@@ -243,6 +243,42 @@ namespace VendorDirectTests.EdgeExpressTests {
 			}
 		}
 
+		///<summary>Reaches the protected OnOutputEvent, which a request sent through XWebs.Mock never gets to: UploadData raises it only after a real
+		///gateway round trip.</summary>
+		private class XWebsOutputRaiser:XWebs {
+			public static void Raise(object sender,string s) {
+				OnOutputEvent(sender,s);
+			}
+		}
+
+		[TestMethod]
+		public void OutputEvent_NeverSeesTheAuthKey() {
+			List<string> listSeen=new List<string>();
+			EventHandler<CodeBase.Logger.LoggerEventArgs> eventHandler=(sender,e) => {
+				listSeen.Add(sender as string);
+				listSeen.Add(e.Data);
+			};
+			string xml=EdgeExpress.CNP.BuildRequestXml(GetCreds(),EdgeExpressTransType.QueryPayment,GetPatient("Ann","Lee"),0,"1",false,"","",false,"",
+				null,null);
+			StringAssert.Contains(xml,AUTH_KEY);//The raw request carries the key, as UploadData passes it to OnOutputEvent.
+			//A gateway that echoed the key in its response must not get it through either.
+			string response="<RESULT><RESPONSECODE>000</RESPONSECODE><XWEBAUTHKEY>"+AUTH_KEY+"</XWEBAUTHKEY><AuthKey>"+AUTH_KEY+"</AuthKey></RESULT>";
+			XWebs.OutputEvent+=eventHandler;
+			try {
+				XWebsOutputRaiser.Raise(xml,response);
+			}
+			finally {
+				XWebs.OutputEvent-=eventHandler;
+			}
+			Assert.AreEqual(2,listSeen.Count);
+			foreach(string seen in listSeen) {
+				Assert.IsNotNull(seen);
+				Assert.IsFalse(seen.Contains(AUTH_KEY),"The auth key reached an event handler.");
+			}
+			StringAssert.Contains(listSeen[0],XWEB_ID);
+			StringAssert.Contains(listSeen[1],"<RESPONSECODE>000</RESPONSECODE>");
+		}
+
 		[TestMethod]
 		public void UploadData_RefusesOpenDentalAndPlainHttpHosts() {
 			Type typeInput=typeof(XWebs).GetNestedType("XWebInputAbs",BindingFlags.NonPublic);

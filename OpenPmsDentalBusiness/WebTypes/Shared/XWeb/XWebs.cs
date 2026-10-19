@@ -65,13 +65,20 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 		///<summary>XWeb Gateway input event. Always sent as Verbose. The request XML carries the merchant's auth key, so it is masked in both the
 		///sender and the text before anything is raised.</summary>
 		protected static void OnInputEvent(object sender,string s) {
-			if(InputEvent!=null) {
-				object senderMasked=sender;
-				if(sender is string) {
-					senderMasked=MaskAuthKeys((string)sender);
-				}
-				InputEvent(senderMasked,new Logger.LoggerEventArgs(MaskAuthKeys(s),LogLevel.Verbose));
+			RaiseMasked(InputEvent,sender,s);
+		}
+
+		///<summary>Raises the given logging event as Verbose with the auth key masked in both the sender (when it is the request XML) and the text.
+		///Both the input and the output events go through here, so neither can hand the merchant's key to a handler.</summary>
+		private static void RaiseMasked(EventHandler<Logger.LoggerEventArgs> eventHandler,object sender,string s) {
+			if(eventHandler==null) {
+				return;
 			}
+			object senderMasked=sender;
+			if(sender is string) {
+				senderMasked=MaskAuthKeys((string)sender);
+			}
+			eventHandler(senderMasked,new Logger.LoggerEventArgs(MaskAuthKeys(s),LogLevel.Verbose));
 		}
 
 		///<summary>Replaces the value of every XWEBAUTHKEY (EdgeExpress) and AuthKey (X-Web) element with X's, so the merchant's key never reaches a
@@ -83,11 +90,10 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			return Regex.Replace(xml,@"(<(XWEBAUTHKEY|AuthKey)>)([^<]*)(</\2>)",
 				x => x.Groups[1].Value+new string('X',x.Groups[3].Value.Length)+x.Groups[4].Value,RegexOptions.IgnoreCase);
 		}
-		///<summary>XWeb Gateway output event. Always sent as Verbose.</summary>
+		///<summary>XWeb Gateway output event. Always sent as Verbose. The sender is the request XML, which carries the merchant's auth key, so it is
+		///masked the same way as the input event (and so is the response text, in case the gateway echoes the key).</summary>
 		protected static void OnOutputEvent(object sender,string s) {
-			if(OutputEvent!=null) {
-				OutputEvent(sender,new Logger.LoggerEventArgs(s,LogLevel.Verbose));
-			}
+			RaiseMasked(OutputEvent,sender,s);
 		}
 		///<summary>New OTK is available. Send wakeup event to EConnector so it will start processing immediately.</summary>
 		internal static void OnWakeupMonitor(object sender,EventArgs e) {
