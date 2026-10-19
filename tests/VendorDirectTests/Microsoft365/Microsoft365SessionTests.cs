@@ -206,6 +206,7 @@ namespace VendorDirectTests.Microsoft365 {
 		private sealed class ThrottledStore : IMicrosoft365CacheStore {
 			public MemoryMicrosoft365CacheStore Inner;
 			public int CountClears;
+			public int CountReads;
 
 			public ThrottledStore(string storedCache) {
 				Inner=new MemoryMicrosoft365CacheStore(storedCache,_homeAccountId);
@@ -218,6 +219,7 @@ namespace VendorDirectTests.Microsoft365 {
 			}
 
 			public Microsoft365StoredSignIn Read() {
+				CountReads++;
 				return Inner.Read();
 			}
 
@@ -329,6 +331,71 @@ namespace VendorDirectTests.Microsoft365 {
 				string storedNew=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-new",TimeSpan.FromHours(1)));
 				session.NoteStoredValue(storedNew);
 				Assert.IsFalse(session.NeedsReauthentication);
+			});
+		}
+
+		[TestMethod]
+		public void StaleCallerValue_OlderThanTheDatabase_DoesNotResetTheSession() {
+			AssertEx.Run(async () => {
+				string suffix=Guid.NewGuid().ToString("N");//MSAL replays an invalid_grant for the same refresh token and scopes, process-wide, for 120 s.
+				//Another workstation refreshed and wrote V2 without a signal, so this process's emailaddress cache still holds V1. Every Get passes V1.
+				FakeMicrosoft fakeMicrosoft=new FakeMicrosoft();
+				int countRefreshes=0;
+				fakeMicrosoft.TokenResponder=request => {
+					int count=Interlocked.Increment(ref countRefreshes);
+					return FakeHttpHandler.MakeResponse(HttpStatusCode.OK,MakeTokenResponse("synthetic-access-token-r"+count,"synthetic-refresh-token-r"+count));
+				};
+				string storedV1=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-v1",TimeSpan.FromMinutes(-10),"synthetic-refresh-token-v1-"+suffix));
+				string storedV2=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-v2",TimeSpan.FromMinutes(-10),"synthetic-refresh-token-v2-"+suffix));
+				ThrottledStore store=new ThrottledStore(storedV2);
+				string key="test|9|"+Guid.NewGuid();
+				List<string> listAlerts=new List<string>();
+				Microsoft365SessionOptions options=fakeMicrosoft.MakeOptions(listAlerts);
+				options.WriteThrottle.ShouldWrite(key,_homeAccountId);//This process already wrote today, so the refresh isn't written back.
+				Microsoft365Session session=new Microsoft365Session(MakeConfig(),store,key,USERNAME,options);
+				for(int i=0;i<5;i++) {
+					session.NoteStoredValue(storedV1);
+					Assert.AreEqual("synthetic-access-token-r1",await session.GetAccessTokenAsync(Microsoft365Scopes.ListSend));
+				}
+				Assert.AreEqual(1,fakeMicrosoft.TokenRequests.Count,"One refresh, not one per call.");
+				StringAssert.Contains(fakeMicrosoft.TokenRequests[0].Body,"synthetic-refresh-token-v2-"+suffix,"The database's newer value is used.");
+				Assert.AreEqual(1,store.CountReads,"No reset: the stored row is read once.");
+				Assert.AreEqual(0,store.Inner.CountWrites);
+				Assert.IsFalse(session.NeedsReauthentication);
+				Assert.AreEqual(0,listAlerts.Count);
+				//A real new sign-in elsewhere (FormEmailAddressEdit signals, so the caller's row carries the new value) still starts over.
+				string storedV3=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-v3",TimeSpan.FromHours(1),"synthetic-refresh-token-v3-"+suffix));
+				store.Inner.Write(storedV3,_homeAccountId);
+				session.NoteStoredValue(storedV3);
+				Assert.AreEqual("synthetic-access-token-v3",await session.GetAccessTokenAsync(Microsoft365Scopes.ListSend));
+				Assert.AreEqual(2,store.CountReads);
+				Assert.AreEqual(1,fakeMicrosoft.TokenRequests.Count);
+			});
+		}
+
+		[TestMethod]
+		public void StaleCallerValue_KeepsFailingFastAfterRevocation() {
+			AssertEx.Run(async () => {
+				string suffix=Guid.NewGuid().ToString("N");//MSAL replays an invalid_grant for the same refresh token and scopes, process-wide, for 120 s.
+				FakeMicrosoft fakeMicrosoft=new FakeMicrosoft();
+				fakeMicrosoft.TokenResponder=request => FakeHttpHandler.MakeResponse(HttpStatusCode.BadRequest,
+					"{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50173: The provided grant has expired due to it being revoked.\","
+					+"\"error_codes\":[50173],\"suberror\":\"bad_token\"}");
+				string storedV1=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-v1",TimeSpan.FromMinutes(-10),"synthetic-refresh-token-v1-"+suffix));
+				string storedV2=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-v2",TimeSpan.FromMinutes(-10),"synthetic-refresh-token-v2-"+suffix));
+				List<string> listAlerts=new List<string>();
+				Microsoft365Session session=new Microsoft365Session(MakeConfig(),new ThrottledStore(storedV2),"test|10|"+Guid.NewGuid(),USERNAME,
+					fakeMicrosoft.MakeOptions(listAlerts));
+				session.NoteStoredValue(storedV1);
+				await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(Microsoft365Scopes.ListSend));
+				int countRequests=fakeMicrosoft.Handler.Requests.Count;
+				for(int i=0;i<3;i++) {
+					session.NoteStoredValue(storedV1);
+					Assert.IsTrue(session.NeedsReauthentication,"The stale cached value is not a new sign-in.");
+					await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(Microsoft365Scopes.ListSend));
+				}
+				Assert.AreEqual(countRequests,fakeMicrosoft.Handler.Requests.Count,"Still failing fast, with no network call.");
+				Assert.AreEqual(1,listAlerts.Count);
 			});
 		}
 

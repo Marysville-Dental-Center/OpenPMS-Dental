@@ -302,11 +302,19 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 
 		#region Tokens
 		///<summary>Ensures this session reflects storedCache, the value the caller's emailaddress row holds. A value this session loaded or wrote
-		///itself changes nothing; anything else (a new sign-in elsewhere, a sign-out) starts the session over and clears NeedsReauthentication.</summary>
+		///itself, or one the caller passed before the session first read the database, changes nothing; anything else (a new sign-in elsewhere, a
+		///sign-out) starts the session over and clears NeedsReauthentication.</summary>
 		public void NoteStoredValue(string storedCache) {
 			storedCache=storedCache??"";
-			if(IsKnownStoredValue(storedCache) || (!_isStoreLoaded && !_needsReauthentication)) {
-				return;//Nothing loaded yet (the first call reads the database), or a value this session already knows.
+			if(IsKnownStoredValue(storedCache)) {
+				return;//A value this session already knows.
+			}
+			if(!_isStoreLoaded && !_needsReauthentication) {
+				//Nothing loaded yet: the first token call reads the database, which may hold a newer value than the caller's cached row (another
+				//workstation's refresh write-back sends no signal). Remember the caller's value too, so the same stale value on later calls isn't
+				//taken for a new sign-in. A real new sign-in or sign-out signals InvalidType.Email, and the caller's row then carries a new value.
+				AddKnownStoredValue(storedCache);
+				return;
 			}
 			if(!_semaphore.Wait(TimeSpan.Zero)) {
 				return;//A token call is running. Never block the caller; the next call notices the change.
