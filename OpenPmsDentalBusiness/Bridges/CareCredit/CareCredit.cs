@@ -611,6 +611,7 @@ namespace OpenPmsDentalBusiness.Bridges {
 				if(token==null || string.IsNullOrEmpty(token.Value)) {
 					return "CareCredit returned no access token.";
 				}
+				ApiClient.ClearAuthFailure(config);//The credentials work again: later calls shouldn't fail fast on an earlier refusal.
 				return "";
 			}
 			catch(TokenRejectedException ex) {

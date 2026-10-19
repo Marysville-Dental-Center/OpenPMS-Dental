@@ -20,12 +20,18 @@ namespace OpenPmsDentalBusiness.Bridges {
 	///allow-list, GET retries only, redacted logs. Access tokens come from the OAuth client-credentials grant and live in memory only (TokenCache,
 	///keyed by the configuration); a 401 refreshes the token once and retries once. Endpoint paths, the session parameter and the client
 	///authentication style are settings from Synchrony's implementation guide. Request field names are this program's; adjust ToJson in
-	///CareCreditDtos.cs if the gated reference names them differently. POSTs are never retried automatically.</summary>
+	///CareCreditDtos.cs if the gated reference names them differently. POSTs are never retried automatically.
+	///A refused token request is not permanent: with client credentials, signing in again just means asking for a new token. After a refusal the
+	///same configuration fails fast for TokenRejectedCooldown (so a poll pass doesn't hammer the token endpoint), then asks again.</summary>
 	public sealed class CareCreditApiClient : ICareCreditApiClient {
 		public const string VENDOR_NAME="CareCredit";
+		///<summary>How long after the token endpoint refused a configuration that configuration fails without asking again.</summary>
+		public static readonly TimeSpan TokenRejectedCooldown=TimeSpan.FromSeconds(60);
 		private readonly HttpMessageHandler _innerHandler;
 		private readonly Func<DateTime> _funcUtcNow;
 		private readonly ConcurrentDictionary<string,HttpClient> _dictClients=new ConcurrentDictionary<string,HttpClient>();
+		///<summary>When the token endpoint last refused each configuration (by token fingerprint), UTC.</summary>
+		private readonly ConcurrentDictionary<string,DateTime> _dictTokenRejectedUtc=new ConcurrentDictionary<string,DateTime>();
 
 		///<summary>innerHandler is for tests (a fake handler); production passes null and gets VendorHttp's shared client.</summary>
 		public CareCreditApiClient(HttpMessageHandler innerHandler=null,Func<DateTime> funcUtcNow=null) {
@@ -59,6 +65,12 @@ namespace OpenPmsDentalBusiness.Bridges {
 				isBody ? config.ClientId : null,isBody ? config.ClientSecret : null);
 			return await OAuthTokenClient.RequestAsync(httpClient,uriToken,dictForm,isBody ? null : config.ClientId,isBody ? null : config.ClientSecret,
 				cancellationToken,_funcUtcNow).ConfigureAwait(false);
+		}
+
+		public void ClearAuthFailure(CareCreditConfig config) {
+			string fingerprint=config.GetTokenFingerprint();
+			_dictTokenRejectedUtc.TryRemove(fingerprint,out _);
+			TokenCache.For(VENDOR_NAME,fingerprint).ClearReauthorization();
 		}
 
 		public async Task<CareCreditPrefillResult> PrefillAsync(CareCreditConfig config,CareCreditPrefillRequest request,
@@ -151,17 +163,29 @@ namespace OpenPmsDentalBusiness.Bridges {
 		///(never the body).</summary>
 		private async Task<string> SendAsync(CareCreditConfig config,Func<HttpRequestMessage> createRequest,CancellationToken cancellationToken) {
 			HttpClient httpClient=GetClient(config);
-			TokenCache tokenCache=TokenCache.For(VENDOR_NAME,config.GetTokenFingerprint());
+			string fingerprint=config.GetTokenFingerprint();
+			TokenCache tokenCache=TokenCache.For(VENDOR_NAME,fingerprint);
+			DateTime dateTimeRejectedUtc;
+			if(_dictTokenRejectedUtc.TryGetValue(fingerprint,out dateTimeRejectedUtc) && _funcUtcNow()-dateTimeRejectedUtc<TokenRejectedCooldown) {
+				throw new CareCredit.CareCreditException(401,"CareCredit rejected the configured credentials a moment ago. Check them in CareCredit Setup.",
+					isAuthFailure:true);
+			}
 			HttpResponseMessage response;
 			try {
 				response=await tokenCache.SendWithAuthRetryAsync(httpClient,createRequest,ct => RequestTokenAsync(config,ct),cancellationToken)
 					.ConfigureAwait(false);
 			}
 			catch(TokenRejectedException ex) {
+				//TokenCache latches the rejection for the life of the process. For client credentials a new token request is all "signing in again"
+				//means, so start the cooldown and release the latch; the next call after the cooldown asks Synchrony again.
+				_dictTokenRejectedUtc[fingerprint]=_funcUtcNow();
+				tokenCache.ClearReauthorization();
 				throw new CareCredit.CareCreditException(401,"CareCredit rejected the configured credentials."+(ex.Error=="" ? "" : " ("+ex.Error+")"),
 					isAuthFailure:true);
 			}
 			catch(ReauthorizationRequiredException) {
+				//Another call's rejection latched the cache between its refusal and its release. Release it here too.
+				tokenCache.ClearReauthorization();
 				throw new CareCredit.CareCreditException(401,"CareCredit rejected the configured credentials. Check them in CareCredit Setup.",
 					isAuthFailure:true);
 			}

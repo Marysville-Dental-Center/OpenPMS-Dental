@@ -144,8 +144,78 @@ namespace VendorDirectTests.CareCreditTests {
 				() => VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())));
 			Assert.IsTrue(ex.IsAuthFailure);
 			StringAssert.Contains(ex.Message,"invalid_client");
+			CareCredit.CareCreditException exAgain=AssertEx.Throws<CareCredit.CareCreditException>(
+				() => VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())));
+			Assert.IsTrue(exAgain.IsAuthFailure);
+			Assert.AreEqual(1,handler.Requests.Count,"Within the cooldown the same configuration doesn't ask the token endpoint again.");
+		}
+
+		[TestMethod]
+		public void TokenRefusedOnce_PrefillRecoversAfterTheCooldown() {
+			DateTime dateTimeUtcNow=new DateTime(2026,10,19,15,0,0,DateTimeKind.Utc);
+			FakeHttpHandler handler=new FakeHttpHandler()
+				.Enqueue(HttpStatusCode.Unauthorized,"{\"error\":\"invalid_client\"}")
+				.Enqueue(HttpStatusCode.OK,TOKEN_JSON)
+				.Enqueue(HttpStatusCode.OK,PREFILL_JSON);
+			CareCreditApiClient client=new CareCreditApiClient(handler,() => dateTimeUtcNow);
+			CareCreditConfig config=CareCreditTestData.CreateConfig();
+			CareCredit.CareCreditException ex=AssertEx.Throws<CareCredit.CareCreditException>(
+				() => VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())));
+			Assert.IsTrue(ex.IsAuthFailure);
+			Assert.IsFalse(TokenCache.For(CareCreditApiClient.VENDOR_NAME,config.GetTokenFingerprint()).NeedsReauthorization,
+				"The token cache's latch is released at once.");
+			dateTimeUtcNow=dateTimeUtcNow+CareCreditApiClient.TokenRejectedCooldown+TimeSpan.FromSeconds(1);
+			CareCreditPrefillResult result=VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest()));
+			Assert.AreEqual("REF-9",result.ReferenceId);
+			Assert.AreEqual(3,handler.Requests.Count);
+			Assert.AreEqual("Bearer tok-1",handler.Requests[2].GetHeader("Authorization"));
+		}
+
+		[TestMethod]
+		public void TokenRefusedOnce_PullbackRecoversAfterTheCooldown() {
+			DateTime dateTimeUtcNow=new DateTime(2026,10,19,15,0,0,DateTimeKind.Utc);
+			FakeHttpHandler handler=new FakeHttpHandler()
+				.Enqueue(HttpStatusCode.BadRequest,"{\"error\":\"invalid_client\"}")
+				.Enqueue(HttpStatusCode.OK,TOKEN_JSON)
+				.Enqueue(HttpStatusCode.OK,"{\"status\":\"COMPLETED\",\"amount\":\"80.00\"}");
+			CareCreditApiClient client=new CareCreditApiClient(handler,() => dateTimeUtcNow);
+			CareCreditConfig config=CareCreditTestData.CreateConfig();
+			AssertEx.Throws<CareCredit.CareCreditException>(
+				() => VendorHttp.RunSync(() => client.PullbackAsync(config,"REF-1",CareCreditTestData.MERCHANT,false)));
+			dateTimeUtcNow=dateTimeUtcNow.AddMinutes(5);
+			CareCreditPullbackResult result=VendorHttp.RunSync(() => client.PullbackAsync(config,"REF-1",CareCreditTestData.MERCHANT,false));
+			Assert.AreEqual(CareCreditWebStatus.Completed,result.Status);
+			Assert.AreEqual(3,handler.Requests.Count);
+		}
+
+		[TestMethod]
+		public void TokenRefused_LatchSetElsewhereIsReleased() {
+			FakeHttpHandler handler=new FakeHttpHandler()
+				.Enqueue(HttpStatusCode.OK,TOKEN_JSON)
+				.Enqueue(HttpStatusCode.OK,PREFILL_JSON);
+			CareCreditApiClient client=new CareCreditApiClient(handler);
+			CareCreditConfig config=CareCreditTestData.CreateConfig();
+			TokenCache tokenCache=TokenCache.For(CareCreditApiClient.VENDOR_NAME,config.GetTokenFingerprint());
+			tokenCache.MarkNeedsReauthorization();
+			CareCredit.CareCreditException ex=AssertEx.Throws<CareCredit.CareCreditException>(
+				() => VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())));
+			Assert.IsTrue(ex.IsAuthFailure);
+			Assert.IsFalse(tokenCache.NeedsReauthorization);
+			Assert.AreEqual("REF-9",VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())).ReferenceId);
+		}
+
+		[TestMethod]
+		public void ClearAuthFailure_EndsTheCooldownAtOnce() {
+			FakeHttpHandler handler=new FakeHttpHandler()
+				.Enqueue(HttpStatusCode.Unauthorized,"{\"error\":\"invalid_client\"}")
+				.Enqueue(HttpStatusCode.OK,TOKEN_JSON)
+				.Enqueue(HttpStatusCode.OK,PREFILL_JSON);
+			CareCreditApiClient client=new CareCreditApiClient(handler);
+			CareCreditConfig config=CareCreditTestData.CreateConfig();
 			AssertEx.Throws<CareCredit.CareCreditException>(() => VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())));
-			Assert.AreEqual(1,handler.Requests.Count,"After a rejection the same configuration makes no further calls this session.");
+			client.ClearAuthFailure(config);
+			Assert.AreEqual("REF-9",VendorHttp.RunSync(() => client.PrefillAsync(config,CreatePrefillRequest())).ReferenceId);
+			Assert.AreEqual(3,handler.Requests.Count);
 		}
 
 		[TestMethod]

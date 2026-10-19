@@ -208,6 +208,19 @@ namespace VendorDirectTests.CareCreditTests {
 		}
 
 		[TestMethod]
+		public void TestConnection_SuccessEndsAnEarlierRefusal() {
+			_handler.Enqueue(HttpStatusCode.Unauthorized,"{\"error\":\"invalid_client\"}");
+			AssertEx.Throws<CareCredit.CareCreditException>(() => SendPrefill(CareCreditLandingPage.AP,CareCreditTestData.CreateAdult(1)));
+			_handler.Enqueue(HttpStatusCode.OK,TOKEN_JSON)
+				.Enqueue(HttpStatusCode.OK,TOKEN_JSON)
+				.Enqueue(HttpStatusCode.OK,"{\"referenceId\":\"REF-3\",\"url\":\"https://pages.carecredit-sandbox.test/p?sid=S-3\"}");
+			Assert.AreEqual("",CareCredit.TestConnection(_config));
+			Assert.IsFalse(TokenCache.For(CareCreditApiClient.VENDOR_NAME,_config.GetTokenFingerprint()).NeedsReauthorization);
+			Assert.AreEqual("https://pages.carecredit-sandbox.test/p?sid=S-3",SendPrefill(CareCreditLandingPage.AP,CareCreditTestData.CreateAdult(1)),
+				"The next call asks for a token at once instead of waiting out the cooldown.");
+		}
+
+		[TestMethod]
 		public void TestConnection_SavedSecretIsNeverSentToAChangedHostWithoutPermission() {
 			CareCreditConfig configSaved=CareCreditTestData.CreateConfig();
 			//A user without the high-security permission leaves the secret masked (the saved one) and types a host of their own.

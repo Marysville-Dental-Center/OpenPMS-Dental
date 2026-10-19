@@ -12,6 +12,10 @@ namespace OpenPmsDentalBusiness.Bridges {
 		///<summary>A new access token (client-credentials grant). Not cached: Test connection uses this to prove the credentials work.</summary>
 		Task<OAuthAccessToken> RequestTokenAsync(CareCreditConfig config,CancellationToken cancellationToken=default(CancellationToken));
 
+		///<summary>Forgets a refused-credentials state for config (the cooldown and the token cache's latch), so the next call asks for a new token at
+		///once. Test connection calls this after it succeeds.</summary>
+		void ClearAuthFailure(CareCreditConfig config);
+
 		///<summary>Sends the prefill and returns the reference ID and hosted-page URL.</summary>
 		Task<CareCreditPrefillResult> PrefillAsync(CareCreditConfig config,CareCreditPrefillRequest request,
 			CancellationToken cancellationToken=default(CancellationToken));
