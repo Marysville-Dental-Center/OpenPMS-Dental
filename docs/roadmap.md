@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-11-26.
+Status on 2026-11-28.
 
 ## Planned
 
@@ -41,13 +41,21 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   the model files are shipped with their licences.
 - Design: a new spec in `specs/`, then packages.
 
-### A Middle Tier in Rust, on Linux
+### The OpenPMS API (replaces the Rust Middle Tier plan)
 
-Owner, 2026-11-26: "This one should be Rust Middle Tier. Server component is just mariaDB." The only server component the program needs
-today is MariaDB. The Middle Tier (today an ASP.NET Core server on Windows, `OpenPmsDentalServer`, which the release leaves out) is
-planned as a Rust service that runs on Linux, carrying the same messages, so the workstations need no change. A plan first: which of the
-business methods it serves, how it shares their logic with the .NET business library, authentication and TLS, and the tests that prove
-both servers answer alike.
+Owner, 2026-11-28: "our plan today will replace the prior The Middle Tier plan." The server component the program will talk to is the
+OpenPMS API: an HTTP API (REST and JSON, described in OpenAPI 3.1, shape-compatible with Open Dental's published API) whose specification
+is published in the [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) repository, starting with its
+[proposal](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/proposal.md). It replaces the plan of
+2026-11-26 for a Rust Middle Tier carrying the Middle Tier's messages: that protocol calls any business method by name, sends the user's
+password in every request and checks no permissions on the server, so it is neither extended nor written again.
+
+- **An "API" mode in the program**, next to the direct and Middle Tier modes. At the point every business method already passes through,
+  a method whose endpoint the server lists in its capabilities goes to the API; every other method runs against the database as today.
+  The methods that write a table move together, so each table has one writer at a time.
+- **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
+- The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
+- Design: a new spec in `specs/` for the program's API mode, then packages.
 
 ### Open Dental 26.3
 

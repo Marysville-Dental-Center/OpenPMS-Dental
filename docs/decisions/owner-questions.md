@@ -1244,7 +1244,11 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   CLAUDE.md, "Product", "No office progress"; tracked files describe what the product does for any office, and a particular office's
   status and plans are kept in the private office repository.
 - **Owner, 2026-11-26, on the roadmap's Linux item:** "This one should be Rust Middle Tier. Server component is just mariaDB." The roadmap
-  now plans a Middle Tier written in Rust, on Linux; the only server component the program needs today is MariaDB.
+  now plans a Middle Tier written in Rust, on Linux; the only server component the program needs today is MariaDB. **Superseded on
+  2026-11-28** (next item).
+- **Owner, 2026-11-28, on the Rust Middle Tier:** "our plan today will replace the prior The Middle Tier plan." The roadmap's Middle Tier
+  item is replaced by the OpenPMS API, an HTTP API with a published specification, reached through a new "API" mode in the program
+  ([roadmap.md](../roadmap.md), "The OpenPMS API"). The Middle Tier's own protocol is not extended or written again in Rust.
 - **Owner, 2026-11-26, new roadmap items:** "1. Add CRM functionality with lead tracking and in program VOIP calls (integrating with Unifi
   Talk) and text 2. add some scribing features with OSS voice-to-text local model." Both are on the roadmap, each to start with a design in
   `docs/specs/`.
