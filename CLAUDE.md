@@ -28,8 +28,7 @@ Rules for every session in this repository. They override defaults. Owner decisi
 
 ## Git
 
-- **Work on `main`.** A feature that takes several days may use a remote branch `feature/<name>`: keep it short-lived, merge it into
-  `main` when done, then delete it locally and on GitHub.
+- **Work directly on `main`.** No feature branches and no pull requests, however long the work takes: commit to `main` and push it.
 - **Releases:** tag the release commit on `main` `v<version>` and build it from the tag; no release branch. Only a fix for an older
   release after `main` has moved on gets `release/<version>`, made from its tag then ([docs/develop/release-process.md](docs/develop/release-process.md)).
 - **When a feature is finished, commit and push it** (after the build and its tests pass). Commit only your own files: other sessions may
