@@ -14,6 +14,12 @@ Not scheduled yet; the owner sets the order.
 
 Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with Unifi Talk) and text".
 
+- **Built on the OpenPMS API** (owner, 2026-11-28: "Same thing: the CRM module uses the communication API; update the OpenPMS roadmap";
+  "OpenPMS has native softphone with local config to toggle. communication API is for call log, texting, etc"). The call log, texts,
+  voicemail, leads and notes come from the API's communication part ("The OpenPMS API" below; specification in
+  [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)), not from tables of the program's own. Calls are placed and answered by a **native softphone in the
+  program**, turned on per workstation in its local settings, with its credentials kept in the workstation's key store like the
+  database certificates.
 - **Lead tracking.** Prospective patients before they have a chart: source (referral, web, phone, campaign), status through a pipeline
   (new, contacted, scheduled, converted, lost), follow-up tasks and reminders, notes and the history of every contact. A lead becomes a
   patient without typing the data again, and keeps its history. Reports on lead sources and conversion.
@@ -23,8 +29,8 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
 - **Texts.** Send and receive texts with patients and leads from the program, threaded with the calls, through UniFi Talk where it
   supports messaging or another provider the office chooses.
 - **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
-  own account, never through Open Dental's servers; consent and opt-out for texts are recorded; data goes in fork-only tables
-  (`ForkTableSet`).
+  own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's
+  communication part.
 - Design: a new spec in `specs/` (data model, the UniFi Talk interface, consent, the windows), then packages.
 
 ### Scribing with a local speech-to-text model

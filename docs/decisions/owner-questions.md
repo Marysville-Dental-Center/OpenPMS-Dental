@@ -199,7 +199,7 @@ codes". "make the password blank": every program link password property starts e
 - (CLAIM-DCM 3) Should the DentalXChange picker default the image type to X-Rays for a DICOM radiograph? **Today:** the user always picks the type.
 - (CLAIM-DCM 4) CDAnet allows DICOM (`DIC`) attachments, but a DICOM file is never sent, so CDAnet gets the JPEG copy. Confirm.
 - (CLAIM-DCM 6) Should Edit Claim's DICOM copy include the drawings? **Today:** no Edit Claim copy does.
-- (BIN-B 4) BCBS Georgia dial-up claims: does any office still use them? If not, the clearinghouse path and `TerminalConnector` can go. **Today:** kept, on `SerialPort`, not tested with a modem. **Answered (2026-11-08):** cut in the clean-up stage of the .NET 10 move.
+- (BIN-B 4) BCBS Georgia dial-up claims: does any office still use them? If not, the clearinghouse path and `TerminalConnector` can go. **Today:** kept, on `SerialPort`, not tested with a modem. **Answered (2026-11-08):** cut in the clean-up stage of the .NET 10 move. (Corrected the same day to kept and ported; **cut on 2026-11-28**, see the last section.)
 
 **Clearinghouses**
 - (V-EDS 1) Can the office get EDS's documentation and a test login for the checks EDS added for 26.1? **Today:** those checks stay off.
@@ -482,7 +482,7 @@ These came out of the review of all 55 packages together. Items 4, 5, 8 and 10 a
 
 - **Setting names (B-PRINT, B-ACCT, B-PAY, B-PERIO, B-ERA, B-CLAIM, B-APPT, B-SERVER, B-WIKI, B-SHELL, M2-SHELL).** For settings whose Open Dental name isn't confirmed, four are stored under a guessed Open Dental name and the rest under a name starting with "Fork". Use one rule? The reviewer suggests renaming the four to "Fork" names now, while no office database has them, and adding a test that keeps it that way. **Today:** mixed.
 - **Pearl secret (V-PEARL1, V-PEARL2).** Same as the Pearl question under Vendor integrations: encrypt it like the other vendor secrets? It is a small change.
-- **CareCredit 25.2/25.3 items (B-ACCT, V-PC).** The CareCredit bridge was rebuilt during the decoupling work, but four 25.2/25.3 CareCredit items (merchant fee adjustments, self-service, the Net Amount column, the refund adjustment type) were never built, and the planning documents disagree about whether they are excluded. Build them in a vendor package, or record them as excluded? **Today:** not built.
+- **CareCredit 25.2/25.3 items (B-ACCT, V-PC).** The CareCredit bridge was rebuilt during the decoupling work, but four 25.2/25.3 CareCredit items (merchant fee adjustments, self-service, the Net Amount column, the refund adjustment type) were never built, and the planning documents disagree about whether they are excluded. Build them in a vendor package, or record them as excluded? **Today:** not built. **Answered (2026-11-28):** CareCredit is rebuilt, so the four items are built in its vendor package (see the last section).
 - **PaySuite and Clerri (V-BRIDGE2, M2-02).** Record in the owner decisions that PaySuite is not built and that Clerri is built only as a plain launch, turned off. **Today:** that's how they are built, but it isn't written down as your decision.
 
 ---
@@ -661,8 +661,8 @@ for 64bit as well".
   else is kept and moved to .NET 10. Your correction the same day: "Don't make the assumption that if the office doesn't use, we'd cut it.
   1-8 we want to keep it and have them ported. DentX, Dexis Integrator and Vipersoft links, and NDde.dll we should keep if we can." So
   these are kept and ported, each port still to be planned: QuickBooks Desktop, Schick CDR, Topaz signature pads, the CallFire SMS link,
-  the Divvy postcards link, the BCBS Georgia dial-up terminal, the report engine's SQL Server, ODBC and OLE DB data sources, and Direct
-  secure messaging. The DentX, Dexis Integrator and Vipersoft links and NDde come back if that can be done. What stays removed: the old
+  the Divvy postcards link, the BCBS Georgia dial-up terminal (cut on 2026-11-28; last section), the report engine's SQL Server, ODBC and
+  OLE DB data sources, and Direct secure messaging. The DentX, Dexis Integrator and Vipersoft links and NDde come back if that can be done. What stays removed: the old
   2020 Imaging module (after its window is rebuilt), the earlier removals tied to Open Dental's own services and eServices and to closed
   parts with no published interface (Sparks3D, Suni, the "not available" bridges), and dead code. Tests go only with these.
 - **Build tools.** Visual Studio Build Tools 2026 are installed beside Build Tools 2022, with the MSVC v143 C++ toolset added
@@ -718,7 +718,8 @@ for 64bit as well".
 - **Text size.** With Windows "Make text bigger" above 100%, 72 older windows show slightly larger text. Accepted.
 - **Dashboard graphs.** The community port of Microsoft's chart control (`WinForms.DataVisualization`, MIT licence).
 - **The CallFire SMS link, the Divvy postcards link, the BCBS Georgia dial-up terminal, and the report engine's SQL Server, ODBC and OLE DB
-  data sources.** First cut instead of ported; now kept and ported (owner correction, 2026-11-08).
+  data sources.** First cut instead of ported; now kept and ported (owner correction, 2026-11-08). The BCBS Georgia dial-up terminal is
+  cut after all (owner, 2026-11-28; last section).
 - **Kept.** Voice perio charting. Change Healthcare (Emdeon) medical claims: they are kept and made to
   work on .NET 10. The plugin loader stays; plugins must be rebuilt for .NET 10, and .NET Framework
   plugins stop working.
@@ -1283,3 +1284,18 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   replaces, for the nightly build only, the earlier rule of no setup packages unless asked.
 - **Owner, 2026-11-26:** "make the nightly also update a "nightly" pre-release on the Releases page". Each nightly build of `main` replaces
   the `nightly` pre-release, so the newest setup has one fixed link (release-process.md, "The nightly build").
+
+## The OpenPMS API and other answers (2026-11-28)
+
+- **Owner, 2026-11-28, on the CRM:** "Same thing: the CRM module uses the communication API; update the OpenPMS roadmap", and "OpenPMS has
+  native softphone with local config to toggle. communication API is for call log, texting, etc". The roadmap's CRM item now builds on
+  the OpenPMS API's communication part, with a native softphone turned on per workstation ([roadmap.md](../roadmap.md), "CRM: leads,
+  calls and texts").
+- **Owner, 2026-11-28, on CareCredit:** "Rebuild it (vendor-direct list is right)". The decoupling plan's "cut CareCredit" is superseded;
+  the four 25.2/25.3 CareCredit items return to its vendor package ([specs/port-backlog.md](../specs/port-backlog.md)).
+- **Owner, 2026-11-28, on the BCBS Georgia dial-up path:** "Cut it". This is a deliberate removal: the BCBS Georgia clearinghouse bridge
+  and its dial-up terminal (`TerminalConnector`, the `SerialPort` use for it) are to be removed in a package of their own, with its tests
+  and a full build. Until that package lands, the code is still present.
+- **Owner, 2026-11-28, on Open Dental's local REST API:** the program's server component is the OpenPMS API, a published specification of
+  its own ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)); Open Dental's local API and API Service stay removed
+  ([specs/decoupling-plan.md](../specs/decoupling-plan.md), ODApi row; [specs/port-backlog.md](../specs/port-backlog.md)).

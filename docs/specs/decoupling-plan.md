@@ -42,8 +42,8 @@ After that, port desktop features from Open Dental 26.1.70, **re-implemented fro
 | **ODCrypt** | Standard algorithms: MD5, SHA3-512, salt and random generation, gzip | ~20 | Thin in-repo shim over .NET and BouncyCastle; stored user password hashes stay byte-compatible |
 | **VirtualWeb** | Thinfinity "ODCloud" browser-hosting shim | 42 files, almost all behind `IsThinfinity()` | Delete the Thinfinity code paths |
 | **OpenDentalHelp** | Help-key/support-status check, manual URL builder, HQ SOAP client | 11 | Replace with an in-repo help-URL map. Remove the key gates, which also **un-break imaging acquisition, video capture and USPS address checks in Release builds** |
-| **ODApi** | Open Dental's local REST API server (port 30222), with key checks against HQ | 6 calls, 2 files | Remove (≈40 lines). Revisit only if a local tool needs an API. |
-| **Bridges** | Five integrations: CareCredit, PostcardMania, QuickBooks Online, Microsoft 365 email (Open Dental's Azure app), USPS address validation (via HQ) | ~150 refs, 23 files | Cut CareCredit and PostcardMania. QuickBooks Online, Microsoft 365 and USPS: see the open decisions below. |
+| **ODApi** | Open Dental's local REST API server (port 30222), with key checks against HQ | 6 calls, 2 files | Remove (≈40 lines). Revisit only if a local tool needs an API. Open Dental's local API stays removed; on 2026-11-28 the owner chose a new, published API instead, the OpenPMS API ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API); [roadmap.md](../roadmap.md), "The OpenPMS API"). |
+| **Bridges** | Five integrations: CareCredit, PostcardMania, QuickBooks Online, Microsoft 365 email (Open Dental's Azure app), USPS address validation (via HQ) | ~150 refs, 23 files | Cut CareCredit and PostcardMania (superseded: both are rebuilt direct-to-vendor, [vendor-direct/README.md](vendor-direct/README.md); CareCredit confirmed by the owner on 2026-11-28). QuickBooks Online, Microsoft 365 and USPS: see the open decisions below. |
 | **ImagingDeviceManager** | Wrapper over the commercial EZTwain TWAIN library (plus a dead XDR sensor wrapper) | ~84 calls, 5 files | **Keep the feature**: re-implement scanning on NTwain (MIT) or WIA and drop `Eztwain4.dll` |
 | **EHR** | Not shipped at all; Meaningful Use 2014 dashboard, loaded by reflection | 0 at compile time | **Done:** the reflection hooks are gone (`tests/EhrTests/NoEhrDllTests.cs` keeps them gone), and the EHR features are rebuilt as open code (`docs/specs/ehr-rebuild-plan.md`, packages EHR-0 to EHR-5), since the owner allowed EHR again on 2026-11-08. Package EHR-0: Show Features and the Setup Wizard turn EHR on with one confirmation, and the time check is its own setting, Off or Warn, that never sets the clock (`docs/port-notes/EHR-0.md`). |
 
@@ -124,7 +124,7 @@ Prioritized from the release notes. The 25.3 → 26.1 schema changes need a 26.1
 
 ## Open decisions
 
-1. **Integrations to keep**, each re-implemented with our own vendor credentials: QuickBooks Online, Microsoft 365 email, USPS address validation, the local REST API.
+1. **Integrations to keep**, each re-implemented with our own vendor credentials: QuickBooks Online, Microsoft 365 email, USPS address validation, the local REST API (decided 2026-11-28: not Open Dental's; the OpenPMS API takes its place, see the ODApi row).
 2. **Project name.** Decided: Open PMS - Dental (see Phase 4).
 3. **Procedure codes for new installs**: CDT import by the user (needs an ADA license), or ship only non-CDT codes.
 4. **eServices**: drop permanently, or plan self-hosted replacements (Web Sched, texting, patient forms) as later modules.

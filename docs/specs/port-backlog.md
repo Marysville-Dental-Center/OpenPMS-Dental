@@ -21,7 +21,7 @@ These override anything below that conflicts with them.
 - **`patient._portal_active_email`: kept by adoption** (owner decision of 2026-11-25, replacing the earlier "dropped during adoption"; docs/port-notes/ADOPT-PORTAL-EMAIL.md). It is a patient portal's customization, not Open Dental schema, that a patient portal relies on (one active patient per e-mail address).
 - **Public sources only.** No customer-only manual pages, and no observing the licensed Open Dental client. Inferred behaviors stay marked, and are settled by the owner's testing.
 - **No office data.** M1-00 (census) and the M1-Z rehearsal use a synthetic-data generator over the real 25.3.48 schema (`od_253_schema`), never a copy of the office database. Enum numbers and preference names come from Open Dental's published database docs and the schema, not from a census.
-- **Local REST API: dropped.** The 98 API items stay excluded.
+- **Local REST API: dropped.** The 98 API items stay excluded. Open Dental's local API is not coming back; since 2026-11-28 the program's server component is the OpenPMS API, a separate published specification ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)), which covers the same ground in its own way.
 - **Vendor neutrality and local-only services** (ground rules 6–7 in [../decoupling-plan.md](decoupling-plan.md)) apply to every package.
 
 ## How to use this backlog
@@ -1272,7 +1272,7 @@ These talk to the vendor directly from the desktop, with the office's own accoun
 | V-BRIDGE2 | Trophy Enhanced tags, Clever One, Clerri | [`v25_4-bridges-trophy-enhanced-tags`](https://www.opendental.com/site/version25_4.html), [`v25_4-bridges-cleverone`](https://www.opendental.com/site/version25_4.html), [`v25_4-family-clerri`](https://www.opendental.com/site/version25_4.html) | M2 / C3 | No | Clerri: confirm value without Open Dental data sync |
 | V-PAYSUITE | PaySuite (Canadian claim payments) | [`v25_4-canada-paysuite-setup`](https://www.opendental.com/site/version25_4.html), [`v25_4-canada-paysuite-posting`](https://www.opendental.com/site/paysuitelogic.html), [`v25_4-canada-paysuite-reports`](https://www.opendental.com/site/version25_4.html) | M2 / C4 | No (Canada only) | PaySuite contract; the fork's local background service host |
 
-Related desktop items that are not vendor-direct: v25_2-bridges-dxc-credit-score-removed (removal, in B-SHELL) and v24_4-reports-dailypayments-merchant-fees (report option, in B-ACCT). CareCredit is cut by the decoupling plan, so its items are excluded.
+Related desktop items that are not vendor-direct: v25_2-bridges-dxc-credit-score-removed (removal, in B-SHELL) and v24_4-reports-dailypayments-merchant-fees (report option, in B-ACCT). CareCredit is kept and rebuilt direct-to-vendor (owner, 2026-11-28), so its four 25.2/25.3 items are back in scope for its vendor package.
 
 ### V-PC: PayConnect 2 (direct)
 
@@ -1414,7 +1414,7 @@ Related desktop items that are not vendor-direct: v25_2-bridges-dxc-credit-score
 - **HQ support, licensing and internal tools:** the customer-gated manual, the Support Status QR code, HQ-granted clinic access (`registrationkey.DateTClinicAccess`), HQ triage position on tasks, HQ-only permissions and enum values (TextAllEmployees, PhoneExtension, LogScraperHQ, Job Manager and map settings), HQ eService codes.
 - **Open Dental Cloud:** Topaz pads under Thinfinity or AppStream.
 - **Local REST API:** 98 endpoint and subscription items, the always-installed API Service, and the writers of the 26.1 `deletedobj` table. The decoupling plan still lists the local API as an open decision; if it is kept, these come back as desktop items with no Open Dental dependency.
-- **Cut vendor:** CareCredit (4 items), which the decoupling plan removes.
+- ~~**Cut vendor:** CareCredit (4 items)~~: no longer excluded. The owner confirmed on 2026-11-28 that CareCredit is rebuilt (the vendor-direct list is right), so its four items return to its vendor package.
 - **Licensed content delivered by Open Dental:** the 2026 ODA and BC fee guides. Offices can still import fee schedules themselves; 2026 CDT codes stay in scope as a user import (B-PROC).
 
 **Kept only for data compatibility** (created by M1-01 or M2-01, never used by features): `imagedraw.BetterDiagLayer`, `branding` (and its 26.1 widening), `eclipboardsheetdef.SheetDefNumsConsidered`, `asapcomm.UserNum`, `task.TriagePosition` and `taskhist.TriagePosition`, `registrationkey.DateTClinicAccess`, `smstomobile.SecUserNumEntry`, `deletedobj`, and every reserved enum value in Appendix A of the schema spec.
@@ -1488,7 +1488,7 @@ Only types are published for 25.4 and 26.1. NOT NULL, defaults and indexes are i
 ### R8. Product decisions that change scope
 
 - Ship the chat program at all (A-CHAT, M2-CHAT).
-- Keep the local REST API (would bring back 98 excluded items).
+- ~~Keep the local REST API~~: decided 2026-11-28, Open Dental's stays removed and the OpenPMS API replaces it.
 - Dental-school features for a private practice (M2-SCH1 to M2-SCH3, about a third of M2).
 - Which vendor integrations to keep and fund (vendor list).
 
