@@ -46,7 +46,8 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
 - **To settle in the design:** the model and its size against workstation hardware (CPU and GPU), dental vocabulary (tooth numbers,
   surfaces, CDT terms), the microphone and push-to-talk, how it relates to the existing voice perio charting, recording consent, and how
   the model files are shipped with their licences.
-- Design: a new spec in `specs/`, then packages.
+- Design: [specs/scribing.md](specs/scribing.md) (draft for the owner's review, 2026-11-29: whisper.cpp built from source, the model
+  chosen by measurement, dictation reviewed before it is saved, voice perio charting kept; six questions), then packages SCRIBE-0 to SCRIBE-3.
 
 ### The OpenPMS API (replaces the Rust Middle Tier plan)
 
