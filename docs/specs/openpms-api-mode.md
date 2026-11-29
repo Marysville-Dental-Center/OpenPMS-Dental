@@ -273,22 +273,189 @@ Security Admin, as the API requires):
 
 - **Jobs:** every job with its type (`/workflow/jobtypes`), on or off, and its settings: templates, timing (for example reminders 72, 24 and
   2 hours before), task lists, the acting user (`/workflow/jobs`); add, change, delete; turn a job on or off. A job's settings are
-  generated from its type's schema in the pinned specification, as 3.10's sections are.
+  generated from the `SettingsSchema` its type publishes (read from the server at run time, 3.7.1).
 - **Preview:** what a job would send now, to whom, with which template (`/workflow/jobs/{JobNum}/Preview`), before it is turned on; and
   **Run now** (`.../Run`).
 - **Templates:** the message templates jobs use, with a preview (`/workflow/templates`).
-- **Settings:** the workflow part's own: quiet hours for automated texts (today 8 PM to 8 AM), the delay before an unacknowledged alert is
-  raised again, the practice calendar and sending limits (`/workflow/settings`, `/workflow/calendar`, `/workflow/sending`; owner, CLAUDE.md
-  "Behaviour values are settings, edited in Open PMS").
+- **Settings:** the workflow part's own: the quiet hours for automated texts (the calendar; 8 PM to 8 AM until changed), the staff task
+  filed for an alert left unacknowledged (its delay and task list), and sending: the global send switch and the test allowlist
+  (`/workflow/settings`, `/workflow/calendar`, `/workflow/sending`; owner, CLAUDE.md "Behaviour values are settings, edited in Open PMS").
 - **Runs and history:** recent runs with their items and outcome, cancel a run in progress (`/workflow/runs`); a patient's history of
   automated messages (`/workflow/history`), also reachable from the patient.
 - **Alerts:** the API's open alerts (`/workflow/alerts`): when, what failed (a reminder job, a payer site an adapter can no longer use, a
-  reply that failed checks) and the API's suggested action, as they are raised (the event stream). Every user sees the Alerts tab and the
+  reply that failed checks) and the API's suggested action (polled in API-2; the event stream later, 3.7.1). Every user sees the Alerts tab and the
   count on the main toolbar; a user with Workflow Setup acknowledges or resolves one (it closes for everyone) or opens the setup it points
   to (owner, 2026-11-29: "All see, Setup acknowledges").
 
-The API is adding operations to turn a job on or off and to preview it as staff would see it (the API's session, 2026-11-29); their final
-names go here when they are on the specification's main branch. It needs no routed area (it is API-owned data).
+A job is turned on or off with `Enabled` in `updateWorkflowJob` (`false` pauses it) and previewed with `previewWorkflowJob`; both are on the
+specification's main branch. It needs no routed area (it is API-owned data).
+
+#### 3.7.1 API-2: the design
+
+**The pin and the operations.** API-2 pins the specification's `main` at commit `2ef99f91d30a560b5554b8a77d706e0b0d824ec5` (2026-11-29,
+version `1.0.0-draft`, the bundle's SHA-256 in `tools/api-client/spec-pin.txt`), as API-0 did; a package that pins a later commit at the
+same time (API-1) and API-2 meet in one regeneration at the merge. API-2 adds these 29 operations of `openapi/workflow.yaml`, all
+`x-since: "1.0"`, to `tools/api-client/operations.txt`:
+
+| Tab | Operations | `x-permission` (any one) |
+|---|---|---|
+| Jobs | `listWorkflowJobTypes`, `listWorkflowJobs`, `createWorkflowJob`, `getWorkflowJob`, `updateWorkflowJob`, `deleteWorkflowJob`, `previewWorkflowJob`, `runWorkflowJob` | `WorkflowSetup` |
+| Templates | `listWorkflowTemplates`, `getWorkflowTemplate`, `previewWorkflowTemplate` (and `createWorkflowTemplate`, `updateWorkflowTemplate`, `deleteWorkflowTemplate`, `WorkflowSetup` only) | `WorkflowSetup`, `EmailSend`, `TextMessageSend` |
+| Settings | `getWorkflowSettings`, `getWorkflowCalendar`, `getWorkflowSending` (anyone); `updateWorkflowSettings`, `updateWorkflowCalendar`, `updateWorkflowSending` | none to read; `WorkflowSetup` to change |
+| Runs | `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`, `listWorkflowRunItems` | `WorkflowSetup` |
+| History | `listWorkflowHistory` | `WorkflowSetup`, `FamilyModule` |
+| Alerts | `listWorkflowAlerts`, `getWorkflowAlert` (anyone); `acknowledgeWorkflowAlert`, `resolveWorkflowAlert` | none to read; `WorkflowSetup` to act |
+
+Two schema shapes of the workflow part are new to the generator, and API-2 teaches it both (its output for API-0's operations does not
+change): `oneOf` of one schema and `{type: null}` (a trigger's `Schedule`, a step's `Channel`, an item's `Reason`) is that schema, nullable;
+`allOf` of one schema that is not an object (`WorkflowJob.State`, `Availability`) is that schema's type, where the generator made an empty
+class before. Bodies with no schema of their own (`runWorkflowJob`'s, `acknowledgeWorkflowAlert`'s, `resolveWorkflowAlert`'s `Note`) are
+named after their operation, as API-0's are.
+
+**Three additions to the plumbing** (3.3), each a few lines, nothing else changed: (1) a call's body may be a
+`System.Text.Json.Nodes.JsonObject` for an operation that takes a body, and (2) an answer may be read as a `JsonObject` for an operation that
+answers with one (`ApiTransport.CheckCall` relaxes its two type checks for exactly these). The first is needed because a partial update must
+send an explicit `null` (clearing a job's acting user, its clinic, the alert task list), which the typed classes cannot (nulls are not
+written, 3.11); the second keeps what this build does not know (a newer server's fields) for the workflow settings, the calendar and the
+sending switch (a job's `Settings` is already a `JsonElement` in the generated `WorkflowJob`, so jobs are read typed). (3) `ApiException`
+carries the problem's field errors (`Problem.errors`: at most 50, each field name of at most 200 characters of `A-Za-z0-9_.[]`, its message
+cleaned and cut to 300), for the message shown; they are never logged. Typed classes stay the rule for everything else. One fix in
+`ApiConnection.GetSession`: the session is opened outside the connection's lock (opening is network I/O, up to the time-out against a server
+that is down, and log off takes the same lock on the UI thread), with a sign-in generation number, so an open that started before a log off
+cannot leave a session for the next user.
+
+**The adapter** `ApiWorkflow` (`OpenPmsDentalBusiness/Api/Workflow/`, `#nullable enable`): one method per operation, through the signed-in
+user's `ApiSession` (3.5), no state of its own. An edit reads its object alone first (`GET` by its number, or the singleton's `GET`) and keeps
+its `ETag` in `ApiConnection.ETags` by resource path (the calendar by path and `ClinicNum`: the practice's and each clinic's are different
+objects at one path); the change is sent with `If-Match` and a `412` becomes "This <job, template, workflow setting, quiet hours, sending
+switch> was changed on another computer. Close it and open it again to see the change." A list action (turn on or off, delete) reads the job
+alone first, at the click. **Lists** are read a page at a time, `Limit` the smaller of 100 and the capabilities' `Limits.MaxPageSize`; `Next`
+(a URI from the server) is only a sign that there is more, never followed: the program computes the next `Offset` itself and drops a row it
+already has (by its number), as offset paging over a list that changes can repeat one. The lists without patients (jobs, job types,
+templates, runs, alerts) read up to 10 pages at once and say "more not shown" beyond; the lists that name patients (a preview, a run's items,
+a patient's history) read one page and offer **Show more**, because the API records every patient listed as viewed. Runs come newest first
+and alerts open ones first, as the API returns them. Problem details become the message shown (3.3); a `400` with field errors
+(`Settings.Steps[1].TemplateNum`) names each field by its title in the form. Nothing of the API's answers is written to the database or the
+security log: the API logs its own changes (3.6).
+
+**Served, shown, allowed.** With no API address the program shows nothing of this. With one, the Manage menu's **Workflow** item and the
+toolbar count appear once the capabilities (read on the alert check, below) list `listWorkflowAlerts` in an enabled part (`ApiRouting.IsServed`);
+each tab appears when the server serves all of its read operations (the table above) and the user holds one of its permissions
+(`Security.IsAuthorized(..., suppressMessage: true)`; an `x-permission` name is mapped to `EnumPermType` by its exact name, and an operation
+naming one this build does not have is treated as not allowed), and its buttons that change something only with the change's permission (a
+read-only tab says which permission it needs). Alerts and Settings are seen by everyone. **The acting user** (`ActsAsUserNum` of a job and of the
+workflow settings) is changed only by a Security Admin; for anyone else it is read-only, and so are the `Settings` of a job that acts as a
+user (the API answers `403` otherwise, as its `updateWorkflowJob` says; the API would also take new settings together with clearing the
+user, which the window does not offer, deliberately: clearing the acting user is a Security Admin's choice too). The API enforces all of it again; a `403` becomes "Not authorized for
+<permission>" (3.3).
+
+**Settings generated from a schema** (`WorkflowForm`, logic with no window, so it is tested without one). A job type's `SettingsSchema`
+(JSON Schema 2020-12) becomes a list of fields, each with its title (or the property's name), description, required mark and limits:
+
+| Schema | Field |
+|---|---|
+| `string` (`maxLength` over 255: several lines); `enum` | text; a list to pick from |
+| `integer`, `number` (`minimum`, `maximum`) | a number |
+| `boolean` | a check box |
+| `format: date-time`, `date`; `format: duration-hms`; `pattern` of `HH:MM` | a date and time in the practice's time zone; a date; a duration `H:MM:SS` (hours may pass 24); a time of day |
+| `array` of an `enum`; of strings | several choices; a list of texts, one per line |
+| an object (`properties`) | its fields, inline under its title, up to three levels deep |
+| an `array` of objects (a sequence's `Steps`, the quiet hours) | rows, edited in a window of their own (Add, Edit, Delete, Move up, Move down), each row a form of the item's schema |
+| `ClinicNum`, `TaskListNum`, `PriorityDefNum`, `TemplateNum`, `ActsAsUserNum` and other `...UserNum` integers | a pick list of the program's clinics, task lists, task priorities, the workflow templates and users (the number stays the value) |
+
+The schema is the server's, so it is untrusted input: `$ref` is followed only inside the schema (`#/$defs/...`, `#/definitions/...`, a JSON
+pointer of the root), at most 20 hops (a loop ends there); groups go three levels deep and rows windows three windows deep, counted
+together; a form has at most 500 fields (the rest read-only and kept); an enum at most 200 values; titles are cut to 120 characters and
+descriptions to 1,000, control characters removed; a `pattern` of at most 500 characters is checked with `RegexOptions.ECMAScript` and a
+100 ms time limit, and one that .NET cannot read or that times out is left to the API. `allOf` is merged; `oneOf`/`anyOf` of one schema and `null`, and
+`type: [X, "null"]`, make a field that may be empty. Anything else (a `oneOf` of objects, `patternProperties`, a `$ref` that leaves the schema,
+more than three levels) and every value the schema does not name (a newer server's field) is shown read-only, as its JSON text, and sent
+back unchanged: a job's `Settings` are replaced as a whole, so nothing is dropped. A new job starts from its type's `DefaultSettings`. The
+window checks what it can (required, range, length, pattern, a known value); the API validates again. The job's own fields (name,
+description, clinic, on or off, start, acting user) and its trigger (the kinds its type allows, a schedule, the event types its type
+lists) are the same kind of form, from schemas the program carries for `WorkflowJob` and `WorkflowTrigger`, and so are the workflow settings,
+the calendar and the sending switch (`WorkflowSettings`, `WorkflowCalendar`, `WorkflowSending`): their titles are the program's, and a test
+holds every property they name to the generated types of the pin, so a pin that renames one fails the build's tests. Generating those
+schemas from the specification into the generated file is left for API-SET (3.10), which needs the same. Settings, calendar and sending
+are partial updates ("only the fields sent change"): the window sends only the fields that were changed, as one `JsonObject`, so the fields it
+does not know are not touched.
+
+**Times** are the practice's (3.10): the time zone comes from `getCapabilities` (`TimeZone`, an IANA name; `TimeZoneInfo` finds it on
+Windows 11 and Windows Server 2022, which API mode needs, 3.3). Times are shown in it with the user's culture, and a date and time typed into
+a form (a job's `StartAt`) is read in it and sent as UTC; `HH:MM` fields are practice time already. The zone's name is untrusted: at most 64
+characters of `A-Za-z0-9_+-/`, and one the workstation does not know (`TimeZoneNotFoundException`, `InvalidTimeZoneException`) means times are
+shown and read in UTC, marked "UTC", and the `HH:MM` fields (practice time, which the workstation then cannot place) are read-only.
+
+**Refresh: polling, at the program's existing alert interval.** API-0's transport has no event stream (`GET /events` is a long-lived
+`text/event-stream`; the transport is synchronous, reads at most 16 MB and stops after 30 seconds), so API-2 polls. The count rides on the
+main window, on a thread of its own (`ODThread` "WorkflowAlerts", never the UI thread, and not inside `CheckAlerts`, whose worker also runs
+on the UI thread when it is called with `doRunOnThread: false`), at `AlertCheckFrequencySeconds` (Setup > Preferences > Main Window, "Check
+alerts every"; default 180 seconds, 0 = never), the setting the program already has for how often it checks for alerts, so there is no new
+setting and no schema change. **A poll is activity on the API session**, and 3.5 forbids keeping an idle session alive on a timer, so a poll
+(and the window's timed refresh) is skipped while the user has been inactive (`Security.DateTimeLastActivity`) longer than
+`AlertInactiveMinutes` (when set) or than the practice's log-off after inactivity (`SecurityLogOffAfterMinutes`, when set), or longer than 30
+minutes when neither is set. The session is opened on the first poll (the first use of 3.5; API-2 is the first package that opens it without
+Setup's Test), the capabilities read once per session, then one `listWorkflowAlerts` with `State=Open` and `Limit=100`: its count, "99+" when
+a full page comes back. A poll that fails shows the button as "Workflow alerts (?)" with the message as its tooltip, logged when the state
+changes, not every time; after "the session has ended" the button says "Workflow alerts: sign in again" and polling stops until the next
+sign-in. That the API should not count a background poll as activity (as the `frontdesk` part's `Openpms-Background` header does for the
+tablets) is a question for the API's session. The window refreshes a tab when it is opened, after each change, with **Refresh**, and the Alerts and Runs tabs
+at the same interval while they are open. When the transport gets a stream reader (3.6's end state), the window and the count listen to
+the `workflow.*` events instead.
+
+**The toolbar count.** A **Workflow alerts (n)** button at the end of the main toolbar (after Popups and the program links), while workflow
+is served; a click opens the Workflow window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the
+text and the state live in the main window's fields (the monitor below) and are applied on each rebuild. It is not folded into the program's
+**Alerts (n)** menu: those are the program's own alerts (rows of its database, per user and their subscriptions, marked read by each user),
+these are the API's, the same for everyone and closed only by someone with Workflow Setup; the owner asked for the count on the toolbar
+(3.7). **State:** the alert monitor (`WorkflowAlertMonitor`: the capabilities of this session, the count, the last state logged) and the one
+`FrmWorkflow` are fields of the main window, created at sign-in and dropped at log off, as the API session is; no new static.
+
+**The window** `FrmWorkflow` (WpfControlsOD): an ordinary standalone window (minimise, maximise, close; it grows with its frame), opened once
+per program (opening it again brings it to the front), not modal. Tabs, each a grid with its buttons on the layout grid (UI-12):
+
+- **Jobs:** name, type, on or off, state, last run (time and outcome), next run, clinic; **Add** (pick a job type: title, category,
+  availability; a type that does not allow several jobs and has one already is shown but cannot be picked; a new job is always saved off,
+  and is turned on after a preview), **Edit** (the job form), **Turn on**/**Turn off** (`updateWorkflowJob` with `Enabled` only; a type
+  `WaitingForBillingEngine` or `Unconfigured` cannot be turned on, and `409 job_type_unavailable` says why), **Delete** (confirmed;
+  `409 run_in_progress` says to pause it first), **Preview**, **Run now** (confirmed, with an optional note; `409 job_disabled`,
+  `run_in_progress` and `job_type_unavailable` as messages). The form of a saved job has **Preview** too, of its unsaved settings (the
+  preview needs a job number, so a new job is saved first). Moving `StartAt` earlier asks first: the job then acts on what is dated since.
+- **Preview** (a window): as of now, with or without the texts; the counts and one row per item: patient, step, channel, recipient,
+  template, outcome, reason, when; the rendered text of the selected row. The API records every patient in it as viewed.
+- **Templates:** name, job, step, channel, language, modified; **Add**, **Edit**, **Delete**; the edit window has the subject (email), the text,
+  the HTML text (email), the variables it may use, and **Preview** (`previewWorkflowTemplate` of the unsaved text with the API's sample
+  values): the rendered text, its length and segments, and the variables missing or unknown.
+- **Settings:** three forms on one tab: workflow settings (the alert task: delay, task list, priority, acting user), the quiet hours
+  (per day, start and end, the channels they cover, extra quiet dates; practice-wide, or per clinic when clinics are on, with "Use the
+  practice's") and sending (the global switch, live or test only, the test recipients, whether it stops messages staff send by hand, the
+  reason). Each saved on its own with its `ETag`. Turning sending off asks first and asks for the reason.
+- **Runs:** job, trigger, state, queued, started, ended, the counts; **Items** (a window: patient, step, channel, recipient, outcome, reason,
+  detail, when), **Cancel** (a run queued or running; confirmed).
+- **History:** a patient (the selected patient, or **Select Patient**): every item for that patient, newest first, with its job. Reached also
+  from the Family module: the patient grid's right-click **Workflow history**, while workflow is served and the user may see it.
+- **Alerts:** severity, state, title, raised, last occurred, occurrences, source; the selected alert's detail. **Acknowledge** and
+  **Resolve** (each with an optional note, no patient data) and **Open job** (the job it names) with Workflow Setup.
+
+The windows show what the logic gives them: rows, texts and which buttons are on come from `WorkflowView` (no window, tested without one);
+the calls run on a background thread and the window awaits that thread (3.3), with "Loading..." in its status line and the failure there
+in the danger colour.
+
+**Tests** (`tests/OpenPmsApiTests`, the fake API extended with the workflow operations): `WorkflowForm` (each kind, `$ref` and `allOf`, a
+`$ref` loop, the bounds, unknown members kept, read-only JSON, required, range, pattern with a slow pattern, partial changes, a nested
+object sent whole), the times (a zone, the UTC fallback, a bad zone name), every adapter call against the fake (ETag and `If-Match`, `412` to
+its message, `202` of a run, the `409` codes, field errors, `403`, paging by `Offset` with a repeated row dropped and `Next` never followed,
+the calendar's ETag per clinic), jobs on and off, the settings generated from a type's schema with unknown fields kept, preview and run,
+templates and their preview, settings with `ETag`/`412`, runs and cancel, history, alerts acknowledge and resolve and the count ("99+"),
+what is shown for each set of permissions and served operations (nothing without an address), the poll's gating by inactivity and after
+an ended session, and the windows' layout audit in each state. `[assembly: DoNotParallelize]` as API-0's. **UI:** a gallery at 100% and 150%
+of every tab and window, drawn on a connected desktop and audited before the owner sees it, and a how-to with a screenshot
+([docs/how-to/](../how-to/README.md)); no approval is added to `approved.tsv` until the owner reviews the gallery (as API-0); fictional
+data only (555-01xx numbers, example.com addresses). The port note is API-2's (docs/port-notes/API-2.md).
+
+**Not in API-2:** the event stream (above); a picker of a sample patient for a template preview (the API's sample values are used); editing
+the clinics' own calendars' existence beyond "Use the practice's"; the job types' `Steps` and `Variables` other than as shown on the template
+form.
 
 ### 3.8 Front Desk Devices
 
@@ -462,7 +629,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-0 | The plumbing, no area routed (3.11): settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
 | API-0b | The API's address configured like the database connection (3.9): the setup package's connection page and `/APIADDRESS=`, the connection settings tool's OpenPMS API section (address, fingerprint, Test); the program's Setup > OpenPMS API window removed | API-0 |
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
-| API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and history, alerts with the toolbar count and the event stream. On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
+| API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, the alert task, sending), runs and history, alerts with the toolbar count (polled; the event stream later, 3.7.1). On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
 | API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas | API-0; the API's settings operations |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
@@ -501,3 +668,13 @@ clock (3.5); what the certificate and the sign-in each prove (6); `401`, sign-ou
 path and launch (3.4); the address of another practice's API (3.4); logging (3.11); the certificate seam and the CA file's several
 certificates (3.11); the SHA-256 shown (3.9); 3.8 up to date; the licence's real consequence and NOTICE (3.2); the generator reasoning
 (3.2); service tokens (3.5); the static state named (3.11).
+
+Review of API-2's design (2026-11-29, one read-only reviewer): 14 findings, applied in 3.7.1: a poll counts as activity on the API session,
+so it is skipped while the user is inactive, and an ended session says so on the button (a background marker for client sessions is a
+question for the API's session); the poll on a thread of its own, never inside `CheckAlerts`, and the session opened outside the
+connection's lock; lists that name patients read one page at a time; bounds on the server's schema (`$ref` hops, depth with the rows
+windows, fields, enums, texts, patterns with a time limit) and on the time zone's name; field errors carried by `ApiException`; the
+calendar's `ETag` per clinic; a nested object sent whole; new jobs saved off and previewed, `StartAt` moved back asked first,
+`job_type_unavailable`, `Unconfigured` and `AllowsMultiple`; alerts open first, the count in one request, `Next` never followed; 3.7 and
+section 8 brought in line; the tests, how-to, gallery and port note named; the toolbar button's rebuild and why it is not the Alerts menu;
+where the state lives; permissions mapped by exact name.
