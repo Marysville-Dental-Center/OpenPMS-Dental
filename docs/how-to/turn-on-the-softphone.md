@@ -46,7 +46,7 @@ network, or incoming calls cannot reach the workstation.
   **Decline** here (the other workstations keep ringing).
 - Emergency calls are dialled like any number; their routing and location are the phone system's and its carrier's.
 
-![The softphone during a call](../screenshots/howto-softphone.png)
+![The softphone during a call](../screenshots/howto-softphone.png) ![An incoming call](../screenshots/howto-softphone-incoming.png)
 
 ## Turn it off
 

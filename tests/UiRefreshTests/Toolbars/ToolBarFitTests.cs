@@ -185,7 +185,8 @@ namespace UiRefreshTests.Toolbars {
 			Assert.AreEqual("Print",toolBarImaging.ListButtons[0].Text);
 			Assert.AreEqual("DropDownButton",toolBarImaging.ListButtons.Single(x => x.Text=="Import").Style,"The style through the local buttonStyle.");
 			List<MenuItemSource> listMenu=ToolBarSources.ReadMainMenu();
-			CollectionAssert.AreEqual(new[] { "Log &Off","&File","&Setup","&Lists","&Reports","Custom Reports","&Tools","&Clinics","Alerts (0)","&Help" },
+			//CRM-3a: Phone, shown only on a workstation whose softphone is on (FormOpenDentalSoftphone.RefreshMenuPhone).
+			CollectionAssert.AreEqual(new[] { "Log &Off","&File","&Setup","&Lists","&Reports","Custom Reports","&Tools","&Clinics","Alerts (0)","Phone","&Help" },
 				listMenu.Select(x => x.Text).ToList(),"The main menu's top-level items (FormOpenDentalMenus.LayoutMenu).");
 		}
 
