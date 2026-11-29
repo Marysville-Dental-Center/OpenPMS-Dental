@@ -28,11 +28,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 
 ## Git
 
-- **Work directly on `main`.** No feature branches and no pull requests, however long the work takes: commit to `main` and push it.
 - **Releases:** tag the release commit on `main` `v<version>` and build it from the tag; no release branch. Only a fix for an older
   release after `main` has moved on gets `release/<version>`, made from its tag then ([docs/develop/release-process.md](docs/develop/release-process.md)).
-- **When a feature is finished, commit and push it** (after the build and its tests pass). Commit only your own files: other sessions may
-  have uncommitted work in the same tree.
 - Keep line endings and BOMs as the file has them (most C# files are CRLF with a BOM); never run `sed -i` on them.
 
 ## Every change
@@ -92,8 +89,6 @@ Rules for every session in this repository. They override defaults. Owner decisi
 
 ## Docs and the project site
 
-- **Docs always reflect the current state.** A change that alters behaviour, setup, versions, paths or status updates every document that
-  describes it in the same commit; no doc describes something that is no longer true.
 - **Links must be valid.** Never link a file, heading or page that does not exist. `python -I tools/check_doc_links.py` must pass
   (the Docs workflow runs it on every push).
 - Keep the docs tree by reader ([docs/README.md](docs/README.md)): `how-to/`, `admin/`, `develop/`, `specs/`, `decisions/`, `reports/`,
@@ -107,3 +102,65 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - Tests need MariaDB 10.11 on `127.0.0.1:3306` (root, blank password): `tools\run-tests.ps1` ([docs/develop/testing.md](docs/develop/testing.md)).
 - If the tree does not build because of another session's uncommitted edits, build a clean copy (`git archive HEAD` plus your files and
   the `third-party/` submodules) instead of touching their files.
+
+<!-- BEGIN common rules: shared by every repository of the organization and maintained centrally; do not edit between these markers -->
+
+## Common rules (every repository)
+
+These are the organization's standing rules, the same in every repository; this repository's own rules are
+above. Where the two differ, the repository's own rule wins.
+
+### Working
+- **Read first:** this file, the README and the design documents the README points to. Ask the owner rather
+  than assume; a standing rule is added only when the owner makes one.
+- **Automate as much as possible; minimize staff tasks.** Software finishes its own work; a staff task is
+  created only where a person must decide or act.
+- **Everything local.** Systems run on the practice's own servers and network and depend on no vendor's
+  servers to work; nothing phones home; every outside integration is off until the practice turns it on.
+- **One authoritative home for each kind of data**, and one writer per table; other systems go through it.
+- **Decisions** are recorded with the date and the owner's words; one that supersedes another updates the
+  older document in the same piece of work.
+
+### Git
+- **Work directly on the default branch.** No feature branches and no pull requests, however long the work
+  takes. Release branches and tags follow the repository's own release rules.
+- **When a piece of work is finished, commit and push it**, after its build and tests pass. Commit only your
+  own files: other sessions may have uncommitted work in the same tree; never touch theirs to make a build
+  pass (build a clean copy instead).
+- A change that spans repositories names the related commits in each commit message.
+- Keep each file's line endings and byte-order mark as they are; never run `sed -i` on tracked files that
+  have CRLF or a BOM.
+
+### Docs
+- **Docs always reflect the current state.** A change that alters behaviour, setup, versions, paths or status
+  updates every document that describes it in the same commit; no document describes something that is no
+  longer true.
+- **Links must be valid**; where the repository has a link checker, it must pass.
+
+### Secrets and patient data
+- **No secrets in any repository:** no passwords, keys, tokens, private keys or certificates' keys. Point to
+  where they are kept. A secret found in a repository is changed, not just deleted: it stays in git history.
+- **Never read production secrets files, and never ask for credentials in chat.** Steps that need secrets
+  are scripts the owner runs.
+- **Patient data never goes into a repository, a log, a URL or chat.** Logs, URL paths and error messages
+  carry IDs only, never names, phone numbers, birth dates, message bodies or notes. Database error messages
+  can quote values: never pass them through.
+- **Synthetic data only** in tests, examples and screenshots: fictional patients, 555-01xx phone numbers,
+  example.com addresses.
+
+## Common rules (public repositories)
+
+This repository is **public**. These rules are the same in every public repository of the organization.
+
+- **Practice-neutral.** No practice, person, server, host, address or developer-path names in tracked files,
+  and nothing about a particular office: its status or plans, and what it runs, even unnamed (its other
+  programs, devices, vendors, payers, integrations). Write for any practice. Office material belongs in the
+  organization's private repositories.
+- **Check before every push:** search the change for office names, hosts and office systems.
+- **Open all the way down:** every shipped file has published source, every dependency's licence is
+  compatible with this repository's licence, and nothing is decompiled.
+- **GitHub Actions may run** this repository's checks (public repositories only).
+- Decisions recorded here are written for any practice; the office's own reasons stay in its private
+  repositories.
+
+<!-- END common rules -->
