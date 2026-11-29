@@ -93,6 +93,19 @@ class StepsTests(unittest.TestCase):
         self.assertIn(2026112801, levels)
         self.assertGreaterEqual(len(levels), 39)
 
+    def test_statements_split_as_the_programs_runner_splits_them(self):
+        text = "-- Why.\nCREATE TABLE t (n INT);\n# note\nINSERT INTO t VALUES (1),\n  (2);\nINSERT INTO t VALUES ('a;b');\n"
+        self.assertEqual(sql_steps.statements(text),
+                         ["CREATE TABLE t (n INT)", "INSERT INTO t VALUES (1),\n  (2)", "INSERT INTO t VALUES ('a;b')"])
+        # Comment lines are dropped inside a statement too; CRLF reads as LF; a backslash does not escape in backticks.
+        self.assertEqual(sql_steps.statements("UPDATE t\r\n-- why\r\nSET n = 2;\r\nSELECT `a\\`;\n"),
+                         ["UPDATE t\nSET n = 2", "SELECT `a\\`"])
+        self.assertEqual(sql_steps.statements(""), [], "an empty step is allowed")
+        for bad in ("SELECT 1; SELECT 2;\n", "SELECT 1; -- after\n", "INSERT INTO t VALUES ('a;\nb');\n", "SELECT 1\n",
+                    "DELIMITER //\n", "SELECT 'open;\n"):
+            with self.assertRaises(SystemExit, msg=repr(bad)):
+                sql_steps.statements(bad)
+
     def test_a_level_used_twice_or_a_bad_name_is_refused(self):
         with self.assertRaises(SystemExit):
             sql_steps.steps(step_dir({"2026120101_a.sql": "", "2026120101_b.sql": ""}))

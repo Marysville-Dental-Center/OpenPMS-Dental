@@ -12,6 +12,10 @@ dotnet on linux" ([owner-questions.md](../decisions/owner-questions.md), "The da
   or a level used twice (by two SQL steps, or by a SQL and a C# step), is refused. The program runs C# and SQL steps in one level
   order and this tool only the SQL ones, so it refuses while a C# step below a pending SQL step has not run (it reads the C# levels
   from their `[ForkMigration(...)]` attributes): the program upgrades such a database first. `--list` shows what is pending. No step exists yet: the program runs SQL steps from package SQL-2.
+- **Statements are split as the program's runner splits them (SQL-2)**, character for character: a `;` outside quotes ends a
+  statement and must end its line; whole-line comments (`-- `, `--`, `#`) are dropped; each statement runs as
+  `SET STATEMENT sql_mode='', time_zone='+00:00' FOR <statement>`. Refused, by both: a `;` with anything after it on its line, a
+  line ending `;` inside a quoted string, text after the last `;`, and `DELIMITER`.
 - **`tools/initsql.py`**: `check` loads `db/init/new-database.sql` into a scratch database and writes it back in
   `tools/DevDbTool/InitSqlWriter.cs`'s format, which must give the same bytes; `build` does the same with the pending SQL steps applied
   and writes the file; `write` writes any database in the format. Values are read as hex, so the client's escaping cannot change them,
@@ -26,7 +30,7 @@ Connection: the client's own settings (option files, the local socket), or `OPMS
 
 ## Checked
 
-`check` gives the committed file byte for byte on MariaDB 11.8 (Linux) and on 10.11 (the Database workflow); all nine tests pass.
+`check` gives the committed file byte for byte on MariaDB 11.8 (Linux) and on 10.11 (the Database workflow); all ten tests pass.
 Today the committed file lacks C# step 2026112801 (API-PERMS, regenerated after its Windows build), so `build` refuses a new SQL step
 until the file is regenerated, as it should. The Windows regeneration test
 (`tests/ForkMigrationTests/InitSqlRegenerationTests.cs`) still compares a full rebuild from the seed dump with the committed file.

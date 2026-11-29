@@ -8,7 +8,10 @@ level (all levels, ascending, comma separated) and ForkSchemaLevel becomes the h
 as the program's runner does: the database may be partly changed.
 
 A step file holds plain statements, each ending with ";" at the end of a line; no DELIMITER, no procedures, no client commands. Each
-statement is safe to run again where it can be (MyISAM rolls nothing back).
+statement is safe to run again where it can be (MyISAM rolls nothing back). It is split as the program's runner splits it: a statement
+ends at a line whose trimmed end is ";", whole-line comments (-- and #) are dropped, and each statement runs as
+SET STATEMENT sql_mode='', time_zone='+00:00' FOR <statement>. A file the two could read differently is refused: a ";" that is not
+the last character of its line (outside quotes), a line ending ";" inside a quoted string, or text after the last ";".
 
 Connection: the MariaDB client's own settings (option files, the local socket), or OPMS_DB_HOST, OPMS_DB_PORT, OPMS_DB_SOCKET,
 OPMS_DB_USER and MYSQL_PWD. The client is `mariadb` (or OPMS_DB_CLIENT).
@@ -106,6 +109,58 @@ def set_pref(db, name, value):
         db.run(f"UPDATE preference SET ValueString={quote(value)} WHERE PrefName={quote(name)}")
 
 
+def statements(text, name="step"):
+    """The statements of a step file, split exactly as ForkMigrationRunner splits them (SQL-2), refusing what the two could
+    read differently. Lines are split on LF, a trailing CR removed. Quote state (' " `) carries across lines; inside ' or " a
+    backslash skips the next character, inside ` it does not. Outside a quote, a ";" ends the statement and must be the last
+    non-blank character of its line; a line whose trimmed text starts with "-- ", is "--", or starts with "#" is a comment and
+    dropped; a DELIMITER line is refused. The statement is its lines joined with LF, without the final ";", trimmed."""
+    out, current, quote = [], [], None
+    for number, line in enumerate(text.split("\n"), 1):
+        if line.endswith("\r"):
+            line = line[:-1]
+        trimmed = line.strip()
+        if quote is None:
+            if trimmed.startswith("-- ") or trimmed == "--" or trimmed.startswith("#"):
+                continue
+            if trimmed.upper().startswith("DELIMITER"):
+                raise SystemExit(f"{name}, line {number}: DELIMITER is a client command; a step holds plain statements")
+        ended = False
+        i = 0
+        while i < len(line):
+            c = line[i]
+            if quote is not None:
+                if c == "\\" and quote != "`":
+                    i += 2
+                    continue
+                if c == quote:
+                    quote = None
+            elif c in "'\"`":
+                quote = c
+            elif c == ";":
+                if line[i + 1:].strip():
+                    raise SystemExit(f"{name}, line {number}: a \";\" must end its line (one statement per line, nothing after it)")
+                ended = True
+                line = line[:i]
+                break
+            i += 1
+        if not ended and quote is not None and trimmed.endswith(";"):
+            raise SystemExit(f"{name}, line {number}: the line ends with \";\" inside a quoted string; the program would refuse it")
+        current.append(line)
+        if ended:
+            out.append("\n".join(current).strip())
+            current = []
+    if quote is not None or "".join(current).strip():
+        raise SystemExit(f"{name}: text after the last \";\" (every statement ends with \";\" at the end of a line)")
+    return out
+
+
+def run_statements(db, text, name="step"):
+    """Runs a step's statements one by one, each as the program runs it."""
+    for statement in statements(text, name):
+        db.run("SET STATEMENT sql_mode='', time_zone='+00:00' FOR " + statement)
+
+
 def steps(steps_dir=STEPS_DIR):
     """The SQL steps, by level. Refuses a badly named file or a level used twice."""
     found = {}
@@ -168,7 +223,7 @@ def apply_pending(db, steps_dir=STEPS_DIR, log=print, csharp_dir=CSHARP_DIR):
     for level, path in todo:
         log(f"applying {path.name}")
         set_pref(db, PREF_IN_PROGRESS, str(level))
-        db.run(path.read_text(encoding="utf-8"))
+        run_statements(db, path.read_text(encoding="utf-8-sig"), path.name)
         done.add(level)
         set_pref(db, PREF_APPLIED, ",".join(str(x) for x in sorted(done)))
         set_pref(db, PREF_LEVEL, str(max(done)))
