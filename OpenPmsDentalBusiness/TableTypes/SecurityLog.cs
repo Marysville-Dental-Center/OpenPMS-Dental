@@ -43,9 +43,6 @@ namespace OpenPmsDentalBusiness{
 		///<summary>PatNum-NameLF</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public string PatientName;
-		///<summary>Existing LogHash from SecurityLogHash table</summary>
-		[CrudColumn(IsNotDbColumn=true)]
-		public string LogHash;
 		///<summary>Not used.</summary>
 		public long DefNum;
 		///<summary>Not used.</summary>

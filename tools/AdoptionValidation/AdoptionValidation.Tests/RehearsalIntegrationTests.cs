@@ -1019,7 +1019,8 @@ namespace AdoptionValidation.Tests {
 				Assert.IsTrue(listLog.Any(x => x.StartsWith("Adopt: PASS.") && x.Contains(LinePassTrojan)),string.Join("\r\n",listLog));
 				using(Db db=Db.Open(_server)) {
 					List<Difference> listDiffs=ReportComparer.Compare(before,Validator.Run(db,copy,null,null),null);
-					Assert.IsTrue(listDiffs.All(x => x.Table=="securitylog" || x.Table=="securityloghash"),ReportComparer.Format(listDiffs));
+					//The repeated step 4 skips adoption and writes nothing: no security log entry and, since SECLOGHASH, never a hash row.
+					Assert.AreEqual(0,listDiffs.Count,ReportComparer.Format(listDiffs));
 				}
 			}
 			StringAssert.Contains(output,"Dry run: PASS");
@@ -1187,8 +1188,9 @@ namespace AdoptionValidation.Tests {
 			Assert.IsTrue(dictA.Count==dictB.Count && listDifferent.Count==0,"AUTO_INCREMENT of "+databaseA+" and "+databaseB+": "+string.Join(", ",listDifferent));
 		}
 
-		///<summary>Negative control for the row check (carry-over C3): the report comparison allows any change to preference, documentmisc, securitylog
-		///and securityloghash as whole tables; adopt's row check against the original does not.</summary>
+		///<summary>Negative control for the row check (carry-over C3): the report comparison allows any change to preference, documentmisc and
+		///securitylog as whole tables; adopt's row check against the original does not. Since SECLOGHASH neither allows a securityloghash row
+		///that adoption did not have: the program writes none.</summary>
 		[TestMethod]
 		public void RowCheck_CatchesChangesTheWholeTableRulesAllow() {
 			SkipIfNeeded();
@@ -1210,6 +1212,8 @@ namespace AdoptionValidation.Tests {
 				Assert.AreEqual(1,db.Execute("UPDATE securitylog SET LogText=CONCAT(LogText,' edited') ORDER BY SecurityLogNum LIMIT 1"));
 				Assert.AreEqual(1,db.Execute("DELETE FROM documentmisc WHERE DocMiscType="+OfficeFixture.DocMiscShareScreenExeSegment));
 				Assert.AreEqual(1,db.Execute("INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion,Signature) VALUES ('2026-10-24 20:00:00','99.0.0.0','')"));
+				//A security log hash row, as the program wrote with every entry before SECLOGHASH.
+				Assert.AreEqual(1,db.Execute("INSERT INTO securityloghash (SecurityLogNum,LogHash) VALUES ((SELECT MAX(SecurityLogNum) FROM securitylog),'c3ludGhldGlj')"));
 				//A report row the fork migration does not rename, renamed: the displayreport.InternalName rule lets any rename through.
 				Assert.AreEqual(1,db.Execute("UPDATE displayreport SET InternalName='ODSyntheticFutureRenamed' WHERE InternalName='ODSyntheticFutureReport'"));
 				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
@@ -1219,6 +1223,7 @@ namespace AdoptionValidation.Tests {
 				StringAssert.Contains(failures,"Existing securitylog rows were removed or changed");
 				StringAssert.Contains(failures,"documentmisc row(s) that are not Open Dental update files were deleted");
 				StringAssert.Contains(failures,"updatehistory changed");
+				StringAssert.Contains(failures,"securityloghash changed");
 				StringAssert.Contains(failures,"the fork migration renames only the rows migration-preview lists");
 				Assert.AreEqual(3,result.ListReportRenames.Count,"The planned renames are still found.");
 				//The report comparison under allowed-differences.adoption.json lets the first three and the rename through; updatehistory has no rule
@@ -1229,6 +1234,8 @@ namespace AdoptionValidation.Tests {
 				Assert.IsTrue(listDiffs.Where(x => x.Table=="preference" || x.Table=="securitylog" || x.Table=="documentmisc" || x.Table=="displayreport")
 					.All(x => x.IsAllowed),ReportComparer.Format(listDiffs));
 				Assert.IsTrue(listDiffs.Any(x => x.Table=="displayreport" && x.Column=="InternalName"),ReportComparer.Format(listDiffs));
+				//SECLOGHASH: securityloghash has no rule, so the report comparison catches the added row too.
+				Assert.IsTrue(listDiffs.Any(x => x.Table=="securityloghash" && !x.IsAllowed),ReportComparer.Format(listDiffs));
 				//Undoing a planned rename is caught too, and so is any other column of displayreport, which the report comparison allows with the whole
 				//table (the UDS+ row the fork migration adds changes every column checksum): only the row check holds displayreport to the plan.
 				Assert.AreEqual(1,db.Execute("UPDATE displayreport SET InternalName='ODSyntheticProdByProc' WHERE InternalName='"

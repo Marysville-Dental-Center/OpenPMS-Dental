@@ -150,7 +150,7 @@ namespace ReleaseFlowTests {
 				StringAssert.Contains(logText,"replaced a published release manifest that was not readable",pair.Key);
 				StringAssert.Contains(logText,errorDamaged.Replace("\r"," ").Replace("\n"," "),pair.Key);
 				StringAssert.Contains(logText,"Release "+releaseIdentityNew+" published as for a first release",pair.Key);
-				Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM securityloghash"),pair.Key);
+				Assert.AreEqual("0",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM securityloghash"),pair.Key+": no hash row (SECLOGHASH).");
 				//Now readable: Recopy offers nothing more, and the next damage starts from this build's rows.
 				Assert.AreEqual(ReleaseReplaceOutcome.NotOffered,ForkReleases.ReplaceUnreadableRelease(folderNew,releaseIdentityNew,"SERVER1","SERVER1",
 					UpdateServerRole.ThisComputer,false,x => throw new AssertFailedException("Not asked for a readable manifest.")).Outcome);

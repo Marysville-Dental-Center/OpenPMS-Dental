@@ -263,7 +263,7 @@ namespace BAUDITTests {
 		}
 
 		[TestMethod]
-		public void ChangeClinicsForAll_LargeClinic_EveryPatientLoggedAndHashed() {
+		public void ChangeClinicsForAll_LargeClinic_EveryPatientLogged_NoHashRows() {
 			long clinicNumFrom=Clinics.Insert(new Clinic { Abbr="BULKA",Description="BAudit Bulk From" });
 			long clinicNumTo=Clinics.Insert(new Clinic { Abbr="BULKB",Description="BAudit Bulk To" });
 			Clinics.RefreshCache();
@@ -281,8 +281,8 @@ namespace BAUDITTests {
 				+" AND securitylog.LogText LIKE '%BULKA%' AND securitylog.PatNum IN (SELECT PatNum FROM patient WHERE LName LIKE 'Bauditbulk%')";
 			Assert.AreEqual(countPatients.ToString(),DataCore.GetScalar("SELECT COUNT(DISTINCT securitylog.PatNum) FROM securitylog "+whereLogs));
 			Assert.AreEqual(countPatients.ToString(),DataCore.GetScalar("SELECT COUNT(*) FROM securitylog "+whereLogs));
-			Assert.AreEqual(countPatients.ToString(),DataCore.GetScalar("SELECT COUNT(*) FROM securitylog INNER JOIN securityloghash "
-				+"ON securityloghash.SecurityLogNum=securitylog.SecurityLogNum "+whereLogs),"Every entry gets its tamper hash.");
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog INNER JOIN securityloghash "
+				+"ON securityloghash.SecurityLogNum=securitylog.SecurityLogNum "+whereLogs),"No entry gets a hash row (SECLOGHASH).");
 		}
 
 		[TestMethod]

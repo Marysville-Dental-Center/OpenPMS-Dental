@@ -51,8 +51,9 @@ namespace AdoptionValidation {
 	public class Rehearsal {
 		public const string DbPrefix="synth_m1z_";
 		///<summary>The tables that hold the time of adoption. The report comparisons can only allow them whole, so the runs and the second pass are
-		///compared on them row by row (RowComparer), from a snapshot taken right after adoption (the run's _snap database).</summary>
-		public static readonly string[] ArraySnapshotTables={ "preference","securitylog","securityloghash" };
+		///compared on them row by row (RowComparer), from a snapshot taken right after adoption (the run's _snap database). securityloghash is not one
+		///of them since SECLOGHASH: the program writes no hash rows, so it is compared by its report like every other table.</summary>
+		public static readonly string[] ArraySnapshotTables={ "preference","securitylog" };
 
 		///<summary>The rules that let two adoptions of the same database differ in the time of adoption: the tables that hold it (ArraySnapshotTables,
 		///whole, with the given reason; they are compared row by row elsewhere), and each new timestamp column the ALTER TABLE fills with its own time
@@ -755,9 +756,9 @@ namespace AdoptionValidation {
 				: "failed: "+string.Join(" ",again.RowCheck?.ListFailures??new List<string>())));
 			ValidationReport afterRerun=Validator.Run(db,adopted,null,null);
 			List<Difference> listDiffs=ReportComparer.Compare(afterFirstPass,afterRerun,null);
-			//Every table but securitylog and securityloghash by its report; those two are compared row by row with the snapshot taken right after
-			//adoption, and so is preference.
-			List<Difference> listUnexpected=listDiffs.Where(x => x.Table!="securitylog" && x.Table!="securityloghash").ToList();
+			//Every table but securitylog by its report (securityloghash included: the program writes no hash rows); securitylog is compared row by
+			//row with the snapshot taken right after adoption, and so is preference.
+			List<Difference> listUnexpected=listDiffs.Where(x => x.Table!="securitylog").ToList();
 			List<Difference> listHashDiffs=listDiffs.Where(x => x.Column=="SecurityHash").ToList();
 			bool isSameHashes=again.AreHashesUnchanged;
 			Check("I3","A second pass leaves every SecurityHash value as it was",listHashDiffs.Count==0 && isSameHashes,
@@ -766,21 +767,17 @@ namespace AdoptionValidation {
 			long expectedAdded=0;
 			RowComparer.TableDiff diffPreference=RowComparer.Compare(db,snapshot,adopted,"preference");
 			RowComparer.TableDiff diffLog=RowComparer.Compare(db,snapshot,adopted,"securitylog");
-			RowComparer.TableDiff diffLogHash=RowComparer.Compare(db,snapshot,adopted,"securityloghash");
 			List<string> listRowProblems=new List<string>();
 			if(!diffPreference.IsIdentical) {
 				listRowProblems.Add(diffPreference.Describe());
 			}
-			foreach(RowComparer.TableDiff diff in new[] { diffLog,diffLogHash }) {
-				if(diff.CountOnlyFirst>0 || diff.CountChanged>0 || diff.ListColumnsInOneOnly.Count>0 || diff.CountOnlySecond!=expectedAdded) {
-					listRowProblems.Add(diff.Describe()+" (expected only "+expectedAdded+" added row)");
-				}
+			if(diffLog.CountOnlyFirst>0 || diffLog.CountChanged>0 || diffLog.ListColumnsInOneOnly.Count>0 || diffLog.CountOnlySecond!=expectedAdded) {
+				listRowProblems.Add(diffLog.Describe()+" (expected only "+expectedAdded+" added row)");
 			}
 			Check("I4","The second pass changes nothing",listUnexpected.Count==0 && listRowProblems.Count==0,
 				listUnexpected.Count==0 && listRowProblems.Count==0
-					? "every table except securitylog and securityloghash has the row counts and checksums of the first pass; row by row against the snapshot "
-						+"taken after adoption, preference, securitylog and securityloghash are identical ("
-						+diffLog.CountOnlySecond+" and "+diffLogHash.CountOnlySecond+" rows added)"
+					? "every table except securitylog has the row counts and checksums of the first pass (securityloghash included); row by row against the "
+						+"snapshot taken after adoption, preference and securitylog are identical ("+diffLog.CountOnlySecond+" rows added)"
 					: ReportComparer.Format(listUnexpected)+" "+string.Join("; ",listRowProblems));
 			_run.ListSteps.Add(new StepTiming { Name="Second pass (adoption, migration, verifier, row check, report)",Seconds=stopwatch.Elapsed.TotalSeconds });
 		}
@@ -827,7 +824,7 @@ namespace AdoptionValidation {
 			}
 			List<string> listBaselineDiffs=new List<string>();
 			List<string> listAdoptedDiffs=new List<string>();
-			//The reports compare every table but the three that hold the time of adoption; those are compared row by row below. The new timestamp
+			//The reports compare every table but the two that hold the time of adoption (preference, securitylog); those are compared row by row below. The new timestamp
 			//columns that hold the time of the ALTER TABLE (insbluebook.DateTStamp) are allowed to differ too; adopt's row check holds each run's to
 			//one time in every row.
 			AllowedDifferences allowedTimes=new AllowedDifferences { Rules=GetTimeOfAdoptionRules("compared row by row instead") };
@@ -836,9 +833,8 @@ namespace AdoptionValidation {
 				listAdoptedDiffs.AddRange(ReportComparer.Compare(listAdopted[0],listAdopted[i],allowedTimes).Where(x => !x.IsAllowed).Select(x => "run "+(i+1)+": "+x));
 			}
 			long countLogTimes=0;
-			long countLogHashes=0;
 			try {
-				CompareSnapshots(listSnapshots,listAdoptedDiffs,ref countLogTimes,ref countLogHashes);
+				CompareSnapshots(listSnapshots,listAdoptedDiffs,ref countLogTimes);
 			}
 			catch(Exception ex) {
 				listAdoptedDiffs.Add("the row-by-row comparison failed: "+ex.Message);
@@ -848,10 +844,9 @@ namespace AdoptionValidation {
 					: string.Join("; ",listBaselineDiffs.Take(20)) });
 			rehearsalResult.ListCrossRunChecks.Add(new CheckResult { Id="X2",Name="Every run ends with an identical adopted database, apart from the time of adoption",
 				Passed=listAdoptedDiffs.Count==0,
-				Detail=listAdoptedDiffs.Count==0 ? listAdopted.Count+" adopted databases identical: every table except preference, securitylog and securityloghash "
-					+"by its report (row counts, CHECKSUM TABLE, every column checksum, every total); those three row by row, where they differ only in the time "
-					+"of adoption: the value of ForkAdoptedFrom, securitylog.LogDateTime ("+countLogTimes+" rows) and the securityloghash.LogHash computed from "
-					+"it ("+countLogHashes+" rows)"+(Migration26_1Plan.GetAlterTimeColumns().Count==0 ? ""
+				Detail=listAdoptedDiffs.Count==0 ? listAdopted.Count+" adopted databases identical: every table except preference and securitylog "
+					+"by its report (row counts, CHECKSUM TABLE, every column checksum, every total); those two row by row, where they differ only in the time "
+					+"of adoption: the value of ForkAdoptedFrom and securitylog.LogDateTime ("+countLogTimes+" rows)"+(Migration26_1Plan.GetAlterTimeColumns().Count==0 ? ""
 						: "; and "+string.Join(", ",Migration26_1Plan.GetAlterTimeColumns())+", which the ALTER TABLE that adds it fills with its own time")
 					: string.Join("; ",listAdoptedDiffs.Take(20)) });
 			List<string> listOutcomes=rehearsalResult.ListRuns.Select(x => string.Join(",",x.ListChecks.Select(y => y.Id+"="+y.Passed))).Distinct().ToList();
@@ -860,11 +855,11 @@ namespace AdoptionValidation {
 		}
 
 		///<summary>X2's row-by-row part: run 1's snapshot of the tables that hold the time of adoption against every other run's.</summary>
-		private void CompareSnapshots(List<string> listSnapshots,List<string> listAdoptedDiffs,ref long countLogTimes,ref long countLogHashes) {
+		private void CompareSnapshots(List<string> listSnapshots,List<string> listAdoptedDiffs,ref long countLogTimes) {
 			using(Db db=Db.Open(_options.Server)) {
 				for(int i=1;i<listSnapshots.Count;i++) {
-					//Row by row: preference may differ only in ForkAdoptedFrom's value; securitylog only in LogDateTime, and securityloghash only in the LogHash
-					//computed from it. Everything else in them, every row and every other column, must be identical.
+					//Row by row: preference may differ only in ForkAdoptedFrom's value, securitylog only in LogDateTime. Everything else in them, every row
+					//and every other column, must be identical.
 					RowComparer.TableDiff diffPreference=RowComparer.Compare(db,listSnapshots[0],listSnapshots[i],"preference");
 					foreach(RowComparer.ChangedRow changed in diffPreference.ListChanged) {
 						string name=Convert.ToString(db.Scalar("SELECT PrefName FROM `"+listSnapshots[0]+"`.preference WHERE PrefNum="
@@ -879,16 +874,11 @@ namespace AdoptionValidation {
 						listAdoptedDiffs.Add("run "+(i+1)+": "+diffPreference.Describe());
 					}
 					RowComparer.TableDiff diffLog=RowComparer.Compare(db,listSnapshots[0],listSnapshots[i],"securitylog",new[] { "LogDateTime" });
-					RowComparer.TableDiff diffLogHash=RowComparer.Compare(db,listSnapshots[0],listSnapshots[i],"securityloghash",new[] { "LogHash" });
-					foreach(RowComparer.TableDiff diff in new[] { diffLog,diffLogHash }) {
-						if(!diff.IsIdentical) {
-							listAdoptedDiffs.Add("run "+(i+1)+": "+diff.Describe());
-						}
+					if(!diffLog.IsIdentical) {
+						listAdoptedDiffs.Add("run "+(i+1)+": "+diffLog.Describe());
 					}
 					countLogTimes+=db.ScalarLong("SELECT COUNT(*) FROM `"+listSnapshots[0]+"`.securitylog a INNER JOIN `"+listSnapshots[i]+"`.securitylog b "
 						+"USING(SecurityLogNum) WHERE NOT (a.LogDateTime<=>b.LogDateTime)");
-					countLogHashes+=db.ScalarLong("SELECT COUNT(*) FROM `"+listSnapshots[0]+"`.securityloghash a INNER JOIN `"+listSnapshots[i]+"`.securityloghash b "
-						+"USING(SecurityLogHashNum) WHERE NOT (BINARY a.LogHash<=>BINARY b.LogHash)");
 				}
 			}
 		}

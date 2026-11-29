@@ -72,7 +72,7 @@ namespace M2SHELLTests {
 			//Combined review (2026-11-01): the fix deletes blockout links and blockouts, so it leaves an Audit Trail entry like the removed tool did.
 			CollectionAssert.AreEqual(new[] { (int)EnumPermType.Setup+"/0/1/"+(int)LogSources.DBM+"/Database Maintenance removed 3 duplicate blockout link(s)." },
 				GetAuditEntries());
-			Assert.AreEqual(1,ScratchDb.GetLong("SELECT COUNT(*) FROM securityloghash"),"The entry is hashed like other audit entries.");
+			Assert.AreEqual(0,ScratchDb.GetLong("SELECT COUNT(*) FROM securityloghash"),"Like every audit entry, no hash row (SECLOGHASH).");
 			Assert.AreEqual("",RunDbm(DbmMode.Fix),"A second run finds nothing.");
 			Assert.AreEqual(1,GetAuditEntries().Count,"A run that removes nothing writes no entry.");
 		}

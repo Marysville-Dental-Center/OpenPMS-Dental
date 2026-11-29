@@ -95,7 +95,7 @@ program (step 0.11), which Open Dental 25.3.48 has no preference for. The second
 
 Starting this program and logging in writes to the database: this computer's row and its heartbeat, the Database Maintenance list, signals,
 login records, security log entries. Step 6.1 compares the adopted copy with its report from before adoption and accepts only the kinds of
-change adoption makes; eight tables, `preference`, `documentmisc`, `securitylog`, `securityloghash`, `displayreport`,
+change adoption makes; seven tables, `preference`, `documentmisc`, `securitylog`, `displayreport`,
 `grouppermission`, `codegroup` and `toolbutitem`, and the column `program.Enabled`, it can only accept as a whole, and step 4 has checked
 those row by row. So the copy, the adoption
 and that comparison are done with the
@@ -736,7 +736,8 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   `preference` (the markers added, "N of the N 25.4 and 26.1
   preference(s) migration-preview lists added with their defaults", `DataBaseVersion` and `ProgramVersion` set to 99.0.0.0, the preferences of
   the "Blanked" line blanked, "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
-  added; 0 changed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed"), `securityloghash`,
+  added; 0 changed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed"), `securityloghash` ("identical row by row (the
+  program no longer writes it)"),
   `displayreport` ("N of the N rename(s) migration-preview lists, InternalName only (...); the UDS+ report row added as migration-preview
   lists (ODUdsPlus, DisplayReportNum N, ItemOrder N), N of the N later Public Health row(s) moved down one place, ItemOrder only; no other row
   or column changed, no other row added, none removed"), `grouppermission` ("N of the N Open Dental 25.3 PhoneExtension grant(s) moved from
@@ -800,8 +801,8 @@ checks them, so there is nothing to do. The step number is kept so that the step
 Expect in `compare.txt`: `Unexpected differences: 0` (exit code 0), and in its "Allowed differences" only lines of these kinds (the second
 person reads them all):
 
-- lines for the tables `preference`, `documentmisc`, `securitylog`, `securityloghash`, `displayreport`, `grouppermission`, `codegroup` and
-  `toolbutitem`. A report can only allow these eight tables as a whole; step 4's row check compared them with `opendental` row by row and
+- lines for the tables `preference`, `documentmisc`, `securitylog`, `displayreport`, `grouppermission`, `codegroup` and
+  `toolbutitem`. A report can only allow these seven tables as a whole (`securityloghash` is not one of them: adoption leaves it as it was); step 4's row check compared them with `opendental` row by row and
   printed exactly what changed in them. For `displayreport` that is the renames of step 0.2 and the UDS+ report row with the moved Public Health rows (`RowsChanged
   displayreport` one row up, and `ColumnChanged displayreport.<column>` for its columns, because an added row changes every column's
   checksum). For `codegroup` it is the Insurance History groups step 0.2 listed as added: `RowsChanged codegroup` and

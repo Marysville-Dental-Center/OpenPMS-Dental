@@ -49,7 +49,7 @@ namespace ImagingCapture.Tests.Db {
 			SecurityLog securityLog=CaptureDb.GetLogsByFKey(EnumPermType.Setup,imagingDevice.ImagingDeviceNum,CaptureSettingsLogEntry.LogPrefix).Single();
 			Assert.AreEqual(0,securityLog.PatNum);
 			Assert.AreEqual(Security.CurUser.UserNum,securityLog.UserNum);
-			Assert.IsTrue(CaptureDb.HasLogHash(securityLog.SecurityLogNum));
+			Assert.IsFalse(CaptureDb.HasLogHash(securityLog.SecurityLogNum),"No hash row (SECLOGHASH).");
 			StringAssert.StartsWith(securityLog.LogText,CaptureSettingsLogEntry.LogPrefix);
 			CaptureSettingsLogEntry entry;
 			Assert.IsTrue(CaptureSettingsLogEntry.TryParse(securityLog.LogText,out entry),"The entry reads back from the database as written.");

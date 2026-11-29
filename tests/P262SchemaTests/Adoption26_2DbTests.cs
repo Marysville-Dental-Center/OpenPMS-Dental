@@ -119,8 +119,8 @@ namespace P262SchemaTests {
 		[TestMethod]
 		public void Od262_NoOpenDentalRowChanges_ButTheVersionPreferences() {
 			//preference: DataBaseVersion and ProgramVersion get the sentinel, the fork markers and the steps' own preference rows are added.
-			//securitylog and securityloghash: the adoption's entry and its hash. Every other Open Dental table, the 26.2 columns and tables included, keeps every row as it was.
-			HashSet<string> setExpectedChanges=new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "preference","securitylog","securityloghash" };
+			//securitylog: the adoption's entry (no hash row since SECLOGHASH). Every other Open Dental table, securityloghash and the 26.2 columns and tables included, keeps every row as it was.
+			HashSet<string> setExpectedChanges=new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "preference","securitylog" };
 			List<string> listChanged=_dictChecksumsBefore.Keys
 				.Where(x => !setExpectedChanges.Contains(x) && _dictChecksumsAfter.TryGetValue(x,out string after) && after!=_dictChecksumsBefore[x])
 				.OrderBy(x => x).ToList();

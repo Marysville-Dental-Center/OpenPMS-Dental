@@ -141,7 +141,7 @@ namespace ImagingCapture.Tests.Db {
 			CollectionAssert.AreEqual(new[] { MountCreatedText(mount),MountDeletedText(mount,"the capture session refused to start: "+reason) },ImageCreateTexts());
 			SecurityLog securityLog=CaptureDb.GetLogsForPatient(EnumPermType.ImageCreate,_kit.Patient.PatNum).Last();
 			Assert.AreEqual(Security.CurUser.UserNum,securityLog.UserNum);
-			Assert.IsTrue(CaptureDb.HasLogHash(securityLog.SecurityLogNum));
+			Assert.IsFalse(CaptureDb.HasLogHash(securityLog.SecurityLogNum),"No hash row (SECLOGHASH).");
 			Assert.AreEqual(0,CaptureDb.GetLogsForPatient(EnumPermType.ImageCreate,patientOther.PatNum).Count,"Nothing for the other patient.");
 			Assert.AreEqual(0,CaptureDb.GetDocuments(patientOther.PatNum).Count);
 			CollectionAssert.AreEqual(new[] { reason },outcome.ListMessages,"The partial shows the reason.");

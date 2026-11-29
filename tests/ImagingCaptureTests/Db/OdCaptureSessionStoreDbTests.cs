@@ -108,7 +108,7 @@ namespace ImagingCapture.Tests.Db {
 			Assert.AreEqual(imagingDevice.ImagingDeviceNum,securityLog.FKey);
 			Assert.AreEqual(userod.UserNum,securityLog.UserNum,"The logged-in user.");
 			Assert.IsTrue(securityLog.LogDateTime>DateTime.Now.AddMinutes(-5),"The database's time of the entry.");
-			Assert.IsTrue(CaptureDb.HasLogHash(securityLog.SecurityLogNum),"SecurityLogs.MakeLogEntry writes the hash row too.");
+			Assert.IsFalse(CaptureDb.HasLogHash(securityLog.SecurityLogNum),"SecurityLogs.MakeLogEntry writes no hash row (SECLOGHASH).");
 			Patient patient=CaptureDb.CreatePatient("Log",CaptureDb.CreateProvider("log"));
 			_store.MakeLogEntry(EnumPermType.ImageCreate,patient.PatNum,"Capdb entry for a patient",0);
 			Assert.AreEqual("Capdb entry for a patient",CaptureDb.GetLogsForPatient(EnumPermType.ImageCreate,patient.PatNum).Single().LogText);

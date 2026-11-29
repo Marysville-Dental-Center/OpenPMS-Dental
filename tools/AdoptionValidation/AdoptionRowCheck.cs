@@ -13,15 +13,16 @@ using Db=SyntheticData.Infrastructure.Db;
 
 namespace AdoptionValidation {
 	///<summary>Checks, row by row against the original it was copied from, the tables and columns where the report comparison
-	///(allowed-differences.adoption.json) can only allow whole-table or whole-column changes: preference, documentmisc, securitylog and
-	///securityloghash, displayreport, grouppermission, codegroup, toolbutitem and updatehistory, program (whose Enabled column the DXC Patient Credit
+	///(allowed-differences.adoption.json) can only allow whole-table or whole-column changes: preference, documentmisc, securitylog,
+	///displayreport, grouppermission, codegroup, toolbutitem, securityloghash and updatehistory, program (whose Enabled column the DXC Patient Credit
 	///Score step changes), the columns whose values the Open Dental 25.4 and 26.1 steps change, and the tables and columns those steps add. Adoption
 	///may only:
 	///- preference: add its markers and the fork migration's, add the 25.4 and 26.1 preferences the original lacks with their defaults (what
 	///  migration-preview lists), set DataBaseVersion and ProgramVersion to the sentinel, and blank preferences that held an address of Open Dental's
 	///  servers; no other row may change, and no row may go;
 	///- documentmisc: delete Open Dental's UpdateFiles and UpdateFilesSegment rows, and nothing else;
-	///- securitylog and securityloghash: add adoption's entry; no existing row may change or go;
+	///- securitylog: add adoption's entry; no existing row may change or go;
+	///- securityloghash: nothing (the program no longer writes the security log's hash, SECLOGHASH);
 	///- displayreport: rename the rows that the fork migration's report rows step renames (ReportRows25_3.PlanRenames on the original's rows, what
 	///  migration-preview lists), InternalName only and only to this program's name for that report; and what the UDS+ report row step plans
 	///  (UdsPlusRowPlan): add the UDS+ row with the planned values and move the later Public Health rows down one place (ItemOrder only), or rename
@@ -55,8 +56,9 @@ namespace AdoptionValidation {
 		///<summary>Preferences adoption and the fork migration add.</summary>
 		public static readonly string[] ArrayAddedPrefNames={ ForkVersions.PREF_FORK_ADOPTED_FROM,ForkVersions.PREF_OD_SCHEMA_COMPAT,
 			ForkVersions.PREF_FORK_SCHEMA_LEVEL,ForkVersions.PREF_FORK_PROGRAM_VERSION,ForkMigrationRunner.PrefNameApplied,ForkMigrationRunner.PrefNameInProgress };
-		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.</summary>
-		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","securityloghash","displayreport","grouppermission",
+		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.
+		///SECLOGHASH: securityloghash is no longer one of them; adoption leaves it as it was, and both comparisons hold it to that.</summary>
+		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","displayreport","grouppermission",
 			"codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM };
 		///<summary>The start of the security log entry adoption writes.</summary>
 		public static readonly string[] ArrayLogTexts={ "Database adopted from Open Dental " };
@@ -165,8 +167,8 @@ namespace AdoptionValidation {
 			result.PlanInventory=InventoryPlan.Make(db,original);
 			CheckPreferences(db,original,adopted,result);
 			CheckDocumentMisc(db,original,adopted,result);
-			List<long> listLogAdded=CheckSecurityLog(db,original,adopted,result);
-			CheckSecurityLogHash(db,original,adopted,listLogAdded,result);
+			CheckSecurityLog(db,original,adopted,result);
+			CheckSecurityLogHash(db,original,adopted,result);
 			CheckDisplayReport(db,original,adopted,result);
 			CheckGroupPermission(db,original,adopted,result);
 			CheckCodeGroup(db,original,adopted,result);
@@ -314,25 +316,15 @@ namespace AdoptionValidation {
 			return diff.ListOnlySecond;
 		}
 
-		private static void CheckSecurityLogHash(Db db,string original,string adopted,List<long> listLogAdded,Result result) {
+		///<summary>SECLOGHASH (docs/specs/remove-security-log-hash.md): the program no longer writes the security log's hash, so adoption leaves
+		///securityloghash exactly as it was: no row added, changed or removed.</summary>
+		private static void CheckSecurityLogHash(Db db,string original,string adopted,Result result) {
 			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,"securityloghash");
-			if(diff.CountOnlyFirst>0 || diff.CountChanged>0 || diff.ListColumnsInOneOnly.Count>0) {
-				result.ListFailures.Add("Existing securityloghash rows were removed or changed: "+diff.Describe());
+			if(!diff.IsIdentical) {
+				result.ListFailures.Add("securityloghash changed; adoption writes no hash rows: "+diff.Describe());
+				return;
 			}
-			long countOther=0;
-			if(diff.CountOnlySecond>0) {
-				string inAdded=listLogAdded.Count==0 ? "0" : string.Join(",",listLogAdded.Select(x => x.ToString(CultureInfo.InvariantCulture)));
-				string inNew=string.Join(",",diff.ListOnlySecond.Select(x => x.ToString(CultureInfo.InvariantCulture)));
-				countOther=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.securityloghash WHERE SecurityLogHashNum IN ("+inNew+") AND SecurityLogNum NOT IN ("+inAdded+")");
-				if(diff.CountOnlySecond>RowComparer.MaxListed) {
-					countOther=Math.Max(countOther,diff.CountOnlySecond-RowComparer.MaxListed);
-				}
-			}
-			if(countOther>0) {
-				result.ListFailures.Add(countOther+" securityloghash row(s) were added for security log entries adoption did not write.");
-			}
-			result.ListLines.Add("securityloghash: "+diff.CountOnlySecond+" added, each for an added security log entry"+(countOther>0 ? " except "+countOther : "")
-				+"; no existing row changed or removed.");
+			result.ListLines.Add("securityloghash: identical row by row (the program no longer writes it).");
 		}
 
 		///<summary>What the fork migration may change in one existing displayreport row: its InternalName (a planned rename), its ItemOrder (a Public Health

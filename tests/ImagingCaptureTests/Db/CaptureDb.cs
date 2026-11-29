@@ -255,7 +255,8 @@ namespace ImagingCapture.Tests.Db {
 			return OpenPmsDentalBusiness.Crud.SecurityLogCrud.SelectMany("SELECT * FROM securitylog WHERE PatNum="+POut.Long(patNum)+" ORDER BY SecurityLogNum");
 		}
 
-		///<summary>The securityloghash row of a security log row exists (SecurityLogs.MakeLogEntry writes one with every entry).</summary>
+		///<summary>A securityloghash row of a security log row exists. SecurityLogs.MakeLogEntry writes none since SECLOGHASH
+		///(docs/specs/remove-security-log-hash.md), so the tests expect false.</summary>
 		public static bool HasLogHash(long securityLogNum) {
 			return DataCore.GetScalar("SELECT COUNT(*) FROM securityloghash WHERE SecurityLogNum="+POut.Long(securityLogNum))!="0";
 		}

@@ -101,7 +101,7 @@ namespace M2SHELLTests {
 			List<(long PatNum,long UserNum,string LogText)> listEntries=GetEntries();
 			CollectionAssert.AreEqual(new[] { "100/1","200/1","100/2" },listEntries.Select(x => x.PatNum+"/"+x.UserNum).ToArray());
 			Assert.IsTrue(listEntries.All(x => x.LogText==PatientSelectedAudit.LOG_TEXT));
-			Assert.AreEqual(3,ScratchDb.GetLong("SELECT COUNT(*) FROM securityloghash"),"Every entry is hashed like other audit entries.");
+			Assert.AreEqual(0,ScratchDb.GetLong("SELECT COUNT(*) FROM securityloghash"),"Like every audit entry, no hash row (SECLOGHASH).");
 		}
 
 		[TestMethod]

@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Reflection;
-using System.Text;
-using System.Security.Cryptography;
 
 namespace OpenPmsDentalBusiness{
-	///<summary></summary>
+	///<summary>The rows of securityloghash, which Open Dental writes for each security log entry. This program neither writes nor checks them
+	///(SECLOGHASH); they stay as they are, and Remove old data deletes those of the entries it deletes.</summary>
 	public class SecurityLogHashes{
 		#region Get Methods
 		public static SecurityLogHash GetOne(long securityLogHashNum) {
@@ -62,43 +61,6 @@ namespace OpenPmsDentalBusiness{
 			return Crud.SecurityLogHashCrud.InsertNoCache(securityLogHash);
 		}
 
-		///<summary>Creates a new SecurityLogHash entry in the Db.</summary>
-		public static void InsertSecurityLogHash(long securityLogNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),securityLogNum);
-				return;
-			}
-			SecurityLog securityLog=SecurityLogs.GetOne(securityLogNum); //need a fresh copy because of time stamps, etc.
-			//Attempted fix for NADG problems with SecurityLogHash Insert attempts throwing null reference UEs. Job #695
-			if(securityLog==null) {
-				System.Threading.Thread.Sleep(100);
-				securityLog=SecurityLogs.GetOne(securityLogNum); //need a fresh copy because of time stamps, etc.
-			}
-			if(securityLog==null) {
-				//We give up at this point.  The end result will be the securitylog row shows up as RED in the audit trail.
-				//We don't want other things to fail/practice flow to be interrupted just because of securitylog issues.
-				return;
-			}
-			SecurityLogHash securityLogHash=new SecurityLogHash();
-			//Set the FK
-			securityLogHash.SecurityLogNum=securityLog.SecurityLogNum;
-			//Hash the securityLog
-			securityLogHash.LogHash=GetHashString(securityLog);
-			Insert(securityLogHash);
-		}
-
-		///<summary>Used for inserting without using the cache.  Usually used when multithreading connections.</summary>
-		public static long InsertSecurityLogHashNoCache(long securityLogNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetLong(MethodBase.GetCurrentMethod(),securityLogNum);
-			}
-			SecurityLog securityLog=Crud.SecurityLogCrud.SelectOne(securityLogNum);
-			SecurityLogHash securityLogHash=new SecurityLogHash();
-			securityLogHash.SecurityLogNum=securityLog.SecurityLogNum;
-			securityLogHash.LogHash=GetHashString(securityLog);
-			return InsertNoCache(securityLogHash);
-		}
-
 		///<summary></summary>
 		public static void InsertMany(List<SecurityLogHash> listSecurityLogHashes) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -108,28 +70,10 @@ namespace OpenPmsDentalBusiness{
 			Crud.SecurityLogHashCrud.InsertMany(listSecurityLogHashes);
 		}
 
-		///<summary>Does not make a call to the db.  Returns a SHA-256 hash of the entire security log.  Length of 32 bytes.  Only called from CreateSecurityLogHash() and FormAudit.FillGrid()</summary>
-		public static string GetHashString(SecurityLog securityLog) {
-			Meth.NoCheckMiddleTierRole();
-			HashAlgorithm hashAlgorithm=SHA256.Create();
-			//Build string to hash
-			string logString="";
-			//logString+=securityLog.SecurityLogNum;
-			logString+=((int)securityLog.PermType).ToString();
-			logString+=securityLog.UserNum;
-			logString+=POut.DateT(securityLog.LogDateTime,false);
-			logString+=securityLog.LogText;
-			//logString+=securityLog.CompName;
-			logString+=securityLog.PatNum;
-			//logString+=securityLog.FKey.ToString();
-			if(securityLog.DateTPrevious!=DateTime.MinValue) {
-				logString+=POut.DateT(securityLog.DateTPrevious,false);
-			}
-			byte[] byteArrayUnicode=Encoding.Unicode.GetBytes(logString);
-			byte[] byteArray=hashAlgorithm.ComputeHash(byteArrayUnicode);
-			return Convert.ToBase64String(byteArray);
-		}
-		
+		//SECLOGHASH (docs/specs/remove-security-log-hash.md): the program no longer writes or checks the security log's hash. The unkeyed
+		//SHA-256 (GetHashString) and the methods that wrote a row for each new entry (InsertSecurityLogHash, InsertSecurityLogHashNoCache) are
+		//removed; the securityloghash table, its rows and the methods above that only move rows stay, as Open Dental's schema.
+
 		/*
 		Only pull out the methods below as you need them.  Otherwise, leave them commented out.
 

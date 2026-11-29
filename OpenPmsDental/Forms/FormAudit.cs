@@ -173,71 +173,25 @@ namespace OpenPmsDental{
 			}
 			grid.BeginUpdate();
 			grid.Columns.Clear();
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Date"),70,GridSortingStrategy.DateParse));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Time"),60,GridSortingStrategy.DateParse));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Patient"),100));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","User"),70));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Permission"),190));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Computer"),70));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Log Text"),279));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Log Source"),140));
-			grid.Columns.Add(new GridColumn(Lan.g("TableAudit","Last Edit"),100));
+			//The columns and rows come from AuditTrailGrid (testable without the window). SECLOGHASH: every row in the grid's default text colour; the
+			//security log's hash is no longer checked (docs/specs/remove-security-log-hash.md).
+			foreach(GridColumn gridColumn in AuditTrailGrid.GetColumns("TableAudit")) {
+				grid.Columns.Add(gridColumn);
+			}
 			grid.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<securityLogArray.Length;i++) {
-				row=new GridRow();
-				row.Cells.Add(securityLogArray[i].LogDateTime.ToShortDateString());
-				row.Cells.Add(securityLogArray[i].LogDateTime.ToShortTimeString());
-				row.Cells.Add(securityLogArray[i].PatientName);
 				//user might be null due to old bugs.
-				row.Cells.Add(Userods.GetUser(securityLogArray[i].UserNum)?.UserName??(Lan.g(this,"Unknown")+"("+POut.Long(securityLogArray[i].UserNum)+")"));
-				if(securityLogArray[i].PermType==EnumPermType.ChartModule) {
-					row.Cells.Add("ChartModuleViewed");
-				}
-				else if(securityLogArray[i].PermType==EnumPermType.FamilyModule) {
-					row.Cells.Add("FamilyModuleViewed");
-				}
-				else if(securityLogArray[i].PermType==EnumPermType.AccountModule) {
-					row.Cells.Add("AccountModuleViewed");
-				}
-				else if(securityLogArray[i].PermType==EnumPermType.ImagingModule) {
-					row.Cells.Add("ImagesModuleViewed");
-				}
-				else if(securityLogArray[i].PermType==EnumPermType.TPModule) {
-					row.Cells.Add("TreatmentPlanModuleViewed");
-				}
-				else {
-					row.Cells.Add(securityLogArray[i].PermType.ToString());
-				}
-				row.Cells.Add(securityLogArray[i].CompName);
-				string logText=securityLogArray[i].LogText;
-				if(securityLogArray[i].PermType!=EnumPermType.UserQuery) {
-					row.Cells.Add(logText);
-				}
-				else {
-					//Only display the first snipet of very long queries. User can double click to view.
-					row.Cells.Add(StringTools.Truncate(logText,200,hasElipsis:true));
+				string userName=Userods.GetUser(securityLogArray[i].UserNum)?.UserName??(Lan.g(this,"Unknown")+"("+POut.Long(securityLogArray[i].UserNum)+")");
+				row=AuditTrailGrid.MakeRow(securityLogArray[i],userName);
+				if(securityLogArray[i].PermType==EnumPermType.UserQuery) {
+					//Only the first snippet of a very long query is shown. User can double click to view.
+					string logText=securityLogArray[i].LogText;
 					row.Tag=(Action)(()=> {
 						MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(logText);
 						msgBoxCopyPaste.NormalizeContent();
 						msgBoxCopyPaste.Show();
 					});
-				}
-				string logSrc=securityLogArray[i].LogSource.ToString();
-				if(logSrc=="None") {
-					logSrc="";
-				}
-				row.Cells.Add(logSrc);
-				if(securityLogArray[i].DateTPrevious.Year < 1880) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(securityLogArray[i].DateTPrevious.ToString());
-				}
-				//Get the hash for the audit log entry from the database and rehash to compare
-				if(securityLogArray[i].LogHash!=SecurityLogHashes.GetHashString(securityLogArray[i])) {
-					row.ColorText=Color.Red; //Bad hash or no hash entry at all.  This prevents users from deleting the entire hash table to make the audit trail look valid and encrypted.
-					//historical entries will show as red.
 				}
 				grid.ListGridRows.Add(row);
 			}

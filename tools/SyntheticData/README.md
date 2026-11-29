@@ -253,7 +253,8 @@ verifier and further checks, twice, and times every step. The steps by hand:
    link disabled, `program.Enabled`, and its buttons deleted from `toolbutitem`, if the copied program rows have it enabled or on a toolbar).
    Everything else, for example a second guardian renumbering, a `ShowTransSinceBalZero` back-fill, a repeated
    permission grant or any change to `updatehistory`, is reported as unexpected and the exit code is 5. The rules for `preference`,
-   `documentmisc`, `securitylog`, `securityloghash`, `displayreport`, `grouppermission`, `codegroup` and `toolbutitem` cover whole tables, and
+   `documentmisc`, `securitylog`, `displayreport`, `grouppermission`, `codegroup` and `toolbutitem` cover whole tables (`securityloghash` has
+   no rule: the program writes no security log hash, so adoption leaves it as it was), and
    those for `program.Enabled` and the new and the changed columns whole columns (a report has no rows to compare); `AdoptionValidation
    adopt` checks all of them row by row against the original.
 

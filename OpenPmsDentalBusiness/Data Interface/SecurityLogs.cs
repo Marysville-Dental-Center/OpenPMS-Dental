@@ -13,7 +13,7 @@ namespace OpenPmsDentalBusiness{
 		public static LogSources LogSource=LogSources.None;
 
 		#region Get Methods
-		///<summary>Returns one SecurityLog from the db.  Called from SecurityLogHashs.CreateSecurityLogHash()</summary>
+		///<summary>Returns one SecurityLog from the db.</summary>
 		public static SecurityLog GetOne(long securityLogNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SecurityLog>(MethodBase.GetCurrentMethod(),securityLogNum);
@@ -77,7 +77,7 @@ namespace OpenPmsDentalBusiness{
 			int countDeleted=0;
 			List<long> listSecurityLogNums;
 			while(true) {
-				//Delete the hashes
+				//Delete the hashes Open Dental (or this program before SECLOGHASH) wrote for these entries, so no row is left for an entry that is gone.
 				ODEvent.Fire(CodeBase.ODEventType.ProgressBar,
 					Lans.g("FormBackup","Removing old data from securityloghash table. Rows deleted so far:")+" "+countDeleted);
 				//limiting to 100,000 to avoid out of memory exceptions
@@ -109,9 +109,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SecurityLog[]>(MethodBase.GetCurrentMethod(),dateFrom,dateTo,permType,patNum,datePreviousFrom,datePreviousTo,limit,userNum,logSource);
 			}
-			string command="SELECT securitylog.*,LName,FName,Preferred,MiddleI,LogHash FROM securitylog "
+			//SECLOGHASH: the security log's hash is no longer read (nothing checks it), so an entry shows once even with several securityloghash rows.
+			string command="SELECT securitylog.*,LName,FName,Preferred,MiddleI FROM securitylog "
 				+"LEFT JOIN patient ON patient.PatNum=securitylog.PatNum "
-				+"LEFT JOIN securityloghash ON securityloghash.SecurityLogNum=securitylog.SecurityLogNum "
 				+"WHERE LogDateTime >= "+POut.Date(dateFrom)+" "
 				+"AND LogDateTime <= "+POut.Date(dateTo.AddDays(1))+" "
 				+"AND DateTPrevious >= "+POut.Date(datePreviousFrom)+" "
@@ -146,7 +146,6 @@ namespace OpenPmsDentalBusiness{
 						,table.Rows[i]["Preferred"].ToString()
 						,table.Rows[i]["MiddleI"].ToString());
 				}
-				listSecurityLogs[i].LogHash=table.Rows[i]["LogHash"].ToString();
 			}
 			return listSecurityLogs.OrderBy(x => x.LogDateTime).ToArray();
 		}
@@ -290,14 +289,14 @@ namespace OpenPmsDentalBusiness{
 			return securityLog;
 		}
 
-		///<summary>Take a SecurityLog object to save to the database. Creates a SecurityLogHash object as well.</summary>
+		///<summary>Take a SecurityLog object to save to the database. Writes no securityloghash row (SECLOGHASH,
+		///docs/specs/remove-security-log-hash.md).</summary>
 		public static void MakeLogEntry(SecurityLog securityLog) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),securityLog);
 				return;
 			}
 			securityLog.SecurityLogNum=SecurityLogs.Insert(securityLog);
-			SecurityLogHashes.InsertSecurityLogHash(securityLog.SecurityLogNum);//uses db date/time
 			if(securityLog.PermType==EnumPermType.AppointmentCreate) {
 				EntryLog entryLog=new EntryLog();
 				entryLog.UserNum=securityLog.UserNum;
@@ -320,16 +319,10 @@ namespace OpenPmsDentalBusiness{
 				SecurityLogs.Insert(securityLog);
 				listSecurityLogs.Add(securityLog);
 			}
-			List<SecurityLogHash> listSecurityLogHashes=new List<SecurityLogHash>();
+			//SECLOGHASH: no securityloghash rows, so the entries are not read back; their EntryLog rows take the user, key and source the inserted
+			//objects hold.
 			List<EntryLog> listEntryLogs=new List<EntryLog>();
-			List<long> listSecurityLogNums=listSecurityLogs.Select(x => x.SecurityLogNum).ToList();
-			SQLWhere sQLWhere=SQLWhere.CreateIn(nameof(SecurityLog.SecurityLogNum),listSecurityLogNums);
-			listSecurityLogs=SecurityLogs.GetMany(sQLWhere);
 			for(int i=0;i<listSecurityLogs.Count;i++) {
-				SecurityLogHash securityLogHash=new SecurityLogHash();
-				securityLogHash.SecurityLogNum=listSecurityLogs[i].SecurityLogNum;
-				securityLogHash.LogHash=SecurityLogHashes.GetHashString(listSecurityLogs[i]);
-				listSecurityLogHashes.Add(securityLogHash);
 				if(listSecurityLogs[i].PermType==EnumPermType.AppointmentCreate) {
 					EntryLog entryLog=new EntryLog();
 					entryLog.UserNum=listSecurityLogs[i].UserNum;
@@ -340,7 +333,6 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			EntryLogs.InsertMany(listEntryLogs);
-			SecurityLogHashes.InsertMany(listSecurityLogHashes);
 		}
 
 		///<summary>Takes a foreign key to a table associated with that PermType.  PatNum can be 0.  Returns the created SecurityLog object.  Does not perform an insert.</summary>
@@ -383,7 +375,6 @@ namespace OpenPmsDentalBusiness{
 			securityLog.FKey=0;
 			securityLog.LogSource=source;
 			securityLog.SecurityLogNum=SecurityLogs.InsertNoCache(securityLog);
-			SecurityLogHashes.InsertSecurityLogHashNoCache(securityLog.SecurityLogNum);
 		}
 
 		///<summary>Insertion logic that doesn't use the cache. Has special cases for generating random PK's and handling Oracle insertions.</summary>

@@ -321,9 +321,9 @@ namespace M201Tests {
 		///byte-identical: no data migration of an earlier version ran again.</summary>
 		[TestMethod]
 		public void Od253_OtherTablesAreUntouched() {
-			//Written by adoption: the fork markers and preferences, its security log entry and that entry's hash. patient lost the office
-			//customization column.
-			HashSet<string> setAdoption=new HashSet<string>(new[] { "preference","securitylog","securityloghash","patient" },
+			//Written by adoption: the fork markers and preferences and its security log entry (no hash row since SECLOGHASH, so securityloghash
+			//must stay as it was). patient lost the office customization column.
+			HashSet<string> setAdoption=new HashSet<string>(new[] { "preference","securitylog","patient" },
 				StringComparer.OrdinalIgnoreCase);
 			//The UDS+ report row (package M2-UDS, ReportRowUdsPlusStep) is added on every database from before 25.4: one displayreport row.
 			setAdoption.Add("displayreport");
