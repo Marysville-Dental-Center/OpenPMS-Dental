@@ -1,0 +1,33 @@
+# Port note: SQL-1 (the new database file and SQL steps without .NET)
+
+Why: the owner's decisions of 2026-11-28, "For SQL, it shouldn't be window or Linux. It's just talking to Maria" and "DO NOT try to run
+dotnet on linux" ([owner-questions.md](../decisions/owner-questions.md), "The database code on any system"). Design:
+[specs/cross-platform-database.md](../specs/cross-platform-database.md), package SQL-1. No program change.
+
+## What it does
+
+- **`tools/sql_steps.py`** applies the fork's SQL migration steps, `db/migrations/<level>_<name>.sql`, to a database with the MariaDB
+  client, in level order, and records each as `ForkMigrationRunner` does: `ForkMigrationInProgress` while it runs, then the level added
+  to `ForkMigrationsApplied` and `ForkSchemaLevel` set to the highest. A step left in progress stops the next run. A badly named file,
+  or a level used twice, is refused. `--list` shows what is pending. No step exists yet: the program runs SQL steps from package SQL-2.
+- **`tools/initsql.py`**: `check` loads `db/init/new-database.sql` into a scratch database and writes it back in
+  `tools/DevDbTool/InitSqlWriter.cs`'s format, which must give the same bytes; `build` does the same with the pending SQL steps applied
+  and writes the file; `write` writes any database in the format. Values are read as hex, so the client's escaping cannot change them,
+  and every session runs with `time_zone` `+00:00` and an empty `sql_mode`, so the file loads and reads back as the same text on any
+  server.
+- **`tools/test_sql_tools.py`**: the step runner (order, recording, a failed step left in progress, refused names, a database without
+  preferences left alone), the writer's values and escapes, the byte-for-byte check and a build with an example step.
+- **`.github/workflows/database.yml`**: both on Linux against a MariaDB 10.11 service, on every push that touches `db/` or the tools.
+
+Connection: the client's own settings (option files, the local socket), or `OPMS_DB_HOST`, `OPMS_DB_PORT`, `OPMS_DB_SOCKET`,
+`OPMS_DB_USER` and `MYSQL_PWD`.
+
+## Checked
+
+`check` gives the committed file byte for byte on MariaDB 11.8 (Linux) as on 10.11; all seven tests pass. The Windows regeneration test
+(`tests/ForkMigrationTests/InitSqlRegenerationTests.cs`) still compares a full rebuild from the seed dump with the committed file.
+
+## Not in this package
+
+The program running `.sql` steps (SQL-2) and the first SQL step (SQL-3). The header still names `tools/New-InitSql.ps1`, as the C#
+writer writes it; both writers change it together when SQL-2 lands.

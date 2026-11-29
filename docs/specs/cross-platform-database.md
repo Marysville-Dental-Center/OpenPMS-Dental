@@ -5,7 +5,7 @@ shouldn't be window or Linux. It's just talking to Maria. Should work anywhere."
 portable .NET libraries; the owner chose instead to keep database work out of .NET: "yes, go with your recommendation. DO NOT try to run
 dotnet on linux". This design replaces the first one.
 
-Status: design, not built. Packages SQL-1 to SQL-3 (section 5).
+Status: SQL-1 built ([port note](../port-notes/SQL-1.md)); SQL-2 and SQL-3 not yet. Packages in section 5.
 
 ## 1. The idea
 
@@ -63,7 +63,7 @@ push. Development may use a newer MariaDB (owner: "It's okay. Just keep as is");
 | SQL-2 | `ForkMigrationRunner` runs embedded `.sql` steps with the C# ones; tests; the migrations README | small, Windows build |
 | SQL-3 | The API-PERMS grant step (2026112801) becomes the first SQL step; `new-database.sql` regenerated with `tools/initsql.py` | small, Windows build for the C# step's removal |
 
-SQL-1 and the SQL file of SQL-3 are done and checked on any system; SQL-2 and the removal of the C# step wait for a Windows build.
+SQL-1 and the SQL file of SQL-3 are built and checked on any system; SQL-2 and the removal of the C# step wait for a Windows build.
 
 ## 6. What can break
 

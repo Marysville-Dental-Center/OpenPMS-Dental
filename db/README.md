@@ -47,4 +47,16 @@ powershell -ExecutionPolicy Bypass -File tools\New-InitSql.ps1
 4. writes every table's `SHOW CREATE TABLE` and its rows in primary key order, in C#, with the seed's `SET NAMES` and `sql_mode` lines. The same source gives the same bytes on any PC with MariaDB 10.11 (another server version may print `CREATE TABLE` differently);
 5. refuses to write the file if it still holds this PC's machine or user name, the scratch database name, a date of the run or an Open Dental host, then drops the scratch database.
 
+### Without .NET, on any system
+
+`tools/initsql.py` (Python 3 and the `mariadb` client) loads the committed file into a scratch database, applies the SQL migration
+steps in `db/migrations/` it does not have yet (`tools/sql_steps.py`), and writes the file back in the same format, byte for byte:
+
+```sh
+python3 -I tools/initsql.py check   # the committed file writes back unchanged
+python3 -I tools/initsql.py build   # apply new SQL steps and rewrite the file
+```
+
+The Database workflow runs `check` and `tools/test_sql_tools.py` on Linux against MariaDB 10.11 ([SQL-1](../docs/port-notes/SQL-1.md)).
+
 Tests: `tests/InitSqlTests` loads the committed file into a scratch database and checks the schema (it must match 26.2.0 apart from the documented exceptions), the version guard (it must open the database with no fork migration pending), the procedure code texts, that no code system title, vendor logo or third-party notice is in it, and that no patient, computer or machine name is in it. `tests/ForkMigrationTests/InitSqlRegenerationTests.cs` runs the generator and fails when its output differs from the committed file, so a new fork migration step without a regenerated file fails a test. It builds a database, so it runs with the slow assemblies (`run-tests -Mode Full`, or `-Include ForkMigrationTests`).

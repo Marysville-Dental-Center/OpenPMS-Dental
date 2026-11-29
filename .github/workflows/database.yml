@@ -1,0 +1,52 @@
+# Database: the new database file and the SQL migration steps, checked with MariaDB 10.11 alone, no .NET
+# (docs/specs/cross-platform-database.md). tools/initsql.py check loads db/init/new-database.sql and writes it back, which must give
+# the same bytes; tools/test_sql_tools.py tests the step runner and the writer.
+name: Database
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "db/**"
+      - "tools/initsql.py"
+      - "tools/sql_steps.py"
+      - "tools/test_sql_tools.py"
+      - ".github/workflows/database.yml"
+  pull_request:
+    paths:
+      - "db/**"
+      - "tools/initsql.py"
+      - "tools/sql_steps.py"
+      - "tools/test_sql_tools.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      OPMS_DB_HOST: 127.0.0.1
+      OPMS_DB_PORT: "3306"
+      OPMS_DB_USER: root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+      - name: MariaDB client
+        run: sudo apt-get update -q && sudo apt-get install -y -q mariadb-client
+      - name: The new database file writes back byte for byte
+        run: python3 -I tools/initsql.py check
+      - name: Step runner and writer tests
+        run: python3 -I tools/test_sql_tools.py
