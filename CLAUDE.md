@@ -99,6 +99,9 @@ Rules for every session in this repository. They override defaults. Owner decisi
 ## Build and test
 
 - Offline packages: set `OPMS_NUGET_OFFLINE` to the package folder; build `Debug | x64` ([docs/develop/building.md](docs/develop/building.md)).
+- **Database work is plain SQL, on any system; .NET is never run on Linux** (owner, 2026-11-28: "For SQL, it shouldn't be window or
+  Linux. It's just talking to Maria"; "DO NOT try to run dotnet on linux"): new fork steps are `.sql` files, and `new-database.sql`
+  and the database checks are made with MariaDB and small scripts ([specs/cross-platform-database.md](docs/specs/cross-platform-database.md)).
 - Tests need MariaDB 10.11 on `127.0.0.1:3306` (root, blank password): `tools\run-tests.ps1` ([docs/develop/testing.md](docs/develop/testing.md)).
 - If the tree does not build because of another session's uncommitted edits, build a clean copy (`git archive HEAD` plus your files and
   the `third-party/` submodules) instead of touching their files.
@@ -120,6 +123,13 @@ above. Where the two differ, the repository's own rule wins.
 - **One authoritative home for each kind of data**, and one writer per table; other systems go through it.
 - **Decisions** are recorded with the date and the owner's words; one that supersedes another updates the
   older document in the same piece of work.
+- **A standing rule the owner gives goes into the repositories** (owner, 2026-11-28: "when you save rules, save it
+  to the repo not just your memory"): into this common section (Architecture `claude-common/`, synced to every
+  CLAUDE.md) when it holds everywhere, else into the repository's own CLAUDE.md; an assistant's memory may point
+  to it but is never the only record.
+- **Spend tokens carefully** (owner, 2026-11-28: "Running a lot of agents esp per file is a waste of tokens. You
+  need to save me tokens"). Do the work directly with targeted reads; at most one helper agent for a large,
+  independent task; no fan-outs, no agent per file or per finding, no verifier panels unless the owner asks.
 
 ### Identity and permissions
 - **People sign in to their client, never to the API**, and no staff credential ever reaches the API. A client
