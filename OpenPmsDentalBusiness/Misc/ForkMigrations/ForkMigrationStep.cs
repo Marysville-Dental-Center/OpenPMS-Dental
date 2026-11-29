@@ -46,13 +46,15 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			}
 		}
 
-		public long Level {
+		///<summary>The attribute's level; a SQL step (SqlForkMigrationStep) takes it from its file name.</summary>
+		public virtual long Level {
 			get {
 				return Attribute.Level;
 			}
 		}
 
-		public string Name {
+		///<summary>The attribute's name; a SQL step takes it from its file.</summary>
+		public virtual string Name {
 			get {
 				return Attribute.Name;
 			}

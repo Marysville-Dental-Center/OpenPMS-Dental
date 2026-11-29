@@ -172,6 +172,12 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 
 		#region Running statements
 		///<summary>Runs a schema statement on tableName, logs it and forgets the cached definition of that table.</summary>
+		///<summary>Forgets every table read so far, so the next GetTable reads it again. A SQL step calls it after its statements, which may change any
+		///table.</summary>
+		internal void ClearTableCache() {
+			_dictTableCache.Clear();
+		}
+
 		public void Execute(string command,string tableName) {
 			Db.NonQ(command);
 			Log(command);

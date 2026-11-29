@@ -11,6 +11,18 @@ The legacy `ConvertDatabases` chain (`OpenPmsDentalBusiness/Misc/ConvertDatabase
 5. Write column definitions exactly as `SHOW CREATE TABLE` prints them on MariaDB 10.11 (for example `tinyint(4) NOT NULL`, `date NOT NULL DEFAULT '0001-01-01'`), so the schema verifier sees an exact match.
 6. Regenerate the CRUD with xCrudGenerator (`CrudGenerator.exe crud=TypeName,...` from `xCrudGenerator\bin\Debug`), never by hand.
 
+### A step in SQL
+
+A new step that plain SQL can express is a SQL file instead of a class ([cross-platform-database.md](../../../docs/specs/cross-platform-database.md), section 2; SQL-2). It runs in the program and, with `tools/sql_steps.py`, anywhere MariaDB runs.
+
+1. Add `db/migrations/<level>_<name>.sql`: the level as above (one level belongs to one step, C# or SQL; `GetSteps` refuses a level used twice), the name lower-case letters, digits and underscores. The business library embeds every such file (`OpenPmsDentalBusiness.ForkMigrations.Sql.<file name>`), and `ForkMigrationRunner` runs it in level order with the C# steps (`SqlForkMigrationStep`).
+2. Start the file with a `-- ` comment saying what it does and why; that line is the step's name in the progress window.
+3. Plain statements, each ending with `;` at the end of its line. Whole lines starting with `-- `, `--` alone, or `#` are comments. Refused, by the program and `sql_steps.py` alike: anything after a `;` on its line, a line ending in `;` inside an open quote, a `DELIMITER` line, text after the last `;`. No procedures and no client commands.
+4. Each statement runs as `SET STATEMENT sql_mode='', time_zone='+00:00' FOR <statement>`, so the server's defaults do not matter.
+5. Make each statement safe to run again (`CREATE TABLE IF NOT EXISTS`, `INSERT ... SELECT ... WHERE NOT EXISTS`): MyISAM rolls nothing back, and a step cut short is run again after the restore. An applied SQL step never runs again, not even on a `RunAll` rerun, so a row an administrator changed since is left alone.
+6. The schema rule is the same: new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure.
+7. Regenerate `db/init/new-database.sql` (`tools/New-InitSql.ps1` on Windows, or `python3 -I tools/initsql.py build` anywhere) and commit it with the step.
+
 ## Steps and order
 
 | Level | Step | Package |

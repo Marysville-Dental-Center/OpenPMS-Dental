@@ -1,0 +1,246 @@
+// SQL-2 (docs/specs/cross-platform-database.md, section 2): SQL fork migration steps, split by the rules tools/sql_steps.py shares, and run by
+// ForkMigrationRunner in one level order with C# steps, recorded the same way. The database tests use scratch databases named forkmig_<run>_sqlstep*
+// (TestDb) and drop them. Synthetic data only.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.ForkMigrations;
+
+namespace ForkMigrationTests {
+	[TestClass]
+	public class SqlForkMigrationStepTests {
+		#region Splitting
+		[TestMethod]
+		public void Split_StatementsEndAtASemicolonAtTheEndOfALine() {
+			List<string> list=SqlForkMigrationStep.SplitStatements(
+				"-- What the step does.\r\n"
+				+"CREATE TABLE IF NOT EXISTS `t` (\r\n"
+				+"  `a` varchar(10) NOT NULL\r\n"
+				+") ENGINE=MyISAM;\r\n"
+				+"\r\n"
+				+"# a hash comment\r\n"
+				+"  -- an indented comment\r\n"
+				+"--\r\n"
+				+"INSERT INTO `t` (`a`) VALUES ('x;y'),(\"it\\\"s\"),('a''b'),('back\\\\'), ('c\\';')   ;  \r\n"
+				+"UPDATE `t` SET `a`='multi\r\n"
+				+"line' WHERE `a`=`a`;\n");
+			Assert.AreEqual(3,list.Count,string.Join("\r\n---\r\n",list));
+			Assert.AreEqual("CREATE TABLE IF NOT EXISTS `t` (\n  `a` varchar(10) NOT NULL\n) ENGINE=MyISAM",list[0],"Lines joined with \\n, no \\r, no \";\".");
+			Assert.AreEqual("INSERT INTO `t` (`a`) VALUES ('x;y'),(\"it\\\"s\"),('a''b'),('back\\\\'), ('c\\';')",list[1],
+				"A \";\" inside quotes, escapes and doubled quotes do not end the statement; white space after the final \";\" is allowed.");
+			Assert.AreEqual("UPDATE `t` SET `a`='multi\nline' WHERE `a`=`a`",list[2],"A quote may span lines.");
+		}
+
+		[TestMethod]
+		public void Split_OnlyDashDashSpace_DashDashAlone_AndHashAreComments() {
+			Assert.AreEqual(0,SqlForkMigrationStep.SplitStatements("").Count,"An empty file has no statements.");
+			Assert.AreEqual(0,SqlForkMigrationStep.SplitStatements("-- only a comment\n# and another\n--\n\n").Count);
+			//"--x" is not a comment for MariaDB, so it stays with the statement it is in.
+			CollectionAssert.AreEqual(new[] { "SELECT 1\n--x\n+ 1" },SqlForkMigrationStep.SplitStatements("SELECT 1\n--x\n+ 1;\n"));
+			//A comment line inside a statement is dropped, even one that ends in ";".
+			CollectionAssert.AreEqual(new[] { "SELECT 1\n+ 1" },SqlForkMigrationStep.SplitStatements("SELECT 1\n-- not the end;\n+ 1;\n"));
+			//A line inside an open quote is never a comment.
+			CollectionAssert.AreEqual(new[] { "SELECT 'a\n-- b\n# c'" },SqlForkMigrationStep.SplitStatements("SELECT 'a\n-- b\n# c';\n"));
+			//A backtick quote has no backslash escape.
+			CollectionAssert.AreEqual(new[] { "SELECT 1 AS `a\\`" },SqlForkMigrationStep.SplitStatements("SELECT 1 AS `a\\`;\n"));
+		}
+
+		///<summary>The inputs of tools/test_sql_tools.py, test_statements_split_as_the_programs_runner_splits_them, with its expected results, so the
+		///program's runner and tools/sql_steps.py cannot drift apart. Change both together.</summary>
+		[TestMethod]
+		public void Split_TheSameCasesAs_SqlStepsPy() {
+			CollectionAssert.AreEqual(new[] { "CREATE TABLE t (n INT)","INSERT INTO t VALUES (1),\n  (2)","INSERT INTO t VALUES ('a;b')" },
+				SqlForkMigrationStep.SplitStatements("-- Why.\nCREATE TABLE t (n INT);\n# note\nINSERT INTO t VALUES (1),\n  (2);\nINSERT INTO t VALUES ('a;b');\n"));
+			CollectionAssert.AreEqual(new[] { "UPDATE t\nSET n = 2","SELECT `a\\`" },
+				SqlForkMigrationStep.SplitStatements("UPDATE t\r\n-- why\r\nSET n = 2;\r\nSELECT `a\\`;\n"));
+			Assert.AreEqual(0,SqlForkMigrationStep.SplitStatements("").Count,"An empty step is allowed.");
+			CollectionAssert.AreEqual(new[] { "SELECT 1" },SqlForkMigrationStep.SplitStatements(";\n-- x\n;\nSELECT 1;\n"),"An empty statement is skipped.");
+			foreach(string bad in new[] { "SELECT 1; SELECT 2;\n","SELECT 1; -- after\n","INSERT INTO t VALUES ('a;\nb');\n","SELECT 1\n","DELIMITER //\n",
+				"SELECT 'open;\n" })
+			{
+				AssertSplitRefused(bad,"");
+			}
+		}
+
+		[TestMethod]
+		public void Split_RefusesWhatTheTwoRunnersCouldSplitDifferently() {
+			AssertSplitRefused("SELECT 1; SELECT 2;\n","must end its line");
+			AssertSplitRefused("SELECT 1; -- a trailing comment\n","must end its line");
+			AssertSplitRefused("INSERT INTO t VALUES ('a;\nb');\n","inside an open quote");
+			AssertSplitRefused("SELECT 1;\nSELECT 2\n","after the last");
+			AssertSplitRefused("SELECT 'open\n","quote is still open");
+			AssertSplitRefused("DELIMITER //\nSELECT 1//\nDELIMITER ;\n","DELIMITER");
+			AssertSplitRefused("delimiter $$\n","DELIMITER");
+		}
+
+		[TestMethod]
+		public void Step_TakesItsLevelFromTheFileName_AndItsNameFromTheFirstComment() {
+			SqlForkMigrationStep step=new SqlForkMigrationStep("2026120101_probe_step.sql","﻿-- Probe: what the step does\nSELECT 1;\n");
+			Assert.AreEqual(2026120101,step.Level);
+			Assert.AreEqual("Probe: what the step does",step.Name);
+			Assert.AreEqual("2026120101 2026120101_probe_step.sql",step.ToString());
+			CollectionAssert.AreEqual(new[] { "SELECT 1" },step.ListStatements.ToList());
+			ForkMigrationRunner.ValidateStep(step);
+			Assert.AreEqual("probe step",new SqlForkMigrationStep("2026120101_probe_step.sql","SELECT 1;\n").Name,"Without a comment, the file name.");
+			foreach(string name in new[] { "probe.sql","2026120101-probe.sql","2026120101_Probe.sql","202612010_probe.sql","2026120101_probe.txt" }) {
+				AssertThrows(() => new SqlForkMigrationStep(name,""),"<level>_<name>.sql");
+			}
+			AssertThrows(() => new SqlForkMigrationStep("2026120101_probe.sql","SELECT 1; SELECT 2;\n"),"2026120101_probe.sql: line 1");
+			AssertThrows(() => ForkMigrationRunner.ValidateStep(new SqlForkMigrationStep("2025120101_probe.sql","")),"a real date from 2026 on");
+		}
+
+		[TestMethod]
+		public void Levels_AreUniqueAcrossCSharpAndSqlSteps() {
+			AssertThrows(() => ForkMigrationRunner.ValidateLevelsUnique(new List<ForkMigrationStep> {
+				new CSharpProbeStep(),new SqlForkMigrationStep("2026120102_twin.sql","") }),"2026120102 is used by CSharpProbeStep, 2026120102_twin.sql");
+		}
+
+		///<summary>GetSteps finds the SQL steps the library embeds, validated and in one level order with the C# steps.</summary>
+		[TestMethod]
+		public void GetSteps_IncludesTheEmbeddedSqlSteps_InLevelOrder() {
+			List<SqlForkMigrationStep> listEmbedded=SqlForkMigrationStep.FromAssembly(typeof(ForkMigrationRunner).Assembly);
+			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
+			CollectionAssert.AreEqual(listEmbedded.Select(x => x.Level).ToList(),listSteps.OfType<SqlForkMigrationStep>().Select(x => x.Level).ToList());
+			CollectionAssert.AreEqual(listSteps.Select(x => x.Level).OrderBy(x => x).ToList(),listSteps.Select(x => x.Level).ToList());
+			Assert.IsTrue(listEmbedded.All(x => x.FileName==System.IO.Path.GetFileName(x.FileName)));
+		}
+		#endregion Splitting
+
+		#region Running
+		///<summary>SQL, C# and SQL steps in one level order: each statement runs with time_zone +00:00 and an empty sql_mode, whatever the session has;
+		///the runner records each level exactly as for C# steps; RunAll runs the C# step again and skips the applied SQL steps.</summary>
+		[TestMethod]
+		public void Run_SqlAndCSharpSteps_InLevelOrder_RecordedTheSameWay() {
+			RequireServer();
+			string database=TestDb.ScratchName("sqlstep_run");
+			TestDb.Recreate(database);
+			try {
+				TestDb.Connect(database);
+				CreatePreferenceTable();
+				string zoneSession=DataCore.GetScalar("SELECT @@SESSION.time_zone");
+				Assert.AreNotEqual("+00:00",zoneSession,"The server's own time zone, so the test shows the step's setting.");
+				List<ForkMigrationStep> listSteps=new List<ForkMigrationStep> {
+					new SqlForkMigrationStep("2026120101_probe_first.sql","-- Probe: first SQL step\n"
+						+"CREATE TABLE IF NOT EXISTS `sqlstepprobe` (\n  `Seq` int NOT NULL AUTO_INCREMENT,\n  `Who` varchar(20) NOT NULL,\n"
+						+"  `Mode` varchar(255) NOT NULL,\n  `Zone` varchar(64) NOT NULL,\n  PRIMARY KEY (`Seq`)\n) ENGINE=MyISAM;\n"
+						+"INSERT INTO `sqlstepprobe` (`Who`,`Mode`,`Zone`) SELECT 'sql1;', @@SESSION.sql_mode, @@SESSION.time_zone;\n"),
+					new CSharpProbeStep(),
+					new SqlForkMigrationStep("2026120103_probe_second.sql",
+						"INSERT INTO `sqlstepprobe` (`Who`,`Mode`,`Zone`)\nSELECT 'sql2', @@SESSION.sql_mode, @@SESSION.time_zone;\n"),
+				};
+				ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps });
+				CollectionAssert.AreEqual(listSteps,result.ListStepsRun);
+				CollectionAssert.AreEqual(new[] { "sql1;|+00:00","csharp|"+zoneSession,"sql2|+00:00" },ProbeRows());
+				Assert.AreEqual("",DataCore.GetScalar("SELECT GROUP_CONCAT(DISTINCT `Mode`) FROM sqlstepprobe WHERE Who LIKE 'sql%'"),"Empty sql_mode.");
+				Assert.AreEqual("2026120101,2026120102,2026120103",Pref(ForkMigrationRunner.PrefNameApplied));
+				Assert.AreEqual("2026120103",Pref(ForkMigrationRunner.PrefNameSchemaLevel));
+				Assert.AreEqual("",Pref(ForkMigrationRunner.PrefNameInProgress));
+				Assert.IsTrue(result.ListChanges.Any(x => x.StartsWith("2026120101: "+SqlForkMigrationStep.STATEMENT_PREFIX+"CREATE TABLE",StringComparison.Ordinal)),
+					string.Join("\r\n",result.ListChanges));
+				Assert.AreEqual(SqlForkMigrationStep.STATEMENT_PREFIX.Trim(),"SET STATEMENT sql_mode='', time_zone='+00:00' FOR",
+					"tools/sql_steps.py sends the same prefix.");
+				//A second run runs nothing; RunAll runs the C# step again and never an applied SQL step.
+				Assert.AreEqual(0,ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps }).ListStepsRun.Count);
+				ForkMigrationResult resultAll=ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps,RunAll=true });
+				CollectionAssert.AreEqual(new[] { listSteps[1] },resultAll.ListStepsRun);
+				CollectionAssert.AreEqual(new[] { listSteps[0],listSteps[2] },resultAll.ListStepsSkipped);
+				Assert.AreEqual(4,ProbeRows().Count,"The C# probe inserts each time; the SQL steps did not run again.");
+			}
+			finally {
+				TestDb.Drop(database);
+			}
+		}
+
+		///<summary>A SQL step whose statement fails stops the run with the server's error, stays in progress, and the next run refuses: the statements
+		///before the failing one have run (MyISAM rolls nothing back), so the database needs its backup.</summary>
+		[TestMethod]
+		public void Run_AFailedSqlStep_StaysInProgress() {
+			RequireServer();
+			string database=TestDb.ScratchName("sqlstep_fail");
+			TestDb.Recreate(database);
+			try {
+				TestDb.Connect(database);
+				CreatePreferenceTable();
+				SqlForkMigrationStep step=new SqlForkMigrationStep("2026120104_probe_fails.sql",
+					"CREATE TABLE IF NOT EXISTS `sqlstepdone` (`a` int NOT NULL) ENGINE=MyISAM;\nINSERT INTO `nosuchtable` (`a`) VALUES (1);\n");
+				List<ForkMigrationStep> listSteps=new List<ForkMigrationStep> { step };
+				Exception? exception=null;
+				try {
+					ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps });
+				}
+				catch(Exception ex) {
+					exception=ex;
+				}
+				Assert.IsNotNull(exception,"The failing statement stops the run.");
+				StringAssert.Contains(exception!.Message,"nosuchtable");
+				Assert.AreEqual("2026120104",Pref(ForkMigrationRunner.PrefNameInProgress));
+				Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sqlstepdone'"));
+				Assert.IsTrue(string.IsNullOrEmpty(Pref(ForkMigrationRunner.PrefNameApplied)));
+				AssertThrows(() => ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps }),"was interrupted");
+			}
+			finally {
+				TestDb.Drop(database);
+			}
+		}
+		#endregion Running
+
+		#region Helpers
+		///<summary>A C# step between the two SQL probe steps. It records the session's own time zone, which no SET STATEMENT changes.</summary>
+		[ForkMigration(2026120102,"Probe: C# step between two SQL steps")]
+		private class CSharpProbeStep:ForkMigrationStep {
+			public override void Apply(ForkMigrationContext context) {
+				context.Execute("INSERT INTO `sqlstepprobe` (`Who`,`Mode`,`Zone`) SELECT 'csharp', @@SESSION.sql_mode, @@SESSION.time_zone","sqlstepprobe");
+			}
+		}
+
+		private static void RequireServer() {
+			string? skipReason=TestDb.GetSkipReason();
+			if(skipReason!=null) {
+				Assert.Inconclusive(skipReason);
+			}
+		}
+
+		///<summary>A preference table with the columns the runner reads and writes.</summary>
+		private static void CreatePreferenceTable() {
+			DataCore.NonQ("CREATE TABLE `preference` (`PrefNum` bigint(20) NOT NULL AUTO_INCREMENT,`PrefName` varchar(255) NOT NULL DEFAULT '',"
+				+"`ValueString` mediumtext NOT NULL,`Comments` text DEFAULT NULL,PRIMARY KEY (`PrefNum`)) ENGINE=MyISAM");
+		}
+
+		private static List<string> ProbeRows() {
+			return DataCore.GetTable("SELECT Who,Zone FROM sqlstepprobe ORDER BY Seq").Select()
+				.Select(x => x["Who"].ToString()+"|"+x["Zone"].ToString()).ToList();
+		}
+
+		private static string? Pref(string prefName) {
+			System.Data.DataTable table=DataCore.GetTable("SELECT ValueString FROM preference WHERE PrefName='"+POut.String(prefName)+"'");
+			return table.Rows.Count==0 ? null : table.Rows[0][0].ToString();
+		}
+
+		private static void AssertSplitRefused(string text,string expected) {
+			try {
+				SqlForkMigrationStep.SplitStatements(text);
+			}
+			catch(FormatException ex) {
+				StringAssert.Contains(ex.Message,expected);
+				return;
+			}
+			Assert.Fail("Not refused: "+text);
+		}
+
+		private static void AssertThrows(Action action,string expected) {
+			try {
+				action();
+			}
+			catch(ApplicationException ex) {
+				StringAssert.Contains(ex.Message,expected);
+				return;
+			}
+			Assert.Fail("Expected an exception with: "+expected);
+		}
+		#endregion Helpers
+	}
+}

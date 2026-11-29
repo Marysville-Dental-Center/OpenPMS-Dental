@@ -150,6 +150,9 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
+    <!-- SQL fork migration steps (SQL-2, docs/specs/cross-platform-database.md): each db/migrations/<level>_<name>.sql under the name
+         ForkMigrations.Sql.<file name> (SqlForkMigrationStep.RESOURCE_PREFIX), which ForkMigrationRunner runs with the C# steps. -->
+    <EmbeddedResource Include="..\db\migrations\*.sql" LogicalName="OpenPmsDentalBusiness.ForkMigrations.Sql.%(Filename)%(Extension)" />
     <EmbeddedResource Update="Properties\Resources.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>

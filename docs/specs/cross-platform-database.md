@@ -5,7 +5,8 @@ shouldn't be window or Linux. It's just talking to Maria. Should work anywhere."
 portable .NET libraries; the owner chose instead to keep database work out of .NET: "yes, go with your recommendation. DO NOT try to run
 dotnet on linux". This design replaces the first one.
 
-Status: SQL-1 built ([port note](../port-notes/SQL-1.md)); SQL-2 and SQL-3 not yet. Packages in section 5.
+Status: SQL-1 built ([port note](../port-notes/SQL-1.md)); SQL-2 built ([port note](../port-notes/SQL-2.md)); SQL-3 not yet. Packages
+in section 5.
 
 ## 1. The idea
 

@@ -9,7 +9,7 @@ using DataConnectionBase;
 namespace OpenPmsDentalBusiness.ForkMigrations {
 	///<summary>Runs the fork's own database migrations, which take over from the frozen 24.3.63 ConvertDatabases chain. Steps are classes derived
 	///from ForkMigrationStep and marked with ForkMigrationAttribute, each in its own file; the runner finds them by reflection and runs them in level
-	///order. Its state is kept in preference rows (data only, no schema change):
+	///order, together with the SQL steps (db/migrations/<level>_<name>.sql, embedded in this library; SqlForkMigrationStep). Its state is kept in preference rows (data only, no schema change):
 	///- ForkMigrationsApplied: comma-separated levels of the steps that finished on this database. A step merged later with a lower level than an
 	///  applied one still runs, because the runner checks each level, not just the highest; the startup version guard decides from the same list
 	///  (ForkVersionGuard, through ForkDbState.ForkMigrationsApplied), so startup runs it too.
@@ -23,23 +23,29 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		public const string PrefNameSchemaLevel="ForkSchemaLevel";
 		public const string PrefNameInProgress="ForkMigrationInProgress";
 
-		///<summary>All steps in this assembly, ordered by level. Throws if a step has no attribute, an invalid level, or a level another step uses.</summary>
+		///<summary>All steps in this assembly, C# and SQL, ordered by level. Throws if a step has no attribute, an invalid level, or a level another step
+		///uses (a level belongs to one step, C# or SQL).</summary>
 		public static List<ForkMigrationStep> GetSteps() {
 			return GetSteps(typeof(ForkMigrationRunner).Assembly);
 		}
 
-		///<summary>All steps in the given assemblies, ordered by level. Validated like GetSteps().</summary>
+		///<summary>All steps in the given assemblies, ordered by level: the C# step classes and the SQL steps embedded as resources
+		///(SqlForkMigrationStep.FromAssembly). Validated like GetSteps().</summary>
 		public static List<ForkMigrationStep> GetSteps(params Assembly[] arrayAssemblies) {
 			List<ForkMigrationStep> listSteps=new List<ForkMigrationStep>();
 			foreach(Assembly assembly in arrayAssemblies) {
 				foreach(Type type in assembly.GetTypes()) {
-					if(type.IsAbstract || !typeof(ForkMigrationStep).IsAssignableFrom(type)) {
+					if(type.IsAbstract || !typeof(ForkMigrationStep).IsAssignableFrom(type) || typeof(SqlForkMigrationStep).IsAssignableFrom(type)) {
 						continue;
 					}
 					if(type.GetConstructor(Type.EmptyTypes)==null) {
 						throw new ApplicationException("Fork migration step "+type.FullName+" needs a public parameterless constructor.");
 					}
 					ForkMigrationStep step=(ForkMigrationStep)Activator.CreateInstance(type);
+					ValidateStep(step);
+					listSteps.Add(step);
+				}
+				foreach(SqlForkMigrationStep step in SqlForkMigrationStep.FromAssembly(assembly)) {
 					ValidateStep(step);
 					listSteps.Add(step);
 				}
@@ -53,25 +59,33 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			List<IGrouping<long,ForkMigrationStep>> listDuplicates=listSteps.GroupBy(x => x.Level).Where(x => x.Count()>1).ToList();
 			if(listDuplicates.Count>0) {
 				throw new ApplicationException("Fork migration levels must be unique: "
-					+string.Join("; ",listDuplicates.Select(x => x.Key+" is used by "+string.Join(", ",x.Select(y => y.GetType().Name)))));
+					+string.Join("; ",listDuplicates.Select(x => x.Key+" is used by "+string.Join(", ",x.Select(y => DescribeStep(y))))));
 			}
+		}
+
+		///<summary>A C# step's class name, or a SQL step's file name, for messages.</summary>
+		private static string DescribeStep(ForkMigrationStep step) {
+			if(step is SqlForkMigrationStep stepSql) {
+				return stepSql.FileName;
+			}
+			return step.GetType().Name;
 		}
 
 		///<summary>Throws if the step has no attribute, a level that is not yyyyMMddNN with a real date from 2026 on, or no name. Only dated levels
 		///are valid (owner decision of 2026-11-01): the yyyy00PPNN package ranges of the single-wave feature port are retired. A new step takes the
 		///date it is written, above every existing level, so the levels also keep the order the steps were written in.</summary>
 		public static void ValidateStep(ForkMigrationStep step) {
-			ForkMigrationAttribute attribute=step.Attribute;//Throws when missing.
-			string level=attribute.Level.ToString();
+			string level=step.Level.ToString(System.Globalization.CultureInfo.InvariantCulture);//A C# step without the attribute throws here.
+			string description=step is SqlForkMigrationStep stepSql ? stepSql.FileName : step.GetType().FullName;
 			DateTime date;
 			if(level.Length!=10 || !DateTime.TryParseExact(level.Substring(0,8),"yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture,
 				System.Globalization.DateTimeStyles.None,out date) || date.Year<2026)
 			{
-				throw new ApplicationException("Fork migration step "+step.GetType().FullName+" has level "+level+"; levels are yyyyMMddNN, a real date "
+				throw new ApplicationException("Fork migration step "+description+" has level "+level+"; levels are yyyyMMddNN, a real date "
 					+"from 2026 on.");
 			}
-			if(string.IsNullOrWhiteSpace(attribute.Name)) {
-				throw new ApplicationException("Fork migration step "+step.GetType().FullName+" has no name.");
+			if(string.IsNullOrWhiteSpace(step.Name)) {
+				throw new ApplicationException("Fork migration step "+description+" has no name.");
 			}
 		}
 
@@ -129,7 +143,8 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			try {
 				foreach(ForkMigrationStep step in listSteps) {
 					bool isApplied=setApplied.Contains(step.Level);
-					if(isApplied && !options.RunAll) {
+					//An applied SQL step never runs again, RunAll or not: it cannot tell whether an administrator changed its rows since.
+					if(isApplied && (!options.RunAll || step is SqlForkMigrationStep)) {
 						result.ListStepsSkipped.Add(step);
 						continue;
 					}
