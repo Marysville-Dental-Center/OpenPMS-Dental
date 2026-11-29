@@ -339,12 +339,6 @@ namespace ImagingCapture.Settings {
 					listTexts.Add(row.DisplayName+": the value still in capture.ini ("+row.FileText+") is removed; the database's is used");
 				}
 			}
-			if(IsDeviceStored) {
-				//Fixed rows of a stored device: the file's leftovers.
-				foreach(CaptureSettingRow row in _listRows.Where(x => x.ShareKind==CaptureSettingShareKind.Fixed && !x.IsFromDatabase && x.FileText!="")) {
-					listTexts.Add(row.DisplayName+": the value still in capture.ini ("+row.FileText+") is removed; the database's is used");
-				}
-			}
 			return listTexts;
 		}
 

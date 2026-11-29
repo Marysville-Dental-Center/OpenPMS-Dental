@@ -139,7 +139,8 @@ namespace ImagingCapture.Session {
 	///TryAcquireWithCaptureSession) on the UI thread, right after FrmMountAndAcquire. Before anything opens it checks, in this order:
 	///[Session] Enabled (the rollback: NotStarted), the device type (TwainRadiograph only: NotStarted otherwise), the hash check of the gated
 	///settings (design 9.3: settings changed outside Open Dental, or never saved in the Capture settings screen, mean safe values, and the safe
-	///value of [Session] Enabled is off, so NotStarted after a notice to the operator), the patient against the main window's current patient,
+	///value of [Session] Enabled is off, so NotStarted after a notice to the operator), the device's shared settings in the database against their
+	///latest entry (DEVSET, DeviceSettingsView: Refused otherwise), the patient against the main window's current patient,
 	///the ImageCreate permission, the category (design 7.12 "Invalid category"), the device's TWAIN source and the source gate (design 7.12
 	///"Source not enabled here"), and the mount's slots. Then it builds the controller and shows the window, which is modal, and returns
 	///Completed with the summary when the window has closed.
