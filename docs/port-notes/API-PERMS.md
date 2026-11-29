@@ -19,6 +19,7 @@ on the security model of 2026-11-28 (the Open Dental permissions model, tracked 
   No date limits; not audit-trail-only (`HasAuditTrail` keeps its default, true); not reserved, so Set All grants them. Nothing in the
   program checks them yet: the features are the API's.
 - **Fork migration step 2026112801** (`ApiPermissionGrantStep`, `OpenPmsDentalBusiness/Misc/ForkMigrations/ApiPermissionSteps.cs`;
+  since [SQL-3](SQL-3.md) the SQL step `db/migrations/2026112801_api_permission_grants.sql`, the rule staying in `ApiPermissionSteps.cs`;
   2026112802 to 2026112809 kept): the upgrade grants of the spec's section 5, a proposal for the owner to confirm:
   - `CommContacts` to every user group with `CommlogCreate` (193) or `CommlogEdit` (43);
   - `CallRecordingListen` to no group;

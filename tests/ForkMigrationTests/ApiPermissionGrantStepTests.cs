@@ -19,15 +19,23 @@ namespace ForkMigrationTests {
 		private const string PREFIX="apiperms_";
 		private static readonly string _runId=DateTime.UtcNow.ToString("yyMMddHHmmss")+"_"+System.Diagnostics.Process.GetCurrentProcess().Id;
 
+		///<summary>Since SQL-3 the step is the SQL file db/migrations/2026112801_api_permission_grants.sql, the first SQL step, with the C# step's
+		///name, and each of its three statements logs the line ApiPermissionGrants.Describe gives.</summary>
 		[TestMethod]
-		public void Step_HasItsDatedLevel_InTheFeatureSteps() {
+		public void Step_IsTheSqlFile_WithItsDatedLevelAndLogLines() {
 			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
-			ForkMigrationStep step=listSteps.Single(x => x is ApiPermissionGrantStep);
+			SqlForkMigrationStep step=GetStep();
 			Assert.AreEqual(2026112801,step.Level);
+			Assert.AreEqual("2026112801_api_permission_grants.sql",step.FileName);
+			Assert.AreEqual("OpenPMS API permissions: grant Communication Contacts, Workflow Setup and Analytics Drill Down to the groups with their stand-ins",
+				step.Name,"The progress window shows the name the C# step had.");
 			ForkMigrationRunner.ValidateStep(step);
 			ForkMigrationRunner.ValidateLevelsUnique(listSteps);
-			Assert.IsTrue(step.GetType().Namespace.EndsWith(".FeatureSteps"),"A feature data step, not an Open Dental schema step.");
+			Assert.AreEqual(1,listSteps.Count(x => x.Level==2026112801));
 			Assert.IsTrue(listSteps.Where(x => x.Level<2026112801).All(x => x.Level<=2026112459),"Above every earlier level.");
+			CollectionAssert.AreEqual(ApiPermissionGrants.ArrayPermTypes.Select(x => ApiPermissionGrants.Describe(x,7)).ToList(),
+				step.ListLogFormats.Select(x => x.Replace(SqlForkMigrationStep.LOG_ROWS_PLACEHOLDER,"7")).ToList(),
+				"One statement per rule, in the rules' order, each logging what Describe says.");
 		}
 
 		///<summary>Synthetic user groups: one with each stand-in, one with both commlog permissions, one that has the new permission already (with a
@@ -44,7 +52,13 @@ namespace ForkMigrationTests {
 					(107,EnumPermType.ChanSpy,0),(108,EnumPermType.Setup,0),(108,EnumPermType.SecurityAdmin,0));
 				string checksumBefore=Checksum();
 				long countBefore=Count("grouppermission");
+				long groupPermNumMax=PIn.Long(DataCore.GetScalar("SELECT MAX(GroupPermNum) FROM grouppermission"));
+				List<ApiPermissionGrants.Grant> listPlan=ApiPermissionGrants.Plan(ApiPermissionGrants.ReadRows());
 				List<string> listLog=RunStep(database);
+				//The SQL inserts exactly Plan's rows, in Plan's order, which the adoption tools preview and check.
+				CollectionAssert.AreEqual(listPlan.Select(x => x.UserGroupNum+":"+(int)x.PermType).ToList(),
+					DataCore.GetTable("SELECT UserGroupNum,PermType FROM grouppermission WHERE GroupPermNum>"+POut.Long(groupPermNumMax)+" ORDER BY GroupPermNum")
+						.Select().Select(x => x[0].ToString()+":"+x[1].ToString()).ToList());
 				CollectionAssert.AreEqual(new[] {
 						"Granted CommContacts to 3 user group(s) with CommlogCreate or CommlogEdit",
 						"Granted WorkflowSetup to 1 user group(s) with EServicesSetup",
@@ -63,13 +77,16 @@ namespace ForkMigrationTests {
 					+"AND UserGroupNum<>104 AND FKey=0 AND NewerDays=0 AND NewerDate='0001-01-01'"));
 				Assert.AreEqual(checksumBefore,Checksum("WHERE PermType NOT IN ("+string.Join(",",ApiPermissionGrants.ArrayPermTypes.Select(x => (int)x))+") "
 					+"OR (UserGroupNum=104 AND PermType="+(int)EnumPermType.CommContacts+")"),"No other row changed.");
-				//A second run inserts nothing.
-				Assert.AreEqual(0,ApiPermissionGrants.Run().Count);
+				//A second run inserts nothing and logs nothing.
+				Assert.AreEqual(0,RunStep(database).Count);
 				Assert.AreEqual(countBefore+5,Count("grouppermission"));
-				//Once per database: with its level in ForkMigrationsApplied the step skips, so a grant an administrator removed is not given back.
+				//Once per database: with its level in ForkMigrationsApplied the runner skips it, RunAll too, so a grant an administrator removed is not
+				//given back.
 				DataCore.NonQ("DELETE FROM grouppermission WHERE UserGroupNum=101 AND PermType="+(int)EnumPermType.CommContacts);
 				DataCore.NonQ("INSERT INTO preference (PrefName,ValueString,Comments) VALUES ('ForkMigrationsApplied','2026112451,2026112801',NULL)");
-				Assert.AreEqual(0,RunStep(database).Count);
+				ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=new List<ForkMigrationStep> { GetStep() },RunAll=true });
+				Assert.AreEqual(0,result.ListStepsRun.Count);
+				Assert.AreEqual(1,result.ListStepsSkipped.Count);
 				Assert.AreEqual(0,Count("grouppermission WHERE UserGroupNum=101 AND PermType="+(int)EnumPermType.CommContacts));
 			}
 			finally {
@@ -89,7 +106,7 @@ namespace ForkMigrationTests {
 				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
 				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
 				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
-				ApiPermissionGrants.Run();
+				RunStep(database);
 				List<(long UserGroupNum,int PermType)> listRows=ApiPermissionGrants.ReadRows();
 				foreach(ApiPermissionGrants.Rule rule in ApiPermissionGrants.ArrayRules) {
 					List<long> listSourceGroups=ApiPermissionGrants.GetSourceGroups(listRows,rule.PermType);
@@ -97,7 +114,9 @@ namespace ForkMigrationTests {
 				}
 				Assert.IsTrue(Groups(EnumPermType.CommContacts).Count>0,"The new database's groups that may write commlogs get the contacts.");
 				Assert.AreEqual(0,Count("grouppermission WHERE PermType="+(int)EnumPermType.CallRecordingListen));
-				Assert.AreEqual(0,ApiPermissionGrants.Run().Count,"A second run inserts nothing.");
+				long countAfter=Count("grouppermission");
+				Assert.AreEqual(0,RunStep(database).Count,"A second run logs nothing.");
+				Assert.AreEqual(countAfter,Count("grouppermission"),"A second run inserts nothing.");
 			}
 			finally {
 				DropScratch(database);
@@ -145,9 +164,16 @@ namespace ForkMigrationTests {
 			}
 		}
 
+		///<summary>The step as the library embeds it.</summary>
+		private static SqlForkMigrationStep GetStep() {
+			return ForkMigrationRunner.GetSteps().OfType<SqlForkMigrationStep>().Single(x => x.Level==ApiPermissionGrants.LEVEL);
+		}
+
+		///<summary>Applies the step directly (not through the runner, which would record it), and returns its log lines without the level prefix.
+		///</summary>
 		private static List<string> RunStep(string database) {
 			ForkMigrationContext context=new ForkMigrationContext(database);
-			new ApiPermissionGrantStep().Apply(context);
+			GetStep().Apply(context);
 			return context.ListChanges.ToList();
 		}
 

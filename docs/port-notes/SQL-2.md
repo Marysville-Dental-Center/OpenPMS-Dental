@@ -30,7 +30,7 @@ It follows [SQL-1](SQL-1.md), which applies the same files with the MariaDB clie
   the attribute.
 - **The migrations README** ([README](../../OpenPmsDentalBusiness/Misc/ForkMigrations/README.md), "A step in SQL") says how to write one.
 
-No SQL step exists yet; SQL-3 turns step 2026112801 (API-PERMS) into the first. No schema change, so `new-database.sql` is unchanged by this
+SQL-2 added no SQL step; [SQL-3](SQL-3.md) turned step 2026112801 (API-PERMS) into the first, and added the `-- log:` lines. No schema change, so `new-database.sql` is unchanged by this
 package.
 
 ## Tests

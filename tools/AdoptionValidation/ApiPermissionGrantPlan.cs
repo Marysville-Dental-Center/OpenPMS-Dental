@@ -9,7 +9,7 @@ using SyntheticData.Infrastructure;
 using Db=SyntheticData.Infrastructure.Db;
 
 namespace AdoptionValidation {
-	///<summary>What the fork migration's OpenPMS API permission grant step (ApiPermissionGrantStep, API-PERMS) changes when adoption runs it, worked
+	///<summary>What the fork migration's OpenPMS API permission grant step (db/migrations/2026112801_api_permission_grants.sql, API-PERMS) changes when adoption runs it, worked
 	///out before adoption and read-only: every user group with Commlog Create or Commlog Edit gets CommContacts, every user group with eServices Setup
 	///gets WorkflowSetup, every user group with User Query gets AnalyticsDrillDown, one grouppermission row each (FKey 0, no date limit), unless it
 	///already has a row of that permission; CallRecordingListen goes to no group. The rows are planned by the step's own rule
@@ -20,7 +20,7 @@ namespace AdoptionValidation {
 	public static class ApiPermissionGrantPlan {
 		///<summary>Level of the step, for messages.</summary>
 		public static long StepLevel {
-			get { return new ApiPermissionGrantStep().Level; }
+			get { return ApiPermissionGrants.LEVEL; }
 		}
 
 		public class Plan {

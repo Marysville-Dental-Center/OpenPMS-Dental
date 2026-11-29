@@ -28,13 +28,33 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///<summary>The longest step file read. A step is a handful of statements; anything larger is refused rather than read.</summary>
 		public const int MAX_FILE_BYTES=4*1024*1024;
 
+		///<summary>A comment line that gives the log line of the statement after it (Apply): a line that, trimmed and outside a quote, starts with this;
+		///the text is the rest of the line, trimmed.</summary>
+		public const string LOG_COMMENT_PREFIX="-- log:";
+		///<summary>Where a log line puts the number of rows the statement changed.</summary>
+		public const string LOG_ROWS_PLACEHOLDER="{rows}";
+
 		private readonly long _level;
 		private readonly string _name;
+		private readonly List<SqlStatement> _listParsed;
 
 		///<summary>The file name, for example 2026112801_api_permission_grants.sql.</summary>
 		public string FileName { get; }
 		///<summary>The statements, without their final ";" and not yet wrapped (SplitStatements).</summary>
 		public IReadOnlyList<string> ListStatements { get; }
+		///<summary>For each statement, in order, the log line its "-- log: " comment gives, or null.</summary>
+		public IReadOnlyList<string?> ListLogFormats { get; }
+
+		///<summary>One statement of a step file and the log line its "-- log: " comment gives (null without one).</summary>
+		public readonly struct SqlStatement {
+			public readonly string Text;
+			public readonly string? LogFormat;
+
+			public SqlStatement(string text,string? logFormat) {
+				Text=text;
+				LogFormat=logFormat;
+			}
+		}
 
 		///<summary>Parses a step from its file name and text. Throws ApplicationException, naming the file, for a bad name or a statement the rules
 		///refuse (SplitStatements).</summary>
@@ -49,11 +69,13 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 				text=text.Substring(1);
 			}
 			try {
-				ListStatements=SplitStatements(text);
+				_listParsed=Split(text);
 			}
 			catch(FormatException ex) {
 				throw new ApplicationException("SQL fork migration step "+fileName+": "+ex.Message,ex);
 			}
+			ListStatements=_listParsed.Select(x => x.Text).ToList();
+			ListLogFormats=_listParsed.Select(x => x.LogFormat).ToList();
 			_name=GetName(fileName!,text);
 		}
 
@@ -61,11 +83,19 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 
 		public override string Name => _name;
 
-		///<summary>Runs the statements in order, each wrapped in STATEMENT_PREFIX, and logs each one. Afterwards the context forgets every table it read,
-		///since a statement may have changed any of them.</summary>
+		///<summary>Runs the statements in order, each wrapped in STATEMENT_PREFIX. A statement with a "-- log: " comment logs that line, with
+		///LOG_ROWS_PLACEHOLDER replaced by the rows it changed, and only when it changed at least one, as the C# steps log what they did; any other
+		///statement logs itself and its row count. So a step whose logged statements all change nothing "found nothing to change". Afterwards the
+		///context forgets every table it read, since a statement may have changed any of them.</summary>
 		public override void Apply(ForkMigrationContext context) {
-			foreach(string statement in ListStatements) {
-				context.Execute(STATEMENT_PREFIX+statement,null);
+			foreach(SqlStatement statement in _listParsed) {
+				long rows=Db.NonQ(STATEMENT_PREFIX+statement.Text);
+				if(statement.LogFormat==null) {
+					context.Log(STATEMENT_PREFIX+statement.Text+" -- "+rows.ToString(System.Globalization.CultureInfo.InvariantCulture)+" row(s)");
+				}
+				else if(rows>0) {
+					context.Log(statement.LogFormat.Replace(LOG_ROWS_PLACEHOLDER,rows.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+				}
 			}
 			context.ClearTableCache();
 		}
@@ -91,17 +121,38 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///  comment: a comment after code on a line is refused through the ";" rule or sent with the statement.
 		///- Refused (FormatException): code after a ";" on its line (two statements on one line, or a trailing comment); a line ending in ";" inside
 		///  an open quote; a DELIMITER line; text or an open quote after the last ";".
-		///Each statement is its lines joined with "\n", without the final ";", trimmed. An empty file has no statements.</summary>
+		///Each statement is its lines joined with "\n", without the final ";", trimmed. An empty file has no statements; an empty statement (a lone
+		///";") is skipped.</summary>
 		public static List<string> SplitStatements(string text) {
-			List<string> listStatements=new List<string>();
+			return Split(text).Select(x => x.Text).ToList();
+		}
+
+		///<summary>SplitStatements, with each statement's log line: a comment line that starts (trimmed) with LOG_COMMENT_PREFIX gives the log line of
+		///the statement that ends next (for tools/sql_steps.py it is an ordinary comment). Refused besides SplitStatements' cases: two log comments for
+		///one statement, an empty log line, and a log comment with no statement after it.</summary>
+		public static List<SqlStatement> Split(string text) {
+			List<SqlStatement> listStatements=new List<SqlStatement>();
 			StringBuilder stringBuilder=new StringBuilder();
 			char quote='\0';
+			string? logFormat=null;
+			int lineNumLog=0;
 			string[] arrayLines=text.Split('\n');
 			for(int i=0;i<arrayLines.Length;i++) {
 				string line=arrayLines[i].TrimEnd('\r');
 				int lineNum=i+1;
 				string trimmed=line.Trim();
 				if(quote=='\0') {
+					if(trimmed.StartsWith(LOG_COMMENT_PREFIX,StringComparison.Ordinal)) {
+						if(logFormat!=null) {
+							throw new FormatException("line "+lineNum+": a second \"-- log:\" line for one statement (the first is line "+lineNumLog+").");
+						}
+						logFormat=trimmed.Substring(LOG_COMMENT_PREFIX.Length).Trim();
+						if(logFormat.Length==0) {
+							throw new FormatException("line "+lineNum+": an empty \"-- log:\" line.");
+						}
+						lineNumLog=lineNum;
+						continue;
+					}
 					if(trimmed.StartsWith("-- ",StringComparison.Ordinal) || trimmed=="--" || trimmed.StartsWith("#",StringComparison.Ordinal)) {
 						continue;
 					}
@@ -134,7 +185,8 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 						stringBuilder.Append(line,start,c-start);
 						string statement=stringBuilder.ToString().Trim();
 						if(statement.Length>0) {
-							listStatements.Add(statement);
+							listStatements.Add(new SqlStatement(statement,logFormat));
+							logFormat=null;
 						}
 						stringBuilder.Clear();
 						isEnded=true;
@@ -154,6 +206,9 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			}
 			if(stringBuilder.ToString().Trim().Length>0) {
 				throw new FormatException("text after the last \";\": every statement ends with \";\" at the end of a line.");
+			}
+			if(logFormat!=null) {
+				throw new FormatException("line "+lineNumLog+": a \"-- log:\" line with no statement after it.");
 			}
 			return listStatements;
 		}

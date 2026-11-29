@@ -32,7 +32,7 @@ namespace AdoptionValidation {
 	///  (ImageAdjustGrantPlan). The Imaging adjust tables are created empty.
 	///- the routine maintenance grant step (MaintPermissionGrantStep) gives every user group with Security Admin Maintenance Setup and Maintenance
 	///  Record Completion, the rows it lacks (MaintenanceGrantPlan). The routine maintenance tables are created empty.
-	///- the OpenPMS API permission grant step (ApiPermissionGrantStep, API-PERMS) gives CommContacts to every user group with Commlog Create or
+	///- the OpenPMS API permission grant step (the SQL step 2026112801, API-PERMS) gives CommContacts to every user group with Commlog Create or
 	///  Commlog Edit, WorkflowSetup to every user group with eServices Setup and AnalyticsDrillDown to every user group with User Query, the rows
 	///  they lack (ApiPermissionGrantPlan).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings

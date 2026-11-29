@@ -77,6 +77,28 @@ namespace ForkMigrationTests {
 			AssertSplitRefused("delimiter $$\n","DELIMITER");
 		}
 
+		///<summary>A "-- log: " comment line gives the log line of the statement that ends next; for tools/sql_steps.py it is an ordinary comment, so
+		///the statements are the same.</summary>
+		[TestMethod]
+		public void Split_LogComments_BelongToTheNextStatement() {
+			const string text="-- What the step does.\n-- log: Added {rows} row(s)\nINSERT INTO t\nSELECT 1;\nUPDATE t SET a=1;\n"
+				+"INSERT INTO t\n  -- log: Inside the statement\nSELECT 2;\n";
+			List<SqlForkMigrationStep.SqlStatement> list=SqlForkMigrationStep.Split(text);
+			CollectionAssert.AreEqual(new[] { "INSERT INTO t\nSELECT 1","UPDATE t SET a=1","INSERT INTO t\nSELECT 2" },list.Select(x => x.Text).ToList());
+			CollectionAssert.AreEqual(new[] { "Added {rows} row(s)",null,"Inside the statement" },list.Select(x => x.LogFormat).ToList());
+			CollectionAssert.AreEqual(list.Select(x => x.Text).ToList(),SqlForkMigrationStep.SplitStatements(text));
+			//The cases of tools/test_sql_tools.py for statements_with_logs(); change both together.
+			foreach(string bad in new[] { "-- log: a\n-- log: b\nSELECT 1;\n","-- log:\nSELECT 1;\n","SELECT 1;\n-- log: after\n" }) {
+				AssertSplitRefused(bad,"\"-- log:\"");
+			}
+			List<SqlForkMigrationStep.SqlStatement> listPy=SqlForkMigrationStep.Split("-- log: Granted {rows} row(s)\nINSERT INTO t VALUES (1);\nSELECT 1;\n");
+			CollectionAssert.AreEqual(new[] { "INSERT INTO t VALUES (1)|Granted {rows} row(s)","SELECT 1|" },
+				listPy.Select(x => x.Text+"|"+x.LogFormat).ToList());
+			AssertSplitRefused("-- log: One\n-- log: Two\nSELECT 1;\n","a second \"-- log:\" line");
+			AssertSplitRefused("-- log: \nSELECT 1;\n","an empty \"-- log:\" line");
+			AssertSplitRefused("SELECT 1;\n-- log: Nothing after it\n","no statement after it");
+		}
+
 		[TestMethod]
 		public void Step_TakesItsLevelFromTheFileName_AndItsNameFromTheFirstComment() {
 			SqlForkMigrationStep step=new SqlForkMigrationStep("2026120101_probe_step.sql","﻿-- Probe: what the step does\nSELECT 1;\n");
@@ -149,6 +171,36 @@ namespace ForkMigrationTests {
 				CollectionAssert.AreEqual(new[] { listSteps[1] },resultAll.ListStepsRun);
 				CollectionAssert.AreEqual(new[] { listSteps[0],listSteps[2] },resultAll.ListStepsSkipped);
 				Assert.AreEqual(4,ProbeRows().Count,"The C# probe inserts each time; the SQL steps did not run again.");
+			}
+			finally {
+				TestDb.Drop(database);
+			}
+		}
+
+		///<summary>A statement with a "-- log: " line logs it, with the rows it changed, only when it changed at least one; a statement without one
+		///logs itself and its row count. A step whose logged statements change nothing has changed nothing.</summary>
+		[TestMethod]
+		public void Apply_LogsTheLogLine_OnlyWhenTheStatementChangedRows() {
+			RequireServer();
+			string database=TestDb.ScratchName("sqlstep_log");
+			TestDb.Recreate(database);
+			try {
+				TestDb.Connect(database);
+				CreatePreferenceTable();
+				DataCore.NonQ("CREATE TABLE `sqlsteplog` (`a` int NOT NULL) ENGINE=MyISAM");
+				SqlForkMigrationStep step=new SqlForkMigrationStep("2026120105_probe_log.sql","-- Probe: log lines\n"
+					+"-- log: Added {rows} row(s)\nINSERT INTO `sqlsteplog` (`a`) SELECT 1 UNION ALL SELECT 2;\n"
+					+"-- log: Never shown\nINSERT INTO `sqlsteplog` (`a`) SELECT 3 FROM DUAL WHERE 1=0;\n"
+					+"UPDATE `sqlsteplog` SET `a`=`a` WHERE 1=0;\n");
+				ForkMigrationContext context=new ForkMigrationContext(database);
+				step.Apply(context);
+				CollectionAssert.AreEqual(new[] { "Added 2 row(s)",SqlForkMigrationStep.STATEMENT_PREFIX+"UPDATE `sqlsteplog` SET `a`=`a` WHERE 1=0 -- 0 row(s)" },
+					context.ListChanges.ToList());
+				SqlForkMigrationStep stepQuiet=new SqlForkMigrationStep("2026120106_probe_quiet.sql",
+					"-- log: Never shown\nINSERT INTO `sqlsteplog` (`a`) SELECT 3 FROM DUAL WHERE 1=0;\n");
+				ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=new List<ForkMigrationStep> { stepQuiet } });
+				Assert.AreEqual(1,result.ListStepsRun.Count);
+				Assert.AreEqual(0,result.ListStepsChanged.Count,"Found nothing to change.");
 			}
 			finally {
 				TestDb.Drop(database);

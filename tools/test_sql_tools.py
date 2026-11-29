@@ -88,10 +88,12 @@ class StepsTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 sql_steps.apply_pending(db, step_dir({"2026120105_same.sql": ""}), log=lambda m: None, csharp_dir=cs)
 
-    def test_the_programs_csharp_steps_are_found(self):
+    def test_the_programs_csharp_and_sql_steps_are_found(self):
         levels = sql_steps.csharp_levels()
-        self.assertIn(2026112801, levels)
-        self.assertGreaterEqual(len(levels), 39)
+        self.assertIn(2026112312, levels)
+        self.assertNotIn(2026112801, levels, "a SQL step since SQL-3")
+        self.assertGreaterEqual(len(levels), 38)
+        self.assertIn(2026112801, [level for level, _ in sql_steps.steps()])
 
     def test_statements_split_as_the_programs_runner_splits_them(self):
         text = "-- Why.\nCREATE TABLE t (n INT);\n# note\nINSERT INTO t VALUES (1),\n  (2);\nINSERT INTO t VALUES ('a;b');\n"

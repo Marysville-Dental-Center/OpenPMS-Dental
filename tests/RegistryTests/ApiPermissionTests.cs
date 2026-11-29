@@ -154,12 +154,14 @@ namespace RegistryTests {
 		[TestMethod]
 		public void GrantStep_HasItsDatedLevel_AndIsDocumented() {
 			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
-			ForkMigrationStep step=listSteps.Single(x => x is ApiPermissionGrantStep);
+			SqlForkMigrationStep step=listSteps.OfType<SqlForkMigrationStep>().Single(x => x.Level==ApiPermissionGrants.LEVEL);
 			Assert.AreEqual(2026112801,step.Level);
+			Assert.AreEqual("2026112801_api_permission_grants.sql",step.FileName,"A SQL step since SQL-3.");
+			Assert.AreEqual(1,listSteps.Count(x => x.Level==2026112801),"No C# step keeps the level.");
 			ForkMigrationRunner.ValidateStep(step);
 			Assert.AreEqual(0,listSteps.Count(x => x.Level>2026112801 && x.Level<=2026112809),"2026112802 to 2026112809 are kept for this feature.");
 			string readme=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Misc","ForkMigrations","README.md"));
-			StringAssert.Contains(readme,"| 2026112801 | `ApiPermissionSteps.cs`");
+			StringAssert.Contains(readme,"| 2026112801 | `db/migrations/2026112801_api_permission_grants.sql`");
 			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
 			StringAssert.Contains(spec,"Step **2026112801**");
 		}

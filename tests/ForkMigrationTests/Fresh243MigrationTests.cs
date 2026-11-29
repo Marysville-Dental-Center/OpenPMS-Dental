@@ -142,7 +142,11 @@ namespace ForkMigrationTests {
 			ForkMigrationResult resultSkip=ForkMigrationRunner.Run();
 			Assert.AreEqual(0,resultSkip.ListStepsRun.Count,"Every step already finished.");
 			ForkMigrationResult resultAll=ForkMigrationRunner.Run(new ForkMigrationOptions { RunAll=true });
-			Assert.AreEqual(ForkMigrationRunner.GetSteps().Count,resultAll.ListStepsRun.Count);
+			//RunAll reruns every C# step; an applied SQL step never runs again (SQL-2), so it is skipped.
+			List<ForkMigrationStep> listStepsAll=ForkMigrationRunner.GetSteps();
+			Assert.AreEqual(listStepsAll.Count(x => !(x is SqlForkMigrationStep)),resultAll.ListStepsRun.Count);
+			CollectionAssert.AreEqual(listStepsAll.OfType<SqlForkMigrationStep>().Select(x => x.Level).ToList(),
+				resultAll.ListStepsSkipped.Select(x => x.Level).ToList());
 			Assert.AreEqual(0,resultAll.ListChanges.Count,string.Join("\r\n",resultAll.ListChanges));
 			CollectionAssert.AreEquivalent(dictBefore.ToList(),TestDb.ChecksumAllTables(DB_NAME,"preference").ToList());
 			Assert.IsTrue(SchemaVerifier.Compare(snapshotBefore,SchemaSnapshot.FromDatabase(DB_NAME)).ListDifferences.Count==0);

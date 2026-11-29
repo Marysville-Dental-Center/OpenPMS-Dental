@@ -32,7 +32,8 @@ namespace ForkMigrationTests {
 			//The 25.3.48 schema steps: the steps of this namespace that are not the seed and not the Open Dental 25.4/26.1 steps (OdParity26_1.cs,
 			//M2-01) or the 26.2 step (OdParity26_2.cs, P262-SCHEMA), which come after the seed on purpose.
 			List<ForkMigrationStep> listSchemaSteps=listSteps.Where(x => x.GetType().Namespace==typeof(Seed25_3Step).Namespace
-				&& x.GetType().Assembly==typeof(Seed25_3Step).Assembly && !(x is Seed25_3Step) && !IsOdParity26_1Step(x) && !(x is OdParity26_2Schema)).ToList();
+				&& x.GetType().Assembly==typeof(Seed25_3Step).Assembly && !(x is Seed25_3Step) && !IsOdParity26_1Step(x) && !(x is OdParity26_2Schema)
+				&& !(x is SqlForkMigrationStep)).ToList();//SQL steps are the fork's feature steps (SQL-2), not Open Dental schema steps.
 			Assert.IsTrue(listSchemaSteps.Count>0);
 			Assert.IsTrue(listSchemaSteps.All(x => x.Level<stepSeed.Level),"Seed25_3Step must run after every 25.3.48 schema step.");
 			//The 25.4 and 26.1 steps add their columns after 25.3 columns, so they must run after every 25.3.48 schema step.

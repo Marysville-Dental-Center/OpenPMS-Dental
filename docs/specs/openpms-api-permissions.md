@@ -96,9 +96,10 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
 
 ## 6. The fork migration step and the adoption tools
 
-- Step **2026112801** (`ApiPermissionGrantStep` in `OpenPmsDentalBusiness/Misc/ForkMigrations/ApiPermissionSteps.cs`; 2026112802 to
-  2026112809 kept for this feature) inserts the rows of section 5. The rule is `ApiPermissionGrants.Plan`, which the adoption tools share.
-  Log lines: "Granted CommContacts to <n> user group(s) with CommlogCreate or CommlogEdit", "Granted WorkflowSetup to <n> user group(s) with
+- Step **2026112801** (since SQL-3 the SQL step `db/migrations/2026112801_api_permission_grants.sql`, one statement per rule; before it a
+  C# step; 2026112802 to 2026112809 kept for this feature) inserts the rows of section 5. The rule is `ApiPermissionGrants.Plan` in
+  `OpenPmsDentalBusiness/Misc/ForkMigrations/ApiPermissionSteps.cs`, which the adoption tools share; a test holds the SQL to the same rows
+  in the same order. Log lines (the statements' `-- log:` lines, each shown only when it inserted a row): "Granted CommContacts to <n> user group(s) with CommlogCreate or CommlogEdit", "Granted WorkflowSetup to <n> user group(s) with
   EServicesSetup", "Granted AnalyticsDrillDown to <n> user group(s) with UserQuery".
 - On adoption of an Open Dental 25.3.48 database it runs like the other grant steps: `migration-preview` lists the grants
   (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`), and adopt's row check (`AdoptionRowCheck`) allows exactly those `grouppermission`
@@ -119,7 +120,7 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   in the audit trail filter, no date limits; each appears once in the tree, in its place; the grant rules on synthetic rows (who gets what,
   no second row, no recordings grant); the step's level and its row in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
   the four values and the range.
-- `tests/ForkMigrationTests` (`ApiPermissionGrantStepTests`, a scratch database): the step on synthetic user groups inserts exactly the
-  planned rows (FKey 0, no date limit), leaves existing rows alone, inserts nothing on a second run, and skips a database whose
-  `ForkMigrationsApplied` holds its level; on the user groups of `db/init/new-database.sql` every group with a source permission ends with
+- `tests/ForkMigrationTests` (`ApiPermissionGrantStepTests`, a scratch database): the SQL step on synthetic user groups inserts exactly the
+  planned rows in the plan's order (FKey 0, no date limit), logs the three lines, leaves existing rows alone, inserts and logs nothing on a
+  second run, and the runner skips it, `RunAll` too, on a database whose `ForkMigrationsApplied` holds its level; on the user groups of `db/init/new-database.sql` every group with a source permission ends with
   its grant and none with `CallRecordingListen`.

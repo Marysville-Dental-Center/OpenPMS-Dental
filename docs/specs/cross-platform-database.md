@@ -5,8 +5,8 @@ shouldn't be window or Linux. It's just talking to Maria. Should work anywhere."
 portable .NET libraries; the owner chose instead to keep database work out of .NET: "yes, go with your recommendation. DO NOT try to run
 dotnet on linux". This design replaces the first one.
 
-Status: SQL-1 built ([port note](../port-notes/SQL-1.md)); SQL-2 built ([port note](../port-notes/SQL-2.md)); SQL-3 not yet. Packages
-in section 5.
+Status: SQL-1 built ([port note](../port-notes/SQL-1.md)); SQL-2 built ([port note](../port-notes/SQL-2.md)); SQL-3 built ([port
+note](../port-notes/SQL-3.md)). Packages in section 5.
 
 ## 1. The idea
 
@@ -27,6 +27,9 @@ unless a step needs logic SQL cannot express.
   nothing back and a step cut short is run again. A file starts with a comment saying what it does and why. The fork's schema rule holds:
   new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure; data changes to their rows only where a C# step
   would also be allowed to make them.
+- **What the program logs** (SQL-3): a comment line `-- log: <text>` before a statement gives its line in the migration log, with `{rows}`
+  replaced by the rows it changed, shown only when it changed at least one, so a step converted from C# keeps the log lines the adoption
+  runbook quotes. A statement without one is logged as itself with its row count. For `tools/sql_steps.py` it is a comment.
 - **Recorded the same way:** applying a step adds its level to the `ForkMigrationsApplied` preference and sets `ForkSchemaLevel`, exactly as
   `ForkMigrationRunner` does, so a database upgraded by either path looks the same.
 - **The program:** `ForkMigrationRunner` gets a second kind of step, read from the `.sql` files built into the business library as

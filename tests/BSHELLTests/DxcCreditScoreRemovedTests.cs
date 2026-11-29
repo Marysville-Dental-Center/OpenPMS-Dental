@@ -63,7 +63,7 @@ namespace BSHELLTests {
 			//The Open Dental 26.2 schema step (P262-SCHEMA, 2026110701) is dated after it and runs later; it touches no program or toolbutitem row,
 			//so the order does not matter there.
 			Assert.IsTrue(ForkMigrationRunner.GetSteps().Where(x => !x.GetType().Namespace.EndsWith(".FeatureSteps") && !x.GetType().Namespace.EndsWith(".Features"))
-				.Where(x => !(x is OdParity26_2Schema))
+				.Where(x => !(x is OdParity26_2Schema) && !(x is SqlForkMigrationStep))//SQL steps are fork feature steps (SQL-2).
 				.All(x => x.Level<step.Level),"Runs after every M1 and M2-01/M2-02 step, as before the renumbering.");
 		}
 

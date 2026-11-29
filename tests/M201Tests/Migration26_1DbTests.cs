@@ -349,7 +349,9 @@ namespace M201Tests {
 			Dictionary<string,string> dictBefore=ScratchDb.ChecksumAllTables(DB_OD253);
 			SchemaSnapshot snapshotBefore=SchemaSnapshot.FromDatabase(DB_OD253);
 			ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions { RunAll=true });
-			Assert.AreEqual(ForkMigrationRunner.GetSteps().Count,result.ListStepsRun.Count);
+			//RunAll reruns every C# step; an applied SQL step never runs again (SQL-2), so it is skipped.
+			Assert.AreEqual(ForkMigrationRunner.GetSteps().Count(x => !(x is SqlForkMigrationStep)),result.ListStepsRun.Count);
+			Assert.IsTrue(result.ListStepsSkipped.All(x => x is SqlForkMigrationStep));
 			Assert.AreEqual(0,result.ListChanges.Count,string.Join("\r\n",result.ListChanges));
 			Dictionary<string,string> dictAfter=ScratchDb.ChecksumAllTables(DB_OD253);
 			dictBefore.Remove("preference");
