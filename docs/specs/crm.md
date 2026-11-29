@@ -174,7 +174,7 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 ## 11. CRM-1: the CRM module, contacts, the timeline and the inbox
 
 Package CRM-1 (API-3 in [the API mode's packages](openpms-api-mode.md), section 8), on API-0's connection (its sections 3.2, 3.3, 3.5 and
-3.11). The port note, `docs/port-notes/CRM-1.md`, comes with the code. Not here: texts (CRM-2), the softphone, who is calling and placed calls (CRM-3a, CRM-3b),
+3.11). Port note: [CRM-1](../port-notes/CRM-1.md). Not here: texts (CRM-2), the softphone, who is calling and placed calls (CRM-3a, CRM-3b),
 click to call (CRM-3c), and the Workflow and Front Desk windows (API-2, API-1).
 
 ### 11.1 When the module is there

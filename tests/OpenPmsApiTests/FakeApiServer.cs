@@ -57,6 +57,7 @@ namespace OpenPmsApi.Tests {
 		private readonly HashSet<long> _hashSetSessionsEnded=new HashSet<long>();
 		private readonly Dictionary<string,(int status,string body,string eTag)> _dictIdempotent=new Dictionary<string,(int,string,string)>(StringComparer.Ordinal);
 		private readonly Dictionary<long,int> _dictItemVersions=new Dictionary<long,int>();
+		private readonly Dictionary<long,long> _dictSessionUsers=new Dictionary<long,long>();
 		private long _sessionNumLast;
 		private bool _isStopped;
 
@@ -73,6 +74,16 @@ namespace OpenPmsApi.Tests {
 		public int CountRefreshes { get; private set; }
 		public int CountSignOuts { get; private set; }
 		public int CountRevokes { get; private set; }
+		///<summary>CRM-1: the communication part this server serves, or null (none, as for API-0).</summary>
+		public FakeCommApi? Comm { get; set; }
+
+		///<summary>The UserNum the session's token belongs to (the createAuthSession request's), for the communication part's permission checks.
+		///</summary>
+		public long GetUserNumOfSession(long sessionNum) {
+			lock(_lock) {
+				return _dictSessionUsers.TryGetValue(sessionNum,out long userNum) ? userNum : 0;
+			}
+		}
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -164,7 +175,14 @@ namespace OpenPmsApi.Tests {
 			}
 			if(answer.body!="") {
 				httpContext.Response.ContentType=answer.contentType;
-				await httpContext.Response.WriteAsync(answer.body);
+				if(answer.contentType.StartsWith("audio/",StringComparison.Ordinal)) {
+					//CRM-1: a media answer's bytes travel through the answer tuple as Base64.
+					byte[] arrayBytes=Convert.FromBase64String(answer.body);
+					await httpContext.Response.Body.WriteAsync(arrayBytes,0,arrayBytes.Length);
+				}
+				else {
+					await httpContext.Response.WriteAsync(answer.body);
+				}
 			}
 		}
 
@@ -208,10 +226,16 @@ namespace OpenPmsApi.Tests {
 				return (204,"","","",false,false);
 			}
 			if(method=="GET" && path=="/capabilities") {
-				return Json(200,MakeCapabilities());
+				SystemCapabilities systemCapabilities=MakeCapabilities();
+				Comm?.AddToCapabilities(systemCapabilities);
+				return Json(200,systemCapabilities);
 			}
 			if(path.StartsWith("/test/",StringComparison.Ordinal)) {
 				return AnswerTest(recordedRequest,method,path);
+			}
+			//CRM-1: the communication part, when a test gave the server one (FakeCommApi).
+			if(Comm!=null && path.StartsWith("/comm/",StringComparison.Ordinal)) {
+				return Comm.Answer(recordedRequest,method,path,sessionNum);
 			}
 			return Problem(404,"not_found","No such path.");
 		}
@@ -254,6 +278,7 @@ namespace OpenPmsApi.Tests {
 			}
 			lock(_lock) {
 				_sessionNumLast++;
+				_dictSessionUsers[_sessionNumLast]=createAuthSessionRequest.UserNum.Value;
 				AuthSessionIssued authSessionIssued=Issue(_sessionNumLast,createAuthSessionRequest.UserNum.Value);
 				string body=JsonSerializer.Serialize(authSessionIssued,ApiJson.Options);
 				if(idempotencyKey!="") {

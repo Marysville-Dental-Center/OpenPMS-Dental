@@ -1,0 +1,424 @@
+// CRM-1: the CRM's client against the fake API's communication part (docs/specs/crm.md, section 11.7): availability, list and search, the card
+// and its update (only changed fields, cleared ones as null, the window's own ETag, 412), classify and merge, notes and their revisions, make and
+// link patient, the inbox (Handled's SeenAt by the server's clock, Not a fit, Reopen, count), calls, voicemail and their audio, permissions, and a
+// call refused after the signed-in user changed. Synthetic data only.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Comm;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class CommClientTests {
+		private const long UserNum=7;
+
+		///<summary>A server with the communication part, a session for UserNum, and a client on it.</summary>
+		private sealed class Rig:IDisposable {
+			public FakeApiServer Server { get; }
+			public FakeCommApi Comm { get; }
+			public ApiTransport Transport { get; }
+			public ApiSession Session { get; }
+			public ApiETags ETags { get; }=new ApiETags();
+			public CommClient Client { get; }
+			public List<string> ListLog { get; }=new List<string>();
+
+			public Rig(Action<FakeCommApi>? actionSetUp=null) {
+				Server=ApiTestKit.StartServer();
+				Comm=new FakeCommApi(Server);
+				actionSetUp?.Invoke(Comm);
+				Server.Comm=Comm;
+				Transport=ApiTestKit.CreateTransport(Server.Address,ListLog);
+				Session=ApiSession.Open(Transport,TimeProvider.System,UserNum,ApiAuthMethod.Password,"WS-EXAMPLE");
+				Client=new CommClient(() => Session,ETags);
+			}
+
+			public void Dispose() {
+				Transport.Dispose();
+				Server.Dispose();
+			}
+		}
+
+		#region Availability
+		[TestMethod]
+		public void Availability_NoAddress_Off_AndNothingSent() {
+			int countSessions=0;
+			CrmSession crmSession=CrmSession.Check(false,UserNum,x => true,() => { countSessions++; throw new InvalidOperationException(); },new ApiETags());
+			Assert.AreEqual(CrmState.Off,crmSession.State);
+			Assert.AreEqual(0,countSessions,"No session without an address.");
+		}
+
+		[TestMethod]
+		public void Availability_NoPermission_NoSessionOpened() {
+			int countSessions=0;
+			CrmSession crmSession=CrmSession.Check(true,UserNum,x => x!=EnumPermType.CommContacts,() => { countSessions++; throw new InvalidOperationException(); },
+				new ApiETags());
+			Assert.AreEqual(CrmState.NoPermission,crmSession.State);
+			Assert.AreEqual(0,countSessions,"A user without Communication Contacts opens no API session.");
+		}
+
+		[TestMethod]
+		public void Availability_Served_PartOff_OperationMissing() {
+			using Rig rig=new Rig();
+			Assert.AreEqual(CrmState.Available,CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags).State);
+			rig.Comm.IsPartEnabled=false;
+			Assert.AreEqual(CrmState.NotServed,CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags).State,"A part turned off.");
+			rig.Comm.IsPartEnabled=true;
+			rig.Comm.OperationsOmitted.Add("countCommInbox");
+			Assert.AreEqual(CrmState.NotServed,CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags).State,"A core operation missing.");
+		}
+
+		[TestMethod]
+		public void Availability_ApiDown_Unavailable_ThenServedWhenBack_AndStaysOnceAvailable() {
+			using Rig rig=new Rig();
+			bool isDown=true;
+			Func<ApiSession> funcSession=() => isDown ? throw new ApiUnavailableException("getCapabilities","The OpenPMS API is not answering.") : rig.Session;
+			CrmSession crmSession=CrmSession.Check(true,UserNum,x => true,funcSession,rig.ETags);
+			Assert.AreEqual(CrmState.Unavailable,crmSession.State);
+			isDown=false;
+			Assert.IsTrue(crmSession.Recheck(true,x => true,funcSession));
+			Assert.AreEqual(CrmState.Available,crmSession.State);
+			//Once there, an outage keeps the module (review finding 5): only a refresh's banner changes.
+			isDown=true;
+			Assert.IsFalse(crmSession.Recheck(true,x => true,funcSession),"Presence is fixed at sign-in.");
+			Assert.AreEqual(CrmState.Available,crmSession.State);
+			Assert.IsTrue(crmSession.ApplyRefresh(false,new ApiUnavailableException("countCommInbox","not answering")));
+			Assert.AreEqual(CrmState.Available,crmSession.State);
+			Assert.IsFalse(crmSession.CanWrite,"Writes are disabled while the API is not answering.");
+		}
+
+		[TestMethod]
+		public void Availability_SessionEnded_IsFinal() {
+			using Rig rig=new Rig();
+			CrmSession crmSession=CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags);
+			Assert.IsTrue(crmSession.ApplyRefresh(false,new ApiException("countCommInbox",401,"session_ended","",ApiSession.MessageEnded)));
+			Assert.AreEqual(CrmState.Ended,crmSession.State);
+			Assert.IsFalse(crmSession.CanWrite);
+			Assert.IsFalse(crmSession.ApplyRefresh(true,null),"An ended session does not come back.");
+		}
+
+		[TestMethod]
+		public void Client_UserChanged_RefusedBeforeSending() {
+			using Rig rig=new Rig();
+			long userNumCurrent=UserNum;
+			CommClient commClient=new CommClient(() => rig.Session,rig.ETags,UserNum,() => userNumCurrent);
+			commClient.CountInbox();
+			userNumCurrent=8;//a user switch while a call of user 7 was still to be sent
+			rig.Server.ClearRequests();
+			ApiConfigurationException ex=Assert.ThrowsExactly<ApiConfigurationException>(() => commClient.CountInbox());
+			Assert.AreEqual(CommClient.MessageUserChanged,ex.Message);
+			Assert.AreEqual(0,rig.Server.GetRequests().Count,"Nothing was sent for the earlier user.");
+		}
+		#endregion Availability
+
+		#region Contacts
+		[TestMethod]
+		public void ListContacts_SearchAndQuery_FormattedInvariantly() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550101","Alex","Sample","Lead");
+				x.AddContact("+15555550102","Jordan","Example");
+			});
+			rig.Server.ClearRequests();
+			CommContactList commContactList=rig.Client.ListContacts(new CommContactQuery { Q="0102",Stage=null,AssignedUserNum=0,Sort="Name",Offset=100 });
+			string pathAndQuery=rig.Server.GetRequests().Single().PathAndQuery;
+			StringAssert.Contains(pathAndQuery,"Q=0102");
+			StringAssert.Contains(pathAndQuery,"AssignedUserNum=0");
+			StringAssert.Contains(pathAndQuery,"Sort=Name");
+			StringAssert.Contains(pathAndQuery,"Offset=100");
+			StringAssert.Contains(pathAndQuery,"Limit=100");
+			Assert.AreEqual(0,commContactList.Items.Count,"Offset 100 is past the two contacts.");
+			commContactList=rig.Client.ListContacts(new CommContactQuery { Q="0102" });
+			Assert.AreEqual("Jordan Example",commContactList.Items.Single().DisplayName);
+			Assert.AreEqual("(555) 555-0102",CommFormat.FormatPhone(commContactList.Items.Single().Phone));
+		}
+
+		[TestMethod]
+		public void CreateContact_ExistingNumber_ReturnsItsContact() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550103","Riley","Sample"));
+			CommContact commContact=rig.Client.CreateContact("(555) 555-0103","","");
+			Assert.AreEqual(1,commContact.ContactNum,"The number's contact, not a second one.");
+		}
+
+		[TestMethod]
+		public void UpdateContact_SendsOnlyChanged_ClearedAsNull_WithTheWindowsETag() {
+			using Rig rig=new Rig(x => {
+				CommContact commContactSetUp=x.AddContact("+15555550104","Casey","Sample");
+				commContactSetUp.City="Exampleville";
+				commContactSetUp.AssignedUserNum=3;
+			});
+			CommVersioned<CommContact> commVersioned=rig.Client.GetContact(1);
+			CommContactEdit commContactEdit=CommContactEdit.From(commVersioned.Value);
+			commContactEdit.Email="casey.sample@example.com";
+			commContactEdit.City="";//emptied: cleared
+			commContactEdit.AssignedUserNum=null;//unassigned
+			CommContactUpdate commContactUpdate=commContactEdit.BuildUpdate(commVersioned.Value);
+			rig.Server.ClearRequests();
+			CommVersioned<CommContact> commVersionedSaved=rig.Client.UpdateContact(1,commContactUpdate,commVersioned.ETag);
+			RecordedRequest recordedRequest=rig.Server.GetRequests().Single();
+			Assert.AreEqual(commVersioned.ETag,recordedRequest.GetHeader("If-Match"));
+			using(JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body)) {
+				List<string> listNames=jsonDocument.RootElement.EnumerateObject().Select(x => x.Name).OrderBy(x => x).ToList();
+				CollectionAssert.AreEqual(new[] { "AssignedUserNum","City","Email" },listNames,"Only what changed is sent: "+recordedRequest.Body);
+				Assert.AreEqual(JsonValueKind.Null,jsonDocument.RootElement.GetProperty("City").ValueKind,"An emptied field is sent as null.");
+				Assert.AreEqual(JsonValueKind.Null,jsonDocument.RootElement.GetProperty("AssignedUserNum").ValueKind,"Unassigned is null.");
+			}
+			Assert.IsNull(rig.Comm.GetContactStored(1).City);
+			Assert.IsNull(rig.Comm.GetContactStored(1).AssignedUserNum);
+			Assert.AreNotEqual(commVersioned.ETag,commVersionedSaved.ETag,"The answer's ETag is the window's next.");
+		}
+
+		[TestMethod]
+		public void UpdateContact_ChangedElsewhere_412WordedForTheContact() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550105","Morgan","Example"));
+			CommVersioned<CommContact> commVersioned=rig.Client.GetContact(1);
+			rig.Comm.ChangeContactElsewhere(1);
+			CommContactUpdate commContactUpdate=new CommContactUpdate { FName="Morgana" };
+			ApiPreconditionFailedException ex=Assert.ThrowsExactly<ApiPreconditionFailedException>(
+				() => rig.Client.UpdateContact(1,commContactUpdate,commVersioned.ETag));
+			Assert.AreEqual(ApiPreconditionFailedException.GetUserMessage("contact"),ex.Message);
+		}
+
+		[TestMethod]
+		public void UpdateContact_SendsTheWindowsETag_NotANewerOneFromTheStore() {
+			//Review finding 9: a newer ETag in the shared store (another tab read the contact) is never used for this window's update.
+			using Rig rig=new Rig(x => x.AddContact("+15555550106","Avery","Sample"));
+			CommVersioned<CommContact> commVersionedWindow=rig.Client.GetContact(1);
+			rig.Comm.ChangeContactElsewhere(1);
+			rig.Client.GetContact(1);//another read refreshes the store
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(
+				() => rig.Client.UpdateContact(1,new CommContactUpdate { FName="Ava" },commVersionedWindow.ETag),
+				"The window's ETag is the one of what it shows, so the save is refused, not sent over unseen values.");
+		}
+
+		[TestMethod]
+		public void UpdateContact_WithoutAnETag_NothingSent() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550107","Quinn","Example"));
+			rig.Server.ClearRequests();
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => rig.Client.UpdateContact(1,new CommContactUpdate { FName="Q" },""));
+			Assert.AreEqual(0,rig.Server.GetRequests().Count);
+		}
+
+		[TestMethod]
+		public void Classify_LostNeedsReason_NoCallerIdOnlyThreeStages() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550108","Taylor","Sample","Lead");
+				x.AddContact("","","","New",null,isNoCallerId:true);
+			});
+			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.Classify(1,"Lost",null,false));
+			Assert.AreEqual("Lost",rig.Client.Classify(1,"Lost","TooFar",false).Value.Stage);
+			Assert.AreEqual(409,Assert.ThrowsExactly<ApiException>(() => rig.Client.Classify(2,"Lead",null,false)).Status);
+			Assert.AreEqual("Spam",rig.Client.Classify(2,"Spam",null,false).Value.Stage);
+			Assert.AreEqual(CommFormat.NoCallerId,CommFormat.FormatPhone(rig.Comm.GetContactStored(2).Phone));
+		}
+
+		[TestMethod]
+		public void Merge_IfMatch_TheMergedContactForgotten_And404WordedAsMerged() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550109","Jamie","Sample");
+				x.AddContact("+15555550110","Jamie","Sample");
+			});
+			CommVersioned<CommContact> commVersioned=rig.Client.GetContact(1);
+			rig.Client.GetContact(2);
+			rig.Server.ClearRequests();
+			CommContact commContact=rig.Client.Merge(1,2,commVersioned.ETag).Value;
+			Assert.AreEqual(commVersioned.ETag,rig.Server.GetRequests().Single().GetHeader("If-Match"));
+			CollectionAssert.Contains(commContact.OtherPhones,"+15555550110");
+			Assert.AreEqual("",rig.ETags.Get(CommClient.ContactResource(2)),"The merged-away contact's ETag is forgotten.");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => rig.Client.GetContact(2));
+			Assert.AreEqual(CommClient.MessageMerged,ex.Message,"A contact's 404 is worded as merged.");
+		}
+
+		[TestMethod]
+		public void Timeline_PagesByOffset_AndRefreshReplacesByKey() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550111","Drew","Example"));
+			DateTimeOffset dateTimeSame=rig.Comm.ServerNow.AddHours(-2);
+			for(int i=0;i<3;i++) {
+				rig.Comm.AddTimeline(new CommTimelineEntry { Kind="Call",Resource="/comm/calls/"+(i+1),DateTime=dateTimeSame,Summary="Missed call, 0:12" });
+			}
+			List<CommTimelineEntry> listShown=rig.Client.ListTimeline(1,0,2).Items;
+			Assert.AreEqual(2,listShown.Count);
+			//More with Offset: the third entry shares the oldest time, which Before (exclusive) would skip.
+			listShown=CommTimelineMerge.AppendOlder(listShown,rig.Client.ListTimeline(1,2,2).Items);
+			Assert.AreEqual(3,listShown.Select(CommTimelineRow.KeyOf).Distinct().Count());
+			//A refresh: the same call read again with its outcome changed replaces the shown one; a new Change is reported.
+			List<CommTimelineEntry> listFresh=new List<CommTimelineEntry> {
+				new CommTimelineEntry { Kind="Change",Resource="/audit/9",DateTime=rig.Comm.ServerNow,Summary="Sorted as lead by a user" },
+				new CommTimelineEntry { Kind="Call",Resource="/comm/calls/1",DateTime=dateTimeSame,Summary="Answered, 3:12" },
+			};
+			List<CommTimelineEntry> listMerged=CommTimelineMerge.MergeFirstPage(listShown,listFresh,out bool hasNewChange);
+			Assert.IsTrue(hasNewChange);
+			Assert.AreEqual(4,listMerged.Count);
+			Assert.AreEqual("Answered, 3:12",listMerged.Single(x => x.Resource=="/comm/calls/1").Summary,"Replaced, not added twice.");
+		}
+		#endregion Contacts
+
+		#region Notes
+		[TestMethod]
+		public void Notes_CreateEditWithETag_412_Revisions_AndAnotherUsersNoteForbidden() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550112","Sam","Sample"));
+			CommNote commNote=rig.Client.CreateNote(1,"Asked about a cleaning next week.",isPutInInbox:true);
+			Assert.AreEqual(1,rig.Client.CountInbox().Contacts,"Also put in the inbox.");
+			CommVersioned<CommNote> commVersioned=rig.Client.GetNote(commNote.NoteNum);
+			CommNote commNoteEdited=rig.Client.UpdateNote(commNote.NoteNum,"Will call back Friday.",commVersioned.ETag).Value;
+			Assert.AreEqual("Will call back Friday.",commNoteEdited.Body);
+			Assert.AreEqual("Asked about a cleaning next week.",rig.Client.ListNoteRevisions(commNote.NoteNum).Single().Body);
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => rig.Client.UpdateNote(commNote.NoteNum,"Again.",commVersioned.ETag),
+				"The old ETag: the note changed since it was read.");
+			//Another user without Commlog Edit: the API refuses, worded as who may change it (not the operation's two permission names).
+			rig.Comm.SetPermissions(UserNum,"CommContacts");
+			CommNote commNoteOther=rig.Client.CreateNote(1,"A note.",false);
+			rig.Comm.SetNoteAuthor(commNoteOther.NoteNum,99);
+			CommVersioned<CommNote> commVersionedOther=rig.Client.GetNote(commNoteOther.NoteNum);
+			ApiForbiddenException ex=Assert.ThrowsExactly<ApiForbiddenException>(
+				() => rig.Client.UpdateNote(commNoteOther.NoteNum,"Changed.",commVersionedOther.ETag));
+			Assert.AreEqual(CommClient.MessageNoteEditForbidden,ex.Message);
+		}
+		#endregion Notes
+
+		#region Patients
+		[TestMethod]
+		public void MakePatient_ShownPatNums_DuplicatesChanged_EmailLeftOut() {
+			using Rig rig=new Rig(x => {
+				CommContact commContactSetUp=x.AddContact("+15555550113","Robin","Sample","Lead");
+				commContactSetUp.Email="robin.sample@example.com";
+				x.DictCandidates[1]=new List<CommPatientCandidate> { new CommPatientCandidate { PatNum=501,Name="Robin Sample",MatchedOn=new List<string> { "Name" } } };
+			});
+			List<CommPatientCandidate> listCandidates=rig.Client.ListPatientMatches(1);
+			//A chart added since the list was shown: refused with the CRM's words.
+			rig.Comm.DictCandidates[1].Add(new CommPatientCandidate { PatNum=502,Name="Robin Sample",MatchedOn=new List<string> { "Phone" } });
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => rig.Client.CreatePatient(1,listCandidates.Select(x => x.PatNum)));
+			Assert.AreEqual(409,ex.Status);
+			Assert.AreEqual(CommClient.MessageDuplicatesChanged,ex.Message);
+			listCandidates=rig.Client.ListPatientMatches(1);
+			CreateCommContactPatientResponse createCommContactPatientResponse=rig.Client.CreatePatient(1,listCandidates.Select(x => x.PatNum));
+			Assert.AreEqual(9001,createCommContactPatientResponse.PatNum);
+			Assert.AreEqual(true,createCommContactPatientResponse.EmailLeftOut);
+			Assert.AreEqual("Created",rig.Comm.GetContactStored(1).LinkedHow);
+		}
+
+		[TestMethod]
+		public void LinkAndUnlink_IfMatch_PatientEditNeeded() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550114","Jesse","Example"));
+			CommVersioned<CommContact> commVersioned=rig.Client.GetContact(1);
+			commVersioned=rig.Client.LinkPatient(1,601,true,commVersioned.ETag);
+			Assert.AreEqual(601,commVersioned.Value.PatNum);
+			commVersioned=rig.Client.UnlinkPatient(1,commVersioned.ETag);
+			Assert.IsNull(commVersioned.Value.PatNum);
+			rig.Comm.SetPermissions(UserNum,"CommContacts");
+			ApiForbiddenException ex=Assert.ThrowsExactly<ApiForbiddenException>(() => rig.Client.LinkPatient(1,601,true,commVersioned.ETag));
+			StringAssert.StartsWith(ex.Message,"Not authorized for ");
+			Assert.IsFalse(ex.Message.Contains("PatientEdit"),"The permission by its display name, not its enum name: "+ex.Message);
+		}
+		#endregion Patients
+
+		#region Inbox
+		[TestMethod]
+		public void Inbox_HandledSendsTheServersSeenAt_WithTheClocksApart() {
+			//Review finding 4: SeenAt is the ServerDateTime of the answer that showed the row. The workstation's clock is hours ahead here; had the
+			//program sent its own time, the item with an event after the person saw it would have been closed.
+			using Rig rig=new Rig(x => x.AddContact("+15555550115","Kai","Sample"));
+			CommInboxItem commInboxItem=rig.Comm.AddInboxItem(1,"MissedCall",rig.Comm.ServerNow.AddMinutes(-5));
+			CommInboxList commInboxList=rig.Client.ListInbox(new CommInboxQuery());
+			CommInboxGridRow commInboxGridRow=CommInboxRows.Build(commInboxList.Items,TimeZoneInfo.Utc,commInboxList.ServerDateTime).Single();
+			Assert.AreEqual(rig.Comm.ServerNow,commInboxGridRow.SeenAt);
+			//A new event after the row was seen (by the server's clock), while the workstation's clock reads hours later.
+			rig.Comm.ServerNow=rig.Comm.ServerNow.AddMinutes(2);
+			commInboxItem.DateTimeLastEvent=rig.Comm.ServerNow;
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => rig.Client.Handle(1,commInboxGridRow.ListOpenItemNums,"Called back.",
+				commInboxGridRow.SeenAt));
+			Assert.AreEqual(CommClient.MessageChangedSinceRead,ex.Message);
+			Assert.IsTrue(rig.Comm.GetItem(commInboxItem.InboxItemNum).IsOpen,"Not closed: the person had not seen the new event.");
+			//Read again and handle: closed.
+			commInboxList=rig.Client.ListInbox(new CommInboxQuery());
+			commInboxGridRow=CommInboxRows.Build(commInboxList.Items,TimeZoneInfo.Utc,commInboxList.ServerDateTime).Single();
+			rig.Client.Handle(1,commInboxGridRow.ListOpenItemNums,"Called back.",commInboxGridRow.SeenAt);
+			Assert.IsFalse(rig.Comm.GetItem(commInboxItem.InboxItemNum).IsOpen);
+			Assert.AreEqual(0,rig.Client.CountInbox().Contacts);
+		}
+
+		[TestMethod]
+		public void Inbox_NotAFit_Reopen_Closed_PutInInbox() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550116","Rowan","Example","Lead");
+				x.AddInboxItem(1,"MissedCall",x.ServerNow.AddMinutes(-9));
+			});
+			Assert.AreEqual("Lost",rig.Client.NotAFit(1,"InsuranceNotTaken","Wants an in-network practice.").Stage);
+			CommInboxList commInboxListClosed=rig.Client.ListInbox(new CommInboxQuery { IsClosed=true,ClosedDays=4 });
+			CommInboxGridRow commInboxGridRow=CommInboxRows.Build(commInboxListClosed.Items,TimeZoneInfo.Utc,commInboxListClosed.ServerDateTime).Single();
+			Assert.IsNotNull(commInboxGridRow.InboxItemNumLastClosed);
+			Assert.IsTrue(rig.Client.ReopenItem(commInboxGridRow.InboxItemNumLastClosed!.Value).IsOpen);
+			Assert.AreEqual("PutInInbox",rig.Client.PutInInbox(1,"Please call about the estimate.").Reason);
+			Assert.AreEqual(1,rig.Client.CountInbox().Contacts);
+		}
+
+		[TestMethod]
+		public void Inbox_WithoutCommunicationContacts_403() {
+			using Rig rig=new Rig();
+			rig.Comm.SetPermissions(UserNum);
+			Assert.ThrowsExactly<ApiForbiddenException>(() => rig.Client.CountInbox());
+		}
+		#endregion Inbox
+
+		#region Calls and voicemail
+		[TestMethod]
+		public void Recording_PlaysOnlyWithThePermission_404WordedAsGone_206AndOtherTypesRefused() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550117","Emery","Sample");
+				x.AddCall(1,"+15555550117",hasRecording:true);
+				x.AddCall(1,"+15555550117",hasRecording:false);
+			});
+			ApiMedia apiMedia=rig.Client.GetCallRecording(1);
+			Assert.AreEqual("audio/wav",apiMedia.MediaType);
+			CollectionAssert.AreEqual(FakeCommApi.MakeWav(),apiMedia.Bytes);
+			Assert.AreEqual(CommAudio.MessageGone,Assert.ThrowsExactly<ApiException>(() => rig.Client.GetCallRecording(2)).Message,
+				"A recording's 404 is the phone system's, not a merged contact's.");
+			rig.Comm.AudioMediaType="video/mp4";
+			Assert.ThrowsExactly<ApiException>(() => rig.Client.GetCallRecording(1),"Another media type is refused as a whole.");
+			rig.Comm.AudioMediaType="audio/wav";
+			rig.Comm.SetPermissions(UserNum,"CommContacts");
+			Assert.ThrowsExactly<ApiForbiddenException>(() => rig.Client.GetCallRecording(1),"Listen to Call Recordings is needed.");
+		}
+
+		[TestMethod]
+		public void Voicemail_ListAndAudio_NoPermissionNeeded() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550118","Harper","Example");
+				x.AddVoicemail(1,"+15555550118");
+				x.AddVoicemail(1,"+15555550118",isAvailable:false);
+			});
+			rig.Comm.SetPermissions(UserNum);//no permission at all: voicemail needs none
+			Assert.AreEqual(2,rig.Client.ListVoicemails(new CommCallQuery()).Items.Count);
+			Assert.AreEqual("audio/wav",rig.Client.GetVoicemailAudio(1).MediaType);
+			Assert.AreEqual(CommAudio.MessageGone,Assert.ThrowsExactly<ApiException>(() => rig.Client.GetVoicemailAudio(2)).Message);
+		}
+
+		[TestMethod]
+		public void Calls_ListedWithTheirFilters() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550119","Reese","Sample");
+				x.AddCall(1,"+15555550119",false);
+			});
+			rig.Server.ClearRequests();
+			CommCallList commCallList=rig.Client.ListCalls(new CommCallQuery { Direction="Inbound",
+				From=new DateTimeOffset(2026,11,28,0,0,0,TimeSpan.FromHours(-8)) });
+			StringAssert.Contains(rig.Server.GetRequests().Single().PathAndQuery,"From=2026-11-28T00%3A00%3A00-08%3A00");
+			Assert.AreEqual("3:12",CommFormat.DurationText(commCallList.Items.Single().Duration));
+		}
+		#endregion Calls and voicemail
+
+		[TestMethod]
+		public void NoTokenOrBodyInTheLog_OnlyTheConfiguredHost() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550120","Blake","Example"));
+			rig.Comm.SetPermissions(UserNum);
+			Assert.ThrowsExactly<ApiForbiddenException>(() => rig.Client.GetContact(1));
+			string log=string.Join("\n",rig.ListLog);
+			Assert.IsFalse(log.Contains("Bearer") || log.Contains("at-") || log.Contains("Synthetic detail"),"The log: "+log);
+			Assert.IsTrue(rig.Server.GetRequests().All(x => x.Host==rig.Server.Address));
+		}
+	}
+}

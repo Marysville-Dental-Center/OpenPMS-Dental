@@ -180,7 +180,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void ForbiddenMessage_ByCodeAndPermission() {
 			ApiOperation apiOperation=new ApiOperation("x","GET","/x","1.0",true,false,false,"SecurityAdmin,Setup",null,typeof(TestItem));
-			Assert.AreEqual("Not authorized for SecurityAdmin, Setup.",ApiTransportTestAccess.GetForbiddenMessage(apiOperation,"not_granted","Not permitted."));
+			//CRM-1 (crm.md 11.6, review finding 10): the permissions by their display names, as people read them.
+			Assert.AreEqual("Not authorized for "+ApiTransportTestAccess.GetPermissionNames("SecurityAdmin,Setup")+".",
+				ApiTransportTestAccess.GetForbiddenMessage(apiOperation,"not_granted","Not permitted."));
+			Assert.IsFalse(ApiTransportTestAccess.GetPermissionNames("SecurityAdmin,Setup").Contains("SecurityAdmin"),"Not the enum name.");
 			ApiOperation apiOperationNone=new ApiOperation("x","GET","/x","1.0",true,false,false,"",null,typeof(TestItem));
 			Assert.AreEqual("Not permitted.",ApiTransportTestAccess.GetForbiddenMessage(apiOperationNone,"not_granted","Not permitted."));
 			StringAssert.Contains(ApiTransportTestAccess.GetForbiddenMessage(apiOperation,"client_not_trusted_for_users",""),"SHA-256");
@@ -193,6 +196,13 @@ namespace OpenPmsApi.Tests {
 			System.Reflection.MethodInfo methodInfo=typeof(ApiTransport).GetMethod("GetForbiddenMessage",System.Reflection.BindingFlags.Static
 				|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)!;
 			return (string)methodInfo.Invoke(null,new object[] { apiOperation,code,title })!;
+		}
+
+		///<summary>CRM-1: an x-permission list by the permissions' display names.</summary>
+		public static string GetPermissionNames(string permission) {
+			System.Reflection.MethodInfo methodInfo=typeof(ApiTransport).GetMethod("GetPermissionNames",System.Reflection.BindingFlags.Static
+				|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)!;
+			return (string)methodInfo.Invoke(null,new object[] { permission })!;
 		}
 	}
 }

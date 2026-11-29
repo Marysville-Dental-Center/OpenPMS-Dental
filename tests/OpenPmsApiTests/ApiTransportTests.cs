@@ -232,7 +232,9 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(listLog.Any(x => x.Contains("Synthetic detail")),"The problem's detail is never logged.");
 			ApiForbiddenException apiForbiddenException=Assert.ThrowsExactly<ApiForbiddenException>(
 				() => apiSession.Send<TestItem>(new ApiCall(TestOperations.GetForbidden)));
-			Assert.AreEqual("Not authorized for Setup.",apiForbiddenException.Message,"From the operation's x-permission.");
+			//CRM-1 (crm.md 11.6): the permission by its display name.
+			Assert.AreEqual("Not authorized for "+ApiTransportTestAccess.GetPermissionNames("Setup")+".",apiForbiddenException.Message,
+				"From the operation's x-permission.");
 			ApiException apiExceptionNotJson=Assert.ThrowsExactly<ApiException>(() => apiSession.Send<TestItem>(new ApiCall(TestOperations.GetNotJson)));
 			Assert.AreEqual("invalid_answer",apiExceptionNotJson.Code);
 		}
