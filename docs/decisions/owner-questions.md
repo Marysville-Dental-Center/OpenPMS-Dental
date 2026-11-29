@@ -1478,3 +1478,10 @@ Scribing:
 - **The CRM module, CRM-1's questions, 2026-11-29:** refreshing (every 60 seconds, a setting) keeps a session alive "Only while active":
   after 10 minutes without keyboard or mouse (a setting) it stops, as the API mode design's sessions expect, and resumes when the user
   returns; and "Yes, add NAudio" (MIT, from NuGet) to play voicemails and call recordings ([specs/crm.md](../specs/crm.md), section 11).
+- **The CRM's contacts: what the API derives, 2026-11-29** (the Architecture decisions log, relayed by the session building the API; on
+  CRM-1's spec gaps): "Crm should know whether it's scheduled or not. Contacted, comm should go through openPMS anyways. Do we know
+  contacted or not?" The pipeline stages stay as the API has them; each contact gets facts the API derives and staff never set: Contacted
+  (not yet, tried, reached, with when) and Booking (none, scheduled, first visit done, with the appointment), both shown and filterable.
+  Also decided there: a practice-set list of lead sources (filter, sort, counts for reports), an event stream for staff clients (polling
+  stays the fallback), editing one's own note needs only Communication Contacts, calls and voicemails carry the contact's name, and list
+  items carry their ETag ([specs/crm.md](../specs/crm.md)).
