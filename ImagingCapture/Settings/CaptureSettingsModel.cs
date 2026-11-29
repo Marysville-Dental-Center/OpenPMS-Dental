@@ -355,28 +355,31 @@ namespace ImagingCapture.Settings {
 			if(DeviceView==null || _services.DeviceSettingsStore==null) {
 				return "";
 			}
+			//At most three lines: what must be fixed first, then what a save does; TextStored only when there is nothing else to say.
 			List<string> listTexts=new List<string>();
-			if(!DeviceView.IsUsable) {
-				listTexts.Add(DeviceView.Text+" Save repairs it.");
-			}
 			bool hasMove=_listRows.Any(x => x.ShareKind!=CaptureSettingShareKind.None && x.IsSharedBaseline && !x.IsFromDatabase && x.FileText!=""
 				&& !(IsDeviceStored && x.ShareKind==CaptureSettingShareKind.Fixed));
-			if(!IsDeviceStored) {
-				if(hasMove) {
-					listTexts.Add(TextMove);
-				}
-			}
-			else {
-				listTexts.Add(TextStored);
-				if(DeviceView.ListLeftoverKeys.Count>0) {
+			if(!DeviceView.IsUsable) {
+				listTexts.Add(DeviceView.Text+" Save repairs it.");
+				if(IsDeviceStored && DeviceView.ListLeftoverKeys.Count>0) {
 					listTexts.Add(TextLeftovers);
 				}
-				if(hasMove) {
-					listTexts.Add(TextNewTicks);
-				}
-				if(DeviceView.IsSourceSettingsUnused) {
-					listTexts.Add(TextSourceSettingsUnused);
-				}
+				return string.Join(" ",listTexts);
+			}
+			if(!IsDeviceStored) {
+				return hasMove ? TextMove : "";
+			}
+			if(DeviceView.ListLeftoverKeys.Count>0) {
+				listTexts.Add(TextLeftovers);
+			}
+			if(hasMove) {
+				listTexts.Add(TextNewTicks);
+			}
+			if(DeviceView.IsSourceSettingsUnused) {
+				listTexts.Add(TextSourceSettingsUnused);
+			}
+			if(listTexts.Count==0) {
+				listTexts.Add(TextStored);
 			}
 			return string.Join(" ",listTexts);
 		}

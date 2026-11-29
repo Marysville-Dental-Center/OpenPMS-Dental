@@ -1,11 +1,14 @@
 // The before/after gallery of the Capture settings window for package DEVSET (docs/specs/sensor-settings-per-device.md; docs/port-notes/DEVSET.md):
-// the real window on a temporary capture.ini with a synthetic sensor driver's description, drawn off screen (a hidden HwndSource,
-// RenderTargetBitmap) at 100% and 150% (144 DPI, as WPF draws the window on a 150% screen). Opt-in: OPMS_DEVSET_GALLERY names the folder;
-// skipped otherwise. No device, database or program; fictional device and computer names only.
+// the real window on temporary capture.ini files with a synthetic sensor driver's description and a fake database of the device's shared
+// settings, drawn off screen (a hidden HwndSource, RenderTargetBitmap) at 100% and 150% (144 DPI, as WPF draws the window on a 150% screen).
+// Opt-in: OPMS_DEVSET_GALLERY names the folder; skipped otherwise, and inconclusive where WPF draws nothing (a disconnected desktop). The
+// layout audit below runs everywhere: it lays the window out in each state without drawing it and checks that every control is inside the
+// window, that no two overlap, and that no label's text is cut. No device, database or program; fictional device and computer names only.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using ImagingCapture.Settings;
@@ -19,7 +22,7 @@ namespace ImagingCapture.Tests {
 	public class CaptureSettingsGallery {
 		private const BindingFlags FlagsMember=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 		private const long DeviceNum=12;
-		///<summary>A fictional sensor driver's description: two settings that are the same on every computer and its USB instance ID.</summary>
+		///<summary>A fictional sensor driver's description: settings that are the same on every computer and its USB instance ID.</summary>
 		private const string SchemaJson="{\"schema\":\"source-settings-schema/1\",\"source\":\"Example Sensor DS\",\"version\":\"1.4\",\"settings\":["
 			+"{\"key\":\"Sensor.XRaySource\",\"type\":\"choice\",\"values\":[\"Wall\",\"Handheld\"],\"default\":\"\",\"help\":\"The X-ray source the sensor waits for.\"},"
 			+"{\"key\":\"Sensor.XRayMa\",\"type\":\"choice\",\"values\":[\"0.2\",\"0.5\",\"1\",\"2\",\"3\"],\"default\":\"\",\"help\":\"The generator's tube current.\"},"
@@ -28,6 +31,13 @@ namespace ImagingCapture.Tests {
 		private const string IniText="[Session]\r\nEnabled=1\r\n[Device.12]\r\nBits=16\r\nPolarity=AsDelivered\r\nSettingsCap=0x8101\r\nSettingsSchemaCap=0x8102\r\n"
 			+"Source.Sensor.XRaySource=Wall\r\nSource.Sensor.XRayMa=2\r\nSource.Capture.Timeout=180\r\n"
 			+"Source.Sensor.UsbDevice=USB\\VID_0000&PID_0001\\EXAMPLE0001\r\n";
+		///<summary>Another computer's capture.ini: older values of the shared keys (leftovers), a driver setting the database has no tick for yet, and
+		///no SettingsCap: every notice of a stored device at once.</summary>
+		private const string IniTextOther="[Session]\r\nEnabled=1\r\n[Device.12]\r\nBits=8\r\nSource.Sensor.XRaySource=Handheld\r\nSource.Sensor.Gain=4\r\n"
+			+"Source.Sensor.UsbDevice=USB\\VID_0000&PID_0001\\EXAMPLE0002\r\n";
+
+		///<summary>The states drawn: the file name part, and how the window is set up.</summary>
+		private static readonly string[] _arrayStates={ "device","device-stored-other-computer","device-changed-outside" };
 
 		[TestMethod]
 		public void Gallery_CaptureSettings_At100And150() {
@@ -36,21 +46,46 @@ namespace ImagingCapture.Tests {
 				Assert.Inconclusive("Opt-in: OPMS_DEVSET_GALLERY names the folder for the Capture settings pictures.");
 			}
 			Directory.CreateDirectory(folder);
+			RunSta(tempDir => {
+				if(!ControlPicturesWpf.RendersWpf()) {
+					throw new AssertInconclusiveException("WPF draws nothing in this session (a disconnected or locked desktop): run the gallery on a "
+						+"connected desktop.");
+				}
+				foreach(string state in _arrayStates) {
+					foreach(float scale in new[] { 1f,1.5f }) {
+						FrmCaptureSettings frm=CreateWindow(state,Path.Combine(tempDir,state+"-"+(int)Math.Round(scale*100)));
+						Render(frm,Path.Combine(folder,"capture-settings-"+state+"-"+(int)Math.Round(scale*100)+".png"),scale);
+					}
+				}
+			});
+		}
+
+		///<summary>The audit of the gallery's states without drawing (WPF lays out without a desktop): every control inside the window, no two
+		///overlapping but the value box and list (one shows at a time), no label's text taller than the label, at the window's own size.</summary>
+		[TestMethod]
+		public void LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut() {
+			List<string> listProblems=new List<string>();
+			RunSta(tempDir => {
+				foreach(string state in _arrayStates) {
+					FrmCaptureSettings frm=CreateWindow(state,Path.Combine(tempDir,state));
+					listProblems.AddRange(Audit(frm).Select(x => state+": "+x));
+				}
+			});
+			//The findings also go to a file, since a runner may show only the first line of a message.
+			File.WriteAllLines(Path.Combine(Path.GetTempPath(),"CaptureSettingsLayoutAudit.txt"),listProblems);
+			if(listProblems.Count>0) {
+				Assert.Fail(listProblems.Count+" layout problem(s): "+string.Join(" | ",listProblems));
+			}
+		}
+
+		///<summary>Runs action on an STA thread with a temporary folder, rethrowing what it threw.</summary>
+		private static void RunSta(Action<string> action) {
 			string tempDir=Path.Combine(Path.GetTempPath(),"CaptureSettingsGallery_"+Guid.NewGuid().ToString("N"));
 			Directory.CreateDirectory(tempDir);
 			Exception exception=null;
 			Thread thread=new Thread(() => {
 				try {
-					if(!ControlPicturesWpf.RendersWpf()) {
-						throw new AssertInconclusiveException("WPF draws nothing in this session (a disconnected or locked desktop): run the gallery on a "
-							+"connected desktop.");
-					}
-					string pathIni=Path.Combine(tempDir,"capture.ini");
-					File.WriteAllText(pathIni,IniText);
-					File.WriteAllText(Path.Combine(tempDir,TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
-					foreach(float scale in new[] { 1f,1.5f }) {
-						DrawState(Path.Combine(folder,"capture-settings-device-"+(int)Math.Round(scale*100)+".png"),pathIni,scale);
-					}
+					action(tempDir);
 				}
 				catch(Exception ex) {
 					exception=ex;
@@ -65,31 +100,157 @@ namespace ImagingCapture.Tests {
 			catch(Exception) {
 				//Only a temp folder.
 			}
-			if(exception is AssertInconclusiveException) {
+			if(exception is AssertInconclusiveException || exception is AssertFailedException) {
 				throw exception;
 			}
 			if(exception!=null) {
-				throw new AssertFailedException("The pictures were not made: "+exception,exception);
+				throw new AssertFailedException("The window could not be laid out: "+exception,exception);
 			}
 		}
 
-		///<summary>The window for device 12 with the USB instance ID row selected.</summary>
-		private static void DrawState(string path,string pathIni,float scale) {
-			CaptureSettingsServices services=new CaptureSettingsServices {
-				Store=new FakeCaptureSettingsStore(),
-				FuncLoadConfig=() => LocalCaptureConfig.Load(pathIni),
-				FuncGetComputerName=() => "EXAMPLE-OP1",
-				FuncNow=() => new DateTime(2026,11,29,9,0,0),
-			};
-			CaptureSettingsDevice device=new CaptureSettingsDevice { ImagingDeviceNum=DeviceNum,Description="Example intraoral sensor",
-				TwainName="Example Sensor DS" };
-			CaptureSettingsModel model=new CaptureSettingsModel(device,services);
+		///<summary>The window for device 12 in a state, laid out (its Load raised) with the USB instance ID row selected:
+		///device: not stored yet, this computer's file has the driver's settings (the move notice);
+		///device-stored-other-computer: stored by another computer, seen on one with older values and no SettingsCap (leftovers);
+		///device-changed-outside: stored, then a value changed in the database by hand (the repair).</summary>
+		private static FrmCaptureSettings CreateWindow(string state,string folder) {
+			Directory.CreateDirectory(Path.Combine(folder,"A"));
+			Directory.CreateDirectory(Path.Combine(folder,"B"));
+			string pathA=Path.Combine(folder,"A","capture.ini");
+			string pathB=Path.Combine(folder,"B","capture.ini");
+			File.WriteAllText(pathA,IniText);
+			File.WriteAllText(pathB,IniTextOther);
+			File.WriteAllText(Path.Combine(folder,"A",TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
+			File.WriteAllText(Path.Combine(folder,"B",TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
+			FakeCaptureSettingsStore store=new FakeCaptureSettingsStore();
+			FakeDeviceSettingsStore deviceStore=new FakeDeviceSettingsStore { LogStore=store };
+			string path=pathA;
+			string computerName="EXAMPLE-OP1";
+			if(state!="device") {
+				CaptureSettingsModel modelMove=Model(store,deviceStore,pathA,computerName);
+				CaptureSettingsSaveResult result=modelMove.Save();
+				Assert.IsTrue(result.IsDeviceSaved,result.Error);
+			}
+			if(state=="device-stored-other-computer") {
+				path=pathB;
+				computerName="EXAMPLE-OP2";
+			}
+			if(state=="device-changed-outside") {
+				deviceStore.SetRow(DeviceNum,"Source.Sensor.XRaySource","Handheld");
+			}
+			CaptureSettingsModel model=new CaptureSettingsModel(Device(),Services(store,deviceStore,path,computerName));
 			FrmCaptureSettings frm=new FrmCaptureSettings(model);
-			Render(frm,path,scale,() => {
-				int idx=model.IndexOf("Device","Source.Sensor.UsbDevice");
-				Assert.IsTrue(idx>=0,"The driver's USB row.");
-				frm.GetType().GetMethod("SelectRow",FlagsMember).Invoke(frm,new object[] { idx });
-			});
+			RaiseLoad(frm);
+			int idx=model.IndexOf("Device","Source.Sensor.UsbDevice");
+			Assert.IsTrue(idx>=0,"The driver's USB row.");
+			frm.GetType().GetMethod("SelectRow",FlagsMember).Invoke(frm,new object[] { idx });
+			return frm;
+		}
+
+		private static CaptureSettingsDevice Device() {
+			return new CaptureSettingsDevice { ImagingDeviceNum=DeviceNum,Description="Example intraoral sensor",TwainName="Example Sensor DS" };
+		}
+
+		private static CaptureSettingsServices Services(FakeCaptureSettingsStore store,FakeDeviceSettingsStore deviceStore,string pathIni,string computerName) {
+			return new CaptureSettingsServices {
+				Store=store,
+				FuncLoadConfig=() => LocalCaptureConfig.Load(pathIni),
+				FuncGetComputerName=() => computerName,
+				FuncNow=() => new DateTime(2026,11,29,9,0,0),
+				DeviceSettingsStore=deviceStore,
+			};
+		}
+
+		private static CaptureSettingsModel Model(FakeCaptureSettingsStore store,FakeDeviceSettingsStore deviceStore,string pathIni,string computerName) {
+			CaptureSettingsModel model=new CaptureSettingsModel(Device(),Services(store,deviceStore,pathIni,computerName));
+			model.Load();
+			return model;
+		}
+
+		///<summary>Raises the Frm's Load as FrmODBase's WinForms frame raises it when the window opens.</summary>
+		private static void RaiseLoad(System.Windows.FrameworkElement frm) {
+			for(Type type=frm.GetType();type!=null;type=type.BaseType) {
+				FieldInfo fieldInfo=type.GetField("Load",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.DeclaredOnly);
+				if(fieldInfo!=null) {
+					((EventHandler)fieldInfo.GetValue(frm))?.Invoke(frm,EventArgs.Empty);
+					return;
+				}
+			}
+		}
+
+		private static void LayOut(System.Windows.FrameworkElement frm) {
+			for(int i=0;i<3;i++) {
+				frm.Measure(new System.Windows.Size(frm.Width,frm.Height));
+				frm.Arrange(new System.Windows.Rect(0,0,frm.Width,frm.Height));
+				frm.UpdateLayout();
+			}
+		}
+
+		///<summary>The audit's findings for the laid-out window, one sentence each.</summary>
+		private static List<string> Audit(FrmCaptureSettings frm) {
+			LayOut(frm);
+			List<string> listProblems=new List<string>();
+			System.Windows.Controls.Panel panel=(System.Windows.Controls.Panel)frm.Content;
+			List<System.Windows.FrameworkElement> listElements=panel.Children.OfType<System.Windows.FrameworkElement>()
+				.Where(x => x.Visibility==System.Windows.Visibility.Visible && x.Name!="").ToList();
+			Dictionary<string,System.Windows.Rect> dictRects=new Dictionary<string,System.Windows.Rect>();
+			foreach(System.Windows.FrameworkElement element in listElements) {
+				System.Windows.Point point=element.TranslatePoint(new System.Windows.Point(0,0),panel);
+				System.Windows.Rect rect=new System.Windows.Rect(point,new System.Windows.Size(element.ActualWidth,element.ActualHeight));
+				dictRects[element.Name]=rect;
+				if(rect.Left<0 || rect.Top<0 || rect.Right>frm.Width+0.5 || rect.Bottom>frm.Height+0.5) {
+					listProblems.Add(element.Name+" is outside the window ("+rect+").");
+				}
+			}
+			List<string> listNames=dictRects.Keys.ToList();
+			for(int i=0;i<listNames.Count;i++) {
+				for(int j=i+1;j<listNames.Count;j++) {
+					bool isEditorPair=new[] { listNames[i],listNames[j] }.OrderBy(x => x).SequenceEqual(new[] { "comboValue","textValue" });
+					System.Windows.Rect rectIntersect=System.Windows.Rect.Intersect(dictRects[listNames[i]],dictRects[listNames[j]]);
+					if(!isEditorPair && !rectIntersect.IsEmpty && rectIntersect.Width>0.5 && rectIntersect.Height>0.5) {
+						listProblems.Add(listNames[i]+" overlaps "+listNames[j]+".");
+					}
+				}
+			}
+			//The texts of labels, check boxes and buttons (a grid cell may cut its text: the grid shows the whole value below it).
+			foreach(System.Windows.FrameworkElement element in listElements.Where(x => x is WpfControls.UI.Label || x is WpfControls.UI.CheckBox
+				|| x is WpfControls.UI.Button))
+			{
+				foreach(System.Windows.Controls.TextBlock textBlock in Descendants(element).OfType<System.Windows.Controls.TextBlock>()) {
+					if(string.IsNullOrEmpty(textBlock.Text)) {
+						continue;
+					}
+					double widthAvailable=Math.Max(1,element.ActualWidth-textBlock.Margin.Left-textBlock.Margin.Right-textBlock.Padding.Left
+						-textBlock.Padding.Right);
+					System.Windows.Controls.TextBlock textBlockMeasured=new System.Windows.Controls.TextBlock {
+						Text=textBlock.Text,
+						FontFamily=textBlock.FontFamily,
+						FontSize=textBlock.FontSize,
+						FontWeight=textBlock.FontWeight,
+						TextWrapping=textBlock.TextWrapping,
+					};
+					textBlockMeasured.Measure(new System.Windows.Size(textBlock.TextWrapping==System.Windows.TextWrapping.NoWrap ? double.PositiveInfinity
+						: widthAvailable,double.PositiveInfinity));
+					System.Windows.Size sizeNeeded=textBlockMeasured.DesiredSize;
+					if(sizeNeeded.Height>element.ActualHeight+0.5 || (textBlock.TextWrapping==System.Windows.TextWrapping.NoWrap
+						&& sizeNeeded.Width>widthAvailable+0.5))
+					{
+						listProblems.Add(element.Name+" cuts its text ("+Math.Ceiling(sizeNeeded.Width)+" x "+Math.Ceiling(sizeNeeded.Height)+" needed, "
+							+element.ActualWidth+" x "+element.ActualHeight+" there): "+textBlock.Text);
+					}
+				}
+			}
+			return listProblems;
+		}
+
+		private static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent) {
+			int count=System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
+			for(int i=0;i<count;i++) {
+				System.Windows.DependencyObject child=System.Windows.Media.VisualTreeHelper.GetChild(parent,i);
+				yield return child;
+				foreach(System.Windows.DependencyObject descendant in Descendants(child)) {
+					yield return descendant;
+				}
+			}
 		}
 
 		///<summary>Whether WPF draws in this session (UiRefreshTests' ControlPictures.RendersWpf): a filled square in a RenderTargetBitmap.</summary>
@@ -108,9 +269,8 @@ namespace ImagingCapture.Tests {
 			}
 		}
 
-		///<summary>Draws a Frm without a window (a hidden HwndSource, Measure, Arrange, RenderTargetBitmap at 96 DPI times scale), after raising its
-		///Load as FrmODBase's WinForms frame raises it when the window opens, then actionAfterLoad.</summary>
-		private static void Render(System.Windows.FrameworkElement frm,string path,float scale,Action actionAfterLoad) {
+		///<summary>Draws a laid-out Frm without showing a window (a hidden HwndSource, RenderTargetBitmap at 96 DPI times scale).</summary>
+		private static void Render(System.Windows.FrameworkElement frm,string path,float scale) {
 			double width=frm.Width;
 			double height=frm.Height;
 			System.Windows.Interop.HwndSourceParameters hwndSourceParameters=new System.Windows.Interop.HwndSourceParameters("GalleryFrm",
@@ -119,20 +279,8 @@ namespace ImagingCapture.Tests {
 			System.Windows.Interop.HwndSource hwndSource=new System.Windows.Interop.HwndSource(hwndSourceParameters);
 			try {
 				hwndSource.RootVisual=frm;
-				for(Type type=frm.GetType();type!=null;type=type.BaseType) {
-					FieldInfo fieldInfo=type.GetField("Load",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.DeclaredOnly);
-					if(fieldInfo!=null) {
-						((EventHandler)fieldInfo.GetValue(frm))?.Invoke(frm,EventArgs.Empty);
-						break;
-					}
-				}
-				actionAfterLoad();
-				for(int i=0;i<3;i++) {
-					frm.Measure(new System.Windows.Size(width,height));
-					frm.Arrange(new System.Windows.Rect(0,0,width,height));
-					frm.UpdateLayout();
-					System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }),System.Windows.Threading.DispatcherPriority.ContextIdle);
-				}
+				LayOut(frm);
+				System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }),System.Windows.Threading.DispatcherPriority.ContextIdle);
 				int pixelWidth=(int)Math.Ceiling(width*scale);
 				int pixelHeight=(int)Math.Ceiling(height*scale);
 				System.Windows.Media.Imaging.RenderTargetBitmap renderTargetBitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(pixelWidth,pixelHeight,
