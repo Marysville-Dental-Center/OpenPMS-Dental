@@ -49,7 +49,8 @@ Design: [specs/sensor-settings-per-device.md](../specs/sensor-settings-per-devic
    - the notice under the file line (52 px, three lines): the move ("These settings are kept on this computer only. Saving moves the ones
      marked Shared to the database, for every computer."), leftovers ("capture.ini on this computer still has driver settings for this device,
      which are no longer used; Save removes them."), keys without a saved tick, a computer without `SettingsCap`, or values changed outside
-     with "Save repairs it."; the window grows from 720 to 776 px and the controls below the notice move down 56 px;
+     naming the settings ("The shared setting Source.Sensor.XRaySource of this device was changed outside Open PMS - Dental; review it in
+     Setup. Saving repairs it.", the plural for several); the window grows from 720 to 776 px and the controls below the notice move down 56 px;
    - **Save**: the database first (only when the device is not stored yet, a value or tick changed, or the values are not the ones of the
      latest entry: the repair), then capture.ini (shared keys removed with `LocalCaptureConfig.Remove`, per-computer values set), then the
      file's entry with the file's new hash; a refusal of the database (rows changed since, the lock) saves nothing and asks to reopen. The
@@ -94,24 +95,27 @@ Design: [specs/sensor-settings-per-device.md](../specs/sensor-settings-per-devic
 - `tests/ImagingCaptureTests/CaptureSettingsGallery.cs`: the gallery (opt-in) and the layout audit (+1, always): the window in three states,
   laid out without drawing: every control inside the window, no overlap, no label's text cut. It found the notice cut at two lines.
 
-## Gallery (waits for a connected desktop)
+## Gallery (G-DEVSET)
 
-WPF draws nothing while the desktop is disconnected (the gallery test is inconclusive then), so the pictures were not drawn in the package's
-session; the layout audit above ran instead. On a connected, unlocked desktop, after a build of `ImagingCaptureTests` (x64):
+Drawn on a connected desktop (WPF draws nothing on a disconnected one; the test is then inconclusive): the before pictures by the lead from
+the commit that drew the window before DEVSET, the after pictures and the how-to picture by `CaptureSettingsGallery` with
+`OPMS_DEVSET_GALLERY` and `OPMS_UI_DOC_SCREENSHOTS`, in the lead's gallery folder G-DEVSET (`before`, `after-fix`, `howto-fix`):
+`capture-settings-device-`, `capture-settings-device-stored-other-computer-` and `capture-settings-device-changed-outside-` at `100` and
+`150`. The how-to picture is [docs/screenshots/howto-capture-settings-shared.png](../screenshots/howto-capture-settings-shared.png).
 
-    rem before: the commit "DEVSET: the Capture settings gallery test (the window before the change)", which draws the window before DEVSET
-    git worktree add <W> 06705c3b9
-    rem build ImagingCaptureTests in <W> through the build lane, then:
-    set OPMS_DEVSET_GALLERY=<G>\before
-    dotnet test <W>\tests\ImagingCaptureTests\ImagingCaptureTests.csproj -c Debug -p:Platform=x64 --no-build --filter "FullyQualifiedName~CaptureSettingsGallery"
-    rem after: this branch
-    set OPMS_DEVSET_GALLERY=<G>\after
-    dotnet test tests\ImagingCaptureTests\ImagingCaptureTests.csproj -c Debug -p:Platform=x64 --no-build --filter "FullyQualifiedName~CaptureSettingsGallery"
+The lead's audit of the first after pictures found two things, fixed on branch `devset-gallery-fix`:
 
-Before: `capture-settings-device-100.png` and `-150.png`. After: `capture-settings-device-`, `capture-settings-device-stored-other-computer-`
-and `capture-settings-device-changed-outside-` at `100` and `150`. Audit them before the owner looks: the Shared column whole ("all
-computers" not cut), the notice whole in three lines, the tick beside the row name, nothing under the buttons. The how-to picture
-`howto-capture-settings-shared.png` comes from `HowToScreenshot_CaptureSettingsShared` with `OPMS_UI_DOC_SCREENSHOTS`.
+- **The Note column squeezed to 20 px**, its header cut, the columns ending well short of the grid. The harness raised the window's Load
+  before laying it out, so the grid filled its columns while its ActualWidth was 0 and the dynamic Note column got its minimum; the
+  grid recomputes only on a size change after a timer the off-screen drawing never runs. The before harness had attached the window to its
+  hidden HwndSource first. The program raises Load after the Frm is laid out (FrmODBase, Loaded then Load), so the window itself was right.
+  The harness now lays the window out before Load, and the layout audit checks that the columns fill the grid and are as wide as their
+  headers (it failed on the old harness).
+- **The changed-outside sentence** named the keys in brackets after the sentence. It now names them in it: "The shared setting
+  Source.Sensor.XRaySource of this device was changed outside Open PMS - Dental; review it in Setup. Saving repairs it." (the plural for
+  several; "its Shared ticks" for PerComputerKeys; the general sentence when the rows have no entry).
+
+The harness also shows the program's capture.ini path in the file line instead of the run's temporary folder, which named the Windows user.
 
 ## Checked
 

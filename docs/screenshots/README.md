@@ -22,7 +22,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-maintenance-board.png`, `howto-maintenance-item.png`, `howto-maintenance-record.png` | The maintenance board, an item, recording a spore test | HowToScreenshots |
 | `howto-xray-session.png`, `howto-xray-image-window.png` | The X-ray capture session on a fake sensor with synthetic X-rays, and the last image in its own window | HowToCaptureScreenshots |
 | `howto-camera-picture-settings.png`, `howto-camera-learn-buttons.png` | Camera Picture Settings on a fake camera, and Learn's Other buttons step with buttons learned from scripted readings | HowToCameraScreenshots |
-| `howto-capture-settings-shared.png` (not drawn yet: WPF needs a connected desktop, [DEVSET](../port-notes/DEVSET.md)) | Capture settings of a sensor not stored yet, with the move notice and the Shared column | CaptureSettingsGallery |
+| `howto-capture-settings-shared.png` | Capture settings of a sensor not stored yet, with the move notice and the Shared column | CaptureSettingsGallery |
 
 ## How they are made
 
