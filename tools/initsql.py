@@ -226,10 +226,11 @@ def main():
     return 0
 
 
-def build(source=INIT_SQL, out=INIT_SQL, steps_dir=sql_steps.STEPS_DIR):
-    """Loads `source`, applies the SQL steps it lacks and, when any ran, writes the database to `out`. Returns the levels applied."""
+def build(source=INIT_SQL, out=INIT_SQL, steps_dir=sql_steps.STEPS_DIR, csharp_dir=sql_steps.CSHARP_DIR):
+    """Loads `source`, applies the SQL steps it lacks and, when any ran, writes the database to `out`. Returns the levels applied. Refused
+    while the file lacks a C# step below a pending SQL step: the file is then regenerated on Windows first (db/README.md)."""
     def run(db):
-        ran = sql_steps.apply_pending(db, steps_dir, log=lambda m: None)
+        ran = sql_steps.apply_pending(db, steps_dir, log=lambda m: None, csharp_dir=csharp_dir)
         return ran, (write(db) if ran else None)
     ran, text = with_committed_file(run, source)
     if ran:

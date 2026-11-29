@@ -26,6 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STEPS_DIR = ROOT / "db" / "migrations"
+CSHARP_DIR = ROOT / "OpenPmsDentalBusiness" / "Misc" / "ForkMigrations"
+# A C# step class: [ForkMigration(2026112801,"...")]. The one attribute with a constant marks an abstract base, which the runner skips.
+CSHARP_STEP = re.compile(r"\[ForkMigration\((\d{10}),")
 STEP_NAME = re.compile(r"^(\d{10})_[a-z0-9_]+\.sql$")
 PREF_APPLIED = "ForkMigrationsApplied"
 PREF_LEVEL = "ForkSchemaLevel"
@@ -121,6 +124,14 @@ def steps(steps_dir=STEPS_DIR):
     return sorted(found.items())
 
 
+def csharp_levels(source_dir=CSHARP_DIR):
+    """The levels of the program's C# steps, read from their attributes."""
+    levels = set()
+    for p in sorted(source_dir.glob("*.cs")) if source_dir.is_dir() else []:
+        levels.update(int(m) for m in CSHARP_STEP.findall(p.read_text(encoding="utf-8-sig")))
+    return levels
+
+
 def applied_levels(db):
     text = get_pref(db, PREF_APPLIED) or ""
     return {int(s) for s in text.split(",") if s.strip().isdigit()}
@@ -131,8 +142,11 @@ def pending(db, steps_dir=STEPS_DIR):
     return [(level, path) for level, path in steps(steps_dir) if level not in done]
 
 
-def apply_pending(db, steps_dir=STEPS_DIR, log=print):
-    """Applies every pending step in level order, recording each as the program's runner does. Returns the levels applied."""
+def apply_pending(db, steps_dir=STEPS_DIR, log=print, csharp_dir=CSHARP_DIR):
+    """Applies every pending step in level order, recording each as the program's runner does. Returns the levels applied.
+
+    The program runs C# and SQL steps in one level order. This tool runs only the SQL ones, so it refuses while a C# step below a pending
+    SQL step has not run: the program must upgrade the database first (on a database made from new-database.sql none is missing)."""
     if db.scalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='preference'") == "0":
         raise SystemExit("the database has no preference table; it is not an Open PMS - Dental database")
     interrupted = get_pref(db, PREF_IN_PROGRESS)
@@ -140,8 +154,18 @@ def apply_pending(db, steps_dir=STEPS_DIR, log=print):
         raise SystemExit(f"fork migration step {interrupted} was interrupted on this database; it may be partly changed. "
                          "Restore the backup taken before the migration.")
     done = applied_levels(db)
+    cs = csharp_levels(csharp_dir)
+    todo = pending(db, steps_dir)
+    clash = sorted(cs & {level for level, _ in steps(steps_dir)})
+    if clash:
+        raise SystemExit(f"level(s) {clash} are both a C# step and a SQL step; a level belongs to one step")
+    if todo:
+        missing = sorted(level for level in cs - done if level < todo[-1][0])
+        if missing:
+            raise SystemExit(f"the database lacks the program's C# step(s) {missing}, which run before the pending SQL steps: "
+                             "upgrade it with the program first")
     ran = []
-    for level, path in pending(db, steps_dir):
+    for level, path in todo:
         log(f"applying {path.name}")
         set_pref(db, PREF_IN_PROGRESS, str(level))
         db.run(path.read_text(encoding="utf-8"))

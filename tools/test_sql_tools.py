@@ -22,6 +22,10 @@ INSERT INTO preference (PrefName,ValueString) VALUES ('ForkMigrationsApplied','2
 """
 
 
+# A folder with no C# steps: the step tests use made-up levels, not the program's.
+NO_CSHARP = Path(tempfile.mkdtemp(prefix="opms_nocs_"))
+
+
 class Scratch:
     def __enter__(self):
         self.name = "opms_sqltest_" + secrets.token_hex(6)
@@ -49,24 +53,45 @@ class StepsTests(unittest.TestCase):
         with Scratch() as db:
             db.run(PREFS)
             self.assertEqual([p.name for _, p in sql_steps.pending(db, d)], ["2026120101_first.sql", "2026120102_second.sql"])
-            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None), [2026120101, 2026120102])
+            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP), [2026120101, 2026120102])
             self.assertEqual(db.run("SELECT n FROM t ORDER BY n"), [["1"], ["2"]])
             self.assertEqual(sql_steps.get_pref(db, "ForkMigrationsApplied"), "2026112451,2026120101,2026120102")
             self.assertEqual(sql_steps.get_pref(db, "ForkSchemaLevel"), "2026120102")
             self.assertEqual(sql_steps.get_pref(db, "ForkMigrationInProgress"), "")
-            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None), [], "nothing runs twice")
+            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP), [], "nothing runs twice")
 
     def test_a_failed_step_stays_in_progress_and_stops_the_next_run(self):
         d = step_dir({"2026120101_broken.sql": "INSERT INTO missing_table VALUES (1);\n"})
         with Scratch() as db:
             db.run(PREFS)
             with self.assertRaises(RuntimeError):
-                sql_steps.apply_pending(db, d, log=lambda m: None)
+                sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP)
             self.assertEqual(sql_steps.get_pref(db, "ForkMigrationInProgress"), "2026120101")
             self.assertEqual(sql_steps.get_pref(db, "ForkMigrationsApplied"), "2026112451", "not recorded as applied")
             with self.assertRaises(SystemExit) as e:
-                sql_steps.apply_pending(db, d, log=lambda m: None)
+                sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP)
             self.assertIn("interrupted", str(e.exception))
+
+    def test_a_missing_csharp_step_below_a_sql_step_stops_the_run(self):
+        cs = step_dir({"Steps.cs": '[ForkMigration(2026120105,"a C# step")]\npublic class X:ForkMigrationStep {}\n'})
+        d = step_dir({"2026120110_after.sql": "CREATE TABLE IF NOT EXISTS t (n INT);\n"})
+        with Scratch() as db:
+            db.run(PREFS)
+            with self.assertRaises(SystemExit) as e:
+                sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=cs)
+            self.assertIn("2026120105", str(e.exception))
+            self.assertEqual(db.run("SHOW TABLES LIKE 't'"), [], "nothing ran")
+            sql_steps.set_pref(db, "ForkMigrationsApplied", "2026112451,2026120105")
+            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=cs), [2026120110])
+        with Scratch() as db:
+            db.run(PREFS)
+            with self.assertRaises(SystemExit):
+                sql_steps.apply_pending(db, step_dir({"2026120105_same.sql": ""}), log=lambda m: None, csharp_dir=cs)
+
+    def test_the_programs_csharp_steps_are_found(self):
+        levels = sql_steps.csharp_levels()
+        self.assertIn(2026112801, levels)
+        self.assertGreaterEqual(len(levels), 39)
 
     def test_a_level_used_twice_or_a_bad_name_is_refused(self):
         with self.assertRaises(SystemExit):
@@ -107,7 +132,7 @@ class InitSqlTests(unittest.TestCase):
         d = step_dir({"2099010101_example.sql": "CREATE TABLE IF NOT EXISTS forkexample (ForkExampleNum BIGINT NOT NULL "
                                                  "AUTO_INCREMENT PRIMARY KEY) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"})
         out = Path(tempfile.mkdtemp(prefix="opms_initsql_")) / "new-database.sql"
-        self.assertEqual(initsql.build(out=out, steps_dir=d), [2099010101])
+        self.assertEqual(initsql.build(out=out, steps_dir=d, csharp_dir=NO_CSHARP), [2099010101])
         text = out.read_text(encoding="utf-8")
         self.assertIn("/*Table structure for table `forkexample` */", text)
         self.assertIn("at fork schema level 2099010101", text)
