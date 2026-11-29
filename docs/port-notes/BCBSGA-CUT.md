@@ -48,4 +48,9 @@ Design: [specs/remove-bcbs-georgia-dialup.md](../specs/remove-bcbs-georgia-dialu
 - Inner loop: lane builds of `OpenPmsDental` and `BINBTests`, then `UiRefreshTests` and `VEDSTests`: 0 errors.
 - Targeted (`-Include BINBTests,UiRefreshTests,VEDSTests`): BINBTests 100 passed of 107 (7 skipped, as before), VEDSTests 83/83,
   NoHqTests 140/140, UiRefreshTests 383 passed of 439 (56 skipped), 0 failed.
-- The full build and the Core gate run once for this package and HQPERMS together; see the HQPERMS port note.
+- Gate (both packages, HQPERMS on top of BCBSGA-CUT): a full lane build of `OpenDental.Local.slnf`, 0 errors; then
+  `tools/run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput -Include ForkMigrationTests,AdoptionValidation.Tests`:
+  127 assemblies, 11662 tests, 11544 passed, 0 failed, 118 skipped (among them BINBTests 100/107, RegistryTests 49/49, EhrTests
+  328/330, NoHqTests 140/140, ForkMigrationTests 70/72, AdoptionValidation.Tests 71/71, UnitTests 1728/1731, UiRefreshTests 412/439).
+- No gallery: neither package changes a window's layout (BCBSGA-CUT adds a message box; the security tree never showed the reserved
+  permissions).

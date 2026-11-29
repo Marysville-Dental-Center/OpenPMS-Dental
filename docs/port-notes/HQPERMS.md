@@ -49,4 +49,12 @@ rows; `GetForPermission` returns no group; the design says Set None also keeps r
 
 ## Build and gate
 
-See the end of this note.
+- Inner loop: lane builds of `OpenPmsDental`, `RegistryTests`, `EhrTests`, `NoHqTests` and `AdoptionValidation.Tests`;
+  targeted `RegistryTests` 49/49, `EhrTests` 328/330 (2 skipped), `NoHqTests` 140/140 (it caught the first wording of the messages,
+  which named Open Dental).
+- Gate (both packages, HQPERMS on top of BCBSGA-CUT): a full lane build of `OpenDental.Local.slnf`, 0 errors; then
+  `tools/run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput -Include ForkMigrationTests,AdoptionValidation.Tests`:
+  127 assemblies, 11662 tests, 11544 passed, 0 failed, 118 skipped (among them BINBTests 100/107, RegistryTests 49/49, EhrTests
+  328/330, NoHqTests 140/140, ForkMigrationTests 70/72, AdoptionValidation.Tests 71/71, UnitTests 1728/1731, UiRefreshTests 412/439).
+- No gallery: neither package changes a window's layout (BCBSGA-CUT adds a message box; the security tree never showed the reserved
+  permissions).
