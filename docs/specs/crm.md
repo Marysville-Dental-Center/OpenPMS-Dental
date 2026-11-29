@@ -5,8 +5,8 @@ Owner decisions ([owner-questions.md](../decisions/owner-questions.md); [roadmap
 thing: the CRM module uses the communication API", and "OpenPMS has native softphone with local config to toggle. communication API is for
 call log, texting, etc". 2026-11-29: features built on the OpenPMS API come first ([openpms-api-mode.md](openpms-api-mode.md), section 1).
 
-> **Status (2026-11-29): designed; the owner answered six of the seven questions the same day (section 9); the SIP library is still
-> open.** Nothing is built. Packages in section 8.
+> **Status (2026-11-29): designed; the owner answered its seven questions the same day (section 9).** Nothing is built. Packages in
+> section 8.
 
 ## 1. What it is
 
@@ -92,9 +92,14 @@ Owner: "OpenPMS has native softphone with local config to toggle."
 - **Emergency calls and recordings are the phone system's** (owner, 2026-11-29: both "out of your scope"): the softphone dials 911 like any
   other number and leaves emergency calling (location, routing) to the phone system and its carrier; whether calls are recorded, and the
   announcement, is the phone system's too. The program only plays a recording the API serves, to users with Listen to Call Recordings.
-- **The SIP library:** an open-source SIP stack with Windows audio, native 64-bit, built from source and compatible with the program's GPL v2
-  or later (question 1). Candidates: **PJSIP** (pjsua2; GPL v2 or later, or commercial), **baresip** (BSD 3-clause). Not SIPSorcery: its
-  licence adds a restriction on who may use it, which the GPL does not allow.
+- **The SIP library: PJSIP** (owner, 2026-11-29: "Check reviews for these sip libs. Pick a solid one"). PJSIP 2.17 (2026-04-22), GPL v2 or
+  later (with a commercial licence its authors also offer), fits the program's GPL v2 or later; it is mature and the most used open SIP
+  stack in commercial softphones, with TLS and SRTP. It is built from source in `third-party/` at a released tag, native 64-bit. The program
+  calls its C interface (`pjsua`) through a thin P/Invoke layer of its own, not the SWIG C# binding `pjsua2`, whose documentation lists
+  garbage-collector crashes among its known issues; all calls into PJSIP run on one thread the layer owns, registered with PJSIP, and events
+  are passed to the UI thread with `BeginInvoke`. Its Windows audio back end, its TLS back end and the codecs are chosen in CRM-3. baresip
+  (BSD 3-clause) was the alternative: lighter, but with little evidence of production softphone use. SIPSorcery is excluded: its licence adds
+  a restriction on who may use it, which the GPL does not allow.
 
 ## 5. Texts
 
@@ -129,7 +134,7 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
-| CRM-3 | The softphone: settings, the shared SIP account, registration with UniFi Talk, calls, who is calling on every softphone, placed calls reported | CRM-1; the SIP library (question 1); several registrations of one account checked (section 4) |
+| CRM-3 | The softphone: settings, the shared SIP account, registration with UniFi Talk, calls, who is calling on every softphone, placed calls reported | CRM-1; PJSIP built from source (section 4); several registrations of one account checked (section 4) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
 
@@ -137,8 +142,8 @@ Each gets its design section before code, a how-to guide with screenshots, and i
 
 Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and scribing designs":
 
-1. **The SIP library:** open; the owner will answer separately. Candidates PJSIP (GPL v2 or later) and baresip (BSD 3-clause); not
-   SIPSorcery (section 4).
+1. **The SIP library:** "Check reviews for these sip libs. Pick a solid one": PJSIP, through a thin P/Invoke layer over its C interface
+   (section 4).
 2. **Where the CRM lives:** "New module" (section 3).
 3. **Softphone credentials:** "Will generate a single one and all workstations share." (section 4).
 4. **Incoming calls:** "Every softphone" (section 4).
@@ -154,5 +159,5 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
   softphone, in the UniFi Identity app).
 - A reseller's test of third-party softphones with UniFi Talk ("Add Third-Party Device", SIP host, port, user name and password):
   [UniFi Talk: testing third party softphone apps](https://blog.linitx.com/?p=6750).
-- SIP libraries: [PJSIP](https://www.pjsip.org/), [baresip](https://github.com/baresip/baresip),
+- SIP libraries: [PJSIP](https://www.pjsip.org/) ([licensing](https://www.pjsip.org/licensing.htm), [documentation](https://docs.pjsip.org/)), [baresip](https://github.com/baresip/baresip),
   [SIPSorcery on NuGet](https://www.nuget.org/packages/SIPSorcery) (its licence's added restriction).

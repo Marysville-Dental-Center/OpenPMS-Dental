@@ -33,7 +33,7 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   communication part.
 - Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP account shared
   by every workstation's softphone, incoming calls on every softphone; recordings, 911 and the text provider left to the phone system and
-  the API; the SIP library still to choose), then packages CRM-1 to CRM-3 after API-0 and API-1.
+  the API; PJSIP as the softphone's SIP library), then packages CRM-1 to CRM-3 after API-0 and API-1.
 
 ### Scribing with a local speech-to-text model
 

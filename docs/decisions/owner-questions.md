@@ -1401,7 +1401,8 @@ CRM:
 - **911 from the softphone:** "Out of your scope. [The office's carrier] has it set up already". The softphone dials emergency numbers like
   any other; emergency calling is the phone system's and its carrier's.
 - **Texts:** "API should cover this. It has integration with [the office's carrier]". The provider is the API's integration.
-- **The SIP library:** to be answered separately.
+- **The SIP library:** "Check reviews for these sip libs. Pick a solid one". Chosen: PJSIP (GPL v2 or later), built from source, called
+  through a thin P/Invoke layer over its C interface ([specs/crm.md](../specs/crm.md), section 4).
 
 Scribing:
 
