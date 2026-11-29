@@ -128,7 +128,7 @@ obscurity meanwhile.
 | 5 | The eCW diagnostic's database login | `FormEcwDiag.cs`, `FormEcwDiagAdv.cs` | A vendor user and an encrypted password in the source | The office enters it; kept in DPAPI | S |
 | 6 | Central Manager starting the program signed in | `FormOpenDental.cs` (`OdPassObfuscated`, `MySqlPassObfuscated`), `CentralConnectionHelper.cs` | Passwords on the command line, under item 1's fixed key, visible in the process list | A one-time handoff instead of the passwords | M |
 | 7 | Signatures on treatment plans, payment plans, procedures, notes, eForms, sheets and chart letters (about 15 places) | `SigBox.EncryptSigString` | The signature's points encrypted with an unkeyed MD5 of the signed data; "valid" means it decrypts, so anyone who can change the row can re-sign it | A real signature (a per-user certificate in the Windows store) or a keyed check where the user cannot reach the key | L |
-| 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | "Remove the security log's hash" below; the protection is that only the program's administration may change or delete entries | M |
+| 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | Done in the next version ([SECLOGHASH](port-notes/SECLOGHASH.md)): no hash is written or checked; the protection is that only the program's administration may change or delete entries | M |
 | 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window; none guards anything today | Marked reserved and refused, the enum values kept (they are in the schema) | S |
 | 10 | Permissions checked only in the client | 966 `Security.IsAuthorized` calls in the program against 48 in the business layer; the Middle Tier runs any public method, raw SQL included | A modified program skips them | Checked on the server: the OpenPMS API (above) | L |
 | 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | None: accepted (owner, 2026-11-28: "Every workstation holds the shared database account: this is fine"); the account is kept with DPAPI | — |
@@ -137,18 +137,11 @@ Still to decide: the imaging capture settings' check (`GatedSettingsHash.cs`) an
 (`ChartLetters.LogHashMismatch`), unkeyed hashes kept in the database to notice outside changes, which detect but cannot protect; eCW
 mode accepting the stored unsalted MD5 as the password (`Authentication.cs`); the Middle Tier calling any method named `HashPassword`
 before the credentials are checked (`DtoProcessor.cs`); and the Middle Tier server's database passwords in plain text in its
-configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1: nothing computes or checks them.
+configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1, and the security log's hash in the next version: nothing
+computes or checks them.
 
 ### Smaller items
 
-- **Remove the security log's hash** (owner, 2026-11-28: the OpenPMS API writes security-log entries without it, and the program
-  is to remove it too). Each `securitylog` entry has a row in `securityloghash` (SHA-256 over the entry's permission, user, time, text,
-  patient and previous time, with no key, so anyone who can write SQL can recompute it), and the Audit Trail shows an entry without a
-  matching row in red. It is the security log's counterpart of the row hashes removed in 0.1.1, and as weak; the audit trail's real
-  protection is that programs other than the program's own administration may only add entries. To remove: the program stops writing
-  `securityloghash` rows and the Audit Trail stops colouring entries; the table stays, with its rows, so the schema still matches Open
-  Dental's (as the `SecurityHash` columns did in [specs/remove-tamper-detection.md](specs/remove-tamper-detection.md)). Until then, entries
-  written by the OpenPMS API show in red. A design first, as every package.
 - **A setting "each active patient has a different e-mail address"** (owner, 2026-11-25; **deferred**, owner, 2026-11-26). Off by
   default; when on, checked before saving, with a clear message, wherever a patient's e-mail or status changes. It must be coordinated with
   the patient portal that uses `patient._portal_active_email`, and will likely move that column out of Open Dental's tables. The design and
@@ -169,8 +162,11 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md), [API-PERMS](port-notes/API-PERMS.md)).
 - **A sensor's driver settings saved per device in the database**: a "Shared" tick per driver setting in Capture settings (hardware
   identifiers start unticked), with `Bits`, `ByteOrder16` and `Polarity` shared, saved once for every computer in the fork table
-  `imagingdevicesetting` (SQL step 2026112901) and checked against their own security-log hash
+  `imagingdevicesetting` (SQL step 2026112901) and checked against the hash recorded in the security-log entry of their last save
   ([specs/sensor-settings-per-device.md](specs/sensor-settings-per-device.md), [DEVSET](port-notes/DEVSET.md)).
+- **The security log's hash removed** (owner, 2026-11-28): the program writes no `securityloghash` rows and the Audit Trail shows no entry
+  in red; the table stays, with its rows ([specs/remove-security-log-hash.md](specs/remove-security-log-hash.md),
+  [SECLOGHASH](port-notes/SECLOGHASH.md)).
 
 ## Released in 0.1.1
 

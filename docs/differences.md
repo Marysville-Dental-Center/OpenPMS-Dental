@@ -71,7 +71,8 @@ so far that less than half of it is left also counts here, with its new version 
 
 Open Dental's tamper detection ("Database Integrity") is removed too: the program neither computes nor checks the `SecurityHash` columns,
 which stay in the schema with their values, and there is no warning triangle or Security Hashes tool
-([remove-tamper-detection.md](specs/remove-tamper-detection.md)).
+([remove-tamper-detection.md](specs/remove-tamper-detection.md)). So is the security log's hash: the program writes no `securityloghash`
+rows (the table stays, with its rows) and the Audit Trail shows no entry in red ([remove-security-log-hash.md](specs/remove-security-log-hash.md)).
 
 ## The numbers
 

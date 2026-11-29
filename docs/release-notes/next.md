@@ -24,3 +24,13 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   eServices Setup get Workflow Setup; groups with User Query get Analytics Drill Down. No group gets Listen to Call Recordings: an
   administrator grants it. A grant removed afterwards is not given back
   ([specs/openpms-api-permissions.md](../specs/openpms-api-permissions.md)).
+
+## The Audit Trail shows every entry in black
+
+- **No more red entries.** The Audit Trail and its printout no longer draw an entry in red when it has no matching security log hash: the
+  program neither writes nor checks that hash any more (it had no key, so anyone who could change an entry could also make its hash
+  match). Entries written by the OpenPMS API, which writes no hash, look like every other entry. An entry no longer shows twice when the
+  database holds two hash rows for it.
+- **Nothing in the database changes.** The `securityloghash` table and the rows Open Dental or an earlier version wrote stay as they are;
+  Remove old data still deletes those of the entries it removes
+  ([specs/remove-security-log-hash.md](../specs/remove-security-log-hash.md)).

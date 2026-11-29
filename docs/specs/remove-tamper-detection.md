@@ -46,7 +46,8 @@ Dental's next schema applies on top. The program neither computes nor checks the
 | Tests | `tests/RowHashTests` (the whole assembly), `tests/CryptoTests/TamperHashTests.cs`, the triangle's picture tests in `UiRefreshTests` (`DialogStateTests`), and the hash assertions in other suites: `P262ToolsTests` (conversion payment dates, redundant verifications), `PayPlanTests`, `BPAYTests`, `M2INSVTests`, `AdoptionValidation.Tests` (`RehearsalIntegrationTests`, `Migration26_1Tests`), `SyntheticData.Tests`. They now assert that the value is kept. `NoHqTests.CdtRetiredTests` asserted the Security Hashes tool exists; it now asserts it does not |
 | Preference | `DatabaseIntegritiesWhiteList` stays in `PrefName` (it is Open Dental's row; removing an enum value would change no data, but the name list is checked against Open Dental's), unused |
 
-**Not part of this change:** the security log's own hash (`securityloghash`, Audit Trail), which is a different feature; the Database
+**Not part of this change:** the security log's own hash (`securityloghash`, Audit Trail), which is a different feature (removed since by
+SECLOGHASH, [remove-security-log-hash.md](remove-security-log-hash.md)); the Database
 Integrity Check tool (`DatabaseIntegrityCheck/`); encrypted secrets (`Secrets`, `SecretBox`).
 
 **Legacy conversion code** (`ConvertDatabases7.cs`, `ConvertDatabases8.cs`): its `SecurityHash.UpdateHashing()` calls are already commented
