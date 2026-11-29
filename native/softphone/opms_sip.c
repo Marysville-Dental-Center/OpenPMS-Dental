@@ -468,6 +468,8 @@ OPMS_SIP_API int opms_sip_init(int log_level, int null_audio)
 	g_queue_head = 0;
 	g_queue_count = 0;
 	LeaveCriticalSection(&g_lock);
+	/* Nothing on the console before pjsua_init sets the log callback (a program has no console; the tests' output stays clean). */
+	pj_log_set_level(0);
 	status = pjsua_create();
 	if (status != PJ_SUCCESS) {
 		return status;

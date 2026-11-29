@@ -8,7 +8,7 @@ The full build reference: prerequisites, the source, the build, the solution lay
 - Windows 11, 64-bit
 - **Visual Studio 2026** (any edition) or **Build Tools for Visual Studio 2026** (version 18; both install under `Microsoft Visual Studio\18\`), with:
   - .NET desktop build tools (`Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools`)
-  - Desktop development with C++ (`Microsoft.VisualStudio.Workload.VCTools`) and its MSVC v143 toolset (`Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64`, MSVC 14.44), for `Direct2dWrapper` (native, toolset v143; the default toolset of 2026 is v145)
+  - Desktop development with C++ (`Microsoft.VisualStudio.Workload.VCTools`) and its MSVC v143 toolset (`Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64`, MSVC 14.44), for `Direct2dWrapper` (native, toolset v143; the default toolset of 2026 is v145), and its C++ CMake tools (`Microsoft.VisualStudio.Component.VC.CMake.Project`), for the softphone's native library (section "Native dependencies")
   - .NET Framework 4.8 SDK and the 4.8 and 4.7.2 targeting packs (`Microsoft.Net.Component.4.8.SDK`, `Microsoft.Net.Component.4.8.TargetingPack`, `Microsoft.Net.Component.4.7.2.TargetingPack`)
   - Testing tools core (`Microsoft.VisualStudio.Component.TestTools.BuildTools`), for `vstest.console.exe`, which runs the MSTest test projects
   - NuGet build tools (`Microsoft.VisualStudio.Component.NuGet.BuildTools`) and the Windows 11 SDK 10.0.26100 (`Microsoft.VisualStudio.Component.Windows11SDK.26100`)
@@ -18,7 +18,7 @@ The full build reference: prerequisites, the source, the build, the solution lay
 One command installs the Build Tools with everything above, from the installer of the Visual Studio 2026 channel (`https://aka.ms/vs/18/stable/vs_buildtools.exe`):
 
 ```bash
-vs_buildtools.exe --passive --wait --norestart --add Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --add Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 --add Microsoft.Net.Component.4.8.TargetingPack --add Microsoft.Net.Component.4.8.SDK --add Microsoft.Net.Component.4.7.2.TargetingPack --add Microsoft.VisualStudio.Component.NuGet.BuildTools --add Microsoft.VisualStudio.Component.TestTools.BuildTools --add Microsoft.VisualStudio.Component.Windows11SDK.26100
+vs_buildtools.exe --passive --wait --norestart --add Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --add Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 --add Microsoft.VisualStudio.Component.VC.CMake.Project --add Microsoft.Net.Component.4.8.TargetingPack --add Microsoft.Net.Component.4.8.SDK --add Microsoft.Net.Component.4.7.2.TargetingPack --add Microsoft.VisualStudio.Component.NuGet.BuildTools --add Microsoft.VisualStudio.Component.TestTools.BuildTools --add Microsoft.VisualStudio.Component.Windows11SDK.26100
 ```
 
 ## Get the source
@@ -41,7 +41,34 @@ Open **`OpenDental.Local.slnf`** in Visual Studio, not `OpenDental.sln`, and bui
 & "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\MSBuild.exe" OpenDental.Local.slnf -restore -p:RestoreLockedMode=true -p:Configuration=Debug -p:Platform=x64 -m -nodeReuse:false
 ```
 
-`Initialize-BuildEnvironment` sets, for that PowerShell window only, what the build needs: with a per-user .NET SDK, `DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR` and `PATH`, so MSBuild finds that SDK; `OPMS_NUGET_OFFLINE` when it is not set; no .NET telemetry. The tool scripts under `tools/` call it themselves. With a per-user SDK, start Visual Studio from that window, so it finds the SDK too. With Visual Studio installed instead of Build Tools, replace `BuildTools` in the path with your edition, e.g. `Community`. A clean build produces many compiler warnings and no errors. The main program is `OpenPmsDental\bin\Debug\OpenPmsDental.exe` (`OpenPmsDental\bin\Release\` for a Release build). Every program there is its apphost (`.exe`) with its `.dll`, `.runtimeconfig.json` and `.deps.json`, beside the folder's own x64 .NET runtime. The build also copies UpdateFileCopier's four files, the native file the program loads at run time, `WebView2Loader.dll` (x64, from the WebView2 package), and `Direct2dWrapper.dll` (x64) next to it, and the 32-bit helper with its own x86 runtime into `Helper32\`.
+`Initialize-BuildEnvironment` sets, for that PowerShell window only, what the build needs: with a per-user .NET SDK, `DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR` and `PATH`, so MSBuild finds that SDK; `OPMS_NUGET_OFFLINE` when it is not set; no .NET telemetry. The tool scripts under `tools/` call it themselves. With a per-user SDK, start Visual Studio from that window, so it finds the SDK too. With Visual Studio installed instead of Build Tools, replace `BuildTools` in the path with your edition, e.g. `Community`. A clean build produces many compiler warnings and no errors. The main program is `OpenPmsDental\bin\Debug\OpenPmsDental.exe` (`OpenPmsDental\bin\Release\` for a Release build). Every program there is its apphost (`.exe`) with its `.dll`, `.runtimeconfig.json` and `.deps.json`, beside the folder's own x64 .NET runtime. The build also copies UpdateFileCopier's four files, the native file the program loads at run time, `WebView2Loader.dll` (x64, from the WebView2 package), and `Direct2dWrapper.dll` (x64) next to it, `opms_sip.dll` (x64, the softphone) when `tools\Build-Softphone.ps1` has built it (section "Native dependencies"), and the 32-bit helper with its own x86 runtime into `Helper32\`.
+
+## Native dependencies
+
+Native libraries the program builds from source that publish no package are GitHub dependencies, declared and never copied (CLAUDE.md,
+"Declare dependencies, never copy their source"): [third-party/native-dependencies.json](../../third-party/native-dependencies.json) names
+each one's official repository, release tag and the commit SHA the tag names. Today that is PJSIP 2.18 (`pjsip/pjproject`), for the
+softphone ([specs/crm.md](../specs/crm.md), section 4.1).
+
+- `tools\Get-NativeDependencies.ps1` fetches exactly the pinned commit by its SHA into the **native dependency folder**, checks that the
+  release tag still names it, and exports its tree (no `.git`) into `<folder>\<name>\<tag>-<commit12>\src`. The folder is
+  `OPMS_NATIVE_DEPS`, else `native-dependencies` beside the offline NuGet folder (on the project's build PC
+  `.git\od-tools\native-dependencies`). `-Offline` uses only what is cached there.
+- `tools\Build-Softphone.ps1` fetches PJSIP that way, builds it once per configuration in the same folder (CMake, Visual Studio 18 2026,
+  x64, toolset v143, Release, static; TLS through Schannel, SRTP without OpenSSL, G.711 and G.722, WMME audio; the options and
+  `native\softphone\config_site.h` name the build folder), then builds the program's shim `native\softphone` into
+  `native\softphone\bin\x64\Release\opms_sip.dll` and checks that it imports only Windows' own DLLs and the Visual C++ runtime. It
+  needs no administrator rights and runs at below-normal priority; the first run takes a few minutes, later ones seconds.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Softphone.ps1
+```
+
+Run it before the .NET build: `OpenPmsDental.csproj` (and `tests\SoftphoneTests`) copy `opms_sip.dll` when it is there. Without it the
+program builds and runs, and the softphone says it is not installed; `tools\Build-Release.ps1` refuses to stage a release without it and
+puts PJSIP's source at the pinned commit into the source archive (`third-party-source/pjproject-2.18.zip`). The release build on GitHub
+(`.github/workflows/release-build.yml`) caches the native dependency folder and runs the script online. An upgrade changes the tag and the
+commit in the manifest together, after the softphone's tests pass on the new one.
 
 ## Fast inner loop
 

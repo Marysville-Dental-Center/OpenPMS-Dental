@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SoftphoneTests (CRM-3a, docs/specs/crm.md section 4.1.7): the softphone's settings file, dial strings and caller IDs, the engine with a
+    fake library, and, with the real opms_sip.dll when tools\Build-Softphone.ps1 has built it, softphones on 127.0.0.1 calling each other
+    (copies of the DLL, each an independent PJSIP) and a minimal registrar in the test; the windows' layout audits and gallery. No phone
+    system, no sound device, no database. Ports and files: DoNotParallelize (Properties\AssemblyInfo.cs). Every .cs file under this folder
+    is compiled.
+  -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The softphone's windows, for their layout audits and gallery. -->
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+  </ItemGroup>
+  <!-- The real softphone library, when it has been built (tools\Build-Softphone.ps1); the live tests are inconclusive without it. -->
+  <Target Name="CopySoftphoneLibrary" AfterTargets="Build" Condition="Exists('..\..\native\softphone\bin\x64\Release\opms_sip.dll')">
+    <Copy SourceFiles="..\..\native\softphone\bin\x64\Release\opms_sip.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+</Project>

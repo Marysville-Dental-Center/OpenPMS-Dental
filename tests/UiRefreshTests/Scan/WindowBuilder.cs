@@ -477,7 +477,20 @@ namespace UiRefreshTests.Scan {
 				new List<string> { "Camera button: still pin (learned).","Foot pedal: F8 takes a photo." },0,(Func<ImagingCapture.UI.CaptureLearnMode,List<string>>)null) },
 			{ "OpenPmsDental.FormToothPicker",() => new FormToothPicker("",null,OpenPmsDentalBusiness.ToothNumberingNomenclature.Universal) },
 			{ "OpenPmsDental.FormImageEnhance",() => new FormImageEnhance() },
+			//CRM-3a: the softphone's windows, on a service with no settings file and no library (off; nothing is loaded or started).
+			{ "OpenPmsDental.FormSoftphoneSettings",() => new FormSoftphoneSettings(CreateSoftphoneServiceOff()) },
+			{ "OpenPmsDental.FormSoftphone",() => new FormSoftphone(CreateSoftphoneServiceOff()) },
+			{ "OpenPmsDental.FormSoftphoneIncoming",() => new FormSoftphoneIncoming(CreateSoftphoneServiceOff(),new OpenPmsDentalBusiness.Softphone.SoftphoneCall(0,
+				OpenPmsDentalBusiness.Softphone.SoftphoneCallDirection.Incoming,OpenPmsDentalBusiness.Softphone.SoftphoneCallStatus.RingingHere,"5550142","Jane Example",false,180,"",0,
+				new DateTime(2026,11,29,9,0,0,DateTimeKind.Utc),DateTime.MinValue,DateTime.MinValue)) },
 		};
+
+		///<summary>CRM-3a: a softphone service that is off: settings and audio files that do not exist, no library (loading it throws).</summary>
+		private static OpenPmsDentalBusiness.Softphone.SoftphoneService CreateSoftphoneServiceOff() {
+			string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"softphone-window-builder-not-there");
+			return new OpenPmsDentalBusiness.Softphone.SoftphoneService(System.IO.Path.Combine(folder,"softphone.xml"),System.IO.Path.Combine(folder,"softphone-audio.xml"),
+				() => System.IO.Path.Combine(folder,"opms_sip.dll"),x => throw new System.IO.FileNotFoundException("No softphone library in the window builder."),null);
+		}
 
 		///<summary>UI-12 slice 14: true for a program window the builder makes with its own constructor (_dictBuiltByFactory).</summary>
 		public static bool IsBuiltByItsFactory(Type type) {

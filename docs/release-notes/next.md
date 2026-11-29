@@ -5,6 +5,18 @@ Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and co
 This file collects the notes of the version after 0.1.1 until it is released; the release renames it to `v<version>.md`. The notes of
 0.1.1 are [v0.1.1.md](v0.1.1.md).
 
+## A softphone in the program
+
+- **Calls at the workstation.** Turned on per workstation in **Setup** > **Softphone** (off by default), the softphone registers with the
+  office's phone system as a third-party SIP device (UniFi Talk or any phone system that accepts one) with one account that every
+  workstation shares: every workstation rings on an incoming call, and calls go out under the office's extension. A dial pad, hold, mute,
+  transfer, tones during a call, and each user's microphone and speaker; TLS and SRTP when the phone system offers them.
+- **The password stays on the workstation,** protected for the computer (Windows DPAPI) in `softphone.xml` beside the connection
+  settings; never in the database or a log. Saving the settings needs an administrator, like the connection settings
+  ([how-to](../how-to/turn-on-the-softphone.md), [specs/crm.md](../specs/crm.md) section 4.1).
+- Built on PJSIP 2.18, declared as a GitHub dependency at its release commit and built from that source; its source is in the release's
+  source archive (THIRD-PARTY-NOTICES.txt). Who is calling, and calls tied to a patient, come with the OpenPMS API (CRM-3b).
+
 ## A sensor's settings saved once for every computer
 
 - **Capture settings has a Shared column.** A sensor's driver settings (its X-ray source, tube current, timeouts and the others its driver
