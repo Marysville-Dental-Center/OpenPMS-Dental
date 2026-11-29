@@ -24,9 +24,36 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation RefreshAuthSession=new ApiOperation("refreshAuthSession","POST","/auth/sessions/Refresh","1.0",needsToken:false,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(RefreshAuthSessionRequest),typeResponse:typeof(AuthSessionIssued));
 		public static readonly ApiOperation SignOutAuthSession=new ApiOperation("signOutAuthSession","POST","/auth/sessions/SignOut","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:null);
 		public static readonly ApiOperation RevokeAuthSession=new ApiOperation("revokeAuthSession","DELETE","/auth/sessions/{SessionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListCommContacts=new ApiOperation("listCommContacts","GET","/comm/contacts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommContactList));
+		public static readonly ApiOperation CreateCommContact=new ApiOperation("createCommContact","POST","/comm/contacts","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(CommContactCreate),typeResponse:typeof(CommContact));
+		public static readonly ApiOperation GetCommContact=new ApiOperation("getCommContact","GET","/comm/contacts/{ContactNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommContact));
+		public static readonly ApiOperation UpdateCommContact=new ApiOperation("updateCommContact","PUT","/comm/contacts/{ContactNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CommContacts",typeRequest:typeof(CommContactUpdate),typeResponse:typeof(CommContact));
+		public static readonly ApiOperation ClassifyCommContact=new ApiOperation("classifyCommContact","POST","/comm/contacts/{ContactNum}/Classify","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(CommClassifyRequest),typeResponse:typeof(CommContact));
+		public static readonly ApiOperation MergeCommContacts=new ApiOperation("mergeCommContacts","POST","/comm/contacts/{ContactNum}/Merge","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"CommContacts",typeRequest:typeof(MergeCommContactsRequest),typeResponse:typeof(CommContact));
+		public static readonly ApiOperation ListCommContactPatientMatches=new ApiOperation("listCommContactPatientMatches","GET","/comm/contacts/{ContactNum}/PatientMatches","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(ListCommContactPatientMatchesResponse));
+		public static readonly ApiOperation LinkCommContactPatient=new ApiOperation("linkCommContactPatient","POST","/comm/contacts/{ContactNum}/LinkPatient","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"PatientEdit",typeRequest:typeof(LinkCommContactPatientRequest),typeResponse:typeof(CommContact));
+		public static readonly ApiOperation UnlinkCommContactPatient=new ApiOperation("unlinkCommContactPatient","POST","/comm/contacts/{ContactNum}/UnlinkPatient","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"PatientEdit",typeRequest:null,typeResponse:typeof(CommContact));
+		public static readonly ApiOperation CreateCommContactPatient=new ApiOperation("createCommContactPatient","POST","/comm/contacts/{ContactNum}/CreatePatient","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatientCreate",typeRequest:typeof(CreateCommContactPatientRequest),typeResponse:typeof(CreateCommContactPatientResponse));
+		public static readonly ApiOperation ListCommContactTimeline=new ApiOperation("listCommContactTimeline","GET","/comm/contacts/{ContactNum}/timeline","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommTimelineList));
+		public static readonly ApiOperation CreateCommNote=new ApiOperation("createCommNote","POST","/comm/notes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(CommNoteCreate),typeResponse:typeof(CommNote));
+		public static readonly ApiOperation GetCommNote=new ApiOperation("getCommNote","GET","/comm/notes/{NoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommNote));
+		public static readonly ApiOperation UpdateCommNote=new ApiOperation("updateCommNote","PUT","/comm/notes/{NoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CommContacts,CommlogEdit",typeRequest:typeof(UpdateCommNoteRequest),typeResponse:typeof(CommNote));
+		public static readonly ApiOperation ListCommNoteRevisions=new ApiOperation("listCommNoteRevisions","GET","/comm/notes/{NoteNum}/revisions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(ListCommNoteRevisionsResponse));
+		public static readonly ApiOperation ListCommCalls=new ApiOperation("listCommCalls","GET","/comm/calls","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommCallList));
+		public static readonly ApiOperation GetCommCall=new ApiOperation("getCommCall","GET","/comm/calls/{CallNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommCall));
+		public static readonly ApiOperation GetCommCallRecording=new ApiOperation("getCommCallRecording","GET","/comm/calls/{CallNum}/recording","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CallRecordingListen",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListCommVoicemails=new ApiOperation("listCommVoicemails","GET","/comm/voicemails","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(CommVoicemailList));
+		public static readonly ApiOperation GetCommVoicemailAudio=new ApiOperation("getCommVoicemailAudio","GET","/comm/voicemails/{VoicemailNum}/audio","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListCommInbox=new ApiOperation("listCommInbox","GET","/comm/inbox","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommInboxList));
+		public static readonly ApiOperation PutCommContactInInbox=new ApiOperation("putCommContactInInbox","POST","/comm/inbox","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(PutCommContactInInboxRequest),typeResponse:typeof(CommInboxItem));
+		public static readonly ApiOperation CountCommInbox=new ApiOperation("countCommInbox","GET","/comm/inbox/Count","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CountCommInboxResponse));
+		public static readonly ApiOperation ReopenCommInboxItem=new ApiOperation("reopenCommInboxItem","POST","/comm/inbox/items/{InboxItemNum}/Reopen","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommInboxItem));
+		public static readonly ApiOperation HandleCommInboxContact=new ApiOperation("handleCommInboxContact","POST","/comm/inbox/{ContactNum}/Handle","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(HandleCommInboxContactRequest),typeResponse:typeof(CommInboxItemList));
+		public static readonly ApiOperation MarkCommContactNotAFit=new ApiOperation("markCommContactNotAFit","POST","/comm/inbox/{ContactNum}/NotAFit","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(MarkCommContactNotAFitRequest),typeResponse:typeof(CommContact));
+		public static readonly ApiOperation GetCommStatus=new ApiOperation("getCommStatus","GET","/comm/status","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(GetCommStatusResponse));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus };
 	}
 
 	public partial class AuthSessionIssued {
@@ -83,6 +110,517 @@ namespace OpenPmsDentalBusiness.Api {
 		public long? UserNum { get; set; }
 	}
 
+	public partial class CommCall {
+		[JsonPropertyName("AnsweredByUserNum")]
+		public long? AnsweredByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("CallNum")]
+		public long CallNum { get; set; }
+		[JsonPropertyName("CallerName")]
+		public string? CallerName { get; set; }
+		[JsonPropertyName("ContactNum")]
+		public long? ContactNum { get; set; }
+		[JsonPropertyName("DateTStamp")]
+		public DateTimeOffset? DateTStamp { get; set; }
+		[JsonPropertyName("DateTimeAnswered")]
+		public DateTimeOffset? DateTimeAnswered { get; set; }
+		[JsonPropertyName("DateTimeEnd")]
+		public DateTimeOffset? DateTimeEnd { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeStart")]
+		public DateTimeOffset DateTimeStart { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Direction")]
+		public string Direction { get; set; }="";
+		[JsonPropertyName("Duration")]
+		public string? Duration { get; set; }
+		[JsonPropertyName("Extension")]
+		public string? Extension { get; set; }
+		[JsonPropertyName("ExternalId")]
+		public string? ExternalId { get; set; }
+		[JsonPropertyName("HasRecording")]
+		public bool? HasRecording { get; set; }
+		[JsonPropertyName("LineNum")]
+		public long? LineNum { get; set; }
+		[JsonPropertyName("Outcome")]
+		public string? Outcome { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Phone")]
+		public string? Phone { get; set; }
+		[JsonPropertyName("PlacedCallNum")]
+		public long? PlacedCallNum { get; set; }
+		[JsonPropertyName("PressedMenu")]
+		public bool? PressedMenu { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonPropertyName("VoicemailNum")]
+		public long? VoicemailNum { get; set; }
+	}
+
+	public partial class CommCallList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommCall> Items { get; set; }=new List<CommCall>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class CommClassifyRequest {
+		[JsonPropertyName("IsCorrection")]
+		public bool? IsCorrection { get; set; }
+		[JsonPropertyName("LostReason")]
+		public string? LostReason { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Stage")]
+		public string Stage { get; set; }="";
+	}
+
+	public partial class CommContact {
+		[JsonPropertyName("Address")]
+		public string? Address { get; set; }
+		[JsonPropertyName("Address2")]
+		public string? Address2 { get; set; }
+		[JsonPropertyName("AssignedUserNum")]
+		public long? AssignedUserNum { get; set; }
+		[JsonPropertyName("Birthdate")]
+		public DateOnly? Birthdate { get; set; }
+		[JsonPropertyName("CallerName")]
+		public string? CallerName { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Category")]
+		public string Category { get; set; }="";
+		[JsonPropertyName("CategorySource")]
+		public string? CategorySource { get; set; }
+		[JsonPropertyName("City")]
+		public string? City { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ContactNum")]
+		public long ContactNum { get; set; }
+		[JsonPropertyName("CreatedFrom")]
+		public string? CreatedFrom { get; set; }
+		[JsonPropertyName("DateTStamp")]
+		public DateTimeOffset? DateTStamp { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeCreated")]
+		public DateTimeOffset DateTimeCreated { get; set; }
+		[JsonPropertyName("DateTimeLastActivity")]
+		public DateTimeOffset? DateTimeLastActivity { get; set; }
+		[JsonPropertyName("DateTimeLastInbound")]
+		public DateTimeOffset? DateTimeLastInbound { get; set; }
+		[JsonPropertyName("DismissedPatNums")]
+		public List<long>? DismissedPatNums { get; set; }
+		[JsonPropertyName("DisplayName")]
+		public string? DisplayName { get; set; }
+		[JsonPropertyName("Email")]
+		public string? Email { get; set; }
+		[JsonPropertyName("FName")]
+		public string? FName { get; set; }
+		[JsonPropertyName("FollowUpAt")]
+		public DateTimeOffset? FollowUpAt { get; set; }
+		[JsonPropertyName("Gender")]
+		public string? Gender { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("IsNoCallerId")]
+		public bool IsNoCallerId { get; set; }
+		[JsonPropertyName("IsOptedOut")]
+		public bool? IsOptedOut { get; set; }
+		[JsonPropertyName("LName")]
+		public string? LName { get; set; }
+		[JsonPropertyName("LinkedHow")]
+		public string? LinkedHow { get; set; }
+		[JsonPropertyName("LostReason")]
+		public string? LostReason { get; set; }
+		[JsonPropertyName("MatchReason")]
+		public string? MatchReason { get; set; }
+		[JsonPropertyName("OpenInboxReasons")]
+		public List<string>? OpenInboxReasons { get; set; }
+		[JsonPropertyName("OtherPhones")]
+		public List<string>? OtherPhones { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("PatientName")]
+		public string? PatientName { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Phone")]
+		public string? Phone { get; set; }
+		[JsonPropertyName("Preferred")]
+		public string? Preferred { get; set; }
+		[JsonPropertyName("ProspectSince")]
+		public DateTimeOffset? ProspectSince { get; set; }
+		[JsonPropertyName("ProspectStatus")]
+		public string? ProspectStatus { get; set; }
+		[JsonPropertyName("ReferralSource")]
+		public string? ReferralSource { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Stage")]
+		public string Stage { get; set; }="";
+		[JsonPropertyName("State")]
+		public string? State { get; set; }
+		[JsonPropertyName("Zip")]
+		public string? Zip { get; set; }
+	}
+
+	public partial class CommContactCreate {
+		[JsonPropertyName("FName")]
+		public string? FName { get; set; }
+		[JsonPropertyName("LName")]
+		public string? LName { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Phone")]
+		public string Phone { get; set; }="";
+	}
+
+	public partial class CommContactList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommContact> Items { get; set; }=new List<CommContact>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class CommContactUpdate {
+		[JsonPropertyName("Address")]
+		public string? Address { get; set; }
+		[JsonPropertyName("Address2")]
+		public string? Address2 { get; set; }
+		[JsonPropertyName("AssignedUserNum")]
+		public long? AssignedUserNum { get; set; }
+		[JsonPropertyName("Birthdate")]
+		public DateOnly? Birthdate { get; set; }
+		[JsonPropertyName("City")]
+		public string? City { get; set; }
+		[JsonPropertyName("Email")]
+		public string? Email { get; set; }
+		[JsonPropertyName("FName")]
+		public string? FName { get; set; }
+		[JsonPropertyName("FollowUpAt")]
+		public DateTimeOffset? FollowUpAt { get; set; }
+		[JsonPropertyName("Gender")]
+		public string? Gender { get; set; }
+		[JsonPropertyName("LName")]
+		public string? LName { get; set; }
+		[JsonPropertyName("Preferred")]
+		public string? Preferred { get; set; }
+		[JsonPropertyName("ReferralSource")]
+		public string? ReferralSource { get; set; }
+		[JsonPropertyName("State")]
+		public string? State { get; set; }
+		[JsonPropertyName("Zip")]
+		public string? Zip { get; set; }
+	}
+
+	public partial class CommInboxItem {
+		[JsonPropertyName("ClosedByResource")]
+		public string? ClosedByResource { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ContactNum")]
+		public long ContactNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeLastEvent")]
+		public DateTimeOffset DateTimeLastEvent { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeOpened")]
+		public DateTimeOffset DateTimeOpened { get; set; }
+		[JsonPropertyName("DateTimeResolved")]
+		public DateTimeOffset? DateTimeResolved { get; set; }
+		[JsonPropertyName("EventResources")]
+		public List<string>? EventResources { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("InboxItemNum")]
+		public long InboxItemNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("IsOpen")]
+		public bool IsOpen { get; set; }
+		[JsonPropertyName("NoteNum")]
+		public long? NoteNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Reason")]
+		public string Reason { get; set; }="";
+		[JsonPropertyName("Resolution")]
+		public string? Resolution { get; set; }
+		[JsonPropertyName("ResolutionNote")]
+		public string? ResolutionNote { get; set; }
+		[JsonPropertyName("ResolvedByUserNum")]
+		public long? ResolvedByUserNum { get; set; }
+	}
+
+	public partial class CommInboxItemList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommInboxItem> Items { get; set; }=new List<CommInboxItem>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class CommInboxList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommInboxRow> Items { get; set; }=new List<CommInboxRow>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class CommInboxRow {
+		[JsonPropertyName("CallerName")]
+		public string? CallerName { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Contact")]
+		public CommContact Contact { get; set; }=new CommContact();
+		[JsonRequired]
+		[JsonPropertyName("DateTimeWaitingSince")]
+		public DateTimeOffset DateTimeWaitingSince { get; set; }
+		[JsonPropertyName("IsOnCallNow")]
+		public bool? IsOnCallNow { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommInboxItem> Items { get; set; }=new List<CommInboxItem>();
+		[JsonPropertyName("LatestInbound")]
+		public string? LatestInbound { get; set; }
+		[JsonPropertyName("LatestInboundSummary")]
+		public string? LatestInboundSummary { get; set; }
+	}
+
+	public partial class CommNote {
+		[JsonRequired]
+		[JsonPropertyName("AuthorUserNum")]
+		public long AuthorUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
+		[JsonPropertyName("CallNum")]
+		public long? CallNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ContactNum")]
+		public long ContactNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeCreated")]
+		public DateTimeOffset DateTimeCreated { get; set; }
+		[JsonPropertyName("DateTimeModified")]
+		public DateTimeOffset? DateTimeModified { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("NoteNum")]
+		public long NoteNum { get; set; }
+		[JsonPropertyName("RevisionCount")]
+		public int? RevisionCount { get; set; }
+		[JsonPropertyName("TextNum")]
+		public long? TextNum { get; set; }
+	}
+
+	public partial class CommNoteCreate {
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
+		[JsonPropertyName("CallNum")]
+		public long? CallNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ContactNum")]
+		public long ContactNum { get; set; }
+		[JsonPropertyName("PutInInbox")]
+		public bool? PutInInbox { get; set; }
+		[JsonPropertyName("TextNum")]
+		public long? TextNum { get; set; }
+	}
+
+	public partial class CommNoteRevision {
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("DateTimeReplaced")]
+		public DateTimeOffset DateTimeReplaced { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("NoteNum")]
+		public long NoteNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ReplacedByUserNum")]
+		public long ReplacedByUserNum { get; set; }
+	}
+
+	public partial class CommPatientCandidate {
+		[JsonPropertyName("Birthdate")]
+		public DateOnly? Birthdate { get; set; }
+		[JsonPropertyName("Guarantor")]
+		public long? Guarantor { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("MatchedOn")]
+		public List<string> MatchedOn { get; set; }=new List<string>();
+		[JsonPropertyName("Name")]
+		public string? Name { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonPropertyName("PatStatus")]
+		public string? PatStatus { get; set; }
+	}
+
+	public partial class CommSourceStatus {
+		[JsonPropertyName("ConsecutiveFailures")]
+		public int? ConsecutiveFailures { get; set; }
+		[JsonPropertyName("DateTimeLastError")]
+		public DateTimeOffset? DateTimeLastError { get; set; }
+		[JsonPropertyName("DateTimeLastRun")]
+		public DateTimeOffset? DateTimeLastRun { get; set; }
+		[JsonPropertyName("DateTimeLastSuccess")]
+		public DateTimeOffset? DateTimeLastSuccess { get; set; }
+		[JsonPropertyName("DateTimeLastWarning")]
+		public DateTimeOffset? DateTimeLastWarning { get; set; }
+		[JsonPropertyName("LastError")]
+		public string? LastError { get; set; }
+		[JsonPropertyName("LastWarning")]
+		public string? LastWarning { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Source")]
+		public string Source { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonPropertyName("StoredRecords")]
+		public int? StoredRecords { get; set; }
+		[JsonPropertyName("UnparsedRecords")]
+		public int? UnparsedRecords { get; set; }
+	}
+
+	public partial class CommTimelineChange {
+		[JsonRequired]
+		[JsonPropertyName("Action")]
+		public string Action { get; set; }="";
+		[JsonPropertyName("AssigneeUserNum")]
+		public long? AssigneeUserNum { get; set; }
+		[JsonPropertyName("BookedBy")]
+		public string? BookedBy { get; set; }
+		[JsonPropertyName("EmailLeftOut")]
+		public bool? EmailLeftOut { get; set; }
+		[JsonPropertyName("Fields")]
+		public List<string>? Fields { get; set; }
+		[JsonPropertyName("FollowUpAt")]
+		public DateTimeOffset? FollowUpAt { get; set; }
+		[JsonPropertyName("From")]
+		public string? From { get; set; }
+		[JsonPropertyName("GuarantorSet")]
+		public bool? GuarantorSet { get; set; }
+		[JsonPropertyName("NowMatched")]
+		public bool? NowMatched { get; set; }
+		[JsonPropertyName("NowPatNum")]
+		public long? NowPatNum { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Reason")]
+		public string? Reason { get; set; }
+		[JsonPropertyName("To")]
+		public string? To { get; set; }
+	}
+
+	public partial class CommTimelineEntry {
+		[JsonPropertyName("Change")]
+		public CommTimelineChange? Change { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTime")]
+		public DateTimeOffset DateTime { get; set; }
+		[JsonPropertyName("Direction")]
+		public string? Direction { get; set; }
+		[JsonPropertyName("Key")]
+		public long? Key { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonPropertyName("Notes")]
+		public List<CommNote>? Notes { get; set; }
+		[JsonPropertyName("RelatedResource")]
+		public string? RelatedResource { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Resource")]
+		public string Resource { get; set; }="";
+		[JsonPropertyName("Summary")]
+		public string? Summary { get; set; }
+		[JsonPropertyName("UserNum")]
+		public long? UserNum { get; set; }
+	}
+
+	public partial class CommTimelineList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommTimelineEntry> Items { get; set; }=new List<CommTimelineEntry>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class CommVoicemail {
+		[JsonRequired]
+		[JsonPropertyName("CallNum")]
+		public long CallNum { get; set; }
+		[JsonPropertyName("ContactNum")]
+		public long? ContactNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeLeft")]
+		public DateTimeOffset DateTimeLeft { get; set; }
+		[JsonPropertyName("Duration")]
+		public string? Duration { get; set; }
+		[JsonPropertyName("HeardByUserNums")]
+		public List<long>? HeardByUserNums { get; set; }
+		[JsonPropertyName("IsAvailable")]
+		public bool? IsAvailable { get; set; }
+		[JsonPropertyName("LineNum")]
+		public long? LineNum { get; set; }
+		[JsonPropertyName("Mailbox")]
+		public string? Mailbox { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Phone")]
+		public string? Phone { get; set; }
+		[JsonPropertyName("Transcript")]
+		public string? Transcript { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("VoicemailNum")]
+		public long VoicemailNum { get; set; }
+	}
+
+	public partial class CommVoicemailList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommVoicemail> Items { get; set; }=new List<CommVoicemail>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class CountCommInboxResponse {
+		[JsonRequired]
+		[JsonPropertyName("Contacts")]
+		public int Contacts { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public int Items { get; set; }
+		[JsonPropertyName("NewestItemNum")]
+		public long? NewestItemNum { get; set; }
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset? ServerDateTime { get; set; }
+	}
+
 	public partial class CreateAuthSessionRequest {
 		[JsonRequired]
 		[JsonPropertyName("AuthMethod")]
@@ -100,6 +638,23 @@ namespace OpenPmsDentalBusiness.Api {
 		public long? UserNum { get; set; }
 	}
 
+	public partial class CreateCommContactPatientRequest {
+		[JsonRequired]
+		[JsonPropertyName("ShownPatNums")]
+		public List<long> ShownPatNums { get; set; }=new List<long>();
+	}
+
+	public partial class CreateCommContactPatientResponse {
+		[JsonRequired]
+		[JsonPropertyName("Contact")]
+		public CommContact Contact { get; set; }=new CommContact();
+		[JsonPropertyName("EmailLeftOut")]
+		public bool? EmailLeftOut { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+	}
+
 	public partial class FieldError {
 		[JsonRequired]
 		[JsonPropertyName("code")]
@@ -109,6 +664,63 @@ namespace OpenPmsDentalBusiness.Api {
 		public string Field { get; set; }="";
 		[JsonPropertyName("message")]
 		public string? Message { get; set; }
+	}
+
+	public partial class GetCommStatusResponse {
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Sources")]
+		public List<CommSourceStatus> Sources { get; set; }=new List<CommSourceStatus>();
+	}
+
+	public partial class HandleCommInboxContactRequest {
+		[JsonRequired]
+		[JsonPropertyName("InboxItemNums")]
+		public List<long> InboxItemNums { get; set; }=new List<long>();
+		[JsonRequired]
+		[JsonPropertyName("Note")]
+		public string Note { get; set; }="";
+		[JsonPropertyName("ReadAt")]
+		public DateTimeOffset? ReadAt { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("SeenAt")]
+		public DateTimeOffset SeenAt { get; set; }
+	}
+
+	public partial class LinkCommContactPatientRequest {
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonPropertyName("SetGuarantor")]
+		public bool? SetGuarantor { get; set; }
+	}
+
+	public partial class ListCommContactPatientMatchesResponse {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommPatientCandidate> Items { get; set; }=new List<CommPatientCandidate>();
+	}
+
+	public partial class ListCommNoteRevisionsResponse {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<CommNoteRevision> Items { get; set; }=new List<CommNoteRevision>();
+	}
+
+	public partial class MarkCommContactNotAFitRequest {
+		[JsonRequired]
+		[JsonPropertyName("LostReason")]
+		public string LostReason { get; set; }="";
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+	}
+
+	public partial class MergeCommContactsRequest {
+		[JsonRequired]
+		[JsonPropertyName("FromContactNum")]
+		public long FromContactNum { get; set; }
 	}
 
 	public partial class Problem {
@@ -130,6 +742,15 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("type")]
 		public string Type { get; set; }="";
+	}
+
+	public partial class PutCommContactInInboxRequest {
+		[JsonRequired]
+		[JsonPropertyName("ContactNum")]
+		public long ContactNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Note")]
+		public string Note { get; set; }="";
 	}
 
 	public partial class RefreshAuthSessionRequest {
@@ -215,5 +836,11 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("Since")]
 		public string Since { get; set; }="";
+	}
+
+	public partial class UpdateCommNoteRequest {
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
 	}
 }

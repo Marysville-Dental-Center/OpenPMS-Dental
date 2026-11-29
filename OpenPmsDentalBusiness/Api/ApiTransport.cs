@@ -14,6 +14,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
+using CodeBase;
 
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>The answer type of an operation that answers with no body (204).</summary>
@@ -63,6 +64,20 @@ namespace OpenPmsDentalBusiness.Api {
 			IdempotencyKey=idempotencyKey;
 			Date=date;
 			ReceivedAt=receivedAt;
+		}
+	}
+
+	///<summary>CRM-1: a media answer (a recording, a voicemail's audio): the status, its media type (lower case, without parameters) and its bytes,
+	///kept in memory only.</summary>
+	public sealed class ApiMedia {
+		public int Status { get; }
+		public string MediaType { get; }
+		public byte[] Bytes { get; }
+
+		public ApiMedia(int status,string mediaType,byte[] bytes) {
+			Status=status;
+			MediaType=mediaType;
+			Bytes=bytes;
 		}
 	}
 
@@ -118,8 +133,31 @@ namespace OpenPmsDentalBusiness.Api {
 		///ApiForbiddenException). T is the operation's answer type, ApiEmpty for none. Throws ArgumentException or InvalidOperationException, before
 		///anything is sent, for a call the operation does not allow (a PUT or DELETE without If-Match, a token missing, a body of the wrong type).</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
-			ApiOperation apiOperation=apiCall.Operation;
 			CheckCall<T>(apiCall);
+			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
+				(httpResponseMessage,arrayAnswer) => ReadAnswer<T>(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey)));
+		}
+
+		///<summary>CRM-1 (docs/specs/crm.md, 11.4): sends a GET whose operation answers with no JSON body (a recording, a voicemail's audio) and returns
+		///the answer's bytes and media type, which must be one of arrayMediaTypes (compared without parameters, ignoring case). At most MaxAnswerBytes,
+		///refused as a whole otherwise. Failures, retries, the token and the log as for Send.</summary>
+		public ApiMedia SendForMedia(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) {
+			ApiOperation apiOperation=apiCall.Operation;
+			if(apiOperation.Method!="GET" || apiOperation.TypeResponse!=null) {
+				throw new ArgumentException(apiOperation.OperationId+" is not an operation that answers with media.",nameof(apiCall));
+			}
+			if(apiCall.Body!=null || apiCall.StatusesAsAnswer!=null) {
+				throw new ArgumentException(apiOperation.OperationId+" takes no body and answers failures as failures.",nameof(apiCall));
+			}
+			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
+				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
+			}
+			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
+				(httpResponseMessage,arrayAnswer) => ReadMedia(apiCall,httpResponseMessage,arrayAnswer,mediaTypesAllowed),mediaTypesAllowed));
+		}
+
+		private TResult SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,TResult> funcSendOnce) {
+			ApiOperation apiOperation=apiCall.Operation;
 			Uri uri=BuildUri(apiCall);
 			string idempotencyKey="";
 			if(apiOperation.Method=="POST" && apiOperation.TakesIdempotencyKey) {
@@ -130,7 +168,7 @@ namespace OpenPmsDentalBusiness.Api {
 			TimeSpan timeout=apiCall.Timeout??DefaultTimeout;
 			for(int attempt=1;;attempt++) {
 				try {
-					return SendOnce<T>(apiCall,uri,idempotencyKey,timeout);
+					return funcSendOnce(uri,idempotencyKey,timeout);
 				}
 				catch(ApiConnectionFailedException ex) when(attempt<countAttempts && ex.IsRetryable) {
 					_actionLog(apiOperation.OperationId+": the connection failed before an answer; trying once more.");
@@ -176,12 +214,17 @@ namespace OpenPmsDentalBusiness.Api {
 			return uri;
 		}
 
-		private ApiResponse<T> SendOnce<T>(ApiCall apiCall,Uri uri,string idempotencyKey,TimeSpan timeout) where T:class {
+		private TResult SendOnce<TResult>(ApiCall apiCall,Uri uri,string idempotencyKey,TimeSpan timeout,
+			Func<HttpResponseMessage,byte[],TResult> funcRead,IReadOnlyCollection<string>? mediaTypesAccepted=null)
+		{
 			ApiOperation apiOperation=apiCall.Operation;
 			using HttpRequestMessage httpRequestMessage=new HttpRequestMessage(new HttpMethod(apiOperation.Method),uri);
 			//HTTP/1.1 exactly: the synchronous HttpClient.Send supports no other version.
 			httpRequestMessage.Version=System.Net.HttpVersion.Version11;
 			httpRequestMessage.VersionPolicy=HttpVersionPolicy.RequestVersionExact;
+			foreach(string mediaType in mediaTypesAccepted??Array.Empty<string>()) {
+				httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(mediaType));
+			}
 			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaJson));
 			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaProblem));
 			if(apiOperation.NeedsToken) {
@@ -221,8 +264,29 @@ namespace OpenPmsDentalBusiness.Api {
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
 					throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" stopped while answering.","",false,ex);
 				}
-				return ReadAnswer<T>(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey);
+				return funcRead(httpResponseMessage,arrayAnswer);
 			}
+		}
+
+		///<summary>A media answer (SendForMedia): a 2xx of an allowed media type and not empty; a failure as ReadAnswer reads it.</summary>
+		private ApiMedia ReadMedia(ApiCall apiCall,HttpResponseMessage httpResponseMessage,byte[] arrayAnswer,IReadOnlyCollection<string> mediaTypesAllowed) {
+			int status=(int)httpResponseMessage.StatusCode;
+			if(status<200 || status>=300) {
+				//A failure: problem details to an ApiException, as for every other call (no status is read as an answer here: SendForMedia refuses them).
+				ReadAnswer<ApiEmpty>(apiCall,httpResponseMessage,arrayAnswer,"");
+				throw new InvalidOperationException(apiCall.Operation.OperationId+": a failure status was read as an answer.");
+			}
+			if(status==206) {
+				//No Range is ever sent (11.4): a partial answer is not the recording, and is refused as a whole.
+				throw Fail(new ApiException(apiCall.Operation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "
+					+apiCall.Operation.OperationId+" is only part of the recording."));
+			}
+			string mediaType=httpResponseMessage.Content.Headers.ContentType?.MediaType??"";
+			if(!mediaTypesAllowed.Any(x => string.Equals(x,mediaType,StringComparison.OrdinalIgnoreCase)) || arrayAnswer.Length==0) {
+				throw Fail(new ApiException(apiCall.Operation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "
+					+apiCall.Operation.OperationId+" is not "+string.Join(" or ",mediaTypesAllowed)+"."));
+			}
+			return new ApiMedia(status,mediaType.ToLowerInvariant(),arrayAnswer);
 		}
 
 		private ApiConnectionFailedException ConnectionFailed(ApiOperation apiOperation,HttpRequestException ex) {
@@ -330,12 +394,38 @@ namespace OpenPmsDentalBusiness.Api {
 					+"fingerprint (Setup, OpenPMS API) with the API.";
 			}
 			if(apiOperation.Permission!="") {
-				return "Not authorized for "+apiOperation.Permission.Replace(",",", ")+".";
+				return "Not authorized for "+GetPermissionNames(apiOperation.Permission)+".";
 			}
 			if(title!="") {
 				return title;
 			}
 			return "Not authorized: the OpenPMS API refused this for the signed-in user.";
+		}
+
+		///<summary>CRM-1 (crm.md 11.6, review finding 10): an operation's x-permission ("CommContacts,CommlogEdit") as people read the permissions, by
+		///their display names ("Communication Contacts, Notes and Inbox, Commlog Edit"); a name the program does not know is kept as it is.</summary>
+		internal static string GetPermissionNames(string permission) {
+			List<string> listNames=new List<string>();
+			foreach(string name in permission.Split(',')) {
+				string nameTrimmed=name.Trim();
+				if(nameTrimmed=="") {
+					continue;
+				}
+				string nameShown=nameTrimmed;
+				if(Enum.TryParse(nameTrimmed,ignoreCase:false,out EnumPermType enumPermType) && Enum.IsDefined(typeof(EnumPermType),enumPermType)) {
+					try {
+						string description=GroupPermissions.GetDesc(enumPermType);
+						if(!string.IsNullOrWhiteSpace(description)) {
+							nameShown=description;
+						}
+					}
+					catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+						ex.DoNothing();//no description available (the translation cache not filled): the enum name stays
+					}
+				}
+				listNames.Add(nameShown);
+			}
+			return string.Join(", ",listNames);
 		}
 
 		private ApiException Fail(ApiException apiException) {

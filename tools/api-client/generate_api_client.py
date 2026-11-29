@@ -143,6 +143,17 @@ class Generator:
         """The C# type (without the nullable mark) and whether the JSON allows null."""
         name = self.ref_name(schema)
         resolved = self.resolve(schema)
+        # CRM-1: "oneOf: [X, {type: 'null'}]" is X that may be null, and "allOf: [X]" around a schema that is not an object (an enum given
+        # readOnly beside it) is X itself; other oneOf and anyOf stay JsonElement below.
+        one_of = resolved.get("oneOf")
+        if isinstance(one_of, list) and len(one_of) == 2 and "type" not in resolved:
+            others = [x for x in one_of if self.resolve(x).get("type") != "null"]
+            if len(others) == 1:
+                inner_type, _ = self.type_of(others[0], owner, prop)
+                return inner_type, True
+        all_of = resolved.get("allOf")
+        if isinstance(all_of, list) and len(all_of) == 1 and not resolved.get("properties") and not self.is_object(all_of[0]):
+            return self.type_of(all_of[0], owner, prop)
         types = resolved.get("type")
         types = types if isinstance(types, list) else [types]
         nullable = "null" in types

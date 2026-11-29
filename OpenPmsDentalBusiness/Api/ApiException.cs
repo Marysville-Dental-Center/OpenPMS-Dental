@@ -57,6 +57,12 @@ namespace OpenPmsDentalBusiness.Api {
 		{
 		}
 
+		///<summary>CRM-1: the same refusal worded for what changed ("contact", "note").</summary>
+		public ApiPreconditionFailedException(string operationId,string code,string requestId,string what)
+			:base(operationId,412,code,requestId,GetUserMessage(what))
+		{
+		}
+
 		///<summary>"This appointment was changed on another computer. Close it and open it again to see the change." for what = "appointment".</summary>
 		public static string GetUserMessage(string what) {
 			return "This "+what+" was changed on another computer. Close it and open it again to see the change.";

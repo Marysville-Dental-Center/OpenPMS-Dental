@@ -155,6 +155,19 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>CRM-1: as Send, for an operation that answers with media (ApiTransport.SendForMedia).</summary>
+		public ApiMedia SendForMedia(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) {
+			apiCall.AccessToken=GetAccessToken();
+			try {
+				return _apiTransport.SendForMedia(apiCall,mediaTypesAllowed);
+			}
+			catch(ApiException ex) when(ex.Status==401) {
+				Refresh();
+				apiCall.AccessToken=GetAccessToken();
+				return _apiTransport.SendForMedia(apiCall,mediaTypesAllowed);
+			}
+		}
+
 		///<summary>Ends the session (POST /auth/sessions/SignOut). The tokens are forgotten whatever the answer; a failure (the API down) is logged by the
 		///transport and returned as false, and the API ends the session by inactivity. Never throws an ApiException.</summary>
 		public bool SignOut() {

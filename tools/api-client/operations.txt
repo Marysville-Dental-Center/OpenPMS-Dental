@@ -7,3 +7,32 @@ createAuthSession
 refreshAuthSession
 signOutAuthSession
 revokeAuthSession
+# CRM-1 (docs/specs/crm.md, section 11): the communication part's contacts, timeline, notes, the follow-up inbox, calls and voicemail as read
+# views, and its status.
+listCommContacts
+createCommContact
+getCommContact
+updateCommContact
+classifyCommContact
+mergeCommContacts
+listCommContactPatientMatches
+linkCommContactPatient
+unlinkCommContactPatient
+createCommContactPatient
+listCommContactTimeline
+createCommNote
+getCommNote
+updateCommNote
+listCommNoteRevisions
+listCommCalls
+getCommCall
+getCommCallRecording
+listCommVoicemails
+getCommVoicemailAudio
+listCommInbox
+putCommContactInInbox
+countCommInbox
+reopenCommInboxItem
+handleCommInboxContact
+markCommContactNotAFit
+getCommStatus

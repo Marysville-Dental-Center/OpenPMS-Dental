@@ -1,0 +1,471 @@
+// CRM-1: the communication part's operations the CRM module uses (docs/specs/crm.md, section 11.6), one method each, synchronous through API-0's
+// transport and the signed-in user's session. ETags for If-Match from the connection's ApiETags by resource path; Idempotency-Key on every create and
+// action (the transport); problem details to the CRM's messages.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace OpenPmsDentalBusiness.Api.Comm {
+	///<summary>What listCommContacts filters by. Null or empty: not sent.</summary>
+	public sealed class CommContactQuery {
+		public string? Q { get; set; }
+		public string? Phone { get; set; }
+		public string? Stage { get; set; }
+		///<summary>A user's contacts; 0 for the unassigned ones; null for everyone's.</summary>
+		public long? AssignedUserNum { get; set; }
+		public bool IsFollowUpDue { get; set; }
+		public long? PatNum { get; set; }
+		///<summary>Heard (the API's default), Name, Added, FollowUp or Status.</summary>
+		public string? Sort { get; set; }
+		public int Offset { get; set; }
+		public int Limit { get; set; }=CommClient.PageSize;
+	}
+
+	///<summary>What listCommInbox filters by.</summary>
+	public sealed class CommInboxQuery {
+		public bool IsClosed { get; set; }
+		///<summary>Closed in the last N days (1 to 30), for IsClosed.</summary>
+		public int ClosedDays { get; set; }=4;
+		public string? Reason { get; set; }
+		public long? AssignedUserNum { get; set; }
+		///<summary>Newest (the API's default) or Waiting.</summary>
+		public string? Sort { get; set; }
+		public int Offset { get; set; }
+		public int Limit { get; set; }=CommClient.PageSize;
+	}
+
+	///<summary>What listCommCalls and listCommVoicemails filter by.</summary>
+	public sealed class CommCallQuery {
+		public long? ContactNum { get; set; }
+		///<summary>Inbound or Outbound (calls only).</summary>
+		public string? Direction { get; set; }
+		public DateTimeOffset? From { get; set; }
+		public DateTimeOffset? To { get; set; }
+		public int Offset { get; set; }
+		public int Limit { get; set; }=CommClient.PageSize;
+	}
+
+	///<summary>An object as read, with the ETag of that read ("" when the answer carried none): the window keeps the two together and sends that ETag
+	///with its next update of the object (crm.md 11.6).</summary>
+	public sealed class CommVersioned<T> where T:class {
+		public T Value { get; }
+		public string ETag { get; }
+
+		public CommVersioned(T value,string eTag) {
+			Value=value;
+			ETag=eTag;
+		}
+	}
+
+	///<summary>The CRM's calls to the communication part. Each method sends one request (an update whose ETag was never read reads the object first) and
+	///throws ApiException: ApiForbiddenException for a 403 ("Not authorized for" the operation's permission), ApiPreconditionFailedException for a 412
+	///(worded for the contact or note), ApiUnavailableException when the API is not answering. Thread-safe as the session and ApiETags are.</summary>
+	public sealed class CommClient {
+		///<summary>Items per page of every list (the API allows 1 to 1000).</summary>
+		public const int PageSize=100;
+		///<summary>The media types the audio operations answer with.</summary>
+		public static readonly IReadOnlyList<string> AudioMediaTypes=Array.AsReadOnly(new[] { "audio/wav","audio/mpeg" });
+		public const string MessageDuplicatesChanged="A chart that may be this person was added since the list was shown. Look at the list again.";
+		public const string MessageChangedSinceRead="Something new arrived for this contact after you opened it. Look at it again before marking it "
+			+"handled.";
+		public const string MessageMerged="This contact was merged into another one.";
+		public const string MessageNoteEditForbidden="Only the note's author, or a user with Commlog Edit, can change this note.";
+		public const string MessageUserChanged="The signed-in user changed; the CRM request of the earlier user was not sent.";
+		private readonly Func<ApiSession> _funcSession;
+		private readonly ApiETags _apiETags;
+		private readonly long _userNum;
+		private readonly Func<long>? _funcCurrentUserNum;
+
+		///<summary>funcSession gives the signed-in user's session (ApiConnection.GetSession in the program); apiETags is the connection's
+		///(ApiConnection.ETags), the session's store, cleared at log off. userNum is the user this client serves and funcCurrentUserNum who is signed in
+		///now (Security.CurUser in the program): a call made after a log off or user switch is refused before anything is sent (crm.md 11.1, review
+		///finding 2). Null funcCurrentUserNum (the tests) skips that check.</summary>
+		public CommClient(Func<ApiSession> funcSession,ApiETags apiETags,long userNum=0,Func<long>? funcCurrentUserNum=null) {
+			_funcSession=funcSession;
+			_apiETags=apiETags;
+			_userNum=userNum;
+			_funcCurrentUserNum=funcCurrentUserNum;
+		}
+
+		public static string ContactResource(long contactNum) {
+			return "/comm/contacts/"+contactNum.ToString(CultureInfo.InvariantCulture);
+		}
+
+		public static string NoteResource(long noteNum) {
+			return "/comm/notes/"+noteNum.ToString(CultureInfo.InvariantCulture);
+		}
+
+		#region Contacts
+		public CommContactList ListContacts(CommContactQuery commContactQuery) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			AddText(listQuery,"Q",commContactQuery.Q);
+			AddText(listQuery,"Phone",commContactQuery.Phone);
+			AddText(listQuery,"Stage",commContactQuery.Stage);
+			if(commContactQuery.AssignedUserNum!=null) {
+				AddLong(listQuery,"AssignedUserNum",commContactQuery.AssignedUserNum.Value);
+			}
+			if(commContactQuery.IsFollowUpDue) {
+				listQuery.Add(Pair("FollowUpDue","true"));
+			}
+			if(commContactQuery.PatNum!=null) {
+				AddLong(listQuery,"PatNum",commContactQuery.PatNum.Value);
+			}
+			AddText(listQuery,"Sort",commContactQuery.Sort);
+			AddPage(listQuery,commContactQuery.Offset,commContactQuery.Limit);
+			return Send<CommContactList>(new ApiCall(ApiOperations.ListCommContacts) { Query=listQuery }).Value!;
+		}
+
+		///<summary>Adds a contact for a number, or returns the number's contact when it has one (the API answers 200 then).</summary>
+		public CommContact CreateContact(string phone,string? fName,string? lName) {
+			CommContactCreate commContactCreate=new CommContactCreate { Phone=phone.Trim(),FName=EmptyToNull(fName),LName=EmptyToNull(lName) };
+			ApiResponse<CommContact> apiResponse=Send<CommContact>(new ApiCall(ApiOperations.CreateCommContact) { Body=commContactCreate });
+			Remember(ContactResource(apiResponse.Value!.ContactNum),apiResponse.ETag);
+			return apiResponse.Value!;
+		}
+
+		///<summary>One contact with its ETag, which the window keeps with the contact it shows for that contact's next update (11.6). A 404 here means
+		///merged away or gone (MessageMerged).</summary>
+		public CommVersioned<CommContact> GetContact(long contactNum) {
+			ApiResponse<CommContact> apiResponse;
+			try {
+				apiResponse=Send<CommContact>(new ApiCall(ApiOperations.GetCommContact) { PathValues=ContactPath(contactNum) });
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				_apiETags.Forget(ContactResource(contactNum));
+				throw new ApiException(ex.OperationId,404,ex.Code,ex.RequestId,MessageMerged,null,ex);
+			}
+			Remember(ContactResource(contactNum),apiResponse.ETag);
+			return new CommVersioned<CommContact>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		///<summary>Sends the changed fields (and those to clear) with eTag, the ETag of the contact as the window shows it (never a newer one from the
+		///store, review finding 9). Without one nothing is sent and the user is asked to open the contact again.</summary>
+		public CommVersioned<CommContact> UpdateContact(long contactNum,CommContactUpdate commContactUpdate,string eTag) {
+			if(commContactUpdate.CountFieldsSent()==0) {
+				throw new ArgumentException("Nothing to change.",nameof(commContactUpdate));
+			}
+			string resource=ContactResource(contactNum);
+			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommContact) { PathValues=ContactPath(contactNum),Body=commContactUpdate,
+				IfMatch=RequireETag(eTag,"contact",ApiOperations.UpdateCommContact) };
+			return SendKeepingETag<CommContact>(apiCall,resource,"contact");
+		}
+
+		///<summary>Sorts the contact into a stage (Lost needs lostReason). Classify takes no If-Match; its answer carries the new ETag.</summary>
+		public CommVersioned<CommContact> Classify(long contactNum,string stage,string? lostReason,bool isCorrection) {
+			if(stage=="Lost" && string.IsNullOrEmpty(lostReason)) {
+				throw new ArgumentException("A lost lead needs the reason.",nameof(lostReason));
+			}
+			CommClassifyRequest commClassifyRequest=new CommClassifyRequest { Stage=stage,LostReason=stage=="Lost" ? lostReason : null,
+				IsCorrection=isCorrection ? (bool?)true : null };
+			ApiCall apiCall=new ApiCall(ApiOperations.ClassifyCommContact) { PathValues=ContactPath(contactNum),Body=commClassifyRequest };
+			return SendKeepingETag<CommContact>(apiCall,ContactResource(contactNum),"contact");
+		}
+
+		///<summary>Merges fromContactNum into contactNum, with eTag of contactNum as the window shows it; the merged contact's ETag is forgotten.</summary>
+		public CommVersioned<CommContact> Merge(long contactNum,long fromContactNum,string eTag) {
+			if(contactNum==fromContactNum) {
+				throw new ArgumentException("A contact cannot be merged into itself.",nameof(fromContactNum));
+			}
+			string resource=ContactResource(contactNum);
+			ApiCall apiCall=new ApiCall(ApiOperations.MergeCommContacts) { PathValues=ContactPath(contactNum),
+				Body=new MergeCommContactsRequest { FromContactNum=fromContactNum },IfMatch=RequireETag(eTag,"contact",ApiOperations.MergeCommContacts) };
+			CommVersioned<CommContact> commVersioned=SendKeepingETag<CommContact>(apiCall,resource,"contact");
+			_apiETags.Forget(ContactResource(fromContactNum));
+			return commVersioned;
+		}
+
+		public List<CommPatientCandidate> ListPatientMatches(long contactNum) {
+			return Send<ListCommContactPatientMatchesResponse>(new ApiCall(ApiOperations.ListCommContactPatientMatches) {
+				PathValues=ContactPath(contactNum) }).Value!.Items;
+		}
+
+		public CommVersioned<CommContact> LinkPatient(long contactNum,long patNum,bool setGuarantor,string eTag) {
+			string resource=ContactResource(contactNum);
+			ApiCall apiCall=new ApiCall(ApiOperations.LinkCommContactPatient) { PathValues=ContactPath(contactNum),
+				Body=new LinkCommContactPatientRequest { PatNum=patNum,SetGuarantor=setGuarantor },
+				IfMatch=RequireETag(eTag,"contact",ApiOperations.LinkCommContactPatient) };
+			return SendKeepingETag<CommContact>(apiCall,resource,"contact");
+		}
+
+		public CommVersioned<CommContact> UnlinkPatient(long contactNum,string eTag) {
+			string resource=ContactResource(contactNum);
+			ApiCall apiCall=new ApiCall(ApiOperations.UnlinkCommContactPatient) { PathValues=ContactPath(contactNum),
+				IfMatch=RequireETag(eTag,"contact",ApiOperations.UnlinkCommContactPatient) };
+			return SendKeepingETag<CommContact>(apiCall,resource,"contact");
+		}
+
+		///<summary>Creates a chart from the contact and links it. listShownPatNums are the charts the duplicate check showed; a chart added meanwhile is a
+		///409 with MessageDuplicatesChanged. The contact's ETag is forgotten (the answer carries none): read it again.</summary>
+		public CreateCommContactPatientResponse CreatePatient(long contactNum,IEnumerable<long> listShownPatNums) {
+			ApiCall apiCall=new ApiCall(ApiOperations.CreateCommContactPatient) { PathValues=ContactPath(contactNum),
+				Body=new CreateCommContactPatientRequest { ShownPatNums=listShownPatNums.ToList() } };
+			try {
+				ApiResponse<CreateCommContactPatientResponse> apiResponse=Send<CreateCommContactPatientResponse>(apiCall);
+				_apiETags.Forget(ContactResource(contactNum));
+				return apiResponse.Value!;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code=="duplicates_changed") {
+				throw new ApiException(ex.OperationId,409,ex.Code,ex.RequestId,MessageDuplicatesChanged,null,ex);
+			}
+		}
+
+		///<summary>A page of the contact's timeline, newest first. More pages back with offset (crm.md 11.5): Before is exclusive and would skip
+		///entries sharing the oldest shown time, so it is only for a caller that wants entries strictly before a moment.</summary>
+		public CommTimelineList ListTimeline(long contactNum,int offset=0,int limit=PageSize,DateTimeOffset? before=null) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(before!=null) {
+				listQuery.Add(Pair("Before",FormatDateTime(before.Value)));
+			}
+			AddPage(listQuery,offset,limit);
+			return Send<CommTimelineList>(new ApiCall(ApiOperations.ListCommContactTimeline) { PathValues=ContactPath(contactNum),Query=listQuery }).Value!;
+		}
+		#endregion Contacts
+
+		#region Notes
+		///<summary>Adds a note to the contact (or to one of its calls); isPutInInbox also opens a PutInInbox item (a general note only).</summary>
+		public CommNote CreateNote(long contactNum,string body,bool isPutInInbox,long? callNum=null) {
+			CommNoteCreate commNoteCreate=new CommNoteCreate { ContactNum=contactNum,Body=body,CallNum=callNum,
+				PutInInbox=isPutInInbox && callNum==null ? (bool?)true : null };
+			ApiResponse<CommNote> apiResponse=Send<CommNote>(new ApiCall(ApiOperations.CreateCommNote) { Body=commNoteCreate });
+			Remember(NoteResource(apiResponse.Value!.NoteNum),apiResponse.ETag);
+			return apiResponse.Value!;
+		}
+
+		///<summary>One note with its ETag, which the note window keeps for the edit.</summary>
+		public CommVersioned<CommNote> GetNote(long noteNum) {
+			ApiResponse<CommNote> apiResponse=Send<CommNote>(new ApiCall(ApiOperations.GetCommNote) { PathValues=NotePath(noteNum) });
+			Remember(NoteResource(noteNum),apiResponse.ETag);
+			return new CommVersioned<CommNote>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		///<summary>Replaces the note's text with eTag, the note's as the window read it; the old text becomes a revision. A 403 says who may change it
+		///(MessageNoteEditForbidden), not the operation's two permissions.</summary>
+		public CommVersioned<CommNote> UpdateNote(long noteNum,string body,string eTag) {
+			string resource=NoteResource(noteNum);
+			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommNote) { PathValues=NotePath(noteNum),Body=new UpdateCommNoteRequest { Body=body },
+				IfMatch=RequireETag(eTag,"note",ApiOperations.UpdateCommNote) };
+			try {
+				return SendKeepingETag<CommNote>(apiCall,resource,"note");
+			}
+			catch(ApiForbiddenException ex) when(ex.Code!="client_not_trusted_for_users") {
+				throw new ApiForbiddenException(ex.OperationId,ex.Code,ex.RequestId,MessageNoteEditForbidden);
+			}
+		}
+
+		public List<CommNoteRevision> ListNoteRevisions(long noteNum) {
+			return Send<ListCommNoteRevisionsResponse>(new ApiCall(ApiOperations.ListCommNoteRevisions) { PathValues=NotePath(noteNum) }).Value!.Items;
+		}
+		#endregion Notes
+
+		#region Calls and voicemail
+		public CommCallList ListCalls(CommCallQuery commCallQuery) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(commCallQuery.ContactNum!=null) {
+				AddLong(listQuery,"ContactNum",commCallQuery.ContactNum.Value);
+			}
+			AddText(listQuery,"Direction",commCallQuery.Direction);
+			AddTimes(listQuery,commCallQuery);
+			AddPage(listQuery,commCallQuery.Offset,commCallQuery.Limit);
+			return Send<CommCallList>(new ApiCall(ApiOperations.ListCommCalls) { Query=listQuery }).Value!;
+		}
+
+		public CommCall GetCall(long callNum) {
+			return Send<CommCall>(new ApiCall(ApiOperations.GetCommCall) { PathValues=new Dictionary<string,long> { { "CallNum",callNum } } }).Value!;
+		}
+
+		///<summary>The call's recording, in memory (Listen to Call Recordings; the API checks it). A 404: the phone system no longer has it.</summary>
+		public ApiMedia GetCallRecording(long callNum) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetCommCallRecording) { PathValues=new Dictionary<string,long> { { "CallNum",callNum } } };
+			return SendForMedia(apiCall);
+		}
+
+		public CommVoicemailList ListVoicemails(CommCallQuery commCallQuery) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(commCallQuery.ContactNum!=null) {
+				AddLong(listQuery,"ContactNum",commCallQuery.ContactNum.Value);
+			}
+			AddTimes(listQuery,commCallQuery);
+			AddPage(listQuery,commCallQuery.Offset,commCallQuery.Limit);
+			return Send<CommVoicemailList>(new ApiCall(ApiOperations.ListCommVoicemails) { Query=listQuery }).Value!;
+		}
+
+		///<summary>The voicemail's audio, in memory (no permission; the API records the first listen per user).</summary>
+		public ApiMedia GetVoicemailAudio(long voicemailNum) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetCommVoicemailAudio) {
+				PathValues=new Dictionary<string,long> { { "VoicemailNum",voicemailNum } } };
+			return SendForMedia(apiCall);
+		}
+
+		///<summary>A media call; its 404 is worded as the phone system no longer having it (never as a merged contact, review finding 12).</summary>
+		private ApiMedia SendForMedia(ApiCall apiCall) {
+			CheckUser(apiCall.Operation);
+			try {
+				return _funcSession().SendForMedia(apiCall,AudioMediaTypes);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				throw new ApiException(ex.OperationId,404,ex.Code,ex.RequestId,CommAudio.MessageGone,null,ex);
+			}
+		}
+		#endregion Calls and voicemail
+
+		#region Inbox
+		public CommInboxList ListInbox(CommInboxQuery commInboxQuery) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(commInboxQuery.IsClosed) {
+				listQuery.Add(Pair("State","Closed"));
+				AddLong(listQuery,"ClosedDays",Math.Max(1,Math.Min(30,commInboxQuery.ClosedDays)));
+			}
+			AddText(listQuery,"Reason",commInboxQuery.Reason);
+			if(commInboxQuery.AssignedUserNum!=null) {
+				AddLong(listQuery,"AssignedUserNum",commInboxQuery.AssignedUserNum.Value);
+			}
+			AddText(listQuery,"Sort",commInboxQuery.Sort);
+			AddPage(listQuery,commInboxQuery.Offset,commInboxQuery.Limit);
+			return Send<CommInboxList>(new ApiCall(ApiOperations.ListCommInbox) { Query=listQuery }).Value!;
+		}
+
+		public CountCommInboxResponse CountInbox() {
+			return Send<CountCommInboxResponse>(new ApiCall(ApiOperations.CountCommInbox)).Value!;
+		}
+
+		public CommInboxItem PutInInbox(long contactNum,string note) {
+			return Send<CommInboxItem>(new ApiCall(ApiOperations.PutCommContactInInbox) {
+				Body=new PutCommContactInInboxRequest { ContactNum=contactNum,Note=note } }).Value!;
+		}
+
+		public CommInboxItem ReopenItem(long inboxItemNum) {
+			return Send<CommInboxItem>(new ApiCall(ApiOperations.ReopenCommInboxItem) {
+				PathValues=new Dictionary<string,long> { { "InboxItemNum",inboxItemNum } } }).Value!;
+		}
+
+		///<summary>Closes the items the user saw as Handled, with the note. dateTimeSeen is when the user loaded them; something newer is a 409 with
+		///MessageChangedSinceRead.</summary>
+		public CommInboxItemList Handle(long contactNum,IEnumerable<long> listInboxItemNums,string note,DateTimeOffset dateTimeSeen) {
+			HandleCommInboxContactRequest handleCommInboxContactRequest=new HandleCommInboxContactRequest {
+				InboxItemNums=listInboxItemNums.ToList(),Note=note,SeenAt=dateTimeSeen };
+			if(handleCommInboxContactRequest.InboxItemNums.Count==0) {
+				throw new ArgumentException("No inbox item to close.",nameof(listInboxItemNums));
+			}
+			try {
+				return Send<CommInboxItemList>(new ApiCall(ApiOperations.HandleCommInboxContact) { PathValues=ContactPath(contactNum),
+					Body=handleCommInboxContactRequest }).Value!;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code=="changed_since_read") {
+				throw new ApiException(ex.OperationId,409,ex.Code,ex.RequestId,MessageChangedSinceRead,null,ex);
+			}
+		}
+
+		public CommContact NotAFit(long contactNum,string lostReason,string? note) {
+			MarkCommContactNotAFitRequest markCommContactNotAFitRequest=new MarkCommContactNotAFitRequest { LostReason=lostReason,Note=EmptyToNull(note) };
+			CommContact commContact=Send<CommContact>(new ApiCall(ApiOperations.MarkCommContactNotAFit) { PathValues=ContactPath(contactNum),
+				Body=markCommContactNotAFitRequest }).Value!;
+			_apiETags.Forget(ContactResource(contactNum));
+			return commContact;
+		}
+		#endregion Inbox
+
+		public GetCommStatusResponse GetStatus() {
+			return Send<GetCommStatusResponse>(new ApiCall(ApiOperations.GetCommStatus)).Value!;
+		}
+
+		#region Helpers
+		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
+			CheckUser(apiCall.Operation);
+			return _funcSession().Send<T>(apiCall);
+		}
+
+		///<summary>Refuses a call made for a user who is no longer signed in (a call still in flight at a log off or user switch), before anything is
+		///sent, so it cannot open a session for the next user before that user's permission check (crm.md 11.1, review finding 2).</summary>
+		private void CheckUser(ApiOperation apiOperation) {
+			if(_funcCurrentUserNum!=null && _funcCurrentUserNum()!=_userNum) {
+				throw new ApiConfigurationException(MessageUserChanged);
+			}
+		}
+
+		///<summary>Sends an update or action on one object and returns it with the answer's ETag (kept in the session's store too); a 412 is worded for
+		///what ("contact", "note"). An answer without an ETag returns "": the window reads the object again before its next update.</summary>
+		private CommVersioned<T> SendKeepingETag<T>(ApiCall apiCall,string resource,string what) where T:class {
+			ApiResponse<T> apiResponse;
+			try {
+				apiResponse=Send<T>(apiCall);
+			}
+			catch(ApiPreconditionFailedException ex) {
+				_apiETags.Forget(resource);
+				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
+			}
+			if(apiResponse.ETag=="") {
+				_apiETags.Forget(resource);
+			}
+			else {
+				_apiETags.Remember(resource,apiResponse.ETag);
+			}
+			return new CommVersioned<T>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		///<summary>The window's ETag for the object it shows. None ("": never read, or the last answer carried none): nothing is sent, and the user is
+		///asked to open it again.</summary>
+		private static string RequireETag(string eTag,string what,ApiOperation apiOperation) {
+			if(string.IsNullOrEmpty(eTag)) {
+				throw new ApiPreconditionFailedException(apiOperation.OperationId,"not_read","",what);
+			}
+			return eTag;
+		}
+
+		private void Remember(string resource,string eTag) {
+			if(eTag!="") {
+				_apiETags.Remember(resource,eTag);
+			}
+		}
+
+		private static Dictionary<string,long> ContactPath(long contactNum) {
+			return new Dictionary<string,long> { { "ContactNum",contactNum } };
+		}
+
+		private static Dictionary<string,long> NotePath(long noteNum) {
+			return new Dictionary<string,long> { { "NoteNum",noteNum } };
+		}
+
+		private static KeyValuePair<string,string> Pair(string key,string value) {
+			return new KeyValuePair<string,string>(key,value);
+		}
+
+		private static void AddText(List<KeyValuePair<string,string>> listQuery,string key,string? value) {
+			if(!string.IsNullOrWhiteSpace(value)) {
+				listQuery.Add(Pair(key,value!.Trim()));
+			}
+		}
+
+		private static void AddLong(List<KeyValuePair<string,string>> listQuery,string key,long value) {
+			listQuery.Add(Pair(key,value.ToString(CultureInfo.InvariantCulture)));
+		}
+
+		private static void AddPage(List<KeyValuePair<string,string>> listQuery,int offset,int limit) {
+			if(offset>0) {
+				AddLong(listQuery,"Offset",offset);
+			}
+			AddLong(listQuery,"Limit",Math.Max(1,Math.Min(1000,limit)));
+		}
+
+		private static void AddTimes(List<KeyValuePair<string,string>> listQuery,CommCallQuery commCallQuery) {
+			if(commCallQuery.From!=null) {
+				listQuery.Add(Pair("From",FormatDateTime(commCallQuery.From.Value)));
+			}
+			if(commCallQuery.To!=null) {
+				listQuery.Add(Pair("To",FormatDateTime(commCallQuery.To.Value)));
+			}
+		}
+
+		///<summary>A time as the specification's date-time: ISO 8601 with its offset, invariant digits.</summary>
+		public static string FormatDateTime(DateTimeOffset dateTimeOffset) {
+			return dateTimeOffset.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture);
+		}
+
+		private static string? EmptyToNull(string? text) {
+			return string.IsNullOrWhiteSpace(text) ? null : text!.Trim();
+		}
+		#endregion Helpers
+	}
+}
