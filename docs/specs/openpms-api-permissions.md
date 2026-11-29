@@ -39,7 +39,7 @@ for the permissions of the API's features (50 values; later API permissions take
 | Value | Name | Description (shown in the tree) | What it allows |
 |-------|------|----------------------------------|----------------|
 | 10200 | `CommContacts` | Communication Contacts, Notes and Inbox | See and change communication contacts, their notes, their calls, texts and faxes, and the follow-up inbox (the CRM) |
-| 10201 | `CallRecordingListen` | Listen to Call Recordings | Play or download a call's recording (voicemail audio comes with `CommContacts`: whoever works the inbox must hear the message; owner, 2026-11-28, "Separate") |
+| 10201 | `CallRecordingListen` | Listen to Call Recordings | Play or download a call's recording (not voicemail, which needs no permission: owner, 2026-11-28, "Separate", then "Everybody should be able to listen to voicemail") |
 | 10202 | `WorkflowSetup` | Workflow Setup | Set up the API's scheduled work: jobs, their triggers and templates, and see their runs |
 | 10203 | `AnalyticsDrillDown` | Analytics Drill Down | See the patients behind an analytics figure (the list a figure was counted from) |
 

@@ -915,12 +915,12 @@ namespace OpenPmsDentalBusiness{
 		///2026112303 to every user group that has Setup.</summary>
 		[Description("Image Adjust Presets")]
 		ImageAdjustPresets=10150,
-		///<summary>10200 - OpenPMS API (fork only): see and change communication contacts, their notes, calls, voicemail, texts and faxes, and the follow-up
+		///<summary>10200 - OpenPMS API (fork only): see and change communication contacts, their notes, calls, texts and faxes, and the follow-up
 		///inbox (docs/specs/openpms-api-permissions.md). No date limit. Granted by fork migration 2026112801 to every user group that holds
 		///CommlogCreate (193) or CommlogEdit (43), the API's stand-ins before it.</summary>
 		[Description("Communication Contacts, Notes and Inbox")]
 		CommContacts=10200,
-		///<summary>10201 - OpenPMS API (fork only): play or download a call's recording. Voicemail comes with CommContacts. No date limit. No upgrade grant: an
+		///<summary>10201 - OpenPMS API (fork only): play or download a call's recording. Voicemail needs no permission. No date limit. No upgrade grant: an
 		///administrator grants it deliberately.</summary>
 		[Description("Listen to Call Recordings")]
 		CallRecordingListen=10201,
