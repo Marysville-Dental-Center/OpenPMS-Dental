@@ -559,10 +559,18 @@ namespace ImagingCapture.Recovery {
 			try {
 				long imagingDeviceNum=entry.ImagingDeviceNum;
 				LocalCaptureConfig config=_services.FuncLoadConfig?.Invoke()??LocalCaptureConfig.Load((string)null);
-				options=TwainCaptureOptions.FromConfig(config,imagingDeviceNum);
 				string computerName=_services.FuncGetComputerName?.Invoke()??"";
 				ImagingDevice imagingDevice=imagingDeviceNum>0 ? Store.GetImagingDevice(imagingDeviceNum) : null;
 				List<SecurityLog> listSetupLogs=imagingDeviceNum>0 ? Store.GetSetupLogEntries(imagingDeviceNum) : new List<SecurityLog>();
+				//DEVSET: the options are the device's effective settings (its shared keys from the database); the file check stays on the file.
+				DeviceSettingsView deviceView=imagingDeviceNum>0 ? DeviceSettingsView.Load(config,imagingDeviceNum,_services.DeviceSettingsStore,listSetupLogs)
+					: DeviceSettingsView.Build(config,imagingDeviceNum,DeviceSettingsState.Empty(imagingDeviceNum),listSetupLogs);
+				if(!deviceView.IsUsable) {
+					//The polarity and image keys of the database cannot be trusted: the capture is filed as its 8-bit copy.
+					reasonRefused=CaptureRecoveryText.ToClause(deviceView.Text);
+					return true;
+				}
+				options=TwainCaptureOptions.FromConfig(deviceView.Effective,imagingDeviceNum);
 				CaptureVerificationRecord record=imagingDeviceNum>0 ? CaptureVerificationRecords.FindLatest(listSetupLogs,imagingDeviceNum) : null;
 				CaptureSettingsCheck settingsCheck=imagingDeviceNum>0
 					? CaptureSettingsCheck.Check(config,imagingDeviceNum,computerName,listSetupLogs)
@@ -576,6 +584,7 @@ namespace ImagingCapture.Recovery {
 					DriverIdentity=entry.DriverIdentity,//the build that delivered the capture, from its sidecar
 					GatedSettingsHash=settingsCheck.CurrentHash,
 					SettingsCheck=settingsCheck,
+					DeviceSettingsHash=deviceView.HashForRecord,
 					Target=plan.ToRadiographTarget().ToIntraOralTarget(),
 					BitsWanted=GetBitsWanted(entry),
 				});

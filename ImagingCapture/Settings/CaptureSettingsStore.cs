@@ -49,6 +49,9 @@ namespace ImagingCapture.Settings {
 		///<summary>This computer (ODEnvironment.MachineName).</summary>
 		public Func<string> FuncGetComputerName { get; set; }
 		public Func<DateTime> FuncNow { get; set; }
+		///<summary>DEVSET: the device's shared capture settings in the database (OdDeviceSettingsStore). Null: none; the screen then edits capture.ini
+		///only, as before DEVSET.</summary>
+		public IDeviceSettingsStore DeviceSettingsStore { get; set; }
 
 		public static CaptureSettingsServices CreateDefault() {
 			return new CaptureSettingsServices {
@@ -56,6 +59,7 @@ namespace ImagingCapture.Settings {
 				FuncLoadConfig=() => LocalCaptureConfig.Load(),
 				FuncGetComputerName=() => ODEnvironment.MachineName,
 				FuncNow=() => DateTime.Now,
+				DeviceSettingsStore=new OdDeviceSettingsStore(),
 			};
 		}
 	}

@@ -54,6 +54,10 @@ namespace ImagingCapture.Settings {
 		public string ImageSettingsHash { get; set; }="";
 		///<summary>GatedSettingsHash.Compute of that computer's capture.ini, for the audit trail. Not compared (it was, in legacy records).</summary>
 		public string GatedSettingsHash { get; set; }="";
+		///<summary>DEVSET: the hash of the device's shared settings in the database when the test ran (DeviceSettingsHash; the pair
+		///deviceSettingsHash=), or "" when the device was not stored then. A record that has it matches only while the device's shared settings
+		///still have that hash; a record without it reads as before.</summary>
+		public string DeviceSettingsHash { get; set; }="";
 		///<summary>When the record was written, local time.</summary>
 		public DateTime DateTimeVerified { get; set; }
 		///<summary>16, 14 or 8: what the test enable asked for.</summary>
@@ -121,6 +125,23 @@ namespace ImagingCapture.Settings {
 
 		///<summary>What Matches found first that differs, or None.</summary>
 		public CaptureRecordMismatch GetMismatch(long imagingDeviceNum,string sourceName,TwainDriverIdentity driverIdentity,string imageSettingsHash) {
+			return GetMismatch(imagingDeviceNum,sourceName,driverIdentity,imageSettingsHash,null);
+		}
+
+		///<summary>GetMismatch, and (DEVSET) DeviceSettings when the record names the device's shared settings (DeviceSettingsHash) and
+		///deviceSettingsHash, the hash in effect ("" when the device is not stored), is another. deviceSettingsHash null: not compared.</summary>
+		public CaptureRecordMismatch GetMismatch(long imagingDeviceNum,string sourceName,TwainDriverIdentity driverIdentity,string imageSettingsHash,
+			string deviceSettingsHash)
+		{
+			CaptureRecordMismatch mismatch=GetMismatchCore(imagingDeviceNum,sourceName,driverIdentity,imageSettingsHash);
+			if(mismatch!=CaptureRecordMismatch.None || deviceSettingsHash==null || string.IsNullOrEmpty(DeviceSettingsHash)) {
+				return mismatch;
+			}
+			return string.Equals(DeviceSettingsHash,deviceSettingsHash.Trim(),StringComparison.OrdinalIgnoreCase) ? CaptureRecordMismatch.None
+				: CaptureRecordMismatch.DeviceSettings;
+		}
+
+		private CaptureRecordMismatch GetMismatchCore(long imagingDeviceNum,string sourceName,TwainDriverIdentity driverIdentity,string imageSettingsHash) {
 			if(IsLegacyFormat || DriverIdentity==null || string.IsNullOrEmpty(ImageSettingsHash)) {
 				return CaptureRecordMismatch.LegacyRecord;
 			}
@@ -226,6 +247,7 @@ namespace ImagingCapture.Settings {
 					return false;
 				}
 				recordRead.BitDepthInEffect=GetInt(dictValues,"BitDepthInEffect");
+				recordRead.DeviceSettingsHash=Get(dictValues,"deviceSettingsHash").ToLowerInvariant();
 			}
 			recordRead.DeviceDescription=Get(dictValues,"DeviceDescription");
 			recordRead.SourceName=Get(dictValues,"Source");
@@ -303,6 +325,9 @@ namespace ImagingCapture.Settings {
 			Add("Model",Model);
 			Add("DsVersion",DsVersion);
 			Add("Metadata",IsMetadataPresent ? "1" : "0");
+			if(!string.IsNullOrEmpty(DeviceSettingsHash)) {
+				Add("deviceSettingsHash",DeviceSettingsHash);//DEVSET: only for a stored device, so a record of a device that is not stored reads as before
+			}
 			return listPairs;
 		}
 
@@ -364,5 +389,7 @@ namespace ImagingCapture.Settings {
 		Driver,
 		///<summary>Other image settings: [Device.N] Bits, ByteOrder16 or Polarity differs.</summary>
 		ImageSettings,
+		///<summary>DEVSET: the record names the device's shared settings in the database, and they changed since (or the device is not stored).</summary>
+		DeviceSettings,
 	}
 }

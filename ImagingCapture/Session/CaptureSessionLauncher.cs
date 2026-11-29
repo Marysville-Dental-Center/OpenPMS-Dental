@@ -107,6 +107,9 @@ namespace ImagingCapture.Session {
 		///notes activity on every enable, received image, key or pedal (also a hotkey while the sensor software has the foreground) and status
 		///change, which Open Dental would not see otherwise, so a pedal-only series is not interrupted by a logoff. Null notes nothing.</summary>
 		public Action ActionNoteActivity { get; set; }
+		///<summary>DEVSET: the device's shared capture settings in the database (OdDeviceSettingsStore). Null: none, every device counts as not
+		///stored and capture.ini alone is used.</summary>
+		public IDeviceSettingsStore DeviceSettingsStore { get; set; }
 
 		///<summary>OpenPmsDentalBusiness, TwainCaptureSession, the UI thread's SynchronizationContext, capture.ini, the capture log and the session window
 		///(FrmCaptureSession through CaptureSessionWindowRunner).</summary>
@@ -127,6 +130,7 @@ namespace ImagingCapture.Session {
 				PatientEvents=new ODEventCapturePatientEvents(),
 				ActionShowNotice=(text,owner) => OpenPmsDental.MsgBox.Show(text),
 				ActionNoteActivity=() => Security.DateTimeLastActivity=DateTime.Now,
+				DeviceSettingsStore=new OdDeviceSettingsStore(),
 			};
 		}
 	}
@@ -285,6 +289,18 @@ namespace ImagingCapture.Session {
 				ShowNotice(settingsCheck.Text+" "+CaptureSessionText.LegacyLoopInstead,request.Owner);
 				return CaptureSessionLaunchResult.NotStarted("The gated capture settings are not verified ("+settingsCheck.Status+"): "+settingsCheck.Text);
 			}
+			//DEVSET: the device's shared settings (its image keys and the sensor driver's shared values) come from the database once it is stored,
+			//and are used only while they are the ones of the device's latest Setup log entry: otherwise the source does not open.
+			DeviceSettingsView deviceView=DeviceSettingsView.Load(config,imagingDeviceNum,_services.DeviceSettingsStore,listSetupLogs);
+			if(!deviceView.IsUsable) {
+				return CaptureSessionLaunchResult.Refused(deviceView.Text,isMountCreatedHere);
+			}
+			if(deviceView.LogNotice!="") {
+				Log(deviceView.LogNotice);
+			}
+			if(deviceView.IsSourceSettingsUnused) {
+				Log("Device "+imagingDeviceNum+": capture.ini on this computer has no SettingsCap, so the device's shared driver settings are not sent.");
+			}
 			//Design 6.4, 10.6: the session is bound to an explicit patient, the one the main window shows.
 			if(request.Patient==null || request.PatNum==0 || request.Patient.PatNum!=request.PatNum) {
 				return CaptureSessionLaunchResult.Refused("Select a patient first.",isMountCreatedHere);
@@ -308,7 +324,7 @@ namespace ImagingCapture.Session {
 				return CaptureSessionLaunchResult.Refused("The imaging device '"+(request.ImagingDevice.Description??"")+"' has no TWAIN source. Check "
 					+"Setup > Imaging > Devices.",isMountCreatedHere);
 			}
-			TwainCaptureOptions options=TwainCaptureOptions.FromConfig(config,imagingDeviceNum);
+			TwainCaptureOptions options=TwainCaptureOptions.FromConfig(deviceView.Effective,imagingDeviceNum);
 			//The gate compares ProductNames: a choice of the 32-bit DSM is stored with its marker (S3b-8, TwainSourceChoice).
 			if(!options.IsSourceAllowed(TwainSourceChoice.GetProductName(twainName))) {
 				return CaptureSessionLaunchResult.Refused(CaptureEndText.SourceNotEnabledHere,isMountCreatedHere);
@@ -345,8 +361,9 @@ namespace ImagingCapture.Session {
 				ImagingDevice=request.ImagingDevice,
 				CategoryDefNum=request.CategoryDefNum,
 				ProvNumDefault=GetDefaultProvNum(request.Patient),
-				Config=config,
+				Config=deviceView.Effective,
 				Options=options,
+				DeviceSettingsHash=deviceView.HashForRecord,
 				SessionConfig=sessionConfig,
 				ComputerName=computerName,
 				VerificationRecord=CaptureVerificationRecords.FindLatest(listSetupLogs,imagingDeviceNum),//on any computer (owner decision 2026-11-01)

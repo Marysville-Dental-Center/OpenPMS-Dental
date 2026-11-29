@@ -65,16 +65,28 @@ namespace ImagingCapture.UI {
 		///(CaptureSettingsCheck); unless it is Verified the test runs with the safe values and writes no record. Null counts as not checked.</summary>
 		public TestCaptureModel(TestCaptureDevice device,LocalCaptureConfig localCaptureConfig,string computerName,ImageCategoryRule imageCategoryRule,
 			IEnumerable<MountTemplateCategory> listMountTemplates,string unassignedText,CaptureSettingsCheck settingsCheck)
+			:this(device,localCaptureConfig,computerName,imageCategoryRule,listMountTemplates,unassignedText,settingsCheck,null)
+		{
+		}
+
+		///<summary>DEVSET: deviceView, the device's settings with its shared keys from the database (DeviceSettingsView over localCaptureConfig): the
+		///test runs with deviceView.Effective, the record names the device's shared settings (DeviceSettingsHash), and while the database's values
+		///are not the ones last saved (not IsUsable) the sensor software is not opened (CanStart, DeviceSettingsText). Null: capture.ini alone, as
+		///for a device that is not stored.</summary>
+		public TestCaptureModel(TestCaptureDevice device,LocalCaptureConfig localCaptureConfig,string computerName,ImageCategoryRule imageCategoryRule,
+			IEnumerable<MountTemplateCategory> listMountTemplates,string unassignedText,CaptureSettingsCheck settingsCheck,DeviceSettingsView deviceView)
 		{
 			Device=device??throw new ArgumentNullException(nameof(device));
 			_localCaptureConfig=localCaptureConfig??throw new ArgumentNullException(nameof(localCaptureConfig));
+			DeviceView=deviceView;
 			_imageCategoryRule=imageCategoryRule??throw new ArgumentNullException(nameof(imageCategoryRule));
 			_listMountTemplates=(listMountTemplates??Enumerable.Empty<MountTemplateCategory>()).Where(x => x!=null).ToList();
 			ComputerName=computerName??"";
 			UnassignedText=unassignedText;
 			SettingsCheck=settingsCheck??CaptureSettingsCheck.Unknown(device.ImagingDeviceNum,ComputerName,"they were not checked");
 			//Design 9.3: the session path, Test capture included, ignores a gated block that is not verified and uses the safe values.
-			Options=SettingsCheck.GetOptionsInEffect(TwainCaptureOptions.FromConfig(localCaptureConfig,device.ImagingDeviceNum));
+			Options=SettingsCheck.GetOptionsInEffect(TwainCaptureOptions.FromConfig(deviceView==null ? localCaptureConfig : deviceView.Effective,
+				device.ImagingDeviceNum));
 			try {
 				GatedCanonicalText=GatedSettingsHash.GetCanonicalText(localCaptureConfig,device.ImagingDeviceNum);
 				GatedSettingsHashValue=GatedSettingsHash.ComputeFromCanonicalText(GatedCanonicalText);
@@ -189,7 +201,12 @@ namespace ImagingCapture.UI {
 			}
 		}
 
-		public bool CanStart => State==TestCaptureState.Closed || State==TestCaptureState.Open;
+		public bool CanStart => (State==TestCaptureState.Closed || State==TestCaptureState.Open) && DeviceSettingsText=="";
+
+		///<summary>DEVSET: the device's settings with its shared keys from the database, or null (capture.ini alone).</summary>
+		public DeviceSettingsView DeviceView { get; }
+		///<summary>DEVSET: why the sensor software is not opened (the device's shared settings in the database are not the ones last saved), or "".</summary>
+		public string DeviceSettingsText => DeviceView==null ? "" : DeviceView.Text;
 		///<summary>The unassigned captures window (design 7.12) opens from the notice only while no test image is being taken.</summary>
 		public bool CanOpenUnassignedCaptures => UnassignedText!=null && (State==TestCaptureState.Closed || State==TestCaptureState.Open);
 		public bool CanStop => State==TestCaptureState.Enabled;
@@ -357,6 +374,7 @@ namespace ImagingCapture.UI {
 			record.ImageSettingsHash=ImageSettingsHashValue;//compared: Bits, ByteOrder16, Polarity
 			record.ComputerName=ComputerName;//the audit trail only: the record covers every computer that matches
 			record.GatedSettingsHash=GatedSettingsHashValue;//the audit trail only
+			record.DeviceSettingsHash=DeviceView==null ? "" : DeviceView.HashForRecord;//DEVSET: compared when the device is stored
 			record.DateTimeVerified=now;
 			record.BitsRequested=Analysis.BitsRequested;
 			record.BitDepthInEffect=Analysis.BitDepthInEffect;
@@ -598,6 +616,20 @@ namespace ImagingCapture.UI {
 			TwainCaptureOptions options=Options;
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.AppendLine("capture.ini: "+Show(options.ConfigPath));
+			if(DeviceView!=null && DeviceView.Status!=DeviceSettingsStatus.NotStored) {
+				//DEVSET: the device's shared keys come from the database.
+				stringBuilder.AppendLine("Shared settings of this device (Bits, ByteOrder16, Polarity and the shared driver settings): from the database, "
+					+DeviceView.Status+(DeviceView.CurrentHash=="" ? "" : ", SHA-256 "+DeviceView.CurrentHash)+".");
+				if(DeviceView.Text!="") {
+					stringBuilder.AppendLine("  "+DeviceView.Text);
+				}
+				if(DeviceView.IsSourceSettingsUnused) {
+					stringBuilder.AppendLine("  capture.ini on this computer has no SettingsCap, so the shared driver settings are not sent here.");
+				}
+				if(DeviceView.ListLeftoverKeys.Count>0) {
+					stringBuilder.AppendLine("  capture.ini still has values for "+string.Join(", ",DeviceView.ListLeftoverKeys)+"; they are not used.");
+				}
+			}
 			if(!SettingsCheck.IsVerified) {
 				stringBuilder.AppendLine("Safe values in effect (design 9.3), not the file's gated values: "+SettingsCheck.Status+".");
 			}

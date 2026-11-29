@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
 using ImagingCapture.Save;
+using ImagingCapture.Settings;
 using ImagingDeviceManager.Capture;
 using ImagingDeviceManager.Config;
 using OpenPmsDentalBusiness;
@@ -151,6 +152,9 @@ namespace ImagingCapture.Recovery {
 		public Func<string> FuncGetComputerName { get; set; }
 		///<summary>A line for Capture\capture-log.txt (CaptureLogFile.Write).</summary>
 		public Action<string> ActionWriteLog { get; set; }
+		///<summary>DEVSET: the device's shared capture settings in the database (OdDeviceSettingsStore). Null: none, every device counts as not
+		///stored.</summary>
+		public IDeviceSettingsStore DeviceSettingsStore { get; set; }
 
 		public static CaptureRecoveryServices CreateDefault() {
 			return new CaptureRecoveryServices {
@@ -161,6 +165,7 @@ namespace ImagingCapture.Recovery {
 				FuncLoadConfig=() => LocalCaptureConfig.Load(),
 				FuncGetComputerName=() => ODEnvironment.MachineName,
 				ActionWriteLog=text => CaptureLogFile.Write(text),
+				DeviceSettingsStore=new OdDeviceSettingsStore(),
 			};
 		}
 	}

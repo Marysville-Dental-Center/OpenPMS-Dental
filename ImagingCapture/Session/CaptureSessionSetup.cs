@@ -31,8 +31,12 @@ namespace ImagingCapture.Session {
 		public long CategoryDefNum { get; set; }
 		///<summary>RadiographProvider.GetDefaultProvNum (design 10.8); editable before Start.</summary>
 		public long ProvNumDefault { get; set; }
-		///<summary>capture.ini as loaded when the session started.</summary>
+		///<summary>The effective settings when the session started (DEVSET, DeviceSettingsView.Effective): capture.ini as loaded, with the device's
+		///shared keys from the database once the device is stored. A copy with no file path.</summary>
 		public LocalCaptureConfig Config { get; set; }
+		///<summary>DEVSET: the hash of the device's shared settings in the database (DeviceSettingsView.HashForRecord), which a Test capture record
+		///that names one must match; "" when the device is not stored.</summary>
+		public string DeviceSettingsHash { get; set; }="";
 		///<summary>The [Device.N] and [Twain] values in effect.</summary>
 		public TwainCaptureOptions Options { get; set; }=new TwainCaptureOptions();
 		public CaptureSessionConfig SessionConfig { get; set; }=CaptureSessionConfig.Read(null);

@@ -30,6 +30,9 @@ namespace ImagingCapture.Session {
 		///<summary>Whether those gated settings are the ones last saved in the Capture settings screen for this device on this computer (design
 		///9.3). Null means not checked, which counts as not verified.</summary>
 		public CaptureSettingsCheck SettingsCheck { get; set; }
+		///<summary>DEVSET: the hash of the device's shared settings in the database in effect (DeviceSettingsView.HashForRecord), "" when the device
+		///is not stored. A record that names one (deviceSettingsHash=) matches only this. Null: not compared (no DEVSET caller).</summary>
+		public string DeviceSettingsHash { get; set; }
 		///<summary>The enable's target, as the DICOM writer sees it (RadiographTarget.ToIntraOralTarget).</summary>
 		public IntraOralTarget Target { get; set; }
 		///<summary>16 or 14 to decide for that depth instead of [Device.N] Bits (the recovery filer: the depth a capture was taken at); null for
@@ -177,7 +180,7 @@ namespace ImagingCapture.Session {
 			}
 			string latest="the latest Test capture record ("+record.DateText+(string.IsNullOrWhiteSpace(record.ComputerName) ? ""
 				: ", made on "+record.ComputerName.Trim())+")";
-			switch(record.GetMismatch(input.ImagingDeviceNum,input.TwainName,input.DriverIdentity,imageSettingsHash)) {
+			switch(record.GetMismatch(input.ImagingDeviceNum,input.TwainName,input.DriverIdentity,imageSettingsHash,input.DeviceSettingsHash)) {
 				case CaptureRecordMismatch.LegacyRecord:
 					return latest+" was made before records named the driver version and the image settings; run Test capture again";
 				case CaptureRecordMismatch.Source:
@@ -190,6 +193,9 @@ namespace ImagingCapture.Session {
 				case CaptureRecordMismatch.ImageSettings:
 					return CaptureBitDepthText.NoRecord+": "+latest+" was made with other image settings (Bits, ByteOrder16 or Polarity); run Test "
 						+"capture again";
+				case CaptureRecordMismatch.DeviceSettings:
+					return CaptureBitDepthText.NoRecord+": "+latest+" was made with other shared settings of this device (saved in the database for "
+						+"every computer); run Test capture again";
 			}
 			if(!record.IsPassed) {
 				return latest+" did not pass (an image of more than 8 bits over memory transfer, byte order and polarity confirmed)";

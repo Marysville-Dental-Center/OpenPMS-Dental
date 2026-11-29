@@ -724,6 +724,7 @@ namespace ImagingCapture.Session {
 				DriverIdentity=_session.SourceInfo?.DriverIdentity,//read at this open
 				GatedSettingsHash=_setup.GatedSettingsHash,
 				SettingsCheck=_setup.SettingsCheck,
+				DeviceSettingsHash=_setup.DeviceSettingsHash??"",
 				Target=radiographTarget.ToIntraOralTarget(),
 				ReasonLayoutUnusable=_reasonLayoutUnusable=="" ? null : _reasonLayoutUnusable,
 			});

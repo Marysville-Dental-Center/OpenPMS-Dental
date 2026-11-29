@@ -245,6 +245,20 @@ namespace ImagingDeviceManager.Config {
 		internal static LocalCaptureConfig Load(string path,string pathFallback,Func<string,string> funcGrantUsersModify,Func<string,bool> funcHasUsersModify) {
 			return new LocalCaptureConfig(path,pathFallback,funcGrantUsersModify,funcHasUsersModify);
 		}
+
+		///<summary>An in-memory copy of these settings (pending values included) with no file to save to: PathPrimary and PathFallback are null,
+		///so Save on the copy writes nothing and fails with LastError. PathLoaded and LastError are this one's, for what the copy is shown as.
+		///DEVSET: the effective settings of a device whose shared keys come from the database are such a copy (DeviceSettingsView).</summary>
+		public LocalCaptureConfig CreatePathlessCopy() {
+			LocalCaptureConfig copy=new LocalCaptureConfig(null,null,null,null);
+			lock(_lock) {
+				copy._iniText=_iniText.Clone();
+				copy.PathLoaded=PathLoaded;
+				copy._lastError=_lastError;
+			}
+			copy.Reparse();
+			return copy;
+		}
 		#endregion Load
 
 		#region Imaging folder
@@ -657,6 +671,51 @@ namespace ImagingDeviceManager.Config {
 			}
 		}
 
+		///<summary>Removes key from section in memory (every line of it in that section, with its comment); Save removes it from the file. Returns
+		///false, with LastError, for a name Set would refuse. A key that is not there is no change. DEVSET: a device's shared keys leave the
+		///file when they move to the database.</summary>
+		public bool Remove(string section,string key) {
+			lock(_lock) {
+				_lastError="";
+				string sectionTrimmed=section?.Trim();
+				string keyTrimmed=key?.Trim();
+				if(sectionTrimmed==null || sectionTrimmed.IndexOfAny(new[] { ']',';' })>=0 || HasControlChar(sectionTrimmed)) {
+					_lastError="Invalid capture.ini section name: "+section;
+					return false;
+				}
+				if(string.IsNullOrEmpty(keyTrimmed) || keyTrimmed.StartsWith("[") || keyTrimmed.IndexOfAny(new[] { '=',';' })>=0
+					|| HasControlChar(keyTrimmed))
+				{
+					_lastError="Invalid capture.ini key name: "+key;
+					return false;
+				}
+				//Pending even when the key is not in memory: Save applies it to the file as it is on disk then.
+				ApplyRemove(_iniText.ListLines,sectionTrimmed,keyTrimmed);
+				_listPending.Add(new[] { sectionTrimmed,keyTrimmed,null });
+				Reparse();
+				return true;
+			}
+		}
+
+		///<summary>Removes every value line of key in section. Returns true if a line was removed.</summary>
+		private static bool ApplyRemove(List<string> listLines,string section,string key) {
+			string sectionCur="";
+			bool isRemoved=false;
+			for(int i=0;i<listLines.Count;i++) {
+				ParsedLine parsedLine=ParseLine(listLines[i]);
+				if(parsedLine.Kind==LineKind.Section) {
+					sectionCur=parsedLine.Name;
+					continue;
+				}
+				if(parsedLine.Kind==LineKind.Value && SameName(sectionCur,section) && SameName(parsedLine.Name,key)) {
+					listLines.RemoveAt(i);
+					i--;
+					isRemoved=true;
+				}
+			}
+			return isRemoved;
+		}
+
 		///<summary>True when the text has a control character other than tab: CR, LF, NUL, the other C0 characters, DEL or a C1
 		///character.</summary>
 		private static bool HasControlChar(string text) {
@@ -763,7 +822,9 @@ namespace ImagingDeviceManager.Config {
 			IniText iniTextNew=iniTextBase.Clone();
 			bool isChanged=readStatus!=ReadStatus.Ok;
 			foreach(string[] arrayPending in _listPending) {
-				isChanged|=ApplySet(iniTextNew.ListLines,arrayPending[0],arrayPending[1],arrayPending[2]);
+				//A null value is a Remove.
+				isChanged|=arrayPending[2]==null ? ApplyRemove(iniTextNew.ListLines,arrayPending[0],arrayPending[1])
+					: ApplySet(iniTextNew.ListLines,arrayPending[0],arrayPending[1],arrayPending[2]);
 			}
 			if(isChanged) {
 				string errorWrite=WriteFile(pathTarget,iniTextNew);

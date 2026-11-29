@@ -69,10 +69,22 @@ namespace ImagingCapture.UI {
 				.ToList();
 			LocalCaptureConfig localCaptureConfig=LocalCaptureConfig.Load();
 			//Design 9.3: the Capture settings screen writes its entries where the verification records are (Setup, FKey=ImagingDeviceNum).
-			CaptureSettingsCheck settingsCheck=CaptureSettingsCheck.Run(localCaptureConfig,_imagingDevice.ImagingDeviceNum,ODEnvironment.MachineName,
-				x => SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.Setup },x));
+			//Read once: DEVSET's check of the device's shared settings in the database uses the same entries.
+			List<SecurityLog> listSetupLogs=null;
+			string errorSetupLogs="the security log could not be read";
+			try {
+				listSetupLogs=SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.Setup },_imagingDevice.ImagingDeviceNum).ToList();
+			}
+			catch(Exception ex) {
+				errorSetupLogs+=": "+ex.Message;
+			}
+			CaptureSettingsCheck settingsCheck=listSetupLogs==null
+				? CaptureSettingsCheck.Unknown(_imagingDevice.ImagingDeviceNum,ODEnvironment.MachineName,errorSetupLogs)
+				: CaptureSettingsCheck.Check(localCaptureConfig,_imagingDevice.ImagingDeviceNum,ODEnvironment.MachineName,listSetupLogs);
+			DeviceSettingsView deviceView=DeviceSettingsView.Load(localCaptureConfig,_imagingDevice.ImagingDeviceNum,new OdDeviceSettingsStore(),
+				listSetupLogs);
 			_testCaptureModel=new TestCaptureModel(testCaptureDevice,localCaptureConfig,ODEnvironment.MachineName,new ImageCategoryRule(),
-				listMountTemplates,CaptureQuarantine.GetUnassignedText(),settingsCheck);
+				listMountTemplates,CaptureQuarantine.GetUnassignedText(),settingsCheck,deviceView);
 			comboBits.Items.Clear();
 			foreach(int bits in _testCaptureModel.ListBitsChoices) {
 				comboBits.Items.Add(Lang.g(this,bits+" bits"));
@@ -298,7 +310,7 @@ namespace ImagingCapture.UI {
 			}
 			_versionShown=model.Version;
 			SetText(labelDevice,model.GetDeviceText());
-			SetText(labelSettingsCheck,model.SettingsCheckText);
+			SetText(labelSettingsCheck,(model.DeviceSettingsText+" "+model.SettingsCheckText).Trim());
 			string unassigned=model.UnassignedText??"";
 			if(linkUnassigned.Text!=unassigned) {
 				linkUnassigned.Text=unassigned;

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows.Media;
+using CodeBase;
 using ImagingCapture.Settings;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
@@ -14,8 +15,10 @@ namespace ImagingCapture.UI {
 	///<summary>Capture settings (design 9.3), opened from FormImagingDeviceEdit for one saved imaging device: this computer's capture.ini for the
 	///device, that is [Session], [Twain], the device's [Device.N], [Keys] and [Sounds], with the gated keys marked. Opening and saving need the
 	///Setup permission; every save writes a Setup security-log entry with the old and new values and the new settings hash, which the capture
-	///session, Test capture and the 16-bit decision check the file against. All decisions are in CaptureSettingsModel; this window shows it.
-	///No source is open here, so confirmations are message boxes.</summary>
+	///session, Test capture and the 16-bit decision check the file against. DEVSET: the Shared column marks the device's Bits, ByteOrder16 and
+	///Polarity (all computers) and each sensor driver setting's "Shared" tick (checkShared, or a click in the column); shared values are saved in
+	///the database for every computer. All decisions are in CaptureSettingsModel; this window shows it. No source is open here, so confirmations
+	///are message boxes.</summary>
 	public partial class FrmCaptureSettings:FrmODBase {
 		#region Fields
 		private static readonly Color _colorProblem=Color.FromRgb(192,0,0);
@@ -27,6 +30,8 @@ namespace ImagingCapture.UI {
 		///<summary>Set while the window fills its controls, so their change events do not edit the model.</summary>
 		private bool _isFilling;
 		private bool _isSaved;
+		///<summary>The grid's Shared column (DEVSET): a click in it toggles a sensor driver setting's tick.</summary>
+		private const int COL_SHARED=4;
 		#endregion Fields
 
 		public FrmCaptureSettings(CaptureSettingsModel model) {
@@ -78,6 +83,18 @@ namespace ImagingCapture.UI {
 
 		private void gridSettings_CellClick(object sender,GridClickEventArgs e) {
 			SelectRow(gridSettings.GetSelectedIndex());
+			if(e.Col==COL_SHARED && e.Row>=0 && e.Row<_model.ListRows.Count && _model.ListRows[e.Row].ShareKind==CaptureSettingShareKind.Tick) {
+				_model.SetShared(e.Row,!_model.ListRows[e.Row].IsShared);
+				RefreshView(isEditorKept:true);
+			}
+		}
+
+		private void checkShared_Click(object sender,EventArgs e) {
+			if(_isFilling || _idxSelected<0 || _idxSelected>=_model.ListRows.Count) {
+				return;
+			}
+			_model.SetShared(_idxSelected,checkShared.Checked==true);
+			RefreshView(isEditorKept:true);
 		}
 
 		private void textValue_TextChanged(object sender,EventArgs e) {
@@ -116,14 +133,16 @@ namespace ImagingCapture.UI {
 			}
 			List<CaptureSettingChange> listChanges=_model.GetPendingChanges();
 			List<CaptureSettingChange> listChangesOutside=_model.GetChangesOutside();
+			List<string> listMoves=_model.GetPendingMoveTexts();
 			string question;
-			if(listChanges.Count==0) {
+			if(listChanges.Count==0 && listMoves.Count==0) {
 				question=Lang.g(this,"Save without changes? This accepts the values in the file as reviewed and records them, with the settings hash, "
 					+"in the security log.");
 			}
 			else {
-				question=Lang.g(this,"Save these changes to capture.ini on this computer?")+"\r\n\r\n"
-					+string.Join("\r\n",listChanges.Select(x => x.GetText()+(x.IsGated ? " "+Lang.g(this,"(gated)") : "")))+"\r\n\r\n"
+				question=Lang.g(this,"Save these changes?")+"\r\n\r\n"
+					+string.Join("\r\n",listChanges.Select(x => x.GetText()+(x.IsGated ? " "+Lang.g(this,"(gated)") : "")))
+					+(listMoves.Count==0 ? "" : (listChanges.Count==0 ? "" : "\r\n")+string.Join("\r\n",listMoves))+"\r\n\r\n"
 					+Lang.g(this,"The save is recorded in the security log.");
 			}
 			if(listChangesOutside.Count>0) {
@@ -136,7 +155,7 @@ namespace ImagingCapture.UI {
 			}
 			CaptureSettingsSaveResult result=_model.Save();
 			string warnings=result.ListWarnings.Count==0 ? "" : "\r\n\r\n"+string.Join("\r\n",result.ListWarnings);
-			if(result.IsFileChangedSinceLoad) {
+			if(result.IsFileChangedSinceLoad || result.IsDeviceChangedSinceLoad) {
 				if(MsgBox.Show(MsgBoxButtons.OKCancel,result.Error+"\r\n\r\n"+Lang.g(this,"Read the file again now? The changes made in this window are "
 					+"discarded.")))
 				{
@@ -181,6 +200,8 @@ namespace ImagingCapture.UI {
 					+Lang.g(this,"TWAIN source")+" \""+_model.Device.TwainName+"\". "+Lang.g(this,"This computer")+": "+_model.ComputerName+".";
 				labelFile.Text=_model.FileText;
 				labelCheck.Text=_model.SettingsCheck==null ? "" : _model.SettingsCheck.Text;
+				labelDeviceSettings.Text=_model.GetDeviceNoticeText();
+				labelDeviceSettings.ColorText=UiTheme.GetColorWpf(_model.DeviceView!=null && !_model.DeviceView.IsUsable ? EnumUiColor.Danger : EnumUiColor.Text);
 				FillGrid();
 				if(_idxSelected>=0) {
 					gridSettings.SetSelected(_idxSelected);
@@ -208,8 +229,9 @@ namespace ImagingCapture.UI {
 			gridSettings.Columns.Add(new GridColumn(Lang.g(this,"Value"),170));
 			gridSettings.Columns.Add(new GridColumn(Lang.g(this,"Default"),100));
 			gridSettings.Columns.Add(new GridColumn(Lang.g(this,"Gated"),50,System.Windows.HorizontalAlignment.Center));
+			gridSettings.Columns.Add(new GridColumn(Lang.g(this,"Shared"),90,System.Windows.HorizontalAlignment.Center));//COL_SHARED
 			gridSettings.Columns.Add(new GridColumn(Lang.g(this,"Last saved"),110));
-			GridColumn gridColumnNote=new GridColumn(Lang.g(this,"Note"),300);
+			GridColumn gridColumnNote=new GridColumn(Lang.g(this,"Note"),210);
 			gridColumnNote.IsWidthDynamic=true;
 			gridSettings.Columns.Add(gridColumnNote);
 			gridSettings.ListGridRows.Clear();
@@ -221,6 +243,7 @@ namespace ImagingCapture.UI {
 				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Text) : row.Text);
 				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Def.DefaultText) : row.Def.DefaultText);
 				gridRow.Cells.Add(row.Def.IsGated ? "X" : "");
+				gridRow.Cells.Add(GetSharedText(row));
 				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.SavedText??"") : row.SavedText??"");
 				gridRow.Cells.Add(GetNote(row));
 				if(row.Problem!="") {
@@ -235,6 +258,19 @@ namespace ImagingCapture.UI {
 			gridSettings.EndUpdate();
 		}
 
+		///<summary>DEVSET: the Shared cell: "all computers" for Bits, ByteOrder16 and Polarity, the tick of a sensor driver setting, nothing for
+		///the keys that always stay on this computer.</summary>
+		private string GetSharedText(CaptureSettingRow row) {
+			switch(row.ShareKind) {
+				case CaptureSettingShareKind.Fixed:
+					return Lang.g(this,"all computers");
+				case CaptureSettingShareKind.Tick:
+					return row.IsShared ? "X" : "";
+				default:
+					return "";
+			}
+		}
+
 		private string GetNote(CaptureSettingRow row) {
 			if(row.Problem!="") {
 				return row.Problem;
@@ -243,9 +279,18 @@ namespace ImagingCapture.UI {
 			if(row.IsChangedOutside) {
 				listNotes.Add(Lang.g(this,"changed outside Open PMS - Dental"));
 			}
-			if(row.IsChanged) {
+			if(row.Text!=row.BaselineText) {
 				string baselineText=row.Def.Kind==CaptureSettingKind.Capability ? _model.CapabilityNames.ToDisplay(row.BaselineText) : row.BaselineText;
 				listNotes.Add(Lang.g(this,"edited, was")+" "+(baselineText=="" ? Lang.g(this,"(empty)") : baselineText));
+			}
+			if(row.IsShared!=row.IsSharedBaseline) {
+				listNotes.Add(row.IsShared ? Lang.g(this,"Save moves it to the database") : Lang.g(this,"Save moves it to this computer"));
+			}
+			else if(row.ShareKind==CaptureSettingShareKind.Tick && !row.IsShared && row.SharedReason!="") {
+				listNotes.Add(Lang.g(this,"hardware identifier: this computer"));
+			}
+			else if(row.ShareKind==CaptureSettingShareKind.Tick && !row.IsShared && _model.IsDeviceStored && row.Text=="") {
+				listNotes.Add(Lang.g(this,"this computer only; no value here yet"));
 			}
 			return string.Join("; ",listNotes);
 		}
@@ -287,12 +332,22 @@ namespace ImagingCapture.UI {
 				labelSelected.Text="";
 				labelHelp.Text="";
 				labelDefault.Text="";
+				checkShared.Visible=false;
 				return;
 			}
 			labelSelected.Text=row.DisplayName+(row.Def.IsGated ? " "+Lang.g(this,"(gated)") : "");
 			labelHelp.Text=row.Def.Help;
 			if(row.Def.Kind==CaptureSettingKind.Capability) {
 				labelHelp.Text+=" "+_model.CapabilityNames.GetHelp();
+			}
+			//DEVSET: the tick of a sensor driver setting; the image keys are always shared, the others always this computer's.
+			checkShared.Visible=row.ShareKind==CaptureSettingShareKind.Tick;
+			checkShared.Checked=row.IsShared;
+			if(row.ShareKind==CaptureSettingShareKind.Fixed) {
+				labelHelp.Text+=" "+Lang.g(this,"Shared: saved in the database for every computer.");
+			}
+			else if(row.ShareKind==CaptureSettingShareKind.Tick && row.SharedReason!="" && !row.IsShared) {
+				labelHelp.Text+=" "+Lang.g(this,"Not shared at first: it")+" "+Lang.g(this,row.SharedReason)+".";
 			}
 			string text=Lang.g(this,"Default")+": "+(row.Def.DefaultText=="" ? Lang.g(this,"(none)") : row.Def.DefaultText);
 			if(row.SavedText!=null) {
