@@ -37,8 +37,14 @@ SCRIBE-4), keeping every command it has.
   newest stable release when SCRIBE-0 is built). The same script as PJSIP's ([crm.md](crm.md), section 4) fetches exactly that commit into
   the offline package folder and checks it; the build compiles `whisper.dll` (x64) there, with the Vulkan back end for the GPU (any vendor;
   the build PC needs the Vulkan SDK) and the CPU back end as the fallback. No whisper.cpp source is committed.
-- **A thin P/Invoke layer of the program's own** (`OpenPmsDentalBusiness/Speech/`, `#nullable enable`): load a model, transcribe a buffer with
-  a prompt, stream partial results. The program needs only these few calls, so it carries no wrapper library.
+- **A small C shim of the program's own, then a thin P/Invoke layer** (owner, 2026-11-29: "Add a small C shim"). whisper.cpp's main
+  settings struct, `whisper_full_params`, is passed by value and changes every few months (voice-activity fields in 2025 and 2026, others
+  in November 2026); mirroring it in C# would crash or misbehave after an upgrade that moved a field. So a short C file in this repository
+  (`native/speech/opms_whisper.c`, the program's own source), compiled into `whisper.dll`'s build against the pinned `whisper.h`, exposes a
+  few flat functions with plain arguments: open a model (path, GPU or CPU), set the language and the prompt, transcribe a buffer of 16 kHz
+  samples, read the next segment's text and times, cancel, close. It fills `whisper_full_params` itself from
+  `whisper_full_default_params_by_ref`, so an upgrade that changes the struct fails to compile instead of crashing. The C# side
+  (`OpenPmsDentalBusiness/Speech/`, `#nullable enable`) calls only those functions; no whisper.cpp struct is declared in C#.
 - **On a background thread:** transcription never blocks the UI thread (CLAUDE.md, "C#"); the window shows partial results as they come and
   can be cancelled.
 - **Its licence** (MIT) is recorded in THIRD-PARTY-NOTICES.txt with the release used.
@@ -107,7 +113,7 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
 
 | Package | What |
 |---|---|
-| SCRIBE-0 | whisper.cpp as a GitHub dependency built with Vulkan, the thin P/Invoke layer, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
+| SCRIBE-0 | whisper.cpp as a GitHub dependency built with Vulkan, the C shim and the P/Invoke layer over it, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
 | SCRIBE-1 | The model in the setup package with its hash check, Setup > Dictation (microphone, push to talk), the Dictation window, the Dictate buttons in the note fields of section 1 |
 | SCRIBE-2 | The dental prompt and the normalising, measured against SCRIBE-0's baseline |
 | SCRIBE-3 | Structured note drafts from a transcript through Anthropic's API, reviewed before saving; off until the office turns it on; its own design first |

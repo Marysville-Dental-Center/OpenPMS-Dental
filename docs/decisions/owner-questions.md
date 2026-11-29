@@ -1283,7 +1283,8 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   build, setup included, and keeps it 7 days ([develop/release-process.md](../develop/release-process.md), "The nightly build"). This
   replaces, for the nightly build only, the earlier rule of no setup packages unless asked.
 - **Owner, 2026-11-26:** "make the nightly also update a "nightly" pre-release on the Releases page". Each nightly build of `main` replaces
-  the `nightly` pre-release, so the newest setup has one fixed link (release-process.md, "The nightly build").
+  the `nightly` pre-release, so the newest setup has one fixed link (release-process.md, "The nightly build"). Superseded on 2026-11-29
+  (below, "The nightly build's pre-release"): the setup is the workflow run's download only.
 
 ## The OpenPMS API and other answers (2026-11-28)
 
@@ -1422,3 +1423,10 @@ Scribing:
   .NET via NuGet": native libraries the program builds (PJSIP, whisper.cpp) are GitHub dependencies pinned by tag and commit; .NET packages
   stay on NuGet, locked by version and content hash; PDFsharp and WeCantSpell.Hunspell stay git submodules. Dictation therefore uses
   whisper.cpp from GitHub with a thin P/Invoke layer, not the Whisper.net package ([specs/scribing.md](../specs/scribing.md), section 2).
+- **The nightly build's pre-release, 2026-11-29:** the repository's releases became immutable and its tag creation restricted, so the
+  nightly build could no longer replace its `nightly` pre-release (the run of 2026-11-29 built the setup but failed to publish it). The
+  owner chose "Workflow download only": `nightly.yml` keeps building `main` every night and keeps the setup as the run's download for 7
+  days; it no longer makes a pre-release ([develop/release-process.md](../develop/release-process.md), "The nightly build").
+- **Dictation's safeguard, 2026-11-29:** asked about Whisper.net against whisper.cpp, the owner chose "Add a small C shim": the program's
+  own short C file, compiled against the pinned `whisper.h`, exposes flat functions, so a whisper.cpp upgrade that changes its settings
+  struct fails to compile instead of crashing; no whisper.cpp struct is declared in C# ([specs/scribing.md](../specs/scribing.md), section 2).
