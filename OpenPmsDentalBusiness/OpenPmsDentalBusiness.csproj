@@ -76,6 +76,9 @@
          deleted. -->
     <PackageReference Include="Microsoft.IdentityModel.Abstractions" />
     <PackageReference Include="Newtonsoft.Json" />
+    <!-- Whisper.net 1.9.1, the .NET binding of whisper.cpp, for dictation (Speech\, SCRIBE-0; docs/specs/scribing.md section 8.1). Managed only:
+         its native runtimes come to the projects that set ODWhisperRuntimes (Directory.Build.targets). -->
+    <PackageReference Include="Whisper.net" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Health.Direct.Agent">

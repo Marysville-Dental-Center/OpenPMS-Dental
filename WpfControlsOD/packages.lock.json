@@ -61,6 +61,11 @@
           "HelixToolkit": "3.1.2"
         }
       },
+      "Microsoft.Extensions.AI.Abstractions": {
+        "type": "Transitive",
+        "resolved": "10.2.0",
+        "contentHash": "ONGlIBht0ygEdKc0bCt9XWUiq19/460dAu7fCKzPM34OFJSMQIohEDTJwjCJ8vVp8znNakloc9xFF9+R/eDCYQ=="
+      },
       "runtime.android-arm.runtime.native.System.IO.Ports": {
         "type": "Transitive",
         "resolved": "10.0.15",
@@ -210,7 +215,8 @@
           "System.DirectoryServices.Protocols": "[10.0.15, )",
           "System.IO.Ports": "[10.0.15, )",
           "System.Management": "[10.0.15, )",
-          "System.ServiceProcess.ServiceController": "[10.0.15, )"
+          "System.ServiceProcess.ServiceController": "[10.0.15, )",
+          "Whisper.net": "[1.9.1, )"
         }
       },
       "openpmsdentalstorage": {
@@ -420,6 +426,15 @@
         "requested": "[10.0.15, )",
         "resolved": "10.0.15",
         "contentHash": "F76lv6rSZM/tooJREAFeq9RUPEyW48ubG4co8oPN1RBG/h/Ob7dUjQfLRhaApCWqwhAeIPxzAHIPrUkE2eatzg=="
+      },
+      "Whisper.net": {
+        "type": "CentralTransitive",
+        "requested": "[1.9.1, )",
+        "resolved": "1.9.1",
+        "contentHash": "82WAKyyMun44cAXE80sP7vIra1oYhbVp2WrnqJm0CISTfMAvint1k/umt0SvsQH+IkDyekZ3BgMdS3Rag9SZ5A==",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "10.2.0"
+        }
       }
     }
   }

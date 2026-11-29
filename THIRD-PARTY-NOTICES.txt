@@ -55,8 +55,20 @@ Copyright: Bradley Grainger and contributors
 License:   MIT License
 Source:    https://github.com/mysql-net/MySqlConnector
 
+--- Component: Whisper.net
+Files:     Whisper.net.dll
+Version:   1.9.1
+Copyright: Sandro Hanea (sandrohanea) and contributors
+License:   MIT License
+Source:    https://github.com/sandrohanea/whisper.net
+Note:      The .NET binding of whisper.cpp for dictation. Its native runtimes, whisper.cpp
+           (MIT, Georgi Gerganov and the ggml authors, https://github.com/ggml-org/whisper.cpp,
+           v1.8.5) built by the Whisper.net project's published CI for the CPU and for Vulkan
+           (NuGet packages Whisper.net.Runtime and Whisper.net.Runtime.Vulkan 1.9.1), are not
+           part of the release yet; they ship with dictation (docs/specs/scribing.md).
+
 --- Component: .NET libraries
-Files:     Microsoft.Extensions.DependencyInjection.Abstractions.dll,
+Files:     Microsoft.Extensions.AI.Abstractions.dll (Whisper.net's), Microsoft.Extensions.DependencyInjection.Abstractions.dll,
            Microsoft.Extensions.Logging.Abstractions.dll, System.DirectoryServices.AccountManagement.dll,
            System.DirectoryServices.Protocols.dll, System.IO.Ports.dll, System.Management.dll,
            System.ServiceProcess.ServiceController.dll, System.Speech.dll;
@@ -71,7 +83,7 @@ Files:     Microsoft.Extensions.DependencyInjection.Abstractions.dll,
            System.Memory.dll, System.Numerics.Vectors.dll, System.Runtime.CompilerServices.Unsafe.dll,
            System.Text.Encodings.Web.dll, System.Text.Json.dll, System.Threading.Tasks.Extensions.dll,
            coreclr.dll, hostfxr.dll and the Windows Desktop runtime's own vcruntime140_cor3.dll
-Version:   NuGet packages Microsoft.Extensions.DependencyInjection.Abstractions 10.0.15,
+Version:   NuGet packages Microsoft.Extensions.AI.Abstractions 10.2.0, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.15,
            Microsoft.Extensions.Logging.Abstractions 10.0.15, System.DirectoryServices.AccountManagement 10.0.15,
            System.DirectoryServices.Protocols 10.0.15, System.IO.Ports 10.0.15, System.Management 10.0.15,
            System.ServiceProcess.ServiceController 10.0.15, System.Speech 10.0.15,
@@ -83,6 +95,7 @@ Copyright: .NET Foundation and Contributors; WinForms.DataVisualization: .NET Fo
 License:   MIT License
 Source:    https://github.com/dotnet/runtime, https://github.com/dotnet/windowsdesktop,
            https://github.com/dotnet/winforms, https://github.com/dotnet/wpf (the runtime and the libraries)
+           https://github.com/dotnet/extensions (Microsoft.Extensions.AI.Abstractions)
            https://github.com/dotnet/roslyn (Microsoft.CodeAnalysis)
            https://github.com/kirsan31/winforms-datavisualization (WinForms.DataVisualization)
 

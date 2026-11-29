@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the speech-to-text layer (SCRIBE-0, docs/specs/scribing.md section 8.1; docs/port-notes/SCRIBE-0.md): the layer with a fake engine
+       (segments as they come, cancel, errors, the caller's thread never blocked), the input checks, what a load reports, the package wiring (the
+       native runtimes of Whisper.net in this output folder and the program's, x64 only), that nothing downloads a model, the benchmark's
+       normaliser and scoring (tools\ScribeBench\Scoring, linked), and an engine test that runs only when OPMS_SCRIBE_MODEL names a model file.
+       No database, no network. Every .cs file under this folder is compiled. -->
+  <PropertyGroup>
+    <!-- Windows Forms and WPF: the business library's Windows Desktop framework. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <!-- Its own [AssemblyInitialize] (AssemblySetup.cs) registers the code pages (tests\Shared\TestCodePages.cs). -->
+    <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
+    <!-- whisper.cpp's native x64 runtimes beside the tests (Directory.Build.targets), for the wiring test and the engine test. -->
+    <ODWhisperRuntimes>true</ODWhisperRuntimes>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Reads the business library's references without loading it (no model downloader). -->
+    <PackageReference Include="Mono.Cecil" />
+    <!-- Windows speech synthesis for the engine test's synthetic sentence. -->
+    <PackageReference Include="System.Speech" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The rule for tests that check a built file: inconclusive when it is not built, a failure with OPMS_REQUIRE_BUILD_OUTPUT=1. -->
+    <Compile Include="..\ProjectFileTests\BuildOutput.cs">
+      <Link>BuildOutput.cs</Link>
+    </Compile>
+    <!-- The benchmark's corpus, normaliser, scoring and WAV reader, tested here. -->
+    <Compile Include="..\..\tools\ScribeBench\Scoring\*.cs">
+      <Link>ScribeBench\%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+  </ItemGroup>
+</Project>
