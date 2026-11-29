@@ -29,7 +29,8 @@ findings, applied before the code; the list is at the end of section 9).
   through its own save path that keeps the rest of the file. The program's own rewrite of the file (Debug's Choose Database, the Middle Tier
   client) keeps the element. `ApiConnection` (the one static of the design) reads the address on first use and ends the session at log off
   and exit (`FormOpenDental`).
-- **Setup > OpenPMS API** (`FrmOpenPmsApiSetup`, Security Admin): the address, the certificate's SHA-256, the areas (none), **Test**
+- **Setup > OpenPMS API** (removed by [API-0b](API-0b.md), which moved the address, the fingerprint and Test to the setup package and the
+  connection settings tool; as API-0 built it: `FrmOpenPmsApiSetup`, Security Admin): the address, the certificate's SHA-256, the areas (none), **Test**
   (`ApiSetupTester`, on a background thread) and **Save** (`ApiAddressSaver`: the tool by its full path, `runas`, on a background thread; a
   Debug build writes the file itself). How-to: [set up the OpenPMS API](../how-to/set-up-the-openpms-api.md).
 
@@ -53,14 +54,8 @@ Drawn on 2026-11-29 on a connected desktop, at 100% and 150%, three states (no a
 with no certificate found), `openpms-api-setup-<state>-<100|150>.png`, kept outside the repository for the owner's review. The window is new,
 so there is no "before". The audit of the first drawing found a band of empty space above Save and Close (the window 20 px shorter
 now) and the address hint in the body colour (now the secondary text colour); the second drawing has neither. The how-to picture
-`docs/screenshots/howto-openpms-api-setup.png` is the working state at 100%. The layout audit
-(`LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut`) runs everywhere, a drawing needs a connected desktop:
-
-```powershell
-$env:OPMS_API0_GALLERY = "$env:TEMP\api0-gallery"           # openpms-api-setup-<state>-100.png and -150.png
-$env:OPMS_UI_DOC_SCREENSHOTS = "docs\screenshots"            # howto-openpms-api-setup.png
-vstest.console.exe tests\OpenPmsApiTests\bin\Debug\OpenPmsApiTests.dll /Platform:x64 /TestCaseFilter:"FullyQualifiedName~ApiSetupWindowGallery"
-```
+`docs/screenshots/howto-openpms-api-setup.png` was the working state at 100%. API-0b removed the window, its gallery and layout
+test, and that picture ([API-0b](API-0b.md)).
 
 No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first.
 

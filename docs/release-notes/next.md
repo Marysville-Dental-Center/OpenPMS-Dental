@@ -16,13 +16,17 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   ([how-to](../how-to/share-sensor-settings.md), [specs/sensor-settings-per-device.md](../specs/sensor-settings-per-device.md)).
 - Shared values changed outside the program stop the capture until a Setup user reviews and saves them.
 
-## Setup > OpenPMS API
+## The OpenPMS API's address
 
-- **A computer can be told where the practice's OpenPMS API server is** and test the connection (Setup > OpenPMS API, Security Admin):
-  the server's name, version and time zone, or what failed. Nothing in this version uses the API beyond that test; with no address the
-  program works as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server
-  2022 and later), and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
-- The connection settings tool saves the address: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or `/apioff`.
+- **A computer can be told where the practice's OpenPMS API server is**, where its database connection is set: the setup package's
+  connection page (**OpenPMS API address**, or `/APIADDRESS=<host[:port]>` in a silent install; an upgrade keeps the address) and the
+  connection settings tool's **OpenPMS API** section, with this computer's certificate by its SHA-256 fingerprint and **Test API** (TLS
+  1.3 with both certificates and the API's health, or what failed). Nothing in this version uses the API; with no address the program works
+  as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server 2022 and later),
+  and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
+- The program has no window for the address: Setup > OpenPMS API is gone. Help > About shows what the API serves once a session is open.
+- The connection settings tool also saves the address alone: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or
+  `/apioff`.
 
 ## The BCBS Georgia dial-up connection removed
 

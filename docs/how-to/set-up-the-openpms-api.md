@@ -1,33 +1,41 @@
 # Set up the OpenPMS API on a computer
 
-Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. This version of Open PMS sends nothing to
-the API but this check: no part of the program uses the API yet. With no address set, the program works exactly as before.
+Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. The address is a connection setting of the
+computer, set where its database connection is set: on the setup package's connection page, or in the connection settings tool. This
+version of Open PMS sends nothing to the API: no part of the program uses it yet. With no address set, the program works exactly as before.
 
-![Setup > OpenPMS API after a successful Test](../screenshots/howto-openpms-api-setup.png)
+![The connection settings tool's OpenPMS API section after a successful Test API](../screenshots/howto-openpms-api-connection-settings.png)
 
 ## Before you start
 
-- The computer is already set up for the database with a **client certificate** and the **office CA**
+- The computer is set up for the database with a **client certificate** and the **office CA**
   ([database connection security](../admin/db-connection-security.md)): the API connection uses the same certificate and CA, and no
   other setting.
 - The API server's own certificate is issued by the office CA and names the server as you will type it.
 - Windows 11 or Windows Server 2022 or later: the API connection uses TLS 1.3 only.
-- You are signed in with the **Security Admin** permission. Saving also needs a Windows administrator (Windows asks).
+- You are a Windows administrator on the computer (the setup package and the connection settings tool need one).
 
-## Set the address
+## When you install
 
-1. Open **Setup** > **OpenPMS API**.
-2. Check **Certificate**: it shows this computer's certificate by its SHA-256 fingerprint. The API's administrator registers that
-   fingerprint as the office's workstation client (one registration covers every computer that shares the certificate).
-3. Type the server's name and port in **Address**, for example `pms.example.com:8443` (no `https://`; port 443 when you give none).
-4. Click **Test**. It connects, opens a session for you, reads the server's capabilities and ends the session. **Result** shows the
-   server's name and version, the specification version it implements, the practice's time zone, and which areas of this version use the
-   API (none yet), or what failed: no certificate, the server's certificate refused and why, the server not answering, or the certificate
-   not registered with the API.
-5. Click **Save** and allow the Windows prompt. The address goes into this computer's `FreeDentalConfig.xml`; start Open PMS again for it
-   to take effect. An empty address turns the API off.
+On the setup package's **Database connection** page, type the server's name and port in **OpenPMS API address (optional)**, for example
+`pms.example.com:8443` (no `https://`; port 443 when you give none). A silent install takes `/APIADDRESS=pms.example.com:8443`. Leave
+it blank to keep the API off; an upgrade keeps the address the computer has.
 
-To set the address without the window (an installer, a script), run the connection settings tool as an administrator:
-`OpenPmsDentalDbSettings.exe /silent /apiaddress=pms.example.com:8443`, or `/silent /apioff` to remove it.
+## Later, or to test it
+
+1. Run `OpenPmsDentalDbSettings.exe` in the program folder as an administrator.
+2. In **OpenPMS API**, check the certificate: the box shows this computer's client certificate by its SHA-256 fingerprint. The API's
+   administrator registers that fingerprint as the office's workstation client (one registration covers every computer that shares the
+   certificate); you can copy it from the box.
+3. Type the address in **Address**.
+4. Click **Test API**. It connects with TLS 1.3 and both certificates and asks the API for its health; nobody needs to be signed in. The
+   status line shows that the API answers, or what failed: no certificate set or found, the server's certificate refused and why, the server
+   not answering, this computer's certificate not accepted or not registered with the API, or a part the API needs that is down.
+5. Click **Save**. The address goes into this computer's `FreeDentalConfig.xml` beside the database connection; start Open PMS again for
+   it to take effect. An empty address turns the API off.
+
+Without the window (a script): `OpenPmsDentalDbSettings.exe /silent /apiaddress=pms.example.com:8443`, or `/silent /apioff` to remove it.
+
+Once a user has signed in and the program has an API session, **Help** > **About** shows what the server serves, read-only.
 
 Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4 and 3.9.

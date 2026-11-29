@@ -206,7 +206,7 @@ Names are case-insensitive, `/name=value` or `/name="value"`. No switch: the win
 | `/check` | No window, no change: exit 0 when the current file passes the rule without connecting, 5 when it does not. A `<ConnectionString>` element is checked first (it takes precedence in the program): one that names a host over the network gives 5. |
 | `/test` | With `/silent`: test the connection after saving; a failed test gives exit code 4. |
 | `/log=<file>` | Append the result line (never a secret) to this file. |
-| `/apiaddress=<host[:port]>`, `/apioff` | With `/silent` and nothing else (no `/log`): save or remove the OpenPMS API's address, the `OpenPmsApi` element of the file, and change nothing else (API-0, [openpms-api-mode.md](openpms-api-mode.md) section 3.4; Setup > OpenPMS API runs it as an administrator). It widens the tool's scope beyond the database connection: owner question 8 there. |
+| `/apiaddress=<host[:port]>`, `/apioff` | With `/silent` and nothing else but `/log`: save or remove the OpenPMS API's address, the `OpenPmsApi` element of the file, and change nothing else (API-0, [openpms-api-mode.md](openpms-api-mode.md) section 3.4). Without `/silent`: the window opens with that address in its OpenPMS API section, which Save saves (API-0b, section 3.9; setup passes its connection page's address so). It widens the tool's scope beyond the database connection: owner question 8 there. |
 
 Secrets are never accepted on the command line: a switch named like a password (`/password`, `/dbpassword`, `/pfxpassword`) is an error.
 Exit codes: 0 done, 1 bad switches, 2 a value is invalid (CA file, `.pfx`, its password, thumbprint not in the store), 3 writing failed, 4

@@ -142,13 +142,14 @@ namespace OpenPmsDentalDbSettings {
 			GroupBox groupApi=new GroupBox() { Text="OpenPMS API",Location=location,Size=new Size(widthContent,100) };
 			int widthGroupContent=widthContent-2*UiGrid.PAD;
 			int yGroup=18+UiGrid.TITLE_GAP;//under the title band
-			int xField=UiGrid.PAD+WIDTH_API_LABEL+UiGrid.LABEL_GAP;
-			Label labelAddress=new Label() { Text="&Address:",Location=new Point(UiGrid.PAD,yGroup),Size=new Size(WIDTH_API_LABEL,UiGrid.FIELD_HEIGHT),
-				TextAlign=ContentAlignment.MiddleRight };
+			//Gallery audit: the address in the window's field column, its label right-aligned in the label column, as Server, Database and User are.
+			int xField=X_FIELD-location.X;
+			Label labelAddress=new Label() { Text="&Address:",Location=new Point(UiGrid.PAD,yGroup),Size=new Size(xField-UiGrid.LABEL_GAP-UiGrid.PAD,
+				UiGrid.FIELD_HEIGHT),TextAlign=ContentAlignment.MiddleRight };
 			_butTestApi=new Button() { Text="Test &API",Location=new Point(UiGrid.PAD+widthGroupContent-90,yGroup),Size=new Size(90,UiGrid.FIELD_HEIGHT) };
 			_butTestApi.Click+=butTestApi_Click;
 			_textApiAddress=new TextBox() { Location=new Point(xField,yGroup),Size=new Size(_butTestApi.Left-UiGrid.ITEM_GAP-xField,UiGrid.FIELD_HEIGHT) };
-			Label labelHint=new Label() { Text="Optional: the server's name, or name:port (443 when none). Empty turns the API off.",
+			Label labelHint=new Label() { Text="Optional: the server's name, or name:port. Empty turns the API off.",
 				Location=new Point(xField,_textApiAddress.Bottom+UiGrid.ROW_GAP),Size=new Size(UiGrid.PAD+widthGroupContent-xField,UiGrid.CHECK_HEIGHT),
 				ForeColor=UiTheme.TextSecondary };
 			Label labelCertificate=new Label() { Text="The database's client certificate, which the API registers as the office's workstation client:",
@@ -159,9 +160,6 @@ namespace OpenPmsDentalDbSettings {
 			groupApi.Controls.AddRange(new Control[] { labelAddress,_textApiAddress,_butTestApi,labelHint,labelCertificate,_textApiCertificate });
 			return groupApi;
 		}
-
-		///<summary>API-0b: the width of the OpenPMS API section's label column (Address:).</summary>
-		private const int WIDTH_API_LABEL=60;
 
 		///<summary>UI-12 slice 14: the label column's width (Office CA certificate: on one line) and the field column after it.</summary>
 		private const int WIDTH_LABEL=132;

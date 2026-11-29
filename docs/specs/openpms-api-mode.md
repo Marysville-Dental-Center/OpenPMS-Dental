@@ -210,7 +210,9 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   (shell execute, `runas`), waits for it on a background thread, says so when the user cancels the Windows prompt (a Security Admin of
   the program need not be a Windows administrator, so the prompt may ask for an administrator's password), and maps its exit code to a
   message. This widens the tool's scope beyond the database connection (owner decision Q7, db-connection-security section 4): an owner
-  question (section 9, question 8). The address never comes from the command line of the program. The places where the program itself
+  question (section 9, question 8). Since API-0b (3.9) the program has no such window and never starts the tool: the address is set on
+  the setup package's connection page and in the tool's window, and the silent switches also take `/log=`. The address never comes from the
+  command line of the program. The places where the program itself
   rewrites the file (Choose Database in a Debug build, and the Middle Tier client's settings, `CentralConnections.TrySaveConnectionSettings`)
   read the element first and write it back.
 - **The address belongs to one practice's API.** A workstation can open another database (Choose Database in a Debug build, the
@@ -350,7 +352,11 @@ database connection is set, by an administrator, not in the program:
   before. Practice settings kept by the API are in 3.10.
 
 API-0 built a **Setup > OpenPMS API** window in the program (address, fingerprint, Test, Save through the tool); package API-0b moves the
-address, the fingerprint and Test into the connection settings tool and the setup package as above, and removes that window.
+address, the fingerprint and Test into the connection settings tool and the setup package as above, and removes that window. **Done**
+([port-notes/API-0b.md](../port-notes/API-0b.md)): the TLS side the tool's Test needs (the client certificate and its fingerprint, the office
+CA, the server certificate check, the HTTP handler, the failure texts) moved from `OpenPmsDentalBusiness/Api/` to DataConnectionBase
+(`ApiTls`, `ApiServerCertificateCheck`, `ApiConnectionTest`), which the program's API code now uses; the page's address check mirrors
+`ApiConnectionConfig`'s rules and words, and the tool checks again.
 
 ### 3.10 Practice settings kept by the API
 
@@ -398,8 +404,8 @@ with them:
 | `ApiETags` | The `ETag`s read, by resource path, for the next `If-Match`; owned by the connection, bounded |
 | `ApiSession` | Open, lazy single refresh, sign out and revoke for one user; tokens in memory only; time from a `TimeProvider` |
 | `ApiArea`, `ApiRouting` | The areas this build has (none); `ApiRouting.IsRouted(area)`, which returns false for every area; `IsServed(capabilities, operationIds)` and the areas served |
-| `ApiConnection` | The process's connection: its address from the file, its one `HttpClient` and transport, the signed-in user's session; ends the session on log off, user switch and exit |
-| `ApiSetupTester` | Setup's **Test** (3.9), returning what the window shows |
+| `ApiConnection` | The process's connection: its address from the file, its one `HttpClient` and transport, the signed-in user's session and the capabilities read when it opened; ends the session on log off, user switch and exit |
+| `ApiAboutSummary` | API-0b: Help > About's read-only lines from those capabilities (3.9); API-0's `ApiSetupTester` was replaced by the connection settings tool's Test (`ApiConnectionTest`, DataConnectionBase) |
 
 **Static state, and why.** One `ApiConnection` per process, its address read from the file on first use and its session ended at log off,
 user switch and exit: the address and certificate are per computer like `DataConnection.ClientCertificateThumbprint` (the same kind of

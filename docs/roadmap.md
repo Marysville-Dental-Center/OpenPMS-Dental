@@ -95,7 +95,8 @@ password in every request and checks no permissions on the server, so it is neit
 - **The API address configured like the database connection** (owner, 2026-11-29: "why not configure API endpoint the same way db is
   configured"): package API-0b moves the address, the certificate's fingerprint and Test from the program's Setup > OpenPMS API window to
   the setup package's connection page (`/APIADDRESS=`) and the connection settings tool, and removes that window
-  ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.9).
+  ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.9). **Status:** done (package API-0b,
+  [port-notes/API-0b.md](port-notes/API-0b.md)); listed under "Done in the next version".
 - **Practice settings kept by the API, edited in the program** (owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings
   in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
   settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
@@ -178,11 +179,12 @@ computes or checks them.
 
 Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
-- **The OpenPMS API connection (API-0)**: Setup > OpenPMS API (the address, the certificate's SHA-256, Test, Save through the connection
-  settings tool), the synchronous transport over TLS 1.3 with the database's client certificate and the office CA, sessions for the
-  signed-in user without a password, capabilities and problem details, types generated from the specification at a pinned commit; no area
-  routed yet ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.10, [API-0](port-notes/API-0.md),
-  [how-to](how-to/set-up-the-openpms-api.md)).
+- **The OpenPMS API connection (API-0, API-0b)**: the address set like the database connection, on the setup package's connection page
+  (`/APIADDRESS=`) and in the connection settings tool's OpenPMS API section (the certificate's SHA-256, Test API, Save), with no window
+  in the program (Help > About shows what the API serves); the synchronous transport over TLS 1.3 with the database's client certificate
+  and the office CA, sessions for the signed-in user without a password, capabilities and problem details, types generated from the
+  specification at a pinned commit; no area routed yet ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) sections 3.9 and 3.11,
+  [API-0](port-notes/API-0.md), [API-0b](port-notes/API-0b.md), [how-to](how-to/set-up-the-openpms-api.md)).
 
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins
