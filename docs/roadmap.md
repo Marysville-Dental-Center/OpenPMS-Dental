@@ -33,7 +33,15 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   communication part.
 - Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP account shared
   by every workstation's softphone, incoming calls on every softphone; recordings, 911 and the text provider left to the phone system and
-  the API; PJSIP as the softphone's SIP library), then packages CRM-1 to CRM-3 after API-0 and API-1.
+  the API; PJSIP as the softphone's SIP library). Packages, by what each needs: CRM-3a, the softphone core (no API), under way; CRM-1,
+  the CRM module, after API-0; CRM-3b, who is calling and placed calls reported, after CRM-1; CRM-3c, click to call everywhere, after
+  CRM-3a; CRM-2, texts, after CRM-1.
+- **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
+  enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
+  shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,
+  insurance carriers and subscribers, providers, pharmacies, labs, clinics, the CRM's contacts) and click to call on each of them, the same
+  control everywhere, dialling through the softphone. Shown only on a workstation whose softphone is on; elsewhere the numbers look and
+  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid.
 
 ### Scribing with a local speech-to-text model
 

@@ -1435,3 +1435,6 @@ Scribing:
   program uses the Whisper.net NuGet packages (a .NET package, so NuGet under the dependency rule) with its Vulkan and CPU runtimes; the
   C shim over whisper.cpp from GitHub becomes the fallback if Whisper.net falls behind or stops being maintained
   ([specs/scribing.md](../specs/scribing.md), section 2). This supersedes the two entries above on whisper.cpp from GitHub and the C shim.
+- **Click to call everywhere, 2026-11-29:** "Once softphone is in. Should do UI audit so we get click to call everywhere. This is enabled
+  when softphine is enabled on the workstation." A package of its own, CRM-3c, after the softphone core (CRM-3a): every window that shows a
+  phone number gets click to call, only on workstations whose softphone is on ([roadmap.md](../roadmap.md), "CRM: leads, calls and texts").
