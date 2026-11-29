@@ -1438,3 +1438,8 @@ Scribing:
 - **Click to call everywhere, 2026-11-29:** "Once softphone is in. Should do UI audit so we get click to call everywhere. This is enabled
   when softphine is enabled on the workstation." A package of its own, CRM-3c, after the softphone core (CRM-3a): every window that shows a
   phone number gets click to call, only on workstations whose softphone is on ([roadmap.md](../roadmap.md), "CRM: leads, calls and texts").
+- **Shared-device PINs, 2026-11-29** (recorded in the Architecture repository's decisions log, relayed by the session building the API): a
+  staff member's PIN is assigned by the API, never chosen (choosing could reveal another's through "PIN in use"); a random unique 6-digit
+  PIN, returned once. "have a way for staff to get new pin if they forget it in openpms windows app": the program's User menu gets "Get a
+  new PIN for the shared devices", shown once, the old PIN stops working and the person's device sessions end; an administrator can do the
+  same for another user ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.8).

@@ -184,18 +184,21 @@ A window, **Front Desk Devices** (Setup, Security Admin), through the API's `fro
 - **PINs:** who has a shared-device PIN, never the PINs (`GET /frontdesk/pins`); disable one, which ends that person's device sessions
   (`.../Disable`); open device sessions (`GET /frontdesk/sessions`).
 - **My PIN for the shared devices:** the tablets are not anyone's own (owner, 2026-11-29: "Tablet doesn't belong to each staff. The are a
-  couple for the whole practice to use."): a staff PIN belongs to the person and opens a session for them on every shared device. Each
-  staff member sets their own PIN from the program (User menu, **PIN for the shared devices**), signed in as themselves: a new PIN
-  of 6 to 8 digits, typed twice, never shown, never logged, sent once over the API connection and kept by the API only as a slow hash
-  (`POST /frontdesk/pins`; the API refuses a trivial PIN and one another staff member already has, `409 pin_in_use`). A user with
-  Security Admin can also set or replace another staff member's PIN in Front Desk Devices.
+  couple for the whole practice to use."): a staff PIN belongs to the person and opens a session for them on every shared device.
+- **PINs are assigned, never chosen** (owner, 2026-11-29, the Architecture decisions log): a person who chose a PIN could learn another's
+  from "PIN in use", so the API generates a random, unique 6-digit PIN and returns it once. The program shows it once, in a window that says
+  to memorise it and that it will not be shown again; it is never stored, logged or copied to the clipboard by the program.
+- **Get a new PIN** (owner, 2026-11-29: "have a way for staff to get new pin if they forget it in openpms windows app"): the User menu's
+  **Get a new PIN for the shared devices**, for the signed-in user; no old PIN and no administrator needed (their sign-in to the program is
+  the proof). The new PIN is shown once, the old one stops working at once and the person's open sessions on shared devices end. A user with
+  Security Admin can also get a new PIN for another staff member in Front Desk Devices, shown once to that administrator.
 - **Not here:** the front desk time clock, which the API does not offer (the Architecture decisions log, 2026-11-29); staff clock in and out
   in the program's own time clock.
 
-**Setting one's own PIN** uses two routes the API is adding (agreed with the API's session on 2026-11-29; not yet in its released
-specification): `POST /frontdesk/pins/Me` (the caller's `UserNum` from the session, no Security Admin, staff PINs only, the same PIN
-rules, ends the caller's own device sessions, logged) and `GET /frontdesk/pins/Me` (whether the user has a PIN and when it was set, never
-the PIN), so the User menu says **Set my PIN for the shared devices** or **Change my PIN for the shared devices**. `POST /frontdesk/pins` for another user stays Security Admin.
+**The API's operations for it** are being renamed by the API's session (2026-11-29): a generate operation for the caller's own PIN (likely
+`POST /frontdesk/pins/Me/New`, no Security Admin, staff PINs only, logged), one for another user's (Security Admin), and
+`GET /frontdesk/pins/Me` (whether the user has a PIN and when it was issued, never the PIN). The final names go here when they are on the
+specification's main branch.
 
 ### 3.9 Setup
 
@@ -238,7 +241,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | Package | What | Needs |
 |---|---|---|
 | API-0 | The plumbing, no area routed: settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
-| API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and each user's own PIN for the shared devices. On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and setting one's own PIN (3.8) |
+| API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow Alerts (3.7): the window, the toolbar count, the event stream | API-0; the API's `workflow/alerts` |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |

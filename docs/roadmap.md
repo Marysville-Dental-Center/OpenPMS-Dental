@@ -83,12 +83,12 @@ password in every request and checks no permissions on the server, so it is neit
   2026-11-29, with `new-database.sql` regenerated; listed under "Done in the next version".
 - **Front Desk Devices** (owner, 2026-11-29: "This should be in openPMS windows app"): a window in the program for the API's
   shared front-desk devices (tablets used for check-in, forms and chairside): an administrator creates a device's one-time enroll
-  code (`POST /frontdesk/devices/EnrollCodes`), lists and revokes devices; each staff member sets their own PIN for the shared devices (a few tablets for the whole practice, not one per person)
+  code (`POST /frontdesk/devices/EnrollCodes`), lists and revokes devices; each staff member gets their own PIN for the shared devices (assigned by the API, shown once; "Get a new PIN" when forgotten) (a few tablets for the whole practice, not one per person)
   (`POST /frontdesk/pins`) under their own user. API-owned data, so a new feature in the API mode's order (after API-0, as
   API-1); a practice moving its devices onto the API needs it first, as no other client sets these up.
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").
   **Status:** designed ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.8): package API-1, right after the API
-  connection (API-0). Setting one's own PIN uses `POST`/`GET /frontdesk/pins/Me`, which the API is adding (section 3.8).
+  connection (API-0). Getting one's own PIN uses an operation the API is adding (section 3.8).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
