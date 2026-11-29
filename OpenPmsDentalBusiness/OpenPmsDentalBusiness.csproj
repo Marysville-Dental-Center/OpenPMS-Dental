@@ -99,7 +99,9 @@
     -->
     <PackageReference Include="System.DirectoryServices.AccountManagement" />
     <PackageReference Include="System.DirectoryServices.Protocols" />
-    <!-- The serial port of the BCBS Georgia dial-up terminal (Eclaims/TerminalConnector.cs), part of System.dll on .NET Framework. -->
+    <!-- Serial ports for Topaz signature pads: SigPlusNET, loaded at run time, needs System.IO.Ports in a .NET process (owner, 2026-11-15).
+         No code here uses it since BCBSGA-CUT removed the BCBS Georgia dial-up terminal; it is referenced so that the DLL ships
+         (BINBTests DialupTerminalRemovedTests checks it). -->
     <PackageReference Include="System.IO.Ports" />
     <PackageReference Include="System.Management" />
     <PackageReference Include="System.ServiceProcess.ServiceController" />

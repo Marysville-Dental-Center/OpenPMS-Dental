@@ -574,6 +574,10 @@ namespace OpenPmsDental{
 		}
 		
 		private void comboCommBridge_SelectionChangeCommitted(object sender,EventArgs e) {
+			if(comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.BCBSGA) {
+				//Still listed, so that the list keeps the stored numbers and a stored row shows its value, but the dial-up terminal was removed (BCBSGA-CUT).
+				MessageBox.Show(Lan.g("Eclaims",OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE));
+			}
 			FillListBoxEraBehavior();//Update ERA/EOB list box, specifically for if we print ERA vs EOB.
 			bool hasEclaimsEnabled= comboCommBridge.GetSelected<EclaimsCommBridge>().In(
 				EclaimsCommBridge.ClaimConnect,EclaimsCommBridge.EDS,EclaimsCommBridge.Claimstream,

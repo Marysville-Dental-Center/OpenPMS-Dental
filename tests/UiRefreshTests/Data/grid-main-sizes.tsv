@@ -773,7 +773,6 @@ OpenPmsDental/Forms/FormTasksForAppt.Designer.cs	958,692
 OpenPmsDental/Forms/FormTaxAddress.designer.cs	439,231		
 OpenPmsDental/Forms/FormTelephone.designer.cs	642,83		
 OpenPmsDental/Forms/FormTerminal.designer.cs	864,686		
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	637,612		
 OpenPmsDental/Forms/FormTerminalManager.designer.cs	1045,609		
 OpenPmsDental/Forms/FormTestLatency.designer.cs	592,196		
 OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	567,364		

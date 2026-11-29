@@ -2406,9 +2406,6 @@
     <Compile Update="Forms\FormTerminal.designer.cs">
       <DependentUpon>FormTerminal.cs</DependentUpon>
     </Compile>
-    <Compile Update="Forms\FormTerminalConnection.designer.cs">
-      <DependentUpon>FormTerminalConnection.cs</DependentUpon>
-    </Compile>
     <Compile Update="Forms\FormTerminalManager.designer.cs">
       <DependentUpon>FormTerminalManager.cs</DependentUpon>
     </Compile>
@@ -5142,9 +5139,6 @@
     </EmbeddedResource>
     <EmbeddedResource Update="Forms\FormTerminal.resx">
       <DependentUpon>FormTerminal.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormTerminalConnection.resx">
-      <DependentUpon>FormTerminalConnection.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="Forms\FormTerminalManager.resx">
       <DependentUpon>FormTerminalManager.cs</DependentUpon>

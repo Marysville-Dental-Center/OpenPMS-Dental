@@ -649,12 +649,12 @@ BINBTests|Compile|..\ProjectFileTests\ProgramAssembly.cs|Link=ProgramAssembly.cs
 BINBTests|Compile|..\ProjectFileTests\ProjectFile.cs|Link=ProjectFile.cs
 BINBTests|Compile|CompiledReferencesTests.cs|
 BINBTests|Compile|CredentialStoreTests.cs|
+BINBTests|Compile|DialupTerminalRemovedTests.cs|
 BINBTests|Compile|FakeTopazModule.cs|
 BINBTests|Compile|NumberTextTests.cs|
 BINBTests|Compile|ODZipTests.cs|
 BINBTests|Compile|RemovedBinariesTests.cs|
 BINBTests|Compile|SharpDXTaoRemovedTests.cs|
-BINBTests|Compile|TerminalConnectorTests.cs|
 BINBTests|Compile|TestSupport.cs|
 BINBTests|Compile|TopazSignatureCallerTests.cs|
 BINBTests|Compile|TopazWrapperInProcessTests.cs|
@@ -5612,7 +5612,6 @@ OpenPmsDentalBusiness|Compile|EForms\EFormVitalSigns.cs|
 OpenPmsDentalBusiness|Compile|EForms\FormSubmittedDates.cs|
 OpenPmsDentalBusiness|Compile|EForms\PatientFormsList.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\AOS.cs|
-OpenPmsDentalBusiness|Compile|Eclaims\BCBSGA.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\CCDField.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\CCDFieldInputter.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\CCDerror.cs|
@@ -5627,7 +5626,6 @@ OpenPmsDentalBusiness|Compile|Eclaims\EDS.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\Eclaims.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\EdsMedical.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\EmdeonMedical.cs|
-OpenPmsDentalBusiness|Compile|Eclaims\ITerminalConnector.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\Inmediata.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\Lantek.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\MercuryDE.cs|
@@ -5635,8 +5633,6 @@ OpenPmsDentalBusiness|Compile|Eclaims\NHS.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\RECS.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\Ramq.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\Renaissance.cs|
-OpenPmsDentalBusiness|Compile|Eclaims\Rs232.cs|
-OpenPmsDentalBusiness|Compile|Eclaims\TerminalConnector.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\Tesia.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\VyneDental.cs|
 OpenPmsDentalBusiness|Compile|Eclaims\WebMD.cs|
@@ -8638,8 +8634,6 @@ OpenPmsDental|Compile|Forms\FormTelephone.cs|
 OpenPmsDental|Compile|Forms\FormTelephone.designer.cs|DependentUpon=FormTelephone.cs
 OpenPmsDental|Compile|Forms\FormTerminal.cs|
 OpenPmsDental|Compile|Forms\FormTerminal.designer.cs|DependentUpon=FormTerminal.cs
-OpenPmsDental|Compile|Forms\FormTerminalConnection.cs|
-OpenPmsDental|Compile|Forms\FormTerminalConnection.designer.cs|DependentUpon=FormTerminalConnection.cs
 OpenPmsDental|Compile|Forms\FormTerminalManager.cs|
 OpenPmsDental|Compile|Forms\FormTerminalManager.designer.cs|DependentUpon=FormTerminalManager.cs
 OpenPmsDental|Compile|Forms\FormTestLatency.cs|
@@ -9981,7 +9975,6 @@ OpenPmsDental|EmbeddedResource|Forms\FormTasksForAppt.resx|DependentUpon=FormTas
 OpenPmsDental|EmbeddedResource|Forms\FormTaxAddress.resx|DependentUpon=FormTaxAddress.cs
 OpenPmsDental|EmbeddedResource|Forms\FormTelephone.resx|DependentUpon=FormTelephone.cs
 OpenPmsDental|EmbeddedResource|Forms\FormTerminal.resx|DependentUpon=FormTerminal.cs
-OpenPmsDental|EmbeddedResource|Forms\FormTerminalConnection.resx|DependentUpon=FormTerminalConnection.cs
 OpenPmsDental|EmbeddedResource|Forms\FormTerminalManager.resx|DependentUpon=FormTerminalManager.cs
 OpenPmsDental|EmbeddedResource|Forms\FormTestLatency.resx|DependentUpon=FormTestLatency.cs
 OpenPmsDental|EmbeddedResource|Forms\FormTimeAdjustEdit.resx|DependentUpon=FormTimeAdjustEdit.cs

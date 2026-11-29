@@ -194,6 +194,10 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
 - **The security log's hash removed** (owner, 2026-11-28): the program writes no `securityloghash` rows and the Audit Trail shows no entry
   in red; the table stays, with its rows ([specs/remove-security-log-hash.md](specs/remove-security-log-hash.md),
   [SECLOGHASH](port-notes/SECLOGHASH.md)).
+- **The BCBS Georgia dial-up path removed** (owner, 2026-11-28: "Cut it"): the BCBSGA comm bridge, its modem terminal
+  (`TerminalConnector` on `SerialPort`) and the terminal window; a clearinghouse still set to it loads and saves, and its sends are refused
+  with a message. The schema, the enum value and `System.IO.Ports` (for Topaz serial pads) stay
+  ([specs/remove-bcbs-georgia-dialup.md](specs/remove-bcbs-georgia-dialup.md), [BCBSGA-CUT](port-notes/BCBSGA-CUT.md)).
 
 ## Released in 0.1.1
 

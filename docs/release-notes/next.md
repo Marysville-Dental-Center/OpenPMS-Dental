@@ -24,6 +24,15 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   2022 and later), and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The connection settings tool saves the address: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or `/apioff`.
 
+## The BCBS Georgia dial-up connection removed
+
+- **Removed:** the BCBS Georgia (BCBSGA) Comm Bridge, which sent claims and fetched reports through a modem, and its terminal window.
+- **A clearinghouse still set to BCBSGA** keeps its settings and can be edited. Sending its claims stops with "The claims were not sent."
+  and "The BCBS Georgia dial-up connection was removed from Open PMS - Dental. Choose another Comm Bridge for this clearinghouse."; the
+  claims stay in the send list, unsent. Get Reports shows the same text and still imports reports saved by hand into the report folder.
+  Choose another Comm Bridge in Setup > Family/Insurance > Clearinghouses
+  ([specs/remove-bcbs-georgia-dialup.md](../specs/remove-bcbs-georgia-dialup.md)).
+
 ## New permissions for the OpenPMS API's features
 
 - **Four permissions in the security tree** (Setup > Security): Communication Contacts, Notes and Inbox; Listen to Call Recordings;

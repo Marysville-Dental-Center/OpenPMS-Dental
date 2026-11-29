@@ -777,7 +777,6 @@ OpenPmsDental|OpenPmsDental.FormTasksForAppt.resources
 OpenPmsDental|OpenPmsDental.FormTaxAddress.resources
 OpenPmsDental|OpenPmsDental.FormTelephone.resources
 OpenPmsDental|OpenPmsDental.FormTerminal.resources
-OpenPmsDental|OpenPmsDental.FormTerminalConnection.resources
 OpenPmsDental|OpenPmsDental.FormTerminalManager.resources
 OpenPmsDental|OpenPmsDental.FormTestLatency.resources
 OpenPmsDental|OpenPmsDental.FormTimeAdjustEdit.resources

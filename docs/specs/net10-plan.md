@@ -1462,7 +1462,8 @@ stage 5 is now:
 | TWAINDSM (non-NuGet, not a batch) | 3b | TWAIN DSM 2.5.1, the 64-bit `TWAINDSM.dll`, from the TWAIN Working Group's GitHub release (signed by the TWAIN Working Group), shipped by this program's setup (S3b-7). Not covered by the owner's approval of batches A to D: asked when 3b starts, with file name, source and size (O-16). |
 
 The survey's conditional items: the Roslyn compiler for RDL `<Code>` is now in batch D (decision 14). The others belong to features the
-owner first cut and then kept (owner correction, 2026-11-08): the dial-up terminal's `System.IO.Ports` packages, the RDL providers'
+owner first cut and then kept (owner correction, 2026-11-08): the dial-up terminal's `System.IO.Ports` packages (fetched by S3b-3; the terminal is
+removed since BCBSGA-CUT, and the packages stay for Topaz serial pads), the RDL providers'
 `System.Data.Odbc`/`System.Data.OleDb`/`Microsoft.Data.SqlClient` (RdlDesign's data source dialogs use them too), the WCF client
 packages for Divvy. They join a batch when the lead plans those ports (open point O-10). The kept SOAP clients, Change Healthcare ITS
 and the DCI eligibility path included, need no package.
@@ -1880,8 +1881,8 @@ The owner answered the plan's questions "as recommended", with the corrections b
   make the assumption that if the office doesn't use, we'd cut it. 1-8 we want to keep it and have them ported. DentX, Dexis
   Integrator and Vipersoft links, and NDde.dll we should keep if we can."
   - **Kept; port to be planned (owner, 2026-11-08).** The eight items: (1) QuickBooks Desktop (QBFC; QuickBooks Online stays too), (2)
-    Schick CDR, (3) Topaz signature pads, (4) CallFire SMS texting, (5) Divvy postcards, (6) the BCBS Georgia dial-up terminal, (7)
-    RdlEngine's SQL Server, ODBC and OLE DB data providers, (8) Direct secure messaging (HISP). Also, if feasible, the DentX, Dexis
+    Schick CDR, (3) Topaz signature pads, (4) CallFire SMS texting, (5) Divvy postcards, (6) the BCBS Georgia dial-up terminal (cut by
+    the owner on 2026-11-28 and removed by BCBSGA-CUT, [remove-bcbs-georgia-dialup.md](remove-bcbs-georgia-dialup.md)), (7) RdlEngine's SQL Server, ODBC and OLE DB data providers, (8) Direct secure messaging (HISP). Also, if feasible, the DentX, Dexis
     Integrator and Vipersoft program links and `NDde.dll`, removed earlier (REL-FILES, 2026-11-07). S0-2a is withdrawn and its merge
     reverted; Direct comes back on top of S0-3's MimeKit e-mail code in a new package of the lead. The lead plans each port in stages
     3a or 3b (open point O-10; stage 5 is folded in, decision 19). Whether an office uses QuickBooks Desktop, Schick, Topaz or
@@ -1924,8 +1925,8 @@ The owner answered the plan's questions "as recommended", with the corrections b
    decision 3) replaces the Microsoft Sans Serif 8.25 default with Segoe UI 9 (the body token `UiTheme.FontBody`); the text scale factor
    still applies (`docs/port-notes/UI-2b.md`).
 10. **Charts.** The community port `WinForms.DataVisualization` 1.10.2 (MIT), checked by screenshots.
-11. **Kept; port to be planned (owner, 2026-11-08).** CallFire SMS, Divvy postcards, the BCBS Georgia dial-up terminal, RdlEngine's SQL
-    Server, ODBC and OLE DB data providers, and with them QuickBooks Desktop, Schick CDR and Topaz. Changed by the owner correction of
+11. **Kept; port to be planned (owner, 2026-11-08).** CallFire SMS, Divvy postcards, the BCBS Georgia dial-up terminal (since cut: owner,
+    2026-11-28; BCBSGA-CUT), RdlEngine's SQL Server, ODBC and OLE DB data providers, and with them QuickBooks Desktop, Schick CDR and Topaz. Changed by the owner correction of
     2026-11-08; was: cut (S0-2a), and QBFC, Schick and Topaz removed as unused. The revert of S0-2a's merge
     brings them back (open point O-10). QuickBooks Desktop, Schick CDR and Topaz, with Guru, stay 32-bit in the helper program or get a
     64-bit replacement (S3a-13, S3a-14, O-14; decision 19).
@@ -2142,7 +2143,8 @@ self-contained (open point O-15, decision 20).
   - CallFire SMS texting: a SOAP client (`System.Web.Services`), which .NET 10 does not have; its `WebReferenceUrl` keeps
     `OpenPmsDental.XmlSerializers.dll` built until then (critique W1).
   - Divvy postcards: a WCF client (`System.ServiceModel`), which needs the WCF client packages.
-  - The BCBS Georgia dial-up terminal: `System.IO.Ports` (a package on .NET 10).
+  - The BCBS Georgia dial-up terminal: `System.IO.Ports` (a package on .NET 10). The terminal is removed since BCBSGA-CUT (owner,
+    2026-11-28); the package stays for Topaz serial pads.
   - RdlEngine's SQL Server, ODBC and OLE DB data providers: `Microsoft.Data.SqlClient`, `System.Data.Odbc` and `System.Data.OleDb`
     (packages); RdlDesign's data source dialogs use the same providers.
   - Direct secure messaging (HISP): the Health.Direct DLLs are CLR 2.0 binaries; Direct comes back on top of S0-3's MimeKit code in a

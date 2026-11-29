@@ -67,6 +67,8 @@ AvaTax:
 
 ### 5. RS232.dll (unknown author and licence)
 
+Later: `TerminalConnector`, the BCBS Georgia path and `TerminalConnectorTests` are removed by [BCBSGA-CUT](BCBSGA-CUT.md) (owner, 2026-11-28).
+
 `Eclaims/TerminalConnector.cs` was a thin wrapper, so it now uses `System.IO.Ports.SerialPort` with the same settings:
 - COM1 until a port is opened, then `COM<n>`;
 - 9600 baud, 8 data bits, 1 stop bit, no parity;

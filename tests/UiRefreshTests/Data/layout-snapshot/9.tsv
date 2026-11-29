@@ -473,13 +473,6 @@ OpenPmsDental/Forms/FormTaskNoteEdit.designer.cs	.			664,366
 OpenPmsDental/Forms/FormTelephone.designer.cs	butReformat	8,8	108,26	
 OpenPmsDental/Forms/FormTelephone.designer.cs	label1	122,8	512,47	
 OpenPmsDental/Forms/FormTelephone.designer.cs	.			642,83
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	label1	8,8	100,18	
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	textTx	8,28	621,28	
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	textRx	8,84	621,41	
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	label2	8,64	100,18	
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	textProgress	8,153	621,451	
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	label3	8,133	100,18	
-OpenPmsDental/Forms/FormTerminalConnection.designer.cs	.			637,612
 OpenPmsDental/Forms/FormTimePick.designer.cs	dateTimePicker	8,23	221,23	
 OpenPmsDental/Forms/FormTimePick.designer.cs	radioPM	144,47	43,18	
 OpenPmsDental/Forms/FormTimePick.designer.cs	radioAM	144,25	44,18	
