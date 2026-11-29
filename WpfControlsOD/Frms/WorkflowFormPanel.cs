@@ -151,9 +151,15 @@ namespace OpenPmsDental {
 					return UiGrid.FIELD_HEIGHT*3+UiGrid.ROW_GAP*2;
 				case WorkflowFieldKind.ReadOnlyJson:
 					return workflowField.Text.Length>80 ? UiGrid.FIELD_HEIGHT*2+UiGrid.ROW_GAP : UiGrid.FIELD_HEIGHT;
+				case WorkflowFieldKind.Choices:
+					//A list of check boxes, every choice seen at once up to six (then it scrolls).
+					return Math.Min(6,Math.Max(1,workflowField.ListChoices.Count))*HeightListItem+UiGrid.ROW_GAP+2;
 			}
 			return UiGrid.FIELD_HEIGHT;
 		}
+
+		///<summary>The height of one item of a list of check boxes.</summary>
+		private const int HeightListItem=18;
 
 		private static Label NewLabel(string text,double x,double y,double width,double height,bool isBold) {
 			Label label=new Label();
@@ -188,8 +194,21 @@ namespace OpenPmsDental {
 					}
 					return checkBox;
 				}
+				case WorkflowFieldKind.Choices: {
+					ListBox listBox=new ListBox();
+					listBox.SelectionMode=SelectionMode.CheckBoxes;
+					listBox.Width=widthField;
+					listBox.Height=heightRow;
+					for(int i=0;i<workflowField.ListChoices.Count;i++) {
+						listBox.Items.Add(WorkflowView.Words(workflowField.ListChoices[i]),workflowField.ListChoices[i]);
+						if(workflowField.ListSelected.Contains(workflowField.ListChoices[i])) {
+							listBox.SetSelected(i,true);
+						}
+					}
+					listBox.IsEnabled=isEditable;
+					return listBox;
+				}
 				case WorkflowFieldKind.Choice:
-				case WorkflowFieldKind.Choices:
 				case WorkflowFieldKind.Reference: {
 					ComboBox comboBox=new ComboBox();
 					comboBox.Width=widthField;
@@ -251,16 +270,6 @@ namespace OpenPmsDental {
 		}
 
 		private void FillCombo(ComboBox comboBox,WorkflowField workflowField) {
-			if(workflowField.Kind==WorkflowFieldKind.Choices) {
-				comboBox.IsMultiSelect=true;
-				for(int i=0;i<workflowField.ListChoices.Count;i++) {
-					comboBox.Items.Add(WorkflowView.Words(workflowField.ListChoices[i]),workflowField.ListChoices[i]);
-					if(workflowField.ListSelected.Contains(workflowField.ListChoices[i])) {
-						comboBox.SetSelected(i,true);
-					}
-				}
-				return;
-			}
 			if(workflowField.Kind==WorkflowFieldKind.Choice) {
 				if(!workflowField.IsRequired) {
 					comboBox.Items.Add("(none)","");
@@ -339,10 +348,9 @@ namespace OpenPmsDental {
 			switch(frameworkElement) {
 				case CheckBox checkBox:
 					return checkBox.Checked==true ? "1" : "0";
+				case ListBox listBox:
+					return string.Join(",",listBox.SelectedIndices.OrderBy(x => x).Select(x => listBox.Items.GetObjectAt(x) as string));
 				case ComboBox comboBox:
-					if(comboBox.IsMultiSelect) {
-						return string.Join(",",comboBox.SelectedIndices.Select(x => comboBox.Items.GetObjectAt(x) as string));
-					}
 					return comboBox.SelectedIndex<0 ? "" : comboBox.Items.GetObjectAt(comboBox.SelectedIndex) as string??"";
 				case TextBox textBox:
 					return textBox.Text;
@@ -366,8 +374,8 @@ namespace OpenPmsDental {
 					case CheckBox checkBox:
 						workflowField.IsChecked=checkBox.Checked==true;
 						break;
-					case ComboBox comboBox when comboBox.IsMultiSelect:
-						workflowField.ListSelected=comboBox.SelectedIndices.Select(x => comboBox.Items.GetObjectAt(x) as string??"").Where(x => x!="").ToList();
+					case ListBox listBox:
+						workflowField.ListSelected=listBox.SelectedIndices.OrderBy(x => x).Select(x => listBox.Items.GetObjectAt(x) as string??"").Where(x => x!="").ToList();
 						break;
 					default:
 						workflowField.Text=state;

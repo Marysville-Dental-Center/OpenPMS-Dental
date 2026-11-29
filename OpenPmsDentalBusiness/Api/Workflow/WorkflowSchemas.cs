@@ -40,6 +40,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	""type"": ""object"",
 	""properties"": {
 		""TimeZone"": { ""type"": ""string"", ""readOnly"": true, ""title"": ""Practice time zone"" },
+		""ClinicNum"": { ""type"": [""integer"", ""null""], ""readOnly"": true, ""title"": ""Clinic"" },
 		""UsePracticeCalendar"": { ""type"": ""boolean"", ""readOnly"": true, ""title"": ""Uses the practice's quiet hours"" },
 		""QuietHours"": {
 			""type"": ""array"",
@@ -117,6 +118,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			JsonObject jsonObjectProperties=new JsonObject();
 			jsonObjectProperties["Name"]=new JsonObject { ["type"]="string",["maxLength"]=100,["minLength"]=1,["title"]="Name" };
 			jsonObjectProperties["Description"]=new JsonObject { ["type"]="string",["maxLength"]=1000,["title"]="Description" };
+			jsonObjectProperties["Settings"]=new JsonObject { ["type"]="object",["title"]="Settings" };//replaced below by the type's schema, in this place
+			jsonObjectProperties["Trigger"]=GetTrigger(workflowJobType);
 			if(hasClinics) {
 				jsonObjectProperties["ClinicNum"]=new JsonObject { ["type"]=ToArray("integer","null"),["title"]="Clinic",["description"]="None: the whole practice." };
 			}
@@ -128,7 +131,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				jsonObjectActing["readOnly"]=true;
 			}
 			jsonObjectProperties["ActsAsUserNum"]=jsonObjectActing;
-			jsonObjectProperties["Trigger"]=GetTrigger(workflowJobType);
 			JsonObject jsonObjectRoot=new JsonObject { ["type"]="object",["required"]=ToArray("Name","Trigger") };
 			JsonObject? jsonObjectSettings=WorkflowForm.ToJsonObject(workflowJobType.SettingsSchema);
 			if(jsonObjectSettings!=null) {
@@ -145,6 +147,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					jsonObjectSettingsCopy=MakeReadOnly(jsonObjectSettingsCopy);
 				}
 				jsonObjectProperties["Settings"]=jsonObjectSettingsCopy;
+			}
+			else {
+				jsonObjectProperties.Remove("Settings");//no schema: the job's settings are kept as they are, shown read-only
 			}
 			jsonObjectRoot["properties"]=jsonObjectProperties;
 			return jsonObjectRoot;

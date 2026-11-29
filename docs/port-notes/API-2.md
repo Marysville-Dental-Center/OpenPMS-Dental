@@ -68,7 +68,17 @@ section 9).
 
 ## The gallery
 
-GALLERY_PLACEHOLDER
+Drawn on 2026-11-29 on a connected desktop, at 100% and 150%, 17 states (every tab, Settings with each part and with sending not offered,
+Alerts without Workflow Setup, a reminder's form, a sequence's form and its steps, a preview, a run's items, a template, a note):
+`workflow-<state>-<100|150>.png`, 34 pictures, kept outside the repository for the owner's review. The windows are new, so there is no
+"before". The audit of the first drawing found: the Settings list showing "Alert task" while another part was drawn, and a calendar's
+`ClinicNum` shown as an unknown setting (now the list follows the part, and the clinic is a read-only field); "not offered by this API
+server yet" at the window's foot under an empty panel (now in the panel); a job's settings below its trigger and schedule (now right
+under its name); an empty hint band under every form and a misleading first hint (now a one-field form, a note, shows its "no patient
+data" at once, the others when a field has the focus); a preview's text box empty until a click (the first row is selected); a patient's
+history repeating the patient on every row and wrapping the job's name (the patient column dropped, the job wider). The second drawing
+showed several choices as "Multiple" (now a list of check boxes, every choice seen); the third has none of these. The how-to pictures
+`docs/screenshots/howto-workflow-jobs.png` and `howto-workflow-job-form.png` are the Jobs tab and a reminder's form at 100%.
 
 No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first.
 

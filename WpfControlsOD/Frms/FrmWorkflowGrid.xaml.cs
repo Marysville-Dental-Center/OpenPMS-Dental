@@ -52,6 +52,10 @@ namespace OpenPmsDental {
 			butMore.Visible=FuncMore!=null;
 			butMore.IsEnabled=IsMore;
 			WorkflowGridFill.Fill(gridMain,_workflowGrid,isAppend:false);
+			if(FuncDetail!=null && gridMain.ListGridRows.Count>0) {
+				gridMain.SetSelected(0,true);
+				textDetail.Text=FuncDetail(gridMain.SelectedTag<object>());
+			}
 		}
 
 		private void FrmWorkflowGrid_PreviewKeyDown(object sender,KeyEventArgs e) {

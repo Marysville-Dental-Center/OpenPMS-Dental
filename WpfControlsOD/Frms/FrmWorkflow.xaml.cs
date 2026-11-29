@@ -82,9 +82,9 @@ namespace OpenPmsDental {
 			butAlertAcknowledge.IsEnabled=workflowAccess.CanActOnAlerts;
 			butAlertResolve.IsEnabled=workflowAccess.CanActOnAlerts;
 			butAlertJob.IsEnabled=workflowAccess.CanActOnAlerts && workflowAccess.IsJobsShown;
-			listSections.Items.Add(SectionSettings);
-			listSections.Items.Add(SectionCalendar);
-			listSections.Items.Add(SectionSending);
+			listSections.Items.Add(SectionSettings,SectionSettings);
+			listSections.Items.Add(SectionCalendar,SectionCalendar);
+			listSections.Items.Add(SectionSending,SectionSending);
 			labelSettingsHint.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			labelSettingsHint.IsWrap=true;
 			labelSettingsNote.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
@@ -315,7 +315,12 @@ namespace OpenPmsDental {
 		///<summary>Draws one part of the Settings tab, or the line that says why it is not there.</summary>
 		public void ShowSection(string section) {
 			_sectionShown=section;
-			labelSection.Text=section=="" ? "" : section;
+			labelSection.Text=section;
+			for(int i=0;i<listSections.Items.Count;i++) {
+				if(listSections.Items.GetTextShowingAt(i)==section && listSections.SelectedIndex!=i) {
+					listSections.SelectedIndex=i;
+				}
+			}
 			bool isCalendar=section==SectionCalendar;
 			labelClinic.Visible=_workflowWindowContext.HasClinics && isCalendar;
 			comboCalendarClinic.Visible=_workflowWindowContext.HasClinics && isCalendar;
@@ -352,7 +357,13 @@ namespace OpenPmsDental {
 					break;
 			}
 			if(jsonObjectValue==null) {
-				labelSettingsNote.Text=problem;
+				//Where the form would be: not offered by this server yet, or why it could not be read.
+				WpfControls.UI.Label labelProblem=new WpfControls.UI.Label { Text=problem,Width=Math.Max(400,panelSettings.ActualWidth>0 ? panelSettings.ActualWidth-UiGrid.PAD*2-UiGrid.SCROLL_BAR : 820),
+					Height=UiGrid.FIELD_HEIGHT*2,Margin=new Thickness(UiGrid.PAD,UiGrid.PAD,0,0),HorizontalAlignment=HorizontalAlignment.Left,
+					VerticalAlignment=VerticalAlignment.Top,IsWrap=true };
+				labelProblem.ColorText=UiTheme.GetColorWpf(problem==WorkflowSettingsData.LineNotOffered ? EnumUiColor.TextSecondary : EnumUiColor.Danger);
+				panelSettings.Items.Add(labelProblem);
+				labelSettingsNote.Text="";
 				return;
 			}
 			JsonObject jsonObjectSchema=WorkflowForm.ParseSchema(schema);

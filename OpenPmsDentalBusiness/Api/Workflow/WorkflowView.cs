@@ -255,10 +255,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>A run's items, or a patient's history (withJob: the job's name first).</summary>
 		public static WorkflowGrid GetItems(IEnumerable<WorkflowRunItem> enumerableItems,WorkflowTime workflowTime,Func<long?,string> funcPatientName,bool withJob) {
 			WorkflowGrid workflowGrid=new WorkflowGrid();
+			//A patient's history (withJob) names the job instead of the patient, who is the window's.
 			if(withJob) {
-				workflowGrid.Column("Job",170);
+				workflowGrid.Column("Job",250);
 			}
-			workflowGrid.Column("When",130).Column("Patient",150).Column("Step",90).Column("Channel",70).Column("Sent to",140).Column("Outcome",80)
+			workflowGrid.Column("When",130);
+			if(!withJob) {
+				workflowGrid.Column("Patient",150);
+			}
+			workflowGrid.Column("Step",90).Column("Channel",70).Column("Sent to",140).Column("Outcome",80)
 				.Column("Reason",140).Column("Detail",200);
 			foreach(WorkflowRunItem workflowRunItem in enumerableItems) {
 				List<string> listCells=new List<string>();
@@ -268,7 +273,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				DateTimeOffset dateTimeWhen=workflowRunItem.ScheduledFor!=null && (workflowRunItem.Outcome=="Pending" || workflowRunItem.Outcome=="Deferred")
 					? workflowRunItem.ScheduledFor.Value : workflowRunItem.DateTimeOccurred;
 				listCells.Add(workflowTime.Format(dateTimeWhen));
-				listCells.Add(funcPatientName(workflowRunItem.PatNum));
+				if(!withJob) {
+					listCells.Add(funcPatientName(workflowRunItem.PatNum));
+				}
 				listCells.Add(ApiTransport.CleanText(workflowRunItem.Step,40));
 				listCells.Add(Words(workflowRunItem.Channel));
 				listCells.Add(ApiTransport.CleanText(workflowRunItem.Recipient,100));

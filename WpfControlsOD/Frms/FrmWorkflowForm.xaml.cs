@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Input;
@@ -53,6 +54,10 @@ namespace OpenPmsDental {
 			labelHint.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			labelHint.IsWrap=true;
 			_workflowFormPanel=new WorkflowFormPanel(_workflowForm,_workflowWindowContext,panelFields,panelFields.Width,labelHint,_isReadOnly);
+			//A form of one field (a note) shows its description at once ("No patient data"); others when a field has the focus.
+			if(_workflowForm.ListFields.Count==1) {
+				labelHint.Text=_workflowForm.ListFields[0].Description;
+			}
 			double heightFields=Math.Min(HeightFieldsMax,Math.Max(UiGrid.PITCH*2,_workflowFormPanel.HeightContent));
 			panelFields.Height=heightFields;
 			labelHint.Margin=new Thickness(UiGrid.PAD,UiGrid.PAD+heightFields+UiGrid.PAD,0,0);
