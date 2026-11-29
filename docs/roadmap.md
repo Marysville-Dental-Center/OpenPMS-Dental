@@ -72,9 +72,12 @@ password in every request and checks no permissions on the server, so it is neit
   a method whose endpoint the server lists in its capabilities goes to the API; every other method runs against the database as today.
   The methods that write a table move together, so each table has one writer at a time.
 - **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
-- **Workflow alerts in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff
-  know"): a view of the API's open workflow alerts (a reminder job failing, a payer site an adapter can no
-  longer use, a reply that failed checks), shown as they are raised, which staff acknowledge.
+- **Workflow in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"; 2026-11-29: "Open PMS
+  Windows app would also show what workflow is on and settings associated with them"): a Workflow window over the API's workflow part:
+  its jobs (appointment reminders, recalls, follow-ups, staff lists, the call report, the missed-call follow-up) on or off with their
+  settings, a preview of what a job would send, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and
+  history, and its alerts (seen by everyone with a toolbar count, acknowledged with Workflow Setup). Package API-2, right after Front Desk
+  Devices; on the critical path for reminders after the cut-over ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.7).
 - **The API's permissions** (owner, 2026-11-29: "Add fork-only permissions for each (contacts, recordings, workflow setup, analytics
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
@@ -89,6 +92,10 @@ password in every request and checks no permissions on the server, so it is neit
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").
   **Status:** designed ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.8): package API-1, right after the API
   connection (API-0). Getting one's own PIN uses an operation the API is adding (section 3.8).
+- **Practice settings kept by the API, edited in the program** (owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings
+  in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
+  settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
+  the shared devices' in Front Desk Devices), package API-SET after Workflow ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

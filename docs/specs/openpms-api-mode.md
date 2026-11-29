@@ -28,8 +28,8 @@ From the proposal (section 8) and the owner's decisions:
 5. **Permissions are checked by the API on every request**, from the program's own permission model in the practice database; the program
    only hides what a user cannot do.
 6. **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
-7. **Workflow alerts in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"): the API's open
-   alerts, shown as they are raised, acknowledged by staff.
+7. **Workflow in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"; 2026-11-29: "Open PMS
+   Windows app would also show what workflow is on and settings associated with them"): the API's jobs, their settings and their alerts (3.7).
 8. **Front Desk Devices in the program** (owner, 2026-11-29: "This should be in openPMS windows app. Crm webpage is only for crm function
    only."): enrolling and managing the practice's shared devices (a few tablets the whole practice uses) and each staff member's PIN for them (3.8).
 9. **Nothing phones home; off until the office turns it on.** The API runs on the practice's own server; the program talks only to the
@@ -157,13 +157,32 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   the entry the business method wrote, so nothing is logged twice; entries for what happens only in the program (opening a window, printing)
   stay the program's. Each area's package lists which entries move.
 
-### 3.7 Workflow alerts
+### 3.7 The Workflow window and its alerts
 
-A window, **Workflow Alerts** (Manage menu, and a count on the main toolbar when any is open), lists the API's open alerts
-(`GET /api/v1/workflow/alerts`): when, what failed (a reminder job, a payer site an adapter can no longer use, a reply that failed checks),
-and the API's suggested action. New alerts arrive through the event stream and show at once. Every user sees the window and the count; a
-user with Workflow Setup acknowledges an alert (it closes for everyone) or opens the setup it points to (owner, 2026-11-29: "All see, Setup
-acknowledges"). It needs no routed area (it is API-owned data), so it can come first.
+Owner, 2026-11-29 (the Architecture decisions log): "Open PMS Windows app would also show what workflow is on and settings associated with
+them." The API's workflow part runs the practice's automation (appointment reminders, recalls, follow-up sequences, staff lists, the call
+report, the missed-call follow-up); after the cut-over this window is where the practice turns it on, so it is on the critical path for
+reminders. **Workflow** (Manage menu), through the API's `workflow` operations, with Workflow Setup (changing a job's acting user needs
+Security Admin, as the API requires):
+
+- **Jobs:** every job with its type (`/workflow/jobtypes`), on or off, and its settings: templates, timing (for example reminders 72, 24 and
+  2 hours before), task lists, the acting user (`/workflow/jobs`); add, change, delete; turn a job on or off. A job's settings are
+  generated from its type's schema in the pinned specification, as 3.10's sections are.
+- **Preview:** what a job would send now, to whom, with which template (`/workflow/jobs/{JobNum}/Preview`), before it is turned on; and
+  **Run now** (`.../Run`).
+- **Templates:** the message templates jobs use, with a preview (`/workflow/templates`).
+- **Settings:** the workflow part's own: quiet hours for automated texts (today 8 PM to 8 AM), the delay before an unacknowledged alert is
+  raised again, the practice calendar and sending limits (`/workflow/settings`, `/workflow/calendar`, `/workflow/sending`; owner, CLAUDE.md
+  "Behaviour values are settings, edited in Open PMS").
+- **Runs and history:** recent runs with their items and outcome, cancel a run in progress (`/workflow/runs`); a patient's history of
+  automated messages (`/workflow/history`), also reachable from the patient.
+- **Alerts:** the API's open alerts (`/workflow/alerts`): when, what failed (a reminder job, a payer site an adapter can no longer use, a
+  reply that failed checks) and the API's suggested action, as they are raised (the event stream). Every user sees the Alerts tab and the
+  count on the main toolbar; a user with Workflow Setup acknowledges or resolves one (it closes for everyone) or opens the setup it points
+  to (owner, 2026-11-29: "All see, Setup acknowledges").
+
+The API is adding operations to turn a job on or off and to preview it as staff would see it (the API's session, 2026-11-29); their final
+names go here when they are on the specification's main branch. It needs no routed area (it is API-owned data).
 
 ### 3.8 Front Desk Devices
 
@@ -206,6 +225,29 @@ specification's main branch.
 name, version and practice time zone from capabilities, and which of this build's areas it serves), and one switch per area, enabled only
 when this build has it and the server serves it. Off for every area by default; with no address set the program behaves exactly as today.
 
+### 3.10 Practice settings kept by the API
+
+Owner, 2026-11-29 (CLAUDE.md, "Behaviour values are settings, edited in Open PMS"): "The 8 PM–8 AM setting should be extracted as settings in
+openPMS. Apply this type of extraction in the future too." A value that shapes how the practice runs is a setting, changed in the program's
+Setup and kept by the component that owns it. The API's are kept by the API and changed through its settings operations; the program edits
+them, it does not copy them into its own preferences. The workflow part's settings are in the Workflow window (3.7), the shared devices'
+in Front Desk Devices (3.8); this section holds the other parts'.
+
+**Setup > OpenPMS API > Practice settings** (Security Admin, or the API's own permission for each part), one section per part the server
+serves (capabilities), each read and saved with its `ETag` (a change saved first elsewhere is refused with a message, 3.3):
+
+| Section | API | What it holds (as the API defines it) |
+|---|---|---|
+| Forms | `GET`/`PUT /forms/settings`, `/forms/rules` | which forms and consents are due and when |
+| Online scheduling | `/scheduling/rules` | booking rules: what can be booked, lead times, limits |
+| Patient self-service | `GET`/`PUT /patient/settings` | what patients may see and do themselves |
+
+- **Generated from the specification:** each section's fields come from the part's settings schema in the pinned specification (API-0's
+  generated types): its labels, units, limits and defaults. A field the program does not know yet (a newer server) is shown read-only with
+  its name, never dropped on save.
+- **Times are the practice's:** hours are shown and entered in the practice's time zone from capabilities (3.9), never the workstation's.
+- **Only the parts the server serves** appear; with no API configured the window is not shown.
+
 ## 4. What changes for an office
 
 None until it sets up an API server and turns an area on. Then, for that area: the same screens; an edit someone else saved first is
@@ -242,7 +284,8 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 |---|---|---|
 | API-0 | The plumbing, no area routed: settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
-| API-2 | Workflow Alerts (3.7): the window, the toolbar count, the event stream | API-0; the API's `workflow/alerts` |
+| API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and history, alerts with the toolbar count and the event stream. On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
+| API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas | API-0; the API's settings operations |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |

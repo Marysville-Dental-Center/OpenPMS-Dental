@@ -1443,3 +1443,11 @@ Scribing:
   PIN, returned once. "have a way for staff to get new pin if they forget it in openpms windows app": the program's User menu gets "Get a
   new PIN for the shared devices", shown once, the old PIN stops working and the person's device sessions end; an administrator can do the
   same for another user ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.8).
+- **Behaviour values are settings, 2026-11-29** (a common rule in every repository's CLAUDE.md): "The 8 PM–8 AM setting should be extracted
+  as settings in openPMS. Apply this type of extraction in the future too." For the program's API mode: the API's own settings (quiet hours,
+  alert delays, shared devices, forms, scheduling rules, patient self-service) are edited in Setup > OpenPMS API > Practice settings
+  through the API's settings operations, package API-SET ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.10).
+- **The Workflow window, 2026-11-29** (the Architecture decisions log, relayed by the session building the API): "Open PMS Windows app would
+  also show what workflow is on and settings associated with them." Package API-2, the Workflow window: the API's jobs on or off with their
+  settings, preview, templates, the workflow settings, runs, history and alerts ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
+  section 3.7); the separate Workflow Alerts window becomes its Alerts tab, with the toolbar count.
