@@ -60,6 +60,9 @@ password in every request and checks no permissions on the server, so it is neit
   a method whose endpoint the server lists in its capabilities goes to the API; every other method runs against the database as today.
   The methods that write a table move together, so each table has one writer at a time.
 - **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
+- **Workflow alerts in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff
+  know"): a view of the API's open workflow alerts (a reminder job failing, a payer site an adapter can no
+  longer use, a reply that failed checks), shown as they are raised, which staff acknowledge.
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: a new spec in `specs/` for the program's API mode, then packages.
 
