@@ -1,5 +1,6 @@
-// API-0: the connection settings tool's /apiaddress= and /apioff (docs/specs/openpms-api-mode.md, section 3.4): saved alone, silently, without /log,
-// changing only the OpenPmsApi element of FreeDentalConfig.xml. Fictional server names; temporary files only.
+// API-0: the connection settings tool's /apiaddress= and /apioff (docs/specs/openpms-api-mode.md, section 3.4): saved alone, silently, changing only
+// the OpenPmsApi element of FreeDentalConfig.xml. API-0b (section 3.9): with /log too, and without /silent they fill the window's OpenPMS API
+// section. Fictional server names; temporary files only.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
@@ -11,18 +12,28 @@ namespace DbConnectionSecurityTests {
 	[TestClass]
 	public class ApiAddressSwitchTests {
 		[TestMethod]
-		public void Switches_ApiAddressAndApiOff_GoWithSilentOnly() {
+		public void Switches_ApiAddressAndApiOff_AloneWithSilent_OrInTheWindow() {
 			DbSettingsArgs dbSettingsArgs=DbSettingsArgs.Parse(new[] { "/silent","/apiaddress=PMS.example.com:8443" });
 			Assert.AreEqual("pms.example.com:8443",dbSettingsArgs.ApiAddress);
 			Assert.IsFalse(dbSettingsArgs.HasChanges,"Not a change of the database settings.");
 			Assert.IsTrue(DbSettingsArgs.Parse(new[] { "/silent","/apioff" }).IsApiOff);
+			//API-0b: setup's silent run logs its result (/log); the window opens with the address, beside the database switches.
+			Assert.AreEqual("C:\\temp\\x.log",DbSettingsArgs.Parse(new[] { "/silent","/apiaddress=pms.example.com","/log=C:\\temp\\x.log" }).LogFile);
+			DbSettingsArgs dbSettingsArgsWindow=DbSettingsArgs.Parse(new[] { "/server=db.example.com","/database=opendental","/user=opms_app",
+				"/apiaddress=PMS.example.com:8443" });
+			Assert.IsFalse(dbSettingsArgsWindow.IsSilent);
+			DbSettingsRequest dbSettingsRequest=DbSettingsRunner.RequestFromArgs(dbSettingsArgsWindow,null);
+			Assert.AreEqual("pms.example.com:8443",dbSettingsRequest.ApiAddress,"The window opens with it.");
+			Assert.AreEqual("db.example.com",dbSettingsRequest.Server);
+			Assert.AreEqual("",DbSettingsRunner.RequestFromArgs(DbSettingsArgs.Parse(new[] { "/apioff" }),null).ApiAddress,"/apioff: none.");
+			Assert.IsNull(DbSettingsRunner.RequestFromArgs(DbSettingsArgs.Parse(new[] { "/server=db.example.com" }),null).ApiAddress,"The file's.");
 			foreach(string[] arrayArgs in new[] {
-				new[] { "/apiaddress=pms.example.com" },
 				new[] { "/silent","/apiaddress=pms.example.com","/server=db.example.com" },
-				new[] { "/silent","/apiaddress=pms.example.com","/log=C:\\temp\\x.log" },
+				new[] { "/silent","/apiaddress=pms.example.com","/secretsfile=C:\\temp\\s.txt" },
 				new[] { "/silent","/apiaddress=pms.example.com","/apioff" },
+				new[] { "/apiaddress=pms.example.com","/apioff" },
 				new[] { "/silent","/apioff","/test" },
-				new[] { "/apioff" },
+				new[] { "/check","/apioff" },
 			})
 			{
 				DbSettingsException dbSettingsException=Assert.ThrowsExactly<DbSettingsException>(() => DbSettingsArgs.Parse(arrayArgs),string.Join(" ",arrayArgs));

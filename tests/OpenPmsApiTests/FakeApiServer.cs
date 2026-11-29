@@ -63,6 +63,10 @@ namespace OpenPmsApi.Tests {
 
 		public string Address { get; }
 		public bool IsHealthDown { get; set; }
+		///<summary>API-0b: the TLS handshake refuses every client certificate, as a server that does not trust this computer's.</summary>
+		public bool IsClientCertificateRefused { get; set; }
+		///<summary>API-0b: when set, GET /health answers 403 with this code, as an API that has not registered the certificate.</summary>
+		public string HealthRefuseCode { get; set; }="";
 		///<summary>When set, POST /auth/sessions answers 403 with this code.</summary>
 		public string RefuseSessionsCode { get; set; }="";
 		public TimeSpan AccessTokenLifetime { get; set; }=TimeSpan.FromMinutes(15);
@@ -98,7 +102,7 @@ namespace OpenPmsApi.Tests {
 						SslProtocols=SslProtocols.Tls13,
 						ClientCertificateMode=ClientCertificateMode.RequireCertificate,
 						CheckCertificateRevocation=false,
-						ClientCertificateValidation=(x509Certificate2,x509Chain,sslPolicyErrors) => IsClientTrusted(x509Certificate2),
+						ClientCertificateValidation=(x509Certificate2,x509Chain,sslPolicyErrors) => !IsClientCertificateRefused && IsClientTrusted(x509Certificate2),
 					});
 				});
 			});
@@ -193,6 +197,9 @@ namespace OpenPmsApi.Tests {
 				return Problem(404,"not_found","No such path.");
 			}
 			path=path.Substring("/api/v1".Length);
+			if(method=="GET" && path=="/health" && HealthRefuseCode!="") {
+				return Problem(403,HealthRefuseCode,"This client is not trusted.");
+			}
 			if(method=="GET" && path=="/health") {
 				SystemHealth systemHealth=new SystemHealth { Status=IsHealthDown ? "Degraded" : "Ok",ServerDateTime=DateTimeOffset.UtcNow };
 				systemHealth.Dependencies.Add(new SystemHealthDependenciesItem { Name="database",Status=IsHealthDown ? "Down" : "Ok" });

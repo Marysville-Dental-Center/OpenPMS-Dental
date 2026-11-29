@@ -719,6 +719,11 @@ namespace UiRefreshTests {
 				SelectTabPage(root,"tabControlMain","tabPageLineItemUnearned");
 				return root;
 			}
+			//API-0b: the connection settings tool's OpenPMS API section and Help > About's OpenPMS API box.
+			Control controlApi=ApiSectionGallery.FillState(root,window,state);
+			if(controlApi!=null) {
+				return controlApi;
+			}
 			//UI-12 slice 14: the states of the windows laid out by their code.
 			Control controlSlice14=Slice14States.FillState(root,window,state);
 			if(controlSlice14!=null) {

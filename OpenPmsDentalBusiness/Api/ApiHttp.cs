@@ -2,51 +2,23 @@
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
-using System.Net;
 using System.Net.Http;
-using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using CodeBase;
+using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>Makes the HttpClient of 3.3: a SocketsHttpHandler with TLS 1.3 only, the client certificate presented, the server's certificate checked by
 	///ApiServerCertificateValidator for the configured host, no proxy, no redirects, no cookies, no decompression, 10 seconds to connect, connections
 	///reused. The client's own timeout is infinite: each call has its own (ApiCall.Timeout).</summary>
 	public static class ApiHttp {
-		public static readonly TimeSpan ConnectTimeout=TimeSpan.FromSeconds(10);
+		public static readonly TimeSpan ConnectTimeout=ApiTls.ConnectTimeout;
 
+		///<summary>API-0b: the handler is ApiTls.CreateHandler (DataConnectionBase), which the connection settings tool's Test uses too.</summary>
 		public static HttpClient CreateHttpClient(ApiAddress apiAddress,X509Certificate2 x509Certificate2Client,
 			ApiServerCertificateValidator apiServerCertificateValidator,Action<string>? actionLog=null)
 		{
-			Action<string> actionLogUsed=actionLog??ApiLog.Write;
-			SocketsHttpHandler socketsHttpHandler=new SocketsHttpHandler();
-			socketsHttpHandler.UseProxy=false;
-			socketsHttpHandler.AllowAutoRedirect=false;
-			socketsHttpHandler.UseCookies=false;
-			socketsHttpHandler.AutomaticDecompression=DecompressionMethods.None;
-			socketsHttpHandler.ConnectTimeout=ConnectTimeout;
-			socketsHttpHandler.PooledConnectionLifetime=TimeSpan.FromMinutes(10);
-			socketsHttpHandler.PooledConnectionIdleTimeout=TimeSpan.FromMinutes(2);
-			socketsHttpHandler.MaxResponseHeadersLength=64;//kilobytes
-			socketsHttpHandler.SslOptions=new SslClientAuthenticationOptions {
-				EnabledSslProtocols=SslProtocols.Tls13,
-				CertificateRevocationCheckMode=X509RevocationMode.NoCheck,
-				ClientCertificates=new X509CertificateCollection { x509Certificate2Client },
-				//The configured host, whatever the request says: the transport only requests the configured server (ApiAddress.IsOwnUri).
-				RemoteCertificateValidationCallback=(object sender,X509Certificate? x509Certificate,X509Chain? x509Chain,SslPolicyErrors sslPolicyErrors) => {
-					bool isValid=apiServerCertificateValidator.Validate(apiAddress.Host,x509Certificate,x509Chain,sslPolicyErrors);
-					if(!isValid) {
-						actionLogUsed("The OpenPMS API server's certificate was refused: "+apiServerCertificateValidator.RefusalLast);
-					}
-					return isValid;
-				},
-			};
-			HttpClient httpClient=new HttpClient(socketsHttpHandler,disposeHandler:true);
-			httpClient.Timeout=System.Threading.Timeout.InfiniteTimeSpan;
-			httpClient.BaseAddress=apiAddress.BaseUri;
-			httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("OpenPmsDental");
-			return httpClient;
+			return ApiTls.CreateHttpClient(apiAddress.BaseUri,x509Certificate2Client,apiServerCertificateValidator.CertificateCheck,actionLog??ApiLog.Write);
 		}
 
 		///<summary>A transport for address with this computer's settings: the database's client certificate (DataConnection.ClientCertificateThumbprint)

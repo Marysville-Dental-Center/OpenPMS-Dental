@@ -79,6 +79,17 @@ namespace DataConnectionBase {
 			if(problem!="") {
 				throw new ArgumentException(problem,nameof(text));
 			}
+			return Format(host,port);
+		}
+
+		///<summary>The base URI every request is relative to: https://host:port/api/v1/ (API-0b: here for the connection settings tool's Test too).
+		///</summary>
+		public static Uri GetBaseUri(string host,int port) {
+			return new Uri("https://"+host+":"+port.ToString(CultureInfo.InvariantCulture)+"/api/v1/",UriKind.Absolute);
+		}
+
+		///<summary>"host", or "host:port" when the port is not 443: as the address is stored and shown.</summary>
+		public static string Format(string host,int port) {
 			if(port==DefaultPort) {
 				return host;
 			}

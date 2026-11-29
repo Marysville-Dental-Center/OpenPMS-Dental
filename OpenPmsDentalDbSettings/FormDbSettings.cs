@@ -4,12 +4,14 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
 using DataConnectionBase;
 
 namespace OpenPmsDentalDbSettings {
-	///<summary>Server, database, user, the office CA certificate, and the client certificate or the database password; Test connection, Save,
+	///<summary>Server, database, user, the office CA certificate, and the client certificate or the database password; the OpenPMS API's address with
+	///this computer's certificate by its SHA-256 fingerprint and Test API (API-0b, docs/specs/openpms-api-mode.md section 3.9); Test connection, Save,
 	///Cancel (docs/specs/db-connection-security.md section 4.1). Filled from FreeDentalConfig.xml and then from the switches the tool was started
 	///with (the installer passes its page's values).</summary>
 	public class FormDbSettings:Form {
@@ -32,6 +34,12 @@ namespace OpenPmsDentalDbSettings {
 		private Button _butImportPfx;
 		private TextBox _textPassword;
 		private Label _labelStatus;
+		private TextBox _textApiAddress;
+		private TextBox _textApiCertificate;
+		private Button _butTestApi;
+		///<summary>The fingerprint of the .pfx waiting to be imported, as the API section shows it; null when none is waiting or it is not checked yet.
+		///</summary>
+		private string _apiCertificatePendingText;
 
 		///<summary>Set when the settings were saved; null when the window closed without saving.</summary>
 		public DbSettingsResult Result { get; private set; }
@@ -107,9 +115,12 @@ namespace OpenPmsDentalDbSettings {
 			groupCredential.Controls.AddRange(new Control[] { _radioCertificate,_labelCertificateCurrent,_butImportPfx,_labelPfxPending,_radioPassword,
 				_textPassword,labelPasswordHint });
 			Controls.Add(groupCredential);
+			GroupBox groupApi=BuildApiGroup(new Point(UiGrid.PAD,groupCredential.Bottom+UiGrid.SIBLING_GAP),widthContent);
+			Controls.Add(groupApi);
+			ClientSize=new Size(ClientSize.Width,ClientSize.Height+groupApi.Height+UiGrid.SIBLING_GAP);//API-0b: the window grows by the section
 			Label labelNote=new Label() { Text="A server on this computer (localhost, 127.0.0.1, ::1) needs no CA or certificate. Any other server is reached "
 				+"only encrypted, and its certificate must come from the office CA and name the server.",
-				Location=new Point(UiGrid.PAD,groupCredential.Bottom+UiGrid.SIBLING_GAP),Size=new Size(widthContent,34) };
+				Location=new Point(UiGrid.PAD,groupApi.Bottom+UiGrid.SIBLING_GAP),Size=new Size(widthContent,34) };
 			Controls.Add(labelNote);
 			int yBar=ClientSize.Height-UiGrid.PAD-26;
 			_labelStatus=new Label() { Location=new Point(UiGrid.PAD,labelNote.Bottom+UiGrid.ROW_GAP),
@@ -123,6 +134,34 @@ namespace OpenPmsDentalDbSettings {
 			Controls.AddRange(new Control[] { butTest,butSave,butCancel });
 			CancelButton=butCancel;
 		}
+
+		///<summary>API-0b (docs/specs/openpms-api-mode.md, section 3.9): the OpenPMS API section, on the grid as the credential group is: the address row
+		///with Test API at its end, the hint under the field, then this computer's certificate (the database's, which the API registers as the office's
+		///workstation client) by its SHA-256 fingerprint, in a read-only box so it can be copied.</summary>
+		private GroupBox BuildApiGroup(Point location,int widthContent) {
+			GroupBox groupApi=new GroupBox() { Text="OpenPMS API",Location=location,Size=new Size(widthContent,100) };
+			int widthGroupContent=widthContent-2*UiGrid.PAD;
+			int yGroup=18+UiGrid.TITLE_GAP;//under the title band
+			int xField=UiGrid.PAD+WIDTH_API_LABEL+UiGrid.LABEL_GAP;
+			Label labelAddress=new Label() { Text="&Address:",Location=new Point(UiGrid.PAD,yGroup),Size=new Size(WIDTH_API_LABEL,UiGrid.FIELD_HEIGHT),
+				TextAlign=ContentAlignment.MiddleRight };
+			_butTestApi=new Button() { Text="Test &API",Location=new Point(UiGrid.PAD+widthGroupContent-90,yGroup),Size=new Size(90,UiGrid.FIELD_HEIGHT) };
+			_butTestApi.Click+=butTestApi_Click;
+			_textApiAddress=new TextBox() { Location=new Point(xField,yGroup),Size=new Size(_butTestApi.Left-UiGrid.ITEM_GAP-xField,UiGrid.FIELD_HEIGHT) };
+			Label labelHint=new Label() { Text="Optional: the server's name, or name:port (443 when none). Empty turns the API off.",
+				Location=new Point(xField,_textApiAddress.Bottom+UiGrid.ROW_GAP),Size=new Size(UiGrid.PAD+widthGroupContent-xField,UiGrid.CHECK_HEIGHT),
+				ForeColor=UiTheme.TextSecondary };
+			Label labelCertificate=new Label() { Text="The database's client certificate, which the API registers as the office's workstation client:",
+				Location=new Point(UiGrid.PAD,labelHint.Bottom+UiGrid.SIBLING_GAP),Size=new Size(widthGroupContent,UiGrid.CHECK_HEIGHT) };
+			_textApiCertificate=new TextBox() { ReadOnly=true,Multiline=true,TabStop=false,Location=new Point(UiGrid.PAD,labelCertificate.Bottom+UiGrid.ROW_GAP),
+				Size=new Size(widthGroupContent,38) };
+			groupApi.Height=_textApiCertificate.Bottom+UiGrid.PAD;
+			groupApi.Controls.AddRange(new Control[] { labelAddress,_textApiAddress,_butTestApi,labelHint,labelCertificate,_textApiCertificate });
+			return groupApi;
+		}
+
+		///<summary>API-0b: the width of the OpenPMS API section's label column (Address:).</summary>
+		private const int WIDTH_API_LABEL=60;
 
 		///<summary>UI-12 slice 14: the label column's width (Office CA certificate: on one line) and the field column after it.</summary>
 		private const int WIDTH_LABEL=132;
@@ -160,8 +199,28 @@ namespace OpenPmsDentalDbSettings {
 			bool isCertificate=DbSettingsRunner.ResolveAuth(_dbSettingsRequestStart,_dbConnectionConfigCurrent)==DbSettingsAuth.Certificate;
 			_radioCertificate.Checked=isCertificate;
 			_radioPassword.Checked=!isCertificate;
+			_textApiAddress.Text=DbSettingsApi.GetAddressToShow(_dbSettingsRequestStart,_configPath,out string problemApi);
 			SetCredentialEnabled();
 			ShowRootWarning();
+			if(problemApi!="") {
+				_labelStatus.Text=problemApi;
+			}
+		}
+
+		///<summary>API-0b: the certificate the API uses, by its SHA-256 fingerprint (DbSettingsApi.GetCertificateText): the .pfx waiting to be imported
+		///once its password is checked, else the configured one; none in password mode.</summary>
+		private void ShowApiCertificate() {
+			if(_radioCertificate.Checked && _pfxPathPending!=null) {
+				_textApiCertificate.Text=_apiCertificatePendingText??"The certificate in "+Path.GetFileName(_pfxPathPending)+", imported when you save.";
+				return;
+			}
+			string thumbprint=_dbSettingsRequestStart.Thumbprint??_dbConnectionConfigCurrent.ClientCertThumbprint;
+			_textApiCertificate.Text=DbSettingsApi.GetCertificateText(thumbprint,_radioCertificate.Checked,out _);
+		}
+
+		///<summary>API-0b: the text of the .pfx waiting to be imported, from the certificate its check loaded.</summary>
+		private void SetApiCertificatePending(X509Certificate2 x509Certificate2) {
+			_apiCertificatePendingText="SHA-256 "+ApiTls.GroupHex(ApiTls.GetSha256(x509Certificate2))+" (imported when you save)";
 		}
 
 		///<summary>Shows the warning about the user root for a server over the network in the status line (DbSettingsRunner.GetRootUserWarning),
@@ -204,6 +263,7 @@ namespace OpenPmsDentalDbSettings {
 			try {
 				using(X509Certificate2 x509Certificate2=ClientCertificateStore.LoadPfxForCheck(_pfxPathPending,password)) {
 					_labelPfxPending.Text="To import when you save: "+ClientCertificateStore.Describe(x509Certificate2);
+					SetApiCertificatePending(x509Certificate2);
 				}
 			}
 			catch(DbSettingsException ex) {
@@ -212,6 +272,7 @@ namespace OpenPmsDentalDbSettings {
 				return false;
 			}
 			_pfxPasswordPending=password;
+			ShowApiCertificate();
 			return true;
 		}
 
@@ -235,6 +296,7 @@ namespace OpenPmsDentalDbSettings {
 		private void SetCredentialEnabled() {
 			_butImportPfx.Enabled=_radioCertificate.Checked;
 			_textPassword.Enabled=_radioPassword.Checked;
+			ShowApiCertificate();
 		}
 
 		private void butBrowseCa_Click(object sender,EventArgs e) {
@@ -272,9 +334,11 @@ namespace OpenPmsDentalDbSettings {
 				try {
 					using(X509Certificate2 x509Certificate2=ClientCertificateStore.LoadPfxForCheck(openFileDialog.FileName,password)) {
 						_labelPfxPending.Text="To import when you save: "+ClientCertificateStore.Describe(x509Certificate2);
+						SetApiCertificatePending(x509Certificate2);
 					}
 					_pfxPathPending=openFileDialog.FileName;
 					_pfxPasswordPending=password;
+					ShowApiCertificate();
 				}
 				catch(DbSettingsException ex) {
 					MessageBox.Show(ex.Message,TITLE);
@@ -338,6 +402,43 @@ namespace OpenPmsDentalDbSettings {
 				dbSettingsResult.ExitCode==DbSettingsRunner.EXIT_OK ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 		}
 
+		///<summary>API-0b: Test API (DbSettingsApi.Test) on a background thread, the window responsive; the result in the status line and a message.
+		///</summary>
+		private async void butTestApi_Click(object sender,EventArgs e) {
+			if(_radioCertificate.Checked && _pfxPathPending!=null) {
+				MessageBox.Show("The client certificate is imported when you save. Save first, then test.",TITLE);
+				return;
+			}
+			string address=_textApiAddress.Text.Trim();
+			string thumbprint=_radioCertificate.Checked ? (_dbSettingsRequestStart.Thumbprint??_dbConnectionConfigCurrent.ClientCertThumbprint) : "";
+			string officeCaPath=_textCaFile.Text.Trim()=="" ? _dbConnectionConfigCurrent.SslCa : _textCaFile.Text.Trim();
+			_butTestApi.Enabled=false;
+			UseWaitCursor=true;
+			_labelStatus.ForeColor=UiTheme.Text;
+			_labelStatus.Text="Testing the OpenPMS API...";
+			ApiConnectionTestResult apiConnectionTestResult;
+			try {
+				apiConnectionTestResult=await Task.Run(() => DbSettingsApi.Test(address,thumbprint,officeCaPath));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				apiConnectionTestResult=new ApiConnectionTestResult();
+				apiConnectionTestResult.ListLines.Add("The test could not run: "+ex.Message);
+			}
+			finally {
+				UseWaitCursor=false;
+				_butTestApi.Enabled=true;
+			}
+			ShowApiTestResult(apiConnectionTestResult);
+			MessageBox.Show(apiConnectionTestResult.GetText(),TITLE,MessageBoxButtons.OK,
+				apiConnectionTestResult.IsOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+		}
+
+		///<summary>API-0b: a Test API result in the status line (the gallery shows the states this way).</summary>
+		public void ShowApiTestResult(ApiConnectionTestResult apiConnectionTestResult) {
+			_labelStatus.ForeColor=apiConnectionTestResult.IsOk ? UiTheme.Text : UiTheme.Danger;
+			_labelStatus.Text="OpenPMS API: "+apiConnectionTestResult.GetText();
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			string warningRoot=DbSettingsRunner.GetRootUserWarning(_textServer.Text.Trim(),_textUser.Text.Trim());
 			if(warningRoot!="" && MessageBox.Show(warningRoot+"\r\n\r\nSave with the user root anyway?",TITLE,MessageBoxButtons.YesNo,
@@ -349,8 +450,21 @@ namespace OpenPmsDentalDbSettings {
 			if(_radioCertificate.Checked && !EnsurePfxPassword()) {
 				return;//The .pfx still waits for its password; nothing is saved.
 			}
+			string problemApi=DbSettingsApi.GetAddressProblem(_textApiAddress.Text);
+			if(problemApi!="") {
+				MessageBox.Show("OpenPMS API address: "+problemApi,TITLE,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+				_textApiAddress.Focus();
+				return;//Nothing is saved.
+			}
 			Cursor=Cursors.WaitCursor;
 			DbSettingsResult dbSettingsResult=DbSettingsRunner.Apply(RequestFromScreen(),_configPath,_caCopyPath);
+			if(dbSettingsResult.ExitCode==DbSettingsRunner.EXIT_OK) {
+				//API-0b: the address after the database settings, in its own element of the same file; only when it changed.
+				DbSettingsResult dbSettingsResultApi=DbSettingsApi.SaveAddress(_textApiAddress.Text,_configPath);
+				if(dbSettingsResultApi!=null) {
+					dbSettingsResult=new DbSettingsResult(dbSettingsResultApi.ExitCode,dbSettingsResult.Message+" "+dbSettingsResultApi.Message);
+				}
+			}
 			Cursor=Cursors.Default;
 			_labelStatus.ForeColor=SystemColors.ControlText;
 			_labelStatus.Text=dbSettingsResult.Message;

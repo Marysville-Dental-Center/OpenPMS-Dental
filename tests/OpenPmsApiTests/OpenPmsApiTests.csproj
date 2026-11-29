@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- API-0 (docs/specs/openpms-api-mode.md, section 3.10; docs/port-notes/API-0.md): the OpenPMS API client's plumbing against a fake API in the
        test process (Kestrel on 127.0.0.1, TLS 1.3, a test CA and certificates made at run time, client certificates required), the address
-       rules and the FreeDentalConfig.xml element, the generated file's pin, routing, Setup's Test and the Setup window's layout. No database,
+       rules and the FreeDentalConfig.xml element, the generated file's pin, routing, the connection settings tool's Test and About's summary. No database,
        no certificate store, no network but the loopback. Every .cs file under this folder is compiled. -->
   <PropertyGroup>
-    <!-- Windows Forms and WPF: the business library's Windows Desktop framework, and the Setup window (WpfControlsOD) for its layout audit. -->
+    <!-- Windows Forms and WPF: the business library's Windows Desktop framework (WpfControlsOD stays referenced since API-0b removed the Setup window). -->
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <!-- Its own [AssemblyInitialize] (ApiTestKit) makes the certificates and registers the code pages (tests\Shared\TestCodePages.cs). -->

@@ -23,6 +23,11 @@
 ;   /DBTHUMBPRINT=hex   a client certificate already in LocalMachine\My. Neither: the database password is used instead.
 ;   /DBSECRETSFILE=file lines PfxPassword=... and DbPassword=... for a silent install. Setup only passes the path on to the connection
 ;                       settings tool, which reads the file and never changes it: the caller deletes it. Secrets never go on a command line.
+;   /APIADDRESS=host[:port]
+;                       the OpenPMS API's address (docs/specs/openpms-api-mode.md, section 3.9), optional, also on the connection page. The
+;                       connection settings tool saves it (/apiaddress=, the rules of DataConnectionBase's ApiConnectionConfig): its window
+;                       shows it when setup opens the window, otherwise setup runs the tool's /silent /apiaddress= on its own after the
+;                       connection step. None given: the computer's address, if any, is kept (an upgrade keeps it).
 ;   Setup writes FreeDentalConfig.xml without a password, then runs OpenPmsDentalDbSettings.exe (the connection
 ;   settings tool) for a server over the network or when any of the DB* security switches is given: its window, filled from these values,
 ;   in an interactive install, or /silent in a silent one. For a server on this computer an interactive install opens the window in
@@ -554,6 +559,95 @@ begin
   Result := Trim(ConfigPage.Values[2]);
 end;
 
+{ The OpenPMS API's address of the connection page, or /APIADDRESS= on an upgrade (the page is skipped, its value is the switch's); '' for
+  none. }
+function ConfigApiAddress: String;
+begin
+  Result := Trim(ConfigPage.Values[3]);
+end;
+
+{ '' when the label (a part of a host name between dots) may be one, otherwise why not: ApiConnectionConfig.GetAddressProblem's label rules. }
+function CheckApiAddressLabel(const Lab: String): String;
+var
+  I: Integer;
+  C: Char;
+begin
+  Result := '';
+  if (Length(Lab) = 0) or (Length(Lab) > 63) then begin
+    Result := 'The server''s name is not a valid host name.';
+    Exit;
+  end;
+  if (Lab[1] = '-') or (Lab[Length(Lab)] = '-') then begin
+    Result := 'A part of the server''s name may not start or end with a hyphen.';
+    Exit;
+  end;
+  for I := 1 to Length(Lab) do begin
+    C := Lab[I];
+    if not (((C >= 'a') and (C <= 'z')) or ((C >= 'A') and (C <= 'Z')) or ((C >= '0') and (C <= '9')) or (C = '-')) then begin
+      Result := 'The server''s name may contain only letters, digits, hyphens and dots.';
+      Exit;
+    end;
+  end;
+end;
+
+{ '' when the value is an OpenPMS API address (host or host:port), otherwise why not: the rules and the words of ApiConnectionConfig.GetAddressProblem
+  (DataConnectionBase), so the page refuses what the connection settings tool would refuse after the install (it checks /apiaddress= again). }
+function CheckApiAddress(const Value: String): String;
+var
+  S, HostPart, PortPart: String;
+  I, P, Port, LabelStart: Integer;
+  C: Char;
+begin
+  Result := '';
+  S := Trim(Value);
+  if S = '' then begin
+    Result := 'The address is empty.';
+    Exit;
+  end;
+  if Length(S) > 253 + 6 then begin
+    Result := 'The address is too long.';
+    Exit;
+  end;
+  if (Pos('://', S) > 0) or (Pos('/', S) > 0) or (Pos('@', S) > 0) or (Pos('[', S) > 0) then begin
+    Result := 'Type only the server''s name and port, for example pms.example.com:8443 (no https:// and no path).';
+    Exit;
+  end;
+  HostPart := S;
+  P := Pos(':', S);
+  if P > 0 then begin
+    HostPart := Copy(S, 1, P - 1);
+    PortPart := Copy(S, P + 1, Length(S));
+    Port := 0;
+    if (Length(PortPart) = 0) or (Length(PortPart) > 5) then
+      Port := -1
+    else
+      for I := 1 to Length(PortPart) do begin
+        C := PortPart[I];
+        if (C < '0') or (C > '9') then begin
+          Port := -1;
+          Break;
+        end;
+        Port := Port * 10 + (Ord(C) - Ord('0'));
+      end;
+    if (Port < 1) or (Port > 65535) then begin
+      Result := 'The port must be a number from 1 to 65535.';
+      Exit;
+    end;
+  end;
+  if (Length(HostPart) = 0) or (Length(HostPart) > 253) then begin
+    Result := 'The server''s name is missing or too long.';
+    Exit;
+  end;
+  LabelStart := 1;
+  for I := 1 to Length(HostPart) + 1 do
+    if (I > Length(HostPart)) or (HostPart[I] = '.') then begin
+      Result := CheckApiAddressLabel(Copy(HostPart, LabelStart, I - LabelStart));
+      if Result <> '' then
+        Exit;
+      LabelStart := I + 1;
+    end;
+end;
+
 function CheckConfigValues: String;
 begin
   Result := CheckConnectionValue('Server', ConfigServer, False);
@@ -561,6 +655,11 @@ begin
     Result := CheckConnectionValue('Database', ConfigDatabase, True);
   if Result = '' then
     Result := CheckConnectionValue('User', ConfigUser, False);
+  if (Result = '') and (ConfigApiAddress <> '') then begin
+    Result := CheckApiAddress(ConfigApiAddress);
+    if Result <> '' then
+      Result := 'OpenPMS API address: ' + Result;
+  end;
 end;
 
 { The layout the program reads (DbConnectionConfig), with no password. The connection settings tool, which setup runs after the files are
@@ -711,6 +810,33 @@ begin
   Result := Trim(Result + GivenSwitch('DBSECRETSFILE', '/secretsfile'));
 end;
 
+{ ' /apiaddress="..."' for the tool's window, which shows the page's OpenPMS API address and saves it with the rest; '' for none. }
+function ApiWindowSwitch: String;
+begin
+  if ConfigApiAddress <> '' then
+    Result := ' /apiaddress=' + AddQuotes(ConfigApiAddress)
+  else
+    Result := '';
+end;
+
+{ The OpenPMS API's address (docs/specs/openpms-api-mode.md, section 3.9), when one is given and the tool's window did not show it: the tool's
+  own silent run, which saves only that element (/silent /apiaddress=). A failure is reported as the connection step's are; the database
+  settings are not affected. None given: the computer's address, if any, is kept. }
+procedure SaveApiAddress(const ShownInWindow: Boolean);
+var
+  ToolExit: Integer;
+begin
+  if (ConfigApiAddress = '') or ShownInWindow then
+    Exit;
+  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress), False);
+  if ToolExit <> 0 then begin
+    if WizardSilent then
+      DbSettingsFailed := True;
+    SuppressibleMsgBox('The OpenPMS API address was not saved (' + IntToStr(ToolExit) + '): ' + DbSettingsLogText + #13#10#13#10 +
+      'Set it with {#DbSettingsExeName} in the program folder, as an administrator.', mbError, MB_OK, IDOK);
+  end;
+end;
+
 { Shows (suppressibly) that the tool did not finish; its result line is in setup's log already. Cancel (6) is the user's choice. A silent
   install then ends with DbSettingsFailedExitCode. }
 procedure ReportDbSettingsFailure(const ToolExit: Integer);
@@ -725,7 +851,8 @@ end;
 
 { After the files are installed. A new connection: the tool sets up the office CA and the client certificate or password (for a database on
   this computer, interactive, the password). An existing one: the tool applies the security switches given, or checks the settings
-  against the connection rule of this version. }
+  against the connection rule of this version. The OpenPMS API's address, when one is given, goes to the tool's window when setup opens it, and
+  otherwise to its own silent run (SaveApiAddress). }
 procedure SetUpConnection;
 var
   ToolExit: Integer;
@@ -737,24 +864,28 @@ begin
       if WizardSilent then
         ToolExit := RunDbSettings(DbSettingsParams + ' /silent', False)
       else
-        ToolExit := RunDbSettings(DbSettingsParams, True);
+        ToolExit := RunDbSettings(DbSettingsParams + ApiWindowSwitch, True);
       ReportDbSettingsFailure(ToolExit);
+      SaveApiAddress(not WizardSilent);
       Exit;
     end;
     { A database on this computer. Release builds have no Choose Database to ask for its password, so an interactive install opens the
       tool in password mode, to store it with DPAPI; Cancel keeps it blank. A silent one gives it with /DBSECRETSFILE= (NeedsTool above). }
     if not WizardSilent then
-      ReportDbSettingsFailure(RunDbSettings(DbSettingsParams + ' /auth=password', True));
+      ReportDbSettingsFailure(RunDbSettings(DbSettingsParams + ' /auth=password' + ApiWindowSwitch, True));
+    SaveApiAddress(not WizardSilent);
     Exit;
   end;
   if HasSecurityParams then begin
     if WizardSilent then
       ToolExit := RunDbSettings(UpgradeParams + ' /silent', False)
     else
-      ToolExit := RunDbSettings(UpgradeParams, True);
+      ToolExit := RunDbSettings(UpgradeParams + ApiWindowSwitch, True);
     ReportDbSettingsFailure(ToolExit);
+    SaveApiAddress(not WizardSilent);
     Exit;
   end;
+  SaveApiAddress(False);
   ToolExit := RunDbSettings('/check', False);
   if ToolExit = 0 then
     Exit;
@@ -817,13 +948,16 @@ begin
     'the next page asks for the office CA certificate and the client certificate. For a server on this computer the connection ' +
     'settings tool opens after the install and asks for the database password (Cancel when the user has none).' + #13#10#13#10 +
     'Server: the name the server''s certificate carries, as the computers reach it (host:port for a port other than 3306). ' +
-    'User: the program''s own database account from the server set-up (opmsd in the guide), not root.');
+    'User: the program''s own database account from the server set-up (opmsd in the guide), not root. ' +
+    'OpenPMS API address (optional): the API server''s name, or name:port; blank leaves the API off.');
   ConfigPage.Add('&Server:', False);
   ConfigPage.Add('&Database:', False);
   ConfigPage.Add('&User:', False);
+  ConfigPage.Add('OpenPMS &API address (optional):', False);
   ConfigPage.Values[0] := ExpandConstant('{param:DBSERVER|localhost}');
   ConfigPage.Values[1] := ExpandConstant('{param:DBNAME|openpms_dental}');
   ConfigPage.Values[2] := ExpandConstant('{param:DBUSER|opmsd}');
+  ConfigPage.Values[3] := ExpandConstant('{param:APIADDRESS|}');
 
   SecurityPage := CreateInputFilePage(ConfigPage.ID, 'Encrypted connection', 'The office CA and the client certificate',
     'After the files are installed, setup opens the connection settings tool ({#DbSettingsExeName}) with these files. It asks there for ' +

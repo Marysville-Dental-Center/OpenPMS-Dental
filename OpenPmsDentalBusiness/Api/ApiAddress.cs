@@ -2,7 +2,6 @@
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
-using System.Globalization;
 using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness.Api {
@@ -17,7 +16,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private ApiAddress(string host,int port) {
 			Host=host;
 			Port=port;
-			BaseUri=new Uri("https://"+host+":"+port.ToString(CultureInfo.InvariantCulture)+"/api/v1/",UriKind.Absolute);
+			BaseUri=ApiConnectionConfig.GetBaseUri(host,port);
 		}
 
 		///<summary>The address, or null with the reason in problem.</summary>
@@ -49,10 +48,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>"host", or "host:port" when the port is not 443: as it is stored and shown.</summary>
 		public override string ToString() {
-			if(Port==ApiConnectionConfig.DefaultPort) {
-				return Host;
-			}
-			return Host+":"+Port.ToString(CultureInfo.InvariantCulture);
+			return ApiConnectionConfig.Format(Host,Port);
 		}
 	}
 }

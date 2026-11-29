@@ -4783,15 +4783,6 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Insurance Blue Book");
 		}
 
-		///<summary>API-0: Setup > OpenPMS API (docs/specs/openpms-api-mode.md, 3.9). Security Admin.</summary>
-		private void menuItemOpenPmsApi_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
-				return;
-			}
-			FrmOpenPmsApiSetup frmOpenPmsApiSetup=new FrmOpenPmsApiSetup();
-			frmOpenPmsApiSetup.ShowDialog();
-		}
-
 		private void menuItemPractice_Click(object sender, System.EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)){
 				return;

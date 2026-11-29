@@ -32,6 +32,9 @@ namespace OpenPmsDentalDbSettings {
 		///<summary>True when the request comes from the window: messages then name its fields and buttons, not the secrets file or /prompt.
 		///</summary>
 		public bool IsWindow;
+		///<summary>API-0b: the OpenPMS API address the window opens with (/apiaddress=, normalized; "" for /apioff); null shows the file's. Saved only by
+		///the window's Save (DbSettingsApi.SaveAddress), never by Apply.</summary>
+		public string ApiAddress;
 	}
 
 	///<summary>The result of a run: the exit code and a message for the user and the log, never with a secret in it.</summary>
@@ -124,6 +127,7 @@ namespace OpenPmsDentalDbSettings {
 			dbSettingsRequest.Auth=dbSettingsArgs.Auth;
 			dbSettingsRequest.PfxFile=dbSettingsArgs.PfxFile;
 			dbSettingsRequest.Thumbprint=dbSettingsArgs.Thumbprint;
+			dbSettingsRequest.ApiAddress=dbSettingsArgs.IsApiOff ? "" : dbSettingsArgs.ApiAddress;
 			if(dbSettingsSecrets!=null) {
 				dbSettingsRequest.PfxPassword=dbSettingsSecrets.PfxPassword;
 				dbSettingsRequest.DbPassword=dbSettingsSecrets.DbPassword;

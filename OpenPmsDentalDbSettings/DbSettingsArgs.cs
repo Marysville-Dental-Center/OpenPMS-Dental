@@ -45,9 +45,10 @@ namespace OpenPmsDentalDbSettings {
 		public bool IsCheck;
 		public bool IsTest;
 		public bool IsHelp;
-		///<summary>/apiaddress=: the OpenPMS API's address to save (host[:port], normalized), or null. Package API-0.</summary>
+		///<summary>/apiaddress=: the OpenPMS API's address (host[:port], normalized), or null. Package API-0. With /silent it is saved on its own;
+		///without, the window opens with it in its OpenPMS API section (API-0b, as setup passes its connection page's address).</summary>
 		public string ApiAddress;
-		///<summary>/apioff: remove the OpenPMS API's address.</summary>
+		///<summary>/apioff: remove the OpenPMS API's address (with /silent), or open the window with none.</summary>
 		public bool IsApiOff;
 
 		private static readonly string[] _arrayValueSwitches={ "server","database","user","ca","pfx","thumbprint","auth","secretsfile","log","apiaddress" };
@@ -75,7 +76,7 @@ namespace OpenPmsDentalDbSettings {
 				+"/silent  no window; /test  test the connection after saving (with /silent)\r\n"
 				+"/check  only check the current settings against the rule (exit code 0 or 5)\r\n"
 				+"/log=<file>  append the result\r\n"
-				+"/apiaddress=<host[:port]>  save the OpenPMS API's address (with /silent only)  /apioff  remove it\r\n\r\n"
+				+"/apiaddress=<host[:port]>  the OpenPMS API's address: saved alone with /silent (and /log), or shown in the window  /apioff  none\r\n\r\n"
 				+"Exit codes: 0 done, 1 bad switches, 2 invalid value, 3 writing failed, 4 connection test failed, 5 refused by the rule, 6 cancelled.";
 		}
 
@@ -210,17 +211,23 @@ namespace OpenPmsDentalDbSettings {
 		}
 
 		private static void CheckCombination(DbSettingsArgs dbSettingsArgs) {
-			//API-0: the OpenPMS API's address is saved on its own, silently, and never with /log (the elevated tool would append to a path a user chose).
+			//API-0: the OpenPMS API's address is saved on its own, silently. API-0b (docs/specs/openpms-api-mode.md, section 3.9): with /log too (only
+			//setup and administrators start the tool, which needs administrator rights; the program no longer starts it), and without /silent it fills
+			//the window's OpenPMS API section, beside the database switches.
 			if(dbSettingsArgs.ApiAddress!=null || dbSettingsArgs.IsApiOff) {
 				if(dbSettingsArgs.ApiAddress!=null && dbSettingsArgs.IsApiOff) {
 					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"Give /apiaddress= or /apioff, not both.");
 				}
-				if(!dbSettingsArgs.IsSilent || dbSettingsArgs.HasChanges || dbSettingsArgs.IsPrompt || dbSettingsArgs.IsTest || dbSettingsArgs.IsCheck
-					|| dbSettingsArgs.SecretsFile!=null || dbSettingsArgs.LogFile!=null)
-				{
-					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/apiaddress= and /apioff go with /silent only.");
+				if(dbSettingsArgs.IsCheck) {
+					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/check changes nothing and takes only /log.");
 				}
-				return;
+				if(dbSettingsArgs.IsSilent) {
+					if(dbSettingsArgs.HasChanges || dbSettingsArgs.IsPrompt || dbSettingsArgs.IsTest || dbSettingsArgs.SecretsFile!=null) {
+						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"With /silent, /apiaddress= and /apioff go alone (and with /log): save "
+							+"the database settings in a run of their own.");
+					}
+					return;
+				}
 			}
 			if(dbSettingsArgs.PfxFile!=null && dbSettingsArgs.Thumbprint!=null) {
 				throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"Give /pfx or /thumbprint, not both.");

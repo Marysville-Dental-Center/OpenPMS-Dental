@@ -8,13 +8,13 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using CodeBase;
+using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>The answer type of an operation that answers with no body (204).</summary>
@@ -288,17 +288,12 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			return new ApiMedia(status,mediaType.ToLowerInvariant(),arrayAnswer);
 		}
-
+		///<summary>API-0b: the texts are ApiTls.DescribeConnectionFailure's (DataConnectionBase), which the connection settings tool's Test uses too.
+		///</summary>
 		private ApiConnectionFailedException ConnectionFailed(ApiOperation apiOperation,HttpRequestException ex) {
-			if(ex.InnerException is AuthenticationException) {
-				string refusal=_apiServerCertificateValidator?.RefusalLast??"";
-				if(refusal!="") {
-					return new ApiConnectionFailedException("The OpenPMS API server's certificate was refused: "+refusal,refusal,false,ex);
-				}
-				return new ApiConnectionFailedException("The secure connection to the OpenPMS API at "+Address+" failed: the server did not accept this "
-					+"computer's certificate, or it does not offer TLS 1.3.","tls: "+ex.InnerException.Message,false,ex);
-			}
-			return new ApiConnectionFailedException("The OpenPMS API at "+Address+" is not answering.","",true,ex);
+			string message=ApiTls.DescribeConnectionFailure(ex,Address.ToString(),_apiServerCertificateValidator?.CertificateCheck,out string reason,
+				out bool isRetryable);
+			return new ApiConnectionFailedException(message,reason,isRetryable,ex);
 		}
 
 		///<summary>The answer's body, at most MaxAnswerBytes; refused as a whole when it is larger.</summary>
@@ -389,9 +384,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users), "Not authorized for" the operation's
 		///x-permission, or the problem's title when the operation names no permission.</summary>
 		internal static string GetForbiddenMessage(ApiOperation apiOperation,string code,string title) {
-			if(code=="client_not_trusted_for_users") {
+			if(code==ApiTls.CodeClientNotTrusted) {
 				return "The OpenPMS API has not registered this computer's certificate as a workstation that signs its users in. Register its SHA-256 "
-					+"fingerprint (Setup, OpenPMS API) with the API.";
+					+"fingerprint (the connection settings tool, OpenPMS API) with the API.";
 			}
 			if(apiOperation.Permission!="") {
 				return "Not authorized for "+GetPermissionNames(apiOperation.Permission)+".";
@@ -435,29 +430,12 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>A code or request ID from the server, kept only when it is short and of safe characters (it goes to the log); otherwise "".</summary>
 		internal static string Clean(string? text,int maxLength,bool isCode) {
-			if(string.IsNullOrEmpty(text) || text!.Length>maxLength) {
-				return "";
-			}
-			foreach(char c in text) {
-				bool isAllowed=(c>='a' && c<='z') || (c>='0' && c<='9') || c=='_'
-					|| (!isCode && ((c>='A' && c<='Z') || c=='-' || c=='.' || c==':'));
-				if(!isAllowed) {
-					return "";
-				}
-			}
-			return text;
+			return ApiTls.CleanCode(text,maxLength,isCode);
 		}
 
 		///<summary>A title from the server for the user: control characters removed, at most maxLength characters.</summary>
 		internal static string CleanText(string? text,int maxLength) {
-			if(string.IsNullOrEmpty(text)) {
-				return "";
-			}
-			string textClean=new string(text!.Where(x => !char.IsControl(x)).ToArray()).Trim();
-			if(textClean.Length>maxLength) {
-				textClean=textClean.Substring(0,maxLength);
-			}
-			return textClean;
+			return ApiTls.CleanText(text,maxLength);
 		}
 
 		public void Dispose() {

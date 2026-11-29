@@ -189,8 +189,6 @@ namespace OpenPmsDental{
 			_menuItemFeeSchedGroups=new MenuItemOD("Fee Schedule Groups",menuFeeSchedGroups_Click);
 			menuItemSetup.Add(_menuItemFeeSchedGroups);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
-			//API-0: this computer's OpenPMS API address and Test (docs/specs/openpms-api-mode.md, 3.9).
-			menuItemSetup.Add("OpenPMS API",menuItemOpenPmsApi_Click);
 			menuItemSetup.Add("Practice",menuItemPractice_Click);
 			menuItemSetup.Add("Program Links",menuItemLinks_Click);
 			menuItemSetup.Add("Quick Paste Notes",menuItemQuickPasteNotes_Click);

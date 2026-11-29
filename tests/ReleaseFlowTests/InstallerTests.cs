@@ -466,7 +466,7 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(iss,"'        <MySQLPassHash></MySQLPassHash>'");
 			StringAssert.Contains(iss,"'        <NoShowOnStartup>False</NoShowOnStartup>'");
 			foreach(string param in new[] { "{param:DBSERVER|","{param:DBNAME|","{param:DBUSER|","{param:PREREQS|","{param:DBCA|","{param:DBPFX|",
-				"{param:DBTHUMBPRINT|","{param:DBSECRETSFILE|" })
+				"{param:DBTHUMBPRINT|","{param:DBSECRETSFILE|","{param:APIADDRESS|" })
 			{
 				StringAssert.Contains(iss,param);
 			}
@@ -519,6 +519,44 @@ namespace ReleaseFlowTests {
 			foreach(string forbidden in new[] { "/password=","/dbpassword=","/pfxpassword=","{param:DBPASSWORD","{param:PFXPASSWORD" }) {
 				Assert.IsFalse(iss.IndexOf(forbidden,StringComparison.OrdinalIgnoreCase)>=0,"The script names "+forbidden);
 			}
+		}
+
+		///<summary>API-0b (docs/specs/openpms-api-mode.md, section 3.9): the connection page's optional OpenPMS API address, /APIADDRESS= on the command
+		///line, passed to the connection settings tool: to its window when setup opens it, otherwise to its own silent run (/silent /apiaddress=), never
+		///when none is given (an upgrade keeps the computer's address). The page checks it with the tool's rules and words.</summary>
+		[TestMethod]
+		public void Iss_PassesTheApiAddress_ToTheSettingsTool_AndChecksItAsTheToolDoes() {
+			string iss=ReadIss().Replace("\r\n","\n");
+			StringAssert.Contains(iss,"ConfigPage.Add('OpenPMS &API address (optional):', False);");
+			StringAssert.Contains(iss,"ConfigPage.Values[3] := ExpandConstant('{param:APIADDRESS|}');");
+			StringAssert.Contains(iss,"    Result := ' /apiaddress=' + AddQuotes(ConfigApiAddress)");
+			StringAssert.Contains(iss,"  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress), False);");
+			StringAssert.Contains(iss,"  if (ConfigApiAddress = '') or ShownInWindow then\n    Exit;");
+			Match matchSetUp=Regex.Match(iss,@"(?ms)^procedure SetUpConnection;\n(.*?)^end;");
+			Assert.IsTrue(matchSetUp.Success);
+			string setUp=matchSetUp.Groups[1].Value;
+			StringAssert.Contains(setUp,"        ToolExit := RunDbSettings(DbSettingsParams + ApiWindowSwitch, True);");
+			StringAssert.Contains(setUp,"RunDbSettings(DbSettingsParams + ' /auth=password' + ApiWindowSwitch, True)");
+			StringAssert.Contains(setUp,"      ToolExit := RunDbSettings(UpgradeParams + ApiWindowSwitch, True);");
+			Assert.AreEqual(3,Regex.Matches(setUp,@"SaveApiAddress\(not WizardSilent\);").Count,"After each step that may open the window.");
+			Assert.IsTrue(setUp.IndexOf("  SaveApiAddress(False);\n  ToolExit := RunDbSettings('/check', False);",StringComparison.Ordinal)>0,
+				"An upgrade without security switches saves a given address, then checks.");
+			StringAssert.Contains(iss,"  if (Result = '') and (ConfigApiAddress <> '') then begin\n    Result := CheckApiAddress(ConfigApiAddress);");
+			//The page's words are the tool's: every refusal of ApiConnectionConfig.GetAddressProblem is one of the page's, and the other way round.
+			Match matchCheck=Regex.Match(iss,@"(?ms)^function CheckApiAddressLabel\(.*?^end;\n\n\{[^}]*\}\nfunction CheckApiAddress\(.*?^end;");
+			Assert.IsTrue(matchCheck.Success,"CheckApiAddressLabel, then CheckApiAddress.");
+			HashSet<string> hashSetPage=new HashSet<string>(Regex.Matches(matchCheck.Value,@"Result := '((?:[^']|'')+)';").Select(x => x.Groups[1].Value.Replace("''","'")));
+			HashSet<string> hashSetTool=new HashSet<string>();
+			foreach(string address in new[] { "","pms.example.com:0","pms.example.com:x","pms.example.com:","https://pms.example.com","pms.example.com/api",
+				"user@pms.example.com","[::1]:443",":443",new string('a',254),"pms..example.com",new string('a',64)+".example.com","-pms.example.com",
+				"pms-.example.com","pms_1.example.com","pms example.com",new string('a',260) })
+			{
+				string problem=DataConnectionBase.ApiConnectionConfig.GetAddressProblem(address,out _,out _);
+				Assert.AreNotEqual("",problem,address);
+				hashSetTool.Add(problem);
+			}
+			Assert.AreEqual("",DataConnectionBase.ApiConnectionConfig.GetAddressProblem("PMS-1.example.com:8443",out _,out _));
+			CollectionAssert.AreEquivalent(hashSetTool.ToList(),hashSetPage.ToList());
 		}
 
 		///<summary>The setup's prerequisites since stage 3b (decisions 6, 8, 19 and 20; S3b-7): no .NET runtime, no .NET Framework gate (the program

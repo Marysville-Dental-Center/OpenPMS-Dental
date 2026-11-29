@@ -1,11 +1,9 @@
-// API-0: the address rules, the OpenPmsApi element of FreeDentalConfig.xml, the generated file's pin, routing (no area), saving the address
-// through the connection settings tool, and the operation table (docs/specs/openpms-api-mode.md, sections 3.1, 3.2, 3.4 and 3.11).
+// API-0: the address rules, the OpenPmsApi element of FreeDentalConfig.xml, the generated file's pin, routing (no area) and the operation table
+// (docs/specs/openpms-api-mode.md, sections 3.1, 3.2, 3.4 and 3.11); API-0b (section 3.9): Help > About's summary and the fingerprint.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Xml;
@@ -153,28 +151,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,apiETags.Count);
 		}
 
+		///<summary>API-0b: Help > About's OpenPMS API box: nothing without a session's capabilities; with them, the implementation and version, the
+		///specification's version, the practice time zone and the areas (none in this build), the server's texts bounded and without control
+		///characters.</summary>
 		[TestMethod]
-		public void AddressSaver_RunsTheToolAsAdministrator_AndSaysWhatHappened() {
-			string folder=Path.Combine(Path.GetTempPath(),"OpenPmsApiTests_saver");
-			ProcessStartInfo? processStartInfoSeen=null;
-			string message=ApiAddressSaver.Save("PMS.example.com:8443",folder,processStartInfo => { processStartInfoSeen=processStartInfo; return 0; },out bool isSaved);
-			Assert.IsTrue(isSaved);
-			StringAssert.Contains(message,"pms.example.com:8443");
-			Assert.IsNotNull(processStartInfoSeen);
-			Assert.AreEqual(Path.Combine(folder,"OpenPmsDentalDbSettings.exe"),processStartInfoSeen!.FileName,"By its full path in the program folder.");
-			Assert.AreEqual("runas",processStartInfoSeen.Verb);
-			Assert.IsTrue(processStartInfoSeen.UseShellExecute);
-			Assert.AreEqual("/silent /apiaddress=pms.example.com:8443",processStartInfoSeen.Arguments);
-			Assert.IsFalse(processStartInfoSeen.Arguments.Contains("/log"),"Never /log: the elevated tool would append to a path a user chose.");
-			Assert.AreEqual("/silent /apioff",ApiAddressSaver.GetArguments(""));
-			string messageCancelled=ApiAddressSaver.Save("pms.example.com",folder,processStartInfo => throw new Win32Exception(ApiAddressSaver.ErrorCancelled),
-				out bool isSavedCancelled);
-			Assert.IsFalse(isSavedCancelled);
-			StringAssert.Contains(messageCancelled,"cancelled");
-			ApiAddressSaver.Save("pms.example.com",folder,processStartInfo => 3,out bool isSavedFailed);
-			Assert.IsFalse(isSavedFailed);
-			string messageBad=ApiAddressSaver.Save("https://pms.example.com",folder,processStartInfo => throw new AssertFailedException("not started"),out _);
-			StringAssert.Contains(messageBad,"no https://");
+		public void AboutSummary_NothingWithoutASession_ElseTheServersDetailsCleaned() {
+			Assert.AreEqual(0,ApiAboutSummary.GetLines(null).Count);
+			Assert.AreEqual(0,ApiAboutSummary.GetLinesForThisSession().Count,"No session is open in a test process: About shows nothing.");
+			Assert.IsNull(ApiConnection.GetCapabilities());
+			SystemCapabilities systemCapabilities=new SystemCapabilities { Implementation="Example\u0007 API",Version="1.0.0-draft",ApiVersion="1.0",
+				TimeZone="America/Los_Angeles\r\nX" };
+			List<string> listLines=ApiAboutSummary.GetLines(systemCapabilities);
+			CollectionAssert.AreEqual(new[] { "Server: Example API 1.0.0-draft","Specification version: 1.0","Practice time zone: America/Los_AngelesX",
+				ApiAboutSummary.LineNoAreas },listLines);
+			systemCapabilities.Implementation=new string('x',500);
+			Assert.AreEqual("Server: ".Length+100+" 1.0.0-draft".Length,ApiAboutSummary.GetLines(systemCapabilities)[0].Length,"Bounded.");
+		}
+
+		///<summary>API-0b: the fingerprint as the connection settings tool shows it (ApiTls), and no certificate without a thumbprint.</summary>
+		[TestMethod]
+		public void Fingerprint_Sha256InGroupsOfEight_AndTheReasonWithoutOne() {
+			Assert.AreEqual("01234567 89abcdef 01",ApiTls.GroupHex("0123456789abcdef01"));
+			string sha256=ApiTls.GetSha256(ApiTestKit.Pki.Client);
+			Assert.AreEqual(64,sha256.Length);
+			Assert.AreEqual(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(ApiTestKit.Pki.Client.RawData)).ToLowerInvariant(),sha256);
+			Assert.AreEqual("",ApiTls.GetSha256("",out string problem));
+			StringAssert.Contains(problem,"ClientCertThumbprint");
+			ApiConfigurationException apiConfigurationException=Assert.ThrowsExactly<ApiConfigurationException>(() => ApiClientCertificate.FindInLocalMachine(""));
+			StringAssert.Contains(apiConfigurationException.Message,"connection settings tool");
+			Assert.ThrowsExactly<ApiConfigurationException>(() => ApiServerCertificateValidator.LoadOfficeCa(""));
+			Assert.ThrowsExactly<ApiConfigurationException>(() => ApiServerCertificateValidator.LoadOfficeCa(Path.Combine(Path.GetTempPath(),"no-such-ca-"+Guid.NewGuid().ToString("N")+".pem")));
 		}
 
 		[TestMethod]

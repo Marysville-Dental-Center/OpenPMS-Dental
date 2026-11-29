@@ -1,4 +1,5 @@
-// API-0: the transport, the certificates, the session and Setup's Test against the fake API (docs/specs/openpms-api-mode.md, section 3.11).
+// API-0: the transport, the certificates and the session against the fake API (docs/specs/openpms-api-mode.md, section 3.11). The connection
+// settings tool's Test (API-0b, section 3.9) is in ConnectionTestTests.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -355,41 +356,6 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(line.Contains("at-") || line.Contains("rt-") || line.Contains("Bearer") || line.Contains("{"),"A token or body in the log: "+line);
 				Assert.IsFalse(line.Contains("/api/v1"),"A path in the log: "+line);
 			}
-		}
-
-		[TestMethod]
-		public void SetupTest_ShowsTheServer_AndNoArea_AndRevokesItsSession() {
-			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
-			List<string> listLog=new List<string>();
-			ApiSetupTestResult apiSetupTestResult=ApiSetupTester.Test(fakeApiServer.Address,UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1",null,
-				apiAddress => ApiTestKit.CreateTransport(apiAddress.ToString(),listLog),TimeProvider.System);
-			Assert.IsTrue(apiSetupTestResult.IsOk,apiSetupTestResult.GetText());
-			Assert.AreEqual("Example API",apiSetupTestResult.Implementation);
-			Assert.AreEqual("America/Los_Angeles",apiSetupTestResult.TimeZone);
-			CollectionAssert.Contains(apiSetupTestResult.ListLines,ApiSetupTester.LineNoAreas);
-			Assert.AreEqual(1,fakeApiServer.CountRevokes,"Test ends its own session by revoking it (no log-off entry).");
-			Assert.AreEqual(0,fakeApiServer.CountSignOuts);
-		}
-
-		[TestMethod]
-		public void SetupTest_ReportsWhatFailed() {
-			ApiSetupTestResult apiSetupTestResultBad=ApiSetupTester.Test("https://pms.example.com",UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1",null,
-				apiAddress => throw new InvalidOperationException("not reached"),TimeProvider.System);
-			Assert.IsFalse(apiSetupTestResultBad.IsOk);
-			StringAssert.Contains(apiSetupTestResultBad.GetText(),"no https://");
-			ApiSetupTestResult apiSetupTestResultNoCert=ApiSetupTester.Test("pms.example.com",UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1",null,
-				apiAddress => throw new ApiConfigurationException("No certificate."),TimeProvider.System);
-			Assert.AreEqual("No certificate.",apiSetupTestResultNoCert.GetText());
-			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
-			fakeApiServer.IsHealthDown=true;
-			fakeApiServer.RefuseSessionsCode="client_not_trusted_for_users";
-			List<string> listLog=new List<string>();
-			ApiSetupTestResult apiSetupTestResult=ApiSetupTester.Test(fakeApiServer.Address,UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1",null,
-				apiAddress => ApiTestKit.CreateTransport(apiAddress.ToString(),listLog),TimeProvider.System);
-			Assert.IsFalse(apiSetupTestResult.IsOk);
-			string text=apiSetupTestResult.GetText();
-			StringAssert.Contains(text,"database (Down)");
-			StringAssert.Contains(text,"SHA-256");
 		}
 	}
 }

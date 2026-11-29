@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using DataConnectionBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental{
 	///<summary>Form can be found at Help Tab->About</summary>
@@ -45,7 +46,35 @@ namespace OpenPmsDental{
 			labelServComment.Text+=listServiceInfo[1].ToString();//service comment
 			labelMachineName.Text+=Environment.MachineName.ToUpper();//current client or remote application machine name
 			labelDatabase.Text+=listServiceInfo[4].ToString();//database name
+			//API-0b (docs/specs/openpms-api-mode.md, section 3.9): what the OpenPMS API serves, read-only, when it is configured and this sign-in's
+			//session is open (the capabilities read when it opened; nothing is sent from here).
+			ShowApiSummary(ApiAboutSummary.GetLinesForThisSession());
 			Plugins.HookAddCode(this,"FormAbout.Load_end");
+		}
+
+		///<summary>API-0b: the OpenPMS API's summary (ApiAboutSummary) in a box of its own under the connection box, laid out as that box is (a line
+		///every 22 pixels); the window grows by it at the bottom and the lines below move down with it. Nothing for no lines.</summary>
+		public void ShowApiSummary(List<string> listLines) {
+			if(listLines==null || listLines.Count==0) {
+				return;
+			}
+			UI.GroupBox groupApi=new UI.GroupBox();
+			groupApi.Name="groupApi";
+			groupApi.Text=ApiAboutSummary.Title;
+			for(int i=0;i<listLines.Count;i++) {
+				Label label=new Label();
+				label.Name="labelApi"+i;
+				label.Text=listLines[i];
+				label.TextAlign=System.Drawing.ContentAlignment.MiddleLeft;
+				label.AutoEllipsis=true;
+				label.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(8),LayoutManager.Scale(23+22*i),groupBox3.Width-LayoutManager.Scale(16),
+					LayoutManager.Scale(20));
+				groupApi.Controls.Add(label);
+			}
+			int height=LayoutManager.Scale(23+22*(listLines.Count-1)+20+8);
+			groupApi.Bounds=new System.Drawing.Rectangle(groupBox3.Left,groupBox3.Bottom+LayoutManager.Scale(8),groupBox3.Width,height);
+			LayoutManager.Add(groupApi,this);
+			Height+=height+LayoutManager.Scale(8);//The controls under the connection box are anchored to the bottom: they move down by as much.
 		}
 
 		private void butDiagnostics_Click(object sender,EventArgs e) {
