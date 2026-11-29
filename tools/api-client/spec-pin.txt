@@ -3,4 +3,4 @@
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
 commit=48f76936caa949ee5c3ddcdc576346e1a1c28498
 version=1.0.0-draft
-bundle-sha256=e63f3d9582211213140c8a48e0f26edb6a19692c195319f088a0e678529dbee3
+bundle-sha256=588df0a08d69dee3c8716786f58aebaf4562b938c1c26d2035cdd1bbf3f049b5
