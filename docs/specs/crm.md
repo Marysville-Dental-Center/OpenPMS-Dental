@@ -21,7 +21,8 @@ workstation's softphone settings (without credentials). The program adds no tabl
 3. **The glue:** who is calling (the caller's chart or contact on an incoming call), click to call from a patient or contact, and the
    calls the softphone placed reported to the API.
 
-Off until the office turns it on: with no API configured, or the CRM not enabled, nothing of it shows.
+Off until the office turns it on: with no API configured, nothing of it shows. The office turns it on by setting up the API and its
+communication part, and by giving its staff Communication Contacts; there is no separate CRM switch in the program (section 11.1).
 
 ## 2. What the API already serves
 
@@ -49,7 +50,8 @@ The API checks consent and opt-outs before it sends a text (fail closed) and rec
 ## 3. The windows
 
 - **CRM**, a new module in the module bar (owner, 2026-11-29: "New module"): the contact list with the pipeline (new, contacted, scheduled, converted, lost) as columns or a filter,
-  source (referral, web, phone, campaign), assignee and follow-up date; search by name or number. Opening a contact shows its card and
+  source (referral, web, phone, campaign), assignee and follow-up date (the API's own stages and sources differ from these: CRM-1 shows
+  the API's, section 11.8); search by name or number. Opening a contact shows its card and
   timeline; from it: note, text, call, assign, set the follow-up, classify, merge, and **Make patient** (the API's `CreatePatient`, which
   carries the contact's data, so nothing is typed again) or **Link to patient** (`PatientMatches`, then `LinkPatient`).
 - **Follow-up inbox:** what needs a person (a missed call from a new number, a text reply, a web message), with its count on the main
@@ -191,11 +193,32 @@ is sent. With no address the program sends nothing to the API, as before. A user
 **When it is decided:** after each sign-in (start-up, log on again, user switch), on a background thread, so sign-in never waits for the
 API: the user's session is opened (`ApiConnection.GetSession`, API-0's first use) and `GET /capabilities` read. Until the answer the module
 is absent; with it the module bar, the toolbar and the two modules are updated on the UI thread. If the API cannot be reached (down, the
-session refused), the module stays absent and the check is repeated at every refresh (11.5), so it appears when the API is back; a
-permission or capability answer is final until the next sign-in. Log off and user switch remove the module and stop the refresh; a user
-on the CRM module at log off returns to the module the next user's start-up rules choose (`Security.GetModule`). The decision is a pure
-function (`CrmAvailability.Decide`: address, permission, capabilities or the error, to `Off`, `NoPermission`, `NotServed`,
-`Unavailable` or `Available`), tested without a window.
+session refused) before the module first appears, it stays absent and the check is repeated at every refresh (11.5), so it appears when the
+API is back; a permission or capability answer is final until the next sign-in. The decision is a pure function (`CrmAvailability.Decide`:
+address, permission, capabilities or the error, to `Off`, `NoPermission`, `NotServed`, `Unavailable` or `Available`), tested without a
+window.
+
+**Once there, it stays for the sign-in** (review finding 5): only sign-in decides presence, so an outage never pulls the module or an open
+contact window (with unsaved card edits) out from under the user. While the API is not answering, the module and its windows stay, a banner
+says "The OpenPMS API at <address> is not answering; the CRM's lists may be out of date.", edits are kept and Save, Sort as and the other
+writes are disabled until a refresh answers again. A session that has **ended** (`ApiSession.MessageEnded`: revoked, idle, its 12 hours
+over) is a final state of its own, `Ended`: the banner says "The OpenPMS API session has ended. Log off and sign in again.", writes are
+disabled and polling stops, because the program never opens another session for the same sign-in (API mode 3.5).
+
+**Sign-ins are kept apart** (review finding 2). The main window's `CrmHost` carries a **sign-in generation**, a number it increments at
+every sign-in and log off; a background check or poll records the generation it started under, and its result is dropped on the UI thread
+when the generation has moved on, so user A's answer is never applied to user B's module bar. At log off and user switch the host is
+stopped and detached (its timer stopped, its windows closed) **before** `ApiConnection.EndSession`, and the `CrmSession` is discarded.
+`CommClient` is made with the `UserNum` it serves and refuses to send (an `ApiConfigurationException`, nothing sent) when `Security.CurUser`
+is no longer that user, so a call still in flight at a switch cannot open a session for the next user before that user's permission check.
+Checks and polls run on background threads (`IsBackground`), so exit never waits for a call's 30 seconds.
+
+**The module's code paths** (review finding 13): a new `EnumModuleType.Crm`, added after `Manage` so the stored module numbers of the
+existing modules do not change; its cases in `moduleBar_ButtonClicked` (Communication Contacts), `SetModuleSelected`, `AllNeutral`,
+`UnselectActive`, `RefreshCurrentModule` and `ModuleBar.RefreshButtons`. `Security.GetModule` and `PermofModule` know modules 0 to 6
+only, so a user whose last module was CRM gets `Security.GetModule(-1)` at log on again (the first module the user may open), and CRM is
+not in the start-up module names (`/module=`, `dictionaryModuleTypes`): the module cannot be there at start-up, before the check answers.
+The module button uses the existing `Call` picture (a telephone, in the icon manifest at 32 px), so no new icon is added.
 
 **Operations outside the core set** each hide their own control when the server does not list them: add contact (`createCommContact`),
 classify, merge, patient matches, link, unlink and create patient, note revisions, calls and the recording, voicemail and its audio, put
@@ -209,6 +232,25 @@ the layout grid's numbers (8 px padding, labels 6 px before their fields, fields
 apart). Texts say "Open PMS" or "OpenPMS API". All are WPF (`WpfControlsOD`, as Setup > OpenPMS API); the module's WinForms host is one
 `ElementHost`, as the Imaging module's toolbar is.
 
+**The module bar takes no space for a hidden CRM** (review finding 3). `ModuleBar.ComputeButtonSizes` and `GetButtonsHeight` give every
+button a slot, hidden or not, and the main window places the signal grid under that height, so a hidden CRM button would move every
+office's signal grid down by one button (57 px at 100%), against "nothing of it shows". The CRM button is therefore marked to take no slot
+while hidden (it is last, so no other button moves); the other modules' hidden buttons keep their slots, as today. A test checks the
+module bar's height with the CRM hidden equals its height today. Eight buttons need 464 px at 100% and 696 px at 150%, which fit above
+the signal grid on a 1080-pixel screen at 150%; the gallery draws the bar both ways.
+
+**Actions do not freeze the window** (review finding 14). Opening a contact, Save, Sort as, Merge, Link, Make patient, Handled, Not a fit,
+Reopen and Play run their call on a background thread with the window's controls disabled and the wait cursor, and are applied on the UI
+thread, as Setup's Test does (API mode 3.3): with the API down a call can take its 10 seconds to connect and 30 to answer. The adapters
+stay synchronous; the window runs them off its thread and awaits that thread, never blocking its own. Failing fast for a while after an
+outage, which API mode 3.3 left to "the first package that routes an area", is not added here: CRM-1 routes no area, and the banner
+(11.1) already tells the user the API is down.
+
+**The contact for callers with no caller ID** (review finding 11): the API keeps one contact (`IsNoCallerId`, `Phone` null) for calls
+with no number. It cannot be updated, merged or put in the inbox (`409`), and may only be sorted New, Spam or Business, so for it the card
+is read only, Merge, Put in inbox, Make patient and Link are hidden, and Sort as offers only those three stages. Its number shows as "(no
+caller ID)".
+
 - **The CRM module** (`CtrlCrm`, in the main window like the other modules): a toolbar (**Add contact**, **Refresh**), a banner when
   `getCommStatus` reports a source stale ("The phone system's call history has not been read since 10:42 AM: the inbox may be missing
   calls."), and four tabs:
@@ -220,25 +262,38 @@ apart). Texts say "Open PMS" or "OpenPMS API". All are WPF (`WpfControlsOD`, as 
   - **Inbox** (the follow-up inbox): **Open** or **Closed in the last** N days (`ClosedDays`, 1 to 30, 4 by default), **Reason**, **Assigned
     to**, **Sort** (Newest, Waiting longest). Columns: Name, Phone, Why (the open items' reasons), Waiting since, Latest (the latest call's
     outcome or text's first words, as the API gives them), On a call now. Actions: **Open contact**, **Handled...** (a note, required:
-    `handleCommInboxContact` with the row's open items and the time they were read as `SeenAt`), **Not a fit...** (a lost reason and an
-    optional note: `markCommContactNotAFit`), and in the Closed view **Reopen** (the selected row's item closed most recently:
-    `reopenCommInboxItem`). Its count is the toolbar's badge.
-  - **Calls** (read only): **Direction**, **From** and **To** dates; columns Started, Direction, Number, Contact, Outcome, Duration,
-    Answered by, Recording. **Play** and **Stop** for a call with a recording, shown only with Listen to Call Recordings (11.4).
-  - **Voicemail** (read only): columns Left, Number, Contact, Mailbox, Duration, Heard, Transcript; **Play** and **Stop** (no permission:
-    owner, 2026-11-28).
+    `handleCommInboxContact` with the row's open items), **Not a fit...** (a lost reason and an optional note: `markCommContactNotAFit`),
+    and in the Closed view **Reopen** (the selected row's item closed most recently: `reopenCommInboxItem`). Its count is the toolbar's
+    badge. **`SeenAt` is the server's clock** (review finding 4): it is the `ServerDateTime` of the `listCommInbox` answer that showed the
+    row, kept with the row, never the workstation's time. A workstation clock ahead of the server's would otherwise let Handled close items
+    with events the person never saw, defeating `changed_since_read`, and one behind would give false `409`s. A test runs the two clocks
+    apart.
+  - **Calls** (read only): **Direction**, **From** and **To** dates; columns Started, Direction, Number, Caller, Outcome, Duration,
+    Answered by, Recording; **More** pages with `Offset`. **Play** and **Stop** for a call with a recording, shown only with Listen to
+    Call Recordings (11.4).
+  - **Voicemail** (read only): columns Left, Number, Caller, Mailbox, Duration, Heard, Transcript; **More** pages with `Offset`; **Play**
+    and **Stop** (no permission: owner, 2026-11-28).
+  - **Caller, not a contact name** (review finding 7): a call and a voicemail carry only `ContactNum` and `PatNum`, no name, so a contact
+    name per row would need a `getCommContact` per row. The Caller column shows the call's `CallerName` and the formatted number, and the
+    patient's name from the program's own patient by `PatNum` when there is one; **Open contact** opens the contact by its `ContactNum`.
+    The missing name is listed in 11.8.
 - **Add contact** (modal): number (required), first and last name; `createCommContact` returns the number's contact if it already has one,
   which then opens.
 - **The contact window** (`FrmCrmContact`, one per contact): the card on the left, the timeline on the right.
   - The card: name, preferred name, phone and other phones, email, birth date, gender, address, city, state, ZIP, how they heard of the
     practice; stage, category and prospect status (and lost reason), the linked patient and how it was linked, opted out of texts, open
-    inbox reasons; **Assigned to** and **Follow-up** (date and time in the practice's time zone, 11.6, or none). **Save** sends only what
-    changed (`updateCommContact` with the `ETag` read when the window opened); a field emptied is sent as `null`, which clears it. The
+    inbox reasons; **Assigned to** and **Follow-up** (date and time in the practice's time zone, 11.6, or none). Read only on the card
+    (review finding 17): the phone and other phones, the stage, category and prospect status (changed by Sort as), the linked patient
+    (changed by Link, Unlink, Make patient), opted out (shown as "unknown" when the API gives `null`: the opt-out list could not be read),
+    and the open inbox reasons. **Save** sends only what changed (`updateCommContact` with the `ETag` of what the window shows, 11.6); a
+    field emptied is sent as `null`, which clears it. The
     API's rules are checked before sending (names 100 characters, an email with one `@` and a dotted domain, a birth date from 1900 to
     today, a two-letter state, a 5-digit or ZIP+4 code, the follow-up from now to two years ahead), the API checks them again.
-  - **Stage** and **Sort as** (`classifyCommContact`; Lost asks for the reason; **Correction** marks a mistaken sort). **Merge...** picks
-    another contact by search (a small window with the Contacts tab's search) and merges it into this one after a confirmation
-    (`mergeCommContacts`, `If-Match` of this contact).
+  - **Sort as** (`classifyCommContact`) with a stage list and a **Sort** button, beside the read-only stage. The list is the stages
+    Classify takes: New, Lead, **Patient** (Classify's own word: a lead becomes a new patient, anyone else an existing patient), Lost,
+    Spam and Business (review finding 17); Lost asks for the reason; **Correction** marks a mistaken sort. **Merge...** picks another contact
+    by search (a small window with the Contacts tab's search) and merges it into this one after a confirmation (`mergeCommContacts`,
+    `If-Match` of this contact); the merged-away contact's open window, if any, is closed with "This contact was merged into another one."
   - **Make patient** and **Link to patient** (11.3); **Unlink** for a linked contact; **Open chart** goes to the linked patient in the
     program (the main window's patient, Family module).
   - **Call** is there and disabled, with the tool tip "Calling comes with the softphone." The seam: the window takes an optional action
@@ -247,7 +302,7 @@ apart). Texts say "Open PMS" or "OpenPMS API". All are WPF (`WpfControlsOD`, as 
     user's own or with Commlog Edit, which reads the note alone first (`getCommNote`, its `ETag`) and saves with `If-Match`
     (`updateCommNote`); **History** lists its earlier versions (`listCommNoteRevisions`); notes are never deleted. **Put in inbox...**
     (`putCommContactInInbox`, a note required).
-  - The timeline (`listCommContactTimeline`, newest first, 100 at a time, **More** pages back with `Before`): When, What (Call, Placed call,
+  - The timeline (`listCommContactTimeline`, newest first, 100 at a time, **More** pages back with `Offset`, 11.5): When, What (Call, Placed call,
     Voicemail, Text, E-mail, Fax, Note, Change, Inbox), In/Out, the API's summary line, By (the user's name). A note attached to a call is
     shown under it, indented. A `Change` is worded from its `Change` object where the API gives one ("Sorted as Lead", "Assigned to
     alex"), else the summary. Texts appear as the API lists them (no thread or send: CRM-2).
@@ -259,7 +314,8 @@ apart). Texts say "Open PMS" or "OpenPMS API". All are WPF (`WpfControlsOD`, as 
   and the window is not offered when both are missing. A `409` `duplicates_changed` says "A chart that may be this person was added since
   the list was shown. Look at the list again." and the list is read again.
 - **The patient's Communication window** (`FrmCrmPatientComm`): a **Communication** button on the Family and Chart modules' toolbars
-  while the CRM is available and a patient is selected. It lists the contacts linked to the patient (`listCommContacts` with `PatNum`)
+  while the CRM is available; it is there but disabled while no patient is selected, as the modules' other patient buttons are (review
+  finding 17), and absent when the CRM is not available. It lists the contacts linked to the patient (`listCommContacts` with `PatNum`)
   and shows the selected one's timeline, read only, with **Open contact**. The patient's commlog is the program's own and stays as it is:
   this window shows the API's timeline beside it and copies nothing into it. A patient with no linked contact shows "No contact in the
   CRM is linked to this patient." 
@@ -280,25 +336,58 @@ workstation added (the patient is read by `PatNum` when selected).
 Played in the program from memory, never written to a file, and freed when stopped or the window closes (section 6). The audio is read
 with a new transport call for media answers (`ApiTransport.SendForMedia`: a `GET` whose operation answers with no JSON body, the answer's
 media type checked against the list the caller allows, `audio/wav` and `audio/mpeg`, at most the transport's 16 MB, refused as a whole
-otherwise, the operation's `x-permission` and problem details as for JSON calls). WAV (PCM, mu-law, A-law, ADPCM, GSM: what Windows'
-audio codecs decode) plays through Windows' `PlaySound` from memory; MP3 is wrapped as a WAVE of format MPEG Layer-3 (frame headers read
-and checked, a bounded scan) and played the same way through Windows' MP3 decoder; anything else, or a file Windows cannot play, gives "Open
-PMS cannot play this recording (its format is ...)." Play, Stop, one recording at a time. `getCommCallRecording` needs Listen to Call
-Recordings: without it the Recording column says whether one exists and Play is not shown; the API checks again (`403`).
+otherwise, the operation's `x-permission` and problem details as for JSON calls). No `Range` is sent, and a `206` is refused: the
+program always asks for the whole recording. 16 MB is about 17 minutes of 8 kHz 16-bit PCM, or over an hour of 32 kbps MP3; a longer one
+is refused with "This recording is longer than Open PMS can play (more than 16 MB)."
+
+**Played through NAudio** (review finding 6), a .NET audio library declared from NuGet (MIT licence; locked by version and content hash
+in the offline package folder, CLAUDE.md "Declare dependencies, never copy their source"; its newest stable release when CRM-1 is built).
+Its own wave-out device plays from a `MemoryStream`: a WAV through its WAV reader (PCM, and mu-law, A-law and ADPCM through Windows'
+codecs), an MP3 through Windows' Media Foundation decoder (NAudio's stream reader for Media Foundation). This replaces an earlier plan to
+call Windows' `PlaySound` and to wrap MP3 frames by hand, which the review found risky: `PlaySound` plays one sound per process, so the
+program's own signal sounds (which use it) would cut a recording off; it needs its buffer pinned until it stops; it gives no end notice;
+and a hand-written MP3 frame parser is a new reader of untrusted input. NAudio's player tells the window when the sound ends, so the bytes
+are freed at the natural end too. The program keeps only the media-type and size checks, done before NAudio sees the bytes.
+
+Play, Stop, one recording at a time. `getCommCallRecording` needs Listen to Call Recordings: without it the Recording column says whether
+one exists and Play is not shown; the API checks again (`403`). A voicemail whose `IsAvailable` is false shows "No longer on the phone
+system" and no Play. A recording or voicemail `404` says "The phone system no longer has this recording." (not the merged-contact message,
+11.6). Anything NAudio cannot open gives "Open PMS cannot play this recording (its format is ...)."
 
 ### 11.5 Refresh: polling, its interval a setting
 
 API-0 has no event stream (`GET /api/v1/events` is designed for later, the API mode 3.6), so CRM-1 polls:
 
+- **Only while the user is active** (review finding 1). A timer that sent the token all day would keep an idle session alive past the
+  practice's log-off-after-inactivity, which the API applies to the session, and API mode 3.5 forbids refreshing "on a timer". So a poll is
+  sent only when the user was active (`Security.DateTimeLastActivity`, which the program already keeps) within the last **10 minutes**, a
+  second setting (`ForkCrmPollActiveMinutes`, 1 to 120, 10 by default, beside the interval in Setup > CRM). An idle workstation stops
+  polling, its badge keeps the last count with "Not refreshed while this computer is idle" in its tool tip, and the next input resumes
+  polling at once. The session's own refresh then stays lazy, as API-0 designed it. Owner question: whether a CRM shown all day may keep its
+  session alive instead (it would need an exception recorded in API mode 3.5).
 - **The inbox count** (`countCommInbox`) for the toolbar's **Inbox** badge (the number of contacts; nothing shown at 0), on a background
-  thread every interval while the CRM is available. When the count or `NewestItemNum` changes and the module shows the Inbox tab, the tab's
-  first page is read again (keeping the selection). The status banner is read at the same time (`getCommStatus`).
+  thread every interval while the CRM is available and the user active. The module's Inbox tab, while it is on screen, reads its first
+  page again at every interval (keeping the selection): `NewestItemNum` ignores new numbers, calls waiting for a note and items staff put
+  in (review finding 17), so a changed count alone would miss them. The status banner is read at the same time (`getCommStatus`).
+  Clicking the toolbar's **Inbox** opens the CRM module on its Inbox tab.
 - **An open contact window** reads its timeline's first page again every interval while it is the active window and no note is being
-  edited; a new entry is added at the top without moving what the user scrolled to.
+  edited (review finding 8). Entries have no ID of their own, so each is keyed by (`Kind`, `Resource`): a new key is added at the top
+  without moving what the user scrolled to, and an entry whose key is already shown **replaces** it (a call's outcome is read from the
+  phone system later; notes are attached later). When a new `Change` entry arrives and the card has no unsaved edits, the contact is read
+  again (its `ETag` too), so the card is not stale and Save does not meet a `412`; with unsaved edits the card keeps them and shows "This
+  contact was changed elsewhere; Save will be refused. Close and reopen it to see the change."
+- **Paging back** uses `Offset` within the first read, not only `Before`: `Before` is exclusive, so entries that share the oldest page's
+  timestamp would be skipped. **More** reads the next page with `Offset` and drops any key already shown. The Contacts tab's **More**
+  drops a `ContactNum` already shown, since new callers sorted by Last heard can move rows between pages.
 - **The interval is a setting** (CLAUDE.md, "Behaviour values are settings, edited in Open PMS"): the program owns it (the API serves no
-  setting for it), so it is a fork-owned preference row, `ForkCrmRefreshSeconds` (`PrefC.GetRawOrDefault` and `PrefC.UpsertRaw`, as the
-  fork's other preference rows; no migration: a missing row reads as the default), **60 seconds** by default, 15 to 3600, edited in
-  Setup > CRM. A change signals the preferences cache and takes effect at each workstation's next refresh.
+  setting for it), so it is a fork-owned preference row, `ForkCrmRefreshSeconds` (`PrefC.GetRawOrDefault` and `PrefC.UpsertRaw`; no
+  migration: a missing row reads as the default), **60 seconds** by default, 15 to 3600, edited in Setup > CRM. A change signals the
+  preferences cache and takes effect at each workstation's next refresh. A row in Open Dental's `preference` table looks like a row of an
+  Open Dental table, which CLAUDE.md's schema rule forbids adding (review finding 16); it follows the fork's established exception for
+  preference rows of its own, named with the `Fork` prefix so a later Open Dental name cannot clash: B-SERVER's
+  `ForkReportsIncompleteProcsAllNoNotes` and `ForkReplicationSignalLookbackMs`, and `ForkInventoryTrackingEnabled`
+  (`OpenPmsDentalBusiness/Db Multi Table/InventoryTracking.cs`). Such a row changes no column, key or Open Dental row, so Open Dental's next
+  schema still applies on top and `SchemaVerifier` still matches.
 - Polling stops at log off, exit and while the CRM is unavailable (then only the availability check runs at that interval). A refresh
   never overlaps itself, never blocks the UI thread (the call runs on a background thread, the result is applied with `BeginInvoke`), and a
   failed one is logged once and retried at the next interval; the badge keeps its last count and its tool tip says when it was last read.
@@ -316,19 +405,30 @@ In `OpenPmsDentalBusiness/Api/Comm/` (`#nullable enable`, C# 8), no window code:
 - **`CommClient`**: one method per operation, synchronous through API-0's transport and the signed-in user's session
   (`ApiConnection.GetSession`, passed in as a function so the tests pass their own). Path values by name, query parameters formatted
   invariantly (`ToString(CultureInfo.InvariantCulture)`, times ISO 8601 with their offset, `Kinds` comma-separated), one page per call.
-  `Idempotency-Key` on every create and action (the transport adds and keeps it for its one retry). `If-Match` on every update, merge,
-  link and unlink, from `ApiConnection.ETags` by resource path (`/comm/contacts/{ContactNum}`, `/comm/notes/{NoteNum}`), remembered from
-  each single-object answer and forgotten for a merged-away contact; an update whose `ETag` was never read reads the object first and
-  then sends nothing, telling the user to open it again. A list never supplies an `ETag` (3.3): the contact window reads the contact alone
-  when it opens.
+  `Idempotency-Key` on every create and action (the transport adds and keeps it for its one retry).
+- **Which `ETag` an update sends** (review finding 9): the `ETag` **of what the window shows**, passed in by the window, never the latest
+  one in the shared store. If the Inbox tab's Not a fit refreshed a shared `ETag` while a contact window stayed open, that window would
+  otherwise save over values it never displayed. So `If-Match` on every update, merge, link and unlink comes from the `ETag` the window
+  read with the contact it shows (`getCommContact` when it opens; a list never supplies one, 3.3) and kept with that contact;
+  `ApiConnection.ETags` keeps them by resource path (`/comm/contacts/{ContactNum}`, `/comm/notes/{NoteNum}`) only as API-0's store for the
+  session, cleared at log off. An update without an `ETag` sends nothing and tells the user to open the contact again.
+  `markCommContactNotAFit` and `handleCommInboxContact` answer without an `ETag`, and `createCommContactPatient` without one either, so after
+  any of them the contact is read again before the next update; a merged-away contact's `ETag` is forgotten.
+- **Permissions in messages** (review finding 10): API-0's `403` text ("Not authorized for" the operation's `x-permission`) names the
+  permissions by their enum names ("CommContacts, CommlogEdit"), which a person should not read. The text uses their display names
+  (`GroupPermissions.GetDesc`: "Communication Contacts, Notes and Inbox", "Commlog Edit"), a change to API-0's message that every later
+  package shares. `updateCommNote` gets its own message: "Only the note's author, or a user with Commlog Edit, can change this note.",
+  because its `x-permission` lists both while only another user's note needs Commlog Edit (11.8).
 - **Clearing a field:** the shared JSON options leave out `null`s, and `updateCommContact` takes `null` as "clear". `CommContactUpdate`
   gets a hand-written partial declaration (beside the generated file, which is not edited) with the set of fields to send as `null` and a
   converter that writes exactly the fields set plus those, by their specification names.
 - **Problem details to messages:** API-0's mapping (`403` "Not authorized for" the operation's permission, `409` and `422` the problem's
   title, the request ID kept) plus the CRM's words: `412` "This contact (note) was changed on another computer. Close it and open it again
   to see the change."; `409` `duplicates_changed` and `changed_since_read` (Handled: "Something new arrived for this contact after you
-  opened it. Look at it again before marking it handled."). A `404` for a merged-away contact closes its window with "This contact was
-  merged into another one." The API down: "The OpenPMS API at <address> is not answering; the CRM cannot be used until it is back."
+  opened it. Look at it again before marking it handled."). A `404` means "merged into another one" only for the operations on
+  `/comm/contacts/{ContactNum}` (review finding 12), where it closes the contact's window with "This contact was merged into another one.";
+  a `404` for a recording or voicemail means the phone system no longer has it (11.4), and for a note that it is gone. The API down: the
+  banner of 11.1.
 - **Logic out of the windows** (each testable without a window or database): `CrmAvailability` (11.1); `CommContactEdit` (the card's
   values, their checks and the update with its fields to clear); `CommFormat` (phone numbers from E.164 to the practice's format,
   stages, reasons, outcomes, durations, the practice time zone's wall-clock time from capabilities' `TimeZone` with the workstation's
@@ -349,6 +449,11 @@ In `tests/OpenPmsApiTests` (`[assembly: DoNotParallelize]`, the fake API on loop
 (`FakeCommApi`, synthetic contacts with 555-01xx numbers and example.com addresses, per-user permissions, `ETag`s per object):
 
 - the generated file at the pin with the CRM's operations, and the generator's two new shapes (and API-0's types unchanged);
+- from the review: a poll not sent while the user is idle and resumed on input; a result of an earlier sign-in generation dropped, and a
+  `CommClient` call refused when the signed-in user changed; the module bar's height unchanged with the CRM hidden; `SeenAt` the server's
+  `ServerDateTime` with the workstation's clock hours apart; the module kept through an outage and an `Ended` session; the window's own
+  `ETag` sent, not a newer one from the store; the `403` text in display names; the no-caller-ID contact read only; a recording's `404`
+  not worded as a merge; the timeline refresh replacing an entry by (`Kind`, `Resource`) and paging by `Offset` without duplicates;
 - availability: no address (nothing sent), no permission (no session opened), not served (a part off, an operation missing), the API
   down (unavailable, served again when it is back), served;
 - list and search (`Q`, stage, assignee, follow-up due, sort, paging, the query formatted invariantly); the card and timeline (paging
@@ -382,4 +487,19 @@ For the API's session (the windows above work without them):
   Staff, Import), and `listCommContacts` cannot filter or sort by source. CRM-1 shows them and does not filter by source.
 - No event stream yet for the program (API-0); CRM-1 polls (11.5).
 - `updateCommNote`'s `x-permission` lists `CommContacts` and `CommlogEdit` while its text needs Commlog Edit only for another user's note.
+- Calls and voicemails carry `ContactNum` and `PatNum` but no contact name, so a list of them cannot show whose call it was without a
+  `getCommContact` per row; a `ContactName` (as `CommLiveCall` has) on `CommCall` and `CommVoicemail` would let the Calls and Voicemail
+  tabs show it (review finding 7).
 - The list answers carry no `ETag`s, so the contact window reads the contact alone before an update (as 3.3 expects).
+
+### 11.9 The design review (2026-11-29)
+
+Reviewed once by a read-only reviewer against `comm.yaml`, API-0's code and the main window's: 17 findings, applied above. Must fix: the
+poll keeping an idle session alive (11.5, polling only while the user is active); races at log off and user switch (11.1, a sign-in
+generation, the host stopped before the session ends, `CommClient` bound to its user); a hidden CRM button taking a module bar slot (11.2);
+`SeenAt` taken from the server's clock (11.2); presence decided only at sign-in, with an `Ended` state (11.1). Should fix: playback through
+NAudio instead of `PlaySound` and a hand-written MP3 parser (11.4); the Caller column without a request per row (11.2, 11.8); timeline paging
+by `Offset`, entries keyed and replaced, the card re-read on a change (11.5); the window's own `ETag` (11.6); permissions by display name
+in messages (11.6); the contact for callers with no caller ID (11.2); the `404` wording scoped to contacts (11.6); the module's code paths
+named (11.1); actions off the UI thread (11.2). Consider: sections 1 and 3 brought in line with section 11 (section 8 keeps its CRM-3 row,
+which the roadmap's CRM-3a, 3b and 3c refine); the `Fork` preference row's precedent cited (11.5); the smaller points (11.2, 11.5).
