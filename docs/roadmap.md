@@ -78,6 +78,34 @@ password in every request and checks no permissions on the server, so it is neit
 When Open Dental marks it stable: `main` moves to its schema and its features are re-implemented from its public documents, as 24.4 to
 26.2 were ([specs/features-26.2.md](specs/features-26.2.md)).
 
+### Remove security by obscurity
+
+Owner, 2026-11-28: "General security rule: remove security by obscurity. Openpms doesn't do this today, but we want to move towards
+it." Security may rest only on what holds when an attacker knows exactly how the program works: authentication, authorization checked
+where the user cannot reach it (the server, the database), encryption whose keys are in a key store (DPAPI, the Windows certificate
+store, a secret the office supplies), and database permissions. Inventory of 2026-11-28, from the code; each item gets a design before it
+is built, and none is added meanwhile.
+
+| # | What | Where | Today | To do | Size |
+|---|---|---|---|---|---|
+| 1 | Stored secrets (`osd1$`): bridge, SFTP and clearinghouse passwords, QuickBooks Online and PDMP tokens, the `*MySqlPassHash` preferences, service and Central Manager configs | `CodeBase/Crypto/SecretBox.cs`, through `Secrets` (65 calls) | AES and HMAC with every key derived from a constant in the source ("public by design", `CodeBase/Crypto/README.md`) | A key in a key store: DPAPI per machine for local files, a key the office keeps for values in the database; re-encrypt on upgrade | L |
+| 2 | E-mail account and X-Charge passwords, the old e-mail refresh token | `MiscUtils.Encrypt`/`Decrypt` (18 calls) | AES with a literal key and a zero IV | As item 1, re-encrypting the stored values | M |
+| 3 | Three more copies of item 2's key | `ConvertDatabases3.cs`, `FormEhrEncryption.cs`, `FormEcwDiagAdv.cs` | The same literal key | Removed with item 2; the conversion only decrypts | S |
+| 4 | Central Manager's stored database passwords | `CentralConnections.Encrypt`/`Decrypt` | AES with another literal key and a zero IV | DPAPI (`MachineSecret`, already used there) | S |
+| 5 | The eCW diagnostic's database login | `FormEcwDiag.cs`, `FormEcwDiagAdv.cs` | A vendor user and an encrypted password in the source | The office enters it; kept in DPAPI | S |
+| 6 | Central Manager starting the program signed in | `FormOpenDental.cs` (`OdPassObfuscated`, `MySqlPassObfuscated`), `CentralConnectionHelper.cs` | Passwords on the command line, under item 1's fixed key, visible in the process list | A one-time handoff instead of the passwords | M |
+| 7 | Signatures on treatment plans, payment plans, procedures, notes, eForms, sheets and chart letters (about 15 places) | `SigBox.EncryptSigString` | The signature's points encrypted with an unkeyed MD5 of the signed data; "valid" means it decrypts, so anyone who can change the row can re-sign it | A real signature (a per-user certificate in the Windows store) or a keyed check where the user cannot reach the key | L |
+| 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | "Remove the security log's hash" below; the protection is that only the program's administration may change or delete entries | M |
+| 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window; none guards anything today | Marked reserved and refused, the enum values kept (they are in the schema) | S |
+| 10 | Permissions checked only in the client | 966 `Security.IsAuthorized` calls in the program against 48 in the business layer; the Middle Tier runs any public method, raw SQL included | A modified program skips them | Checked on the server: the OpenPMS API (above) | L |
+| 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | Workstations go through the OpenPMS API; database accounts per role until then | L |
+
+Still to decide: the imaging capture settings' check (`GatedSettingsHash.cs`) and the chart letters' file hash
+(`ChartLetters.LogHashMismatch`), unkeyed hashes kept in the database to notice outside changes, which detect but cannot protect; eCW
+mode accepting the stored unsalted MD5 as the password (`Authentication.cs`); the Middle Tier calling any method named `HashPassword`
+before the credentials are checked (`DtoProcessor.cs`); and the Middle Tier server's database passwords in plain text in its
+configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1: nothing computes or checks them.
+
 ### Smaller items
 
 - **Remove the security log's hash** (owner, 2026-11-28: the OpenPMS API writes security-log entries without it, and the program

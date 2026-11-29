@@ -10,6 +10,8 @@ They replace the proprietary prebuilt `CDT.dll` that Open Dental shipped in `Req
 
 `SecretBox` and `HmacSha256` are the internal implementations.
 
+**To be replaced:** a fixed key in the source is security by obscurity, which the project is moving away from (owner, 2026-11-28). Stored secrets move to keys in a key store (DPAPI per machine, a key the office keeps for database values) and are re-encrypted on upgrade: [roadmap](../../docs/roadmap.md), "Remove security by obscurity", items 1 and 2.
+
 Hashing and AES use the Windows CryptoAPI providers (`SHA256CryptoServiceProvider`, `AesCryptoServiceProvider`), so they also work on machines that enforce the Windows FIPS policy.
 
 The key-material string in `SecretBox` still mentions `CDT`. It is frozen key input, not a reference: changing a single character would make every stored `osd1$` value undecryptable.

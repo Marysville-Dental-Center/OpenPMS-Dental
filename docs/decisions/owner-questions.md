@@ -1344,3 +1344,10 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   page". The project site (`site/`, GitHub Pages) carries the Google Analytics (GA4) tag once the repository variable
   `GOOGLE_ANALYTICS_ID` holds the measurement ID; the deploy (`.github/workflows/pages.yml`) adds it, as it does the search engine
   verification tags, and leaves it out while the variable is empty. The program itself is unchanged: it never phones home.
+
+## Security by obscurity (2026-11-28)
+
+- **Owner, 2026-11-28:** "General security rule: remove security by obscurity. Openpms doesn't do this today, but we want to move towards
+  it. Update everywhere". In the repository's rules (CLAUDE.md, Security); what the program relies on today is listed in
+  [roadmap.md](../roadmap.md), "Remove security by obscurity", and removed over time, each item with its own design.
+
