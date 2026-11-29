@@ -115,4 +115,9 @@ computers" not cut), the notice whole in three lines, the tick beside the row na
 
 ## Checked
 
-See the package report: the full build of `OpenDental.Local.slnf` (Debug | x64), the targeted suites and the gate.
+Full build of `OpenDental.Local.slnf` (Debug | x64): 0 errors. `tools/New-InitSql.ps1` regenerated `new-database.sql` (463 tables);
+`python -I tools/initsql.py check`: byte for byte; `tools/test_sql_tools.py`: 11/11; `python -I tools/check_doc_links.py`: no broken link.
+Targeted x64: ImagingCaptureTests 938/941 (3 skipped), ImagingTests 176/176, ImagingDeviceManagerTests 597/597, RegistryTests 45/45,
+InitSqlTests 26/26. The gate (`-Mode Core -Platform x64 -RequireBuildOutput -Include ForkMigrationTests,AdoptionValidation.Tests`): 127
+assemblies, 11478 passed of 11655, 0 failed, 177 skipped (ForkMigrationTests 70/72, AdoptionValidation.Tests 70/70, ImagingCaptureTests
+938/942, Helper32Tests 122/122).
