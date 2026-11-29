@@ -37,6 +37,15 @@ security log's counterpart of [NOHASH](NOHASH.md).
   `RehearsalIntegrationTests`: the repeated step 4 leaves the report identical, and the negative control's added hash row fails both the row
   check and the report comparison.
 
+## Checked
+
+On 2026-11-29, in this package's worktree: the full build of `OpenDental.Local.slnf` (Debug, x64) through the build lane, 0 errors; the
+gate `tools/run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput -Include ForkMigrationTests,AdoptionValidation.Tests`: 127
+assemblies, 11,453 of 11,629 tests passed, 0 failed, 176 skipped (tests that need release output, published documents, a screen or an
+opt-in variable), among them `BAUDITTests` 38/38, `NoHqTests` 143/143, `AdoptionValidation.Tests` 70/70, `ForkMigrationTests` 65/67,
+`UnitTests` 1,728/1,731, `UiRefreshTests` 383/440 and `WindowChecksTests` 31/75 (the rest skipped). `python -I tools/check_doc_links.py`:
+no broken link.
+
 ## Gallery
 
 `UiRefreshTests.AuditTrailGalleryTests` (opt-in, `OPMS_UI_AUDIT_GALLERY`) draws FormAudit through `FitGallery` with ten synthetic entries,
