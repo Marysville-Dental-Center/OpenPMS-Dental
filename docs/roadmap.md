@@ -150,7 +150,7 @@ obscurity meanwhile.
 | 6 | Central Manager starting the program signed in | `FormOpenDental.cs` (`OdPassObfuscated`, `MySqlPassObfuscated`), `CentralConnectionHelper.cs` | Passwords on the command line, under item 1's fixed key, visible in the process list | A one-time handoff instead of the passwords | M |
 | 7 | Signatures on treatment plans, payment plans, procedures, notes, eForms, sheets and chart letters (about 15 places) | `SigBox.EncryptSigString` | The signature's points encrypted with an unkeyed MD5 of the signed data; "valid" means it decrypts, so anyone who can change the row can re-sign it | A real signature (a per-user certificate in the Windows store) or a keyed check where the user cannot reach the key | L |
 | 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | Done in the next version ([SECLOGHASH](port-notes/SECLOGHASH.md)): no hash is written or checked; the protection is that only the program's administration may change or delete entries | M |
-| 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window, but granted by Set All and checked; only `EditReadOnlyTasks` guards something (task editing) | **Done** (HQPERMS, [specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md)): 17 reserved and refused, the enum values and rows kept; `EditReadOnlyTasks` waits for the owner (show it in the tree, or reserve it) | S |
+| 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window, but granted by Set All and checked; only `EditReadOnlyTasks` guards something (task editing) | **Done** (HQPERMS, [specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md)): 17 reserved and refused, the enum values and rows kept; `EditReadOnlyTasks` shown under Tasks (owner, 2026-11-29: "Show it under Tasks") | S |
 | 10 | Permissions checked only in the client | 966 `Security.IsAuthorized` calls in the program against 48 in the business layer; the Middle Tier runs any public method, raw SQL included | A modified program skips them | Checked on the server: the OpenPMS API (above) | L |
 | 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | None: accepted (owner, 2026-11-28: "Every workstation holds the shared database account: this is fine"); the account is kept with DPAPI | — |
 
@@ -200,7 +200,8 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   ([specs/remove-bcbs-georgia-dialup.md](specs/remove-bcbs-georgia-dialup.md), [BCBSGA-CUT](port-notes/BCBSGA-CUT.md)).
 - **Open Dental HQ permissions reserved and refused** (security by obscurity, item 9): `ChanSpy` and 16 more of Open Dental's HQ-only
   permissions can no longer be granted (Set All skipped them only partly), every check of one is refused, and rows Open Dental wrote are
-  kept and ignored; migration-preview counts them. `EditReadOnlyTasks` is kept as it is for the owner's decision
+  kept and ignored; migration-preview counts them. `EditReadOnlyTasks`, which guards task editing in every office, is shown in the security tree under Tasks instead (owner,
+  2026-11-29: "Show it under Tasks")
   ([specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md), [HQPERMS](port-notes/HQPERMS.md)).
 
 ## Released in 0.1.1

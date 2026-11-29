@@ -711,7 +711,6 @@ namespace OpenPmsDentalBusiness{
 					EnumPermType.HeadmasterSetup,
 					EnumPermType.FAQEdit,
 					EnumPermType.FeatureRequestEdit,
-					EnumPermType.EditReadOnlyTasks,
 					EnumPermType.TextingAccountEdit,
 					EnumPermType.PreferenceEditBroadcastMonitor,
 					EnumPermType.CloudCustomerEdit,

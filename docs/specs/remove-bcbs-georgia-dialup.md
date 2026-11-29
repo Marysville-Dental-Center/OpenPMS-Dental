@@ -2,7 +2,8 @@
 
 Owner decision of 2026-11-28 ([decisions/owner-questions.md](../decisions/owner-questions.md), "The OpenPMS API and other answers"), on
 the BCBS Georgia dial-up path: "Cut it". A deliberate removal: the BCBS Georgia clearinghouse bridge and its dial-up terminal
-(`TerminalConnector`, the `SerialPort` use for it) go, in a package of their own, with its tests and a full build. Package **BCBSGA-CUT**.
+(`TerminalConnector`, the `SerialPort` use for it) go, in a package of their own, with its tests and a full build. Package **BCBSGA-CUT**. The
+reason (owner, 2026-11-29): "it requires a modem. Modem is obsolete".
 
 ## What the program does today
 

@@ -36,8 +36,9 @@ get `[IsODHQ]` and a summary that says "Reserved". With the six already reserved
 **`EditReadOnlyTasks` is not reserved in this package** (a conservative choice, an open question for the owner): the roadmap's premise
 "none guards anything today" does not hold for it, and refusing it would take from every administrator group that ran Set All the right to
 edit and send other users' tasks, which the rule "Nothing is cut" forbids without the owner's word. It stays as today (hidden, granted by
-Set All, checked). The owner chooses later between showing it in the security tree (under Tasks) and reserving it too. The roadmap's
-"`ChanSpy` and 17 more" counts it; this package does 17 of the 18.
+Set All, checked). The owner chose on 2026-11-29: "Show it under Tasks": a follow-up shows it in the security tree under Tasks, right
+after Task Edit, and in the audit trail filter; nobody's rights change. The roadmap's "`ChanSpy` and 17 more" counts it; this package
+reserves 17 of the 18 and shows the 18th.
 
 `ApiAccountEdit` (234), in Open Dental's "HQ Only" node too, is not on the audit trail's HQ list and belongs to the OpenPMS API's work;
 it is out of scope.

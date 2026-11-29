@@ -176,10 +176,15 @@ namespace RegistryTests {
 			//Exactly these: no other value is reserved.
 			List<EnumPermType> listReserved=Enum.GetValues(typeof(EnumPermType)).Cast<EnumPermType>().Where(x => GroupPermissions.IsReserved(x)).ToList();
 			CollectionAssert.AreEquivalent(_arrayHqReserved.Select(x => x.permType).ToList(),listReserved);
-			//EditReadOnlyTasks guards task editing in every office (Tasks.IsAuthorizedOrOwner): kept for the owner's decision. ApiAccountEdit is the
-			//OpenPMS API's work. Neither is reserved.
+			//EditReadOnlyTasks guards task editing in every office (Tasks.IsAuthorizedOrOwner): not reserved but shown, under Tasks, and in the audit
+			//trail filter (owner, 2026-11-29: "Show it under Tasks"). ApiAccountEdit is the OpenPMS API's work. Neither is reserved.
 			Assert.IsFalse(GroupPermissions.IsReserved(EnumPermType.EditReadOnlyTasks));
 			Assert.AreEqual(227,(int)EnumPermType.EditReadOnlyTasks);
+			Assert.IsTrue(GroupPermissions.HasAuditTrail(EnumPermType.EditReadOnlyTasks),"Shown in the audit trail filter.");
+			string source=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDental","User Controls","UserControlSecurityTree.cs"));
+			List<string> listOrder=Regex.Matches(source,@"SetNode\(EnumPermType\.(\w+)\)").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+			Assert.AreEqual(1,listOrder.Count(x => x=="EditReadOnlyTasks"),"In the security tree once.");
+			Assert.AreEqual(listOrder.IndexOf("TaskEdit")+1,listOrder.IndexOf("EditReadOnlyTasks"),"Right after Task Edit, under Tasks.");
 			Assert.IsFalse(GroupPermissions.IsReserved(EnumPermType.ApiAccountEdit));
 			Assert.IsFalse(GroupPermissions.IsReserved(EnumPermType.SecurityAdmin));
 		}

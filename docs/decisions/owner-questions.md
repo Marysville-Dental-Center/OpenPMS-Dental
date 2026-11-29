@@ -1294,7 +1294,8 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   calls and texts").
 - **Owner, 2026-11-28, on CareCredit:** "Rebuild it (vendor-direct list is right)". The decoupling plan's "cut CareCredit" is superseded;
   the four 25.2/25.3 CareCredit items return to its vendor package ([specs/port-backlog.md](../specs/port-backlog.md)).
-- **Owner, 2026-11-28, on the BCBS Georgia dial-up path:** "Cut it". This is a deliberate removal: the BCBS Georgia clearinghouse bridge
+- **Owner, 2026-11-28, on the BCBS Georgia dial-up path:** "Cut it". Reconfirmed on 2026-11-29 ("Yes cut it. It still stands"; the reason: "it requires a modem. Modem is obsolete") after a look at Open Dental's public manual page for
+  BCBS Georgia e-claims, which lists it as a direct carrier and says nothing of how claims are sent or of the service's status. This is a deliberate removal: the BCBS Georgia clearinghouse bridge
   and its dial-up terminal (`TerminalConnector`, the `SerialPort` use for it) are to be removed in a package of their own, with its tests
   and a full build. **Done (2026-11-29):** package BCBSGA-CUT removed them; a clearinghouse whose Comm Bridge is still BCBSGA loads and
   saves, and its sends are refused with a message ([specs/remove-bcbs-georgia-dialup.md](../specs/remove-bcbs-georgia-dialup.md)).
@@ -1360,8 +1361,9 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   is fine". Not an item to remove.
 - **Open question (HQPERMS, 2026-11-29): Edit Read Only Tasks.** Item 9 reserved 17 of Open Dental's HQ-only permissions; the 18th,
   `EditReadOnlyTasks`, guards something in every office (a holder may change, send and edit other users' tasks), and Set All grants it,
-  though the Security window does not show it. **Today:** kept as it was. Show it in the security tree (under Tasks), or reserve it too
-  (administrators then lose that right)? ([specs/reserved-hq-permissions.md](../specs/reserved-hq-permissions.md))
+  though the Security window does not show it. Show it in the security tree (under Tasks), or reserve it too (administrators then lose
+  that right)? **Answered 2026-11-29:** "Show it under Tasks": shown under Tasks after Task Edit and in the audit trail filter; nobody's
+  rights change ([specs/reserved-hq-permissions.md](../specs/reserved-hq-permissions.md))
 
 
 ## The program's API mode (2026-11-29)

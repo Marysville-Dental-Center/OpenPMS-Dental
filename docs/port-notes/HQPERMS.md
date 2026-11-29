@@ -20,8 +20,9 @@ Why: the roadmap's "Remove security by obscurity" table, item 9 (owner, 2026-11-
 4. **Adoption** (`tools/AdoptionValidation/MigrationPreview.cs`): a line counts the stored grants of reserved permissions
    (`GetReservedGrantsLine`, `ToReservedGrants`; 272 on a database from before 25.4 counts as `PhoneExtension`); the adoption runbook lists
    it. No fork migration step, no schema or row change; adopt's row check is unchanged (the rows stay identical).
-5. **Not reserved:** `EditReadOnlyTasks` (227), which guards task editing in every office (`Tasks.IsAuthorizedOrOwner`): kept as it was,
-   an open question for the owner (below). `ApiAccountEdit` (234) belongs to the OpenPMS API's work.
+5. **Not reserved:** `EditReadOnlyTasks` (227), which guards task editing in every office (`Tasks.IsAuthorizedOrOwner`): the owner chose
+   on 2026-11-29 to show it ("Show it under Tasks"): it is in the security tree under Tasks, right after Task Edit, and in the audit
+   trail filter; rights unchanged. `ApiAccountEdit` (234) belongs to the OpenPMS API's work.
 
 ## Tests
 

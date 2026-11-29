@@ -726,6 +726,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>226 - Logs changes to global lock date. For audit trails only.</summary>
 		[Description("Security Global")]
 		SecurityGlobal,
+		///<summary>227 - Allows user to edit and send other users' tasks, which are otherwise read-only to them (Tasks.IsAuthorizedOrOwner). Shown in
+		///the security tree under Tasks (owner, 2026-11-29).</summary>
 		[Description("Edit Read Only Tasks")]
 		EditReadOnlyTasks,
 		///<summary>228 - Allows user to delete tasks.</summary>

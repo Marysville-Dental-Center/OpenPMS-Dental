@@ -286,6 +286,8 @@ namespace OpenPmsDental {
 					node2.Nodes.Add(node3);
 				node2=SetNode(EnumPermType.TaskEdit);
 				node.Nodes.Add(node2);
+				node2=SetNode(EnumPermType.EditReadOnlyTasks);//HQPERMS follow-up (owner, 2026-11-29): shown, not reserved.
+				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.TaskNoteEdit);
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.TaskDelete);
