@@ -1421,12 +1421,17 @@ Scribing:
   for new dependencies; the existing `third-party/` submodules (PDFsharp, WeCantSpell.Hunspell) are references, not copies, and are unchanged.
 - **Which dependencies come from GitHub, 2026-11-29:** asked "Can you use gh dependency for all?", the owner chose "Native via GitHub,
   .NET via NuGet": native libraries the program builds (PJSIP, whisper.cpp) are GitHub dependencies pinned by tag and commit; .NET packages
-  stay on NuGet, locked by version and content hash; PDFsharp and WeCantSpell.Hunspell stay git submodules. Dictation therefore uses
-  whisper.cpp from GitHub with a thin P/Invoke layer, not the Whisper.net package ([specs/scribing.md](../specs/scribing.md), section 2).
+  stay on NuGet, locked by version and content hash; PDFsharp and WeCantSpell.Hunspell stay git submodules. Dictation then used
+  whisper.cpp from GitHub (superseded the same day: Whisper.net from NuGet, below) ([specs/scribing.md](../specs/scribing.md), section 2).
 - **The nightly build's pre-release, 2026-11-29:** the repository's releases became immutable and its tag creation restricted, so the
   nightly build could no longer replace its `nightly` pre-release (the run of 2026-11-29 built the setup but failed to publish it). The
   owner chose "Workflow download only": `nightly.yml` keeps building `main` every night and keeps the setup as the run's download for 7
   days; it no longer makes a pre-release ([develop/release-process.md](../develop/release-process.md), "The nightly build").
-- **Dictation's safeguard, 2026-11-29:** asked about Whisper.net against whisper.cpp, the owner chose "Add a small C shim": the program's
+- **Dictation's safeguard, 2026-11-29 (superseded the same day, below):** asked about Whisper.net against whisper.cpp, the owner chose
+  "Add a small C shim": the program's
   own short C file, compiled against the pinned `whisper.h`, exposes flat functions, so a whisper.cpp upgrade that changes its settings
   struct fails to compile instead of crashing; no whisper.cpp struct is declared in C# ([specs/scribing.md](../specs/scribing.md), section 2).
+- **Dictation uses Whisper.net, 2026-11-29:** "If we are redoing the work of whisper.net. Maybe we should consider just use it". The
+  program uses the Whisper.net NuGet packages (a .NET package, so NuGet under the dependency rule) with its Vulkan and CPU runtimes; the
+  C shim over whisper.cpp from GitHub becomes the fallback if Whisper.net falls behind or stops being maintained
+  ([specs/scribing.md](../specs/scribing.md), section 2). This supersedes the two entries above on whisper.cpp from GitHub and the C shim.

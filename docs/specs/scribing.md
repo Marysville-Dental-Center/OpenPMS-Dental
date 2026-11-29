@@ -31,23 +31,24 @@ SCRIBE-4), keeping every command it has.
 
 - **whisper.cpp** (MIT licence), the C/C++ implementation of OpenAI's Whisper models (whose code and weights are MIT-licensed too). Native
   64-bit, runs on the CPU (AVX2) and, where the workstation has one, a GPU through Vulkan (any vendor) or CUDA (NVIDIA).
-- **A GitHub dependency, not copied source** (owner, 2026-11-29: "Declare as dependence if possible. Don't copy source"; native libraries
-  via GitHub, .NET packages via NuGet): the dependency manifest names whisper.cpp's official repository, `ggml-org/whisper.cpp` on GitHub,
-  at a release tag and that tag's commit SHA (today v1.9.6, released 2026-11-23, commit `96ec4d9823e9d0211944172da35f9f29134af990`; the
-  newest stable release when SCRIBE-0 is built). The same script as PJSIP's ([crm.md](crm.md), section 4) fetches exactly that commit into
-  the offline package folder and checks it; the build compiles `whisper.dll` (x64) there, with the Vulkan back end for the GPU (any vendor;
-  the build PC needs the Vulkan SDK) and the CPU back end as the fallback. No whisper.cpp source is committed.
-- **A small C shim of the program's own, then a thin P/Invoke layer** (owner, 2026-11-29: "Add a small C shim"). whisper.cpp's main
-  settings struct, `whisper_full_params`, is passed by value and changes every few months (voice-activity fields in 2025 and 2026, others
-  in November 2026); mirroring it in C# would crash or misbehave after an upgrade that moved a field. So a short C file in this repository
-  (`native/speech/opms_whisper.c`, the program's own source), compiled into `whisper.dll`'s build against the pinned `whisper.h`, exposes a
-  few flat functions with plain arguments: open a model (path, GPU or CPU), set the language and the prompt, transcribe a buffer of 16 kHz
-  samples, read the next segment's text and times, cancel, close. It fills `whisper_full_params` itself from
-  `whisper_full_default_params_by_ref`, so an upgrade that changes the struct fails to compile instead of crashing. The C# side
-  (`OpenPmsDentalBusiness/Speech/`, `#nullable enable`) calls only those functions; no whisper.cpp struct is declared in C#.
-- **On a background thread:** transcription never blocks the UI thread (CLAUDE.md, "C#"); the window shows partial results as they come and
-  can be cancelled.
-- **Its licence** (MIT) is recorded in THIRD-PARTY-NOTICES.txt with the release used.
+- **Through Whisper.net, a .NET package from NuGet** (owner, 2026-11-29: "If we are redoing the work of whisper.net. Maybe we should
+  consider just use it"; .NET packages via NuGet). Whisper.net (MIT) is the maintained .NET binding of whisper.cpp: it already does what the
+  program would otherwise write itself, the native layer kept in step with whisper.cpp's changing settings struct (`whisper_full_params`,
+  which changes every few months), its tests, and the choice of back end at run time. The packages: **Whisper.net** and its native
+  runtimes **Whisper.net.Runtime.Vulkan** (any vendor's GPU) and **Whisper.net.Runtime** (the CPU fallback; it loads them in that order),
+  pinned in `Directory.Packages.props`, locked by version and content hash, restored from the offline package folder like every other
+  package. Their native libraries are built in the project's own published CI from whisper.cpp's source at a pinned commit, so every
+  shipped file has published source (CLAUDE.md, "Open all the way down"). No whisper.cpp source in this repository and no native build here.
+- **What it costs:** Whisper.net's bundled whisper.cpp trails upstream releases by weeks (about six at the end of November 2026), and the
+  project rests mostly on one maintainer. Neither matters for dictation, which needs no newest feature. If it falls behind badly or stops
+  being maintained, the fallback is whisper.cpp itself as a GitHub dependency at a pinned commit (CLAUDE.md, native libraries via GitHub)
+  with a short C file of the program's own compiled against its `whisper.h`, exposing flat functions so no whisper.cpp struct is declared
+  in C#.
+- **The program's own layer** (`OpenPmsDentalBusiness/Speech/`, `#nullable enable`) wraps Whisper.net behind a small interface (load a model,
+  transcribe with a prompt, stream segments, cancel), so the screens and tests do not depend on it and the fallback could replace it.
+- **On a background thread:** transcription never blocks the UI thread (CLAUDE.md, "C#"); Whisper.net's asynchronous API runs there, and the
+  window shows partial results as they come and can be cancelled.
+- **Its licence** (MIT, Whisper.net and whisper.cpp) is recorded in THIRD-PARTY-NOTICES.txt with the versions used.
 
 ## 3. The model
 
@@ -113,7 +114,7 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
 
 | Package | What |
 |---|---|
-| SCRIBE-0 | whisper.cpp as a GitHub dependency built with Vulkan, the C shim and the P/Invoke layer over it, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
+| SCRIBE-0 | Whisper.net with its Vulkan and CPU runtimes from NuGet, the program's own layer over it, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
 | SCRIBE-1 | The model in the setup package with its hash check, Setup > Dictation (microphone, push to talk), the Dictation window, the Dictate buttons in the note fields of section 1 |
 | SCRIBE-2 | The dental prompt and the normalising, measured against SCRIBE-0's baseline |
 | SCRIBE-3 | Structured note drafts from a transcript through Anthropic's API, reviewed before saving; off until the office turns it on; its own design first |
@@ -136,6 +137,6 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and its [releases](https://github.com/ggml-org/whisper.cpp/releases).
 - [Whisper](https://github.com/openai/whisper) (OpenAI; code and model weights under MIT).
-- Considered and not used (owner, 2026-11-29: native libraries via GitHub): the .NET wrapper
-  [Whisper.net](https://www.nuget.org/packages/Whisper.net) (MIT) and vcpkg's
-  [whisper-cpp port](https://github.com/microsoft/vcpkg/tree/master/ports/whisper-cpp).
+- [Whisper.net](https://www.nuget.org/packages/Whisper.net) and
+  [Whisper.net.Runtime.Vulkan](https://www.nuget.org/packages/whisper.net.runtime.vulkan) (MIT), the packages of section 2; its
+  [repository](https://github.com/sandrohanea/whisper.net), which builds the native runtimes from whisper.cpp at a pinned commit.
