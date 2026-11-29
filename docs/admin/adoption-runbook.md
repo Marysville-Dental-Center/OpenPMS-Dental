@@ -351,6 +351,10 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   rows. **Write the shown values on the checklist** (step 0.2): step 7.1 compares them with this program's windows.
 - `Step 2026110731 (settings under Open Dental's names) changes no preference row: the database has no setting row of release v0.0.` This
   step only moves rows that a database release 0.0 used wrote under this program's own names; an Open Dental database has none.
+- `grouppermission: N grant(s) of reserved Open Dental HQ permissions, kept as they are and ignored by the program ...: ChanSpy (251) x 2,
+  ...` (or `grouppermission: no grant of a reserved Open Dental HQ permission.`). For information: these permissions were used only at
+  Open Dental's headquarters; adoption keeps the rows and the program never grants or honours them
+  ([specs/reserved-hq-permissions.md](../specs/reserved-hq-permissions.md)).
 - `Plug-ins: N program row(s) name a plug-in DLL (PluginDllName); a plug-in built for Open Dental does not load in this program ...: <ProgName>
   (ProgramNum N, enabled, <dll>); ...` (or `Plug-ins: no program row names a plug-in DLL ...`). Adoption changes none of these rows, but a
   plug-in built against Open Dental's assemblies stops loading after the switch, without a message. Give the list to the developers before

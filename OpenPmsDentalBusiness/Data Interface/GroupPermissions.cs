@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Frozen;
 using System.Data;
 using System.Reflection;
 using System.Windows.Forms;
@@ -13,6 +14,12 @@ namespace OpenPmsDentalBusiness{
 		///Setting a NewerDays to a value higher than this will cause an exception to be thrown in the program.
 		///There is a DBM that will correct invalid NewerDays in the database.</summary>
 		public const double NewerDaysMax=3000;
+		///<summary>Shown when a reserved permission (IsReserved) is checked or granted (HQPERMS, docs/specs/reserved-hq-permissions.md).</summary>
+		public const string RESERVED_CHECK_MESSAGE="This permission is reserved: Open PMS - Dental does not use it.";
+		///<summary>Shown when the program is asked to grant a reserved permission.</summary>
+		public const string RESERVED_GRANT_MESSAGE="This permission is reserved and cannot be granted in Open PMS - Dental.";
+		///<summary>The reserved values, read from their [IsODHQ] attributes once: IsReserved runs on every permission check. Never changed.</summary>
+		private static readonly FrozenSet<EnumPermType> _frozenSetReserved=Enum.GetValues<EnumPermType>().Where(x => GenericTools.IsODHQ(x)).ToFrozenSet();
 
 		#region Misc Methods
 		///<summary>Returns the Date that the user is restricted to for the passed-in permission. 
@@ -183,6 +190,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(GroupPermission groupPermission){
+			if(IsReserved(groupPermission.PermType)) {//HQPERMS: a reserved permission is never granted.
+				throw new Exception(Lans.g("GroupPermissions",RESERVED_GRANT_MESSAGE)+"\r\n"+GetDesc(groupPermission.PermType));
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				groupPermission.GroupPermNum=Meth.GetLong(MethodBase.GetCurrentMethod(),groupPermission);
 				return groupPermission.GroupPermNum;
@@ -322,6 +332,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Determines whether a single userGroup contains a specific permission.</summary>
 		public static bool HasPermission(long userGroupNum,EnumPermType enumPermType,long fKey,List<GroupPermission> listGroupPermissions=null) {
 			Meth.NoCheckMiddleTierRole();
+			if(IsReserved(enumPermType)) {//HQPERMS: a stored row of a reserved permission is ignored.
+				return false;
+			}
 			List<GroupPermission> listGroupPermissionsCopy;
 			if(listGroupPermissions==null) {
 				listGroupPermissionsCopy=GetWhere(x => x.UserGroupNum==userGroupNum && x.PermType==enumPermType);
@@ -339,6 +352,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Determines whether an individual user has a specific permission.</summary>
 		public static bool HasPermission(Userod user,EnumPermType enumPermType,long fKey,List<GroupPermission> listGroupPermissions=null) {
 			Meth.NoCheckMiddleTierRole();
+			if(IsReserved(enumPermType)) {//HQPERMS: a stored row of a reserved permission is ignored.
+				return false;
+			}
 			if(listGroupPermissions==null) {
 				listGroupPermissions=GetWhere(x => x.PermType==enumPermType && user.IsInUserGroup(x.UserGroupNum));
 			}
@@ -717,6 +733,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Removes all FKey specific permissions and gives the user group a single 'zero FKey' permission for the type passed in.</summary>
 		public static void GiveUserGroupPermissionAll(long userGroupNum,EnumPermType enumPermType) {
+			if(IsReserved(enumPermType)) {//HQPERMS: a reserved permission is never granted.
+				throw new Exception(Lans.g("GroupPermissions",RESERVED_GRANT_MESSAGE)+"\r\n"+GetDesc(enumPermType));
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroupNum,enumPermType);
 				return;
@@ -747,11 +766,13 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>True for permission values that are marked [IsODHQ]: Open Dental HQ permissions that this program keeps only so that rows written by
-		///Open Dental load and display (for example 268 SendAlertsFromHQ, 269 TextAllEmployees, 274 PhoneExtension and 276 LogScraperHQ). They are hidden from the
+		///Open Dental load and display (for example 251 ChanSpy, 268 SendAlertsFromHQ and 276 LogScraperHQ; HQPERMS, docs/specs/reserved-hq-permissions.md).
+		///Reserved and refused: GroupPermissions.Insert refuses them, HasPermission and Security.IsAuthorized return false whatever the rows say, Set None
+		///leaves their rows, and they are hidden from the
 		///security tree and the audit trail filter, and Set All never grants them.</summary>
 		public static bool IsReserved(EnumPermType enumPermType) {
 			Meth.NoCheckMiddleTierRole();
-			return GenericTools.IsODHQ(enumPermType);
+			return _frozenSetReserved.Contains(enumPermType);
 		}
 
 		///<summary></summary>

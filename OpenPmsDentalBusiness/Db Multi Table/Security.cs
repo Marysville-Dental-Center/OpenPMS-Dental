@@ -188,11 +188,19 @@ namespace OpenPmsDentalBusiness{
 		{
 			Meth.NoCheckMiddleTierRole();
 			date=date.Date; //Remove the time portion of date so we can compare strictly as a date later.
+			string errorMsg;
+			if(GroupPermissions.IsReserved(perm)) {//HQPERMS: an Open Dental HQ permission is refused, whatever the rows say; no one can grant it.
+				errorMsg=Lans.g("Security","Not authorized.")+"\r\n"+Lans.g("Security",GroupPermissions.RESERVED_CHECK_MESSAGE)+"\r\n"+GroupPermissions.GetDesc(perm);
+				if(!suppressException){
+					throw new Exception(errorMsg);
+				}
+				actionNotAuthorized?.Invoke(errorMsg);
+				return false;
+			}
 			//Check eConnector permission first.
 			if(IsValidEServicePermission(perm)) {
 				return true;
 			}
-			string errorMsg;
 			if(!GroupPermissions.HasPermission(curUser,perm,fKey)){
 				errorMsg=Lans.g("Security","Not authorized.")+"\r\n"
 						+Lans.g("Security","A user with the SecurityAdmin permission must grant you access for")+":\r\n"

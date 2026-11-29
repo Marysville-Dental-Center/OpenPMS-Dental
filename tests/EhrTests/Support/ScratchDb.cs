@@ -289,6 +289,11 @@ namespace EhrTests {
 				groupPermission.PermType=permType;
 				groupPermission.NewerDate=DateTime.MinValue;
 				groupPermission.NewerDays=0;
+				if(GroupPermissions.IsReserved(permType)) {
+					//HQPERMS: the program refuses to grant a reserved permission (EhrKeyAdd); a row Open Dental wrote is stored as is, and ignored.
+					OpenPmsDentalBusiness.Crud.GroupPermissionCrud.Insert(groupPermission);
+					continue;
+				}
 				GroupPermissions.Insert(groupPermission);
 			}
 			Userod userod=new Userod();

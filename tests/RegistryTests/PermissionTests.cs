@@ -132,9 +132,6 @@ namespace RegistryTests {
 			//No reserved permission at all is placed in the tree.
 			foreach(string name in listOrder) {
 				EnumPermType permType=(EnumPermType)Enum.Parse(typeof(EnumPermType),name);
-				if(permType==EnumPermType.FeatureRequestEdit) {
-					continue;
-				}
 				Assert.IsFalse(GroupPermissions.IsReserved(permType),permType+" is reserved but shows in the tree.");
 			}
 		}
@@ -146,6 +143,87 @@ namespace RegistryTests {
 			int end=source.IndexOf("public void SetNone()");
 			string setAll=source.Substring(start,end-start);
 			StringAssert.Contains(setAll,"GroupPermissions.IsReserved(permType)");
+		}
+
+		///<summary>HQPERMS: Set None leaves the rows of reserved permissions (Open Dental's); they are ignored, never deleted.</summary>
+		[TestMethod]
+		public void SecurityTree_SetNoneKeepsReservedRows() {
+			string source=GetTreeSource();
+			int start=source.IndexOf("public void SetNone()");
+			string setNone=source.Substring(start,source.IndexOf("GroupPermissions.DeleteForPermTypeAndUserGroup(",start)-start);
+			StringAssert.Contains(setNone,"GroupPermissions.IsReserved(permType)");
+			StringAssert.Contains(setNone,"continue;");
+		}
+		#endregion
+
+		#region HQPERMS: Open Dental HQ permissions reserved and refused (docs/specs/reserved-hq-permissions.md)
+		///<summary>The 17 reserved values with their stored numbers: eleven newly marked by HQPERMS and the six reserved before.</summary>
+		private static readonly (EnumPermType permType,int number)[] _arrayHqReserved=new[] {
+			(EnumPermType.EhrKeyAdd,50),(EnumPermType.CommlogPersistent,166),(EnumPermType.VerifyPhoneOwnership,167),
+			(EnumPermType.SalesTaxAdjEdit,168),(EnumPermType.HeadmasterSetup,172),(EnumPermType.FAQEdit,176),(EnumPermType.FeatureRequestEdit,177),
+			(EnumPermType.TextingAccountEdit,240),(EnumPermType.PreferenceEditBroadcastMonitor,244),(EnumPermType.CloudCustomerEdit,250),
+			(EnumPermType.ChanSpy,251),(EnumPermType.AiChatSession,254),(EnumPermType.SendAlertsFromHQ,268),(EnumPermType.TextAllEmployees,269),
+			(EnumPermType.PhoneExtension,274),(EnumPermType.LogScraperHQ,276),(EnumPermType.AdvancedTextingAccountEdit,277) };
+
+		[TestMethod]
+		public void HqPermissions_AreReserved_WithTheirNumbers() {
+			foreach((EnumPermType permType,int number) in _arrayHqReserved) {
+				Assert.AreEqual(number,(int)permType,permType+" keeps its stored number.");
+				Assert.IsTrue(GroupPermissions.IsReserved(permType),permType.ToString());
+				Assert.IsFalse(GroupPermissions.HasAuditTrail(permType),permType+" stays out of the audit trail filter.");
+				Assert.AreNotEqual("",permType.GetDescription(),permType+" keeps its description, so a stored row still shows its name.");
+			}
+			//Exactly these: no other value is reserved.
+			List<EnumPermType> listReserved=Enum.GetValues(typeof(EnumPermType)).Cast<EnumPermType>().Where(x => GroupPermissions.IsReserved(x)).ToList();
+			CollectionAssert.AreEquivalent(_arrayHqReserved.Select(x => x.permType).ToList(),listReserved);
+			//EditReadOnlyTasks guards task editing in every office (Tasks.IsAuthorizedOrOwner): kept for the owner's decision. ApiAccountEdit is the
+			//OpenPMS API's work. Neither is reserved.
+			Assert.IsFalse(GroupPermissions.IsReserved(EnumPermType.EditReadOnlyTasks));
+			Assert.AreEqual(227,(int)EnumPermType.EditReadOnlyTasks);
+			Assert.IsFalse(GroupPermissions.IsReserved(EnumPermType.ApiAccountEdit));
+			Assert.IsFalse(GroupPermissions.IsReserved(EnumPermType.SecurityAdmin));
+		}
+
+		[TestMethod]
+		public void HasPermission_IgnoresTheRowsOfReservedPermissions() {
+			const long userGroupNum=7;
+			List<GroupPermission> listRows=new List<GroupPermission> {
+				new GroupPermission { GroupPermNum=1,UserGroupNum=userGroupNum,PermType=EnumPermType.ChanSpy,FKey=0 },
+				new GroupPermission { GroupPermNum=2,UserGroupNum=userGroupNum,PermType=EnumPermType.SendAlertsFromHQ,FKey=0 },
+				new GroupPermission { GroupPermNum=3,UserGroupNum=userGroupNum,PermType=EnumPermType.Setup,FKey=0 } };
+			Assert.IsFalse(GroupPermissions.HasPermission(userGroupNum,EnumPermType.ChanSpy,0,listRows),"a stored ChanSpy row is ignored");
+			Assert.IsFalse(GroupPermissions.HasPermission(userGroupNum,EnumPermType.SendAlertsFromHQ,0,listRows));
+			Assert.IsTrue(GroupPermissions.HasPermission(userGroupNum,EnumPermType.Setup,0,listRows),"a normal permission still counts its row");
+			Assert.AreEqual(3,listRows.Count,"the rows are left as they are");
+		}
+
+		[TestMethod]
+		public void Grants_AndChecks_OfReservedPermissions_AreRefused() {
+			string groupPermissions=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Data Interface","GroupPermissions.cs"));
+			//Insert, the path of every grant, refuses first (on a Middle Tier client too).
+			int indexInsert=groupPermissions.IndexOf("public static long Insert(GroupPermission groupPermission){");
+			int indexRefuse=groupPermissions.IndexOf("if(IsReserved(groupPermission.PermType)) {",indexInsert);
+			int indexMiddleTier=groupPermissions.IndexOf("RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT",indexInsert);
+			Assert.IsTrue(indexInsert>0 && indexRefuse>indexInsert && indexRefuse<indexMiddleTier,"Insert refuses a reserved permission first.");
+			StringAssert.Contains(GroupPermissions.RESERVED_GRANT_MESSAGE,"cannot be granted in Open PMS - Dental");
+			//Set All's all-items grant refuses too; the lookups by permission find no group.
+			int indexAll=groupPermissions.IndexOf("public static void GiveUserGroupPermissionAll(");
+			Assert.IsTrue(indexAll>0 && groupPermissions.IndexOf("if(IsReserved(enumPermType)) {",indexAll)<groupPermissions.IndexOf("DELETE FROM grouppermission",indexAll));
+			string userGroups=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Data Interface","UserGroups.cs"));
+			int indexLookup=userGroups.IndexOf("public static List<UserGroup> GetForPermission(EnumPermType permissions) {");
+			int indexLookupReserved=userGroups.IndexOf("if(GroupPermissions.IsReserved(permissions)) {",indexLookup);
+			Assert.IsTrue(indexLookup>0 && indexLookupReserved>indexLookup && indexLookupReserved<userGroups.IndexOf("GroupPermissions.GetWhere(",indexLookup));
+			Assert.IsFalse(GroupPermissions.RESERVED_GRANT_MESSAGE.Contains("Open Dental") || GroupPermissions.RESERVED_CHECK_MESSAGE.Contains("Open Dental"),
+				"User-visible text says Open PMS, never Open Dental.");
+			//Security.IsAuthorized refuses before eServices and the rows, with its own message.
+			string security=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Db Multi Table","Security.cs"));
+			int indexCheck=security.IndexOf("long procCodeNum,double procFee,long sheetDefNum,long fKey,Action<string> actionNotAuthorized=null)");
+			int indexReserved=security.IndexOf("if(GroupPermissions.IsReserved(perm)) {",indexCheck);
+			int indexEService=security.IndexOf("if(IsValidEServicePermission(perm)) {",indexCheck);
+			int indexRows=security.IndexOf("if(!GroupPermissions.HasPermission(curUser,perm,fKey)){",indexCheck);
+			Assert.IsTrue(indexCheck>0 && indexReserved>indexCheck && indexReserved<indexEService && indexEService<indexRows);
+			StringAssert.Contains(security.Substring(indexReserved,indexEService-indexReserved),"GroupPermissions.RESERVED_CHECK_MESSAGE");
+			StringAssert.Contains(GroupPermissions.RESERVED_CHECK_MESSAGE,"Open PMS - Dental does not use it");
 		}
 		#endregion
 

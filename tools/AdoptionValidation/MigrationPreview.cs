@@ -40,7 +40,8 @@ namespace AdoptionValidation {
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open
 	///Dental 25.3.48 database never has. The last line lists the program rows that name a plug-in DLL, which adoption does not change but which stop
 	///loading in this program (GetPluginLine). Reads the displayreport table, the preferences, grouppermission, whether claimpayment notes are NULL,
-	///program, toolbutitem, codegroup and the procedure codes.</summary>
+	///program, toolbutitem, codegroup and the procedure codes. One line counts the grants of reserved Open Dental HQ permissions, which adoption keeps
+	///and the program ignores (HQPERMS; GetReservedGrantsLine).</summary>
 	public static class MigrationPreview {
 		public class Result {
 			public string Database;
@@ -85,6 +86,9 @@ namespace AdoptionValidation {
 			public List<string> ListSettingReads=new List<string>();
 			///<summary>The release v0.0 setting rows the settings step moves (OdSettingNames.Plan). Empty on an Open Dental 25.3.48 database.</summary>
 			public List<OdSettingRowChange> ListSettingMoves=new List<OdSettingRowChange>();
+			///<summary>The grouppermission rows of reserved Open Dental HQ permissions (GroupPermissions.IsReserved; HQPERMS), counted per PermType in
+			///PermType order. Adoption keeps them as they are; the program ignores them.</summary>
+			public List<ReservedGrantCount> ListReservedGrants=new List<ReservedGrantCount>();
 
 			///<summary>The plans that rename a row.</summary>
 			public List<ReportRows25_3.ReportTargetPlan> ListRenames {
@@ -134,6 +138,7 @@ namespace AdoptionValidation {
 				listLines.Add(GetSettingsMoveLine(ListSettingMoves));
 				listLines.AddRange(PlanTrojan.Lines());
 				listLines.AddRange(PlanPropertyDescs.Lines());
+				listLines.Add(GetReservedGrantsLine(ListReservedGrants));
 				listLines.Add(GetPluginLine(ListPluginRows));
 				return listLines;
 			}
@@ -184,6 +189,47 @@ namespace AdoptionValidation {
 			public string ProgName;
 			public bool IsEnabled;
 			public string PluginDllName;
+		}
+
+		///<summary>The grants of one reserved permission.</summary>
+		public class ReservedGrantCount {
+			public int PermType;
+			public int CountRows;
+		}
+
+		///<summary>The preview's line about the grants of reserved Open Dental HQ permissions (HQPERMS, docs/specs/reserved-hq-permissions.md): adoption
+		///keeps the rows, and the program ignores them (every check of such a permission is refused, and it cannot be granted).</summary>
+		public static string GetReservedGrantsLine(List<ReservedGrantCount> listReservedGrants) {
+			if(listReservedGrants.Count==0) {
+				return "grouppermission: no grant of a reserved Open Dental HQ permission.";
+			}
+			return "grouppermission: "+listReservedGrants.Sum(x => x.CountRows)+" grant(s) of reserved Open Dental HQ permissions, kept as they are and "
+				+"ignored by the program (never granted, every check refused): "
+				+string.Join(", ",listReservedGrants.Select(x => ((EnumPermType)x.PermType)+" ("+x.PermType.ToString(CultureInfo.InvariantCulture)+") x "
+				+x.CountRows.ToString(CultureInfo.InvariantCulture)))+".";
+		}
+
+		///<summary>The grouppermission rows per PermType for the reserved values, read with plain SQL. Empty when there is no such table.</summary>
+		public static List<ReservedGrantCount> ReadReservedGrants(Db db,string database,bool isFromBefore25_4) {
+			LocalOnly.EnsureSafeIdentifier(database);
+			if(!Migration26_1Plan.HasTable(db,database,"grouppermission")) {
+				return new List<ReservedGrantCount>();
+			}
+			List<(int permType,int countRows)> listCounts=db.Rows("SELECT PermType,COUNT(*) FROM `"+database+"`.grouppermission GROUP BY PermType")
+				.Select(x => (Convert.ToInt32(x[0],CultureInfo.InvariantCulture),Convert.ToInt32(x[1],CultureInfo.InvariantCulture))).ToList();
+			return ToReservedGrants(listCounts,isFromBefore25_4);
+		}
+
+		///<summary>The reserved values among the rows per stored PermType. On a database from before 25.4 (isFromBefore25_4), 272 is Open Dental 25.3's
+		///PhoneExtension, which Seed26_1 moves to 274 (reserved), not 25.4's BlockoutAdd; it is counted under PhoneExtension.</summary>
+		public static List<ReservedGrantCount> ToReservedGrants(List<(int permType,int countRows)> listCounts,bool isFromBefore25_4) {
+			return listCounts
+				.Select(x => (permType: isFromBefore25_4 && x.permType==OpenPmsDentalBusiness.ForkMigrations.Seeds26_1.Seed26_1.PERM_PHONE_EXTENSION_25_3 ? (int)EnumPermType.PhoneExtension : x.permType,x.countRows))
+				.Where(x => Enum.IsDefined(typeof(EnumPermType),x.permType) && GroupPermissions.IsReserved((EnumPermType)x.permType))
+				.GroupBy(x => x.permType)
+				.Select(x => new ReservedGrantCount { PermType=x.Key,CountRows=x.Sum(y => y.countRows) })
+				.OrderBy(x => x.PermType)
+				.ToList();
 		}
 
 		///<summary>The preview's one line about plug-ins: the program rows that name a PluginDllName. Plug-ins built against Open Dental's assemblies
@@ -274,6 +320,7 @@ namespace AdoptionValidation {
 			result.ListSettingMoves=OdSettingNames.Plan(funcGetRaw);
 			result.PlanTrojan=TrojanExpressCollectPlan.Make(db,database);
 			result.PlanPropertyDescs=ProgramPropertyDescPlan.Make(db,database);
+			result.ListReservedGrants=ReadReservedGrants(db,database,result.Plan26_1.IsFromBefore25_4);
 			result.ListPluginRows=ReadPluginRows(db,database);
 			return result;
 		}

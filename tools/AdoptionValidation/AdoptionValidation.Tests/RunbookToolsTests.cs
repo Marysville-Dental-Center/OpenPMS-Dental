@@ -1,6 +1,7 @@
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SyntheticData.Infrastructure;
 
@@ -44,6 +45,28 @@ namespace AdoptionValidation.Tests {
 			StringAssert.StartsWith(line,"Plug-ins: 2 program row(s) name a plug-in DLL (PluginDllName); a plug-in built for Open Dental does not load");
 			StringAssert.Contains(line,"OfficeTool (ProgramNum 12, enabled, OfficeTool.dll); OldReports (ProgramNum 40, disabled, OldReports[Version].dll).");
 			Assert.IsFalse(line.Contains("\n"),"One line.");
+		}
+
+		///<summary>HQPERMS: migration-preview counts the grants of reserved Open Dental HQ permissions, which adoption keeps and the program
+		///ignores, so the rehearsal shows them.</summary>
+		[TestMethod]
+		public void MigrationPreview_ReservedGrantsLineCountsTheHqPermissions() {
+			Assert.AreEqual("grouppermission: no grant of a reserved Open Dental HQ permission.",
+				MigrationPreview.GetReservedGrantsLine(new List<MigrationPreview.ReservedGrantCount>()));
+			string line=MigrationPreview.GetReservedGrantsLine(new List<MigrationPreview.ReservedGrantCount> {
+				new MigrationPreview.ReservedGrantCount { PermType=177,CountRows=1 },
+				new MigrationPreview.ReservedGrantCount { PermType=251,CountRows=2 },
+			});
+			StringAssert.StartsWith(line,"grouppermission: 3 grant(s) of reserved Open Dental HQ permissions, kept as they are and ignored");
+			StringAssert.Contains(line,"FeatureRequestEdit (177) x 1, ChanSpy (251) x 2.");
+			Assert.IsFalse(line.Contains("\n"),"One line.");
+			//The rows per stored PermType: only reserved values count; 272 is PhoneExtension on a database from before 25.4 (Seed26_1 moves it
+			//to 274), BlockoutAdd after.
+			List<(int permType,int countRows)> listCounts=new List<(int,int)> { (1,40),(251,2),(272,3),(274,1),(177,1) };
+			List<MigrationPreview.ReservedGrantCount> listBefore=MigrationPreview.ToReservedGrants(listCounts,isFromBefore25_4:true);
+			CollectionAssert.AreEqual(new[] { "177x1","251x2","274x4" },listBefore.Select(x => x.PermType+"x"+x.CountRows).ToArray());
+			List<MigrationPreview.ReservedGrantCount> listAfter=MigrationPreview.ToReservedGrants(listCounts,isFromBefore25_4:false);
+			CollectionAssert.AreEqual(new[] { "177x1","251x2","274x1" },listAfter.Select(x => x.PermType+"x"+x.CountRows).ToArray());
 		}
 
 		[TestMethod]

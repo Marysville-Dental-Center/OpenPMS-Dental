@@ -218,6 +218,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Returns a list of UserGroups that are associated to the permission passed in.</summary>
 		public static List<UserGroup> GetForPermission(EnumPermType permissions) {
 			Meth.NoCheckMiddleTierRole();
+			if(GroupPermissions.IsReserved(permissions)) {//HQPERMS: no group holds a reserved permission, whatever the rows say.
+				return new List<UserGroup>();
+			}
 			List<long> listUserGroupNums=GroupPermissions.GetWhere(x => x.PermType==permissions)
 				.Select(x => x.UserGroupNum)
 				.Distinct()

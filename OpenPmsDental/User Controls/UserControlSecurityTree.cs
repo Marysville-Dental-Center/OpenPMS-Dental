@@ -767,7 +767,8 @@ namespace OpenPmsDental {
 				if(permType==EnumPermType.SecurityAdmin
 					|| permType==EnumPermType.StartupMultiUserOld
 					|| permType==EnumPermType.StartupSingleUserOld
-					|| permType==EnumPermType.EhrKeyAdd)
+					|| permType==EnumPermType.EhrKeyAdd
+					|| GroupPermissions.IsReserved(permType))//HQPERMS: rows of reserved permissions (Open Dental's) are kept, never deleted.
 				{
 					continue;
 				}

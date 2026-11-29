@@ -1358,6 +1358,10 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   hash (8), the permissions only hidden (9) and the permissions checked only in the client (10) are planned.
 - **Owner, 2026-11-28, on the shared database account** (inventory item 11): "Every workstation holds the shared database account: this
   is fine". Not an item to remove.
+- **Open question (HQPERMS, 2026-11-29): Edit Read Only Tasks.** Item 9 reserved 17 of Open Dental's HQ-only permissions; the 18th,
+  `EditReadOnlyTasks`, guards something in every office (a holder may change, send and edit other users' tasks), and Set All grants it,
+  though the Security window does not show it. **Today:** kept as it was. Show it in the security tree (under Tasks), or reserve it too
+  (administrators then lose that right)? ([specs/reserved-hq-permissions.md](../specs/reserved-hq-permissions.md))
 
 
 ## The program's API mode (2026-11-29)

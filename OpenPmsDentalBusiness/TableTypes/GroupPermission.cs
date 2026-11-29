@@ -187,8 +187,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>49. Uses date restrictions.  This only applies to non-completed procs.  Deletion of completed procs is covered by ProcCompleteStatusEdit.</summary>
 		[Description("TP Procedure Delete")]
 		ProcDelete,
-		///<summary>50 - Only used at OD HQ.  No user interface.</summary>
-		[Description("Ehr Key Add")]
+		///<summary>50 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Only used at OD HQ.  No user interface.</summary>
+		[Description("Ehr Key Add"),IsODHQ]
 		EhrKeyAdd,
 		///<summary>51- Allows user to edit all providers. This is not fine-grained enough for extremely large organizations such as dental schools, so other permissions are being added as well.</summary>
 		[Description("Provider Edit")]
@@ -543,14 +543,14 @@ namespace OpenPmsDentalBusiness{
 		///<summary>165 - Allows users to edit patient information for archived patients. This really only stops editing inside Patient Edit window. Also see ArchivedPatientSelect. Blocking user from patient selection prevents changes to all the other tables.</summary>
 		[Description("Archived Patient Edit")]
 		ArchivedPatientEdit,
-		///<summary>166 - HQ only. Allows users to use the persistent option in the Commlog drop down.</summary>
-		[Description("Commlog Persistent")]
+		///<summary>166 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: HQ only. Allows users to use the persistent option in the Commlog drop down.</summary>
+		[Description("Commlog Persistent"),IsODHQ]
 		CommlogPersistent,
-		///<summary>167 - Logs when a phone number has had its ownership verified. For OD HQ only.</summary>
-		[Description("Phone Ownership Verified")]
+		///<summary>167 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Logs when a phone number has had its ownership verified. For OD HQ only.</summary>
+		[Description("Phone Ownership Verified"),IsODHQ]
 		VerifyPhoneOwnership,
-		///<summary>168 - HQ only. Allows users to make changes to Sales Tax type adjustments.</summary>
-		[Description("Edit Sales Tax Adjustments")]
+		///<summary>168 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: HQ only. Allows users to make changes to Sales Tax type adjustments.</summary>
+		[Description("Edit Sales Tax Adjustments"),IsODHQ]
 		SalesTaxAdjEdit,
 		///<summary>169 - Allows user to set last verified dates for insurance benefits. Also allows access to FormInsVerificationList.</summary>
 		[Description("Insurance Verification")]
@@ -561,8 +561,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>171 - Logs when aging is being ran and from where.</summary>
 		[Description("Aging Ran")]
 		AgingRan,
-		///<summary>172 - HQ only. Allows user to add, edit, and delete Headmaster services and devices.</summary>
-		[Description("Headmaster Setup")]
+		///<summary>172 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: HQ only. Allows user to add, edit, and delete Headmaster services and devices.</summary>
+		[Description("Headmaster Setup"),IsODHQ]
 		HeadmasterSetup,
 		///<summary>173 - Allows user to view a specific Dashboard Widget.</summary>
 		[Description("Dashboard Widget")]
@@ -573,8 +573,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>175 - Logging into patient portal. Used for audit trail only.</summary>
 		[Description("Patient Portal Login")]
 		PatientPortalLogin,
-		///<summary>176 - Allows user to create and edit FAQ objects shown by the help button(?).</summary>
-		[Description("Open Dental Help, FAQ edit and creation.")]
+		///<summary>176 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Allows user to create and edit FAQ objects shown by the help button(?).</summary>
+		[Description("Open Dental Help, FAQ edit and creation."),IsODHQ]
 		FAQEdit,
 		///<summary>177 - HQ only. Alows user to edit feature request.</summary>
 		[Description("Feature Requests Edit"),IsODHQ()]
@@ -764,8 +764,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>239 - Logs when Appointment Types are edited. For audit trails only.</summary>
 		[Description("Appointment Type Edit")]
 		AppointmentTypeEdit,
-		///<summary>240 - Only used at OD HQ. Allows users to make high level changes in regards to texting.</summary>
-		[Description("Texting Account Edit")]
+		///<summary>240 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Only used at OD HQ. Allows users to make high level changes in regards to texting.</summary>
+		[Description("Texting Account Edit"),IsODHQ]
 		TextingAccountEdit,
 		///<summary>241 - Logs when web chat sessions are edited. For audit trails only.</summary>
 		[Description("WebChat Edit")]
@@ -776,8 +776,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>243 - Logs when any supply purchases are created, placed, or deleted.</summary>
 		[Description("Supply Purchases")]
 		SupplyPurchases,
-		/// <summary>244 - Only used at OD HQ. Ability to edit table rows via Broadcast Monitor. </summary>
-		[Description("Preference Edit Broadcast Monitor")]
+		/// <summary>244 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Only used at OD HQ. Ability to edit table rows via Broadcast Monitor.</summary>
+		[Description("Preference Edit Broadcast Monitor"),IsODHQ]
 		PreferenceEditBroadcastMonitor,
 		///<summary>245 - Allows users to resize appointments.</summary>
 		[Description("Appointment Resize")]
@@ -794,11 +794,11 @@ namespace OpenPmsDentalBusiness{
 		///<summary>249 - Also see ArchivedPatientEdit. Blocking user from patient selection prevents changes to all the other tables besides the patient table.  It's more rigorous.</summary>
 		[Description("Archived Patient Select")]
 		ArchivedPatientSelect,
-		///<summary>250 - Only used at OD HQ. Ability to edit Cloud tab info via Broadcast Monitor.</summary>
-		[Description("Cloud Customer Edit")]
+		///<summary>250 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Only used at OD HQ. Ability to edit Cloud tab info via Broadcast Monitor.</summary>
+		[Description("Cloud Customer Edit"),IsODHQ]
 		CloudCustomerEdit,
-		///<summary>251 - Only used at OD HQ. Ability to listen to live calls.</summary>
-		[Description("Listen to Live Calls")]
+		///<summary>251 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Only used at OD HQ. Ability to listen to live calls.</summary>
+		[Description("Listen to Live Calls"),IsODHQ]
 		ChanSpy,
 		///<summary>252 - Editing the Fee Billed and the Code Sent to insurance in FormClaimProc, for new and existing claimprocs.
 		///Named ClaimProcFeeBilledToInsEdit before 25.3; the number did not change, so stored rows stay valid.</summary>
@@ -807,8 +807,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>253 - Allow users to merge allergies.</summary>
 		[Description("Allergy Merge")]
 		AllergyMerge,
-		///<summary>254 - Only used at OD HQ. Ability to open the AI chat window.</summary>
-		[Description("AI Chat window")]
+		///<summary>254 - Reserved (HQPERMS): Open Dental HQ only; never granted, every check refused. Was: Only used at OD HQ. Ability to open the AI chat window.</summary>
+		[Description("AI Chat window"),IsODHQ]
 		AiChatSession,
 		///<summary>255 - Allow users to edit BadgeIds in the userod table.</summary>
 		[Description("BadgeId Edit")]

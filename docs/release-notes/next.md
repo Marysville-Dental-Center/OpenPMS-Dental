@@ -33,6 +33,14 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   Choose another Comm Bridge in Setup > Family/Insurance > Clearinghouses
   ([specs/remove-bcbs-georgia-dialup.md](../specs/remove-bcbs-georgia-dialup.md)).
 
+## Open Dental's headquarters permissions reserved
+
+- **17 permissions that only Open Dental's own headquarters used** (for example Listen to Live Calls, Texting Account Edit, Headmaster
+  Setup and Edit Sales Tax Adjustments) are reserved: the Security window never showed them, and now Set All no longer grants them and
+  no check of one succeeds. None of them guards anything in an office.
+- **Nothing to do on upgrade:** grants of them that Open Dental wrote stay in the database, unused; Set None leaves them. Edit Read Only
+  Tasks is unchanged ([specs/reserved-hq-permissions.md](../specs/reserved-hq-permissions.md)).
+
 ## New permissions for the OpenPMS API's features
 
 - **Four permissions in the security tree** (Setup > Security): Communication Contacts, Notes and Inbox; Listen to Call Recordings;

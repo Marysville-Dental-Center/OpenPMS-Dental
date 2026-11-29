@@ -92,7 +92,9 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   administrator removed since is not given back. On the same rows a second run inserts nothing.
 - `CallRecordingListen` replaces `ChanSpy`, which the security tree does not show (only Set All grants it). Granting it to no group means a
   group that holds `ChanSpy` only through Set All does not get recordings until an administrator ticks the new permission. **The owner
-  confirms this table** (in particular: no upgrade grant for recordings).
+  confirms this table** (in particular: no upgrade grant for recordings). Since HQPERMS, `ChanSpy` is reserved: nothing grants it, every
+  check of it is refused and its rows stay unused ([reserved-hq-permissions.md](reserved-hq-permissions.md)), so the API must check
+  `CallRecordingListen`, never `ChanSpy`.
 
 ## 6. The fork migration step and the adoption tools
 
