@@ -31,7 +31,8 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
 - **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
   own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's
   communication part.
-- Design: a new spec in `specs/` (data model, the UniFi Talk interface, consent, the windows), then packages.
+- Design: [specs/crm.md](specs/crm.md) (draft for the owner's review, 2026-11-29: the windows over the API's communication part, the
+  softphone registering with UniFi Talk over SIP, texts; seven questions), then packages CRM-1 to CRM-3 after API-0 and API-1.
 
 ### Scribing with a local speech-to-text model
 
