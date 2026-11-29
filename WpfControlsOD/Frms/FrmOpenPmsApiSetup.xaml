@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="624" Height="360"
+             Width="624" Height="340"
              Text="OpenPMS API" MinMaxBoxes="False">
 	<Grid>
 		<ui:Label x:Name="labelAddress" Width="100" Height="23" Margin="8,8,0,0" Text="Address" HAlign="Right" VAlign="Center" />

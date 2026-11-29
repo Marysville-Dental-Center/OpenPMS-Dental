@@ -64,6 +64,7 @@ namespace OpenPmsDental {
 		private void FrmOpenPmsApiSetup_Load(object? sender,EventArgs e) {
 			Lang.F(this);
 			textAddress.Text=_apiSetupWindowData.Address;
+			labelAddressHint.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			if(_apiSetupWindowData.CertificateSha256!="") {
 				labelCertificateValue.Text="The database's client certificate, SHA-256 "+GroupHex(_apiSetupWindowData.CertificateSha256)+". The API registers it.";
 				labelCertificateValue.ColorText=UiTheme.GetColorWpf(EnumUiColor.Text);

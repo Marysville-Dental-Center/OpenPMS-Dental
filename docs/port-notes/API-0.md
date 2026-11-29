@@ -47,10 +47,14 @@ findings, applied before the code; the list is at the end of section 9).
 - `tests/DbConnectionSecurityTests/ApiAddressSwitchTests.cs`: `/apiaddress` and `/apioff` and their combinations; the save keeps a
   `ConnectionString` element that a database save would remove.
 
-## The gallery (a connected desktop)
+## The gallery
 
-This PC's desktop session is disconnected and WPF draws nothing there, so the pictures were not made; the layout audit
-(`LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut`) ran instead. On a connected desktop:
+Drawn on 2026-11-29 on a connected desktop, at 100% and 150%, three states (no address; tested and working; tested and refused,
+with no certificate found), `openpms-api-setup-<state>-<100|150>.png`, kept outside the repository for the owner's review. The window is new,
+so there is no "before". The audit of the first drawing found a band of empty space above Save and Close (the window 20 px shorter
+now) and the address hint in the body colour (now the secondary text colour); the second drawing has neither. The how-to picture
+`docs/screenshots/howto-openpms-api-setup.png` is the working state at 100%. The layout audit
+(`LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut`) runs everywhere, a drawing needs a connected desktop:
 
 ```powershell
 $env:OPMS_API0_GALLERY = "$env:TEMP\api0-gallery"           # openpms-api-setup-<state>-100.png and -150.png
@@ -58,8 +62,7 @@ $env:OPMS_UI_DOC_SCREENSHOTS = "docs\screenshots"            # howto-openpms-api
 vstest.console.exe tests\OpenPmsApiTests\bin\Debug\OpenPmsApiTests.dll /Platform:x64 /TestCaseFilter:"FullyQualifiedName~ApiSetupWindowGallery"
 ```
 
-No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first. The window is new, so
-there is no "before".
+No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first.
 
 ## Not done here
 

@@ -3,8 +3,7 @@
 Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. This version of Open PMS sends nothing to
 the API but this check: no part of the program uses the API yet. With no address set, the program works exactly as before.
 
-The picture of this window waits for a connected desktop (the window is drawn with WPF); it is made by the opt-in test
-`ApiSetupWindowGallery.HowToScreenshot_OpenPmsApiSetup` ([how screenshots are made](../screenshots/README.md)).
+![Setup > OpenPMS API after a successful Test](../screenshots/howto-openpms-api-setup.png)
 
 ## Before you start
 
