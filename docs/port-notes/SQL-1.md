@@ -16,6 +16,9 @@ dotnet on linux" ([owner-questions.md](../decisions/owner-questions.md), "The da
   statement and must end its line; whole-line comments (`-- `, `--`, `#`) are dropped; each statement runs as
   `SET STATEMENT sql_mode='', time_zone='+00:00' FOR <statement>`. Refused, by both: a `;` with anything after it on its line, a
   line ending `;` inside a quoted string, text after the last `;`, and `DELIMITER`.
+  A `-- log: <text>` line gives the next statement the log line the program writes when it changes rows (`{rows}` the
+  count); two for one statement, an empty one, or one with no statement after it is refused by both. Applying prints
+  them.
 - **`tools/initsql.py`**: `check` loads `db/init/new-database.sql` into a scratch database and writes it back in
   `tools/DevDbTool/InitSqlWriter.cs`'s format, which must give the same bytes; `build` does the same with the pending SQL steps applied
   and writes the file; `write` writes any database in the format. Values are read as hex, so the client's escaping cannot change them,
@@ -30,7 +33,7 @@ Connection: the client's own settings (option files, the local socket), or `OPMS
 
 ## Checked
 
-`check` gives the committed file byte for byte on MariaDB 11.8 (Linux) and on 10.11 (the Database workflow); all ten tests pass.
+`check` gives the committed file byte for byte on MariaDB 11.8 (Linux) and on 10.11 (the Database workflow); all eleven tests pass.
 Today the committed file lacks C# step 2026112801 (API-PERMS, regenerated after its Windows build), so `build` refuses a new SQL step
 until the file is regenerated, as it should. The Windows regeneration test
 (`tests/ForkMigrationTests/InitSqlRegenerationTests.cs`) still compares a full rebuild from the seed dump with the committed file.

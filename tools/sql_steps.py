@@ -110,18 +110,34 @@ def set_pref(db, name, value):
 
 
 def statements(text, name="step"):
+    """The statements of a step file (statements_with_logs without the log lines)."""
+    return [statement for statement, _ in statements_with_logs(text, name)]
+
+
+def statements_with_logs(text, name="step"):
     """The statements of a step file, split exactly as ForkMigrationRunner splits them (SQL-2), refusing what the two could
     read differently. Lines are split on LF, a trailing CR removed. Quote state (' " `) carries across lines; inside ' or " a
     backslash skips the next character, inside ` it does not. Outside a quote, a ";" ends the statement and must be the last
     non-blank character of its line; a line whose trimmed text starts with "-- ", is "--", or starts with "#" is a comment and
     dropped; a DELIMITER line is refused. The statement is its lines joined with LF, without the final ";", trimmed; an
-    empty one is skipped."""
-    out, current, quote = [], [], None
+    empty one is skipped.
+
+    A comment line `-- log: <text>` gives the statement that ends next its log line, as the program logs it: <text> with
+    {rows} replaced by the rows changed, only when any changed. Refused, as by the program: two for one statement, an
+    empty one, and one with no statement after it. Returns (statement, log line or None) pairs."""
+    out, current, quote, log = [], [], None, None
     for number, line in enumerate(text.split("\n"), 1):
         if line.endswith("\r"):
             line = line[:-1]
         trimmed = line.strip()
         if quote is None:
+            if trimmed.startswith("-- log:"):
+                if log is not None:
+                    raise SystemExit(f"{name}, line {number}: two \"-- log:\" lines for one statement")
+                log = trimmed[len("-- log:"):].strip()
+                if not log:
+                    raise SystemExit(f"{name}, line {number}: an empty \"-- log:\" line")
+                continue
             if trimmed.startswith("-- ") or trimmed == "--" or trimmed.startswith("#"):
                 continue
             if trimmed.upper().startswith("DELIMITER"):
@@ -151,17 +167,27 @@ def statements(text, name="step"):
         if ended:
             statement = "\n".join(current).strip()
             if statement:  # a lone ";", or one after comments only: nothing to run, as the program skips it
-                out.append(statement)
+                out.append((statement, log))
+                log = None
             current = []
     if quote is not None or "".join(current).strip():
         raise SystemExit(f"{name}: text after the last \";\" (every statement ends with \";\" at the end of a line)")
+    if log is not None:
+        raise SystemExit(f"{name}: a \"-- log:\" line with no statement after it")
     return out
 
 
-def run_statements(db, text, name="step"):
-    """Runs a step's statements one by one, each as the program runs it."""
-    for statement in statements(text, name):
-        db.run("SET STATEMENT sql_mode='', time_zone='+00:00' FOR " + statement)
+def run_statements(db, text, name="step", log=print):
+    """Runs a step's statements one by one, each as the program runs it, and logs what the program logs: a statement's
+    `-- log:` line when it changed rows, else the statement and its row count."""
+    for statement, line in statements_with_logs(text, name):
+        rows = db.run("SET STATEMENT sql_mode='', time_zone='+00:00' FOR " + statement + ";\nSELECT ROW_COUNT();")
+        changed = int(rows[-1][0]) if rows and rows[-1][0] not in (None, "") else 0
+        if line is not None:
+            if changed > 0:
+                log("  " + line.replace("{rows}", str(changed)))
+        else:
+            log(f"  {statement.splitlines()[0][:100]} ({max(changed, 0)} row(s))")
 
 
 def steps(steps_dir=STEPS_DIR):
@@ -226,7 +252,7 @@ def apply_pending(db, steps_dir=STEPS_DIR, log=print, csharp_dir=CSHARP_DIR):
     for level, path in todo:
         log(f"applying {path.name}")
         set_pref(db, PREF_IN_PROGRESS, str(level))
-        run_statements(db, path.read_text(encoding="utf-8-sig"), path.name)
+        run_statements(db, path.read_text(encoding="utf-8-sig"), path.name, log)
         done.add(level)
         set_pref(db, PREF_APPLIED, ",".join(str(x) for x in sorted(done)))
         set_pref(db, PREF_LEVEL, str(max(done)))

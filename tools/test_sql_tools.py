@@ -107,6 +107,20 @@ class StepsTests(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=repr(bad)):
                 sql_steps.statements(bad)
 
+    def test_log_lines_belong_to_the_next_statement_and_are_checked_as_the_program_checks_them(self):
+        text = "-- log: Granted {rows} row(s)\nINSERT INTO t VALUES (1);\nSELECT 1;\n"
+        self.assertEqual(sql_steps.statements_with_logs(text),
+                         [("INSERT INTO t VALUES (1)", "Granted {rows} row(s)"), ("SELECT 1", None)])
+        for bad in ("-- log: a\n-- log: b\nSELECT 1;\n", "-- log:\nSELECT 1;\n", "SELECT 1;\n-- log: after\n"):
+            with self.assertRaises(SystemExit, msg=repr(bad)):
+                sql_steps.statements(bad)
+        with Scratch() as db:
+            db.run("CREATE TABLE t (n INT) ENGINE=MyISAM;")
+            said = []
+            sql_steps.run_statements(db, "-- log: Added {rows}\nINSERT INTO t VALUES (1),(2);\n-- log: Never\n"
+                                         "DELETE FROM t WHERE n = 9;\n", log=said.append)
+            self.assertEqual(said, ["  Added 2"], "a log line only when rows changed")
+
     def test_a_level_used_twice_or_a_bad_name_is_refused(self):
         with self.assertRaises(SystemExit):
             sql_steps.steps(step_dir({"2026120101_a.sql": "", "2026120101_b.sql": ""}))
