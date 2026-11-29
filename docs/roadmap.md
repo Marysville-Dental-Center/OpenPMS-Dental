@@ -70,7 +70,7 @@ password in every request and checks no permissions on the server, so it is neit
   **Status:** done (package API-PERMS, [port-notes/API-PERMS.md](port-notes/API-PERMS.md)): built and through the gate on Windows on
   2026-11-29, with `new-database.sql` regenerated; listed under "Done in the next version".
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
-- Design: a new spec in `specs/` for the program's API mode, then packages.
+- Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (draft for the owner's review, 2026-11-29), then packages API-0 onward.
 
 ### Open Dental 26.3
 
