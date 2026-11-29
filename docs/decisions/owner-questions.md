@@ -1352,4 +1352,6 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   [roadmap.md](../roadmap.md), "Remove security by obscurity", and removed over time, each item with its own design.
 - **Owner, 2026-11-28, on when:** "security by obscurity: keep OpenPMS as-is for now. I'd be fixed when the client becomes a thin client.
   until then don't need to fix". The inventory stays on the roadmap, deferred; nothing new relies on obscurity.
+- **Owner, 2026-11-28, on the shared database account** (inventory item 11): "Every workstation holds the shared database account: this
+  is fine". Not an item to remove.
 
