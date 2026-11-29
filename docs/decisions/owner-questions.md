@@ -1475,3 +1475,6 @@ Scribing:
   unreadable) refuse capture until reviewed and saved ("Refuse until fixed"); every Capture settings save stores the device ("Yes, every
   save"); unticking Shared lets another computer's old value apply there, with a notice asking for a save ("Old value applies, notice asks
   for save") ([port-notes/DEVSET.md](../port-notes/DEVSET.md)).
+- **The CRM module, CRM-1's questions, 2026-11-29:** refreshing (every 60 seconds, a setting) keeps a session alive "Only while active":
+  after 10 minutes without keyboard or mouse (a setting) it stops, as the API mode design's sessions expect, and resumes when the user
+  returns; and "Yes, add NAudio" (MIT, from NuGet) to play voicemails and call recordings ([specs/crm.md](../specs/crm.md), section 11).
