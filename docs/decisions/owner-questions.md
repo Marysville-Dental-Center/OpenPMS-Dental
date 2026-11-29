@@ -1332,3 +1332,8 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   objected to). Q4, MariaDB on Linux: "It's okay. Just keep as is" (the distribution's 11.8 for development, the gate on 10.11, the
   default table-name case). Q5, the other database suites: "Don't use Windows only logic": the business library itself becomes portable,
   with what needs Windows Forms or GDI+ moved into Windows libraries; planned next, after XDB-7.
+- **Owner, 2026-11-28, superseding the library design:** asked whether the program's .NET code should run on Linux at all, or database work
+  should be plain SQL ("Why?"), the owner chose plain SQL: "yes, go with your recommendation. DO NOT try to run dotnet on linux". New fork
+  steps are `.sql` files; `new-database.sql` and the database checks are made with MariaDB and small scripts; the existing C# upgrade code
+  stays on Windows. Q1 to Q5 above were answers to the library design and no longer apply, except that development may use MariaDB 11.8 with
+  the gate on 10.11. [specs/cross-platform-database.md](../specs/cross-platform-database.md) is rewritten for it.
