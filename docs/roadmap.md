@@ -76,6 +76,14 @@ When Open Dental marks it stable: `main` moves to its schema and its features ar
 
 ### Smaller items
 
+- **Remove the security log's hash** (owner, 2026-11-28: the OpenPMS API writes security-log entries without it, and the program
+  is to remove it too). Each `securitylog` entry has a row in `securityloghash` (SHA-256 over the entry's permission, user, time, text,
+  patient and previous time, with no key, so anyone who can write SQL can recompute it), and the Audit Trail shows an entry without a
+  matching row in red. It is the security log's counterpart of the row hashes removed in 0.1.1, and as weak; the audit trail's real
+  protection is that programs other than the program's own administration may only add entries. To remove: the program stops writing
+  `securityloghash` rows and the Audit Trail stops colouring entries; the table stays, with its rows, so the schema still matches Open
+  Dental's (as the `SecurityHash` columns did in [specs/remove-tamper-detection.md](specs/remove-tamper-detection.md)). Until then, entries
+  written by the OpenPMS API show in red. A design first, as every package.
 - **A setting "each active patient has a different e-mail address"** (owner, 2026-11-25; **deferred**, owner, 2026-11-26). Off by
   default; when on, checked before saving, with a clear message, wherever a patient's e-mail or status changes. It must be coordinated with
   the patient portal that uses `patient._portal_active_email`, and will likely move that column out of Open Dental's tables. The design and
