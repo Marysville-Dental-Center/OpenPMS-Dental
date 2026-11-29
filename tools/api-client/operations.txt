@@ -7,3 +7,18 @@ createAuthSession
 refreshAuthSession
 signOutAuthSession
 revokeAuthSession
+# API-1: Front Desk Devices (section 3.8): the shared devices, their enroll codes, settings, PINs and sessions; a new PIN for oneself.
+listFrontdeskDevices
+getFrontdeskDevice
+updateFrontdeskDevice
+revokeFrontdeskDevice
+unlockFrontdeskDevice
+createFrontdeskEnrollCode
+getFrontdeskSettings
+updateFrontdeskSettings
+listFrontdeskPins
+assignFrontdeskPin
+disableFrontdeskPin
+listFrontdeskSessions
+getFrontdeskPinMe
+assignFrontdeskPinMe
