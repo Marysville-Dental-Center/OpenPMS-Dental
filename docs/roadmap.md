@@ -69,6 +69,12 @@ password in every request and checks no permissions on the server, so it is neit
   groups holding the permissions that stood in for them ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
   **Status:** done (package API-PERMS, [port-notes/API-PERMS.md](port-notes/API-PERMS.md)): built and through the gate on Windows on
   2026-11-29, with `new-database.sql` regenerated; listed under "Done in the next version".
+- **Front Desk Devices** (owner, 2026-11-29: "This should be in openPMS windows app"): a window in the program for the API's
+  shared front-desk devices (tablets used for check-in, forms and chairside): an administrator creates a device's one-time enroll
+  code (`POST /frontdesk/devices/EnrollCodes`), lists and revokes devices; each staff member sets their own device PIN
+  (`POST /frontdesk/pins`) under their own user. API-owned data, so a new feature in the API mode's order (after API-0, beside
+  API-1); a practice moving its devices onto the API needs it first, as no other client sets these up.
+  **Status:** to design (a section in [specs/openpms-api-mode.md](specs/openpms-api-mode.md), then its own package).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
