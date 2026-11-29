@@ -122,6 +122,90 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
 
 Each gets its design section before code, its tests, and a how-to guide with screenshots.
 
+### 8.1 SCRIBE-0: the packages, the program's layer and the benchmark
+
+Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them). Port note: `docs/port-notes/SCRIBE-0.md` (written with the package).
+
+**The packages** (nuget.org, newest stable on 2026-11-29: 1.9.1 of all three, MIT; licences checked in each `.nuspec`):
+
+- **Whisper.net** (managed) in `OpenPmsDentalBusiness`, which holds the layer. It brings `Microsoft.Extensions.AI.Abstractions` (MIT;
+  Whisper.net asks for 10.2.0, which has no dependency on .NET 10 and is not pinned higher, so the version is the one Whisper.net was built
+  against). Both files ship with the program, since every program that loads the business library lists them in its `.deps.json`: they go on
+  `tools\Build-Release.ps1`'s allow-list and in THIRD-PARTY-NOTICES.txt.
+- **Whisper.net.Runtime** (the CPU build) and **Whisper.net.Runtime.Vulkan**, native, with **Whisper.net.Runtime.Metal**, which
+  Whisper.net.Runtime names as a dependency (macOS only; no file of it is copied). Their own build files copy every platform's files,
+  Linux, x86 and arm64 included, and a project's copied files reach every project that references it, so the 27 test projects that
+  reference the program would each get them. Instead a project that needs them sets `ODWhisperRuntimes`, and `Directory.Build.targets`
+  references both packages without their build files and copies only their `win-x64` files after the build: the CPU files to
+  `runtimes\win-x64\`, the Vulkan files to `runtimes\vulkan\win-x64\`, the folders Whisper.net's loader looks in. The program,
+  `tools\ScribeBench` and `tests\SpeechTests` set it.
+- **Not shipped yet:** a release leaves the `runtimes\` folder out (`Build-Release.ps1` names it as not shipped until SCRIBE-1), because
+  the release channel and UpdateFileCopier carry only the top of the program folder and its one level of special folders, and dictation has no
+  screen before SCRIBE-1. SCRIBE-1 ships the runtimes with the model: the release channel learns the nested folders, or the runtimes move to
+  one folder level that it carries.
+- **Built from published source:** the native files are built by the Whisper.net repository's own GitHub Actions workflow ("CD (Native +
+  dotnet)", `release.yml`, which runs `windows-native-build.yml` and `windows-vulkan-native-build.yml` and packs and pushes the packages)
+  from whisper.cpp at the commit its `whisper.cpp` submodule pins. Version 1.9.1 is the run of 2026-06-01 at Whisper.net commit
+  `98278acc` (the commit each `.nuspec` names), which pins whisper.cpp v1.8.5 (`f24588a2`, 2026-05-29). whisper.cpp is at v1.9.6 today:
+  the stable package trails upstream by about six months, not weeks (section 2); dictation needs no newer feature.
+- **Offline folder:** fetched from nuget.org into the offline package folder like every package (od-tools\downloads\scribe0-whisper-net-20261129:
+  SOURCES.txt, SHA256SUMS.txt, MANIFEST.txt with `dotnet nuget verify --all` of each); pinned in `Directory.Packages.props`, locked in each
+  project's `packages.lock.json`; listed in [building.md](../develop/building.md).
+
+**The layer** (`OpenPmsDentalBusiness/Speech/`, `#nullable enable`, C# 8):
+
+- `ISpeechEngineFactory.LoadAsync(modelPath, SpeechDevice preference, CancellationToken)` returns an `ISpeechEngine`, a loaded model.
+  `SpeechDevice.GpuThenCpu` tries the Vulkan runtime with the GPU and falls back to the CPU; `SpeechDevice.Cpu` uses the CPU only. The engine
+  reports what it got: `Backend` (Gpu or Cpu), the GPU's name as whisper.cpp reports it, and the model's type, so a window can say "running on
+  the CPU, may be slow".
+- `ISpeechEngine.TranscribeAsync(ReadOnlyMemory<float> samples, SpeechOptions options, CancellationToken)` returns
+  `IAsyncEnumerable<SpeechSegment>` (text, start, end, probability), one segment as soon as whisper.cpp has it. The samples are 16 kHz mono
+  in [-1, 1]; `SpeechAudio.FromPcm16` converts 16-bit PCM. `SpeechOptions`: language (default `en`), prompt, threads. Cancelling the token
+  stops whisper.cpp at its next callback and ends the sequence with `OperationCanceledException`. `Dispose` frees the model.
+- **Off the UI thread:** the model loads on the thread pool, and whisper.cpp runs on a pool thread that hands segments over through a channel,
+  so a caller on the UI thread awaits and never blocks; no `.Result` or `.Wait()`.
+- **Untrusted input:** the model path must be an existing file of a bounded size (`SpeechLimits`, the default 4 GiB) that starts with
+  whisper.cpp's model magic; the audio length is bounded (default 30 minutes) and every sample must be finite; the language is two or three
+  lower-case letters; the prompt is bounded (default 1,000 characters) with control characters removed. A refused input throws
+  `SpeechEngineException` with the reason, and the reason is logged; nothing reaches the native code. The limits are a `SpeechLimits` object
+  with these defaults, so SCRIBE-1 can make them settings.
+- **No network:** the layer never calls Whisper.net's model downloader (`WhisperGgmlDownloader`) or any HTTP client; a test reads the
+  layer's source for it, and `NoHqTests` still passes.
+- **Process-wide choice:** Whisper.net loads its native library once per process and keeps the choice (its `RuntimeOptions`); the factory
+  sets the order (Vulkan, then CPU; or CPU alone) before the first load and reads back what was loaded. A second preference in the same process
+  is refused with a reason, except `Cpu` after a Vulkan load, which turns the GPU off for that model. The benchmark runs each backend in its own
+  process.
+- **A fake engine for tests** (`tests\SpeechTests`): scripted segments with delays, an error at a chosen segment, cancellation.
+
+**The benchmark** (`tools\ScribeBench`, a console program, x64, in the solution so every build compiles it; not shipped):
+
+- `ScribeBench audio <folder>`: writes the corpus, about 40 synthetic dental dictation sentences (tooth numbers, surfaces, quadrants, millimetre
+  values, probing depths, mobility and furcation grades, common clinical abbreviations such as MOD, DO, SRP, PFM, RCT, BWX and FMX, with no
+  CDT code or descriptor text) spoken by Windows speech synthesis (System.Speech, every installed voice in turn) as 16 kHz 16-bit mono WAV
+  files, with each sentence's reference text.
+- `ScribeBench run --models <folder> --audio <folder> --out <file>`: for each model file, each backend (GPU through Vulkan, CPU) and each
+  prompt (none, the dental prompt), a child process `ScribeBench one ...` at below-normal priority, one at a time, loads the model and
+  transcribes every sentence. Measured: the load time; the real-time factor (transcription time over audio length; under 1 keeps up with
+  speech); the child's peak working set and, on the GPU, the device buffers whisper.cpp reports; the word-error rate over all words and over the
+  dental terms (tooth numbers, surfaces, abbreviations, quadrants, millimetre values), after the same normalising of the reference and the
+  transcript (case, punctuation, number words to digits, spelt letters joined). Accuracy is measured on the GPU with and without the prompt; the
+  CPU run measures speed and confirms the accuracy with the prompt. Each model file's SHA-256 is computed and compared with the one Hugging
+  Face lists.
+- **Models:** downloaded by the operator from whisper.cpp's model repository on Hugging Face (`ggerganov/whisper.cpp`, the official ggml
+  files) into a folder outside the repository; never committed. Candidates: large-v3-turbo (full, q8_0, q5_0), large-v3 (full, q5_0), small
+  (full, q5_1).
+- **Results:** `docs/reports/2026-11-29-scribe-benchmark.md`, with the hardware, every
+  measurement, the decisive runs repeated, and the recommended default (the most accurate model that keeps up with speech on the GPU) with the
+  CPU fallback's behaviour; section 3 takes its sizes and the default. Synthetic speech is cleaner than a person's, so the numbers rank the
+  models; SCRIBE-2 measures with the prompt and the normalising against this baseline.
+
+**Tests** (`tests\SpeechTests`, `[assembly: Parallelize(Scope = ExecutionScope.ClassLevel)]`, no database): the layer with the fake engine
+(segments in order as they come, cancel, an error mid-way, the UI thread never blocked: a single-threaded synchronisation context stays
+responsive while a slow engine runs); the input checks (missing model, wrong magic, too large, bad audio, bad language, prompt cleaned); the
+package wiring (Whisper.net.dll beside the tests, the CPU and Vulkan `win-x64` runtime files in their `runtimes` folders, x64, and no other
+platform's files; the same in the program's output when it is built); no downloader in the layer; and an engine test that runs only when
+`OPMS_SCRIBE_MODEL` names a model file, transcribing one synthetic sentence made with Windows speech synthesis.
+
 ## 9. The owner's answers (2026-11-29)
 
 Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and scribing designs":
