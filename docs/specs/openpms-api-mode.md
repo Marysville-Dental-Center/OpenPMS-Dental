@@ -431,13 +431,7 @@ this is fine") is no longer needed. Not designed here in more detail: it depends
 
 ## 6. Security by obscurity
 
-The design follows the rule (CLAUDE.md, "Security"): the office's workstations are identified by their shared certificate, whose key is in
-each one's key store and not exportable, people by the program's own sign-in, and permissions are checked by the server for the user the
-program names. **What that does not prove:** the program signs people in and the API trusts the certificate to say who (`AuthenticatesUsers`),
-so any process that can use the workstations' key, and every user who runs the program can (the database connection uses it), can open a
-session for any `UserNum`, a Security Admin's included, with no password. Permissions are enforced per *claimed* user, not proven per
-user. That is no worse than today's shared database account, which reaches every table, and it is a residual risk until a person proves
-who they are to the API (for example a Windows proof for `OperatingSystem` sign-ins): an owner question (section 9, question 7). It removes item 10 of the roadmap's inventory ("Permissions checked only in the client") area by
+The design follows the rule (CLAUDE.md, "Security"). Two different things are proven, by two different means (owner, 2026-11-29: "These are different things. The cert is for openPMS to API auth. User perm is gated by ad cred"): **the program** proves itself to the API with the workstations' shared certificate, whose key is in each one's key store and not exportable; **the person** is proven by their Active Directory credentials when they sign in to the program, and the API checks that person's permissions on every request. The API takes the person from the program's session request (`AuthenticatesUsers`); it does not see the Active Directory sign-in itself, so the person's identity rests on the program's sign-in, as it does for the database today. It removes item 10 of the roadmap's inventory ("Permissions checked only in the client") area by
 area, and, in the end state, items 1 to 6 (stored credentials on the workstation).
 
 ## 7. Tests
@@ -476,17 +470,13 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The program'
 5. **Workstation certificates:** "All work stations share the same cert. Same as for db cert": the database's shared client certificate
    (3.4).
 
-Open for the owner (API-0, 2026-11-29):
+The owner's answers to API-0's questions (2026-11-29):
 
-6. **The specification's licence:** it is GPL version 3 only, so the generated types make the business library GPL version 3 as a whole
-   (the program as distributed already is, 3.2). Keep it so, or publish the specification under "version 3 or later", "version 2 or
-   later", or with an additional permission for generated client types?
-7. **Claimed users (section 6):** any workstation process with the shared certificate can open a session for any user. Accept it, as for
-   the shared database account, or ask the API for a per-person proof first?
-8. **The connection settings tool** saves the API address (`/apiaddress`, `/apioff`, 3.4), beyond the database connection that owner
-   decision Q7 gave it. Agree?
-9. **TLS 1.3 only** (3.3) makes the API mode need Windows 11 or Windows Server 2022 and later on every workstation. Agree, or allow TLS
-   1.2 as the database connection does?
+6. **The specification's licence:** "Keep GPL-3.0-only": the generated types stay GPL version 3 only, named in NOTICE (3.2).
+7. **The certificate and the user:** "These are different things. The cert is for openPMS to API auth. User perm is gated by ad cred"
+   (section 6).
+8. **The connection settings tool** keeps saving the API address (`/apiaddress`, `/apioff`, 3.4).
+9. **TLS 1.3 only** (3.3): API mode needs Windows 11 or Windows Server 2022 and later on every workstation.
 
 Raised with the API's session (API-0): an identity of the practice or database in `GET /capabilities` (3.4); distinct `401` codes for an
 expired token and an ended session (3.5); no `UserLogOnOff` entry on the sign-out of a `Client` session (3.5); how a service principal gets
@@ -494,7 +484,7 @@ its token (3.5).
 
 Review of API-0's design (2026-11-29, one read-only reviewer): 26 findings, applied above: routed areas never fall back to the database
 when the capabilities change (3.1); the `403` message from the operation's `x-permission` (3.3); lazy single refresh and the workstation's
-clock (3.5); the claimed-user risk (6); `401`, sign-out time, revoke for Test and the doubled log-off entry (3.5); TLS 1.3 needs Windows 11
+clock (3.5); what the certificate and the sign-in each prove (6); `401`, sign-out time, revoke for Test and the doubled log-off entry (3.5); TLS 1.3 needs Windows 11
 (3.3); answer rules for `204` and `getHealth`'s `503`, HTTP/1.1 (3.3); `ETag`s of list items and the bounded store (3.3); "served" defined
 (3.1); Test's own client (3.9); the address rules in DataConnectionBase (3.11); the program's own rewrites of the file and the tool's save
 path and launch (3.4); the address of another practice's API (3.4); logging (3.11); the certificate seam and the CA file's several

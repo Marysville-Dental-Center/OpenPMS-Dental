@@ -1451,3 +1451,7 @@ Scribing:
   also show what workflow is on and settings associated with them." Package API-2, the Workflow window: the API's jobs on or off with their
   settings, preview, templates, the workflow settings, runs, history and alerts ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
   section 3.7); the separate Workflow Alerts window becomes its Alerts tab, with the toolbar count.
+- **API-0's questions, 2026-11-29** ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 9, questions 6 to 9): the
+  specification's licence: "Keep GPL-3.0-only"; the shared certificate and who the user is: "These are different things. The cert is for
+  openPMS to API auth. User perm is gated by ad cred"; the connection settings tool keeps saving the API address; "TLS 1.3 only" (API mode
+  needs Windows 11 or Windows Server 2022 and later).

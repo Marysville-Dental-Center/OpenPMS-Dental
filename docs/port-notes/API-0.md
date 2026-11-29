@@ -68,5 +68,5 @@ No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the 
 
 - No area is routed and nothing opens a session at sign-in; the first area's package adds its `ApiArea`, preference, adapters and the
   sign-in check (section 3.1).
-- Owner questions 6 to 9 (section 9): the specification's licence, claimed users, the tool's wider scope, TLS 1.3 only. Questions for the
-  API's session: a practice identity in capabilities, distinct `401` codes, no log-off entry for a `Client` sign-out, service tokens.
+- Owner questions 6 to 9 (section 9), answered on 2026-11-29: the specification stays GPL-3.0-only; the certificate proves the program
+  and Active Directory proves the person; the tool keeps the API address; TLS 1.3 only. Questions for the API's session: a practice identity in capabilities, distinct `401` codes, no log-off entry for a `Client` sign-out, service tokens.
