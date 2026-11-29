@@ -1350,4 +1350,6 @@ and E-10b), where each is set out in full with its recommendation. You first ans
 - **Owner, 2026-11-28:** "General security rule: remove security by obscurity. Openpms doesn't do this today, but we want to move towards
   it. Update everywhere". In the repository's rules (CLAUDE.md, Security); what the program relies on today is listed in
   [roadmap.md](../roadmap.md), "Remove security by obscurity", and removed over time, each item with its own design.
+- **Owner, 2026-11-28, on when:** "security by obscurity: keep OpenPMS as-is for now. I'd be fixed when the client becomes a thin client.
+  until then don't need to fix". The inventory stays on the roadmap, deferred; nothing new relies on obscurity.
 

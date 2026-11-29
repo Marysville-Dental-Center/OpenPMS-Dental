@@ -83,8 +83,11 @@ When Open Dental marks it stable: `main` moves to its schema and its features ar
 Owner, 2026-11-28: "General security rule: remove security by obscurity. Openpms doesn't do this today, but we want to move towards
 it." Security may rest only on what holds when an attacker knows exactly how the program works: authentication, authorization checked
 where the user cannot reach it (the server, the database), encryption whose keys are in a key store (DPAPI, the Windows certificate
-store, a secret the office supplies), and database permissions. Inventory of 2026-11-28, from the code; each item gets a design before it
-is built, and none is added meanwhile.
+store, a secret the office supplies), and database permissions. Inventory of 2026-11-28, from the code.
+
+**Deferred** (owner, 2026-11-28: "keep OpenPMS as-is for now. I'd be fixed when the client becomes a thin client. until then don't
+need to fix"): nothing below is changed now. The items are removed as the program becomes a thin client of the OpenPMS API (above),
+which takes the database account, the stored secrets and the permission checks off the workstation; none is added meanwhile.
 
 | # | What | Where | Today | To do | Size |
 |---|---|---|---|---|---|
