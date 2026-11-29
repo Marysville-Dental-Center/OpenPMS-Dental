@@ -30,7 +30,9 @@ From the proposal (section 8) and the owner's decisions:
 6. **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
 7. **Workflow alerts in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"): the API's open
    alerts, shown as they are raised, acknowledged by staff.
-8. **Nothing phones home; off until the office turns it on.** The API runs on the practice's own server; the program talks only to the
+8. **Front Desk Devices in the program** (owner, 2026-11-29: "This should be in openPMS windows app. Crm webpage is only for crm function
+   only."): enrolling and managing the office's tablets and each staff member's tablet PIN (3.8).
+9. **Nothing phones home; off until the office turns it on.** The API runs on the practice's own server; the program talks only to the
    address the office configures.
 
 Not in this design: the API itself (its own repository), the billing engine, removing the direct mode (it stays for offices without an
@@ -163,7 +165,36 @@ and the API's suggested action. New alerts arrive through the event stream and s
 user with Workflow Setup acknowledges an alert (it closes for everyone) or opens the setup it points to (owner, 2026-11-29: "All see, Setup
 acknowledges"). It needs no routed area (it is API-owned data), so it can come first.
 
-### 3.8 Setup
+### 3.8 Front Desk Devices
+
+Owner, 2026-11-29 (the Architecture decisions log): shared-device setup and tablet PINs belong in the program, not in the CRM's web page:
+"This should be in openPMS windows app. Crm webpage is only for crm function only." Moving the CRM, the website and the tablets onto the
+API waits for it ("Wait for the Windows app"), so this window and the API connection it needs (API-0) are on that cut-over's critical
+path. It is API-owned data (the API's `frontdesk` part, `openapi/frontdesk.yaml`), so it fits "new features first".
+
+A window, **Front Desk Devices** (Setup, Security Admin), through the API's `frontdesk` operations:
+
+- **Devices:** the list (`GET /frontdesk/devices`): name, clinic, roles, last seen, locked or not; rename or change a device's clinic and
+  roles (`PUT /frontdesk/devices/{DeviceNum}`); revoke one, which ends its tokens and sessions at once (`.../Revoke`); lift a lock
+  (`.../Unlock`).
+- **Enrolling a tablet:** **New device** issues a one-time enroll code (`POST /frontdesk/devices/EnrollCodes`) and shows it, with its
+  expiry, large enough to type on the tablet; the tablet enrolls itself with it (`POST /frontdesk/devices/Enroll`, the tablet's call, not
+  the program's).
+- **Settings:** session timeouts, lockout rules and device settings (`GET`/`PUT /frontdesk/settings`).
+- **PINs:** who has a shared-device PIN, never the PINs (`GET /frontdesk/pins`); disable one, which ends that person's device sessions
+  (`.../Disable`); open device sessions (`GET /frontdesk/sessions`).
+- **My tablet PIN:** each staff member sets their own PIN from the program (User menu, **Tablet PIN**), signed in as themselves: a new PIN
+  of 6 to 8 digits, typed twice, never shown, never logged, sent once over the API connection and kept by the API only as a slow hash
+  (`POST /frontdesk/pins`; the API refuses a trivial PIN and one another staff member already has, `409 pin_in_use`). A user with
+  Security Admin can also set or replace another staff member's PIN in Front Desk Devices.
+- **Not here:** the front desk time clock, which the API does not offer (the Architecture decisions log, 2026-11-29); staff clock in and out
+  in the program's own time clock.
+
+Needed from the API that it does not serve yet: **setting one's own PIN.** `POST /frontdesk/pins` requires Security Admin for every PIN, so a
+staff member without it cannot set their own; the program needs either a self route (for example `POST /frontdesk/pins/Me`, the caller's
+`UserNum` from the session) or the rule that a caller may set their own staff PIN without Security Admin.
+
+### 3.9 Setup
 
 **Setup > OpenPMS API** (Security Admin): the address (the certificate is the database's, 3.4), **Test** (opens a connection, shows the server's
 name, version and practice time zone from capabilities, and which of this build's areas it serves), and one switch per area, enabled only
@@ -204,9 +235,10 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | Package | What | Needs |
 |---|---|---|
 | API-0 | The plumbing, no area routed: settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
-| API-1 | Workflow Alerts (3.7): the window, the toolbar count, the event stream | API-0; the API's `workflow/alerts` |
-| API-2 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
-| API-3 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
+| API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and each user's own tablet PIN. On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and setting one's own PIN (3.8) |
+| API-2 | Workflow Alerts (3.7): the window, the toolbar count, the event stream | API-0; the API's `workflow/alerts` |
+| API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
+| API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
 
 Order: new features first, then the table moves (owner, 2026-11-29, section 1). Each package gets its design section first, as every package does.
