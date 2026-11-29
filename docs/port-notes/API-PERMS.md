@@ -12,7 +12,7 @@ on the security model of 2026-11-28 (the Open Dental permissions model, tracked 
   | Value | Name | Description | Security tree |
   |-------|------|-------------|---------------|
   | 10200 | `CommContacts` | Communication Contacts, Notes and Inbox | Main Toolbar, after Commlog Edit |
-  | 10201 | `CallRecordingListen` | Listen to Call Recordings and Voicemail | Main Toolbar, under Communication Contacts |
+  | 10201 | `CallRecordingListen` | Listen to Call Recordings | Main Toolbar, under Communication Contacts |
   | 10202 | `WorkflowSetup` | Workflow Setup | Main Menu > eServices, after eServices Setup |
   | 10203 | `AnalyticsDrillDown` | Analytics Drill Down | Main Menu > Reports, after User Query Admin |
 

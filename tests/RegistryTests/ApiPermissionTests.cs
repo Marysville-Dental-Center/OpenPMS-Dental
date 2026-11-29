@@ -45,7 +45,7 @@ namespace RegistryTests {
 		[TestMethod]
 		public void Permissions_AreGrantable_InTheAuditTrailFilter_WithoutDates() {
 			Assert.AreEqual("Communication Contacts, Notes and Inbox",EnumPermType.CommContacts.GetDescription());
-			Assert.AreEqual("Listen to Call Recordings and Voicemail",EnumPermType.CallRecordingListen.GetDescription());
+			Assert.AreEqual("Listen to Call Recordings",EnumPermType.CallRecordingListen.GetDescription());
 			Assert.AreEqual("Workflow Setup",EnumPermType.WorkflowSetup.GetDescription());
 			Assert.AreEqual("Analytics Drill Down",EnumPermType.AnalyticsDrillDown.GetDescription());
 			foreach(EnumPermType permType in _arrayApiPerms) {

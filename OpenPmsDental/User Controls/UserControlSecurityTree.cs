@@ -263,7 +263,7 @@ namespace OpenPmsDental {
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.CommlogEdit);
 				node.Nodes.Add(node2);
-				//OpenPMS API (fork only): communication contacts, notes and the inbox, and as its child the call recordings and voicemail.
+				//OpenPMS API (fork only): communication contacts, notes and the inbox, and as its child the call recordings.
 				node2=SetNode(EnumPermType.CommContacts);
 				node.Nodes.Add(node2);
 					node3=SetNode(EnumPermType.CallRecordingListen);

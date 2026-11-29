@@ -66,7 +66,7 @@ same code):
    permission. The Image camera session steps create two more empty tables of this program (the guide of each photo mount template slot and the
    guide of each slot of a patient's mount). The OpenPMS API permission step gives the new Communication Contacts, Notes and Inbox permission
    to every user group that has Commlog Create or Commlog Edit, Workflow Setup to every user group that has eServices Setup, and Analytics
-   Drill Down to every user group that has User Query (Listen to Call Recordings and Voicemail to no group). The settings step (2026110731) moves only rows that release 0.0 wrote under
+   Drill Down to every user group that has User Query (Listen to Call Recordings to no group). The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -337,7 +337,7 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   AnalyticsDrillDown to N of the N user group(s) with UserQuery (user group ...); CallRecordingListen to no group.` It quotes the lines the
   adoption log will show ("Granted CommContacts to N user group(s) with CommlogCreate or CommlogEdit", and the same for the other two). The
   groups that could use the OpenPMS API's contacts, scheduled work and analytics drill-down through those Open Dental permissions keep them
-  under the new ones; an administrator grants Listen to Call Recordings and Voicemail. `... changes nothing: ...` is just as normal.
+  under the new ones; an administrator grants Listen to Call Recordings. `... changes nothing: ...` is just as normal.
 - `Steps 2026110211 to 2026110213 (inventory tracking) create the tables of this program supplyledger, supplylot, supplyproccode,
   supplysetting, supplyprocpending, supplycount, supplycountline and change no Open Dental table; the stock ledger gets N opening balance
   row(s), one per supply with stock (SupplyNum ...), LevelOnHand rounded to 2 decimals at the supply's price; supply itself is not changed.

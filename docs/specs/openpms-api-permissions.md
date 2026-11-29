@@ -39,7 +39,7 @@ for the permissions of the API's features (50 values; later API permissions take
 | Value | Name | Description (shown in the tree) | What it allows |
 |-------|------|----------------------------------|----------------|
 | 10200 | `CommContacts` | Communication Contacts, Notes and Inbox | See and change communication contacts, their notes, their calls, texts and faxes, and the follow-up inbox (the CRM) |
-| 10201 | `CallRecordingListen` | Listen to Call Recordings and Voicemail | Play or download a call's recording and a voicemail's audio |
+| 10201 | `CallRecordingListen` | Listen to Call Recordings | Play or download a call's recording (voicemail audio comes with `CommContacts`: whoever works the inbox must hear the message; owner, 2026-11-28, "Separate") |
 | 10202 | `WorkflowSetup` | Workflow Setup | Set up the API's scheduled work: jobs, their triggers and templates, and see their runs |
 | 10203 | `AnalyticsDrillDown` | Analytics Drill Down | See the patients behind an analytics figure (the list a figure was counted from) |
 
@@ -52,7 +52,7 @@ Names are the ones the API's specification already uses (its `docs/decisions.md`
 `UserControlSecurityTree.FillTreePermissionsInitial` places each fork-only permission beside the permissions of its area, as
 `ImageAdjustPresets` sits in the Imaging Module after Image Export and `InventoryAdjust` and `MaintenanceSetup` in the Manage Module:
 
-- **Main Toolbar**, right after Commlog Edit: Communication Contacts, Notes and Inbox, with **Listen to Call Recordings and Voicemail** as its
+- **Main Toolbar**, right after Commlog Edit: Communication Contacts, Notes and Inbox, with **Listen to Call Recordings** as its
   child (as Sheet Delete is Sheet Edit's child): the communication permissions stay together, and the recording permission reads as a part
   of the contacts. A child in the tree is only where it is shown; each permission is granted on its own.
 - **Main Menu > eServices**, right after eServices Setup: **Workflow Setup**, the API's scheduled work that takes over from eServices' automated
