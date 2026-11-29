@@ -92,13 +92,16 @@ Owner: "OpenPMS has native softphone with local config to toggle."
 - **Emergency calls and recordings are the phone system's** (owner, 2026-11-29: both "out of your scope"): the softphone dials 911 like any
   other number and leaves emergency calling (location, routing) to the phone system and its carrier; whether calls are recorded, and the
   announcement, is the phone system's too. The program only plays a recording the API serves, to users with Listen to Call Recordings.
-- **The SIP library: PJSIP** (owner, 2026-11-29: "Check reviews for these sip libs. Pick a solid one"). PJSIP 2.17 (2026-04-22), GPL v2 or
-  later (with a commercial licence its authors also offer), fits the program's GPL v2 or later; it is mature and the most used open SIP
-  stack in commercial softphones, with TLS and SRTP. PJSIP publishes no package (no official NuGet package; no vcpkg port), so it is
-  **declared, not copied** (owner, 2026-11-29: "Declare as dependence if possible. Don't copy source"): a dependency manifest in the
-  repository names its official release archive by version and SHA-256; a script fetches it once into the build's offline package folder
-  (beside the NuGet packages, `OPMS_NUGET_OFFLINE`) and the build compiles it there, native 64-bit. No PJSIP source is committed; an archive
-  whose hash differs is refused. If PJSIP or vcpkg later publishes a package, the manifest gives way to it. The program
+- **The SIP library: PJSIP** (owner, 2026-11-29: "Check reviews for these sip libs. Pick a solid one"). PJSIP, GPL v2 or later (with a commercial
+  licence its authors also offer), fits the program's GPL v2 or later; it is mature and the most used open SIP stack in commercial
+  softphones, with TLS and SRTP. PJSIP publishes no package (no official NuGet package; no vcpkg port), so it is **a GitHub dependency,
+  declared, not copied** (owner, 2026-11-29: "Declare as dependence if possible. Don't copy source"; "Use gh dependency"): a dependency
+  manifest in the repository names PJSIP's official repository, `pjsip/pjproject` on GitHub, at a release tag and that tag's commit SHA
+  (today 2.18, released 2026-11-25, commit `bd4a7189d83d94237b6f42f3b8274664dbe6ff94`; the newest stable release when CRM-3 is built). A
+  script fetches exactly that commit from GitHub into the build's offline package folder (beside the NuGet packages, `OPMS_NUGET_OFFLINE`)
+  and checks it is that commit; the build compiles it there, native 64-bit. The commit SHA, not a hash of GitHub's tag archive, pins it,
+  because GitHub does not promise those archives stay byte for byte the same. No PJSIP source is committed. If PJSIP or vcpkg later publishes
+  a package, the manifest gives way to it. The program
   calls its C interface (`pjsua`) through a thin P/Invoke layer of its own, not the SWIG C# binding `pjsua2`, whose documentation lists
   garbage-collector crashes among its known issues; all calls into PJSIP run on one thread the layer owns, registered with PJSIP, and events
   are passed to the UI thread with `BeginInvoke`. Its Windows audio back end, its TLS back end and the codecs are chosen in CRM-3. baresip
