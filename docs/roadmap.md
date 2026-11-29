@@ -76,7 +76,7 @@ password in every request and checks no permissions on the server, so it is neit
   API-1); a practice moving its devices onto the API needs it first, as no other client sets these up.
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").
   **Status:** designed ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.8): package API-1, right after the API
-  connection (API-0). The API does not yet let a user set their own PIN without Security Admin (section 3.8).
+  connection (API-0). Setting one's own PIN uses `POST`/`GET /frontdesk/pins/Me`, which the API is adding (section 3.8).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

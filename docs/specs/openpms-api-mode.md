@@ -190,9 +190,10 @@ A window, **Front Desk Devices** (Setup, Security Admin), through the API's `fro
 - **Not here:** the front desk time clock, which the API does not offer (the Architecture decisions log, 2026-11-29); staff clock in and out
   in the program's own time clock.
 
-Needed from the API that it does not serve yet: **setting one's own PIN.** `POST /frontdesk/pins` requires Security Admin for every PIN, so a
-staff member without it cannot set their own; the program needs either a self route (for example `POST /frontdesk/pins/Me`, the caller's
-`UserNum` from the session) or the rule that a caller may set their own staff PIN without Security Admin.
+**Setting one's own PIN** uses two routes the API is adding (agreed with the API's session on 2026-11-29; not yet in its released
+specification): `POST /frontdesk/pins/Me` (the caller's `UserNum` from the session, no Security Admin, staff PINs only, the same PIN
+rules, ends the caller's own device sessions, logged) and `GET /frontdesk/pins/Me` (whether the user has a PIN and when it was set, never
+the PIN), so the User menu says **Set tablet PIN** or **Change tablet PIN**. `POST /frontdesk/pins` for another user stays Security Admin.
 
 ### 3.9 Setup
 
