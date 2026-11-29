@@ -80,6 +80,26 @@ password in every request and checks no permissions on the server, so it is neit
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
+### CareCredit, rebuilt direct to Synchrony
+
+Owner, 2026-11-28: "Rebuild it (vendor-direct list is right)" ([decisions/owner-questions.md](decisions/owner-questions.md)). CareCredit
+patient financing (QuickScreen prescreening, one patient or a nightly batch; credit applications; cardholder lookup; purchases and
+refunds from the payment window) worked through Open Dental's closed `Bridges.dll` and its servers, which held the Synchrony credentials.
+The program still has the CareCredit windows; the client they called is gone.
+
+- **Direct to Synchrony:** an in-repo client for Synchrony's Integrated Hosted Solution and Patient Data Service, with the office's own
+  partner credentials, the OAuth client-credentials grant from the desktop, polling instead of webhooks, and the batch QuickScreen as a
+  local job. It never contacts an Open Dental host.
+- **Partner-gated:** Synchrony's API reference, sandbox, partner code and production approval are behind its partner login. The program
+  is built against the public material and ships configurable but disabled; **Enabled** unlocks only after **Test connection** succeeds
+  with the office's credentials. The office applies for partner access (merchant enrollment, a merchant number per location).
+- **Comes back with it:** the four Open Dental 25.2 and 25.3 CareCredit items the port had excluded (merchant fee adjustments, the
+  Self-Service link, the transactions' Net Amount column, and 25.3's merchant refund adjustment type), and the Daily Payments report's CareCredit fees
+  ([specs/port-backlog.md](specs/port-backlog.md)).
+- **Size:** large, about 15 to 20 days.
+- Design: [specs/vendor-direct/carecredit.md](specs/vendor-direct/carecredit.md) (a draft of 2026-10-18; refreshed against the program as
+  it is now before it is built), then its package (`CARECREDIT` in [specs/vendor-direct/README.md](specs/vendor-direct/README.md)).
+
 ### Open Dental 26.3
 
 When Open Dental marks it stable: `main` moves to its schema and its features are re-implemented from its public documents, as 24.4 to
