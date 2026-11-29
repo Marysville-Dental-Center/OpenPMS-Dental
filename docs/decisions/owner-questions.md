@@ -1351,7 +1351,9 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   it. Update everywhere". In the repository's rules (CLAUDE.md, Security); what the program relies on today is listed in
   [roadmap.md](../roadmap.md), "Remove security by obscurity", and removed over time, each item with its own design.
 - **Owner, 2026-11-28, on when:** "security by obscurity: keep OpenPMS as-is for now. I'd be fixed when the client becomes a thin client.
-  until then don't need to fix". The inventory stays on the roadmap, deferred; nothing new relies on obscurity.
+  until then don't need to fix", then, clarified: "I meant for 3p credentials and secrets, leave it as is. 7, 10, 8, 9 don't fall into
+  this." The stored credentials and secrets (inventory items 1 to 6) wait for the thin client; the signatures (7), the security log's
+  hash (8), the permissions only hidden (9) and the permissions checked only in the client (10) are planned.
 - **Owner, 2026-11-28, on the shared database account** (inventory item 11): "Every workstation holds the shared database account: this
   is fine". Not an item to remove.
 

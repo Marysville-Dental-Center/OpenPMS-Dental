@@ -85,9 +85,10 @@ it." Security may rest only on what holds when an attacker knows exactly how the
 where the user cannot reach it (the server, the database), encryption whose keys are in a key store (DPAPI, the Windows certificate
 store, a secret the office supplies), and database permissions. Inventory of 2026-11-28, from the code.
 
-**Deferred** (owner, 2026-11-28: "keep OpenPMS as-is for now. I'd be fixed when the client becomes a thin client. until then don't
-need to fix"): nothing below is changed now. The items are removed as the program becomes a thin client of the OpenPMS API (above),
-which takes the database account, the stored secrets and the permission checks off the workstation; none is added meanwhile.
+**Stored credentials and secrets (items 1 to 6) are deferred** (owner, 2026-11-28: "for 3p credentials and secrets, leave it as is"):
+they stay as they are until the program becomes a thin client of the OpenPMS API (above), which takes them off the workstation. Items 7
+to 10 are planned, each with a design before it is built (item 10 is the OpenPMS API itself); item 11 is accepted. Nothing new relies on
+obscurity meanwhile.
 
 | # | What | Where | Today | To do | Size |
 |---|---|---|---|---|---|
