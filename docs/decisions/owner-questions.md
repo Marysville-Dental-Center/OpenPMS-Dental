@@ -1455,3 +1455,7 @@ Scribing:
   specification's licence: "Keep GPL-3.0-only"; the shared certificate and who the user is: "These are different things. The cert is for
   openPMS to API auth. User perm is gated by ad cred"; the connection settings tool keeps saving the API address; "TLS 1.3 only" (API mode
   needs Windows 11 or Windows Server 2022 and later).
+- **The API address, configured like the database, 2026-11-29:** "Setup > OpenPMS API: why not configure API endpoint the same way db is
+  configured." The workstation's API address moves to where the database connection is set: the setup package's connection page (with
+  `/APIADDRESS=`) and the connection settings tool's window (address, certificate fingerprint, Test); the program's Setup > OpenPMS API
+  window, built in API-0, is removed (package API-0b; [specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.9).

@@ -92,6 +92,10 @@ password in every request and checks no permissions on the server, so it is neit
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").
   **Status:** designed ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.8): package API-1, right after the API
   connection (API-0). Getting one's own PIN uses an operation the API is adding (section 3.8).
+- **The API address configured like the database connection** (owner, 2026-11-29: "why not configure API endpoint the same way db is
+  configured"): package API-0b moves the address, the certificate's fingerprint and Test from the program's Setup > OpenPMS API window to
+  the setup package's connection page (`/APIADDRESS=`) and the connection settings tool, and removes that window
+  ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.9).
 - **Practice settings kept by the API, edited in the program** (owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings
   in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
   settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,

@@ -325,22 +325,32 @@ A window, **Front Desk Devices** (Setup, Security Admin), through the API's `fro
 `GET /frontdesk/pins/Me` (whether the user has a PIN and when it was issued, never the PIN). The final names go here when they are on the
 specification's main branch.
 
-### 3.9 Setup
+### 3.9 Setup: the workstation's API address, configured like its database connection
 
-**Setup > OpenPMS API** (Security Admin): the address (the certificate is the database's, 3.4), **Test** (opens a connection, shows the server's
-name, version and practice time zone from capabilities, and which of this build's areas it serves), and one switch per area, enabled only
-when this build has it and the server serves it. Off for every area by default; with no address set the program behaves exactly as today.
+Owner, 2026-11-29: "why not configure API endpoint the same way db is configured." The API's address is a per-workstation connection
+setting, kept in `FreeDentalConfig.xml` beside the database's and using the same certificate and office CA (3.4), so it is set where the
+database connection is set, by an administrator, not in the program:
 
-In API-0 the window has the address, **Test**, **Save** and **Close**, and a line saying which areas this build has (none yet), so it has no
-area switches, and it shows this computer's certificate by its SHA-256 fingerprint, which the API registers (its `AuthClient`
-`Certificates`). **Test** tests the address as typed, saved or not, with a client of its own: `GET /health` (the certificate only: TLS,
-both certificates; a `503` with the health answer says which dependency is down), then a session for the signed-in user
-(`GET /capabilities` needs a token), `GET /capabilities`, and the end of that session (`revokeAuthSession`, 3.5); it shows the
-implementation's name and version, the specification version it implements, the practice time zone, and the areas of this build it
-serves ("none: this version of Open PMS has no area that uses the API yet"), or what failed (no certificate set or found, the server's
-certificate refused and why, not answering, the certificate not registered as a workstation client, refused the session). The server's
-texts it shows are cut to a bounded length with control characters removed. **Save** writes the address through the connection settings
-tool (3.4); it takes effect when the program is started again, as the other connection settings do. An empty address turns the API off.
+- **The setup package's connection page** gets the API's address (optional) beside the database server, and silent installs a switch
+  `/APIADDRESS=<host[:port]>` beside `/DBSERVER=` and the others ([admin/db-connection-security.md](../admin/db-connection-security.md),
+  section 6).
+- **The connection settings tool** (`OpenPmsDentalDbSettings.exe`, as an administrator) gets an **OpenPMS API** section in its window: the
+  address, this computer's certificate by its SHA-256 fingerprint (which the API registers as the office's workstation client, its
+  `AuthClient` `Certificates`) and **Test**; its silent switches `/apiaddress=<host[:port]>` and `/apioff` stay (API-0). The tool's Test
+  runs before anyone signs in to the program, so it checks the connection itself: the address, TLS with both certificates, and
+  `GET /health` (a `503` with the health answer says which dependency is down), with what failed (no certificate set or found, the
+  server's certificate refused and why, not answering, the certificate not registered as a workstation client). The server's texts it
+  shows are cut to a bounded length with control characters removed. A change takes effect when the program is started again, as the
+  other connection settings do; an empty address turns the API off.
+- **The program** has no window for the address. Once a user has signed in, it opens a session and reads `GET /capabilities` (3.5); what
+  the server serves (implementation, version, practice time zone, the areas of this build it serves) is shown, read-only, in Help > About
+  and in the window of area switches below. If the session cannot be opened, the API-mode features say why, as 3.3 describes.
+- **Area switches** (3.1) are office-wide preferences in the database, so they stay in the program's Setup: **Setup > OpenPMS API areas**
+  (Security Admin), one switch per area this build has and the server serves; it is added with the first area that can be routed, not
+  before. Practice settings kept by the API are in 3.10.
+
+API-0 built a **Setup > OpenPMS API** window in the program (address, fingerprint, Test, Save through the tool); package API-0b moves the
+address, the fingerprint and Test into the connection settings tool and the setup package as above, and removes that window.
 
 ### 3.10 Practice settings kept by the API
 
@@ -450,6 +460,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | Package | What | Needs |
 |---|---|---|
 | API-0 | The plumbing, no area routed (3.11): settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
+| API-0b | The API's address configured like the database connection (3.9): the setup package's connection page and `/APIADDRESS=`, the connection settings tool's OpenPMS API section (address, fingerprint, Test); the program's Setup > OpenPMS API window removed | API-0 |
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and history, alerts with the toolbar count and the event stream. On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
 | API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas | API-0; the API's settings operations |
