@@ -311,7 +311,8 @@ Version:   pjproject 2.18 (tag 2.18, commit bd4a7189d83d94237b6f42f3b8274664dbe6
            https://github.com/pjsip/pjproject, as third-party/native-dependencies.json pins it), unmodified;
            built by tools/Build-Softphone.ps1 with the settings of native/softphone/config_site.h
 Copyright: Teluu Inc. (http://www.teluu.com), Benny Prijono and the PJSIP contributors
-License:   GNU General Public License, version 2 or (at your option) any later version (LICENSE)
+License:   GNU General Public License, version 2 or (at your option) any later version (LICENSE;
+           https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
 Source:    https://github.com/pjsip/pjproject/tree/2.18; the source archive of each release,
            OpenPmsDental-<version>-source.zip next to the setup, carries it at that commit as
            third-party-source/pjproject-2.18.zip (SOURCE-COMMITS.txt names it)
