@@ -35,11 +35,6 @@ on the security model of 2026-11-28 (the Open Dental permissions model, tracked 
 
 ## Not done here
 
-- **`db/init/new-database.sql` is not regenerated.** Its generator (`tools/New-InitSql.ps1`, DevDbTool `--export-init-sql`) builds a
-  migrated scratch database on Windows; the file is never edited by hand. Until it is regenerated, `InitSqlTests`
-  (`VersionGuard_ProceedsWithNoPendingAndNoUnknownLevel`, `File_HeaderNamesThisBuildsForkLevelAndSchema`, `AdoptionRecord_SaysNewDatabase`)
-  and `ForkMigrationTests.InitSqlRegenerationTests` fail: regenerate it before the gate. On the file's user groups the step adds
-  `CommContacts` to groups 1 and 2, `WorkflowSetup` and `AnalyticsDrillDown` to group 1.
 - No how-to guide: no window of the program uses the permissions yet; the guide comes with the first package that shows an API feature.
 - The OpenPMS API's specification switches from its stand-ins to these permissions in its own repository (its generated enum list too).
 
@@ -55,11 +50,16 @@ on the security model of 2026-11-28 (the Open Dental permissions model, tracked 
 
 ## Build and test status
 
-Written on a machine without the .NET SDK: not built and not run. Committed locally, not pushed; before the push a Windows build PC runs:
+Written on a machine without the .NET SDK, then built and tested on a Windows build PC on 2026-11-29:
 
-1. `tools\New-InitSql.ps1`, and commits the regenerated `db/init/new-database.sql`;
-2. the full build of `OpenDental.Local.slnf` (Debug | x64, [building.md](../develop/building.md));
-3. `tools\run-tests.ps1 -Mode Targeted -Include RegistryTests,ForkMigrationTests,P262SchemaTests,InitSqlTests,AdoptionValidation.Tests,M201Tests,MaintenanceTests,ImagingTests -Platform x64`,
-   then the gate's `-Mode Core -Platform x64 -RequireBuildOutput -Include ForkMigrationTests,AdoptionValidation.Tests` (Core leaves the
-   migration and adoption suites out unless they are named; [testing.md](../develop/testing.md));
-4. `python -I tools/check_doc_links.py`.
+1. `tools\New-InitSql.ps1` regenerated `db/init/new-database.sql` (fork level 2026112801; `grouppermission` rows 342 to 345:
+   `CommContacts` to groups 1 and 2, `WorkflowSetup` and `AnalyticsDrillDown` to group 1); `python -I tools/initsql.py check` writes it
+   back byte for byte on MariaDB 10.11, so the Python writer agrees;
+2. the full build of `OpenDental.Local.slnf` (Debug | x64, [building.md](../develop/building.md)): 0 errors;
+3. `tools\run-tests.ps1 -Mode Targeted -Include RegistryTests,ForkMigrationTests,P262SchemaTests,InitSqlTests,AdoptionValidation.Tests,M201Tests,MaintenanceTests,ImagingTests -Platform x64`:
+   every named suite passed; the one failure, in NoHqTests, was the links to the OpenPMS API's specification repository, which the
+   practice-neutrality test now allows by its exact address (`PracticeNeutralityTests._arrayAllowedUrlHashes`); then the gate's
+   `-Mode Core -Platform x64 -RequireBuildOutput -Include ForkMigrationTests,AdoptionValidation.Tests` (together with SQL-2): 55 of 56
+   assemblies passed at once; the legacy `UnitTests.Billing_StatementOrder_ClinicsYES` failed once and passed alone and in a rerun of the
+   whole UnitTests assembly (1,728 passed, 0 failed), so it is not this change ([testing.md](../develop/testing.md));
+4. `python -I tools/check_doc_links.py`: no broken link.

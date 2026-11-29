@@ -36,11 +36,13 @@ namespace NoHqTests {
 			new DeniedName("1cb5102be030f509902157eb5cd078d0002af134fb320946e7f9a4afe02df64a",22,true),//the practice's full name
 			new DeniedName("2397e5a2a678394557c6289a6d3f56446a5c21560387f6d496ca9b924576e883",16,false),//the developer computer's folder of schema dumps
 		};
-		///<summary>SHA-256 of the lowercased address of this repository on GitHub ("https://github.com/owner/name", without a trailing ".git").
-		///Only exactly that prefix is allowed: the same owner in any other text, another of its repositories, or the address without "https://",
-		///is still a hit.</summary>
+		///<summary>SHA-256 of the lowercased addresses on GitHub ("https://github.com/owner/name", without a trailing ".git") of this repository and of
+		///the public specification of the OpenPMS API it links (roadmap, "The OpenPMS API"), under the same owner, so the owner's name is no more
+		///public for it. Only exactly these prefixes are allowed: the same owner in any other text, any other of its repositories, or an address
+		///without "https://", is still a hit.</summary>
 		private static readonly string[] _arrayAllowedUrlHashes={
 			"c997c75eb189a6a171d36f8e3c92d950e9ac1b1fe2323350c61bf501af5a77f6",//this repository on GitHub (renamed 2026-11-21)
+			"131bfa89889c00055d7ef768afebdc0c98c3c8efd9769f2c1ba87b9900fb6911",//the OpenPMS API's specification repository (public; 2026-11-28)
 		};
 		///<summary>A GitHub repository address: owner and repository name. The name does not end with a '.', so a full stop after it stays out.</summary>
 		private static readonly Regex _regexGitHubRepositoryUrl=new Regex(@"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]*[A-Za-z0-9_-]",

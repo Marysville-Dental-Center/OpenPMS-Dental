@@ -67,9 +67,8 @@ password in every request and checks no permissions on the server, so it is neit
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
   groups holding the permissions that stood in for them ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
-  **Status:** package API-PERMS is written and on `main` ([port-notes/API-PERMS.md](port-notes/API-PERMS.md)), not yet built or
-  run through the suites on Windows; `new-database.sql` is regenerated after that. It moves to "Done in the next version" once
-  the gate passes.
+  **Status:** done (package API-PERMS, [port-notes/API-PERMS.md](port-notes/API-PERMS.md)): built and through the gate on Windows on
+  2026-11-29, with `new-database.sql` regenerated; listed under "Done in the next version".
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: a new spec in `specs/` for the program's API mode, then packages.
 
@@ -138,7 +137,11 @@ configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1: nothin
 
 ## Done in the next version
 
-Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
+  Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins
+  ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md), [API-PERMS](port-notes/API-PERMS.md)).
 
 ## Released in 0.1.1
 
