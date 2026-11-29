@@ -317,6 +317,11 @@ del C:\Temp\dbsecrets.txt
 `dbsecrets.txt` holds the line `PfxPassword=...` (or `DbPassword=...` for the password fallback); delete it right after setup. The tool's
 result line is in the setup log.
 
+**The OpenPMS API** (optional; nothing in this version uses it but Setup's Test) uses the same client certificate and office CA. Its
+address is set per workstation in Setup > OpenPMS API, or with `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>` as an
+administrator ([how-to](../how-to/set-up-the-openpms-api.md)); the API registers the certificate by its SHA-256 fingerprint, which that
+window shows.
+
 **Setup's exit code** (`echo %ERRORLEVEL%` after `start "" /wait OpenPmsDental-<version>-Setup.exe ...`, or the exit code your deployment
 tool reports): 0 done; 1 to 8 are Inno Setup's own (setup did not finish, for example 2 or 5 cancelled); **10** means a silent setup
 installed the files but its connection settings step did not finish: the connection settings tool failed or could not start, or on an

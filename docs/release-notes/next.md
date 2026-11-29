@@ -16,6 +16,14 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   ([how-to](../how-to/share-sensor-settings.md), [specs/sensor-settings-per-device.md](../specs/sensor-settings-per-device.md)).
 - Shared values changed outside the program stop the capture until a Setup user reviews and saves them.
 
+## Setup > OpenPMS API
+
+- **A computer can be told where the practice's OpenPMS API server is** and test the connection (Setup > OpenPMS API, Security Admin):
+  the server's name, version and time zone, or what failed. Nothing in this version uses the API beyond that test; with no address the
+  program works as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server
+  2022 and later), and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
+- The connection settings tool saves the address: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or `/apioff`.
+
 ## New permissions for the OpenPMS API's features
 
 - **Four permissions in the security tree** (Setup > Security): Communication Contacts, Notes and Inbox; Listen to Call Recordings;

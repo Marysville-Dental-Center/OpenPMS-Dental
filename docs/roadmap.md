@@ -174,6 +174,12 @@ computes or checks them.
 
 Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
+- **The OpenPMS API connection (API-0)**: Setup > OpenPMS API (the address, the certificate's SHA-256, Test, Save through the connection
+  settings tool), the synchronous transport over TLS 1.3 with the database's client certificate and the office CA, sessions for the
+  signed-in user without a password, capabilities and problem details, types generated from the specification at a pinned commit; no area
+  routed yet ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.10, [API-0](port-notes/API-0.md),
+  [how-to](how-to/set-up-the-openpms-api.md)).
+
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins
   ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md), [API-PERMS](port-notes/API-PERMS.md)).
