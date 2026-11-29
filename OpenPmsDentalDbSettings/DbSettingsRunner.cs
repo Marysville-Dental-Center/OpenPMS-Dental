@@ -578,6 +578,32 @@ namespace OpenPmsDentalDbSettings {
 			return dbSettingsRequest.IsWindow ? window : switches;
 		}
 
+		///<summary>/apiaddress= and /apioff (package API-0, docs/specs/openpms-api-mode.md section 3.4): saves only the OpenPmsApi element of the file at
+		///configPath ("" removes it), keeping everything else, with the same atomic replace and the same reset of the file's rights as a save of the
+		///database settings, which it does not check or change. Never throws: the result has the exit code.</summary>
+		public static DbSettingsResult ApplyApiAddress(string address,string configPath) {
+			try {
+				ApiConnectionConfig.SaveAddress(configPath,address??"");
+			}
+			catch(ArgumentException ex) {
+				return new DbSettingsResult(EXIT_BAD_VALUE,ex.Message);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException) {
+				return new DbSettingsResult(EXIT_WRITE_FAILED,"The OpenPMS API address could not be saved: "+ex.Message);
+			}
+			string message=string.IsNullOrEmpty(address) ? "Removed the OpenPMS API address." : "Saved the OpenPMS API address "+address+".";
+			try {
+				ActionBeforeConfigFileRightsResetForTests?.Invoke();
+				ResetConfigFileRights(configPath);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException
+				|| ex is System.Security.SecurityException)
+			{
+				message+=" The rights of "+ProgramNames.ConfigFileName+" could not be set back to those of the program folder: "+ex.Message;
+			}
+			return new DbSettingsResult(EXIT_OK,message);
+		}
+
 		///<summary>Connects with the saved settings at configPath (through the connection rule) and asks the server for its version. Returns the
 		///result; never throws.</summary>
 		public static DbSettingsResult TestSaved(string configPath) {

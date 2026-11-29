@@ -1,0 +1,73 @@
+// The failures of a call to the OpenPMS API. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.10).
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+
+namespace OpenPmsDentalBusiness.Api {
+	///<summary>A call to the OpenPMS API that failed. Message is for the user: the problem's title (RFC 9457 problem details, which never carry patient
+	///data) or a sentence of the program's own. Status is the HTTP status (0 when no answer came), Code the problem's stable code, RequestId its
+	///instance (the request's ID, for the API's log and support). Nothing in it is a token or a request body.</summary>
+	public class ApiException:Exception {
+		public string OperationId { get; }
+		public int Status { get; }
+		public string Code { get; }
+		public string RequestId { get; }
+		///<summary>Seconds the server asked to wait (Retry-After), or null.</summary>
+		public int? RetryAfterSeconds { get; }
+
+		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
+			:base(message,inner)
+		{
+			OperationId=operationId;
+			Status=status;
+			Code=code;
+			RequestId=requestId;
+			RetryAfterSeconds=retryAfterSeconds;
+		}
+
+		///<summary>The line for the log: operation, status, code and request ID; never a token, a body, a detail or a path.</summary>
+		public string ToLogLine() {
+			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
+		}
+	}
+
+	///<summary>The API could not be reached: not answering, the connection broke, the answer timed out, or the TLS handshake failed (the server's
+	///certificate refused, with the reason). A routed area is unavailable until the API is back; nothing falls back to the database (3.3).</summary>
+	public class ApiUnavailableException:ApiException {
+		public ApiUnavailableException(string operationId,string message,Exception? inner=null)
+			:base(operationId,0,"","",message,null,inner)
+		{
+		}
+	}
+
+	///<summary>The API's setup on this computer is incomplete: no client certificate set or found, its private key missing, the office CA file
+	///missing or unreadable, or no address. Nothing was sent.</summary>
+	public class ApiConfigurationException:ApiException {
+		public ApiConfigurationException(string message,Exception? inner=null)
+			:base("",0,"","",message,null,inner)
+		{
+		}
+	}
+
+	///<summary>412: the object changed since it was read (its ETag no longer matches If-Match). The user is told to reopen it (owner, 2026-11-29: "Refuse
+	///with a message").</summary>
+	public class ApiPreconditionFailedException:ApiException {
+		public ApiPreconditionFailedException(string operationId,string code,string requestId)
+			:base(operationId,412,code,requestId,GetUserMessage("item"))
+		{
+		}
+
+		///<summary>"This appointment was changed on another computer. Close it and open it again to see the change." for what = "appointment".</summary>
+		public static string GetUserMessage(string what) {
+			return "This "+what+" was changed on another computer. Close it and open it again to see the change.";
+		}
+	}
+
+	///<summary>403: the signed-in user may not do this (the API checks the program's own permissions on every request).</summary>
+	public class ApiForbiddenException:ApiException {
+		public ApiForbiddenException(string operationId,string code,string requestId,string message)
+			:base(operationId,403,code,requestId,message)
+		{
+		}
+	}
+}

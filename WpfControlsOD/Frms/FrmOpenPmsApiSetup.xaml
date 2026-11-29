@@ -1,0 +1,25 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmOpenPmsApiSetup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="624" Height="360"
+             Text="OpenPMS API" MinMaxBoxes="False">
+	<Grid>
+		<ui:Label x:Name="labelAddress" Width="100" Height="23" Margin="8,8,0,0" Text="Address" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textAddress" Width="260" Height="23" Margin="114,8,0,0" />
+		<ui:Button x:Name="butTest" Width="75" Height="23" Margin="380,8,0,0" Text="_Test" Click="butTest_Click" />
+		<ui:Label x:Name="labelAddressHint" Width="490" Height="18" Margin="114,35,0,0" Text="The server's name and port, for example pms.example.com:8443. Empty turns the API off." />
+		<ui:Label x:Name="labelCertificate" Width="100" Height="23" Margin="8,61,0,0" Text="Certificate" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelCertificateValue" Width="490" Height="34" Margin="114,61,0,0" Text="(set on load)" />
+		<ui:Label x:Name="labelAreas" Width="100" Height="23" Margin="8,103,0,0" Text="Areas" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelAreasValue" Width="490" Height="34" Margin="114,103,0,0" Text="This version of Open PMS has no area that uses the API yet: with an address saved, nothing but Test is sent to the API." />
+		<ui:Label x:Name="labelResult" Width="100" Height="23" Margin="8,145,0,0" Text="Result" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textResult" Width="490" Height="120" Margin="114,145,0,0" IsMultiline="True" ReadOnly="True" />
+		<ui:Button x:Name="butSave" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Save" Click="butSave_Click" />
+		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
+	</Grid>
+</local:FrmODBase>

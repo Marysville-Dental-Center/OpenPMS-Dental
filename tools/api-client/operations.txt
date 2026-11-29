@@ -1,0 +1,9 @@
+# The OpenPMS API operations the program calls, by operationId (docs/specs/openpms-api-mode.md, sections 3.2 and 3.10). Each package
+# adds the ones it uses and runs generate_api_client.py; the generated file has their types and their table, in this order.
+# API-0: health, capabilities, and the signed-in user's session.
+getHealth
+getCapabilities
+createAuthSession
+refreshAuthSession
+signOutAuthSession
+revokeAuthSession

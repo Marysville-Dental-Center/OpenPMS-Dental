@@ -49,6 +49,10 @@ namespace OpenPmsDentalDbSettings {
 				DbSettingsRunner.AppendLog(dbSettingsArgs.LogFile,dbSettingsResult);
 				return dbSettingsResult.ExitCode;
 			}
+			if(dbSettingsArgs.ApiAddress!=null || dbSettingsArgs.IsApiOff) {
+				//API-0: only the OpenPMS API's address, with /silent and nothing else (DbSettingsArgs.CheckCombination); no /log.
+				return DbSettingsRunner.ApplyApiAddress(dbSettingsArgs.IsApiOff ? "" : dbSettingsArgs.ApiAddress,configPath).ExitCode;
+			}
 			if(dbSettingsArgs.IsSilent) {
 				DbSettingsResult dbSettingsResult=RunSilent(dbSettingsArgs,configPath);
 				DbSettingsRunner.AppendLog(dbSettingsArgs.LogFile,dbSettingsResult);

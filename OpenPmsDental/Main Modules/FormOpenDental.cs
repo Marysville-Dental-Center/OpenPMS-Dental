@@ -4783,6 +4783,15 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Insurance Blue Book");
 		}
 
+		///<summary>API-0: Setup > OpenPMS API (docs/specs/openpms-api-mode.md, 3.9). Security Admin.</summary>
+		private void menuItemOpenPmsApi_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
+				return;
+			}
+			FrmOpenPmsApiSetup frmOpenPmsApiSetup=new FrmOpenPmsApiSetup();
+			frmOpenPmsApiSetup.ShowDialog();
+		}
+
 		private void menuItemPractice_Click(object sender, System.EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)){
 				return;
@@ -6835,6 +6844,8 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,"User: "+Security.CurUser.UserName+" has logged off.");
 			}
 			Clinics.LogOff();
+			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
+			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			Userod userod=Security.CurUser;
 			Security.CurUser=null;
 			_listTasksReminders=null;
@@ -7055,6 +7066,8 @@ namespace OpenPmsDental{
 				Computers.ClearHeartBeat(ODEnvironment.MachineName);
 			}
 			catch { }
+			//API-0: sign out the user's OpenPMS API session, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
+			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			try {
 				List<ActiveInstance> listActiveInstances=ActiveInstances.GetAllOldInstances();
 				if(ActiveInstances.GetActiveInstance()!=null) {

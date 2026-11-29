@@ -1,0 +1,6 @@
+# The OpenPMS API specification the generated client types come from (docs/specs/openpms-api-mode.md, section 3.10).
+# It has no tagged release yet: API-0 pins a commit of its main. Move the pin to the first tag's commit in a package of its own.
+repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
+commit=48f76936caa949ee5c3ddcdc576346e1a1c28498
+version=1.0.0-draft
+bundle-sha256=e63f3d9582211213140c8a48e0f26edb6a19692c195319f088a0e678529dbee3

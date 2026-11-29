@@ -45,9 +45,13 @@ namespace OpenPmsDentalDbSettings {
 		public bool IsCheck;
 		public bool IsTest;
 		public bool IsHelp;
+		///<summary>/apiaddress=: the OpenPMS API's address to save (host[:port], normalized), or null. Package API-0.</summary>
+		public string ApiAddress;
+		///<summary>/apioff: remove the OpenPMS API's address.</summary>
+		public bool IsApiOff;
 
-		private static readonly string[] _arrayValueSwitches={ "server","database","user","ca","pfx","thumbprint","auth","secretsfile","log" };
-		private static readonly string[] _arrayFlagSwitches={ "silent","prompt","check","test","help","?" };
+		private static readonly string[] _arrayValueSwitches={ "server","database","user","ca","pfx","thumbprint","auth","secretsfile","log","apiaddress" };
+		private static readonly string[] _arrayFlagSwitches={ "silent","prompt","check","test","help","?","apioff" };
 		///<summary>Names that would put a secret on the command line. Refused, and their values are never repeated.</summary>
 		private static readonly string[] _arraySecretSwitches={ "password","pass","pwd","dbpassword","dbpass","pfxpassword","pfxpass","secret" };
 
@@ -70,7 +74,8 @@ namespace OpenPmsDentalDbSettings {
 				+"/prompt  ask for missing secrets\r\n"
 				+"/silent  no window; /test  test the connection after saving (with /silent)\r\n"
 				+"/check  only check the current settings against the rule (exit code 0 or 5)\r\n"
-				+"/log=<file>  append the result\r\n\r\n"
+				+"/log=<file>  append the result\r\n"
+				+"/apiaddress=<host[:port]>  save the OpenPMS API's address (with /silent only)  /apioff  remove it\r\n\r\n"
 				+"Exit codes: 0 done, 1 bad switches, 2 invalid value, 3 writing failed, 4 connection test failed, 5 refused by the rule, 6 cancelled.";
 		}
 
@@ -141,6 +146,9 @@ namespace OpenPmsDentalDbSettings {
 				case "test":
 					dbSettingsArgs.IsTest=true;
 					break;
+				case "apioff":
+					dbSettingsArgs.IsApiOff=true;
+					break;
 				default://help, ?
 					dbSettingsArgs.IsHelp=true;
 					break;
@@ -191,10 +199,29 @@ namespace OpenPmsDentalDbSettings {
 				case "log":
 					dbSettingsArgs.LogFile=value;
 					break;
+				case "apiaddress":
+					string problem=ApiConnectionConfig.GetAddressProblem(value,out _,out _);
+					if(problem!="") {
+						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_VALUE,"/apiaddress: "+problem);
+					}
+					dbSettingsArgs.ApiAddress=ApiConnectionConfig.Normalize(value);
+					break;
 			}
 		}
 
 		private static void CheckCombination(DbSettingsArgs dbSettingsArgs) {
+			//API-0: the OpenPMS API's address is saved on its own, silently, and never with /log (the elevated tool would append to a path a user chose).
+			if(dbSettingsArgs.ApiAddress!=null || dbSettingsArgs.IsApiOff) {
+				if(dbSettingsArgs.ApiAddress!=null && dbSettingsArgs.IsApiOff) {
+					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"Give /apiaddress= or /apioff, not both.");
+				}
+				if(!dbSettingsArgs.IsSilent || dbSettingsArgs.HasChanges || dbSettingsArgs.IsPrompt || dbSettingsArgs.IsTest || dbSettingsArgs.IsCheck
+					|| dbSettingsArgs.SecretsFile!=null || dbSettingsArgs.LogFile!=null)
+				{
+					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/apiaddress= and /apioff go with /silent only.");
+				}
+				return;
+			}
 			if(dbSettingsArgs.PfxFile!=null && dbSettingsArgs.Thumbprint!=null) {
 				throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"Give /pfx or /thumbprint, not both.");
 			}

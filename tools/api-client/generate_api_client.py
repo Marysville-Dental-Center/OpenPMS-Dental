@@ -1,0 +1,333 @@
+"""API-0 (docs/specs/openpms-api-mode.md, sections 3.2 and 3.10): the generated types of the OpenPMS API client.
+
+Reads the specification's bundle (dist/openapi.yaml) at the commit pinned in spec-pin.txt, and writes
+OpenPmsDentalBusiness/Api/Generated/ApiModels.g.cs: a C# 8 class per schema the operations of operations.txt reach (request bodies,
+success answers, the Problem schema), with [JsonPropertyName] and [JsonRequired], and the table of those operations (ApiOperations).
+Enums stay strings (the specification adds values within v1). No description of the specification is copied: names, types and the pin.
+
+    python -I tools/api-client/generate_api_client.py                 downloads the pinned bundle from GitHub, checks its SHA-256, writes
+    python -I tools/api-client/generate_api_client.py --spec <file>   reads a local copy of the bundle instead (the same hash is required)
+    python -I tools/api-client/generate_api_client.py --check         compares with the committed file (exit 1 when it differs)
+
+Needs Python 3 with PyYAML (python -m pip install pyyaml), as the specification's own tools do. The output is deterministic. The bundle
+is untrusted input: it must have the pinned hash, it is read with yaml.safe_load, and it may be at most 64 MB.
+"""
+import argparse
+import hashlib
+import os
+import re
+import sys
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+PIN = os.path.join(HERE, "spec-pin.txt")
+OPERATIONS = os.path.join(HERE, "operations.txt")
+OUT = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiModels.g.cs")
+MAX_BYTES = 64 * 1024 * 1024
+RX_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+RX_SHA = re.compile(r"^[0-9a-f]{40}$")
+RX_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def read_pin():
+    pin = {}
+    with open(PIN, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            key, _, value = line.partition("=")
+            pin[key.strip()] = value.strip()
+    for key in ("repository", "commit", "version", "bundle-sha256"):
+        if not pin.get(key):
+            sys.exit("spec-pin.txt has no " + key + "=")
+    if not RX_SHA.match(pin["commit"]) or not RX_HEX64.match(pin["bundle-sha256"]):
+        sys.exit("spec-pin.txt: commit must be 40 and bundle-sha256 64 lowercase hex digits.")
+    if not pin["repository"].startswith("https://github.com/"):
+        sys.exit("spec-pin.txt: repository must be a https://github.com/ address.")
+    return pin
+
+
+def read_operations():
+    ops = []
+    with open(OPERATIONS, encoding="utf-8") as f:
+        for line in f:
+            line = line.split("#", 1)[0].strip()
+            if line:
+                if not RX_NAME.match(line):
+                    sys.exit("operations.txt: not an operationId: " + line)
+                ops.append(line)
+    if len(ops) != len(set(ops)):
+        sys.exit("operations.txt names an operation twice.")
+    return ops
+
+
+def load_bundle(pin, spec_path):
+    if spec_path:
+        if os.path.getsize(spec_path) > MAX_BYTES:
+            sys.exit("The bundle is larger than 64 MB.")
+        with open(spec_path, "rb") as f:
+            data = f.read()
+    else:
+        url = pin["repository"] + "/raw/" + pin["commit"] + "/dist/openapi.yaml"
+        with urllib.request.urlopen(url, timeout=120) as response:
+            data = response.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            sys.exit("The bundle is larger than 64 MB.")
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != pin["bundle-sha256"]:
+        sys.exit("The bundle's SHA-256 is " + digest + ", not the pinned " + pin["bundle-sha256"] + ": refused.")
+    import yaml  # PyYAML; imported here so --help works without it
+    text = data.decode("utf-8-sig")
+    bundle = yaml.safe_load(text)
+    if not isinstance(bundle, dict) or "paths" not in bundle or "components" not in bundle:
+        sys.exit("The bundle has no paths or components.")
+    if str(bundle.get("info", {}).get("version", "")) != pin["version"]:
+        sys.exit("The bundle's version is not the pinned " + pin["version"] + ".")
+    return bundle
+
+
+def pascal(name):
+    parts = re.split(r"[^A-Za-z0-9]+", name)
+    return "".join(p[:1].upper() + p[1:] for p in parts if p)
+
+
+class Generator:
+    def __init__(self, bundle):
+        self.bundle = bundle
+        self.schemas = bundle["components"].get("schemas", {})
+        self.classes = {}  # name -> list of (json name, C# type, required, attributes)
+        self.order = []
+
+    def resolve(self, node):
+        seen = 0
+        while isinstance(node, dict) and "$ref" in node:
+            ref = node["$ref"]
+            if not ref.startswith("#/components/"):
+                sys.exit("An external reference: " + ref)
+            parts = ref[len("#/components/"):].split("/")
+            node = self.bundle["components"]
+            for part in parts:
+                node = node[part]
+            seen += 1
+            if seen > 20:
+                sys.exit("A reference loop: " + ref)
+        return node
+
+    def ref_name(self, node):
+        if isinstance(node, dict) and "$ref" in node and node["$ref"].startswith("#/components/schemas/"):
+            return node["$ref"].split("/")[-1]
+        return None
+
+    def flatten(self, schema):
+        """(properties, required) of an object schema, allOf merged."""
+        schema = self.resolve(schema)
+        props = {}
+        required = []
+        for part in schema.get("allOf", []):
+            p, r = self.flatten(part)
+            props.update(p)
+            required += [x for x in r if x not in required]
+        props.update(schema.get("properties", {}) or {})
+        required += [x for x in schema.get("required", []) or [] if x not in required]
+        return props, required
+
+    def is_object(self, schema):
+        schema = self.resolve(schema)
+        types = schema.get("type")
+        types = types if isinstance(types, list) else [types]
+        return "object" in types or "allOf" in schema or "properties" in schema
+
+    def type_of(self, schema, owner, prop):
+        """The C# type (without the nullable mark) and whether the JSON allows null."""
+        name = self.ref_name(schema)
+        resolved = self.resolve(schema)
+        types = resolved.get("type")
+        types = types if isinstance(types, list) else [types]
+        nullable = "null" in types
+        types = [t for t in types if t != "null"]
+        if name and self.is_object(resolved):
+            self.add_class(name, schema)
+            return name, nullable
+        if "allOf" in resolved or (types == ["object"] and resolved.get("properties")):
+            cls = owner + pascal(prop)
+            self.add_class(cls, resolved)
+            return cls, nullable
+        kind = types[0] if types else None
+        fmt = resolved.get("format")
+        if kind == "string":
+            if fmt == "date-time":
+                return "DateTimeOffset", nullable
+            if fmt == "date":
+                return "DateOnly", nullable
+            return "string", nullable
+        if kind == "integer":
+            return ("long" if fmt == "int64" else "int"), nullable
+        if kind == "number":
+            return "decimal", nullable
+        if kind == "boolean":
+            return "bool", nullable
+        if kind == "array":
+            item_type, item_nullable = self.type_of(resolved.get("items", {}), owner, pascal(prop) + "Item")
+            if item_nullable:
+                item_type += "?"
+            return "List<" + item_type + ">", nullable
+        if kind == "object" or kind is None:
+            return "JsonElement", nullable
+        sys.exit("Unknown type " + str(kind) + " at " + owner + "." + prop)
+
+    def add_class(self, name, schema):
+        if name in self.classes:
+            return
+        if not RX_NAME.match(name):
+            sys.exit("Not a class name: " + name)
+        self.classes[name] = None  # placeholder against loops
+        props, required = self.flatten(schema)
+        members = []
+        for json_name in sorted(props):
+            cs_name = pascal(json_name)
+            if not RX_NAME.match(cs_name) or cs_name == name:
+                sys.exit("Property " + json_name + " of " + name + " cannot be a C# member.")
+            cs_type, nullable = self.type_of(props[json_name], name, json_name)
+            is_required = json_name in required
+            members.append((json_name, cs_name, cs_type, is_required, nullable))
+        self.classes[name] = members
+        self.order.append(name)
+
+    def json_body(self, content_holder):
+        content = (content_holder or {}).get("content", {}) or {}
+        media = content.get("application/json")
+        return media.get("schema") if media else None
+
+    def operations(self, wanted):
+        found = {}
+        for path, item in sorted(self.bundle["paths"].items()):
+            for method in ("get", "put", "post", "delete", "patch"):
+                op = item.get(method)
+                if not op or op.get("operationId") not in wanted:
+                    continue
+                params = [self.resolve(p) for p in item.get("parameters", []) or []] + [self.resolve(p) for p in op.get("parameters", []) or []]
+                headers = {p["name"] for p in params if p.get("in") == "header"}
+                security = op.get("security", self.bundle.get("security", []))
+                needs_token = any("bearerToken" in s for s in security)
+                op_id = op["operationId"]
+                request = None
+                body = op.get("requestBody")
+                if body:
+                    schema = self.json_body(self.resolve(body))
+                    if schema is not None:
+                        request = self.ref_name(schema) or pascal(op_id) + "Request"
+                        self.add_class(request, schema)
+                response = None
+                for status in sorted(op.get("responses", {})):
+                    if not str(status).startswith("2"):
+                        continue
+                    schema = self.json_body(self.resolve(op["responses"][status]))
+                    if schema is not None:
+                        response = self.ref_name(schema) or pascal(op_id) + "Response"
+                        self.add_class(response, schema)
+                        break
+                found[op_id] = {
+                    "id": op_id, "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
+                    "idempotency": "Idempotency-Key" in headers, "ifmatch": "If-Match" in headers, "token": needs_token,
+                    "permission": ",".join(str(x) for x in (op.get("x-permission") or [])),
+                    "request": request, "response": response,
+                }
+        missing = [x for x in wanted if x not in found]
+        if missing:
+            sys.exit("Not in the specification: " + ", ".join(missing))
+        return [found[x] for x in wanted]
+
+
+def cs_string(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def render(pin, generator, ops):
+    lines = []
+    w = lines.append
+    w("// GENERATED by tools/api-client/generate_api_client.py from operations.txt. Do not edit: change the list or the pin and regenerate.")
+    w("// Derived from the OpenPMS API specification, " + pin["repository"] + ", commit " + pin["commit"] + ",")
+    w("// version " + pin["version"] + " (dist/openapi.yaml, SHA-256 " + pin["bundle-sha256"] + ").")
+    w("// Licensed under the GNU General Public License, version 3 only (GPL-3.0-only), as the specification is; see NOTICE.")
+    w("#nullable enable")
+    w("using System;")
+    w("using System.Collections.Generic;")
+    w("using System.Text.Json;")
+    w("using System.Text.Json.Serialization;")
+    w("")
+    w("namespace OpenPmsDentalBusiness.Api {")
+    w("\t///<summary>The specification this file was generated from.</summary>")
+    w("\tpublic static class ApiSpecPin {")
+    w("\t\tpublic const string Commit=" + cs_string(pin["commit"]) + ";")
+    w("\t\tpublic const string Version=" + cs_string(pin["version"]) + ";")
+    w("\t\tpublic const string BundleSha256=" + cs_string(pin["bundle-sha256"]) + ";")
+    w("\t}")
+    w("")
+    w("\t///<summary>The operations of tools/api-client/operations.txt, in its order.</summary>")
+    w("\tpublic static class ApiOperations {")
+    for op in ops:
+        w("\t\tpublic static readonly ApiOperation " + pascal(op["id"]) + "=new ApiOperation(" + ",".join([
+            cs_string(op["id"]), cs_string(op["method"]), cs_string(op["path"]), cs_string(op["since"]),
+            "needsToken:" + ("true" if op["token"] else "false"),
+            "takesIdempotencyKey:" + ("true" if op["idempotency"] else "false"),
+            "requiresIfMatch:" + ("true" if op["ifmatch"] else "false"),
+            "permission:" + cs_string(op["permission"]),
+            "typeRequest:" + ("typeof(" + op["request"] + ")" if op["request"] else "null"),
+            "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
+        ]) + ");")
+    w("")
+    w("\t\t///<summary>Every operation above.</summary>")
+    w("\t\tpublic static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { " + ",".join(pascal(op["id"]) for op in ops) + " };")
+    w("\t}")
+    for name in sorted(generator.order):
+        w("")
+        w("\tpublic partial class " + name + " {")
+        for json_name, cs_name, cs_type, is_required, nullable in generator.classes[name]:
+            optional = nullable or not is_required
+            if is_required:
+                w("\t\t[JsonRequired]")
+            w("\t\t[JsonPropertyName(" + cs_string(json_name) + ")]")
+            if optional:
+                w("\t\tpublic " + cs_type + "? " + cs_name + " { get; set; }")
+            elif cs_type == "string":
+                w("\t\tpublic string " + cs_name + " { get; set; }=\"\";")
+            elif cs_type.startswith("List<") or cs_type in generator.classes:
+                w("\t\tpublic " + cs_type + " " + cs_name + " { get; set; }=new " + cs_type + "();")
+            else:
+                w("\t\tpublic " + cs_type + " " + cs_name + " { get; set; }")
+        w("\t}")
+    w("}")
+    return "\r\n".join(lines) + "\r\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--spec", help="a local copy of the pinned dist/openapi.yaml")
+    parser.add_argument("--check", action="store_true", help="compare with the committed file instead of writing it")
+    args = parser.parse_args()
+    pin = read_pin()
+    wanted = read_operations()
+    bundle = load_bundle(pin, args.spec)
+    generator = Generator(bundle)
+    ops = generator.operations(wanted)
+    generator.add_class("Problem", {"$ref": "#/components/schemas/Problem"})
+    text = render(pin, generator, ops)
+    data = text.encode("utf-8")
+    if args.check:
+        with open(OUT, "rb") as f:
+            if f.read() != data:
+                print(os.path.relpath(OUT, ROOT) + " differs from what the pinned specification generates.")
+                return 1
+        print(os.path.relpath(OUT, ROOT) + " is up to date.")
+        return 0
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "wb") as f:
+        f.write(data)
+    print("Wrote " + os.path.relpath(OUT, ROOT) + ": " + str(len(ops)) + " operations, " + str(len(generator.order)) + " types.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

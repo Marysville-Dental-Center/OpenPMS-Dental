@@ -352,6 +352,14 @@ namespace OpenPmsDentalBusiness{
 				if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect && connectionString=="") {
 					passwordDpapi=MachineSecret.Protect(centralConnection.MySqlPassword);
 				}
+				//API-0: the OpenPMS API's address (OpenPmsApi) is kept: read before the file is written anew (docs/specs/openpms-api-mode.md, 3.4).
+				string apiAddress="";
+				try {
+					apiAddress=ApiConnectionConfig.ReadAddressFromFile(ODFileUtils.CombinePaths(Application.StartupPath,"FreeDentalConfig.xml"));
+				}
+				catch(Exception ex) when(ex is XmlException || ex is IOException || ex is UnauthorizedAccessException) {
+					OpenPmsDentalBusiness.Api.ApiLog.Write("The OpenPMS API address could not be read before the connection settings were saved: "+ex.Message);
+				}
 				XmlWriterSettings xmlWriterSettings=new XmlWriterSettings();
 				xmlWriterSettings.Indent=true;
 				xmlWriterSettings.IndentChars=("    ");
@@ -450,6 +458,11 @@ namespace OpenPmsDentalBusiness{
 						xmlWriter.WriteString(listAdminCompNames[i]);
 						xmlWriter.WriteEndElement();
 					}
+					xmlWriter.WriteEndElement();
+				}
+				if(apiAddress!="") {
+					xmlWriter.WriteStartElement(ApiConnectionConfig.ELEMENT_OPEN_PMS_API);
+					xmlWriter.WriteElementString(ApiConnectionConfig.ELEMENT_ADDRESS,apiAddress);
 					xmlWriter.WriteEndElement();
 				}
 				xmlWriter.WriteEndElement();
