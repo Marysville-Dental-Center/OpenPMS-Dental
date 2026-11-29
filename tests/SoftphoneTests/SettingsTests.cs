@@ -138,6 +138,28 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			}
 		}
 
+		///<summary>SRTP is a setting, Optional by default (a phone system that offers plain RTP answers 488 to a softphone that requires SRTP);
+		///Optional offers it over TLS only, Mandatory over any transport.</summary>
+		[TestMethod]
+		public void Srtp_OptionalByDefault_RoundTrip_AndTheEngineOptions() {
+			Assert.AreEqual(SipSrtpMode.Optional,new SoftphoneSettings().SrtpMode);
+			SoftphoneSettingsReadResult readResult=SoftphoneSettingsFile.Read(WriteRaw("<Softphone><Enabled>true</Enabled><Server>pbx.example.com</Server>"
+				+"<UserName>frontdesk01</UserName></Softphone>"));
+			Assert.AreEqual(SipSrtpMode.Optional,readResult.Settings.SrtpMode,"a file without the setting");
+			foreach(SipSrtpMode srtpMode in new[] { SipSrtpMode.Off,SipSrtpMode.Optional,SipSrtpMode.Mandatory }) {
+				SoftphoneSettings settings=CreateSettings();
+				settings.SrtpMode=srtpMode;
+				string path=SoftphoneSettingsFile.GetPath(_folder);
+				SoftphoneSettingsFile.Write(path,settings);
+				Assert.AreEqual(srtpMode,SoftphoneSettingsFile.Read(path).Settings.SrtpMode);
+				SoftphoneEngineOptions options=SoftphoneEngineOptions.FromSettings(settings,Password);
+				Assert.AreEqual(srtpMode,options.SrtpMode);
+				Assert.AreEqual(srtpMode!=SipSrtpMode.Mandatory,options.IsSecureSignaling);
+			}
+			Assert.IsTrue(SoftphoneSettingsFile.Read(WriteRaw("<Softphone><Enabled>true</Enabled><Server>pbx.example.com</Server>"
+				+"<UserName>frontdesk01</UserName><Srtp>Sometimes</Srtp></Softphone>")).IsRefused);
+		}
+
 		[TestMethod]
 		public void OtherRoot_IsRefused() {
 			SoftphoneSettingsReadResult readResult=SoftphoneSettingsFile.Read(WriteRaw("<ConnectionSettings><Enabled>true</Enabled></ConnectionSettings>"));

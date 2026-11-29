@@ -84,6 +84,10 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			Assert.AreEqual("Busy",busy.GetStatusText());
 			Assert.AreEqual("",busy.GetDurationText(start.AddSeconds(9)));
 			Assert.AreEqual("Wrong user name or password (403)",new SoftphoneRegistration(SoftphoneRegistrationState.Failed,403,"Forbidden").GetText());
+			SoftphoneRegistration tlsFailed=new SoftphoneRegistration(SoftphoneRegistrationState.Failed,503,"TLS connect() error");
+			StringAssert.StartsWith(tlsFailed.GetText(SipTransportKind.Tls),"The TLS connection to the phone system failed: TLS connect() error (503). Check");
+			Assert.AreEqual("Not registered: TLS connect() error (503)",tlsFailed.GetText(SipTransportKind.Udp));
+			Assert.AreEqual("Wrong user name or password (403)",new SoftphoneRegistration(SoftphoneRegistrationState.Failed,403,"Forbidden").GetText(SipTransportKind.Tls));
 		}
 	}
 }

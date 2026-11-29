@@ -17,8 +17,8 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		public const string Realm="opms-test";
 		private readonly UdpClient _udpClient;
 		private readonly Thread _thread;
-		private readonly string _user;
-		private readonly string _password;
+		///<summary>The accounts it knows: user name to password (one SIP device per workstation, or one shared).</summary>
+		private readonly Dictionary<string,string> _dictAccounts=new Dictionary<string,string>(StringComparer.Ordinal);
 		private readonly object _lock=new object();
 		private readonly Dictionary<string,DateTime> _dictBindings=new Dictionary<string,DateTime>(StringComparer.Ordinal);
 		private readonly List<string> _listRequests=new List<string>();
@@ -28,9 +28,13 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		///<summary>False: the registrar receives and never answers (a phone system that does not answer).</summary>
 		public bool IsAnswering { get; set; }=true;
 
-		public TestRegistrar(string user,string password) {
-			_user=user;
-			_password=password;
+		public TestRegistrar(string user,string password):this(new[] { (user,password) }) {
+		}
+
+		public TestRegistrar((string user,string password)[] arrayAccounts) {
+			foreach((string user,string password) in arrayAccounts) {
+				_dictAccounts[user]=password;
+			}
 			_udpClient=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
 			_thread=new Thread(Run) { IsBackground=true,Name="TestRegistrar" };
 			_thread.Start();
@@ -43,6 +47,11 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			lock(_lock) {
 				return _dictBindings.Where(x => x.Value>DateTime.UtcNow).Select(x => x.Key).ToList();
 			}
+		}
+
+		///<summary>The contacts registered now for user (the user part of the contact, as PJSIP writes it).</summary>
+		public List<string> GetBindings(string user) {
+			return GetBindings().Where(x => x.StartsWith("sip:"+user+"@",StringComparison.Ordinal)).ToList();
 		}
 
 		///<summary>Every request received, whole (the tests search them for the password).</summary>
@@ -114,10 +123,14 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 				return stringBuilder.ToString();
 			}
 			Dictionary<string,string> dictAuth=ParseDigest(authorization);
-			string ha1=Md5(_user+":"+Realm+":"+_password);
+			dictAuth.TryGetValue("username",out string? user);
+			if(user==null || !_dictAccounts.TryGetValue(user,out string? password)) {
+				password=Guid.NewGuid().ToString("N");//an unknown user matches nothing
+			}
+			string ha1=Md5((user??"")+":"+Realm+":"+password);
 			string ha2=Md5("REGISTER:"+(dictAuth.TryGetValue("uri",out string? uri) ? uri : requestUri));
 			string expected=Md5(ha1+":"+_nonce+":"+ha2);
-			bool isUserOk=dictAuth.TryGetValue("username",out string? user) && user==_user;
+			bool isUserOk=user!=null && _dictAccounts.ContainsKey(user);
 			bool isResponseOk=dictAuth.TryGetValue("response",out string? responseValue) && string.Equals(responseValue,expected,StringComparison.OrdinalIgnoreCase);
 			if(!isUserOk || !isResponseOk) {
 				stringBuilder.Append("SIP/2.0 403 Forbidden\r\n");

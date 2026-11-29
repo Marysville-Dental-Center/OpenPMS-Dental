@@ -246,6 +246,16 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 						listProblems.Add(control.Name+"'s text is cut ("+sizeText.Height+" px for "+label.Height+" px): "+label.Text);
 					}
 				}
+				if(control is OpenPmsDental.UI.ComboBox comboBox) {
+					//Every choice fits beside the drop-down arrow (about a field height wide).
+					for(int i=0;i<comboBox.Items.Count;i++) {
+						string text=comboBox.Items.GetTextShowingAt(i);
+						int widthText=TextRenderer.MeasureText(text,comboBox.Font).Width;
+						if(widthText>comboBox.Width-comboBox.Height-4) {
+							listProblems.Add(control.Name+"'s choice is cut ("+widthText+" px for "+(comboBox.Width-comboBox.Height-4)+" px): "+text);
+						}
+					}
+				}
 				if(control is System.Windows.Forms.Button || control is OpenPmsDental.UI.Button) {
 					Size sizeText=TextRenderer.MeasureText(control.Text,control.Font);
 					if(sizeText.Width>control.Width-4) {

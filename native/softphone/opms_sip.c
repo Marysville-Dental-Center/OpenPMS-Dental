@@ -673,7 +673,8 @@ OPMS_SIP_API int opms_sip_account_add(const char *server, int port, int transpor
 	default: config.use_srtp = PJMEDIA_SRTP_DISABLED; break;
 	}
 	config.srtp_secure_signaling = secure_signaling ? 1 : 0;
-	/* No SIP outbound (RFC 5626): every workstation registers the shared account as an ordinary binding of its own contact. With it on,
+	/* No SIP outbound (RFC 5626): the account registers as an ordinary binding of this computer's contact, also when several computers
+	 * register the same account. With it on,
 	 * PJSIP sends a +sip.instance derived from a hash of the host name, and a phone system that supports it may replace one binding with
 	 * another's. */
 	config.use_rfc5626 = PJ_FALSE;

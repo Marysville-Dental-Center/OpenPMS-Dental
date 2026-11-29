@@ -57,6 +57,16 @@ namespace OpenPmsDentalBusiness.Softphone {
 			Reason=reason??"";
 		}
 
+		///<summary>As GetText, and over TLS a failed connection (no answer at the transport level: 502, 503, 408 or none) says that TLS failed and
+		///what to try: the phone system may not offer TLS for third-party devices, or its certificate is not trusted.</summary>
+		public string GetText(SipTransportKind transport) {
+			if(transport==SipTransportKind.Tls && State==SoftphoneRegistrationState.Failed && (Code==0 || Code==408 || Code==502 || Code==503)) {
+				return "The TLS connection to the phone system failed"+(string.IsNullOrEmpty(Reason) ? "" : ": "+Reason)+" ("
+					+Code.ToString(System.Globalization.CultureInfo.InvariantCulture)+"). Check its certificate, or choose TCP or UDP if it offers no TLS.";
+			}
+			return GetText();
+		}
+
 		///<summary>What the window shows: "Registered", "Wrong user name or password (401)", ...</summary>
 		public string GetText() {
 			switch(State) {

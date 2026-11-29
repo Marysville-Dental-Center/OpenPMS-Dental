@@ -49,8 +49,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 		public int CaptureIndex { get; set; }=-1;
 		public int PlaybackIndex { get; set; }=-1;
 
-		///<summary>The options for this workstation's settings: SRTP offered over TLS only (so its keys never cross the network in clear), off
-		///otherwise.</summary>
+		///<summary>The options for this workstation's settings.</summary>
 		public static SoftphoneEngineOptions FromSettings(SoftphoneSettings settings,string password) {
 			return new SoftphoneEngineOptions {
 				Server=settings.Server,
@@ -59,8 +58,10 @@ namespace OpenPmsDentalBusiness.Softphone {
 				UserName=settings.UserName,
 				Password=password??"",
 				IsRegister=true,
-				SrtpMode=settings.Transport==SipTransportKind.Tls ? SipSrtpMode.Optional : SipSrtpMode.Off,
-				IsSecureSignaling=true,
+				SrtpMode=settings.SrtpMode,
+				//Optional: SRTP offered over TLS only, so its keys never cross the network in clear (over TCP or UDP the call is plain RTP).
+				//Mandatory: what the office chose, over any transport.
+				IsSecureSignaling=settings.SrtpMode!=SipSrtpMode.Mandatory,
 				IsVerifyServer=settings.VerifyServerCertificate,
 			};
 		}

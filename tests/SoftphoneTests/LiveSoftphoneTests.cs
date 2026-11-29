@@ -59,6 +59,35 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			Assert.AreEqual("The phone system does not answer (408)",registration.GetText());
 		}
 
+		///<summary>The owner's choice (2026-11-29): one SIP device per workstation, each with its own credentials; the phone system's ring group rings
+		///them together.</summary>
+		[TestMethod]
+		public async Task TwoWorkstations_EachItsOwnDevice_BothRegistered_EachWithItsOwnPassword() {
+			using TestRegistrar registrar=new TestRegistrar(new[] { ("frontdesk01","Example-Sip-Secret-0101"),("frontdesk02","Example-Sip-Secret-0102") });
+			using LiveSoftphone a=LiveSoftphone.Create("a");
+			using LiveSoftphone b=LiveSoftphone.Create("b");
+			SoftphoneEngineOptions optionsA=RegisterOptions(registrar.Port,"Example-Sip-Secret-0101");
+			optionsA.UserName="frontdesk01";
+			SoftphoneEngineOptions optionsB=RegisterOptions(registrar.Port,"Example-Sip-Secret-0102");
+			optionsB.UserName="frontdesk02";
+			await a.StartAsync(optionsA);
+			await b.StartAsync(optionsB);
+			Assert.AreEqual(SoftphoneRegistrationState.Registered,(await a.Engine.WaitForRegistrationAsync(Timeout)).State);
+			Assert.AreEqual(SoftphoneRegistrationState.Registered,(await b.Engine.WaitForRegistrationAsync(Timeout)).State);
+			Assert.AreEqual(1,registrar.GetBindings("frontdesk01").Count);
+			Assert.AreEqual(1,registrar.GetBindings("frontdesk02").Count);
+			await a.Engine.StopAsync();
+			Assert.AreEqual(0,registrar.GetBindings("frontdesk01").Count);
+			Assert.AreEqual(1,registrar.GetBindings("frontdesk02").Count,"one workstation's stop removed the other's registration");
+			//One workstation's password does not register the other's device.
+			SoftphoneEngineOptions optionsWrong=RegisterOptions(registrar.Port,"Example-Sip-Secret-0102");
+			optionsWrong.UserName="frontdesk01";
+			await a.StartAsync(optionsWrong);
+			Assert.AreEqual(SoftphoneRegistrationState.Failed,(await a.Engine.WaitForRegistrationAsync(Timeout)).State);
+		}
+
+		///<summary>The other way (the owner's first choice, superseded 2026-11-29): one account registered from several computers keeps a binding
+		///each.</summary>
 		[TestMethod]
 		public async Task TwoWorkstations_OneAccount_BothRegistered() {
 			using TestRegistrar registrar=new TestRegistrar(User,Password);

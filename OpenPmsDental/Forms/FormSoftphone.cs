@@ -171,7 +171,7 @@ namespace OpenPmsDental {
 			SoftphoneEngine engine=_softphoneService.Engine;
 			bool isRunning=engine!=null && engine.IsRunning;
 			_panelState=SoftphonePanelState.Compute(isRunning,_softphoneService.Registration,engine?.Calls??new List<SoftphoneCall>(),textNumber.Text,
-				engine?.IsMuted??false,DateTime.UtcNow);
+				engine?.IsMuted??false,DateTime.UtcNow,_softphoneService.Settings.Transport);
 			labelRegistration.Text=_panelState.RegistrationText;
 			labelRegistration.ForeColor=_softphoneService.Registration.State==SoftphoneRegistrationState.Registered ? UiTheme.Success
 				: _softphoneService.Registration.State==SoftphoneRegistrationState.Failed ? UiTheme.Danger : UiTheme.Text;

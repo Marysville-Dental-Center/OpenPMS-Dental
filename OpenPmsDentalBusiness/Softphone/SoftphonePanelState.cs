@@ -28,14 +28,14 @@ namespace OpenPmsDentalBusiness.Softphone {
 		public string CallText { get; private set; }="";
 
 		public static SoftphonePanelState Compute(bool isRunning,SoftphoneRegistration registration,IReadOnlyList<SoftphoneCall> listCalls,string numberText,
-			bool isMuted,DateTime nowUtc)
+			bool isMuted,DateTime nowUtc,SipTransportKind transport=SipTransportKind.Udp)
 		{
 			SoftphonePanelState state=new SoftphonePanelState();
 			List<SoftphoneCall> listLive=(listCalls??new List<SoftphoneCall>()).Where(x => !x.IsEnded).ToList();
 			SoftphoneCall? current=listLive.FirstOrDefault(x => x.IsRingingHere)??listLive.LastOrDefault();
 			state.CurrentCall=current;
 			bool hasNumber=DialString.Normalize(numberText)!=null;
-			state.RegistrationText=isRunning ? registration.GetText() : "The softphone is off";
+			state.RegistrationText=isRunning ? registration.GetText(transport) : "The softphone is off";
 			state.CanCall=isRunning && hasNumber && !listLive.Any(x => x.IsConnected && x.Status==SoftphoneCallStatus.Connected);
 			if(current==null) {
 				state.CallText=isRunning ? "No call" : "";

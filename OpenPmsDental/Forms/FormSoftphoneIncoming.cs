@@ -7,7 +7,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
-	///<summary>The incoming-call notice (CRM-3a, docs/specs/crm.md section 4.1.5): every workstation whose softphone is on shows it, with the
+	///<summary>The incoming-call notice (CRM-3a, docs/specs/crm.md section 4.1.5): each workstation the phone system rings (its ring group rings them together) shows it, with the
 	///caller's number and name as the phone system sends them; Answer, or Decline here (the other workstations keep ringing). It closes when the
 	///call stops ringing here (answered here or elsewhere, or given up). Who the caller is comes in CRM-3b (ShowCallerMatch). Controls are built
 	///in code (no designer file).</summary>

@@ -70,11 +70,12 @@ Owner: "OpenPMS has native softphone with local config to toggle."
 - **Turned on per workstation**, in its local settings (a file of its own beside the connection settings, section 4.1.4; not a database preference):
   off by default. The API holds the line and the softphone's settings for that workstation without credentials
   (`comm/softphones/{ComputerNum}`).
-- **One SIP account for every workstation** (owner, 2026-11-29: "Will generate a single one and all workstations share."): the office
-  creates one third-party SIP device in its phone system, and each workstation's softphone registers with the same credentials, kept on
-  the workstation protected with DPAPI for the computer, as the database connection's are; they go only to the phone system. Every
-  workstation then rings together and calls out under the same extension. That the phone system accepts several registrations of one
-  device at once is a requirement of the phone system the how-to names (section 4.1.7).
+- **One SIP device per workstation** (owner, 2026-11-29: "One device per workstation", UniFi Talk's documented way; it supersedes the
+  same day's "Will generate a single one and all workstations share."): the office creates one third-party SIP device per workstation in
+  its phone system, each with its own credentials, kept on that workstation protected with DPAPI for the computer, as the database
+  connection's are; they go only to the phone system. A **ring group** in the phone system rings every workstation's device together on an
+  incoming call; each workstation calls out under its own device. Nothing in the program assumes the workstations share credentials: a
+  phone system that takes several registrations of one account works the same way.
 - **Registers with UniFi Talk as a third-party SIP device.** UniFi Talk lets an administrator add a third-party device and gives its SIP
   server, port, user name and password; the softphone uses those. What a UniFi Talk plan allows (third-party devices, how many, codecs,
   encryption of the signalling and media) is checked on the office's own system before the package is built; Ubiquiti documents its own
@@ -140,8 +141,9 @@ seams 3b and 3c plug into (section 4.1.6) and nothing of theirs. Port note: [CRM
     (a setting, on by default, section 4.1.3).
   - **SRTP** with PJSIP's bundled libsrtp and its built-in crypto (`SRTP_WITH_OPENSSL=OFF`; libsrtp otherwise links an OpenSSL it
     finds, as on GitHub's images; the build checks the DLL imports only Windows' own DLLs and the Visual C++ runtime): SDES keys in the SDP, AES-CM-128 with HMAC-SHA1, which every
-    SIP phone system that offers SRTP speaks. Offered (optional) when the signalling is TLS, so the keys never cross the network in clear;
-    off on UDP and TCP.
+    SIP phone system that offers SRTP speaks. A setting of the workstation, **Optional by default** (offered over TLS only, so the keys never
+    cross the network in clear; a call without it is taken), Off, or Mandatory (over any transport): a softphone that requires SRTP gets
+    "488 Not Acceptable Here" from a phone system that offers plain RTP, as third-party phones on UniFi Talk report.
   - **Codecs:** G.711 (PCMU, PCMA), which every phone system takes, and G.722 (wideband) when the phone system offers it; DTMF as RFC 4733
     events. No other codec is built.
   - **Audio: WMME**, PJSIP's default and best-tested Windows desktop back end, in C, with every input and output device by name (headsets
@@ -209,9 +211,9 @@ caller's buffer, always terminated.
   seconds for the phone system's answer and destroys PJSIP on that thread; the thread then ends. The main window's FormClosing cancels the
   first close while the softphone runs, awaits `StopAsync` (at most 5 seconds) and closes again, so the registration is removed on exit and
   the UI thread never blocks. The thread is a background thread: a PJSIP that hangs cannot keep the process alive.
-- **Registrations of one account:** the shim turns RFC 5626 (SIP outbound) off for the account, so each workstation's registration is an
-  ordinary binding of its own contact (address and port); with it on, PJSIP derives `+sip.instance` from a hash of the host name and a
-  phone system that supports RFC 5626 could replace one workstation's binding with another's.
+- **Registrations:** the shim turns RFC 5626 (SIP outbound) off for the account, so a registration is an ordinary binding of the
+  workstation's contact (address and port); with it on, PJSIP derives `+sip.instance` from a hash of the host name, and a phone system that
+  supports RFC 5626 could replace one computer's binding with another's should two ever register the same account.
 - **`SoftphoneCall`** (number, direction, state: calling, ringing, early, connected, on hold, held by the other side, ended; start and
   connect times from a `TimeProvider`), **`SoftphoneRegistration`** (state, the phone system's code and reason).
 - **`DialString`** turns what was typed or clicked into a SIP address: digits, `*`, `#` and a leading `+` are kept, the usual punctuation of
@@ -236,9 +238,10 @@ caller's buffer, always terminated.
   not copied): `dpapi1$...` in the file, never in plain text, never in the database, never in a log or an exception message; the shim
   gets it only to answer the phone system's digest challenge. The window shows a stored password as unchanged dots and keeps it unless one
   is typed.
-- **One account for every workstation** (owner, 2026-11-29): each workstation's file holds the same server, user name and password; every
-  softphone registers with them, so every workstation rings on an incoming call ("Every softphone") and calls out under the same
-  extension.
+- **One SIP device per workstation** (owner, 2026-11-29): each workstation's file holds its own device's user name and password (the
+  server is the same); the phone system's ring group rings them all on an incoming call ("Every softphone"). Values: also the SRTP
+  choice (Optional, the default; Off; Mandatory). The transport (TLS preferred, TCP, UDP) is a setting too: a phone system may not offer
+  TLS to third-party devices, and a TLS registration that fails says so, with what to try.
 - **Who may change it:** the program folder of an all-users install is administrator-only, like `FreeDentalConfig.xml`, so a standard
   user cannot point the softphone at another server; Setup > Softphone needs the Setup permission and, when Windows refuses the write, says
   the settings are saved by starting Open PMS - Dental as an administrator. The audio devices are each user's own choice:
@@ -293,17 +296,18 @@ device), synthetic numbers (555-01xx):
 - The engine with a fake library: commands run on its own thread, events arrive on the given synchronisation context, the UI thread is
   never blocked (a command from a busy-waiting context completes), shutdown ends the thread.
 - With the real `opms_sip.dll` (inconclusive when it has not been built): a **minimal registrar in the test** (UDP, digest MD5) for
-  registration, a wrong password (the 401 after the credentials), a server that does not answer, unregistration, and two softphones
-  registered with one account at once; **two or three softphones on 127.0.0.1** (copies of the DLL) for a call each way, answer, decline,
+  registration, a wrong password (the 401 after the credentials), a server that does not answer, unregistration, two workstations each
+  with its own device and password (and one workstation's password refused for the other's device), and two softphones registered with
+  one account at once; **two or three softphones on 127.0.0.1** (copies of the DLL) for a call each way, answer, decline,
   hold and resume (the other side sees the hold), DTMF, a blind transfer to a third softphone, SRTP between two of them, a call over TLS
   (Schannel; the callee's self-signed listener certificate refused with the check on, taken with it off), no dialled number in the log,
   an engine started again in the same process, and a clean shutdown with a call up.
 - The windows: a layout audit of each state without drawing, and a gallery at 100% and 150% where WPF and WinForms draw (opt-in),
   as `tests/ImagingCaptureTests/CaptureSettingsGallery.cs` does.
 
-What a phone system must offer for the shared account, checked on it before an office turns the softphone on (the how-to lists it): a
-third-party SIP device whose credentials may be registered from several computers at once (each workstation's binding kept, an
-incoming call offered to every one), G.711 or G.722, and for encrypted calls TLS signalling with SRTP (SDES).
+What a phone system must offer, checked on it before an office turns the softphone on (the how-to lists it): a third-party SIP device for
+each workstation and a ring group that rings them together, G.711 or G.722, and for encrypted calls TLS signalling with SRTP (SDES), which
+the softphone takes when offered and does without otherwise (SRTP Optional).
 
 ## 5. Texts
 
@@ -326,7 +330,7 @@ opt-out are recorded and checked by the API; STOP and START replies change the o
 - The CRM windows against the fake API server of API-0 (contacts, timeline, inbox, texts refused for opt-out, make patient, link patient),
   with layout audits or galleries at 100% and 150%.
 - The softphone against a local test SIP server in the test process (register, place, answer, hold, transfer, a failed registration, the
-  credentials never written in plain text, several workstations registered with one account).
+  credentials never written in plain text, several workstations each registered with its own device).
 - Number matching and the incoming-call popup without a window (logic out of form code-behind).
 
 ## 8. Packages
@@ -338,7 +342,7 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
-| CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with the shared SIP account, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a phone system that accepts several registrations of one account (section 4.1.7) |
+| CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
 | CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md)) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
 
@@ -351,7 +355,8 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 1. **The SIP library:** "Check reviews for these sip libs. Pick a solid one": PJSIP, through a thin P/Invoke layer over its C interface
    (section 4).
 2. **Where the CRM lives:** "New module" (section 3).
-3. **Softphone credentials:** "Will generate a single one and all workstations share." (section 4).
+3. **Softphone credentials:** "Will generate a single one and all workstations share." (superseded 2026-11-29: "One device per
+   workstation", each with its own credentials, in a ring group; section 4).
 4. **Incoming calls:** "Every softphone" (section 4).
 5. **Call recordings:** "Unifi handles it. It's out of your scope" (section 4).
 6. **911:** out of scope; the phone system and its carrier handle emergency calling (section 4).

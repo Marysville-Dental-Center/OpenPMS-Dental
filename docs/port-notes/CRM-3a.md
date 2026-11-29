@@ -22,6 +22,11 @@ the fork's own (no Open Dental code); nothing of the OpenPMS API (CRM-3b adds th
   `SoftphoneSettingsFile` and `SoftphoneAudioSettings`, `SoftphonePanelState`, the CRM-3b seams (`ICallerLookup`, `IPlacedCallReporter`,
   `ISoftphoneLineSource`, each with a no-op default) and `SoftphoneService` (CRM-3c's `IsEnabledOnThisWorkstation` and
   `Dial(number, patNum)`).
+- **One SIP device per workstation** (owner, 2026-11-29, superseding one shared account): each workstation's own credentials; the phone
+  system's ring group rings them together. Nothing assumes shared credentials; a phone system that takes several registrations of one
+  account works too (tested both ways). SRTP is a setting, **Optional** by default (Off, Mandatory): third-party phones that required SRTP
+  got 488 from UniFi Talk (community reports, given by the coordinator); the transport is a setting (TLS preferred, TCP, UDP), and a failed
+  TLS registration says so and what to try.
 - **Settings:** `softphone.xml` beside `FreeDentalConfig.xml` (its own file; `DbConnectionConfig` is not touched); the password through
   `CodeBase.MachineSecret` (DPAPI, machine scope, the database password's helper, called as it is). Each user's audio devices:
   `%LOCALAPPDATA%\OpenPMS-Dental\softphone-audio.xml`.
@@ -55,17 +60,18 @@ One read-only review of section 4.1 before code. Its findings and what was done 
 
 ## 3. Tests
 
-`tests/SoftphoneTests` (new; `[assembly: DoNotParallelize]`): 44 tests.
+`tests/SoftphoneTests` (new; `[assembly: DoNotParallelize]`): 46 tests.
 
-- Settings (13): round trip, the password never in the file in plain text, UTF-16 or Base64, another computer's DPAPI blob, a DTD, an
+- Settings (14): round trip, the SRTP setting (Optional by default) and the engine options it gives, the password never in the file in plain text, UTF-16 or Base64, another computer's DPAPI blob, a DTD, an
   oversized file, bad values refused whole, another root, the transport's default port, validation, the audio file and device lookup.
 - Dial strings and caller IDs (7), the panel state (1).
 - The engine on a fake library (8): every library call on the engine thread, events posted (never sent), a command completes while the
   program's thread is busy, continuations off the engine thread, a refused start and a start after it, commands after a stop fail, the
   placed call reported off the engine thread, the incoming call and decline (486), `SoftphoneService.Dial`.
-- The real `opms_sip.dll` (12; inconclusive when it is not built): copies of the DLL as independent softphones on 127.0.0.1 and a minimal
+- The real `opms_sip.dll` (13; inconclusive when it is not built): copies of the DLL as independent softphones on 127.0.0.1 and a minimal
   registrar in the test (`TestRegistrar`, digest MD5): registration and unregistration with the password never on the wire, a wrong
-  password (403), no answer (408 after SIP's 32 seconds), two softphones with one account, a call with ringing, answer, hold and resume
+  password (403), no answer (408 after SIP's 32 seconds), two workstations each with its own device (one's password refused for the other's),
+  two softphones with one account, a call with ringing, answer, hold and resume
   (the other side sees the hold), DTMF, mute and hang-up, a declined call, a blind transfer to a third softphone, SRTP, TLS through
   Schannel, no dialled number in the log, shutdown with a call up and a restart, the audio device list.
 - The windows (3): a layout audit of six states at 100% and 150% (controls inside, no overlap, no label or button text cut); the gallery
@@ -82,8 +88,8 @@ One read-only review of section 4.1 before code. Its findings and what was done 
 
 ## 5. Open points for the owner
 
-- On the office's phone system: that the one third-party device accepts several registrations at once and offers an incoming call to all
-  of them; whether TLS and SRTP are offered, and the phone system's certificate (trusted, self-signed, a name or an IP address).
+- On the office's phone system: a third-party device per workstation in a ring group (UniFi Talk's documented way); whether it offers TLS
+  to third-party devices and SRTP, and its certificate (trusted, self-signed, a name or an IP address).
 - Saving Setup > Softphone needs the program started as an administrator (the program folder is administrator-only), as the connection
   settings need their tool. An alternative is a page in the connection settings tool.
 - Windows Defender Firewall asks on the first start with the softphone on; the setup could add a rule for the program on private networks.

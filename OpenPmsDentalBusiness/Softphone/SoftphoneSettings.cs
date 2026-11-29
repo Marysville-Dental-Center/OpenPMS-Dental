@@ -1,5 +1,5 @@
 // This workstation's softphone settings (docs/specs/crm.md, section 4.1.4): softphone.xml in the program folder, beside
-// FreeDentalConfig.xml, the shared account's password protected with DPAPI for the computer (CodeBase.MachineSecret, the database
+// FreeDentalConfig.xml, this workstation's SIP device and its password protected with DPAPI for the computer (CodeBase.MachineSecret, the database
 // connection's helper); and each user's audio devices, softphone-audio.xml in %LOCALAPPDATA%\OpenPMS-Dental.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
@@ -33,6 +33,9 @@ namespace OpenPmsDentalBusiness.Softphone {
 		public string PasswordProtected { get; set; }="";
 		///<summary>TLS: check the phone system's certificate and name against the Windows certificate store.</summary>
 		public bool VerifyServerCertificate { get; set; }=true;
+		///<summary>Encrypted media (SRTP, keys in the SDP). Optional by default: offered, plain RTP taken when the other side has no SRTP (a phone
+		///system that offers plain RTP gets 488 from a softphone that requires SRTP). Mandatory refuses a call without it; Off never offers it.</summary>
+		public SipSrtpMode SrtpMode { get; set; }=SipSrtpMode.Optional;
 
 		public static int GetDefaultPort(SipTransportKind transport) {
 			return transport==SipTransportKind.Tls ? DefaultPortTls : DefaultPortPlain;
@@ -195,6 +198,19 @@ namespace OpenPmsDentalBusiness.Softphone {
 				return Refuse("VerifyServerCertificate is not true or false.");
 			}
 			settings.VerifyServerCertificate=isVerify;
+			string srtp=SoftphoneXml.Child(root,"Srtp").Trim();
+			if(srtp=="" || string.Equals(srtp,"Optional",StringComparison.OrdinalIgnoreCase)) {
+				settings.SrtpMode=SipSrtpMode.Optional;
+			}
+			else if(string.Equals(srtp,"Off",StringComparison.OrdinalIgnoreCase)) {
+				settings.SrtpMode=SipSrtpMode.Off;
+			}
+			else if(string.Equals(srtp,"Mandatory",StringComparison.OrdinalIgnoreCase)) {
+				settings.SrtpMode=SipSrtpMode.Mandatory;
+			}
+			else {
+				return Refuse("Srtp is not Optional, Off or Mandatory.");
+			}
 			List<string> listProblems=settings.GetProblems();
 			if(settings.IsEnabled && listProblems.Count>0) {
 				return Refuse(string.Join(" ",listProblems));
@@ -245,7 +261,8 @@ namespace OpenPmsDentalBusiness.Softphone {
 				new XElement("Transport",settings.Transport==SipTransportKind.Tls ? "TLS" : settings.Transport==SipTransportKind.Tcp ? "TCP" : "UDP"),
 				new XElement("UserName",settings.UserName),
 				new XElement("PasswordDpapi",settings.PasswordProtected),
-				new XElement("VerifyServerCertificate",settings.VerifyServerCertificate ? "true" : "false"));
+				new XElement("VerifyServerCertificate",settings.VerifyServerCertificate ? "true" : "false"),
+				new XElement("Srtp",settings.SrtpMode.ToString()));
 			SoftphoneXml.Save(path,root);
 		}
 	}

@@ -9,8 +9,8 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
-	///<summary>Setup > Softphone (CRM-3a, docs/specs/crm.md section 4.1.4): this workstation's softphone, on or off, and the phone system's shared
-	///SIP account, saved in softphone.xml beside FreeDentalConfig.xml with the password protected for this computer. Test registers with what is
+	///<summary>Setup > Softphone (CRM-3a, docs/specs/crm.md section 4.1.4): this workstation's softphone, on or off, and its own third-party SIP
+	///device in the phone system (owner, 2026-11-29: one device per workstation, in a ring group), saved in softphone.xml beside FreeDentalConfig.xml with the password protected for this computer. Test registers with what is
 	///typed. Controls are built in code (no designer file).</summary>
 	public class FormSoftphoneSettings:FormODBase {
 		#region Fields
@@ -26,6 +26,7 @@ namespace OpenPmsDental {
 		private TextBox textPassword;
 		private Label labelPasswordNote;
 		private UI.CheckBox checkVerify;
+		private UI.ComboBox comboSrtp;
 		private UI.Button butTest;
 		private Label labelTestResult;
 		private UI.Button butOK;
@@ -75,9 +76,9 @@ namespace OpenPmsDental {
 				CheckAlign=ContentAlignment.MiddleLeft,TabIndex=tabIndex++ };
 			Controls.Add(checkEnabled);
 			y+=UiGrid.CHECK_HEIGHT+UiGrid.ROW_GAP;
-			AddNote("labelEnabledNote","Off by default. Every workstation that has it on rings on an incoming call.",y,2);
+			AddNote("labelEnabledNote","Off by default. The phone system's ring group rings every workstation's softphone together.",y,2);
 			y+=UiGrid.CHECK_HEIGHT*2+UiGrid.SECTION_GAP;
-			AddHeading("labelHeadingAccount","The phone system's SIP account (the same on every workstation)",y);
+			AddHeading("labelHeadingAccount","This workstation's SIP device in the phone system",y);
 			y+=heightHeading+UiGrid.ROW_GAP;
 			AddLabel("labelServer","SIP server",y);
 			textServer=new TextBox { Name="textServer",Location=new Point(xField,y),Size=new Size(widthField,UiGrid.FIELD_HEIGHT),MaxLength=SoftphoneSettings.MaxServerLength,
@@ -108,7 +109,11 @@ namespace OpenPmsDental {
 			checkVerify=new UI.CheckBox { Name="checkVerify",Text="Check the phone system's certificate (TLS)",Location=new Point(xField,y),
 				Size=new Size(widthField,UiGrid.CHECK_HEIGHT),CheckAlign=ContentAlignment.MiddleLeft,TabIndex=tabIndex++ };
 			Controls.Add(checkVerify);
-			y+=UiGrid.CHECK_HEIGHT+UiGrid.SECTION_GAP;
+			y+=UiGrid.CHECK_HEIGHT+UiGrid.ROW_GAP;
+			AddLabel("labelSrtp","Encrypted calls (SRTP)",y);
+			comboSrtp=new UI.ComboBox { Name="comboSrtp",Location=new Point(xField,y),Size=new Size(widthField,UiGrid.FIELD_HEIGHT),TabIndex=tabIndex++ };
+			Controls.Add(comboSrtp);
+			y+=UiGrid.FIELD_HEIGHT+UiGrid.SECTION_GAP;
 			AddHeading("labelHeadingTest","Test",y);
 			y+=heightHeading+UiGrid.ROW_GAP;
 			butTest=new UI.Button { Name="butTest",Text="Test",Location=new Point(xField,y),Size=new Size(75,26),TabIndex=tabIndex++ };
@@ -143,6 +148,11 @@ namespace OpenPmsDental {
 			labelPasswordNote.Text=_settings.HasPassword ? Lan.g(this,"A password is saved (protected for this computer). Type one only to change it.")
 				: Lan.g(this,"The password of the phone system's third-party SIP device.");
 			checkVerify.Checked=_settings.VerifyServerCertificate;
+			//Optional first: a softphone that requires SRTP gets 488 Not Acceptable Here from a phone system that offers plain RTP.
+			comboSrtp.Items.Add(Lan.g(this,"Optional (preferred)"));
+			comboSrtp.Items.Add(Lan.g(this,"Off"));
+			comboSrtp.Items.Add(Lan.g(this,"Required"));
+			comboSrtp.SelectedIndex=_settings.SrtpMode==SipSrtpMode.Off ? 1 : _settings.SrtpMode==SipSrtpMode.Mandatory ? 2 : 0;
 			if(!_softphoneService.IsInstalled) {
 				labelTestResult.Text=Lan.g(this,"The softphone is not installed on this workstation (opms_sip.dll is missing).");
 				butTest.Enabled=false;
@@ -183,6 +193,7 @@ namespace OpenPmsDental {
 			settings.Port=textPort.Value;
 			settings.UserName=textUser.Text.Trim();
 			settings.VerifyServerCertificate=checkVerify.Checked;
+			settings.SrtpMode=comboSrtp.SelectedIndex==1 ? SipSrtpMode.Off : comboSrtp.SelectedIndex==2 ? SipSrtpMode.Mandatory : SipSrtpMode.Optional;
 			List<string> listProblems=settings.GetProblems();
 			if(password!="" && !SoftphoneSettings.IsValidPassword(password)) {
 				listProblems.Add(Lan.g(this,"The password is too long or has control characters."));
@@ -221,7 +232,7 @@ namespace OpenPmsDental {
 				SoftphoneRegistration registration=await _softphoneService.TestAsync(settings,password,TimeSpan.FromSeconds(40));
 				bool isRegistered=registration.State==SoftphoneRegistrationState.Registered;
 				labelTestResult.ForeColor=isRegistered ? UiTheme.Success : UiTheme.Danger;
-				labelTestResult.Text=isRegistered ? Lan.g(this,"Registered: the phone system accepted the account.") : registration.GetText();
+				labelTestResult.Text=isRegistered ? Lan.g(this,"Registered: the phone system accepted the account.") : registration.GetText(settings.Transport);
 			}
 			catch(SoftphoneException ex) {
 				labelTestResult.ForeColor=UiTheme.Danger;
