@@ -1299,3 +1299,10 @@ and E-10b), where each is set out in full with its recommendation. You first ans
 - **Owner, 2026-11-28, on Open Dental's local REST API:** the program's server component is the OpenPMS API, a published specification of
   its own ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)); Open Dental's local API and API Service stay removed
   ([specs/decoupling-plan.md](../specs/decoupling-plan.md), ODApi row; [specs/port-backlog.md](../specs/port-backlog.md)).
+- **Owner, 2026-11-29, on permissions for the OpenPMS API's features:** "Add fork-only permissions for each (contacts,
+  recordings, workflow setup, analytics drill-down)". Four new fork-only `EnumPermType` values are to be added, in
+  the fork's own number range: `CommContacts` (communication contacts, notes and the follow-up inbox),
+  `CallRecordingListen` (call recordings and voicemail), `WorkflowSetup` (the API's scheduled work) and
+  `AnalyticsDrillDown` (the patients behind an analytics figure). The API's specification already names them
+  ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API), `docs/decisions.md`). Not
+  added to the program yet: a package of its own, with the security window's permission tree and tests.
