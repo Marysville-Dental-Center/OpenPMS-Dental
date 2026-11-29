@@ -6,7 +6,8 @@ plan today will replace the prior The Middle Tier plan"; the server component th
 [proposal](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/proposal.md), section 8, and its decisions log). This
 document designs the program's side: how the client moves onto the API, area by area, without a rewrite and without changing a screen.
 
-> **Status (2026-11-29): draft for the owner's review.** Nothing is built. The questions for the owner are in section 9; packages in section 8.
+> **Status (2026-11-29): designed; the owner answered its five questions the same day (section 9).** Nothing is built. Packages in
+> section 8.
 
 ## 1. What it must do
 
@@ -60,7 +61,7 @@ An area is **routed** on a database when all three hold:
 1. this build has its adapters (section 3.2);
 2. the server's `GET /api/v1/capabilities` lists every operation the area's adapters use, at an `x-since` this build supports;
 3. the office turned the area on: a fork-only preference per area (`ApiAreaRouted.<Area>`, off by default), set in Setup by a user with
-   Security Admin, only when 1 and 2 hold on that workstation.
+   Security Admin, only when 1 and 2 hold on that workstation (owner, 2026-11-29: "Office-wide switch").
 
 The preference is office-wide, not per workstation, because of the one-writer rule: if one workstation wrote appointments through the API
 and another straight to the database, the table would have two writers. A workstation reads the preferences when it connects; a change
@@ -105,23 +106,31 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   after a lost answer cannot create twice). Never for `PUT` or `DELETE` without `If-Match`.
 - **Concurrency:** the API requires `If-Match` on `PUT` and `DELETE` and answers `412` when the object changed. The program keeps the
   `ETag` of each object an adapter read (in the adapter, keyed by resource and ID) and sends it with the update. On `412` the user sees "This
-  appointment was changed on another computer. Close it and open it again to see the change." Today the last save wins silently; this is a
-  change in behaviour (question 3).
+  appointment was changed on another computer. Close it and open it again to see the change." Today the last save wins silently; in a routed
+  area it no longer does (owner, 2026-11-29: "Refuse with a message").
 - **Errors:** `application/problem+json`; the adapter turns a `403` into the program's usual "Not authorized for ..." message (by the
   permission the problem names), `409`/`422` into the problem's own `title`, and any other failure into an `ApiException` with the request
   ID, logged with context, never with patient data.
 - **The API down:** a routed area is unavailable, with "The OpenPMS API at <address> is not answering; <area> cannot be used until it is
-  back." Nothing falls back to writing the database (that would make a second writer); the rest of the program keeps working (question 2).
+  back." Nothing falls back to writing the database (that would make a second writer); the rest of the program keeps working (owner,
+  2026-11-29: "Unavailable until back").
 
 ### 3.4 The workstation's identity
 
-- **A certificate per workstation**, chosen in Setup by its thumbprint from the Windows certificate store (Local Computer, Personal), its
-  private key non-exportable and, where the computer has one, in the TPM (the Microsoft Platform Crypto Provider). How it is issued is the
-  office's choice (the API proposal recommends automatic issuance and renewal, ACME); the admin guide says how (question 5).
+- **The database's shared client certificate** (owner, 2026-11-29: "All work stations share the same cert. Same as for db cert"): the API
+  connection presents the one certificate every workstation already holds for the database (owner decision Q2,
+  [admin/db-connection-security.md](../admin/db-connection-security.md), section 3), found by the same thumbprint
+  (`DataConnection.ClientCertificateThumbprint`, `FreeDentalConfig.xml` `ClientCertThumbprint`) in Local Computer, Personal, its private
+  key imported as not exportable. No second certificate and no second setting. The API registers that certificate as the office's
+  workstation client (`AuthenticatesUsers`).
+- **What sharing means:** the API knows a request comes from one of the office's workstations, not which one; the computer's name the
+  program sends is for the log, not proof. A token bound to the certificate (3.5) is then useless off the office's workstations, but not
+  tied to one of them. If the office later issues a certificate per computer (the database guide already allows it), both connections
+  follow with no change to the program.
 - **The server's certificate** must chain to the office CA the database connection already trusts (`DataConnection.OfficeCaPath`) and name
   the host, as for the database over the network (owner decision Q5 of 2026-11-02). No "accept any certificate" switch.
-- The API's address, port and the certificate's thumbprint are kept in the workstation's connection settings beside the database's; no
-  secret is stored (the private key stays in the certificate store).
+- The API's address and port are kept in the workstation's connection settings beside the database's; no secret is stored (the private
+  key stays in the certificate store).
 
 ### 3.5 Sessions and permissions
 
@@ -147,13 +156,13 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 
 A window, **Workflow Alerts** (Manage menu, and a count on the main toolbar when any is open), lists the API's open alerts
 (`GET /api/v1/workflow/alerts`): when, what failed (a reminder job, a payer site an adapter can no longer use, a reply that failed checks),
-and the API's suggested action. New alerts arrive through the event stream and show at once. A user acknowledges an alert (it closes for
-everyone) or opens the setup it points to. Who sees the window and who may acknowledge: question 4. It needs no routed area (it is
-API-owned data), so it can come first.
+and the API's suggested action. New alerts arrive through the event stream and show at once. Every user sees the window and the count; a
+user with Workflow Setup acknowledges an alert (it closes for everyone) or opens the setup it points to (owner, 2026-11-29: "All see, Setup
+acknowledges"). It needs no routed area (it is API-owned data), so it can come first.
 
 ### 3.8 Setup
 
-**Setup > OpenPMS API** (Security Admin): the address, the workstation's certificate, **Test** (opens a connection, shows the server's
+**Setup > OpenPMS API** (Security Admin): the address (the certificate is the database's, 3.4), **Test** (opens a connection, shows the server's
 name, version and practice time zone from capabilities, and which of this build's areas it serves), and one switch per area, enabled only
 when this build has it and the server serves it. Off for every area by default; with no address set the program behaves exactly as today.
 
@@ -171,8 +180,8 @@ this is fine") is no longer needed. Not designed here in more detail: it depends
 
 ## 6. Security by obscurity
 
-The design follows the rule (CLAUDE.md, "Security"): the workstation is identified by a certificate whose key is in its key store, people by
-the program's own sign-in, and permissions are checked by the server. Nothing depends on the client being unmodified: a changed program
+The design follows the rule (CLAUDE.md, "Security"): the office's workstations are identified by their shared certificate, whose key is in
+each one's key store and not exportable, people by the program's own sign-in, and permissions are checked by the server. Nothing depends on the client being unmodified: a changed program
 can still call only what its user may. It removes item 10 of the roadmap's inventory ("Permissions checked only in the client") area by
 area, and, in the end state, items 1 to 6 (stored credentials on the workstation).
 
@@ -198,13 +207,13 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 
 Each package gets its design section first, as every package does.
 
-## 9. Questions for the owner
+## 9. The owner's answers (2026-11-29)
 
-1. **Routing switch:** an office-wide switch per area that an administrator turns on when the server serves it (recommended, section 3.1),
-   or routing automatically whenever the server serves an area?
-2. **The API down:** a routed area is unavailable until it is back (recommended; a fallback to the database would make a second writer), or
-   fall back?
-3. **Edits saved first elsewhere:** refuse the second save with a message (the API requires it; recommended), where today the last save wins?
-4. **Workflow alerts:** shown to every user, or to those with Workflow Setup; acknowledged by those with Workflow Setup?
-5. **Workstation certificates:** the office issues them (an admin guide for its CA, ACME recommended), or should the program request one
-   from the office CA itself when Setup is first saved?
+Recorded in [owner-questions.md](../decisions/owner-questions.md), "The program's API mode":
+
+1. **Routing switch:** "Office-wide switch": an administrator turns each area on when the server serves it (3.1).
+2. **The API down:** "Unavailable until back": no fallback to the database (3.3).
+3. **Edits saved first elsewhere:** "Refuse with a message" (3.3).
+4. **Workflow alerts:** "All see, Setup acknowledges" (3.7).
+5. **Workstation certificates:** "All work stations share the same cert. Same as for db cert": the database's shared client certificate
+   (3.4).

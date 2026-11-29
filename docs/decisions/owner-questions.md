@@ -1357,3 +1357,19 @@ and E-10b), where each is set out in full with its recommendation. You first ans
 - **Owner, 2026-11-28, on the shared database account** (inventory item 11): "Every workstation holds the shared database account: this
   is fine". Not an item to remove.
 
+
+## The program's API mode (2026-11-29)
+
+The five questions of [specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 9, answered by the owner on 2026-11-29:
+
+- **Routing:** "Office-wide switch". An administrator turns each area on in Setup, only when the server serves it; it applies to every
+  workstation, so a table never has two writers.
+- **The API down:** "Unavailable until back". A routed area shows that the API is not answering; nothing falls back to writing the
+  database; the rest of the program keeps working.
+- **An edit saved first on another computer:** "Refuse with a message". The second save is refused and the user reopens the record (the
+  API's `If-Match`/`412`); the last save no longer wins silently in a routed area.
+- **Workflow alerts:** "All see, Setup acknowledges". Every user sees the alerts and the toolbar count; users with Workflow Setup
+  acknowledge them.
+- **Workstation certificates:** "All work stations share the same cert. Same as for db cert". The API connection uses the one shared
+  client certificate the database connection already uses (owner decision Q2 of the database connection security,
+  [admin/db-connection-security.md](../admin/db-connection-security.md), section 3), chosen by the same thumbprint; no second certificate.
