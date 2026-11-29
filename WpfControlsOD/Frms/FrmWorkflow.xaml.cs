@@ -38,6 +38,7 @@ namespace OpenPmsDental {
 		private string _sectionShown="";
 		private long _patNumHistory;
 		private int _offsetHistory;
+		private HashSet<string> _hashSetKeysHistory=new HashSet<string>(StringComparer.Ordinal);
 		private bool _isHistoryMore;
 		private bool _isBusy;
 		private DispatcherTimer? _dispatcherTimer;
@@ -280,6 +281,7 @@ namespace OpenPmsDental {
 			WorkflowGridFill.Fill(gridHistory,WorkflowView.GetItems(workflowListData.ListItems,_workflowWindowContext.Time,_workflowWindowContext.FuncPatientName,
 				withJob:true),isAppend);
 			_offsetHistory=workflowListData.OffsetNext;
+			_hashSetKeysHistory=workflowListData.HashSetKeys;
 			_isHistoryMore=workflowListData.IsMore;
 			butHistoryMore.IsEnabled=_isHistoryMore;
 		}
@@ -311,7 +313,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Draws one part of the Settings tab, or the line that says why it is not there.</summary>
-		private void ShowSection(string section) {
+		public void ShowSection(string section) {
 			_sectionShown=section;
 			labelSection.Text=section=="" ? "" : section;
 			bool isCalendar=section==SectionCalendar;
@@ -887,10 +889,11 @@ namespace OpenPmsDental {
 			FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Run items",WorkflowView.GetItems(workflowListData.ListItems,workflowTime,funcPatientName,withJob:false));
 			frmWorkflowGrid.TextTop=WorkflowView.Words(workflowRun.State)+": "+WorkflowView.GetCounts(workflowRun.Counts)+".";
 			int offset=workflowListData.OffsetNext;
+			HashSet<string> hashSetKeys=workflowListData.HashSetKeys;
 			WorkflowLoader workflowLoader=_workflowLoader!;
 			frmWorkflowGrid.IsMore=workflowListData.IsMore;
 			frmWorkflowGrid.FuncMore=() => {
-				WorkflowListData<WorkflowRunItem> workflowListDataMore=workflowLoader.LoadRunItems(runNum,offset);
+				WorkflowListData<WorkflowRunItem> workflowListDataMore=workflowLoader.LoadRunItems(runNum,offset,hashSetKeys);
 				offset=workflowListDataMore.OffsetNext;
 				return Tuple.Create(WorkflowView.GetItems(workflowListDataMore.ListItems,workflowTime,funcPatientName,withJob:false),workflowListDataMore.IsMore);
 			};
@@ -956,7 +959,8 @@ namespace OpenPmsDental {
 			}
 			long patNum=_patNumHistory;
 			int offset=_offsetHistory;
-			await RunAsync(x => x.LoadHistory(patNum,offset),x => ShowHistory(x,isAppend:true));
+			HashSet<string> hashSetKeys=_hashSetKeysHistory;
+			await RunAsync(x => x.LoadHistory(patNum,offset,hashSetKeys),x => ShowHistory(x,isAppend:true));
 		}
 		#endregion History
 

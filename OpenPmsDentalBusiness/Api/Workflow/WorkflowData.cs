@@ -46,6 +46,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 	public sealed class WorkflowListData<T> {
 		public List<T> ListItems { get; }=new List<T>();
+		///<summary>The keys of the rows shown so far (a list read a page at a time drops a row it already shows).</summary>
+		public HashSet<string> HashSetKeys { get; set; }=new HashSet<string>(StringComparer.Ordinal);
 		public bool IsMore { get; set; }
 		public int OffsetNext { get; set; }
 	}
@@ -113,12 +115,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return ToList(_apiWorkflow.ListRuns(null));
 		}
 
-		public WorkflowListData<WorkflowRunItem> LoadRunItems(long runNum,int offset) {
-			return ToList(_apiWorkflow.ListRunItems(runNum,offset));
+		///<summary>One page of a run's items; hashSetKeys: the keys of the rows shown already (kept in the answer for the next page).</summary>
+		public WorkflowListData<WorkflowRunItem> LoadRunItems(long runNum,int offset,HashSet<string>? hashSetKeys=null) {
+			HashSet<string> hashSetKeysUsed=hashSetKeys??new HashSet<string>(StringComparer.Ordinal);
+			WorkflowListData<WorkflowRunItem> workflowListData=ToList(_apiWorkflow.ListRunItems(runNum,offset,hashSetKeysUsed));
+			workflowListData.HashSetKeys=hashSetKeysUsed;
+			return workflowListData;
 		}
 
-		public WorkflowListData<WorkflowRunItem> LoadHistory(long patNum,int offset) {
-			return ToList(_apiWorkflow.ListHistory(patNum,offset));
+		public WorkflowListData<WorkflowRunItem> LoadHistory(long patNum,int offset,HashSet<string>? hashSetKeys=null) {
+			HashSet<string> hashSetKeysUsed=hashSetKeys??new HashSet<string>(StringComparer.Ordinal);
+			WorkflowListData<WorkflowRunItem> workflowListData=ToList(_apiWorkflow.ListHistory(patNum,offset,hashSetKeysUsed));
+			workflowListData.HashSetKeys=hashSetKeysUsed;
+			return workflowListData;
 		}
 
 		public WorkflowListData<WorkflowAlert> LoadAlerts() {

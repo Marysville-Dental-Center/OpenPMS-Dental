@@ -73,6 +73,10 @@ namespace OpenPmsApi.Tests {
 		public int CountRefreshes { get; private set; }
 		public int CountSignOuts { get; private set; }
 		public int CountRevokes { get; private set; }
+		///<summary>API-2: the workflow part (FakeWorkflowApi).</summary>
+		public FakeWorkflowApi Workflow { get; }=new FakeWorkflowApi();
+		///<summary>API-2: parts added to the capabilities (the workflow part, FakeWorkflowApi.MakePart).</summary>
+		public List<SystemPart> ListPartsExtra { get; }=new List<SystemPart>();
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -208,7 +212,16 @@ namespace OpenPmsApi.Tests {
 				return (204,"","","",false,false);
 			}
 			if(method=="GET" && path=="/capabilities") {
-				return Json(200,MakeCapabilities());
+				SystemCapabilities systemCapabilities=MakeCapabilities();
+				lock(_lock) {
+					systemCapabilities.Parts.AddRange(ListPartsExtra);
+				}
+				return Json(200,systemCapabilities);
+			}
+			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
+				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
+				FakeAnswer fakeAnswer=Workflow.Answer(method,path,query,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
+				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
 			}
 			if(path.StartsWith("/test/",StringComparison.Ordinal)) {
 				return AnswerTest(recordedRequest,method,path);

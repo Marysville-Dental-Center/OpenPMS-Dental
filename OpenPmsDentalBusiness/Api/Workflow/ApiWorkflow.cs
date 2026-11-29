@@ -67,14 +67,14 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return eTag;
 		}
 
-		///<summary>Reads pages of a list: one page from offset (isAll false), or up to MaxPages (isAll true); a row whose key it already has is dropped.
-		///</summary>
+		///<summary>Reads pages of a list: one page from offset (isAll false), or up to MaxPages (isAll true); a row whose key it already has (this call's,
+		///or hashSetKeysSeen: the rows of earlier pages the window shows) is dropped, and its key added there.</summary>
 		private WorkflowPage<TItem> ReadPages<TList,TItem>(ApiOperation apiOperation,IReadOnlyDictionary<string,long>? dictPathValues,
 			List<KeyValuePair<string,string>> listQuery,Func<TList,List<TItem>> funcItems,Func<TList,string?> funcNext,Func<TItem,string> funcKey,
-			int offset,bool isAll) where TList:class
+			int offset,bool isAll,HashSet<string>? hashSetKeysSeen=null) where TList:class
 		{
 			WorkflowPage<TItem> workflowPage=new WorkflowPage<TItem>();
-			HashSet<string> hashSetKeys=new HashSet<string>(StringComparer.Ordinal);
+			HashSet<string> hashSetKeys=hashSetKeysSeen??new HashSet<string>(StringComparer.Ordinal);
 			int offsetCur=offset;
 			for(int page=0;page<(isAll ? MaxPages : 1);page++) {
 				List<KeyValuePair<string,string>> listQueryPage=new List<KeyValuePair<string,string>>(listQuery);
@@ -284,15 +284,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>One page of a run's items (they name patients).</summary>
-		public WorkflowPage<WorkflowRunItem> ListRunItems(long runNum,int offset) {
+		public WorkflowPage<WorkflowRunItem> ListRunItems(long runNum,int offset,HashSet<string>? hashSetKeysSeen=null) {
 			return ReadPages<WorkflowRunItemList,WorkflowRunItem>(ApiOperations.ListWorkflowRunItems,Path("RunNum",runNum),Query(),x => x.Items,x => x.Next,
-				x => Number(x.RunItemNum),offset,false);
+				x => Number(x.RunItemNum),offset,false,hashSetKeysSeen);
 		}
 
 		///<summary>One page of everything workflow did for a patient, newest first.</summary>
-		public WorkflowPage<WorkflowRunItem> ListHistory(long patNum,int offset) {
+		public WorkflowPage<WorkflowRunItem> ListHistory(long patNum,int offset,HashSet<string>? hashSetKeysSeen=null) {
 			return ReadPages<WorkflowRunItemList,WorkflowRunItem>(ApiOperations.ListWorkflowHistory,null,Query(("PatNum",Number(patNum))),x => x.Items,
-				x => x.Next,x => Number(x.RunItemNum),offset,false);
+				x => x.Next,x => Number(x.RunItemNum),offset,false,hashSetKeysSeen);
 		}
 		#endregion Runs and history
 

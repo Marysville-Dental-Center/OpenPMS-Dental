@@ -35,16 +35,45 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(!_regexZone.IsMatch(name)) {
 				return Utc;
 			}
+			TimeZoneInfo? timeZoneInfo=Find(name);
+			if(timeZoneInfo==null && TimeZoneInfo.TryConvertIanaIdToWindowsId(name,out string? windowsId)) {
+				timeZoneInfo=Find(windowsId);
+			}
+			if(timeZoneInfo==null && _dictIanaToWindows.TryGetValue(name,out string? windowsIdKnown)) {
+				timeZoneInfo=Find(windowsIdKnown);
+			}
+			return timeZoneInfo==null ? Utc : new WorkflowTime(timeZoneInfo,name,true);
+		}
+
+		private static TimeZoneInfo? Find(string id) {
 			try {
-				return new WorkflowTime(TimeZoneInfo.FindSystemTimeZoneById(name),name,true);
+				return TimeZoneInfo.FindSystemTimeZoneById(id);
 			}
 			catch(TimeZoneNotFoundException) {
-				return Utc;
+				return null;
 			}
 			catch(InvalidTimeZoneException) {
-				return Utc;
+				return null;
 			}
 		}
+
+		///<summary>IANA names and the Windows zone each is (CLDR's windowsZones), for a process that does not use ICU: the program runs with NLS
+		///(System.Globalization.UseNls), where Windows knows only its own zone names. The zones of North America and a few others; a zone not here
+		///and not known to Windows makes the times UTC, marked so.</summary>
+		private static readonly System.Collections.Generic.Dictionary<string,string> _dictIanaToWindows=new System.Collections.Generic.Dictionary<string,string>(
+			StringComparer.Ordinal)
+		{
+			{ "America/New_York","Eastern Standard Time" },{ "America/Detroit","Eastern Standard Time" },{ "America/Toronto","Eastern Standard Time" },
+			{ "America/Kentucky/Louisville","Eastern Standard Time" },{ "America/Indiana/Indianapolis","US Eastern Standard Time" },
+			{ "America/Chicago","Central Standard Time" },{ "America/Winnipeg","Central Standard Time" },{ "America/Regina","Canada Central Standard Time" },
+			{ "America/Mexico_City","Central Standard Time (Mexico)" },{ "America/Denver","Mountain Standard Time" },{ "America/Boise","Mountain Standard Time" },
+			{ "America/Edmonton","Mountain Standard Time" },{ "America/Phoenix","US Mountain Standard Time" },{ "America/Los_Angeles","Pacific Standard Time" },
+			{ "America/Vancouver","Pacific Standard Time" },{ "America/Tijuana","Pacific Standard Time (Mexico)" },{ "America/Anchorage","Alaskan Standard Time" },
+			{ "Pacific/Honolulu","Hawaiian Standard Time" },{ "America/Halifax","Atlantic Standard Time" },{ "America/St_Johns","Newfoundland Standard Time" },
+			{ "America/Puerto_Rico","SA Western Standard Time" },{ "Pacific/Guam","West Pacific Standard Time" },{ "Etc/UTC","UTC" },{ "UTC","UTC" },
+			{ "Europe/London","GMT Standard Time" },{ "Europe/Dublin","GMT Standard Time" },{ "Europe/Berlin","W. Europe Standard Time" },
+			{ "Europe/Paris","Romance Standard Time" },{ "Australia/Sydney","AUS Eastern Standard Time" },{ "Pacific/Auckland","New Zealand Standard Time" },
+		};
 
 		///<summary>For the tests: a zone given directly.</summary>
 		public static WorkflowTime FromTimeZoneInfo(TimeZoneInfo timeZoneInfo,string zoneName) {

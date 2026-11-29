@@ -369,7 +369,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				string pathNoIndex=System.Text.RegularExpressions.Regex.Replace(path,@"\[\d+\]","");
 				WorkflowField? workflowField=workflowForm.GetField(pathNoIndex);
 				if(workflowField!=null) {
-					return workflowField.Title+(path==field ? "" : " ("+field+")");
+					return workflowField.Title+(pathNoIndex==field ? "" : " ("+field+")");
 				}
 				int indexDot=path.LastIndexOf('.');
 				path=indexDot<0 ? "" : path.Substring(0,indexDot);

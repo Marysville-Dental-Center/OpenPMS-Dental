@@ -1,7 +1,8 @@
 # Set up the OpenPMS API on a computer
 
-Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. This version of Open PMS sends nothing to
-the API but this check: no part of the program uses the API yet. With no address set, the program works exactly as before.
+Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. Once it is set, the Workflow window uses it
+([see and set up the practice's workflow](use-the-workflow-window.md)); none of the program's own data goes through the API yet. With no
+address set, the program works exactly as before.
 
 ![Setup > OpenPMS API after a successful Test](../screenshots/howto-openpms-api-setup.png)
 

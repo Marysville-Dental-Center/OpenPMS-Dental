@@ -638,6 +638,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public bool TryBuild(out JsonObject jsonObjectResult,out List<string> listProblems) {
 			listProblems=new List<string>();
 			jsonObjectResult=(JsonObject)_jsonObjectValue.DeepClone();
+			List<WorkflowField> listRequiredEmpty=new List<WorkflowField>();
 			foreach(WorkflowField workflowField in ListFields) {
 				if(!workflowField.IsEditable) {
 					continue;
@@ -649,7 +650,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				}
 				if(isEmpty) {
 					if(workflowField.IsRequired) {
-						listProblems.Add(workflowField.Title+": is required.");
+						listRequiredEmpty.Add(workflowField);
 						continue;
 					}
 					if(!workflowField.IsChanged) {
@@ -668,6 +669,13 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				}
 				SetAt(jsonObjectResult,workflowField.Segments,jsonNode,isRemove:false);
 			}
+			//A required field is required only where its object is there: a group left empty (an optional object not given) asks for nothing.
+			foreach(WorkflowField workflowField in listRequiredEmpty) {
+				List<string> listParent=workflowField.Segments.Take(workflowField.Segments.Count-1).ToList();
+				if(listParent.Count==0 || HasAt(jsonObjectResult,listParent)) {
+					listProblems.Add(workflowField.Title+": is required.");
+				}
+			}
 			return listProblems.Count==0;
 		}
 
@@ -680,7 +688,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 			HashSet<string> hashSetTop=new HashSet<string>(ListFields.Where(x => x.IsEditable && x.IsChanged).Select(x => x.Segments[0]),StringComparer.Ordinal);
 			foreach(string name in hashSetTop) {
-				jsonObjectChanges[name]=jsonObjectFull.TryGetPropertyValue(name,out JsonNode? jsonNode) ? jsonNode?.DeepClone() : null;
+				//A field that may not be null and was emptied cannot be unset by a partial update: it is not sent (the API keeps its value).
+				if(jsonObjectFull.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+					jsonObjectChanges[name]=jsonNode?.DeepClone();
+				}
 			}
 			return true;
 		}

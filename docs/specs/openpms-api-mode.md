@@ -372,7 +372,7 @@ descriptions to 1,000, control characters removed; a `pattern` of at most 500 ch
 more than three levels) and every value the schema does not name (a newer server's field) is shown read-only, as its JSON text, and sent
 back unchanged: a job's `Settings` are replaced as a whole, so nothing is dropped. A new job starts from its type's `DefaultSettings`. The
 window checks what it can (required, range, length, pattern, a known value); the API validates again. The job's own fields (name,
-description, clinic, on or off, start, acting user) and its trigger (the kinds its type allows, a schedule, the event types its type
+description, clinic, start, acting user; on or off are the Jobs tab's buttons) and its trigger (the kinds its type allows, a schedule, the event types its type
 lists) are the same kind of form, from schemas the program carries for `WorkflowJob` and `WorkflowTrigger`, and so are the workflow settings,
 the calendar and the sending switch (`WorkflowSettings`, `WorkflowCalendar`, `WorkflowSending`): their titles are the program's, and a test
 holds every property they name to the generated types of the pin, so a pin that renames one fails the build's tests. Generating those
@@ -380,8 +380,9 @@ schemas from the specification into the generated file is left for API-SET (3.10
 are partial updates ("only the fields sent change"): the window sends only the fields that were changed, as one `JsonObject`, so the fields it
 does not know are not touched.
 
-**Times** are the practice's (3.10): the time zone comes from `getCapabilities` (`TimeZone`, an IANA name; `TimeZoneInfo` finds it on
-Windows 11 and Windows Server 2022, which API mode needs, 3.3). Times are shown in it with the user's culture, and a date and time typed into
+**Times** are the practice's (3.10): the time zone comes from `getCapabilities` (`TimeZone`, an IANA name; the program runs with NLS,
+`System.Globalization.UseNls`, where Windows knows only its own zone names, so the name is looked up as given, then converted, then in a
+table of the IANA names of North America and a few others mapped to Windows zones). Times are shown in it with the user's culture, and a date and time typed into
 a form (a job's `StartAt`) is read in it and sent as UTC; `HH:MM` fields are practice time already. The zone's name is untrusted: at most 64
 characters of `A-Za-z0-9_+-/`, and one the workstation does not know (`TimeZoneNotFoundException`, `InvalidTimeZoneException`) means times are
 shown and read in UTC, marked "UTC", and the `HH:MM` fields (practice time, which the workstation then cannot place) are read-only.
@@ -451,7 +452,7 @@ what is shown for each set of permissions and served operations (nothing without
 an ended session, and the windows' layout audit in each state. `[assembly: DoNotParallelize]` as API-0's. **UI:** a gallery at 100% and 150%
 of every tab and window, drawn on a connected desktop and audited before the owner sees it, and a how-to with a screenshot
 ([docs/how-to/](../how-to/README.md)); no approval is added to `approved.tsv` until the owner reviews the gallery (as API-0); fictional
-data only (555-01xx numbers, example.com addresses). The port note is API-2's (docs/port-notes/API-2.md).
+data only (555-01xx numbers, example.com addresses). The port note is [API-2](../port-notes/API-2.md).
 
 **Not in API-2:** the event stream (above); a picker of a sample patient for a template preview (the API's sample values are used); editing
 the clinics' own calendars' existence beyond "Use the practice's"; the job types' `Steps` and `Variables` other than as shown on the template

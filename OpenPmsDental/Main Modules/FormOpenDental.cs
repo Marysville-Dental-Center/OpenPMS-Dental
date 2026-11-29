@@ -1836,6 +1836,7 @@ namespace OpenPmsDental{
 			}
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Popups"),-1,Lan.g(this,"Edit popups for this patient"),"Popups"));
 			ProgramL.LoadToolBar(ToolBarMain,EnumToolBar.MainToolbar);
+			AddWorkflowToolBarButton();//API-2: the open workflow alerts, while the OpenPMS API serves them (3.7.1)
 			Plugins.HookAddCode(this,"FormOpenDental.LayoutToolBar_end");
 			ToolBarMain.Invalidate();
 			UpdateToolbarButtons();
@@ -2102,6 +2103,9 @@ namespace OpenPmsDental{
 						break;
 					case "Popups":
 						toolButPopups_Click();
+						break;
+					case TagWorkflowAlerts:
+						toolButWorkflowAlerts_Click();
 						break;
 					//case "MouseWatcher":
 					//	toolButMouseWatcher_Click();
@@ -6846,6 +6850,7 @@ namespace OpenPmsDental{
 			Clinics.LogOff();
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
+			EndWorkflow();//API-2: the Workflow window and the alert monitor end with the sign-in (3.7.1)
 			Userod userod=Security.CurUser;
 			Security.CurUser=null;
 			_listTasksReminders=null;
@@ -7068,6 +7073,7 @@ namespace OpenPmsDental{
 			catch { }
 			//API-0: sign out the user's OpenPMS API session, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
+			ODException.SwallowAnyException(EndWorkflow);//API-2 (3.7.1)
 			try {
 				List<ActiveInstance> listActiveInstances=ActiveInstances.GetAllOldInstances();
 				if(ActiveInstances.GetActiveInstance()!=null) {
