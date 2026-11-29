@@ -139,8 +139,33 @@ class Generator:
         types = types if isinstance(types, list) else [types]
         return "object" in types or "allOf" in schema or "properties" in schema
 
+    def null_branch(self, schema):
+        """API-2: for a oneOf or anyOf of exactly one schema and {type: null}, that schema; otherwise None."""
+        resolved = self.resolve(schema)
+        for key in ("oneOf", "anyOf"):
+            branches = resolved.get(key)
+            if isinstance(branches, list) and len(branches) == 2:
+                others = [b for b in branches if not (isinstance(b, dict) and len(b) == 1 and b.get("type") == "null")]
+                if len(others) == 1:
+                    return others[0]
+        return None
+
+    def single_allof(self, schema):
+        """API-2: for an allOf of one schema that is not an object (an enum with readOnly beside it), that schema; otherwise None."""
+        resolved = self.resolve(schema)
+        parts = resolved.get("allOf")
+        if isinstance(parts, list) and len(parts) == 1 and not resolved.get("properties") and not self.is_object(parts[0]):
+            return parts[0]
+        return None
+
     def type_of(self, schema, owner, prop):
         """The C# type (without the nullable mark) and whether the JSON allows null."""
+        inner = self.null_branch(schema)
+        if inner is not None:
+            return self.type_of(inner, owner, prop)[0], True
+        inner = self.single_allof(schema)
+        if inner is not None:
+            return self.type_of(inner, owner, prop)
         name = self.ref_name(schema)
         resolved = self.resolve(schema)
         types = resolved.get("type")

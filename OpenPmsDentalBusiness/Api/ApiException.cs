@@ -2,6 +2,7 @@
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>A call to the OpenPMS API that failed. Message is for the user: the problem's title (RFC 9457 problem details, which never carry patient
@@ -14,6 +15,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public string RequestId { get; }
 		///<summary>Seconds the server asked to wait (Retry-After), or null.</summary>
 		public int? RetryAfterSeconds { get; }
+		///<summary>The problem's field errors (API-2, 3.7.1): at most ApiFieldError.MaxCount, cleaned; for the message shown, never logged.</summary>
+		public IReadOnlyList<ApiFieldError> FieldErrors { get; internal set; }=Array.Empty<ApiFieldError>();
 
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)
@@ -28,6 +31,18 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The line for the log: operation, status, code and request ID; never a token, a body, a detail or a path.</summary>
 		public string ToLogLine() {
 			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
+		}
+	}
+
+	///<summary>One field error of a problem (Problem.errors): the field as the API names it ("Settings.Steps[1].TemplateNum") and its message.</summary>
+	public sealed class ApiFieldError {
+		public const int MaxCount=50;
+		public string Field { get; }
+		public string Message { get; }
+
+		public ApiFieldError(string field,string message) {
+			Field=field;
+			Message=message;
 		}
 	}
 

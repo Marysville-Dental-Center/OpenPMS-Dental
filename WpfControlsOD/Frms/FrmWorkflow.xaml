@@ -1,0 +1,77 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmWorkflow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="1100" Height="640"
+             Text="Workflow" MinMaxBoxes="True">
+	<Grid>
+		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" >
+			<ui:TabPage x:Name="tabJobs" Header="Jobs" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:Grid x:Name="gridJobs" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" Title="Jobs" TranslationName="TableWorkflowJobs" CellDoubleClick="gridJobs_CellDoubleClick" />
+					<ui:Button x:Name="butJobAdd" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Add" Click="butJobAdd_Click" />
+					<ui:Button x:Name="butJobEdit" Width="75" VerticalAlignment="Bottom" Height="24" Margin="91,0,0,8" Text="_Edit" Click="butJobEdit_Click" />
+					<ui:Button x:Name="butJobOn" Width="75" VerticalAlignment="Bottom" Height="24" Margin="174,0,0,8" Text="Turn o_n" Click="butJobOn_Click" />
+					<ui:Button x:Name="butJobOff" Width="75" VerticalAlignment="Bottom" Height="24" Margin="257,0,0,8" Text="Turn o_ff" Click="butJobOff_Click" />
+					<ui:Button x:Name="butJobPreview" Width="75" VerticalAlignment="Bottom" Height="24" Margin="340,0,0,8" Text="_Preview" Click="butJobPreview_Click" />
+					<ui:Button x:Name="butJobRun" Width="75" VerticalAlignment="Bottom" Height="24" Margin="423,0,0,8" Text="R_un now" Click="butJobRun_Click" />
+					<ui:Button x:Name="butJobDelete" Width="75" VerticalAlignment="Bottom" Height="24" Margin="506,0,0,8" Text="_Delete" Click="butJobDelete_Click" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabTemplates" Header="Templates" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:Grid x:Name="gridTemplates" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" Title="Message templates" TranslationName="TableWorkflowTemplates" CellDoubleClick="gridTemplates_CellDoubleClick" />
+					<ui:Button x:Name="butTemplateAdd" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Add" Click="butTemplateAdd_Click" />
+					<ui:Button x:Name="butTemplateEdit" Width="75" VerticalAlignment="Bottom" Height="24" Margin="91,0,0,8" Text="_Edit" Click="butTemplateEdit_Click" />
+					<ui:Button x:Name="butTemplatePreview" Width="75" VerticalAlignment="Bottom" Height="24" Margin="174,0,0,8" Text="_Preview" Click="butTemplatePreview_Click" />
+					<ui:Button x:Name="butTemplateDelete" Width="75" VerticalAlignment="Bottom" Height="24" Margin="257,0,0,8" Text="_Delete" Click="butTemplateDelete_Click" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabSettings" Header="Settings" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:ListBox x:Name="listSections" Width="180" Height="90" Margin="8,8,0,0" SelectionChangeCommitted="listSections_SelectionChangeCommitted" />
+					<ui:Label x:Name="labelClinic" Width="180" Height="18" Margin="8,106,0,0" Text="Quiet hours of" VAlign="Center" />
+					<ui:ComboBox x:Name="comboCalendarClinic" Width="180" Height="23" Margin="8,126,0,0" SelectionChangeCommitted="comboCalendarClinic_SelectionChangeCommitted" />
+					<ui:Label x:Name="labelSection" HorizontalAlignment="Stretch" Height="23" Margin="196,8,8,0" Text="" IsBold="True" VAlign="Center" />
+					<ui:PanelAutoScroll x:Name="panelSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="196,35,8,82" />
+					<ui:Label x:Name="labelSettingsHint" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="34" Margin="196,0,91,40" Text="" />
+					<ui:Label x:Name="labelSettingsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="196,0,91,8" Text="" VAlign="Center" />
+					<ui:Button x:Name="butSettingsSave" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Save" Click="butSettingsSave_Click" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabRuns" Header="Runs" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:Grid x:Name="gridRuns" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" Title="Recent runs" TranslationName="TableWorkflowRuns" CellDoubleClick="gridRuns_CellDoubleClick" />
+					<ui:Button x:Name="butRunItems" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Items" Click="butRunItems_Click" />
+					<ui:Button x:Name="butRunCancel" Width="75" VerticalAlignment="Bottom" Height="24" Margin="91,0,0,8" Text="Cancel _run" Click="butRunCancel_Click" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabHistory" Header="History" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:Label x:Name="labelPatient" Width="60" Height="23" Margin="8,8,0,0" Text="Patient" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textPatient" Width="260" Height="23" Margin="74,8,0,0" ReadOnly="True" />
+					<ui:Button x:Name="butSelectPatient" Width="100" Height="23" Margin="342,8,0,0" Text="_Select Patient" Click="butSelectPatient_Click" />
+					<ui:Button x:Name="butCurrentPatient" Width="100" Height="23" Margin="450,8,0,0" Text="C_urrent patient" Click="butCurrentPatient_Click" />
+					<ui:Grid x:Name="gridHistory" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="What workflow did for this patient" TranslationName="TableWorkflowHistory" />
+					<ui:Button x:Name="butHistoryMore" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="Show _more" Click="butHistoryMore_Click" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabAlerts" Header="Alerts" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:Grid x:Name="gridAlerts" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,148" Title="Alerts, open ones first" TranslationName="TableWorkflowAlerts" SelectionCommitted="gridAlerts_SelectionCommitted" />
+					<ui:TextBox x:Name="textAlertDetail" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="100" Margin="8,0,8,40" IsMultiline="True" ReadOnly="True" />
+					<ui:Button x:Name="butAlertAcknowledge" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Acknowledge" Click="butAlertAcknowledge_Click" />
+					<ui:Button x:Name="butAlertResolve" Width="100" VerticalAlignment="Bottom" Height="24" Margin="116,0,0,8" Text="R_esolve" Click="butAlertResolve_Click" />
+					<ui:Button x:Name="butAlertJob" Width="100" VerticalAlignment="Bottom" Height="24" Margin="224,0,0,8" Text="Open _job" Click="butAlertJob_Click" />
+				</ui:Panel>
+			</ui:TabPage>
+		</ui:TabControl>
+		<ui:Label x:Name="labelStatus" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="8,0,174,8" Text="" VAlign="Center" />
+		<ui:Button x:Name="butRefresh" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Refresh" Click="butRefresh_Click" />
+		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
+	</Grid>
+</local:FrmODBase>

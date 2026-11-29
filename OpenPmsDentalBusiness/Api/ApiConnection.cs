@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness.Api {
 		private static ApiAddress? _apiAddress;
 		private static ApiTransport? _apiTransport;
 		private static ApiSession? _apiSession;
+		public const string MessageSignedOut="The user signed out while the OpenPMS API session was being opened.";
+		///<summary>Counts the sign-ins' ends (EndSession), so a session opened outside the lock for a user who has since logged off is not kept.</summary>
+		private static long _generationSignIn;
 
 		///<summary>The ETags read in this sign-in's session; cleared when it ends.</summary>
 		public static ApiETags ETags { get; }=new ApiETags();
@@ -65,6 +68,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///ApiException (the API refused or is down), and ApiException with ApiSession.MessageEnded once this sign-in's session has ended: the program
 		///never opens another for the same sign-in, which would undo a revocation (3.5).</summary>
 		public static ApiSession GetSession() {
+			ApiTransport apiTransport;
+			Userod? userod;
+			long generation;
 			lock(_lock) {
 				if(_apiSession!=null) {
 					if(!_apiSession.IsOpen) {
@@ -73,16 +79,40 @@ namespace OpenPmsDentalBusiness.Api {
 					return _apiSession;
 				}
 				ApiAddress apiAddress=GetAddress()??throw new ApiConfigurationException("No OpenPMS API address is set on this computer (Setup, OpenPMS API).");
-				Userod? userod=Security.CurUser;
+				userod=Security.CurUser;
 				if(userod==null || userod.UserNum<=0) {
 					throw new ApiConfigurationException("No user is signed in.");
 				}
 				if(_apiTransport==null) {
 					_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System);
 				}
-				_apiSession=ApiSession.Open(_apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum());
-				return _apiSession;
+				apiTransport=_apiTransport;
+				generation=_generationSignIn;
 			}
+			//API-2 (3.7.1): opened outside the lock, because opening is network I/O (up to the time-out against a server that is down) and log off
+			//takes the lock on the UI thread. The sign-in generation says whether the user is still the one this session was opened for.
+			ApiSession apiSessionOpened=ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,
+				GetClinicNum());
+			ApiSession? apiSessionKept=null;
+			lock(_lock) {
+				if(generation==_generationSignIn) {
+					if(_apiSession==null) {
+						_apiSession=apiSessionOpened;
+						return apiSessionOpened;
+					}
+					apiSessionKept=_apiSession;//another thread opened one meanwhile: that one is kept
+				}
+			}
+			try {
+				apiSessionOpened.Revoke();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("An extra OpenPMS API session could not be revoked; the API ends it by inactivity: "+ex.ToLogLine());
+			}
+			if(apiSessionKept==null) {
+				throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
+			}
+			return apiSessionKept;
 		}
 
 		///<summary>How the program signed the user in: the Windows sign-in when domain log-in is on and the user has a domain account, else its own.
@@ -107,6 +137,7 @@ namespace OpenPmsDentalBusiness.Api {
 			lock(_lock) {
 				apiSession=_apiSession;
 				_apiSession=null;
+				_generationSignIn++;
 			}
 			ETags.Clear();
 			if(apiSession==null) {
