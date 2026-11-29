@@ -5,6 +5,17 @@ Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and co
 This file collects the notes of the version after 0.1.1 until it is released; the release renames it to `v<version>.md`. The notes of
 0.1.1 are [v0.1.1.md](v0.1.1.md).
 
+## A sensor's settings saved once for every computer
+
+- **Capture settings has a Shared column.** A sensor's driver settings (its X-ray source, tube current, timeouts and the others its driver
+  lists) and its `Bits`, `ByteOrder16` and `Polarity` are saved once, in the database, and every computer uses them; a USB sensor that moves
+  between operatories needs no setting on each computer. Hardware identifiers, such as the sensor's USB ID, start per computer; a tick moves
+  any driver setting between shared and per computer.
+- **On upgrade nothing moves by itself:** each sensor keeps its settings in each computer's capture.ini until a Setup user saves its Capture
+  settings once; open them and save once on each other computer to remove the old values there
+  ([how-to](../how-to/share-sensor-settings.md), [specs/sensor-settings-per-device.md](../specs/sensor-settings-per-device.md)).
+- Shared values changed outside the program stop the capture until a Setup user reviews and saves them.
+
 ## New permissions for the OpenPMS API's features
 
 - **Four permissions in the security tree** (Setup > Security): Communication Contacts, Notes and Inbox; Listen to Call Recordings;

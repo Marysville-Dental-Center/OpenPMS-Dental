@@ -190,7 +190,7 @@ When the supplier releases a new version of the source:
 
 1. Open Setup > Imaging > Devices and click **Add**. The Edit Imaging Device window opens.
 2. **Description:** a plain name, for example "Intraoral sensor". Staff pick the device by this name.
-3. **Computer Name:** the test computer until it passed acceptance (on that computer, click **This**). After acceptance, either leave it blank (all computers; the source gate still blocks the sensor where it is not listed) or add one device row per accepted computer.
+3. **Computer Name:** the test computer until it passed acceptance (on that computer, click **This**). After acceptance, either leave it blank (all computers; the source gate still blocks the sensor where it is not listed) or add one device row per accepted computer. The device's shared capture settings (section 15) belong to the row: a blank row's are used by every computer, a row of one computer's only there.
 4. **Device Type:** Twain Radiograph (one exposure per slot), the only device type for patients (section 1, rule 3; owner decision of 2026-11-07). The capture session runs only for Twain Radiograph devices. Twain Multi only on the test computer, for the phantom batch test, never in a device row used for patients.
 5. **Twain Name:** pick the sensor's source from the list. Do not type it. It is stored as data and must be the exact product name.
 6. **Show Twain UI:** checked. The sensor software's window is where the operator sees the sensor's state.
@@ -544,6 +544,18 @@ instead of in its INI file on each computer. Open PMS - Dental has no list of an
 2. Run Test capture once on the sensor computer. Opening the source reads its description and saves it beside capture.ini; Test capture
    says how many settings it describes, or why the description was refused.
 3. Reopen Capture settings: one `Source.<Section>.<Key>` row per setting, with the source's own choices, ranges and help.
+
+**Saved once for every computer (DEVSET).** Each `Source.*` row has a **Shared** tick, on by default; hardware identifiers, such as the
+sensor's USB instance ID (`Source.Sensor.UsbDevice`), start unticked, because they differ between computers and ports. The first Setup save
+of Capture settings moves the device's `Bits`, `ByteOrder16`, `Polarity` and every ticked row from this computer's capture.ini to the
+database, and from then on every computer uses them; an unticked row stays in each computer's own capture.ini. `SettingsCap`,
+`SettingsSchemaCap` and the source's description stay per computer (driver versions differ). On every other computer, open Capture
+settings once and **Save**: it removes the old values that capture.ini still has there, and saves that computer's own unticked values.
+A computer whose capture.ini has no `SettingsCap` still uses the shared `Bits`, `ByteOrder16` and `Polarity`, but not the shared driver
+values. Every save of the shared values is in the Setup security log; if they are changed outside Open PMS - Dental, the capture does not
+start ("The driver settings of this device were changed outside Open PMS - Dental; review them in Setup.") until a Setup user reviews them in
+Capture settings and saves. A change of `Bits`, `ByteOrder16` or `Polarity` needs a new Test capture, on any one computer
+([how-to](../how-to/share-sensor-settings.md)).
 
 The rows are gated, so a change needs the Setup permission and is logged. An empty row keeps the source's own value. They are sent once
 each time a capture opens the source, and the source keeps them for every image of that capture. If they cannot be applied (no

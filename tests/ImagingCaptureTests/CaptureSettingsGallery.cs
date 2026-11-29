@@ -60,6 +60,24 @@ namespace ImagingCapture.Tests {
 			});
 		}
 
+		///<summary>The how-to picture docs/screenshots/howto-capture-settings-shared.png (docs/how-to/share-sensor-settings.md): a device not stored
+		///yet, with the move notice and the Shared column, at 100%. Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder, as for the other how-to
+		///pictures (docs/screenshots/README.md).</summary>
+		[TestMethod]
+		public void HowToScreenshot_CaptureSettingsShared() {
+			string folder=Environment.GetEnvironmentVariable("OPMS_UI_DOC_SCREENSHOTS");
+			if(string.IsNullOrEmpty(folder)) {
+				Assert.Inconclusive("Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder for the how-to screenshots.");
+			}
+			Directory.CreateDirectory(folder);
+			RunSta(tempDir => {
+				if(!ControlPicturesWpf.RendersWpf()) {
+					throw new AssertInconclusiveException("WPF draws nothing in this session (a disconnected or locked desktop): run it on a connected desktop.");
+				}
+				Render(CreateWindow("device",Path.Combine(tempDir,"howto")),Path.Combine(folder,"howto-capture-settings-shared.png"),1f);
+			});
+		}
+
 		///<summary>The audit of the gallery's states without drawing (WPF lays out without a desktop): every control inside the window, no two
 		///overlapping but the value box and list (one shows at a time), no label's text taller than the label, at the window's own size.</summary>
 		[TestMethod]

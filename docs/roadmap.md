@@ -132,11 +132,6 @@ configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1: nothin
   the patient portal that uses `patient._portal_active_email`, and will likely move that column out of Open Dental's tables. The design and
   its review's findings: [specs/unique-patient-email.md](specs/unique-patient-email.md). Until then adoption keeps such a column and key,
   and a duplicate shows MariaDB's error ([ADOPT-PORTAL-EMAIL](port-notes/ADOPT-PORTAL-EMAIL.md)).
-- **A sensor's driver settings saved per device in the database** (owner, 2026-11-24). Today Capture settings keeps them in each computer's
-  capture.ini, so a USB sensor moved between computers needs the same `Source.*` values on each one. Stored with the imaging device, every
-  computer would use them after one save; only the driver install, the calibration files and the hardware binding stay per computer.
-  Needs moving the values already saved in capture.ini and keeping the gated-settings check and its log working across computers.
-  Designed and reviewed, not built yet: [specs/sensor-settings-per-device.md](specs/sensor-settings-per-device.md).
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file
@@ -150,6 +145,10 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins
   ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md), [API-PERMS](port-notes/API-PERMS.md)).
+- **A sensor's driver settings saved per device in the database**: a "Shared" tick per driver setting in Capture settings (hardware
+  identifiers start unticked), with `Bits`, `ByteOrder16` and `Polarity` shared, saved once for every computer in the fork table
+  `imagingdevicesetting` (SQL step 2026112901) and checked against their own security-log hash
+  ([specs/sensor-settings-per-device.md](specs/sensor-settings-per-device.md), [DEVSET](port-notes/DEVSET.md)).
 
 ## Released in 0.1.1
 

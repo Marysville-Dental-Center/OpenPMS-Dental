@@ -16,6 +16,7 @@ reference when you need more. The screenshots show fictional data only.
 | Guide | What you get |
 |---|---|
 | [Take X-rays with a sensor](take-x-rays.md) | A series of X-rays into a mount, slot by slot, in the capture session |
+| [Share a sensor's settings between computers](share-sensor-settings.md) | A sensor's driver and image settings saved once, used by every computer |
 | [Set up the intraoral camera](set-up-the-intraoral-camera.md) | The camera's picture settings, and what each button on the handpiece does |
 | [Take intraoral photos](take-intraoral-photos.md) | Photos from the intraoral camera into a photo mount or as quick photos |
 | [Show images on a second monitor](show-images-on-a-second-monitor.md) | An image, mount, X-ray or the camera in a window of its own, on any monitor |

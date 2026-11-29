@@ -4,9 +4,9 @@ Owner decision of 2026-11-24 (roadmap, "A sensor's driver settings saved per dev
 section 9.3 of [imaging-capture-design.md](imaging-capture-design.md) and builds on IMG-SRCSET
 ([port-notes/IMG-SRCSET.md](../port-notes/IMG-SRCSET.md)).
 
-> **Status (2026-11-26): designed and reviewed, not built.** The review's findings and the owner's decisions of 2026-11-26 are applied
-> (see "Owner decisions" and "Review" below). Ready to build. 2026-11-29: the migration level moves to 2026112901 and the step is a SQL
-> step (see "Migration").
+> **Status (2026-11-29): built** ([port-notes/DEVSET.md](../port-notes/DEVSET.md)). The review's findings and the owner's decisions of
+> 2026-11-26 are applied (see "Owner decisions" and "Review" below). 2026-11-29: the migration level moved to 2026112901 and the step is a
+> SQL step (see "Migration"); the decisions the build took where this design is silent are in the port note.
 
 ## Why
 
@@ -163,7 +163,7 @@ tools' `allowed-differences.adoption.json` gains the table's `TableAdded` rule.
 
 ## Documents
 
-Port note `docs/port-notes/DEVSET.md`; imaging-capture-design 9.3; [admin/intraoral-capture-setup.md](../admin/intraoral-capture-setup.md)
+Port note [port-notes/DEVSET.md](../port-notes/DEVSET.md); imaging-capture-design 9.3; [admin/intraoral-capture-setup.md](../admin/intraoral-capture-setup.md)
 and the how-to guides where they say the driver settings are per computer, plus a how-to for moving a device's settings; the fork migration
 README; the roadmap entry moves to "Done".
 

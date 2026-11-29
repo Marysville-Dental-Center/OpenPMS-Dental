@@ -9,7 +9,9 @@ as it arrives, so every X-ray goes into the right slot of the right patient.
 
 1. Install the sensor's driver and TWAIN source with the supplier's own installer, and connect the sensor.
 2. **Setup** > **Imaging** > **Devices** > **Add**: a **Description** staff will recognise, **Device Type** Twain Radiograph, the
-   sensor's **Twain Name** picked from the list, then **Capture settings** and **Save**.
+   sensor's **Twain Name** picked from the list, then **Capture settings** and **Save**. The first save keeps the sensor's shared settings
+   for every computer; on the next computers, open **Capture settings** and **Save** once
+   ([share a sensor's settings](share-sensor-settings.md)).
 3. Run the device's **Test capture** once; until then images are taken in 8 bits.
 4. **Setup** > **Imaging** > **Mounts**: check each mount's slot order, sizes, rotation and tooth numbers.
 

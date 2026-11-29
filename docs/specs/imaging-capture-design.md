@@ -131,7 +131,7 @@ The user asked the two sessions to coordinate and to work independently on separ
 
 | Area | Constraint | How this design meets it |
 |---|---|---|
-| Schema and prefs | No new tables, columns, migrations or preference rows. The verifier needs an exact 25.3.48 match. | Uses only existing columns. New rows are ordinary data only: documents, mounts and securitylog entries. Settings for one machine go in a local file (section 9.3). Whether settings may use runtime programproperty rows instead is decision 3. |
+| Schema and prefs | No new tables, columns, migrations or preference rows. The verifier needs an exact 25.3.48 match. | Uses only existing columns. New rows are ordinary data only: documents, mounts and securitylog entries. Settings for one machine go in a local file (section 9.3). Whether settings may use runtime programproperty rows instead is decision 3. Since DEVSET a device's shared settings are in the fork-only table `imagingdevicesetting` (section 9.3). |
 | Enum values | `TableTypes/ImagingDevice.cs` is foundation-owned (port-backlog.md:30). FormImagingDeviceEdit rewrites unknown types to TwainRadiograph (FormImagingDeviceEdit.cs:72-91). | Recommends no new `EnumImgDeviceType` values. Cameras have no imagingdevice row (decision 4). |
 | Licensing | The repository is GPLv2. fo-dicom 4.0.7 is MS-PL, which the FSF lists as GPL-incompatible. It already ships, and the audit plans to keep it. Whether code reads or writes does not matter: the problem is distributing the combined work. | This design makes DICOM the 16-bit master format and adds new call sites that read through fo-dicom (CAP-W thumbnails). That deepens an existing problem. Mitigation: a small `IDicomPixelReader` interface in CAP-W, so the reader can be swapped. An in-house reader for the uncompressed subset the writer emits (CAP-DR) is in place before 16-bit DICOM becomes the master (decision 7). The writer is in-house, written from NEMA PS3.5, PS3.6 and PS3.10 only. Writer tests do not depend on fo-dicom. |
 | LGPL interop | TWAINDSM is LGPL-2.1+. DirectShowLib and MF.NET are LGPL-2.1. AForge is LGPLv3, which is not GPLv2-compatible on its own. | The DSM is used at runtime and never shipped (section 7.1). The DirectShow interop is about 14 hand-written `[ComImport]` declarations from the public Windows SDK documentation. No LGPL or MS-PL code is copied. DirectShow, qedit and WIC are operating-system components. |
@@ -869,6 +869,17 @@ Only one program can hold the camera. Other camera software must be closed while
 - **Before CAP-4, and on the legacy path.** In phases 0-2 there is no Capture settings screen and no hash check. The clinic administrator sets the `[Twain]` gated keys by hand, following the CAP-0 runbook, and ImagingDeviceManager reads them without a hash check, because the library has no database access. The EZTwain facade used by the legacy loop keeps reading them that way after CAP-4, including after a rollback with `[Session] Enabled=0`. A hand edit there is neither prevented nor detected, because the file is user-writable (see above). The acceptance report records the values, and each journal sidecar records the gated values in effect. The source gate guards against accidental use; it is not access control.
 - **Verification records.** Test capture writes a verification record (securitylog, Setup, FKey=ImagingDeviceNum, capture-verification/2) naming the device row, its TWAIN source, the driver identity the source reported at open (TW_IDENTITY ProductName and Version: MajorNum, MinorNum, Info), a hash of the image settings ([Device.N] Bits, ByteOrder16, Polarity), the depth verified and the date; the computer name and the whole gated-settings hash are kept for the audit trail only. The session uses the latest record for the device row made on any computer, and refuses more than 8 bits, or an inverted capture, unless that record matches and passed at the depth asked for (owner decision 2026-11-01: one test covers every computer that runs the same driver version with the same image settings). capture-verification/1 records never match. The per-computer capture settings check above stays a separate gate.
 - Effective values are shown in Test capture and in the session summary.
+- **A device's shared settings (DEVSET, [sensor-settings-per-device.md](sensor-settings-per-device.md)).** `[Device.N] Bits`, `ByteOrder16`
+  and `Polarity`, and every `Source.*` key whose "Shared" tick is on in Capture settings, belong to the imaging device: once a Setup save in
+  Capture settings has stored the device, they are kept in the fork table `imagingdevicesetting` for every computer and removed from each
+  computer's capture.ini. Hardware identifiers (a key whose last part names Usb, Device, Port, Serial, Instance, Path or Address, or a value
+  that is a USB, PCI, network or drive path) start unticked and stay in the file. Every reader (the session, Test capture, the settings
+  check, the bit-depth decision, the recovery filer) uses the effective settings: a pathless copy of capture.ini with the device's shared
+  keys from the database. The gated-settings hash above stays the file's alone; the database's values have their own hash
+  (`capture-device-settings/1`), logged with the saved values in the Setup security log, and a value that differs from the device's latest
+  entry stops the session ("The driver settings of this device were changed outside Open PMS - Dental; review them in Setup.") until a Setup
+  save repairs it. A Test capture record of a stored device names that hash (`deviceSettingsHash=`). `SettingsCap`, `SettingsSchemaCap`, the
+  driver's description and the rest of `[Device.N]` stay per computer.
 
 ```ini
 [General]
@@ -892,7 +903,7 @@ RefusedDisableCodes=      ; gated. The two W13 "disable refused" condition codes
 [Device.12]               ; imagingdevice.ImagingDeviceNum
 SessionMode=PerSlot       ; gated. PerSlot | Continuous
 Bits=16                   ; gated. 16 | 14 | 8 (16 falls back to 14 or 8 by what the source lists)
-ByteOrder16=LE            ; gated. LE | BE (review)
+ByteOrder16=LE            ; gated. LE | BE (review). Bits, ByteOrder16 and Polarity: from the database once the device is stored (DEVSET)
 Polarity=AsDelivered      ; gated. AsDelivered | Invert (review)
 Headless=0                ; gated
 DisableIsSafe=0           ; gated. Effective only when SafeDisableCap is set, MSG_SET on it succeeds, and the CAP-0 test of W13 passed
@@ -910,7 +921,8 @@ Source.<Section>.<Key>=   ; gated, written only when set. One row per setting th
                           ; The description is untrusted: size, type, key and value limits (SourceSettingsSchema), else no rows.
                           ; Sent through SettingsCap once at open (state 4); the DS keeps them until it closes. Empty = the DS's own
                           ; value. Set but not applied (no SettingsCap, a DS before 1.4, a value it refuses) = the open fails with the
-                          ; reason. What the DS reports in effect goes to the log and every image's sidecar
+                          ; reason. What the DS reports in effect goes to the log and every image's sidecar. DEVSET: a key whose
+                          ; "Shared" tick is on comes from the database once the device is stored; an unticked one stays here
 
 [Camera]
 Moniker=
