@@ -14,6 +14,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **Nothing is cut.** Every feature and test is kept and ported unless the owner deliberately removes it.
 - **Open all the way down.** Every shipped file has published source; nothing is decompiled.
 - **Current and native.** .NET 10 x64; newest stable libraries from official sources; a vendor's native 64-bit interface first.
+- **Declare dependencies, never copy their source** (owner, 2026-11-29): a package (NuGet, vcpkg) where one exists; otherwise the official
+  release archive pinned by version and SHA-256, fetched into the offline package folder at build time. No third-party source is committed.
 - **Native UI.** A visual opens in an ordinary standalone window (minimise, maximise, close); no special modes or flows unless the owner asks.
 
 ## Database schema

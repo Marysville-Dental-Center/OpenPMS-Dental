@@ -94,7 +94,11 @@ Owner: "OpenPMS has native softphone with local config to toggle."
   announcement, is the phone system's too. The program only plays a recording the API serves, to users with Listen to Call Recordings.
 - **The SIP library: PJSIP** (owner, 2026-11-29: "Check reviews for these sip libs. Pick a solid one"). PJSIP 2.17 (2026-04-22), GPL v2 or
   later (with a commercial licence its authors also offer), fits the program's GPL v2 or later; it is mature and the most used open SIP
-  stack in commercial softphones, with TLS and SRTP. It is built from source in `third-party/` at a released tag, native 64-bit. The program
+  stack in commercial softphones, with TLS and SRTP. PJSIP publishes no package (no official NuGet package; no vcpkg port), so it is
+  **declared, not copied** (owner, 2026-11-29: "Declare as dependence if possible. Don't copy source"): a dependency manifest in the
+  repository names its official release archive by version and SHA-256; a script fetches it once into the build's offline package folder
+  (beside the NuGet packages, `OPMS_NUGET_OFFLINE`) and the build compiles it there, native 64-bit. No PJSIP source is committed; an archive
+  whose hash differs is refused. If PJSIP or vcpkg later publishes a package, the manifest gives way to it. The program
   calls its C interface (`pjsua`) through a thin P/Invoke layer of its own, not the SWIG C# binding `pjsua2`, whose documentation lists
   garbage-collector crashes among its known issues; all calls into PJSIP run on one thread the layer owns, registered with PJSIP, and events
   are passed to the UI thread with `BeginInvoke`. Its Windows audio back end, its TLS back end and the codecs are chosen in CRM-3. baresip
@@ -134,7 +138,7 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
-| CRM-3 | The softphone: settings, the shared SIP account, registration with UniFi Talk, calls, who is calling on every softphone, placed calls reported | CRM-1; PJSIP built from source (section 4); several registrations of one account checked (section 4) |
+| CRM-3 | The softphone: settings, the shared SIP account, registration with UniFi Talk, calls, who is calling on every softphone, placed calls reported | CRM-1; PJSIP declared and built from its official archive (section 4); several registrations of one account checked (section 4) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
 

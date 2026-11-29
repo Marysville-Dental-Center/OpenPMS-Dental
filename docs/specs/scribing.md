@@ -31,14 +31,16 @@ SCRIBE-4), keeping every command it has.
 
 - **whisper.cpp** (MIT licence), the C/C++ implementation of OpenAI's Whisper models (whose code and weights are MIT-licensed too). Native
   64-bit, runs on the CPU (AVX2) and, where the workstation has one, a GPU through Vulkan (any vendor) or CUDA (NVIDIA).
-- **Built from source:** whisper.cpp goes in `third-party/` as a submodule at a released tag, built by the project's build into
-  `whisper.dll` (x64) with a thin P/Invoke layer of the program's own (`OpenPmsDentalBusiness/Speech/`), as PDFsharp is built from source
-  (CLAUDE.md, "Open all the way down"; "a vendor's native 64-bit interface first"). The .NET wrapper Whisper.net (MIT) is the alternative if
-  its native runtime can be built from source the same way; the thin layer is preferred because the program needs only a few calls
-  (load a model, transcribe a buffer with a prompt, stream partial results).
+- **A declared dependency, not copied source** (owner, 2026-11-29: "Declare as dependence if possible. Don't copy source"): the NuGet
+  packages **Whisper.net** (MIT, its author's official packages) and its native runtime for the GPU (**Whisper.net.Runtime.Vulkan**, which
+  runs on any vendor's GPU; the CPU runtime as the fallback), pinned in `Directory.Packages.props` and restored from the offline package
+  folder like every other package. Their native libraries are built in the project's own published CI from whisper.cpp's source, so every
+  shipped file has published source (CLAUDE.md, "Open all the way down"). No whisper.cpp source in this repository. vcpkg's `whisper-cpp`
+  port (MIT) is the alternative if the NuGet runtime turns out unsuitable in SCRIBE-0.
 - **On a background thread:** transcription never blocks the UI thread (CLAUDE.md, "C#"); the window shows partial results as they come and
   can be cancelled.
-- **The newest stable release** of whisper.cpp when the package is built, recorded in THIRD-PARTY-NOTICES.txt with its licence.
+- **The newest stable release** of Whisper.net and its runtime when the package is built, recorded in THIRD-PARTY-NOTICES.txt with
+  whisper.cpp's licence.
 
 ## 3. The model
 
@@ -104,7 +106,7 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
 
 | Package | What |
 |---|---|
-| SCRIBE-0 | whisper.cpp built from source with GPU acceleration, the thin P/Invoke layer, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
+| SCRIBE-0 | Whisper.net and its Vulkan runtime as declared packages, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
 | SCRIBE-1 | The model in the setup package with its hash check, Setup > Dictation (microphone, push to talk), the Dictation window, the Dictate buttons in the note fields of section 1 |
 | SCRIBE-2 | The dental prompt and the normalising, measured against SCRIBE-0's baseline |
 | SCRIBE-3 | Structured note drafts from a transcript through Anthropic's API, reviewed before saving; off until the office turns it on; its own design first |
@@ -127,4 +129,6 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and its [releases](https://github.com/ggml-org/whisper.cpp/releases).
 - [Whisper](https://github.com/openai/whisper) (OpenAI; code and model weights under MIT).
-- [Whisper.net](https://www.nuget.org/packages/Whisper.net) (MIT), the .NET wrapper considered in section 2.
+- [Whisper.net](https://www.nuget.org/packages/Whisper.net) and
+  [Whisper.net.Runtime.Vulkan](https://www.nuget.org/packages/whisper.net.runtime.vulkan) (MIT), the declared packages of section 2;
+  vcpkg's [whisper-cpp port](https://github.com/microsoft/vcpkg/tree/master/ports/whisper-cpp), the alternative.

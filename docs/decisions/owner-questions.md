@@ -1412,3 +1412,8 @@ Scribing:
 - **Installing the model:** "Should be part of the setup for openPMS". The default model ships in the program's setup package.
 - **Hardware:** "GPUs available".
 - **Voice perio charting:** "Move to Whisper later" (SCRIBE-4).
+- **Third-party libraries, 2026-11-29:** "Declare as dependence if possible. Don't copy source" (on the softphone's and dictation's
+  libraries). Whisper.net and its runtime become declared NuGet packages; PJSIP, which publishes no package, is declared by its official
+  release archive's version and SHA-256 and fetched into the build's offline package folder, its source never committed
+  ([specs/crm.md](../specs/crm.md) and [specs/scribing.md](../specs/scribing.md), section 4 and section 2). Added to CLAUDE.md as a standing rule
+  for new dependencies; the existing `third-party/` submodules (PDFsharp, WeCantSpell.Hunspell) are references, not copies, and are unchanged.
