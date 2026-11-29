@@ -1418,3 +1418,7 @@ Scribing:
   its source never committed
   ([specs/crm.md](../specs/crm.md) and [specs/scribing.md](../specs/scribing.md), section 4 and section 2). Added to CLAUDE.md as a standing rule
   for new dependencies; the existing `third-party/` submodules (PDFsharp, WeCantSpell.Hunspell) are references, not copies, and are unchanged.
+- **Which dependencies come from GitHub, 2026-11-29:** asked "Can you use gh dependency for all?", the owner chose "Native via GitHub,
+  .NET via NuGet": native libraries the program builds (PJSIP, whisper.cpp) are GitHub dependencies pinned by tag and commit; .NET packages
+  stay on NuGet, locked by version and content hash; PDFsharp and WeCantSpell.Hunspell stay git submodules. Dictation therefore uses
+  whisper.cpp from GitHub with a thin P/Invoke layer, not the Whisper.net package ([specs/scribing.md](../specs/scribing.md), section 2).

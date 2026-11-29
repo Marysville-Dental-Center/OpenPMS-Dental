@@ -14,9 +14,10 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **Nothing is cut.** Every feature and test is kept and ported unless the owner deliberately removes it.
 - **Open all the way down.** Every shipped file has published source; nothing is decompiled.
 - **Current and native.** .NET 10 x64; newest stable libraries from official sources; a vendor's native 64-bit interface first.
-- **Declare dependencies, never copy their source** (owner, 2026-11-29): a package (NuGet, vcpkg) where one exists; otherwise a GitHub
-  dependency, the project's official repository at a release tag pinned by its commit SHA, fetched into the offline package folder at build
-  time. No third-party source is committed.
+- **Declare dependencies, never copy their source** (owner, 2026-11-29): .NET packages from NuGet, locked by version and content hash;
+  native libraries the program builds as GitHub dependencies, the project's official repository at a release tag pinned by its commit SHA,
+  fetched into the offline package folder at build time. The libraries already built from source (PDFsharp, WeCantSpell.Hunspell) stay
+  git submodules of their GitHub repositories. No third-party source is committed.
 - **Native UI.** A visual opens in an ordinary standalone window (minimise, maximise, close); no special modes or flows unless the owner asks.
 
 ## Database schema
