@@ -1373,3 +1373,7 @@ The five questions of [specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
 - **Workstation certificates:** "All work stations share the same cert. Same as for db cert". The API connection uses the one shared
   client certificate the database connection already uses (owner decision Q2 of the database connection security,
   [admin/db-connection-security.md](../admin/db-connection-security.md), section 3), chosen by the same thumbprint; no second certificate.
+- **Order of the move to the API:** "For switching to API settings ordering. We'll start with new features". The features built on the
+  OpenPMS API, whose data the API owns from the start (workflow alerts, the CRM's communication, its other new parts), come first;
+  moving existing tables to the API comes after them, in an order the owner confirms when the first move is planned. This changes the
+  order of the API proposal's section 8 for the program ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), sections 1 and 8).

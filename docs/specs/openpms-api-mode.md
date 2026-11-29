@@ -17,8 +17,11 @@ From the proposal (section 8) and the owner's decisions:
    database as today. The switch is where every business method already decides "local or remote", so no screen changes.
 2. **One writer per table.** All the methods that write a table move to the API together; before that the table's one writer is the client,
    afterwards the API.
-3. **Order:** first the tables other programs write most often (patients, appointments, documents, forms), then insurance and claims with
-   the clearinghouse, then the rest. **Billing writes stay in the client** (completed procedures, claims and claim procedures, payments, pay
+3. **Order: new features first** (owner, 2026-11-29: "For switching to API settings ordering. We'll start with new features"). The
+   features built on the API, whose data the API owns from the start (workflow alerts, the CRM's communication, the API's other new
+   parts), come before any existing table moves. Moving existing tables follows, then in the proposal's order: first those other programs
+   write most often (patients, appointments, documents, forms), then insurance and claims with the clearinghouse, then the rest; the owner
+   confirms that order when the first table move is planned. **Billing writes stay in the client** (completed procedures, claims and claim procedures, payments, pay
    splits, adjustments) until the API has its own billing engine; the API reads them.
 4. **People sign in to the program, never to the API**, and no staff credential reaches it: the program, a client registered to
    authenticate its users, opens a session for the person it signed in (CLAUDE.md, "Identity and permissions").
@@ -200,12 +203,13 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 
 | Package | What | Needs |
 |---|---|---|
-| API-0 | The plumbing, no area routed: settings and Setup window (address, certificate, Test), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
+| API-0 | The plumbing, no area routed: settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
 | API-1 | Workflow Alerts (3.7): the window, the toolbar count, the event stream | API-0; the API's `workflow/alerts` |
 | API-2 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
-| API-3 onward | One area per package, in the proposal's order: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
+| API-3 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
+| Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
 
-Each package gets its design section first, as every package does.
+Order: new features first, then the table moves (owner, 2026-11-29, section 1). Each package gets its design section first, as every package does.
 
 ## 9. The owner's answers (2026-11-29)
 
