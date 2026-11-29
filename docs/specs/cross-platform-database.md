@@ -403,6 +403,10 @@ Total: about 15 to 20 agent-days. XDB-1 can start at once; XDB-2 to XDB-6 follow
 
 ## 10. Questions for the owner
 
+Answered on 2026-11-28 ([owner-questions.md](../decisions/owner-questions.md), "The database code on any system"): Q1 yes; Q2
+yes, Windows only; Q3 yes; Q4 keep as is (11.8 for development, the gate on 10.11, the default name case); Q5 the business library
+becomes portable ("Don't use Windows only logic"), designed next after XDB-7; Q6 yes.
+
 - **Q1. A Unix socket as "this computer".** The connection rule (owner decisions of 2026-11-02) lets a connection to this computer go
   without TLS and a certificate; it does not yet count a Unix socket as this computer, although a socket cannot leave the machine. Allow a
   socket (`Protocol=Unix`, a path) as this computer, so Linux tests can use the server's socket and its `unix_socket` login? Without it,

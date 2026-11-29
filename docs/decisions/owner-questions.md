@@ -1325,4 +1325,10 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   convert chain to 24.3.63, adoption, the fork migration steps), the new-database generator (`tools/DevDbTool --export-init-sql`) and the
   database tests move into plain .NET 10 libraries (`net10.0`, no Windows Desktop), which build and run on Linux, Windows or any system
   with MariaDB 10.11, and the Windows program keeps calling them. Designed in
-  [specs/cross-platform-database.md](../specs/cross-platform-database.md); its questions Q1 to Q6 are open.
+  [specs/cross-platform-database.md](../specs/cross-platform-database.md).
+- **Owner, 2026-11-28, on the design's questions:** Q1, a Unix socket counts as "this computer" in the connection rule: "yes" (asked what
+  it is for: local development and tests on Linux). Q2, databases older than Open Dental 7.4.7 are upgraded by the Windows program only:
+  "Yes, Windows only". Q3, DevDbTool framework-dependent, and Q6, a Linux check on GitHub Actions: yes (proposed as the default, not
+  objected to). Q4, MariaDB on Linux: "It's okay. Just keep as is" (the distribution's 11.8 for development, the gate on 10.11, the
+  default table-name case). Q5, the other database suites: "Don't use Windows only logic": the business library itself becomes portable,
+  with what needs Windows Forms or GDI+ moved into Windows libraries; planned next, after XDB-7.
