@@ -1,0 +1,71 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmCrmContact"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="1040" Height="600"
+             Text="Contact">
+	<Grid>
+		<ui:Label x:Name="labelPhone" Width="110" Height="23" Margin="8,8,0,0" Text="Number" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelPhoneValue" Width="188" Height="23" Margin="124,8,0,0" Text="" VAlign="Center" />
+		<ui:Button x:Name="butCall" Width="75" Height="23" Margin="319,8,0,0" Text="Call" Click="butCall_Click" />
+		<ui:Label x:Name="labelOtherPhones" Width="110" Height="23" Margin="8,35,0,0" Text="Other numbers" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelOtherPhonesValue" Width="270" Height="23" Margin="124,35,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelFName" Width="110" Height="23" Margin="8,62,0,0" Text="First name" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textFName" Width="270" Height="23" Margin="124,62,0,0" />
+		<ui:Label x:Name="labelLName" Width="110" Height="23" Margin="8,89,0,0" Text="Last name" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textLName" Width="270" Height="23" Margin="124,89,0,0" />
+		<ui:Label x:Name="labelPreferred" Width="110" Height="23" Margin="8,116,0,0" Text="Preferred name" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textPreferred" Width="270" Height="23" Margin="124,116,0,0" />
+		<ui:Label x:Name="labelEmail" Width="110" Height="23" Margin="8,143,0,0" Text="E-mail" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textEmail" Width="270" Height="23" Margin="124,143,0,0" />
+		<ui:Label x:Name="labelBirthdate" Width="110" Height="23" Margin="8,170,0,0" Text="Birth date" HAlign="Right" VAlign="Center" />
+		<ui:TextVDate x:Name="textBirthdate" Width="100" Height="23" Margin="124,170,0,0" />
+		<ui:Label x:Name="labelGender" Width="54" Height="23" Margin="230,170,0,0" Text="Gender" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboGender" Width="104" Height="23" Margin="290,170,0,0" />
+		<ui:Label x:Name="labelAddress" Width="110" Height="23" Margin="8,197,0,0" Text="Address" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textAddress" Width="270" Height="23" Margin="124,197,0,0" />
+		<ui:Label x:Name="labelAddress2" Width="110" Height="23" Margin="8,224,0,0" Text="Address 2" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textAddress2" Width="270" Height="23" Margin="124,224,0,0" />
+		<ui:Label x:Name="labelCity" Width="110" Height="23" Margin="8,251,0,0" Text="City" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textCity" Width="270" Height="23" Margin="124,251,0,0" />
+		<ui:Label x:Name="labelState" Width="110" Height="23" Margin="8,278,0,0" Text="State" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textState" Width="50" Height="23" Margin="124,278,0,0" />
+		<ui:Label x:Name="labelZip" Width="54" Height="23" Margin="230,278,0,0" Text="ZIP" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textZip" Width="104" Height="23" Margin="290,278,0,0" />
+		<ui:Label x:Name="labelReferral" Width="110" Height="23" Margin="8,305,0,0" Text="Heard of us from" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textReferral" Width="270" Height="23" Margin="124,305,0,0" />
+		<ui:Label x:Name="labelAssigned" Width="110" Height="23" Margin="8,332,0,0" Text="Assigned to" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboAssigned" Width="270" Height="23" Margin="124,332,0,0" />
+		<ui:Label x:Name="labelFollowUp" Width="110" Height="23" Margin="8,359,0,0" Text="Follow up on" HAlign="Right" VAlign="Center" />
+		<ui:TextVDate x:Name="textFollowUpDate" Width="100" Height="23" Margin="124,359,0,0" />
+		<ui:TextVTime x:Name="textFollowUpTime" Width="80" Height="23" Margin="230,359,0,0" />
+		<ui:Label x:Name="labelStage" Width="110" Height="23" Margin="8,386,0,0" Text="Stage" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelStageValue" Width="270" Height="23" Margin="124,386,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelSortAs" Width="110" Height="23" Margin="8,413,0,0" Text="Sort as" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboSortAs" Width="104" Height="23" Margin="124,413,0,0" />
+		<ui:Button x:Name="butSort" Width="60" Height="23" Margin="234,413,0,0" Text="So_rt" Click="butSort_Click" />
+		<ui:CheckBox x:Name="checkCorrection" Width="94" Height="23" Margin="300,413,0,0" Text="Correction" />
+		<ui:Label x:Name="labelPatient" Width="110" Height="23" Margin="8,440,0,0" Text="Patient" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelPatientValue" Width="270" Height="23" Margin="124,440,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelStatusValue" Width="270" Height="34" Margin="124,467,0,0" Text="" />
+		<ui:Button x:Name="butSave" HorizontalAlignment="Left" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,40" Text="_Save" Click="butSave_Click" />
+		<ui:Button x:Name="butMerge" HorizontalAlignment="Left" Width="75" VerticalAlignment="Bottom" Height="24" Margin="91,0,0,40" Text="_Merge..." Click="butMerge_Click" />
+		<ui:Button x:Name="butInbox" HorizontalAlignment="Left" Width="104" VerticalAlignment="Bottom" Height="24" Margin="174,0,0,40" Text="_Put in inbox..." Click="butInbox_Click" />
+		<ui:Button x:Name="butMakePatient" HorizontalAlignment="Left" Width="104" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="Make _patient" Click="butMakePatient_Click" />
+		<ui:Button x:Name="butLink" HorizontalAlignment="Left" Width="104" VerticalAlignment="Bottom" Height="24" Margin="120,0,0,8" Text="_Link to patient" Click="butLink_Click" />
+		<ui:Button x:Name="butUnlink" HorizontalAlignment="Left" Width="75" VerticalAlignment="Bottom" Height="24" Margin="232,0,0,8" Text="_Unlink" Click="butUnlink_Click" />
+		<ui:Button x:Name="butOpenChart" HorizontalAlignment="Left" Width="79" VerticalAlignment="Bottom" Height="24" Margin="315,0,0,8" Text="Open _chart" Click="butOpenChart_Click" />
+		<ui:Label x:Name="labelBanner" HorizontalAlignment="Stretch" Height="23" Margin="410,8,8,0" VerticalAlignment="Top" Text="" VAlign="Center" />
+		<ui:Grid x:Name="gridTimeline" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="410,35,8,40" Title="Timeline" />
+		<ui:Button x:Name="butAddNote" HorizontalAlignment="Left" Width="75" VerticalAlignment="Bottom" Height="24" Margin="410,0,0,8" Text="_Add note" Click="butAddNote_Click" />
+		<ui:Button x:Name="butEditNote" HorizontalAlignment="Left" Width="75" VerticalAlignment="Bottom" Height="24" Margin="493,0,0,8" Text="_Edit note" Click="butEditNote_Click" />
+		<ui:Button x:Name="butPlay" HorizontalAlignment="Left" Width="60" VerticalAlignment="Bottom" Height="24" Margin="576,0,0,8" Text="Pla_y" Click="butPlay_Click" />
+		<ui:Button x:Name="butStop" HorizontalAlignment="Left" Width="60" VerticalAlignment="Bottom" Height="24" Margin="644,0,0,8" Text="S_top" Click="butStop_Click" />
+		<ui:Button x:Name="butMore" HorizontalAlignment="Left" Width="60" VerticalAlignment="Bottom" Height="24" Margin="712,0,0,8" Text="M_ore" Click="butMore_Click" />
+		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="Close" Click="butClose_Click" />
+	</Grid>
+</local:FrmODBase>

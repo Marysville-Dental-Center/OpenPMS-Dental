@@ -3416,6 +3416,12 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			if(e.Button.Tag.ToString()=="CrmCommunication") {
+				if(Pd.Patient!=null) {
+					ActionOpenCrmCommunication?.Invoke(Pd.Patient.PatNum);
+				}
+				return;
+			}
 			//standard predefined button
 			switch(e.Button.Tag.ToString()) {
 				case "Print":
@@ -4708,10 +4714,24 @@ namespace OpenPmsDental {
 				button.ContextMenuStripDropDown=_contextMenuStripLayout;
 				ToolBarMain.Buttons.Add(button);
 			}
+			if(CrmCommunicationAvailable) {
+				//CRM-1 (docs/specs/crm.md, 11.2): the patient's calls, texts and notes from the OpenPMS API, beside the commlog; only while the CRM is there.
+				ODToolBarButton toolBarButtonCrm=new ODToolBarButton(Lan.g(this,"Communication"),EnumIcons.Call,
+					Lan.g(this,"The patient's calls, texts and notes in the CRM"),"CrmCommunication");
+				toolBarButtonCrm.Enabled=Pd.Patient!=null;
+				ToolBarMain.Buttons.Add(toolBarButtonCrm);
+			}
 			ProgramL.LoadToolBar(ToolBarMain,EnumToolBar.ChartModule);
 			ToolBarMain.Invalidate();
 			Plugins.HookAddCode(this,"ContrChart.LayoutToolBar_end",Pd.Patient);
 		}
+
+		///<summary>CRM-1: whether the CRM is available for the signed-in user (the main window's CrmHost sets it); the Communication button shows only then.
+		///</summary>
+		public bool CrmCommunicationAvailable { get; set; }
+
+		///<summary>CRM-1: opens the patient's Communication window (the main window sets it).</summary>
+		public Action<long> ActionOpenCrmCommunication { get; set; }
 
 		/// <summary></summary>
 		public void ModuleSelected(long patNum) {

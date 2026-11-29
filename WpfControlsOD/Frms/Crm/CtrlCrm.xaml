@@ -1,0 +1,84 @@
+<UserControl x:Class="OpenPmsDental.CtrlCrm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             d:DesignWidth="1100" d:DesignHeight="640">
+	<Grid x:Name="gridRoot">
+		<ui:Button x:Name="butAddContact" Width="104" Height="24" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Add contact" Click="butAddContact_Click" />
+		<ui:Button x:Name="butRefresh" Width="75" Height="24" Margin="120,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Refresh" Click="butRefresh_Click" />
+		<ui:Label x:Name="labelBanner" HorizontalAlignment="Stretch" Height="24" Margin="203,8,8,0" VerticalAlignment="Top" Text="" VAlign="Center" />
+		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,40,8,8">
+			<ui:TabPage x:Name="tabContacts" Header="Contacts">
+				<Grid>
+					<ui:Label x:Name="labelSearch" Width="80" Height="23" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Search" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textSearch" Width="220" Height="23" Margin="94,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelStage" Width="80" Height="23" Margin="322,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Stage" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboStage" Width="150" Height="23" Margin="408,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelAssigned" Width="80" Height="23" Margin="566,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Assigned to" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboAssigned" Width="170" Height="23" Margin="652,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelSort" Width="80" Height="23" Margin="8,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Sort by" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboSort" Width="220" Height="23" Margin="94,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:CheckBox x:Name="checkFollowUpDue" Width="150" Height="23" Margin="408,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Follow-up due" />
+					<ui:Label x:Name="labelSource" Width="80" Height="23" Margin="566,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Source" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboSource" Width="170" Height="23" Margin="652,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Button x:Name="butSearch" Width="75" Height="23" Margin="830,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Search" Click="butSearch_Click" />
+					<ui:Grid x:Name="gridContacts" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,66,8,40" Title="Contacts" />
+					<ui:Button x:Name="butOpen" Width="75" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="_Open" Click="butOpen_Click" />
+					<ui:Button x:Name="butMoreContacts" Width="75" Height="24" Margin="91,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="_More" Click="butMoreContacts_Click" />
+				</Grid>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabInbox" Header="Inbox">
+				<Grid>
+					<ui:Label x:Name="labelShow" Width="80" Height="23" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Show" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboInboxState" Width="220" Height="23" Margin="94,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" SelectionChangeCommitted="comboInboxState_SelectionChangeCommitted" />
+					<ui:Label x:Name="labelReason" Width="80" Height="23" Margin="322,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Why" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboReason" Width="150" Height="23" Margin="408,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelInboxAssigned" Width="80" Height="23" Margin="566,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Assigned to" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboInboxAssigned" Width="170" Height="23" Margin="652,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelInboxSort" Width="80" Height="23" Margin="8,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Sort by" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboInboxSort" Width="220" Height="23" Margin="94,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Button x:Name="butInboxShow" Width="75" Height="23" Margin="652,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Sho_w" Click="butInboxShow_Click" />
+					<ui:Grid x:Name="gridInbox" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,66,8,40" Title="Follow-up inbox" />
+					<ui:Button x:Name="butInboxOpen" Width="104" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Open _contact" Click="butInboxOpen_Click" />
+					<ui:Button x:Name="butHandled" Width="90" Height="24" Margin="120,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="_Handled..." Click="butHandled_Click" />
+					<ui:Button x:Name="butNotAFit" Width="90" Height="24" Margin="218,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="_Not a fit..." Click="butNotAFit_Click" />
+					<ui:Button x:Name="butReopen" Width="75" Height="24" Margin="316,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Re_open" Click="butReopen_Click" />
+				</Grid>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabCalls" Header="Calls">
+				<Grid>
+					<ui:Label x:Name="labelDirection" Width="80" Height="23" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Direction" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboDirection" Width="150" Height="23" Margin="94,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelCallsFrom" Width="50" Height="23" Margin="252,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="From" HAlign="Right" VAlign="Center" />
+					<ui:TextVDate x:Name="textCallsFrom" Width="100" Height="23" Margin="308,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelCallsTo" Width="30" Height="23" Margin="416,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="To" HAlign="Right" VAlign="Center" />
+					<ui:TextVDate x:Name="textCallsTo" Width="100" Height="23" Margin="452,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Button x:Name="butCallsShow" Width="75" Height="23" Margin="560,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Show" Click="butCallsShow_Click" />
+					<ui:Grid x:Name="gridCalls" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="Calls" />
+					<ui:Button x:Name="butCallOpen" Width="104" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Open contact" Click="butCallOpen_Click" />
+					<ui:Button x:Name="butCallPlay" Width="60" Height="24" Margin="120,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Play" Click="butCallPlay_Click" />
+					<ui:Button x:Name="butCallStop" Width="60" Height="24" Margin="188,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Stop" Click="butStop_Click" />
+					<ui:Button x:Name="butMoreCalls" Width="60" Height="24" Margin="256,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreCalls_Click" />
+				</Grid>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabVoicemail" Header="Voicemail">
+				<Grid>
+					<ui:Label x:Name="labelVmFrom" Width="80" Height="23" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="From" HAlign="Right" VAlign="Center" />
+					<ui:TextVDate x:Name="textVmFrom" Width="100" Height="23" Margin="94,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Label x:Name="labelVmTo" Width="30" Height="23" Margin="202,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="To" HAlign="Right" VAlign="Center" />
+					<ui:TextVDate x:Name="textVmTo" Width="100" Height="23" Margin="238,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
+					<ui:Button x:Name="butVmShow" Width="75" Height="23" Margin="346,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Show" Click="butVmShow_Click" />
+					<ui:Grid x:Name="gridVoicemail" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="Voicemail" />
+					<ui:Button x:Name="butVmOpen" Width="104" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Open contact" Click="butVmOpen_Click" />
+					<ui:Button x:Name="butVmPlay" Width="60" Height="24" Margin="120,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Play" Click="butVmPlay_Click" />
+					<ui:Button x:Name="butVmStop" Width="60" Height="24" Margin="188,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Stop" Click="butStop_Click" />
+					<ui:Button x:Name="butMoreVm" Width="60" Height="24" Margin="256,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreVm_Click" />
+				</Grid>
+			</ui:TabPage>
+		</ui:TabControl>
+	</Grid>
+</UserControl>

@@ -91,6 +91,9 @@ namespace OpenPmsDentalBusiness {
 		Chart,
 		Imaging,
 		//EcwChart and/or TP?,
-		Manage
+		Manage,
+		///<summary>CRM-1 (docs/specs/crm.md, 11.1): the CRM module, after Manage so the stored numbers of the other modules stay. There only while the
+		///OpenPMS API serves the CRM to a user with Communication Contacts; never a start-up module.</summary>
+		Crm
 	}
 }

@@ -49,9 +49,12 @@ The API checks consent and opt-outs before it sends a text (fail closed) and rec
 
 ## 3. The windows
 
-- **CRM**, a new module in the module bar (owner, 2026-11-29: "New module"): the contact list with the pipeline (new, contacted, scheduled, converted, lost) as columns or a filter,
-  source (referral, web, phone, campaign), assignee and follow-up date (the API's own stages and sources differ from these: CRM-1 shows
-  the API's, section 11.8); search by name or number. Opening a contact shows its card and
+- **CRM**, a new module in the module bar (owner, 2026-11-29: "New module"): the contact list with the pipeline as columns and filters:
+  the API's **stage** (New, Lead, New patient, Existing patient, Lost, Spam, Business), and beside it two facts the API derives and staff
+  never set (owner, 2026-11-29: "Crm should know whether it's scheduled or not. Contacted, comm should go through openPMS anyways"):
+  **Contacted** (not yet, tried, reached, with when) from the practice's own calls and texts, and **Booking** (none, scheduled, first visit
+  done, with the appointment's time) from the linked chart. The **source** is a list the practice sets (a setting of the API's
+  communication part), with a filter and counts by source for reports. Also the assignee and the follow-up date; search by name or number. Opening a contact shows its card and
   timeline; from it: note, text, call, assign, set the follow-up, classify, merge, and **Make patient** (the API's `CreatePatient`, which
   carries the contact's data, so nothing is typed again) or **Link to patient** (`PatientMatches`, then `LinkPatient`).
 - **Follow-up inbox:** what needs a person (a missed call from a new number, a text reply, a web message), with its count on the main
@@ -477,20 +480,25 @@ In `tests/OpenPmsApiTests` (`[assembly: DoNotParallelize]`, the fake API on loop
 `NoHqTests`, `BrandTests`, `element_inventory.py --check` and `colour_literals.py --check` keep passing. No approval is added to
 `approved.tsv`: the owner reviews the gallery first.
 
-### 11.8 What the API's specification lacks for these windows
+### 11.8 What the API's specification lacks for these windows, and its answers
 
-For the API's session (the windows above work without them):
+CRM-1 asked the API's session six things (the windows work without them). The answers (2026-11-29, owner-decided, in the Architecture
+decisions log) are being added to the specification; until the pin moves, the program reads each one when the server's answer has it
+(`CommExtras` and the hand-written partial declarations beside the generated file, which keep members the pinned types do not know), and
+shows nothing of it otherwise. When the pin moves, `CommExtras` is the one place that reads the generated properties instead.
 
-- The pipeline: section 3 and the roadmap name new, contacted, scheduled, converted and lost; the API's stages are New, Lead, NewPatient,
-  ExistingPatient, Lost, Spam and Business, with no "contacted" or "scheduled". CRM-1 shows the API's stages.
-- The source: section 3 names referral, web, phone and campaign; the API has a free-text `ReferralSource` and `CreatedFrom` (Call, Text,
-  Staff, Import), and `listCommContacts` cannot filter or sort by source. CRM-1 shows them and does not filter by source.
-- No event stream yet for the program (API-0); CRM-1 polls (11.5).
-- `updateCommNote`'s `x-permission` lists `CommContacts` and `CommlogEdit` while its text needs Commlog Edit only for another user's note.
-- Calls and voicemails carry `ContactNum` and `PatNum` but no contact name, so a list of them cannot show whose call it was without a
-  `getCommContact` per row; a `ContactName` (as `CommLiveCall` has) on `CommCall` and `CommVoicemail` would let the Calls and Voicemail
-  tabs show it (review finding 7).
-- The list answers carry no `ETag`s, so the contact window reads the contact alone before an update (as 3.3 expects).
+1. **The pipeline.** The stages stay as they are. Each contact gets two derived facts, never set by staff: **Contacted** (`State`
+   NotYet, Tried or Reached, and `DateTime`) and **Booking** (`State` None, Scheduled or FirstVisitDone, and `AptDateTime`). The Contacts
+   tab's Contacted and Booking columns appear when the server's contacts carry them (section 3).
+2. **The source.** A list the practice sets (a setting of the communication part); contacts filter and sort by it, and a counts-by-source
+   read serves reports. The Contacts tab's **Source** filter appears when the server's contacts carry a `Source`, and sends `Source`.
+3. **Events.** An event stream (Server-Sent Events) for staff clients. The refresh is behind one seam (`ICrmRefreshTrigger`): today a timer
+   (`PollingRefreshTrigger`, 11.5); an event-stream trigger replaces it, the timer kept as its fallback.
+4. **Editing a note.** A note of one's own needs Communication Contacts only; another user's also Commlog Edit. The program already checks
+   that (`CrmPermissions.CanEditNote`).
+5. **Calls and voicemails** get a `ContactName`. The Caller column uses it when present, else the caller ID name and the program's patient.
+6. **List items** carry their own `ETag`. A contact opened from a list with one is shown as it is and saved with that `ETag`, with no
+   second read; without one, the window reads the contact alone first (as 3.3 expects).
 
 ### 11.9 The design review (2026-11-29)
 

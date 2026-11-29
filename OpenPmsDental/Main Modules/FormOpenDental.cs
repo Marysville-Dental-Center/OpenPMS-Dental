@@ -227,6 +227,7 @@ namespace OpenPmsDental{
 			controlManage=new ControlManage() { Visible=false };
 			controlManage.Dock=DockStyle.Fill;
 			LayoutManager.Add(controlManage,splitContainer.Panel1);
+			InitializeCrm();//CRM-1: the CRM module, hidden until a sign-in's check says it is there (FormOpenDentalCrm.cs)
 			userControlDashboard=new UserControlDashboard();
 			//userControlDashboard.Anchor=AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
 			userControlDashboard.Dock=DockStyle.Fill;
@@ -834,6 +835,7 @@ namespace OpenPmsDental{
 			Signalods.DateTRegularPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
 			Signalods.DateTApptSignalLastRefreshed=Signalods.DateTRegularPrioritySignalLastRefreshed;
 			SetTimersAndThreads(true);//Safe to start timers since this method call is on the main thread.
+			StartCrm();//CRM-1: whether the CRM is there for this user, decided on a background thread (sign-in never waits for the API)
 			Logger.LogToPath("MainBorderColors",LogPath.Startup,LogPhase.Unspecified);
 			List<Def> listDefsMisColors=Defs.GetDefsForCategory(DefCat.MiscColors);
 			SetBorderColor(DefCatMiscColors.MainBorder,listDefsMisColors[(int)DefCatMiscColors.MainBorder].ItemColor);
@@ -1835,6 +1837,7 @@ namespace OpenPmsDental{
 				ToolBarMain.Buttons.Add(toolBarButton);
 			}
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Popups"),-1,Lan.g(this,"Edit popups for this patient"),"Popups"));
+			AddCrmInboxButton();//CRM-1: the follow-up inbox's count, while the CRM is available (FormOpenDentalCrm.cs)
 			ProgramL.LoadToolBar(ToolBarMain,EnumToolBar.MainToolbar);
 			Plugins.HookAddCode(this,"FormOpenDental.LayoutToolBar_end");
 			ToolBarMain.Invalidate();
@@ -2102,6 +2105,9 @@ namespace OpenPmsDental{
 						break;
 					case "Popups":
 						toolButPopups_Click();
+						break;
+					case "CrmInbox":
+						toolButCrmInbox_Click();
 						break;
 					//case "MouseWatcher":
 					//	toolButMouseWatcher_Click();
@@ -3838,6 +3844,12 @@ namespace OpenPmsDental{
 						return;
 					}
 					break;
+				case EnumModuleType.Crm:
+					if(!Security.IsAuthorized(EnumPermType.CommContacts)){
+						e.Cancel=true;
+						return;
+					}
+					break;
 			}
 			UnselectActive();
 			AllNeutral();
@@ -3941,6 +3953,19 @@ namespace OpenPmsDental{
 					this.ActiveControl=this.controlManage;
 					controlManage.ModuleSelected(PatNumCur);
 					break;
+				case EnumModuleType.Crm:
+					//CRM-1: there only while the CRM is available (FormOpenDentalCrm.cs); otherwise the first module the user may open.
+					if(_crmHost==null || !_crmHost.IsAvailable) {
+						moduleBar.SelectedIndex=Security.GetModule(-1);
+						SetModuleSelected(menuBarClicked);
+						return;
+					}
+					controlCrm.Visible=true;
+					this.ActiveControl=this.controlCrm;
+					if(menuBarClicked) {
+						controlCrm.CtrlCrm.RefreshShown();
+					}
+					break;
 			}
 		}
 
@@ -3955,6 +3980,9 @@ namespace OpenPmsDental{
 				controlImages.Visible=false;
 			}
 			controlManage.Visible=false;
+			if(controlCrm!=null) {
+				controlCrm.Visible=false;
+			}
 		}
 
 		private void UnselectActive(bool isLoggingOff=false){
@@ -6844,6 +6872,8 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,"User: "+Security.CurUser.UserName+" has logged off.");
 			}
 			Clinics.LogOff();
+			//CRM-1: the CRM stops (its refresh, its windows, its buttons) before the session it uses ends (docs/specs/crm.md, 11.1).
+			StopCrm();
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			Userod userod=Security.CurUser;
@@ -6884,7 +6914,9 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			moduleBar.SelectedIndex=Security.GetModule(moduleBar.IndexOf(_moduleTypeLast));
+			//CRM-1: Security.GetModule knows modules 0 to 6; a user whose last module was the CRM gets the first module they may open (the CRM, if it is
+			//there for them, appears after the check below).
+			moduleBar.SelectedIndex=Security.GetModule(_moduleTypeLast==EnumModuleType.Crm ? -1 : moduleBar.IndexOf(_moduleTypeLast));
 			moduleBar.Invalidate();
 			if(PrefC.HasClinicsEnabled) {
 				Clinics.LoadClinicNumForUser();
@@ -6903,6 +6935,7 @@ namespace OpenPmsDental{
 			}
 			BeginODDashboardStarterThread();
 			SetTimersAndThreads(true);//Safe to start timers since this method was invoked on the main thread if required.
+			StartCrm();//CRM-1: the next user's CRM, decided on a background thread
 			//User logged back in so log on form is no longer the active window.
 			_isFormLogOnLastActive=false;
 			Security.DateTimeLastActivity=DateTime.Now;
@@ -7066,6 +7099,8 @@ namespace OpenPmsDental{
 				Computers.ClearHeartBeat(ODEnvironment.MachineName);
 			}
 			catch { }
+			//CRM-1: the CRM stops before the session it uses ends (docs/specs/crm.md, 11.1).
+			StopCrm();
 			//API-0: sign out the user's OpenPMS API session, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			try {

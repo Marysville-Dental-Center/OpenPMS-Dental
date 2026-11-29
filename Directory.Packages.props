@@ -70,6 +70,12 @@
     <PackageVersion Include="MySqlConnector" Version="2.6.2" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="SSH.NET" Version="2026.0.0" />
+    <!-- NAudio (CRM-1, docs/specs/crm.md 11.4; owner, 2026-11-29: "Yes, add NAudio"; MIT): the CRM plays call recordings and voicemail from
+         memory through Media Foundation (NAudio.Wasapi's stream reader and WASAPI output). Only the program (OpenPmsDental) references it.
+         3.3.0 is the newest coherent stable set (NAudio.Wasapi's 22.0.0 on the feed depends on NAudio.Core 2.2.0 and is not taken). -->
+    <PackageVersion Include="NAudio.Wasapi" Version="3.3.0" />
+    <PackageVersion Include="NAudio.Core" Version="3.3.0" />
+    <PackageVersion Include="System.Numerics.Tensors" Version="9.0.0" />
     <!-- The WebView2 SDK (S2-3): Microsoft.Web.WebView2.Core, .WinForms and .Wpf (lib\net45) and the native WebView2Loader.dll. A .NET 10
          project takes 1.0.4314.35 (download batch D of the .NET 10 plan; S3b-0 item 5 proved its net10.0-windows x64 layout, S3b-4 moves the
          program to it); the condition is read with the project's final target framework, as every item condition is. -->
