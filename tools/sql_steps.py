@@ -114,7 +114,8 @@ def statements(text, name="step"):
     read differently. Lines are split on LF, a trailing CR removed. Quote state (' " `) carries across lines; inside ' or " a
     backslash skips the next character, inside ` it does not. Outside a quote, a ";" ends the statement and must be the last
     non-blank character of its line; a line whose trimmed text starts with "-- ", is "--", or starts with "#" is a comment and
-    dropped; a DELIMITER line is refused. The statement is its lines joined with LF, without the final ";", trimmed."""
+    dropped; a DELIMITER line is refused. The statement is its lines joined with LF, without the final ";", trimmed; an
+    empty one is skipped."""
     out, current, quote = [], [], None
     for number, line in enumerate(text.split("\n"), 1):
         if line.endswith("\r"):
@@ -148,7 +149,9 @@ def statements(text, name="step"):
             raise SystemExit(f"{name}, line {number}: the line ends with \";\" inside a quoted string; the program would refuse it")
         current.append(line)
         if ended:
-            out.append("\n".join(current).strip())
+            statement = "\n".join(current).strip()
+            if statement:  # a lone ";", or one after comments only: nothing to run, as the program skips it
+                out.append(statement)
             current = []
     if quote is not None or "".join(current).strip():
         raise SystemExit(f"{name}: text after the last \";\" (every statement ends with \";\" at the end of a line)")

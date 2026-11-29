@@ -101,6 +101,7 @@ class StepsTests(unittest.TestCase):
         self.assertEqual(sql_steps.statements("UPDATE t\r\n-- why\r\nSET n = 2;\r\nSELECT `a\\`;\n"),
                          ["UPDATE t\nSET n = 2", "SELECT `a\\`"])
         self.assertEqual(sql_steps.statements(""), [], "an empty step is allowed")
+        self.assertEqual(sql_steps.statements(";\n-- x\n;\nSELECT 1;\n"), ["SELECT 1"], "empty statements are skipped")
         for bad in ("SELECT 1; SELECT 2;\n", "SELECT 1; -- after\n", "INSERT INTO t VALUES ('a;\nb');\n", "SELECT 1\n",
                     "DELIMITER //\n", "SELECT 'open;\n"):
             with self.assertRaises(SystemExit, msg=repr(bad)):
