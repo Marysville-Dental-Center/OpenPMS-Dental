@@ -197,6 +197,9 @@ namespace OpenPmsDental {
 					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.UserQueryAdmin);
 					node2.Nodes.Add(node3);
+					//OpenPMS API (fork only): the patients behind an analytics figure, beside the query permissions (docs/specs/openpms-api-permissions.md).
+					node3=SetNode(EnumPermType.AnalyticsDrillDown);
+					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.CommandQuery);
 					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.NewClaimsProcNotBilled);
@@ -241,6 +244,9 @@ namespace OpenPmsDental {
 				node2=SetNode("eServices");
 					node3=SetNode(EnumPermType.EServicesSetup);
 					node2.Nodes.Add(node3);
+					//OpenPMS API (fork only): the API's scheduled work.
+					node3=SetNode(EnumPermType.WorkflowSetup);
+					node2.Nodes.Add(node3);
 				node.Nodes.Add(node2);
 				#endregion
 				#region Help
@@ -257,6 +263,11 @@ namespace OpenPmsDental {
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.CommlogEdit);
 				node.Nodes.Add(node2);
+				//OpenPMS API (fork only): communication contacts, notes and the inbox, and as its child the call recordings and voicemail.
+				node2=SetNode(EnumPermType.CommContacts);
+				node.Nodes.Add(node2);
+					node3=SetNode(EnumPermType.CallRecordingListen);
+					node2.Nodes.Add(node3);
 				node2=SetNode(EnumPermType.EmailSend);
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.TextMessageView);

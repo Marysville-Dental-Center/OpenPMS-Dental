@@ -1,0 +1,168 @@
+// API-PERMS: the four fork-only permissions of the OpenPMS API's features (owner decision of 2026-11-29, docs/specs/openpms-api-permissions.md):
+// their numbers, range and wording, where the security tree shows them, and the upgrade grant rule of fork migration step 2026112801 on
+// synthetic rows. No database; the tree is checked in its source (a WinForms control).
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using CodeBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.ForkMigrations;
+using OpenPmsDentalBusiness.ForkMigrations.FeatureSteps;
+
+namespace RegistryTests {
+	[TestClass]
+	public class ApiPermissionTests {
+		private static readonly EnumPermType[] _arrayApiPerms={ EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,
+			EnumPermType.AnalyticsDrillDown };
+
+		[TestMethod]
+		public void Values_AreStable_InTheOpenPmsApiRange() {
+			//Released numbers: a change here is a change of a stored value.
+			Assert.AreEqual(10200,(int)EnumPermType.CommContacts);
+			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
+			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
+			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
+			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API);
+			Assert.IsFalse(range.IsTinyInt);
+			Assert.AreEqual(10200,range.First);
+			Assert.AreEqual(10249,range.Last);
+			foreach(EnumPermType permType in _arrayApiPerms) {
+				Assert.IsTrue(ForkEnums.IsForkOnly(permType),permType.ToString());
+				Assert.IsTrue(range.Contains((int)permType),permType+" is in 10200-10249.");
+				Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(permType));
+				Assert.IsTrue((int)permType<=short.MaxValue,"grouppermission.PermType and securitylog.PermType are smallint(6).");
+				Assert.AreEqual(1,Enum.GetNames(typeof(EnumPermType)).Count(x => Convert.ToInt32(Enum.Parse(typeof(EnumPermType),x))==(int)permType),
+					"No other name shares "+(int)permType+".");
+			}
+			string text=File.ReadAllText(TestPaths.GetRepoFile("docs","port-notes","FORK-ENUMS.md"));
+			StringAssert.Contains(text,"| 10200-10249 | OpenPMS API ");
+		}
+
+		[TestMethod]
+		public void Permissions_AreGrantable_InTheAuditTrailFilter_WithoutDates() {
+			Assert.AreEqual("Communication Contacts, Notes and Inbox",EnumPermType.CommContacts.GetDescription());
+			Assert.AreEqual("Listen to Call Recordings and Voicemail",EnumPermType.CallRecordingListen.GetDescription());
+			Assert.AreEqual("Workflow Setup",EnumPermType.WorkflowSetup.GetDescription());
+			Assert.AreEqual("Analytics Drill Down",EnumPermType.AnalyticsDrillDown.GetDescription());
+			foreach(EnumPermType permType in _arrayApiPerms) {
+				Assert.IsFalse(GroupPermissions.IsReserved(permType),permType+" is not HQ-only: Set All grants it and the tree shows it.");
+				Assert.IsTrue(GroupPermissions.HasAuditTrail(permType),permType+" is not audit-trail-only and belongs in the audit trail filter.");
+				Assert.IsFalse(GroupPermissions.PermTakesDates(permType),permType+" takes no date limit.");
+				Assert.IsFalse(GroupPermissions.DoesPermissionTreatZeroFKeyAsAll(permType),permType+" has no FKey.");
+			}
+		}
+
+		#region Security tree
+		private static string GetFillTreeSource() {
+			string source=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDental","User Controls","UserControlSecurityTree.cs"));
+			int start=source.IndexOf("public void FillTreePermissionsInitial()");
+			int end=source.IndexOf("public void FillTreePerm()");
+			Assert.IsTrue(start>0 && end>start,"FillTreePermissionsInitial not found.");
+			return source.Substring(start,end-start);
+		}
+
+		private static string GetRegion(string source,string regionName) {
+			int start=source.IndexOf("#region "+regionName);
+			Assert.IsTrue(start>=0,"Region '"+regionName+"' not found.");
+			int end=source.IndexOf("#endregion",start);
+			return source.Substring(start,end-start);
+		}
+
+		[TestMethod]
+		public void SecurityTree_ShowsEachOnce_BesideItsArea() {
+			string source=GetFillTreeSource();
+			List<string> listOrder=Regex.Matches(source,@"SetNode\(EnumPermType\.(\w+)\)").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+			foreach(EnumPermType permType in _arrayApiPerms) {
+				Assert.AreEqual(1,listOrder.Count(x => x==permType.ToString()),permType+" must appear exactly once in the tree.");
+			}
+			//Main Toolbar: contacts right after Commlog Edit, recordings as its child, right after it.
+			AssertFollows(listOrder,EnumPermType.CommlogEdit,EnumPermType.CommContacts);
+			AssertFollows(listOrder,EnumPermType.CommContacts,EnumPermType.CallRecordingListen);
+			string toolbar=GetRegion(source,"Main Toolbar");
+			StringAssert.Contains(toolbar,"node2=SetNode(EnumPermType.CommContacts);\r\n\t\t\t\tnode.Nodes.Add(node2);".Replace("\r\n",NewLineOf(source)));
+			StringAssert.Contains(toolbar,"node3=SetNode(EnumPermType.CallRecordingListen);\r\n\t\t\t\t\tnode2.Nodes.Add(node3);".Replace("\r\n",NewLineOf(source)),
+				"Recordings sit under the contacts node.");
+			//Main Menu > eServices: workflow setup right after eServices Setup.
+			AssertFollows(listOrder,EnumPermType.EServicesSetup,EnumPermType.WorkflowSetup);
+			StringAssert.Contains(GetRegion(source,"eServices"),"EnumPermType.WorkflowSetup");
+			//Main Menu > Reports: the drill-down right after User Query Admin.
+			AssertFollows(listOrder,EnumPermType.UserQueryAdmin,EnumPermType.AnalyticsDrillDown);
+			StringAssert.Contains(GetRegion(source,"Reports"),"EnumPermType.AnalyticsDrillDown");
+		}
+
+		private static string NewLineOf(string source) {
+			return source.Contains("\r\n") ? "\r\n" : "\n";
+		}
+
+		private static void AssertFollows(List<string> listOrder,EnumPermType permTypeBefore,EnumPermType permTypeAfter) {
+			int idx=listOrder.IndexOf(permTypeBefore.ToString());
+			Assert.IsTrue(idx>=0 && idx+1<listOrder.Count,permTypeBefore+" not found in the tree.");
+			Assert.AreEqual(permTypeAfter.ToString(),listOrder[idx+1],permTypeAfter+" should come right after "+permTypeBefore+".");
+		}
+		#endregion Security tree
+
+		#region Upgrade grants
+		[TestMethod]
+		public void GrantRules_AreTheProposedMapping_AndNeverGrantRecordings() {
+			CollectionAssert.AreEqual(new[] { EnumPermType.CommContacts,EnumPermType.WorkflowSetup,EnumPermType.AnalyticsDrillDown },
+				ApiPermissionGrants.ArrayPermTypes);
+			CollectionAssert.AreEqual(new[] { EnumPermType.CommlogCreate,EnumPermType.CommlogEdit },
+				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.CommContacts).ArraySourcePermTypes);
+			CollectionAssert.AreEqual(new[] { EnumPermType.EServicesSetup },
+				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.WorkflowSetup).ArraySourcePermTypes);
+			CollectionAssert.AreEqual(new[] { EnumPermType.UserQuery },
+				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.AnalyticsDrillDown).ArraySourcePermTypes);
+			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.CallRecordingListen),"An administrator grants recordings deliberately.");
+			Assert.AreEqual(193,(int)EnumPermType.CommlogCreate);
+			Assert.AreEqual(43,(int)EnumPermType.CommlogEdit);
+			Assert.AreEqual(91,(int)EnumPermType.EServicesSetup);
+			Assert.AreEqual(19,(int)EnumPermType.UserQuery);
+		}
+
+		[TestMethod]
+		public void GrantPlan_GivesEachGroupWhatItsStandInsCall_Once() {
+			List<(long UserGroupNum,int PermType)> listRows=new List<(long,int)> {
+				(30,(int)EnumPermType.CommlogCreate),
+				(30,(int)EnumPermType.CommlogEdit),//both stand-ins: still one grant
+				(30,(int)EnumPermType.UserQuery),
+				(40,(int)EnumPermType.CommlogEdit),
+				(40,(int)EnumPermType.CommContacts),//has it already
+				(50,(int)EnumPermType.EServicesSetup),
+				(50,(int)EnumPermType.ChanSpy),//the API's old stand-in of recordings: no grant
+				(60,(int)EnumPermType.SecurityAdmin),
+				(60,(int)EnumPermType.Setup),
+				(20,(int)EnumPermType.UserQuery),
+				(20,(int)EnumPermType.UserQuery),
+			};
+			List<ApiPermissionGrants.Grant> listGrants=ApiPermissionGrants.Plan(listRows);
+			CollectionAssert.AreEqual(new[] { "30:CommContacts","50:WorkflowSetup","20:AnalyticsDrillDown","30:AnalyticsDrillDown" },
+				listGrants.Select(x => x.UserGroupNum+":"+x.PermType).ToArray(),"Rule order, then UserGroupNum order; nothing for group 40's contacts or for 60.");
+			Assert.IsFalse(listGrants.Any(x => x.PermType==EnumPermType.CallRecordingListen));
+			listRows.AddRange(listGrants.Select(x => (x.UserGroupNum,(int)x.PermType)));
+			Assert.AreEqual(0,ApiPermissionGrants.Plan(listRows).Count,"A second plan on the granted rows is empty.");
+			Assert.AreEqual(0,ApiPermissionGrants.Plan(new List<(long,int)>()).Count);
+			CollectionAssert.AreEqual(new long[] { 30,40 },ApiPermissionGrants.GetSourceGroups(listRows,EnumPermType.CommContacts));
+			Assert.AreEqual("Granted CommContacts to 2 user group(s) with CommlogCreate or CommlogEdit",ApiPermissionGrants.Describe(EnumPermType.CommContacts,2));
+			Assert.AreEqual("Granted WorkflowSetup to 1 user group(s) with EServicesSetup",ApiPermissionGrants.Describe(EnumPermType.WorkflowSetup,1));
+			Assert.AreEqual("Granted AnalyticsDrillDown to 3 user group(s) with UserQuery",ApiPermissionGrants.Describe(EnumPermType.AnalyticsDrillDown,3));
+		}
+
+		[TestMethod]
+		public void GrantStep_HasItsDatedLevel_AndIsDocumented() {
+			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
+			ForkMigrationStep step=listSteps.Single(x => x is ApiPermissionGrantStep);
+			Assert.AreEqual(2026112801,step.Level);
+			ForkMigrationRunner.ValidateStep(step);
+			Assert.AreEqual(0,listSteps.Count(x => x.Level>2026112801 && x.Level<=2026112809),"2026112802 to 2026112809 are kept for this feature.");
+			string readme=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Misc","ForkMigrations","README.md"));
+			StringAssert.Contains(readme,"| 2026112801 | `ApiPermissionSteps.cs`");
+			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
+			StringAssert.Contains(spec,"Step **2026112801**");
+		}
+		#endregion Upgrade grants
+	}
+}

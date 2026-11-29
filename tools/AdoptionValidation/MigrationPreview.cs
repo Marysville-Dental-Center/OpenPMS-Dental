@@ -32,6 +32,9 @@ namespace AdoptionValidation {
 	///  (ImageAdjustGrantPlan). The Imaging adjust tables are created empty.
 	///- the routine maintenance grant step (MaintPermissionGrantStep) gives every user group with Security Admin Maintenance Setup and Maintenance
 	///  Record Completion, the rows it lacks (MaintenanceGrantPlan). The routine maintenance tables are created empty.
+	///- the OpenPMS API permission grant step (ApiPermissionGrantStep, API-PERMS) gives CommContacts to every user group with Commlog Create or
+	///  Commlog Edit, WorkflowSetup to every user group with eServices Setup and AnalyticsDrillDown to every user group with User Query, the rows
+	///  they lack (ApiPermissionGrantPlan).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open
@@ -71,6 +74,8 @@ namespace AdoptionValidation {
 			public MaintenanceGrantPlan.Plan PlanMaintGrants=new MaintenanceGrantPlan.Plan();
 			///<summary>What the Image Adjust Presets grant step changes.</summary>
 			public ImageAdjustGrantPlan.Plan PlanImageAdjustGrants=new ImageAdjustGrantPlan.Plan();
+			///<summary>What the OpenPMS API permission grant step changes.</summary>
+			public ApiPermissionGrantPlan.Plan PlanApiPermGrants=new ApiPermissionGrantPlan.Plan();
 			///<summary>What the inventory tracking steps change (the opening balance rows of the new stock ledger).</summary>
 			public InventoryPlan.Plan PlanInventory=new InventoryPlan.Plan();
 			///<summary>The program rows that name a plug-in DLL (PluginDllName), in ProgramNum order. Adoption changes none of them; it is listed so
@@ -123,6 +128,7 @@ namespace AdoptionValidation {
 				listLines.AddRange(PlanInsHist.Lines());
 				listLines.AddRange(PlanMaintGrants.Lines());
 				listLines.AddRange(PlanImageAdjustGrants.Lines());
+				listLines.AddRange(PlanApiPermGrants.Lines());
 				listLines.AddRange(PlanInventory.Lines());
 				listLines.Add(GetSettingsReadLine(ListSettingReads));
 				listLines.Add(GetSettingsMoveLine(ListSettingMoves));
@@ -260,6 +266,7 @@ namespace AdoptionValidation {
 			result.PlanInsHist=InsHistCodeGroupPlan.Make(db,database,result.Plan26_1.IsFromBefore25_4);
 			result.PlanMaintGrants=MaintenanceGrantPlan.Make(db,database);
 			result.PlanImageAdjustGrants=ImageAdjustGrantPlan.Make(db,database);
+			result.PlanApiPermGrants=ApiPermissionGrantPlan.Make(db,database);
 			result.PlanInventory=InventoryPlan.Make(db,database);
 			Dictionary<string,string> dictPrefValues=ReadPrefValues(db,database);
 			Func<string,string> funcGetRaw=x => dictPrefValues.TryGetValue(x,out string value) ? value : null;

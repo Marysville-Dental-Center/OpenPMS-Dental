@@ -1304,5 +1304,7 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   the fork's own number range: `CommContacts` (communication contacts, notes and the follow-up inbox),
   `CallRecordingListen` (call recordings and voicemail), `WorkflowSetup` (the API's scheduled work) and
   `AnalyticsDrillDown` (the patients behind an analytics figure). The API's specification already names them
-  ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API), `docs/decisions.md`). Not
-  added to the program yet: a package of its own, with the security window's permission tree and tests.
+  ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API), `docs/decisions.md`). Added by
+  package API-PERMS as `EnumPermType` 10200 to 10203 in the fork range 10200-10249, with the security tree and an upgrade grant step
+  ([specs/openpms-api-permissions.md](../specs/openpms-api-permissions.md)); the owner is asked to confirm the upgrade grants of its
+  section 5 (in particular, no grant of recordings).

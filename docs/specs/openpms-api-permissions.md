@@ -1,0 +1,125 @@
+# Permissions for the OpenPMS API's features
+
+Owner decision of 2026-11-29 ([owner-questions.md](../decisions/owner-questions.md), "on permissions for the OpenPMS API's features"): "Add
+fork-only permissions for each (contacts, recordings, workflow setup, analytics drill-down)". The security model behind it (2026-11-28): "I
+want to continue to use the OD permissions model. CRM access and detailed permissions are tracked in the OD db. They can be added via openpms
+by openpms admin." So the four permissions are ordinary `EnumPermType` values: stored as `grouppermission` rows in the office's database,
+granted per user group in Setup > Security like every other permission, and read by the OpenPMS API (the `x-permission` lists of its
+specification, the OpenPMS-Dental-API repository) as well as by the program.
+
+Status: design for the package API-PERMS ([port note](../port-notes/API-PERMS.md)). The upgrade grants in section 5 are a proposal that
+the owner confirms.
+
+## Contents
+
+1. What changes
+2. The values
+3. Where they sit in the security tree
+4. Date limits, the audit trail and Set All
+5. The upgrade grants (proposal)
+6. The fork migration step and the adoption tools
+7. What does not change
+8. Tests
+
+## 1. What changes
+
+- Four new permissions in Setup > Security, in the places of section 3, which an administrator grants per user group.
+- One fork migration step gives three of them, once, to the user groups that hold the permission the API uses for that feature today, so
+  nobody loses access when the API starts to check the new permission (section 5).
+- No table, column or key changes: a `grouppermission` row is data, and `grouppermission.PermType` is `smallint(6)`, which holds the values.
+- Nothing in the program checks the new permissions yet: the features they guard (communication contacts, call recordings, scheduled work,
+  analytics) are the API's. A package that shows one of those features in the program checks the same permission.
+
+## 2. The values
+
+The four are fork-only values ([FORK-ENUMS.md](../port-notes/FORK-ENUMS.md)), so a later Open Dental release, whose values count up from
+277, never reuses them. They take a new range of their own, **10200-10249, "OpenPMS API"**, the next free range of the smallint enums, kept
+for the permissions of the API's features (50 values; later API permissions take the next free numbers of it).
+
+| Value | Name | Description (shown in the tree) | What it allows |
+|-------|------|----------------------------------|----------------|
+| 10200 | `CommContacts` | Communication Contacts, Notes and Inbox | See and change communication contacts, their notes, their calls, texts and faxes, and the follow-up inbox (the CRM) |
+| 10201 | `CallRecordingListen` | Listen to Call Recordings and Voicemail | Play or download a call's recording and a voicemail's audio |
+| 10202 | `WorkflowSetup` | Workflow Setup | Set up the API's scheduled work: jobs, their triggers and templates, and see their runs |
+| 10203 | `AnalyticsDrillDown` | Analytics Drill Down | See the patients behind an analytics figure (the list a figure was counted from) |
+
+Names are the ones the API's specification already uses (its `docs/decisions.md`, 2026-11-29). `CallRecordingListen` is separate from
+`CommContacts` on purpose: a recording holds more than a note does, so an office may let staff work the inbox without hearing recordings.
+`AnalyticsDrillDown` is separate from the analytics figures themselves: a figure is a count, the drill-down is a list of patients.
+
+## 3. Where they sit in the security tree
+
+`UserControlSecurityTree.FillTreePermissionsInitial` places each fork-only permission beside the permissions of its area, as
+`ImageAdjustPresets` sits in the Imaging Module after Image Export and `InventoryAdjust` and `MaintenanceSetup` in the Manage Module:
+
+- **Main Toolbar**, right after Commlog Edit: Communication Contacts, Notes and Inbox, with **Listen to Call Recordings and Voicemail** as its
+  child (as Sheet Delete is Sheet Edit's child): the communication permissions stay together, and the recording permission reads as a part
+  of the contacts. A child in the tree is only where it is shown; each permission is granted on its own.
+- **Main Menu > eServices**, right after eServices Setup: **Workflow Setup**, the API's scheduled work that takes over from eServices' automated
+  messaging.
+- **Main Menu > Reports**, right after User Query Admin: **Analytics Drill Down**, beside the query permissions, which also show lists of
+  patients.
+
+## 4. Date limits, the audit trail and Set All
+
+- **No date limits.** None of the four is in `GroupPermissions.PermTakesDates`: what they guard is not dated by when it was entered.
+- **Not audit-trail-only.** All four are granted and shown in the tree (unlike `SshHostKeys`). They keep `GroupPermissions.HasAuditTrail`'s
+  default, true, so the Audit Trail window can filter entries written under them. The program writes none today; an implementation of the
+  API that writes `securitylog` entries for these features writes them under these values.
+- **Not reserved.** None is `[IsODHQ]`; Set All (`UserControlSecurityTree.SetAll`, which loops over `Enum.GetValues`) grants all four, as it
+  grants every other permission that is not reserved, and Set None removes them.
+
+## 5. The upgrade grants (proposal)
+
+Until now the API's specification used Open Dental permissions as stand-ins for these features (its `docs/decisions.md`, 2026-11-28): the
+commlog permissions for contacts, notes and the inbox; `ChanSpy` (251) for call recordings; `EServicesSetup` for workflow setup; `UserQuery`
+for analytics drill-down. So that nobody loses access when the API switches to the new permissions, one fork migration step grants them, once:
+
+| Permission | Granted to every user group that holds | Why |
+|------------|-----------------------------------------|-----|
+| `CommContacts` (10200) | `CommlogCreate` (193) or `CommlogEdit` (43) | The stand-ins of contacts, notes and the inbox |
+| `CallRecordingListen` (10201) | no group | An administrator grants it deliberately: listening to recordings is the most sensitive of the four |
+| `WorkflowSetup` (10202) | `EServicesSetup` (91) | The stand-in of workflow setup |
+| `AnalyticsDrillDown` (10203) | `UserQuery` (19) | The stand-in of the drill-down |
+
+Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdjustPresetGrants`):
+
+- A group holds a permission when it has any `grouppermission` row of it, whatever its FKey or date limits.
+- A group that already has a row of the new permission keeps it and gets no second row.
+- Each new row: FKey 0, NewerDate `0001-01-01`, NewerDays 0. A group whose `CommlogEdit` has a date limit gets `CommContacts` without one,
+  since `CommContacts` takes no dates.
+- Once per database: a forced rerun (`RunAll`) of a database whose `ForkMigrationsApplied` holds the step's level skips it, so a grant an
+  administrator removed since is not given back. On the same rows a second run inserts nothing.
+- `CallRecordingListen` replaces `ChanSpy`, which the security tree does not show (only Set All grants it). Granting it to no group means a
+  group that holds `ChanSpy` only through Set All does not get recordings until an administrator ticks the new permission. **The owner
+  confirms this table** (in particular: no upgrade grant for recordings).
+
+## 6. The fork migration step and the adoption tools
+
+- Step **2026112801** (`ApiPermissionGrantStep` in `OpenPmsDentalBusiness/Misc/ForkMigrations/ApiPermissionSteps.cs`; 2026112802 to
+  2026112809 kept for this feature) inserts the rows of section 5. The rule is `ApiPermissionGrants.Plan`, which the adoption tools share.
+  Log lines: "Granted CommContacts to <n> user group(s) with CommlogCreate or CommlogEdit", "Granted WorkflowSetup to <n> user group(s) with
+  EServicesSetup", "Granted AnalyticsDrillDown to <n> user group(s) with UserQuery".
+- On adoption of an Open Dental 25.3.48 database it runs like the other grant steps: `migration-preview` lists the grants
+  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`), and adopt's row check (`AdoptionRowCheck`) allows exactly those `grouppermission`
+  rows. No earlier step adds or removes a row of the four source permissions, so the plan made from the original database is the step's.
+- `db/init/new-database.sql` is regenerated with `tools/New-InitSql.ps1` (Windows, a migrated scratch database): its levels and the grant
+  rows of its user groups.
+
+## 7. What does not change
+
+- No Open Dental table, column, key or row changes beyond the added `grouppermission` rows; the schema verifier's match is untouched.
+- The stand-in permissions keep their rows and meaning in the program: Commlog Create and Commlog Edit still guard commlogs, eServices Setup
+  the eServices window, User Query the query window.
+- The API's specification moves from the stand-ins to the new permissions in its own repository.
+
+## 8. Tests
+
+- `tests/RegistryTests` (`ApiPermissionTests`, no database): the four numbers, their range and feature, their descriptions, not reserved,
+  in the audit trail filter, no date limits; each appears once in the tree, in its place; the grant rules on synthetic rows (who gets what,
+  no second row, no recordings grant); the step's level and its row in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
+  the four values and the range.
+- `tests/ForkMigrationTests` (`ApiPermissionGrantStepTests`, a scratch database): the step on synthetic user groups inserts exactly the
+  planned rows (FKey 0, no date limit), leaves existing rows alone, inserts nothing on a second run, and skips a database whose
+  `ForkMigrationsApplied` holds its level; on the user groups of `db/init/new-database.sql` every group with a source permission ends with
+  its grant and none with `CallRecordingListen`.

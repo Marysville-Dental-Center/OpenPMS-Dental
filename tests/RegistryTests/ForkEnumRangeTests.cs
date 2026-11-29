@@ -117,6 +117,11 @@ namespace RegistryTests {
 			Assert.AreEqual(10050,(int)EnumPermType.InventoryAdjust);
 			Assert.AreEqual(10100,(int)EnumPermType.SshHostKeys);
 			Assert.AreEqual(10150,(int)EnumPermType.ImageAdjustPresets);
+			//API-PERMS: the OpenPMS API's permissions (owner decision of 2026-11-29, docs/specs/openpms-api-permissions.md).
+			Assert.AreEqual(10200,(int)EnumPermType.CommContacts);
+			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
+			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
+			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
 			Assert.AreEqual(127,(int)AlertType.MaintenanceDueSoon);
 			Assert.AreEqual(126,(int)AlertType.MaintenanceOverdue);
 			Assert.AreEqual(119,(int)AlertType.InventoryLowStock);
@@ -137,7 +142,10 @@ namespace RegistryTests {
 			Assert.AreEqual(ForkEnums.FEATURE_RELEASE_CHANNEL,ForkEnums.GetFeature(DocumentMiscType.ForkRuntimeManifest));
 			Assert.AreEqual(ForkEnums.FEATURE_RELEASE_CHANNEL,ForkEnums.GetFeature(DocumentMiscType.ForkRuntimeSegment));
 			Assert.AreEqual(ForkEnums.FEATURE_IMAGING,ForkEnums.GetFeature(EnumPermType.ImageAdjustPresets));
-			Assert.AreEqual(16,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
+			foreach(EnumPermType permType in new[] { EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,EnumPermType.AnalyticsDrillDown }) {
+				Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(permType),permType.ToString());
+			}
+			Assert.AreEqual(20,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
 		}
 
 		[TestMethod]

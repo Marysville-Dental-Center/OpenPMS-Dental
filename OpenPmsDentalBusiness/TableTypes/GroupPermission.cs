@@ -893,7 +893,7 @@ namespace OpenPmsDentalBusiness{
 		AdvancedTextingAccountEdit=277,
 		//10000 and up: this program's own values, so that Open Dental's later values never collide with them (docs/port-notes/FORK-ENUMS.md).
 		//Code must not loop over 0..count-1 of this enum; use Enum.GetValues. 10000 to 10049: routine maintenance; 10050 to 10099: inventory
-		//tracking; 10100 to 10149: SSH host keys; 10150 to 10199: Imaging.
+		//tracking; 10100 to 10149: SSH host keys; 10150 to 10199: Imaging; 10200 to 10249: OpenPMS API.
 		///<summary>10000 - Routine maintenance (fork only): add, edit, hide and delete maintenance items, their checklists and result fields.</summary>
 		[Description("Maintenance Setup")]
 		MaintenanceSetup=10000,
@@ -915,6 +915,23 @@ namespace OpenPmsDentalBusiness{
 		///2026112303 to every user group that has Setup.</summary>
 		[Description("Image Adjust Presets")]
 		ImageAdjustPresets=10150,
+		///<summary>10200 - OpenPMS API (fork only): see and change communication contacts, their notes, calls, texts and faxes, and the follow-up
+		///inbox (docs/specs/openpms-api-permissions.md). No date limit. Granted by fork migration 2026112801 to every user group that holds
+		///CommlogCreate (193) or CommlogEdit (43), the API's stand-ins before it.</summary>
+		[Description("Communication Contacts, Notes and Inbox")]
+		CommContacts=10200,
+		///<summary>10201 - OpenPMS API (fork only): play or download a call's recording and a voicemail's audio. No date limit. No upgrade grant: an
+		///administrator grants it deliberately.</summary>
+		[Description("Listen to Call Recordings and Voicemail")]
+		CallRecordingListen=10201,
+		///<summary>10202 - OpenPMS API (fork only): set up the API's scheduled work (jobs, their triggers and templates) and see their runs. No date
+		///limit. Granted by fork migration 2026112801 to every user group that holds EServicesSetup (91).</summary>
+		[Description("Workflow Setup")]
+		WorkflowSetup=10202,
+		///<summary>10203 - OpenPMS API (fork only): see the patients behind an analytics figure. No date limit. Granted by fork migration 2026112801
+		///to every user group that holds UserQuery (19).</summary>
+		[Description("Analytics Drill Down")]
+		AnalyticsDrillDown=10203,
 	}
 }
 

@@ -63,6 +63,9 @@ password in every request and checks no permissions on the server, so it is neit
 - **Workflow alerts in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff
   know"): a view of the API's open workflow alerts (a reminder job failing, a payer site an adapter can no
   longer use, a reply that failed checks), shown as they are raised, which staff acknowledge.
+- **The API's permissions** (owner, 2026-11-29: "Add fork-only permissions for each (contacts, recordings, workflow setup, analytics
+  drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings and Voicemail, Workflow Setup and Analytics Drill Down
+  are in the program's security tree, granted per user group ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: a new spec in `specs/` for the program's API mode, then packages.
 

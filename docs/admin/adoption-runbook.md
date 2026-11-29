@@ -64,7 +64,9 @@ same code):
    in which the program remembers each SSH server's host key. The Imaging adjust tools steps create two more empty tables of this program (each
    image's saved display filters and the office's own adjust presets) and give every user group that has Setup the new Image Adjust Presets
    permission. The Image camera session steps create two more empty tables of this program (the guide of each photo mount template slot and the
-   guide of each slot of a patient's mount). The settings step (2026110731) moves only rows that release 0.0 wrote under
+   guide of each slot of a patient's mount). The OpenPMS API permission step gives the new Communication Contacts, Notes and Inbox permission
+   to every user group that has Commlog Create or Commlog Edit, Workflow Setup to every user group that has eServices Setup, and Analytics
+   Drill Down to every user group that has User Query (Listen to Call Recordings and Voicemail to no group). The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -330,6 +332,12 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   Security Admin group, so this is normal: the people who run the program's security get the new routine maintenance permissions and can
   give them to others. `... changes nothing: each of the N user group(s) with Security Admin has both permissions already.` is just as
   normal.
+- `Step 2026112801 (OpenPMS API permissions) adds N grouppermission row(s) (FKey 0, no date limit): CommContacts to N of the N user group(s)
+  with CommlogCreate or CommlogEdit (user group ...); WorkflowSetup to N of the N user group(s) with EServicesSetup (user group ...);
+  AnalyticsDrillDown to N of the N user group(s) with UserQuery (user group ...); CallRecordingListen to no group.` It quotes the lines the
+  adoption log will show ("Granted CommContacts to N user group(s) with CommlogCreate or CommlogEdit", and the same for the other two). The
+  groups that could use the OpenPMS API's contacts, scheduled work and analytics drill-down through those Open Dental permissions keep them
+  under the new ones; an administrator grants Listen to Call Recordings and Voicemail. `... changes nothing: ...` is just as normal.
 - `Steps 2026110211 to 2026110213 (inventory tracking) create the tables of this program supplyledger, supplylot, supplyproccode,
   supplysetting, supplyprocpending, supplycount, supplycountline and change no Open Dental table; the stock ledger gets N opening balance
   row(s), one per supply with stock (SupplyNum ...), LevelOnHand rounded to 2 decimals at the supply's price; supply itself is not changed.
@@ -713,10 +721,14 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   adjust tools: grant Image Adjust Presets to the Setup groups") with the grants step 0.2 listed; step 2026110801 ("Fill the blank
   OrthoComposite patient arguments with its public arguments") "found nothing to change" (an Open Dental database has no OrthoComposite row)
 - step 2026112451 ("Rename the Dental Studio and Podium program property descriptions") "changed the database:", followed by one line for each
-  `programproperty` row step 0.2 listed (Open Dental's conversions wrote both rows into every database, so normally two); then
-  "Fork migrations: 38 step(s) run, 0 already done. Fork schema level 2026112451.", "The schema matches Open Dental 26.2.0 (OdSchemaCompat)."
+  `programproperty` row step 0.2 listed (Open Dental's conversions wrote both rows into every database, so normally two)
+- step 2026112801 ("OpenPMS API permissions: grant Communication Contacts, Workflow Setup and Analytics Drill Down to the groups with their
+  stand-ins") "changed the database:", followed by "Granted CommContacts to N user group(s) with CommlogCreate or CommlogEdit", "Granted
+  WorkflowSetup to N user group(s) with EServicesSetup" and "Granted AnalyticsDrillDown to N user group(s) with UserQuery" with the step 0.2
+  numbers (a line only for a permission step 0.2 lists; "found nothing to change" if step 0.2 said it changes nothing); then
+  "Fork migrations: 39 step(s) run, 0 already done. Fork schema level 2026112801.", "The schema matches Open Dental 26.2.0 (OdSchemaCompat)."
   and "Adoption finished."
-- "Fork migration, every step again: 38 steps run, 0 changes." and "The schema matches Open Dental 26.2.0 exactly (430 of 430 tables), plus 18 table(s) of this program that match their declarations, and the patient portal column patient._portal_active_email and its key portal_active_email_uniq as expected (kept)."
+- "Fork migration, every step again: 39 steps run, 0 changes." and "The schema matches Open Dental 26.2.0 exactly (430 of 430 tables), plus 18 table(s) of this program that match their declarations, and the patient portal column patient._portal_active_email and its key portal_active_email_uniq as expected (kept)."
 - "SecurityHash values (kept as they are; this program neither computes nor checks them):", one line per table, and no line saying adoption
   changed them
 - "Row check against opendental ..." with one line for each table it checks and no line starting `FAIL`: `programproperty` (the Dental Studio
@@ -731,7 +743,9 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   272 to 274; BlockoutAdd granted to N of N user group(s), BlockoutDelete granted to N of N user group(s), as migration-preview lists, ...;
   Reports for the UDS+ report row granted to N of the N user group(s) that may run the FQHC Dental Sealant Measure, as migration-preview
   lists; MaintenanceSetup and MaintenanceRecord for the user groups with Security Admin: N of the N planned row(s) added (FKey 0, no date
-  limit), as migration-preview lists; no other row changed, added or removed"), `codegroup` ("N of the N code group(s) migration-preview lists marked Show In History as
+  limit), as migration-preview lists; ...; CommContacts, WorkflowSetup, AnalyticsDrillDown for the user groups with their stand-in
+  permissions: N of the N planned row(s) added (FKey 0, no date limit), as migration-preview lists; no other row changed, added or removed"),
+  `codegroup` ("N of the N code group(s) migration-preview lists marked Show In History as
   planned, ProcCodes and the history columns only (...); N of the N planned code group(s) added with the planned values (CodeGroupNum ...); no
   other row or column changed, none removed"), `program` ("N of the N DXC Patient Credit Score row(s) migration-preview lists disabled,
   Enabled only (ProgramNum N); no other row or column changed, none added or removed", or "identical row by row (migration-preview lists no
@@ -813,6 +827,8 @@ person reads them all):
 - this program's own tables of the Imaging adjust tools (steps 2026112301 and 2026112302): `TableAdded` for `documentadjust` and
   `imageadjustpreset` (0 rows); step 4's row check printed them under "Fork tables:", empty. Step 2026112303 adds one `grouppermission` row (Image
   Adjust Presets, FKey 0, no date limit) for each user group with Setup, as step 0.2 lists; step 4's row check requires exactly those rows;
+- the OpenPMS API permissions (step 2026112801): no table changes; it adds one `grouppermission` row (FKey 0, no date limit) per user group
+  and new permission step 0.2 lists; step 4's row check requires exactly those rows;
 - this program's own tables of the Image camera session (steps 2026112311 and 2026112312): `TableAdded` for `mountitemdefguide` and
   `mountitemguide` (0 rows); step 4's row check printed them under "Fork tables:", empty;
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under
