@@ -51,3 +51,4 @@ OpenPmsDental.UI.ODDateRangePicker	16	tool	UI-12-16 drawn surfaces and shared co
 OpenPmsDental.UI.SignatureBoxWrapper	16	tool	UI-12-16 drawn surfaces and shared controls
 OpenPmsDental.UI.TabControl	16	tool	UI-12-16 drawn surfaces and shared controls
 OpenPmsDentalGraph.BaseGraphOptionsCtrl	16	tool	UI-12-16 drawn surfaces and shared controls
+OpenPmsDental.ControlCrm	16	tool	CRM-1 the CRM module's WinForms host: one ElementHost docked to fill, laid out by code (the module is WPF, CtrlCrm)

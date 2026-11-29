@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="680" Height="420"
+             Width="680" Height="370"
              Text="Patient for This Contact" MinMaxBoxes="False">
 	<Grid>
 		<ui:Label x:Name="labelIntro" Width="650" Height="34" Margin="8,8,0,0" Text="(set on load)" />

@@ -19,10 +19,23 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 ## Setup > OpenPMS API
 
 - **A computer can be told where the practice's OpenPMS API server is** and test the connection (Setup > OpenPMS API, Security Admin):
-  the server's name, version and time zone, or what failed. Nothing in this version uses the API beyond that test; with no address the
-  program works as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server
+  the server's name, version and time zone, or what failed. The CRM (below) uses it; with no address the program works as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server
   2022 and later), and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The connection settings tool saves the address: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or `/apioff`.
+
+## The CRM module
+
+- **A new CRM module** for leads and callers, there only when the OpenPMS API serves its communication part and the user has
+  Communication Contacts; otherwise nothing of it shows ([how-to](../how-to/use-the-crm.md), [specs/crm.md](../specs/crm.md) section 11).
+- **Contacts** with their stage, source, assignee and follow-up, searched by name or number; a contact's card and its **timeline** of
+  calls, voicemail, texts, notes and changes; notes with their earlier versions; sort, assign, set a follow-up, merge.
+- **Make patient** and **Link to patient**, after a check for a chart the person already has; the new chart is made from the contact.
+- **The follow-up inbox**, with its count on the main toolbar: Handled, Not a fit, Reopen. **Calls** and **Voicemail** lists; a voicemail
+  or (with Listen to Call Recordings) a call's recording plays from memory, never saved on the computer.
+- **Communication** on the Family and Chart modules' toolbars: the patient's calls and texts beside the commlog, which is unchanged.
+- **Setup > CRM:** how often the CRM refreshes (60 seconds), and after how many idle minutes a computer stops (10), so an idle computer
+  lets its API session end. Calls from the program come with the softphone (a later version).
+- **NAudio 3.3.0** (MIT) is a new library of the program, for playing recordings (THIRD-PARTY-NOTICES.txt).
 
 ## The BCBS Georgia dial-up connection removed
 

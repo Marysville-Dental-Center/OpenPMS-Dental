@@ -3,19 +3,18 @@
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Windows.Forms;
-using System.Windows.Forms.Integration;
 using CodeBase;
 
 namespace OpenPmsDental {
 	public class ControlCrm:UserControl {
-		private readonly ElementHost _elementHost;
+		private readonly System.Windows.Forms.Integration.ElementHost _elementHost;
 
 		public CtrlCrm CtrlCrm { get; }
 
 		public ControlCrm() {
 			BackColor=UiTheme.Surface;
 			CtrlCrm=new CtrlCrm();
-			_elementHost=new ElementHost();
+			_elementHost=new System.Windows.Forms.Integration.ElementHost();
 			_elementHost.Dock=DockStyle.Fill;
 			_elementHost.BackColor=UiTheme.Surface;
 			_elementHost.Child=CtrlCrm;

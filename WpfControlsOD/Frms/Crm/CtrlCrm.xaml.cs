@@ -269,16 +269,19 @@ namespace OpenPmsDental {
 			gridContacts.Columns.Add(new GridColumn("Phone",115));
 			gridContacts.Columns.Add(new GridColumn("Stage",110));
 			if(hasContacted) {
-				gridContacts.Columns.Add(new GridColumn("Contacted",140));
+				gridContacts.Columns.Add(new GridColumn("Contacted",180));
 			}
 			if(hasBooking) {
-				gridContacts.Columns.Add(new GridColumn("Booking",150));
+				gridContacts.Columns.Add(new GridColumn("Booking",210));
 			}
 			gridContacts.Columns.Add(new GridColumn("Source",120));
 			gridContacts.Columns.Add(new GridColumn("Assigned to",110));
 			gridContacts.Columns.Add(new GridColumn("Follow-up",130));
 			gridContacts.Columns.Add(new GridColumn("Last heard",130));
-			gridContacts.Columns.Add(new GridColumn("Open items",150) { IsWidthDynamic=true });
+			//With the derived facts the columns are wider than a narrow module: fixed widths and a horizontal scroll bar then, never a squeezed column
+			//(the gallery's audit); without them the last column takes the room left.
+			gridContacts.Columns.Add(new GridColumn("Open items",150) { IsWidthDynamic=!(hasContacted || hasBooking) });
+			gridContacts.HScrollVisible=hasContacted || hasBooking;
 			gridContacts.ListGridRows.Clear();
 			foreach(CommContact commContact in _listContacts) {
 				GridRow gridRow=new GridRow();

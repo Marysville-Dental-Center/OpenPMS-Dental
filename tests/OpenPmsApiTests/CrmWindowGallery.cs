@@ -363,8 +363,14 @@ namespace OpenPmsApi.Tests {
 				hwndSource.RootVisual=frameworkElement;
 				LayOut(frameworkElement);
 				foreach(System.Windows.Controls.Panel panel in Descendants(frameworkElement).OfType<System.Windows.Controls.Panel>()) {
+					//Only the window's own controls (its XAML's names): the parts inside a control's template have names of their own, in another
+					//namescope, and are the control's business.
 					List<System.Windows.FrameworkElement> listElements=panel.Children.OfType<System.Windows.FrameworkElement>()
-						.Where(x => x.Visibility==System.Windows.Visibility.Visible && x.Name!="" && x.ActualWidth>0).ToList();
+						.Where(x => x.Visibility==System.Windows.Visibility.Visible && x.Name!="" && x.ActualWidth>0
+							&& ReferenceEquals(frameworkElement.FindName(x.Name),x)
+							//A tab's header is placed by the tab control itself (the selected one 2 px larger, over its neighbours), not by the window.
+							&& !(x is System.Windows.Controls.TabItem))
+						.ToList();
 					if(listElements.Count==0) {
 						continue;
 					}
@@ -457,6 +463,17 @@ namespace OpenPmsApi.Tests {
 			System.Windows.Interop.HwndSource hwndSource=new System.Windows.Interop.HwndSource(hwndSourceParameters);
 			try {
 				hwndSource.RootVisual=frm;
+				LayOut(frm);
+				//The grids size their dynamic columns on a 150 ms timer after their size changes: let it run, as it does on screen, then lay out again.
+				System.Windows.Threading.DispatcherFrame dispatcherFrame=new System.Windows.Threading.DispatcherFrame();
+				System.Windows.Threading.DispatcherTimer dispatcherTimer=new System.Windows.Threading.DispatcherTimer {
+					Interval=TimeSpan.FromMilliseconds(400) };
+				dispatcherTimer.Tick+=(sender,e) => {
+					dispatcherTimer.Stop();
+					dispatcherFrame.Continue=false;
+				};
+				dispatcherTimer.Start();
+				System.Windows.Threading.Dispatcher.PushFrame(dispatcherFrame);
 				LayOut(frm);
 				System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }),System.Windows.Threading.DispatcherPriority.ContextIdle);
 				System.Windows.Media.Imaging.RenderTargetBitmap renderTargetBitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(width*scale),

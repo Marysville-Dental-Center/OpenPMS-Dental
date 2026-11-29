@@ -198,6 +198,41 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("alex",listRows[2].By);
 		}
 
+		///<summary>The fields the API is adding (crm.md 11.8), read from a server's answer that has them, and nothing from one that does not.</summary>
+		[TestMethod]
+		public void Extras_ReadWhenTheServerSendsThem() {
+			string json="{\"ContactNum\":1,\"Phone\":\"+15555550101\",\"Category\":\"Prospect\",\"Stage\":\"Lead\",\"IsNoCallerId\":false,"
+				+"\"DateTimeCreated\":\"2026-11-20T09:00:00-08:00\",\"Contacted\":{\"State\":\"Tried\",\"DateTime\":\"2026-11-28T15:30:00-08:00\"},"
+				+"\"Booking\":{\"State\":\"Scheduled\",\"AptDateTime\":\"2026-12-03T09:00:00-08:00\"},\"Source\":\"Website\",\"ETag\":\"\\\"c1-v4\\\"\"}";
+			CommContact commContact=JsonSerializer.Deserialize<CommContact>(json,ApiJson.Options)!;
+			Assert.AreEqual("Tried",CommExtras.GetContacted(commContact)!.State);
+			Assert.AreEqual(new DateTimeOffset(2026,12,3,9,0,0,TimeSpan.FromHours(-8)),CommExtras.GetBooking(commContact)!.DateTime);
+			Assert.AreEqual("Website",CommExtras.GetSource(commContact));
+			Assert.AreEqual("\"c1-v4\"",CommExtras.GetItemETag(commContact),"A list item's own ETag.");
+			TimeZoneInfo timeZoneInfo=CommFormat.ResolveTimeZone("America/Los_Angeles",null);
+			StringAssert.StartsWith(CommExtras.BookingText(CommExtras.GetBooking(commContact),timeZoneInfo),"Scheduled, ");
+			CommContact commContactPinned=JsonSerializer.Deserialize<CommContact>("{\"ContactNum\":2,\"Phone\":null,\"Category\":\"Unreviewed\","
+				+"\"Stage\":\"New\",\"IsNoCallerId\":true,\"DateTimeCreated\":\"2026-11-20T09:00:00-08:00\"}",ApiJson.Options)!;
+			Assert.IsNull(CommExtras.GetContacted(commContactPinned),"A server of the pinned specification: no column.");
+			Assert.AreEqual("",CommExtras.GetSource(commContactPinned));
+			Assert.AreEqual("",CommExtras.GetItemETag(commContactPinned));
+			CommCall commCall=JsonSerializer.Deserialize<CommCall>("{\"CallNum\":5,\"Direction\":\"Inbound\",\"State\":\"Ended\","
+				+"\"DateTimeStart\":\"2026-11-29T09:00:00-08:00\",\"ContactName\":\"Alex Sample\"}",ApiJson.Options)!;
+			Assert.AreEqual("Alex Sample",CommExtras.GetContactName(commCall));
+		}
+
+		[TestMethod]
+		public void StatusBanner_StaleSourceSaysWhatMayBeMissing() {
+			TimeZoneInfo timeZoneInfo=CommFormat.ResolveTimeZone("America/Los_Angeles",null);
+			GetCommStatusResponse getCommStatusResponse=new GetCommStatusResponse { ServerDateTime=_now };
+			getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="Texts",State="Disabled" });
+			Assert.AreEqual("",CommFormat.StatusBannerText(getCommStatusResponse,timeZoneInfo),"A source turned off is no problem.");
+			getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="CallHistory",State="Stale",DateTimeLastSuccess=_now.AddMinutes(-25) });
+			string banner=CommFormat.StatusBannerText(getCommStatusResponse,timeZoneInfo);
+			StringAssert.StartsWith(banner,"The phone system's call history has not been read since ");
+			StringAssert.EndsWith(banner,"the inbox may be missing calls.");
+		}
+
 		[TestMethod]
 		public void ForbiddenMessage_UsesDisplayNames() {
 			string text=ApiTransportTestAccess.GetPermissionNames("CommContacts,CommlogEdit");
