@@ -1302,9 +1302,27 @@ and E-10b), where each is set out in full with its recommendation. You first ans
 - **Owner, 2026-11-29, on permissions for the OpenPMS API's features:** "Add fork-only permissions for each (contacts,
   recordings, workflow setup, analytics drill-down)". Four new fork-only `EnumPermType` values are to be added, in
   the fork's own number range: `CommContacts` (communication contacts, notes and the follow-up inbox),
-  `CallRecordingListen` (call recordings and voicemail), `WorkflowSetup` (the API's scheduled work) and
+  `CallRecordingListen` (call recordings; voicemail needs no permission, owner 2026-11-28, below), `WorkflowSetup` (the API's scheduled work) and
   `AnalyticsDrillDown` (the patients behind an analytics figure). The API's specification already names them
   ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API), `docs/decisions.md`). Added by
   package API-PERMS as `EnumPermType` 10200 to 10203 in the fork range 10200-10249, with the security tree and an upgrade grant step
   ([specs/openpms-api-permissions.md](../specs/openpms-api-permissions.md)); the owner is asked to confirm the upgrade grants of its
   section 5 (in particular, no grant of recordings).
+- **Owner, 2026-11-28, on whether listening to voicemail needs the same permission as call recordings:** "Separate". Voicemail and
+  call recordings are different permissions: voicemail audio was to come with CRM access (`CommContacts`); `CallRecordingListen` covers
+  recordings of calls only. **Superseded the same day** (next item) for voicemail.
+- **Owner, 2026-11-28, then:** "Everybody should be able to listen to voicemail." Voicemail needs no permission at all: any signed-in user
+  can listen to it. This supersedes "voicemail comes with `CommContacts`"; `CallRecordingListen` still covers call recordings only.
+- **Owner, 2026-11-28, on whether the OpenPMS API should write the security log's hash** (`securityloghash`, which the Audit Trail
+  checks and which 0.1.1's removal of tamper detection kept): "Remove it for API. Add roadmap in openpms to also remove it." The API writes
+  security-log entries without `securityloghash` rows, and the program is to remove the security log's hash too
+  ([roadmap.md](../roadmap.md), "Smaller items").
+
+## The database code on any system (2026-11-28)
+
+- **Owner, 2026-11-28, on where the database code runs:** "For SQL, it shouldn't be window or Linux. It's just talking to Maria. Should
+  work anywhere." Asked how, the owner chose **a cross-platform database library**: the schema, the database upgrade (Open Dental's frozen
+  convert chain to 24.3.63, adoption, the fork migration steps), the new-database generator (`tools/DevDbTool --export-init-sql`) and the
+  database tests move into plain .NET 10 libraries (`net10.0`, no Windows Desktop), which build and run on Linux, Windows or any system
+  with MariaDB 10.11, and the Windows program keeps calling them. Designed in
+  [specs/cross-platform-database.md](../specs/cross-platform-database.md); its questions Q1 to Q6 are open.
