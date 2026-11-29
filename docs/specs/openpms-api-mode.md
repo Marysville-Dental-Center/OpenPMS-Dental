@@ -7,7 +7,8 @@ plan today will replace the prior The Middle Tier plan"; the server component th
 document designs the program's side: how the client moves onto the API, area by area, without a rewrite and without changing a screen.
 
 > **Status (2026-11-29): designed; the owner answered its five questions the same day (section 9).** API-0, the plumbing with no area
-> routed, is designed in 3.11 and built ([port note](../port-notes/API-0.md)). Packages in section 8.
+> routed, is designed in 3.11 and built ([port note](../port-notes/API-0.md)); API-1, Front Desk Devices, is designed in 3.8 and built
+> ([port note](../port-notes/API-1.md)). Packages in section 8.
 
 ## 1. What it must do
 

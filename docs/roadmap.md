@@ -90,8 +90,8 @@ password in every request and checks no permissions on the server, so it is neit
   (`POST /frontdesk/pins`) under their own user. API-owned data, so a new feature in the API mode's order (after API-0, as
   API-1); a practice moving its devices onto the API needs it first, as no other client sets these up.
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").
-  **Status:** designed ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.8): package API-1, right after the API
-  connection (API-0). Getting one's own PIN uses an operation the API is adding (section 3.8).
+  **Status:** built (package API-1, [port note](port-notes/API-1.md), [how-to](how-to/manage-front-desk-devices.md); listed under "Done in
+  the next version").
 - **The API address configured like the database connection** (owner, 2026-11-29: "why not configure API endpoint the same way db is
   configured"): package API-0b moves the address, the certificate's fingerprint and Test from the program's Setup > OpenPMS API window to
   the setup package's connection page (`/APIADDRESS=`) and the connection settings tool, and removes that window
@@ -183,6 +183,12 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   signed-in user without a password, capabilities and problem details, types generated from the specification at a pinned commit; no area
   routed yet ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.10, [API-0](port-notes/API-0.md),
   [how-to](how-to/set-up-the-openpms-api.md)).
+
+- **Front Desk Devices (API-1)**: Setup > Front Desk Devices (Security Admin): the shared devices (enroll codes, rename, roles, clinic,
+  unlock, revoke), the staff PINs (never a PIN; disable; a new PIN for a user), the open device sessions, and the front desk settings kept
+  by the API, generated from their schema; File > Get a new PIN for the shared devices for every user, the PIN assigned by the API and
+  shown once. The specification's pin moved to its main at `2ef99f91` ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.8,
+  [API-1](port-notes/API-1.md), [how-to](how-to/manage-front-desk-devices.md)).
 
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins

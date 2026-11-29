@@ -66,6 +66,12 @@ namespace OpenPmsDental {
 			{
 				frameworkElement.Visibility=System.Windows.Visibility.Collapsed;
 			}
+			if(!_frontDeskWindowData.HasClinics) {
+				//The window is a row shorter without clinics: the code and its lines move up by half a row each way.
+				labelCode.Margin=new System.Windows.Thickness(8,8,0,0);
+				labelExpiry.Margin=new System.Windows.Thickness(8,64,0,0);
+				labelCodeNote.Margin=new System.Windows.Thickness(8,86,0,0);
+			}
 			labelCode.Text=frontDeskEnrollCode.Code;
 			labelCode.Visible=true;
 			labelExpiry.Text="Expires at "+_apiPracticeTime.FormatTime(frontDeskEnrollCode.ExpiresAt)+", "+frontDeskEnrollCode.GetLifetimeText()+".";

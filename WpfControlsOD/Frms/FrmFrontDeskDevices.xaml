@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="1000" Height="600"
+             Width="1100" Height="600"
              Text="Front Desk Devices">
 	<Grid>
 		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40">

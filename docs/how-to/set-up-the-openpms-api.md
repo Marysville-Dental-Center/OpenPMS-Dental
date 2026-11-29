@@ -1,7 +1,8 @@
 # Set up the OpenPMS API on a computer
 
-Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. This version of Open PMS sends nothing to
-the API but this check: no part of the program uses the API yet. With no address set, the program works exactly as before.
+Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. No area of the program moves to the API
+yet; Front Desk Devices and the PINs for the shared devices use it ([manage the front desk devices](manage-front-desk-devices.md)). With no
+address set, the program works exactly as before.
 
 ![Setup > OpenPMS API after a successful Test](../screenshots/howto-openpms-api-setup.png)
 

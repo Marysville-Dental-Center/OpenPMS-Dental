@@ -17,9 +17,9 @@
 		<ui:CheckBox x:Name="checkCheckIn" Width="150" Height="18" Margin="232,81,0,0" Text="Patient check-in" CheckAlign="MiddleLeft" />
 		<ui:Label x:Name="labelClinic" Width="80" Height="23" Margin="8,106,0,0" Text="Clinic" HAlign="Right" VAlign="Center" />
 		<ui:ComboBox x:Name="comboClinic" Width="300" Height="23" Margin="94,106,0,0" />
-		<ui:Label x:Name="labelCode" Width="544" Height="52" Margin="8,8,0,0" Text="" HAlign="Center" VAlign="Center" Visible="False" />
-		<ui:Label x:Name="labelExpiry" Width="544" Height="18" Margin="8,64,0,0" Text="" HAlign="Center" Visible="False" />
-		<ui:Label x:Name="labelCodeNote" Width="544" Height="18" Margin="8,86,0,0" Text="" HAlign="Center" Visible="False" />
+		<ui:Label x:Name="labelCode" Width="544" Height="52" Margin="8,20,0,0" Text="" HAlign="Center" VAlign="Center" Visible="False" />
+		<ui:Label x:Name="labelExpiry" Width="544" Height="18" Margin="8,76,0,0" Text="" HAlign="Center" Visible="False" />
+		<ui:Label x:Name="labelCodeNote" Width="544" Height="18" Margin="8,98,0,0" Text="" HAlign="Center" Visible="False" />
 		<ui:Button x:Name="butGetCode" HorizontalAlignment="Right" Width="100" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Get a code" IsPrimary="True" Click="butGetCode_Click" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
 	</Grid>

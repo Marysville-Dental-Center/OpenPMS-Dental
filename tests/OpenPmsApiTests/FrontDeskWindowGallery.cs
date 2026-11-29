@@ -24,7 +24,7 @@ namespace OpenPmsApi.Tests {
 		private static readonly string[] _arrayStates={
 			"devices-devices","devices-devices-noclinics","devices-pins","devices-sessions","devices-settings","devices-notserved",
 			"pin-self-haspin","pin-self-nopin","pin-self-shown","pin-other-haspin","pin-other-shown","pin-notserved",
-			"enroll-before","enroll-before-noclinics","enroll-shown",
+			"enroll-before","enroll-before-noclinics","enroll-shown","enroll-shown-noclinics",
 			"device-edit","device-edit-noclinics",
 			"setting-duration","setting-user","setting-boolean",
 		};
@@ -192,7 +192,7 @@ namespace OpenPmsApi.Tests {
 				FrmFrontDeskEnroll frmFrontDeskEnroll=new FrmFrontDeskEnroll(frontDeskWindowData,GetPracticeTime(),
 					(name,clinicNum,listRoles) => throw new InvalidOperationException("The gallery asks nothing."));
 				WpfGalleryKit.RaiseLoad(frmFrontDeskEnroll);
-				if(state=="enroll-shown") {
+				if(state.StartsWith("enroll-shown",StringComparison.Ordinal)) {
 					frmFrontDeskEnroll.ShowCode(new FrontDeskEnrollCode("EXMP-LCDE-2345",_dateTimeNow.AddMinutes(10),TimeSpan.FromMinutes(10),3));
 				}
 				return frmFrontDeskEnroll;

@@ -170,37 +170,37 @@ namespace OpenPmsDental {
 		private void FillColumns() {
 			gridDevices.BeginUpdate();
 			gridDevices.Columns.Clear();
-			gridDevices.Columns.Add(new GridColumn("Name",170));
+			gridDevices.Columns.Add(new GridColumn("Name",150));
 			if(_frontDeskWindowData.HasClinics) {
 				gridDevices.Columns.Add(new GridColumn("Clinic",100));
 			}
-			gridDevices.Columns.Add(new GridColumn("Roles",200) { IsWidthDynamic=true });
-			gridDevices.Columns.Add(new GridColumn("State",110));
+			gridDevices.Columns.Add(new GridColumn("Roles",190));
+			gridDevices.Columns.Add(new GridColumn("State",100));
 			gridDevices.Columns.Add(new GridColumn("Locked until",120));
 			gridDevices.Columns.Add(new GridColumn("Last seen",120));
-			gridDevices.Columns.Add(new GridColumn("Enrolled",80));
+			gridDevices.Columns.Add(new GridColumn("Enrolled",85));
 			gridDevices.EndUpdate();
 			gridPins.BeginUpdate();
 			gridPins.Columns.Clear();
-			gridPins.Columns.Add(new GridColumn("Name",240) { IsWidthDynamic=true });
-			gridPins.Columns.Add(new GridColumn("Kind",90));
-			gridPins.Columns.Add(new GridColumn("Active",60));
-			gridPins.Columns.Add(new GridColumn("Set",130));
+			gridPins.Columns.Add(new GridColumn("Name",300));
+			gridPins.Columns.Add(new GridColumn("Kind",100));
+			gridPins.Columns.Add(new GridColumn("Active",70));
+			gridPins.Columns.Add(new GridColumn("Set",140));
 			gridPins.EndUpdate();
 			gridSessions.BeginUpdate();
 			gridSessions.Columns.Clear();
 			gridSessions.Columns.Add(new GridColumn("Device",160));
-			gridSessions.Columns.Add(new GridColumn("Kind",130));
-			gridSessions.Columns.Add(new GridColumn("Who",200) { IsWidthDynamic=true });
+			gridSessions.Columns.Add(new GridColumn("Kind",140));
+			gridSessions.Columns.Add(new GridColumn("Who",200));
 			gridSessions.Columns.Add(new GridColumn("Started",120));
 			gridSessions.Columns.Add(new GridColumn("Last active",120));
 			gridSessions.Columns.Add(new GridColumn("Ends",120));
 			gridSessions.EndUpdate();
 			gridSettings.BeginUpdate();
 			gridSettings.Columns.Clear();
-			gridSettings.Columns.Add(new GridColumn("Setting",240));
-			gridSettings.Columns.Add(new GridColumn("Value",260) { IsWidthDynamic=true });
-			gridSettings.Columns.Add(new GridColumn("Specification's default",170));
+			gridSettings.Columns.Add(new GridColumn("Setting",260));
+			gridSettings.Columns.Add(new GridColumn("Value",300));
+			gridSettings.Columns.Add(new GridColumn("Specification's default",180));
 			gridSettings.EndUpdate();
 		}
 

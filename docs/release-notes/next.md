@@ -19,10 +19,19 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 ## Setup > OpenPMS API
 
 - **A computer can be told where the practice's OpenPMS API server is** and test the connection (Setup > OpenPMS API, Security Admin):
-  the server's name, version and time zone, or what failed. Nothing in this version uses the API beyond that test; with no address the
-  program works as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server
+  the server's name, version and time zone, or what failed. No area of the program moves to the API yet; Front Desk Devices (below) uses
+  it. With no address the program works as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server
   2022 and later), and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The connection settings tool saves the address: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or `/apioff`.
+
+## Front Desk Devices and PINs for the shared devices
+
+- **Setup > Front Desk Devices** (Security Admin, on a computer with an OpenPMS API address): enroll the practice's shared tablets with a
+  one-time code, rename them, change their roles and clinic, unlock and revoke them; see who has a PIN (never the PIN) and disable one; see
+  the open sessions on the devices; and change the front desk settings the API keeps (session timeouts, lockout rules, the PIN-failure
+  alert, new PINs per hour). An administrator can get a new PIN for another user, shown once.
+- **File > Get a new PIN for the shared devices**, for every user: the API makes the PIN and the program shows it once; the old one stops
+  working at once. The program never keeps, logs or copies a PIN ([how-to](../how-to/manage-front-desk-devices.md)).
 
 ## The BCBS Georgia dial-up connection removed
 
