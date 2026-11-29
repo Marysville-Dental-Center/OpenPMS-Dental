@@ -65,7 +65,11 @@ password in every request and checks no permissions on the server, so it is neit
   longer use, a reply that failed checks), shown as they are raised, which staff acknowledge.
 - **The API's permissions** (owner, 2026-11-29: "Add fork-only permissions for each (contacts, recordings, workflow setup, analytics
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
-  are in the program's security tree, granted per user group ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
+  in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
+  groups holding the permissions that stood in for them ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
+  **Status:** package API-PERMS is written and on `main` ([port-notes/API-PERMS.md](port-notes/API-PERMS.md)), not yet built or
+  run through the suites on Windows; `new-database.sql` is regenerated after that. It moves to "Done in the next version" once
+  the gate passes.
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: a new spec in `specs/` for the program's API mode, then packages.
 
