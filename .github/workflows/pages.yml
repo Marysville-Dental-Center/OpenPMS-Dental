@@ -35,11 +35,14 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       # Search engine ownership checks: set the repository variables GOOGLE_SITE_VERIFICATION (the content value of the
       # google-site-verification tag Search Console gives) and BING_SITE_VERIFICATION (msvalidate.01) to add the tags.
+      # Google Analytics: set the repository variable GOOGLE_ANALYTICS_ID (the GA4 measurement ID, G-...) to add the tag.
+      # It is on this site only; the program itself never phones home.
       - name: Assemble the site
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+          GOOGLE_ANALYTICS_ID: ${{ vars.GOOGLE_ANALYTICS_ID }}
         run: |
           set -euo pipefail
           test -n "$BASE_URL"
@@ -53,7 +56,12 @@ jobs:
           verify=""
           if [ -n "$GOOGLE_SITE_VERIFICATION" ]; then verify="$verify<meta name=\"google-site-verification\" content=\"$GOOGLE_SITE_VERIFICATION\">"; fi
           if [ -n "$BING_SITE_VERIFICATION" ]; then verify="$verify<meta name=\"msvalidate.01\" content=\"$BING_SITE_VERIFICATION\">"; fi
-          sed -i -e "s#__BASE_URL__#$BASE_URL#g" -e "s#<!-- site-verification -->#$verify#" _site/index.html
+          analytics=""
+          if [ -n "$GOOGLE_ANALYTICS_ID" ]; then
+            if ! printf '%s' "$GOOGLE_ANALYTICS_ID" | grep -Eq '^G-[A-Z0-9]{4,20}$'; then echo "GOOGLE_ANALYTICS_ID is not a GA4 measurement ID (G-...)"; exit 1; fi
+            analytics="<script async src=\"https://www.googletagmanager.com/gtag/js?id=$GOOGLE_ANALYTICS_ID\"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','$GOOGLE_ANALYTICS_ID');</script>"
+          fi
+          sed -i -e "s#__BASE_URL__#$BASE_URL#g" -e "s#<!-- site-verification -->#$verify#" -e "s#<!-- site-analytics -->#$analytics#" _site/index.html
           if grep -q "__BASE_URL__" _site/index.html; then echo "A __BASE_URL__ placeholder was left in index.html"; exit 1; fi
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

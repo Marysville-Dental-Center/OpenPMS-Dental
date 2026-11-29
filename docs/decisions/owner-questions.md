@@ -1337,3 +1337,10 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   steps are `.sql` files; `new-database.sql` and the database checks are made with MariaDB and small scripts; the existing C# upgrade code
   stays on Windows. Q1 to Q5 above were answers to the library design and no longer apply, except that development may use MariaDB 11.8 with
   the gate on 10.11. [specs/cross-platform-database.md](../specs/cross-platform-database.md) is rewritten for it.
+
+## Analytics on the project site (2026-11-28)
+
+- **Google Analytics on the project site.** **Decided (2026-11-28):** "set up google analytics for OpenPMS-Dental", then "the github
+  page". The project site (`site/`, GitHub Pages) carries the Google Analytics (GA4) tag once the repository variable
+  `GOOGLE_ANALYTICS_ID` holds the measurement ID; the deploy (`.github/workflows/pages.yml`) adds it, as it does the search engine
+  verification tags, and leaves it out while the variable is empty. The program itself is unchanged: it never phones home.
