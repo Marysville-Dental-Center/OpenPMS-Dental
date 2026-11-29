@@ -877,7 +877,7 @@ Only one program can hold the camera. Other camera software must be closed while
   check, the bit-depth decision, the recovery filer) uses the effective settings: a pathless copy of capture.ini with the device's shared
   keys from the database. The gated-settings hash above stays the file's alone; the database's values have their own hash
   (`capture-device-settings/1`), logged with the saved values in the Setup security log, and a value that differs from the device's latest
-  entry stops the session ("The driver settings of this device were changed outside Open PMS - Dental; review them in Setup.") until a Setup
+  entry stops the session ("The shared setting ... of this device was changed outside Open PMS - Dental; review it in Setup.", naming the settings) until a Setup
   save repairs it. A Test capture record of a stored device names that hash (`deviceSettingsHash=`). `SettingsCap`, `SettingsSchemaCap`, the
   driver's description and the rest of `[Device.N]` stay per computer.
 

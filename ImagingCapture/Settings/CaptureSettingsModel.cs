@@ -354,7 +354,7 @@ namespace ImagingCapture.Settings {
 			bool hasMove=_listRows.Any(x => x.ShareKind!=CaptureSettingShareKind.None && x.IsSharedBaseline && !x.IsFromDatabase && x.FileText!=""
 				&& !(IsDeviceStored && x.ShareKind==CaptureSettingShareKind.Fixed));
 			if(!DeviceView.IsUsable) {
-				listTexts.Add(DeviceView.Text+" Save repairs it.");
+				listTexts.Add(DeviceView.Text+" "+(DeviceView.Status==DeviceSettingsStatus.ChangedOutside ? DeviceView.TextRepair : "Saving repairs it."));
 				if(IsDeviceStored && DeviceView.ListLeftoverKeys.Count>0) {
 					listTexts.Add(TextLeftovers);
 				}

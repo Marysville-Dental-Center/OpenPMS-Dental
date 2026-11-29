@@ -277,8 +277,8 @@ namespace ImagingCapture.Tests {
 			_deviceStore.SetRow(12,"Source.Sensor.XRaySource","Handheld");//by hand in the database
 			CaptureSettingsModel model=ModelA();
 			Assert.AreEqual(DeviceSettingsStatus.ChangedOutside,model.DeviceView.Status);
-			StringAssert.StartsWith(model.GetDeviceNoticeText(),DeviceSettingsView.TextChangedOutside);
-			StringAssert.Contains(model.GetDeviceNoticeText(),"Save repairs it.");
+			Assert.AreEqual("The shared setting Source.Sensor.XRaySource of this device was changed outside Open PMS - Dental; review it in Setup. "
+				+"Saving repairs it.",model.GetDeviceNoticeText());
 			CaptureSettingRow row=Row(model,"Source.Sensor.XRaySource");
 			Assert.IsTrue(row.IsChangedOutside);
 			Assert.AreEqual("Wall",row.SavedText);
@@ -350,7 +350,8 @@ namespace ImagingCapture.Tests {
 			};
 			CaptureSessionLaunchResult result=launcher.Run(request);
 			Assert.AreEqual(CaptureSessionLaunchKind.Refused,result.Kind,result.Reason);
-			StringAssert.StartsWith(result.Reason,DeviceSettingsView.TextChangedOutside);
+			Assert.AreEqual("The shared setting Source.Sensor.XRaySource of this device was changed outside Open PMS - Dental; review it in Setup.",
+				result.Reason);
 			Assert.AreEqual(0,windowRunner.CountShown);
 			//Repaired: the session starts with the database's values.
 			ModelA().Save();
@@ -391,7 +392,7 @@ namespace ImagingCapture.Tests {
 			view=DeviceSettingsView.Load(config,12,_deviceStore,listLogs);
 			model=new TestCaptureModel(device,config,"OPERATORY1",new ImageCategoryRule(() => new List<ImageCategoryItem>()),null,null,settingsCheck,view);
 			Assert.IsFalse(model.CanStart,"The sensor software is not opened.");
-			StringAssert.StartsWith(model.DeviceSettingsText,DeviceSettingsView.TextChangedOutside);
+			Assert.AreEqual("The shared setting Polarity of this device was changed outside Open PMS - Dental; review it in Setup.",model.DeviceSettingsText);
 		}
 		#endregion The readers
 	}

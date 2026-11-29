@@ -553,7 +553,7 @@ database, and from then on every computer uses them; an unticked row stays in ea
 settings once and **Save**: it removes the old values that capture.ini still has there, and saves that computer's own unticked values.
 A computer whose capture.ini has no `SettingsCap` still uses the shared `Bits`, `ByteOrder16` and `Polarity`, but not the shared driver
 values. Every save of the shared values is in the Setup security log; if they are changed outside Open PMS - Dental, the capture does not
-start ("The driver settings of this device were changed outside Open PMS - Dental; review them in Setup.") until a Setup user reviews them in
+start ("The shared setting Source.Sensor.XRaySource of this device was changed outside Open PMS - Dental; review it in Setup.", naming the settings) until a Setup user reviews them in
 Capture settings and saves. A change of `Bits`, `ByteOrder16` or `Polarity` needs a new Test capture, on any one computer
 ([how-to](../how-to/share-sensor-settings.md)).
 

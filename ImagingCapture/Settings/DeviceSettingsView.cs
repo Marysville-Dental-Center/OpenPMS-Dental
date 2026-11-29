@@ -37,8 +37,10 @@ namespace ImagingCapture.Settings {
 	///ones of the device's latest DeviceSettingsLogEntry; unless the device is NotStored or Verified (IsUsable), the session does not open the
 	///source (Text).</summary>
 	public sealed class DeviceSettingsView {
-		///<summary>Design's sentence for values that differ from the latest entry.</summary>
+		///<summary>Design's sentence for values that differ from the latest entry, when no setting can be named (the rows have no entry).</summary>
 		public const string TextChangedOutside="The driver settings of this device were changed outside Open PMS - Dental; review them in Setup.";
+		///<summary>The part every changed-outside sentence has (GetTextChangedOutside).</summary>
+		public const string TextChangedOutsideFragment="changed outside Open PMS - Dental; review";
 
 		private DeviceSettingsView() {
 		}
@@ -77,7 +79,7 @@ namespace ImagingCapture.Settings {
 					case DeviceSettingsStatus.Verified:
 						return "";
 					case DeviceSettingsStatus.ChangedOutside:
-						return TextChangedOutside+(ListChangedKeys.Count==0 ? "" : " ("+string.Join(", ",ListChangedKeys)+")");
+						return GetTextChangedOutside(LastSaved==null ? new List<string>() : ListChangedKeys);
 					case DeviceSettingsStatus.Invalid:
 						return ErrorText+" Review the device's capture settings in Setup.";
 					default:
@@ -85,6 +87,47 @@ namespace ImagingCapture.Settings {
 							+"in Setup.";
 				}
 			}
+		}
+
+		///<summary>ChangedOutside, for Capture settings' notice: "Saving repairs it." when the sentence names one setting, "Saving repairs them."
+		///otherwise.</summary>
+		public string TextRepair => IsOneSetting(LastSaved==null ? new List<string>() : ListChangedKeys) ? "Saving repairs it." : "Saving repairs them.";
+
+		///<summary>The sentence for shared settings that differ from the device's latest entry, naming them: "The shared setting
+		///Source.Sensor.XRaySource of this device was changed outside Open PMS - Dental; review it in Setup.", the plural for several, "its
+		///Shared ticks" for PerComputerKeys; TextChangedOutside when none can be named (Stored alone: rows without an entry).</summary>
+		public static string GetTextChangedOutside(IEnumerable<string> listChangedKeys) {
+			List<string> listKeys=GetSettingKeys(listChangedKeys);
+			bool isTicks=(listChangedKeys??Enumerable.Empty<string>())
+				.Any(x => string.Equals(x,ImagingDeviceSettings.KEY_PER_COMPUTER_KEYS,StringComparison.OrdinalIgnoreCase));
+			if(listKeys.Count==0 && !isTicks) {
+				return TextChangedOutside;
+			}
+			if(listKeys.Count==0) {
+				return "The Shared ticks of this device were changed outside Open PMS - Dental; review them in Setup.";
+			}
+			if(listKeys.Count==1 && !isTicks) {
+				return "The shared setting "+listKeys[0]+" of this device was changed outside Open PMS - Dental; review it in Setup.";
+			}
+			List<string> listParts=listKeys.ToList();
+			if(isTicks) {
+				listParts.Add("its Shared ticks");
+			}
+			return "The shared settings "+string.Join(", ",listParts.Take(listParts.Count-1))+" and "+listParts[listParts.Count-1]+" of this device "
+				+"were changed outside Open PMS - Dental; review them in Setup.";
+		}
+
+		///<summary>The sentence of GetTextChangedOutside names exactly one setting.</summary>
+		private static bool IsOneSetting(IEnumerable<string> listChangedKeys) {
+			return GetSettingKeys(listChangedKeys).Count==1 && !(listChangedKeys??Enumerable.Empty<string>())
+				.Any(x => string.Equals(x,ImagingDeviceSettings.KEY_PER_COMPUTER_KEYS,StringComparison.OrdinalIgnoreCase));
+		}
+
+		///<summary>The changed keys that are settings: not PerComputerKeys (the ticks) or Stored (rows without an entry).</summary>
+		private static List<string> GetSettingKeys(IEnumerable<string> listChangedKeys) {
+			return (listChangedKeys??Enumerable.Empty<string>()).Where(x => !string.IsNullOrWhiteSpace(x)
+				&& !x.Equals(ImagingDeviceSettings.KEY_PER_COMPUTER_KEYS,StringComparison.OrdinalIgnoreCase)
+				&& !x.Equals(ImagingDeviceSettings.KEY_STORED,StringComparison.OrdinalIgnoreCase)).ToList();
 		}
 
 		///<summary>The session log's line when the database wins over shared keys still in this computer's capture.ini, or "".</summary>

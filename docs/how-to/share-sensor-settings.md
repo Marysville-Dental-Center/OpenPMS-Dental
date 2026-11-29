@@ -4,8 +4,7 @@ Save a sensor's driver settings once and use them on every computer: its X-ray s
 sensor's driver lists, and the image settings `Bits`, `ByteOrder16` and `Polarity`. A USB sensor that moves between operatories then needs
 no setting on each computer. What stays on each computer: the sensor's USB ID and other hardware identifiers, and the driver install.
 
-The picture of this window waits for a connected desktop (the window is drawn with WPF); it is made by the opt-in test
-`CaptureSettingsGallery.HowToScreenshot_CaptureSettingsShared` ([how screenshots are made](../screenshots/README.md)).
+![Capture settings of a sensor not stored yet: the move notice, the Shared column, the USB ID selected and not shared](../screenshots/howto-capture-settings-shared.png)
 
 ## Move the device's settings (once)
 
@@ -27,9 +26,9 @@ If `Bits`, `ByteOrder16` or `Polarity` changed, run the device's **Test capture*
 
 ## When the capture says the settings were changed outside
 
-"The driver settings of this device were changed outside Open PMS - Dental; review them in Setup." means the saved values no longer match
-the last save in the security log. Open **Capture settings**: the rows that differ are marked "changed outside Open PMS - Dental". Check
-them, correct them if needed, and click **Save**.
+"The shared setting ... of this device was changed outside Open PMS - Dental; review it in Setup." (or "The driver settings of this
+device were changed outside ...") means the saved values no longer match the last save in the security log. Open **Capture settings**:
+the rows that differ are marked "changed outside Open PMS - Dental". Check them, correct them if needed, and click **Save**.
 
 Reference: [the clinic setup runbook, section 15](../admin/intraoral-capture-setup.md#15-sensor-source-13-continuous-mode-device-events-device-online-opt-in)
 and the design, [sensor-settings-per-device.md](../specs/sensor-settings-per-device.md).

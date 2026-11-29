@@ -157,10 +157,16 @@ namespace ImagingCapture.Tests {
 			}
 			CaptureSettingsModel model=new CaptureSettingsModel(Device(),Services(store,deviceStore,path,computerName));
 			FrmCaptureSettings frm=new FrmCaptureSettings(model);
+			//As in the program, the Frm is laid out at its size before its Load (FrmODBase raises Load after the Frm's Loaded): the grid's dynamic
+			//Note column takes the width left when Load fills the grid, and an unmeasured grid (ActualWidth 0) would leave it at its 20 px minimum.
+			LayOut(frm);
 			RaiseLoad(frm);
 			int idx=model.IndexOf("Device","Source.Sensor.UsbDevice");
 			Assert.IsTrue(idx>=0,"The driver's USB row.");
 			frm.GetType().GetMethod("SelectRow",FlagsMember).Invoke(frm,new object[] { idx });
+			//The file line shows the program's own path, not this run's temporary folder (which names the Windows user).
+			((WpfControls.UI.Label)frm.FindName("labelFile")).Text="capture.ini: "+Path.Combine(@"C:\ProgramData",LocalCaptureConfig.FolderRelative,
+				LocalCaptureConfig.FileName)+".";
 			return frm;
 		}
 
@@ -217,6 +223,23 @@ namespace ImagingCapture.Tests {
 				dictRects[element.Name]=rect;
 				if(rect.Left<0 || rect.Top<0 || rect.Right>frm.Width+0.5 || rect.Bottom>frm.Height+0.5) {
 					listProblems.Add(element.Name+" is outside the window ("+rect+").");
+				}
+			}
+			//The grid's columns fill it: the last (Note, width dynamic) ends at the grid's right edge, less its border and the vertical scroll bar,
+			//and every column is at least as wide as its header's text.
+			WpfControls.UI.Grid grid=(WpfControls.UI.Grid)frm.FindName("gridSettings");
+			if(grid.Columns.Count>0) {
+				int rightLast=grid.Columns[grid.Columns.Count-1].State.Right;
+				if(rightLast<grid.ActualWidth-2-System.Windows.SystemParameters.VerticalScrollBarWidth-4) {
+					listProblems.Add("gridSettings' columns end at "+rightLast+" of "+grid.ActualWidth+": the dynamic Note column does not fill the grid.");
+				}
+				foreach(WpfControls.UI.GridColumn gridColumn in grid.Columns) {
+					System.Windows.Controls.TextBlock textBlockHeader=new System.Windows.Controls.TextBlock { Text=gridColumn.Heading,
+						FontWeight=System.Windows.FontWeights.Bold };
+					textBlockHeader.Measure(new System.Windows.Size(double.PositiveInfinity,double.PositiveInfinity));
+					if(gridColumn.State.Width<textBlockHeader.DesiredSize.Width) {
+						listProblems.Add("gridSettings' column "+gridColumn.Heading+" is "+gridColumn.State.Width+" wide, narrower than its header.");
+					}
 				}
 			}
 			List<string> listNames=dictRects.Keys.ToList();

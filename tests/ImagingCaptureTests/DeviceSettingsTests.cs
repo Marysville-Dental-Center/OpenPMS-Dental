@@ -295,8 +295,17 @@ namespace ImagingCapture.Tests {
 			DeviceSettingsView view=DeviceSettingsView.Build(file,12,stateNow,new List<SecurityLog> { EntryLog(stateSaved) });
 			Assert.AreEqual(DeviceSettingsStatus.ChangedOutside,view.Status);
 			CollectionAssert.AreEqual(new[] { "Source.Sensor.XRaySource","PerComputerKeys" },view.ListChangedKeys);
-			Assert.AreEqual("The driver settings of this device were changed outside Open PMS - Dental; review them in Setup. (Source.Sensor.XRaySource, "
-				+"PerComputerKeys)",view.Text);
+			Assert.AreEqual("The shared settings Source.Sensor.XRaySource and its Shared ticks of this device were changed outside Open PMS - Dental; "
+				+"review them in Setup.",view.Text);
+			Assert.AreEqual("Saving repairs them.",view.TextRepair);
+			Assert.AreEqual("The shared setting Bits of this device was changed outside Open PMS - Dental; review it in Setup.",
+				DeviceSettingsView.GetTextChangedOutside(new[] { "Bits" }));
+			Assert.AreEqual("The shared settings Bits, Polarity and Source.Sensor.XRaySource of this device were changed outside Open PMS - Dental; "
+				+"review them in Setup.",DeviceSettingsView.GetTextChangedOutside(new[] { "Bits","Polarity","Source.Sensor.XRaySource" }));
+			Assert.AreEqual("The Shared ticks of this device were changed outside Open PMS - Dental; review them in Setup.",
+				DeviceSettingsView.GetTextChangedOutside(new[] { "PerComputerKeys" }));
+			Assert.AreEqual(DeviceSettingsView.TextChangedOutside,DeviceSettingsView.GetTextChangedOutside(new[] { "Stored" }),"Rows without an entry.");
+			Assert.AreEqual(DeviceSettingsView.TextChangedOutside,viewNoEntry.Text);
 			Assert.AreEqual("",view.HashForRecord,"Not verified: no record may name it.");
 			Assert.AreEqual(DeviceSettingsStatus.Unknown,DeviceSettingsView.Build(file,12,stateSaved,null).Status,"The security log could not be read.");
 			FakeDeviceSettingsStore store=new FakeDeviceSettingsStore { IsThrowOnGet=true };
