@@ -6,8 +6,8 @@ plan today will replace the prior The Middle Tier plan"; the server component th
 [proposal](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/proposal.md), section 8, and its decisions log). This
 document designs the program's side: how the client moves onto the API, area by area, without a rewrite and without changing a screen.
 
-> **Status (2026-11-29): designed; the owner answered its five questions the same day (section 9).** Nothing is built. Packages in
-> section 8.
+> **Status (2026-11-29): designed; the owner answered its five questions the same day (section 9).** API-0, the plumbing with no area
+> routed, is designed in 3.11 and built ([port note](../port-notes/API-0.md)). Packages in section 8.
 
 ## 1. What it must do
 
@@ -61,12 +61,18 @@ An **area** is a set of tables that move to the API together, with every busines
 them: for example *appointments* (`appointment`, `apptfield`, `histappointment`, ...). The program knows its areas in code
 (`ApiArea`, an enum, one value per area that has adapters in this build).
 
-An area is **routed** on a database when all three hold:
+An area is **routed** on a database when both hold, read once when the workstation connects:
 
 1. this build has its adapters (section 3.2);
-2. the server's `GET /api/v1/capabilities` lists every operation the area's adapters use, at an `x-since` this build supports;
-3. the office turned the area on: a fork-only preference per area (`ApiAreaRouted.<Area>`, off by default), set in Setup by a user with
-   Security Admin, only when 1 and 2 hold on that workstation (owner, 2026-11-29: "Office-wide switch").
+2. the office turned the area on: a fork-only preference per area (`ApiAreaRouted.<Area>`, off by default), set in Setup by a user with
+   Security Admin (owner, 2026-11-29: "Office-wide switch").
+
+The server's capabilities never make a routed area direct again. **Served** means: the server's `GET /api/v1/capabilities` lists, in a part
+that is not turned off (`Enabled` not `false`), a resource with every `operationId` the area's adapters use (a resource that lists no
+`Operations` serves none), at an `x-since` this build supports. Setup turns an area on only while the server serves it; after sign-in the
+program reads the capabilities again, and a routed area the server does not serve (or cannot be asked, the API down) is **unavailable**
+with a message, like an area whose server is down (3.3): never a second writer. The same check serves the API-owned features (Front Desk
+Devices, Workflow Alerts), which have no `ApiArea` (`ApiRouting.IsServed(capabilities, operationIds)`).
 
 The preference is office-wide, not per workstation, because of the one-writer rule: if one workstation wrote appointments through the API
 and another straight to the database, the table would have two writers. A workstation reads the preferences when it connects; a change
@@ -90,10 +96,41 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - **One adapter class per area** (`ApiAppointments`, in `OpenPmsDentalBusiness/Api/`), with one method per business method it replaces,
   same signature and same result type (`Appointment`, `List<Appointment>`, the `DataTable` a grid expects). A screen cannot tell the
   difference.
-- **Generated transport, hand-written mapping.** The request and response types and the HTTP calls are generated from the specification's
-  OpenAPI 3.1 files, pinned to a released version of the specification (a generated, checked-in client, rebuilt by a script, as the CRUD is).
-  The adapter maps between those types and the program's table types: the API's `null` to the schema's sentinels (`0001-01-01`, `0`) and
-  back, the API's offset times to the practice's local wall-clock time, enum names to values. The mapping is the code to review and test.
+- **Generated types, hand-written transport and mapping.** The request and response types are generated from the specification's
+  OpenAPI 3.1 files, pinned to a released version of the specification (a generated, checked-in file, rebuilt by a script, as the CRUD is);
+  the HTTP calls go through one hand-written synchronous transport (3.3). Until the specification has its first tagged release, API-0
+  pins a commit of its `main` (3.11). The adapter maps between the generated types and the program's table types: the API's `null` to the
+  schema's sentinels (`0001-01-01`, `0`) and back, the API's offset times to the practice's local wall-clock time, enum names to values.
+  The mapping is the code to review and test.
+- **How the types are generated (decision of API-0, 2026-11-29).** A script, `tools/api-client/generate_api_client.py` (Python with PyYAML,
+  the same tools the specification's own repository uses), reads the specification's bundle (`dist/openapi.yaml`) at the pinned commit,
+  downloaded from GitHub by that commit and refused unless its SHA-256 is the one recorded beside the pin, or read from a local file. It
+  writes one file, `OpenPmsDentalBusiness/Api/Generated/ApiModels.g.cs`: plain C# 8 classes with `[JsonPropertyName]` for the operations
+  listed in `tools/api-client/operations.txt` and the schemas they reach (`allOf` flattened, inline objects named after their parent),
+  enums kept as strings (the specification adds enum values within `v1`, so an unknown value must not fail), and a table of those operations
+  (method, path, whether they need a token, take `Idempotency-Key` or require `If-Match` (from their parameters, so `x-no-if-match` and
+  `x-no-idempotency` are honoured), `x-since`, and `x-permission`). Each package adds the operations it uses to the list and
+  regenerates; nothing else in the file is edited by hand. Its output is deterministic, so a regeneration at the same pin changes nothing.
+  Why not an OpenAPI client generator: Kiota emits asynchronous clients only, and NSwag's synchronous methods block on its asynchronous
+  ones (sync over async, which CLAUDE.md forbids on the UI thread); both bring their own runtime libraries, and both would need path filters
+  kept in step with the list to avoid generating the bundle's 1,929 operations. The business methods are synchronous and may not block on a
+  task (3.3), so the calls would need a hand-written synchronous layer anyway. Serialization is `System.Text.Json`, in the framework, with one shared
+  read-only set of options; its source generator needs C# 9, and the business library stays at C# 8, so the reflection serializer is used
+  (no new dependency). The descriptions of the specification are not copied: the file carries names, types and the pin.
+- **Licence (decision of API-0, 2026-11-29).** The specification is published under the GNU GPL version 3 only (its `info.license`,
+  `GPL-3.0-only`). This repository's own code is GPL version 2 or later, and the program as distributed is already conveyed under the GPL
+  version 3 (NOTICE: PDFsharp and MigraDoc are AGPL 3.0). A GPL-3.0-only file combines with GPL-2.0-or-later code under the GPL version 3,
+  the arrangement the program already has, so the generated file is included and says in its header that it is GPL-3.0-only and derived
+  from the specification at the pinned commit; NOTICE names it beside PDFsharp and MigraDoc as a part that cannot be taken under version 2.
+  No copy of the specification itself is committed, following the owner's rule of 2026-11-29 "Declare dependencies, never copy their
+  source": the script fetches the pinned bundle by commit at generation time and refuses it unless its SHA-256 is the pinned one; PyYAML is
+  installed with pip where the script runs, never committed; no generator's or library's source is in the repository. What is committed is
+  the generated file only, the output of this repository's own script; because it is derived from the specification's schemas it keeps the
+  specification's licence. The business library already links PDFsharp (AGPL 3.0) and is GPL version 3 as a whole; the change is narrower:
+  this one file cannot be taken under version 2 on its own. NOTICE's sentence that the source files "can still be used under version 2
+  apart from PDFsharp and MigraDoc" names it too (THIRD-PARTY-NOTICES.txt lists shipped third-party files, and the file is compiled into the business library, so NOTICE carries it). The release's source archive holds
+  the generated file and the script with its pin; the pinned bundle is public at that commit. The owner may prefer the specification under
+  "version 3 or later", "version 2 or later", or with an additional permission for generated client types (section 9, question 6).
 - **No by-name dispatch:** nothing takes a method name or a type name from the wire, and the API never runs a method it was named. Every
   route is code a reviewer can read.
 - **Which methods an area covers** is part of its package: every method that writes its tables (a test lists the area's tables and fails
@@ -104,18 +141,43 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 
 - **Synchronous, like the database calls they replace:** business methods are synchronous and screens call them on the UI thread, as they
   call the database. Adapters use `HttpClient.Send` (synchronous), never a task blocked with `.Result` or `.Wait()` (CLAUDE.md, "C#").
-  Long operations stay where they are today (progress windows, background threads).
+  Long operations stay where they are today (progress windows, background threads). The body is written and the answer read synchronously
+  too (`HttpContent.ReadAsStream`), so nothing in the transport is a task; a window that must stay responsive while it waits (Setup's
+  **Test**) runs the synchronous call on a background thread and awaits that thread, never blocking its own.
+- **One transport (decision of API-0).** `ApiTransport` (in `OpenPmsDentalBusiness/Api/`) is the only code that sends a request: it adds
+  the bearer token, a new `Idempotency-Key` to every `POST` whose operation takes one (the generated table's flag; kept for that call's
+  retry), `If-Match` where the caller passes an `ETag` (required where the operation's table entry says so, from its parameters, so an
+  operation marked `x-no-if-match` such as `revokeAuthSession` needs none; a call without a required one is refused before anything is
+  sent), serializes the body, reads the answer, keeps its `ETag`, `Idempotent-Replayed` and `Date`, and turns every failure into an
+  `ApiException` (below). A success answer must be `application/json` (its media type, parameters such as `charset` ignored), or empty
+  where the operation answers with no body (`204`); a failure is read as problem details when it is `application/problem+json` or
+  `application/json`. An operation whose specification answers a failure status with its own schema (`getHealth`'s `503` with a
+  `SystemHealth`) lets the caller accept that status as an answer. At most 16 MB (decompression is off, so that is what arrives); anything
+  else is refused as a whole, with the reason in the log.
 - **One `HttpClient` per process** with a `SocketsHttpHandler`: TLS 1.3, the workstation's certificate (3.4), connection reuse, a timeout
-  per call (30 seconds; longer only where an area needs it).
+  per call (30 seconds; longer only where an area needs it), 10 seconds to connect. HTTP/1.1 exactly (the synchronous `HttpClient.Send`
+  supports no other version). No proxy (the API is on the practice network), no automatic redirects, no cookies, no decompression. TLS 1.3
+  only, as the task of API-0 says: on Windows that is Windows 11 or Windows Server 2022 and later, so the API mode needs them (the database
+  connection still allows TLS 1.2); the Test button says so when the handshake fails. Setup's **Test** has its own short-lived client for
+  the address as typed, disposed after it.
 - **Retries** only where they are safe: `GET`, and `POST` with an `Idempotency-Key` (every create the program sends carries one, so a retry
-  after a lost answer cannot create twice). Never for `PUT` or `DELETE` without `If-Match`.
-- **Concurrency:** the API requires `If-Match` on `PUT` and `DELETE` and answers `412` when the object changed. The program keeps the
-  `ETag` of each object an adapter read (in the adapter, keyed by resource and ID) and sends it with the update. On `412` the user sees "This
-  appointment was changed on another computer. Close it and open it again to see the change." Today the last save wins silently; in a routed
-  area it no longer does (owner, 2026-11-29: "Refuse with a message").
-- **Errors:** `application/problem+json`; the adapter turns a `403` into the program's usual "Not authorized for ..." message (by the
-  permission the problem names), `409`/`422` into the problem's own `title`, and any other failure into an `ApiException` with the request
-  ID, logged with context, never with patient data.
+  after a lost answer cannot create twice). Never for `PUT` or `DELETE` without `If-Match`. API-0 retries once, at once, only when the
+  connection failed or broke before an answer, never after a time-out (that would double the wait) and never the sign-out at log off; an
+  answer (`503` and `429` included) is never retried by the transport, which never sleeps. Failing fast for a while after an outage, so that
+  each call of a routed area does not wait for the connect time-out, is for the first package that routes an area.
+- **Concurrency:** the API requires `If-Match` on `PUT` and `DELETE` (unless the operation says otherwise) and answers `412` when the object
+  changed. Only single-object answers carry an `ETag` (the specification's guide, "Reading"); objects in a list have none, so an adapter
+  that edits an object from a list reads it alone first (`GET` by its ID) when the window opens, and keeps that `ETag`. The `ETag`s are kept
+  in the connection's `ApiETags` (by resource path, at most 10,000, the oldest forgotten first), not in a static of the adapter, and
+  forgotten at log off and user switch. On `412` the user sees "This appointment was changed on another computer. Close it and open it
+  again to see the change." Today the last save wins silently; in a routed area it no longer does (owner, 2026-11-29: "Refuse with a
+  message").
+- **Errors:** `application/problem+json`. The problem details carry no permission name (the specification's `Problem` has `type`,
+  `title`, `status`, `detail`, `instance`, `code` and `errors`), so a `403` becomes "Not authorized for <permission>" with the
+  permission of the operation's `x-permission`, carried in the generated table, or the problem's `title` when the operation names none;
+  `409`/`422` become the problem's own `title`; any other failure an `ApiException` with the request ID, logged with context, never with
+  patient data. A `403` with `client_not_trusted_for_users` says the API has not registered this computer's certificate as a workstation
+  client (Setup shows the certificate's SHA-256 fingerprint, which the API registers).
 - **The API down:** a routed area is unavailable, with "The OpenPMS API at <address> is not answering; <area> cannot be used until it is
   back." Nothing falls back to writing the database (that would make a second writer); the rest of the program keeps working (owner,
   2026-11-29: "Unavailable until back").
@@ -133,20 +195,64 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   tied to one of them. If the office later issues a certificate per computer (the database guide already allows it), both connections
   follow with no change to the program.
 - **The server's certificate** must chain to the office CA the database connection already trusts (`DataConnection.OfficeCaPath`) and name
-  the host, as for the database over the network (owner decision Q5 of 2026-11-02). No "accept any certificate" switch.
-- The API's address and port are kept in the workstation's connection settings beside the database's; no secret is stored (the private
-  key stays in the certificate store).
+  the host, as for the database over the network (owner decision Q5 of 2026-11-02). No "accept any certificate" switch. The chain is
+  built with the office CA as its only trust anchor (the Windows root store plays no part), the certificate must be valid now and allow
+  server authentication, and its name must match the configured host. Revocation is not checked, as for the database connection: the
+  office CA publishes no revocation list the workstation can reach.
+- The API's address and port are kept in the workstation's connection settings beside the database's (`FreeDentalConfig.xml`, element
+  `OpenPmsApi`, child `Address`, `host` or `host:port`, port 443 when none; always HTTPS, base path `/api/v1`); no secret is stored (the
+  private key stays in the certificate store). The program folder of an installed program is administrator-only and the program never
+  rewrites that file in direct mode (db-connection-security), so the Setup window saves the address through the connection settings tool,
+  run as an administrator: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or `/silent /apioff` to remove it. Those switches
+  go with no other switch (no `/log=`: the elevated tool would append to a path a user chose); they take their own save path, which changes
+  only that element (not `ApplyOrThrow`, which checks the database settings and removes `ConnectionString` and `ServerConnection`), with
+  the same atomic replace and the same reset of the file's rights. The program starts the tool by its full path in the program folder
+  (shell execute, `runas`), waits for it on a background thread, says so when the user cancels the Windows prompt (a Security Admin of
+  the program need not be a Windows administrator, so the prompt may ask for an administrator's password), and maps its exit code to a
+  message. This widens the tool's scope beyond the database connection (owner decision Q7, db-connection-security section 4): an owner
+  question (section 9, question 8). The address never comes from the command line of the program. The places where the program itself
+  rewrites the file (Choose Database in a Debug build, and the Middle Tier client's settings, `CentralConnections.TrySaveConnectionSettings`)
+  read the element first and write it back.
+- **The address belongs to one practice's API.** A workstation can open another database (Choose Database in a Debug build, the
+  command-line switches), and would then send that database's `UserNum`s to the configured API. The capabilities name no practice or
+  database, so API-0 cannot check that they belong together: a question for the API's session (a practice or database identity in
+  `GET /capabilities`, compared with one the fork keeps in its own table) before the first area is routed.
 
 ### 3.5 Sessions and permissions
 
 - After the program signs a user in as today (its own password check, unchanged), it opens an API session:
   `POST /api/v1/auth/sessions` with `Method: Client` and the user's `UserNum`, over mutual TLS. The API trusts the workstation's
   certificate, registered as a client that authenticates its users (`AuthenticatesUsers`), and no password is sent.
-- The access token is opaque and bound to the certificate (RFC 8705); it is held in memory only, refreshed by the same workstation, and
-  ended (`DELETE`) on log off, user switch and exit. A locked screen keeps it.
+- The access token is opaque and bound to the certificate (RFC 8705, the certificate the workstations share); it is held in memory only,
+  refreshed (`POST /auth/sessions/Refresh`; the refresh token is rotated) and ended (`POST /auth/sessions/SignOut`, the specification's
+  sign-out of the token's own session) on log off, user switch and exit. A locked screen keeps it.
+- **Refresh is lazy and single:** only when a request is about to be sent and the access token expires within a minute, never on a timer
+  (a timer would keep an idle session alive past the practice's log-off-after-inactivity, which the API applies to the session). One lock
+  in `ApiSession` lets one thread refresh while the others wait for its tokens: a refresh token used twice ends the whole session. A
+  refresh lost on the wire is retried with the same `Idempotency-Key`, so the server replays its answer rather than seeing a reuse. The
+  expiry is counted on the workstation's own clock (`TimeProvider`): the lifetime the answer gives (`AccessTokenExpiresAt` minus the
+  answer's `Date`, or minus the time received when there is no `Date`) from when the answer arrived, so a workstation clock that differs
+  from the server's does not matter.
+- **A `401`** refreshes once and sends the call again. If the refresh is refused too, the session has ended (revoked, idle, its 12 hours
+  over, a reused refresh token; the specification gives no code that tells these apart, a question for the API's session): the call fails
+  with "The OpenPMS API session has ended. Log off and sign in again." The program never opens a new session by itself for the same
+  sign-in, which would undo a revocation.
+- **Sign-out** refreshes first when the access token has expired (`SignOut` needs a valid token), is never retried, and waits at most 3
+  seconds, so log off and exit do not wait long for an API that is down; a sign-out that fails is logged, the tokens are forgotten anyway,
+  and the API ends the session by inactivity. The API writes a `UserLogOnOff` "has logged off" entry on sign-out, and the program writes its
+  own: until the security log of sign-in and sign-out moves (3.6), both are written; that the API should not write it for a `Client`
+  session is a question for the API's session. Setup's **Test** ends its own session with `DELETE /auth/sessions/{SessionNum}`
+  (`revokeAuthSession`), which writes no log-off entry.
+- `AuthMethod` says how the program signed the user in: `Password` for its own sign-in, `OperatingSystem` for the Windows sign-in
+  (`DomainLoginEnabled`). `SessionName` is the computer's name, for the API's log only (3.4). `ClinicNum` is the clinic the program works
+  in when clinics are on; a later clinic change needs a new session, which the first package that routes an area with clinic data designs.
+- **When the session opens:** in API-0 no area is routed, so nothing needs a session at sign-in, and sign-in never waits for the API. The
+  session opens on first use (Setup's **Test** opens its own and signs it out at the end); the first package that routes an area opens it
+  right after sign-in.
 - The API checks permissions on every request; the program still checks before it shows a control, so a user rarely meets a `403`.
 - **Service work** (the program's own services that run without a person, such as the HL7 service) uses a service session of its own with
-  only the permissions its configuration lists, never a person's.
+  only the permissions its configuration lists, never a person's. The specification has no operation yet by which a service principal gets
+  its token (`createAuthSession` is for clients that sign people in): a question for the API's session before such a service is routed.
 
 ### 3.6 Caches, signals and the security log
 
@@ -225,6 +331,17 @@ specification's main branch.
 name, version and practice time zone from capabilities, and which of this build's areas it serves), and one switch per area, enabled only
 when this build has it and the server serves it. Off for every area by default; with no address set the program behaves exactly as today.
 
+In API-0 the window has the address, **Test**, **Save** and **Close**, and a line saying which areas this build has (none yet), so it has no
+area switches, and it shows this computer's certificate by its SHA-256 fingerprint, which the API registers (its `AuthClient`
+`Certificates`). **Test** tests the address as typed, saved or not, with a client of its own: `GET /health` (the certificate only: TLS,
+both certificates; a `503` with the health answer says which dependency is down), then a session for the signed-in user
+(`GET /capabilities` needs a token), `GET /capabilities`, and the end of that session (`revokeAuthSession`, 3.5); it shows the
+implementation's name and version, the specification version it implements, the practice time zone, and the areas of this build it
+serves ("none: this version of Open PMS has no area that uses the API yet"), or what failed (no certificate set or found, the server's
+certificate refused and why, not answering, the certificate not registered as a workstation client, refused the session). The server's
+texts it shows are cut to a bounded length with control characters removed. **Save** writes the address through the connection settings
+tool (3.4); it takes effect when the program is started again, as the other connection settings do. An empty address turns the API off.
+
 ### 3.10 Practice settings kept by the API
 
 Owner, 2026-11-29 (CLAUDE.md, "Behaviour values are settings, edited in Open PMS"): "The 8 PM–8 AM setting should be extracted as settings in
@@ -248,6 +365,58 @@ serves (capabilities), each read and saved with its `ETag` (a change saved first
 - **Times are the practice's:** hours are shown and entered in the practice's time zone from capabilities (3.9), never the workstation's.
 - **Only the parts the server serves** appear; with no API configured the window is not shown.
 
+### 3.11 API-0: the plumbing
+
+**The pin.** The specification has no tagged release yet, so API-0 pins commit `48f76936caa949ee5c3ddcdc576346e1a1c28498` of its `main`
+(2026-11-29, version `1.0.0-draft`), recorded with the bundle's SHA-256 in `tools/api-client/spec-pin.txt`. When the specification is
+tagged, the pin moves to the tag's commit in a package of its own. The operations API-0 uses, all `x-since: "1.0"`: `getHealth`,
+`getCapabilities`, `createAuthSession`, `refreshAuthSession`, `signOutAuthSession`, `revokeAuthSession`, and the `Problem` schema.
+
+**The code**, in `OpenPmsDentalBusiness/Api/` (`#nullable enable`), none of it in a window; the address rules in DataConnectionBase (C#
+7.3, no `#nullable`), because the connection settings tool, which references only CodeBase and DataConnectionBase, checks `/apiaddress`
+with them:
+
+| Type | What |
+|---|---|
+| `ApiConnectionConfig` (DataConnectionBase, beside `DbConnectionConfig`) | The address rules (`host[:port]`: ASCII letters, digits, `-` and `.`, labels of 1 to 63 characters that neither start nor end with `-`, at most 253 characters, or an IPv4 address; port 1 to 65535), and the `OpenPmsApi` element of `FreeDentalConfig.xml`, read without DTDs and written keeping the rest of the file |
+| `ApiAddress` | A checked address and its base URI `https://host:port/api/v1/`; whether a URI is on it |
+| `ApiClientCertificate` | The database's client certificate from LocalMachine\My by `DataConnection.ClientCertificateThumbprint`, with its private key; a clear error when none is set or found |
+| `ApiServerCertificateValidator` | The server certificate check of 3.4, against the office CA file (`DataConnection.OfficeCaPath`; its self-signed certificates are the trust anchors, any others intermediates), with the reason when it refuses |
+| `ApiHttp` | Builds a `SocketsHttpHandler` and `HttpClient` of 3.3 from the address, a certificate and a CA collection (passed in, so the tests need no certificate store) |
+| `ApiTransport` | The one sender of 3.3: token, `Idempotency-Key`, `If-Match`, JSON, the answer's `ETag` and `Date`, errors |
+| `ApiException` | Status, the problem's `code`, `title` and `instance` (the request ID), `Retry-After`; subclasses `ApiUnavailableException` (not answering, the certificate refused), `ApiConfigurationException` (nothing sent: no certificate, no CA), `ApiPreconditionFailedException` (`412`), `ApiForbiddenException` (`403`) |
+| `ApiETags` | The `ETag`s read, by resource path, for the next `If-Match`; owned by the connection, bounded |
+| `ApiSession` | Open, lazy single refresh, sign out and revoke for one user; tokens in memory only; time from a `TimeProvider` |
+| `ApiArea`, `ApiRouting` | The areas this build has (none); `ApiRouting.IsRouted(area)`, which returns false for every area; `IsServed(capabilities, operationIds)` and the areas served |
+| `ApiConnection` | The process's connection: its address from the file, its one `HttpClient` and transport, the signed-in user's session; ends the session on log off, user switch and exit |
+| `ApiSetupTester` | Setup's **Test** (3.9), returning what the window shows |
+
+**Static state, and why.** One `ApiConnection` per process, its address read from the file on first use and its session ended at log off,
+user switch and exit: the address and certificate are per computer like `DataConnection.ClientCertificateThumbprint` (the same kind of
+static the program already has), and the `HttpClient` must be one per process (3.3). It holds the signed-in user's session and `ApiETags`
+(one user signs in to a process at a time). It is the one exception to CLAUDE.md's "no new static mutable state" this design makes, named
+here for the owner's review. Nothing else is static and mutable; the JSON options and the operation table are read-only after construction.
+
+**Logging.** A failure is logged with the operationId, the status, the problem's `code` and the request ID; never a token, a body, a
+header, the problem's `detail`, a URI, a path or a query string (paths and queries carry patients' numbers). No `HttpRequestMessage` is
+ever logged (its text includes `Authorization`). Codes and request IDs from the server are logged only when short and of safe characters.
+
+**Tests** (`tests/OpenPmsApiTests`, a new assembly, `[assembly: DoNotParallelize]`: it opens loopback ports): a fake API in the test process
+(Kestrel on `127.0.0.1`, TLS 1.3, a test CA, a server and a client certificate made at run time, client certificates required) serving
+the operations, with switches for problem answers, `412`, idempotency replays and stopping. The certificates made at run time are
+round-tripped through PFX (Schannel refuses ephemeral keys). Covered: capabilities and the areas served (none), and `IsServed`; session
+open, lazy refresh with rotation, two threads refreshing at once (one refresh), a `401` refreshed once, an ended session, sign-out and
+revoke; problem details to `ApiException` with the request ID; `ETag` kept and sent as `If-Match`, `412` to the conflict message, an
+operation that requires `If-Match` refused before sending without one; one `Idempotency-Key` per `POST`, kept for the retry, replay
+seen; the server going away (`ApiUnavailableException` with the address); a server certificate from another CA, an expired one and one
+for another host refused; no password, password hash or database credential in any request (headers and bodies captured), and no token
+in the log; no request to any host but the configured one; the address rules and the config element; the connection settings tool's
+`/apiaddress` and `/apioff`; `ApiRouting.IsRouted` false for every area; the generated file matches its pin; the Setup window's layout
+(3.9). `NoHqTests` keeps passing.
+
+**Not in API-0** (CLAUDE.md, a visual change): no approvals are added to `approved.tsv`; the gallery at 100% and 150% is made by a test
+the owner's review runs on a connected desktop, and a layout audit runs everywhere.
+
 ## 4. What changes for an office
 
 None until it sets up an API server and turns an area on. Then, for that area: the same screens; an edit someone else saved first is
@@ -263,8 +432,12 @@ this is fine") is no longer needed. Not designed here in more detail: it depends
 ## 6. Security by obscurity
 
 The design follows the rule (CLAUDE.md, "Security"): the office's workstations are identified by their shared certificate, whose key is in
-each one's key store and not exportable, people by the program's own sign-in, and permissions are checked by the server. Nothing depends on the client being unmodified: a changed program
-can still call only what its user may. It removes item 10 of the roadmap's inventory ("Permissions checked only in the client") area by
+each one's key store and not exportable, people by the program's own sign-in, and permissions are checked by the server for the user the
+program names. **What that does not prove:** the program signs people in and the API trusts the certificate to say who (`AuthenticatesUsers`),
+so any process that can use the workstations' key, and every user who runs the program can (the database connection uses it), can open a
+session for any `UserNum`, a Security Admin's included, with no password. Permissions are enforced per *claimed* user, not proven per
+user. That is no worse than today's shared database account, which reaches every table, and it is a residual risk until a person proves
+who they are to the API (for example a Windows proof for `OperatingSystem` sign-ins): an owner question (section 9, question 7). It removes item 10 of the roadmap's inventory ("Permissions checked only in the client") area by
 area, and, in the end state, items 1 to 6 (stored credentials on the workstation).
 
 ## 7. Tests
@@ -282,7 +455,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 
 | Package | What | Needs |
 |---|---|---|
-| API-0 | The plumbing, no area routed: settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
+| API-0 | The plumbing, no area routed (3.11): settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and history, alerts with the toolbar count and the event stream. On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
 | API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas | API-0; the API's settings operations |
@@ -302,3 +475,28 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The program'
 4. **Workflow alerts:** "All see, Setup acknowledges" (3.7).
 5. **Workstation certificates:** "All work stations share the same cert. Same as for db cert": the database's shared client certificate
    (3.4).
+
+Open for the owner (API-0, 2026-11-29):
+
+6. **The specification's licence:** it is GPL version 3 only, so the generated types make the business library GPL version 3 as a whole
+   (the program as distributed already is, 3.2). Keep it so, or publish the specification under "version 3 or later", "version 2 or
+   later", or with an additional permission for generated client types?
+7. **Claimed users (section 6):** any workstation process with the shared certificate can open a session for any user. Accept it, as for
+   the shared database account, or ask the API for a per-person proof first?
+8. **The connection settings tool** saves the API address (`/apiaddress`, `/apioff`, 3.4), beyond the database connection that owner
+   decision Q7 gave it. Agree?
+9. **TLS 1.3 only** (3.3) makes the API mode need Windows 11 or Windows Server 2022 and later on every workstation. Agree, or allow TLS
+   1.2 as the database connection does?
+
+Raised with the API's session (API-0): an identity of the practice or database in `GET /capabilities` (3.4); distinct `401` codes for an
+expired token and an ended session (3.5); no `UserLogOnOff` entry on the sign-out of a `Client` session (3.5); how a service principal gets
+its token (3.5).
+
+Review of API-0's design (2026-11-29, one read-only reviewer): 26 findings, applied above: routed areas never fall back to the database
+when the capabilities change (3.1); the `403` message from the operation's `x-permission` (3.3); lazy single refresh and the workstation's
+clock (3.5); the claimed-user risk (6); `401`, sign-out time, revoke for Test and the doubled log-off entry (3.5); TLS 1.3 needs Windows 11
+(3.3); answer rules for `204` and `getHealth`'s `503`, HTTP/1.1 (3.3); `ETag`s of list items and the bounded store (3.3); "served" defined
+(3.1); Test's own client (3.9); the address rules in DataConnectionBase (3.11); the program's own rewrites of the file and the tool's save
+path and launch (3.4); the address of another practice's API (3.4); logging (3.11); the certificate seam and the CA file's several
+certificates (3.11); the SHA-256 shown (3.9); 3.8 up to date; the licence's real consequence and NOTICE (3.2); the generator reasoning
+(3.2); service tokens (3.5); the static state named (3.11).

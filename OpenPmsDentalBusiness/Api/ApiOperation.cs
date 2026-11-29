@@ -1,5 +1,5 @@
 // One operation of the OpenPMS API, as the generated table (Generated/ApiModels.g.cs) describes it. Package API-0
-// (docs/specs/openpms-api-mode.md, section 3.10).
+// (docs/specs/openpms-api-mode.md, section 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

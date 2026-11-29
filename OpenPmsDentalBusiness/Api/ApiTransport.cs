@@ -1,5 +1,5 @@
 // The one sender of requests to the OpenPMS API: synchronous, with the token, Idempotency-Key, If-Match, JSON, the answer's ETag and every failure
-// as an ApiException. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.10).
+// as an ApiException. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

@@ -1,5 +1,5 @@
 // The signed-in user's session with the OpenPMS API: open, refresh, sign out; and the ETags an adapter keeps. Package API-0
-// (docs/specs/openpms-api-mode.md, sections 3.3, 3.5 and 3.10).
+// (docs/specs/openpms-api-mode.md, sections 3.3, 3.5 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

@@ -1,4 +1,4 @@
-// API-0: the transport, the certificates, the session and Setup's Test against the fake API (docs/specs/openpms-api-mode.md, section 3.10).
+// API-0: the transport, the certificates, the session and Setup's Test against the fake API (docs/specs/openpms-api-mode.md, section 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

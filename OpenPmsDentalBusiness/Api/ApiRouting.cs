@@ -1,5 +1,5 @@
 // The areas of the program that can move to the OpenPMS API, whether one is routed, and what a server's capabilities serve. Package API-0
-// (docs/specs/openpms-api-mode.md, sections 3.1 and 3.10): no area yet.
+// (docs/specs/openpms-api-mode.md, sections 3.1 and 3.11): no area yet.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The areas this build has, in their order. Empty in API-0.</summary>
 		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=Array.Empty<ApiArea>();
 
-		///<summary>False: no area is routed in this build (3.10).</summary>
+		///<summary>False: no area is routed in this build (3.11).</summary>
 		public static bool IsRouted(ApiArea apiArea) {
 			return false;
 		}

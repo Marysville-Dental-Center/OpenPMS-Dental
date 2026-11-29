@@ -1,4 +1,4 @@
-"""API-0 (docs/specs/openpms-api-mode.md, sections 3.2 and 3.10): the generated types of the OpenPMS API client.
+"""API-0 (docs/specs/openpms-api-mode.md, sections 3.2 and 3.11): the generated types of the OpenPMS API client.
 
 Reads the specification's bundle (dist/openapi.yaml) at the commit pinned in spec-pin.txt, and writes
 OpenPmsDentalBusiness/Api/Generated/ApiModels.g.cs: a C# 8 class per schema the operations of operations.txt reach (request bodies,

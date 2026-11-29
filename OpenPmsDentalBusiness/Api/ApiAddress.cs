@@ -1,4 +1,4 @@
-// The address of the practice's OpenPMS API server. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.4 and 3.10).
+// The address of the practice's OpenPMS API server. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.4 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

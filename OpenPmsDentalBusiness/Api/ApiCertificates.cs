@@ -1,5 +1,5 @@
 // The certificates of the OpenPMS API connection: the database's shared client certificate, and the check of the server's certificate against the
-// office CA. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.4 and 3.10).
+// office CA. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.4 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

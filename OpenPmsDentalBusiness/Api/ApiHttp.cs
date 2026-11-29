@@ -1,4 +1,4 @@
-// The HttpClient of the OpenPMS API connection, and the log. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3, 3.4 and 3.10).
+// The HttpClient of the OpenPMS API connection, and the log. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3, 3.4 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

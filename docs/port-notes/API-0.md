@@ -1,7 +1,7 @@
 # Port note: API-0 (the OpenPMS API connection, no area routed)
 
 Why: package API-0 of [the program's API mode](../specs/openpms-api-mode.md) (section 8), the plumbing every later API package needs, on
-the owner's answers of 2026-11-29 (section 9). Design: sections 3.2 to 3.5, 3.9 and 3.10; reviewed once by a read-only reviewer (26
+the owner's answers of 2026-11-29 (section 9). Design: sections 3.2 to 3.5, 3.9 and 3.11; reviewed once by a read-only reviewer (26
 findings, applied before the code; the list is at the end of section 9).
 
 ## What it does

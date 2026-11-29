@@ -1,5 +1,5 @@
 // The process's OpenPMS API connection, Setup's Test, and saving the address through the connection settings tool. Package API-0
-// (docs/specs/openpms-api-mode.md, sections 3.4, 3.5, 3.9 and 3.10).
+// (docs/specs/openpms-api-mode.md, sections 3.4, 3.5, 3.9 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -15,7 +15,7 @@ using CodeBase;
 using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness.Api {
-	///<summary>The process's connection to the OpenPMS API (3.10): the address of FreeDentalConfig.xml in the program folder, read on first use; one
+	///<summary>The process's connection to the OpenPMS API (3.11): the address of FreeDentalConfig.xml in the program folder, read on first use; one
 	///transport (one HttpClient) for it; the signed-in user's session, opened on first use (API-0 routes no area, so sign-in never waits for the API)
 	///and ended at log off, user switch and exit; and the ETags read in that session. The one static of the design: the address and the certificate
 	///are per computer, the HttpClient one per process, and one user signs in to a process at a time. Nothing here runs unless something asks for the

@@ -1,5 +1,5 @@
 // API-0: the address rules, the OpenPmsApi element of FreeDentalConfig.xml, the generated file's pin, routing (no area), saving the address
-// through the connection settings tool, and the operation table (docs/specs/openpms-api-mode.md, sections 3.1, 3.2, 3.4 and 3.10).
+// through the connection settings tool, and the operation table (docs/specs/openpms-api-mode.md, sections 3.1, 3.2, 3.4 and 3.11).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
