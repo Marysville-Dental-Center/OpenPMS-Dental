@@ -1382,3 +1382,6 @@ The five questions of [specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
   repository's decisions log, b63c85d, and relayed by the session building the API). Shared-device setup and tablet PINs become the
   program's Front Desk Devices window, through the API's `frontdesk` part; it is package API-1, after the API connection
   ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), sections 3.8 and 8).
+- **Shared devices are the practice's:** "Tablet doesn't belong to each staff. The are a couple for the whole practice to use." (2026-11-29,
+  relayed by the session building the API). A staff PIN belongs to the person and works on every shared device; the program says "your
+  PIN for the shared devices", never "your tablet".

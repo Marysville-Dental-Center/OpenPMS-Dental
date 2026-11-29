@@ -71,7 +71,7 @@ password in every request and checks no permissions on the server, so it is neit
   2026-11-29, with `new-database.sql` regenerated; listed under "Done in the next version".
 - **Front Desk Devices** (owner, 2026-11-29: "This should be in openPMS windows app"): a window in the program for the API's
   shared front-desk devices (tablets used for check-in, forms and chairside): an administrator creates a device's one-time enroll
-  code (`POST /frontdesk/devices/EnrollCodes`), lists and revokes devices; each staff member sets their own device PIN
+  code (`POST /frontdesk/devices/EnrollCodes`), lists and revokes devices; each staff member sets their own PIN for the shared devices (a few tablets for the whole practice, not one per person)
   (`POST /frontdesk/pins`) under their own user. API-owned data, so a new feature in the API mode's order (after API-0, as
   API-1); a practice moving its devices onto the API needs it first, as no other client sets these up.
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").

@@ -31,7 +31,7 @@ From the proposal (section 8) and the owner's decisions:
 7. **Workflow alerts in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"): the API's open
    alerts, shown as they are raised, acknowledged by staff.
 8. **Front Desk Devices in the program** (owner, 2026-11-29: "This should be in openPMS windows app. Crm webpage is only for crm function
-   only."): enrolling and managing the office's tablets and each staff member's tablet PIN (3.8).
+   only."): enrolling and managing the practice's shared devices (a few tablets the whole practice uses) and each staff member's PIN for them (3.8).
 9. **Nothing phones home; off until the office turns it on.** The API runs on the practice's own server; the program talks only to the
    address the office configures.
 
@@ -167,7 +167,7 @@ acknowledges"). It needs no routed area (it is API-owned data), so it can come f
 
 ### 3.8 Front Desk Devices
 
-Owner, 2026-11-29 (the Architecture decisions log): shared-device setup and tablet PINs belong in the program, not in the CRM's web page:
+Owner, 2026-11-29 (the Architecture decisions log): shared-device setup and staff PINs for the shared devices belong in the program, not in the CRM's web page:
 "This should be in openPMS windows app. Crm webpage is only for crm function only." Moving the CRM, the website and the tablets onto the
 API waits for it ("Wait for the Windows app"), so this window and the API connection it needs (API-0) are on that cut-over's critical
 path. It is API-owned data (the API's `frontdesk` part, `openapi/frontdesk.yaml`), so it fits "new features first".
@@ -183,7 +183,9 @@ A window, **Front Desk Devices** (Setup, Security Admin), through the API's `fro
 - **Settings:** session timeouts, lockout rules and device settings (`GET`/`PUT /frontdesk/settings`).
 - **PINs:** who has a shared-device PIN, never the PINs (`GET /frontdesk/pins`); disable one, which ends that person's device sessions
   (`.../Disable`); open device sessions (`GET /frontdesk/sessions`).
-- **My tablet PIN:** each staff member sets their own PIN from the program (User menu, **Tablet PIN**), signed in as themselves: a new PIN
+- **My PIN for the shared devices:** the tablets are not anyone's own (owner, 2026-11-29: "Tablet doesn't belong to each staff. The are a
+  couple for the whole practice to use."): a staff PIN belongs to the person and opens a session for them on every shared device. Each
+  staff member sets their own PIN from the program (User menu, **PIN for the shared devices**), signed in as themselves: a new PIN
   of 6 to 8 digits, typed twice, never shown, never logged, sent once over the API connection and kept by the API only as a slow hash
   (`POST /frontdesk/pins`; the API refuses a trivial PIN and one another staff member already has, `409 pin_in_use`). A user with
   Security Admin can also set or replace another staff member's PIN in Front Desk Devices.
@@ -193,7 +195,7 @@ A window, **Front Desk Devices** (Setup, Security Admin), through the API's `fro
 **Setting one's own PIN** uses two routes the API is adding (agreed with the API's session on 2026-11-29; not yet in its released
 specification): `POST /frontdesk/pins/Me` (the caller's `UserNum` from the session, no Security Admin, staff PINs only, the same PIN
 rules, ends the caller's own device sessions, logged) and `GET /frontdesk/pins/Me` (whether the user has a PIN and when it was set, never
-the PIN), so the User menu says **Set tablet PIN** or **Change tablet PIN**. `POST /frontdesk/pins` for another user stays Security Admin.
+the PIN), so the User menu says **Set my PIN for the shared devices** or **Change my PIN for the shared devices**. `POST /frontdesk/pins` for another user stays Security Admin.
 
 ### 3.9 Setup
 
@@ -236,7 +238,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | Package | What | Needs |
 |---|---|---|
 | API-0 | The plumbing, no area routed: settings and Setup window (address, Test; the certificate is the database's), the `HttpClient`, sessions, capabilities, problem details, the generated client, the fake server for tests | the specification's first released version |
-| API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and each user's own tablet PIN. On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and setting one's own PIN (3.8) |
+| API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and each user's own PIN for the shared devices. On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and setting one's own PIN (3.8) |
 | API-2 | Workflow Alerts (3.7): the window, the toolbar count, the event stream | API-0; the API's `workflow/alerts` |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
