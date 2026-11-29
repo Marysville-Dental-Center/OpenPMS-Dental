@@ -1,0 +1,442 @@
+// API-0: a fake OpenPMS API in the test process: Kestrel on 127.0.0.1, TLS 1.3 only, the test server certificate, client certificates required and
+// checked against the test CA. It serves health, capabilities and the session operations as the pinned specification has them, and a test
+// resource (/test/items) for ETag, If-Match, 412 and Idempotency-Key replays. Every request is recorded (method, path, headers, body) so the tests can
+// check what the program sends. Synthetic data only.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsApi.Tests {
+	///<summary>One request as the fake API received it.</summary>
+	public sealed class RecordedRequest {
+		public string Method="";
+		public string PathAndQuery="";
+		public string Host="";
+		public Dictionary<string,string> DictHeaders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+		public string Body="";
+		public string ClientThumbprint="";
+
+		public string GetHeader(string name) {
+			return DictHeaders.TryGetValue(name,out string? value) ? value : "";
+		}
+
+		///<summary>Everything the program sent, as text: method, path, headers, body.</summary>
+		public string GetAllText() {
+			return Method+" "+PathAndQuery+"\n"+string.Join("\n",DictHeaders.Select(x => x.Key+": "+x.Value))+"\n"+Body;
+		}
+	}
+
+	///<summary>The fake API. Start it with a server certificate; its Address is "127.0.0.1:port".</summary>
+	public sealed class FakeApiServer:IDisposable {
+		private readonly object _lock=new object();
+		private readonly WebApplication _webApplication;
+		private readonly X509Certificate2 _x509Certificate2Ca;
+		private readonly List<RecordedRequest> _listRequests=new List<RecordedRequest>();
+		private readonly Dictionary<string,long> _dictAccessTokens=new Dictionary<string,long>(StringComparer.Ordinal);
+		private readonly Dictionary<string,long> _dictRefreshTokens=new Dictionary<string,long>(StringComparer.Ordinal);
+		private readonly HashSet<string> _hashSetRefreshUsed=new HashSet<string>(StringComparer.Ordinal);
+		private readonly HashSet<long> _hashSetSessionsEnded=new HashSet<long>();
+		private readonly Dictionary<string,(int status,string body,string eTag)> _dictIdempotent=new Dictionary<string,(int,string,string)>(StringComparer.Ordinal);
+		private readonly Dictionary<long,int> _dictItemVersions=new Dictionary<long,int>();
+		private long _sessionNumLast;
+		private bool _isStopped;
+
+		public string Address { get; }
+		public bool IsHealthDown { get; set; }
+		///<summary>When set, POST /auth/sessions answers 403 with this code.</summary>
+		public string RefuseSessionsCode { get; set; }="";
+		public TimeSpan AccessTokenLifetime { get; set; }=TimeSpan.FromMinutes(15);
+		///<summary>How long each refresh takes, to let threads meet.</summary>
+		public int RefreshDelayMs { get; set; }
+		///<summary>The next POST /test/items is carried out and then its connection aborted, as an answer lost on the wire.</summary>
+		public bool IsNextCreateAnswerLost { get; set; }
+		public int CountItemsCreated { get; private set; }
+		public int CountRefreshes { get; private set; }
+		public int CountSignOuts { get; private set; }
+		public int CountRevokes { get; private set; }
+
+		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
+			_x509Certificate2Ca=x509Certificate2Ca;
+			WebApplicationBuilder webApplicationBuilder=WebApplication.CreateBuilder(Array.Empty<string>());
+			webApplicationBuilder.Logging.ClearProviders();
+			webApplicationBuilder.WebHost.ConfigureKestrel(kestrelServerOptions => {
+				kestrelServerOptions.AddServerHeader=false;
+				kestrelServerOptions.Listen(IPAddress.Loopback,0,listenOptions => {
+					listenOptions.Protocols=Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+					listenOptions.UseHttps(new HttpsConnectionAdapterOptions {
+						ServerCertificate=x509Certificate2Server,
+						SslProtocols=SslProtocols.Tls13,
+						ClientCertificateMode=ClientCertificateMode.RequireCertificate,
+						CheckCertificateRevocation=false,
+						ClientCertificateValidation=(x509Certificate2,x509Chain,sslPolicyErrors) => IsClientTrusted(x509Certificate2),
+					});
+				});
+			});
+			_webApplication=webApplicationBuilder.Build();
+			_webApplication.Run(HandleAsync);
+			_webApplication.StartAsync().GetAwaiter().GetResult();
+			string url=_webApplication.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+			Address="127.0.0.1:"+new Uri(url).Port;
+		}
+
+		public List<RecordedRequest> GetRequests() {
+			lock(_lock) {
+				return _listRequests.ToList();
+			}
+		}
+
+		public void ClearRequests() {
+			lock(_lock) {
+				_listRequests.Clear();
+			}
+		}
+
+		///<summary>Every access token issued so far answers 401 from now on; the refresh tokens still work (an access token the server no longer knows).</summary>
+		public void RejectCurrentAccessTokens() {
+			lock(_lock) {
+				_dictAccessTokens.Clear();
+			}
+		}
+
+		///<summary>Ends every session, as an administrator's revocation or the idle time-out would: access and refresh tokens answer 401.</summary>
+		public void EndAllSessions() {
+			lock(_lock) {
+				foreach(long sessionNum in _dictAccessTokens.Values.Concat(_dictRefreshTokens.Values)) {
+					_hashSetSessionsEnded.Add(sessionNum);
+				}
+			}
+		}
+
+		private bool IsClientTrusted(X509Certificate2 x509Certificate2) {
+			using X509Chain x509Chain=new X509Chain();
+			x509Chain.ChainPolicy.TrustMode=X509ChainTrustMode.CustomRootTrust;
+			x509Chain.ChainPolicy.CustomTrustStore.Add(_x509Certificate2Ca);
+			x509Chain.ChainPolicy.RevocationMode=X509RevocationMode.NoCheck;
+			return x509Chain.Build(x509Certificate2);
+		}
+
+		private async Task HandleAsync(HttpContext httpContext) {
+			RecordedRequest recordedRequest=new RecordedRequest();
+			recordedRequest.Method=httpContext.Request.Method;
+			recordedRequest.PathAndQuery=httpContext.Request.Path+httpContext.Request.QueryString;
+			recordedRequest.Host=httpContext.Request.Host.Value??"";
+			foreach(KeyValuePair<string,Microsoft.Extensions.Primitives.StringValues> keyValuePair in httpContext.Request.Headers) {
+				recordedRequest.DictHeaders[keyValuePair.Key]=keyValuePair.Value.ToString();
+			}
+			using(StreamReader streamReader=new StreamReader(httpContext.Request.Body,Encoding.UTF8)) {
+				recordedRequest.Body=await streamReader.ReadToEndAsync();
+			}
+			X509Certificate2? x509Certificate2Client=await httpContext.Connection.GetClientCertificateAsync();
+			recordedRequest.ClientThumbprint=x509Certificate2Client?.Thumbprint??"";
+			lock(_lock) {
+				_listRequests.Add(recordedRequest);
+			}
+			(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=Answer(recordedRequest);
+			if(answer.isAbort) {
+				httpContext.Abort();
+				return;
+			}
+			httpContext.Response.StatusCode=answer.status;
+			if(answer.eTag!="") {
+				httpContext.Response.Headers["ETag"]=answer.eTag;
+			}
+			if(answer.isReplayed) {
+				httpContext.Response.Headers["Idempotent-Replayed"]="true";
+			}
+			if(answer.body!="") {
+				httpContext.Response.ContentType=answer.contentType;
+				await httpContext.Response.WriteAsync(answer.body);
+			}
+		}
+
+		private (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest) {
+			string path=recordedRequest.PathAndQuery.Split('?')[0];
+			string method=recordedRequest.Method;
+			if(!path.StartsWith("/api/v1/",StringComparison.Ordinal)) {
+				return Problem(404,"not_found","No such path.");
+			}
+			path=path.Substring("/api/v1".Length);
+			if(method=="GET" && path=="/health") {
+				SystemHealth systemHealth=new SystemHealth { Status=IsHealthDown ? "Degraded" : "Ok",ServerDateTime=DateTimeOffset.UtcNow };
+				systemHealth.Dependencies.Add(new SystemHealthDependenciesItem { Name="database",Status=IsHealthDown ? "Down" : "Ok" });
+				systemHealth.Dependencies.Add(new SystemHealthDependenciesItem { Name="fileStore",Status="Ok" });
+				return Json(IsHealthDown ? 503 : 200,systemHealth);
+			}
+			if(method=="POST" && path=="/auth/sessions") {
+				return CreateSession(recordedRequest);
+			}
+			if(method=="POST" && path=="/auth/sessions/Refresh") {
+				return RefreshSession(recordedRequest);
+			}
+			//Everything else needs a valid access token.
+			long sessionNum=GetSessionOfToken(recordedRequest);
+			if(sessionNum==0) {
+				return Problem(401,"unauthorized","No valid token.");
+			}
+			if(method=="POST" && path=="/auth/sessions/SignOut") {
+				lock(_lock) {
+					_hashSetSessionsEnded.Add(sessionNum);
+					CountSignOuts++;
+				}
+				return (204,"","","",false,false);
+			}
+			if(method=="DELETE" && path.StartsWith("/auth/sessions/",StringComparison.Ordinal)) {
+				long sessionNumRevoked=long.Parse(path.Substring("/auth/sessions/".Length),System.Globalization.CultureInfo.InvariantCulture);
+				lock(_lock) {
+					_hashSetSessionsEnded.Add(sessionNumRevoked);
+					CountRevokes++;
+				}
+				return (204,"","","",false,false);
+			}
+			if(method=="GET" && path=="/capabilities") {
+				return Json(200,MakeCapabilities());
+			}
+			if(path.StartsWith("/test/",StringComparison.Ordinal)) {
+				return AnswerTest(recordedRequest,method,path);
+			}
+			return Problem(404,"not_found","No such path.");
+		}
+
+		public static SystemCapabilities MakeCapabilities() {
+			SystemCapabilities systemCapabilities=new SystemCapabilities {
+				Implementation="Example API",
+				Version="0.1-test",
+				ApiVersion="1.0",
+				TimeZone="America/Los_Angeles",
+				SchemaVersion="26.2",
+			};
+			SystemPart systemPartSystem=new SystemPart { Name="system",Enabled=true };
+			systemPartSystem.Resources.Add(new SystemPartResourcesItem { Path="/health",Since="1.0",Operations=new List<string> { "getHealth" } });
+			systemPartSystem.Resources.Add(new SystemPartResourcesItem { Path="/capabilities",Since="1.0",Operations=new List<string> { "getCapabilities" } });
+			SystemPart systemPartAuth=new SystemPart { Name="auth",Enabled=true };
+			systemPartAuth.Resources.Add(new SystemPartResourcesItem { Path="/auth/sessions",Since="1.0",
+				Operations=new List<string> { "createAuthSession","refreshAuthSession","signOutAuthSession","revokeAuthSession" } });
+			SystemPart systemPartCore=new SystemPart { Name="core",Enabled=false };
+			systemPartCore.Resources.Add(new SystemPartResourcesItem { Path="/appointments",Since="1.0",Operations=new List<string> { "getAppointment" } });
+			systemCapabilities.Parts.Add(systemPartSystem);
+			systemCapabilities.Parts.Add(systemPartAuth);
+			systemCapabilities.Parts.Add(systemPartCore);
+			return systemCapabilities;
+		}
+
+		private (int,string,string,string,bool,bool) CreateSession(RecordedRequest recordedRequest) {
+			string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
+			lock(_lock) {
+				if(idempotencyKey!="" && _dictIdempotent.TryGetValue("sessions:"+idempotencyKey,out (int status,string body,string eTag) replay)) {
+					return (replay.status,replay.body,replay.eTag,"application/json",true,false);
+				}
+			}
+			if(RefuseSessionsCode!="") {
+				return Problem(403,RefuseSessionsCode,"This client may not open staff sessions.");
+			}
+			CreateAuthSessionRequest? createAuthSessionRequest=JsonSerializer.Deserialize<CreateAuthSessionRequest>(recordedRequest.Body,ApiJson.Options);
+			if(createAuthSessionRequest==null || createAuthSessionRequest.Method!="Client" || createAuthSessionRequest.UserNum==null) {
+				return Problem(400,"validation_failed","Method Client and a UserNum are required.");
+			}
+			lock(_lock) {
+				_sessionNumLast++;
+				AuthSessionIssued authSessionIssued=Issue(_sessionNumLast,createAuthSessionRequest.UserNum.Value);
+				string body=JsonSerializer.Serialize(authSessionIssued,ApiJson.Options);
+				if(idempotencyKey!="") {
+					_dictIdempotent["sessions:"+idempotencyKey]=(201,body,"\"s1\"");
+				}
+				return (201,body,"\"s1\"","application/json",false,false);
+			}
+		}
+
+		private AuthSessionIssued Issue(long sessionNum,long userNum) {
+			string accessToken="at-"+Guid.NewGuid().ToString("N");
+			string refreshToken="rt-"+Guid.NewGuid().ToString("N");
+			_dictAccessTokens[accessToken]=sessionNum;
+			_dictRefreshTokens[refreshToken]=sessionNum;
+			DateTimeOffset now=DateTimeOffset.UtcNow;
+			return new AuthSessionIssued {
+				SessionNum=sessionNum,
+				Kind="Staff",
+				ClientNum=1,
+				UserNum=userNum,
+				DateTimeStart=now,
+				ExpiresAt=now.AddHours(12),
+				State="Active",
+				AccessToken=accessToken,
+				AccessTokenExpiresAt=now+AccessTokenLifetime,
+				TokenType="Bearer",
+				RefreshToken=refreshToken,
+			};
+		}
+
+		private (int,string,string,string,bool,bool) RefreshSession(RecordedRequest recordedRequest) {
+			if(RefreshDelayMs>0) {
+				Thread.Sleep(RefreshDelayMs);
+			}
+			RefreshAuthSessionRequest? refreshAuthSessionRequest=JsonSerializer.Deserialize<RefreshAuthSessionRequest>(recordedRequest.Body,ApiJson.Options);
+			string refreshToken=refreshAuthSessionRequest?.RefreshToken??"";
+			string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
+			lock(_lock) {
+				CountRefreshes++;
+				if(idempotencyKey!="" && _dictIdempotent.TryGetValue("refresh:"+idempotencyKey,out (int status,string body,string eTag) replay)) {
+					return (replay.status,replay.body,replay.eTag,"application/json",true,false);
+				}
+				if(_hashSetRefreshUsed.Contains(refreshToken) && _dictRefreshTokens.TryGetValue(refreshToken,out long sessionNumReused)) {
+					//A refresh token used twice ends the whole session (the specification's refreshAuthSession).
+					_hashSetSessionsEnded.Add(sessionNumReused);
+					return Problem(401,"refresh_reused","The refresh token was already used.");
+				}
+				if(!_dictRefreshTokens.TryGetValue(refreshToken,out long sessionNum) || _hashSetSessionsEnded.Contains(sessionNum)) {
+					return Problem(401,"session_ended","The session has ended.");
+				}
+				_hashSetRefreshUsed.Add(refreshToken);
+				AuthSessionIssued authSessionIssued=Issue(sessionNum,1);
+				string body=JsonSerializer.Serialize(authSessionIssued,ApiJson.Options);
+				if(idempotencyKey!="") {
+					_dictIdempotent["refresh:"+idempotencyKey]=(200,body,"");
+				}
+				return (200,body,"","application/json",false,false);
+			}
+		}
+
+		///<summary>The session of the request's bearer token, or 0 when it has none, an unknown one, a rejected one or one of an ended session.</summary>
+		private long GetSessionOfToken(RecordedRequest recordedRequest) {
+			string authorization=recordedRequest.GetHeader("Authorization");
+			if(!authorization.StartsWith("Bearer ",StringComparison.Ordinal)) {
+				return 0;
+			}
+			string token=authorization.Substring("Bearer ".Length);
+			lock(_lock) {
+				if(!_dictAccessTokens.TryGetValue(token,out long sessionNum) || _hashSetSessionsEnded.Contains(sessionNum)) {
+					return 0;
+				}
+				return sessionNum;
+			}
+		}
+
+		private (int,string,string,string,bool,bool) AnswerTest(RecordedRequest recordedRequest,string method,string path) {
+			if(path=="/test/forbidden") {
+				return Problem(403,"not_granted","Not permitted.");
+			}
+			if(path=="/test/problem") {
+				return ProblemWithInstance(422,"plan_changed","The plan changed.","req-7f3a9c");
+			}
+			if(path=="/test/notjson") {
+				return (200,"<html></html>","","text/html",false,false);
+			}
+			if(method=="POST" && path=="/test/items") {
+				string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
+				lock(_lock) {
+					if(idempotencyKey!="" && _dictIdempotent.TryGetValue("items:"+idempotencyKey,out (int status,string body,string eTag) replay)) {
+						return (replay.status,replay.body,replay.eTag,"application/json",true,false);
+					}
+					CountItemsCreated++;
+					long itemNum=CountItemsCreated;
+					_dictItemVersions[itemNum]=1;
+					string body=JsonSerializer.Serialize(new TestItem { ItemNum=itemNum,Name="Example item" },ApiJson.Options);
+					_dictIdempotent["items:"+idempotencyKey]=(201,body,"\"v1\"");
+					if(IsNextCreateAnswerLost) {
+						IsNextCreateAnswerLost=false;
+						return (0,"","","",false,true);
+					}
+					return (201,body,"\"v1\"","application/json",false,false);
+				}
+			}
+			if(path.StartsWith("/test/items/",StringComparison.Ordinal)) {
+				long itemNum=long.Parse(path.Substring("/test/items/".Length),System.Globalization.CultureInfo.InvariantCulture);
+				lock(_lock) {
+					if(!_dictItemVersions.TryGetValue(itemNum,out int version)) {
+						_dictItemVersions[itemNum]=version=1;
+					}
+					string eTag="\"v"+version+"\"";
+					if(method=="GET") {
+						return (200,JsonSerializer.Serialize(new TestItem { ItemNum=itemNum,Name="Example item" },ApiJson.Options),eTag,"application/json",false,false);
+					}
+					if(method=="PUT") {
+						if(recordedRequest.GetHeader("If-Match")!=eTag) {
+							return ProblemWithInstance(412,"precondition_failed","The item changed since it was read.","req-412");
+						}
+						version++;
+						_dictItemVersions[itemNum]=version;
+						return (200,recordedRequest.Body,"\"v"+version+"\"","application/json",false,false);
+					}
+				}
+			}
+			return Problem(404,"not_found","No such test path.");
+		}
+
+		///<summary>Changes the item behind the program's back, as another computer would.</summary>
+		public void ChangeItemElsewhere(long itemNum) {
+			lock(_lock) {
+				_dictItemVersions[itemNum]=(_dictItemVersions.TryGetValue(itemNum,out int version) ? version : 1)+1;
+			}
+		}
+
+		private static (int,string,string,string,bool,bool) Json(int status,object value) {
+			return (status,JsonSerializer.Serialize(value,value.GetType(),ApiJson.Options),"","application/json; charset=utf-8",false,false);
+		}
+
+		private static (int,string,string,string,bool,bool) Problem(int status,string code,string title) {
+			return ProblemWithInstance(status,code,title,"req-"+status);
+		}
+
+		private static (int,string,string,string,bool,bool) ProblemWithInstance(int status,string code,string title,string instance) {
+			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance=instance,
+				Detail="Synthetic detail that must never reach the log." };
+			return (status,JsonSerializer.Serialize(problem,ApiJson.Options),"","application/problem+json",false,false);
+		}
+
+		///<summary>Stops the server, as an API that goes away.</summary>
+		public void Stop() {
+			if(_isStopped) {
+				return;
+			}
+			_isStopped=true;
+			_webApplication.StopAsync().GetAwaiter().GetResult();
+		}
+
+		public void Dispose() {
+			Stop();
+			((IDisposable)_webApplication).Dispose();
+		}
+	}
+
+	///<summary>The test resource's object.</summary>
+	public sealed class TestItem {
+		[System.Text.Json.Serialization.JsonPropertyName("ItemNum")]
+		public long ItemNum { get; set; }
+		[System.Text.Json.Serialization.JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+	}
+
+	///<summary>The test resource's operations, as the generated table would describe them.</summary>
+	public static class TestOperations {
+		public static readonly ApiOperation GetItem=new ApiOperation("getTestItem","GET","/test/items/{ItemNum}","1.0",needsToken:true,
+			takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(TestItem));
+		public static readonly ApiOperation UpdateItem=new ApiOperation("updateTestItem","PUT","/test/items/{ItemNum}","1.0",needsToken:true,
+			takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(TestItem),typeResponse:typeof(TestItem));
+		public static readonly ApiOperation CreateItem=new ApiOperation("createTestItem","POST","/test/items","1.0",needsToken:true,
+			takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(TestItem),typeResponse:typeof(TestItem));
+		public static readonly ApiOperation GetForbidden=new ApiOperation("getTestForbidden","GET","/test/forbidden","1.0",needsToken:true,
+			takesIdempotencyKey:false,requiresIfMatch:false,permission:"Setup",typeRequest:null,typeResponse:typeof(TestItem));
+		public static readonly ApiOperation GetProblem=new ApiOperation("getTestProblem","GET","/test/problem","1.0",needsToken:true,
+			takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(TestItem));
+		public static readonly ApiOperation GetNotJson=new ApiOperation("getTestNotJson","GET","/test/notjson","1.0",needsToken:true,
+			takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(TestItem));
+	}
+}

@@ -294,7 +294,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private static int RunTool(ProcessStartInfo processStartInfo) {
-			using Process? process=Process.Start(processStartInfo);
+			using Process? process=ODFileUtils.ProcessStart(processStartInfo);
 			if(process==null) {
 				return -1;
 			}

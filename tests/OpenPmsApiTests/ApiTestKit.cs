@@ -1,0 +1,79 @@
+// API-0: what the tests share: the test certificates (made once per run), a transport to the fake API, a clock the tests move, and the log.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+
+//The fake API listens on loopback ports and the certificates are made once for the run: the tests take turns.
+[assembly: DoNotParallelize]
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public static class ApiTestKit {
+		private static TestPki? _testPki;
+
+		public static TestPki Pki {
+			get {
+				return _testPki??throw new InvalidOperationException("The test certificates are made in AssemblyInitialize.");
+			}
+		}
+
+		[AssemblyInitialize]
+		public static void AssemblyInitialize(TestContext testContext) {
+			OpenPmsDentalTests.TestCodePages.Register();
+			_testPki=new TestPki();
+		}
+
+		[AssemblyCleanup]
+		public static void AssemblyCleanup() {
+			_testPki?.Dispose();
+			_testPki=null;
+		}
+
+		public static FakeApiServer StartServer(X509Certificate2? x509Certificate2Server=null) {
+			return new FakeApiServer(x509Certificate2Server??Pki.Server,Pki.Ca);
+		}
+
+		///<summary>A transport to address with the test client certificate and the office CA (or another collection), logging into listLog.</summary>
+		public static ApiTransport CreateTransport(string address,List<string> listLog,TimeProvider? timeProvider=null,
+			X509Certificate2Collection? x509Certificate2CollectionCa=null)
+		{
+			ApiAddress apiAddress=ApiAddress.Parse(address);
+			ApiServerCertificateValidator apiServerCertificateValidator=new ApiServerCertificateValidator(
+				x509Certificate2CollectionCa??Pki.GetOfficeCaCollection(),TimeProvider.System);
+			Action<string> actionLog=line => {
+				lock(listLog) {
+					listLog.Add(line);
+				}
+			};
+			HttpClient httpClient=ApiHttp.CreateHttpClient(apiAddress,Pki.Client,apiServerCertificateValidator,actionLog);
+			return new ApiTransport(apiAddress,httpClient,apiServerCertificateValidator,actionLog,true,timeProvider);
+		}
+	}
+
+	///<summary>A clock the tests move by hand.</summary>
+	public sealed class ManualTimeProvider:TimeProvider {
+		private DateTimeOffset _dateTimeNow;
+		private readonly object _lock=new object();
+
+		public ManualTimeProvider() {
+			_dateTimeNow=DateTimeOffset.UtcNow;
+		}
+
+		public override DateTimeOffset GetUtcNow() {
+			lock(_lock) {
+				return _dateTimeNow;
+			}
+		}
+
+		public void Advance(TimeSpan timeSpan) {
+			lock(_lock) {
+				_dateTimeNow+=timeSpan;
+			}
+		}
+	}
+}

@@ -115,6 +115,7 @@
       "tests\\N64ATests\\N64ATests.csproj",
       "tests\\NativeFirstTests\\NativeFirstTests.csproj",
       "tests\\ODOPTSTests\\ODOPTSTests.csproj",
+      "tests\\OpenPmsApiTests\\OpenPmsApiTests.csproj",
       "tests\\P262ApptTests\\P262ApptTests.csproj",
       "tests\\P262BillingTests\\P262BillingTests.csproj",
       "tests\\P262ClaimsTests\\P262ClaimsTests.csproj",
