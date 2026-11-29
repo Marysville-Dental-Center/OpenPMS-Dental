@@ -756,10 +756,11 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   lists deleted (ToolButItemNum N)", after the DXC part if there is one), "Changed columns:" ("claimpayment.Note: N of the N NULL note(s)
   migration-preview counts now empty, every other note unchanged", and `insverify` and `insverifyhist.DateLastAssigned` "the original date at
   midnight in all N row(s)"), "New tables and columns:" ("8 new table(s), all empty (...); 35 new column(s) in 24 table(s) hold their default
-  in every row (insbluebook.DateTStamp: one time in every row, that of the ALTER TABLE)."), "Fork tables:" ("17 new table(s) of this program, all empty (documentadjust, ehrcode, imageadjustpreset, maintfield, maintitem, maintrecord, maintrecordvalue,
+  in every row (insbluebook.DateTStamp: one time in every row, that of the ALTER TABLE)."), "Fork tables:" ("18 new table(s) of this program, all empty (documentadjust, ehrcode, imageadjustpreset, imagingdevicesetting, maintfield, maintitem, maintrecord, maintrecordvalue,
   maintstep, mountitemdefguide, mountitemguide, sshhostkey, supplycount, supplycountline, supplylot, supplyproccode, supplyprocpending, supplysetting).": the routine maintenance
   tables, the SSH host keys table (no server's key is stored yet: the first connection to each server stores it), the Imaging adjust tables
-  (no image has saved filters and there is no preset yet), the Image camera session tables (no photo mount slot has a guide yet), the EHR
+  (no image has saved filters and there is no preset yet), the imaging device settings table (no device's capture settings are saved
+  in the database yet), the Image camera session tables (no photo mount slot has a guide yet), the EHR
   value sets table (empty until the office imports its own value sets) and the inventory tables
   but the stock ledger, so no stock count is open), "Stock ledger:" ("supplyledger added (inventory tracking), N of the N
   opening balance row(s) migration-preview lists and no other row.") and `updatehistory` ("identical row by row")
@@ -831,6 +832,8 @@ person reads them all):
   and new permission step 0.2 lists; step 4's row check requires exactly those rows;
 - this program's own tables of the Image camera session (steps 2026112311 and 2026112312): `TableAdded` for `mountitemdefguide` and
   `mountitemguide` (0 rows); step 4's row check printed them under "Fork tables:", empty;
+- this program's own table of imaging device settings (step 2026112901, a SQL step): `TableAdded` for `imagingdevicesetting` (0 rows); step 4's
+  row check printed it under "Fork tables:", empty;
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under
   "Fork tables:", empty;
 - the program property descriptions (step 2026112451): `ColumnChanged programproperty.PropertyDesc`. A report can only allow it as a

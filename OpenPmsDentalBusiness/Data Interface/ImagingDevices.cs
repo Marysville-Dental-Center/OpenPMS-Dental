@@ -93,6 +93,8 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command="DELETE FROM imagingdevice WHERE ImagingDeviceNum="+POut.Long(imagingDeviceNum);
 			Db.NonQ(command);
+			//DEVSET: the device's shared capture settings go with it.
+			ImagingDeviceSettings.DeleteForDevice(imagingDeviceNum);
 		}
 
 		
