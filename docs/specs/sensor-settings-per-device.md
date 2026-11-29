@@ -5,7 +5,8 @@ section 9.3 of [imaging-capture-design.md](imaging-capture-design.md) and builds
 ([port-notes/IMG-SRCSET.md](../port-notes/IMG-SRCSET.md)).
 
 > **Status (2026-11-26): designed and reviewed, not built.** The review's findings and the owner's decisions of 2026-11-26 are applied
-> (see "Owner decisions" and "Review" below). Ready to build.
+> (see "Owner decisions" and "Review" below). Ready to build. 2026-11-29: the migration level moves to 2026112901 and the step is a SQL
+> step (see "Migration").
 
 ## Why
 
@@ -47,8 +48,9 @@ that computer, now in the database.
 
 ## Storage
 
-A fork-only table, declared in a `ForkTableSet` (`ImagingDeviceSettingTables`) and created by fork migration step **2026112601** (levels
-2026112601 to 2026112609 are reserved for this package in the migration README):
+A fork-only table, declared in a `ForkTableSet` (`ImagingDeviceSettingTables`) and created by fork migration step **2026112901** (levels
+2026112901 to 2026112909 are kept for this package in the migration README; the design first reserved 2026112601, which step 2026112801
+has since passed, and a new step must be above every existing level):
 
 ```sql
 CREATE TABLE `imagingdevicesetting` (
@@ -136,8 +138,14 @@ capture is run again.
 
 ## Migration
 
-Step 2026112601 only creates the empty table. Nothing reads capture.ini during migration (it is per computer); devices move one at a time
-through Capture settings. Until then every computer works exactly as today. `db/init/new-database.sql` is regenerated, and the adoption
+Step 2026112901 only creates the empty table. Nothing reads capture.ini during migration (it is per computer); devices move one at a time
+through Capture settings.
+
+**A SQL step.** The step is `db/migrations/2026112901_imaging_device_settings.sql` (README "A step in SQL", SQL-2), one statement:
+`CREATE TABLE IF NOT EXISTS` followed by the declaration of `ImagingDeviceSettingTables` after its `CREATE TABLE`, character for
+character. The `ForkTableSet` stays the one declaration the schema verifier uses, and a test holds the SQL file's statement to it exactly
+(and, on a scratch database, `ForkTables.VerifyDatabase` finds no difference after the step), so the two cannot drift. A table of that name
+with another definition is left alone by `IF NOT EXISTS`, and the schema verifier (`ForkTables.VerifyDatabase`) reports it. Until then every computer works exactly as today. `db/init/new-database.sql` is regenerated, and the adoption
 tools' `allowed-differences.adoption.json` gains the table's `TableAdded` rule.
 
 ## Tests
@@ -150,7 +158,8 @@ tools' `allowed-differences.adoption.json` gains the table's `TableAdded` rule.
   without `SettingsCap`.
 - Database (new `DeviceSettingsDbTests`): the CRUD with parameters, the unique key, the lock, deletion with the device, the length limits;
   `ForkTables` and `SchemaVerifier` accept the new table.
-- ForkMigrationTests: step 2026112601 is idempotent; `db/init/new-database.sql` regenerated with the table.
+- ForkMigrationTests: step 2026112901 is idempotent and its statement is the declaration's; `db/init/new-database.sql` regenerated with
+  the table.
 
 ## Documents
 
