@@ -5,7 +5,8 @@ Owner decisions ([owner-questions.md](../decisions/owner-questions.md); [roadmap
 thing: the CRM module uses the communication API", and "OpenPMS has native softphone with local config to toggle. communication API is for
 call log, texting, etc". 2026-11-29: features built on the OpenPMS API come first ([openpms-api-mode.md](openpms-api-mode.md), section 1).
 
-> **Status (2026-11-29): draft for the owner's review.** Nothing is built. Questions in section 9; packages in section 8.
+> **Status (2026-11-29): designed; the owner answered six of the seven questions the same day (section 9); the SIP library is still
+> open.** Nothing is built. Packages in section 8.
 
 ## 1. What it is
 
@@ -47,7 +48,7 @@ The API checks consent and opt-outs before it sends a text (fail closed) and rec
 
 ## 3. The windows
 
-- **CRM** (a module, question 2): the contact list with the pipeline (new, contacted, scheduled, converted, lost) as columns or a filter,
+- **CRM**, a new module in the module bar (owner, 2026-11-29: "New module"): the contact list with the pipeline (new, contacted, scheduled, converted, lost) as columns or a filter,
   source (referral, web, phone, campaign), assignee and follow-up date; search by name or number. Opening a contact shows its card and
   timeline; from it: note, text, call, assign, set the follow-up, classify, merge, and **Make patient** (the API's `CreatePatient`, which
   carries the contact's data, so nothing is typed again) or **Link to patient** (`PatientMatches`, then `LinkPatient`).
@@ -68,8 +69,12 @@ Owner: "OpenPMS has native softphone with local config to toggle."
 
 - **Turned on per workstation**, in its local settings (the same place as its database and API connection, not a database preference):
   off by default. The API holds the line and the softphone's settings for that workstation without credentials
-  (`comm/softphones/{ComputerNum}`); the SIP user name and password stay on the workstation, protected with DPAPI as the database
-  connection's secrets are (question 3).
+  (`comm/softphones/{ComputerNum}`).
+- **One SIP account for every workstation** (owner, 2026-11-29: "Will generate a single one and all workstations share."): the office
+  creates one third-party SIP device in its phone system, and each workstation's softphone registers with the same credentials, kept on
+  the workstation protected with DPAPI for the computer, as the database connection's are; they go only to the phone system. Every
+  workstation then rings together and calls out under the same extension. That the phone system accepts several registrations of one
+  device at once is checked in CRM-3 before the package is built.
 - **Registers with UniFi Talk as a third-party SIP device.** UniFi Talk lets an administrator add a third-party device and gives its SIP
   server, port, user name and password; the softphone uses those. What a UniFi Talk plan allows (third-party devices, how many, codecs,
   encryption of the signalling and media) is checked on the office's own system before the package is built; Ubiquiti documents its own
@@ -78,23 +83,23 @@ Owner: "OpenPMS has native softphone with local config to toggle."
 - **Calls:** click to call from a contact, a patient's phone number or the dialpad; answer, hold, transfer, mute, end; a headset or the
   computer's audio devices, chosen in its settings. Signalling over TLS and media over SRTP when the phone system offers them; G.711 at
   least.
-- **Who is calling:** on an incoming call the program looks the number up (`comm/contacts/Match`) and shows the contact or patient, with a
+- **Who is calling:** every workstation whose softphone is on shows an incoming call (owner, 2026-11-29: "Every softphone"); the program
+  looks the number up (`comm/contacts/Match`) and shows the contact or patient, with a
   button to open the chart or contact card. A number it does not know shows as new; the API's inbox picks it up if it is missed.
 - **The call log is the phone system's:** the API's adapter for the phone system records calls (`comm/calls`); the softphone additionally
   reports the calls it placed (`comm/placedcalls`), so a call started from a patient is tied to that patient. No call record is kept in the
   program's own tables.
-- **Emergency calls:** a softphone on a computer has no fixed location. Multi-line phone systems must let a 911 call through without a
-  prefix and give a dispatchable location (in the US, Kari's Law and RAY BAUM'S Act); how the office's UniFi Talk handles emergency calls
-  from a third-party device is checked before the package, and the softphone either passes 911 to the phone system with the workstation's
-  configured location or refuses it with "Use a desk phone for 911" (question 6).
+- **Emergency calls and recordings are the phone system's** (owner, 2026-11-29: both "out of your scope"): the softphone dials 911 like any
+  other number and leaves emergency calling (location, routing) to the phone system and its carrier; whether calls are recorded, and the
+  announcement, is the phone system's too. The program only plays a recording the API serves, to users with Listen to Call Recordings.
 - **The SIP library:** an open-source SIP stack with Windows audio, native 64-bit, built from source and compatible with the program's GPL v2
   or later (question 1). Candidates: **PJSIP** (pjsua2; GPL v2 or later, or commercial), **baresip** (BSD 3-clause). Not SIPSorcery: its
   licence adds a restriction on who may use it, which the GPL does not allow.
 
 ## 5. Texts
 
-Sent and received through the API (`comm/texts`), threaded with calls on the timeline. Which provider carries them is the API's choice and
-the office's (the API names none): UniFi Talk where it offers messaging, or another provider the office picks (question 7). Consent and
+Sent and received through the API (`comm/texts`), threaded with calls on the timeline. Which provider carries them is the API's integration,
+configured in the API, not in the program (owner, 2026-11-29: "API should cover this"). Consent and
 opt-out are recorded and checked by the API; STOP and START replies change the opt-out state there.
 
 ## 6. Rules that apply
@@ -112,7 +117,7 @@ opt-out are recorded and checked by the API; STOP and START replies change the o
 - The CRM windows against the fake API server of API-0 (contacts, timeline, inbox, texts refused for opt-out, make patient, link patient),
   with layout audits or galleries at 100% and 150%.
 - The softphone against a local test SIP server in the test process (register, place, answer, hold, transfer, a failed registration, the
-  credentials never written in plain text, a 911 dial handled as question 6 decides).
+  credentials never written in plain text, several workstations registered with one account).
 - Number matching and the incoming-call popup without a window (logic out of form code-behind).
 
 ## 8. Packages
@@ -124,24 +129,22 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
-| CRM-3 | The softphone: settings, registration with UniFi Talk, calls, who is calling, placed calls reported, emergency calls as decided | CRM-1; the SIP library (question 1); the office's UniFi Talk checked (section 4) |
+| CRM-3 | The softphone: settings, the shared SIP account, registration with UniFi Talk, calls, who is calling on every softphone, placed calls reported | CRM-1; the SIP library (question 1); several registrations of one account checked (section 4) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
 
-## 9. Questions for the owner
+## 9. The owner's answers (2026-11-29)
 
-1. **The SIP library** for the softphone: PJSIP (GPL v2 or later; mature, widely used) or baresip (BSD 3-clause; smaller)? Recommended:
-   PJSIP, built from source in `third-party/` like PDFsharp.
-2. **Where the CRM lives:** a new module in the module bar (beside Appointments, Family, Account...), or a window opened from the main
-   toolbar?
-3. **Softphone credentials:** one SIP device per workstation (the credentials protected for the computer, any user who signs in uses that
-   phone), or per person (each user enters their own extension's credentials, protected for their Windows account)?
-4. **Incoming calls:** shown on every workstation whose softphone is on, or only on those whose line or extension is called?
-5. **Call recordings:** if the phone system records calls, who tells callers (an announcement in the phone system), and is listening
-   limited to Listen to Call Recordings as the API does (recommended)?
-6. **911 from the softphone:** pass it to the phone system with each workstation's configured location, or refuse it and point to a desk
-   phone (recommended until the office's system is checked)?
-7. **Texts:** through UniFi Talk if it offers messaging on the office's plan, or another provider?
+Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and scribing designs":
+
+1. **The SIP library:** open; the owner will answer separately. Candidates PJSIP (GPL v2 or later) and baresip (BSD 3-clause); not
+   SIPSorcery (section 4).
+2. **Where the CRM lives:** "New module" (section 3).
+3. **Softphone credentials:** "Will generate a single one and all workstations share." (section 4).
+4. **Incoming calls:** "Every softphone" (section 4).
+5. **Call recordings:** "Unifi handles it. It's out of your scope" (section 4).
+6. **911:** out of scope; the phone system and its carrier handle emergency calling (section 4).
+7. **Texts:** "API should cover this"; the provider is the API's integration (section 5).
 
 ## 10. Sources
 

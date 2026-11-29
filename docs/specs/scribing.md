@@ -3,7 +3,8 @@
 Owner decision of 2026-11-26 ([roadmap.md](../roadmap.md), "Scribing with a local speech-to-text model"): "add some scribing features with
 OSS voice-to-text local model".
 
-> **Status (2026-11-29): draft for the owner's review.** Nothing is built. Questions in section 9; packages in section 8.
+> **Status (2026-11-29): designed; the owner answered its six questions the same day (section 9).** Nothing is built. Packages in
+> section 8.
 
 ## 1. What it does
 
@@ -11,18 +12,20 @@ OSS voice-to-text local model".
   procedure notes, clinical notes in the Chart, commlog entries, treatment plan notes, and the perio chart's notes.
 - **Reviewed before it is saved:** the transcript appears in an editable box as it is recognised; the user corrects it and presses
   **Insert**. Nothing is filed without that.
-- **Local only:** an open-source speech-to-text model runs on the workstation. No audio and no text leaves the computer, and the program
-  makes no network call for it (`NoHqTests`).
+- **Transcription is local:** an open-source speech-to-text model runs on the workstation. No audio leaves the computer, and dictation
+  makes no network call (`NoHqTests`). The only outside step is the optional summary (SCRIBE-3), off until the office turns it on.
 - **Off until the office turns it on,** and only on the workstations where the model is installed.
 
-Not in this design: summarising a visit into a structured note (that needs a language model, not a speech model; question 3), and voice
-commands (see 1.1).
+Dictation only (owner, 2026-11-29): staff dictate; whole visits are not recorded. Summarising a transcript into a structured note is a
+later package through Anthropic's API (section 8, SCRIBE-3; owner: "Will use Anthropic API"), off until the office turns it on; the
+transcription itself stays local.
 
 ### 1.1 The existing voice perio charting stays
 
 Voice perio charting (`OpenPmsDental/UI/Voice/VoiceController.cs`, `FormPerioVoice`) uses Windows speech recognition (`System.Speech`)
 with a fixed grammar of commands ("tooth 3", "probing 3 2 3", ...). It recognises commands, not free speech, and it works today, so it is
-kept as it is (CLAUDE.md, "Nothing is cut"). Moving it onto the new engine later is question 6.
+kept as it is until dictation works; then a later package moves it onto the new engine (owner, 2026-11-29: "Move to Whisper later";
+SCRIBE-4), keeping every command it has.
 
 ## 2. The engine
 
@@ -49,13 +52,14 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
 | large-v3-turbo | 1.6 GB (about 550 MB quantised) | the likely default: close to large-v3's accuracy at several times its speed |
 | large-v3 | 2.9 GB | the most accurate, slow without a GPU |
 
-- **Chosen by measurement, not guess** (CLAUDE.md, "Measure before tuning"): package SCRIBE-0 times each candidate on representative
-  workstation hardware (a CPU-only front-desk computer, an operatory computer, one with a GPU) on synthetic dental dictation, and the default
-  is the most accurate model that keeps up with speech on the typical computer (question 1).
-- **Not in the setup package** (its size): an administrator installs the model on each workstation from **Setup > Dictation**, either from a
-  folder the office keeps (a network share, a USB drive) or by downloading it from its official source, a deliberate action the program
-  never takes by itself. Either way the file must match the SHA-256 the program lists for each supported model; any other file is refused,
-  with the reason in the log (CLAUDE.md, untrusted input).
+- **Chosen by measurement, not guess** (CLAUDE.md, "Measure before tuning"): the dictation workstations have GPUs (owner, 2026-11-29:
+  "GPUs available"), so package SCRIBE-0 times the larger models (large-v3-turbo and large-v3, full precision and quantised) with GPU
+  acceleration (Vulkan, and CUDA where the GPU is NVIDIA) on synthetic dental dictation, and the default is the most accurate one that keeps
+  up with speech; a computer without a usable GPU falls back to the CPU and is told it may be slow.
+- **Part of the program's setup** (owner, 2026-11-29: "Should be part of the setup for openPMS"): the setup package carries the default model
+  and installs it with the program, so nothing is downloaded. The program checks the installed file against the SHA-256 it lists for the
+  model; any other file is refused, with the reason in the log (CLAUDE.md, untrusted input). The setup package grows by the model's size,
+  which SCRIBE-0 reports.
 - The model's licence (MIT) is shown in Setup and listed in THIRD-PARTY-NOTICES.txt.
 
 ## 4. Dental vocabulary
@@ -75,14 +79,16 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
   **Discard** and a pause.
 - **Push to talk** (a key held down, or a foot pedal that acts as a key) or toggle, chosen per user; the microphone chosen in Setup >
   Dictation per workstation.
-- **Audio is kept in memory only** and dropped when the transcript is inserted or discarded; nothing is written to disk unless the office
-  chooses otherwise (question 4).
+- **Audio is kept in memory only** and dropped when the transcript is inserted or discarded; it is never written to disk (owner,
+  2026-11-29: "Drop after insert").
 - Layout grid, the theme's fonts and colours, galleries at 100% and 150% (CLAUDE.md, "UI").
 
 ## 6. Consent and privacy
 
-- **Dictation** by staff records only the speaker. **Recording a whole visit** (the patient speaking too) is a different thing: it needs the
-  patient's consent and is question 2.
+- **Dictation** by staff records only the speaker; whole visits are not recorded (owner, 2026-11-29: dictation only).
+- **Summaries through Anthropic's API** (SCRIBE-3) send the transcript, patient information, to an outside service: off until the office
+  turns it on, with the office's own account, and designed in its own package before it is built (where the call is made from: the
+  program or the OpenPMS API, which keeps the key off the workstations; what the office's agreement with the provider must cover).
 - The transcript is a note like any other: it goes where the user inserts it, under their name, with the program's usual note history and
   security log.
 
@@ -98,26 +104,24 @@ Whisper models in whisper.cpp's format, sizes approximately (full precision; the
 
 | Package | What |
 |---|---|
-| SCRIBE-0 | whisper.cpp built from source, the thin P/Invoke layer, and the benchmark (models, CPU and GPU, word-error rate on dental terms): the measurements that choose the default model |
-| SCRIBE-1 | Setup > Dictation (model install with hash check, microphone, push to talk), the Dictation window, the Dictate buttons in the note fields of section 1 |
+| SCRIBE-0 | whisper.cpp built from source with GPU acceleration, the thin P/Invoke layer, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
+| SCRIBE-1 | The model in the setup package with its hash check, Setup > Dictation (microphone, push to talk), the Dictation window, the Dictate buttons in the note fields of section 1 |
 | SCRIBE-2 | The dental prompt and the normalising, measured against SCRIBE-0's baseline |
-| SCRIBE-3 | Only if the owner wants it (question 2): recording a visit, with consent |
+| SCRIBE-3 | Structured note drafts from a transcript through Anthropic's API, reviewed before saving; off until the office turns it on; its own design first |
+| SCRIBE-4 | Voice perio charting moved onto the new engine, keeping every command it has |
 
 Each gets its design section before code, its tests, and a how-to guide with screenshots.
 
-## 9. Questions for the owner
+## 9. The owner's answers (2026-11-29)
 
-1. **Hardware:** do the workstations where staff would dictate have a GPU, or should the default model be the one that keeps up on a
-   CPU alone (likely large-v3-turbo quantised, confirmed by SCRIBE-0)?
-2. **Visit recording:** dictation only (recommended to start), or also recording a whole visit with the patient's consent, transcribed for
-   the provider to edit?
-3. **Summaries:** should a later package turn a transcript into a structured note (findings, treatment, plan)? That needs a local language
-   model as well, a larger download and a design of its own.
-4. **Audio:** dropped as soon as the transcript is inserted (recommended), or kept with the note for a time the office sets?
-5. **Installing the model:** from a folder the office keeps, from its official download source by an administrator's action, or both
-   (recommended: both, each checked against the listed hash)?
-6. **Voice perio charting:** keep it on Windows speech recognition (recommended for now), or move it onto the new engine once dictation
-   works?
+Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and scribing designs":
+
+1. **Hardware:** "GPUs available" (section 3).
+2. **What is recorded:** dictation only (section 1).
+3. **Summaries:** "Will use Anthropic API" (SCRIBE-3; sections 1 and 6).
+4. **Audio:** dropped after insert (section 5).
+5. **Installing the model:** "Should be part of the setup for openPMS" (section 3).
+6. **Voice perio charting:** "Move to Whisper later" (SCRIBE-4; section 1.1).
 
 ## 10. Sources
 

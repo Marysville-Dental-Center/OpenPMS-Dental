@@ -1385,3 +1385,29 @@ The five questions of [specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
 - **Shared devices are the practice's:** "Tablet doesn't belong to each staff. The are a couple for the whole practice to use." (2026-11-29,
   relayed by the session building the API). A staff PIN belongs to the person and works on every shared device; the program says "your
   PIN for the shared devices", never "your tablet".
+
+## The CRM and scribing designs (2026-11-29)
+
+The questions of [specs/crm.md](../specs/crm.md) and [specs/scribing.md](../specs/scribing.md), section 9 of each, answered by the owner
+on 2026-11-29. Where an answer named the office's own phone carrier, the name is left out here (tracked files stay practice-neutral).
+
+CRM:
+
+- **Where the CRM lives:** "New module".
+- **Softphone credentials:** "Will generate a single one and all workstations share." One SIP account for the practice; every
+  workstation's softphone registers with it.
+- **Incoming calls:** "Every softphone".
+- **Call recordings:** "Unifi handles it. It's out of your scope".
+- **911 from the softphone:** "Out of your scope. [The office's carrier] has it set up already". The softphone dials emergency numbers like
+  any other; emergency calling is the phone system's and its carrier's.
+- **Texts:** "API should cover this. It has integration with [the office's carrier]". The provider is the API's integration.
+- **The SIP library:** to be answered separately.
+
+Scribing:
+
+- **What is recorded:** dictation only.
+- **Summaries:** "Will use Anthropic API". A later package (SCRIBE-3), off until the office turns it on, designed before it is built.
+- **Audio:** dropped after insert.
+- **Installing the model:** "Should be part of the setup for openPMS". The default model ships in the program's setup package.
+- **Hardware:** "GPUs available".
+- **Voice perio charting:** "Move to Whisper later" (SCRIBE-4).

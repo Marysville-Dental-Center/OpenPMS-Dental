@@ -31,8 +31,9 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
 - **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
   own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's
   communication part.
-- Design: [specs/crm.md](specs/crm.md) (draft for the owner's review, 2026-11-29: the windows over the API's communication part, the
-  softphone registering with UniFi Talk over SIP, texts; seven questions), then packages CRM-1 to CRM-3 after API-0 and API-1.
+- Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP account shared
+  by every workstation's softphone, incoming calls on every softphone; recordings, 911 and the text provider left to the phone system and
+  the API; the SIP library still to choose), then packages CRM-1 to CRM-3 after API-0 and API-1.
 
 ### Scribing with a local speech-to-text model
 
@@ -46,8 +47,9 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
 - **To settle in the design:** the model and its size against workstation hardware (CPU and GPU), dental vocabulary (tooth numbers,
   surfaces, CDT terms), the microphone and push-to-talk, how it relates to the existing voice perio charting, recording consent, and how
   the model files are shipped with their licences.
-- Design: [specs/scribing.md](specs/scribing.md) (draft for the owner's review, 2026-11-29: whisper.cpp built from source, the model
-  chosen by measurement, dictation reviewed before it is saved, voice perio charting kept; six questions), then packages SCRIBE-0 to SCRIBE-3.
+- Design: [specs/scribing.md](specs/scribing.md) (designed; the owner's answers of 2026-11-29 applied: dictation only, GPUs, the model
+  in the setup package, audio dropped after insert, summaries later through Anthropic's API, voice perio charting moved later), then
+  packages SCRIBE-0 to SCRIBE-4.
 
 ### The OpenPMS API (replaces the Rust Middle Tier plan)
 
