@@ -59,7 +59,7 @@ Design: [specs/sensor-settings-per-device.md](../specs/sensor-settings-per-devic
    [share-sensor-settings.md](../how-to/share-sensor-settings.md), [take-x-rays.md](../how-to/take-x-rays.md), the how-to index, the
    screenshots README, the migrations README, the adoption runbook, the roadmap and the release notes.
 
-## Decisions taken here (conservative; for the owner)
+## Decisions taken here (conservative; the first three confirmed by the owner on 2026-11-29)
 
 - **A refusal is a refusal, not safe values.** Values changed outside (or rows that are not valid, or a database that cannot be read) stop
   the capture session (Refused), keep Test capture from opening the sensor software, and file a recovered capture as its 8-bit copy. The

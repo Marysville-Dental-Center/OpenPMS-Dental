@@ -1401,7 +1401,7 @@ CRM:
 
 - **Where the CRM lives:** "New module".
 - **Softphone credentials:** "Will generate a single one and all workstations share." One SIP account for the practice; every
-  workstation's softphone registers with it.
+  workstation's softphone registers with it. Superseded the same day (below, "The softphone's SIP devices").
 - **Incoming calls:** "Every softphone".
 - **Call recordings:** "Unifi handles it. It's out of your scope".
 - **911 from the softphone:** "Out of your scope. [The office's carrier] has it set up already". The softphone dials emergency numbers like
@@ -1464,3 +1464,12 @@ Scribing:
   configured." The workstation's API address moves to where the database connection is set: the setup package's connection page (with
   `/APIADDRESS=`) and the connection settings tool's window (address, certificate fingerprint, Test); the program's Setup > OpenPMS API
   window, built in API-0, is removed (package API-0b; [specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.9).
+- **The softphone's SIP devices, 2026-11-29:** asked to "Check unifi documentation": UniFi Talk documents one third-party device, with its
+  own SIP credentials, per phone, ringing together through a ring group; several registrations of one account are not documented and may
+  conflict, and a third-party phone that requires SRTP fails inbound calls. The owner chose "One device per workstation": a third-party
+  device per workstation in a ring group, each workstation keeping its own credentials; SRTP optional by default and the transport a
+  setting ([specs/crm.md](../specs/crm.md), section 4).
+- **Sensor settings per device, DEVSET's calls, 2026-11-29:** all three confirmed as built: shared settings changed outside Open PMS (or
+  unreadable) refuse capture until reviewed and saved ("Refuse until fixed"); every Capture settings save stores the device ("Yes, every
+  save"); unticking Shared lets another computer's old value apply there, with a notice asking for a save ("Old value applies, notice asks
+  for save") ([port-notes/DEVSET.md](../port-notes/DEVSET.md)).
