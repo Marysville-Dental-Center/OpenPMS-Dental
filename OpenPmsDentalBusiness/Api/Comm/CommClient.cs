@@ -20,6 +20,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public long? PatNum { get; set; }
 		///<summary>Heard (the API's default), Name, Added, FollowUp or Status.</summary>
 		public string? Sort { get; set; }
+		///<summary>A lead source of the practice's list (crm.md 11.8: the API is adding it; the module offers the filter only when the server's contacts
+		///carry a Source). Null or empty: not sent.</summary>
+		public string? Source { get; set; }
 		public int Offset { get; set; }
 		public int Limit { get; set; }=CommClient.PageSize;
 	}
@@ -114,6 +117,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				AddLong(listQuery,"PatNum",commContactQuery.PatNum.Value);
 			}
 			AddText(listQuery,"Sort",commContactQuery.Sort);
+			AddText(listQuery,"Source",commContactQuery.Source);
 			AddPage(listQuery,commContactQuery.Offset,commContactQuery.Limit);
 			return Send<CommContactList>(new ApiCall(ApiOperations.ListCommContacts) { Query=listQuery }).Value!;
 		}

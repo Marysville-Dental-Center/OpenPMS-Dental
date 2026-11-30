@@ -58,6 +58,9 @@ namespace OpenPmsDental {
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Chart,"Chart",GetIcon(EnumModuleType.Chart)));              //4
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Imaging,"Imaging",GetIcon(EnumModuleType.Imaging)));           //5
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Manage,"Manage",GetIcon(EnumModuleType.Manage)));           //6
+			//CRM-1 (docs/specs/crm.md, 11.1 and 11.2): hidden until the OpenPMS API serves the CRM to the signed-in user, and while hidden it takes no
+			//slot, so the bar and the signal grid under it are where they always were.
+			_listButtons.Add(new ModuleBarButton(EnumModuleType.Crm,"CRM",GetIcon(EnumModuleType.Crm)) { Visible=false,IsSlotWhenHidden=false });//7
 			_selectedIndex=0;
 			ComputeButtonSizes();
 			timer=new Timer();
@@ -158,7 +161,7 @@ namespace OpenPmsDental {
 		///<summary>UI-12 slice 14: the height the module buttons take from the bar's top (ComputeButtonSizes: each button and 1 px under it), 0 when
 		///the bar has no buttons yet. The main window puts the signal grid a section gap under it.</summary>
 		public int GetButtonsHeight() {
-			return _listButtons.Count*(LayoutManager.Scale(_heightButton)+1);
+			return _listButtons.Count(x => x.HasSlot)*(LayoutManager.Scale(_heightButton)+1);
 		}
 
 		/// <summary>Fixes theme image and text translation for any existing buttons.</summary>
@@ -195,6 +198,9 @@ namespace OpenPmsDental {
 						break;
 					case EnumModuleType.Manage:
 						_listButtons[i].Caption=Lan.g(this,"Manage");
+						break;
+					case EnumModuleType.Crm:
+						_listButtons[i].Caption=Lan.g(this,"CRM");
 						break;
 				}
 			}
@@ -367,6 +373,10 @@ namespace OpenPmsDental {
 				//textHeight = (int)(Math.Ceiling(textSize.Height));
 				//if(textHeight<26)
 				//	textHeight=26;//default to height of 2 lines of text for uniformity.
+				if(!_listButtons[i].HasSlot) {
+					_listButtons[i].Bounds=new Rectangle(0,top,width,0);//CRM-1: a hidden button that takes no slot (never under the mouse)
+					continue;
+				}
 				_listButtons[i].Bounds=new Rectangle(0,top,width,LayoutManager.Scale(_heightButton));//39+26);
 				top+=LayoutManager.Scale(_heightButton)+1;//39+26+1;
 			}
@@ -405,6 +415,8 @@ namespace OpenPmsDental {
 					return EnumIcons.Imaging32;
 				case EnumModuleType.Manage:
 					return EnumIcons.Manage32;
+				case EnumModuleType.Crm:
+					return EnumIcons.Call;//CRM-1: the existing telephone picture (32 px in the icon manifest); no new icon
 				default:
 					return EnumIcons.None;
 			}
@@ -490,6 +502,16 @@ namespace OpenPmsDental {
 		public EnumModuleType ModuleType;
 		///<summary></summary>
 		public bool Visible=true;
+		///<summary>False: while hidden the button takes no slot (CRM-1's button, docs/specs/crm.md 11.2), so the buttons under it and the bar's height
+		///stay. True (every other module): a hidden button keeps its slot, as before.</summary>
+		public bool IsSlotWhenHidden=true;
+
+		///<summary>Whether the button takes a slot in the bar now.</summary>
+		public bool HasSlot {
+			get {
+				return Visible || IsSlotWhenHidden;
+			}
+		}
 
 		///<summary></summary>
 		public ModuleBarButton(EnumModuleType moduleType,string caption,EnumIcons icon){

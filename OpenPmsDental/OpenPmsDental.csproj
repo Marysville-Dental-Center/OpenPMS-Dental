@@ -75,6 +75,9 @@
          runtime identifier put it at the top of the output folder, next to the exe (S3b-0 item 5). -->
     <PackageReference Include="Microsoft.Web.WebView2" />
     <PackageReference Include="MySqlConnector" />
+    <!-- NAudio.Wasapi (CRM-1, docs/specs/crm.md 11.4; MIT): the CRM plays recordings and voicemail from memory through Media Foundation and
+         WASAPI (Main Modules\Crm\NAudioSoundOutput.cs). It brings NAudio.Core and System.Numerics.Tensors. -->
+    <PackageReference Include="NAudio.Wasapi" />
     <!-- Newtonsoft.Json, the version of Directory.Packages.props. -->
     <PackageReference Include="Newtonsoft.Json" />
     <!-- Voice perio charting (UI\Voice\VoiceController.cs; decision 13): System.Speech is a package on .NET. The runtime identifier puts its

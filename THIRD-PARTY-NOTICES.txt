@@ -55,8 +55,16 @@ Copyright: Bradley Grainger and contributors
 License:   MIT License
 Source:    https://github.com/mysql-net/MySqlConnector
 
+--- Component: NAudio
+Files:     NAudio.Core.dll, NAudio.Wasapi.dll
+Version:   3.3.0
+Copyright: Mark Heath and contributors
+License:   MIT License
+Source:    https://github.com/naudio/NAudio
+
 --- Component: .NET libraries
-Files:     Microsoft.Extensions.DependencyInjection.Abstractions.dll,
+Files:     System.Numerics.Tensors.dll (9.0.0, brought by NAudio.Core),
+           Microsoft.Extensions.DependencyInjection.Abstractions.dll,
            Microsoft.Extensions.Logging.Abstractions.dll, System.DirectoryServices.AccountManagement.dll,
            System.DirectoryServices.Protocols.dll, System.IO.Ports.dll, System.Management.dll,
            System.ServiceProcess.ServiceController.dll, System.Speech.dll;
@@ -76,7 +84,7 @@ Version:   NuGet packages Microsoft.Extensions.DependencyInjection.Abstractions 
            System.DirectoryServices.Protocols 10.0.15, System.IO.Ports 10.0.15, System.Management 10.0.15,
            System.ServiceProcess.ServiceController 10.0.15, System.Speech 10.0.15,
            Microsoft.CodeAnalysis.Common 5.12.0, Microsoft.CodeAnalysis.VisualBasic 5.12.0,
-           WinForms.DataVisualization 1.10.2; the runtime packs at the release's .NET runtime version (10.0.15
+           WinForms.DataVisualization 1.10.2, System.Numerics.Tensors 9.0.0; the runtime packs at the release's .NET runtime version (10.0.15
            in this repository; each monthly runtime release brings the newest 10.0 patch)
 Copyright: .NET Foundation and Contributors; WinForms.DataVisualization: .NET Foundation and Contributors and
            the contributors of its port

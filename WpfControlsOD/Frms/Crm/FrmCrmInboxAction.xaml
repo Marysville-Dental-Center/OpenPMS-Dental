@@ -1,0 +1,21 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmCrmInboxAction"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="520" Height="264"
+             Text="Inbox" MinMaxBoxes="False">
+	<Grid>
+		<ui:Label x:Name="labelContact" Width="490" Height="23" Margin="8,8,0,0" Text="(set on load)" VAlign="Center" />
+		<ui:Label x:Name="labelLostReason" Width="100" Height="23" Margin="8,35,0,0" Text="Why" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboLostReason" Width="384" Height="23" Margin="114,35,0,0" />
+		<ui:Label x:Name="labelNote" Width="100" Height="23" Margin="8,62,0,0" Text="Note" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textNote" Width="384" Height="140" Margin="114,62,0,0" IsMultiline="True" />
+		<ui:Label x:Name="labelHint" Width="384" Height="18" Margin="114,206,0,0" Text="(set on load)" />
+		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" Click="butOK_Click" />
+		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
+	</Grid>
+</local:FrmODBase>

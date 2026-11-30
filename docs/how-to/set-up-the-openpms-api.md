@@ -1,8 +1,9 @@
 # Set up the OpenPMS API on a computer
 
 Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. The address is a connection setting of the
-computer, set where its database connection is set: on the setup package's connection page, or in the connection settings tool. This
-version of Open PMS sends nothing to the API: no part of the program uses it yet. With no address set, the program works exactly as before.
+computer, set where its database connection is set: on the setup package's connection page, or in the connection settings tool. Once it is
+set, the CRM uses it for users with Communication Contacts ([the CRM](use-the-crm.md)); no area of the program's own data moves to the API
+yet. With no address set, the program works exactly as before.
 
 ![The connection settings tool's OpenPMS API section after a successful Test API](../screenshots/howto-openpms-api-connection-settings.png)
 

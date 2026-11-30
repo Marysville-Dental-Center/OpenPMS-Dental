@@ -1,0 +1,274 @@
+// CRM-1: the CRM in the main window for one sign-in at a time (docs/specs/crm.md, 11.1 and 11.5). At sign-in it decides, on a background thread,
+// whether the CRM is there (an address, Communication Contacts, the server serving it) and tells the main window (the module button, the toolbar's
+// Inbox, the Family and Chart modules' Communication button). While it is there it refreshes the inbox count and the status banner at the CRM's
+// interval, only while the user is active (an idle computer lets its session end), on a background thread, never overlapping. A sign-in generation
+// keeps sign-ins apart: a result of an earlier sign-in is dropped. At log off it stops before the API session ends. One per main window; no static.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Comm;
+
+namespace OpenPmsDental {
+	///<summary>The one seam of the CRM's refresh (crm.md 11.5; the API's session, 2026-11-29: an event stream for staff clients is coming): what
+	///tells CrmHost to refresh. Today a timer (PollingRefreshTrigger); when the program reads GET /api/v1/events, an event-stream trigger fires on
+	///comm.inboxitem.*, comm.contact.updated and comm.note.* instead, with the timer kept as its fallback. Fired is raised on the UI thread.</summary>
+	public interface ICrmRefreshTrigger:IDisposable {
+		event EventHandler? Fired;
+		void Start(TimeSpan timeSpanInterval);
+		///<summary>A changed setting: takes effect from the next firing.</summary>
+		void SetInterval(TimeSpan timeSpanInterval);
+		void Stop();
+	}
+
+	///<summary>The refresh by polling, at the CRM's interval (the setting ForkCrmRefreshSeconds): a WinForms timer, so Fired comes on the UI thread.
+	///</summary>
+	public sealed class PollingRefreshTrigger:ICrmRefreshTrigger {
+		private readonly Timer _timer=new Timer();
+
+		public event EventHandler? Fired;
+
+		public PollingRefreshTrigger() {
+			_timer.Tick+=(sender,e) => Fired?.Invoke(this,EventArgs.Empty);
+		}
+
+		public void Start(TimeSpan timeSpanInterval) {
+			SetInterval(timeSpanInterval);
+			_timer.Start();
+		}
+
+		public void SetInterval(TimeSpan timeSpanInterval) {
+			_timer.Interval=(int)Math.Max(1000,Math.Min(int.MaxValue,timeSpanInterval.TotalMilliseconds));
+		}
+
+		public void Stop() {
+			_timer.Stop();
+		}
+
+		public void Dispose() {
+			_timer.Stop();
+			_timer.Dispose();
+		}
+	}
+
+	public sealed class CrmHost:IDisposable {
+		public const string TipIdle="Not refreshed while this computer is idle.";
+		private readonly Control _controlInvoke;
+		private readonly ControlCrm _controlCrm;
+		private readonly Action<bool> _actionSetAvailable;
+		private readonly Action<string,string> _actionSetBadge;
+		private readonly Action<long> _actionOpenPatient;
+		private readonly Func<long> _funcSelectPatient;
+		private readonly ICrmRefreshTrigger _crmRefreshTrigger;
+		private int _generation;
+		private bool _isPolling;
+		private CrmRefreshState _crmRefreshState=new CrmRefreshState();
+
+		///<summary>The sign-in's CRM, or null while it is not there.</summary>
+		public CrmSession? Session { get; private set; }
+		///<summary>The windows' services for the sign-in, or null while the CRM is not there.</summary>
+		public CrmUi? Ui { get; private set; }
+
+		///<summary>actionSetAvailable shows or hides the CRM's buttons; actionSetBadge sets the toolbar Inbox's count and tool tip.</summary>
+		public CrmHost(Control controlInvoke,ControlCrm controlCrm,Action<bool> actionSetAvailable,Action<string,string> actionSetBadge,
+			Action<long> actionOpenPatient,Func<long> funcSelectPatient,ICrmRefreshTrigger? crmRefreshTrigger=null)
+		{
+			_controlInvoke=controlInvoke;
+			_controlCrm=controlCrm;
+			_actionSetAvailable=actionSetAvailable;
+			_actionSetBadge=actionSetBadge;
+			_actionOpenPatient=actionOpenPatient;
+			_funcSelectPatient=funcSelectPatient;
+			_crmRefreshTrigger=crmRefreshTrigger??new PollingRefreshTrigger();
+			_crmRefreshTrigger.Fired+=Timer_Tick;
+		}
+
+		public bool IsAvailable {
+			get {
+				return Session!=null && (Session.State==CrmState.Available || Session.State==CrmState.Ended) && Ui!=null;
+			}
+		}
+
+		///<summary>After a sign-in (start-up, log on again, user switch). Sends nothing without an address, and opens no session for a user without
+		///Communication Contacts; otherwise checks on a background thread and never makes sign-in wait.</summary>
+		public void Start() {
+			Stop();
+			int generation=++_generation;
+			Userod? userod=Security.CurUser;
+			if(userod==null || ApiConnection.GetAddress()==null || !Security.IsAuthorized(EnumPermType.CommContacts,true)) {
+				return;
+			}
+			long userNum=userod.UserNum;
+			System.Threading.Tasks.Task.Run(() => {
+				CrmSession crmSession=CrmSession.Check(true,userNum,IsAuthorizedQuietly,ApiConnection.GetSession,ApiConnection.ETags,ApiLog.Write,
+					CurrentUserNum);
+				ApplyOnUiThread(generation,() => ApplyCheck(crmSession));
+			});
+		}
+
+		private static bool IsAuthorizedQuietly(EnumPermType enumPermType) {
+			return Security.IsAuthorized(enumPermType,true);
+		}
+
+		private static long CurrentUserNum() {
+			return Security.CurUser?.UserNum??0;
+		}
+
+		///<summary>Runs action on the UI thread unless a log off or another sign-in came since generation (its result belongs to an earlier user).</summary>
+		private void ApplyOnUiThread(int generation,Action action) {
+			if(_controlInvoke.IsDisposed || !_controlInvoke.IsHandleCreated) {
+				return;
+			}
+			try {
+				_controlInvoke.BeginInvoke((Action)(() => {
+					if(generation!=_generation) {
+						return;
+					}
+					action();
+				}));
+			}
+			catch(InvalidOperationException ex) {
+				ApiLog.Write("The CRM's result could not be shown: "+ex.Message);//the window is closing
+			}
+		}
+
+		private void ApplyCheck(CrmSession crmSession) {
+			Session=crmSession;
+			if(crmSession.State==CrmState.Available) {
+				Ui=CreateUi(crmSession);
+				_controlCrm.CtrlCrm.Initialize(Ui);
+				_actionSetAvailable(true);
+				_crmRefreshState=new CrmRefreshState();
+			}
+			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable) {
+				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(CrmRefreshSetting.Get()));
+			}
+			if(crmSession.State==CrmState.Available) {
+				Timer_Tick(this,EventArgs.Empty);//the first count now
+			}
+		}
+
+		private CrmUi CreateUi(CrmSession crmSession) {
+			CrmUi crmUi=new CrmUi(crmSession);
+			crmUi.ListUsers=Userods.GetDeepCopy(true).Where(x => !x.IsHidden).OrderBy(x => x.UserName)
+				.Select(x => new CrmUser(x.UserNum,x.UserName)).ToList();
+			crmUi.FuncUserName=userNum => {
+				string name="";
+				CodeBase.ODException.SwallowAnyException(() => name=Userods.GetName(userNum)??"");
+				return name;
+			};
+			crmUi.FuncPatientName=patNum => {
+				string name="";
+				CodeBase.ODException.SwallowAnyException(() => name=Patients.GetNameFL(patNum)??"");
+				return name;
+			};
+			crmUi.ActionOpenPatient=_actionOpenPatient;
+			crmUi.FuncSelectPatient=_funcSelectPatient;
+			crmUi.FuncCall=null;//the seam: CRM-3c passes the softphone's dial
+			crmUi.FuncCreateSoundOutput=() => new NAudioSoundOutput();
+			crmUi.FuncIsPollAllowed=IsUserActive;
+			crmUi.RefreshSeconds=CrmRefreshSetting.Get();
+			return crmUi;
+		}
+
+		private static bool IsUserActive() {
+			return CrmRefreshSetting.IsUserActive(Security.DateTimeLastActivity,DateTime.Now,CrmRefreshSetting.GetActiveMinutes());
+		}
+
+		private void Timer_Tick(object? sender,EventArgs e) {
+			CrmSession? crmSession=Session;
+			if(crmSession==null || _isPolling || crmSession.State==CrmState.Ended) {
+				return;
+			}
+			_crmRefreshTrigger.SetInterval(TimeSpan.FromSeconds(CrmRefreshSetting.Get()));//a changed setting takes effect at the next refresh
+			if(!IsUserActive()) {
+				_actionSetBadge(_crmRefreshState.GetBadgeText(),TipIdle);
+				return;
+			}
+			_isPolling=true;
+			int generation=_generation;
+			bool isUnavailable=crmSession.State==CrmState.Unavailable;
+			bool canSeeStatus=crmSession.Permissions.CanSeeStatus;
+			System.Threading.Tasks.Task.Run(() => {
+				if(isUnavailable) {
+					bool isChanged=crmSession.Recheck(true,IsAuthorizedQuietly,ApiConnection.GetSession,ApiLog.Write);
+					ApplyOnUiThread(generation,() => {
+						_isPolling=false;
+						if(isChanged && crmSession.State==CrmState.Available) {
+							ApplyCheck(crmSession);
+						}
+					});
+					return;
+				}
+				CountCommInboxResponse? countCommInboxResponse=null;
+				string banner="";
+				ApiException? apiException=null;
+				try {
+					countCommInboxResponse=crmSession.Client.CountInbox();
+					if(canSeeStatus) {
+						banner=CommFormat.StatusBannerText(crmSession.Client.GetStatus(),crmSession.TimeZone);
+					}
+				}
+				catch(ApiException ex) {
+					apiException=ex;
+				}
+				ApplyOnUiThread(generation,() => ApplyRefresh(crmSession,countCommInboxResponse,banner,apiException));
+			});
+		}
+
+		private void ApplyRefresh(CrmSession crmSession,CountCommInboxResponse? countCommInboxResponse,string banner,ApiException? apiException) {
+			_isPolling=false;
+			bool isAnswering=countCommInboxResponse!=null;
+			crmSession.ApplyRefresh(isAnswering,apiException);
+			if(apiException!=null && _crmRefreshState.Fail()) {
+				ApiLog.Write("The CRM's refresh failed: "+apiException.GetType().Name+" "+apiException.Status);
+			}
+			if(countCommInboxResponse!=null) {
+				_crmRefreshState.Apply(countCommInboxResponse,DateTimeOffset.Now);
+			}
+			string tip=_crmRefreshState.DateTimeRead==null ? "The follow-up inbox."
+				: "The follow-up inbox; read at "+_crmRefreshState.DateTimeRead.Value.LocalDateTime.ToShortTimeString()+".";
+			if(crmSession.State==CrmState.Ended) {
+				_crmRefreshTrigger.Stop();
+				banner=ApiSession.MessageEnded;
+			}
+			else if(!isAnswering) {
+				banner="The OpenPMS API is not answering; the CRM's lists may be out of date and changes cannot be saved until it is back.";
+			}
+			_actionSetBadge(_crmRefreshState.GetBadgeText(),tip);
+			_controlCrm.CtrlCrm.ShowBanner(banner);
+			_controlCrm.CtrlCrm.SetWriteEnabled();
+			//11.5: the Inbox tab on screen reads its first page again at every interval (the count alone misses some items).
+			if(isAnswering && _controlCrm.Visible && _controlCrm.CtrlCrm.IsInboxShown) {
+				_controlCrm.CtrlCrm.RefreshShown();
+			}
+		}
+
+		///<summary>Log off, user switch, exit: before the API session ends. Stops the refresh, closes the CRM's windows, hides its buttons; a result
+		///still on its way is dropped (the generation moves on).</summary>
+		public void Stop() {
+			_generation++;
+			_crmRefreshTrigger.Stop();
+			_isPolling=false;
+			Ui?.CloseAll();
+			_controlCrm.CtrlCrm.Clear();
+			bool wasAvailable=IsAvailable;
+			Ui=null;
+			Session=null;
+			if(wasAvailable) {
+				_actionSetAvailable(false);
+			}
+			_actionSetBadge("","");
+		}
+
+		public void Dispose() {
+			_crmRefreshTrigger.Stop();
+			_crmRefreshTrigger.Dispose();
+		}
+	}
+}

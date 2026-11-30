@@ -193,6 +193,32 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return FormatPhone(commContact.Phone);
 		}
 
+		///<summary>The module's banner from comm/status (11.2): the first source that is stale or failing, said as what the inbox may be missing; ""
+		///when every source is fine or turned off.</summary>
+		public static string StatusBannerText(GetCommStatusResponse getCommStatusResponse,TimeZoneInfo timeZoneInfo) {
+			foreach(CommSourceStatus commSourceStatus in getCommStatusResponse.Sources) {
+				if(commSourceStatus.State!="Stale" && commSourceStatus.State!="Failing") {
+					continue;
+				}
+				string what;
+				string missing;
+				switch(commSourceStatus.Source) {
+					case "CallHistory": what="The phone system's call history"; missing="calls"; break;
+					case "LiveCalls": what="The phone system's live calls"; missing="calls happening now"; break;
+					case "Texts": what="The texts"; missing="texts"; break;
+					case "Email": what="The e-mail"; missing="e-mail"; break;
+					case "Fax": what="The faxes"; missing="faxes"; break;
+					case "ChartMatching": what="Matching numbers to patients"; missing="patient links"; break;
+					case "Inbox": what="The inbox"; missing="items"; break;
+					default: what="A source ("+commSourceStatus.Source+")"; missing="items"; break;
+				}
+				string since=commSourceStatus.DateTimeLastSuccess==null ? "has not been read yet"
+					: "has not been read since "+DateTimeText(commSourceStatus.DateTimeLastSuccess,timeZoneInfo);
+				return what+" "+since+": the inbox may be missing "+missing+".";
+			}
+			return "";
+		}
+
 		///<summary>The Source column: how they heard of the practice, else how the contact was created.</summary>
 		public static string SourceText(CommContact commContact) {
 			if(!string.IsNullOrWhiteSpace(commContact.ReferralSource)) {

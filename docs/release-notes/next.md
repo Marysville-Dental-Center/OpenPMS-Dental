@@ -21,12 +21,26 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **A computer can be told where the practice's OpenPMS API server is**, where its database connection is set: the setup package's
   connection page (**OpenPMS API address**, or `/APIADDRESS=<host[:port]>` in a silent install; an upgrade keeps the address) and the
   connection settings tool's **OpenPMS API** section, with this computer's certificate by its SHA-256 fingerprint and **Test API** (TLS
-  1.3 with both certificates and the API's health, or what failed). Nothing in this version uses the API; with no address the program works
-  as before. The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server 2022 and later),
-  and sends no password ([how-to](../how-to/set-up-the-openpms-api.md)).
+  1.3 with both certificates and the API's health, or what failed). The CRM (below) uses it; with no address the program works as before.
+  The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server 2022 and later), and sends
+  no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The program has no window for the address: Setup > OpenPMS API is gone. Help > About shows what the API serves once a session is open.
 - The connection settings tool also saves the address alone: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or
   `/apioff`.
+
+## The CRM module
+
+- **A new CRM module** for leads and callers, there only when the OpenPMS API serves its communication part and the user has
+  Communication Contacts; otherwise nothing of it shows ([how-to](../how-to/use-the-crm.md), [specs/crm.md](../specs/crm.md) section 11).
+- **Contacts** with their stage, source, assignee and follow-up, searched by name or number; a contact's card and its **timeline** of
+  calls, voicemail, texts, notes and changes; notes with their earlier versions; sort, assign, set a follow-up, merge.
+- **Make patient** and **Link to patient**, after a check for a chart the person already has; the new chart is made from the contact.
+- **The follow-up inbox**, with its count on the main toolbar: Handled, Not a fit, Reopen. **Calls** and **Voicemail** lists; a voicemail
+  or (with Listen to Call Recordings) a call's recording plays from memory, never saved on the computer.
+- **Communication** on the Family and Chart modules' toolbars: the patient's calls and texts beside the commlog, which is unchanged.
+- **Setup > CRM:** how often the CRM refreshes (60 seconds), and after how many idle minutes a computer stops (10), so an idle computer
+  lets its API session end. Calls from the program come with the softphone (a later version).
+- **NAudio 3.3.0** (MIT) is a new library of the program, for playing recordings (THIRD-PARTY-NOTICES.txt).
 
 ## The BCBS Georgia dial-up connection removed
 

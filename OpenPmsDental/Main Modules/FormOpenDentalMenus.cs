@@ -178,6 +178,9 @@ namespace OpenPmsDental{
 			menuItemSetup.Add("Automation",menuItemAutomation_Click);
 			menuItemSetup.Add("Auto Notes",menuItemAutoNotes_Click);
 			menuItemSetup.Add("Code Groups",menuItemCodeGroups_Click);
+			//CRM-1: the CRM's refresh settings, there only while the CRM is available (docs/specs/crm.md, 11.5; FormOpenDentalCrm.cs).
+			_menuItemSetupCrm=new MenuItemOD("CRM",menuItemSetupCrm_Click) { Available=false };
+			menuItemSetup.Add(_menuItemSetupCrm);
 			menuItemSetup.Add("Data Paths",menuItemDataPath_Click);
 			menuItemSetup.Add("Definitions",menuItemDefinitions_Click);
 			_menuItemDentalSchools=new MenuItemOD("Dental Schools",menuItemDentalSchools_Click);
