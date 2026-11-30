@@ -1531,3 +1531,7 @@ Scribing:
   audio deleted after "7 days (Recommended)"; handheld dictation microphones first; ambient recording offered on consultations, new-patient
   exams and emergency or limited exams; the API's speech part requested "Send now (Recommended)". The answers about the office's own
   agreement with Anthropic, its transcription computer and its microphones are in its private records ([specs/scribing.md](../specs/scribing.md), 15).
+- **The transcription service does one thing, 2026-11-30:** "Keep the program in this computer simple, all it does is process the speech to
+  text queue". The service only claims jobs, transcribes and posts the text (and deletes closed jobs' audio); the rule-based readers run in
+  Open PMS on the workstation, and Claude's drafts are made by the OpenPMS API, which holds the Anthropic key
+  ([specs/scribing.md](../specs/scribing.md), section 2).

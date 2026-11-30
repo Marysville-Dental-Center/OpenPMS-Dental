@@ -39,7 +39,8 @@ small fixed set, and a command that is not recognised exactly does nothing.
 ## 2. How it works: the transcription host
 
 A practice needs one computer with a capable GPU (owner, 2026-11-30, section 14). Workstations record; that computer, the
-**transcription host**, turns the recordings into drafts:
+**transcription host**, turns recordings into text, and **that is all it does** (owner, 2026-11-30: "Keep the program in this computer
+simple, all it does is process the speech to text queue"; one function per component, common rules). The drafts are made elsewhere:
 
 1. **A workstation records** the dictation and writes it as a WAV file (16 kHz, 16-bit, mono; about 1.9 MB a minute) to the practice's
    file share, in the dictation folder (section 10), named by a random job ID only.
@@ -47,19 +48,25 @@ A practice needs one computer with a capable GPU (owner, 2026-11-30, section 14)
    came from (the window and the record it fills), the author, the file's name and its SHA-256. The API is the job's one home; the share
    holds only the audio.
 3. **The Open PMS Transcription service** on the transcription host hears of the job through the API's event stream (or a poll every few
-   seconds when the stream is down), claims it, reads the file from the share, checks it (section 10) and transcribes it with Whisper on
-   the GPU (sections 4 and 5).
-4. **It turns the transcript into the draft:** the rule-based readers for perio, existing conditions and measurements (section 6), run on
-   the host; Claude through Anthropic's API for summaries, templates, treatment plans and the other free-form uses (section 7), only when
-   the office has turned that on.
-5. **It posts the transcript and the draft to the API**; the job becomes *ready*. The workstation hears of it, shows it in **My
-   dictations** and, when the window it came from is still open, in that window's review panel (section 8).
-6. **The author accepts, edits or discards.** Open PMS saves the accepted draft through its usual code; the job is closed, and the
-   service deletes the audio file (section 10).
+   seconds when the stream is down), claims it, reads the file from the share, checks it (section 10), transcribes it with Whisper on the
+   GPU with the prompt the job carries (sections 4 to 6), and **posts the transcript**; the job becomes *transcribed*. It knows nothing
+   of notes, charts, treatment plans or Claude.
+4. **The draft is made where it belongs:**
+   - **Fixed-shape speech** (perio, existing conditions, measurements): Open PMS on the workstation runs the rule-based reader of section 6
+     on the transcript, at once and locally.
+   - **Free-form uses** (summaries, templates, treatment plans and the rest): Open PMS asks the OpenPMS API for a draft of the job's kind;
+     the API sends the transcript to Anthropic's API with the schema of that kind and returns the draft (section 7). The API holds the
+     Anthropic key and makes every such call, so the key and the agreement with Anthropic concern one component only; only when the
+     office has turned drafts on.
+   - **Plain transcripts** (a note dictated word for word) need no draft.
+5. **The job becomes *ready*:** the workstation shows it in **My dictations** and, when the window it came from is still open, in that
+   window's review panel (section 8), after checking every structured item with Open PMS's own rules (section 7).
+6. **The author accepts, edits or discards.** Open PMS saves the accepted draft through its usual code and closes the job; the service,
+   tidying its own queue, deletes the audio of every closed or expired job (section 10).
 
 **Live perio** (SCRIBE-5) uses a short path instead of the share: the workstation cuts the audio at each pause and sends the phrase (a
-few seconds, about 100 KB) to the API's live speech operation, the API hands it to the host over its event stream, and the reader's
-result comes back the same way, about 1 to 2 seconds after the speaker stops (section 3). Nothing is written to the share, and nothing
+few seconds, about 100 KB) to the API's live speech operation, the API hands it to the host over its event stream, the host's text comes
+back the same way, and the workstation's perio reader fills the chart, about 1 to 2 seconds after the speaker stops (section 3). Nothing is written to the share, and nothing
 leaves the practice.
 
 **Why this shape:** one GPU serves every workstation; no workstation needs a GPU, the model or its runtimes, so the setup package does not
@@ -68,7 +75,9 @@ onboard-graphics questions of the per-workstation design no longer arise; and th
 job and its state.
 
 **The service** is a program of this repository: `OpenPmsTranscription.exe`, a .NET 10 Windows service on the transcription host, using
-the speech layer SCRIBE-0 built (`OpenPmsDentalBusiness/Speech/`). It is an OpenPMS API client registered as a **Service** client with its
+the speech layer SCRIBE-0 built (`OpenPmsDentalBusiness/Speech/`). Its whole job: claim the next job or live phrase, read and check the
+audio, transcribe it, post the text, and delete the audio of closed jobs. It holds no Anthropic key, no reader, and no knowledge of what
+the text becomes. It is an OpenPMS API client registered as a **Service** client with its
 own certificate (the API's client registry; Architecture `docs/auth-model.md`); it never connects to the database. It is installed by its
 own small setup, with the model, the Whisper runtimes and the model's SHA-256 check (section 5), and it is off until the office turns
 dictation on.
@@ -140,8 +149,8 @@ NVIDIA RTX A1000 through Vulkan):
 - **Normalising** after recognition, in tested code without a window: tooth numbers ("tooth number fourteen" to "#14"), surfaces ("mesial
   occlusal distal" to "MOD"), quadrants and sextants, numbers as digits, millimetres, the office's tooth numbering (Universal, FDI, Haderup,
   Palmer).
-- **The rule-based readers** (`OpenPmsDentalBusiness/Speech/Readers/`), for speech with a fixed shape, run on the host with no outside
-  service: **perio** (tooth, then six depths in charting order, bleeding, suppuration, recession, mobility, furcation, and the commands),
+- **The rule-based readers** (`OpenPmsDentalBusiness/Speech/Readers/`), for speech with a fixed shape, run in Open PMS on the workstation, on
+  the transcript the service posted, with no outside service: **perio** (tooth, then six depths in charting order, bleeding, suppuration, recession, mobility, furcation, and the commands),
   **existing conditions** (missing teeth, existing restorations by tooth and surface, root canals, implants, fractures), and
   **measurements** (canal, working length, reference point). Because they know what comes next (six depths per tooth, teeth in charting
   order), they correct what the benchmark found Whisper gets wrong in dental speech: "tooth" heard as "two", "4 4 5" written "445", "MO"
@@ -153,7 +162,7 @@ NVIDIA RTX A1000 through Vulkan):
 
 ## 7. From speech to structured data
 
-For the free-form uses, the service sends **the transcript only** to Anthropic's API, with the practice's own lists the draft must choose
+For the free-form uses, Open PMS asks the **OpenPMS API** for a draft, and the API sends **the transcript only** to Anthropic's API, with the practice's own lists the draft must choose
 from, and asks for **structured output** (the API's `output_config.format` with a JSON schema): the reply can only be a draft of that
 shape.
 
@@ -165,10 +174,10 @@ shape.
   the number of surfaces and the tooth's position), the program computes it and the model's choice is only compared with it.
 - **Summaries, templates, next steps, lab slips, prescriptions, documents:** each its own schema; a template's blanks are its prompts;
   a prescription draft names the drug, strength, directions and quantity from the practice's list, with any unclear field marked.
-- **What is sent:** the transcript and the lists, never the patient's name, birth date or chart number; the service attaches the reply to
-  the patient on its own side. Clinical speech can still identify a patient, so it is treated as patient information (section 10).
+- **What is sent:** the transcript and the lists, never the patient's name, birth date or chart number; the API returns the draft on the job,
+  which already names the patient. Clinical speech can still identify a patient, so it is treated as patient information (section 10).
 - **The model:** Claude Opus 5.5 by default, with adaptive thinking and the effort set per use (lower for summaries, higher for treatment
-  plans), measured in SCRIBE-3 and SCRIBE-4; the API key in the host's key store (section 10).
+  plans), measured in SCRIBE-3 and SCRIBE-4; the Anthropic key in the API's own key store (section 10).
 - **Off until the office turns it on,** and only once the office's agreement with Anthropic covers patient information (section 15).
   Without it, the readers of section 6 and plain transcripts still work.
 
@@ -221,7 +230,7 @@ queue). The host's own settings (the GPU by name, the share's folder, the API ke
   cannot be recorded. The consent text is the office's own (a setting), since recording laws differ: many states need everyone's consent.
 - **Visible and stoppable:** the indicator shows in every window while recording; Pause and Stop are always one click away; the recording
   stops on its own when the appointment is set complete or after a time limit (a setting, 60 minutes by default).
-- **Whisper transcribes the whole conversation** (about 1 to 2 minutes of GPU time per hour of audio); Claude writes the narrative note
+- **Whisper transcribes the whole conversation** (about 1 to 2 minutes of GPU time per hour of audio); Claude, through the API, writes the narrative note
   from it with a schema of its own (complaint, history, findings discussed, plan discussed, the patient's questions). Whisper does not tell
   speakers apart, so the note says what was discussed, not who said each line.
 - **Not the patient's summary:** this is the clinical note for the chart. The after-visit summary for the patient (SCRIBE-7) is written
@@ -241,24 +250,27 @@ queue). The host's own settings (the GPU by name, the share's folder, the API ke
   layer's limit, 30 minutes by default; 90 for ambient), has a name that is not a job ID, or lies outside the dictation folder; the reason is
   logged with the job ID only.
 - **Logs and errors carry job IDs only,** never names, transcripts or audio (common rules, patient data).
-- **The Anthropic API key** is in the host's key store (Windows' protected storage for the service's account), never in a file or the
-  repository, and never on a workstation. The call is made by the service only.
+- **The Anthropic API key** is in the OpenPMS API's key store, never in a file or the repository, and never on the transcription host or a
+  workstation. The API makes every Anthropic call, so one component holds the key and falls under the agreement with Anthropic.
 - **The service authenticates to the API with its certificate** as a registered Service client; the API checks on every request that the
   service may claim and post speech jobs, and that a user may see only their own jobs (and a provider's assistant those the office allows).
   No security by obscurity (common rules): nothing rests on the folder's name or the job IDs being unknown.
-- **Nothing phones home** (`NoHqTests`): the workstation calls only the API and the share; the service calls the API, the share and, when
-  turned on, Anthropic's API.
+- **Nothing phones home** (`NoHqTests`): the workstation calls only the API and the share; the service calls only the API and the share;
+  the API alone calls Anthropic's API, when the office has turned drafts on.
 
 ## 11. What the OpenPMS API must serve
 
 A **speech** part in the OpenPMS API specification (the API's own repository designs and builds it; the program follows its pin):
 
 - **Jobs:** create (kind, patient, place, author, file name and SHA-256), get, list mine, list the queue, claim with a lease (the service),
-  post the transcript and the draft, accept or discard (the author), retry, expire; each change an event on the event stream.
+  post the transcript or a failure (the service), accept or discard (the author), retry, expire; each change an event on the event stream.
 - **Live phrases:** a short request with the audio itself (bounded to a few seconds), relayed to the claiming service over the event
-  stream, answered with the reader's result, for live perio.
+  stream, answered with the transcript; the workstation's perio reader does the rest.
 - **Settings:** the practice's dictation settings that are not per workstation (summaries on or off, ambient on or off and its appointment
   types, retention days, the consent text), edited in Setup > OpenPMS API > Practice settings like the API's other settings.
+- **Drafts:** a draft of a job's kind from its transcript (summary, template, treatment plan, completed procedure, next steps, lab slip,
+  prescription, medical history, document, ambient note): the API calls Anthropic's API with that kind's schema and the practice's
+  lists, stores the draft on the job and returns it; refused while drafts are off.
 - **Permissions:** who may dictate, who may review whose jobs, and the Service client's right to claim and post jobs.
 - **The consent record** for ambient recording, per patient.
 
@@ -268,11 +280,14 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
   step; the host off (jobs wait); a lease that expires (another claim takes it); the audio deleted at each end; the UI thread never blocked.
 - **The readers:** tables of spoken forms to written results for perio, existing conditions and measurements, in each tooth numbering, with
   the benchmark's error forms ("two" for "tooth", "445", "ammo", "buckle") read correctly and the unreadable marked.
-- **Structured drafts:** a fake Claude answering the schemas; Open PMS's checks refusing an invalid tooth, missing surfaces, an extracted
+- **The service does one thing:** a test reads the service's project and fails if it references Anthropic's SDK, a reader, or any
+  business code beyond the speech layer and the API client.
+- **Structured drafts:** a fake API's drafts operation answering the schemas; Open PMS's checks refusing an invalid tooth, missing surfaces, an extracted
   tooth, a code not in the list; a code computed from the facts compared with the model's.
 - **Untrusted input:** a wrong hash, a wrong format, too long, a name that is not a job ID, a path outside the folder: each refused with its
   reason.
-- **Privacy:** nothing sent to Anthropic carries the patient's name, birth date or chart number; logs carry job IDs only; `NoHqTests` passes.
+- **Privacy:** the drafts request the program makes carries the transcript and the job, never the patient's name, birth date or chart
+  number (what the API then sends to Anthropic is tested on the API's side); logs carry job IDs only; `NoHqTests` passes.
 - **An optional engine test** when `OPMS_SCRIBE_MODEL` names a model file, transcribing synthetic speech made with Windows speech synthesis.
 
 ## 13. Packages
@@ -280,11 +295,11 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 | Package | What | Needs |
 |---|---|---|
 | SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done**, 13.1) | |
-| SCRIBE-1 | The transcription service and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes | The API's speech part (section 11) |
+| SCRIBE-1 | The transcription service (the queue only: claim, transcribe, post the text, delete closed jobs' audio) and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes | The API's speech part (section 11) |
 | SCRIBE-2 | The dental prompt and normalising; the readers for existing conditions and endodontic measurements | SCRIBE-1 |
-| SCRIBE-3 | Summaries and note templates through Anthropic's API, off until turned on | SCRIBE-1; the office's agreement with Anthropic |
+| SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review | SCRIBE-3 |
-| SCRIBE-5 | Live perio on the host (the live path, the perio reader, the commands), replacing Windows speech recognition | SCRIBE-2; the API's live phrases |
+| SCRIBE-5 | Live perio (the live path through the API and the host, the perio reader in Open PMS, the commands), replacing Windows speech recognition | SCRIBE-2; the API's live phrases |
 | SCRIBE-6 | Next steps, lab slips, prescription drafts, medical history flags | SCRIBE-3 |
 | SCRIBE-7 | Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
 | SCRIBE-8 | Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
@@ -426,6 +441,8 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
    too how to go from speech to structured data into openPMS" (sections 1, 6 and 7).
 8. **Dictation and ambient** (2026-11-30): "I think hybrid makes sense." (sections 1 and 9)
 9. **Voice perio charting** (2026-11-29): "Move to Whisper later" (SCRIBE-5).
+10. **The transcription host does one thing** (2026-11-30): "Keep the program in this computer simple, all it does is process the speech to
+    text queue". The readers run in Open PMS on the workstation; Claude's drafts are made by the OpenPMS API (sections 2, 6, 7 and 10).
 
 ## 15. Questions for the owner
 
