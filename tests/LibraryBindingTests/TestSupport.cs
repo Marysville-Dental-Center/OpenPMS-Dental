@@ -365,6 +365,9 @@ namespace LibraryBindingTests {
 			{ "CommunityToolkit.Common",new[] { "lib/net8.0/CommunityToolkit.Common.dll" } },
 			{ "CommunityToolkit.Diagnostics",new[] { "lib/net8.0/CommunityToolkit.Diagnostics.dll" } },
 			{ "CommunityToolkit.Mvvm",new[] { "lib/net8.0/CommunityToolkit.Mvvm.dll" } },
+			//SCRIBE-0: Whisper.net for dictation (the business library's speech layer) and its Microsoft.Extensions.AI.Abstractions.
+			{ "Whisper.net",new[] { "lib/net10.0/Whisper.net.dll" } },
+			{ "Microsoft.Extensions.AI.Abstractions",new[] { "lib/net10.0/Microsoft.Extensions.AI.Abstractions.dll" } },
 		};
 
 		///<summary>Packages of the lock files that bring no library file, each with its reason. An entry here exempts the package from the binding
@@ -373,6 +376,11 @@ namespace LibraryBindingTests {
 		///file of such a package, and that no file in any of its folders has the name of a library file.</summary>
 		private static readonly Dictionary<string,string> _dictNoLibraries=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
 			{ "Mono.Cecil","the tests' reader of assembly metadata (S1-6), whose files were never in Required dlls" },
+			//SCRIBE-0: whisper.cpp's native runtimes. Native files only (build\<rid>\), no assembly; Directory.Build.targets copies their win-x64 files
+			//into runtimes\ of the projects that set ODWhisperRuntimes (SpeechTests' PackageWiringTests checks them). Metal is macOS's.
+			{ "Whisper.net.Runtime","whisper.cpp's native CPU build only, no assembly (SCRIBE-0; copied to runtimes\\win-x64 by ODCopyWhisperRuntimes)" },
+			{ "Whisper.net.Runtime.Vulkan","whisper.cpp's native Vulkan build only, no assembly (SCRIBE-0; copied to runtimes\\vulkan\\win-x64 by ODCopyWhisperRuntimes)" },
+			{ "Whisper.net.Runtime.Metal","a macOS Metal shader only, no assembly (SCRIBE-0; Whisper.net.Runtime's dependency)" },
 			{ "System.ValueTuple","no assembly for .NET Framework 4.7.1 and later (lib\\net471\\_._): the framework's own (SystemValueTuple_ComesFromTheFramework)" },
 			//TC-4: System.Net.Http 4.3.4 (HelixToolkit names it for net48) and the packages of the .NET Standard 1.x era it brings. Their files are
 			//older versions of .NET Framework 4.8 assemblies, so the build's conflict resolution keeps the framework's and copies none

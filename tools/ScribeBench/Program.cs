@@ -2,8 +2,8 @@
 // docs/reports/2026-11-29-scribe-benchmark.md). Not shipped.
 //   ScribeBench audio <folder>                     the synthetic corpus as 16 kHz 16-bit mono WAV files, with corpus.json
 //   ScribeBench run --models <file>[,<file>...] --audio <folder> --out <results.jsonl> [--configs gpu:none,gpu:dental,cpu:dental,...]
-//                   [--repeat <n>] [--threads <n>]  one child process per model and configuration, one at a time, below-normal priority
-//   ScribeBench one --model <file> --backend gpu|cpu|vulkan-cpu --prompt none|dental --audio <folder> --threads <n>
+//                   [--repeat <n>] [--threads <n>] [--cpu-limit <n>]  one child process per model and configuration, one at a time, below-normal priority
+//   ScribeBench one --model <file> --backend gpu|cpu|vulkan-cpu --prompt none|dental --audio <folder> --threads <n> [--limit <n>]
 //                                                  one measurement, a JSON line on standard output (run starts it)
 //   ScribeBench report <results.jsonl>             the results as Markdown tables (medians of repeats)
 // Models come from whisper.cpp's model repository on Hugging Face (ggerganov/whisper.cpp), downloaded by the operator into a folder outside the
@@ -56,6 +56,9 @@ namespace ScribeBench {
 		public long PeakWorkingSetBytes { get; set; }
 		public long PrivateBytes { get; set; }
 		public long GpuMemoryBytes { get; set; }
+		///<summary>The buffers whisper.cpp reports it allocated (the model's and one transcription state's), in MB: on the GPU's memory when the
+		///backend is the GPU.</summary>
+		public double EngineBuffersMb { get; set; }
 		public double Wer { get; set; }
 		public double WerLow { get; set; }
 		public double WerHigh { get; set; }
@@ -135,6 +138,9 @@ namespace ScribeBench {
 			using(SpeechSynthesizer speechSynthesizer=new SpeechSynthesizer()) {
 				List<string> listVoices=speechSynthesizer.GetInstalledVoices().Where(x => x.Enabled && x.VoiceInfo.Culture.Name.StartsWith("en",StringComparison.Ordinal))
 					.Select(x => x.VoiceInfo.Name).OrderBy(x => x,StringComparer.Ordinal).ToList();
+				//Windows lists a voice twice when it has both its desktop (SAPI) and its newer (OneCore) form: "Microsoft David Desktop" and
+				//"Microsoft David". One of each voice: the newer form.
+				listVoices=listVoices.Where(x => !(x.EndsWith(" Desktop",StringComparison.Ordinal) && listVoices.Contains(x.Substring(0,x.Length-" Desktop".Length)))).ToList();
 				if(listVoices.Count==0) {
 					throw new InvalidOperationException("No English voice of Windows speech synthesis is installed.");
 				}
@@ -171,6 +177,8 @@ namespace ScribeBench {
 			List<string> listConfigs=Get(dictOptions,"configs","gpu:none,gpu:dental,cpu:dental").Split(',').Select(x => x.Trim()).ToList();
 			int repeat=int.Parse(Get(dictOptions,"repeat","1"),CultureInfo.InvariantCulture);
 			string threads=Get(dictOptions,"threads","8");
+			//--cpu-limit n: the CPU runs transcribe n clips only (every k-th), as each takes a whisper.cpp pass over 30 seconds of audio.
+			string cpuLimit=Get(dictOptions,"cpu-limit","0");
 			string exe=Environment.ProcessPath??throw new InvalidOperationException("No process path.");
 			using(Process processSelf=Process.GetCurrentProcess()) {
 				processSelf.PriorityClass=ProcessPriorityClass.BelowNormal;
@@ -185,7 +193,7 @@ namespace ScribeBench {
 						double cpuLoad=MeasureCpuLoadPercent();
 						Console.WriteLine(DateTime.Now.ToString("HH:mm:ss",CultureInfo.InvariantCulture)+" "+Path.GetFileName(model)+" "+config+" (CPU load "
 							+cpuLoad.ToString("0",CultureInfo.InvariantCulture)+"%)");
-						string arguments="one --model \""+model+"\" --backend "+arrayParts[0]+" --prompt "+arrayParts[1]+" --audio \""+audio+"\" --threads "+threads;
+						string arguments="one --model \""+model+"\" --backend "+arrayParts[0]+" --prompt "+arrayParts[1]+" --audio \""+audio+"\" --threads "+threads+(arrayParts[0]=="gpu" ? "" : " --limit "+cpuLimit);
 						string? line=RunChild(exe,arguments,out long gpuBytes,out string errors);
 						if(line==null) {
 							Console.WriteLine("  failed: "+errors);
@@ -301,6 +309,8 @@ namespace ScribeBench {
 			string prompt=Get(dictOptions,"prompt");
 			string audio=Get(dictOptions,"audio");
 			int threads=int.Parse(Get(dictOptions,"threads","8"),CultureInfo.InvariantCulture);
+			//--limit n: every k-th clip, so n clips spread over the voices and sentences (the slow CPU runs).
+			int limit=int.Parse(Get(dictOptions,"limit","0"),CultureInfo.InvariantCulture);
 			SpeechDevice speechDevice;
 			switch(backend) {
 				case "gpu":
@@ -322,6 +332,10 @@ namespace ScribeBench {
 			}
 			List<ClipRecord> listClips=JsonSerializer.Deserialize<List<ClipRecord>>(File.ReadAllText(Path.Combine(audio,"corpus.json")))
 				??throw new InvalidDataException("No corpus.json.");
+			if(limit>0 && limit<listClips.Count) {
+				double step=(double)listClips.Count/limit;
+				listClips=Enumerable.Range(0,limit).Select(i => listClips[(int)(i*step)]).ToList();
+			}
 			RunResult runResult=new RunResult();
 			runResult.Model=Path.GetFileName(model);
 			runResult.ModelBytes=new FileInfo(model).Length;
@@ -331,6 +345,33 @@ namespace ScribeBench {
 			runResult.Threads=threads;
 			runResult.StartedUtc=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
 			StringBuilder stringBuilderLog=new StringBuilder();
+			//whisper.cpp's own lines of its buffers: "whisper_model_load:      Vulkan0 total size =   487.01 MB" and the state's
+			//"whisper_init_state: kv self size  =   12.58 MB", "compute buffer (encode) =   85.86 MB". Bounded; only numbers are read from them.
+			List<double> listModelMb=new List<double>();
+			Dictionary<string,double> dictStateMb=new Dictionary<string,double>(StringComparer.Ordinal);
+			System.Text.RegularExpressions.Regex regexMb=new System.Text.RegularExpressions.Regex(@"=\s+(\d{1,6}(?:\.\d{1,3})?) MB",
+				System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+			using IDisposable disposableLog=Whisper.net.Logger.LogProvider.AddLogger((level,message) => {
+				if(string.IsNullOrEmpty(message) || message.Length>400) {
+					return;
+				}
+				System.Text.RegularExpressions.Match match=regexMb.Match(message);
+				if(!match.Success) {
+					return;
+				}
+				double mb=double.Parse(match.Groups[1].Value,CultureInfo.InvariantCulture);
+				lock(listModelMb) {
+					if(message.Contains("whisper_model_load:") && message.Contains(" total size")) {
+						listModelMb.Add(mb);
+					}
+					else if(message.Contains("whisper_init_state:") && (message.Contains(" size") || message.Contains("compute buffer"))) {
+						string label=message.Substring(0,message.IndexOf('=')).Trim();
+						if(!dictStateMb.ContainsKey(label)) {
+							dictStateMb[label]=mb;//each label once: the first state's (the warm-up's)
+						}
+					}
+				}
+			});
 			WhisperSpeechEngineFactory whisperSpeechEngineFactory=new WhisperSpeechEngineFactory(actionLog: x => stringBuilderLog.AppendLine(x));
 			Stopwatch stopwatch=Stopwatch.StartNew();
 			using(ISpeechEngine speechEngine=whisperSpeechEngineFactory.LoadAsync(model,speechDevice).GetAwaiter().GetResult()) {
@@ -370,6 +411,10 @@ namespace ScribeBench {
 				(runResult.WerLow,runResult.WerHigh)=WordScore.GetBootstrapInterval(listScores,WordScore.GetWordErrorRate);
 				runResult.DentalErrorRate=WordScore.GetDentalErrorRate(listScores);
 				(runResult.DentalLow,runResult.DentalHigh)=WordScore.GetBootstrapInterval(listScores,WordScore.GetDentalErrorRate);
+			}
+			lock(listModelMb) {
+				//The model once, and the state of one transcription (each transcription makes its own of the same sizes).
+				runResult.EngineBuffersMb=listModelMb.Sum()+dictStateMb.Values.Sum();
 			}
 			using(Process processSelf=Process.GetCurrentProcess()) {
 				processSelf.Refresh();
@@ -414,7 +459,7 @@ namespace ScribeBench {
 				Console.WriteLine("| "+first.Model+" | "+Mb(first.ModelBytes)+" | "+first.Backend+(first.EngineBackend=="Gpu" ? " ("+first.Device+")" : "")
 					+" | "+first.Prompt+" | "+list.Count+" | "+F(Median(list.Select(x => x.LoadSeconds)))+" | "+F(Median(list.Select(x => x.Rtf)))
 					+" | "+F(Median(list.Select(x => x.LatencyMedianSeconds)))+" / "+F(Median(list.Select(x => x.LatencyMaxSeconds)))
-					+" | "+Mb(list.Max(x => x.PeakWorkingSetBytes))+" | "+(first.Backend=="gpu" ? Mb(list.Max(x => x.GpuMemoryBytes)) : "-")
+					+" | "+Mb(list.Max(x => x.PeakWorkingSetBytes))+" | "+(first.EngineBackend=="Gpu" ? (list.Max(x => x.GpuMemoryBytes)>0 ? Mb(list.Max(x => x.GpuMemoryBytes)) : F0(list.Max(x => x.EngineBuffersMb))+" MB (whisper.cpp's buffers)") : "-")
 					+" | "+P(first.Wer)+" ("+P(first.WerLow)+" - "+P(first.WerHigh)+") | "+P(first.DentalErrorRate)+" ("+P(first.DentalLow)+" - "+P(first.DentalHigh)+") |");
 			}
 			Console.WriteLine();
@@ -432,6 +477,10 @@ namespace ScribeBench {
 
 		private static string F(double value) {
 			return value.ToString("0.00",CultureInfo.InvariantCulture);
+		}
+
+		private static string F0(double value) {
+			return value.ToString("0",CultureInfo.InvariantCulture);
 		}
 
 		private static string P(double value) {

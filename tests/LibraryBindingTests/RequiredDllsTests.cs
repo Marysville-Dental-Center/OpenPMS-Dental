@@ -131,8 +131,9 @@ namespace LibraryBindingTests {
 			List<string> listPackageFiles=PackageFiles.MappedIds.SelectMany(x => PackageFiles.GetFileNames(x,"PackageFiles")).ToList();
 			//The files of the packages on .NET 10 (S3b-5): 37, every one the asset an exe's or test's win-x64 target copies (until S3b-5 the 38 .NET
 			//Framework files: the 30 of S2-1, S2-2 and S2-3 that S2-4 took out of Required dlls and the 8 of Helix Toolkit's closure, TC-4), and
-			//since S3b-FMT 38: Roslyn's C# compiler for tools\FormatSweep and FormatParityTests.
-			Assert.AreEqual(38,listPackageFiles.Count,"The files the packages supply: "+string.Join(", ",listPackageFiles));
+			//since S3b-FMT 38: Roslyn's C# compiler for tools\FormatSweep and FormatParityTests; since SCRIBE-0 40: Whisper.net and its
+			//Microsoft.Extensions.AI.Abstractions.
+			Assert.AreEqual(40,listPackageFiles.Count,"The files the packages supply: "+string.Join(", ",listPackageFiles));
 			foreach(string fileName in listPackageFiles.Concat(_arrayDeletedWithoutPackage)) {
 				Assert.IsFalse(File.Exists(Path.Combine(RepoPaths.RequiredDlls,fileName)),"Required dlls\\"+fileName+" is back.");
 			}
@@ -296,7 +297,8 @@ namespace LibraryBindingTests {
 				"Microsoft.Identity.Client.dll","Microsoft.IdentityModel.Abstractions.dll","MimeKit.dll","MySqlConnector.dll","Newtonsoft.Json.dll",
 				"Renci.SshNet.dll","System.DirectoryServices.AccountManagement.dll","System.DirectoryServices.Protocols.dll","System.IO.Ports.dll",
 				"System.Management.dll","System.ServiceProcess.ServiceController.dll","System.Speech.dll","WebView2Loader.dll",
-				"WinForms.DataVisualization.dll","WinForms.DataVisualization.Utilities.dll" },
+				"WinForms.DataVisualization.dll","WinForms.DataVisualization.Utilities.dll",
+				"Whisper.net.dll","Microsoft.Extensions.AI.Abstractions.dll" },
 				listFromPackages.ToArray(),string.Join(", ",listFromPackages));
 			CollectionAssert.AreEquivalent(new[] { "Health.Direct.Agent.dll","Health.Direct.Common.dll","Health.Direct.ResolverPlugins.dll" },
 				listThird.Where(x => RequiredDlls.Files.ContainsKey(x)).ToArray(),"The shipped files of Required dlls.");
