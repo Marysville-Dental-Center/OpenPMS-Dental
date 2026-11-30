@@ -328,6 +328,9 @@ Sent and received through the API (`comm/texts`), threaded with calls on the tim
 configured in the API, not in the program (owner, 2026-11-29: "API should cover this"). Consent and
 opt-out are recorded and checked by the API; STOP and START replies change the opt-out state there.
 
+Package CRM-2's design (texts in the contact window's History and the patient's Communication window) is section 14, which holds where
+the two differ.
+
 ## 6. Rules that apply
 
 - Off until the office turns it on; the program talks only to the office's own API and phone system, with the office's own accounts;
@@ -355,7 +358,7 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view; calls and voicemail as read views (design: section 11) | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
-| CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
+| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14; designed, waiting for the owner's review) | CRM-1, CRM-1b; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13; designed, waiting for the owner's review) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
 | CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, waiting for the owner's review) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
@@ -1489,3 +1492,396 @@ The questions as asked:
    and the project site where they say what is built; commit and push.
 8. The owner reviews the gallery; the approvals go to `approved.tsv`.
 9. Later, in a package of its own: when the API's pin carries request 1, move the pin and send `Phone` and `PatNum` (13.9).
+## 14. CRM-2: texts
+
+Package CRM-2, after CRM-1 (section 11) and CRM-1b (section 12), on the same API connection, adapters and refresh (11.5, 11.6). The owner,
+2026-11-30: the CRM is part of the cut-over and goes first; and for the module's flow (2026-11-29, CRM-1b): "doesn't have match 100%, but
+flow navigation should be very samiliar". Status: **designed, waiting for the owner's review** (14.18). Where this section and sections 3 and
+5 differ, this section holds.
+
+Texts go through the OpenPMS API's communication part only: the API sends and reads them through the practice's text provider, checks
+every rule before a text leaves and records each send (section 2); the program never talks to a provider and keeps no text in its own
+database. Not here: e-mail and fax, templates (14.18, question 2), the program's own patient text window (question 4), desktop notices for
+new texts (12.15, answer 6), the event stream (11.8, 3).
+
+### 14.1 The principle
+
+The same as 12.1: the website's places, order, words and results of a press, in this program's look. On the practice's CRM website texting
+is one box, **Send a text**, above a contact's History, and the texts themselves are in that History, grouped into conversations; there is
+no separate texts page and no reply box in the inbox. CRM-2 keeps that shape: there is **no new texting window**. A text is written in the
+contact window (or the patient's Communication window, which shows the same History) and read in its History; the inbox brings a reply to it.
+
+### 14.2 Where each of the website's texting places goes
+
+| The website | The program |
+|---|---|
+| **Send a text** above the contact page's History: who it goes to and from, the box, an optional picture, the hint about privacy and length, **Send text** | The **Send a text** band at the top of the contact window's History column, above the title History (12.5.2 kept its place): 14.3 |
+| The box replaced by a line saying why a text cannot go (STOP, the chart says not OK to text, not a textable number, test mode) | The same: the band shows the reason in place of the box (14.4) |
+| After hours: a warning in the box and **Send anyway** | The same, with the practice's quiet hours from the API (14.4) |
+| A refused send keeps the words (and the picture) in the box with why; a send done twice is not sent twice | The same (14.5) |
+| The History: texts close together form one **Texts** entry, each text with who, when, the words, its picture and its state | The same, as rows of the History's grid (14.6) |
+| **Add note** on a text | CRM-1b's Add note on a text (12.5.2, 5): unchanged |
+| "Replied STOP" and "STOP status unknown" in the header | CRM-1b's labels (12.5.1): unchanged; the tool tip gains when (14.8) |
+| Texts not shown without Text Message View | The same line in the History (14.10) |
+| The inbox: a text in needs attention ("Text", its first words under Latest); **Open** the contact to reply; a reply closes it | The same (12.3), with the keyboard put in the text box when the row is there for a text (14.7) |
+| Recently closed: "staff texted them at ..." | Now read from the text that closed it (14.7) |
+
+### 14.3 The Send a text band
+
+Top to bottom, in the History column of the contact window (`FrmCrmContact`), and above the timeline of the patient's Communication window
+(14.7). It is one control (`CtrlCrmTextBox`, WPF) used in both.
+
+1. **The title row:** **Send a text** in the font of CRM-1b's History and Details titles, and beside it "To (555) 555-0123, from Main line." (the contact's number
+   formatted as 11.6; the texting line's name from `listCommLines`, the line `IsDefaultForTexts` for the contact's clinic, else the
+   practice's). When more than one line has `CanText`, "from" is a **From** combo of those lines (the default chosen), sent as `LineNum`.
+2. **The message line**, the band's own (not the window's): what the last send did ("Sent at 10:42 AM.", a refusal and why, 14.4 and
+   14.5), in `TextSecondary`, or `Danger` for a refusal. It is empty until there is something to say.
+3. **The quiet-hours line**, only inside quiet hours (14.4): "Quiet hours (8:00 PM to 8:00 AM): the practice's automatic texts are held
+   until they end. Send anyway to send this one now."
+4. **The box:** a text box two lines high (the website's), wrapping, scrolling past two lines; line breaks allowed (Enter is a new line;
+   **Ctrl+Enter** sends). No `MaxLength`: a pasted text is never cut silently; the counter says when it is too long.
+5. **The row under the box,** left to right: **Picture...** (choose a picture; 14.3.2), the chosen picture as a small preview with its size
+   ("412 KB") and **Remove**; at the right the **counter** (14.3.1) and **Send text** (Alt+S). Send text is disabled while the box is empty,
+   too long, a picture is being made ready, or a send is going.
+6. **The hint** under the row, in `TextSecondary`: "Keep health details out of texts: they are not private." Its tool tip gives the length
+   rules of 14.3.1.
+
+Where a text cannot go (14.4) the band keeps rows 1 and 2 and shows the reason in place of rows 3 to 6; words typed before the state
+changed stay readable in a read-only box, to copy. The contact for callers with no caller ID has no band (as on the website). The band is
+absent without Text Message Send (14.10).
+
+**Keyboard.** The band comes first in the History's tab order (box, Picture..., Remove, From, Send text), before Add a note. When the window
+opens for an inbox row that is there for a text, the keyboard goes to the box (14.7); otherwise as 12.5.3. After a send the keyboard stays
+in the box.
+
+**A draft is kept**: through every refresh, while the window is open; a refresh never replaces the band's box. Closing the window with words
+in the box asks "Close and drop the text you were writing?" (Yes, No); the website's page warns the same way. Saving a note leaves the box
+alone, and a send leaves the note box alone (the website's rule).
+
+#### 14.3.1 Length and the counter
+
+The API takes 1 to 2048 characters, with no control characters but line breaks, and itself picks a single text or a picture message
+(MMS) from the length and the characters; one text is never split into several (`sendCommText`). The counter tells staff which it will be,
+as phones count it, so they can shorten a text that would go as a picture message:
+
+- The words are composed first (Unicode NFC, as phones show them), and counted in characters (Unicode code points, as the API's limit).
+- **One text** holds 160 characters of the GSM 7-bit alphabet (English and most Western European letters; `[ ] { } € ~ ^ | \` count two),
+  or 70 when any other character is in it (Cyrillic, Chinese, many accented letters, curly quotes, emoji).
+- The counter reads "38 of 160: one text", "38 of 70: one text (it has characters outside the basic set)", "212 characters: goes as one
+  picture message (MMS)", with a picture "Goes as a picture message (MMS)", and over the limit, in `Danger`, "Too long: 2,100 of 2,048
+  characters." (Send text disabled).
+- The counter is a guide: the API decides, and the answer's `Channel` is what is shown afterwards (14.6). A text with characters the API
+  refuses (control characters) is refused before sending with "Remove the special characters from the text (only line breaks are allowed)."
+
+#### 14.3.2 A picture
+
+One picture per text, with words (the API's picture send needs a `Text` part with a `Body`; the website asks for words too).
+
+- **Picture...** opens the program's file dialog for pictures (JPEG, PNG, GIF, BMP; whatever Windows' imaging can read). The file is
+  untrusted input (CLAUDE.md): at most 50 MB read, at most 100 million pixels, decoded through Windows' imaging with no network access;
+  anything else is refused with "Open PMS cannot use this file as a picture (its format is ...)." and nothing is kept.
+- It is **made ready on a background thread**: scaled so its longest side is at most 1600 pixels, turned to match the camera's orientation,
+  and saved as a JPEG, lowering the quality until it fits the API's picture limit. Saving it anew drops what the camera wrote into the file
+  (where it was taken, the device). While it is made ready the row says "Getting the picture ready..." and Send text waits; a later choice, or
+  Remove, drops what an earlier one finishes (the website's rule).
+- **The limit:** the API's own (`sendCommText`: "at most the provider's limit"), which the specification does not serve yet (14.12, gap 1);
+  until it does, the program's own ceiling of 900 KB.
+- The picture lives in memory only: never written to a file, never logged (neither it nor its size), and dropped when the text is sent,
+  Remove is pressed or the window closes.
+
+### 14.4 Whether a text may go
+
+The API checks everything at the send and fails closed (`sendCommText`'s table); the program asks the same question first, so the band can
+say why before anyone types (`checkCommTextable` with the contact's `ContactNum`, or the patient's `PatNum`, 14.7). The answer
+(`CommSendCheck`) sets the band:
+
+| `Allowed`, `Code` | The band | The words |
+|---|---|---|
+| true | The box | (none) |
+| true, `NeedsQuietHoursConfirmation` | The box, the quiet-hours line, **Send anyway** | The quiet hours from `getWorkflowCalendar` for the contact's clinic (practice-wide otherwise), in the practice's time; without them "Quiet hours: the practice's automatic texts are held until they end." |
+| `opted_out` | The reason | "They replied STOP: no texts are sent to them until they reply START." (CRM-1b's words, 12.5.1) |
+| `no_text_consent` | The reason | "Their chart says not OK to text, or a chart with this number does (Edit Patient, Text OK)." With a linked chart, **Open chart** beside it (CRM-1). |
+| `not_textable` | The reason | "This number cannot take texts: only mobile numbers that are not toll-free, and not the practice's own." |
+| `sending_disabled` | The reason | "Texts are stopped for the practice right now (the OpenPMS API's send switch)." (question 6) |
+| `not_on_test_allowlist` | The reason | "Only the test numbers can be texted now (the practice's test mode)." |
+| `daily_limit` | The box, Send text disabled | "The practice has sent the most texts it sends in a day. Try again tomorrow." |
+| `consent_unknown` | The box | "The STOP list or the chart's Text OK cannot be checked right now, so a text would not go. Try again in a few minutes." |
+| any other code | The box | "The OpenPMS API says a text cannot go now (<code>)." |
+
+With `RemainingToday` at 10 or fewer, the message line says "5 texts left today." The check is read when the band appears, at each refresh
+while the window is active (14.9), and after every send; the state of the band follows it, keeping what is typed. A user without Text Message
+View cannot ask (`checkCommTextable` needs it): the band shows the box and the API's answer to the send says why (14.10).
+
+### 14.5 Sending
+
+**Send text** runs `sendCommText` off the UI thread (11.2) with the box and the band's buttons disabled and "Sending the text..." on the
+message line ("Sending the text and its picture (up to two minutes)..."), as JSON (`ContactNum` or `PatNum`, `Body`, `LineNum`
+when chosen, `AllowQuietHours` when the user pressed Send anyway), or with a picture as `multipart/form-data` (the `Text` JSON part and the
+`Picture` JPEG part). The call waits up to 150 seconds (a picture is slow to upload; API-0's 30 seconds are for other calls).
+
+**Never twice.** Each draft has its own `Idempotency-Key` (`sendCommText` requires one), made when the box is first typed in and kept with
+the draft: a send whose answer was lost, sent again from the same box, gets the first attempt's answer back (`Idempotent-Replayed`), never a
+second text. A new key is made after an answer that settles the draft (`201` with `Sent`, `Delivered`, `Failed` or `Unknown`, or a refusal
+the user then changes the words for) and when the box is emptied.
+
+| The answer | The band | The words (message line) |
+|---|---|---|
+| `201`, `Sent` or `Delivered` | Box and picture cleared, new key; the text shown at once in the History (14.6) | "Sent at 10:42 AM." |
+| `201` replayed | As above | "This text had already gone; it was not sent a second time." |
+| `201`, `Unknown` | As above | "The text service did not answer, so it may have gone: the History shows it once it is known." |
+| `201`, `Failed` | Words and picture kept, new key | "Not sent: <the reason, 14.6>." |
+| `409` `quiet_hours` | Words kept; the quiet-hours line and Send anyway | (the quiet-hours line; the hours may have begun since the check) |
+| `409` `opted_out`, `no_text_consent`, `not_on_test_allowlist`, `sending_disabled`; `422` `not_textable` | The reason of 14.4 in place of the box, the words read only, to copy; the picture dropped | "Not sent: " and the reason of 14.4 |
+| `429` `daily_limit` | Words kept | "Not sent: the practice has sent the most texts it sends in a day." |
+| `503` `consent_unknown` | Words kept | "Not sent: the STOP list or the chart's Text OK cannot be checked right now. Try again in a few minutes." |
+| `400` | Words kept | "Not sent: " and the problem's field message (the `Body` or the `Picture`) |
+| No answer (the API down, a timeout) | Words, picture and key kept; the banner (14.11) | "Open PMS did not hear back, so the text may have gone. Look at the History in a moment; Send text again sends it only if it did not go." |
+| `403` | Words kept | API-0's message in display names (11.6): "Not authorized for Text Message Send." |
+
+A sent text is the API's: the program writes nothing of it (no commlog, no row of its own; the patient's commlog stays the program's, 11.2),
+and the security log entry is the API's under the real user (11.6). The program's own log carries the `TextNum` and the outcome only, never
+the words, the number or the picture (CLAUDE.md, "Patient data").
+
+### 14.6 The conversation in History
+
+**What is read.** The timeline (`listCommContactTimeline`) gives a `Text` entry for each text the provider has listed, with its `Key` (the
+`TextNum`) and the notes on it; a text the program has just sent is not on it until the provider lists it. So the History also reads the
+contact's texts (`listCommTexts` with `ContactNum`, 100 a page, newest first): their words, who sent them, their state and pictures. Each
+`Text` entry of the timeline is drawn from its text; a text not yet on the timeline (a send not yet listed) is placed by its time.
+
+**Conversations.** As on the website, texts with nothing else between them (no call, note or change) and less than four hours apart form
+one **conversation**: one entry of the History, its texts in the order they were written (oldest at the top, as a conversation reads),
+while the entries stay newest first (12.5.2). The four hours are the website's, a fixed rule of how the list is drawn, not a behaviour
+setting.
+
+**The rows** (CRM-1b's grid, What, the line, When; no bubbles, 12.1):
+
+- The conversation's **head row**: What **Texts**, the line "3 texts" with the latest state that needs a look ("1 not sent"), When the
+  latest text's time.
+- **One row per text** under it, indented: What **Text in** or **Text out**; the line "<who>: <the words>", wrapping, with under it the
+  state where it says something (in `TextSecondary`; `Danger` for Not sent), "Picture message" for an `Mms` text, and for each picture a
+  **Picture 1** link button; When the time.
+- **Who:** an incoming text "Them"; one sent by staff the user's name (`SentByUserNum`, the program's user list); `Workflow` "Automatic:
+  <what for>" (`Purpose`: Appointment reminder, Recall reminder...; "Automatic" alone when unknown); `Other` "Another program";
+  `Unverified` "The practice (sender not confirmed yet)". A `Keyword` text in (STOP, START, HELP) adds "(STOP: no more texts)", "(START: texts again)",
+  "(HELP)".
+- **States** (`CommTextState`; the API's clock for how long, as 12.3's wait): `Sending` "Sending..." for two minutes, then as `Unknown`;
+  `Sent` nothing (the row is plain); `Delivered` "Delivered 10:43 AM" (`DateTimeDelivered`); `Failed` "Not sent: <reason>"; `Unknown` "The
+  text service did not answer, so it may have gone." for 15 minutes, then "The text service never confirmed it: it probably did not go.";
+  `Received` nothing.
+- **Reasons** from `ErrorCode`: `invalid_destination` "this number cannot take texts"; `message_too_long` "it is too long for the text
+  service"; `limit_reached` "the text service's daily limit is reached"; `no_connection` "the text service could not be reached";
+  `no_answer` "the text service did not answer"; any other "the text service refused it (<code>)".
+- **Notes** on a text (CRM-1b) are rows under that text, as under a call (12.5.2, 4); **Add note** in the strip works on a text row.
+- **Pictures:** **Picture 1** (or a double-click on the row with one picture) reads the picture (`getCommTextMedia`, through CRM-1's media
+  call, 11.4, with the types JPEG, PNG and GIF allowed and at most 16 MB; anything else refused as a whole: "Open PMS cannot show this
+  picture (its type is ...)."), and shows it in the **Picture** window (`FrmCrmTextPicture`: an ordinary resizable window, the picture
+  scaled to fit, the text's time and who in its title, **Close**), from memory, never written to a file (as recordings, 11.4; question 5).
+  A text whose `HasPicture` is true and whose `Media` is empty says "Picture sent (the text service has not listed it yet)".
+
+**Paging:** Previous and Next as CRM-1b (12.15, answer 3); the texts page with the timeline's page (the texts from the oldest entry shown to
+the newest).
+
+**Empty:** CRM-1b's "No calls, texts or notes yet." stays.
+
+### 14.7 The patient's Communication window, and a reply from the inbox
+
+**The patient's Communication window** (`FrmCrmPatientComm`, 11.2) is the patient's side of the same thing: for the selected linked
+contact it shows the Send a text band above the timeline, and the timeline's texts as conversations (14.6); a text sent there is the
+contact's (`ContactNum`). A patient with no linked contact keeps CRM-1's line ("No contact in the CRM is linked to this patient.") and gets the
+band too, sending to the patient (`PatNum`: the API sends to the chart's wireless phone, its checks as 14.4 with `PatNum`), and lists the
+patient's texts (`listCommTexts` with `PatNum`) under it as conversations. After a send the window reads the linked contacts again, in
+case the API filed the text under a contact linked to the chart (14.12, gap 2).
+
+**A reply from the inbox**, as on the website: the inbox's row says "Text" under Why and the text's first words under Latest (12.3);
+**Open** (or Enter, or a double-click) opens the contact window, and when the row has an open `InboundText` item the keyboard goes straight
+to the Send a text box (14.3). The API closes the contact's open items when staff reply (`Responded`), so the row leaves Needs attention at
+the next refresh; no Mark handled is needed. (A reply box in the inbox's strip itself: question 1.)
+
+**Recently closed** (12.3, 6) words an item a staff text closed from the text itself (`ClosedByResource` is `/comm/texts/{TextNum}`:
+`getCommText`, one per such row shown, each once, as calls are read there): "Closed automatically: <user> texted them at <time>". This
+closes 12.9, 3.
+
+### 14.8 Opt-outs
+
+- **Shown:** CRM-1b's header labels "Replied STOP" (`IsOptedOut` true) and "STOP status unknown" (null) stay; the STOP label's tool tip says
+  since when (`getCommOptOutStatus` for the contact's number, `DateTimeChanged`): "They replied STOP on Nov 28: no texts are sent to them
+  until they reply START." A STOP or START text in the History says so on its row (14.6).
+- **Asked not to be texted** (not on the website; the API has it, question 3): a link button **Asked not to be texted?** at the end of the
+  band's last row opens a box in place under it (12.3's boxes): "How did they ask?" (one line, 255 characters, e.g. "asked at the front
+  desk"), **Record** and Esc to close. It records the opt-out (`createCommOptOut`, `Channel` Text, `State` OptedOut, the contact's number),
+  the band then shows the STOP reason. Only with Text Message Send. Staff cannot undo it: only a START texted from the number does (the
+  API's rule), which the box says: "Only a START texted from their phone turns texts back on."
+- **The chart's Text OK** stays the program's own field (Edit Patient); the API reads it for consent and a STOP or START sets it on every
+  chart with the number. The program adds nothing to it.
+
+### 14.9 What refreshes when
+
+CRM-1's polling (11.5), only while the user is active, never overlapping, off the UI thread:
+
+- **An open contact window** (or Communication window), while it is the active window: at each CRM interval (60 seconds by default) it reads
+  the timeline's first page as now, the texts changed since its last read (`listCommTexts` with `ContactNum` and `DateTStamp` set to the
+  last answer's `ServerDateTime`: new texts in and the states of texts out), and the check (14.4). A changed text replaces its row (keyed by
+  `TextNum`), a new one is added without moving what the user scrolled to (11.5).
+- **After a send**, while a text of the window is `Sending`, `Unknown`, or sent but not yet on the timeline: the texts are read every 10
+  seconds for at most two minutes (the website reads again a few seconds after a send; 10 seconds is CRM-1b's fast read, 12.15 answer 4),
+  then at the interval.
+- **New texts** reach the program when the API has read them from the provider (its own `CommSettings.TextPollSeconds`, or at once when a
+  notice is relayed) and the program's next read; the inbox's count and the Inbox tab as CRM-1 (11.5).
+- When the event stream comes (11.8, 3), `comm.text.received`, `comm.text.sent`, `comm.text.updated`, `comm.text.failed` and
+  `comm.optout.updated` replace the timers behind `ICrmRefreshTrigger`, the timers kept as the fallback.
+
+### 14.10 Permissions
+
+The API checks; the program hides what a user cannot do (section 6). The permissions are Open Dental's own, already in the program's
+security tree (`EnumPermType`):
+
+| What | Needs | Without it |
+|---|---|---|
+| The CRM module, the contact window, the Communication window | Communication Contacts (CRM-1) | As CRM-1: absent |
+| Seeing texts: the conversations, their pictures, the check, when a STOP was | **Text Message View** (`listCommTexts`, `getCommText`, `getCommTextMedia`, `checkCommTextable`, `getCommOptOutStatus`) | The API leaves texts off the timeline; the History says "Texts are hidden: seeing them needs the permission Text Message View." (as the website says it). The inbox's Latest has no words for a text (the API's `null`, 12.3). |
+| Sending; Asked not to be texted? | **Text Message Send** (`sendCommText`, `createCommOptOut`) | No band |
+| Send without View | Text Message Send only | The band without the check: the box, and the API's refusal at the send says why (the website's way) |
+
+Each control also needs its operation served (11.1): the band needs `sendCommText`, the check `checkCommTextable`, the conversations
+`listCommTexts`, the pictures `getCommTextMedia`, the From combo `listCommLines`, Asked not to be texted? `createCommOptOut`.
+
+### 14.11 The OpenPMS API not answering
+
+As CRM-1 (11.1): the window stays, the banner says the API is not answering, and writes are disabled: Send text, Picture... and Asked not to
+be texted? are disabled with the band's message "Texts wait for the OpenPMS API.", the words and picture kept. A send under way when the API
+stops answering is the "No answer" row of 14.5: its key is kept, so the send pressed again once the API is back cannot send the text twice.
+An ended session (`Ended`) disables the band for good with the banner's words; the draft can still be copied.
+
+### 14.12 Operations to add, and what the API lacks
+
+**At the pin, to add to `tools/api-client/operations.txt`** (a `# CRM-2` block; the pin stays at `8488901b`, so `ApiModels.g.cs` is
+regenerated with the same bundle): `listCommTexts`, `sendCommText`, `checkCommTextable`, `getCommText`, `getCommTextMedia`, `createCommOptOut`,
+`getCommOptOutStatus` and `listCommLines`. `listCommOptOuts` (a number's opt-out history) is not added: nothing here reads it. Already there (API-2): `getWorkflowCalendar`
+(the quiet hours) and, for templates later, `listWorkflowTemplates` and `previewWorkflowTemplate`. `notifyCommText` is the relaying client's,
+not the program's (CRM-1b), and is not added.
+
+**What the transport and generator learn:** `sendCommText` declares its `Idempotency-Key` header itself (the generator already reads header
+parameters by name) and takes the box's key (`ApiCall.IdempotencyKey`); its `multipart/form-data` body is a new transport call
+(`ApiTransport.SendMultipart`: one JSON part of the operation's request type and one file part, its media type from a list the caller
+allows, `image/jpeg` here, bounded by the transport's 16 MB); `getCommTextMedia` answers `image/*` through CRM-1's `SendForMedia` with
+`image/jpeg`, `image/png` and `image/gif` allowed.
+
+**What the API lacks** (none stops the package; the API side builds only cut-over work now, so each is marked):
+
+1. **The picture limit** (*cut-over request*). `sendCommText` takes a picture "at most the provider's limit" but no operation says what it
+   is, so every client hard-codes one. Ask: `CommSendCheck` (or `CommLine`) to carry the largest picture the provider takes in bytes and the
+   types it takes. Until then the program's own 900 KB (14.3.2), and the API's refusal (`400` on `Picture`) is shown as 14.5 says.
+2. **A text sent to a patient with no contact** (*cut-over request, a clarification*). `sendCommText` with `PatNum` sends to the chart's
+   wireless phone; the specification does not say whether the text is filed under a contact (made for the number, linked to the chart) or
+   only under the `PatNum`. The patient's Communication window (14.7) works either way, but would show the contact at once if one is made.
+3. **Templates for a contact without a chart** (*later; only if question 2 adds templates*): `previewWorkflowTemplate` fills a template's
+   variables from a `PatNum` only, so a lead's name cannot go into a template; a `ContactNum` there would.
+4. **Whether a text goes as one text or a picture message** (*later*): the API decides from rules it does not publish; the counter
+   (14.3.1) follows the common rules. `checkCommTextable` taking the words and answering `Channel` would make the counter exact.
+
+### 14.13 The logic, out of the windows
+
+In `OpenPmsDentalBusiness/Api/Comm/` (`#nullable enable`, no window, no database, no static mutable state), each tested without a window:
+
+- `CommTextLength`: NFC, code points, the GSM 7-bit alphabet and its two-character signs, one text or a picture message, too long, the
+  counter's words; refuses control characters but line breaks.
+- `CrmTextBand`: from the permissions, what is served, the availability (11.1), the contact (no caller ID), the check and the last send's
+  answer, the band's state: absent, the box, the reason, quiet hours (Send anyway), disabled; its words (14.4, 14.5).
+- `CrmTextDraft`: the words, the picture, the key and when a new key is made (14.5).
+- `CrmTextSendResult`: an answer or a problem to the band's next state and words (the table of 14.5).
+- `CrmTextRows`: the timeline's entries and the texts to the History's rows: conversations by the four-hour rule, the order, texts not yet
+  on the timeline, notes under their text, who, states and reasons with a `TimeProvider` and the server's clock offset (as `CrmInboxAge`).
+- `CommTextPicture`: a picked file to a JPEG within the limit (bounded reading, orientation, scaling, quality steps, no metadata), or the
+  reason it cannot be used; it uses Windows' imaging, not a window.
+- `CrmQuietHours`: the calendar's quiet hours for the clinic to the line's words ("8:00 PM to 8:00 AM"), in the practice's time zone.
+- `CommClient` gains one method per operation of 14.12; the words of 14.4 to 14.6 go in `CommFormat`.
+
+### 14.14 Layout and theme
+
+As 12.11: fonts and colours from `UiTheme` (the reasons and Not sent in `Danger`, states in `TextSecondary`, the band's title in the heading
+font), on the layout grid (8 px padding, fields 23 px on a 27 px pitch, the band's buttons 8 px apart in one row), no hard-coded pixel
+sizes, nothing cut at 100% or 150%, "Open PMS" in every text (`BrandTests`).
+
+**The contact window keeps its size** (1040 by 660 at 100%, 990 high at 150%, inside a 1080-pixel screen; CRM-1b): the band takes about
+four rows of the History column (the title, two lines of box, the row under it, the hint), so the History's grid is shorter at the
+window's smallest size; the audit checks it still shows at least six rows at 100% and 150%, and it takes every extra pixel when the window
+is larger or maximised. The reason lines and the quiet-hours line take the place of the box's rows, so showing them moves nothing below the
+band. The Communication window grows by the band's height (its minimum height checked against a 1080-pixel screen at 150%). The Picture
+window opens at most 800 by 600 at 100%, never larger than the screen's working area.
+
+### 14.15 Tests
+
+- **The logic** (`tests/OpenPmsApiTests`, `CommLogicTests`): `CommTextLength` (plain English at 160 and 161, a two-character sign at the
+  edge, a Cyrillic or accented letter making it 70, an emoji, a combining accent composed by NFC, 2048 and 2049 code points, control
+  characters refused, line breaks kept); `CrmTextBand` for each check code, quiet hours, no permission, View without Send, Send without View,
+  not served, the API down and ended, the contact for callers with no caller ID; `CrmTextDraft`'s key kept through a lost answer and renewed
+  after each settled answer; `CrmTextSendResult` for every row of 14.5; `CrmTextRows` (the four-hour rule, a call between two texts making
+  two conversations, a send not yet on the timeline, notes under their text, each who and each state's words at its time edges with a fixed
+  clock and the server's clock ahead); `CommTextPicture` (a large photo scaled to 1600 px, an orientation tag applied, the location removed,
+  the quality lowered to fit the limit, a file that is not a picture or is too large refused); `CrmQuietHours` across midnight.
+- **Against the fake API** (`CommClientTests`; `FakeCommApi` learns texts: per-contact texts with states, the check with each code, quiet
+  hours with `AllowQuietHours`, the daily limit, the send's JSON and multipart bodies, `Idempotency-Key` replay with `Idempotent-Replayed`,
+  `DateTStamp` reads, media, opt-outs, lines): a send from the contact, from the patient (`PatNum`), with a picture (the multipart parts
+  checked); a lost answer sent again with the same key and answered as replayed, never stored twice; each refusal to its words, the words
+  kept; quiet hours refused, then sent with `AllowQuietHours`; the fast read after a send and its end at two minutes; a delivery state
+  replacing its row; Recently closed's "texted them at" from `getCommText`; Asked not to be texted? recording the opt-out; `403` for a user
+  without Text Message Send; nothing sent to the API without the permission.
+- **No patient data in the log:** the words, the number and the picture are never in the program's log or the transport's (API-0's checks
+  over the CRM's calls, extended to the texts).
+- **`CrmWindowGallery`'s layout audit** (every control inside, no overlap, no text cut, at 100% and 150%) covers each state of 14.16;
+  `NoHqTests`, `BrandTests`, `element_inventory.py --check`, `colour_literals.py --check`, `GridRulesTests`, `FinalSweepTests`,
+  `GridColumnFit` and `UiRefreshTests` (Ctrl+Enter in the box joins its reviewed list of windows that look at Enter) keep passing; the gate
+  runs `-Mode Full` (a UI change).
+
+### 14.16 The gallery the owner reviews
+
+Each state at 100% and 150% (`OPMS_CRM1_GALLERY`, `crm-<state>-<100|150>.png`), **before and after**: "before" is CRM-1b's state of the same
+place, "after" CRM-2's; a state CRM-1b does not have is after only. Audited and fixed before the owner sees it. Synthetic data only
+(555-01xx numbers, fictional names).
+
+- **The contact window:** `text-ready` (the band, empty), `text-typing` (one text, the counter), `text-unicode`
+  (70), `text-long` (a picture message), `text-toolong`, `text-picture` (preview, size, Remove), `text-picture-preparing`, `text-from`
+  (two lines), `text-quiet` (the line, Send anyway), `text-stop`, `text-noconsent` (Open chart), `text-nottextable`, `text-stopped`,
+  `text-testmode`, `text-limit`, `text-refused` (words kept with why), `text-sending`, `text-noanswer`, `text-sent`, `text-optout-box`,
+  `text-api-down`, `text-noview` (the History's line, the band), `text-nosend` (no band);
+- **The History:** `texts-thread` (two conversations around a call; in and out; staff, automatic, a STOP keyword; Delivered, Not sent,
+  Unknown; a picture message; a note on a text), `texts-pending` (Sending..., not yet on the timeline);
+- **The other windows:** `text-picture-window`, `patient-comm-texts` (a linked contact), `patient-comm-nocontact-text` (by `PatNum`),
+  `inbox-closed` (a "texted them at" row).
+
+The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the review; none is added before it.
+
+### 14.17 The package's steps
+
+1. The owner reviews this section and answers 14.18; the answers are recorded in [owner-questions.md](../decisions/owner-questions.md) and
+   applied here. The cut-over requests of 14.12 go to the API's session.
+2. The operations of 14.12 added at the same pin and `ApiModels.g.cs` regenerated (`--check`); `CommClient`'s methods; the transport's
+   multipart call and the image types of the media call; `FakeCommApi`'s texts.
+3. The logic classes of 14.13 and the words of 14.4 to 14.6, with their tests (targeted: `OpenPmsApiTests`).
+4. The band (`CtrlCrmTextBox`) and the History's conversations in the contact window; the Picture window; Recently closed's words.
+5. The patient's Communication window: the band and the conversations, by contact and by `PatNum`.
+6. Asked not to be texted? (as question 3 answers).
+7. The gallery before and after at 100% and 150%, its audit and fixes; a full build of `OpenDental.Local.slnf` and
+   `tools\run-tests.ps1 -Mode Full`.
+8. The port note `docs/port-notes/CRM-2.md`, the how-to [use-the-crm.md](../how-to/use-the-crm.md) with a "Text a contact" part and its
+   picture, sections 3 and 5 and the status block brought in line, the roadmap and the project site where they link it; commit and push.
+9. The owner reviews the gallery; the approvals go to `approved.tsv`.
+
+### 14.18 Questions for the owner
+
+1. **A reply from the inbox:** the website has none in the inbox: staff open the contact and text from there. This design does the same,
+   with the keyboard in the text box when the row is there for a text (14.7). Or add **Reply** to the inbox's strip, a Send a text box in
+   place under the list?
+2. **Templates:** the website has none. The API keeps shared text templates (`listWorkflowTemplates`); an **Insert template** in the band
+   could fill one in, with the patient's details for a contact linked to a chart (a lead's would need the API change of 14.12, 3). Leave
+   templates out of CRM-2 (this design), or add them?
+3. **Asked not to be texted?** (14.8): the website cannot record a request made by phone or at the desk; the API can, and only a START
+   texted from the number undoes it. Add it to the band (this design), or leave it to the chart's Text OK?
+4. **The program's own patient text window** (Open Dental's text message window, `FormTxtMsgEdit`, opened from patient windows): its
+   service is Open Dental's hosted texting, which is excluded (port backlog, "Excluded"). Send it through the API in a package after
+   CRM-2 (this design's recommendation), now in CRM-2, or leave it?
+5. **Pictures received:** shown from memory, never saved (this design, as recordings). Or also **Save to the chart's images** for a contact
+   linked to a chart?
+6. **Texts stopped for the practice** (the send switch): the website hides the box; this design shows the line saying why (14.4). Keep the
+   line?
