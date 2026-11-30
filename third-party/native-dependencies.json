@@ -1,0 +1,14 @@
+{
+  "comment": "Native libraries the program builds from source, declared, never copied (CLAUDE.md, 'Declare dependencies, never copy their source'). Each is its project's official GitHub repository at a release tag, pinned by the commit SHA the tag names. tools/Get-NativeDependencies.ps1 fetches exactly that commit into the native dependency folder (docs/develop/building.md, 'Native dependencies') and checks it; nothing here is committed but this file.",
+  "dependencies": [
+    {
+      "name": "pjproject",
+      "repository": "https://github.com/pjsip/pjproject.git",
+      "tag": "2.18",
+      "commit": "bd4a7189d83d94237b6f42f3b8274664dbe6ff94",
+      "released": "2026-11-25",
+      "licence": "GPL-2.0-or-later",
+      "usedBy": "native/softphone (opms_sip.dll, the softphone; docs/specs/crm.md section 4.1)"
+    }
+  ]
+}

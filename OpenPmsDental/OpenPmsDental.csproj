@@ -5822,4 +5822,12 @@
       <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
     </Copy>
   </Target>
+  <!-- The softphone's native library, opms_sip.dll (x64; CRM-3a, docs/specs/crm.md section 4.1), next to the program when
+       tools\Build-Softphone.ps1 has built it: its Release build for both configurations (it links the dynamic release C runtime the setup
+       installs). Without it the program runs and the softphone says it is not installed. -->
+  <Target Name="CopySoftphoneLibrary" AfterTargets="Build" Condition="Exists('..\native\softphone\bin\x64\Release\opms_sip.dll')">
+    <Copy SourceFiles="..\native\softphone\bin\x64\Release\opms_sip.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
 </Project>

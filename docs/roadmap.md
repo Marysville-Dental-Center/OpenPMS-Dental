@@ -18,8 +18,8 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   "OpenPMS has native softphone with local config to toggle. communication API is for call log, texting, etc"). The call log, texts,
   voicemail, leads and notes come from the API's communication part ("The OpenPMS API" below; specification in
   [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)), not from tables of the program's own. Calls are placed and answered by a **native softphone in the
-  program**, turned on per workstation in its local settings, with its credentials kept in the workstation's key store like the
-  database certificates.
+  program**, turned on per workstation in its local settings, with its own SIP device's password protected for the computer (DPAPI), as
+  the database password is.
 - **Lead tracking.** Prospective patients before they have a chart: source (referral, web, phone, campaign), status through a pipeline
   (new, contacted, scheduled, converted, lost), follow-up tasks and reminders, notes and the history of every contact. A lead becomes a
   patient without typing the data again, and keeps its history. Reports on lead sources and conversion.
@@ -31,12 +31,13 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
 - **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
   own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's
   communication part.
-- Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP account shared
-  by every workstation's softphone, incoming calls on every softphone; recordings, 911 and the text provider left to the phone system and
-  the API; PJSIP as the softphone's SIP library). Packages, by what each needs: CRM-3a, the softphone core (no API), under way; **CRM-1,
-  the CRM module: done** (contacts and leads, the timeline, notes, the follow-up inbox and its toolbar count, make and link patient, the
-  patient's Communication view, calls and voicemail; [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); CRM-3b, who is
-  calling and placed calls reported, after CRM-1; CRM-3c, click to call everywhere, after CRM-3a; CRM-2, texts, after CRM-1.
+- Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP device per
+  workstation in a ring group (superseding one shared account, 2026-11-29), incoming calls on every softphone; recordings, 911 and the text
+  provider left to the phone system and the API; PJSIP as the softphone's SIP library). Packages, by what each needs: **CRM-3a, the
+  softphone core (no API): done** ([port note](port-notes/CRM-3a.md)); **CRM-1, the CRM module: done** (contacts and leads, the timeline,
+  notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
+  [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); CRM-3b, who is calling and placed calls reported, after CRM-1;
+  CRM-3c, click to call everywhere, after CRM-3a; CRM-2, texts, after CRM-1.
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
   shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,

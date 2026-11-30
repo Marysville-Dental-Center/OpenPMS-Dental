@@ -2,7 +2,7 @@
 # SHA256SUMS.txt, the Inno Setup 6 installer and the source archive), uploaded UNSIGNED as an artifact for code signing to sign later.
 # Started by hand (Actions > Release build > Run workflow, or: gh workflow run release-build.yml --ref v<version>), or called by
 # nightly.yml for the nightly build of main (nightly: true uploads only the setup, the source archive and SHA256SUMS.txt). No secrets.
-# Outbound: GitHub (checkout, the TWAIN DSM release, Inno Setup's release) and nuget.org for the packages the committed lock files
+# Outbound: GitHub (checkout, the TWAIN DSM release, Inno Setup's release, PJSIP's repository at its pinned commit, the actions cache) and nuget.org for the packages the committed lock files
 # pin (restored in locked mode, so a package whose content hash differs from the lock file fails); Microsoft's Build Tools 2026
 # installer only on an image without MSBuild 18.
 name: Release build
@@ -81,7 +81,7 @@ jobs:
             $arguments = @('--quiet','--wait','--norestart','--nocache',
               '--add','Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools',
               '--add','Microsoft.VisualStudio.Workload.VCTools','--includeRecommended',
-              '--add','Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64',
+              '--add','Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64','--add','Microsoft.VisualStudio.Component.VC.CMake.Project',
               '--add','Microsoft.Net.Component.4.8.TargetingPack','--add','Microsoft.Net.Component.4.8.SDK',
               '--add','Microsoft.Net.Component.4.7.2.TargetingPack',
               '--add','Microsoft.VisualStudio.Component.NuGet.BuildTools',
@@ -138,6 +138,22 @@ jobs:
           & '${{ steps.msbuild.outputs.path }}' OpenDental.Local.slnf /t:Restore /p:RestoreLockedMode=true "/p:RestoreSources=https://api.nuget.org/v3/index.json" "/p:RestorePackagesPath=$offline" /p:NuGetAudit=false /p:Configuration=Release /p:Platform=x64 /m /nodeReuse:false /v:minimal /nologo
           if ($LASTEXITCODE -ne 0) { throw "The restore from nuget.org failed (exit $LASTEXITCODE)" }
           # The build then restores again, from the offline folder into the usual global packages folder, as on a local PC.
+
+      # The softphone's native library (CRM-3a, docs/specs/crm.md section 4.1): PJSIP fetched from GitHub at the commit
+      # third-party/native-dependencies.json pins into a cached native dependency folder, built there, then the program's shim. Build-Release.ps1
+      # stages opms_sip.dll and puts PJSIP's source into the source archive from the same folder (OPMS_NATIVE_DEPS).
+      - name: Native dependency cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/native-dependencies
+          key: native-deps-${{ hashFiles('third-party/native-dependencies.json', 'native/softphone/config_site.h', 'tools/Build-Softphone.ps1', 'tools/Get-NativeDependencies.ps1') }}
+
+      - name: Build-Softphone.ps1
+        run: |
+          $env:OPMS_NATIVE_DEPS = Join-Path $env:RUNNER_TEMP 'native-dependencies'
+          "OPMS_NATIVE_DEPS=$env:OPMS_NATIVE_DEPS" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Softphone.ps1
+          if ($LASTEXITCODE -ne 0) { Write-Host "Build-Softphone.ps1 ended with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
 
       - name: Build-Release.ps1
         run: |

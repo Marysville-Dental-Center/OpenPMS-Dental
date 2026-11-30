@@ -25,6 +25,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-capture-settings-shared.png` | Capture settings of a sensor not stored yet, with the move notice and the Shared column | CaptureSettingsGallery |
 | `howto-openpms-api-connection-settings.png` | The connection settings tool's OpenPMS API section after a successful Test API, fictional servers | FitGallery (`FormDbSettings#api-ok`, ApiSectionGallery) |
 | `howto-front-desk-devices.png`, `howto-front-desk-pin.png` | Setup > Front Desk Devices with fictional tablets, and a new PIN shown once (the fictional `123 456`) | FrontDeskWindowGallery |
+| `howto-softphone-settings.png`, `howto-softphone.png`, `howto-softphone-incoming.png` | Softphone Settings with a fictional phone system, the softphone during a call, an incoming call | SoftphoneWindowTests |
 
 ## How they are made
 
@@ -54,6 +55,15 @@ device's shared settings, all with no database, when the same variable is set:
 ```powershell
 $env:OPMS_UI_DOC_SCREENSHOTS = "$env:TEMP\doc-screenshots"
 dotnet test tests\ImagingCaptureTests\ImagingCaptureTests.csproj -c Debug -p:Platform=x64 --no-build --filter "FullyQualifiedName~HowToCaptureScreenshots|FullyQualifiedName~HowToCameraScreenshots|FullyQualifiedName~HowToScreenshot_CaptureSettingsShared"
+```
+
+**SoftphoneWindowTests** (`tests/SoftphoneTests/SoftphoneWindowTests.cs`, `HowToScreenshots_Softphone`) draws the softphone's windows on
+a fake SIP library (no phone system), shown off screen and taken with Windows' PrintWindow, so it needs a connected desktop; its
+`Gallery_SoftphoneWindows_At100And150` draws every state at 100% and 150% into the folder `OPMS_SOFTPHONE_GALLERY` names:
+
+```powershell
+$env:OPMS_UI_DOC_SCREENSHOTS = "$env:TEMP\doc-screenshots"; $env:OPMS_SOFTPHONE_GALLERY = "$env:TEMP\softphone-gallery"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Targeted -Include SoftphoneTests -Platform x64
 ```
 
 Every new feature's how-to guide gets its pictures from one of these tests: add the window there, with fictional data, rather than a

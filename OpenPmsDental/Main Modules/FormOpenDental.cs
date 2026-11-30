@@ -337,6 +337,8 @@ namespace OpenPmsDental{
 			EscClosesWindow=false;
 			//Inventory tracking: the Materials used panel opens by itself after the user completes procedures, from any window.
 			MaterialsUsedL.Start(this);
+			//CRM-3a: this workstation's softphone, when it is on in its local settings (softphone.xml); needs no database.
+			StartSoftphone();
 		}
 
 		private void FormOpenDental_Shown(object sender,EventArgs e) {
@@ -7073,11 +7075,15 @@ namespace OpenPmsDental{
 		}
 
 		private void FormOpenDental_FormClosing(object sender,FormClosingEventArgs e) {
-			if(e.CloseReason==CloseReason.UserClosing && Security.CurUser!=null && Security.IsUserLoggedIn) {//Checking if User clicked the 'X' button
+			if(e.CloseReason==CloseReason.UserClosing && !_isClosingAfterSoftphone && Security.CurUser!=null && Security.IsUserLoggedIn) {//Checking if User clicked the 'X' button
 				if(!AreYouSurePrompt(Security.CurUser.UserNum,Lan.g(this,"Are you sure you would like to close?"))) {
 					e.Cancel=true;
 					return;
 				}
+			}
+			//CRM-3a: the softphone unregisters before the program closes (the close is held and comes again, FormOpenDentalSoftphone.cs).
+			if(HoldCloseForSoftphone(e)) {
+				return;
 			}
 			try {
 				FormOpenDentalClosing(sender,e);

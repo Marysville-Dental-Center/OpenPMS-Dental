@@ -109,6 +109,10 @@ namespace OpenPmsDental{
 			//Alerts---------------------------------------------------------------------------------------------------------
 			_menuItemAlerts=new MenuItemOD("Alerts (0)",menuItemAlerts_Click);
 			menuMain.Add(_menuItemAlerts);
+			//CRM-3a: the softphone, shown only when it is on at this workstation (RefreshMenuPhone).
+			_menuItemPhone=new MenuItemOD("Phone",menuItemPhone_Click);
+			_menuItemPhone.Available=false;
+			menuMain.Add(_menuItemPhone);
 			//_menuItemNoAlerts=new MenuItemOD("No alerts");
 			//_menuItemAlerts.Add(_menuItemNoAlerts);
 			//Help-----------------------------------------------------------------------------------------------------------
@@ -216,6 +220,7 @@ namespace OpenPmsDental{
 			menuItemSetup.Add("Security Add User",menuItemSecurityAddUser_Click);
 			menuItemSetup.Add("Security Badges",menuItemSecurityBadges_Click);
 			menuItemSetup.Add("Sheets",menuItemSheets_Click);
+			menuItemSetup.Add("Softphone",menuItemSoftphoneSettings_Click);
 			menuItemSetup.Add("Spell Check",menuItemSpellCheck_Click);
 			//The remembered host keys of the SSH servers: SFTP image storage (Data Paths), the SFTP clearinghouses, TSI and HL7.
 			menuItemSetup.Add("SSH Host Keys",menuItemSshHostKeys_Click);

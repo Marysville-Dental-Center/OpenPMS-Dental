@@ -27,3 +27,6 @@ OpenPmsDental.FormCameraSettings	14	tool	UI-12-14 the main program's and the sep
 OpenPmsDental.FormImageEnhance	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormQuery	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormToothPicker	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
+OpenPmsDental.FormSoftphone	14	tool	CRM-3a the softphone, laid out by code
+OpenPmsDental.FormSoftphoneIncoming	14	tool	CRM-3a the incoming-call notice, laid out by code
+OpenPmsDental.FormSoftphoneSettings	14	tool	CRM-3a Setup > Softphone, laid out by code

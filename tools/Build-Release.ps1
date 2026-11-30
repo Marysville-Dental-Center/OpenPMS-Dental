@@ -187,6 +187,9 @@ $OwnFiles=[ordered]@{
 	'ODR.dll'='ODR\bin\Release'
 	#The x64 build of the drawing library (S3a-16, S3b-4): its x64 configuration's output folder.
 	'Direct2dWrapper.dll'='Direct2dWrapper\bin\x64\Release'
+	#The softphone's native library (CRM-3a, docs/specs/crm.md section 4.1): the program's shim with PJSIP linked in, built by
+	#tools\Build-Softphone.ps1 from the commit third-party\native-dependencies.json pins; its source goes into the source archive.
+	'opms_sip.dll'='native\softphone\bin\x64\Release'
 	'ServiceManager.exe'='ServiceManager\bin\Release'
 	'ServiceManager.dll'='ServiceManager\bin\Release'
 	'ServiceManager.dll.config'=''
@@ -335,7 +338,7 @@ $SourceArchiveName='OpenPmsDental-{0}-source'
 #Native files of the program folder: every apphost and native DLL is x64 (PE machine 0x8664, decision 19) and must not need the debug C
 #runtime, which may not be redistributed. WebView2Loader.dll is the WebView2 package's runtimes\win-x64\native asset: an x86 or arm64 loader
 #of the same package fails here.
-$NativeFiles=@('OpenPmsDental.exe','ServiceManager.exe','UpdateFileCopier.exe','OpenPmsDentalDbSettings.exe','Direct2dWrapper.dll','WebView2Loader.dll')
+$NativeFiles=@('OpenPmsDental.exe','ServiceManager.exe','UpdateFileCopier.exe','OpenPmsDentalDbSettings.exe','Direct2dWrapper.dll','opms_sip.dll','WebView2Loader.dll')
 #Files that are x86 whatever the program is (S3a-13): the 32-bit helper program loads vendor code that exists only as 32-bit code, so it stays
 #x86 when the program and everything else is x64. PE machine 0x14C, and for a managed file the CLR header's 32BITREQUIRED flag (an AnyCPU file
 #has machine 0x14C too, and would run as a 64-bit process on 64-bit Windows); the helper's .exe is a native x86 apphost (no CLR header), its
@@ -1259,6 +1262,7 @@ function Write-SourceArchive([string]$folder,[string]$version){
 	Add-Type -AssemblyName System.IO.Compression.FileSystem
 	New-Item -ItemType Directory -Force -Path $folder | Out-Null
 	$folder=(Resolve-Path -LiteralPath $folder).Path
+	$nativeSources=Get-NativeDependencySources
 	$name=$SourceArchiveName -f $version
 	$archivePath=Join-Path $folder ($name+'.zip')
 	$commit=@(Invoke-Git $RepoRoot @('rev-parse','HEAD'))[0].Trim()
@@ -1273,6 +1277,11 @@ function Write-SourceArchive([string]$folder,[string]$version){
 		$part=Join-Path $temp 'repository.zip'
 		[void](Invoke-Git $RepoRoot @('archive','--format=zip',"--prefix=$name/",'-o',$part,'HEAD'))
 		$parts.Add($part)
+		#The native dependencies (PJSIP), each at its pinned commit, as a zip of its own under third-party-source/ (the cache's git archive).
+		foreach($nativeSource in $nativeSources){
+			$nativeSource.Zip=Join-Path $temp ($nativeSource.Name+'.zip')
+			[void](Invoke-Git $nativeSource.GitFolder @('archive','--format=zip',"--prefix=$($nativeSource.Name)-$($nativeSource.Tag)/",'-o',$nativeSource.Zip,$nativeSource.Commit))
+		}
 		$index=0
 		foreach($submodule in $submodules){
 			$index++
@@ -1314,6 +1323,16 @@ function Write-SourceArchive([string]$folder,[string]$version){
 			$streamSource=$entrySource.Open()
 			try{ $streamSource.Write($sourceBytes,0,$sourceBytes.Length) }
 			finally{ $streamSource.Dispose() }
+			foreach($nativeSource in $nativeSources){
+				$entryNative=$zipTarget.CreateEntry("$name/$($nativeSource.Entry)",[System.IO.Compression.CompressionLevel]::NoCompression)
+				$streamNative=$entryNative.Open()
+				$streamZip=[System.IO.File]::OpenRead($nativeSource.Zip)
+				try{ $streamZip.CopyTo($streamNative) }
+				finally{
+					$streamZip.Dispose()
+					$streamNative.Dispose()
+				}
+			}
 			$lines=New-Object 'System.Collections.Generic.List[string]'
 			$lines.Add("Open PMS - Dental $version`: the source of this release")
 			$lines.Add('')
@@ -1325,6 +1344,11 @@ function Write-SourceArchive([string]$folder,[string]$version){
 			$lines.Add('The source of TWAINDSM.dll, which the setup installs into the Windows system folder (GNU LGPL 2.1, LICENSE-LGPL-2.1.txt):')
 			$lines.Add("$TwainDsmSourceEntry`: SHA-256 $TwainDsmSourceSha256, the TWAIN Working Group's source of the release TWAINDSM.dll $TwainDsmVersion comes from, as $TwainDsmSourceUrl publishes it")
 			$lines.Add('')
+			if($nativeSources.Count -gt 0){
+				$lines.Add('The native libraries built from their source on GitHub (third-party/native-dependencies.json), each at the commit its release tag names:')
+				foreach($nativeSource in $nativeSources){ $lines.Add("$($nativeSource.Entry): $($nativeSource.Name) $($nativeSource.Tag), commit $($nativeSource.Commit), $($nativeSource.Repository) ($($nativeSource.Licence))") }
+				$lines.Add('')
+			}
 			$lines.Add('Build and upgrade steps: README.md and docs/develop/third-party-source-builds.md.')
 			$entryCommits=$zipTarget.CreateEntry("$name/SOURCE-COMMITS.txt",[System.IO.Compression.CompressionLevel]::Optimal)
 			$writer=New-Object System.IO.StreamWriter($entryCommits.Open(),(New-Object System.Text.UTF8Encoding($false)))
@@ -1337,6 +1361,27 @@ function Write-SourceArchive([string]$folder,[string]$version){
 		Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 	}
 	return $archivePath
+}
+
+#The native dependencies of third-party\native-dependencies.json, each from the native dependency folder's cache at its pinned commit
+#(tools\Get-NativeDependencies.ps1 -Offline: tools\Build-Softphone.ps1 fetched them for the build). Exits 4 when one is not there: a release
+#carries the source of every native library it ships (opms_sip.dll links PJSIP in).
+function Get-NativeDependencySources {
+	$list=New-Object 'System.Collections.Generic.List[object]'
+	$manifest=Get-Content -LiteralPath (Join-Path $RepoRoot 'third-party\native-dependencies.json') -Raw | ConvertFrom-Json
+		foreach($dependency in @($manifest.dependencies)){
+		$line=& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tools\Get-NativeDependencies.ps1') -Name $dependency.name -Offline 2>&1 | Where-Object { "$_" -like 'NATIVE-DEP *' } | Select-Object -Last 1
+		if(-not $line){
+			Write-Host "The source of $($dependency.name) $($dependency.tag) is not in the native dependency folder: run tools\Build-Softphone.ps1 first."
+			exit 4
+		}
+		$srcFolder=("$line" -split ' ',5)[4]
+		$list.Add([pscustomobject]@{ Name=[string]$dependency.name; Tag=[string]$dependency.tag; Commit=[string]$dependency.commit; Repository=[string]$dependency.repository
+			 Licence=[string]$dependency.licence; GitFolder=(Join-Path (Split-Path -Parent (Split-Path -Parent $srcFolder)) 'git'); Zip=''
+			 Entry="third-party-source/$($dependency.name)-$($dependency.tag).zip" })
+	}
+	#The comma keeps PowerShell from unrolling a list of one.
+	return ,$list
 }
 
 #Checks git and the submodules for the source archive, and exits when it cannot be written: 4 when git or a submodule is missing, 1 when a
