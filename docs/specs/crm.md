@@ -358,10 +358,10 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view; calls and voicemail as read views (design: section 11) | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
-| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14; designed, waiting for the owner's review) | CRM-1, CRM-1b; a text provider behind the API |
+| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14; designed, the owner's answers in 14.18) | CRM-1, CRM-1b; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
-| CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13; designed, waiting for the owner's review) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
-| CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, waiting for the owner's review) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
+| CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13; designed, the owner's answers in 13.12) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
+| CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, the owner's answers in its section 14; being built) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
 
@@ -1496,7 +1496,7 @@ The questions as asked:
 
 Package CRM-2, after CRM-1 (section 11) and CRM-1b (section 12), on the same API connection, adapters and refresh (11.5, 11.6). The owner,
 2026-11-30: the CRM is part of the cut-over and goes first; and for the module's flow (2026-11-29, CRM-1b): "doesn't have match 100%, but
-flow navigation should be very samiliar". Status: **designed, waiting for the owner's review** (14.18). Where this section and sections 3 and
+flow navigation should be very samiliar". Status: **designed; the owner answered its questions on 2026-11-30** (14.18). Where this section and sections 3 and
 5 differ, this section holds.
 
 Texts go through the OpenPMS API's communication part only: the API sends and reads them through the practice's text provider, checks

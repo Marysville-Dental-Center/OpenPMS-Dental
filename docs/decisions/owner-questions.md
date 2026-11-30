@@ -1542,3 +1542,11 @@ Scribing:
   and the lists without a number; "Disabled, with reason (Recommended)" while the softphone is on but not connected; extensions "On a
   button press (Recommended)"; a dial prefix "Yes, optional setting (Recommended)" ([specs/click-to-call.md](../specs/click-to-call.md),
   section 14).
+- **Who is calling, CRM-3b's questions, 2026-11-30** (answered as cards): the dial prefix's one home is "The API (Recommended)" (Setup >
+  Softphone edits the API's per-workstation softphone record; CRM-3c keeps no local prefix); answering does not open the chart ("No, a
+  button (Recommended)"); calls answered at a workstation's softphone are reported ("Yes (Recommended)") ([specs/crm.md](../specs/crm.md),
+  13.12).
+- **Texts, CRM-2's questions, 2026-11-30** (answered as cards): reply from the inbox by opening the contact ("Open the contact
+  (Recommended)"); templates "Include"; "Asked not to be texted?" ("Yes (Recommended)"); pictures received "View and save to chart
+  (Recommended)"; Open Dental's own patient text window: "Replace it with CRM-2's band"; with the send switch off, "Show why
+  (Recommended)" ([specs/crm.md](../specs/crm.md), 14.18).
