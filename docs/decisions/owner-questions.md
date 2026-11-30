@@ -1538,3 +1538,7 @@ Scribing:
 - **Priorities, 2026-11-30:** "Let's focus on getting crm done first", then, after the owner told the API side to focus on the cut-over:
   "Crm is part of the cut over". The CRM packages (CRM-1b, CRM-3c, CRM-3b, CRM-2) go first; scribing (SCRIBE-1 on) waits until after
   the cut-over.
+- **Click to call everywhere, CRM-3c's questions, 2026-11-30** (answered as cards): "Yes, all numbers (Recommended)" for the call lists
+  and the lists without a number; "Disabled, with reason (Recommended)" while the softphone is on but not connected; extensions "On a
+  button press (Recommended)"; a dial prefix "Yes, optional setting (Recommended)" ([specs/click-to-call.md](../specs/click-to-call.md),
+  section 14).
