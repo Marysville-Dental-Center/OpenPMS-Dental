@@ -173,13 +173,14 @@ computes or checks them.
 
 - **Move the program's own preference rows to `forksetting`** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). The
   program's own settings belong in its settings table, not in Open Dental's `preference` table; FORKSET built the table and moved the CRM's
-  two ([specs/fork-settings-table.md](specs/fork-settings-table.md)). Still in `preference`, each to move in a package of its own with a SQL
-  step that copies the value and deletes the row: `ForkAuditTrailPatientSelected`, `ForkDxcPartnerClient`, `ForkDxcPartnerServiceID`,
+  two ([specs/fork-settings-table.md](specs/fork-settings-table.md)). Still in `preference`, to move with a SQL step that copies each value
+  and deletes the row: `ForkAuditTrailPatientSelected`, `ForkDxcPartnerClient`, `ForkDxcPartnerServiceID`,
   `ForkEhrValueSetRelease`, `ForkInventoryTrackingEnabled`, `ForkInventoryExpiryAlertDays`, `ForkRecallSwitchProphyPerio`,
   `ForkReplicationSignalLookbackMs`, `ForkReportsIncompleteProcsAllNoNotes`, `ForkStatementSendSetupSaved`, `ForkTimeSyncMode`,
-  `ForkToothChartShowCompletedExtractions`, `ForkWikiReadOnlyExportPath` and `ForkWikiReadOnlyAutoExport` (14 rows). A setting read often
-  (the tooth chart's, on every draw) needs the cache the design describes first. The migration bookkeeping rows stay in `preference` for
-  good (the design and the migrations README say why). Other rows of the program's own in Open Dental's tables, to look at with this item:
+  `ForkToothChartShowCompletedExtractions`, `ForkWikiReadOnlyExportPath` and `ForkWikiReadOnlyAutoExport` (14 rows), and
+  `BillingStatementInserterBarcode`, the program's own row without the prefix. **FORKSET-2** moves them together and adds the cache five of
+  them need (the tooth chart's, on every draw, among them): design under review (2026-11-30), in the same spec, "FORKSET-2: the other
+  settings". The migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Other rows of the program's own in Open Dental's tables, to look at with this item:
   its own permission numbers in `grouppermission` and the release's `documentmisc` rows.
 - **A setting "each active patient has a different e-mail address"** (owner, 2026-11-25; **deferred**, owner, 2026-11-26). Off by
   default; when on, checked before saving, with a clear message, wherever a patient's e-mail or status changes. It must be coordinated with
