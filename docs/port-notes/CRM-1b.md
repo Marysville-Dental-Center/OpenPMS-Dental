@@ -104,8 +104,8 @@ sync-down and every contact window state):
   are one line, a longer text is cut with an ellipsis and is whole in the cell's tool tip, and the times in narrow columns are compact
   ("9:35 AM" today, "Nov 28 10:00 AM" this year, `CommFormat.CompactDateTimeText`). No horizontal scroll bar on those lists.
 - **Stop was enabled with nothing playing** (the contact window's History strip, Calls and Voicemail): it is enabled only during playback;
-  `CommSoundPlayer.PlayingChanged` says when a sound starts and ends (the natural end on the output's thread, marshalled to the window's). No approval is added to
-`tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first (12.14, step 9). The how-to pictures are
+  `CommSoundPlayer.PlayingChanged` says when a sound starts and ends (the natural end on the output's thread, marshalled to the window's). The owner approved the gallery on
+2026-11-30 (12.14, step 9): its 90 pictures are rows `G-CRM-1b` in `tests/WindowChecksTests/UiApproved/approved.tsv`. The how-to pictures are
 `docs/screenshots/howto-crm-inbox.png`, `howto-crm-leads.png`, `howto-crm-contact.png`, `howto-crm-add-to-open-pms.png` (replacing
 `howto-crm-make-patient.png`) and `howto-crm-practice-settings.png`, at 100%.
 

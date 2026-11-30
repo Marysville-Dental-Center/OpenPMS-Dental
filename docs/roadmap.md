@@ -39,15 +39,15 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
   [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
   CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
-  waiting for the owner's review ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); CRM-3b, who is calling and placed calls reported, after CRM-1; CRM-3c, click to
-  call everywhere, after CRM-3a; CRM-2, texts, after CRM-1.
+  approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); CRM-3b, who is calling and placed calls reported, designed (section 13); CRM-3c, click to
+  call everywhere, being built; CRM-2, texts, designed (section 14). The CRM is part of the cut-over (owner, 2026-11-30).
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
   shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,
   insurance carriers and subscribers, providers, pharmacies, labs, clinics, the CRM's contacts) and click to call on each of them, the same
   control everywhere, dialling through the softphone. Shown only on a workstation whose softphone is on; elsewhere the numbers look and
-  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid. Designed, with the audit, waiting
-  for the owner's review ([click-to-call.md](specs/click-to-call.md)).
+  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid. Designed, with the audit, and the owner's
+  answers recorded; being built ([click-to-call.md](specs/click-to-call.md)).
 
 ### Scribing: dictation, structured drafts and ambient notes
 

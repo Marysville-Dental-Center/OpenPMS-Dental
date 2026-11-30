@@ -733,7 +733,7 @@ which the roadmap's CRM-3a, 3b and 3c refine); the `Fork` preference row's prece
 Package CRM-1b, after CRM-1 (section 11), on the same API connection and the same adapters (11.6). The owner, 2026-11-29: "For CRM UI.
 Make it close to the CRM website. That's what the staff is familiar with." and "doesn't have match 100%, but flow navigation should be very
 samiliar". Status: **built** (2026-11-30; the owner answered its questions on 2026-11-29, 12.15), after FORKSET and API-PIN2; its gallery
-waits for the owner's review (12.14, step 9). Port note: [CRM-1b](../port-notes/CRM-1b.md), with the choices the build made where this
+was approved on 2026-11-30 (12.14, step 9; `G-CRM-1b` in `approved.tsv`). Port note: [CRM-1b](../port-notes/CRM-1b.md), with the choices the build made where this
 section left one open. Where this section and 11.2 differ, this section describes what is built.
 
 ### 12.1 The principle

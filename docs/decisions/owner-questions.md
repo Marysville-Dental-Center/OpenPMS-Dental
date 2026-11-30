@@ -1550,3 +1550,5 @@ Scribing:
   (Recommended)"); templates "Include"; "Asked not to be texted?" ("Yes (Recommended)"); pictures received "View and save to chart
   (Recommended)"; Open Dental's own patient text window: "Replace it with CRM-2's band"; with the send switch off, "Show why
   (Recommended)" ([specs/crm.md](../specs/crm.md), 14.18).
+- **CRM-1b gallery approved, 2026-11-30:** "Approve gallery" (all 45 states at 100% and 150%, including the inbox's empty band under its
+  buttons and the narrow Latest column cut with "..." and shown in full on hover); rows `G-CRM-1b` in `approved.tsv`.
