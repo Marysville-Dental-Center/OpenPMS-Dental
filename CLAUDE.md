@@ -18,6 +18,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
   native libraries the program builds as GitHub dependencies, the project's official repository at a release tag pinned by its commit SHA,
   fetched into the offline package folder at build time. The libraries already built from source (PDFsharp, WeCantSpell.Hunspell) stay
   git submodules of their GitHub repositories. No third-party source is committed.
+- **New features take the API path** (owner, 2026-11-30): a new feature reads and writes through the OpenPMS API, never the database
+  directly, so the program becomes a thin client over time.
 - **Native UI.** A visual opens in an ordinary standalone window (minimise, maximise, close); no special modes or flows unless the owner asks.
 
 ## Database schema

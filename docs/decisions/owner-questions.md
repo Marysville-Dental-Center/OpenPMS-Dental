@@ -1561,3 +1561,6 @@ Scribing:
   for forms, online scheduling and patient self-service ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.10); a
   practice's OpenPMS API starts with its own values for them, so they are not needed in the program first.
 - **Release 0.2, 2026-11-30:** "Yes, after the fix (Recommended)": a tag `v0.2` on `main`, built from the tag (no release branch).
+- **New features take the API path, 2026-11-30** (a standing rule; the owner asked for it to be paraphrased here): for every new feature from
+  now on, the program chooses the OpenPMS API over the direct database path, which is how it becomes a thin client over time. In
+  CLAUDE.md ("New features take the API path") and the roadmap.
