@@ -358,7 +358,7 @@ section 8):
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
-| CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md)) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
+| CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, waiting for the owner's review) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
 
