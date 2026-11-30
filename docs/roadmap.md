@@ -38,8 +38,8 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   softphone core (no API): done** ([port note](port-notes/CRM-3a.md)); **CRM-1, the CRM module: done** (contacts and leads, the timeline,
   notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
   [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
-  CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): designed, waiting for
-  the owner's review ([crm.md](specs/crm.md), section 12); CRM-3b, who is calling and placed calls reported, after CRM-1; CRM-3c, click to
+  CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
+  waiting for the owner's review ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); CRM-3b, who is calling and placed calls reported, after CRM-1; CRM-3c, click to
   call everywhere, after CRM-3a; CRM-2, texts, after CRM-1.
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
@@ -108,6 +108,8 @@ password in every request and checks no permissions on the server, so it is neit
   in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
   settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
   the shared devices' in Front Desk Devices), package API-SET after Workflow ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
+  **Status:** the window and its first section, Communication (the inbox's wait colours, the lead sources, the users left out), are built
+  with CRM-1b ([port note](port-notes/CRM-1b.md)); forms, online scheduling and patient self-service follow in API-SET.
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
@@ -213,6 +215,12 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   settings (the practice's lead sources and the inbox's wait colours), the contacts' Reached and Booked facts, filters and source sort, and
   the calls going on now; CRM-1's code reads the generated fields, sign-in words the two new refusals, and the four operations CRM-1b calls
   are in its client and the fake API ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.12, [API-PIN2](port-notes/API-PIN2.md)).
+
+- **The CRM's flow after the practice's CRM website (CRM-1b)**: the module's tabs in the website's order (Inbox with On a call now, Needs
+  attention and Recently closed, the action strip and the boxes in place; the status tabs with the website's filters; Calls, Voicemail and
+  Sync), the contact window as the website's contact page (header with Status buttons and the patient line, History, Details), Add to Open
+  PMS in one window, Setup > OpenPMS API > Practice settings with its Communication section, and the specification pin moved to its main
+  at `8488901b` ([specs/crm.md](specs/crm.md) section 12, [CRM-1b](port-notes/CRM-1b.md), [how-to](how-to/use-the-crm.md)).
 
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins

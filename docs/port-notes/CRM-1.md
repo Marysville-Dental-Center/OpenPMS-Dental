@@ -57,7 +57,7 @@ The audit of the first drawing found: the dialogs had a band of empty space abov
 the derived facts the contacts' columns were wider than a narrow module and the last column was squeezed (fixed widths and a horizontal
 scroll bar then); and the grids' dynamic columns were drawn before their sizing timer ran (the gallery now lets it run, as the screen does).
 The second drawing has none of these. The how-to pictures are `docs/screenshots/howto-crm-inbox.png`, `howto-crm-contact.png` and
-`howto-crm-make-patient.png`, at 100%.
+`howto-crm-make-patient.png`, at 100% (CRM-1b drew them again and replaced the last with `howto-crm-add-to-open-pms.png`).
 
 ```powershell
 $env:OPMS_CRM1_GALLERY = "$env:TEMP\crm1-gallery"     # crm-<state>-100.png and -150.png; OPMS_CRM1_STATE draws one state only

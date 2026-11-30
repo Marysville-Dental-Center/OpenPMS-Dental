@@ -1,7 +1,8 @@
 # Work leads and the follow-up inbox in the CRM
 
 Keep track of everyone who calls or texts the practice: new callers and leads, their calls, voicemail and notes, and what still needs
-someone. The CRM's data is kept by the practice's OpenPMS API, not in the program's database.
+someone. The CRM's places and words follow the practice's CRM website, so it works the way staff already know. Its data is kept by the
+practice's OpenPMS API, not in the program's database.
 
 ![The CRM module's follow-up inbox](../screenshots/howto-crm-inbox.png)
 
@@ -9,45 +10,72 @@ someone. The CRM's data is kept by the practice's OpenPMS API, not in the progra
 
 - The computer has the OpenPMS API set up ([set up the OpenPMS API](set-up-the-openpms-api.md)) and the server serves the communication
   part. Without it the CRM is not shown at all.
-- You have the **Communication Contacts, Notes and Inbox** permission. **Patient Create** is needed for Make patient, **Patient Edit** for
-  Link and Unlink, **Listen to Call Recordings** to play a call's recording, and **Commlog Edit** to change another user's note. Voicemail
-  needs no permission of its own.
+- You have the **Communication Contacts, Notes and Inbox** permission. **Patient Create** is needed to create a chart from a contact,
+  **Patient Edit** to link or unlink one, **Listen to Call Recordings** to play a call's recording, and **Commlog Edit** to change another
+  user's note. Voicemail needs no permission of its own.
 
 ## Follow up on what came in
 
-1. Click **Inbox** on the main toolbar (its number is how many contacts are waiting), or the **CRM** module and its **Inbox** tab.
-2. Each row is a contact with something to do: a missed call, a voicemail, a new number, a follow-up that is due. **Why** says what.
-3. Double-click a row to open the contact, call them back, then click **Handled...** and say what you did. If someone else's call or text
-   came in after you looked, Open PMS asks you to look again first.
-4. A lead that will not come in: **Not a fit...**, with the reason. A mistake: show **Closed in the last** days and click **Reopen**.
+1. Click **Inbox** on the main toolbar (its number is how many contacts are waiting), or the **CRM** module: it opens on **Inbox**.
+2. **On a call now** lists the calls going on (it shows only while there is one): **Open** the caller, or **Add and open** a new number.
+3. **Needs attention** lists each contact with something to do; **Why** says what. A row turns amber, then red ("Overdue"), as it waits
+   longer than the practice's two limits. Choose **Newest first** or **Waiting longest**, and narrow it by **Why** or **Assigned to**.
+4. Select a row and use the strip under the list:
+   - **Lead**, **Patient**, **Spam** or **Business** sorts the contact at once.
+   - **Open** (or Enter, or a double-click) opens the contact.
+   - **Mark handled** opens a line under the strip: write what was done ("left VM") and press **Done** (Enter). For a call that is only
+     waiting for its note the button reads **Add note**. If a call or text came in after you looked, Open PMS says so; look again and press
+     Done once more.
+   - **Not a fit**: pick **Why...**, add a note if you like, and **Save**.
+   - Esc closes the line without saving.
+5. **Recently closed** lists each item closed in the last days, how it closed and by whom; **Reopen** puts the selected one back.
+
+## Find a contact
+
+![The Lead tab](../screenshots/howto-crm-leads.png)
+
+1. Click **Lead**, **Patient**, **Not going ahead**, **Spam**, **Business** or **All** (All has a **Status** filter).
+2. Search by name or at least three digits of the number; narrow by **Assigned**, **Reached**, **Booked**, **How they heard of us** or
+   **Follow-up due**; choose **Sort by**; press **Filter** (or Enter). **Clear** shows the whole tab again.
+3. **Previous** and **Next** page through the list. Nothing found on a tab: **Search all contacts**; a whole number: **Add** it.
+4. A new number: **Add a number** (the name is optional). A number that already has a contact opens it.
 
 ## Work a contact
 
-![A contact with its timeline](../screenshots/howto-crm-contact.png)
+![A contact: its header, History on the left and Details on the right](../screenshots/howto-crm-contact.png)
 
-1. Open a contact from the **Contacts** tab (search by name, or at least three digits of the number) or from the inbox.
-2. Fill in the card (name, e-mail, address, how they heard of the practice), choose who it is **Assigned to** and when to **Follow up
-   on**, and click **Save**. Only what you changed is saved; if someone changed the contact meanwhile, Open PMS says so and nothing is
-   overwritten.
-3. **Sort as** a lead, a patient, spam or a business, and click **Sort**. Lost asks for the reason.
-4. The **Timeline** shows every call, voicemail, text, note and change, newest first. **Add note** adds a note (to the selected call, if
-   you like); **Edit note** keeps the earlier text as a version. **Play** plays a voicemail or a call's recording.
-5. Two contacts for one person: **Merge...** the other one into this one.
+1. The header says who it is, its status, whether the office has reached them and whether they are booked.
+2. Press a **Status** button to sort the contact at once. **Not going ahead** needs **Why not going ahead...** picked first. A patient's line
+   offers its corrections ("It was already a patient", "Make them a Lead").
+3. **Assigned to** with **Save**, and **Follow up** with **Set** or **Clear**, each save at once on their own.
+4. **History**: write in the note box and **Save note** (on a call going on, or on the answered call that waits for its note, the note goes
+   with that call and clears it from the inbox); **Put in inbox** saves the note and puts the contact in the inbox. Select an entry for
+   **Add note** on a call or text, **Edit** a note (the earlier text is kept: **Earlier versions...**), **Play** a voicemail or recording.
+   For the contact that collects calls with no caller ID, **Got their number?** moves a call to the caller's number.
+5. **Details**: fill in the fields and **Save details**; only what you changed is saved. A field Open PMS or the API refuses is marked with
+   the reason. Two contacts for one person: **Merge...**.
 
-## Make the lead a patient
+## Add the contact to Open PMS
 
-![Make patient checks for an existing chart first](../screenshots/howto-crm-make-patient.png)
+![Add to Open PMS checks for an existing chart first](../screenshots/howto-crm-add-to-open-pms.png)
 
-1. In the contact, click **Make patient** (or **Link to patient** when they already have a chart).
-2. Look at the charts listed: they have the same number, name or e-mail. If one is the person, select it and click **Link**; another
-   chart: **Other patient...**.
-3. Otherwise click **Make new patient**: the chart is made from the contact's details, so nothing is typed again, and it opens.
+1. In a new number's or a lead's contact, click **Add to Open PMS...** (only new numbers and leads are added).
+2. The window shows what the new chart will carry, then the charts that may already be them (the same number, name or email). If one is
+   them, select it and click **Link to this chart**; another chart: **Other patient...**.
+3. Otherwise click **Create a new chart**: it is made from the contact's details, so nothing is typed again, and it opens. Fill in the
+   first and last name under Details first.
 
 The patient's calls and texts are then in **Communication**, on the Family and Chart modules' toolbars, beside the patient's commlog.
 
-## Change how often the CRM refreshes
+## Change the practice's CRM settings
 
-**Setup** > **CRM** (Setup permission): how often the inbox count refreshes (60 seconds by default), and after how many idle minutes a
-computer stops refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
+![Setup > OpenPMS API > Practice settings, Communication](../screenshots/howto-crm-practice-settings.png)
 
-Reference: [the CRM](../specs/crm.md), section 11.
+- **Setup** > **OpenPMS API** > **Practice settings**, the **Communication** tab (Setup or Security Admin; the API checks its own
+  permission): when an inbox row turns amber and red (15 and 60 minutes by default), how many days Recently closed looks back, the
+  practice's list of how people heard of it, and the users left out of the CRM. Select a setting, **Edit...**, then **Save**. The OpenPMS
+  API keeps these for every workstation and the practice's website.
+- **Setup** > **CRM** (Setup): how often the inbox refreshes on this program (60 seconds by default), and after how many idle minutes a
+  computer stops refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
+
+Reference: [the CRM](../specs/crm.md), sections 11 and 12.

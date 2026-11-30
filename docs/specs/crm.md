@@ -8,7 +8,7 @@ call log, texting, etc". 2026-11-29: features built on the OpenPMS API come firs
 > **Status (2026-11-29): designed; the owner answered its seven questions the same day (section 9).** Packages in section 8. CRM-1 (the
 > CRM module) is built: its design is section 11, its port note [CRM-1](../port-notes/CRM-1.md). CRM-3a, the softphone core, is built
 > (section 4.1; [port note](../port-notes/CRM-3a.md)). CRM-1b, the module's flow and navigation after the practice's CRM website, is
-> designed and waiting for the owner's review (section 12).
+> built (section 12; [port note](../port-notes/CRM-1b.md)); its gallery waits for the owner's review (12.14, step 9).
 
 ## 1. What it is
 
@@ -442,8 +442,10 @@ All are ordinary windows (CLAUDE.md, "Native UI"): the contact window and the pa
 and resized, and several stay open beside the program; the small dialogs are modal with OK and Cancel. Fonts and colours from `UiTheme`,
 the layout grid's numbers (8 px padding, labels 6 px before their fields, fields 23 px on a 27 px pitch, dialog buttons bottom right 8 px
 apart). Texts say "Open PMS" or "OpenPMS API". All are WPF (`WpfControlsOD`); the module's WinForms host is one
-`ElementHost`, as the Imaging module's toolbar is. CRM-1b (section 12, designed) changes the module's and the windows' layout and flow
-after the practice's CRM website; this section describes what is built until then.
+`ElementHost`, as the Imaging module's toolbar is. **CRM-1b (section 12, built) changed the module's and the windows' layout and flow
+after the practice's CRM website: section 12 is now the description of the module, the contact window and Add to Open PMS.** What
+follows is CRM-1's design; where it differs from section 12 (the Contacts tab and its Stage filter, the inbox's dialogs, the card on the
+left, Sort as, Make patient and Link to patient, the note dialog), section 12 holds.
 
 **The module bar takes no space for a hidden CRM** (review finding 3). `ModuleBar.ComputeButtonSizes` and `GetButtonsHeight` give every
 button a slot, hidden or not, and the main window places the signal grid under that height, so a hidden CRM button would move every
@@ -727,8 +729,9 @@ which the roadmap's CRM-3a, 3b and 3c refine); the `Fork` preference row's prece
 
 Package CRM-1b, after CRM-1 (section 11), on the same API connection and the same adapters (11.6). The owner, 2026-11-29: "For CRM UI.
 Make it close to the CRM website. That's what the staff is familiar with." and "doesn't have match 100%, but flow navigation should be very
-samiliar". Status: **designed; the owner answered its questions on 2026-11-29** (12.15). Built after FORKSET and API-PIN2. Port note: written with the package. Where this section
-and 11.2 differ, this section is the design CRM-1b builds; 11.2 stays the description of what is built until then.
+samiliar". Status: **built** (2026-11-30; the owner answered its questions on 2026-11-29, 12.15), after FORKSET and API-PIN2; its gallery
+waits for the owner's review (12.14, step 9). Port note: [CRM-1b](../port-notes/CRM-1b.md), with the choices the build made where this
+section left one open. Where this section and 11.2 differ, this section describes what is built.
 
 ### 12.1 The principle
 
@@ -1093,7 +1096,9 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 1. The owner reviews this section and answers 12.15; the answers are recorded in [owner-questions.md](../decisions/owner-questions.md) and
    applied here.
 2. (Done in API-PIN2: `getCommSettings`, `updateCommSettings`, `listCommLiveCalls` and `assignCommCallNumber` are in the operations, in
-   `CommClient` and in `FakeCommApi`.) Use them; nothing is regenerated unless the pin moves again.
+   `CommClient` and in `FakeCommApi`.) Use them; nothing is regenerated unless the pin moves again. (CRM-1b moved the pin to the
+   specification's main at `8488901b`, which adds `CommSettings.TextPollSeconds` for the operations the program calls; `notifyCommText` is
+   the website's and is not added.)
 3. The logic classes of 12.7 and the words of 12.10, with their tests (targeted: `OpenPmsApiTests`).
 4. The module: the tabs, the contact tabs' filters and list, the Sync tab, the banner's link.
 5. The Inbox tab: the band, the view row, the two lists, the strip and the boxes in place, the refresh's wait.

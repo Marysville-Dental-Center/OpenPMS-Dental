@@ -25,6 +25,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-capture-settings-shared.png` | Capture settings of a sensor not stored yet, with the move notice and the Shared column | CaptureSettingsGallery |
 | `howto-openpms-api-connection-settings.png` | The connection settings tool's OpenPMS API section after a successful Test API, fictional servers | FitGallery (`FormDbSettings#api-ok`, ApiSectionGallery) |
 | `howto-front-desk-devices.png`, `howto-front-desk-pin.png` | Setup > Front Desk Devices with fictional tablets, and a new PIN shown once (the fictional `123 456`) | FrontDeskWindowGallery |
+| `howto-crm-inbox.png`, `howto-crm-leads.png`, `howto-crm-contact.png`, `howto-crm-add-to-open-pms.png`, `howto-crm-practice-settings.png` | The CRM module's inbox and Lead tab, a contact, Add to Open PMS, and Setup > OpenPMS API > Practice settings, with fictional contacts | CrmWindowGallery (`HowToScreenshots_Crm`, `OPMS_UI_DOC_SCREENSHOTS`) |
 | `howto-softphone-settings.png`, `howto-softphone.png`, `howto-softphone-incoming.png` | Softphone Settings with a fictional phone system, the softphone during a call, an incoming call | SoftphoneWindowTests |
 
 ## How they are made

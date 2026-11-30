@@ -48,13 +48,25 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 ## The CRM module
 
 - **A new CRM module** for leads and callers, there only when the OpenPMS API serves its communication part and the user has
-  Communication Contacts; otherwise nothing of it shows ([how-to](../how-to/use-the-crm.md), [specs/crm.md](../specs/crm.md) section 11).
-- **Contacts** with their stage, source, assignee and follow-up, searched by name or number; a contact's card and its **timeline** of
-  calls, voicemail, texts, notes and changes; notes with their earlier versions; sort, assign, set a follow-up, merge.
-- **Make patient** and **Link to patient**, after a check for a chart the person already has; the new chart is made from the contact.
-- **The follow-up inbox**, with its count on the main toolbar: Handled, Not a fit, Reopen. **Calls** and **Voicemail** lists; a voicemail
-  or (with Listen to Call Recordings) a call's recording plays from memory, never saved on the computer.
+  Communication Contacts; otherwise nothing of it shows ([how-to](../how-to/use-the-crm.md), [specs/crm.md](../specs/crm.md) sections 11 and 12).
+- **Laid out like the practice's CRM website** (its places, words and order), in the program's own look: tabs **Inbox** (with its count),
+  **Lead**, **Patient**, **Not going ahead**, **Spam**, **Business**, **All**, **Calls**, **Voicemail** and **Sync**.
+- **The inbox:** **On a call now** (read every 10 seconds while on screen), **Needs attention** with **Newest first** or **Waiting longest**,
+  its rows amber and red as they wait past the practice's limits, and under the list **Lead**, **Patient**, **Spam**, **Business**, **Open**,
+  **Mark handled** (or **Add note**) and **Not a fit**, each answered in a line under the list; **Recently closed** item by item, with how
+  and by whom, and **Reopen**.
+- **Contacts** by status tab, with **Reached**, **Booked**, **How they heard of us**, assignee and follow-up filters, the website's sorts,
+  **Previous** and **Next**, and **Add a number**.
+- **A contact:** its status, reached and booked labels; **Status** buttons that sort at once; Assigned to and Follow up saved on their own;
+  **History** with notes written in place, **Put in inbox**, notes on a call or text, earlier versions, and **Got their number?** for calls
+  with no caller ID; **Details** saved apart; **Merge...**.
+- **Add to Open PMS...** (one window): what the new chart will carry, the charts that may already be them (**Link to this chart**, **Other
+  patient...**) and **Create a new chart**, made from the contact's details.
+- **Calls** and **Voicemail** lists; a voicemail or (with Listen to Call Recordings) a call's recording plays from memory, never saved on
+  the computer.
 - **Communication** on the Family and Chart modules' toolbars: the patient's calls and texts beside the commlog, which is unchanged.
+- **Setup > OpenPMS API > Practice settings**, its **Communication** tab: the inbox's amber and red limits, the practice's list of how people
+  hear of it, Recently closed's days and the users left out of the CRM, kept by the OpenPMS API for every workstation.
 - **Setup > CRM:** how often the CRM refreshes (60 seconds), and after how many idle minutes a computer stops (10), so an idle computer
   lets its API session end. Calls from the program come with the softphone (a later version).
 - **NAudio 3.3.0** (MIT) is a new library of the program, for playing recordings (THIRD-PARTY-NOTICES.txt).

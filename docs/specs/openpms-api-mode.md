@@ -662,6 +662,14 @@ serves (capabilities), each read and saved with its `ETag` (a change saved first
 - **Times are the practice's:** hours are shown and entered in the practice's time zone from capabilities (3.9), never the workstation's.
 - **Only the parts the server serves** appear; with no API configured the window is not shown.
 
+**Built so far** (CRM-1b, as API-SET's first section; [crm.md](crm.md) 12.15, answer 5; [port note](../port-notes/CRM-1b.md)): the window
+(`FrmApiPracticeSettings`, Setup or Security Admin on a computer with an API address; the save is checked by the API's own permission,
+Setup for the communication part) with its **Communication** section (`getCommSettings`, `updateCommSettings`): the inbox's wait colours
+(`InboxAmberMinutes`, `InboxRedMinutes`), `InboxClosedDays`, `TextPollSeconds` (no value: the API chooses), the practice's `LeadSources`
+and the `ExcludedUserNames`. API-1's settings editor (`ApiSettingsEditor`) builds it from `ApiSchemaFields.CommSettings` and learned a
+list row (an array of strings, typed one per line, each once without regard to case; the API checks the lengths and counts again).
+Forms, online scheduling and patient self-service follow in API-SET.
+
 ### 3.11 API-0: the plumbing
 
 **The pin.** The specification has no tagged release yet, so API-0 pins commit `48f76936caa949ee5c3ddcdc576346e1a1c28498` of its `main`
@@ -826,6 +834,13 @@ targeted while iterating, and `tools\run-tests.ps1 -Mode Core -Platform x64 -Req
 come with API-PIN2); the port note `docs/port-notes/API-PIN2.md`; the roadmap; no how-to and no release note line beyond the two sign-in
 messages, which users can see.
 
+**Moved again with CRM-1b (2026-11-30):** to the specification's `main` at `8488901ba236a6a0e973bb255eb8b8c62c17aab3` (still
+`1.0.0-draft`, bundle SHA-256 `9fb8aabcef09b2c39c1a820e7d252331386a4c6982decea0e1821656da6867b7`). Compared as above for the operations the
+program lists: only `CommSettings` changed, gaining `TextPollSeconds` (nullable, 15 to 3600: how often the server reads the messaging
+provider's texts; no value lets it choose); `listWorkflowJobTypes` changed only in its description. `notifyCommText` (a relayed notice of a
+new text, for the practice's website) is not added: the program does not call it. `CommClient.UpdateSettings` sends `TextPollSeconds` and
+may set it back to no value; the fake API checks its range.
+
 **The review's answers (2026-11-29):**
 
 1. Wait for `InboxAmberMinutes` and `InboxRedMinutes` on `main`: they came in `229bce5d`, the pinned commit.
@@ -871,7 +886,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, the alert task, sending), runs and history, alerts with the toolbar count (polled; the event stream later, 3.7.1). On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
 | API-PIN2 | The specification pin moved to its `main` with the communication settings (3.12): the program's code adapted to the changed names and codes, the four operations CRM-1b calls added to its client and the fake API; no layout change | API-2; before CRM-1b |
-| API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas | API-0; the API's settings operations |
+| API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas; the window and its Communication section came with CRM-1b | API-0; the API's settings operations |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
