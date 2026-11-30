@@ -927,7 +927,10 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(bytes<1024L*1024) {
 				return ((bytes+512)/1024).ToString(CultureInfo.CurrentCulture)+" KB";
 			}
-			return (bytes/(1024.0*1024)).ToString("0.0",CultureInfo.CurrentCulture)+" MB";
+			//Tenths of a megabyte in whole numbers (no floating-point text, FormatParityTests).
+			long tenths=(bytes*10+512L*1024)/(1024L*1024);
+			return (tenths/10).ToString(CultureInfo.CurrentCulture)+NumberFormatInfo.CurrentInfo.NumberDecimalSeparator
+				+(tenths%10).ToString(CultureInfo.CurrentCulture)+" MB";
 		}
 
 		///<summary>The band's title row ("To (555) 555-0123, from Main line.").</summary>

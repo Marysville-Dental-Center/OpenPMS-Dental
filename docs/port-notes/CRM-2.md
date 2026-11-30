@@ -108,8 +108,14 @@ No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the 
 
 ## Results
 
-See the package's last commit message for the gate's numbers (the full build of `OpenDental.Local.slnf`, `element_inventory.py --check`,
-`colour_literals.py --check`, `check_doc_links.py`, and `tools\run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput`).
+- Full build of `OpenDental.Local.slnf` (Debug, x64, analyzers on): 0 errors.
+- `tools\run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput` (2026-11-30): 129 assemblies, 11,866 tests, 11,725 passed, 139 skipped,
+  2 failed: FormatParityTests' `ShippedProjects_HaveNoUnroutedNumberTextOrFractionalTime` (the picture's size in megabytes written from a
+  double; fixed with whole tenths, 21 of 21 when run again after a full build) and M2MISCTests' timing test
+  `Cancel_RunParallelPool_StartsNoFurtherAction_NoWriteAfterTheCancel_ParentStops`, which this package does not touch (passed three times
+  of three when run alone, as in CRM-1b). `OpenPmsApiTests` after the fix: 208, 202 passed, 6 skipped (the opt-in galleries and pictures).
+- `element_inventory.py --check` (regenerated), `colour_literals.py --check` and `check_doc_links.py` pass. The `-Mode Full` run 14.15 asks
+  for was not run (the migration and adoption suites; nothing of this package touches the database).
 
 ## Not done here
 
