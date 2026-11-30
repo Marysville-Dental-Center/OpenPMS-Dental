@@ -1115,8 +1115,11 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 5. The wait colours are a practice setting kept by the OpenPMS API, shared with the website: `CommSettings.InboxAmberMinutes` (15,
    1 to 1440) and `InboxRedMinutes` (60, above amber, at most 10080), read and saved through `/comm/settings` with its `ETag`. The API
    is their one home (the common rule: one authoritative home for each kind of data): API-PIN2 pins a specification that has them, so the
-   program keeps no copy. Setup > CRM shows and edits the API's two values (the comm settings permission; a refusal says so), and 12.7's
-   two preference rows are not added. With the API unreachable the inbox is too, so no local fallback is needed.
+   program keeps no copy. They are edited where the owner put the API's own settings (2026-11-29, owner-questions.md): **Setup > OpenPMS
+   API > Practice settings**, in its **Communication** section (`getCommSettings`, `updateCommSettings`, with the practice's lead
+   sources and the users left out of the CRM), which CRM-1b builds as the first section of package API-SET with API-1's settings editor
+   (`ApiSettingsEditor`). Setup > CRM keeps only the program's own two settings (FORKSET), and 12.7's two preference rows are not added.
+   With the API unreachable the inbox is too, so no local fallback is needed; the API's limits apply (red at most 10080 minutes).
 6. No desktop notification in CRM-1b.
 7. The inbox's Why and Assigned to filters stay, after the order.
 8. The specification pin moves first, in a package of its own (API-PIN2), so How they heard of us is the practice's list from the start.
