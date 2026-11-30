@@ -56,9 +56,9 @@ contact](../how-to/use-the-crm.md#text-a-contact).
    so the band's height never changes with its state and the entries keep their rows; the hint shows when there is nothing to say.
 2. **Send text is Alt+X** (and Send anyway Alt+W, Picture... Alt+I): Alt+S is the contact window's Save note.
 3. **A conversation of one text** is its row alone, without a head row.
-4. **Add a note** is two lines high with Save note and Put in inbox beside it while the band is shown, and the History's strip drops its
-   page range ("1-7") when Picture needs the room, so the entries keep six rows at the window's 1040 by 660 for a lead (a linked patient's
-   header has two more rows: about five).
+4. **Add a note** is two lines high with Save note and Put in inbox beside it while the band is shown, the History's strip drops its
+   page range ("1-7") when Picture needs the room, and the entries fill down to the strip just above Close, so they keep at least six
+   rows at the window's 1040 by 660 (about nine for a lead). The box in place opens above the strip, taking its height from the entries.
 5. **Pictures of a text with several**: one Picture window with Previous and Next, not a link per picture.
 6. **Templates**: the shared text templates (`JobNum` 0, `Channel` Text) by name; a contact with no chart is offered only templates without
    variables (the API fills variables from a chart only, 14.12 gap 3, and its sample values never go into a real text); a template is put
@@ -95,7 +95,11 @@ contact](../how-to/use-the-crm.md#text-a-contact).
 only. The audit of the first drawing found and fixed: the History's grid down to four rows (Add a note made two lines with its buttons
 beside it), the strip's paging pushed out by Picture (the range label drops first), the Template list shown beside a reason, the head row
 of a conversation drawn all in Danger, and the gallery's own data (a picture with stripes, a reminder naming another patient, texts on the
-timeline of a user without Text Message View). The how-to picture is `docs/screenshots/howto-crm-text.png`; `howto-crm-contact.png` was
+timeline of a user without Text Message View). The coordinator's review (2026-11-30) found the entries list stopping short, with about
+70 px (100%) and 100 px (150%) empty above Close: the History's entries are now its fill row, the strip sits one grid gap above the Close
+row, and the box in place opens between the entries and the strip (the entries give it their height, so the strip does not move). Every
+contact-window state was drawn again (the 26 text states at 100% and 150%; CRM-1b's approved contact states change the same way); the
+Communication window's list already filled. The how-to picture is `docs/screenshots/howto-crm-text.png`; `howto-crm-contact.png` was
 drawn again with the band.
 
 ```powershell

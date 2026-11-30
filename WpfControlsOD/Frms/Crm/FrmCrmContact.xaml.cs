@@ -1206,10 +1206,14 @@ namespace OpenPmsDental {
 				Place(butPutInInbox,Pad+butSaveNote.Width+Pad,y,butPutInInbox.Width,ButtonHeight);
 				y+=ButtonHeight+Pad;
 			}
+			//CRM-2 review: the entries are History's fill row and the strip sits at the column's foot, one grid gap above Close. The box in place
+			//opens between the entries and the strip, taking its height from the entries, so the strip's buttons never move under the pointer.
 			double heightBox=Pitch+18;
-			double yBox=height-heightBox;
-			double yStrip=yBox-Pad-ButtonHeight;
-			Place(gridEntries,Pad,y,widthInner,Math.Max(FieldHeight*3,yStrip-Pad-y));
+			double yStrip=height-ButtonHeight;
+			bool isBoxOpen=_crmHistoryBox!=CrmHistoryBox.None;
+			double yBox=yStrip-Pad-heightBox;
+			double yEntriesEnd=isBoxOpen ? yBox-Pad : yStrip-Pad;
+			Place(gridEntries,Pad,y,widthInner,Math.Max(FieldHeight*3,yEntriesEnd-y));
 			Place(labelHistoryEmpty,Pad,y,widthInner,FieldHeight);
 			double x=Pad;
 			foreach(WpfControls.UI.Button button in new[] { butAddCallNote,butEdit,butVersions,butPlay,butStop,butTextPicture,butGotNumber }) {
