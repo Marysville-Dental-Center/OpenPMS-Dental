@@ -438,6 +438,141 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 		#endregion Settings and calls going on now
 
+		#region Texts, opt-outs and lines (CRM-2, crm.md 14.12)
+		///<summary>The media types a text's picture is read as (getCommTextMedia): anything else is refused as a whole (14.6).</summary>
+		public static readonly IReadOnlyList<string> PictureMediaTypes=Array.AsReadOnly(new[] { "image/jpeg","image/png","image/gif" });
+		///<summary>The media type of a picture sent with a text: the program sends JPEG only (CommTextPicture makes it).</summary>
+		public static readonly IReadOnlyList<string> PictureSendMediaTypes=Array.AsReadOnly(new[] { "image/jpeg" });
+		///<summary>sendCommText's time limit: a picture is slow to upload (API-0's 30 seconds are for other calls).</summary>
+		public static readonly TimeSpan SendTextTimeout=TimeSpan.FromSeconds(150);
+		public const string MessagePictureGone="The text service no longer has this picture.";
+
+		///<summary>A page of texts, newest first (listCommTexts): a contact's (ContactNum), or a patient's (PatNum); with dateTStamp, only those changed
+		///since (a refresh).</summary>
+		public CommTextList ListTexts(long? contactNum,long? patNum,DateTimeOffset? dateTStamp=null,int offset=0,int limit=PageSize) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(contactNum!=null) {
+				AddLong(listQuery,"ContactNum",contactNum.Value);
+			}
+			if(patNum!=null) {
+				AddLong(listQuery,"PatNum",patNum.Value);
+			}
+			if(dateTStamp!=null) {
+				listQuery.Add(Pair("DateTStamp",FormatDateTime(dateTStamp.Value)));
+			}
+			AddPage(listQuery,offset,limit);
+			return Send<CommTextList>(new ApiCall(ApiOperations.ListCommTexts) { Query=listQuery }).Value!;
+		}
+
+		public CommText GetText(long textNum) {
+			return Send<CommText>(new ApiCall(ApiOperations.GetCommText) { PathValues=TextPath(textNum) }).Value!;
+		}
+
+		///<summary>Whether a text to the contact (contactNum) or the patient (patNum) would go now, and why not (checkCommTextable, 14.4).</summary>
+		public CommSendCheck CheckTextable(long? contactNum,long? patNum) {
+			if((contactNum==null)==(patNum==null)) {
+				throw new ArgumentException("Check a contact or a patient.",nameof(contactNum));
+			}
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			AddLong(listQuery,contactNum!=null ? "ContactNum" : "PatNum",(contactNum??patNum)!.Value);
+			return Send<CommSendCheck>(new ApiCall(ApiOperations.CheckCommTextable) { Query=listQuery }).Value!;
+		}
+
+		///<summary>Sends a text (sendCommText, 14.5) with the draft's own Idempotency-Key, so the same draft sent again after a lost answer gets the
+		///first attempt's answer back (IsReplayed), never a second text. With a picture (a JPEG, CommTextPicture) the body goes as multipart/form-data:
+		///the Text JSON part and the Picture part. Waits up to SendTextTimeout. Throws ApiException (ApiUnavailableException when no answer came: the
+		///text may have gone).</summary>
+		public CommTextSendAnswer SendText(CommTextSend commTextSend,string idempotencyKey,byte[]? arrayPictureJpeg=null) {
+			if(string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length>80) {
+				throw new ArgumentException("A text needs its draft's Idempotency-Key (at most 80 characters).",nameof(idempotencyKey));
+			}
+			int countTargets=(commTextSend.ContactNum!=null ? 1 : 0)+(commTextSend.PatNum!=null ? 1 : 0)+(string.IsNullOrEmpty(commTextSend.Phone) ? 0 : 1);
+			if(countTargets!=1) {
+				throw new ArgumentException("A text goes to one contact, patient or number.",nameof(commTextSend));
+			}
+			ApiCall apiCall=new ApiCall(ApiOperations.SendCommText) { Body=commTextSend,IdempotencyKey=idempotencyKey,Timeout=SendTextTimeout };
+			ApiResponse<CommText> apiResponse;
+			if(arrayPictureJpeg==null) {
+				apiResponse=Send<CommText>(apiCall);
+			}
+			else {
+				apiCall.FilePart=new ApiFilePart("Picture","image/jpeg",arrayPictureJpeg);
+				apiCall.MultipartJsonName="Text";
+				CheckUser(apiCall.Operation);
+				apiResponse=_funcSession().SendMultipart<CommText>(apiCall,PictureSendMediaTypes);
+			}
+			return new CommTextSendAnswer(apiResponse.Value!,apiResponse.IsReplayed);
+		}
+
+		///<summary>A text's picture, in memory (getCommTextMedia: JPEG, PNG or GIF, at most the transport's 16 MB; anything else refused as a whole).
+		///</summary>
+		public ApiMedia GetTextMedia(long textNum,int mediaIndex) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetCommTextMedia) { PathValues=new Dictionary<string,long> { { "TextNum",textNum },
+				{ "MediaIndex",mediaIndex } } };
+			CheckUser(apiCall.Operation);
+			try {
+				return _funcSession().SendForMedia(apiCall,PictureMediaTypes);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				throw new ApiException(ex.OperationId,404,ex.Code,ex.RequestId,MessagePictureGone,null,ex);
+			}
+		}
+
+		///<summary>Records that the number asked not to be texted (createCommOptOut, Text, OptedOut; 14.8). Only a START texted from the number undoes it.
+		///</summary>
+		public CommOptOut RecordTextOptOut(string phone,string? note) {
+			if(string.IsNullOrWhiteSpace(phone)) {
+				throw new ArgumentException("No number.",nameof(phone));
+			}
+			string? noteTrimmed=EmptyToNull(note);
+			if(noteTrimmed!=null && noteTrimmed.Length>255) {
+				throw new ArgumentException("How they asked is at most 255 characters.",nameof(note));
+			}
+			return Send<CommOptOut>(new ApiCall(ApiOperations.CreateCommOptOut) {
+				Body=new CommOptOutCreate { Channel="Text",Address=phone.Trim(),State="OptedOut",Note=noteTrimmed } }).Value!;
+		}
+
+		///<summary>Whether a number is opted out now, and since when (getCommOptOutStatus; Unknown when the list cannot be read).</summary>
+		public CommOptOutStatus GetOptOutStatus(string address) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { Pair("Address",address.Trim()) };
+			return Send<CommOptOutStatus>(new ApiCall(ApiOperations.GetCommOptOutStatus) { Query=listQuery }).Value!;
+		}
+
+		///<summary>The practice's lines (listCommLines): the texting lines, the default one, each one's picture limit.</summary>
+		public List<CommLine> ListLines() {
+			return Send<CommLineList>(new ApiCall(ApiOperations.ListCommLines)).Value!.Items;
+		}
+
+		///<summary>The shared text templates (listWorkflowTemplates, JobNum 0, Channel Text; 14.18 answer 2), one page.</summary>
+		public List<WorkflowTemplate> ListTextTemplates() {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { Pair("JobNum","0"),Pair("Channel","Text") };
+			AddPage(listQuery,0,PageSize);
+			return Send<WorkflowTemplateList>(new ApiCall(ApiOperations.ListWorkflowTemplates) { Query=listQuery }).Value!.Items;
+		}
+
+		///<summary>A template filled for a patient (previewWorkflowTemplate with PatNum), never sample values: patNum is required.</summary>
+		public WorkflowTemplatePreview FillTemplate(long templateNum,long patNum) {
+			if(patNum<=0) {
+				throw new ArgumentException("A template is filled for a chart only.",nameof(patNum));
+			}
+			return Send<WorkflowTemplatePreview>(new ApiCall(ApiOperations.PreviewWorkflowTemplate) {
+				PathValues=new Dictionary<string,long> { { "TemplateNum",templateNum } },Body=new WorkflowTemplatePreviewRequest { PatNum=patNum } }).Value!;
+		}
+
+		///<summary>The quiet hours (getWorkflowCalendar) of a clinic, or the practice's (clinicNum null).</summary>
+		public WorkflowCalendar GetCalendar(long? clinicNum) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(clinicNum>0) {
+				AddLong(listQuery,"ClinicNum",clinicNum!.Value);
+			}
+			return Send<WorkflowCalendar>(new ApiCall(ApiOperations.GetWorkflowCalendar) { Query=listQuery }).Value!;
+		}
+
+		private static Dictionary<string,long> TextPath(long textNum) {
+			return new Dictionary<string,long> { { "TextNum",textNum } };
+		}
+		#endregion Texts, opt-outs and lines
+
 		#region Helpers
 		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			CheckUser(apiCall.Operation);

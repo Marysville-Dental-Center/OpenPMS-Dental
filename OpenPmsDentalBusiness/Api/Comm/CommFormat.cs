@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 namespace OpenPmsDentalBusiness.Api.Comm {
 	///<summary>What people read. The API's enum values are kept as strings (the specification adds values within v1); an unknown one is shown as it
 	///is.</summary>
-	public static class CommFormat {
+	public static partial class CommFormat {
 		public const string NoCallerId="(no caller ID)";
 		public static readonly IReadOnlyList<string> Stages=Array.AsReadOnly(new[] { "New","Lead","NewPatient","ExistingPatient","Lost","Spam","Business" });
 		///<summary>The stages Classify takes, in the order the card offers them ("Patient": a lead becomes a new patient, anyone else an existing one).
@@ -500,6 +500,13 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool IsNote { get; set; }
 		public CommTimelineEntry? Entry { get; set; }
 		public CommNote? Note { get; set; }
+		///<summary>CRM-2 (crm.md 14.6): the text a Text in or Text out row is (with Entry its timeline entry, or one made for a text not yet on the
+		///timeline); null for any other row.</summary>
+		public CommText? TextMessage { get; set; }
+		///<summary>CRM-2: the head row of a conversation of several texts ("Texts", "3 texts").</summary>
+		public bool IsConversationHead { get; set; }
+		///<summary>CRM-2: a text's row is drawn in Danger (Not sent).</summary>
+		public bool IsDanger { get; set; }
 
 		///<summary>The entry's key: entries have no ID of their own, so (Kind, Resource) identifies one across reads (review finding 8).</summary>
 		public static string KeyOf(CommTimelineEntry commTimelineEntry) {

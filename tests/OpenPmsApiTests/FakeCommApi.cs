@@ -12,7 +12,7 @@ using System.Text.Json;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsApi.Tests {
-	public sealed class FakeCommApi {
+	public sealed partial class FakeCommApi {
 		private readonly object _lock=new object();
 		private readonly FakeApiServer _fakeApiServer;
 		private readonly Dictionary<long,CommContact> _dictContacts=new Dictionary<long,CommContact>();
@@ -207,6 +207,9 @@ namespace OpenPmsApi.Tests {
 			Dictionary<string,string> dictQuery=ParseQuery(recordedRequest.PathAndQuery);
 			string[] arrayParts=path.Trim('/').Split('/');
 			lock(_lock) {
+				if(arrayParts.Length>=2 && (arrayParts[1]=="texts" || arrayParts[1]=="optouts" || arrayParts[1]=="lines")) {
+					return AnswerTexts(recordedRequest,userNum,method,arrayParts,dictQuery);//CRM-2: FakeCommApi.Texts.cs
+				}
 				switch(arrayParts.Length) {
 					case 2 when arrayParts[1]=="contacts" && method=="GET":
 						return Granted(userNum,"CommContacts") ?? ListContacts(dictQuery);

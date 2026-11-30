@@ -100,6 +100,26 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool CanReadSettings => Can(ApiOperations.GetCommSettings);
 		///<summary>Setup > CRM: the program's own setting (Setup).</summary>
 		public bool CanEditSettings => _funcIsAuthorized(EnumPermType.Setup);
+		///<summary>CRM-2 (crm.md 14.10): the Send a text band (sendCommText, Text Message Send).</summary>
+		public bool CanSendText => Can(ApiOperations.SendCommText,EnumPermType.TextMessageSend);
+		///<summary>CRM-2: the conversations in History (listCommTexts, Text Message View).</summary>
+		public bool CanSeeTexts => Can(ApiOperations.ListCommTexts,EnumPermType.TextMessageView);
+		///<summary>CRM-2: the check before typing (checkCommTextable, Text Message View).</summary>
+		public bool CanCheckText => Can(ApiOperations.CheckCommTextable,EnumPermType.TextMessageView);
+		///<summary>CRM-2: a text's pictures (getCommTextMedia, Text Message View).</summary>
+		public bool CanSeeTextPictures => Can(ApiOperations.GetCommTextMedia,EnumPermType.TextMessageView);
+		///<summary>CRM-2: one text (getCommText: Recently closed's "texted them at", Text Message View).</summary>
+		public bool CanReadText => Can(ApiOperations.GetCommText,EnumPermType.TextMessageView);
+		///<summary>CRM-2: since when a number replied STOP (getCommOptOutStatus, Text Message View).</summary>
+		public bool CanSeeOptOutStatus => Can(ApiOperations.GetCommOptOutStatus,EnumPermType.TextMessageView);
+		///<summary>CRM-2: Asked not to be texted? (createCommOptOut, Text Message Send).</summary>
+		public bool CanRecordOptOut => Can(ApiOperations.CreateCommOptOut,EnumPermType.TextMessageSend);
+		///<summary>CRM-2: the From combo and the picture limit (listCommLines, no permission).</summary>
+		public bool CanReadLines => Can(ApiOperations.ListCommLines,null);
+		///<summary>CRM-2 (14.18, answer 2): the templates beside the box (listWorkflowTemplates and previewWorkflowTemplate, Text Message Send).</summary>
+		public bool CanUseTemplates => Can(ApiOperations.ListWorkflowTemplates,EnumPermType.TextMessageSend) && IsServed(ApiOperations.PreviewWorkflowTemplate);
+		///<summary>CRM-2: the quiet hours' times (getWorkflowCalendar, no permission).</summary>
+		public bool CanReadQuietHours => Can(ApiOperations.GetWorkflowCalendar,null);
 
 		///<summary>A note of the user's own, or any note with Commlog Edit (updateCommNote's rule).</summary>
 		public bool CanEditNote(long authorUserNum,long userNumCur) {

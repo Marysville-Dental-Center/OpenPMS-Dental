@@ -87,3 +87,13 @@ getCommSettings
 updateCommSettings
 listCommLiveCalls
 assignCommCallNumber
+# CRM-2 (docs/specs/crm.md, section 14): texts (their list, one text, its pictures, the send and the check before it), opt-outs (a
+# number's state, and one recorded by staff), and the practice's lines (the texting line, its picture limit).
+listCommTexts
+sendCommText
+checkCommTextable
+getCommText
+getCommTextMedia
+createCommOptOut
+getCommOptOutStatus
+listCommLines

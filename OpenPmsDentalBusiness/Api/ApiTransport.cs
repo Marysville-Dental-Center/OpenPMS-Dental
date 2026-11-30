@@ -46,9 +46,27 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyCollection<int>? StatusesAsAnswer { get; set; }
 		///<summary>False: never sent twice, not even when the connection failed (the sign-out at log off).</summary>
 		public bool IsRetryAllowed { get; set; }=true;
+		///<summary>CRM-2 (docs/specs/crm.md, 14.12): a file sent with the body as multipart/form-data (ApiTransport.SendMultipart): the body goes as
+		///the JSON part named MultipartJsonName, the file as its own part. Null: the body is JSON alone.</summary>
+		public ApiFilePart? FilePart { get; set; }
+		///<summary>The name of the JSON part of a multipart body ("Text" for sendCommText).</summary>
+		public string MultipartJsonName { get; set; }="";
 
 		public ApiCall(ApiOperation apiOperation) {
 			Operation=apiOperation;
+		}
+	}
+
+	///<summary>CRM-2: a file part of a multipart/form-data body: its part name, media type and bytes, kept in memory only (never logged).</summary>
+	public sealed class ApiFilePart {
+		public string Name { get; }
+		public string MediaType { get; }
+		public byte[] Bytes { get; }
+
+		public ApiFilePart(string name,string mediaType,byte[] bytes) {
+			Name=name;
+			MediaType=mediaType;
+			Bytes=bytes;
 		}
 	}
 
@@ -147,6 +165,32 @@ namespace OpenPmsDentalBusiness.Api {
 		///every field kept, also those this build does not know). Throws ArgumentException or InvalidOperationException, before
 		///anything is sent, for a call the operation does not allow (a PUT or DELETE without If-Match, a token missing, a body of the wrong type).</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
+			if(apiCall.FilePart!=null) {
+				throw new ArgumentException(apiCall.Operation.OperationId+": a call with a file goes through SendMultipart.",nameof(apiCall));
+			}
+			return SendChecked<T>(apiCall);
+		}
+
+		///<summary>CRM-2 (docs/specs/crm.md, 14.12): sends the call's body as multipart/form-data: the body as a JSON part named MultipartJsonName and
+		///FilePart as a file part, whose media type must be one of mediaTypesAllowed and whose size is at most MaxAnswerBytes (refused before anything is
+		///sent otherwise). The answer, failures, retries (with the same Idempotency-Key) and the log as for Send; the file is never logged.</summary>
+		public ApiResponse<T> SendMultipart<T>(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) where T:class {
+			ApiFilePart? apiFilePart=apiCall.FilePart;
+			if(apiFilePart==null || apiCall.Body==null || string.IsNullOrWhiteSpace(apiCall.MultipartJsonName) || apiCall.Operation.Method!="POST") {
+				throw new ArgumentException(apiCall.Operation.OperationId+": a multipart call is a POST with a body, its JSON part's name and a file.",
+					nameof(apiCall));
+			}
+			if(!mediaTypesAllowed.Any(x => string.Equals(x,apiFilePart.MediaType,StringComparison.OrdinalIgnoreCase))) {
+				throw new ArgumentException(apiCall.Operation.OperationId+": the file is not "+string.Join(" or ",mediaTypesAllowed)+".",nameof(apiCall));
+			}
+			if(apiFilePart.Bytes.Length==0 || apiFilePart.Bytes.Length>MaxAnswerBytes || string.IsNullOrWhiteSpace(apiFilePart.Name)) {
+				throw new ArgumentException(apiCall.Operation.OperationId+": the file is empty, has no part name, or is larger than "+MaxAnswerBytes+" bytes.",
+					nameof(apiCall));
+			}
+			return SendChecked<T>(apiCall);
+		}
+
+		private ApiResponse<T> SendChecked<T>(ApiCall apiCall) where T:class {
 			CheckCall<T>(apiCall);
 			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
 				(httpResponseMessage,arrayAnswer) => ReadAnswer<T>(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey)));
@@ -280,7 +324,19 @@ namespace OpenPmsDentalBusiness.Api {
 				byte[] arrayBody=SerializeBody(apiCall);
 				ByteArrayContent byteArrayContent=new ByteArrayContent(arrayBody);
 				byteArrayContent.Headers.ContentType=new MediaTypeHeaderValue(MediaJson);
-				httpRequestMessage.Content=byteArrayContent;
+				if(apiCall.FilePart==null) {
+					httpRequestMessage.Content=byteArrayContent;
+				}
+				else {
+					//CRM-2: the JSON part and the file part (SendMultipart checked both); the request message disposes the content.
+					MultipartFormDataContent multipartFormDataContent=new MultipartFormDataContent();
+					multipartFormDataContent.Add(byteArrayContent,apiCall.MultipartJsonName);
+					ByteArrayContent byteArrayContentFile=new ByteArrayContent(apiCall.FilePart.Bytes);
+					byteArrayContentFile.Headers.ContentType=new MediaTypeHeaderValue(apiCall.FilePart.MediaType);
+					string extension=apiCall.FilePart.MediaType.EndsWith("png",StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg";
+					multipartFormDataContent.Add(byteArrayContentFile,apiCall.FilePart.Name,apiCall.FilePart.Name.ToLowerInvariant()+extension);
+					httpRequestMessage.Content=multipartFormDataContent;
+				}
 			}
 			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource(timeout);
 			HttpResponseMessage httpResponseMessage;

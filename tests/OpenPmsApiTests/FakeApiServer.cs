@@ -33,6 +33,8 @@ namespace OpenPmsApi.Tests {
 		public string Host="";
 		public Dictionary<string,string> DictHeaders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
 		public string Body="";
+		///<summary>CRM-2: the body's bytes as received (a multipart body with a picture is not text).</summary>
+		public byte[] BodyBytes=Array.Empty<byte>();
 		public string ClientThumbprint="";
 
 		public string GetHeader(string name) {
@@ -165,9 +167,11 @@ namespace OpenPmsApi.Tests {
 			foreach(KeyValuePair<string,Microsoft.Extensions.Primitives.StringValues> keyValuePair in httpContext.Request.Headers) {
 				recordedRequest.DictHeaders[keyValuePair.Key]=keyValuePair.Value.ToString();
 			}
-			using(StreamReader streamReader=new StreamReader(httpContext.Request.Body,Encoding.UTF8)) {
-				recordedRequest.Body=await streamReader.ReadToEndAsync();
+			using(MemoryStream memoryStreamBody=new MemoryStream()) {
+				await httpContext.Request.Body.CopyToAsync(memoryStreamBody);
+				recordedRequest.BodyBytes=memoryStreamBody.ToArray();
 			}
+			recordedRequest.Body=Encoding.UTF8.GetString(recordedRequest.BodyBytes);
 			X509Certificate2? x509Certificate2Client=await httpContext.Connection.GetClientCertificateAsync();
 			recordedRequest.ClientThumbprint=x509Certificate2Client?.Thumbprint??"";
 			lock(_lock) {
@@ -190,8 +194,8 @@ namespace OpenPmsApi.Tests {
 			}
 			if(answer.body!="") {
 				httpContext.Response.ContentType=answer.contentType;
-				if(answer.contentType.StartsWith("audio/",StringComparison.Ordinal)) {
-					//CRM-1: a media answer's bytes travel through the answer tuple as Base64.
+				if(answer.contentType.StartsWith("audio/",StringComparison.Ordinal) || answer.contentType.StartsWith("image/",StringComparison.Ordinal)) {
+					//CRM-1 and CRM-2: a media answer's bytes travel through the answer tuple as Base64.
 					byte[] arrayBytes=Convert.FromBase64String(answer.body);
 					await httpContext.Response.Body.WriteAsync(arrayBytes,0,arrayBytes.Length);
 				}

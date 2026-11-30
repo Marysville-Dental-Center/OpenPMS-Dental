@@ -533,14 +533,35 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return null;
 		}
 
+		///<summary>CRM-2 (crm.md 14.7): the text that closed an item on its own (Responded by a text): its TextNum, or null. Read with getCommText for
+		///the rows shown, each once.</summary>
+		public static long? GetClosingTextNum(CommInboxItem commInboxItem) {
+			if(commInboxItem.Resolution!="Responded" || commInboxItem.ClosedByResource==null
+				|| !commInboxItem.ClosedByResource.StartsWith(ResourceTexts,StringComparison.Ordinal))
+			{
+				return null;
+			}
+			if(long.TryParse(commInboxItem.ClosedByResource.Substring(ResourceTexts.Length),NumberStyles.None,CultureInfo.InvariantCulture,out long textNum)) {
+				return textNum;
+			}
+			return null;
+		}
+
 		///<summary>The How column. commContact: the contact as listed (its status says how a person sorted it); commCall: the call that closed it, when
-		///read.</summary>
-		public static string How(CommInboxItem commInboxItem,CommContact commContact,CommCall? commCall,TimeZoneInfo timeZoneInfo) {
+		///read; commText: the text that closed it, when read (CRM-2), and funcUserName who sent it.</summary>
+		public static string How(CommInboxItem commInboxItem,CommContact commContact,CommCall? commCall,TimeZoneInfo timeZoneInfo,CommText? commText=null,
+			Func<long,string>? funcUserName=null)
+		{
 			bool isByPerson=commInboxItem.ResolvedByUserNum>0;
 			switch(commInboxItem.Resolution) {
 				case "Responded":
 					if(commInboxItem.ClosedByResource!=null && commInboxItem.ClosedByResource.StartsWith(ResourceTexts,StringComparison.Ordinal)) {
-						//The text needs getCommText (Text Message View, CRM-2): its time is the item's close time until then (12.9).
+						if(commText!=null) {
+							//CRM-2 (14.7): from the text itself: who sent it and when.
+							string sender=commText.SentByUserNum>0 && funcUserName!=null ? funcUserName(commText.SentByUserNum!.Value) : "";
+							return "Closed automatically: "+(sender=="" ? "staff" : sender)+" texted them at "+CommFormat.TimeText(commText.DateTime,timeZoneInfo);
+						}
+						//Not read (no Text Message View, or gone): its time is the item's close time (12.9).
 						return "Closed automatically: staff texted them"
 							+(commInboxItem.DateTimeResolved==null ? "" : " at "+CommFormat.TimeText(commInboxItem.DateTimeResolved.Value,timeZoneInfo));
 					}
@@ -589,18 +610,20 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 
 		///<summary>Recently closed's rows: every closed item of the rows, newest first. dictCalls: the calls read for the items a call closed.</summary>
 		public static List<CrmClosedRow> Build(IEnumerable<CommInboxRow> listRows,TimeZoneInfo timeZoneInfo,Func<long,string> funcUserName,
-			IReadOnlyDictionary<long,CommCall> dictCalls)
+			IReadOnlyDictionary<long,CommCall> dictCalls,IReadOnlyDictionary<long,CommText>? dictTexts=null)
 		{
 			List<CrmClosedRow> listClosedRows=new List<CrmClosedRow>();
 			foreach(CommInboxRow commInboxRow in listRows) {
 				foreach(CommInboxItem commInboxItem in commInboxRow.Items.Where(x => !x.IsOpen)) {
 					long? callNum=GetClosingCallNum(commInboxItem);
 					CommCall? commCall=callNum!=null && dictCalls.TryGetValue(callNum.Value,out CommCall? commCallRead) ? commCallRead : null;
+					long? textNum=GetClosingTextNum(commInboxItem);
+					CommText? commText=textNum!=null && dictTexts!=null && dictTexts.TryGetValue(textNum.Value,out CommText? commTextRead) ? commTextRead : null;
 					listClosedRows.Add(new CrmClosedRow {
 						Contact=CrmInboxRows.ContactText(commInboxRow.Contact,commInboxRow.CallerName),
 						Was=CommFormat.InboxReasonText(commInboxItem.Reason),
 						Closed=CommFormat.DateTimeText(commInboxItem.DateTimeResolved??commInboxItem.DateTimeLastEvent,timeZoneInfo),
-						How=How(commInboxItem,commInboxRow.Contact,commCall,timeZoneInfo),
+						How=How(commInboxItem,commInboxRow.Contact,commCall,timeZoneInfo,commText,funcUserName),
 						By=commInboxItem.ResolvedByUserNum>0 ? funcUserName(commInboxItem.ResolvedByUserNum!.Value) : "",
 						Note=CommTimelineRows.OneLine(commInboxItem.ResolutionNote),
 						Item=commInboxItem,
