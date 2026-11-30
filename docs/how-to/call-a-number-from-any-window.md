@@ -12,6 +12,8 @@ gets a **Call** control: a click places the call through the softphone. With the
   right-click the row (or select it and press the menu key or **Shift+F10**) and choose **Call Home ...**, **Call Wireless ...**: one item
   for each of the patient's numbers, the preferred one first.
 - **An appointment** on the schedule: right-click it; its menu has the patient's numbers.
+- **The CRM:** the contact window's **Call** button; a right click on its number or its other numbers ("Also: ...") or on a row of the
+  inbox, the contact tabs, Calls and Voicemail.
 
 ![A patient's phone fields with the call button](../screenshots/howto-click-to-call-field.png)
 ![A row's menu in the recall list](../screenshots/howto-click-to-call-menu.png)
@@ -29,7 +31,7 @@ click.
   first.
 - **Dial prefix:** when the phone system needs digits before an outside number (such as 9), set them in **Setup** > **Softphone**,
   **Dial prefix** (kept for the workstation in the OpenPMS API, so it needs the API; changing it needs the Setup or Phone Extension
-  permission). Numbers starting with + and internal extensions are dialled without it. Without the API, numbers are dialled as stored.
+  permission; for a workstation the API has no softphone record for yet, saving the prefix creates it). Numbers starting with + and internal extensions are dialled without it. Without the API, numbers are dialled as stored.
 - A number that is not a phone number ("call after 5", two numbers in one field) gets no call: the control says "There is no number to
   call."
 - Nothing is written to the commlog; the call log is the phone system's.

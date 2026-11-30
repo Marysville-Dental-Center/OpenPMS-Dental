@@ -38,6 +38,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>API-1: the answer is a secret shown once (a new PIN, an enroll code): its bytes are cleared once read.</summary>
 		public bool IsAnswerSecret { get; set; }
 		public string? IfMatch { get; set; }
+		///<summary>CRM-3c: an operation that requires If-Match once its object exists, sent without it to create the object (updateCommSoftphone
+		///when the workstation has no softphone record yet; the API creates it). Only after a read answered 404.</summary>
+		public bool IsCreatingWithoutIfMatch { get; set; }
 		public string? AccessToken { get; set; }
 		public string? IdempotencyKey { get; set; }
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
@@ -241,7 +244,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private void CheckCall<T>(ApiCall apiCall) {
 			ApiOperation apiOperation=apiCall.Operation;
-			if(apiOperation.RequiresIfMatch && string.IsNullOrEmpty(apiCall.IfMatch)) {
+			if(apiOperation.RequiresIfMatch && string.IsNullOrEmpty(apiCall.IfMatch) && !apiCall.IsCreatingWithoutIfMatch) {
 				throw new ArgumentException(apiOperation.OperationId+" requires If-Match: send the ETag of the object as it was read.",nameof(apiCall));
 			}
 			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {

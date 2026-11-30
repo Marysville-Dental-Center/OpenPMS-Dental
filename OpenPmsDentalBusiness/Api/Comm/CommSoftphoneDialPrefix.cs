@@ -66,12 +66,11 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(!CallNumber.IsValidPrefix(prefix)) {
 				throw new ArgumentException("The dial prefix may have at most 8 characters, only digits, * and #.",nameof(prefix));
 			}
-			if(string.IsNullOrEmpty(eTag)) {
-				throw new ApiPreconditionFailedException(ApiOperations.UpdateCommSoftphone.OperationId,"not_read","","softphone record");
-			}
 			if(!_funcHasAddress()) {
 				throw new ApiConfigurationException(ProblemNoApi);
 			}
+			//No ETag: the read answered 404 (no record), and the API creates the record with the prefix (sent without If-Match).
+			bool isCreating=string.IsNullOrEmpty(eTag);
 			long computerNum=_funcComputerNum();
 			return Task.Run(() => {
 				//Only DialPrefix is sent: the record's other fields are the API's and CRM-3b's.
@@ -79,7 +78,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 					PathValues=Path(computerNum),
 					Body=new CommSoftphoneUpdate { DialPrefix=prefix=="" ? null : prefix },
 					NullFields=prefix=="" ? new List<string> { "DialPrefix" } : null,
-					IfMatch=eTag,
+					IfMatch=isCreating ? null : eTag,
+					IsCreatingWithoutIfMatch=isCreating,
 				};
 				ApiResponse<CommSoftphone> apiResponse=_funcSession().Send<CommSoftphone>(apiCall);
 				return FromRecord(apiResponse.Value,apiResponse.ETag);

@@ -24,11 +24,12 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **Every window that shows a phone number can call it** on a workstation whose softphone is on: a handset button inside the phone fields
   (Ctrl+Enter too) and the Family module's and the appointment window's phone rows, and Call items in the right-click menus of the lists
   (Select Patient; the recall, confirmation and ASAP lists, the Unscheduled List, the Planned Appointment Tracker, the A/R Manager; the
-  carriers, plans, pharmacies, labs, contacts, suppliers, employees; the query window's phone columns) and of an appointment, with every
+  carriers, plans, pharmacies, labs, contacts, suppliers, employees; the query window's phone columns; the CRM's inbox, contacts, calls and
+  voicemail) and of an appointment, with every
   number the patient has. Greyed with the reason when the softphone is not registered; with the softphone off every window is as before.
 - **Extensions and a dial prefix:** a number's extension is sent with **Send ext.** once the call is connected; the digits a phone system
   needs before an outside number (such as 9) are set in **Setup** > **Softphone** and kept for the workstation in the OpenPMS API
-  ([how-to](../how-to/call-a-number-from-any-window.md), [specs/click-to-call.md](../specs/click-to-call.md)). The CRM's windows follow.
+  ([how-to](../how-to/call-a-number-from-any-window.md), [specs/click-to-call.md](../specs/click-to-call.md)). In the CRM, the contact window's **Call** button now places the call.
 
 ## A sensor's settings saved once for every computer
 

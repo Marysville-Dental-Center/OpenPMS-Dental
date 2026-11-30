@@ -1982,10 +1982,17 @@ using WpfControls.UI;
 					listItems.AddRange(enumerableItems);
 				}
 			}
-			if(listItems.Count==0 && _mouseDownCol>=0 && _mouseDownCol<Columns.Count && Columns[_mouseDownCol].IsPhoneNumber
-				&& _mouseDownCol<ListGridRows[_mouseDownRow].Cells.Count)
-			{
-				listItems.AddRange(ClickToCallWpf.GetItemsForPhoneText(this,ListGridRows[_mouseDownRow].Cells[_mouseDownCol].Text));
+			if(listItems.Count==0) {
+				//The clicked phone column, else the row's first one: a right click anywhere on the row offers its number.
+				int colPhone=_mouseDownCol>=0 && _mouseDownCol<Columns.Count && Columns[_mouseDownCol].IsPhoneNumber ? _mouseDownCol : -1;
+				for(int i=0;i<Columns.Count && colPhone<0;i++) {
+					if(Columns[i].IsPhoneNumber) {
+						colPhone=i;
+					}
+				}
+				if(colPhone>=0 && colPhone<ListGridRows[_mouseDownRow].Cells.Count) {
+					listItems.AddRange(ClickToCallWpf.GetItemsForPhoneText(this,ListGridRows[_mouseDownRow].Cells[colPhone].Text));
+				}
 			}
 			if(listItems.Count==0) {
 				return;

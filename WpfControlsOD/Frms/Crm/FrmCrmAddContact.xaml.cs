@@ -8,6 +8,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Comm;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FrmCrmAddContact:FrmODBase {
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 			_crmUi=crmUi;
 			InitializeComponent();
 			Load+=FrmCrmAddContact_Load;
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the number field.
+			ClickToCallWpf.AddToField(textPhone,CallKind.Contact,null,crmUi.ClickToCallDialer);
 			PreviewKeyDown+=FrmCrmAddContact_PreviewKeyDown;
 		}
 

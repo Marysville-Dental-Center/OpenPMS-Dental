@@ -1,8 +1,8 @@
-# Port note: CRM-3c, click to call everywhere (slices 1 to 5)
+# Port note: CRM-3c, click to call everywhere
 
 Design: [specs/click-to-call.md](../specs/click-to-call.md) (the owner's answers in section 14, 2026-11-30; the dial prefix's one home, the
 OpenPMS API, the same day, section 10). How-to: [Call a number from any window](../how-to/call-a-number-from-any-window.md). A feature of
-the fork's own (no Open Dental code); it builds on CRM-3a's softphone ([port note](CRM-3a.md)). Slice 6, the CRM windows, follows CRM-1b.
+the fork's own (no Open Dental code); it builds on CRM-3a's softphone ([port note](CRM-3a.md)). Slice 6, the CRM windows, came after CRM-1b's fixes and CRM-2 ([port note](CRM-2.md)).
 
 ## 1. What it adds
 
@@ -19,7 +19,9 @@ the fork's own (no Open Dental code); it builds on CRM-3a's softphone ([port not
   `tools/api-client/operations.txt` and generated at the program's current pin (not moved). A dial waits at most 3 seconds for it; no API,
   no record (404), an unreachable API or a value that is not 0 to 8 characters of digits, `*` and `#`: the number is dialled as stored.
   Setup > Softphone's **Dial prefix** row reads it when the window opens and saves only `DialPrefix` with the ETag read; read-only with the
-  reason for a user without Setup or Phone Extension; a 412 reads it again and says so. Nothing of it goes into `softphone.xml`.
+  reason for a user without Setup or Phone Extension; a 412 reads it again and says so. When the API has no record for the workstation (404),
+  such a user types the prefix and OK creates the record: `updateCommSoftphone` sent without If-Match (`ApiCall.IsCreatingWithoutIfMatch`,
+  only after the 404; with a record, If-Match always). Nothing of it goes into `softphone.xml`.
 - **The softphone window:** "Extension 45" under the call and **Send ext.** (tones, enabled while connected) in the free place beside Transfer;
   a click while a call is up places nothing and shows the number with "End or hold the current call, then press Call."
   (`ISoftphoneWindowHost.ShowExtension`, `ShowNumberWhileBusy`).
@@ -45,6 +47,12 @@ the fork's own (no Open Dental code); it builds on CRM-3a's softphone ([port not
   Other Appointments); marked columns in the carriers, Combine Carriers, Insurance Plans, Select Insurance Plan, Merge Plans, Insurance Pay Plans
   Past Due (the "Ph:" line), Outstanding Insurance Claims, pharmacies, laboratories, lab cases, Select Lab Case, medical lab facilities,
   contacts, suppliers, Select Employee and the commlog history; Edit Lab Case's lab list by menu; the query window's phone columns by SQL name.
+- **The CRM** (slice 6): the contact window's **Call** button (CRM-1's seam) follows `CrmUi.ClickToCallDialer`, the main window's dialer
+  passed by `CrmHost`: as CRM-1 left it while the softphone is off, disabled with the reason while not registered or without a number,
+  enabled when ready (the contact's chart with the call); a right click on its number and on its other numbers ("Also: ...") offers Call items
+  (`ClickToCallWpf.AddToElement`); marked phone columns in the inbox, the contact tabs, Calls, Voicemail and the contact picker; Add a
+  number's field; the patient's Communication window's contact picker by a right click. A right click anywhere on a row of a grid with a
+  marked column offers its number. The Send a text band's To line and the chart match window are exempt (`phone-places.tsv`).
 - **DentalTek** (section 5): its blue link cells and dialling (Family module, appointment window, carriers, pharmacies, Select Patient) and
   the appointment menu's "Call Home Phone ..." work as before while this workstation's softphone is off; with it on, the softphone's control
   replaces them. No new DentalTek places.
@@ -65,10 +73,13 @@ The Call icon is UI-9b-1's `EnumIcons.Call` (Fluent `call` regular), already in 
 `tests/SoftphoneTests` (it now references `WpfControlsOD` too): `CallNumberTests` (7: section 4's table, every extension form, refusals,
 labels and notes, the prefix, the words, a patient's numbers), `ClickToCallDialerTests` (5: the state, the API's prefix, dialled as stored
 without it and when the API is slow, a call already up, the extension, a refused number, no number in the log, the API store without the
-API), `ClickToCallHelperTests` (6: the WinForms field in each state with Ctrl+Enter and no listener left, the list grid's menu order, the
+API), `CommSoftphoneDialPrefixTests` (4, in `tests/OpenPmsApiTests` against the fake API, whose comm part now answers
+`comm/softphones/{ComputerNum}`: read, saved with the ETag, 412, cleared, created without If-Match after a 404, refused without Setup or Phone
+Extension, a prefix that is not valid), `CrmWindowGallery.ClickToCall` (2: the contact window's Call button in each state, and the CRM windows'
+layout audit with click to call ready), `ClickToCallHelperTests` (6: the WinForms field in each state with Ctrl+Enter and no listener left, the list grid's menu order, the
 details cell button, a phone column, the WPF field and grid menu), `ClickToCallAuditTests` (2: every phone place of the source in
-`phone-places.tsv`, 321 rows: covered, exempt with the reason, or pending in the CRM windows only), `SoftphoneWindowTests` (the layout audit
-and gallery with four new states). `tests/UiRefreshTests/ClickToCallGallery` (the gallery, opt-in; the fields' fit). No window of appendix A
+`phone-places.tsv`, 324 rows: covered or exempt with the reason; a pending row fails since slice 6), `SoftphoneWindowTests` (the layout
+audit and gallery with five new states). `tests/UiRefreshTests/ClickToCallGallery` (the gallery, opt-in; the fields' fit). No window of appendix A
 used Ctrl+Enter before.
 
 Results: see section 5.
@@ -76,8 +87,9 @@ Results: see section 5.
 ## 4. Galleries
 
 The gallery folder `crm3c-gallery` in the build PC's temp folder (`before`, `after`, `index.txt`): the before pictures from a build of
-`main` at 466bbcff2 (nothing attached), the after pictures in the states off, ready and not registered, at 100% and 150%, for each window
-class of section 12. **off equals before pixel for pixel** in all 28 pairs (compared). The softphone windows from `SoftphoneWindowTests`
+`main` at 20e235d27 (after CRM-1b's fixes and CRM-2; nothing attached), the after pictures in the states off, ready and not registered, at
+100% and 150%, for each window class of section 12 and the CRM windows (`CrmWindowGallery` with `OPMS_CRM1_CLICKTOCALL`). **off equals
+before pixel for pixel** in all 48 pairs (compared). The softphone windows from `SoftphoneWindowTests`
 (`OPMS_SOFTPHONE_GALLERY`) with Setup > Softphone's dial prefix and the new softphone lines. The owner's approvals go to
 `tests/WindowChecksTests/UiApproved/approved.tsv` after the review.
 
@@ -96,6 +108,5 @@ For the owner:
 - The longest sample does not fit in four fields (section 2): accept the scroll, or widen those fields in a layout change of their own.
 - The dial prefix is read when a number is dialled (no copy kept): a slow API delays the call by at most 3 seconds, then the number is
   dialled as stored.
-- For the coordinator: the program's API transport requires If-Match for `updateCommSoftphone`, so Setup > Softphone does not create a
-  workstation's record (no record: the field is read-only, "The OpenPMS API has no softphone record for this workstation"); the end-to-end
-  test of the store against the fake API goes with CRM-3b, whose fake comm API adds the softphone routes.
+- The Send a text band's To line shows the number the text goes to and has no Call item (the design does not list it; the contact window's
+  Call button is beside it).

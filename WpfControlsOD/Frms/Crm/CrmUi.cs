@@ -42,6 +42,9 @@ namespace OpenPmsDental {
 		///<summary>The call seam (11.2): dials a number through the softphone. Null until CRM-3c passes it: the Call buttons are then shown disabled.
 		///</summary>
 		public Func<string,bool>? FuncCall { get; set; }
+		///<summary>CRM-3c (docs/specs/click-to-call.md): this workstation's click to call (the main window's dialer). Null, or absent while the
+		///softphone is off: the contact window's Call button stays as CRM-1 left it (FuncCall's seam).</summary>
+		public OpenPmsDentalBusiness.Softphone.IClickToCallDialer? ClickToCallDialer { get; set; }
 		///<summary>Makes the output a recording or voicemail plays through (NAudio in the program).</summary>
 		public Func<ICommSoundOutput> FuncCreateSoundOutput { get; set; }=() => new SilentSoundOutput();
 		///<summary>Now, by the workstation's clock (the follow-up's bounds); the tests pass their own.</summary>

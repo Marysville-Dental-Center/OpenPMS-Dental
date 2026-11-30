@@ -20,6 +20,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Comm;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary>The box in place under the History's strip (12.5.2, item 5).</summary>
@@ -89,6 +90,15 @@ namespace OpenPmsDental {
 			_isForText=isForText;
 			InitializeComponent();
 			Load+=FrmCrmContact_Load;
+			//CRM-3c (docs/specs/click-to-call.md): the Call button follows this workstation's softphone; the numbers shown offer Call items.
+			if(_crmUi.ClickToCallDialer!=null) {
+				_crmUi.ClickToCallDialer.StateChanged+=ClickToCallDialer_StateChanged;
+				Unloaded+=(sender,e) => _crmUi.ClickToCallDialer.StateChanged-=ClickToCallDialer_StateChanged;//no listener left after the window
+			}
+			ClickToCallWpf.AddToElement(labelPhoneValue,() => CallTargets.ForNumber(CallKind.Contact,_commContact.Phone,_commContact.PatNum??0),
+				_crmUi.ClickToCallDialer);
+			ClickToCallWpf.AddToElement(labelNameFrom,() => (_commContact.OtherPhones??new List<string>())
+				.SelectMany(x => CallTargets.ForNumber(CallKind.Contact,x,_commContact.PatNum??0)).ToList(),_crmUi.ClickToCallDialer);
 			FormClosing+=FrmCrmContact_FormClosing;
 			PreviewKeyDown+=FrmCrmContact_PreviewKeyDown;
 			gridEntries.CellDoubleClick+=(sender,e) => GridEntries_CellDoubleClick();
@@ -130,8 +140,7 @@ namespace OpenPmsDental {
 			foreach(CrmUser crmUser in _crmUi.ListUsers) {
 				comboAssigned.Items.Add(crmUser.Name,crmUser);
 			}
-			butCall.IsEnabled=_crmUi.FuncCall!=null;
-			butCall.ToolTipText=_crmUi.FuncCall==null ? "Calling comes with the softphone." : "Call this number.";
+			ShowCallButton();
 			BuildStatusToolBar();
 			FillEntryColumns();
 			labelTextsHidden.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
@@ -279,6 +288,7 @@ namespace OpenPmsDental {
 				listFrom.Add("Also: "+string.Join(", ",commContact.OtherPhones.Select(CommFormat.FormatPhone)));
 			}
 			labelNameFrom.Text=string.Join("    ",listFrom);
+			ShowCallButton();
 			ShowBadges();
 			ctrlTextBox.SetTarget(TextTarget(commContact));
 			labelInInbox.Text=commContact.OpenInboxReasons==null || commContact.OpenInboxReasons.Count==0 ? ""
@@ -835,10 +845,42 @@ namespace OpenPmsDental {
 		}
 
 		private void butCall_Click(object? sender,EventArgs e) {
-			//The seam of 11.2: CRM-3c passes FuncCall; until then the button is disabled.
+			//CRM-3c: the softphone dials the contact's number (the chart's patient with it, when linked).
+			IClickToCallDialer? clickToCallDialer=_crmUi.ClickToCallDialer;
+			if(clickToCallDialer!=null && clickToCallDialer.State!=ClickToCallState.Absent) {
+				clickToCallDialer.Dial(GetCallTarget(),nameof(FrmCrmContact));
+				return;
+			}
+			//The seam of 11.2 (FuncCall), for a host without click to call.
 			if(_crmUi.FuncCall!=null && !string.IsNullOrEmpty(_commContact.Phone)) {
 				_crmUi.FuncCall(_commContact.Phone!);
 			}
+		}
+
+		private CallTarget GetCallTarget() {
+			return new CallTarget(CallKind.Contact,_commContact.Phone,_commContact.PatNum??0);
+		}
+
+		///<summary>CRM-3c (docs/specs/click-to-call.md, section 3): the Call button as CRM-1 left it while this workstation's softphone is off;
+		///disabled with the reason while it is not registered or the contact has no number that can be called; enabled when ready.</summary>
+		private void ShowCallButton() {
+			IClickToCallDialer? clickToCallDialer=_crmUi.ClickToCallDialer;
+			if(clickToCallDialer==null || clickToCallDialer.State==ClickToCallState.Absent) {
+				butCall.IsEnabled=_crmUi.FuncCall!=null;
+				butCall.ToolTipText=_crmUi.FuncCall==null ? "Calling comes with the softphone." : "Call this number.";
+				return;
+			}
+			CallTarget callTarget=GetCallTarget();
+			butCall.IsEnabled=clickToCallDialer.State==ClickToCallState.Ready && callTarget.IsValid;
+			butCall.ToolTipText=ClickToCallTexts.GetToolTip(clickToCallDialer.State,callTarget,hasKey:false);
+		}
+
+		private void ClickToCallDialer_StateChanged(object? sender,EventArgs e) {
+			if(!Dispatcher.CheckAccess()) {
+				Dispatcher.InvokeAsync(ShowCallButton);
+				return;
+			}
+			ShowCallButton();
 		}
 
 		///<summary>Reads the contact again (after an action whose answer has no ETag).</summary>

@@ -24,7 +24,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		///<summary>The states drawn: the file name part.</summary>
 		private static readonly string[] _arrayStates={ "settings-new","settings-saved","softphone-registered","softphone-connected","softphone-off","incoming",
 			//CRM-3c: the dial prefix from the OpenPMS API (and without it), the extension to send, a click to call while a call is up.
-			"settings-prefix","settings-noapi","softphone-extension","softphone-busy" };
+			"settings-prefix","settings-noapi","settings-norecord","softphone-extension","softphone-busy" };
 
 		[TestMethod]
 		public void PanelState_FollowsTheCall() {
@@ -128,6 +128,8 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 					() => pathLibrary,x => fake,null);
 				//CRM-3c: the dial prefix is the OpenPMS API's (a fake store here); settings-noapi: this computer does not use the API.
 				service.DialPrefixStore=state=="settings-noapi" ? (ISoftphoneDialPrefixStore)new NoSoftphoneDialPrefixStore()
+					: state=="settings-norecord" ? new ClickToCallDialerTests.FakePrefixStore { Prefix=new SoftphoneDialPrefix(SoftphoneDialPrefixState.NoRecord,
+						problem:OpenPmsDentalBusiness.Api.Comm.ApiSoftphoneDialPrefixStore.ProblemNoRecord) }
 					: new ClickToCallDialerTests.FakePrefixStore { Prefix=new SoftphoneDialPrefix(SoftphoneDialPrefixState.Read,state=="settings-prefix" ? "9" : "","\"e1\"") };
 				windowState._softphoneService=service;
 				if(state!="settings-new") {
@@ -156,6 +158,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 					case "settings-saved":
 					case "settings-prefix":
 					case "settings-noapi":
+					case "settings-norecord":
 						FormSoftphoneSettings formSoftphoneSettings=new FormSoftphoneSettings(service);
 						formSoftphoneSettings.FuncCanEditDialPrefix=() => state!="settings-new";//settings-new: a user without Setup or Phone Extension
 						formSoftphoneSettings.ReadDialPrefixAsync().GetAwaiter().GetResult();

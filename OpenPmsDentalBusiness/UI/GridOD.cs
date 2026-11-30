@@ -2169,8 +2169,17 @@ using OpenPmsDental.UI;
 					listItems.AddRange(enumerableItems);
 				}
 			}
-			if(listItems.Count==0 && col>=0 && col<Columns.Count && Columns[col].IsPhoneNumber && col<ListGridRows[row].Cells.Count) {
-				listItems.AddRange(ClickToCall.GetItemsForPhoneText(this,ListGridRows[row].Cells[col].Text));
+			if(listItems.Count==0) {
+				//The clicked phone column, else the row's first one: a right click anywhere on the row offers its number.
+				int colPhone=col>=0 && col<Columns.Count && Columns[col].IsPhoneNumber ? col : -1;
+				for(int i=0;i<Columns.Count && colPhone<0;i++) {
+					if(Columns[i].IsPhoneNumber) {
+						colPhone=i;
+					}
+				}
+				if(colPhone>=0 && colPhone<ListGridRows[row].Cells.Count) {
+					listItems.AddRange(ClickToCall.GetItemsForPhoneText(this,ListGridRows[row].Cells[colPhone].Text));
+				}
 			}
 			return listItems;
 		}

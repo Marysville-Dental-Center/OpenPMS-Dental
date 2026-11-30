@@ -120,8 +120,9 @@ namespace OpenPmsDentalBusiness.Softphone {
 		///<summary>The record's prefix. Never throws for the API's failures: they are logged (without a number or a credential) and answered as
 		///NoRecord or Unreachable.</summary>
 		Task<SoftphoneDialPrefix> ReadAsync(CancellationToken cancellationToken);
-		///<summary>Sets the record's DialPrefix ("" clears it) with eTag, the ETag read. Throws ApiException (refused, 412 when the record changed
-		///since it was read, the API down) and ArgumentException for a prefix that is not 0 to 8 characters of digits, * and #.</summary>
+		///<summary>Sets the record's DialPrefix ("" clears it) with eTag, the ETag read; "" after a read that found no record (NoRecord): the API
+		///creates the record. Throws ApiException (refused, 412 when the record changed since it was read, the API down) and ArgumentException for
+		///a prefix that is not 0 to 8 characters of digits, * and #.</summary>
 		Task<SoftphoneDialPrefix> SaveAsync(string prefix,string eTag,CancellationToken cancellationToken);
 	}
 

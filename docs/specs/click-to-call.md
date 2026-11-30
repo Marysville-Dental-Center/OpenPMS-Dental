@@ -5,9 +5,9 @@ Owner decision (2026-11-29, [owner-questions.md](../decisions/owner-questions.md
 workstation." Package CRM-3c of [crm.md](crm.md) (section 8), after the softphone core, CRM-3a ([crm.md](crm.md), section 4.1;
 [port note](../port-notes/CRM-3a.md)).
 
-> **Status (2026-11-30): slices 1 to 5 built** (the core and every window of appendix A outside the CRM; [port note](../port-notes/CRM-3c.md),
-> [how-to](../how-to/call-a-number-from-any-window.md)); slice 6, the CRM windows, follows CRM-1b. The owner answered section 14 the same
-> day (all as recommended) and then gave the dial prefix one home, the OpenPMS API (section 10). The audit is appendix A.
+> **Status (2026-11-30): built, slices 1 to 6** (every window of appendix A, the CRM's after CRM-1b and CRM-2; [port note](../port-notes/CRM-3c.md),
+> [how-to](../how-to/call-a-number-from-any-window.md)). The owner answered section 14 the same day (all as recommended) and then gave the dial
+> prefix one home, the OpenPMS API (section 10). The audit is appendix A.
 
 ## 1. What it is
 
@@ -222,8 +222,9 @@ reports return) marks a column whose untranslated SQL name names a phone (`HmPho
   digits, `*` and `#` is not used. When the computer does not use the API, the workstation has no record, or the API does not answer in
   time, the number is dialled as stored. **Setup > Softphone** gets one row, **Dial prefix**, a narrow field read from the API when the
   window opens and saved to it with OK (`updateCommSoftphone`, only `DialPrefix` sent, with the ETag read; a 412 reads it again and says
-  so); read-only, with the reason, for a user without the Setup or Phone Extension permission, and when there is no API or no record (the
-  program's API transport requires If-Match, so it does not create the record). The note says "Digits the phone system needs before an
+  so); read-only, with the reason, for a user without the Setup or Phone Extension permission, and when there is no API. When the API has
+  no record for the workstation (404), such a user types the prefix and OK creates the record (sent without If-Match; with a record, If-Match
+  always). The note says "Digits the phone system needs before an
   outside number, such as 9. Usually empty. Kept for this workstation in the OpenPMS API." The dial pad of the softphone window dials what
   is typed, without the prefix.
 - **The softphone window** gets the extension line of section 5 ("Extension 45" under the call, and **Send ext.** in the free place beside

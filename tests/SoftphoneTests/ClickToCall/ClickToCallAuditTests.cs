@@ -1,7 +1,7 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, section 11.3): the source of the WinForms and WPF windows is searched for the places a
 // phone number can appear (appendix A.4's patterns) and compared with phone-places.tsv, one row per place (file and key): covered (the file
-// attaches the call control: a ClickToCall call or a column marked IsPhoneNumber), exempt (with its reason, appendix A.3) or pending (the CRM
-// windows, until slice 6). A place found and missing from the file fails with the file and line, so a number added to a window later gets the
+// attaches the call control: a ClickToCall call or a column marked IsPhoneNumber), exempt (with its reason, appendix A.3) or pending (none since slice 6,
+// the last: a pending row fails). A place found and missing from the file fails with the file and line, so a number added to a window later gets the
 // control or a written reason; a row whose place has gone fails too.
 // OPMS_CLICKTOCALL_AUDIT_WRITE=<path> writes the places found, with the file's rows where they exist, for updating the file by hand.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
@@ -30,10 +30,6 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		public const string StatusCovered="covered";
 		public const string StatusExempt="exempt";
 		public const string StatusPending="pending";
-		///<summary>The CRM windows (slice 6, after CRM-1b): their rows may stay pending until then.</summary>
-		public static readonly string[] ArrayFilesSlice6={
-			"WpfControlsOD/Frms/Crm/","OpenPmsDental/Main Modules/Crm/",
-		};
 
 		[TestMethod]
 		public void Audit_EveryPhonePlace_IsCoveredExemptOrPending() {
@@ -67,9 +63,8 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 						}
 						break;
 					case StatusPending:
-						if(!ArrayFilesSlice6.Any(x => placeRow.File.StartsWith(x,StringComparison.Ordinal))) {
-							listProblems.Add("phone-places.tsv: "+placeRow.File+" "+placeRow.Key+" is pending outside the CRM windows of slice 6.");
-						}
+						//Slice 6 was the last (section 13): no place may wait any more.
+						listProblems.Add("phone-places.tsv: "+placeRow.File+" "+placeRow.Key+" is pending: give it the call control or a reason.");
 						break;
 					default:
 						listProblems.Add("phone-places.tsv: "+placeRow.File+" "+placeRow.Key+" has the status '"+placeRow.Status+"' (covered, exempt or pending).");

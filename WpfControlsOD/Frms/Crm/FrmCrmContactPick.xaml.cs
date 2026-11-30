@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 			gridContacts.BeginUpdate();
 			gridContacts.Columns.Clear();
 			gridContacts.Columns.Add(new GridColumn("Name",150));
-			gridContacts.Columns.Add(new GridColumn("Phone",110));
+			gridContacts.Columns.Add(new GridColumn("Phone",110) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
 			gridContacts.Columns.Add(new GridColumn("Status",160));
 			gridContacts.Columns.Add(new GridColumn("Last heard from",130));
 			gridContacts.ListGridRows.Clear();

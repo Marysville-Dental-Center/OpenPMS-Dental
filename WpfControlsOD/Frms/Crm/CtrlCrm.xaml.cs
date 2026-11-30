@@ -495,7 +495,7 @@ namespace OpenPmsDental {
 			gridCalls.Columns.Clear();
 			gridCalls.Columns.Add(new GridColumn("Started",130));
 			gridCalls.Columns.Add(new GridColumn("In/Out",50));
-			gridCalls.Columns.Add(new GridColumn("Number",115));
+			gridCalls.Columns.Add(new GridColumn("Number",115) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
 			gridCalls.Columns.Add(new GridColumn("Caller",200) { IsWidthDynamic=true });
 			gridCalls.Columns.Add(new GridColumn("Outcome",170));
 			gridCalls.Columns.Add(new GridColumn("Duration",65));
@@ -505,7 +505,7 @@ namespace OpenPmsDental {
 			gridVoicemail.BeginUpdate();
 			gridVoicemail.Columns.Clear();
 			gridVoicemail.Columns.Add(new GridColumn("Left",130));
-			gridVoicemail.Columns.Add(new GridColumn("Number",115));
+			gridVoicemail.Columns.Add(new GridColumn("Number",115) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
 			gridVoicemail.Columns.Add(new GridColumn("Caller",160));
 			gridVoicemail.Columns.Add(new GridColumn("Mailbox",100));
 			gridVoicemail.Columns.Add(new GridColumn("Duration",65));
@@ -531,7 +531,7 @@ namespace OpenPmsDental {
 			//Every column shows at the module's default size (1100 wide at 100%), Waiting and Since above all: the fixed columns are as wide as their
 			//usual content and Latest is the fill column, a longer text cut with an ellipsis and whole in its tool tip (CrmGridFit).
 			gridInbox.Columns.Add(new GridColumn("Contact",140));
-			gridInbox.Columns.Add(new GridColumn("Phone",92));
+			gridInbox.Columns.Add(new GridColumn("Phone",92) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
 			gridInbox.Columns.Add(new GridColumn("Status",150));
 			if(hasFacts) {
 				gridInbox.Columns.Add(new GridColumn("Reached",135));
@@ -551,7 +551,7 @@ namespace OpenPmsDental {
 			gridContacts.Columns.Clear();
 			//Every column shows at the module's default size: Heard of us is the fill column (CrmGridFit).
 			gridContacts.Columns.Add(new GridColumn("Contact",125));
-			gridContacts.Columns.Add(new GridColumn("Phone",92));
+			gridContacts.Columns.Add(new GridColumn("Phone",92) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
 			gridContacts.Columns.Add(new GridColumn("Heard of us",80) { IsWidthDynamic=true });
 			gridContacts.Columns.Add(new GridColumn("Status",140));
 			if(hasFacts) {

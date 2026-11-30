@@ -142,6 +142,36 @@ namespace WpfControls.UI {
 				}
 			};
 		}
+		///<summary>An element without a menu of its own (a label that shows numbers, a picker): a right click on it opens a menu of its Call items
+		///(funcGetTargets); none while the softphone is off or there is no number, so the element behaves as before.</summary>
+		public static void AddToElement(FrameworkElement frameworkElement,Func<IEnumerable<CallTarget>?> funcGetTargets,IClickToCallDialer? clickToCallDialer=null) {
+			if(frameworkElement==null || funcGetTargets==null) {
+				return;
+			}
+			ContextMenu contextMenu=new ContextMenu();
+			frameworkElement.ContextMenu=contextMenu;
+			frameworkElement.ContextMenuOpening+=(sender,e) => {
+				contextMenu.Items.Clear();
+				IClickToCallDialer? clickToCallDialerNow=clickToCallDialer??FindDialer();
+				if(clickToCallDialerNow==null || clickToCallDialerNow.State==ClickToCallState.Absent) {
+					e.Handled=true;//no menu, as before
+					return;
+				}
+				List<MenuItem> listItems=CreateMenuItems(funcGetTargets(),clickToCallDialerNow,GetSourceWindow(frameworkElement));
+				if(listItems.Count==0) {
+					e.Handled=true;
+					return;
+				}
+				foreach(MenuItem menuItem in listItems) {
+					contextMenu.Items.Add(menuItem);
+				}
+			};
+		}
+
+		///<summary>True when this workstation's softphone is on (the controls show, enabled or not).</summary>
+		public static bool IsOn(IClickToCallDialer? clickToCallDialer=null) {
+			return OpenPmsDental.UI.ClickToCall.IsOn(clickToCallDialer);
+		}
 		#endregion Attach
 	}
 

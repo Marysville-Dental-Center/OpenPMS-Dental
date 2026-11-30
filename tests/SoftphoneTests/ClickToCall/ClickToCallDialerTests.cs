@@ -112,8 +112,8 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			ApiSoftphoneDialPrefixStore storeNoComputer=new ApiSoftphoneDialPrefixStore(() => true,() => throw new InvalidOperationException("no session"),() => 0);
 			Assert.AreEqual(SoftphoneDialPrefixState.NoRecord,(await storeNoComputer.ReadAsync(CancellationToken.None)).State);
 			Assert.ThrowsExactly<ArgumentException>(() => { store.SaveAsync("9a","\"e1\"",CancellationToken.None); },"a prefix that is not digits, * and #");
-			Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.ApiPreconditionFailedException>(() => { store.SaveAsync("9","",CancellationToken.None); },
-				"nothing is sent without the ETag read");
+			Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.ApiConfigurationException>(() => { store.SaveAsync("9","\"e1\"",CancellationToken.None); },
+				"without the API nothing is sent");
 		}
 
 		#region Helpers

@@ -118,6 +118,11 @@ namespace OpenPmsApi.Tests {
 			crmUi.FuncPatientName=x => x==501 ? "Robin Sample" : (x==601 ? "Casey Example" : "");
 			crmUi.FuncNow=() => _now;
 			crmUi.SetSettingsForPreview(Settings());
+			//CRM-3c: OPMS_CRM1_CLICKTOCALL (off, ready, notregistered) draws the windows with this workstation's click to call in that state.
+			string? clickToCallState=Environment.GetEnvironmentVariable("OPMS_CRM1_CLICKTOCALL");
+			if(!string.IsNullOrEmpty(clickToCallState)) {
+				crmUi.ClickToCallDialer=new GalleryClickToCallDialer(clickToCallState);
+			}
 			return crmUi;
 		}
 

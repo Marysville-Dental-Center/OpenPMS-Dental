@@ -174,7 +174,8 @@ namespace OpenPmsDental {
 			};
 			crmUi.ActionOpenPatient=_actionOpenPatient;
 			crmUi.FuncSelectPatient=_funcSelectPatient;
-			crmUi.FuncCall=null;//the seam: CRM-3c passes the softphone's dial
+			crmUi.FuncCall=null;//CRM-1's seam, left for a host without click to call
+			crmUi.ClickToCallDialer=OpenPmsDental.UI.ClickToCall.FindDialer();//CRM-3c: this workstation's softphone (absent while it is off)
 			crmUi.FuncCreateSoundOutput=() => new NAudioSoundOutput();
 			crmUi.FuncIsPollAllowed=IsUserActive;
 			crmUi.RefreshSeconds=_crmRefreshValues.Seconds;

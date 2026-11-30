@@ -205,12 +205,17 @@ namespace OpenPmsDental {
 		private void ShowDialPrefix(SoftphoneDialPrefix softphoneDialPrefix) {
 			_dialPrefixRead=softphoneDialPrefix;
 			bool isRead=softphoneDialPrefix.State==SoftphoneDialPrefixState.Read;
+			//No record (404): a user who may change it types the prefix, and OK creates the record with it.
+			bool isNoRecord=softphoneDialPrefix.State==SoftphoneDialPrefixState.NoRecord;
 			textDialPrefix.Text=softphoneDialPrefix.Prefix;
-			textDialPrefix.Enabled=isRead;
+			textDialPrefix.Enabled=isRead || isNoRecord && FuncCanEditDialPrefix();
 			//The API changes it only for a user with Setup or Phone Extension (updateCommSoftphone); anyone else sees it read-only, with the reason.
 			textDialPrefix.ReadOnly=!FuncCanEditDialPrefix();
 			labelDialPrefixNote.ForeColor=UiTheme.TextSecondary;
-			if(softphoneDialPrefix.Problem!="") {
+			if(isNoRecord && !textDialPrefix.ReadOnly) {
+				labelDialPrefixNote.Text=Lan.g(this,"The OpenPMS API has no softphone record for this workstation yet: a prefix typed here creates it. Usually empty.");
+			}
+			else if(softphoneDialPrefix.Problem!="") {
 				labelDialPrefixNote.Text=Lan.g(this,softphoneDialPrefix.Problem);
 			}
 			else if(textDialPrefix.ReadOnly) {
@@ -229,9 +234,10 @@ namespace OpenPmsDental {
 			return Security.IsAuthorized(EnumPermType.Setup,true) || Security.IsAuthorized(EnumPermType.PhoneExtension,true);
 		}
 
-		///<summary>CRM-3c: saves a changed dial prefix to the OpenPMS API with the ETag read. False (with the reason shown) when it was refused.</summary>
+		///<summary>CRM-3c: saves a changed dial prefix to the OpenPMS API with the ETag read (with no record, without one: the API creates the record).
+		///False (with the reason shown) when it was refused.</summary>
 		private async System.Threading.Tasks.Task<bool> SaveDialPrefixAsync() {
-			if(_dialPrefixRead==null || _dialPrefixRead.State!=SoftphoneDialPrefixState.Read) {
+			if(_dialPrefixRead==null || _dialPrefixRead.State!=SoftphoneDialPrefixState.Read && _dialPrefixRead.State!=SoftphoneDialPrefixState.NoRecord) {
 				return true;//nothing read, so nothing can have changed
 			}
 			string prefix=textDialPrefix.Text.Trim();

@@ -207,6 +207,9 @@ namespace OpenPmsApi.Tests {
 			Dictionary<string,string> dictQuery=ParseQuery(recordedRequest.PathAndQuery);
 			string[] arrayParts=path.Trim('/').Split('/');
 			lock(_lock) {
+				if(arrayParts.Length==3 && arrayParts[1]=="softphones") {
+					return AnswerSoftphone(recordedRequest,userNum,method,ParseNum(arrayParts[2]));//CRM-3c: FakeCommApi.Softphones.cs
+				}
 				if(arrayParts.Length>=2 && (arrayParts[1]=="texts" || arrayParts[1]=="optouts" || arrayParts[1]=="lines")) {
 					return AnswerTexts(recordedRequest,userNum,method,arrayParts,dictQuery);//CRM-2: FakeCommApi.Texts.cs
 				}

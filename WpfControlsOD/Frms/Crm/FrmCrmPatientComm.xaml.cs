@@ -18,6 +18,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Comm;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FrmCrmPatientComm:FrmODBase {
@@ -64,6 +65,10 @@ namespace OpenPmsDental {
 			_startingText=startingText;
 			InitializeComponent();
 			Load+=FrmCrmPatientComm_Load;
+			//CRM-3c (docs/specs/click-to-call.md): a right click on the contact picker calls the chosen contact (for the patient's chart).
+			ClickToCallWpf.AddToElement(comboContact,() => comboContact.SelectedIndex<0 ? null
+				: CallTargets.ForNumber(CallKind.Contact,comboContact.GetSelected<CommContact>().Phone,comboContact.GetSelected<CommContact>().PatNum??0),
+				_crmUi.ClickToCallDialer);
 			PreviewKeyDown+=FrmCrmPatientComm_PreviewKeyDown;
 			FormClosing+=FrmCrmPatientComm_FormClosing;
 			gridTimeline.SelectionCommitted+=(sender,e) => SetPictureEnabled();

@@ -1,6 +1,6 @@
 # Click to call (CRM-3c): every place in the windows' source that shows a phone number (docs/specs/click-to-call.md, sections 11.3
 # and appendix A), from ClickToCallAuditTests' search. covered: the window attaches the call control; exempt: not a number to call here,
-# with the reason; pending: the CRM windows until slice 6.
+# with the reason.
 file	key	kind	status	reason
 OpenPmsDental/Bridges/FormDrCeph.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 OpenPmsDental/Bridges/FormPatienteBill.cs	TelephoneNumbers.ReFormat	formatting	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
@@ -185,6 +185,7 @@ OpenPmsDental/Main Modules/ControlTreat.cs	.Phone	value	exempt	a printout or an 
 OpenPmsDental/Main Modules/ControlTreat.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
 OpenPmsDental/Main Modules/FormOpenDental.cs	.Phone	value	exempt	CommItemMode.Phone (a commlog's mode) and the number handed to the text window, which has the control
 OpenPmsDental/Main Modules/FormOpenDental.cs	.WirelessPhone	value	exempt	CommItemMode.Phone (a commlog's mode) and the number handed to the text window, which has the control
+OpenPmsDental/Main Modules/FormOpenDentalCrm.cs	.WirelessPhone	value	exempt	the patient's wireless phone handed to the Communication window (CRM-2), which shows it as the text's To line
 OpenPmsDental/Misc/SetupWizard.cs	.Phone	value	exempt	the office's own number: not called from the program (A.3)
 OpenPmsDental/Misc/VisiQuick.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 OpenPmsDental/UI/Appt/ControlApptPanel.cs	.HmPhone	value	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
@@ -244,25 +245,27 @@ WpfControlsOD/Bridges/TigerView.cs	.HmPhone	value	exempt	a program link passes t
 WpfControlsOD/Bridges/TigerView.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 WpfControlsOD/Bridges/Trojan.cs	.Phone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 WpfControlsOD/Bridges/VisionX.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
-WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	column "Contact"	list grid	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	column "Phone"	list grid	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml	labelPhone	label	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml	textPhone	field	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml.cs	textPhone	field	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContact.xaml	labelPhoneValue	label	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	.OtherPhones	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	labelPhoneValue	label	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	column "Phone"	list grid	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmPatientComm.xaml.cs	.Phone	value	exempt	the contacts in the patient's Communication view: a picker; the chosen contact's window has the control (A.3)
-WpfControlsOD/Frms/Crm/FrmCrmPatientComm.xaml.cs	CommFormat.FormatPhone	formatting	exempt	the contacts in the patient's Communication view: a picker; the chosen contact's window has the control (A.3)
-WpfControlsOD/Frms/Crm/FrmCrmPatientMatch.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
-WpfControlsOD/Frms/Crm/FrmCrmPatientMatch.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	.Phone	value	covered	
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	CommFormat.FormatPhone	formatting	covered	
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	column "Contact"	list grid	covered	
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	column "Phone"	list grid	covered	
+WpfControlsOD/Frms/Crm/CtrlCrmTextBox.xaml.cs	.Phone	value	exempt	the Send a text band's To line: the number the text goes to; the contact window's Call button calls it
+WpfControlsOD/Frms/Crm/CtrlCrmTextBox.xaml.cs	CommFormat.FormatPhone	formatting	exempt	the Send a text band's To line: the number the text goes to; the contact window's Call button calls it
+WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml	labelPhone	label	covered	
+WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml	textPhone	field	covered	
+WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml.cs	textPhone	field	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml	labelPhoneValue	label	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	.OtherPhones	value	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	.Phone	value	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	CommFormat.FormatPhone	formatting	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	labelPhoneValue	label	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	.Phone	value	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	CommFormat.FormatPhone	formatting	covered	
+WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	column "Phone"	list grid	covered	
+WpfControlsOD/Frms/Crm/FrmCrmPatientComm.xaml.cs	.Phone	value	covered	
+WpfControlsOD/Frms/Crm/FrmCrmPatientComm.xaml.cs	CommFormat.FormatPhone	formatting	covered	
+WpfControlsOD/Frms/Crm/FrmCrmPatientMatch.xaml.cs	.Phone	value	exempt	the chart match window: the contact's number compared with the charts' before they are linked (A.3, as the import comparison)
+WpfControlsOD/Frms/Crm/FrmCrmPatientMatch.xaml.cs	CommFormat.FormatPhone	formatting	exempt	the chart match window: the contact's number compared with the charts' before they are linked (A.3, as the import comparison)
 WpfControlsOD/Frms/FrmInsPendingReview.xaml	textPhone	field	covered	
 WpfControlsOD/Frms/FrmInsPendingReview.xaml.cs	.Phone	value	covered	
 WpfControlsOD/Frms/FrmInsPendingReview.xaml.cs	textPhone	field	covered	
