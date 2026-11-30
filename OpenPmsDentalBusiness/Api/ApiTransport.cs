@@ -28,6 +28,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyDictionary<string,long>? PathValues { get; set; }
 		public IReadOnlyList<KeyValuePair<string,string>>? Query { get; set; }
 		public object? Body { get; set; }
+		///<summary>API-1: JSON members of Body written as null (the JSON options write no null otherwise). A PUT sends only the fields it changes, and
+		///null clears one (the specification's style); each name must be a field whose schema allows null (ApiNullableFields), left null in Body.
+		///</summary>
+		public IReadOnlyCollection<string>? NullFields { get; set; }
+		///<summary>API-1: the answer is a secret shown once (a new PIN, an enroll code): its bytes are cleared once read.</summary>
+		public bool IsAnswerSecret { get; set; }
 		public string? IfMatch { get; set; }
 		public string? AccessToken { get; set; }
 		public string? IdempotencyKey { get; set; }
@@ -195,10 +201,36 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.TypeRequest!=null && (apiCall.Body==null || apiCall.Body.GetType()!=apiOperation.TypeRequest)) {
 				throw new ArgumentException(apiOperation.OperationId+" takes a "+apiOperation.TypeRequest.Name+".",nameof(apiCall));
 			}
+			if(apiCall.NullFields!=null && apiCall.NullFields.Count>0) {
+				IReadOnlyList<string> listNullable=apiOperation.TypeRequest==null ? Array.Empty<string>() : ApiNullableFields.Get(apiOperation.TypeRequest);
+				System.Text.Json.Nodes.JsonObject jsonObjectBody=(System.Text.Json.Nodes.JsonObject)JsonSerializer.SerializeToNode(apiCall.Body!,
+					apiCall.Body!.GetType(),ApiJson.Options)!;
+				foreach(string name in apiCall.NullFields) {
+					if(!listNullable.Contains(name)) {
+						throw new ArgumentException(apiOperation.OperationId+": "+name+" cannot be cleared (its schema does not allow null).",nameof(apiCall));
+					}
+					if(jsonObjectBody.ContainsKey(name)) {
+						throw new ArgumentException(apiOperation.OperationId+": "+name+" is both set and cleared.",nameof(apiCall));
+					}
+				}
+			}
 			Type typeExpected=apiOperation.TypeResponse??typeof(ApiEmpty);
 			if(typeof(T)!=typeExpected) {
 				throw new ArgumentException(apiOperation.OperationId+" answers with a "+typeExpected.Name+", not a "+typeof(T).Name+".",nameof(apiCall));
 			}
+		}
+
+		///<summary>The body as JSON: the request type with the options, and each of NullFields written as null.</summary>
+		internal static byte[] SerializeBody(ApiCall apiCall) {
+			object body=apiCall.Body!;
+			if(apiCall.NullFields==null || apiCall.NullFields.Count==0) {
+				return JsonSerializer.SerializeToUtf8Bytes(body,body.GetType(),ApiJson.Options);
+			}
+			System.Text.Json.Nodes.JsonObject jsonObject=(System.Text.Json.Nodes.JsonObject)JsonSerializer.SerializeToNode(body,body.GetType(),ApiJson.Options)!;
+			foreach(string name in apiCall.NullFields) {
+				jsonObject[name]=null;
+			}
+			return JsonSerializer.SerializeToUtf8Bytes(jsonObject,ApiJson.Options);
 		}
 
 		private Uri BuildUri(ApiCall apiCall) {
@@ -237,7 +269,7 @@ namespace OpenPmsDentalBusiness.Api {
 				httpRequestMessage.Headers.TryAddWithoutValidation("If-Match",apiCall.IfMatch);
 			}
 			if(apiCall.Body!=null) {
-				byte[] arrayBody=JsonSerializer.SerializeToUtf8Bytes(apiCall.Body,apiCall.Body.GetType(),ApiJson.Options);
+				byte[] arrayBody=SerializeBody(apiCall);
 				ByteArrayContent byteArrayContent=new ByteArrayContent(arrayBody);
 				byteArrayContent.Headers.ContentType=new MediaTypeHeaderValue(MediaJson);
 				httpRequestMessage.Content=byteArrayContent;
@@ -259,12 +291,19 @@ namespace OpenPmsDentalBusiness.Api {
 				try {
 					//A stalled answer ends with the call's time limit: disposing the answer unblocks the read.
 					using CancellationTokenRegistration cancellationTokenRegistration=cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose());
-					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSource.Token);
+					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret);
 				}
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
 					throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" stopped while answering.","",false,ex);
 				}
-				return funcRead(httpResponseMessage,arrayAnswer);
+				try {
+					return funcRead(httpResponseMessage,arrayAnswer);
+				}
+				finally {
+					if(apiCall.IsAnswerSecret) {
+						Array.Clear(arrayAnswer,0,arrayAnswer.Length);
+					}
+				}
 			}
 		}
 
@@ -296,8 +335,9 @@ namespace OpenPmsDentalBusiness.Api {
 			return new ApiConnectionFailedException(message,reason,isRetryable,ex);
 		}
 
-		///<summary>The answer's body, at most MaxAnswerBytes; refused as a whole when it is larger.</summary>
-		private static byte[] ReadBounded(HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken) {
+		///<summary>The answer's body, at most MaxAnswerBytes; refused as a whole when it is larger. isSecret: the read buffers are cleared after the
+		///copy (the answer is a secret shown once).</summary>
+		private static byte[] ReadBounded(HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret) {
 			long? lengthDeclared=httpResponseMessage.Content.Headers.ContentLength;
 			if(lengthDeclared>MaxAnswerBytes) {
 				throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
@@ -305,17 +345,26 @@ namespace OpenPmsDentalBusiness.Api {
 			using Stream stream=httpResponseMessage.Content.ReadAsStream(cancellationToken);
 			using MemoryStream memoryStream=new MemoryStream();
 			byte[] arrayBuffer=new byte[81920];
-			while(true) {
-				int countRead=stream.Read(arrayBuffer,0,arrayBuffer.Length);
-				if(countRead==0) {
-					break;
+			try {
+				while(true) {
+					int countRead=stream.Read(arrayBuffer,0,arrayBuffer.Length);
+					if(countRead==0) {
+						break;
+					}
+					if(memoryStream.Length+countRead>MaxAnswerBytes) {
+						throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
+					}
+					memoryStream.Write(arrayBuffer,0,countRead);
 				}
-				if(memoryStream.Length+countRead>MaxAnswerBytes) {
-					throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
-				}
-				memoryStream.Write(arrayBuffer,0,countRead);
+				return memoryStream.ToArray();
 			}
-			return memoryStream.ToArray();
+			finally {
+				if(isSecret) {
+					Array.Clear(arrayBuffer,0,arrayBuffer.Length);
+					byte[] arrayStream=memoryStream.GetBuffer();
+					Array.Clear(arrayStream,0,arrayStream.Length);
+				}
+			}
 		}
 
 		private ApiResponse<T> ReadAnswer<T>(ApiCall apiCall,HttpResponseMessage httpResponseMessage,byte[] arrayAnswer,string idempotencyKey)

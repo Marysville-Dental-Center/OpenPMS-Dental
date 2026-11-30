@@ -7,7 +7,8 @@ plan today will replace the prior The Middle Tier plan"; the server component th
 document designs the program's side: how the client moves onto the API, area by area, without a rewrite and without changing a screen.
 
 > **Status (2026-11-29): designed; the owner answered its five questions the same day (section 9).** API-0, the plumbing with no area
-> routed, is designed in 3.11 and built ([port note](../port-notes/API-0.md)). Packages in section 8.
+> routed, is designed in 3.11 and built ([port note](../port-notes/API-0.md)); API-1, Front Desk Devices, is designed in 3.8 and built
+> ([port note](../port-notes/API-1.md)). Packages in section 8.
 
 ## 1. What it must do
 
@@ -315,17 +316,129 @@ A window, **Front Desk Devices** (Setup, Security Admin), through the API's `fro
 - **PINs are assigned, never chosen** (owner, 2026-11-29, the Architecture decisions log): a person who chose a PIN could learn another's
   from "PIN in use", so the API generates a random, unique 6-digit PIN and returns it once. The program shows it once, in a window that says
   to memorise it and that it will not be shown again; it is never stored, logged or copied to the clipboard by the program.
-- **Get a new PIN** (owner, 2026-11-29: "have a way for staff to get new pin if they forget it in openpms windows app"): the User menu's
-  **Get a new PIN for the shared devices**, for the signed-in user; no old PIN and no administrator needed (their sign-in to the program is
+- **Get a new PIN** (owner, 2026-11-29: "have a way for staff to get new pin if they forget it in openpms windows app"): the File menu's
+  user items' **Get a new PIN for the shared devices** (the program has no User menu: User Password, User Email Address and User Settings
+  are in File), for the signed-in user; no old PIN and no administrator needed (their sign-in to the program is
   the proof). The new PIN is shown once, the old one stops working at once and the person's open sessions on shared devices end. A user with
   Security Admin can also get a new PIN for another staff member in Front Desk Devices, shown once to that administrator.
 - **Not here:** the front desk time clock, which the API does not offer (the Architecture decisions log, 2026-11-29); staff clock in and out
   in the program's own time clock.
 
-**The API's operations for it** are being renamed by the API's session (2026-11-29): a generate operation for the caller's own PIN (likely
-`POST /frontdesk/pins/Me/New`, no Security Admin, staff PINs only, logged), one for another user's (Security Admin), and
-`GET /frontdesk/pins/Me` (whether the user has a PIN and when it was issued, never the PIN). The final names go here when they are on the
-specification's main branch.
+**The API's operations for it**, final on the specification's main branch (commit `2ef99f91`, 2026-11-29): `assignFrontdeskPinMe`
+(`POST /frontdesk/pins/Me/New`: the caller's own new PIN, no Security Admin, staff sessions only, at most the settings' `NewPinsPerHour`
+in an hour, `429 too_many_new_pins` beyond, logged by the API), `assignFrontdeskPin` (`POST /frontdesk/pins` with a `UserNum`: another
+staff member's, Security Admin, the same limit), and `getFrontdeskPinMe` (`GET /frontdesk/pins/Me`: whether the user has a PIN and when it
+was set, never the PIN). Both answers carry the PIN once (`FrontdeskPinAssigned.Pin`, 6 digits); the API keeps only a slow hash and does not
+keep the answer for an idempotent replay. The window's other operations: `listFrontdeskDevices`, `getFrontdeskDevice`,
+`updateFrontdeskDevice`, `revokeFrontdeskDevice`, `unlockFrontdeskDevice`, `createFrontdeskEnrollCode`, `getFrontdeskSettings`,
+`updateFrontdeskSettings`, `listFrontdeskPins`, `disableFrontdeskPin` and `listFrontdeskSessions`. Built by API-1
+([port note](../port-notes/API-1.md)).
+
+#### API-1: how it is built
+
+- **The pin moves.** API-0's pin (`48f76936`) predates the PIN operations, so API-1 moves `tools/api-client/spec-pin.txt` to the
+  specification's main at `2ef99f91d30a560b5554b8a77d706e0b0d824ec5` (still `1.0.0-draft`, with its bundle's SHA-256), adds the fourteen
+  operations above to `operations.txt` and regenerates. API-0's operations must still work at the new pin (`OpenPmsApiTests` runs again).
+  The device's own operations (enrolling, its sessions, check-in, the schedule, the time clock) are the tablet's, not the program's, and are
+  not listed.
+- **Field tables for settings.** The generator also writes, for the request schema of every listed `PUT` whose schema's name ends in
+  `Settings` (here `FrontdeskSettings`; later the workflow part's and 3.10's), a table of its fields in the schema's order: JSON name, type,
+  format, whether `null` is allowed, minimum, maximum and default, from the pinned specification; no descriptions (3.2). The settings tab is
+  built from that table, so the program has no copy of the API's defaults or limits (CLAUDE.md, "Behaviour values are settings"). A
+  hand-written partial of `FrontdeskSettings` adds `[JsonExtensionData]`, so a field the table does not have (a newer server) is read and
+  shown, read-only, with its name and value.
+- **Changes only, and `null` that clears.** The specification's `PUT` sends only the fields to change (its style guide, "Writes"), and
+  `null` means "no value". The JSON options never write `null`, so `ApiCall` gets `NullFields`: JSON names the transport writes as `null`
+  (through a `JsonNode` step). The generated types write every optional field as `T?`, so a field that may be `null` and one that may only
+  be left out look alike: the generator also writes, per request type, the fields whose schema allows `null` (`ApiNullableFields`), and
+  the transport refuses before sending a name that is not one of them (`updateFrontdeskDevice`'s `Name` is not), and a name whose value is
+  also set. Changing a device's clinic to none, or `DevicesActAsUserNum` to none, uses it. Every `PUT` body is a new object with only the
+  changed fields; a device edit that changes nothing is not sent (the schema's `minProperties: 1`). A settings save sends only the changed
+  fields, so a field the program does not know is never sent and never dropped.
+- **The adapter** `ApiFrontDesk` (`OpenPmsDentalBusiness/Api/`, `#nullable enable`, no window): one method per operation, over a
+  `Func<ApiSession>` (`ApiConnection.GetSession` in the program, a session to the fake API in the tests) and the connection's `ApiETags`. Lists
+  are read with `Offset` and `Limit=1000` until `Next` is null (the transport never follows a link), at most 10 pages, duplicates (a list
+  that changed between pages) removed by their key; a list cut at 10 pages says so under its grid. The device list is read without
+  `State`; whether that includes revoked devices, and whether an administrator's lists are practice-wide when the session was opened in a
+  clinic, are questions for the API's session (the window filters revoked devices itself). An edit reads the device alone first (`getFrontdeskDevice`)
+  and keeps its `ETag` (3.3: list items have none); settings keep the `ETag` of `getFrontdeskSettings`. `FrontDeskMessages` turns failures
+  into what the window says: `412` "This device (or: These front desk settings) was changed on another computer. Close it and open it again
+  to see the change."; `404` the device or PIN is gone; `429 too_many_new_pins` "No more new PINs can be made for this person for now (the front desk setting
+  New PINs per hour). Try again in N minutes." from `Retry-After` (seconds rounded up; "later" without it), another `429` "busy";
+  `422` the problem's title (`alert_above_cap`); `403` 3.3's message (the operation's permission, or the problem's title for the PIN
+  operations, which name none: `staff_required`); the session ended 3.5's message; no certificate or CA the configuration's message; the API
+  down 3.3's "The OpenPMS API at <address> is not answering; Front Desk Devices cannot be used until it is back." Every call runs on a
+  background thread; the windows await it.
+- **When it shows.** Setup > **Front Desk Devices** is shown to a user with Security Admin on a computer that has an API address; File >
+  **Get a new PIN for the shared devices** (after User Settings, the program's user items) to every signed-in user on such a computer.
+  Neither reads the network to decide (sign-in never waits for the API, 3.5): `FormOpenDental` sets both items' `Available` both ways at
+  every sign-in and user switch (the end of `ShowLogOn`, and at start-up), from the address file and `Security.IsAuthorized(SecurityAdmin,
+  suppress)`, and each click checks again. Each window, when it opens, reads `GET /capabilities` and says "The OpenPMS API at <address> does
+  not offer Front Desk Devices." when the server does not serve every operation of its own list (`FrontDeskOperations`: the window's twelve,
+  the PIN window's `getFrontdeskPinMe` and `assignFrontdeskPinMe`; the PINs tab's admin PIN needs `assignFrontdeskPin`, in the window's
+  list); a window works whole or says why, no tab is hidden. With no address neither is shown. The API still checks every call.
+- **Front Desk Devices** (a resizable standalone window, the WPF `FrmFrontDeskDevices`): four tabs. **Devices**: a grid (name, clinic when
+  clinics are on, roles, state, locked until, last seen, enrolled), Show revoked, **New device**, **Edit** (the device edit window: name,
+  clinic, the roles the API offers: `StaffSessions` and `CheckIn`; `TimeClock` is deprecated and not offered, but a role a device already
+  has is kept), **Unlock** (a locked device), **Revoke** (asks first), **Refresh**; Revoke and Unlock answer with no `ETag`, so the device's kept one is
+  forgotten. With clinics off the clinic column and picker are not shown and no `ClinicNum` is sent; with clinics on the picker lists the
+  clinics the user may see (`Clinics.GetForUserod`), "None" is `null` (the list filter's `0` is not used). **PINs**: who has one (name, kind, active, set), never a
+  PIN; **Disable** (asks first: the person's device sessions end); **New PIN for a user...** (the program's user picker, visible users only: the API
+  requires one; then the PIN window for that user, whose PIN state is that user's active `Staff` record among all pages). **Sessions**: the open device sessions (device, kind, who, started, last active, ends). **Settings**: one row per field of
+  the table (a label from the field's name, its value, the format of a duration, the specification's default), **Save** and **Reload**;
+  after Save the rows and the kept `ETag` are the `PUT` answer's, so a second Save needs no reload. **New device** opens a window that
+  takes an optional name, clinic and roles, issues the code and shows it in the display font (`UiTheme.FONT_SIZE_WPF_DISPLAY`, a new token)
+  with its expiry ("Expires at 2:45 PM, in 10 minutes": the clock time is the answer's `ExpiresAt` in the practice's zone, the minutes its
+  lifetime counted as 3.5 counts a token's, `ExpiresAt` minus the answer's `Date`, from when it arrived) and "Type this code on the tablet;
+  it works once." The code is shown once and treated as the PIN is (below).
+- **Settings rows** come from the field table: a `duration-hms` field a text box in `h:mm:ss` (normalised to `HH:MM:SS`, refused unless it
+  is one), an integer a number box with the schema's minimum and maximum, a boolean a check box, an integer whose name ends in `UserNum` a
+  list of the practice's visible users (with "None" when `null` is allowed; a user it names who is now hidden is still listed, marked
+  hidden, never silently None); a field the table does not have is read-only, with its name and value. The time clock's fields
+  (`EmployeeIdle`, `EmployeeMax`, `EndEmployeeSessionAfterPunch`) are shown like the rest: the program keeps no list of its own of
+  deprecated fields (a question for the API's session: mark them in the specification).
+  The API applies the rules between fields (`PracticePinFailureAlert` at most `PracticePinFailureCap`, its `422`).
+- **The PIN window** (`FrmFrontDeskPin`), for the signed-in user from the File menu or for another user from the PINs tab: what the API says
+  about the person's PIN (`getFrontdeskPinMe` for oneself: "You have a PIN for the shared devices, set on <date>." or "You have no PIN for
+  the shared devices yet."; the PINs list for another), what a new one does (the old PIN stops working at once and the person's sessions on
+  the shared devices end), and **Get a new PIN** (asks first when there is a PIN). The answer's PIN is shown in the display font, in two
+  groups of three digits, with "Memorise this PIN now. It will not be shown again, and Open PMS does not keep it." (for another user: "Give
+  it to <name> in person. It will not be shown again, and Open PMS does not keep it."). The button is then gone; the PIN stays until the
+  window closes.
+- **The PIN is never kept.** It goes from the answer to the window's label and nowhere else; the promise is "no reference kept" (a .NET
+  string cannot be wiped): the adapter returns it in a `FrontDeskNewPin` and keeps no reference; the transport logs failures only, never a
+  body, and for an operation whose answer is a secret (`ApiCall.IsAnswerSecret`: the two assigns and the enroll code) clears its answer
+  buffers once read; assign answers carry no `ETag`, so nothing reaches `ApiETags`; the program writes no security log entry of its own
+  (the API writes one, 3.6); never in a message box (Ctrl+C copies one); the label cannot be selected and the window has no copy command;
+  the window is excluded from screen capture (`SetWindowDisplayAffinity`, `WDA_EXCLUDEFROMCAPTURE`: screenshots, screen sharing, Recall),
+  which the gallery's off-screen drawing does not use; the window drops the PIN when it closes. The gallery and the how-to pictures show a
+  fictional PIN the API never issues (`123 456`, a straight run). While the call is in flight the button and Close are disabled and the
+  window cannot be closed, so no PIN is made that nobody sees and no second is asked for. The two assign calls are sent once, without the
+  transport's retry after a failed connection (`IsRetryAllowed=false`): the API keeps no answer to replay, so a retry after a lost answer
+  could disable the PIN it had just made. `ApiSession.Send` still sends a call again after a `401`, which is allowed: a `401` refused the
+  call before it did anything. A lost answer says "The OpenPMS API at <address> did not answer. If it made a new PIN, the PIN was not shown
+  and the old one may no longer work: get a new PIN again." (at most `NewPinsPerHour` in an hour). What a repeated `Idempotency-Key` gets
+  for the assigns is a question for the API's session (a fixed answer, as `session_opened` for `openFrontdeskStaffSession`).
+- **Times** are shown in the practice's time zone from capabilities (3.10), with the current culture (text a person reads). Capabilities
+  name it by its IANA name (`America/Los_Angeles`) and the program runs in NLS mode (`System.Globalization.UseNls`, Directory.Build.Net.props),
+  in which .NET does not convert IANA names; so `ApiPracticeTime` asks Windows' own ICU (`icu.dll`, `ucal_getWindowsTimeZoneID`, in Windows
+  10 1903 and later; API mode needs Windows 11, 3.3) for the Windows zone, the name checked first (at most 64 characters of letters, digits,
+  `/`, `_`, `+`, `-`). When it cannot, the computer's zone is used and the window says "Times are in this computer's time zone." 
+- **No new static state:** the windows take their data and actions in a `FrontDeskWindowData` (the program fills it from this computer, the
+  gallery and the tests with fictional values), as API-0's Setup window does.
+- **Tests** (`tests/OpenPmsApiTests`, extending API-0's fake API in a file of its own): the fake API serves the frontdesk operations (devices, enroll codes, settings with `ETag` and `412`
+  and a field it adds, PINs, sessions, `403` for a user without Security Admin, `429 too_many_new_pins`); the adapter against it (paging,
+  `If-Match`, `NullFields`, the messages); the settings rows from the field table (durations, limits, the user list, an unknown field shown
+  and never sent); a new PIN for oneself and for another, the PIN in no log line, in no `ApiETags` entry and in no field of the adapter, the
+  assign sent once; the answer
+  buffers cleared; `NullFields` refused for a field that may not be `null`; the practice zone found in NLS mode; nothing shown without an
+  address; the field table matches the bundle; the windows' layout audit in every state, and the
+  gallery at 100% and 150% and the how-to pictures (opt-in, a connected desktop).
+- **Docs:** this port note ([API-1](../port-notes/API-1.md)); a how-to with pictures, "Manage the front desk devices and PINs"
+  (`docs/how-to/manage-front-desk-devices.md`), in the how-to index and on the project site's how-to list; the roadmap and the release notes.
+  The windows are new, so the gallery has no "before"; no approval is added to `approved.tsv` (the owner reviews the gallery first).
+- **Not in API-1:** refreshing on the API's `frontdesk.device.*` events (the event stream is API-2's; the window has Refresh); the device's
+  own operations; the time clock (not offered).
 
 ### 3.9 Setup: the workstation's API address, configured like its database connection
 
@@ -507,3 +620,16 @@ clock (3.5); what the certificate and the sign-in each prove (6); `401`, sign-ou
 path and launch (3.4); the address of another practice's API (3.4); logging (3.11); the certificate seam and the CA file's several
 certificates (3.11); the SHA-256 shown (3.9); 3.8 up to date; the licence's real consequence and NOTICE (3.2); the generator reasoning
 (3.2); service tokens (3.5); the static state named (3.11).
+
+Review of API-1's design (2026-11-29, one read-only reviewer): 13 findings, applied in 3.8: `NullFields` checked against the fields whose
+schema allows `null`, a contradiction or an empty `PUT` refused, every `PUT` body new; the practice's IANA zone through Windows' ICU in NLS
+mode; the PIN window's life cycle (nothing closes or repeats while the call is in flight, the `401` resend allowed); answer buffers of a
+secret cleared, the window excluded from screen capture, no message box, a fictional PIN in the pictures, the enroll code treated alike;
+the menu items set both ways at every sign-in; per-window operation lists; messages for an ended session, the configuration, `403` without
+a permission and `429` without `Retry-After`; visible users only; settings' units from the format alone, the specification's defaults, a
+hidden user kept, the `PUT` answer's `ETag` kept; paging cut shown and duplicates removed; clinics (off: never sent; `null` for none; the
+user's clinics); the enroll code's lifetime counted from the answer's `Date`; the `ETag` forgotten after Revoke and Unlock; the docs.
+
+Raised with the API's session (API-1): what a repeated `Idempotency-Key` gets for `assignFrontdeskPinMe` and `assignFrontdeskPin`, whose
+answers are not kept for replay; whether `listFrontdeskDevices` without `State` includes revoked devices; whether a Security Admin's front
+desk lists are practice-wide when the session was opened in a clinic; marking the time clock's settings fields deprecated in the schema.

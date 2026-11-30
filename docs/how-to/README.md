@@ -12,6 +12,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Installing in an office](../admin/installing.md) (reference) | The database server settings, the workstations and updates |
 | [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md) | The computer knows the practice's OpenPMS API server, tested |
 | [Work leads and the follow-up inbox in the CRM](use-the-crm.md) | Leads and callers followed up, sorted, and made patients, from the CRM module |
+| [Manage the front desk devices and PINs](manage-front-desk-devices.md) | The practice's shared tablets enrolled and managed, and each staff member's PIN for them |
 
 ## Imaging
 

@@ -735,6 +735,7 @@ namespace OpenPmsDental{
 			LayoutToolBar();
 			Logger.LogToPath("RefreshMenuReports",LogPath.Startup,LogPhase.Unspecified);
 			RefreshMenuReports();
+			RefreshMenuFrontDesk();
 			Cursor=Cursors.Default;
 			if(moduleBar.SelectedModule==EnumModuleType.None) {
 				MsgBox.Show(this,"You do not have permission to use any modules.");
@@ -4811,6 +4812,39 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Insurance Blue Book");
 		}
 
+		///<summary>API-1: the front desk menu items, set both ways at every sign-in and user switch (docs/specs/openpms-api-mode.md, 3.8): both need an
+		///OpenPMS API address on this computer, Front Desk Devices also Security Admin. Reads no network: sign-in never waits for the API.</summary>
+		private void RefreshMenuFrontDesk() {
+			bool hasApi=false;
+			ODException.SwallowAnyException(() => hasApi=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			bool isSignedIn=Security.CurUser!=null;
+			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
+			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn && Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+		}
+
+		///<summary>API-1: File > Get a new PIN for the shared devices (3.8), for the signed-in user; the API makes the PIN and the window shows it once.</summary>
+		private void menuItemFrontDeskPin_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
+				RefreshMenuFrontDesk();
+				return;
+			}
+			FrmFrontDeskPin frmFrontDeskPin=new FrmFrontDeskPin(FrontDeskPinWindowData.ForSignedInUser());
+			frmFrontDeskPin.ShowDialog();
+		}
+
+		///<summary>API-1: Setup > Front Desk Devices (3.8). Security Admin.</summary>
+		private void menuItemFrontDeskDevices_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
+				RefreshMenuFrontDesk();
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
+				return;
+			}
+			FrmFrontDeskDevices frmFrontDeskDevices=new FrmFrontDeskDevices();
+			frmFrontDeskDevices.ShowDialog();
+		}
+
 		private void menuItemPractice_Click(object sender, System.EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)){
 				return;
@@ -6603,6 +6637,7 @@ namespace OpenPmsDental{
 			if(formLogOn.RefreshSecurityCache) {//Refresh the cache if we need to since cache allowed was just set to true
 				DataValid.SetInvalid(InvalidType.Security);
 			}
+			RefreshMenuFrontDesk();//API-1: the signed-in user may differ.
 			Logger.LogToPath("ShowLogOn",LogPath.Startup,LogPhase.End);
 		}
 

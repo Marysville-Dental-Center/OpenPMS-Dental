@@ -21,7 +21,7 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **A computer can be told where the practice's OpenPMS API server is**, where its database connection is set: the setup package's
   connection page (**OpenPMS API address**, or `/APIADDRESS=<host[:port]>` in a silent install; an upgrade keeps the address) and the
   connection settings tool's **OpenPMS API** section, with this computer's certificate by its SHA-256 fingerprint and **Test API** (TLS
-  1.3 with both certificates and the API's health, or what failed). The CRM (below) uses it; with no address the program works as before.
+  1.3 with both certificates and the API's health, or what failed). The CRM and Front Desk Devices (below) use it; with no address the program works as before.
   The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server 2022 and later), and sends
   no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The program has no window for the address: Setup > OpenPMS API is gone. Help > About shows what the API serves once a session is open.
@@ -41,6 +41,15 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **Setup > CRM:** how often the CRM refreshes (60 seconds), and after how many idle minutes a computer stops (10), so an idle computer
   lets its API session end. Calls from the program come with the softphone (a later version).
 - **NAudio 3.3.0** (MIT) is a new library of the program, for playing recordings (THIRD-PARTY-NOTICES.txt).
+
+## Front Desk Devices and PINs for the shared devices
+
+- **Setup > Front Desk Devices** (Security Admin, on a computer with an OpenPMS API address): enroll the practice's shared tablets with a
+  one-time code, rename them, change their roles and clinic, unlock and revoke them; see who has a PIN (never the PIN) and disable one; see
+  the open sessions on the devices; and change the front desk settings the API keeps (session timeouts, lockout rules, the PIN-failure
+  alert, new PINs per hour). An administrator can get a new PIN for another user, shown once.
+- **File > Get a new PIN for the shared devices**, for every user: the API makes the PIN and the program shows it once; the old one stops
+  working at once. The program never keeps, logs or copies a PIN ([how-to](../how-to/manage-front-desk-devices.md)).
 
 ## The BCBS Georgia dial-up connection removed
 

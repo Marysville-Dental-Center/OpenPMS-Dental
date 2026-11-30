@@ -60,6 +60,11 @@ namespace OpenPmsApi.Tests {
 		private readonly Dictionary<long,long> _dictSessionUsers=new Dictionary<long,long>();
 		private long _sessionNumLast;
 		private bool _isStopped;
+		///<summary>API-1: the user of each session opened with createAuthSession.</summary>
+		private readonly Dictionary<long,long> _dictSessionUsers=new Dictionary<long,long>();
+
+		///<summary>API-1: the front desk part (FakeFrontDesk.cs).</summary>
+		public FakeFrontDesk FrontDesk { get; }=new FakeFrontDesk();
 
 		public string Address { get; }
 		public bool IsHealthDown { get; set; }
@@ -177,6 +182,9 @@ namespace OpenPmsApi.Tests {
 			if(answer.isReplayed) {
 				httpContext.Response.Headers["Idempotent-Replayed"]="true";
 			}
+			if(answer.status==429 && FrontDesk.RetryAfterSeconds>0) {
+				httpContext.Response.Headers["Retry-After"]=FrontDesk.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+			}
 			if(answer.body!="") {
 				httpContext.Response.ContentType=answer.contentType;
 				if(answer.contentType.StartsWith("audio/",StringComparison.Ordinal)) {
@@ -235,7 +243,17 @@ namespace OpenPmsApi.Tests {
 			if(method=="GET" && path=="/capabilities") {
 				SystemCapabilities systemCapabilities=MakeCapabilities();
 				Comm?.AddToCapabilities(systemCapabilities);
+				if(FrontDesk.IsServed) {
+					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());
+				}
 				return Json(200,systemCapabilities);
+			}
+			if(path.StartsWith("/frontdesk/",StringComparison.Ordinal)) {
+				long userNum;
+				lock(_lock) {
+					_dictSessionUsers.TryGetValue(sessionNum,out userNum);
+				}
+				return FrontDesk.Answer(recordedRequest,method,path,userNum);
 			}
 			if(path.StartsWith("/test/",StringComparison.Ordinal)) {
 				return AnswerTest(recordedRequest,method,path);
@@ -419,11 +437,11 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		private static (int,string,string,string,bool,bool) Json(int status,object value) {
+		internal static (int,string,string,string,bool,bool) Json(int status,object value) {
 			return (status,JsonSerializer.Serialize(value,value.GetType(),ApiJson.Options),"","application/json; charset=utf-8",false,false);
 		}
 
-		private static (int,string,string,string,bool,bool) Problem(int status,string code,string title) {
+		internal static (int,string,string,string,bool,bool) Problem(int status,string code,string title) {
 			return ProblemWithInstance(status,code,title,"req-"+status);
 		}
 

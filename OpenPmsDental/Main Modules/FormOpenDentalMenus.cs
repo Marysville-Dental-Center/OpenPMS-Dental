@@ -32,6 +32,10 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemEditTestModeOverrides;
 		private MenuItemOD _menuItemEvaluations;
 		private MenuItemOD _menuItemFeeSchedGroups;
+		///<summary>API-1: Setup > Front Desk Devices, for Security Admin on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		private MenuItemOD _menuItemFrontDeskDevices;
+		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		private MenuItemOD _menuItemFrontDeskPin;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemFinanceCharges;
 		private MenuItemOD _menuItemHL7;
@@ -121,6 +125,10 @@ namespace OpenPmsDental{
 			menuItemFile.Add("User Password",menuItemPassword_Click);
 			menuItemFile.Add("User Email Address",menuItemUserEmailAddress_Click);
 			menuItemFile.Add("User Settings",menuItemUserSettings_Click);
+			//API-1: the signed-in user's PIN for the practice's shared devices (docs/specs/openpms-api-mode.md, 3.8).
+			_menuItemFrontDeskPin=new MenuItemOD("Get a new PIN for the shared devices",menuItemFrontDeskPin_Click);
+			_menuItemFrontDeskPin.Available=false;
+			menuItemFile.Add(_menuItemFrontDeskPin);
 			menuItemFile.AddSeparator();
 			_menuItemPrinter=new MenuItemOD("&Printer",menuItemPrinter_Click);
 			menuItemFile.Add(_menuItemPrinter);
@@ -191,6 +199,10 @@ namespace OpenPmsDental{
 			menuItemSetup.Add("Fee Schedules",menuItemFeeScheds_Click);
 			_menuItemFeeSchedGroups=new MenuItemOD("Fee Schedule Groups",menuFeeSchedGroups_Click);
 			menuItemSetup.Add(_menuItemFeeSchedGroups);
+			//API-1: the practice's shared devices, their settings and the staff PINs (docs/specs/openpms-api-mode.md, 3.8).
+			_menuItemFrontDeskDevices=new MenuItemOD("Front Desk Devices",menuItemFrontDeskDevices_Click);
+			_menuItemFrontDeskDevices.Available=false;
+			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
 			menuItemSetup.Add("Practice",menuItemPractice_Click);
 			menuItemSetup.Add("Program Links",menuItemLinks_Click);
