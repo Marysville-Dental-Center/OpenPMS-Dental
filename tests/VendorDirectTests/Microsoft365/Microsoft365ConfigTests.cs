@@ -173,6 +173,12 @@ namespace VendorDirectTests.Microsoft365 {
 			CollectionAssert.AreEqual(new[] { "User.Read","Mail.Send" },Microsoft365Scopes.GetSignInScopes(false));
 			CollectionAssert.AreEqual(new[] { "User.Read","Mail.Send","Mail.Read" },Microsoft365Scopes.GetSignInScopes(true));
 			CollectionAssert.DoesNotContain(new List<string>(Microsoft365Scopes.ListSend),"Mail.ReadWrite");
+			//A silent failure for the sign-in's own scopes means the sign-in is gone; for any other scope it may be just that permission.
+			Assert.IsTrue(Microsoft365Scopes.IsWithinSignInScopes(Microsoft365Scopes.ListSend));
+			Assert.IsTrue(Microsoft365Scopes.IsWithinSignInScopes(Microsoft365Scopes.ListProfile));
+			Assert.IsTrue(Microsoft365Scopes.IsWithinSignInScopes(new[] { "user.read","offline_access" }));
+			Assert.IsFalse(Microsoft365Scopes.IsWithinSignInScopes(Microsoft365Scopes.ListRead));
+			Assert.IsFalse(Microsoft365Scopes.IsWithinSignInScopes(Microsoft365Scopes.ListDraft));
 		}
 
 		[TestMethod]

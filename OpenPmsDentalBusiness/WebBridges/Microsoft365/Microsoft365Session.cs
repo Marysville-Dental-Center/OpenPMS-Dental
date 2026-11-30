@@ -358,6 +358,13 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 						.ExecuteAsync(cancellationToken).ConfigureAwait(false);
 				}
 				catch(MsalUiRequiredException ex) {
+					Microsoft365Exception exPermission=GetPermissionException(ex,listScopes);
+					if(exPermission!=null) {
+						//A permission nobody granted (or one the sign-in didn't ask for) for this call only. The mailbox can still send, so it is not
+						//marked as needing to sign in again and no alert is raised.
+						Microsoft365Log.Write("Microsoft 365 token: permission not granted ("+ex.ErrorCode+" "+Microsoft365Errors.GetAadstsCode(ex.Message)+")");
+						throw exPermission;
+					}
 					MarkNeedsReauthentication(raiseAlert:true);
 					Microsoft365Log.Write("Microsoft 365 token: sign-in required ("+ex.ErrorCode+" "+Microsoft365Errors.GetAadstsCode(ex.Message)+")");
 					throw new Microsoft365AuthException(Microsoft365ErrorKind.NeedsSignIn,Microsoft365Errors.MessageNeedsSignIn,ex.StatusCode,ex.ErrorCode);
@@ -719,6 +726,32 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			lock(_lockKnownValues) {
 				return _setKnownStoredValues.Contains(storedCache??"");
 			}
+		}
+
+		///<summary>The exception for a silent token failure that is about a permission rather than the sign-in itself, or null when the mailbox
+		///really has to sign in again. Consent missing (AADSTS65001, consent_required, MSAL's ConsentRequired) gives Consent, or for Mail.ReadWrite
+		///the large-message message. Any other failure for scopes beyond the sign-in's own (Mail.Read, Mail.ReadWrite) gives MissingPermission,
+		///unless Microsoft named a revocation or sign-in code: a revoked refresh token fails for every scope, so it still marks the mailbox.</summary>
+		private static Microsoft365Exception GetPermissionException(MsalUiRequiredException ex,IReadOnlyList<string> listScopes) {
+			string aadsts=Microsoft365Errors.GetAadstsCode(ex.Message);
+			bool isConsent=ex.Classification==UiRequiredExceptionClassification.ConsentRequired || ex.ErrorCode=="consent_required"
+				|| aadsts=="65001" || aadsts=="65004";
+			bool isExtraScope=!Microsoft365Scopes.IsWithinSignInScopes(listScopes);
+			if(!isConsent) {
+				if(!isExtraScope) {
+					return null;
+				}
+				if(aadsts!="" && Microsoft365Errors.ClassifyIdentityError(ex.ErrorCode,ex.Message)==Microsoft365ErrorKind.NeedsSignIn) {
+					return null;
+				}
+			}
+			string code=((ex.ErrorCode??"")+(aadsts=="" ? "" : " AADSTS"+aadsts)).Trim();
+			Microsoft365ErrorKind kind=isConsent ? Microsoft365ErrorKind.Consent : Microsoft365ErrorKind.MissingPermission;
+			string message=isConsent ? Microsoft365Errors.MessageConsent : Microsoft365Errors.MessageMissingPermission;
+			if(listScopes.Any(x => string.Equals(x,Microsoft365Scopes.MailReadWrite,StringComparison.OrdinalIgnoreCase))) {
+				message=Microsoft365Errors.MessageLargeMessagePermission;
+			}
+			return new Microsoft365AuthException(kind,message,ex.StatusCode,code);
 		}
 
 		private static bool IsCallerCancellation(Exception ex,CancellationToken cancellationToken) {

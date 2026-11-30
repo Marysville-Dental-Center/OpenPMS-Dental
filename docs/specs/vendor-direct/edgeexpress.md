@@ -251,7 +251,7 @@ Notes:
 - Readers treat a missing row as the default.
 - No schema change and no `ConvertDatabases` step.
 - `osd1$` is obfuscation at rest, not strong security (`CDT/README.md`, "Threat model"). The real controls are MySQL grants and access to the server. The Auth Key can be revoked and re-issued by OpenEdge.
-- The key is never logged. `GetRequestLogText` already masks half of it. `XWebs.OnInputEvent` raises the full request XML (including `XWEBAUTHKEY`), so mask it there too; nothing in the repo subscribes today.
+- The key is never logged. `GetRequestLogText` already masks half of it. `XWebs.OnInputEvent` and `OnOutputEvent` raise the full request XML (including `XWEBAUTHKEY`) as the sender, so both mask it, in the sender and the text, through one helper (`RaiseMasked`); nothing in the repo subscribes today.
 
 ### 3.6 Refresh handling
 
@@ -318,7 +318,7 @@ Core features never depend on any of this (ground rule 5): charting, scheduling,
 | `OpenDentBusiness/Data Interface/XWebResponses.cs` | new `TryClaim(long xWebResponseNum, DateTime dateTUpdateOld)` | Conditional update used by reconciliation. |
 | same | new `GetPendingEdgeExpress(DateTime notBefore)` | The reconciliation query from 3.7. `GetPendingHostedPay` and `GetExpiredEdgeExpressResponses` stay as they are. |
 | `OpenDentBusiness/WebTypes/Shared/XWeb/XWebs.cs` | `UseTestAccountOD`, `UseTestAccountLoopback`, and their two branches inside `XWebInputAbs.GatewayParams` | **Remove** the flags and the two branches that hard-code X-Web test credentials (an Open Dental test account and an X-Web loopback test account). Nothing in the repo sets either flag. **Keep `GatewayParams` itself**, along with its production branch: it builds every X-Web (X-Charge) gateway request from the office's own credentials. Credentials must not be compiled in. |
-| same | `OnInputEvent` | Mask `XWEBAUTHKEY` / `AuthKey` before raising. |
+| same | `OnInputEvent`, `OnOutputEvent` | Mask `XWEBAUTHKEY` / `AuthKey` in the sender and the text before raising (`RaiseMasked`). |
 | `OpenDental/Forms/FormEdgeExpressSetup.cs` and `.designer.cs` | `linkLabel1`, `linkLabel1_LinkClicked` | Remove (the `opendental.com` redirect). |
 | same | `FillFields`, `UpdateAllProperties`, `SyncWithHQ` | Decrypt the Auth Key on load (`IsEncrypted` + `Decrypt`, blank on failure; 3.6) and encrypt it on save. `SyncWithHQ` compares the stored values, so compare encrypted to encrypted. Add a "Card entry page" group: return mode combo, return URL text box (blank = default) and "Use test gateway" checkbox. Text describes the function only. |
 | same | `butSave_Click` | Drop the `Programs.IsEnabledByHq` check. On `main` it only checks that the program row exists. Optional cleanup. |

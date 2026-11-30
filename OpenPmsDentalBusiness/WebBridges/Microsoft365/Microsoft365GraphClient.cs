@@ -52,6 +52,16 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			}
 			return listScopes;
 		}
+
+		///<summary>True if every scope is one every sign-in asks for (ListSend, plus the OpenID scopes MSAL adds). A silent failure for these means
+		///the sign-in itself is gone; a failure for anything else (Mail.Read, Mail.ReadWrite) may be just that permission.</summary>
+		public static bool IsWithinSignInScopes(IEnumerable<string> scopes) {
+			if(scopes==null) {
+				return true;
+			}
+			string[] arrayBase=ListSend.Concat(new[] { "openid","profile","offline_access" }).ToArray();
+			return scopes.All(x => arrayBase.Any(y => string.Equals(y,(x??"").Trim(),StringComparison.OrdinalIgnoreCase)));
+		}
 	}
 
 	///<summary>Where the integration's redacted log lines go: endpoint name, HTTP status, Graph error code and request ID. Never tokens, the cache,

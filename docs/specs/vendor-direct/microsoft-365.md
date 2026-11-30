@@ -320,6 +320,11 @@ New `OpenDentBusiness/WebBridges/Microsoft365/Microsoft365Session.cs`:
   - Under a per-session `SemaphoreSlim`, run `AcquireTokenSilent(scopes, account)`, where `account` is found by the stored `HomeAccountId`.
   - MSAL hands back the cached token while it is valid (it refreshes about 5 minutes before expiry) and redeems the refresh token otherwise.
   - On `MsalUiRequiredException`, set `NeedsReauthentication` and throw `Microsoft365AuthException` (3.5). Background callers never prompt.
+    The exception is a failure that is about a permission, not the sign-in: consent missing (AADSTS65001/65004, `consent_required`) gives
+    `Consent`, and any other refusal for a scope beyond the sign-in's own (`Mail.Read`, `Mail.ReadWrite`; `Microsoft365Scopes.IsWithinSignInScopes`)
+    gives `MissingPermission`; neither marks the mailbox or raises the alert, so ordinary sends go on. A revocation or sign-in AADSTS code
+    still marks it for any scope. A message over about 3 MB needs `Mail.ReadWrite`, which sign-in does not ask for (open question 3): it
+    fails with that message alone.
 - **Graph 401 (`InvalidAuthenticationToken`):** call `AcquireTokenSilent(...).WithForceRefresh(true)` once and retry the request once. A second 401 counts as needing re-authentication.
 - **Background senders** (statements, other `EmailMessages.SendEmail` callers):
   - They get tokens the same way, silently, from whatever process sends.

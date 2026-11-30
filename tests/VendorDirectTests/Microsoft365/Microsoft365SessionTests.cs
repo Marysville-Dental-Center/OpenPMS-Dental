@@ -400,6 +400,97 @@ namespace VendorDirectTests.Microsoft365 {
 		}
 
 		[TestMethod]
+		public void ConsentMissingForMailReadWrite_DoesNotLockTheMailboxOut() {
+			AssertEx.Run(async () => {
+				string suffix=Guid.NewGuid().ToString("N");//MSAL replays an invalid_grant for the same refresh token and scopes, process-wide, for 120 s.
+				FakeMicrosoft fakeMicrosoft=new FakeMicrosoft();
+				fakeMicrosoft.TokenResponder=request => {
+					if(Uri.UnescapeDataString(request.Body.Replace('+',' ')).Contains(Microsoft365Scopes.MailReadWrite)) {
+						return FakeHttpHandler.MakeResponse(HttpStatusCode.BadRequest,"{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS65001: The "
+							+"user or administrator has not consented to use the application with ID '"+CLIENT_ID+"'.\",\"error_codes\":[65001],"
+							+"\"suberror\":\"consent_required\"}");
+					}
+					return FakeHttpHandler.MakeResponse(HttpStatusCode.OK,MakeTokenResponse("synthetic-access-token-2","synthetic-refresh-token-2"));
+				};
+				List<string> listAlerts=new List<string>();
+				string stored=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-1",TimeSpan.FromHours(1),"synthetic-refresh-token-1-"+suffix));
+				Microsoft365Session session=new Microsoft365Session(MakeConfig(),new MemoryMicrosoft365CacheStore(stored,_homeAccountId),
+					"test|11|"+Guid.NewGuid(),USERNAME,fakeMicrosoft.MakeOptions(listAlerts));
+				Microsoft365AuthException ex=await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(Microsoft365Scopes.ListDraft));
+				Assert.AreEqual(Microsoft365ErrorKind.Consent,ex.Kind);
+				Assert.AreEqual(Microsoft365Errors.MessageLargeMessagePermission,ex.Message);
+				Assert.AreEqual(1,fakeMicrosoft.TokenRequests.Count,"The large-message scope went to the token endpoint.");
+				Assert.IsFalse(session.NeedsReauthentication,"A permission for one path is not a revoked sign-in.");
+				Assert.AreEqual(0,listAlerts.Count,"No re-authentication alert.");
+				//Ordinary sends keep working: from the cached token, and through the refresh token.
+				Assert.AreEqual("synthetic-access-token-1",await session.GetAccessTokenAsync(Microsoft365Scopes.ListSend));
+				Assert.AreEqual("synthetic-access-token-2",await session.GetAccessTokenAsync(Microsoft365Scopes.ListSend,forceRefresh:true));
+				Assert.AreEqual(2,fakeMicrosoft.TokenRequests.Count);
+				//The next large message gets the same message, still without a lockout.
+				ex=await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(Microsoft365Scopes.ListDraft));
+				Assert.AreEqual(Microsoft365ErrorKind.Consent,ex.Kind);
+				Assert.IsFalse(session.NeedsReauthentication);
+				Assert.AreEqual(0,listAlerts.Count);
+			});
+		}
+
+		[TestMethod]
+		public void ExtraScopeFailures_ConsentAndMissingPermissionDontMarkButRevocationDoes() {
+			AssertEx.Run(async () => {
+				string suffix=Guid.NewGuid().ToString("N");//MSAL replays an invalid_grant for the same refresh token and scopes, process-wide, for 120 s.
+				//The cached token has expired, so asking for Mail.Read (inbox download turned on later) goes to the token endpoint.
+				string stored=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-old",TimeSpan.FromMinutes(-10),"synthetic-refresh-token-1-"+suffix));
+				FakeMicrosoft fakeMicrosoft=new FakeMicrosoft();
+				fakeMicrosoft.TokenResponder=request => FakeHttpHandler.MakeResponse(HttpStatusCode.BadRequest,"{\"error\":\"invalid_grant\","
+					+"\"error_description\":\"AADSTS65001: The user or administrator has not consented to use the application.\",\"error_codes\":[65001],"
+					+"\"suberror\":\"consent_required\"}");
+				List<string> listAlerts=new List<string>();
+				Microsoft365Session session=new Microsoft365Session(MakeConfig(),new MemoryMicrosoft365CacheStore(stored,_homeAccountId),
+					"test|12|"+Guid.NewGuid(),USERNAME,fakeMicrosoft.MakeOptions(listAlerts));
+				Microsoft365AuthException ex=await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(Microsoft365Scopes.ListRead));
+				Assert.AreEqual(Microsoft365ErrorKind.Consent,ex.Kind);
+				Assert.AreEqual(Microsoft365Errors.MessageConsent,ex.Message);
+				Assert.IsFalse(session.NeedsReauthentication);
+				//Another refusal for an extra scope, with no revocation code: missing permission, no lockout.
+				fakeMicrosoft.TokenResponder=request => FakeHttpHandler.MakeResponse(HttpStatusCode.BadRequest,"{\"error\":\"invalid_grant\","
+					+"\"error_description\":\"The scope is not allowed.\"}");
+				//(Other scopes for each step: MSAL replays an invalid_grant for the same scopes for 120 seconds without asking again.)
+				ex=await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(new[] { "Mail.Read.Shared" }));
+				Assert.AreEqual(Microsoft365ErrorKind.MissingPermission,ex.Kind);
+				Assert.IsFalse(session.NeedsReauthentication);
+				Assert.AreEqual(0,listAlerts.Count);
+				//A revoked refresh token fails for every scope, so it still marks the mailbox, whatever was asked for.
+				fakeMicrosoft.TokenResponder=request => FakeHttpHandler.MakeResponse(HttpStatusCode.BadRequest,
+					"{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50173: The provided grant has expired due to it being revoked.\","
+					+"\"error_codes\":[50173],\"suberror\":\"bad_token\"}");
+				ex=await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(new[] { "Mail.ReadBasic" }));
+				Assert.AreEqual(Microsoft365ErrorKind.NeedsSignIn,ex.Kind);
+				Assert.IsTrue(session.NeedsReauthentication);
+				Assert.AreEqual(1,listAlerts.Count);
+			});
+		}
+
+		[TestMethod]
+		public void ConsentMissingOnTheSignInScopes_IsTheConsentMessageWithoutLockout() {
+			AssertEx.Run(async () => {
+				string suffix=Guid.NewGuid().ToString("N");//MSAL replays an invalid_grant for the same refresh token and scopes, process-wide, for 120 s.
+				FakeMicrosoft fakeMicrosoft=new FakeMicrosoft();
+				fakeMicrosoft.TokenResponder=request => FakeHttpHandler.MakeResponse(HttpStatusCode.BadRequest,"{\"error\":\"invalid_grant\","
+					+"\"error_description\":\"AADSTS65001: The user or administrator has not consented to use the application.\",\"error_codes\":[65001],"
+					+"\"suberror\":\"consent_required\"}");
+				List<string> listAlerts=new List<string>();
+				string stored=SecretsTestHelper.Protect(MakeSyntheticCache("synthetic-access-token-old",TimeSpan.FromMinutes(-10),"synthetic-refresh-token-1-"+suffix));
+				Microsoft365Session session=new Microsoft365Session(MakeConfig(),new MemoryMicrosoft365CacheStore(stored,_homeAccountId),
+					"test|13|"+Guid.NewGuid(),USERNAME,fakeMicrosoft.MakeOptions(listAlerts));
+				Microsoft365AuthException ex=await AssertEx.ThrowsAsync<Microsoft365AuthException>(() => session.GetAccessTokenAsync(Microsoft365Scopes.ListSend));
+				Assert.AreEqual(Microsoft365ErrorKind.Consent,ex.Kind,"Spec 3.5: consent missing gives the admin-consent message.");
+				Assert.AreEqual(Microsoft365Errors.MessageConsent,ex.Message);
+				Assert.IsFalse(session.NeedsReauthentication,"An administrator granting consent fixes it; no new sign-in needed.");
+				Assert.AreEqual(0,listAlerts.Count);
+			});
+		}
+
+		[TestMethod]
 		public void LegacyCache_IsClearedNeverDecryptedAndRaisesTheAlert() {
 			AssertEx.Run(async () => {
 				foreach(string legacyValue in new[] { "bGVnYWN5LW1zYWwtY2FjaGUtZW5jcnlwdGVkLXdpdGgtYS1maXhlZC1rZXk=","odv2e$c29tZXRoaW5n","osd1$not-really-encrypted" }) {
