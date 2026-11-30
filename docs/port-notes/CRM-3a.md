@@ -94,6 +94,8 @@ picture tests skipped; their gallery and how-to pictures were drawn on a connect
 
 - On the office's phone system: a third-party device per workstation in a ring group (UniFi Talk's documented way); whether it offers TLS
   to third-party devices and SRTP, and its certificate (trusted, self-signed, a name or an IP address).
-- Saving Setup > Softphone needs the program started as an administrator (the program folder is administrator-only), as the connection
-  settings need their tool. An alternative is a page in the connection settings tool.
-- Windows Defender Firewall asks on the first start with the softphone on; the setup could add a rule for the program on private networks.
+- Answered (owner, 2026-11-29): saving Setup > Softphone needs the program started as an administrator (the program folder is
+  administrator-only), and the settings stay there ("Setup > Softphone yes"), not in the connection settings tool.
+- Answered (owner, 2026-11-29, "Add firewall too"): the setup adds the Windows Defender Firewall rule **Open PMS - Dental softphone** for
+  the program on private and domain networks, so Windows no longer asks on the first start; the uninstall removes it
+  ([specs/crm.md](../specs/crm.md), section 4.1.4).

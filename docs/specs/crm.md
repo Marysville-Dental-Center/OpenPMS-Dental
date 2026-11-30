@@ -250,7 +250,7 @@ caller's buffer, always terminated.
   TLS to third-party devices, and a TLS registration that fails says so, with what to try.
 - **Who may change it:** the program folder of an all-users install is administrator-only, like `FreeDentalConfig.xml`, so a standard
   user cannot point the softphone at another server; Setup > Softphone needs the Setup permission and, when Windows refuses the write, says
-  the settings are saved by starting Open PMS - Dental as an administrator. The audio devices are each user's own choice:
+  the settings are saved by starting Open PMS - Dental as an administrator (owner, 2026-11-29: the settings stay in Setup > Softphone). The audio devices are each user's own choice:
   `%LOCALAPPDATA%\OpenPMS-Dental\softphone-audio.xml`, by device name, changed in the softphone window.
 - **Read as untrusted input:** `DtdProcessing.Prohibit`, a size limit (16 KB), each value checked (host names and addresses by their
   characters, a port 1 to 65535, the user name's SIP characters, lengths bounded); a bad file is refused whole, with a reason in the log,
@@ -261,9 +261,16 @@ caller's buffer, always terminated.
   check is turned off for it (the how-to says what that gives up: with the check off, a machine in the middle could read the SRTP keys).
   The Test button shows PJSIP's reason when the TLS connection fails.
 - **The network:** a TLS transport also listens (PJSIP always does; Schannel gives the listener a self-signed certificate of its own with
-  a persistent key, `CN=lab.pjsip.org`), and over UDP the phone system sends calls to the workstation's address. Windows Defender
-  Firewall may ask, on the first start with the softphone on, whether Open PMS - Dental may accept connections; an administrator allows
-  it on the office's private network. No STUN, TURN, ICE or UPnP: the phone system and the workstations are on the office's network.
+  a persistent key, `CN=lab.pjsip.org`), and over UDP the phone system sends calls to the workstation's address. No STUN, TURN, ICE or
+  UPnP: the phone system and the workstations are on the office's network.
+- **Windows Defender Firewall** (owner, 2026-11-29): the setup adds an inbound rule, so Windows does not ask on the softphone's first start
+  and an incoming call reaches the workstation. The softphone's SIP transport and its media take any free port (port 0), so the rule is the
+  program's, not a port's: **Open PMS - Dental softphone**, inbound, allow, for `OpenPmsDental.exe` in the program folder, every protocol,
+  the **private and domain** profiles only (never public), no edge traversal, and no remote address limit (a phone system on a voice VLAN
+  is on another subnet). Setup deletes the rule of that name for that program and adds it again at every install, so an upgrade or a moved
+  folder leaves one rule; the uninstall deletes it. Both go through `netsh advfirewall firewall` with the rule's name and the program's path,
+  so another installation's rule is never touched. A failure (a policy that manages the firewall, for example) is logged and never stops
+  setup: Windows then asks as before. The rule is added whether or not the softphone is on: with it off, the softphone opens no port.
 
 #### 4.1.5 Windows
 

@@ -16,7 +16,7 @@ user-visible: no window, setting or how-to guide (SCRIBE-1 adds them), so no rel
 
 - Newest stable on nuget.org on 2026-11-29 (1.9.2-preview1 is a preview). Microsoft.Extensions.AI.Abstractions stays at the 10.2.0 Whisper.net
   asks for, although 11.0.1 is out: Whisper.net 1.9.1 was built and tested against 10.x, whose experimental speech-to-text interface it
-  implements (an exception to "newest stable" for the owner to confirm).
+  implements (an exception to "newest stable", confirmed by the owner on 2026-11-29: "2 ok").
 - Licences read in each package's `.nuspec` (`license type="expression"` MIT for the runtimes, the MIT `LICENSE` file in Whisper.net) and
   Microsoft.Extensions.AI.Abstractions' MIT expression.
 - **Built from published source:** the native files are built by the Whisper.net repository's GitHub Actions workflow "CD (Native + dotnet)"

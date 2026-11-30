@@ -1485,3 +1485,10 @@ Scribing:
   Also decided there: a practice-set list of lead sources (filter, sort, counts for reports), an event stream for staff clients (polling
   stays the fallback), editing one's own note needs only Communication Contacts, calls and voicemails carry the contact's name, and list
   items carry their ETag ([specs/crm.md](../specs/crm.md)).
+- **The merged packages' open points, 2026-11-29** (asked after CRM-1 windows, API-1, API-2, CRM-3a and SCRIBE-0 were merged into `main`):
+  - SCRIBE-0 keeps `Microsoft.Extensions.AI.Abstractions` at 10.2.0, the version Whisper.net 1.9.1 was built and tested against, though
+    11.0.1 is out: "2 ok", an exception to "newest stable" ([port-notes/SCRIBE-0.md](../port-notes/SCRIBE-0.md)).
+  - The softphone's settings: "Setup > Softphone yes": they stay in the program's Setup > Softphone, saved by starting Open PMS - Dental as
+    an administrator, not moved to the connection settings tool ([specs/crm.md](../specs/crm.md), section 4.1.4).
+  - Windows Defender Firewall: "Add firewall too": the setup adds an inbound rule for the program on private and domain networks, so
+    Windows does not ask on the softphone's first start; the uninstall removes it ([specs/crm.md](../specs/crm.md), section 4.1.4).

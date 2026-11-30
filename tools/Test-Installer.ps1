@@ -46,6 +46,9 @@ WHAT IT CHANGES ON THIS PC while it runs, and what it puts back:
   the name 32-bit setups use for it, C:\Windows\System32\TWAINDSM.dll (what a 32-bit process sees). The script saves that count first and
   writes it back at the end; when the PC had no 32-bit TWAINDSM.dll before, it deletes the one the test installs put there.
   An OLDER 32-bit TWAINDSM.dll is replaced with 2.5.1 and stays replaced, as the 64-bit one.
+- the Windows Defender Firewall rule "Open PMS - Dental softphone" that setup adds for each test folder's OpenPmsDental.exe: each
+  uninstall deletes it, which the script checks; whatever an uninstall leaves, the script deletes at the end. A rule for another folder's
+  program (an installation already on the PC) is never touched: setup and the script both go by the rule's name and the program's path.
 - scenario A starts the installed connection settings tool (OpenPmsDentalDbSettings.exe, its window, without arguments, so it connects to
   nothing), reads which files the process loaded and closes it.
 - the setup and uninstall logs in -OutDir (default: an install-test folder next to the setup), which it keeps.
@@ -116,6 +119,8 @@ $AppId='{D5640A25-F302-4CAD-96DC-84AAA8B22F98}_is1'
 $UninstallKey="HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$AppId"
 $UninstallKey32="HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$AppId"
 $UninstallKeyUser="HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$AppId"
+#The softphone's Windows Defender Firewall rule (installer's SoftphoneFirewallRule).
+$SoftphoneFirewallRule='Open PMS - Dental softphone'
 #The program's Event Log source ([Registry] of installer\OpenPmsDental.iss, ProgramNames.EventLogSource).
 $EventLogKey='HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\OpenPMS-Dental'
 $EventMessageFile='%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\EventLogMessages.dll'
@@ -363,6 +368,25 @@ function Test-SetupConfig([string]$dir,[string]$server){
 }
 
 #What an installation leaves in the registry: the all-users uninstall entry of this folder, no per-user one, and the Event Log source.
+#The softphone's Windows Defender Firewall rule (installer's AddSoftphoneFirewallRule, docs/specs/crm.md section 4.1.4) for one program
+#folder: the rules of that name whose program is that folder's OpenPmsDental.exe.
+function Get-SoftphoneFirewallRules([string]$dir){
+	$exe=Join-Path $dir 'OpenPmsDental.exe'
+	@(Get-NetFirewallRule -DisplayName $SoftphoneFirewallRule -ErrorAction SilentlyContinue |
+		Where-Object { [string]($_ | Get-NetFirewallApplicationFilter).Program -ieq $exe })
+}
+
+function Test-SoftphoneFirewallRule([string]$dir){
+	$rules=Get-SoftphoneFirewallRules $dir
+	Check ($rules.Count -eq 1) "one Windows Firewall rule '$SoftphoneFirewallRule' for the test folder's program (found $($rules.Count))"
+	if($rules.Count -eq 1){
+		$rule=$rules[0]
+		$profiles=[string]$rule.Profile
+		Check (([string]$rule.Direction -eq 'Inbound') -and ([string]$rule.Action -eq 'Allow') -and ([string]$rule.Enabled -eq 'True')) "the firewall rule is inbound, allow, enabled (was $($rule.Direction), $($rule.Action), $($rule.Enabled))"
+		Check (($profiles -match 'Private') -and ($profiles -match 'Domain') -and ($profiles -notmatch 'Public')) "the firewall rule is for the private and domain profiles only (was $profiles)"
+	}
+}
+
 function Test-Installed([string]$dir){
 	Check (Test-Path $UninstallKey) 'all-users uninstall entry written (64-bit view)'
 	if(Test-Path $UninstallKey){
@@ -391,12 +415,14 @@ function Test-Installed([string]$dir){
 	$links=Get-Shortcuts
 	$new=@($links.Keys | Where-Object { (-not $shortcutsBefore.ContainsKey($_)) -or ($shortcutsBefore[$_] -ne $links[$_]) } | Sort-Object)
 	Check ($new.Count -eq 0) "no new or changed Start menu or desktop shortcut with /NOICONS and the desktop task off (found: $($new -join ', '))"
+	Test-SoftphoneFirewallRule $dir
 }
 
 #What an uninstall leaves in the registry: nothing of the two keys ([Registry] Flags: uninsdeletekey).
-function Test-Uninstalled([string]$what){
+function Test-Uninstalled([string]$what,[string]$dir){
 	Check (-not (Test-Path $UninstallKey)) "the uninstall entry is gone $what"
 	Check (-not (Test-Path $EventLogKey)) "the Event Log source key is gone $what (uninsdeletekey)"
+	Check ((Get-SoftphoneFirewallRules $dir).Count -eq 0) "the softphone's Windows Firewall rule for the test folder is gone $what"
 }
 
 #region Before the first change
@@ -468,7 +494,7 @@ try {
 	$exit=Invoke-Uninstall $dirA (Join-Path $OutDir 'a-uninstall.log')
 	Check ($exit -eq 0) "uninstall exit code 0 (was $exit)"
 	Check (-not (Test-Path -LiteralPath $dirA)) 'the program folder is gone after the uninstall'
-	Test-Uninstalled 'after A'
+	Test-Uninstalled 'after A' $dirA
 	Test-TwainDsm 'after the uninstall (a shared file the uninstall leaves)'
 	Test-TwainDsm32 'after the uninstall (a shared file the uninstall leaves)'
 	#endregion
@@ -505,7 +531,7 @@ try {
 	$left=@(Get-ChildItem -LiteralPath $dirB -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 	Check (($left.Count -eq 1) -and ($left[0] -eq 'Images')) "only the A to Z folder is left (left: $($left -join ', '))"
 	Check (Test-Path -LiteralPath (Join-Path $dirB 'Images\A\SyntheticPatient1\note.txt')) 'the A to Z folder is untouched'
-	Test-Uninstalled 'after B'
+	Test-Uninstalled 'after B' $dirB
 	#endregion
 
 	#region C. A folder with other files
@@ -543,7 +569,7 @@ try {
 	$exit=Invoke-Uninstall $dirD (Join-Path $OutDir 'd-uninstall.log')
 	Check ($exit -eq 0) "uninstall exit code 0 (was $exit)"
 	Check (-not (Test-Path -LiteralPath $dirD)) 'the program folder is gone after the uninstall'
-	Test-Uninstalled 'after D'
+	Test-Uninstalled 'after D' $dirD
 	#endregion
 
 	$pidsNow=Get-Pids 'OpenPmsDental'
@@ -589,6 +615,15 @@ finally {
 		}
 	}
 	catch { $script:Failures.Add("putting back $TwainDsm32Path"); Write-Host "  FAIL  $TwainDsm32Path or its shared-file count could not be put back: $($_.Exception.Message)" }
+	#The softphone's firewall rules of the test folders that an uninstall left (a FAIL line above says so); never another installation's.
+	foreach($parent in $script:TestFolders){
+		try {
+			Get-NetFirewallRule -DisplayName $SoftphoneFirewallRule -ErrorAction SilentlyContinue |
+				Where-Object { ([string]($_ | Get-NetFirewallApplicationFilter).Program).StartsWith($parent,[StringComparison]::OrdinalIgnoreCase) } |
+				ForEach-Object { Remove-NetFirewallRule -Name $_.Name; Write-Host "Removed the firewall rule a test install left: $($_.DisplayName)" }
+		}
+		catch { $script:Failures.Add("removing the firewall rules of $parent"); Write-Host "  FAIL  the firewall rules of $parent could not be removed: $($_.Exception.Message)" }
+	}
 	foreach($parent in $script:TestFolders){
 		if(Test-Path -LiteralPath $parent){
 			try { Remove-Item -LiteralPath $parent -Recurse -Force }

@@ -14,6 +14,8 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **The password stays on the workstation,** protected for the computer (Windows DPAPI) in `softphone.xml` beside the connection
   settings; never in the database or a log. Saving the settings needs an administrator, like the connection settings
   ([how-to](../how-to/turn-on-the-softphone.md), [specs/crm.md](../specs/crm.md) section 4.1).
+- **Incoming calls through the firewall:** the setup adds the Windows Defender Firewall rule **Open PMS - Dental softphone** (inbound, the
+  program, private and domain networks only), so Windows does not ask on the softphone's first start; the uninstall removes it.
 - Built on PJSIP 2.18, declared as a GitHub dependency at its release commit and built from that source; its source is in the release's
   source archive (THIRD-PARTY-NOTICES.txt). Who is calling, and calls tied to a patient, come with the OpenPMS API (CRM-3b).
 

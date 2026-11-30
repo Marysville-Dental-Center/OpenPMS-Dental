@@ -500,6 +500,31 @@ namespace ReleaseFlowTests {
 		}
 
 		[TestMethod]
+		public void Iss_AddsTheSoftphonesFirewallRule_ForTheProgramOnPrivateAndDomainNetworks_AndTheUninstallDeletesIt() {
+			//CRM-3a's softphone (docs/specs/crm.md, section 4.1.4; owner, 2026-11-29, "Add firewall too"): its ports are any free one, so the rule is
+			//the program's; never on public networks; by name and path, so another installation's rule is never touched.
+			string iss=ReadIss();
+			StringAssert.Contains(iss,"SoftphoneFirewallRule = 'Open PMS - Dental softphone';");
+			StringAssert.Contains(iss,"ExpandConstant('{sys}\\netsh.exe')");
+			StringAssert.Contains(iss,"'advfirewall firewall add rule name=' + AddQuotes(SoftphoneFirewallRule)");
+			StringAssert.Contains(iss,"' dir=in action=allow program=' + AddQuotes(ExpandConstant('{app}\\{#ExeName}')) + ' enable=yes profile=private,domain edge=no'");
+			StringAssert.Contains(iss,"'advfirewall firewall delete rule name=' + AddQuotes(SoftphoneFirewallRule)");
+			StringAssert.Contains(iss,"+ ' program=' + AddQuotes(ExpandConstant('{app}\\{#ExeName}')), ''");
+			Assert.IsFalse(Regex.IsMatch(iss,@"(?i)profile=[a-z,]*public"),"Never on public networks.");
+			Assert.IsFalse(Regex.IsMatch(iss,@"(?i)\blocalport="),"The program's rule, not a port's: the softphone's ports are any free one.");
+			Assert.IsTrue(Regex.IsMatch(iss,@"procedure AddSoftphoneFirewallRule;\s+var\s+ResultCode: Integer;\s+begin\s+RemoveSoftphoneFirewallRule;"),
+				"Deleted first, so an upgrade or a moved folder leaves one rule.");
+			Assert.IsTrue(Regex.IsMatch(iss,@"LimitImagingFolders;\s+SetUpConnection;\s+AddSoftphoneFirewallRule;"),"After the files are in.");
+			Assert.IsTrue(Regex.IsMatch(iss,@"CurUninstallStep = usUninstall then\s+RemoveSoftphoneFirewallRule"),"The uninstall deletes it.");
+			//A failure is logged, never fatal: no message box and no Abort in either procedure.
+			int start=iss.IndexOf("procedure RemoveSoftphoneFirewallRule;",StringComparison.Ordinal);
+			int end=iss.IndexOf("procedure CurStepChanged(",StringComparison.Ordinal);
+			Assert.IsTrue(start>0 && end>start);
+			string procedures=iss.Substring(start,end-start);
+			Assert.IsFalse(procedures.Contains("MsgBox") || procedures.Contains("Abort") || procedures.Contains("RaiseException"),procedures);
+		}
+
+		[TestMethod]
 		public void Iss_SetsUpTheConnectionWithTheSettingsTool_AndNeverPassesASecret() {
 			string iss=ReadIss();
 			StringAssert.Contains(iss,"#define DbSettingsExeName \""+ProgramNames.DbSettingsExeFileName+"\"");

@@ -41,8 +41,9 @@ certificate imported into the computer's **Trusted Root Certification Authoritie
 as an IP address needs a certificate that names that address. Turning **Check the phone system's certificate** off works with any
 certificate, but then a machine in the middle of the network could read the call's keys.
 
-Windows Defender Firewall may ask, the first time, whether Open PMS - Dental may accept connections: allow it on the office's private
-network, or incoming calls cannot reach the workstation.
+The setup lets incoming calls through Windows Defender Firewall: its rule **Open PMS - Dental softphone** allows the program on private
+and domain networks, never public ones. Where a policy manages the firewall and the rule could not be added, Windows asks the first time
+whether Open PMS - Dental may accept connections: allow it on the office's network, or incoming calls cannot reach the workstation.
 
 ## Calls
 

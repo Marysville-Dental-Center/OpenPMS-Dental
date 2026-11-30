@@ -43,6 +43,8 @@
 ; it (and logs it). Setup never downloads it.
 ; Setup always runs as administrator and installs for all users (owner decision 7 of docs/specs/net10-plan.md): it has no per-user mode,
 ; so {autoprograms} and {autodesktop} are the common Start menu and desktop, and the connection settings tool can always run.
+; Setup adds the Windows Defender Firewall rule "Open PMS - Dental softphone" (inbound, the program, private and domain networks) for the
+; softphone's incoming calls; the uninstall deletes it (docs/specs/crm.md, section 4.1.4).
 ; Setup never starts the program, silent or not. Adopting an Open Dental database is not part of this setup.
 ; Windows 11 is the baseline (decision 8): below Windows 11 (build 22000) setup warns, with Microsoft's list of the Windows versions .NET 10
 ; supports, and goes on when the user agrees (a silent install goes on and logs it); MinVersion is the hard floor.
@@ -224,6 +226,8 @@ const
   { The local group whose members are the people who use Open PMS - Dental on this computer (ImagingFolderAcl.GroupName). Optional: an
     administrator makes it; setup never does. }
   ImagingAccessGroup = 'OpenPMS-Dental Users';
+  { The softphone's Windows Defender Firewall rule (AddSoftphoneFirewallRule). }
+  SoftphoneFirewallRule = 'Open PMS - Dental softphone';
   { File attributes (FindFirst): a reparse point is a junction or symbolic link. }
   AttrDirectory = $10;
   AttrReparsePoint = $400;
@@ -1170,6 +1174,35 @@ begin
   LimitImagingFolder(Imaging + '\Capture', AccessGrant);
 end;
 
+{ CRM-3a's softphone (docs/specs/crm.md, section 4.1.4; owner, 2026-11-29): the Windows Defender Firewall rule for incoming calls. The
+  softphone's SIP transport and media take any free port, so the rule is the program's: inbound, allow, every protocol, the private and
+  domain profiles only. Deleted and added again by its name and the program's path, so an upgrade leaves one rule and another
+  installation's rule is never touched. A failure is logged and never stops setup or the uninstall: Windows then asks on the first start. }
+procedure RemoveSoftphoneFirewallRule;
+var
+  ResultCode: Integer;
+begin
+  if Exec(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name=' + AddQuotes(SoftphoneFirewallRule)
+    + ' program=' + AddQuotes(ExpandConstant('{app}\{#ExeName}')), '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('Windows Firewall rule "' + SoftphoneFirewallRule + '" deleted.')
+  else
+    Log('No Windows Firewall rule "' + SoftphoneFirewallRule + '" for this program was deleted (netsh exit code ' + IntToStr(ResultCode) + ').');
+end;
+
+procedure AddSoftphoneFirewallRule;
+var
+  ResultCode: Integer;
+begin
+  RemoveSoftphoneFirewallRule;
+  if Exec(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall add rule name=' + AddQuotes(SoftphoneFirewallRule)
+    + ' dir=in action=allow program=' + AddQuotes(ExpandConstant('{app}\{#ExeName}')) + ' enable=yes profile=private,domain edge=no', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('Windows Firewall rule "' + SoftphoneFirewallRule + '" added: inbound, private and domain networks.')
+  else
+    Log('The Windows Firewall rule "' + SoftphoneFirewallRule + '" could not be added (netsh exit code ' + IntToStr(ResultCode)
+      + '); Windows asks on the softphone''s first start instead.');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
@@ -1182,6 +1215,7 @@ begin
   else if CurStep = ssPostInstall then begin
     LimitImagingFolders;
     SetUpConnection;
+    AddSoftphoneFirewallRule;
   end;
 end;
 
@@ -1199,6 +1233,8 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
+    RemoveSoftphoneFirewallRule
+  else if CurUninstallStep = usPostUninstall then
     RemoveProgramFolder;
 end;
