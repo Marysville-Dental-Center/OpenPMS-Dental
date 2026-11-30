@@ -32,7 +32,8 @@ namespace ForkMigrationTests {
 			ForkMigrationRunner.ValidateStep(step);
 			ForkMigrationRunner.ValidateLevelsUnique(listSteps);
 			Assert.AreEqual(1,listSteps.Count(x => x.Level>=2026112901 && x.Level<=2026112909),"One step of the package's range.");
-			Assert.IsTrue(listSteps.Where(x => x.Level!=step.Level).All(x => x.Level<step.Level),"Above every earlier level.");
+			//Above every earlier level; a later package's step (FORKSET's 2026112911, for one) comes after the range this package keeps.
+			Assert.IsTrue(listSteps.Where(x => x.Level!=step.Level).All(x => x.Level<step.Level || x.Level>2026112909),"Above every earlier level.");
 		}
 
 		///<summary>The one statement is CREATE TABLE IF NOT EXISTS followed by the declaration after its CREATE TABLE, character for character (the

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for package FORKSET (docs/specs/fork-settings-table.md): the program's own settings table forksetting through ForkSettings (keys and
+       values checked, only changed values written, one security-log entry naming them, the permission checked by the save, the unique key) and
+       the CRM's refresh settings read and saved through it (CrmRefreshSetting). The rules need no database; the database tests use one scratch
+       MariaDB database on 127.0.0.1 (a 24.3.63 seed through the fork migration runner) whose name starts with forkset_, synthetic rows only,
+       dropped afterwards. Every .cs file under this folder is compiled. -->
+  <PropertyGroup>
+    <!-- S3b-5 of docs/specs/net10-plan.md: every test project is .NET 10 (tests\Directory.Build.props). Windows Forms: the restore prunes
+         what the business library's Windows Desktop framework holds (S3b-3). -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The database tests' synthetic user groups and users. -->
+    <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+  </ItemGroup>
+</Project>

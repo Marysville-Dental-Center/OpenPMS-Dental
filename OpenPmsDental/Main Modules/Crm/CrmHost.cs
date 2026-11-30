@@ -26,7 +26,7 @@ namespace OpenPmsDental {
 		void Stop();
 	}
 
-	///<summary>The refresh by polling, at the CRM's interval (the setting ForkCrmRefreshSeconds): a WinForms timer, so Fired comes on the UI thread.
+	///<summary>The refresh by polling, at the CRM's interval (the setting CrmRefreshSeconds): a WinForms timer, so Fired comes on the UI thread.
 	///</summary>
 	public sealed class PollingRefreshTrigger:ICrmRefreshTrigger {
 		private readonly Timer _timer=new Timer();
@@ -68,6 +68,10 @@ namespace OpenPmsDental {
 		private int _generation;
 		private bool _isPolling;
 		private CrmRefreshState _crmRefreshState=new CrmRefreshState();
+		///<summary>The refresh settings as last read (at the start and at each refresh), so the activity gate does not read the database each time.</summary>
+		private CrmRefreshValues _crmRefreshValues=CrmRefreshValues.Default;
+		///<summary>Whether the last read of the settings failed: a failure is logged once until a read succeeds.</summary>
+		private bool _isSettingsReadFailing;
 
 		///<summary>The sign-in's CRM, or null while it is not there.</summary>
 		public CrmSession? Session { get; private set; }
@@ -139,6 +143,7 @@ namespace OpenPmsDental {
 
 		private void ApplyCheck(CrmSession crmSession) {
 			Session=crmSession;
+			ReadRefreshValues();
 			if(crmSession.State==CrmState.Available) {
 				Ui=CreateUi(crmSession);
 				_controlCrm.CtrlCrm.Initialize(Ui);
@@ -146,7 +151,7 @@ namespace OpenPmsDental {
 				_crmRefreshState=new CrmRefreshState();
 			}
 			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable) {
-				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(CrmRefreshSetting.Get()));
+				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));
 			}
 			if(crmSession.State==CrmState.Available) {
 				Timer_Tick(this,EventArgs.Empty);//the first count now
@@ -172,12 +177,26 @@ namespace OpenPmsDental {
 			crmUi.FuncCall=null;//the seam: CRM-3c passes the softphone's dial
 			crmUi.FuncCreateSoundOutput=() => new NAudioSoundOutput();
 			crmUi.FuncIsPollAllowed=IsUserActive;
-			crmUi.RefreshSeconds=CrmRefreshSetting.Get();
+			crmUi.RefreshSeconds=_crmRefreshValues.Seconds;
 			return crmUi;
 		}
 
-		private static bool IsUserActive() {
-			return CrmRefreshSetting.IsUserActive(Security.DateTimeLastActivity,DateTime.Now,CrmRefreshSetting.GetActiveMinutes());
+		private bool IsUserActive() {
+			return CrmRefreshSetting.IsUserActive(Security.DateTimeLastActivity,DateTime.Now,_crmRefreshValues.ActiveMinutes);
+		}
+
+		///<summary>Reads the refresh settings (one query). When the database does not answer, logs it once and keeps the values read last.</summary>
+		private void ReadRefreshValues() {
+			try {
+				_crmRefreshValues=CrmRefreshSetting.Read();
+				_isSettingsReadFailing=false;
+			}
+			catch(Exception ex) when(ex is MySqlConnector.MySqlException || ex is InvalidOperationException || ex is ApplicationException) {
+				if(!_isSettingsReadFailing) {
+					ApiLog.Write("The CRM's refresh settings could not be read; the last ones stay in use: "+ex.GetType().Name);
+				}
+				_isSettingsReadFailing=true;
+			}
 		}
 
 		private void Timer_Tick(object? sender,EventArgs e) {
@@ -185,7 +204,8 @@ namespace OpenPmsDental {
 			if(crmSession==null || _isPolling || crmSession.State==CrmState.Ended) {
 				return;
 			}
-			_crmRefreshTrigger.SetInterval(TimeSpan.FromSeconds(CrmRefreshSetting.Get()));//a changed setting takes effect at the next refresh
+			ReadRefreshValues();
+			_crmRefreshTrigger.SetInterval(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));//a changed setting takes effect at the next refresh
 			if(!IsUserActive()) {
 				_actionSetBadge(_crmRefreshState.GetBadgeText(),TipIdle);
 				return;

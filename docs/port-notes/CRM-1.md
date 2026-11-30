@@ -20,8 +20,10 @@ connection. Design: [crm.md](../specs/crm.md), section 11; reviewed once by a re
 - **The main window** (`FormOpenDentalCrm.cs`, `CrmHost`): at each sign-in the check runs on a background thread; a sign-in generation drops
   any result of an earlier sign-in; the host stops before the API session ends at log off and exit. The toolbar's **Inbox** shows the
   count of contacts waiting and opens the module's Inbox tab. The refresh is behind one seam (`ICrmRefreshTrigger`, today
-  `PollingRefreshTrigger`): every 60 seconds by default (`ForkCrmRefreshSeconds`), and only while the user was active in the last 10 minutes
-  (`ForkCrmPollActiveMinutes`), so an idle computer lets its API session end (owner, 2026-11-29).
+  `PollingRefreshTrigger`): every 60 seconds by default (`CrmRefreshSeconds`), and only while the user was active in the last 10 minutes
+  (`CrmPollActiveMinutes`), so an idle computer lets its API session end (owner, 2026-11-29). CRM-1 kept the two settings as the preference
+  rows `ForkCrmRefreshSeconds` and `ForkCrmPollActiveMinutes`; since [FORKSET](FORKSET.md) they are rows of the program's own settings table
+  `forksetting`, read once per refresh.
 - **Playback** (`NAudioSoundOutput`, behind `ICommSoundOutput`): NAudio.Wasapi 3.3.0 (MIT; with NAudio.Core and System.Numerics.Tensors
   9.0.0) decodes a recording or voicemail with Media Foundation from memory and plays it through WASAPI, on its own device. Nothing is written
   to a file. The packages are in the offline package folder and `Directory.Packages.props`; the lock files of the program and of the 35

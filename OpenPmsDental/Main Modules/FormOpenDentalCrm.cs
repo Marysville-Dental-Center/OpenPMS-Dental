@@ -100,16 +100,14 @@ namespace OpenPmsDental {
 			moduleBar.Invalidate();
 		}
 
-		///<summary>Setup > CRM (11.5): the refresh settings. Setup permission.</summary>
+		///<summary>Setup > CRM (11.5): the refresh settings. Setup permission. The save writes the security-log entry, naming what changed
+		///(ForkSettings.Save, package FORKSET).</summary>
 		private void menuItemSetupCrm_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
 			FrmCrmSettings frmCrmSettings=new FrmCrmSettings();
 			frmCrmSettings.ShowDialog();
-			if(frmCrmSettings.IsDialogOK) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"CRM refresh settings");
-			}
 		}
 
 		///<summary>The patient's Communication window (11.2), from the Family and Chart modules.</summary>

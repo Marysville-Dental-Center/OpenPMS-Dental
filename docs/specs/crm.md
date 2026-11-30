@@ -574,7 +574,7 @@ API-0 has no event stream (`GET /api/v1/events` is designed for later, the API m
 - **Only while the user is active** (review finding 1). A timer that sent the token all day would keep an idle session alive past the
   practice's log-off-after-inactivity, which the API applies to the session, and API mode 3.5 forbids refreshing "on a timer". So a poll is
   sent only when the user was active (`Security.DateTimeLastActivity`, which the program already keeps) within the last **10 minutes**, a
-  second setting (`ForkCrmPollActiveMinutes`, 1 to 120, 10 by default, beside the interval in Setup > CRM). An idle workstation stops
+  second setting (`CrmPollActiveMinutes`, 1 to 120, 10 by default, beside the interval in Setup > CRM). An idle workstation stops
   polling, its badge keeps the last count with "Not refreshed while this computer is idle" in its tool tip, and the next input resumes
   polling at once. The session's own refresh then stays lazy, as API-0 designed it. Owner question: whether a CRM shown all day may keep its
   session alive instead (it would need an exception recorded in API mode 3.5).
@@ -593,14 +593,13 @@ API-0 has no event stream (`GET /api/v1/events` is designed for later, the API m
   timestamp would be skipped. **More** reads the next page with `Offset` and drops any key already shown. The Contacts tab's **More**
   drops a `ContactNum` already shown, since new callers sorted by Last heard can move rows between pages.
 - **The interval is a setting** (CLAUDE.md, "Behaviour values are settings, edited in Open PMS"): the program owns it (the API serves no
-  setting for it), so it is a fork-owned preference row, `ForkCrmRefreshSeconds` (`PrefC.GetRawOrDefault` and `PrefC.UpsertRaw`; no
-  migration: a missing row reads as the default), **60 seconds** by default, 15 to 3600, edited in Setup > CRM. A change signals the
-  preferences cache and takes effect at each workstation's next refresh. A row in Open Dental's `preference` table looks like a row of an
-  Open Dental table, which CLAUDE.md's schema rule forbids adding (review finding 16); it follows the fork's established exception for
-  preference rows of its own, named with the `Fork` prefix so a later Open Dental name cannot clash: B-SERVER's
-  `ForkReportsIncompleteProcsAllNoNotes` and `ForkReplicationSignalLookbackMs`, and `ForkInventoryTrackingEnabled`
-  (`OpenPmsDentalBusiness/Db Multi Table/InventoryTracking.cs`). Such a row changes no column, key or Open Dental row, so Open Dental's next
-  schema still applies on top and `SchemaVerifier` still matches.
+  setting for it), so it is a row of the program's own settings table `forksetting`, `CrmRefreshSeconds` (package FORKSET,
+  [fork-settings-table.md](fork-settings-table.md): read with `ForkSettings`, a missing row reads as the default), **60 seconds** by default,
+  15 to 3600, edited in Setup > CRM (Setup permission; the save writes one security-log entry naming the changed values). Each workstation
+  reads both settings at its next refresh, so nothing is signalled. CRM-1 first kept them as the preference rows `ForkCrmRefreshSeconds` and
+  `ForkCrmPollActiveMinutes`; a row of the program's own in Open Dental's `preference` table conflicts with CLAUDE.md's schema rule (review
+  finding 16), so FORKSET's migration step 2026112911 moved their values into `forksetting` and deleted the two preference rows (owner,
+  2026-11-29, 12.15 answer 9).
 - Polling stops at log off, exit and while the CRM is unavailable (then only the availability check runs at that interval). A refresh
   never overlaps itself, never blocks the UI thread (the call runs on a background thread, the result is applied with `BeginInvoke`), and a
   failed one is logged once and retried at the next interval; the badge keeps its last count and its tool tip says when it was last read.
@@ -646,7 +645,7 @@ In `OpenPmsDentalBusiness/Api/Comm/` (`#nullable enable`, C# 8), no window code:
   values, their checks and the update with its fields to clear); `CommFormat` (phone numbers from E.164 to the practice's format,
   stages, reasons, outcomes, durations, the practice time zone's wall-clock time from capabilities' `TimeZone` with the workstation's
   zone only when that name is unknown, logged once); `CommTimelineRows` and `CommInboxRows` (answers to grid rows); `CommAudio` (the WAV
-  checks and the MP3 wrapping); `CrmRefreshSetting` (the preference and its bounds); `CrmRefreshState` (what a poll's answer changes:
+  checks and the MP3 wrapping); `CrmRefreshSetting` (the two settings in `forksetting` and their bounds); `CrmRefreshState` (what a poll's answer changes:
   the badge, a reload of the inbox tab, the availability).
 - **State:** none static. `CrmSession` (business) holds the sign-in's availability, features served, time zone and `CommClient`; the
   main window owns one per sign-in (`CrmHost`, in the program: the timer, the background calls, the module bar and toolbar updates) and
@@ -962,7 +961,7 @@ Permissions as 11.2 (link and Other patient: Patient Edit; create: Patient Creat
 | Inbox | Open or Closed combo; Handled... and Not a fit... dialogs; Reopen of the contact's latest item | On a call now; Needs attention and Recently closed; the order as two choices; the four sort buttons, Open, Mark handled, Not a fit in a strip; boxes in place; Recently closed per item with How and By |
 | Contact window | Card left, timeline right; one Save for everything; Sort as and Correction; Make patient, Link to patient; dialogs for notes and Put in inbox | Header, History left, Details right; Status buttons that sort at once, with the patient line's corrections; Assigned and Follow up saved on their own; Add to Open PMS; notes and Put in inbox in place |
 | Make or link a patient | Patient matches, from two buttons | Add to Open PMS, one window in the website's order |
-| Setup > CRM | Refresh interval, idle minutes | Also the two inbox colour thresholds (12.3): `ForkCrmInboxAmberMinutes` (15 by default, 1 to 1440) and `ForkCrmInboxRedMinutes` (60, above the first, to 2880), fork preference rows read with their defaults as `ForkCrmRefreshSeconds` (11.5; no migration) |
+| Setup > CRM | Refresh interval, idle minutes | Also the two inbox colour thresholds (12.3): the OpenPMS API's practice setting, read and saved through `/comm/settings` (12.15, answer 5), not program settings; the two refresh settings stay rows of `forksetting` (FORKSET, 11.5) |
 
 **Stays as it is:** when the module is there and its sign-in rules (11.1), the module bar's slot (11.2), actions off the UI thread, the
 refresh and its activity gate (11.5), the adapters, `ETag`s and messages (11.6), recordings and voicemail (11.4), the patient's

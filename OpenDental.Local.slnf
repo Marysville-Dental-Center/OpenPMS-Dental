@@ -65,6 +65,7 @@
       "tests\\EhrTests\\EhrTests.csproj",
       "tests\\FeeTests\\FeeTests.csproj",
       "tests\\ForkMigrationTests\\ForkMigrationTests.csproj",
+      "tests\\FORKSETTests\\FORKSETTests.csproj",
       "tests\\FormatParityTests\\FormatParityTests.csproj",
       "tests\\GoldenOutputTests\\GoldenOutputTests.csproj",
       "tests\\GroupNoteTests\\GroupNoteTests.csproj",

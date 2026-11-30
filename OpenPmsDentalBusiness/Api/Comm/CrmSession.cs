@@ -217,9 +217,15 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 	}
 
-	///<summary>The refresh interval (11.5): a fork-owned preference row, ForkCrmRefreshSeconds, seconds between refreshes; DefaultSeconds when the row is
-	///missing or not a number, kept within MinSeconds and MaxSeconds.</summary>
+	///<summary>The CRM's refresh settings (11.5): the seconds between refreshes and the minutes of inactivity after which they stop, kept in the
+	///program's settings table (forksetting, keys CrmRefreshSeconds and CrmPollActiveMinutes; package FORKSET, docs/specs/fork-settings-table.md). A
+	///missing row or a value that is not a number reads as the default; a stored value is kept within the bounds. Saved by Setup > CRM (Setup).</summary>
 	public static class CrmRefreshSetting {
+		public const string KEY_REFRESH_SECONDS="CrmRefreshSeconds";
+		public const string KEY_ACTIVE_MINUTES="CrmPollActiveMinutes";
+		///<summary>The security-log text before the changed values ("CRM settings: CrmRefreshSeconds 60 to 90").</summary>
+		public const string LOG_PREFIX="CRM settings";
+		///<summary>The preference row the interval was kept in before FORKSET; step 2026112911 moves it to KEY_REFRESH_SECONDS. Nothing reads it.</summary>
 		public const string PrefName="ForkCrmRefreshSeconds";
 		public const int DefaultSeconds=60;
 		public const int MinSeconds=15;
@@ -241,12 +247,25 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return "";
 		}
 
+		///<summary>Both settings from the database, in one query. Throws what the database throws (CrmHost keeps its last values then).</summary>
+		public static CrmRefreshValues Read() {
+			return FromValues(ForkSettings.GetValues(new[] { KEY_REFRESH_SECONDS,KEY_ACTIVE_MINUTES }));
+		}
+
+		///<summary>Both settings from the stored values by key (a key without a row reads as its default).</summary>
+		public static CrmRefreshValues FromValues(IReadOnlyDictionary<string,string> dictValues) {
+			dictValues.TryGetValue(KEY_REFRESH_SECONDS,out string? seconds);
+			dictValues.TryGetValue(KEY_ACTIVE_MINUTES,out string? activeMinutes);
+			return new CrmRefreshValues(Parse(seconds),ParseActiveMinutes(activeMinutes));
+		}
+
 		public static int Get() {
-			return Parse(PrefC.GetRawOrDefault(PrefName,null));
+			return Read().Seconds;
 		}
 
 		///<summary>The second setting (11.5, review finding 1): a poll is sent only when the user was active within this many minutes, so an idle
-		///workstation does not keep its session alive past the practice's log-off-after-inactivity.</summary>
+		///workstation does not keep its session alive past the practice's log-off-after-inactivity. This constant is the preference row it was kept in
+		///before FORKSET; step 2026112911 moves it to KEY_ACTIVE_MINUTES. Nothing reads it.</summary>
 		public const string PrefNameActiveMinutes="ForkCrmPollActiveMinutes";
 		public const int DefaultActiveMinutes=10;
 		public const int MinActiveMinutes=1;
@@ -260,7 +279,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 
 		public static int GetActiveMinutes() {
-			return ParseActiveMinutes(PrefC.GetRawOrDefault(PrefNameActiveMinutes,null));
+			return Read().ActiveMinutes;
 		}
 
 		///<summary>Whether a poll may be sent now: the user's last activity (Security.DateTimeLastActivity in the program) within activeMinutes.</summary>
@@ -275,7 +294,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return "";
 		}
 
-		///<summary>Saves both settings and signals the preferences once. Returns whether either changed. Throws ArgumentOutOfRangeException.</summary>
+		///<summary>Saves both settings through ForkSettings.Save: Setup permission, one security-log entry naming what changed, nothing to signal
+		///(each workstation reads them at its next refresh). Returns whether either changed. Throws ArgumentOutOfRangeException outside the bounds and
+		///ApplicationException without Setup.</summary>
 		public static bool SaveBoth(int seconds,int activeMinutes) {
 			string problem=GetProblem(seconds);
 			if(problem=="") {
@@ -284,26 +305,36 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(problem!="") {
 				throw new ArgumentOutOfRangeException(nameof(seconds),problem);
 			}
-			bool isChanged=PrefC.UpsertRaw(PrefName,seconds.ToString(CultureInfo.InvariantCulture));
-			isChanged|=PrefC.UpsertRaw(PrefNameActiveMinutes,activeMinutes.ToString(CultureInfo.InvariantCulture));
-			if(isChanged) {
-				Signalods.SetInvalid(InvalidType.Prefs);
-			}
-			return isChanged;
+			List<ForkSetting> listSettings=new List<ForkSetting> {
+				new ForkSetting { SettingKey=KEY_REFRESH_SECONDS,SettingValue=seconds.ToString(CultureInfo.InvariantCulture) },
+				new ForkSetting { SettingKey=KEY_ACTIVE_MINUTES,SettingValue=activeMinutes.ToString(CultureInfo.InvariantCulture) },
+			};
+			return ForkSettings.Save(listSettings,EnumPermType.Setup,LOG_PREFIX).Count>0;
 		}
 
-		///<summary>Saves the interval and signals the preferences so other workstations reload them. Returns whether it changed. Throws
-		///ArgumentOutOfRangeException outside the bounds.</summary>
+		///<summary>Saves the interval as SaveBoth does. Returns whether it changed. Throws ArgumentOutOfRangeException outside the bounds.</summary>
 		public static bool Save(int seconds) {
 			string problem=GetProblem(seconds);
 			if(problem!="") {
 				throw new ArgumentOutOfRangeException(nameof(seconds),problem);
 			}
-			bool isChanged=PrefC.UpsertRaw(PrefName,seconds.ToString(CultureInfo.InvariantCulture));
-			if(isChanged) {
-				Signalods.SetInvalid(InvalidType.Prefs);
-			}
-			return isChanged;
+			List<ForkSetting> listSettings=new List<ForkSetting> {
+				new ForkSetting { SettingKey=KEY_REFRESH_SECONDS,SettingValue=seconds.ToString(CultureInfo.InvariantCulture) },
+			};
+			return ForkSettings.Save(listSettings,EnumPermType.Setup,LOG_PREFIX).Count>0;
+		}
+	}
+
+	///<summary>The CRM's two refresh settings as read (CrmRefreshSetting.Read), each within its bounds. Immutable.</summary>
+	public sealed class CrmRefreshValues {
+		///<summary>The defaults, used until the first read.</summary>
+		public static readonly CrmRefreshValues Default=new CrmRefreshValues(CrmRefreshSetting.DefaultSeconds,CrmRefreshSetting.DefaultActiveMinutes);
+		public int Seconds { get; }
+		public int ActiveMinutes { get; }
+
+		public CrmRefreshValues(int seconds,int activeMinutes) {
+			Seconds=seconds;
+			ActiveMinutes=activeMinutes;
 		}
 	}
 

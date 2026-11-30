@@ -721,7 +721,9 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   database:", followed by "Granted MaintenanceSetup to N Security Admin user group(s)" and "Granted MaintenanceRecord to N Security Admin user
   group(s)" with the step 0.2 numbers (or "found nothing to change" if step 0.2 said it changes nothing)
 - the steps of this program's own tables (2026110201 to 2026110213, 2026110221, 2026111401 "EHR value sets: add the ehrcode table",
-  2026112301, 2026112302, 2026112311 and 2026112312) "changed the database:", each followed by its `CREATE TABLE`; step 2026112303 ("Image
+  2026112301, 2026112302, 2026112311, 2026112312, 2026112901 and 2026112911 "Program settings: add the forksetting table and move the CRM's
+  refresh settings into it, out of Open Dental's preference table") "changed the database:", each followed by its `CREATE TABLE` (step
+  2026112911 nothing else: an Open Dental database has none of the program's CRM settings to move); step 2026112303 ("Image
   adjust tools: grant Image Adjust Presets to the Setup groups") with the grants step 0.2 listed; step 2026110801 ("Fill the blank
   OrthoComposite patient arguments with its public arguments") "found nothing to change" (an Open Dental database has no OrthoComposite row)
 - step 2026112451 ("Rename the Dental Studio and Podium program property descriptions") "changed the database:", followed by one line for each
@@ -761,7 +763,7 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   lists deleted (ToolButItemNum N)", after the DXC part if there is one), "Changed columns:" ("claimpayment.Note: N of the N NULL note(s)
   migration-preview counts now empty, every other note unchanged", and `insverify` and `insverifyhist.DateLastAssigned` "the original date at
   midnight in all N row(s)"), "New tables and columns:" ("8 new table(s), all empty (...); 35 new column(s) in 24 table(s) hold their default
-  in every row (insbluebook.DateTStamp: one time in every row, that of the ALTER TABLE)."), "Fork tables:" ("18 new table(s) of this program, all empty (documentadjust, ehrcode, imageadjustpreset, imagingdevicesetting, maintfield, maintitem, maintrecord, maintrecordvalue,
+  in every row (insbluebook.DateTStamp: one time in every row, that of the ALTER TABLE)."), "Fork tables:" ("19 new table(s) of this program, all empty (documentadjust, ehrcode, forksetting, imageadjustpreset, imagingdevicesetting, maintfield, maintitem, maintrecord, maintrecordvalue,
   maintstep, mountitemdefguide, mountitemguide, sshhostkey, supplycount, supplycountline, supplylot, supplyproccode, supplyprocpending, supplysetting).": the routine maintenance
   tables, the SSH host keys table (no server's key is stored yet: the first connection to each server stores it), the Imaging adjust tables
   (no image has saved filters and there is no preset yet), the imaging device settings table (no device's capture settings are saved
@@ -839,6 +841,8 @@ person reads them all):
   `mountitemguide` (0 rows); step 4's row check printed them under "Fork tables:", empty;
 - this program's own table of imaging device settings (step 2026112901, a SQL step): `TableAdded` for `imagingdevicesetting` (0 rows); step 4's
   row check printed it under "Fork tables:", empty;
+- this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no
+  preference row of the program's own to move into it); step 4's row check printed it under "Fork tables:", empty;
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under
   "Fork tables:", empty;
 - the program property descriptions (step 2026112451): `ColumnChanged programproperty.PropertyDesc`. A report can only allow it as a

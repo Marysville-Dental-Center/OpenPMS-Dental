@@ -1,7 +1,8 @@
 # The program's own settings table
 
 Owner decision of 2026-11-29 ("All as recommended", [crm.md](crm.md) 12.15, answer 9; [owner-questions.md](../decisions/owner-questions.md)).
-Package **FORKSET**. Status: **designed, waiting for review** (no code yet).
+Package **FORKSET**. Status: **built** ([port-notes/FORKSET.md](../port-notes/FORKSET.md)). The design review of 2026-11-29 approved it
+and answered its two questions (below).
 
 ## Why
 
@@ -52,11 +53,11 @@ aware (`Meth.GetObject` on `ClientMT`), every statement with parameters:
   `CrmRefreshSetting.Parse` stays as it is: a missing row or a value that is not a number reads as the default, kept within the bounds).
 - `Dictionary<string,string> GetValues(IReadOnlyCollection<string> keys)`: the rows of several keys in one query (keys ordinal, ignoring
   case, as the column compares them).
-- `List<string> Save(IReadOnlyList<KeyValuePair<string,string>> listPairs, EnumPermType permission, string logPrefix)`: the one writer
+- `List<string> Save(List<ForkSetting> listSettings, EnumPermType permission, string logPrefix)` (each setting's key and value): the one writer
   of the table. It checks on the server side that the user has `permission` (so the rule holds through the Middle Tier, as DEVSET's
   `ImagingDeviceSettings.Save`), reads the stored values, writes only the keys whose value changed (ordinal: a change of case is a change),
   and, when anything changed, writes one security log entry under `permission`: `logPrefix` followed by each changed key with its old and
-  new value (`CRM settings: CrmRefreshSeconds 60 to 90`; "(none)" for a missing row). Returns the keys it changed. It refuses the whole
+  new value (`CRM settings: CrmRefreshSeconds 60 to 90`; `(none)` for a missing row). Returns the keys it changed. It refuses the whole
   save, changing nothing, for a key that is not 1 to 64 letters and digits starting with a capital letter, a key used twice (ignoring
   case), more than 20 pairs, or a value longer than 4,000 characters or holding a control character other than tab. The write is
   `INSERT ... ON DUPLICATE KEY UPDATE`, so two computers saving the same new key at once cannot make two rows; the last save wins, as
@@ -86,7 +87,7 @@ changes:
   `CRM settings`; returns whether either changed. `Save(seconds)` does the same for one key.
 - `CrmHost` reads `Read()` when the CRM starts and at each refresh, keeps the values in its own fields (an instance, not a static), and the
   activity gate (`IsUserActive`, also used for 12.15's 10-second "On a call now" read) uses the kept value instead of reading each time. A
-  read that fails (the database not answering) is logged once with its reason and the last values stay in use.
+  read that fails (the database not answering) is logged once (the exception's type only: a database message can quote values) and the last values stay in use.
 
 **Setup > CRM** is unchanged on screen (no gallery: nothing visible changes). `FrmCrmSettings()` opens with `CrmRefreshSetting.Read()`
 and saves through `SaveBoth`; its test constructor `(seconds, activeMinutes, funcSave)` is unchanged. The menu keeps its Setup check; the
@@ -203,7 +204,7 @@ numbers in `grouppermission` (10150, 10200 to 10203), and the release's `documen
 
 ## Steps
 
-1. This design is reviewed (2026-11-29).
+1. This design is reviewed (2026-11-29: approved).
 2. `ForkSettingTables`, the SQL step, the `ForkSetting` table type and its generated CRUD, `ForkSettings`.
 3. `CrmRefreshSetting` and `CrmHost` through it; `FrmCrmSettings`' default constructor; the log entry moved out of `FormOpenDentalCrm`.
 4. The tests above; the adoption rule; `db/init/new-database.sql` regenerated with MariaDB.
@@ -215,6 +216,8 @@ numbers in `grouppermission` (10150, 10200 to 10203), and the release's `documen
 
 ## Questions for the review
 
-1. The bookkeeping rows stay in `preference` for good, as the one stated exception (above). Or should a later package move them too, with
-   the guard reading both places for a release or two?
-2. No cache now (above). Or a `Cache.cs` cache in this package already, ahead of the hot-path rows?
+Answered in the design review of 2026-11-29:
+
+1. The bookkeeping rows stay in `preference` for good, as the one stated exception (above), written in the migrations README. (Asked:
+   or should a later package move them too, with the guard reading both places for a release or two?)
+2. No cache now (above). (Asked: or a `Cache.cs` cache in this package already, ahead of the hot-path rows?)

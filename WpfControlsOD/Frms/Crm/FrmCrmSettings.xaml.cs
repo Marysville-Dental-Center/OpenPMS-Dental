@@ -1,7 +1,7 @@
 // CRM-1: Setup > CRM (docs/specs/crm.md, 11.5; owner, 2026-11-29): the two refresh settings, the interval (60 seconds by default) and the minutes of
 // inactivity after which refreshing stops (10 by default), so an idle computer does not keep its OpenPMS API session alive. Setup permission. Kept
-// in the program's preferences (CrmRefreshSetting); the values the window opens with and saves through are passed in, so the gallery needs no
-// database.
+// in the program's settings table (CrmRefreshSetting, package FORKSET); the values the window opens with and saves through are passed in, so the
+// gallery needs no database.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -18,8 +18,11 @@ namespace OpenPmsDental {
 		private readonly int _activeMinutes;
 		private readonly Func<int,int,bool> _funcSave;
 
-		///<summary>The window on this database's preferences.</summary>
-		public FrmCrmSettings():this(CrmRefreshSetting.Get(),CrmRefreshSetting.GetActiveMinutes(),CrmRefreshSetting.SaveBoth) {
+		///<summary>The window on this database's settings.</summary>
+		public FrmCrmSettings():this(CrmRefreshSetting.Read()) {
+		}
+
+		private FrmCrmSettings(CrmRefreshValues crmRefreshValues):this(crmRefreshValues.Seconds,crmRefreshValues.ActiveMinutes,CrmRefreshSetting.SaveBoth) {
 		}
 
 		///<summary>funcSave saves the two values and returns whether either changed.</summary>
@@ -65,7 +68,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(CrmRefreshSetting.GetActiveMinutesProblem(CrmRefreshSetting.MinActiveMinutes-1));
 				return;
 			}
-			_funcSave(seconds,activeMinutes);
+			try {
+				_funcSave(seconds,activeMinutes);
+			}
+			catch(ApplicationException ex) {//no Setup on the server side, or a setting the table refuses
+				MsgBox.Show(ex.Message);
+				return;
+			}
 			IsDialogOK=true;
 		}
 

@@ -173,6 +173,16 @@ computes or checks them.
 
 ### Smaller items
 
+- **Move the program's own preference rows to `forksetting`** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). The
+  program's own settings belong in its settings table, not in Open Dental's `preference` table; FORKSET built the table and moved the CRM's
+  two ([specs/fork-settings-table.md](specs/fork-settings-table.md)). Still in `preference`, each to move in a package of its own with a SQL
+  step that copies the value and deletes the row: `ForkAuditTrailPatientSelected`, `ForkDxcPartnerClient`, `ForkDxcPartnerServiceID`,
+  `ForkEhrValueSetRelease`, `ForkInventoryTrackingEnabled`, `ForkInventoryExpiryAlertDays`, `ForkRecallSwitchProphyPerio`,
+  `ForkReplicationSignalLookbackMs`, `ForkReportsIncompleteProcsAllNoNotes`, `ForkStatementSendSetupSaved`, `ForkTimeSyncMode`,
+  `ForkToothChartShowCompletedExtractions`, `ForkWikiReadOnlyExportPath` and `ForkWikiReadOnlyAutoExport` (14 rows). A setting read often
+  (the tooth chart's, on every draw) needs the cache the design describes first. The migration bookkeeping rows stay in `preference` for
+  good (the design and the migrations README say why). Other rows of the program's own in Open Dental's tables, to look at with this item:
+  its own permission numbers in `grouppermission` and the release's `documentmisc` rows.
 - **A setting "each active patient has a different e-mail address"** (owner, 2026-11-25; **deferred**, owner, 2026-11-26). Off by
   default; when on, checked before saving, with a clear message, wherever a patient's e-mail or status changes. It must be coordinated with
   the patient portal that uses `patient._portal_active_email`, and will likely move that column out of Open Dental's tables. The design and
@@ -219,6 +229,9 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   identifiers start unticked), with `Bits`, `ByteOrder16` and `Polarity` shared, saved once for every computer in the fork table
   `imagingdevicesetting` (SQL step 2026112901) and checked against the hash recorded in the security-log entry of their last save
   ([specs/sensor-settings-per-device.md](specs/sensor-settings-per-device.md), [DEVSET](port-notes/DEVSET.md)).
+- **The program's own settings table** (owner, 2026-11-29): the fork table `forksetting` for the settings Open Dental does not have, and SQL
+  step 2026112911 moving the CRM's refresh interval and idle minutes out of Open Dental's `preference` table into it; Setup > CRM looks the
+  same and logs the values it changes ([specs/fork-settings-table.md](specs/fork-settings-table.md), [FORKSET](port-notes/FORKSET.md)).
 - **The security log's hash removed** (owner, 2026-11-28): the program writes no `securityloghash` rows and the Audit Trail shows no entry
   in red; the table stays, with its rows ([specs/remove-security-log-hash.md](specs/remove-security-log-hash.md),
   [SECLOGHASH](port-notes/SECLOGHASH.md)).
