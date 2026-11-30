@@ -1,0 +1,387 @@
+// API-2: draws a WorkflowForm (docs/specs/openpms-api-mode.md, section 3.7.1) as rows of labels and fields on the layout grid (UI-12) in a
+// scrolling panel, and reads what the user typed back into the form's fields. Used by the form windows and the Settings tab. Logic stays in
+// OpenPmsDentalBusiness.Api.Workflow; this only draws and reads.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
+using WpfControls.UI;
+
+namespace OpenPmsDental {
+	///<summary>What the Workflow windows need from the program, so the windows can be drawn with fictional values in the gallery: the API (on a background
+	///thread), what the user may do, the practice's time, and the program's names and pick lists.</summary>
+	public sealed class WorkflowWindowContext {
+		///<summary>Makes the loader (opens the session if needed); called on a background thread.</summary>
+		public Func<WorkflowLoader> FuncCreateLoader { get; set; }=() => throw new InvalidOperationException("No OpenPMS API.");
+		public WorkflowAccess Access { get; set; }=new WorkflowAccess(new HashSet<string>(),x => false);
+		public WorkflowTime Time { get; set; }=WorkflowTime.Utc;
+		public bool HasClinics { get; set; }
+		public Func<long?,string> FuncClinicName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
+		public Func<long?,string> FuncUserName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
+		public Func<long?,string> FuncPatientName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
+		///<summary>The choices of a Reference field (number, text), the program's records; the templates and jobs are set by the window.</summary>
+		public Func<WorkflowReferenceKind,List<KeyValuePair<long,string>>> FuncChoices { get; set; }=x => new List<KeyValuePair<long,string>>();
+		///<summary>Lets the user pick a patient (the program's Select Patient); 0 when cancelled.</summary>
+		public Func<long> FuncSelectPatient { get; set; }=() => 0;
+		///<summary>The patient selected in the program when the window opened, or 0.</summary>
+		public long PatNumCurrent { get; set; }
+		///<summary>False: the window loads nothing by itself (the gallery and the layout audit hand it what to show).</summary>
+		public bool IsLoadAutomatic { get; set; }=true;
+		///<summary>How often the Alerts and Runs tabs refresh while open (the program's alert interval); zero: never by themselves.</summary>
+		public TimeSpan RefreshInterval { get; set; }
+		///<summary>Whether the user has been inactive too long for a timed refresh (it would keep the API session alive, 3.7.1).</summary>
+		public Func<bool> FuncIsInactive { get; set; }=() => false;
+		///<summary>The templates and jobs as pick lists for a Reference field (set by the window as it loads them).</summary>
+		public List<KeyValuePair<long,string>> ListTemplates { get; } =new List<KeyValuePair<long,string>>();
+		public List<KeyValuePair<long,string>> ListJobs { get; } =new List<KeyValuePair<long,string>>();
+
+		public List<KeyValuePair<long,string>> GetChoices(WorkflowReferenceKind workflowReferenceKind) {
+			switch(workflowReferenceKind) {
+				case WorkflowReferenceKind.Template:
+					return ListTemplates.ToList();
+				case WorkflowReferenceKind.Job:
+					return ListJobs.ToList();
+			}
+			return FuncChoices(workflowReferenceKind);
+		}
+	}
+
+	///<summary>Draws the fields of a WorkflowForm into a scrolling panel: a label 6 px before each field, the labels right-aligned in one column, fields
+	///23 px high at a 27 px pitch, check boxes in the field column with their text, groups as a bold title with their fields indented. A field's
+	///description shows in the hint label while it has the focus.</summary>
+	public sealed class WorkflowFormPanel {
+		private readonly WorkflowForm _workflowForm;
+		private readonly WorkflowWindowContext _workflowWindowContext;
+		private readonly Dictionary<WorkflowField,FrameworkElement> _dictControls=new Dictionary<WorkflowField,FrameworkElement>();
+		private readonly Dictionary<WorkflowField,Label> _dictRowsLabels=new Dictionary<WorkflowField,Label>();
+		private readonly Dictionary<WorkflowField,string> _dictInitial=new Dictionary<WorkflowField,string>();
+		private readonly Label? _labelHint;
+		private readonly bool _isReadOnly;
+
+		public WorkflowForm Form { get { return _workflowForm; } }
+		///<summary>The height the fields take (the panel scrolls beyond it).</summary>
+		public double HeightContent { get; private set; }
+		///<summary>The width of the label column.</summary>
+		public double WidthLabels { get; private set; }
+
+		///<summary>Draws the form into panel, whose width is widthContent (the fields end there). isReadOnly: nothing can be changed (the user may not).
+		///</summary>
+		public WorkflowFormPanel(WorkflowForm workflowForm,WorkflowWindowContext workflowWindowContext,PanelAutoScroll panel,double widthContent,
+			Label? labelHint,bool isReadOnly)
+		{
+			_workflowForm=workflowForm;
+			_workflowWindowContext=workflowWindowContext;
+			_labelHint=labelHint;
+			_isReadOnly=isReadOnly;
+			Draw(panel,widthContent);
+		}
+
+		///<summary>The width of a text in the program's body font, in device-independent pixels.</summary>
+		public static double MeasureText(string text,bool isBold=false) {
+			FormattedText formattedText=new FormattedText(text,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+				new Typeface(new FontFamily(UiTheme.FONT_FAMILY),FontStyles.Normal,isBold ? FontWeights.SemiBold : FontWeights.Normal,FontStretches.Normal),
+				UiTheme.FONT_SIZE_BODY*96/72,Brushes.Black,1.0);
+			return formattedText.WidthIncludingTrailingWhitespace;
+		}
+
+		private void Draw(PanelAutoScroll panel,double widthContent) {
+			panel.Items.Clear();
+			double widthInner=widthContent-UiGrid.SCROLL_BAR-UiGrid.PAD;
+			List<WorkflowField> listShown=_workflowForm.ListFields.Where(x => x.Kind!=WorkflowFieldKind.Boolean && x.Kind!=WorkflowFieldKind.Group).ToList();
+			double widthWidest=listShown.Count==0 ? 0 : listShown.Max(x => MeasureText(x.Title)+x.Depth*UiGrid.LABEL_LEAD)+4;
+			//The label column is at most half the content (UI-12, LABEL_CAP); a longer label wraps onto two lines.
+			WidthLabels=Math.Ceiling(Math.Min(widthInner*UiGrid.LABEL_CAP,Math.Max(UiGrid.WIDE_FIELD,widthWidest))/UiGrid.SNAP)*UiGrid.SNAP;
+			double xField=UiGrid.PAD+WidthLabels+UiGrid.LABEL_GAP;
+			double widthField=widthInner-xField;
+			double y=UiGrid.PAD;
+			foreach(WorkflowField workflowField in _workflowForm.ListFields) {
+				double xLabel=UiGrid.PAD+workflowField.Depth*UiGrid.LABEL_LEAD;
+				if(workflowField.Kind==WorkflowFieldKind.Group) {
+					Label labelGroup=NewLabel(workflowField.Title,xLabel,y,widthInner-xLabel,UiGrid.FIELD_HEIGHT,isBold:true);
+					labelGroup.HAlign=HorizontalAlignment.Left;
+					panel.Items.Add(labelGroup);
+					y+=UiGrid.PITCH;
+					continue;
+				}
+				double heightRow=GetHeight(workflowField);
+				bool isWrapLabel=MeasureText(workflowField.Title)>WidthLabels-workflowField.Depth*UiGrid.LABEL_LEAD-4;
+				if(isWrapLabel) {
+					heightRow=Math.Max(heightRow,UiGrid.FIELD_HEIGHT*2-UiGrid.ROW_GAP);
+				}
+				if(workflowField.Kind!=WorkflowFieldKind.Boolean) {
+					Label label=NewLabel(workflowField.Title,xLabel,y,UiGrid.PAD+WidthLabels-xLabel,heightRow,isBold:false);
+					label.HAlign=HorizontalAlignment.Right;
+					label.VAlign=heightRow>UiGrid.FIELD_HEIGHT && !isWrapLabel ? VerticalAlignment.Top : VerticalAlignment.Center;
+					label.IsWrap=isWrapLabel;
+					if(workflowField.Description!="") {
+						label.ToolTip=workflowField.Description;
+					}
+					panel.Items.Add(label);
+				}
+				FrameworkElement frameworkElement=NewControl(workflowField,widthField,heightRow);
+				frameworkElement.Margin=new Thickness(xField,y,0,0);
+				frameworkElement.HorizontalAlignment=HorizontalAlignment.Left;
+				frameworkElement.VerticalAlignment=VerticalAlignment.Top;
+				frameworkElement.IsKeyboardFocusWithinChanged+=(sender,e) => ShowHint(workflowField,(bool)e.NewValue);
+				panel.Items.Add(frameworkElement);
+				_dictControls[workflowField]=frameworkElement;
+				_dictInitial[workflowField]=GetState(workflowField);
+				y+=heightRow+UiGrid.ROW_GAP;
+			}
+			if(_workflowForm.IsTruncated) {
+				panel.Items.Add(NewLabel("This setting has more parts than Open PMS shows; the rest are kept as they are.",UiGrid.PAD,y,widthInner-UiGrid.PAD,
+					UiGrid.FIELD_HEIGHT,isBold:false));
+				y+=UiGrid.PITCH;
+			}
+			HeightContent=y+UiGrid.PAD-UiGrid.ROW_GAP;
+		}
+
+		private static double GetHeight(WorkflowField workflowField) {
+			switch(workflowField.Kind) {
+				case WorkflowFieldKind.TextMultiline:
+				case WorkflowFieldKind.TextList:
+					return UiGrid.FIELD_HEIGHT*3+UiGrid.ROW_GAP*2;
+				case WorkflowFieldKind.ReadOnlyJson:
+					return workflowField.Text.Length>80 ? UiGrid.FIELD_HEIGHT*2+UiGrid.ROW_GAP : UiGrid.FIELD_HEIGHT;
+				case WorkflowFieldKind.Choices:
+					//A list of check boxes, every choice seen at once up to six (then it scrolls).
+					return Math.Min(6,Math.Max(1,workflowField.ListChoices.Count))*HeightListItem+UiGrid.ROW_GAP+2;
+			}
+			return UiGrid.FIELD_HEIGHT;
+		}
+
+		///<summary>The height of one item of a list of check boxes.</summary>
+		private const int HeightListItem=18;
+
+		private static Label NewLabel(string text,double x,double y,double width,double height,bool isBold) {
+			Label label=new Label();
+			label.Text=text;
+			label.Width=Math.Max(1,width);
+			label.Height=height;
+			label.Margin=new Thickness(x,y,0,0);
+			label.HorizontalAlignment=HorizontalAlignment.Left;
+			label.VerticalAlignment=VerticalAlignment.Top;
+			label.VAlign=VerticalAlignment.Center;
+			label.IsBold=isBold;
+			return label;
+		}
+
+		private bool IsEditable(WorkflowField workflowField) {
+			return !_isReadOnly && workflowField.IsEditable;
+		}
+
+		private FrameworkElement NewControl(WorkflowField workflowField,double widthField,double heightRow) {
+			bool isEditable=IsEditable(workflowField);
+			switch(workflowField.Kind) {
+				case WorkflowFieldKind.Boolean: {
+					CheckBox checkBox=new CheckBox();
+					checkBox.Text=workflowField.Title;
+					checkBox.Checked=workflowField.IsChecked;
+					checkBox.CheckAlign=EnumCheckAlign.MiddleLeft;
+					checkBox.Width=widthField;
+					checkBox.Height=UiGrid.FIELD_HEIGHT;
+					checkBox.IsEnabled=isEditable;
+					if(workflowField.Description!="") {
+						checkBox.ToolTip=workflowField.Description;
+					}
+					return checkBox;
+				}
+				case WorkflowFieldKind.Choices: {
+					ListBox listBox=new ListBox();
+					listBox.SelectionMode=SelectionMode.CheckBoxes;
+					listBox.Width=widthField;
+					listBox.Height=heightRow;
+					for(int i=0;i<workflowField.ListChoices.Count;i++) {
+						listBox.Items.Add(WorkflowView.Words(workflowField.ListChoices[i]),workflowField.ListChoices[i]);
+						if(workflowField.ListSelected.Contains(workflowField.ListChoices[i])) {
+							listBox.SetSelected(i,true);
+						}
+					}
+					listBox.IsEnabled=isEditable;
+					return listBox;
+				}
+				case WorkflowFieldKind.Choice:
+				case WorkflowFieldKind.Reference: {
+					ComboBox comboBox=new ComboBox();
+					comboBox.Width=widthField;
+					comboBox.Height=UiGrid.FIELD_HEIGHT;
+					FillCombo(comboBox,workflowField);
+					comboBox.IsEnabled=isEditable;
+					return comboBox;
+				}
+				case WorkflowFieldKind.Rows: {
+					Panel panelRows=new Panel();
+					panelRows.Width=widthField;
+					panelRows.Height=UiGrid.FIELD_HEIGHT;
+					Label labelSummary=NewLabel(GetRowsSummary(workflowField),0,0,widthField-75-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT,isBold:false);
+					panelRows.Items.Add(labelSummary);
+					_dictRowsLabels[workflowField]=labelSummary;
+					Button button=new Button();
+					button.Text=isEditable ? "Edit..." : "View...";
+					button.Width=75;
+					button.Height=UiGrid.FIELD_HEIGHT;
+					button.Margin=new Thickness(widthField-75,0,0,0);
+					button.HorizontalAlignment=HorizontalAlignment.Left;
+					button.VerticalAlignment=VerticalAlignment.Top;
+					button.Click+=(sender,e) => EditRows(workflowField,isEditable);
+					panelRows.Items.Add(button);
+					return panelRows;
+				}
+			}
+			TextBox textBox=new TextBox();
+			textBox.Width=GetTextWidth(workflowField,widthField);
+			textBox.Height=heightRow;
+			textBox.IsMultiline=heightRow>UiGrid.FIELD_HEIGHT;
+			textBox.Text=workflowField.Text;
+			textBox.ReadOnly=!isEditable;
+			if(workflowField.MaxLength!=null && workflowField.MaxLength>0 && workflowField.Kind==WorkflowFieldKind.Text) {
+				textBox.MaxLength=workflowField.MaxLength.Value;
+			}
+			if(!isEditable) {
+				textBox.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			}
+			if(workflowField.ReadOnlyReason!="") {
+				textBox.ToolTip=workflowField.ReadOnlyReason;
+			}
+			return textBox;
+		}
+
+		///<summary>Narrow fields keep a narrow box (numbers, times, durations); text fields end at the content's right edge (UI-12).</summary>
+		private static double GetTextWidth(WorkflowField workflowField,double widthField) {
+			switch(workflowField.Kind) {
+				case WorkflowFieldKind.Integer:
+				case WorkflowFieldKind.Number:
+				case WorkflowFieldKind.TimeOfDay:
+				case WorkflowFieldKind.Duration:
+				case WorkflowFieldKind.Date:
+					return Math.Min(widthField,UiGrid.WIDE_FIELD);
+				case WorkflowFieldKind.DateTime:
+					return Math.Min(widthField,UiGrid.WIDE_FIELD*3/2);
+			}
+			return widthField;
+		}
+
+		private void FillCombo(ComboBox comboBox,WorkflowField workflowField) {
+			if(workflowField.Kind==WorkflowFieldKind.Choice) {
+				if(!workflowField.IsRequired) {
+					comboBox.Items.Add("(none)","");
+				}
+				foreach(string choice in workflowField.ListChoices) {
+					comboBox.Items.Add(WorkflowView.Words(choice),choice);
+				}
+				if(workflowField.Text!="" && !workflowField.ListChoices.Contains(workflowField.Text)) {
+					comboBox.Items.Add(workflowField.Text,workflowField.Text);//a value this build does not know: kept
+				}
+				SelectByItem(comboBox,workflowField.Text);
+				return;
+			}
+			//Reference
+			comboBox.Items.Add("(none)","");
+			List<KeyValuePair<long,string>> listChoices=_workflowWindowContext.GetChoices(workflowField.ReferenceKind);
+			foreach(KeyValuePair<long,string> keyValuePair in listChoices) {
+				comboBox.Items.Add(keyValuePair.Value,keyValuePair.Key.ToString(CultureInfo.InvariantCulture));
+			}
+			if(workflowField.Text!="" && !listChoices.Any(x => x.Key.ToString(CultureInfo.InvariantCulture)==workflowField.Text)) {
+				comboBox.Items.Add("#"+workflowField.Text,workflowField.Text);
+			}
+			SelectByItem(comboBox,workflowField.Text);
+		}
+
+		private static void SelectByItem(ComboBox comboBox,string value) {
+			for(int i=0;i<comboBox.Items.Count;i++) {
+				if((comboBox.Items.GetObjectAt(i) as string)==value) {
+					comboBox.SelectedIndex=i;
+					return;
+				}
+			}
+			if(comboBox.Items.Count>0) {
+				comboBox.SelectedIndex=0;
+			}
+		}
+
+		private static string GetRowsSummary(WorkflowField workflowField) {
+			int count=workflowField.ListRows.Count;
+			return count==0 ? "None" : count==1 ? "1 row" : count.ToString(CultureInfo.CurrentCulture)+" rows";
+		}
+
+		private void EditRows(WorkflowField workflowField,bool isEditable) {
+			if(workflowField.ItemSchema==null) {
+				return;
+			}
+			FrmWorkflowRows frmWorkflowRows=new FrmWorkflowRows(workflowField.Title,workflowField.ItemSchema,workflowField.ListRows,_workflowWindowContext,
+				workflowField.Depth+1,isEditable);
+			if(!frmWorkflowRows.ShowDialog() || !isEditable) {
+				return;
+			}
+			workflowField.ListRows=frmWorkflowRows.ListRows;
+			workflowField.IsChanged=true;
+			_dictRowsLabels[workflowField].Text=GetRowsSummary(workflowField);
+		}
+
+		private void ShowHint(WorkflowField workflowField,bool isFocused) {
+			if(_labelHint==null) {
+				return;
+			}
+			if(!isFocused) {
+				return;
+			}
+			string hint=workflowField.Description;
+			if(workflowField.ReadOnlyReason!="") {
+				hint=hint=="" ? workflowField.ReadOnlyReason : hint+" "+workflowField.ReadOnlyReason;
+			}
+			_labelHint.Text=hint;
+		}
+
+		///<summary>The field's value as the control shows it now, to tell whether the user changed it.</summary>
+		private string GetState(WorkflowField workflowField) {
+			if(!_dictControls.TryGetValue(workflowField,out FrameworkElement? frameworkElement)) {
+				return "";
+			}
+			switch(frameworkElement) {
+				case CheckBox checkBox:
+					return checkBox.Checked==true ? "1" : "0";
+				case ListBox listBox:
+					return string.Join(",",listBox.SelectedIndices.OrderBy(x => x).Select(x => listBox.Items.GetObjectAt(x) as string));
+				case ComboBox comboBox:
+					return comboBox.SelectedIndex<0 ? "" : comboBox.Items.GetObjectAt(comboBox.SelectedIndex) as string??"";
+				case TextBox textBox:
+					return textBox.Text;
+			}
+			return "";
+		}
+
+		///<summary>Reads what the user typed or picked into the form's fields (Text, IsChecked, ListSelected) and marks the changed ones.</summary>
+		public void ReadInto() {
+			foreach(KeyValuePair<WorkflowField,FrameworkElement> keyValuePair in _dictControls) {
+				WorkflowField workflowField=keyValuePair.Key;
+				if(!IsEditable(workflowField) || workflowField.Kind==WorkflowFieldKind.Rows) {
+					continue;
+				}
+				string state=GetState(workflowField);
+				if(state==_dictInitial[workflowField]) {
+					continue;
+				}
+				workflowField.IsChanged=true;
+				switch(keyValuePair.Value) {
+					case CheckBox checkBox:
+						workflowField.IsChecked=checkBox.Checked==true;
+						break;
+					case ListBox listBox:
+						workflowField.ListSelected=listBox.SelectedIndices.OrderBy(x => x).Select(x => listBox.Items.GetObjectAt(x) as string??"").Where(x => x!="").ToList();
+						break;
+					default:
+						workflowField.Text=state;
+						break;
+				}
+			}
+		}
+	}
+}

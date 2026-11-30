@@ -10,6 +10,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
@@ -27,6 +28,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiOperation Operation { get; }
 		public IReadOnlyDictionary<string,long>? PathValues { get; set; }
 		public IReadOnlyList<KeyValuePair<string,string>>? Query { get; set; }
+		///<summary>The operation's request type, or a JsonObject (API-2, 3.7.1): a partial update that must send an explicit null, or keep fields this
+		///build does not know.</summary>
 		public object? Body { get; set; }
 		///<summary>API-1: JSON members of Body written as null (the JSON options write no null otherwise). A PUT sends only the fields it changes, and
 		///null clears one (the specification's style); each name must be a field whose schema allows null (ApiNullableFields), left null in Body.
@@ -136,7 +139,8 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>Sends the call and returns the answer, or throws ApiException (ApiUnavailableException, ApiPreconditionFailedException,
-		///ApiForbiddenException). T is the operation's answer type, ApiEmpty for none. Throws ArgumentException or InvalidOperationException, before
+		///ApiForbiddenException). T is the operation's answer type, ApiEmpty for none, or JsonObject for an operation that answers with an object (API-2:
+		///every field kept, also those this build does not know). Throws ArgumentException or InvalidOperationException, before
 		///anything is sent, for a call the operation does not allow (a PUT or DELETE without If-Match, a token missing, a body of the wrong type).</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			CheckCall<T>(apiCall);
@@ -198,8 +202,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.TypeRequest==null && apiCall.Body!=null) {
 				throw new ArgumentException(apiOperation.OperationId+" takes no body.",nameof(apiCall));
 			}
-			if(apiOperation.TypeRequest!=null && (apiCall.Body==null || apiCall.Body.GetType()!=apiOperation.TypeRequest)) {
-				throw new ArgumentException(apiOperation.OperationId+" takes a "+apiOperation.TypeRequest.Name+".",nameof(apiCall));
+			if(apiOperation.TypeRequest!=null && (apiCall.Body==null || (apiCall.Body.GetType()!=apiOperation.TypeRequest && !(apiCall.Body is JsonObject)))) {
+				throw new ArgumentException(apiOperation.OperationId+" takes a "+apiOperation.TypeRequest.Name+" or a JsonObject.",nameof(apiCall));
 			}
 			if(apiCall.NullFields!=null && apiCall.NullFields.Count>0) {
 				IReadOnlyList<string> listNullable=apiOperation.TypeRequest==null ? Array.Empty<string>() : ApiNullableFields.Get(apiOperation.TypeRequest);
@@ -215,7 +219,7 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			Type typeExpected=apiOperation.TypeResponse??typeof(ApiEmpty);
-			if(typeof(T)!=typeExpected) {
+			if(typeof(T)!=typeExpected && !(typeof(T)==typeof(JsonObject) && apiOperation.TypeResponse!=null)) {
 				throw new ArgumentException(apiOperation.OperationId+" answers with a "+typeExpected.Name+", not a "+typeof(T).Name+".",nameof(apiCall));
 			}
 		}
@@ -427,7 +431,26 @@ namespace OpenPmsDentalBusiness.Api {
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)));
 			}
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
-			throw Fail(new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds));
+			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
+			apiException.FieldErrors=GetFieldErrors(problem);
+			throw Fail(apiException);
+		}
+
+		///<summary>The problem's field errors, bounded (API-2, 3.7.1): at most ApiFieldError.MaxCount, a field name of at most 200 characters of
+		///A-Za-z0-9_.[] (others dropped), its message cleaned and cut to 300 characters.</summary>
+		internal static IReadOnlyList<ApiFieldError> GetFieldErrors(Problem? problem) {
+			List<ApiFieldError> listFieldErrors=new List<ApiFieldError>();
+			foreach(FieldError fieldError in problem?.Errors??new List<FieldError>()) {
+				if(listFieldErrors.Count>=ApiFieldError.MaxCount) {
+					break;
+				}
+				string field=fieldError?.Field??"";
+				if(field=="" || field.Length>200 || !field.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z') || (x>='0' && x<='9') || x=='_' || x=='.' || x=='[' || x==']')) {
+					continue;
+				}
+				listFieldErrors.Add(new ApiFieldError(field,CleanText(fieldError!.Message,300)));
+			}
+			return listFieldErrors;
 		}
 
 		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users), "Not authorized for" the operation's

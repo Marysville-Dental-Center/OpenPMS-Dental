@@ -21,7 +21,7 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **A computer can be told where the practice's OpenPMS API server is**, where its database connection is set: the setup package's
   connection page (**OpenPMS API address**, or `/APIADDRESS=<host[:port]>` in a silent install; an upgrade keeps the address) and the
   connection settings tool's **OpenPMS API** section, with this computer's certificate by its SHA-256 fingerprint and **Test API** (TLS
-  1.3 with both certificates and the API's health, or what failed). The CRM and Front Desk Devices (below) use it; with no address the program works as before.
+  1.3 with both certificates and the API's health, or what failed). The CRM, Front Desk Devices and the Workflow window (below) use it; with no address the program works as before.
   The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server 2022 and later), and sends
   no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The program has no window for the address: Setup > OpenPMS API is gone. Help > About shows what the API serves once a session is open.
@@ -50,6 +50,16 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   alert, new PINs per hour). An administrator can get a new PIN for another user, shown once.
 - **File > Get a new PIN for the shared devices**, for every user: the API makes the PIN and the program shows it once; the old one stops
   working at once. The program never keeps, logs or copies a PIN ([how-to](../how-to/manage-front-desk-devices.md)).
+
+## Manage > Workflow
+
+- **The OpenPMS API's workflow in the program** (Manage > Workflow, on a computer set up for the API whose server offers workflow): the
+  automated jobs (appointment reminders, recalls, follow-ups, staff lists) on or off, their settings, a preview of what a job would send,
+  Run now, the message templates, the quiet hours and the switch that stops every outgoing message, recent runs and what they did, a
+  patient's history (also from the Family module's patient grid) and the alerts. Everyone sees the alerts; Workflow Setup acknowledges
+  them, changes jobs and settings ([how-to](../how-to/use-the-workflow-window.md)).
+- **Workflow alerts (n)** on the main toolbar counts the open alerts, checked as often as the program checks its own alerts (Setup >
+  Preferences > Main Window), and not while the user is away from the computer.
 
 ## The BCBS Georgia dial-up connection removed
 

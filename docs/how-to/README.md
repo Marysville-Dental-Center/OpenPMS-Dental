@@ -13,6 +13,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md) | The computer knows the practice's OpenPMS API server, tested |
 | [Work leads and the follow-up inbox in the CRM](use-the-crm.md) | Leads and callers followed up, sorted, and made patients, from the CRM module |
 | [Manage the front desk devices and PINs](manage-front-desk-devices.md) | The practice's shared tablets enrolled and managed, and each staff member's PIN for them |
+| [See and set up the practice's workflow](use-the-workflow-window.md) | The API's automated jobs on or off with their settings, previewed, and their alerts seen |
 
 ## Imaging
 

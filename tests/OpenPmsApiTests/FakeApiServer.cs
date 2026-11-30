@@ -57,7 +57,6 @@ namespace OpenPmsApi.Tests {
 		private readonly HashSet<long> _hashSetSessionsEnded=new HashSet<long>();
 		private readonly Dictionary<string,(int status,string body,string eTag)> _dictIdempotent=new Dictionary<string,(int,string,string)>(StringComparer.Ordinal);
 		private readonly Dictionary<long,int> _dictItemVersions=new Dictionary<long,int>();
-		private readonly Dictionary<long,long> _dictSessionUsers=new Dictionary<long,long>();
 		private long _sessionNumLast;
 		private bool _isStopped;
 		///<summary>API-1: the user of each session opened with createAuthSession.</summary>
@@ -93,6 +92,10 @@ namespace OpenPmsApi.Tests {
 				return _dictSessionUsers.TryGetValue(sessionNum,out long userNum) ? userNum : 0;
 			}
 		}
+		///<summary>API-2: the workflow part (FakeWorkflowApi).</summary>
+		public FakeWorkflowApi Workflow { get; }=new FakeWorkflowApi();
+		///<summary>API-2: parts added to the capabilities (the workflow part, FakeWorkflowApi.MakePart).</summary>
+		public List<SystemPart> ListPartsExtra { get; }=new List<SystemPart>();
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -246,7 +249,15 @@ namespace OpenPmsApi.Tests {
 				if(FrontDesk.IsServed) {
 					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());
 				}
+				lock(_lock) {
+					systemCapabilities.Parts.AddRange(ListPartsExtra);
+				}
 				return Json(200,systemCapabilities);
+			}
+			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
+				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
+				FakeAnswer fakeAnswer=Workflow.Answer(method,path,query,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
+				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
 			}
 			if(path.StartsWith("/frontdesk/",StringComparison.Ordinal)) {
 				long userNum;

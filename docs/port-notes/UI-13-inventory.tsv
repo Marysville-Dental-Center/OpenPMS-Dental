@@ -82,7 +82,7 @@ System.Windows.Forms.Button	stock	248	20	yes	UiButtonLook (UI-13)	CodeBase/UI/Ui
 System.Windows.Forms.CheckBox	stock	41	2	yes	UiCheckLook (UI-13)	CodeBase/UI/UiLooks	the program's check box (box left, the tokens)
 System.Windows.Forms.ColorDialog	stock	9	17	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.ComboBox	stock	99	2	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	the combo box's frame and chevron over the stock combo
-System.Windows.Forms.ContextMenuStrip	stock	0	40	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	the token renderer every tool strip of the UI thread uses (ToolStripManager.Renderer)
+System.Windows.Forms.ContextMenuStrip	stock	0	41	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	the token renderer every tool strip of the UI thread uses (ToolStripManager.Renderer)
 System.Windows.Forms.DataGridView	stock	5	0	yes	UiLooks.SetDataGridViewLook (UI-13); its scroll bars UiScrollLook	CodeBase/UI/UiLooks	header SurfaceSubtle with single Gridline lines (no 3-D bevel), lines Gridline, selection AccentSubtle, its frame StrokeStrong
 System.Windows.Forms.DataVisualization.Charting.Chart	stock	2	2	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	the graph library's charts (GraphQuantityOverTime, GraphIncome): content (section 1: reports and graphs), drawn by the chart library in the graph's own colours
 System.Windows.Forms.DateTimePicker	stock	37	0	yes	UiInputFrame (UI-12; UI-13 fix round 2: the themed picker's whole drop button covered, the value in Text)	CodeBase/UI/UiInputFrame	framed with the combo box's chevron over Windows' whole drop button (DTM_GETDATETIMEPICKERINFO), the value recoloured to the Text token, a disabled picker's box in the disabled grey; its drop-down calendar is the next row
@@ -117,7 +117,7 @@ System.Windows.Forms.TabControl	stock	1	1	yes	UiTabLook (UI-PLAIN)	CodeBase/UI/U
 System.Windows.Forms.TabPage	stock	0	2	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	draws its colour only (UiTabLook gives a stock page the colour behind its tab control); its tab is drawn by its tab control
 System.Windows.Forms.TableLayoutPanel	stock	4	0	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	draws nothing: a layout container
 System.Windows.Forms.TextBox	stock	1995	24	yes	UiInputFrame (UI-12) frame; UiScrollLook (UI-13) scroll bars	CodeBase/UI/UiInputFrame	single- and multi-line boxes framed like the combo box; their scroll bars in the Fluent look
-System.Windows.Forms.ToolStripMenuItem	stock	242	150	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu item: the token renderer draws it
+System.Windows.Forms.ToolStripMenuItem	stock	242	151	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu item: the token renderer draws it
 System.Windows.Forms.ToolStripSeparator	stock	6	22	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu separator: the token renderer draws it
 System.Windows.Forms.ToolTip	stock	0	14	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a component, not a control: Windows 11 draws its themed tooltip (rounded, flat); the program's own is ToolTipOD (UI-4a)
 System.Windows.Forms.TrackBar	stock	1	1	yes	UiTrackBarLook (UI-13)	CodeBase/UI/UiTrackBarLook	the Fluent slider: thin Stroke track, Accent fill, round thumb, StrokeStrong ticks
@@ -148,29 +148,29 @@ part: grid titles drawn as ActiveCaption labels (FormQuery's)	owner-drawn part	0
 part: the input frame's corners printed through WM_PRINT	owner-drawn part	0	0	yes	UiInputFrame (UI-12; UI-13 clears Windows' corner pixel)	CodeBase/UI/UiInputFrame	the dark pixel the Windows border left in each outer corner
 WPF ScrollBar	wpf	4	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	the Fluent scroll bar in the WPF grid, lists, tree, rich text and pickers
 WPF ScrollViewer	wpf	15	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	its scroll bars in the Fluent look
-WPF ui:Button	wpf	519	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
+WPF ui:Button	wpf	554	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
 WPF ui:CheckBox	wpf	176	0	yes	WpfControlsOD's CheckBox (UI-4a)	WpfControlsOD/UI/Controls/CheckBox	
-WPF ui:ComboBox	wpf	81	0	yes	WpfControlsOD's ComboBox (UI-4b)	WpfControlsOD/UI/Controls/ComboBox	
+WPF ui:ComboBox	wpf	82	0	yes	WpfControlsOD's ComboBox (UI-4b)	WpfControlsOD/UI/Controls/ComboBox	
 WPF ui:ComboClinic	wpf	10	0	yes	WpfControlsOD's ComboClinic (UI-4b)	WpfControlsOD/UI/Controls/ComboClinic	
 WPF ui:DatePicker	wpf	3	0	yes	WpfControlsOD's DatePicker (UI-4b)	WpfControlsOD/UI/Controls/DatePicker	
-WPF ui:Grid	wpf	53	0	yes	WpfControlsOD's Grid (UI-5)	WpfControlsOD/UI/Controls/Grid	
+WPF ui:Grid	wpf	60	0	yes	WpfControlsOD's Grid (UI-5)	WpfControlsOD/UI/Controls/Grid	
 WPF ui:GroupBox	wpf	69	0	yes	WpfControlsOD's GroupBox (UI-4a)	WpfControlsOD/UI/Controls/GroupBox	
-WPF ui:Label	wpf	817	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
+WPF ui:Label	wpf	826	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
 WPF ui:LinkLabel	wpf	2	0	yes	WpfControlsOD's LinkLabel (UI-4a)	WpfControlsOD/UI/Controls/LinkLabel	
-WPF ui:ListBox	wpf	60	0	yes	WpfControlsOD's ListBox (UI-4b)	WpfControlsOD/UI/Controls/ListBox	
+WPF ui:ListBox	wpf	61	0	yes	WpfControlsOD's ListBox (UI-4b)	WpfControlsOD/UI/Controls/ListBox	
 WPF ui:ListView	wpf	1	0	yes	WpfControlsOD's ListView (UI-4b)	WpfControlsOD/UI/Controls/ListView	
 WPF ui:Menu	wpf	2	0	yes	WpfControlsOD's Menu (UI-6)	WpfControlsOD/UI/Controls/Menu	
 WPF ui:MonthCalendar	wpf	2	0	yes	WpfControlsOD's MonthCalendar (UI-4b)	WpfControlsOD/UI/Controls/MonthCalendar	
-WPF ui:Panel	wpf	32	0	yes	WpfControlsOD's Panel (UI-4a)	WpfControlsOD/UI/Controls/Panel	
-WPF ui:PanelAutoScroll	wpf	1	0	yes	WpfControlsOD's PanelAutoScroll (UI-4a)	WpfControlsOD/UI/Controls/PanelAutoScroll	
+WPF ui:Panel	wpf	38	0	yes	WpfControlsOD's Panel (UI-4a)	WpfControlsOD/UI/Controls/Panel	
+WPF ui:PanelAutoScroll	wpf	3	0	yes	WpfControlsOD's PanelAutoScroll (UI-4a)	WpfControlsOD/UI/Controls/PanelAutoScroll	
 WPF ui:PictureBox	wpf	1	0	yes	WpfControlsOD's PictureBox (UI-4a)	WpfControlsOD/UI/Controls/PictureBox	
 WPF ui:ProgressBarFlat	wpf	1	0	yes	WpfControlsOD's ProgressBarFlat (UI-4c)	WpfControlsOD/UI/Progress/*	
 WPF ui:RadioButton	wpf	36	0	yes	WpfControlsOD's RadioButton (UI-4a)	WpfControlsOD/UI/Controls/RadioButton	
 WPF ui:SignatureBoxWrapper	wpf	2	0	yes	WpfControlsOD's SignatureBoxWrapper (UI-4c)	WpfControlsOD/UI/Controls/SignatureBoxWrapper	
 WPF ui:SplitContainer	wpf	4	0	yes	WpfControlsOD's SplitContainer (UI-4b)	WpfControlsOD/UI/Controls/SplitContainer	
-WPF ui:TabControl	wpf	3	0	yes	WpfControlsOD's TabControl (UI-4b)	WpfControlsOD/UI/Controls/TabControl	
-WPF ui:TabPage	wpf	13	0	yes	WpfControlsOD's TabPage (UI-4b)	WpfControlsOD/UI/Controls/TabPage	
-WPF ui:TextBox	wpf	397	0	yes	WpfControlsOD's TextBox (UI-4b)	WpfControlsOD/UI/Controls/TextBox	
+WPF ui:TabControl	wpf	4	0	yes	WpfControlsOD's TabControl (UI-4b)	WpfControlsOD/UI/Controls/TabControl	
+WPF ui:TabPage	wpf	19	0	yes	WpfControlsOD's TabPage (UI-4b)	WpfControlsOD/UI/Controls/TabPage	
+WPF ui:TextBox	wpf	400	0	yes	WpfControlsOD's TextBox (UI-4b)	WpfControlsOD/UI/Controls/TextBox	
 WPF ui:TextPassword	wpf	1	0	yes	WpfControlsOD's TextPassword (UI-4b)	WpfControlsOD/UI/Controls/TextPassword	
 WPF ui:TextRich	wpf	23	0	yes	WpfControlsOD's TextRich (UI-4b)	WpfControlsOD/UI/Controls/TextRich	
 WPF ui:TextVDate	wpf	30	0	yes	WpfControlsOD's TextVDate (UI-4b)	WpfControlsOD/UI/Controls/TextVDate	

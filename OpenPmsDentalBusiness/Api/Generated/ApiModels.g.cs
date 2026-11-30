@@ -65,14 +65,44 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation ListFrontdeskSessions=new ApiOperation("listFrontdeskSessions","GET","/frontdesk/sessions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:null,typeResponse:typeof(ListFrontdeskSessionsResponse));
 		public static readonly ApiOperation GetFrontdeskPinMe=new ApiOperation("getFrontdeskPinMe","GET","/frontdesk/pins/Me","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(GetFrontdeskPinMeResponse));
 		public static readonly ApiOperation AssignFrontdeskPinMe=new ApiOperation("assignFrontdeskPinMe","POST","/frontdesk/pins/Me/New","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(FrontdeskPinAssigned));
+		public static readonly ApiOperation ListWorkflowJobTypes=new ApiOperation("listWorkflowJobTypes","GET","/workflow/jobtypes","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowJobTypeList));
+		public static readonly ApiOperation ListWorkflowJobs=new ApiOperation("listWorkflowJobs","GET","/workflow/jobs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowJobList));
+		public static readonly ApiOperation CreateWorkflowJob=new ApiOperation("createWorkflowJob","POST","/workflow/jobs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(WorkflowJobCreate),typeResponse:typeof(WorkflowJob));
+		public static readonly ApiOperation GetWorkflowJob=new ApiOperation("getWorkflowJob","GET","/workflow/jobs/{JobNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowJob));
+		public static readonly ApiOperation UpdateWorkflowJob=new ApiOperation("updateWorkflowJob","PUT","/workflow/jobs/{JobNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowJobUpdate),typeResponse:typeof(WorkflowJob));
+		public static readonly ApiOperation DeleteWorkflowJob=new ApiOperation("deleteWorkflowJob","DELETE","/workflow/jobs/{JobNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation PreviewWorkflowJob=new ApiOperation("previewWorkflowJob","POST","/workflow/jobs/{JobNum}/Preview","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(WorkflowPreviewRequest),typeResponse:typeof(WorkflowPreview));
+		public static readonly ApiOperation RunWorkflowJob=new ApiOperation("runWorkflowJob","POST","/workflow/jobs/{JobNum}/Run","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(RunWorkflowJobRequest),typeResponse:typeof(WorkflowRun));
+		public static readonly ApiOperation ListWorkflowTemplates=new ApiOperation("listWorkflowTemplates","GET","/workflow/templates","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup,EmailSend,TextMessageSend",typeRequest:null,typeResponse:typeof(WorkflowTemplateList));
+		public static readonly ApiOperation CreateWorkflowTemplate=new ApiOperation("createWorkflowTemplate","POST","/workflow/templates","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(WorkflowTemplateCreate),typeResponse:typeof(WorkflowTemplate));
+		public static readonly ApiOperation GetWorkflowTemplate=new ApiOperation("getWorkflowTemplate","GET","/workflow/templates/{TemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup,EmailSend,TextMessageSend",typeRequest:null,typeResponse:typeof(WorkflowTemplate));
+		public static readonly ApiOperation UpdateWorkflowTemplate=new ApiOperation("updateWorkflowTemplate","PUT","/workflow/templates/{TemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowTemplateUpdate),typeResponse:typeof(WorkflowTemplate));
+		public static readonly ApiOperation DeleteWorkflowTemplate=new ApiOperation("deleteWorkflowTemplate","DELETE","/workflow/templates/{TemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation PreviewWorkflowTemplate=new ApiOperation("previewWorkflowTemplate","POST","/workflow/templates/{TemplateNum}/Preview","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup,EmailSend,TextMessageSend",typeRequest:typeof(WorkflowTemplatePreviewRequest),typeResponse:typeof(WorkflowTemplatePreview));
+		public static readonly ApiOperation GetWorkflowSettings=new ApiOperation("getWorkflowSettings","GET","/workflow/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowSettings));
+		public static readonly ApiOperation UpdateWorkflowSettings=new ApiOperation("updateWorkflowSettings","PUT","/workflow/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowSettings),typeResponse:typeof(WorkflowSettings));
+		public static readonly ApiOperation GetWorkflowCalendar=new ApiOperation("getWorkflowCalendar","GET","/workflow/calendar","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowCalendar));
+		public static readonly ApiOperation UpdateWorkflowCalendar=new ApiOperation("updateWorkflowCalendar","PUT","/workflow/calendar","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowCalendarUpdate),typeResponse:typeof(WorkflowCalendar));
+		public static readonly ApiOperation GetWorkflowSending=new ApiOperation("getWorkflowSending","GET","/workflow/sending","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowSending));
+		public static readonly ApiOperation UpdateWorkflowSending=new ApiOperation("updateWorkflowSending","PUT","/workflow/sending","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowSendingUpdate),typeResponse:typeof(WorkflowSending));
+		public static readonly ApiOperation ListWorkflowRuns=new ApiOperation("listWorkflowRuns","GET","/workflow/runs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowRunList));
+		public static readonly ApiOperation GetWorkflowRun=new ApiOperation("getWorkflowRun","GET","/workflow/runs/{RunNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowRun));
+		public static readonly ApiOperation CancelWorkflowRun=new ApiOperation("cancelWorkflowRun","POST","/workflow/runs/{RunNum}/Cancel","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowRun));
+		public static readonly ApiOperation ListWorkflowRunItems=new ApiOperation("listWorkflowRunItems","GET","/workflow/runs/{RunNum}/items","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:null,typeResponse:typeof(WorkflowRunItemList));
+		public static readonly ApiOperation ListWorkflowHistory=new ApiOperation("listWorkflowHistory","GET","/workflow/history","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"WorkflowSetup,FamilyModule",typeRequest:null,typeResponse:typeof(WorkflowRunItemList));
+		public static readonly ApiOperation ListWorkflowAlerts=new ApiOperation("listWorkflowAlerts","GET","/workflow/alerts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowAlertList));
+		public static readonly ApiOperation GetWorkflowAlert=new ApiOperation("getWorkflowAlert","GET","/workflow/alerts/{AlertNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowAlert));
+		public static readonly ApiOperation AcknowledgeWorkflowAlert=new ApiOperation("acknowledgeWorkflowAlert","POST","/workflow/alerts/{AlertNum}/Acknowledge","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(AcknowledgeWorkflowAlertRequest),typeResponse:typeof(WorkflowAlert));
+		public static readonly ApiOperation ResolveWorkflowAlert=new ApiOperation("resolveWorkflowAlert","POST","/workflow/alerts/{AlertNum}/Resolve","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(ResolveWorkflowAlertRequest),typeResponse:typeof(WorkflowAlert));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,GetFrontdeskSettings,UpdateFrontdeskSettings,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,GetFrontdeskSettings,UpdateFrontdeskSettings,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowSettings,UpdateWorkflowSettings,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
 	public static class ApiNullableFields {
 		private static readonly Dictionary<Type,string[]> _dict=new Dictionary<Type,string[]> {
+			{ typeof(AcknowledgeWorkflowAlertRequest),new string[] {} },
 			{ typeof(AssignFrontdeskPinRequest),new string[] {} },
 			{ typeof(CommClassifyRequest),new string[] {"LostReason"} },
 			{ typeof(CommContactCreate),new string[] {} },
@@ -88,8 +118,19 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(MergeCommContactsRequest),new string[] {} },
 			{ typeof(PutCommContactInInboxRequest),new string[] {} },
 			{ typeof(RefreshAuthSessionRequest),new string[] {} },
+			{ typeof(ResolveWorkflowAlertRequest),new string[] {} },
+			{ typeof(RunWorkflowJobRequest),new string[] {} },
 			{ typeof(UpdateCommNoteRequest),new string[] {} },
 			{ typeof(UpdateFrontdeskDeviceRequest),new string[] {"ClinicNum"} },
+			{ typeof(WorkflowCalendarUpdate),new string[] {} },
+			{ typeof(WorkflowJobCreate),new string[] {"ActsAsUserNum","ClinicNum"} },
+			{ typeof(WorkflowJobUpdate),new string[] {"ActsAsUserNum","ClinicNum"} },
+			{ typeof(WorkflowPreviewRequest),new string[] {} },
+			{ typeof(WorkflowSendingUpdate),new string[] {"Reason"} },
+			{ typeof(WorkflowSettings),new string[] {"ActsAsUserNum","DateTimeModified"} },
+			{ typeof(WorkflowTemplateCreate),new string[] {"BodyHtml","JobNum","Step","Subject"} },
+			{ typeof(WorkflowTemplatePreviewRequest),new string[] {"AptNum","Body","BodyHtml","ClaimNum","PatNum","RecallNum","Subject"} },
+			{ typeof(WorkflowTemplateUpdate),new string[] {"BodyHtml","Subject"} },
 		};
 
 		///<summary>The JSON names of type's fields that may be null; empty for a type that is not a request type.</summary>
@@ -124,6 +165,16 @@ namespace OpenPmsDentalBusiness.Api {
 			new ApiField("NewPinsPerHour","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"5",values:new string[] {}),
 			new ApiField("DevicesActAsUserNum","integer","int64",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
 		};
+		public static IReadOnlyList<ApiField> WorkflowSettings { get; }=new ApiField[] {
+			new ApiField("AlertTask","object","",isNullable:false,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
+			new ApiField("ActsAsUserNum","integer","int64",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
+			new ApiField("DateTimeModified","string","date-time",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
+		};
+	}
+
+	public partial class AcknowledgeWorkflowAlertRequest {
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
 	}
 
 	public partial class AssignFrontdeskPinRequest {
@@ -1107,6 +1158,16 @@ namespace OpenPmsDentalBusiness.Api {
 		public string RefreshToken { get; set; }="";
 	}
 
+	public partial class ResolveWorkflowAlertRequest {
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+	}
+
+	public partial class RunWorkflowJobRequest {
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+	}
+
 	public partial class SystemCapabilities {
 		[JsonRequired]
 		[JsonPropertyName("ApiVersion")]
@@ -1199,5 +1260,682 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Name { get; set; }
 		[JsonPropertyName("Roles")]
 		public List<string>? Roles { get; set; }
+	}
+
+	public partial class WorkflowAlert {
+		[JsonPropertyName("AcknowledgeNote")]
+		public string? AcknowledgeNote { get; set; }
+		[JsonPropertyName("AcknowledgedByUserNum")]
+		public long? AcknowledgedByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("AlertNum")]
+		public long AlertNum { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("Code")]
+		public string? Code { get; set; }
+		[JsonPropertyName("DateTimeAcknowledged")]
+		public DateTimeOffset? DateTimeAcknowledged { get; set; }
+		[JsonPropertyName("DateTimeLastOccurred")]
+		public DateTimeOffset? DateTimeLastOccurred { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeRaised")]
+		public DateTimeOffset DateTimeRaised { get; set; }
+		[JsonPropertyName("DateTimeResolved")]
+		public DateTimeOffset? DateTimeResolved { get; set; }
+		[JsonPropertyName("Detail")]
+		public string? Detail { get; set; }
+		[JsonPropertyName("JobNum")]
+		public long? JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Occurrences")]
+		public int Occurrences { get; set; }
+		[JsonPropertyName("ResolveNote")]
+		public string? ResolveNote { get; set; }
+		[JsonPropertyName("ResolvedBy")]
+		public string? ResolvedBy { get; set; }
+		[JsonPropertyName("ResolvedByUserNum")]
+		public long? ResolvedByUserNum { get; set; }
+		[JsonPropertyName("Resource")]
+		public string? Resource { get; set; }
+		[JsonPropertyName("RunNum")]
+		public long? RunNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Severity")]
+		public string Severity { get; set; }="";
+		[JsonPropertyName("Source")]
+		public string? Source { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonPropertyName("TaskNum")]
+		public long? TaskNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Title")]
+		public string Title { get; set; }="";
+	}
+
+	public partial class WorkflowAlertList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowAlert> Items { get; set; }=new List<WorkflowAlert>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowCalendar {
+		[JsonRequired]
+		[JsonPropertyName("Channels")]
+		public List<string> Channels { get; set; }=new List<string>();
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("DateTimeModified")]
+		public DateTimeOffset? DateTimeModified { get; set; }
+		[JsonPropertyName("QuietDates")]
+		public List<DateOnly>? QuietDates { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("QuietHours")]
+		public List<WorkflowQuietHours> QuietHours { get; set; }=new List<WorkflowQuietHours>();
+		[JsonRequired]
+		[JsonPropertyName("TimeZone")]
+		public string TimeZone { get; set; }="";
+		[JsonPropertyName("UsePracticeCalendar")]
+		public bool? UsePracticeCalendar { get; set; }
+	}
+
+	public partial class WorkflowCalendarUpdate {
+		[JsonPropertyName("Channels")]
+		public List<string>? Channels { get; set; }
+		[JsonPropertyName("QuietDates")]
+		public List<DateOnly>? QuietDates { get; set; }
+		[JsonPropertyName("QuietHours")]
+		public List<WorkflowQuietHours>? QuietHours { get; set; }
+		[JsonPropertyName("UsePracticeCalendar")]
+		public bool? UsePracticeCalendar { get; set; }
+	}
+
+	public partial class WorkflowJob {
+		[JsonPropertyName("ActsAsUserNum")]
+		public long? ActsAsUserNum { get; set; }
+		[JsonPropertyName("Availability")]
+		public string? Availability { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("DateTimeCreated")]
+		public DateTimeOffset? DateTimeCreated { get; set; }
+		[JsonPropertyName("DateTimeModified")]
+		public DateTimeOffset? DateTimeModified { get; set; }
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Enabled")]
+		public bool Enabled { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobNum")]
+		public long JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobType")]
+		public string JobType { get; set; }="";
+		[JsonPropertyName("LastRunAt")]
+		public DateTimeOffset? LastRunAt { get; set; }
+		[JsonPropertyName("LastRunNum")]
+		public long? LastRunNum { get; set; }
+		[JsonPropertyName("LastRunState")]
+		public string? LastRunState { get; set; }
+		[JsonPropertyName("ModifiedByUserNum")]
+		public long? ModifiedByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+		[JsonPropertyName("NextRunAt")]
+		public DateTimeOffset? NextRunAt { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Settings")]
+		public JsonElement Settings { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("StartAt")]
+		public DateTimeOffset StartAt { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Trigger")]
+		public WorkflowTrigger Trigger { get; set; }=new WorkflowTrigger();
+	}
+
+	public partial class WorkflowJobCreate {
+		[JsonPropertyName("ActsAsUserNum")]
+		public long? ActsAsUserNum { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonPropertyName("Enabled")]
+		public bool? Enabled { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobType")]
+		public string JobType { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+		[JsonPropertyName("Settings")]
+		public JsonElement? Settings { get; set; }
+		[JsonPropertyName("StartAt")]
+		public DateTimeOffset? StartAt { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Trigger")]
+		public WorkflowTrigger Trigger { get; set; }=new WorkflowTrigger();
+	}
+
+	public partial class WorkflowJobList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowJob> Items { get; set; }=new List<WorkflowJob>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowJobType {
+		[JsonPropertyName("AllowsMultiple")]
+		public bool? AllowsMultiple { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Availability")]
+		public string Availability { get; set; }="";
+		[JsonPropertyName("BillingWrite")]
+		public bool? BillingWrite { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Category")]
+		public string Category { get; set; }="";
+		[JsonPropertyName("Channels")]
+		public List<string>? Channels { get; set; }
+		[JsonPropertyName("DefaultSettings")]
+		public JsonElement? DefaultSettings { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Description")]
+		public string Description { get; set; }="";
+		[JsonPropertyName("EventTypes")]
+		public List<string>? EventTypes { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobType")]
+		public string JobType { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("SettingsSchema")]
+		public JsonElement SettingsSchema { get; set; }
+		[JsonPropertyName("Steps")]
+		public List<WorkflowJobTypeStepsItem>? Steps { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Title")]
+		public string Title { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Triggers")]
+		public List<string> Triggers { get; set; }=new List<string>();
+		[JsonPropertyName("Variables")]
+		public List<WorkflowVariable>? Variables { get; set; }
+	}
+
+	public partial class WorkflowJobTypeList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowJobType> Items { get; set; }=new List<WorkflowJobType>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowJobTypeStepsItem {
+		[JsonRequired]
+		[JsonPropertyName("Step")]
+		public string Step { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Title")]
+		public string Title { get; set; }="";
+	}
+
+	public partial class WorkflowJobUpdate {
+		[JsonPropertyName("ActsAsUserNum")]
+		public long? ActsAsUserNum { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonPropertyName("Enabled")]
+		public bool? Enabled { get; set; }
+		[JsonPropertyName("Name")]
+		public string? Name { get; set; }
+		[JsonPropertyName("Settings")]
+		public JsonElement? Settings { get; set; }
+		[JsonPropertyName("StartAt")]
+		public DateTimeOffset? StartAt { get; set; }
+		[JsonPropertyName("Trigger")]
+		public WorkflowTrigger? Trigger { get; set; }
+	}
+
+	public partial class WorkflowPreview {
+		[JsonRequired]
+		[JsonPropertyName("AsOf")]
+		public DateTimeOffset AsOf { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Counts")]
+		public WorkflowRunCounts Counts { get; set; }=new WorkflowRunCounts();
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowPreviewItem> Items { get; set; }=new List<WorkflowPreviewItem>();
+		[JsonRequired]
+		[JsonPropertyName("JobNum")]
+		public long JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+	}
+
+	public partial class WorkflowPreviewItem {
+		[JsonPropertyName("Channel")]
+		public string? Channel { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Outcome")]
+		public string Outcome { get; set; }="";
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("PatientName")]
+		public string? PatientName { get; set; }
+		[JsonPropertyName("Reason")]
+		public string? Reason { get; set; }
+		[JsonPropertyName("Recipient")]
+		public string? Recipient { get; set; }
+		[JsonPropertyName("Resource")]
+		public string? Resource { get; set; }
+		[JsonPropertyName("ScheduledFor")]
+		public DateTimeOffset? ScheduledFor { get; set; }
+		[JsonPropertyName("Step")]
+		public string? Step { get; set; }
+		[JsonPropertyName("Subject")]
+		public string? Subject { get; set; }
+		[JsonPropertyName("TemplateNum")]
+		public long? TemplateNum { get; set; }
+		[JsonPropertyName("Text")]
+		public string? Text { get; set; }
+	}
+
+	public partial class WorkflowPreviewRequest {
+		[JsonPropertyName("AsOf")]
+		public DateTimeOffset? AsOf { get; set; }
+		[JsonPropertyName("IncludeText")]
+		public bool? IncludeText { get; set; }
+		[JsonPropertyName("Settings")]
+		public JsonElement? Settings { get; set; }
+	}
+
+	public partial class WorkflowQuietHours {
+		[JsonRequired]
+		[JsonPropertyName("DayOfWeek")]
+		public string DayOfWeek { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("End")]
+		public string End { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Start")]
+		public string Start { get; set; }="";
+	}
+
+	public partial class WorkflowRun {
+		[JsonPropertyName("AlertNum")]
+		public long? AlertNum { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Counts")]
+		public WorkflowRunCounts Counts { get; set; }=new WorkflowRunCounts();
+		[JsonPropertyName("DateTimeEnd")]
+		public DateTimeOffset? DateTimeEnd { get; set; }
+		[JsonPropertyName("DateTimeQueued")]
+		public DateTimeOffset? DateTimeQueued { get; set; }
+		[JsonPropertyName("DateTimeStart")]
+		public DateTimeOffset? DateTimeStart { get; set; }
+		[JsonPropertyName("Errors")]
+		public List<WorkflowRunError>? Errors { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobNum")]
+		public long JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobType")]
+		public string JobType { get; set; }="";
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RunNum")]
+		public long RunNum { get; set; }
+		[JsonPropertyName("StartedByUserNum")]
+		public long? StartedByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Trigger")]
+		public string Trigger { get; set; }="";
+		[JsonPropertyName("TriggerEventNum")]
+		public long? TriggerEventNum { get; set; }
+	}
+
+	public partial class WorkflowRunCounts {
+		[JsonPropertyName("Considered")]
+		public int? Considered { get; set; }
+		[JsonPropertyName("Deferred")]
+		public int? Deferred { get; set; }
+		[JsonPropertyName("Done")]
+		public int? Done { get; set; }
+		[JsonPropertyName("Failed")]
+		public int? Failed { get; set; }
+		[JsonPropertyName("Sent")]
+		public int? Sent { get; set; }
+		[JsonPropertyName("Skipped")]
+		public int? Skipped { get; set; }
+	}
+
+	public partial class WorkflowRunError {
+		[JsonRequired]
+		[JsonPropertyName("Code")]
+		public string Code { get; set; }="";
+		[JsonPropertyName("DateTimeOccurred")]
+		public DateTimeOffset? DateTimeOccurred { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Message")]
+		public string Message { get; set; }="";
+	}
+
+	public partial class WorkflowRunItem {
+		[JsonPropertyName("AptNum")]
+		public long? AptNum { get; set; }
+		[JsonPropertyName("Channel")]
+		public string? Channel { get; set; }
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeOccurred")]
+		public DateTimeOffset DateTimeOccurred { get; set; }
+		[JsonPropertyName("DedupKey")]
+		public string? DedupKey { get; set; }
+		[JsonPropertyName("JobName")]
+		public string? JobName { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobNum")]
+		public long JobNum { get; set; }
+		[JsonPropertyName("JobType")]
+		public string? JobType { get; set; }
+		[JsonPropertyName("MessageResource")]
+		public string? MessageResource { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Outcome")]
+		public string Outcome { get; set; }="";
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Reason")]
+		public string Reason { get; set; }="";
+		[JsonPropertyName("ReasonDetail")]
+		public string? ReasonDetail { get; set; }
+		[JsonPropertyName("RecallNum")]
+		public long? RecallNum { get; set; }
+		[JsonPropertyName("Recipient")]
+		public string? Recipient { get; set; }
+		[JsonPropertyName("Resource")]
+		public string? Resource { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RunItemNum")]
+		public long RunItemNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RunNum")]
+		public long RunNum { get; set; }
+		[JsonPropertyName("ScheduledFor")]
+		public DateTimeOffset? ScheduledFor { get; set; }
+		[JsonPropertyName("Step")]
+		public string? Step { get; set; }
+		[JsonPropertyName("TaskNum")]
+		public long? TaskNum { get; set; }
+		[JsonPropertyName("TemplateNum")]
+		public long? TemplateNum { get; set; }
+	}
+
+	public partial class WorkflowRunItemList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowRunItem> Items { get; set; }=new List<WorkflowRunItem>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowRunList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowRun> Items { get; set; }=new List<WorkflowRun>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowSchedule {
+		[JsonPropertyName("DaysOfMonth")]
+		public List<int>? DaysOfMonth { get; set; }
+		[JsonPropertyName("DaysOfWeek")]
+		public List<string>? DaysOfWeek { get; set; }
+		[JsonPropertyName("Every")]
+		public string? Every { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonPropertyName("SkipClosedDates")]
+		public bool? SkipClosedDates { get; set; }
+		[JsonPropertyName("Times")]
+		public List<string>? Times { get; set; }
+		[JsonPropertyName("WindowEnd")]
+		public string? WindowEnd { get; set; }
+		[JsonPropertyName("WindowStart")]
+		public string? WindowStart { get; set; }
+	}
+
+	public partial class WorkflowSending {
+		[JsonPropertyName("ChangedByUserNum")]
+		public long? ChangedByUserNum { get; set; }
+		[JsonPropertyName("DateTimeChanged")]
+		public DateTimeOffset? DateTimeChanged { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Enabled")]
+		public bool Enabled { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Mode")]
+		public string Mode { get; set; }="";
+		[JsonPropertyName("Reason")]
+		public string? Reason { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("StopsManualMessages")]
+		public bool StopsManualMessages { get; set; }
+		[JsonPropertyName("TestRecipients")]
+		public List<string>? TestRecipients { get; set; }
+	}
+
+	public partial class WorkflowSendingUpdate {
+		[JsonPropertyName("Enabled")]
+		public bool? Enabled { get; set; }
+		[JsonPropertyName("Mode")]
+		public string? Mode { get; set; }
+		[JsonPropertyName("Reason")]
+		public string? Reason { get; set; }
+		[JsonPropertyName("StopsManualMessages")]
+		public bool? StopsManualMessages { get; set; }
+		[JsonPropertyName("TestRecipients")]
+		public List<string>? TestRecipients { get; set; }
+	}
+
+	public partial class WorkflowSettings {
+		[JsonPropertyName("ActsAsUserNum")]
+		public long? ActsAsUserNum { get; set; }
+		[JsonPropertyName("AlertTask")]
+		public WorkflowSettingsAlertTask? AlertTask { get; set; }
+		[JsonPropertyName("DateTimeModified")]
+		public DateTimeOffset? DateTimeModified { get; set; }
+	}
+
+	public partial class WorkflowSettingsAlertTask {
+		[JsonPropertyName("Delay")]
+		public string? Delay { get; set; }
+		[JsonPropertyName("PriorityDefNum")]
+		public long? PriorityDefNum { get; set; }
+		[JsonPropertyName("TaskListNum")]
+		public long? TaskListNum { get; set; }
+	}
+
+	public partial class WorkflowTemplate {
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
+		[JsonPropertyName("BodyHtml")]
+		public string? BodyHtml { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Channel")]
+		public string Channel { get; set; }="";
+		[JsonPropertyName("DateTimeModified")]
+		public DateTimeOffset? DateTimeModified { get; set; }
+		[JsonPropertyName("JobNum")]
+		public long? JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Language")]
+		public string Language { get; set; }="";
+		[JsonPropertyName("ModifiedByUserNum")]
+		public long? ModifiedByUserNum { get; set; }
+		[JsonPropertyName("Name")]
+		public string? Name { get; set; }
+		[JsonPropertyName("Step")]
+		public string? Step { get; set; }
+		[JsonPropertyName("Subject")]
+		public string? Subject { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("TemplateNum")]
+		public long TemplateNum { get; set; }
+		[JsonPropertyName("Variables")]
+		public List<WorkflowVariable>? Variables { get; set; }
+	}
+
+	public partial class WorkflowTemplateCreate {
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
+		[JsonPropertyName("BodyHtml")]
+		public string? BodyHtml { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Channel")]
+		public string Channel { get; set; }="";
+		[JsonPropertyName("JobNum")]
+		public long? JobNum { get; set; }
+		[JsonPropertyName("Language")]
+		public string? Language { get; set; }
+		[JsonPropertyName("Name")]
+		public string? Name { get; set; }
+		[JsonPropertyName("Step")]
+		public string? Step { get; set; }
+		[JsonPropertyName("Subject")]
+		public string? Subject { get; set; }
+	}
+
+	public partial class WorkflowTemplateList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowTemplate> Items { get; set; }=new List<WorkflowTemplate>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowTemplatePreview {
+		[JsonRequired]
+		[JsonPropertyName("Body")]
+		public string Body { get; set; }="";
+		[JsonPropertyName("BodyHtml")]
+		public string? BodyHtml { get; set; }
+		[JsonPropertyName("Length")]
+		public int? Length { get; set; }
+		[JsonPropertyName("MissingVariables")]
+		public List<string>? MissingVariables { get; set; }
+		[JsonPropertyName("Segments")]
+		public int? Segments { get; set; }
+		[JsonPropertyName("Subject")]
+		public string? Subject { get; set; }
+		[JsonPropertyName("UnknownVariables")]
+		public List<string>? UnknownVariables { get; set; }
+	}
+
+	public partial class WorkflowTemplatePreviewRequest {
+		[JsonPropertyName("AptNum")]
+		public long? AptNum { get; set; }
+		[JsonPropertyName("Body")]
+		public string? Body { get; set; }
+		[JsonPropertyName("BodyHtml")]
+		public string? BodyHtml { get; set; }
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("RecallNum")]
+		public long? RecallNum { get; set; }
+		[JsonPropertyName("Subject")]
+		public string? Subject { get; set; }
+	}
+
+	public partial class WorkflowTemplateUpdate {
+		[JsonPropertyName("Body")]
+		public string? Body { get; set; }
+		[JsonPropertyName("BodyHtml")]
+		public string? BodyHtml { get; set; }
+		[JsonPropertyName("Language")]
+		public string? Language { get; set; }
+		[JsonPropertyName("Name")]
+		public string? Name { get; set; }
+		[JsonPropertyName("Subject")]
+		public string? Subject { get; set; }
+	}
+
+	public partial class WorkflowTrigger {
+		[JsonPropertyName("EventTypes")]
+		public List<string>? EventTypes { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonPropertyName("Schedule")]
+		public WorkflowSchedule? Schedule { get; set; }
+	}
+
+	public partial class WorkflowVariable {
+		[JsonPropertyName("Channels")]
+		public List<string>? Channels { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Description")]
+		public string Description { get; set; }="";
+		[JsonPropertyName("Example")]
+		public string? Example { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
 	}
 }

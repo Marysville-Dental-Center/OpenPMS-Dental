@@ -1,0 +1,1041 @@
+// API-2: Manage > Workflow (docs/specs/openpms-api-mode.md, sections 3.7 and 3.7.1): the OpenPMS API's workflow jobs, templates, settings, runs,
+// a patient's history and the alerts. An ordinary standalone window, one per program. Every call runs on a background thread; the logic is in
+// OpenPmsDentalBusiness.Api.Workflow, and this window shows what it gives.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Task=System.Threading.Tasks.Task;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
+using WpfControls.UI;
+
+namespace OpenPmsDental {
+	///<summary>The tabs of the Workflow window.</summary>
+	public enum EnumWorkflowTab {
+		Jobs,
+		Templates,
+		Settings,
+		Runs,
+		History,
+		Alerts,
+	}
+
+	public partial class FrmWorkflow:FrmODBase {
+		private readonly WorkflowWindowContext _workflowWindowContext;
+		private WorkflowLoader? _workflowLoader;
+		private WorkflowJobsData _workflowJobsData=new WorkflowJobsData();
+		private WorkflowSettingsData? _workflowSettingsData;
+		private WorkflowFormPanel? _workflowFormPanelSettings;
+		private string _sectionShown="";
+		private long _patNumHistory;
+		private int _offsetHistory;
+		private HashSet<string> _hashSetKeysHistory=new HashSet<string>(StringComparer.Ordinal);
+		private bool _isHistoryMore;
+		private bool _isBusy;
+		private DispatcherTimer? _dispatcherTimer;
+		private const string SectionSettings="Alert task";
+		private const string SectionCalendar="Quiet hours";
+		private const string SectionSending="Sending";
+
+		///<summary>The tab shown when the window opens (the toolbar count opens Alerts, the patient's menu History).</summary>
+		public EnumWorkflowTab TabInitial { get; set; }=EnumWorkflowTab.Jobs;
+
+		public FrmWorkflow(WorkflowWindowContext workflowWindowContext) {
+			_workflowWindowContext=workflowWindowContext;
+			_patNumHistory=workflowWindowContext.PatNumCurrent;
+			InitializeComponent();
+			Load+=FrmWorkflow_Load;
+			FormClosed+=FrmWorkflow_FormClosed;
+			PreviewKeyDown+=FrmWorkflow_PreviewKeyDown;
+			tabControl.SelectionChanged+=tabControl_SelectionChanged;
+		}
+
+		#region Load and show
+		private void FrmWorkflow_Load(object? sender,EventArgs e) {
+			Lang.F(this);
+			WorkflowAccess workflowAccess=_workflowWindowContext.Access;
+			tabJobs.Visibility=ToVisibility(workflowAccess.IsJobsShown);
+			tabTemplates.Visibility=ToVisibility(workflowAccess.IsTemplatesShown);
+			tabSettings.Visibility=ToVisibility(workflowAccess.IsSettingsShown);
+			tabRuns.Visibility=ToVisibility(workflowAccess.IsRunsShown);
+			tabHistory.Visibility=ToVisibility(workflowAccess.IsHistoryShown);
+			tabAlerts.Visibility=ToVisibility(workflowAccess.IsAlertsShown);
+			butJobAdd.IsEnabled=workflowAccess.CanEditJobs;
+			butJobOn.IsEnabled=workflowAccess.CanEditJobs;
+			butJobOff.IsEnabled=workflowAccess.CanEditJobs;
+			butJobDelete.IsEnabled=workflowAccess.CanEditJobs;
+			butJobPreview.IsEnabled=workflowAccess.CanPreviewJobs;
+			butJobRun.IsEnabled=workflowAccess.CanRunJobs;
+			butTemplateAdd.IsEnabled=workflowAccess.CanEditTemplates;
+			butTemplateDelete.IsEnabled=workflowAccess.CanEditTemplates;
+			butTemplatePreview.IsEnabled=workflowAccess.CanPreviewTemplates;
+			butRunCancel.IsEnabled=workflowAccess.CanCancelRuns;
+			butAlertAcknowledge.IsEnabled=workflowAccess.CanActOnAlerts;
+			butAlertResolve.IsEnabled=workflowAccess.CanActOnAlerts;
+			butAlertJob.IsEnabled=workflowAccess.CanActOnAlerts && workflowAccess.IsJobsShown;
+			listSections.Items.Add(SectionSettings,SectionSettings);
+			listSections.Items.Add(SectionCalendar,SectionCalendar);
+			listSections.Items.Add(SectionSending,SectionSending);
+			labelSettingsHint.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelSettingsHint.IsWrap=true;
+			labelSettingsNote.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelClinic.Visible=_workflowWindowContext.HasClinics;
+			comboCalendarClinic.Visible=_workflowWindowContext.HasClinics;
+			comboCalendarClinic.Items.Add("The practice",null);
+			foreach(KeyValuePair<long,string> keyValuePair in _workflowWindowContext.GetChoices(WorkflowReferenceKind.Clinic)) {
+				comboCalendarClinic.Items.Add(keyValuePair.Value,keyValuePair.Key);
+			}
+			comboCalendarClinic.SelectedIndex=0;
+			ShowPatient();
+			SelectTab(TabInitial);
+			if(_workflowWindowContext.RefreshInterval>TimeSpan.Zero) {
+				_dispatcherTimer=new DispatcherTimer { Interval=_workflowWindowContext.RefreshInterval };
+				_dispatcherTimer.Tick+=DispatcherTimer_Tick;
+				_dispatcherTimer.Start();
+			}
+		}
+
+		private static Visibility ToVisibility(bool isVisible) {
+			return isVisible ? Visibility.Visible : Visibility.Collapsed;
+		}
+
+		///<summary>Shows a tab (the first shown one when that one is hidden) and loads it.</summary>
+		public void SelectTab(EnumWorkflowTab enumWorkflowTab) {
+			System.Windows.Controls.TabItem tabItem=GetTabItem(enumWorkflowTab);
+			if(tabItem.Visibility!=Visibility.Visible) {
+				tabItem=tabControl.Items.OfType<System.Windows.Controls.TabItem>().FirstOrDefault(x => x.Visibility==Visibility.Visible)??tabItem;
+			}
+			if(tabControl.SelectedItem==tabItem) {
+				if(_workflowWindowContext.IsLoadAutomatic) {
+					RefreshSelected();
+				}
+				return;
+			}
+			tabControl.SelectedItem=tabItem;//loads it (SelectionChanged)
+		}
+
+		private System.Windows.Controls.TabItem GetTabItem(EnumWorkflowTab enumWorkflowTab) {
+			switch(enumWorkflowTab) {
+				case EnumWorkflowTab.Templates:
+					return tabTemplates;
+				case EnumWorkflowTab.Settings:
+					return tabSettings;
+				case EnumWorkflowTab.Runs:
+					return tabRuns;
+				case EnumWorkflowTab.History:
+					return tabHistory;
+				case EnumWorkflowTab.Alerts:
+					return tabAlerts;
+			}
+			return tabJobs;
+		}
+
+		private EnumWorkflowTab GetSelectedTab() {
+			object selected=tabControl.SelectedItem;
+			if(selected==tabTemplates) return EnumWorkflowTab.Templates;
+			if(selected==tabSettings) return EnumWorkflowTab.Settings;
+			if(selected==tabRuns) return EnumWorkflowTab.Runs;
+			if(selected==tabHistory) return EnumWorkflowTab.History;
+			if(selected==tabAlerts) return EnumWorkflowTab.Alerts;
+			return EnumWorkflowTab.Jobs;
+		}
+
+		private void tabControl_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e) {
+			if(e.Source!=tabControl || !_workflowWindowContext.IsLoadAutomatic) {
+				return;
+			}
+			RefreshSelected();
+		}
+
+		///<summary>Shows a line in the status bar: grey, or in the danger colour for a failure.</summary>
+		public void ShowStatus(string text,bool isDanger) {
+			labelStatus.Text=text;
+			labelStatus.ColorText=UiTheme.GetColorWpf(isDanger ? EnumUiColor.Danger : EnumUiColor.TextSecondary);
+		}
+
+		///<summary>Runs a call on a background thread (the loader made there on first use) and shows its result here. A failure goes to the status line.
+		///</summary>
+		private async System.Threading.Tasks.Task<bool> RunAsync<T>(Func<WorkflowLoader,T> funcLoad,Action<T> actionShow,string textBusy="Loading...") {
+			if(_isBusy) {
+				return false;
+			}
+			_isBusy=true;
+			ShowStatus(textBusy,isDanger:false);
+			try {
+				WorkflowLoader? workflowLoader=_workflowLoader;
+				Func<WorkflowLoader> funcCreateLoader=_workflowWindowContext.FuncCreateLoader;
+				Tuple<WorkflowLoader,T> tuple=await Task.Run(() => {
+					WorkflowLoader workflowLoaderUsed=workflowLoader??funcCreateLoader();
+					return Tuple.Create(workflowLoaderUsed,funcLoad(workflowLoaderUsed));
+				});
+				_workflowLoader=tuple.Item1;
+				actionShow(tuple.Item2);
+				ShowStatus("",isDanger:false);
+				return true;
+			}
+			catch(ApiException ex) {
+				ShowStatus(ex.Message,isDanger:true);
+				return false;
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is System.Text.Json.JsonException) {
+				ApiLog.Write("Workflow: "+ex.GetType().Name);
+				ShowStatus("The OpenPMS API's answer could not be used: "+ex.Message,isDanger:true);
+				return false;
+			}
+			finally {
+				_isBusy=false;
+			}
+		}
+
+		private async void RefreshSelected() {
+			try {
+				switch(GetSelectedTab()) {
+					case EnumWorkflowTab.Jobs:
+						await RunAsync(x => x.LoadJobs(),ShowJobs);
+						break;
+					case EnumWorkflowTab.Templates:
+						await RunAsync(x => Tuple.Create(x.LoadTemplates(),x.LoadJobsIfAllowed()),x => ShowTemplates(x.Item1,x.Item2));
+						break;
+					case EnumWorkflowTab.Settings:
+						long? clinicNum=comboCalendarClinic.SelectedIndex>0 ? comboCalendarClinic.GetSelected<long>() : (long?)null;
+						await RunAsync(x => x.LoadSettings(clinicNum),ShowSettings);
+						break;
+					case EnumWorkflowTab.Runs:
+						await RunAsync(x => Tuple.Create(x.LoadRuns(),x.LoadJobsIfAllowed()),x => ShowRuns(x.Item1,x.Item2));
+						break;
+					case EnumWorkflowTab.History:
+						if(_patNumHistory==0) {
+							ShowHistory(new WorkflowListData<WorkflowRunItem>(),isAppend:false);
+							ShowStatus("Select a patient to see what workflow did for them.",isDanger:false);
+							break;
+						}
+						long patNum=_patNumHistory;
+						await RunAsync(x => x.LoadHistory(patNum,0),x => ShowHistory(x,isAppend:false));
+						break;
+					case EnumWorkflowTab.Alerts:
+						await RunAsync(x => x.LoadAlerts(),ShowAlerts);
+						break;
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow: a refresh failed: "+ex.GetType().Name);
+				ShowStatus("The refresh failed: "+ex.Message,isDanger:true);
+			}
+		}
+
+		public void ShowJobs(WorkflowJobsData workflowJobsData) {
+			_workflowJobsData=workflowJobsData;
+			SetJobChoices(workflowJobsData);
+			WorkflowGridFill.Fill(gridJobs,WorkflowView.GetJobs(workflowJobsData.ListJobs,workflowJobsData.GetJobTypes(),_workflowWindowContext.Time,
+				_workflowWindowContext.FuncClinicName),isAppend:false);
+			if(workflowJobsData.IsMore) {
+				ShowStatus("More jobs than shown.",isDanger:false);
+			}
+		}
+
+		private void SetJobChoices(WorkflowJobsData workflowJobsData) {
+			if(workflowJobsData.ListJobs.Count==0 && workflowJobsData.ListJobTypes.Count==0) {
+				return;//not loaded (the user may not see jobs)
+			}
+			_workflowWindowContext.ListJobs.Clear();
+			_workflowWindowContext.ListJobs.AddRange(workflowJobsData.GetJobNames().ToList());
+		}
+
+		public void ShowTemplates(WorkflowListData<WorkflowTemplate> workflowListData,WorkflowJobsData workflowJobsData) {
+			SetJobChoices(workflowJobsData);
+			_workflowWindowContext.ListTemplates.Clear();
+			foreach(WorkflowTemplate workflowTemplate in workflowListData.ListItems) {
+				_workflowWindowContext.ListTemplates.Add(new KeyValuePair<long,string>(workflowTemplate.TemplateNum,GetTemplateName(workflowTemplate)));
+			}
+			WorkflowGridFill.Fill(gridTemplates,WorkflowView.GetTemplates(workflowListData.ListItems,workflowJobsData.GetJobNames(),_workflowWindowContext.Time),
+				isAppend:false);
+		}
+
+		private static string GetTemplateName(WorkflowTemplate workflowTemplate) {
+			string name=WorkflowView.Clean(workflowTemplate.Name,100);
+			if(name=="") {
+				name=WorkflowView.Clean(workflowTemplate.Step,40)+" "+WorkflowView.Words(workflowTemplate.Channel);
+			}
+			return name.Trim()+" ("+WorkflowView.Clean(workflowTemplate.Language,20)+")";
+		}
+
+		public void ShowRuns(WorkflowListData<WorkflowRun> workflowListData,WorkflowJobsData workflowJobsData) {
+			WorkflowGridFill.Fill(gridRuns,WorkflowView.GetRuns(workflowListData.ListItems,workflowJobsData.GetJobNames(),_workflowWindowContext.Time),isAppend:false);
+		}
+
+		private void ShowPatient() {
+			textPatient.Text=_patNumHistory==0 ? "" : _workflowWindowContext.FuncPatientName(_patNumHistory);
+			butCurrentPatient.IsEnabled=_workflowWindowContext.PatNumCurrent!=0;
+		}
+
+		public void ShowHistory(WorkflowListData<WorkflowRunItem> workflowListData,bool isAppend) {
+			WorkflowGridFill.Fill(gridHistory,WorkflowView.GetItems(workflowListData.ListItems,_workflowWindowContext.Time,_workflowWindowContext.FuncPatientName,
+				withJob:true),isAppend);
+			_offsetHistory=workflowListData.OffsetNext;
+			_hashSetKeysHistory=workflowListData.HashSetKeys;
+			_isHistoryMore=workflowListData.IsMore;
+			butHistoryMore.IsEnabled=_isHistoryMore;
+		}
+
+		public void ShowAlerts(WorkflowListData<WorkflowAlert> workflowListData) {
+			long alertNumSelected=gridAlerts.SelectedTag<WorkflowAlert>()?.AlertNum??0;
+			WorkflowGridFill.Fill(gridAlerts,WorkflowView.GetAlerts(workflowListData.ListItems,_workflowWindowContext.Time),isAppend:false);
+			int index=workflowListData.ListItems.FindIndex(x => x.AlertNum==alertNumSelected);
+			if(index<0 && workflowListData.ListItems.Count>0) {
+				index=0;
+			}
+			if(index>=0) {
+				gridAlerts.SetSelected(index,true);
+			}
+			ShowAlertDetail();
+		}
+
+		private void ShowAlertDetail() {
+			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
+			textAlertDetail.Text=workflowAlert==null ? "" : WorkflowView.GetAlertDetail(workflowAlert,_workflowWindowContext.Time,_workflowWindowContext.FuncUserName);
+		}
+
+		public void ShowSettings(WorkflowSettingsData workflowSettingsData) {
+			_workflowSettingsData=workflowSettingsData;
+			if(listSections.SelectedIndex<0) {
+				listSections.SelectedIndex=0;
+			}
+			ShowSection(listSections.SelectedItem as string??SectionSettings);
+		}
+
+		///<summary>Draws one part of the Settings tab, or the line that says why it is not there.</summary>
+		public void ShowSection(string section) {
+			_sectionShown=section;
+			labelSection.Text=section;
+			for(int i=0;i<listSections.Items.Count;i++) {
+				if(listSections.Items.GetTextShowingAt(i)==section && listSections.SelectedIndex!=i) {
+					listSections.SelectedIndex=i;
+				}
+			}
+			bool isCalendar=section==SectionCalendar;
+			labelClinic.Visible=_workflowWindowContext.HasClinics && isCalendar;
+			comboCalendarClinic.Visible=_workflowWindowContext.HasClinics && isCalendar;
+			panelSettings.Items.Clear();
+			_workflowFormPanelSettings=null;
+			labelSettingsHint.Text="";
+			butSettingsSave.IsEnabled=false;
+			if(_workflowSettingsData==null) {
+				return;
+			}
+			JsonObject? jsonObjectValue;
+			string problem;
+			string schema;
+			bool canEdit;
+			WorkflowAccess workflowAccess=_workflowWindowContext.Access;
+			switch(section) {
+				case SectionCalendar:
+					jsonObjectValue=_workflowSettingsData.Calendar;
+					problem=_workflowSettingsData.ProblemCalendar;
+					schema=WorkflowSchemas.Calendar;
+					canEdit=workflowAccess.CanEditCalendar;
+					break;
+				case SectionSending:
+					jsonObjectValue=_workflowSettingsData.Sending;
+					problem=_workflowSettingsData.ProblemSending;
+					schema=WorkflowSchemas.Sending;
+					canEdit=workflowAccess.CanEditSending;
+					break;
+				default:
+					jsonObjectValue=_workflowSettingsData.Settings;
+					problem=_workflowSettingsData.ProblemSettings;
+					schema=WorkflowSchemas.Settings;
+					canEdit=workflowAccess.CanEditSettings;
+					break;
+			}
+			if(jsonObjectValue==null) {
+				//Where the form would be: not offered by this server yet, or why it could not be read.
+				WpfControls.UI.Label labelProblem=new WpfControls.UI.Label { Text=problem,Width=Math.Max(400,panelSettings.ActualWidth>0 ? panelSettings.ActualWidth-UiGrid.PAD*2-UiGrid.SCROLL_BAR : 820),
+					Height=UiGrid.FIELD_HEIGHT*2,Margin=new Thickness(UiGrid.PAD,UiGrid.PAD,0,0),HorizontalAlignment=HorizontalAlignment.Left,
+					VerticalAlignment=VerticalAlignment.Top,IsWrap=true };
+				labelProblem.ColorText=UiTheme.GetColorWpf(problem==WorkflowSettingsData.LineNotOffered ? EnumUiColor.TextSecondary : EnumUiColor.Danger);
+				panelSettings.Items.Add(labelProblem);
+				labelSettingsNote.Text="";
+				return;
+			}
+			JsonObject jsonObjectSchema=WorkflowForm.ParseSchema(schema);
+			if(section==SectionSettings && !workflowAccess.IsSecurityAdmin && jsonObjectSchema["properties"]?["ActsAsUserNum"] is JsonObject jsonObjectActing) {
+				jsonObjectActing["readOnly"]=true;
+			}
+			WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
+			double width=Math.Max(400,(panelSettings.ActualWidth>0 ? panelSettings.ActualWidth : 852));
+			_workflowFormPanelSettings=new WorkflowFormPanel(workflowForm,_workflowWindowContext,panelSettings,width,labelSettingsHint,!canEdit);
+			butSettingsSave.IsEnabled=canEdit;
+			labelSettingsNote.Text=canEdit ? "" : "Changing these needs Workflow Setup.";
+		}
+		#endregion Load and show
+
+		#region Timer and keys
+		private void DispatcherTimer_Tick(object? sender,EventArgs e) {
+			if(_isBusy || _workflowWindowContext.FuncIsInactive()) {
+				return;
+			}
+			EnumWorkflowTab enumWorkflowTab=GetSelectedTab();
+			if(enumWorkflowTab==EnumWorkflowTab.Alerts || enumWorkflowTab==EnumWorkflowTab.Runs) {
+				RefreshSelected();
+			}
+		}
+
+		private void FrmWorkflow_FormClosed(object? sender,EventArgs e) {
+			_dispatcherTimer?.Stop();
+		}
+
+		private void FrmWorkflow_PreviewKeyDown(object sender,KeyEventArgs e) {
+			if(butClose.IsAltKey(Key.C,e)) {
+				butClose_Click(this,new EventArgs());
+			}
+			if(butRefresh.IsAltKey(Key.R,e)) {
+				butRefresh_Click(this,new EventArgs());
+			}
+		}
+
+		private void butRefresh_Click(object? sender,EventArgs e) {
+			RefreshSelected();
+		}
+
+		private void butClose_Click(object? sender,EventArgs e) {
+			Close();
+		}
+		#endregion Timer and keys
+
+		#region Jobs
+		private WorkflowJob? GetSelectedJob() {
+			WorkflowJob? workflowJob=gridJobs.SelectedTag<WorkflowJob>();
+			if(workflowJob==null) {
+				MsgBox.Show(this,"Select a job first.");
+			}
+			return workflowJob;
+		}
+
+		private WorkflowJobType GetJobType(string jobType) {
+			Dictionary<string,WorkflowJobType> dictJobTypes=_workflowJobsData.GetJobTypes();
+			if(dictJobTypes.TryGetValue(jobType,out WorkflowJobType? workflowJobType)) {
+				return workflowJobType;
+			}
+			//A type the server no longer lists: no settings form; its settings are kept as they are.
+			return new WorkflowJobType { JobType=jobType,Title=jobType,Availability="",Triggers=new List<string> { "Schedule","Event","Manual" } };
+		}
+
+		private void gridJobs_CellDoubleClick(object sender,GridClickEventArgs e) {
+			butJobEdit_Click(sender,EventArgs.Empty);
+		}
+
+		private async void butJobAdd_Click(object? sender,EventArgs e) {
+			try {
+				WorkflowGrid workflowGrid=WorkflowView.GetJobTypes(_workflowJobsData.ListJobTypes,_workflowJobsData.ListJobs);
+				FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Add a job: pick its kind",workflowGrid);
+				frmWorkflowGrid.IsPick=true;
+				frmWorkflowGrid.TextTop="A new job is saved off. Preview it, then turn it on.";
+				frmWorkflowGrid.FuncWhyNotPick=x => WorkflowView.CanAdd((WorkflowJobType)x!,_workflowJobsData.ListJobs) ? ""
+					: "This kind of job allows one job, and there is one already.";
+				if(!frmWorkflowGrid.ShowDialog()) {
+					return;
+				}
+				WorkflowJobType workflowJobType=(WorkflowJobType)frmWorkflowGrid.TagPicked!;
+				JsonObject jsonObjectSchema=WorkflowSchemas.GetJob(workflowJobType,_workflowWindowContext.HasClinics,_workflowWindowContext.Access.IsSecurityAdmin,false);
+				JsonObject jsonObjectValue=new JsonObject {
+					["Name"]=WorkflowView.Clean(workflowJobType.Title,100),
+					["Trigger"]=new JsonObject { ["Kind"]=(workflowJobType.Triggers??new List<string>()).FirstOrDefault()??"Manual" },
+				};
+				JsonObject? jsonObjectDefaults=WorkflowForm.ToJsonObject(workflowJobType.DefaultSettings);
+				if(jsonObjectDefaults!=null) {
+					jsonObjectValue["Settings"]=jsonObjectDefaults;
+				}
+				WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
+				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("New job: "+WorkflowView.Clean(workflowJobType.Title,100),workflowForm,_workflowWindowContext,false);
+				WorkflowLoader? workflowLoader=_workflowLoader;
+				frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
+					try {
+						jsonObjectResult["JobType"]=workflowJobType.JobType;
+						jsonObjectResult["Enabled"]=false;
+						(workflowLoader??_workflowWindowContext.FuncCreateLoader()).Api.CreateJob(jsonObjectResult);
+						return "";
+					}
+					catch(ApiException ex) {
+						return WorkflowView.GetMessage(ex,"job",workflowForm);
+					}
+				};
+				if(frmWorkflowForm.ShowDialog()) {
+					await RunAsync(x => x.LoadJobs(),ShowJobs);
+					ShowStatus("The job was saved off. Preview it, then turn it on.",isDanger:false);
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow: adding a job failed: "+ex.GetType().Name);
+				MsgBox.Show(this,"The job could not be added: "+ex.Message);
+			}
+		}
+
+		private async void butJobEdit_Click(object? sender,EventArgs e) {
+			WorkflowJob? workflowJobSelected=GetSelectedJob();
+			if(workflowJobSelected==null) {
+				return;
+			}
+			await EditJobAsync(workflowJobSelected.JobNum);
+		}
+
+		///<summary>Reads the job alone (its ETag), shows its form, saves the changed fields.</summary>
+		private async Task EditJobAsync(long jobNum) {
+			WorkflowJob? workflowJob=null;
+			if(!await RunAsync(x => x.Api.GetJob(jobNum),x => workflowJob=x) || workflowJob==null) {
+				return;
+			}
+			try {
+				WorkflowAccess workflowAccess=_workflowWindowContext.Access;
+				WorkflowJobType workflowJobType=GetJobType(workflowJob.JobType);
+				bool isSettingsReadOnly=workflowJob.ActsAsUserNum!=null && !workflowAccess.IsSecurityAdmin;
+				JsonObject jsonObjectSchema=WorkflowSchemas.GetJob(workflowJobType,_workflowWindowContext.HasClinics,workflowAccess.IsSecurityAdmin,isSettingsReadOnly);
+				JsonObject jsonObjectJob=ApiWorkflow.ToJsonObject(workflowJob);
+				JsonObject jsonObjectValue=new JsonObject();
+				foreach(string name in new[] { "Name","Description","ClinicNum","StartAt","ActsAsUserNum","Trigger","Settings" }) {
+					if(jsonObjectJob.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+						jsonObjectValue[name]=jsonNode?.DeepClone();
+					}
+				}
+				WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
+				bool isReadOnly=!workflowAccess.CanEditJobs;
+				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Job: "+WorkflowView.Clean(workflowJob.Name,100),workflowForm,_workflowWindowContext,isReadOnly);
+				WorkflowLoader workflowLoader=_workflowLoader!;
+				DateTimeOffset dateTimeStart=workflowJob.StartAt;
+				frmWorkflowForm.FuncConfirm=(jsonObjectResult,jsonObjectChanges) => {
+					string? startNew=jsonObjectChanges["StartAt"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? text) ? text : null;
+					if(WorkflowView.IsStartMovedEarlier(dateTimeStart,startNew)) {
+						return MsgBox.Show(this,MsgBoxButtons.YesNo,"The job will act on everything dated since the earlier start, which can send messages for "
+							+"what it skipped. Move the start earlier?");
+					}
+					return true;
+				};
+				frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
+					if(jsonObjectChanges.Count==0) {
+						return "";
+					}
+					try {
+						workflowLoader.Api.UpdateJob(jobNum,jsonObjectChanges);
+						return "";
+					}
+					catch(ApiException ex) {
+						return WorkflowView.GetMessage(ex,"job",workflowForm);
+					}
+				};
+				if(workflowAccess.CanPreviewJobs) {
+					frmWorkflowForm.ActionExtra=jsonObjectResult => ShowPreview(jobNum,WorkflowView.Clean(workflowJob.Name,100),jsonObjectResult["Settings"] as JsonObject);
+				}
+				if(frmWorkflowForm.ShowDialog()) {
+					await RunAsync(x => x.LoadJobs(),ShowJobs);
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow: editing a job failed: "+ex.GetType().Name);
+				MsgBox.Show(this,"The job could not be changed: "+ex.Message);
+			}
+		}
+
+		private async void butJobOn_Click(object? sender,EventArgs e) {
+			WorkflowJob? workflowJob=GetSelectedJob();
+			if(workflowJob==null) {
+				return;
+			}
+			string why=WorkflowView.GetWhyCannotTurnOn(workflowJob.Availability??GetJobType(workflowJob.JobType).Availability);
+			if(why!="") {
+				MsgBox.Show(this,why);
+				return;
+			}
+			await SetEnabledAsync(workflowJob.JobNum,true);
+		}
+
+		private async void butJobOff_Click(object? sender,EventArgs e) {
+			WorkflowJob? workflowJob=GetSelectedJob();
+			if(workflowJob==null) {
+				return;
+			}
+			await SetEnabledAsync(workflowJob.JobNum,false);
+		}
+
+		private async Task SetEnabledAsync(long jobNum,bool isEnabled) {
+			string message="";
+			await RunAsync(x => {
+				try {
+					x.Api.SetJobEnabled(jobNum,isEnabled);
+				}
+				catch(ApiException ex) {
+					message=WorkflowView.GetMessage(ex,"job");
+				}
+				return x.LoadJobs();
+			},ShowJobs,isEnabled ? "Turning the job on..." : "Turning the job off...");
+			if(message!="") {
+				MsgBox.Show(this,message);
+			}
+		}
+
+		private void butJobPreview_Click(object? sender,EventArgs e) {
+			WorkflowJob? workflowJob=GetSelectedJob();
+			if(workflowJob==null) {
+				return;
+			}
+			ShowPreview(workflowJob.JobNum,WorkflowView.Clean(workflowJob.Name,100),null);
+		}
+
+		///<summary>What the job would do now (one page; Show more for the next), in a window of its own.</summary>
+		private async void ShowPreview(long jobNum,string name,JsonObject? jsonObjectSettings) {
+			WorkflowPreview? workflowPreview=null;
+			if(!await RunAsync(x => x.Api.PreviewJob(jobNum,jsonObjectSettings,true,0),x => workflowPreview=x,"Previewing...") || workflowPreview==null) {
+				return;
+			}
+			try {
+				Dictionary<long,string> dictTemplates=_workflowWindowContext.ListTemplates.ToDictionary(x => x.Key,x => x.Value);
+				WorkflowTime workflowTime=_workflowWindowContext.Time;
+				FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Preview: "+name,WorkflowView.GetPreview(workflowPreview.Items,workflowTime,dictTemplates));
+				frmWorkflowGrid.TextTop="As of "+workflowTime.Format(workflowPreview.AsOf)+", a run would do: "+WorkflowView.GetCounts(workflowPreview.Counts)
+					+". Nothing is sent by a preview.";
+				frmWorkflowGrid.FuncDetail=x => x is WorkflowPreviewItem item ? (string.IsNullOrEmpty(item.Subject) ? "" : WorkflowView.Clean(item.Subject,255)+Environment.NewLine)
+					+WorkflowView.Clean(item.Text,5000) : "";
+				int offset=workflowPreview.Items.Count;
+				WorkflowLoader workflowLoader=_workflowLoader!;
+				frmWorkflowGrid.IsMore=workflowPreview.Next!=null && workflowPreview.Items.Count>0;
+				frmWorkflowGrid.FuncMore=() => {
+					WorkflowPreview workflowPreviewMore=workflowLoader.Api.PreviewJob(jobNum,jsonObjectSettings,true,offset);
+					offset+=workflowPreviewMore.Items.Count;
+					return Tuple.Create(WorkflowView.GetPreview(workflowPreviewMore.Items,workflowTime,dictTemplates),
+						workflowPreviewMore.Next!=null && workflowPreviewMore.Items.Count>0);
+				};
+				frmWorkflowGrid.ShowDialog();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow: a preview failed: "+ex.GetType().Name);
+				MsgBox.Show(this,"The preview could not be shown: "+ex.Message);
+			}
+		}
+
+		private async void butJobRun_Click(object? sender,EventArgs e) {
+			WorkflowJob? workflowJob=GetSelectedJob();
+			if(workflowJob==null || _workflowLoader==null) {
+				return;
+			}
+			WorkflowLoader workflowLoader=_workflowLoader;
+			long jobNum=workflowJob.JobNum;
+			WorkflowForm workflowForm=new WorkflowForm(WorkflowForm.ParseSchema(WorkflowSchemas.GetNote(255,"Why (shown with the run)")),null,_workflowWindowContext.Time);
+			FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Run now: "+WorkflowView.Clean(workflowJob.Name,100),workflowForm,_workflowWindowContext,false);
+			frmWorkflowForm.FuncConfirm=(x,y) => MsgBox.Show(this,MsgBoxButtons.YesNo,"Run this job now? It sends and files what a scheduled run would, under "
+				+"the same rules (quiet hours, consent, the send switch).");
+			frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
+				try {
+					string note=jsonObjectResult["Note"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? text) ? text??"" : "";
+					workflowLoader.Api.RunJob(jobNum,note);
+					return "";
+				}
+				catch(ApiException ex) {
+					return WorkflowView.GetMessage(ex,"job");
+				}
+			};
+			if(!frmWorkflowForm.ShowDialog()) {
+				return;
+			}
+			await RunAsync(x => x.LoadJobs(),ShowJobs);
+			ShowStatus("The run is queued; see it on the Runs tab.",isDanger:false);
+		}
+
+		private async void butJobDelete_Click(object? sender,EventArgs e) {
+			WorkflowJob? workflowJob=GetSelectedJob();
+			if(workflowJob==null) {
+				return;
+			}
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete the job "+WorkflowView.Clean(workflowJob.Name,100)+"? What it did stays in the history.")) {
+				return;
+			}
+			long jobNum=workflowJob.JobNum;
+			string message="";
+			await RunAsync(x => {
+				try {
+					x.Api.DeleteJob(jobNum);
+				}
+				catch(ApiException ex) {
+					message=WorkflowView.GetMessage(ex,"job");
+				}
+				return x.LoadJobs();
+			},ShowJobs,"Deleting...");
+			if(message!="") {
+				MsgBox.Show(this,message);
+			}
+		}
+		#endregion Jobs
+
+		#region Templates
+		private void gridTemplates_CellDoubleClick(object sender,GridClickEventArgs e) {
+			butTemplateEdit_Click(sender,EventArgs.Empty);
+		}
+
+		private async void butTemplateAdd_Click(object? sender,EventArgs e) {
+			if(_workflowLoader==null) {
+				return;
+			}
+			WorkflowLoader workflowLoader=_workflowLoader;
+			WorkflowForm workflowForm=new WorkflowForm(WorkflowSchemas.GetTemplate(isNew:true),new JsonObject { ["Language"]="en",["Channel"]="Text" },
+				_workflowWindowContext.Time);
+			FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("New message template",workflowForm,_workflowWindowContext,false);
+			frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
+				try {
+					workflowLoader.Api.CreateTemplate(jsonObjectResult);
+					return "";
+				}
+				catch(ApiException ex) {
+					return WorkflowView.GetMessage(ex,"template",workflowForm);
+				}
+			};
+			if(frmWorkflowForm.ShowDialog()) {
+				await RunAsync(x => Tuple.Create(x.LoadTemplates(),x.LoadJobsIfAllowed()),x => ShowTemplates(x.Item1,x.Item2));
+			}
+		}
+
+		private async void butTemplateEdit_Click(object? sender,EventArgs e) {
+			WorkflowTemplate? workflowTemplateSelected=gridTemplates.SelectedTag<WorkflowTemplate>();
+			if(workflowTemplateSelected==null) {
+				MsgBox.Show(this,"Select a template first.");
+				return;
+			}
+			long templateNum=workflowTemplateSelected.TemplateNum;
+			WorkflowTemplate? workflowTemplate=null;
+			if(!await RunAsync(x => x.Api.GetTemplate(templateNum),x => workflowTemplate=x) || workflowTemplate==null) {
+				return;
+			}
+			try {
+				WorkflowLoader workflowLoader=_workflowLoader!;
+				JsonObject jsonObjectTemplate=ApiWorkflow.ToJsonObject(workflowTemplate);
+				JsonObject jsonObjectValue=new JsonObject();
+				foreach(string name in new[] { "Name","Channel","Language","Subject","Body","BodyHtml" }) {
+					if(jsonObjectTemplate.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+						jsonObjectValue[name]=jsonNode?.DeepClone();
+					}
+				}
+				WorkflowForm workflowForm=new WorkflowForm(WorkflowSchemas.GetTemplate(isNew:false),jsonObjectValue,_workflowWindowContext.Time);
+				bool canEdit=_workflowWindowContext.Access.CanEditTemplates;
+				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Template: "+GetTemplateName(workflowTemplate),workflowForm,_workflowWindowContext,!canEdit);
+				frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
+					jsonObjectChanges.Remove("Channel");
+					if(jsonObjectChanges.Count==0) {
+						return "";
+					}
+					try {
+						workflowLoader.Api.UpdateTemplate(templateNum,jsonObjectChanges);
+						return "";
+					}
+					catch(ApiException ex) {
+						return WorkflowView.GetMessage(ex,"template",workflowForm);
+					}
+				};
+				if(_workflowWindowContext.Access.CanPreviewTemplates) {
+					frmWorkflowForm.ActionExtra=jsonObjectResult => PreviewTemplate(templateNum,GetText(jsonObjectResult,"Subject"),GetText(jsonObjectResult,"Body"),
+						GetText(jsonObjectResult,"BodyHtml"));
+				}
+				if(frmWorkflowForm.ShowDialog()) {
+					await RunAsync(x => Tuple.Create(x.LoadTemplates(),x.LoadJobsIfAllowed()),x => ShowTemplates(x.Item1,x.Item2));
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow: editing a template failed: "+ex.GetType().Name);
+				MsgBox.Show(this,"The template could not be changed: "+ex.Message);
+			}
+		}
+
+		private static string? GetText(JsonObject jsonObject,string name) {
+			return jsonObject[name] is JsonValue jsonValue && jsonValue.TryGetValue(out string? text) ? text : null;
+		}
+
+		private void butTemplatePreview_Click(object? sender,EventArgs e) {
+			WorkflowTemplate? workflowTemplate=gridTemplates.SelectedTag<WorkflowTemplate>();
+			if(workflowTemplate==null) {
+				MsgBox.Show(this,"Select a template first.");
+				return;
+			}
+			PreviewTemplate(workflowTemplate.TemplateNum,null,null,null);
+		}
+
+		///<summary>The template rendered with the API's sample values: its text, length and segments, and the variables missing or unknown.</summary>
+		private async void PreviewTemplate(long templateNum,string? subject,string? body,string? bodyHtml) {
+			WorkflowTemplatePreview? workflowTemplatePreview=null;
+			if(!await RunAsync(x => x.Api.PreviewTemplate(templateNum,subject,body,bodyHtml),x => workflowTemplatePreview=x,"Previewing...")
+				|| workflowTemplatePreview==null)
+			{
+				return;
+			}
+			JsonObject jsonObjectValue=new JsonObject {
+				["Subject"]=WorkflowView.Clean(workflowTemplatePreview.Subject,255),
+				["Body"]=workflowTemplatePreview.Body,
+				["Length"]=(workflowTemplatePreview.Length??0).ToString(CultureInfo.CurrentCulture)
+					+(workflowTemplatePreview.Segments==null ? "" : " characters, "+workflowTemplatePreview.Segments.Value.ToString(CultureInfo.CurrentCulture)+" text segment(s)"),
+				["Missing"]=string.Join(", ",(workflowTemplatePreview.MissingVariables??new List<string>()).Select(x => WorkflowView.Clean(x,60))),
+				["Unknown"]=string.Join(", ",(workflowTemplatePreview.UnknownVariables??new List<string>()).Select(x => WorkflowView.Clean(x,60))),
+			};
+			JsonObject jsonObjectSchema=WorkflowForm.ParseSchema(@"{""type"":""object"",""properties"":{
+				""Subject"":{""type"":""string"",""title"":""Subject"",""readOnly"":true},
+				""Body"":{""type"":""string"",""title"":""Text"",""readOnly"":true,""x-opms-multiline"":true},
+				""Length"":{""type"":""string"",""title"":""Length"",""readOnly"":true},
+				""Missing"":{""type"":""string"",""title"":""Empty for the sample"",""readOnly"":true},
+				""Unknown"":{""type"":""string"",""title"":""Not variables of this template"",""readOnly"":true}}}");
+			WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
+			new FrmWorkflowForm("Template preview (sample values)",workflowForm,_workflowWindowContext,isReadOnly:true).ShowDialog();
+		}
+
+		private async void butTemplateDelete_Click(object? sender,EventArgs e) {
+			WorkflowTemplate? workflowTemplate=gridTemplates.SelectedTag<WorkflowTemplate>();
+			if(workflowTemplate==null) {
+				MsgBox.Show(this,"Select a template first.");
+				return;
+			}
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete the template "+GetTemplateName(workflowTemplate)+"?")) {
+				return;
+			}
+			long templateNum=workflowTemplate.TemplateNum;
+			string message="";
+			await RunAsync(x => {
+				try {
+					x.Api.DeleteTemplate(templateNum);
+				}
+				catch(ApiException ex) {
+					message=WorkflowView.GetMessage(ex,"template");
+				}
+				return Tuple.Create(x.LoadTemplates(),x.LoadJobsIfAllowed());
+			},x => ShowTemplates(x.Item1,x.Item2),"Deleting...");
+			if(message!="") {
+				MsgBox.Show(this,message);
+			}
+		}
+		#endregion Templates
+
+		#region Settings
+		private void listSections_SelectionChangeCommitted(object? sender,EventArgs e) {
+			ShowSection(listSections.SelectedItem as string??SectionSettings);
+		}
+
+		private void comboCalendarClinic_SelectionChangeCommitted(object? sender,EventArgs e) {
+			RefreshSelected();
+		}
+
+		private async void butSettingsSave_Click(object? sender,EventArgs e) {
+			if(_workflowFormPanelSettings==null || _workflowLoader==null || _workflowSettingsData==null) {
+				return;
+			}
+			_workflowFormPanelSettings.ReadInto();
+			WorkflowForm workflowForm=_workflowFormPanelSettings.Form;
+			if(!workflowForm.TryBuildChanges(out JsonObject jsonObjectChanges,out List<string> listProblems)) {
+				MsgBox.Show(this,string.Join(Environment.NewLine,listProblems));
+				return;
+			}
+			if(jsonObjectChanges.Count==0) {
+				ShowStatus("Nothing was changed.",isDanger:false);
+				return;
+			}
+			string section=_sectionShown;
+			if(section==SectionSending && jsonObjectChanges["Enabled"] is JsonValue jsonValueEnabled && jsonValueEnabled.TryGetValue(out bool isEnabled) && !isEnabled) {
+				workflowForm.TryBuild(out JsonObject jsonObjectFull,out _);
+				if(string.IsNullOrWhiteSpace(GetText(jsonObjectFull,"Reason"))) {
+					MsgBox.Show(this,"Say why sending is turned off, in Reason for the last change.");
+					return;
+				}
+				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Turn off every outgoing workflow message now? What is due meanwhile is skipped, not sent later.")) {
+					return;
+				}
+				jsonObjectChanges["Reason"]=jsonObjectFull["Reason"]?.DeepClone();
+			}
+			long? clinicNum=_workflowSettingsData.ClinicNum;
+			string message="";
+			string what=section==SectionCalendar ? "quiet hours" : section==SectionSending ? "sending switch" : "workflow setting";
+			await RunAsync(x => {
+				try {
+					switch(section) {
+						case SectionCalendar:
+							x.Api.UpdateCalendar(clinicNum,jsonObjectChanges);
+							break;
+						case SectionSending:
+							x.Api.UpdateSending(jsonObjectChanges);
+							break;
+						default:
+							x.Api.UpdateSettings(jsonObjectChanges);
+							break;
+					}
+				}
+				catch(ApiException ex) {
+					message=WorkflowView.GetMessage(ex,what,workflowForm);
+				}
+				return x.LoadSettings(clinicNum);
+			},ShowSettings,"Saving...");
+			if(message!="") {
+				MsgBox.Show(this,message);
+				return;
+			}
+			ShowStatus("Saved.",isDanger:false);
+		}
+		#endregion Settings
+
+		#region Runs
+		private void gridRuns_CellDoubleClick(object sender,GridClickEventArgs e) {
+			butRunItems_Click(sender,EventArgs.Empty);
+		}
+
+		private async void butRunItems_Click(object? sender,EventArgs e) {
+			WorkflowRun? workflowRun=gridRuns.SelectedTag<WorkflowRun>();
+			if(workflowRun==null) {
+				MsgBox.Show(this,"Select a run first.");
+				return;
+			}
+			long runNum=workflowRun.RunNum;
+			WorkflowListData<WorkflowRunItem>? workflowListData=null;
+			if(!await RunAsync(x => x.LoadRunItems(runNum,0),x => workflowListData=x) || workflowListData==null) {
+				return;
+			}
+			WorkflowTime workflowTime=_workflowWindowContext.Time;
+			Func<long?,string> funcPatientName=_workflowWindowContext.FuncPatientName;
+			FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Run items",WorkflowView.GetItems(workflowListData.ListItems,workflowTime,funcPatientName,withJob:false));
+			frmWorkflowGrid.TextTop=WorkflowView.Words(workflowRun.State)+": "+WorkflowView.GetCounts(workflowRun.Counts)+".";
+			int offset=workflowListData.OffsetNext;
+			HashSet<string> hashSetKeys=workflowListData.HashSetKeys;
+			WorkflowLoader workflowLoader=_workflowLoader!;
+			frmWorkflowGrid.IsMore=workflowListData.IsMore;
+			frmWorkflowGrid.FuncMore=() => {
+				WorkflowListData<WorkflowRunItem> workflowListDataMore=workflowLoader.LoadRunItems(runNum,offset,hashSetKeys);
+				offset=workflowListDataMore.OffsetNext;
+				return Tuple.Create(WorkflowView.GetItems(workflowListDataMore.ListItems,workflowTime,funcPatientName,withJob:false),workflowListDataMore.IsMore);
+			};
+			frmWorkflowGrid.ShowDialog();
+		}
+
+		private async void butRunCancel_Click(object? sender,EventArgs e) {
+			WorkflowRun? workflowRun=gridRuns.SelectedTag<WorkflowRun>();
+			if(workflowRun==null) {
+				MsgBox.Show(this,"Select a run first.");
+				return;
+			}
+			if(!WorkflowView.CanCancel(workflowRun)) {
+				MsgBox.Show(this,"Only a run that is queued or running can be cancelled.");
+				return;
+			}
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Cancel this run? It finishes the item it is on and stops.")) {
+				return;
+			}
+			long runNum=workflowRun.RunNum;
+			string message="";
+			await RunAsync(x => {
+				try {
+					x.Api.CancelRun(runNum);
+				}
+				catch(ApiException ex) {
+					message=WorkflowView.GetMessage(ex,"run");
+				}
+				return Tuple.Create(x.LoadRuns(),x.LoadJobsIfAllowed());
+			},x => ShowRuns(x.Item1,x.Item2),"Cancelling...");
+			if(message!="") {
+				MsgBox.Show(this,message);
+			}
+		}
+		#endregion Runs
+
+		#region History
+		///<summary>Shows the history of a patient (the Family module's Workflow history).</summary>
+		public void ShowPatientHistory(long patNum) {
+			_patNumHistory=patNum;
+			ShowPatient();
+			SelectTab(EnumWorkflowTab.History);
+		}
+
+		private void butSelectPatient_Click(object? sender,EventArgs e) {
+			long patNum=_workflowWindowContext.FuncSelectPatient();
+			if(patNum==0) {
+				return;
+			}
+			ShowPatientHistory(patNum);
+		}
+
+		private void butCurrentPatient_Click(object? sender,EventArgs e) {
+			if(_workflowWindowContext.PatNumCurrent==0) {
+				return;
+			}
+			ShowPatientHistory(_workflowWindowContext.PatNumCurrent);
+		}
+
+		private async void butHistoryMore_Click(object? sender,EventArgs e) {
+			if(!_isHistoryMore || _patNumHistory==0) {
+				return;
+			}
+			long patNum=_patNumHistory;
+			int offset=_offsetHistory;
+			HashSet<string> hashSetKeys=_hashSetKeysHistory;
+			await RunAsync(x => x.LoadHistory(patNum,offset,hashSetKeys),x => ShowHistory(x,isAppend:true));
+		}
+		#endregion History
+
+		#region Alerts
+		private void gridAlerts_SelectionCommitted(object? sender,EventArgs e) {
+			ShowAlertDetail();
+		}
+
+		private async void butAlertAcknowledge_Click(object? sender,EventArgs e) {
+			await ActOnAlertAsync(isResolve:false);
+		}
+
+		private async void butAlertResolve_Click(object? sender,EventArgs e) {
+			await ActOnAlertAsync(isResolve:true);
+		}
+
+		///<summary>Acknowledges or resolves the selected alert with an optional note (no patient data); it closes for everyone.</summary>
+		private async Task ActOnAlertAsync(bool isResolve) {
+			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
+			if(workflowAlert==null || _workflowLoader==null) {
+				MsgBox.Show(this,"Select an alert first.");
+				return;
+			}
+			long alertNum=workflowAlert.AlertNum;
+			WorkflowLoader workflowLoader=_workflowLoader;
+			WorkflowForm workflowForm=new WorkflowForm(WorkflowForm.ParseSchema(WorkflowSchemas.GetNote(1000,isResolve ? "What fixed it" : "What was done")),null,
+				_workflowWindowContext.Time);
+			FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm((isResolve ? "Resolve: " : "Acknowledge: ")+WorkflowView.Clean(workflowAlert.Title,100),workflowForm,
+				_workflowWindowContext,false);
+			frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
+				try {
+					string note=GetText(jsonObjectResult,"Note")??"";
+					if(isResolve) {
+						workflowLoader.Api.ResolveAlert(alertNum,note);
+					}
+					else {
+						workflowLoader.Api.AcknowledgeAlert(alertNum,note);
+					}
+					return "";
+				}
+				catch(ApiException ex) {
+					return WorkflowView.GetMessage(ex,"alert");
+				}
+			};
+			if(frmWorkflowForm.ShowDialog()) {
+				await RunAsync(x => x.LoadAlerts(),ShowAlerts);
+			}
+		}
+
+		private async void butAlertJob_Click(object? sender,EventArgs e) {
+			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
+			if(workflowAlert==null) {
+				MsgBox.Show(this,"Select an alert first.");
+				return;
+			}
+			if(workflowAlert.JobNum==null) {
+				MsgBox.Show(this,"This alert names no job.");
+				return;
+			}
+			if(_workflowJobsData.ListJobTypes.Count==0) {
+				await RunAsync(x => x.LoadJobs(),ShowJobs);
+			}
+			await EditJobAsync(workflowAlert.JobNum.Value);
+		}
+		#endregion Alerts
+	}
+}

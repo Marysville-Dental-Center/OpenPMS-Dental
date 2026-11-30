@@ -283,6 +283,10 @@ namespace OpenPmsDental{
 			menuItemManage.Add("Messaging",menuItemMessaging_Click);
 			menuItemManage.Add("Messaging Buttons",menuItemMessagingButs_Click);
 			menuItemManage.Add("Time Cards",menuItemTimeCards_Click);
+			//API-2: shown while the OpenPMS API serves workflow (docs/specs/openpms-api-mode.md, 3.7.1).
+			_menuItemWorkflow=new MenuItemOD("Workflow",menuItemWorkflow_Click);
+			_menuItemWorkflow.Available=_workflowAlertStatus.IsShown;
+			menuItemManage.Add(_menuItemWorkflow);
 		}
 
 		///<summary>Setup: Advanced Setup</summary>

@@ -49,6 +49,13 @@ namespace OpenPmsDental{
 		private ToolBarOD toolBarMain;
 		#endregion Fields - Private
 
+		#region Fields - Public
+		///<summary>API-2 (docs/specs/openpms-api-mode.md, 3.7.1): whether the patient grid's right-click offers Workflow history (the OpenPMS API serves
+		///workflow and the user may see a patient's history), and what it opens. Set by the main window.</summary>
+		public Func<bool> FuncIsWorkflowHistoryShown=() => false;
+		public Action<long> ActionWorkflowHistory=patNum => { };
+		#endregion Fields - Public
+
 		///<summary>The pictures of the toolbar's ImageList by index (UI-9b-1, docs/port-notes/UI-9b.md): the purposes of today's ImageIndex
 		///pictures in their order, as icons (ToolBarOD.SetImageListIcons), so a plug-in's button set by ImageIndex (ContrFamily.LayoutToolBar_end)
 		///still shows the same purpose. The module's own buttons take an EnumIcons; program links add their pictures after these by key.</summary>
@@ -646,6 +653,29 @@ namespace OpenPmsDental{
 		#endregion Methods - Public
 
 		#region Methods - Private - GridPatient
+		///<summary>API-2 (3.7.1): the patient grid's right-click Workflow history, once per menu, shown only while FuncIsWorkflowHistoryShown says so.</summary>
+		private void AddWorkflowHistoryMenuItem() {
+			if(gridPat.ContextMenuStrip==null || !gridPat.DoAddGridItemsToContextMenuStrip) {
+				gridPat.ContextMenuStrip=new ContextMenuStrip();
+				gridPat.DoAddGridItemsToContextMenuStrip=true;//ODGrid will automatically attach the default Popups
+			}
+			ContextMenuStrip contextMenu=gridPat.ContextMenuStrip;
+			if(contextMenu.Items.OfType<ToolStripMenuItem>().Any(x => x.Name=="WorkflowHistory")) {
+				return;
+			}
+			ToolStripMenuItem menuItemWorkflowHistory=new ToolStripMenuItem();
+			menuItemWorkflowHistory.Name="WorkflowHistory";
+			menuItemWorkflowHistory.Text="Workflow history";
+			menuItemWorkflowHistory.Visible=false;
+			menuItemWorkflowHistory.Click+=(sender,e) => {
+				if(_patient!=null) {
+					ActionWorkflowHistory(_patient.PatNum);
+				}
+			};
+			contextMenu.Items.Add(menuItemWorkflowHistory);
+			contextMenu.Opening+=(sender,e) => menuItemWorkflowHistory.Visible=_patient!=null && FuncIsWorkflowHistoryShown();
+		}
+
 		///<summary>Disposes a right-click menu that a grid no longer uses, after the current message: the menu can be replaced from a click on one of
 		///its own items (a link that changes the patient or the module).</summary>
 		private void DisposeContextMenuStripLater(ContextMenuStrip contextMenuStrip) {
@@ -686,6 +716,7 @@ namespace OpenPmsDental{
 				contextMenu.Items.Add(menuItemUnmaskSSN);
 				contextMenu.Opening+=MenuItemPopupUnmaskSSN;
 			}
+			AddWorkflowHistoryMenuItem();
 			if(PrefC.GetBool(PrefName.PatientDOBMasked)) {
 				//Add "View DOB" right click option, MenuItemPopupUnmaskDOB will show and hide it as needed.
 				if(gridPat.ContextMenuStrip==null || !gridPat.DoAddGridItemsToContextMenuStrip) {//Also the grid's own strip, made by a right click on the empty grid (lead fix at S3a-M2's merge)

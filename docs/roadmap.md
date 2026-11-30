@@ -77,8 +77,9 @@ password in every request and checks no permissions on the server, so it is neit
   Windows app would also show what workflow is on and settings associated with them"): a Workflow window over the API's workflow part:
   its jobs (appointment reminders, recalls, follow-ups, staff lists, the call report, the missed-call follow-up) on or off with their
   settings, a preview of what a job would send, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and
-  history, and its alerts (seen by everyone with a toolbar count, acknowledged with Workflow Setup). Package API-2, right after Front Desk
-  Devices; on the critical path for reminders after the cut-over ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.7).
+  history, and its alerts (seen by everyone with a toolbar count, acknowledged with Workflow Setup). Package API-2, on the critical path
+  for reminders after the cut-over ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.7). **Status:** done
+  ([API-2](port-notes/API-2.md), [how-to](how-to/use-the-workflow-window.md)); the event stream waits for a stream reader in the transport.
 - **The API's permissions** (owner, 2026-11-29: "Add fork-only permissions for each (contacts, recordings, workflow setup, analytics
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
@@ -192,6 +193,12 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   by the API, generated from their schema; File > Get a new PIN for the shared devices for every user, the PIN assigned by the API and
   shown once. The specification's pin moved to its main at `2ef99f91` ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.8,
   [API-1](port-notes/API-1.md), [how-to](how-to/manage-front-desk-devices.md)).
+
+- **The Workflow window (API-2)**: Manage > Workflow over the OpenPMS API's workflow part: jobs on or off with settings generated from each
+  job type's schema, preview and run now, templates, the alert task, quiet hours and the sending switch, runs, a patient's history (also
+  from the Family module) and the alerts, with the Workflow alerts (n) count on the main toolbar, polled at the program's alert interval
+  ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.7.1, [API-2](port-notes/API-2.md),
+  [how-to](how-to/use-the-workflow-window.md)).
 
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins

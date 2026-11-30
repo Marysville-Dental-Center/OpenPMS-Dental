@@ -1,6 +1,6 @@
 # The OpenPMS API specification the generated client types come from (docs/specs/openpms-api-mode.md, sections 3.8 and 3.11).
-# It has no tagged release yet: API-0 pinned a commit of its main; API-1 moved the pin to a later commit of main for the front desk PIN
-# operations. Move the pin to the first tag's commit in a package of its own.
+# It has no tagged release yet: API-0 pinned a commit of its main; API-1 and API-2 moved the pin to a later commit of main for the front desk
+# and workflow operations. Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
 commit=2ef99f91d30a560b5554b8a77d706e0b0d824ec5
 version=1.0.0-draft
