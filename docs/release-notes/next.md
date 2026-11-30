@@ -17,7 +17,7 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **Incoming calls through the firewall:** the setup adds the Windows Defender Firewall rule **Open PMS - Dental softphone** (inbound, the
   program, private and domain networks only), so Windows does not ask on the softphone's first start; the uninstall removes it.
 - Built on PJSIP 2.18, declared as a GitHub dependency at its release commit and built from that source; its source is in the release's
-  source archive (THIRD-PARTY-NOTICES.txt). Who is calling, and calls tied to a patient, come with the OpenPMS API (CRM-3b).
+  source archive (THIRD-PARTY-NOTICES.txt). Who is calling, and calls tied to a patient, come with the OpenPMS API (below).
 
 ## Click to call everywhere
 
@@ -30,6 +30,17 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **Extensions and a dial prefix:** a number's extension is sent with **Send ext.** once the call is connected; the digits a phone system
   needs before an outside number (such as 9) are set in **Setup** > **Softphone** and kept for the workstation in the OpenPMS API
   ([how-to](../how-to/call-a-number-from-any-window.md), [specs/click-to-call.md](../specs/click-to-call.md)). In the CRM, the contact window's **Call** button now places the call.
+
+## Who is calling
+
+- **The incoming-call notice says who is calling** when the OpenPMS API's CRM is there for the user: the patient (which of the chart's numbers,
+  an appointment booked), several matches of a family's number, the CRM contact with its status and what waits in the inbox, or a new number;
+  **Open chart**, **Open contact** and **Add and open** beside it, and nothing slows **Answer**. The softphone window shows the same for
+  the call, **Got their number?** for a hidden caller, and the workstation's line from the API.
+- **Calls placed and answered at the softphone are recorded in the CRM**: placed calls before they are dialled (the API gives the number
+  to dial, with the workstation's dial prefix), with the patient they were placed from; answered calls as answered by the user at that
+  workstation, so the inbox says "Answered by <user>". Without the API, or when it does not answer within 2 seconds, calls are placed as
+  before ([how-to](../how-to/see-who-is-calling.md)).
 
 ## A sensor's settings saved once for every computer
 

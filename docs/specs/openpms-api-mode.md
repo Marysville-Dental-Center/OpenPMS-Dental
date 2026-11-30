@@ -846,7 +846,9 @@ bundle SHA-256 `7ecb2d4528b10e1198fe7c87e42585b6f33f2261db2dc1f3cb1d04aafaebc601
 requests ([crm.md](crm.md) 14.12): `CommLine.MaxPictureBytes`, and a text sent by `PatNum` or `Phone` filed under the number's contact. The
 same commit changed placed calls (`Phone` and `PatNum`, `AnsweredByComputerNum`) and the inbox's `LatestInboundAnsweredBy*`: the program
 lists none of the placed-call operations yet, so only `CommCall`, `CommLiveCall`, `CommInboxRow` and `CommTimelineEntry` gained fields
-(nothing read them, nothing broke). CRM-2 added its eight operations ([CRM-2](../port-notes/CRM-2.md)).
+(nothing read them, nothing broke). CRM-2 added its eight operations ([CRM-2](../port-notes/CRM-2.md)); CRM-3b then added
+`matchCommPhoneNumber` and the placed-call operations at the same pin ([CRM-3b](../port-notes/CRM-3b.md)), and the inbox reads
+`LatestInboundAnsweredByUserNum`.
 
 **The review's answers (2026-11-29):**
 

@@ -1,8 +1,8 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, section 7.1): the dialer over this workstation's softphone. Its state follows the
-// service (on, installed, settings read) and the registration; a dial parses the target, reads the dial prefix from its one home (the
-// OpenPMS API's softphone record of this workstation, owner 2026-11-30; no copy is kept), puts it in front and hands the call, its patient
-// and its extension to SoftphoneService.Dial. When the API is not used, has no record or does not answer in time, the number is dialled as
-// stored. One instance, held by the main window; no static state.
+// service (on, installed, settings read) and the registration; a dial parses the target and hands the number as stored, its patient, its
+// extension and its kind to SoftphoneService.Dial as a dial request (CRM-3b): the call is reported and the API's dial string dialled, or,
+// unreported, the number with the dial prefix from its one home (the OpenPMS API's softphone record of this workstation, owner 2026-11-30;
+// no copy is kept), as stored when there is none. One instance, held by the main window; no static state.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

@@ -109,7 +109,10 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			Directory.CreateDirectory(folderOut);
 			RunSta(folder => {
 				foreach((string state,string file) in new[] { ("settings-saved","howto-softphone-settings.png"),("softphone-connected","howto-softphone.png"),
-					("incoming","howto-softphone-incoming.png") })
+					("incoming","howto-softphone-incoming.png"),
+					//CRM-3b: docs/how-to/see-who-is-calling.md
+					("incoming-patient-contact","howto-softphone-caller.png"),("call-connected-patient","howto-softphone-caller-call.png"),
+					("call-nocallerid-number","howto-softphone-got-their-number.png") })
 				{
 					using WindowState windowState=WindowState.Create(state,folder);
 					Render(windowState.Form,1f,Path.Combine(folderOut,file));
