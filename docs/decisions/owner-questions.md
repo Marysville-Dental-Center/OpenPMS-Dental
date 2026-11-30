@@ -1564,3 +1564,5 @@ Scribing:
 - **New features take the API path, 2026-11-30** (a standing rule; the owner asked for it to be paraphrased here): for every new feature from
   now on, the program chooses the OpenPMS API over the direct database path, which is how it becomes a thin client over time. In
   CLAUDE.md ("New features take the API path") and the roadmap.
+- **Release 0.2 published without the elevated install test, 2026-11-30:** "publish without the test". `tools/Test-Installer.ps1` was not
+  run for 0.2; the setup was built from the tag `v0.2` on GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.
