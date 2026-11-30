@@ -1870,6 +1870,17 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 
 ### 14.18 Questions for the owner
 
+**Answered (owner, 2026-11-30, as cards):** (1) a reply from the inbox opens the contact with the keyboard in the text box, as the
+website does ("Open the contact (Recommended)"). (2) **Templates are included** ("Include"): a template list beside the text box, from the
+API's message templates, filled for the contact or patient. (3) **Asked not to be texted?** records an opt-out made by phone or at the desk
+("Yes (Recommended)"). (4) **Pictures received** can be viewed and saved to the patient's images ("View and save to chart (Recommended)").
+(5) **Open Dental's own patient text window is replaced** by CRM-2's band: wherever it opened, the patient's Communication window opens with
+**Send a text** ("Replace it with CRM-2's band"). (6) With the practice's send switch off, one line says texting is turned off for the
+practice and who can turn it on ("Show why (Recommended)"). The two cut-over requests (the provider's largest picture, and what a text sent
+by chart number is filed under) went to the API side and are being built; CRM-2 moves the pin to the spec commit that has them.
+
+The questions as asked:
+
 1. **A reply from the inbox:** the website has none in the inbox: staff open the contact and text from there. This design does the same,
    with the keyboard in the text box when the row is there for a text (14.7). Or add **Reply** to the inbox's strip, a Send a text box in
    place under the list?
