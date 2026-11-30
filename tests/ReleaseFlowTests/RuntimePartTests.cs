@@ -409,7 +409,10 @@ namespace ReleaseFlowTests {
 				Assert.IsTrue(File.Exists(Path.Combine(folder,name+".dll.config")),name+".dll.config");
 			}
 			Assert.AreEqual(0,Directory.GetFiles(folder,"*.exe.config",SearchOption.AllDirectories).Length,"No *.exe.config on .NET.");
-			CollectionAssert.AreEqual(new[] { "Helper32" },Directory.GetDirectories(folder).Select(x => Path.GetFileName(x)).ToArray(),"Helper32\\ is the one sub folder.");
+			//runtimes\ (whisper.cpp's native runtimes for dictation, SCRIBE-0) is in the build output but never staged: Build-Release.ps1's
+			//$NotShippedFolders skips it until SCRIBE-1 ships it (ScribeRuntimesReleaseTests).
+			CollectionAssert.AreEqual(new[] { "Helper32" },Directory.GetDirectories(folder).Select(x => Path.GetFileName(x))
+				.Where(x => !string.Equals(x,"runtimes",StringComparison.OrdinalIgnoreCase)).ToArray(),"Helper32\\ is the one shipped sub folder.");
 			Assert.AreEqual(0,Directory.GetDirectories(Path.Combine(folder,"Helper32")).Length,"Helper32\\ is flat.");
 			foreach(string ending in new[] { ".exe",".dll",".runtimeconfig.json",".deps.json" }) {
 				Assert.IsTrue(File.Exists(Path.Combine(folder,"Helper32","OpenPmsDentalHelper32"+ending)),"Helper32\\OpenPmsDentalHelper32"+ending);
