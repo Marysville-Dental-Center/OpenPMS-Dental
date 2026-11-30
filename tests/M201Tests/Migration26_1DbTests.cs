@@ -216,7 +216,10 @@ namespace M201Tests {
 
 		///<summary>True for a step's log line that creates one of this program's own tables ("level: CREATE TABLE `name` ...").</summary>
 		private static bool IsForkTableCreate(string change) {
-			System.Text.RegularExpressions.Match match=System.Text.RegularExpressions.Regex.Match(change,@"^\d+: CREATE TABLE `(\w+)`");
+			//A C# step reports "<level>: CREATE TABLE `name`"; a SQL step (SQL-2) reports its statement as run, "<level>: SET STATEMENT ... FOR
+			//CREATE TABLE IF NOT EXISTS `name`" (DEVSET's 2026112901).
+			System.Text.RegularExpressions.Match match=System.Text.RegularExpressions.Regex.Match(change,
+				@"^\d+: (?:SET STATEMENT [^`]*? FOR )?CREATE TABLE (?:IF NOT EXISTS )?`(\w+)`");
 			return match.Success && ForkTables.IsForkTable(match.Groups[1].Value);
 		}
 
