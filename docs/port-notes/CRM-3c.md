@@ -95,8 +95,9 @@ before pixel for pixel** in all 48 pairs (compared). The softphone windows from 
 
 ## 5. Results and open points
 
-Results (2026-11-30, this PC): the full build of `OpenDental.Local.slnf` (x64, analyzers on) passes. The Core gate: 129 assemblies, 11,844
-tests, 11,703 passed, 140 skipped, 1 failed; `-Mode Full`: 133 assemblies, 12,088 tests, 11,942 passed, 145 skipped, 1 failed. The one failure
+Results (2026-11-30, this PC, slices 1 to 6 on `main` at 20e235d27): the full build of `OpenDental.Local.slnf` (x64, analyzers on) passes.
+The Core gate: 129 assemblies, 11,894 tests, 11,753 passed, 140 skipped, 1 failed; `-Mode Full`: 133 assemblies, 12,138 tests, 11,992 passed,
+145 skipped, 1 failed. The one failure
 in both is `M2MISCTests.Cancel_RunParallelPool_StartsNoFurtherAction_NoWriteAfterTheCancel_ParentStops` (the progress window's fixed wait
 for a parallel pool under the runs' load; nothing of this package), which passes run alone (3 of 3). SoftphoneTests 66: 51 passed, the 15
 skipped are CRM-3a's live tests without `opms_sip.dll` and the opt-in pictures. `element_inventory.py --check`,
