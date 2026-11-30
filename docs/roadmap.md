@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-11-28.
+Status on 2026-11-30.
 
 ## Planned
 
@@ -93,20 +93,20 @@ password in every request and checks no permissions on the server, so it is neit
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
   groups holding the permissions that stood in for them ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
   **Status:** done (package API-PERMS, [port-notes/API-PERMS.md](port-notes/API-PERMS.md)): built and through the gate on Windows on
-  2026-11-29, with `new-database.sql` regenerated; listed under "Done in the next version".
+  2026-11-29, with `new-database.sql` regenerated; released in 0.2.
 - **Front Desk Devices** (owner, 2026-11-29: "This should be in openPMS windows app"): a window in the program for the API's
   shared front-desk devices (tablets used for check-in, forms and chairside): an administrator creates a device's one-time enroll
   code (`POST /frontdesk/devices/EnrollCodes`), lists and revokes devices; each staff member gets their own PIN for the shared devices (assigned by the API, shown once; "Get a new PIN" when forgotten) (a few tablets for the whole practice, not one per person)
   (`POST /frontdesk/pins`) under their own user. API-owned data, so a new feature in the API mode's order (after API-0, as
   API-1); a practice moving its devices onto the API needs it first, as no other client sets these up.
   Moving the CRM, the website and the tablets onto the API waits for it (owner: "Wait for the Windows app").
-  **Status:** built (package API-1, [port note](port-notes/API-1.md), [how-to](how-to/manage-front-desk-devices.md); listed under "Done in
-  the next version").
+  **Status:** built (package API-1, [port note](port-notes/API-1.md), [how-to](how-to/manage-front-desk-devices.md); released in
+  0.2).
 - **The API address configured like the database connection** (owner, 2026-11-29: "why not configure API endpoint the same way db is
   configured"): package API-0b moves the address, the certificate's fingerprint and Test from the program's Setup > OpenPMS API window to
   the setup package's connection page (`/APIADDRESS=`) and the connection settings tool, and removes that window
   ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.9). **Status:** done (package API-0b,
-  [port-notes/API-0b.md](port-notes/API-0b.md)); listed under "Done in the next version".
+  [port-notes/API-0b.md](port-notes/API-0b.md)); released in 0.2.
 - **Practice settings kept by the API, edited in the program** (owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings
   in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
   settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
@@ -163,7 +163,7 @@ obscurity meanwhile.
 | 5 | The eCW diagnostic's database login | `FormEcwDiag.cs`, `FormEcwDiagAdv.cs` | A vendor user and an encrypted password in the source | The office enters it; kept in DPAPI | S |
 | 6 | Central Manager starting the program signed in | `FormOpenDental.cs` (`OdPassObfuscated`, `MySqlPassObfuscated`), `CentralConnectionHelper.cs` | Passwords on the command line, under item 1's fixed key, visible in the process list | A one-time handoff instead of the passwords | M |
 | 7 | Signatures on treatment plans, payment plans, procedures, notes, eForms, sheets and chart letters (about 15 places) | `SigBox.EncryptSigString` | The signature's points encrypted with an unkeyed MD5 of the signed data; "valid" means it decrypts, so anyone who can change the row can re-sign it | A real signature (a per-user certificate in the Windows store) or a keyed check where the user cannot reach the key | L |
-| 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | Done in the next version ([SECLOGHASH](port-notes/SECLOGHASH.md)): no hash is written or checked; the protection is that only the program's administration may change or delete entries | M |
+| 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | Done in 0.2 ([SECLOGHASH](port-notes/SECLOGHASH.md)): no hash is written or checked; the protection is that only the program's administration may change or delete entries | M |
 | 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window, but granted by Set All and checked; only `EditReadOnlyTasks` guards something (task editing) | **Done** (HQPERMS, [specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md)): 17 reserved and refused, the enum values and rows kept; `EditReadOnlyTasks` shown under Tasks (owner, 2026-11-29: "Show it under Tasks") | S |
 | 10 | Permissions checked only in the client | 966 `Security.IsAuthorized` calls in the program against 48 in the business layer; the Middle Tier runs any public method, raw SQL included | A modified program skips them | Checked on the server: the OpenPMS API (above) | L |
 | 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | None: accepted (owner, 2026-11-28: "Every workstation holds the shared database account: this is fine"); the account is kept with DPAPI | — |
@@ -172,7 +172,7 @@ Still to decide: the imaging capture settings' check (`GatedSettingsHash.cs`) an
 (`ChartLetters.LogHashMismatch`), unkeyed hashes kept in the database to notice outside changes, which detect but cannot protect; eCW
 mode accepting the stored unsalted MD5 as the password (`Authentication.cs`); the Middle Tier calling any method named `HashPassword`
 before the credentials are checked (`DtoProcessor.cs`); and the Middle Tier server's database passwords in plain text in its
-configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1, and the security log's hash in the next version: nothing
+configuration file. The row hashes (`SecurityHash`) are gone since 0.1.1, and the security log's hash since 0.2: nothing
 computes or checks them.
 
 ### Smaller items
@@ -194,8 +194,29 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.2 (tagged on 2026-11-30); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
 
+## Released in 0.2
+
+Released on 2026-11-30; what each one changes is in [release-notes/v0.2.md](release-notes/v0.2.md).
+
+- **The softphone (CRM-3a)**: a SIP device of its own on each workstation, turned on in Setup > Softphone, its password kept with DPAPI,
+  PJSIP 2.18 built from its pinned commit, and the setup's firewall rule for incoming calls ([specs/crm.md](specs/crm.md) section 4.1,
+  [CRM-3a](port-notes/CRM-3a.md), [how-to](how-to/turn-on-the-softphone.md)).
+- **The CRM module (CRM-1)**: contacts and leads, the timeline and notes, the follow-up inbox and its toolbar count, make and link
+  patient, the patient's Communication window, calls, voicemail and recordings, over the OpenPMS API's communication part
+  ([specs/crm.md](specs/crm.md) section 11, [CRM-1](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)).
+- **Who is calling and placed calls reported (CRM-3b)**: the incoming-call notice and the softphone window name the patient or CRM
+  contact, calls placed and answered at the softphone are recorded in the CRM, and the workstation's line comes from the API
+  ([specs/crm.md](specs/crm.md) section 13, [CRM-3b](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)).
+- **Click to call everywhere (CRM-3c)**: every window that shows a phone number calls it on a workstation whose softphone is on, with
+  the dial prefix kept by the OpenPMS API ([specs/click-to-call.md](specs/click-to-call.md), [CRM-3c](port-notes/CRM-3c.md),
+  [how-to](how-to/call-a-number-from-any-window.md)).
+- **SQL fork migration steps (SQL-1 to SQL-3)**: new schema steps are plain `.sql` files in `db/migrations`, run by the program and by
+  the MariaDB client alone ([specs/cross-platform-database.md](specs/cross-platform-database.md), [SQL-1](port-notes/SQL-1.md),
+  [SQL-2](port-notes/SQL-2.md), [SQL-3](port-notes/SQL-3.md)).
+- **Fixes**: Microsoft 365 email (large messages, no lockout for a missing permission), CareCredit's refused token, X-Web's masked
+  auth key, and Help > About naming the program's own copyright.
 - **The OpenPMS API connection (API-0, API-0b)**: the address set like the database connection, on the setup package's connection page
   (`/APIADDRESS=`) and in the connection settings tool's OpenPMS API section (the certificate's SHA-256, Test API, Save), with no window
   in the program (Help > About shows what the API serves); the synchronous transport over TLS 1.3 with the database's client certificate

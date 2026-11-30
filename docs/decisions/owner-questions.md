@@ -1561,3 +1561,4 @@ Scribing:
 - **The release for the API cut-over, 2026-11-30:** the program needs nothing more for the cut-over than what is on `main`
   (the API side's list); a release for the workstations: "Yes, after the fix (Recommended)". What next: "don't start anything before the
   cut over. API-SET is the next thing after that" ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.10).
+- **Release 0.2, 2026-11-30:** "Yes, after the fix (Recommended)": the release the workstations install for the OpenPMS API cut-over; a tag `v0.2` on `main`, built from the tag (no release branch).
