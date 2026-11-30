@@ -26,7 +26,7 @@ same code that saves it when typed, with the usual note history and security log
 | Lab slips | Dictation | A lab case: restoration, material, shade, due date | SCRIBE-6 |
 | Prescriptions | Dictation | A prescription draft (sending stays with the eRx service, off until the office turns it on) | SCRIBE-6 |
 | Medical history said aloud | Dictation | A flag on the medical history and medication list, never an automatic change | SCRIBE-6 |
-| Claim narratives, referral letters, the patient's visit summary | Written from the notes | A draft document | SCRIBE-7 |
+| Claim narratives, referral letters, the after-visit summary for the patient | Written from the chart's accepted notes and procedures, however they were entered (typed, dictated or from an ambient recording) | A draft document; the patient's summary in plain language (what was done, what is next, aftercare) | SCRIBE-7 |
 | Consultations and new-patient exams | **Ambient recording**, opt-in (section 9) | A narrative note written from the conversation | SCRIBE-8 |
 | A few operatory commands | Fixed voice commands | "Next tooth", "back", "repeat", "undo" | SCRIBE-5 |
 
@@ -224,6 +224,8 @@ queue). The host's own settings (the GPU by name, the share's folder, the API ke
 - **Whisper transcribes the whole conversation** (about 1 to 2 minutes of GPU time per hour of audio); Claude writes the narrative note
   from it with a schema of its own (complaint, history, findings discussed, plan discussed, the patient's questions). Whisper does not tell
   speakers apart, so the note says what was discussed, not who said each line.
+- **Not the patient's summary:** this is the clinical note for the chart. The after-visit summary for the patient (SCRIBE-7) is written
+  from the chart's accepted notes, so every visit gets one; when a consultation was recorded, its accepted note is one of them.
 - **Reviewed harder:** the draft is marked "written from a conversation", and the provider confirms each section before it is saved.
   Numbers, codes and surfaces are never taken from ambient recording into structured data; those are dictated.
 
@@ -284,7 +286,7 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review | SCRIBE-3 |
 | SCRIBE-5 | Live perio on the host (the live path, the perio reader, the commands), replacing Windows speech recognition | SCRIBE-2; the API's live phrases |
 | SCRIBE-6 | Next steps, lab slips, prescription drafts, medical history flags | SCRIBE-3 |
-| SCRIBE-7 | Claim narratives, referral letters, the patient's visit summary | SCRIBE-3 |
+| SCRIBE-7 | Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
 | SCRIBE-8 | Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
 
 Each gets its own design section before code, its tests, a how-to guide with screenshots, and a gallery for every window it adds or changes.
