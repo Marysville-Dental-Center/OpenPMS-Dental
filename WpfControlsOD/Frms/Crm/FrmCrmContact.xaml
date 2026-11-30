@@ -39,8 +39,10 @@
 			<ui:Button x:Name="butAddToOpms" Width="130" Height="24" Margin="8,177,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Add to Open PMS..." Click="butAddToOpms_Click" />
 		</Grid>
 		<Grid x:Name="gridHistory" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="380" Margin="0,210,0,0">
+			<local:CtrlCrmTextBox x:Name="ctrlTextBox" Width="600" Height="137" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 			<ui:Label x:Name="labelHistory" Width="200" Height="23" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="History" VAlign="Center" />
 			<ui:Label x:Name="labelCallBar" Width="580" Height="23" Margin="8,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
+			<ui:Label x:Name="labelTextsHidden" Width="580" Height="23" Margin="8,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
 			<ui:TextBox x:Name="textNote" Width="580" Height="57" Margin="8,54,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" IsMultiline="True" MaxLength="5000" />
 			<ui:Button x:Name="butSaveNote" Width="80" Height="24" Margin="8,117,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Save note" Click="butSaveNote_Click" />
 			<ui:Button x:Name="butPutInInbox" Width="90" Height="24" Margin="96,117,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Put in inbox" Click="butPutInInbox_Click" />
@@ -52,6 +54,7 @@
 			<ui:Button x:Name="butPlay" Width="50" Height="24" Margin="272,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Pla_y" Click="butPlay_Click" />
 			<ui:Button x:Name="butStop" Width="50" Height="24" Margin="330,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="S_top" Click="butStop_Click" />
 			<ui:Button x:Name="butGotNumber" Width="120" Height="24" Margin="388,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Got their _number?" Click="butGotNumber_Click" />
+			<ui:Button x:Name="butTextPicture" Width="70" Height="24" Margin="388,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Picture" Click="butTextPicture_Click" />
 			<ui:Button x:Name="butHistoryPrevious" Width="64" Height="24" Margin="0,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Previous" Click="butHistoryPrevious_Click" />
 			<ui:Label x:Name="labelHistoryPage" Width="70" Height="24" Margin="0,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Center" VAlign="Center" />
 			<ui:Button x:Name="butHistoryNext" Width="64" Height="24" Margin="0,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Next" Click="butHistoryNext_Click" />

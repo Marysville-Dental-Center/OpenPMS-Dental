@@ -178,6 +178,12 @@ namespace OpenPmsDental {
 			crmUi.FuncCreateSoundOutput=() => new NAudioSoundOutput();
 			crmUi.FuncIsPollAllowed=IsUserActive;
 			crmUi.RefreshSeconds=_crmRefreshValues.Seconds;
+			//CRM-2 (crm.md 14.18, answer 4): a picture received in a text saved to the chart's images, with Image Create.
+			if(Security.IsAuthorized(EnumPermType.ImageCreate,suppressMessage:true)) {
+				crmUi.FuncSavePictureToChart=CrmTextPictureSave.Save;
+				CodeBase.ODException.SwallowAnyException(() => crmUi.ListImageCategories=Defs.GetDefsForCategory(DefCat.ImageCats,true)
+					.Select(x => new KeyValuePair<long,string>(x.DefNum,x.ItemName)).ToList());
+			}
 			return crmUi;
 		}
 

@@ -46,6 +46,8 @@ namespace OpenPmsDental {
 		private List<CommInboxGridRow> _listInboxRows=new List<CommInboxGridRow>();
 		private List<CrmClosedRow> _listClosedRows=new List<CrmClosedRow>();
 		private readonly Dictionary<long,CommCall> _dictClosingCalls=new Dictionary<long,CommCall>();
+		///<summary>CRM-2: the texts that closed items on their own (Recently closed's "texted them at"), read once each.</summary>
+		private readonly Dictionary<long,CommText> _dictClosingTexts=new Dictionary<long,CommText>();
 		private CommLiveCallList? _commLiveCallList;
 		///<summary>How far the server's clock was ahead of the workstation's at the last read (the wait is the server's).</summary>
 		private TimeSpan _timeSpanServerAhead;
@@ -699,13 +701,18 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Shows Recently closed: one row per closed item, newest first (also called by the gallery).</summary>
-		public void ShowClosed(List<CommInboxRow> listRows,DateTimeOffset serverDateTime,IReadOnlyDictionary<long,CommCall>? dictCalls=null) {
+		public void ShowClosed(List<CommInboxRow> listRows,DateTimeOffset serverDateTime,IReadOnlyDictionary<long,CommCall>? dictCalls=null,
+			IReadOnlyDictionary<long,CommText>? dictTexts=null)
+		{
 			foreach(KeyValuePair<long,CommCall> keyValuePair in dictCalls??new Dictionary<long,CommCall>()) {
 				_dictClosingCalls[keyValuePair.Key]=keyValuePair.Value;//the gallery's calls
 			}
+			foreach(KeyValuePair<long,CommText> keyValuePair in dictTexts??new Dictionary<long,CommText>()) {
+				_dictClosingTexts[keyValuePair.Key]=keyValuePair.Value;//the gallery's texts
+			}
 			long inboxItemNumSelected=gridClosed.GetSelectedIndex()<0 ? 0 : gridClosed.SelectedTag<CrmClosedRow>().Item.InboxItemNum;
 			_dateTimeInboxRead=serverDateTime;
-			_listClosedRows=CrmClosedWords.Build(listRows,_crmUi!.Session.TimeZone,_crmUi.FuncUserName,_dictClosingCalls);
+			_listClosedRows=CrmClosedWords.Build(listRows,_crmUi!.Session.TimeZone,_crmUi.FuncUserName,_dictClosingCalls,_dictClosingTexts);
 			gridClosed.BeginUpdate();
 			gridClosed.ListGridRows.Clear();
 			foreach(CrmClosedRow crmClosedRow in _listClosedRows) {
@@ -1227,6 +1234,8 @@ namespace OpenPmsDental {
 				};
 				CrmUi crmUi=_crmUi!;
 				Dictionary<long,CommCall> dictCallsKnown=new Dictionary<long,CommCall>(_dictClosingCalls);
+				Dictionary<long,CommText> dictTextsKnown=new Dictionary<long,CommText>(_dictClosingTexts);
+				bool canReadText=crmUi.Session.Permissions.CanReadText;
 				bool canSeeLive=crmUi.Session.Permissions.CanSeeLiveCalls && !isClosed;
 				//While the box is open its list is read again in the background: the box is kept with what was typed (12.3).
 				UIElement uIElementBusy=_crmInboxBox==CrmInboxBox.None ? (UIElement)gridInboxPanel : gridInbox;
@@ -1253,11 +1262,28 @@ namespace OpenPmsDental {
 								//Gone or not allowed: the row says "staff called back" without the call's details.
 							}
 						}
+						//CRM-2 (14.7): the text that closed an item on its own, one getCommText per row shown, each once (Text Message View).
+						if(canReadText) {
+							foreach(long textNum in inboxReadNew.List.Items.SelectMany(x => x.Items).Where(x => !x.IsOpen)
+								.Select(CrmClosedWords.GetClosingTextNum).Where(x => x!=null).Select(x => x!.Value).Distinct()
+								.Where(x => !dictTextsKnown.ContainsKey(x)).Take(CommClient.PageSize))
+							{
+								try {
+									inboxReadNew.Texts[textNum]=crmUi.Client.GetText(textNum);
+								}
+								catch(ApiException ex) when(ex.Status==404 || ex is ApiForbiddenException) {
+									//Gone or not allowed: the row says "staff texted them" at the item's close time.
+								}
+							}
+						}
 					}
 					return inboxReadNew;
 				});
 				foreach(KeyValuePair<long,CommCall> keyValuePair in inboxRead.Calls) {
 					_dictClosingCalls[keyValuePair.Key]=keyValuePair.Value;
+				}
+				foreach(KeyValuePair<long,CommText> keyValuePair in inboxRead.Texts) {
+					_dictClosingTexts[keyValuePair.Key]=keyValuePair.Value;
 				}
 				crmPager.Read(offsetRead,inboxRead.List.Items.Count,inboxRead.List.Next);
 				if(isClosed!=_isClosedView) {
@@ -1284,6 +1310,7 @@ namespace OpenPmsDental {
 			public CommSettings? Settings { get; }
 			public CommLiveCallList? LiveCalls { get; set; }
 			public Dictionary<long,CommCall> Calls { get; }=new Dictionary<long,CommCall>();
+			public Dictionary<long,CommText> Texts { get; }=new Dictionary<long,CommText>();
 
 			public InboxRead(CommInboxList commInboxList,CommSettings? commSettings) {
 				List=commInboxList;
@@ -1515,7 +1542,9 @@ namespace OpenPmsDental {
 		private void OpenInboxContact() {
 			CommInboxGridRow? commInboxGridRow=GetInboxRow();
 			if(commInboxGridRow!=null) {
-				_crmUi!.OpenContact(commInboxGridRow.Row.Contact.ContactNum);
+				//CRM-2 (crm.md 14.7): a row there for a text opens with the keyboard in the Send a text box.
+				bool isForText=commInboxGridRow.Row.Items.Any(x => x.IsOpen && x.Reason=="InboundText");
+				_crmUi!.OpenContact(commInboxGridRow.Row.Contact.ContactNum,null,isForText);
 			}
 		}
 

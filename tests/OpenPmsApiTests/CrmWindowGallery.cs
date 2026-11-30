@@ -20,7 +20,7 @@ using OpenPmsDentalBusiness.Api.Comm;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class CrmWindowGallery {
+	public partial class CrmWindowGallery {
 		private static readonly DateTimeOffset _now=new DateTimeOffset(2026,11,29,10,0,0,TimeSpan.FromHours(-8));
 		///<summary>Every state of crm.md 12.13 drawn and audited: the module (the Inbox tab in its views, boxes and bands, the contact tabs, Calls,
 		///Voicemail and Sync), the contact window in each status and situation, and the other windows (Add to Open PMS, Add a number, earlier versions,
@@ -31,7 +31,13 @@ namespace OpenPmsApi.Tests {
 			"contact-new","contact-lead","contact-lost","contact-patient-new","contact-patient-matched","contact-nocallerid","contact-oncall",
 			"contact-needsnote","contact-note-edit","contact-stop","contact-history-empty","contact-api-down",
 			"addtoopms-matches","addtoopms-none","addtoopms-missing-name","add-number","note-versions","contact-pick","patient-comm","patient-comm-none",
-			"settings","practice-settings","practice-settings-sources" };
+			"settings","practice-settings","practice-settings-sources",
+			//CRM-2 (crm.md 14.16): the Send a text band in each state, the History's conversations, the Picture window, the patient's Communication window
+			//with texts, and the Communication window opened where Open Dental's own patient text window opened (14.18, answer 5).
+			"text-ready","text-typing","text-unicode","text-long","text-toolong","text-picture","text-picture-preparing","text-from","text-quiet","text-stop",
+			"text-noconsent","text-nottextable","text-stopped","text-testmode","text-limit","text-refused","text-sending","text-noanswer","text-sent",
+			"text-optout-box","text-api-down","text-noview","text-nosend","text-templates","texts-thread","texts-pending","text-picture-window",
+			"patient-comm-texts","patient-comm-nocontact-text","patient-comm-entry" };
 
 		[TestMethod]
 		public void LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut() {
@@ -213,7 +219,8 @@ namespace OpenPmsApi.Tests {
 			return new List<CommInboxRow> {
 				new CommInboxRow { Contact=listContacts[0],Items=new List<CommInboxItem> {
 					Closed(31,1,"MissedCall","Responded",null,1,"/comm/calls/42"),Closed(32,1,"NewNumber","Handled",3,26) } },
-				new CommInboxRow { Contact=listContacts[2],Items=new List<CommInboxItem> { Closed(33,3,"Voicemail","Booked",null,3) } },
+				new CommInboxRow { Contact=listContacts[2],Items=new List<CommInboxItem> { Closed(33,3,"Voicemail","Booked",null,3),
+					Closed(37,3,"InboundText","Responded",null,2,"/comm/texts/77") } },
 				new CommInboxRow { Contact=listContacts[4],Items=new List<CommInboxItem> { Closed(34,5,"InboundText","NotALead",7,5) } },
 				new CommInboxRow { Contact=listContacts[6],Items=new List<CommInboxItem> { Closed(35,7,"MissedCall","Handled",9,8,null,"Left VM about the case") } },
 				new CommInboxRow { Contact=listContacts[5],Items=new List<CommInboxItem> { Closed(36,6,"MissedCall","MarkedSpam",3,30) } },
@@ -256,6 +263,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static System.Windows.FrameworkElement Create(string state) {
+			if(IsTextState(state)) {
+				return CreateTextState(state);//CRM-2: CrmWindowGallery.Texts.cs
+			}
 			CrmUi crmUi=CreateUi();
 			if(state.StartsWith("inbox",StringComparison.Ordinal)) {
 				CtrlCrm ctrlCrm=Module(crmUi);
@@ -272,7 +282,10 @@ namespace OpenPmsApi.Tests {
 					ctrlCrm.ShowClosedView();
 					ctrlCrm.ShowClosed(state=="inbox-closed" ? ClosedRows() : new List<CommInboxRow>(),_now,new Dictionary<long,CommCall> {
 						{ 42,new CommCall { CallNum=42,Direction="Outbound",State="Ended",Outcome="OutboundUnanswered",Extension="104",Duration="00:00:31",
-							DateTimeStart=_now.AddHours(-1) } } });
+							DateTimeStart=_now.AddHours(-1) } } },
+						//CRM-2 (14.7): the text that closed an item, read with getCommText.
+						new Dictionary<long,CommText> { { 77,new CommText { TextNum=77,ContactNum=3,Direction="Outbound",Channel="Sms",Phone="+15555550103",
+							Body="Yes, Saturday 9 is open.",State="Delivered",SentBy="Staff",SentByUserNum=7,DateTime=_now.AddHours(-2).AddMinutes(-3) } } });
 					ctrlCrm.SelectClosedRow(0);
 					return ctrlCrm;
 				}

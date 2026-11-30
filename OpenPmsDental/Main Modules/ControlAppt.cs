@@ -490,8 +490,8 @@ namespace OpenPmsDental {
 					menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Call Wireless Phone ")+_patient.WirelessPhone,null,menuApt_Click,MenuItemNames.WirelessPhone));
 				}
 			}
-			//Texting. The menu items only appear when a texting integration (CallFire) is enabled.
-			if(Programs.IsEnabled(ProgramName.CallFire)) {
+			//Texting. The menu items only appear when a texting integration (CallFire) is enabled, or the CRM's texting (CRM-2).
+			if(Programs.IsEnabled(ProgramName.CallFire) || GlobalFormOpenDental.IsCrmTextingAvailable?.Invoke()==true) {
 				menuApt.Items.Add(new ToolStripSeparator() { Name=MenuItemNames.TextDiv });
 				menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Send Text"),null,menuApt_Click,MenuItemNames.SendText));
 				menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Send Confirmation Text"),null,menuApt_Click,MenuItemNames.SendConfirmationText));

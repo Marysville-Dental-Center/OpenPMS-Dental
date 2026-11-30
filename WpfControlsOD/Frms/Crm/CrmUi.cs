@@ -63,8 +63,134 @@ namespace OpenPmsDental {
 		private CommLiveCallList? _commLiveCallList;
 		private DateTimeOffset _dateTimeLiveRead;
 
+		///<summary>CRM-2 (crm.md 14.18, answer 4): saves a picture received in a text to a chart's images: (PatNum, image category, the bytes, the media
+		///type) to "" when saved, else why not. Null where the program cannot (the gallery): the Picture window then offers no Save.</summary>
+		public Func<long,long,byte[],string,string>? FuncSavePictureToChart { get; set; }
+		///<summary>CRM-2: the chart's image categories offered by the Picture window's Save (DefNum, name).</summary>
+		public List<KeyValuePair<long,string>> ListImageCategories { get; set; }=new List<KeyValuePair<long,string>>();
+		private List<CommLine>? _listLines;
+		private DateTimeOffset _dateTimeLinesRead;
+		private List<WorkflowTemplate>? _listTemplates;
+		private DateTimeOffset _dateTimeTemplatesRead;
+		private readonly Dictionary<long,WorkflowCalendar> _dictCalendars=new Dictionary<long,WorkflowCalendar>();
+		private DateTimeOffset _dateTimeCalendarsRead;
+
 		public CrmUi(CrmSession crmSession) {
 			Session=crmSession;
+		}
+
+		///<summary>CRM-2: the practice's lines (the texting lines, their picture limit), read again when older than the refresh interval; null when not
+		///served or not readable. Synchronous: call it on a background thread.</summary>
+		public List<CommLine>? GetLinesCached() {
+			if(!Session.Permissions.CanReadLines) {
+				return null;
+			}
+			lock(_lockCache) {
+				if(_listLines!=null && TimeProvider.GetUtcNow()-_dateTimeLinesRead<TimeSpan.FromSeconds(RefreshSeconds)) {
+					return _listLines;
+				}
+			}
+			if(IsPreview) {
+				return _listLines;
+			}
+			try {
+				List<CommLine> listLines=Client.ListLines();
+				lock(_lockCache) {
+					_listLines=listLines;
+					_dateTimeLinesRead=TimeProvider.GetUtcNow();
+				}
+				return listLines;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM could not read the lines: "+ex.GetType().Name+" "+ex.Status);
+				lock(_lockCache) {
+					return _listLines;
+				}
+			}
+		}
+
+		///<summary>CRM-2: the shared text templates (14.18, answer 2), read again when older than the refresh interval; empty when not served or not
+		///readable. Synchronous.</summary>
+		public List<WorkflowTemplate> GetTemplatesCached() {
+			if(!Session.Permissions.CanUseTemplates) {
+				return new List<WorkflowTemplate>();
+			}
+			lock(_lockCache) {
+				if(_listTemplates!=null && (IsPreview || TimeProvider.GetUtcNow()-_dateTimeTemplatesRead<TimeSpan.FromSeconds(RefreshSeconds))) {
+					return _listTemplates;
+				}
+			}
+			if(IsPreview) {
+				return new List<WorkflowTemplate>();
+			}
+			try {
+				List<WorkflowTemplate> listTemplates=CrmTextTemplates.ForTexts(Client.ListTextTemplates());
+				lock(_lockCache) {
+					_listTemplates=listTemplates;
+					_dateTimeTemplatesRead=TimeProvider.GetUtcNow();
+				}
+				return listTemplates;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM could not read the text templates: "+ex.GetType().Name+" "+ex.Status);
+				lock(_lockCache) {
+					return _listTemplates??new List<WorkflowTemplate>();
+				}
+			}
+		}
+
+		///<summary>CRM-2: the quiet hours of a clinic (0: the practice's), read again when older than the refresh interval; null when not served or not
+		///readable. Synchronous.</summary>
+		public WorkflowCalendar? GetCalendarCached(long clinicNum) {
+			if(!Session.Permissions.CanReadQuietHours) {
+				return null;
+			}
+			lock(_lockCache) {
+				if(_dictCalendars.TryGetValue(clinicNum,out WorkflowCalendar? workflowCalendar)
+					&& (IsPreview || TimeProvider.GetUtcNow()-_dateTimeCalendarsRead<TimeSpan.FromSeconds(RefreshSeconds)))
+				{
+					return workflowCalendar;
+				}
+			}
+			if(IsPreview) {
+				return null;
+			}
+			try {
+				WorkflowCalendar workflowCalendar=Client.GetCalendar(clinicNum==0 ? (long?)null : clinicNum);
+				lock(_lockCache) {
+					_dictCalendars[clinicNum]=workflowCalendar;
+					_dateTimeCalendarsRead=TimeProvider.GetUtcNow();
+				}
+				return workflowCalendar;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM could not read the quiet hours: "+ex.GetType().Name+" "+ex.Status);
+				return null;
+			}
+		}
+
+		///<summary>For the gallery and the tests: lines, templates and the quiet hours as if read now.</summary>
+		public void SetTextDataForPreview(List<CommLine>? listLines,List<WorkflowTemplate>? listTemplates,WorkflowCalendar? workflowCalendar) {
+			lock(_lockCache) {
+				_listLines=listLines;
+				_dateTimeLinesRead=TimeProvider.GetUtcNow();
+				_listTemplates=listTemplates;
+				_dateTimeTemplatesRead=TimeProvider.GetUtcNow();
+				_dictCalendars.Clear();
+				if(workflowCalendar!=null) {
+					_dictCalendars[0]=workflowCalendar;
+				}
+				_dateTimeCalendarsRead=TimeProvider.GetUtcNow();
+			}
+		}
+
+		///<summary>CRM-2: the lines and templates as last read, without reading (the UI thread).</summary>
+		public List<CommLine>? LinesLastRead {
+			get {
+				lock(_lockCache) {
+					return _listLines;
+				}
+			}
 		}
 
 		///<summary>The communication part's practice settings (the inbox's wait colours, the practice's lead sources: the OpenPMS API keeps them, crm.md
@@ -149,9 +275,9 @@ namespace OpenPmsDental {
 
 		///<summary>Opens a contact from a list: with the list item's own ETag when the server gives one (crm.md 11.8), the window shows it as it is and
 		///reads only the timeline; otherwise it reads the contact alone first.</summary>
-		public void OpenContact(CommContact commContact) {
+		public void OpenContact(CommContact commContact,bool isForText=false) {
 			string eTag=CommExtras.GetItemETag(commContact);
-			OpenContact(commContact.ContactNum,eTag=="" ? null : new CommVersioned<CommContact>(commContact,eTag));
+			OpenContact(commContact.ContactNum,eTag=="" ? null : new CommVersioned<CommContact>(commContact,eTag),isForText);
 		}
 
 		///<summary>Adds a number (createCommContact: the number's contact when it has one) on a background thread and opens it; the message of a refusal
@@ -168,13 +294,17 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Opens the contact's window, or brings it to the front when it is open (one window per contact).</summary>
-		public void OpenContact(long contactNum,CommVersioned<CommContact>? commVersionedFromList=null) {
+		///<summary>Opens the contact's window, or brings it to the front when it is open (one window per contact). isForText: an inbox row there for a
+		///text, the keyboard goes to the Send a text box (CRM-2, crm.md 14.7).</summary>
+		public void OpenContact(long contactNum,CommVersioned<CommContact>? commVersionedFromList=null,bool isForText=false) {
 			if(_dictContactWindows.TryGetValue(contactNum,out FrmCrmContact? frmCrmContactOpen)) {
 				frmCrmContactOpen.Activate();
+				if(isForText) {
+					frmCrmContactOpen.FocusTextBox();
+				}
 				return;
 			}
-			FrmCrmContact frmCrmContact=new FrmCrmContact(this,contactNum,commVersionedFromList);
+			FrmCrmContact frmCrmContact=new FrmCrmContact(this,contactNum,commVersionedFromList,null,isForText);
 			_dictContactWindows[contactNum]=frmCrmContact;
 			frmCrmContact.FormClosed+=(sender,e) => _dictContactWindows.Remove(contactNum);
 			frmCrmContact.Show();

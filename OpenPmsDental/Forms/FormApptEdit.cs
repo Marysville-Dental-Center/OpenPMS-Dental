@@ -414,7 +414,10 @@ namespace OpenPmsDental{
 				butPDF.Visible=false;
 			}
 			//Hide text message button sometimes
-			if(_patient.WirelessPhone=="" || !Programs.IsEnabled(ProgramName.CallFire)) {
+			if(GlobalFormOpenDental.IsCrmTextingAvailable?.Invoke()==true) {
+				butText.Enabled=true;//CRM-2: the patient's Communication window with Send a text; the OpenPMS API says why a text cannot go
+			}
+			else if(_patient.WirelessPhone=="" || !Programs.IsEnabled(ProgramName.CallFire)) {
 				butText.Enabled=false;
 			}
 			else {//Pat has a wireless phone number and CallFire is enabled
@@ -1194,6 +1197,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.TextMessageSend)) {
+				return;
+			}
+			if(GlobalFormOpenDental.IsCrmTextingAvailable?.Invoke()==true) {
+				//CRM-2 (crm.md 14.18, answer 5): the patient's Communication window with Send a text, through the main window's one opening.
+				GlobalFormOpenDental.SendTextMessage(_patient.PatNum,PatComm.BuildConfirmMessage(ContactMethod.TextMessage,_patient,_appointment));
 				return;
 			}
 			if(!PatientL.CheckPatientTextingAllowed(_patient,this)) {

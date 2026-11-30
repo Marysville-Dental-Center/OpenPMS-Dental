@@ -4,6 +4,8 @@
 // box in place) and Details on the right (Save details sends only what changed). One window per contact, an ordinary window that can be minimised,
 // maximised and resized. Writes are disabled while the API is not answering or the session ended (11.1); the contact for callers with no caller ID
 // offers New, Spam and Business only and has no details. Every call runs off the UI thread; the logic is in OpenPmsDentalBusiness.Api.Comm.
+// CRM-2 (crm.md 14): the Send a text band at the top of History (CtrlCrmTextBox), the texts drawn as conversations in the History (CrmTextRows), read
+// with the timeline and changed ones at each refresh (DateTStamp), every 10 seconds for two minutes after a send; their pictures in the Picture window.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -62,22 +64,42 @@ namespace OpenPmsDental {
 		private CommTimelineEntry? _commTimelineEntryBox;
 		private long _noteNumBox;
 		private string _eTagNoteBox="";
+		///<summary>CRM-2: the contact's texts read (newest first), the server's time of the last read (the next read asks for those changed since), how
+		///far the server's clock was ahead of the workstation's then, and when this window last sent a text (the fast read, 14.9).</summary>
+		private List<CommText> _listTexts=new List<CommText>();
+		private DateTimeOffset? _dateTimeTextsServer;
+		private TimeSpan _timeSpanServerAhead=TimeSpan.Zero;
+		private DateTimeOffset? _dateTimeLastSend;
+		private DispatcherTimer? _dispatcherTimerFast;
+		private bool _isReadingTexts;
+		///<summary>Opened for an inbox row that is there for a text: the keyboard goes to the box (14.7).</summary>
+		private bool _isForText;
+		///<summary>When the contact replied STOP (getCommOptOutStatus, 14.8), for the STOP label's tool tip; null until read.</summary>
+		private DateTimeOffset? _dateTimeStopSince;
 
-		///<summary>commVersionedPreloaded and listTimelinePreloaded: the gallery's fictional contact and timeline, shown without reading the API.</summary>
+		///<summary>commVersionedPreloaded and listTimelinePreloaded: the gallery's fictional contact and timeline, shown without reading the API. isForText:
+		///opened from an inbox row with an open text item, the keyboard goes to the Send a text box (14.7).</summary>
 		public FrmCrmContact(CrmUi crmUi,long contactNum,CommVersioned<CommContact>? commVersionedPreloaded=null,
-			List<CommTimelineEntry>? listTimelinePreloaded=null)
+			List<CommTimelineEntry>? listTimelinePreloaded=null,bool isForText=false)
 		{
 			_crmUi=crmUi;
 			_contactNum=contactNum;
 			_commVersionedPreloaded=commVersionedPreloaded;
 			_listTimelinePreloaded=listTimelinePreloaded;
+			_isForText=isForText;
 			InitializeComponent();
 			Load+=FrmCrmContact_Load;
 			FormClosing+=FrmCrmContact_FormClosing;
 			PreviewKeyDown+=FrmCrmContact_PreviewKeyDown;
-			gridEntries.CellDoubleClick+=(sender,e) => butEdit_Click(this,EventArgs.Empty);
+			gridEntries.CellDoubleClick+=(sender,e) => GridEntries_CellDoubleClick();
 			gridEntries.SelectionCommitted+=(sender,e) => SetStripEnabled();
 			textBox.PreviewKeyDown+=TextBox_PreviewKeyDown;
+			ctrlTextBox.TextSent+=CtrlTextBox_TextSent;
+			ctrlTextBox.OptOutRecorded+=async (sender,e) => await ReadContactAgainQuietlyAsync();
+			ctrlTextBox.HeightChanged+=(sender,e) => {
+				EscClosesWindow=!ctrlTextBox.IsOptOutOpen && _crmHistoryBox==CrmHistoryBox.None;//Esc closes the opt-out box first
+				LayOut();
+			};
 		}
 
 		private async void FrmCrmContact_Load(object? sender,EventArgs e) {
@@ -112,6 +134,9 @@ namespace OpenPmsDental {
 			butCall.ToolTipText=_crmUi.FuncCall==null ? "Calling comes with the softphone." : "Call this number.";
 			BuildStatusToolBar();
 			FillEntryColumns();
+			labelTextsHidden.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelTextsHidden.Text=_crmUi.Session.Permissions.CanSeeTexts ? "" : CrmTextRows.MessageHidden;
+			ctrlTextBox.Initialize(_crmUi,TextTarget(_commVersionedPreloaded?.Value??new CommContact { ContactNum=_contactNum }));
 			if(_commVersionedPreloaded!=null && _listTimelinePreloaded!=null) {
 				ShowContact(_commVersionedPreloaded);//the gallery: nothing is read
 				ShowHistory(_listTimelinePreloaded,0);
@@ -122,7 +147,9 @@ namespace OpenPmsDental {
 				CrmUi crmUi=_crmUi;
 				long contactNum=_contactNum;
 				CommVersioned<CommContact>? commVersionedList=_commVersionedPreloaded;
-				(CommVersioned<CommContact> commVersioned,CommTimelineList commTimelineList,CommLiveCallList? commLiveCallList)=await CrmUi.RunAsync(this,() => {
+				bool canSeeTexts=crmUi.Session.Permissions.CanSeeTexts;
+				(CommVersioned<CommContact> commVersioned,CommTimelineList commTimelineList,CommLiveCallList? commLiveCallList,CommTextList? commTextList)
+					=await CrmUi.RunAsync(this,() => {
 					//A list item with its own ETag (crm.md 11.8) is shown as it is: no second read.
 					CommVersioned<CommContact> commVersionedRead=commVersionedList??crmUi.Client.GetContact(contactNum);
 					CommTimelineList commTimelineListRead=crmUi.Client.ListTimeline(contactNum);
@@ -134,9 +161,14 @@ namespace OpenPmsDental {
 					catch(ApiException ex) {
 						ApiLog.Write("The CRM could not read the calls going on now: "+ex.GetType().Name+" "+ex.Status);
 					}
-					return (commVersionedRead,commTimelineListRead,commLiveCallListRead);
+					//CRM-2: the contact's texts, drawn with the timeline (14.6).
+					CommTextList? commTextListRead=canSeeTexts ? crmUi.Client.ListTexts(contactNum,null) : null;
+					return (commVersionedRead,commTimelineListRead,commLiveCallListRead,commTextListRead);
 				});
 				_commLiveCallList=commLiveCallList;
+				if(commTextList!=null) {
+					ApplyTexts(commTextList,isMerge:false);
+				}
 				ShowContact(commVersioned);
 				_crmPagerHistory.Read(0,commTimelineList.Items.Count,commTimelineList.Next);
 				ShowHistory(commTimelineList.Items,0);
@@ -148,11 +180,31 @@ namespace OpenPmsDental {
 			}
 			StartRefresh();
 			SetFirstFocus();
+			await ctrlTextBox.RefreshAsync();
+			await ReadStopSinceAsync();
 		}
 
-		///<summary>When the window opens, the keyboard goes to Add a note when the contact is on a call or a call waits for its note, else to the entries
-		///(12.5.3, Keyboard); a call waiting for its note has its box opened by itself.</summary>
+		///<summary>The band's target: this contact, its number, its clinic and linked chart, whether it replied STOP.</summary>
+		private static CrmTextTarget TextTarget(CommContact commContact) {
+			//A contact has no clinic of its own in the specification: the practice's default texting line and quiet hours apply.
+			return new CrmTextTarget { ContactNum=commContact.ContactNum,Phone=commContact.Phone,
+				ChartPatNum=commContact.PatNum>0 ? commContact.PatNum : null,IsNoCallerId=commContact.IsNoCallerId,IsOptedOut=commContact.IsOptedOut==true };
+		}
+
+		///<summary>The Send a text band (the gallery sets its states through it).</summary>
+		public CtrlCrmTextBox TextBand {
+			get {
+				return ctrlTextBox;
+			}
+		}
+
+		///<summary>When the window opens, the keyboard goes to the Send a text box when it was opened for a text (14.7), to Add a note when the contact is
+		///on a call or a call waits for its note, else to the entries (12.5.3, Keyboard); a call waiting for its note has its box opened by itself.</summary>
 		private void SetFirstFocus() {
+			if(_isForText && ctrlTextBox.IsShown) {
+				ctrlTextBox.FocusBox();
+				return;
+			}
 			CommTimelineEntry? commTimelineEntryWaiting=CrmLiveCalls.GetCallWaitingForNote(_commContact,_listEntries);
 			if(commTimelineEntryWaiting!=null) {
 				SelectEntry(commTimelineEntryWaiting);
@@ -228,6 +280,7 @@ namespace OpenPmsDental {
 			}
 			labelNameFrom.Text=string.Join("    ",listFrom);
 			ShowBadges();
+			ctrlTextBox.SetTarget(TextTarget(commContact));
 			labelInInbox.Text=commContact.OpenInboxReasons==null || commContact.OpenInboxReasons.Count==0 ? ""
 				: "In the inbox: "+string.Join(", ",commContact.OpenInboxReasons.Select(CommFormat.InboxReasonText));
 			ShowStatusButtons();
@@ -310,7 +363,7 @@ namespace OpenPmsDental {
 			labelStopBadge.Text=commContact.IsNoCallerId ? "" : (commContact.IsOptedOut==null ? "STOP status unknown"
 				: (commContact.IsOptedOut==true ? "Replied STOP" : ""));
 			labelStopBadge.ToolTip=commContact.IsOptedOut==null ? "The opt-out list could not be read: whether they replied STOP is not known."
-				: "They replied STOP: no texts are sent to them until they reply START.";
+				: CommFormat.TextStopTip(_dateTimeStopSince,timeZoneInfo);//CRM-2 (14.8): since when, once read
 			labelStopBadge.ColorText=UiTheme.GetColorWpf(EnumUiColor.Danger);
 			foreach(WpfControls.UI.Label label in new[] { labelReachedBadge,labelBookedBadge,labelStopBadge }) {
 				label.ColorBack=UiTheme.GetColorWpf(EnumUiColor.SurfaceSubtle);
@@ -409,6 +462,7 @@ namespace OpenPmsDental {
 			butStop.IsEnabled=_commSoundPlayer?.IsPlaying==true;//Stop only while something plays
 			butVersions.Visible=crmPermissions.CanSeeNoteHistory;
 			butGotNumber.Visible=isNoCallerId && crmPermissions.CanAssignCallNumber;
+			butTextPicture.Visible=!isNoCallerId && crmPermissions.CanSeeTextPictures;
 			butBoxSave.IsEnabled=canWrite;
 			SetStripEnabled();
 			if(!_crmUi.Session.IsApiAnswering || _crmUi.Session.State==CrmState.Ended) {
@@ -990,7 +1044,10 @@ namespace OpenPmsDental {
 			CommTimelineEntry? commTimelineEntryWaiting=CrmLiveCalls.GetCallWaitingForNote(_commContact,listEntries);
 			gridEntries.BeginUpdate();
 			gridEntries.ListGridRows.Clear();
-			foreach(CommTimelineRow commTimelineRow in CommTimelineRows.Build(listEntries,_crmUi.Session.TimeZone,_crmUi.FuncUserName,commTimelineEntryWaiting)) {
+			//CRM-2 (14.6): the texts read drawn with the entries, as conversations.
+			foreach(CommTimelineRow commTimelineRow in CrmTextRows.Build(listEntries,_listTexts,_crmUi.Session.TimeZone,_crmUi.FuncUserName,ServerNow(),
+				offset==0,commTimelineEntryWaiting))
+			{
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(commTimelineRow.What);
 				//The WPF grid draws no note rows: a note's header and its text are the line, indented under its call or text.
@@ -998,6 +1055,9 @@ namespace OpenPmsDental {
 				gridRow.Cells.Add(commTimelineRow.When);
 				if(commTimelineRow.IsNote) {
 					gridRow.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+				}
+				if(commTimelineRow.IsDanger) {
+					gridRow.ColorText=UiTheme.GetColorWpf(EnumUiColor.Danger);
 				}
 				gridRow.Tag=commTimelineRow;
 				gridEntries.ListGridRows.Add(gridRow);
@@ -1009,7 +1069,7 @@ namespace OpenPmsDental {
 				gridEntries.SetSelected(indexSelected);
 			}
 			CrmEmpty crmEmpty=CrmEmptyState.History();
-			bool isEmpty=listEntries.Count==0 && offset==0;
+			bool isEmpty=listEntries.Count==0 && offset==0 && gridEntries.ListGridRows.Count==0;
 			gridEntries.Visible=!isEmpty;
 			labelHistoryEmpty.Visible=isEmpty;
 			labelHistoryEmpty.Text=crmEmpty.Title;
@@ -1084,6 +1144,27 @@ namespace OpenPmsDental {
 			bool isPlayable=commTimelineEntry!=null && (commTimelineEntry.Kind=="Call" || commTimelineEntry.Kind=="Voicemail") && commTimelineEntry.Key>0;
 			butPlay.IsEnabled=isPlayable;
 			butGotNumber.IsEnabled=canWrite && commTimelineEntry?.Kind=="Call" && commTimelineEntry.Key>0 && _commContact.IsNoCallerId;
+			//CRM-2: a text's pictures (14.6).
+			butTextPicture.IsEnabled=commTimelineRow?.TextMessage?.Media?.Count>0 && !commTimelineRow.IsNote;
+		}
+
+		private void GridEntries_CellDoubleClick() {
+			//A double-click on a text with pictures shows them (14.6); on a note, Edit.
+			CommTimelineRow? commTimelineRow=GetSelectedRow();
+			if(commTimelineRow?.TextMessage?.Media?.Count>0 && !commTimelineRow.IsNote) {
+				butTextPicture_Click(this,EventArgs.Empty);
+				return;
+			}
+			butEdit_Click(this,EventArgs.Empty);
+		}
+
+		private void butTextPicture_Click(object? sender,EventArgs e) {
+			CommText? commText=GetSelectedRow()?.TextMessage;
+			if(commText?.Media==null || commText.Media.Count==0 || !_crmUi.Session.Permissions.CanSeeTextPictures) {
+				return;
+			}
+			FrmCrmTextPicture frmCrmTextPicture=new FrmCrmTextPicture(_crmUi,commText,_commContact.PatNum>0 ? _commContact.PatNum : null);
+			frmCrmTextPicture.Show();
 		}
 
 		///<summary>History's parts top to bottom (12.5.2): the title, the call bar, Add a note and its buttons, the entries, the strip with Previous and
@@ -1091,39 +1172,67 @@ namespace OpenPmsDental {
 		private void LayOutHistory(double width,double height) {
 			double widthInner=width-Pad*2;
 			double y=0;
+			//CRM-2 (14.3): the Send a text band above the title History; its height is the same in every state.
+			double heightBand=ctrlTextBox.BandHeight;
+			Place(ctrlTextBox,0,y,width,heightBand);
+			if(heightBand>0) {
+				y+=heightBand+4;
+			}
 			Place(labelHistory,Pad,y,200,FieldHeight);
 			y+=Pitch;
 			if(labelCallBar.Visible) {
 				Place(labelCallBar,Pad,y,widthInner,FieldHeight);
 				y+=Pitch;
 			}
-			Place(textNote,Pad,y,widthInner,57);
-			y+=57+6;
-			Place(butSaveNote,Pad,y,butSaveNote.Width,ButtonHeight);
-			Place(butPutInInbox,Pad+butSaveNote.Width+Pad,y,butPutInInbox.Width,ButtonHeight);
-			y+=ButtonHeight+Pad;
+			labelTextsHidden.Visible=labelTextsHidden.Text!="";
+			if(labelTextsHidden.Visible) {
+				Place(labelTextsHidden,Pad,y,widthInner,FieldHeight);
+				y+=Pitch;
+			}
+			if(heightBand>0) {
+				//With the band, Add a note is two lines high (it scrolls past them) with Save note and Put in inbox beside it, so the entries keep their
+				//rows at the window's smallest size (14.14).
+				double widthButtons=butSaveNote.Width+(butPutInInbox.Visible ? Pad+butPutInInbox.Width : 0);
+				Place(textNote,Pad,y,Math.Max(80,widthInner-widthButtons-Pad),40);
+				double xButton=width-Pad-widthButtons;
+				Place(butSaveNote,xButton,y,butSaveNote.Width,ButtonHeight);
+				Place(butPutInInbox,xButton+butSaveNote.Width+Pad,y,butPutInInbox.Width,ButtonHeight);
+				y+=40+Pad;
+			}
+			else {
+				Place(textNote,Pad,y,widthInner,57);
+				y+=57+6;
+				Place(butSaveNote,Pad,y,butSaveNote.Width,ButtonHeight);
+				Place(butPutInInbox,Pad+butSaveNote.Width+Pad,y,butPutInInbox.Width,ButtonHeight);
+				y+=ButtonHeight+Pad;
+			}
 			double heightBox=Pitch+18;
 			double yBox=height-heightBox;
 			double yStrip=yBox-Pad-ButtonHeight;
 			Place(gridEntries,Pad,y,widthInner,Math.Max(FieldHeight*3,yStrip-Pad-y));
 			Place(labelHistoryEmpty,Pad,y,widthInner,FieldHeight);
 			double x=Pad;
-			foreach(WpfControls.UI.Button button in new[] { butAddCallNote,butEdit,butVersions,butPlay,butStop,butGotNumber }) {
+			foreach(WpfControls.UI.Button button in new[] { butAddCallNote,butEdit,butVersions,butPlay,butStop,butTextPicture,butGotNumber }) {
 				if(!button.Visible) {
 					continue;
 				}
 				Place(button,x,yStrip,button.Width,ButtonHeight);
 				x+=button.Width+Pad;
 			}
+			//Previous and Next at the right; the page's range between them only where there is room (CRM-2 added Picture to the strip).
+			double widthPagingFull=butHistoryPrevious.Width+6+labelHistoryPage.Width+6+butHistoryNext.Width;
+			bool isRangeShown=width-Pad-widthPagingFull>=x;
 			double xPaging=width-Pad-butHistoryNext.Width;
 			Place(butHistoryNext,xPaging,yStrip,butHistoryNext.Width,ButtonHeight);
-			xPaging-=labelHistoryPage.Width+6;
-			Place(labelHistoryPage,xPaging,yStrip,labelHistoryPage.Width,ButtonHeight);
+			if(isRangeShown) {
+				xPaging-=labelHistoryPage.Width+6;
+				Place(labelHistoryPage,xPaging,yStrip,labelHistoryPage.Width,ButtonHeight);
+			}
 			xPaging-=butHistoryPrevious.Width+6;
 			Place(butHistoryPrevious,xPaging,yStrip,butHistoryPrevious.Width,ButtonHeight);
 			bool isPagingShown=xPaging>=x;
 			butHistoryPrevious.Visible=isPagingShown;
-			labelHistoryPage.Visible=isPagingShown;
+			labelHistoryPage.Visible=isPagingShown && isRangeShown;
 			butHistoryNext.Visible=isPagingShown;
 			bool isOpen=_crmHistoryBox!=CrmHistoryBox.None;
 			labelBox.Visible=isOpen;
@@ -1307,7 +1416,7 @@ namespace OpenPmsDental {
 			_eTagNoteBox="";
 			textBox.Text="";
 			labelBoxProblem.Text="";
-			EscClosesWindow=true;
+			EscClosesWindow=!ctrlTextBox.IsOptOutOpen;
 			LayOut();
 		}
 
@@ -1479,6 +1588,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				await RefreshHistoryAsync();
+				await ctrlTextBox.RefreshAsync();//the check, at each refresh while the window is active (14.4)
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("The CRM's contact window could not refresh its history: "+ex.GetType().Name);
@@ -1510,6 +1620,7 @@ namespace OpenPmsDental {
 			try {
 				int offset=_crmPagerHistory.Offset;
 				CommTimelineList commTimelineList=await System.Threading.Tasks.Task.Run(() => _crmUi.Client.ListTimeline(_contactNum,offset));
+				await ReadTextsChangedAsync();
 				if(offset>0) {
 					ShowHistory(commTimelineList.Items,offset);
 					return;
@@ -1538,6 +1649,108 @@ namespace OpenPmsDental {
 		}
 		#endregion History
 
+		#region Texts (CRM-2, crm.md 14.6 and 14.9)
+		///<summary>The server's clock now, as far as the workstation can tell (the texts' states and their time edges, as CrmInboxAge).</summary>
+		private DateTimeOffset ServerNow() {
+			return _crmUi.TimeProvider.GetUtcNow()+_timeSpanServerAhead;
+		}
+
+		///<summary>Keeps a read of the texts: all of them, or merged by TextNum (a refresh's changed texts); its ServerDateTime for the next read.</summary>
+		private void ApplyTexts(CommTextList commTextList,bool isMerge) {
+			_listTexts=isMerge ? CrmTextMerge.Merge(_listTexts,commTextList.Items) : CrmTextMerge.Merge(new CommText[0],commTextList.Items);
+			_dateTimeTextsServer=commTextList.ServerDateTime;
+			_timeSpanServerAhead=commTextList.ServerDateTime-_crmUi.TimeProvider.GetUtcNow();
+		}
+
+		///<summary>For the gallery: the contact's texts, as read.</summary>
+		public void ShowTexts(List<CommText> listTexts) {
+			_listTexts=CrmTextMerge.Merge(new CommText[0],listTexts);
+			ShowHistory(_listEntries,_crmPagerHistory.Offset);
+		}
+
+		///<summary>The texts changed since the last read (listCommTexts with DateTStamp, 14.9): new texts in and the states of texts out.</summary>
+		private async System.Threading.Tasks.Task ReadTextsChangedAsync() {
+			if(!_crmUi.Session.Permissions.CanSeeTexts || _isReadingTexts) {
+				return;
+			}
+			_isReadingTexts=true;
+			try {
+				DateTimeOffset? dateTimeSince=_dateTimeTextsServer;
+				long contactNum=_contactNum;
+				CommTextList commTextList=await System.Threading.Tasks.Task.Run(() => _crmUi.Client.ListTexts(contactNum,null,dateTimeSince));
+				ApplyTexts(commTextList,isMerge:dateTimeSince!=null);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM's contact window could not read the texts: "+ex.GetType().Name+" "+ex.Status);
+			}
+			finally {
+				_isReadingTexts=false;
+			}
+		}
+
+		///<summary>A text was sent from the band: it is shown at once (14.6) and the texts are read every 10 seconds for two minutes (14.9).</summary>
+		private void CtrlTextBox_TextSent(object? sender,CommText commText) {
+			_listTexts=CrmTextMerge.Merge(_listTexts,new[] { commText });
+			_dateTimeLastSend=_crmUi.TimeProvider.GetUtcNow();
+			if(_crmPagerHistory.Offset==0) {
+				ShowHistory(_listEntries,0);
+			}
+			_crmUi.RaiseContactChanged();//its inbox items closed (Responded)
+			if(_dispatcherTimerFast==null) {
+				_dispatcherTimerFast=new DispatcherTimer { Interval=CrmTextMerge.FastReadEvery };
+				_dispatcherTimerFast.Tick+=DispatcherTimerFast_Tick;
+			}
+			_dispatcherTimerFast.Start();
+		}
+
+		///<summary>The fast read after a send, while a text of the window is Sending, Unknown, or sent but not yet on the timeline, for at most two minutes.
+		///</summary>
+		private async void DispatcherTimerFast_Tick(object? sender,EventArgs e) {
+			HashSet<long> hashSetOnTimeline=new HashSet<long>(_listEntries.Where(x => x.Kind=="Text" && x.Key>0).Select(x => x.Key!.Value));
+			bool hasPending=_listTexts.Any(x => x.Direction=="Outbound" && CrmTextRows.IsPending(x,hashSetOnTimeline));
+			if(!CrmTextMerge.IsFastReadDue(_dateTimeLastSend,_crmUi.TimeProvider.GetUtcNow(),hasPending)) {
+				_dispatcherTimerFast?.Stop();
+				return;
+			}
+			if(_isRefreshing || !_crmUi.FuncIsPollAllowed() || !_crmUi.Session.CanWrite || _crmHistoryBox==CrmHistoryBox.EditNote) {
+				return;
+			}
+			try {
+				await RefreshHistoryAsync();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("The CRM's contact window could not read its texts again: "+ex.GetType().Name);
+			}
+		}
+
+		///<summary>Since when the contact replied STOP (getCommOptOutStatus, 14.8), for the STOP label's tool tip.</summary>
+		private async System.Threading.Tasks.Task ReadStopSinceAsync() {
+			if(_commContact.IsOptedOut!=true || string.IsNullOrEmpty(_commContact.Phone) || !_crmUi.Session.Permissions.CanSeeOptOutStatus) {
+				return;
+			}
+			string phone=_commContact.Phone!;
+			try {
+				CommOptOutStatus commOptOutStatus=await System.Threading.Tasks.Task.Run(() => _crmUi.Client.GetOptOutStatus(phone));
+				_dateTimeStopSince=commOptOutStatus.State=="OptedOut" ? commOptOutStatus.DateTimeChanged : null;
+				ShowBadges();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM could not read since when a number replied STOP: "+ex.GetType().Name+" "+ex.Status);
+			}
+		}
+
+		///<summary>For the gallery: since when the contact replied STOP.</summary>
+		public void ShowStopSince(DateTimeOffset? dateTimeStopSince) {
+			_dateTimeStopSince=dateTimeStopSince;
+			ShowBadges();
+		}
+
+		///<summary>The keyboard to the Send a text box (a reply from the inbox to a window already open, 14.7).</summary>
+		public void FocusTextBox() {
+			ctrlTextBox.FocusBox();
+		}
+		#endregion Texts
+
 		///<summary>Closes the window of a contact merged into another one (review finding 12).</summary>
 		public void CloseMerged() {
 			if(_isClosingMerged) {
@@ -1555,6 +1768,9 @@ namespace OpenPmsDental {
 			if(butSaveNote.IsAltKey(Key.S,e)) {
 				butSaveNote_Click(this,EventArgs.Empty);
 			}
+			if(!e.Handled && ctrlTextBox.IsShown && ctrlTextBox.HandleAltKey(e)) {
+				e.Handled=true;
+			}
 		}
 
 		private void FrmCrmContact_FormClosing(object? sender,System.ComponentModel.CancelEventArgs e) {
@@ -1564,8 +1780,16 @@ namespace OpenPmsDental {
 				e.Cancel=true;
 				return;
 			}
+			//CRM-2 (14.3): the text being written is not dropped silently.
+			if(!_isClosingMerged && _listTimelinePreloaded==null && ctrlTextBox.IsShown && ctrlTextBox.HasDraft
+				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"Close and drop the text you were writing?"))
+			{
+				e.Cancel=true;
+				return;
+			}
 			_dispatcherTimer?.Stop();
 			_dispatcherTimerLive?.Stop();
+			_dispatcherTimerFast?.Stop();
 			_commSoundPlayer?.Dispose();//the recording's bytes are freed (section 6: never kept on the workstation)
 		}
 

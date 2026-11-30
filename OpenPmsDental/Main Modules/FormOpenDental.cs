@@ -244,6 +244,7 @@ namespace OpenPmsDental{
 			GlobalFormOpenDental.EventModuleSelected+=(sender,e)=>GotoModule_ModuleSelected(e);
 			GlobalFormOpenDental.EventPatientSelected+=(sender,e)=>Contr_PatientSelected(e);
 			GlobalFormOpenDental.SendTextMessage=toolButTxtMsg_Click;
+			GlobalFormOpenDental.IsCrmTextingAvailable=IsCrmTextingAvailable;
 			GlobalFormOpenDental.GoToModule=GotoModule_ModuleSelected;
 			FormLauncher.EventLaunch+=FormLauncherHelper.Launch;
 			//Hook up the signal processing event to the timerSignal.
@@ -2732,6 +2733,9 @@ namespace OpenPmsDental{
 		#region SMS Text Messaging
 		///<summary>Called from the text message button and the right click context menu for an appointment. Returns true if the message was sent successfully.</summary>
 		private bool toolButTxtMsg_Click(long patNum,string startingText="") {
+			if(IsCrmTextingAvailable()) {
+				return OpenCrmPatientText(patNum,startingText);//CRM-2: the patient's Communication window with Send a text (FormOpenDentalCrm.cs)
+			}
 			if(patNum==0) {
 				using FormTxtMsgEdit formTxtMsgEdit=new FormTxtMsgEdit();
 				formTxtMsgEdit.Message=startingText;
@@ -6335,7 +6339,7 @@ namespace OpenPmsDental{
 		///<summary>True if a texting integration is enabled. CallFire talks to the vendor directly. Open Dental's hosted Integrated Texting was
 		///removed.</summary>
 		private bool IsTextingAvailable() {
-			return Programs.IsEnabled(ProgramName.CallFire);
+			return Programs.IsEnabled(ProgramName.CallFire) || IsCrmTextingAvailable();//CRM-2: or the CRM's texting
 		}
 
 		#endregion Menu - eServices

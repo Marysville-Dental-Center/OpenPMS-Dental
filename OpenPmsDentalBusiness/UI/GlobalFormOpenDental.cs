@@ -16,6 +16,10 @@ namespace OpenPmsDentalBusiness {
 		public static event EventHandler<bool> EventLockODForMountAcquire;
 		public delegate bool SendTextDelegate(long patNum, string startingText="");
 		public static SendTextDelegate SendTextMessage;
+		///<summary>CRM-2 (docs/specs/crm.md, 14.18 answer 5): whether the CRM's texting is there for the signed-in user. Where it is, SendTextMessage opens
+		///the patient's Communication window with Send a text instead of the old patient text window, and the text entry points show. Set by the main
+		///window, as SendTextMessage is; null before it.</summary>
+		public static Func<bool> IsCrmTextingAvailable;
 		///<summary>Subscribe to this even from any WPF Frm in order to be notified of any incoming signal. See example in FrmODBase discussion at top.</summary>
 		public static event EventHandler<List<Signalod>> EventProcessSignalODs;
 

@@ -116,8 +116,35 @@ namespace OpenPmsDental {
 				return;
 			}
 			Patient patient=Patients.GetPat(patNum);
-			FrmCrmPatientComm frmCrmPatientComm=new FrmCrmPatientComm(_crmHost.Ui,patNum,patient?.GetNameFL()??"");
+			FrmCrmPatientComm frmCrmPatientComm=new FrmCrmPatientComm(_crmHost.Ui,patNum,patient?.GetNameFL()??"",wirelessPhone:patient?.WirelessPhone??"");
 			frmCrmPatientComm.Show();
+		}
+
+		///<summary>CRM-2 (crm.md 14.18, answer 5): whether the CRM's texting is there for the signed-in user: the CRM available and the band served
+		///with Text Message Send. Then the patient text window's entry points open the patient's Communication window with Send a text.</summary>
+		private bool IsCrmTextingAvailable() {
+			return _crmHost?.Ui!=null && _crmHost.IsAvailable && _crmHost.Ui.Session.Permissions.CanSendText;
+		}
+
+		///<summary>CRM-2: where Open Dental's own patient text window opened, the patient's Communication window opens with Send a text: the keyboard in
+		///the box and the words given (a confirmation message). Modal, as the window it replaces, so its callers learn whether a text went (an
+		///appointment's confirmation status). The API checks Text OK and opt-outs itself: the band says why a text cannot go.</summary>
+		private bool OpenCrmPatientText(long patNum,string startingText) {
+			if(patNum==0) {
+				MsgBox.Show(this,"Choose a patient first, or text a number from the CRM module (Add a number).");
+				return false;
+			}
+			if(!Security.IsAuthorized(EnumPermType.CommContacts)) {
+				return false;
+			}
+			Patient patient=Patients.GetPat(patNum);
+			FrmCrmPatientComm frmCrmPatientComm=new FrmCrmPatientComm(_crmHost.Ui,patNum,patient?.GetNameFL()??"",wirelessPhone:patient?.WirelessPhone??"",
+				isForText:true,startingText:startingText??"");
+			frmCrmPatientComm.ShowDialog();
+			if(frmCrmPatientComm.WasTextSent) {
+				RefreshCurrentModule();
+			}
+			return frmCrmPatientComm.WasTextSent;
 		}
 
 		///<summary>Goes to the patient in the main window, in the Family module (Open chart, after Make patient and Link).</summary>
