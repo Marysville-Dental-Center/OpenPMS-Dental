@@ -210,7 +210,14 @@ namespace OpenPmsApi.Tests {
 				if(arrayParts.Length==3 && arrayParts[1]=="softphones") {
 					return AnswerSoftphone(recordedRequest,userNum,method,ParseNum(arrayParts[2]));//CRM-3c: FakeCommApi.Softphones.cs
 				}
-				if(arrayParts.Length>=2 && (arrayParts[1]=="texts" || arrayParts[1]=="optouts" || arrayParts[1]=="lines")) {
+				//CRM-3b: who is calling and the softphone's calls (FakeCommApi.PlacedCalls.cs).
+				if(arrayParts.Length==3 && arrayParts[1]=="contacts" && arrayParts[2]=="Match" && method=="GET") {
+					return Granted(userNum,"CommContacts") ?? MatchPhone(dictQuery);
+				}
+				if(arrayParts.Length>=2 && arrayParts[1]=="placedcalls") {
+					return AnswerPlacedCalls(recordedRequest,userNum,method,arrayParts);
+				}
+				if(arrayParts.Length>=2 && (arrayParts[1]=="texts"|| arrayParts[1]=="optouts" || arrayParts[1]=="lines")) {
 					return AnswerTexts(recordedRequest,userNum,method,arrayParts,dictQuery);//CRM-2: FakeCommApi.Texts.cs
 				}
 				switch(arrayParts.Length) {

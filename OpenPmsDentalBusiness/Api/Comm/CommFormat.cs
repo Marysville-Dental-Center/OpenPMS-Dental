@@ -715,8 +715,11 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 	}
 
 	public static class CommInboxRows {
-		///<summary>serverDateTime: the answer's ServerDateTime, kept with each row as its SeenAt.</summary>
-		public static List<CommInboxGridRow> Build(IEnumerable<CommInboxRow> listRows,TimeZoneInfo timeZoneInfo,DateTimeOffset serverDateTime) {
+		///<summary>serverDateTime: the answer's ServerDateTime, kept with each row as its SeenAt. funcUserName (CRM-3b): a user's name by UserNum, for "Answered
+		///by <user>" on a call waiting for its note (crm.md 12.3; the API names who answered a call this softphone reported); null: not named.</summary>
+		public static List<CommInboxGridRow> Build(IEnumerable<CommInboxRow> listRows,TimeZoneInfo timeZoneInfo,DateTimeOffset serverDateTime,
+			Func<long,string>? funcUserName=null)
+		{
 			List<CommInboxGridRow> listGridRows=new List<CommInboxGridRow>();
 			foreach(CommInboxRow commInboxRow in listRows) {
 				List<CommInboxItem> listOpen=commInboxRow.Items.Where(x => x.IsOpen).ToList();
@@ -729,7 +732,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				}
 				string latest=CommTimelineRows.OneLine(commInboxRow.LatestInboundSummary);
 				if(latest=="" && listOpen.Count>0 && listOpen.All(x => x.Reason=="CallNote")) {
-					latest="Answered: needs a note";
+					string answeredBy=commInboxRow.LatestInboundAnsweredByUserNum>0 && funcUserName!=null
+						? CommTimelineRows.OneLine(funcUserName(commInboxRow.LatestInboundAnsweredByUserNum!.Value)) : "";
+					latest=answeredBy=="" ? "Answered: needs a note" : "Answered by "+answeredBy+": needs a note";
 				}
 				listGridRows.Add(new CommInboxGridRow {
 					Name=CrmInboxRows.ContactText(commInboxRow.Contact,commInboxRow.CallerName),

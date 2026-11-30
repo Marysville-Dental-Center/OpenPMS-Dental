@@ -650,7 +650,7 @@ namespace OpenPmsDental {
 			long contactNumSelected=gridInbox.GetSelectedIndex()<0 ? 0 : gridInbox.SelectedTag<CommInboxGridRow>().Row.Contact.ContactNum;
 			_timeSpanServerAhead=serverDateTime-_crmUi!.TimeProvider.GetUtcNow();
 			_dateTimeInboxRead=serverDateTime;
-			_listInboxRows=CommInboxRows.Build(listRows,_crmUi.Session.TimeZone,serverDateTime);
+			_listInboxRows=CommInboxRows.Build(listRows,_crmUi.Session.TimeZone,serverDateTime,_crmUi.FuncUserName);
 			bool hasFacts=listRows.Any(x => x.Contact.Contacted!=null || x.Contact.Booking!=null);
 			FillInboxColumns(hasFacts);
 			CommSettings? commSettings=_crmUi.SettingsLastRead;
