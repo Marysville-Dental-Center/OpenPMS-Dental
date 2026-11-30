@@ -128,8 +128,8 @@ namespace OpenPmsDental {
 				TabIndex=tabIndex++,Enabled=false };
 			Controls.Add(textDialPrefix);
 			y+=UiGrid.PITCH;
-			labelDialPrefixNote=AddNote("labelDialPrefixNote","",y,2);
-			y+=UiGrid.CHECK_HEIGHT*2+UiGrid.SECTION_GAP;
+			labelDialPrefixNote=AddNote("labelDialPrefixNote","",y,3);
+			y+=UiGrid.CHECK_HEIGHT*3+UiGrid.SECTION_GAP;
 			AddHeading("labelHeadingTest","Test",y);
 			y+=heightHeading+UiGrid.ROW_GAP;
 			butTest=new UI.Button { Name="butTest",Text="Test",Location=new Point(xField,y),Size=new Size(75,26),TabIndex=tabIndex++ };
@@ -207,9 +207,26 @@ namespace OpenPmsDental {
 			bool isRead=softphoneDialPrefix.State==SoftphoneDialPrefixState.Read;
 			textDialPrefix.Text=softphoneDialPrefix.Prefix;
 			textDialPrefix.Enabled=isRead;
+			//The API changes it only for a user with Setup or Phone Extension (updateCommSoftphone); anyone else sees it read-only, with the reason.
+			textDialPrefix.ReadOnly=!FuncCanEditDialPrefix();
 			labelDialPrefixNote.ForeColor=UiTheme.TextSecondary;
-			labelDialPrefixNote.Text=softphoneDialPrefix.Problem!="" ? Lan.g(this,softphoneDialPrefix.Problem)
-				: Lan.g(this,"Digits the phone system needs before an outside number, such as 9. Usually empty. Kept for this workstation in the OpenPMS API.");
+			if(softphoneDialPrefix.Problem!="") {
+				labelDialPrefixNote.Text=Lan.g(this,softphoneDialPrefix.Problem);
+			}
+			else if(textDialPrefix.ReadOnly) {
+				labelDialPrefixNote.Text=Lan.g(this,"Kept for this workstation in the OpenPMS API. Changing it needs the Setup or Phone Extension permission.");
+			}
+			else {
+				labelDialPrefixNote.Text=Lan.g(this,"Digits the phone system needs before an outside number, such as 9. Usually empty. Kept for this workstation in the OpenPMS API.");
+			}
+		}
+
+		///<summary>Whether this user may change the dial prefix; the gallery and the tests set it (no user is signed in there).</summary>
+		public Func<bool> FuncCanEditDialPrefix { get; set; }=CanEditDialPrefix;
+
+		///<summary>The permission updateCommSoftphone needs: Setup or Phone Extension.</summary>
+		private static bool CanEditDialPrefix() {
+			return Security.IsAuthorized(EnumPermType.Setup,true) || Security.IsAuthorized(EnumPermType.PhoneExtension,true);
 		}
 
 		///<summary>CRM-3c: saves a changed dial prefix to the OpenPMS API with the ETag read. False (with the reason shown) when it was refused.</summary>
@@ -218,7 +235,7 @@ namespace OpenPmsDental {
 				return true;//nothing read, so nothing can have changed
 			}
 			string prefix=textDialPrefix.Text.Trim();
-			if(prefix==_dialPrefixRead.Prefix) {
+			if(prefix==_dialPrefixRead.Prefix || textDialPrefix.ReadOnly) {
 				return true;
 			}
 			if(!CallNumber.IsValidPrefix(prefix)) {
@@ -231,7 +248,9 @@ namespace OpenPmsDental {
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiPreconditionFailedException) {
-				MessageBox.Show(this,Lan.g(this,"The softphone record of this workstation changed in the OpenPMS API since this window read it. Close the window and open it again."));
+				//412: someone else changed the record since it was read. It is read again, and the user checks the prefix and saves again.
+				await ReadDialPrefixAsync();
+				MessageBox.Show(this,Lan.g(this,"Someone else changed this workstation's softphone settings in the OpenPMS API after this window read them. The dial prefix was read again: check it and press OK again."));
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,Lan.g(this,"The dial prefix could not be saved in the OpenPMS API: ")+ex.Message);

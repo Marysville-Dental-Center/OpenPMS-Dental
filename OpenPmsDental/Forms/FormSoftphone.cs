@@ -119,8 +119,9 @@ namespace OpenPmsDental {
 			butHold=AddCallButton("butHold","Hold",2,0,32,ButHold_Click);
 			butMute=AddCallButton("butMute","Mute",0,1,33,ButMute_Click);
 			butTransfer=AddCallButton("butTransfer","Transfer",1,1,34,ButTransfer_Click);
-			//Click to call (CRM-3c): in the free place beside Transfer, shown only while a number's extension waits to be sent.
-			butSendExtension=AddCallButton("butSendExtension","Send extension",2,1,35,ButSendExtension_Click);
+			//Click to call (CRM-3c): in the free place beside Transfer, shown only while a number's extension waits to be sent ("Send ext.": the
+			//place is a call button's width; the line above it says "Extension 45").
+			butSendExtension=AddCallButton("butSendExtension","Send ext.",2,1,35,ButSendExtension_Click);
 			butSendExtension.Visible=false;
 			y+=2*heightButton+UiGrid.ITEM_GAP+UiGrid.SECTION_GAP;
 			Controls.Add(new Label { Name="labelHeadingAudio",Text="Audio (yours on this workstation)",Location=new Point(xLabel,y),Size=new Size(widthAll,heightHeading),

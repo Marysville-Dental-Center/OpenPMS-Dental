@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		public const string StatusPending="pending";
 		///<summary>The CRM windows (slice 6, after CRM-1b): their rows may stay pending until then.</summary>
 		public static readonly string[] ArrayFilesSlice6={
-			"WpfControlsOD/Frms/FrmCrm","WpfControlsOD/Controls/CtrlCrm","OpenPmsDental/Main Modules/Crm/",
+			"WpfControlsOD/Frms/Crm/","OpenPmsDental/Main Modules/Crm/",
 		};
 
 		[TestMethod]

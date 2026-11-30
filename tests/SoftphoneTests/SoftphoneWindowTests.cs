@@ -22,7 +22,9 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 	public class SoftphoneWindowTests {
 		private const BindingFlags FlagsMember=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 		///<summary>The states drawn: the file name part.</summary>
-		private static readonly string[] _arrayStates={ "settings-new","settings-saved","softphone-registered","softphone-connected","softphone-off","incoming" };
+		private static readonly string[] _arrayStates={ "settings-new","settings-saved","softphone-registered","softphone-connected","softphone-off","incoming",
+			//CRM-3c: the dial prefix from the OpenPMS API (and without it), the extension to send, a click to call while a call is up.
+			"settings-prefix","settings-noapi","softphone-extension","softphone-busy" };
 
 		[TestMethod]
 		public void PanelState_FollowsTheCall() {
@@ -124,6 +126,9 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 				FakeSipLibrary fake=new FakeSipLibrary();
 				SoftphoneService service=new SoftphoneService(SoftphoneSettingsFile.GetPath(folderState),Path.Combine(folderState,SoftphoneAudioSettings.FileName),
 					() => pathLibrary,x => fake,null);
+				//CRM-3c: the dial prefix is the OpenPMS API's (a fake store here); settings-noapi: this computer does not use the API.
+				service.DialPrefixStore=state=="settings-noapi" ? (ISoftphoneDialPrefixStore)new NoSoftphoneDialPrefixStore()
+					: new ClickToCallDialerTests.FakePrefixStore { Prefix=new SoftphoneDialPrefix(SoftphoneDialPrefixState.Read,state=="settings-prefix" ? "9" : "","\"e1\"") };
 				windowState._softphoneService=service;
 				if(state!="settings-new") {
 					SoftphoneSettings settings=new SoftphoneSettings { IsEnabled=state!="softphone-off",Server="pbx.example.com",Port=5061,Transport=SipTransportKind.Tls,
@@ -136,7 +141,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 					service.StartAsync().GetAwaiter().GetResult();
 					service.Engine!.WaitForRegistrationAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
 				}
-				if(state=="softphone-connected") {
+				if(state=="softphone-connected" || state=="softphone-extension" || state=="softphone-busy") {
 					service.DialAsync("555-0123").GetAwaiter().GetResult();
 					WaitUntil(() => service.Engine!.Calls.Any(x => x.Status==SoftphoneCallStatus.Connected));
 				}
@@ -149,7 +154,12 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 				switch(state) {
 					case "settings-new":
 					case "settings-saved":
-						windowState.Form=new FormSoftphoneSettings(service);
+					case "settings-prefix":
+					case "settings-noapi":
+						FormSoftphoneSettings formSoftphoneSettings=new FormSoftphoneSettings(service);
+						formSoftphoneSettings.FuncCanEditDialPrefix=() => state!="settings-new";//settings-new: a user without Setup or Phone Extension
+						formSoftphoneSettings.ReadDialPrefixAsync().GetAwaiter().GetResult();
+						windowState.Form=formSoftphoneSettings;
 						break;
 					case "incoming":
 						windowState.Form=new FormSoftphoneIncoming(service,incoming!);
@@ -158,6 +168,12 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 						FormSoftphone formSoftphone=new FormSoftphone(service);
 						if(state=="softphone-registered") {
 							formSoftphone.SetNumber("(555) 555-0188");
+						}
+						if(state=="softphone-extension") {
+							formSoftphone.ShowExtension("45");
+						}
+						if(state=="softphone-busy") {
+							formSoftphone.ShowNumberWhileBusy("(555)555-0147");
 						}
 						windowState.Form=formSoftphone;
 						break;
@@ -312,6 +328,16 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			int yOffset=pointRoot.Y-form.Bounds.Y;
 			Rectangle rectangleCrop=Rectangle.Intersect(new Rectangle(xOffset,yOffset,root.Width,root.Height),new Rectangle(0,0,bitmapWindow.Width,bitmapWindow.Height));
 			using Bitmap bitmap=bitmapWindow.Clone(rectangleCrop,PixelFormat.Format24bppRgb);
+			if(IsOneColour(bitmap)) {
+				//CRM-3c: a locked desktop prints nothing: the window draws itself (WM_PRINT, as DrawToBitmap does), children included.
+				using Bitmap bitmapDrawn=new Bitmap(root.Width,root.Height,PixelFormat.Format24bppRgb);
+				root.DrawToBitmap(bitmapDrawn,new Rectangle(0,0,root.Width,root.Height));
+				form.Hide();
+				if(!IsOneColour(bitmapDrawn)) {
+					bitmapDrawn.Save(path,ImageFormat.Png);
+					return;
+				}
+			}
 			form.Hide();
 			if(IsOneColour(bitmap)) {
 				throw new AssertInconclusiveException("Windows drew the window as one colour (a disconnected or locked desktop): run the gallery on a connected desktop.");

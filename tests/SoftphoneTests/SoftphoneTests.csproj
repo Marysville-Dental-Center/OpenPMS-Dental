@@ -15,6 +15,8 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <!-- The softphone's windows, for their layout audits and gallery. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <!-- Click to call's WPF helper (CRM-3c). -->
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
   <!-- The real softphone library, when it has been built (tools\Build-Softphone.ps1); the live tests are inconclusive without it. -->
   <Target Name="CopySoftphoneLibrary" AfterTargets="Build" Condition="Exists('..\..\native\softphone\bin\x64\Release\opms_sip.dll')">

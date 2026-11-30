@@ -40,6 +40,9 @@ namespace UiRefreshTests {
 		///<summary>The after build: the same for the WPF windows.</summary>
 		partial void AttachWpf(string window,System.Windows.FrameworkElement frameworkElement,string state);
 
+		///<summary>The after build: closes the window that held the dialer for the pictures.</summary>
+		partial void CleanUp();
+
 		[TestMethod]
 		public void Gallery_ClickToCall_BeforeAndAfter() {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER);
@@ -78,6 +81,7 @@ namespace UiRefreshTests {
 						}
 					}
 				}
+				CleanUp();
 			},TimeSpan.FromMinutes(20));
 			File.WriteAllLines(Path.Combine(folder,"gallery-failed.txt"),listFailed);
 			Assert.IsTrue(countPictures>0,"No picture made: "+string.Join("; ",listFailed));
@@ -113,7 +117,7 @@ namespace UiRefreshTests {
 					string gridMenu=GetMenuGrid(window);
 					if(gridMenu!="") {
 						GridOD gridOD=(GridOD)FindByName(root,gridMenu);
-						using(Bitmap bitmapMenu=DrawWithMenu(bitmap,root,gridOD,0,GetMenuColumn(window))) {
+						using(Bitmap bitmapMenu=DrawWithMenu(bitmap,root,gridOD,window=="OpenPmsDental.ControlFamily" ? 2 : 0,GetMenuColumn(window))) {
 							if(bitmapMenu!=null) {
 								bitmapMenu.Save(Path.Combine(folder,"c2c-"+name+"-menu"+suffix+".png"),ImageFormat.Png);
 								count++;

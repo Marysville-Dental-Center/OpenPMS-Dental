@@ -1,2 +1,324 @@
-# Click to call (CRM-3c): every place in the windows' source that shows a phone number (docs/specs/click-to-call.md, sections 11.3 and A).
-file	key	kind	status	reason
+# Click to call (CRM-3c): every place in the windows' source that shows a phone number (docs/specs/click-to-call.md, sections 11.3
+# and appendix A), from ClickToCallAuditTests' search. covered: the window attaches the call control; exempt: not a number to call here,
+# with the reason; pending: the CRM windows until slice 6.
+file	key	kind	status	reasonOpenPmsDental/Bridges/FormDrCeph.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+OpenPmsDental/Bridges/FormPatienteBill.cs	TelephoneNumbers.ReFormat	formatting	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+OpenPmsDental/Forms Reports/FormRpBirthday.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms Reports/FormRpInsPayPlansPastDue.cs	.Phone	value	covered	
+OpenPmsDental/Forms Reports/FormRpOutstandingIns.cs	textCarrierPhone	field	covered	
+OpenPmsDental/Forms Reports/FormRpOutstandingIns.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms Reports/FormRpOutstandingIns.designer.cs	textCarrierPhone	field	covered	
+OpenPmsDental/Forms Reports/FormRpStatement.cs	.Phone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms Reports/FormRpStatement.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms Reports/FormRpTreatmentFinder.cs	column "Contact"	list grid	covered	
+OpenPmsDental/Forms/FormASAP.cs	["contactMethod"]	value	covered	
+OpenPmsDental/Forms/FormApptEdit.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormApptEdit.cs	PlaceCall	DentalTek	covered	
+OpenPmsDental/Forms/FormCarrierCombine.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormCarrierCombine.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormCarrierEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormCarrierEdit.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormCarrierEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormCarrierEdit.designer.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormCarriers.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormCarriers.cs	PlaceCall	DentalTek	covered	
+OpenPmsDental/Forms/FormCarriers.cs	TelephoneNumbers.ReFormat	formatting	covered	
+OpenPmsDental/Forms/FormCarriers.cs	["Phone"]	value	covered	
+OpenPmsDental/Forms/FormCarriers.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormCarriers.cs	textPhone	field	exempt	the carrier list's phone filter: a search, not a number to call (A.3)
+OpenPmsDental/Forms/FormCarriers.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormCarriers.designer.cs	labelPhone	label	exempt	the label of the phone filter (A.3)
+OpenPmsDental/Forms/FormCarriers.designer.cs	textPhone	field	exempt	the carrier list's phone filter: a search, not a number to call (A.3)
+OpenPmsDental/Forms/FormClaimPrint.cs	.HmPhone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms/FormClaimPrint.cs	.Phone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms/FormClaimPrint.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms/FormClearinghouseEdit.cs	labelSenderTelephone	label	exempt	the office's own number: not called from the program (A.3); the clearinghouse's sender phone
+OpenPmsDental/Forms/FormClearinghouseEdit.cs	textSenderTelephone	field	exempt	the office's own number: not called from the program (A.3); the clearinghouse's sender phone
+OpenPmsDental/Forms/FormClearinghouseEdit.designer.cs	ValidPhone	field	exempt	the office's own number: not called from the program (A.3); the clearinghouse's sender phone
+OpenPmsDental/Forms/FormClearinghouseEdit.designer.cs	labelSenderTelephone	label	exempt	the office's own number: not called from the program (A.3); the clearinghouse's sender phone
+OpenPmsDental/Forms/FormClearinghouseEdit.designer.cs	textSenderTelephone	field	exempt	the office's own number: not called from the program (A.3); the clearinghouse's sender phone
+OpenPmsDental/Forms/FormClinicEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormClinicEdit.cs	TelephoneNumbers.ReFormat	formatting	covered	
+OpenPmsDental/Forms/FormClinicEdit.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormClinicEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormClinicEdit.designer.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormConfirmList.cs	.Phone	value	exempt	the clinic's number in the confirmation texts (A.3)
+OpenPmsDental/Forms/FormConfirmList.cs	TelephoneNumbers.ReFormat	formatting	exempt	the clinic's number in the confirmation texts (A.3)
+OpenPmsDental/Forms/FormConfirmList.cs	["contactMethod"]	value	covered	
+OpenPmsDental/Forms/FormConfirmList.cs	column "Contact"	list grid	covered	
+OpenPmsDental/Forms/FormContactEdit.cs	.WkPhone	value	covered	
+OpenPmsDental/Forms/FormContactEdit.cs	textWkPhone	field	covered	
+OpenPmsDental/Forms/FormContactEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormContactEdit.designer.cs	textWkPhone	field	covered	
+OpenPmsDental/Forms/FormContacts.cs	.WkPhone	value	covered	
+OpenPmsDental/Forms/FormContacts.cs	column "Wk Phone"	list grid	covered	
+OpenPmsDental/Forms/FormEhrSummaryOfCare.cs	.HmPhone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms/FormEmployeeEdit.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormEmployeeEdit.cs	textPhoneExt	field	covered	
+OpenPmsDental/Forms/FormEmployeeEdit.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormEmployeeEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormEmployeeEdit.designer.cs	labelPhoneExt	label	covered	
+OpenPmsDental/Forms/FormEmployeeEdit.designer.cs	textPhoneExt	field	covered	
+OpenPmsDental/Forms/FormEmployeeEdit.designer.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormEmployeeSelect.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormEmployeeSelect.cs	column "Wireless"	list grid	covered	
+OpenPmsDental/Forms/FormInsPlan.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormInsPlan.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormInsPlan.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormInsPlan.designer.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormInsPlans.cs	["Phone"]	value	covered	
+OpenPmsDental/Forms/FormInsPlans.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormInsPlansMerge.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormInsPlansMerge.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormInsVerificationList.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormInsVerificationList.cs	textCarrierPhoneNumber	field	covered	
+OpenPmsDental/Forms/FormInsVerificationList.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormInsVerificationList.designer.cs	labelCarrierPhone	label	covered	
+OpenPmsDental/Forms/FormInsVerificationList.designer.cs	textCarrierPhoneNumber	field	covered	
+OpenPmsDental/Forms/FormLabCaseEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormLabCaseSelect.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormLabCaseSelect.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormLabCases.cs	["phone"]	value	covered	
+OpenPmsDental/Forms/FormLabCases.cs	column "Lab Phone"	list grid	covered	
+OpenPmsDental/Forms/FormLaboratories.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormLaboratories.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.designer.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormLaboratoryEdit.designer.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormMedLabEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormMedLabEdit.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelEmergencyPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelHmPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelWirelessPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelWkPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	textAnyPhoneNumber_TextChanged	field	exempt	the fields' shared formatting handler
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	textHmPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	textIcePhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	textWkPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	.HmPhone	value	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	.ICEPhone	value	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	.WkPhone	value	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	labelEmergencyPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	labelHmPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	labelWirelessPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	labelWkPhone	label	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	textAnyPhoneNumber_TextChanged	field	exempt	the fields' shared formatting handler
+OpenPmsDental/Forms/FormPatientEdit.cs	textAnyPhoneNumber_TextChanged_end	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	textHmPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	textIcePhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormPatientEdit.cs	textWkPhone	field	covered	
+OpenPmsDental/Forms/FormPayConnectSetup.cs	TelephoneNumbers.ReFormat	formatting	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPharmacies.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormPharmacies.cs	PlaceCall	DentalTek	covered	
+OpenPmsDental/Forms/FormPharmacies.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormPharmacyEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormPharmacyEdit.cs	TelephoneNumbers.FormatNumbersExactTen	formatting	covered	
+OpenPmsDental/Forms/FormPharmacyEdit.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormPharmacyEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormPharmacyEdit.designer.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormPractice.cs	TelephoneNumbers.FormatNumbersExactTen	formatting	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.cs	TelephoneNumbers.ReFormat	formatting	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.cs	textBillingPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.cs	textPayToPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.cs	textPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.designer.cs	ValidPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.designer.cs	labelBillingPhone	label	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.designer.cs	labelPayToPhone	label	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.designer.cs	textBillingPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.designer.cs	textPayToPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormPractice.designer.cs	textPhone	field	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Forms/FormRecallList.cs	.Phone	value	exempt	the clinic's number in recall postcards and letters (A.3)
+OpenPmsDental/Forms/FormRecallList.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormRecallList.cs	TelephoneNumbers.ReFormat	formatting	exempt	the office's number in recall postcards and letters (A.3)
+OpenPmsDental/Forms/FormRecallList.cs	["WirelessPhone"]	value	covered	
+OpenPmsDental/Forms/FormRecallList.cs	["contactMethod"]	value	covered	
+OpenPmsDental/Forms/FormRecallList.cs	column "Contact"	list grid	covered	
+OpenPmsDental/Forms/FormReconcileEdit.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	.HmPhone	value	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	.ICEPhone	value	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	.Phone	value	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	.WirelessPhone	value	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	.WkPhone	value	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	TelephoneNumbers.AutoFormat	formatting	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	ValidPhone	field	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.cs	textPhone	field	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormSupplierEdit.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormSupplierEdit.cs	textPhone	field	covered	
+OpenPmsDental/Forms/FormSuppliers.cs	.Phone	value	covered	
+OpenPmsDental/Forms/FormSuppliers.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormSupplyOrders.cs	.Phone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Forms/FormTxtMsgEdit.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Forms/FormTxtMsgEdit.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	ValidPhone	field	covered	
+OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	textWirelessPhone	field	covered	
+OpenPmsDental/Logic/EtransL.cs	.Phone	value	exempt	the 834 benefit enrollment import: an employer's phone matched and saved, never shown (A.3)
+OpenPmsDental/Main Modules/ControlAppt.cs	.HmPhone	value	covered	
+OpenPmsDental/Main Modules/ControlAppt.cs	.Phone	value	covered	
+OpenPmsDental/Main Modules/ControlAppt.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Main Modules/ControlAppt.cs	.WkPhone	value	covered	
+OpenPmsDental/Main Modules/ControlAppt.cs	PlaceCall	DentalTek	covered	
+OpenPmsDental/Main Modules/ControlAppt.cs	TelephoneNumbers.ReFormat	formatting	covered	
+OpenPmsDental/Main Modules/ControlChart.cs	.Phone	value	exempt	CommItemMode.Phone (a commlog's mode), not a number
+OpenPmsDental/Main Modules/ControlFamily.cs	.HmPhone	value	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	.ICEPhone	value	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	.Phone	value	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	.WirelessPhone	value	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	.WkPhone	value	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	PlaceCall	DentalTek	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	case "Hm Phone"	details grid	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	case "ICE Phone"	details grid	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	case "Wireless Ph"	details grid	covered	
+OpenPmsDental/Main Modules/ControlFamily.cs	case "Wk Phone"	details grid	covered	
+OpenPmsDental/Main Modules/ControlTreat.cs	.Phone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Main Modules/ControlTreat.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+OpenPmsDental/Main Modules/FormOpenDental.cs	.Phone	value	exempt	CommItemMode.Phone (a commlog's mode) and the number handed to the text window, which has the control
+OpenPmsDental/Main Modules/FormOpenDental.cs	.WirelessPhone	value	exempt	CommItemMode.Phone (a commlog's mode) and the number handed to the text window, which has the control
+OpenPmsDental/Misc/SetupWizard.cs	.Phone	value	exempt	the office's own number: not called from the program (A.3)
+OpenPmsDental/Misc/VisiQuick.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+OpenPmsDental/UI/Appt/ControlApptPanel.cs	.HmPhone	value	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
+OpenPmsDental/UI/Appt/ControlApptPanel.cs	.WirelessPhone	value	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
+OpenPmsDental/UI/Appt/ControlApptPanel.cs	.WkPhone	value	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
+OpenPmsDental/UI/Appt/ControlApptPanel.cs	case "Home Phone"	details grid	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
+OpenPmsDental/UI/Appt/ControlApptPanel.cs	case "Wireless Phone"	details grid	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
+OpenPmsDental/UI/Appt/ControlApptPanel.cs	case "Work Phone"	details grid	exempt	the appointment bubble, a hover window that cannot be clicked: its numbers are the appointment menu's Call items (A.1, row 6)
+OpenPmsDental/UIManagement/Um.cs	ValidPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the UI conversion
+OpenPmsDental/UIManagement/WpfConverter.cs	PatientL.ValidPhone_TextChanged	value	exempt	a setup value, a template or the control itself, not a number to call (A.3); the UI conversion
+OpenPmsDental/UIManagement/WpfConverter.cs	ValidPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the UI conversion
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	textEnterpriseExactMatchPhoneNumDigits	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the phone digits preference
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.cs	textEnterpriseExactMatchPhoneNumDigits	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the phone digits preference
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizClinic.cs	.Phone	value	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizClinic.cs	TelephoneNumbers.FormatNumbersExactTen	formatting	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizClinic.cs	column "Phone"	list grid	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPractice.Designer.cs	ValidPhone	field	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPractice.Designer.cs	textPhone	field	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPractice.cs	TelephoneNumbers.ReFormat	formatting	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPractice.cs	textPhone	field	exempt	the office's own number: not called from the program (A.3); the setup wizard
+OpenPmsDental/User Controls/ValidPhone.cs	TelephoneNumbers.AutoFormat	formatting	exempt	a setup value, a template or the control itself, not a number to call (A.3)
+OpenPmsDental/User Controls/ValidPhone.cs	ValidPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3)
+OpenPmsDental/User Controls/ValidPhone.cs	textPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3)
+OpenPmsDental/User Controls/ValidPhone.designer.cs	ValidPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3)
+WpfControlsOD/Bridges/DBSWin.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/DentalTek.cs	.HmPhone	value	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
+WpfControlsOD/Bridges/DentalTek.cs	.WirelessPhone	value	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
+WpfControlsOD/Bridges/DentalTek.cs	.WkPhone	value	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
+WpfControlsOD/Bridges/DentalTek.cs	PlaceCall	DentalTek	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
+WpfControlsOD/Bridges/EzDenti.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/EzDenti.cs	.WirelessPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/HdxWill.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/HdxWill.cs	.WirelessPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/One2.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/One2.cs	.WirelessPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PandaPerio.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PandaPerio.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PandaPerioAdvanced.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PandaPerioAdvanced.cs	.Telephone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PandaPerioAdvanced.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	.Phone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	.Telephone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	.WirelessPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	TelephoneNumbers.FormatNumbersOnly	formatting	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/PaperlessTechnology.cs	TelephoneNumbers.ReFormat	formatting	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/SOTACloud.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/SOTACloud.cs	.WirelessPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/SOTACloud.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/SOTACloud.cs	TelephoneNumbers.FormatNumbersExactTen	formatting	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/Scanora.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/Scanora.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/Tesia_statements.cs	.Phone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+WpfControlsOD/Bridges/Tesia_statements.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
+WpfControlsOD/Bridges/TigerView.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/TigerView.cs	.WkPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/Trojan.cs	.Phone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Bridges/VisionX.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	column "Contact"	list grid	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/CtrlCrm.xaml.cs	column "Phone"	list grid	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml	labelPhone	label	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml	textPhone	field	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmAddContact.xaml.cs	textPhone	field	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml	labelPhoneValue	label	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	.OtherPhones	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContact.xaml.cs	labelPhoneValue	label	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmContactPick.xaml.cs	column "Phone"	list grid	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmPatientComm.xaml.cs	.Phone	value	exempt	the contacts in the patient's Communication view: a picker; the chosen contact's window has the control (A.3)
+WpfControlsOD/Frms/Crm/FrmCrmPatientComm.xaml.cs	CommFormat.FormatPhone	formatting	exempt	the contacts in the patient's Communication view: a picker; the chosen contact's window has the control (A.3)
+WpfControlsOD/Frms/Crm/FrmCrmPatientMatch.xaml.cs	.Phone	value	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/Crm/FrmCrmPatientMatch.xaml.cs	CommFormat.FormatPhone	formatting	pending	the CRM windows: slice 6, after CRM-1b reworks them
+WpfControlsOD/Frms/FrmInsPendingReview.xaml	textPhone	field	covered	
+WpfControlsOD/Frms/FrmInsPendingReview.xaml.cs	.Phone	value	covered	
+WpfControlsOD/Frms/FrmInsPendingReview.xaml.cs	textPhone	field	covered	
+WpfControlsOD/Frms/FrmInsPlanSelect.xaml.cs	["Phone"]	value	covered	
+WpfControlsOD/Frms/FrmInsPlanSelect.xaml.cs	column "Phone"	list grid	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	labelHmPhone	label	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	labelPhone1	label	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	labelWirelessPhone	label	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textHmPhone	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textPhone1	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textPhone2	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textWirelessPhone1	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textWirelessPhone2	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textWirelessPhone3	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textWirelessPhone4	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml	textWirelessPhone5	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	.HmPhone	value	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	.Phone	value	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	.WirelessPhone	value	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	PatientL.ValidPhone_TextChanged	value	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	labelHmPhone	label	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	labelPhone1	label	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	labelWirelessPhone	label	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textHmPhone	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textPhone	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textPhone1	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textPhone2	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textWirelessPhone1	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textWirelessPhone1_TextChanged	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textWirelessPhone2	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textWirelessPhone3	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textWirelessPhone4	field	covered	
+WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	textWirelessPhone5	field	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml	textPhone	field	exempt	Select Patient's phone search box: a search, not a number to call (A.3)
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	.HmPhone	value	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	PatientL.ValidPhone_TextChanged	value	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	PlaceCall	DentalTek	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	ValidPhone	field	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	["HmPhone"]	value	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	["WirelessPhone"]	value	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	["WkPhone"]	value	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	case "Hm Phone"	details grid	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	case "Wireless Ph"	details grid	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	case "Wk Phone"	details grid	covered	
+WpfControlsOD/Frms/FrmPatientSelect.xaml.cs	textPhone	field	exempt	Select Patient's phone search box: a search, not a number to call (A.3)
+WpfControlsOD/Frms/FrmReferralEdit.xaml	textOtherPhone	field	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml	textPhone	field	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	.HmPhone	value	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	.Telephone	value	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	.WirelessPhone	value	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	.WkPhone	value	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	PatientL.ValidPhone_TextChanged	value	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	textOtherPhone	field	covered	
+WpfControlsOD/Frms/FrmReferralEdit.xaml.cs	textPhone	field	covered	
+WpfControlsOD/Frms/FrmReferralsPatient.xaml.cs	.Telephone	value	exempt	a printout or an export (paper or a file), not a screen to call from (A.3); the referral slip e-mail
+WpfControlsOD/Frms/FrmReferralsPatient.xaml.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3); the referral slip e-mail
+WpfControlsOD/Frms/FrmTestAllControls.xaml	textWirelessPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the developers' test window
+WpfControlsOD/Frms/InputBox.xaml.cs	ValidPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the generic input box
+WpfControlsOD/Frms/InputBox.xaml.cs	textPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the generic input box
+WpfControlsOD/Logic/PatientL.cs	TelephoneNumbers.AutoFormat	formatting	exempt	a setup value, a template or the control itself, not a number to call (A.3); the formatting helper
