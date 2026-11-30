@@ -4,7 +4,7 @@ Owner decision of 2026-11-26 ([roadmap.md](../roadmap.md), "Scribing with a loca
 OSS voice-to-text local model". Redesigned on 2026-11-30 around one transcription computer and the uses of section 1 (the owner's words in
 section 14).
 
-> **Status (2026-11-30): redesigned, waiting for the owner's review** (questions in section 15). SCRIBE-0 is done: the packages, the
+> **Status (2026-11-30): redesigned; the owner answered its questions the same day** (section 15). SCRIBE-0 is done: the packages, the
 > program's speech layer and the benchmark ([port note](../port-notes/SCRIBE-0.md), [report](../reports/2026-11-29-scribe-benchmark.md)),
 > with large-v3 q5_0 as the recommended model (section 5). Nothing is user-visible yet. Packages in section 13.
 
@@ -429,15 +429,21 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 
 ## 15. Questions for the owner
 
-1. **The transcription host:** is it on during office hours every day, and does it run other heavy work then? If it does,
-   transcription slows while that work runs (section 3).
-2. **The share:** which server holds the dictation folder, and is 7 days right for deleting audio nobody reviewed?
-3. **Anthropic:** is there an agreement with Anthropic that covers patient information (a business associate agreement) for the API
-   account the service will use? SCRIBE-3 and every package after it wait for it; transcripts and the readers do not.
-4. **Ambient recording:** which appointment types should offer it, and what consent wording should staff read or show?
-5. **Microphones:** headsets, handheld dictation microphones with buttons, or foot pedals, per operatory? The design supports each; the
-   choice decides which button mappings SCRIBE-1 tests.
-6. **The default model:** large-v3 q5_0 (most accurate) or large-v3-turbo q8_0 (a little faster, about one more word wrong in 40)?
+**Answered (owner, 2026-11-30, as cards).** The office's own answers (its agreement with Anthropic, its transcription computer, its
+microphones) are in its private records; for the product they mean:
+
+1. **The default model is large-v3 q5_0** (section 5).
+2. **Unreviewed audio is deleted after 7 days** by default (a setting; section 10).
+3. **The Claude packages are built in order** (SCRIBE-3 on), still off until the office turns them on (section 7).
+4. **SCRIBE-1 supports handheld dictation microphones** with record and stop buttons first; headsets and foot pedals map to the same
+   actions through the shortcut and are tested in a later package.
+5. **Ambient recording is offered by default on** consultations, new-patient exams and emergency or limited exams, when the office turns
+   it on (a setting; section 9).
+6. **The transcription host is planned as on in office hours with light other use**, so section 3's speeds are the plan; the service
+   still reports each job's wait and run time.
+7. **The API's speech part is requested now** (section 11), so the API side designs it in parallel with this review.
+
+Still open: the consent wording for ambient recording (a setting the office writes) and which server holds the dictation folder.
 
 ## 16. Sources
 

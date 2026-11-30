@@ -60,7 +60,7 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   the practice's GPU computer transcribes with Whisper (local), reads fixed-shape speech with rule-based readers (local), and writes
   summaries and structured drafts through Anthropic's API when the office turns that on. A one-minute dictation is a transcript in about
   3 to 5 seconds, a Claude draft in about 10 to 30; a live perio phrase in 1 to 2.
-- Design: [specs/scribing.md](specs/scribing.md) (redesigned 2026-11-30, waiting for the owner's review; questions in its section 15),
+- Design: [specs/scribing.md](specs/scribing.md) (redesigned 2026-11-30; the owner's answers in its section 15),
   packages SCRIBE-1 to SCRIBE-8. SCRIBE-1 needs the OpenPMS API's speech part (its section 11).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
   ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default.

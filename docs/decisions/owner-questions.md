@@ -1527,3 +1527,7 @@ Scribing:
   ambient: "I think hybrid makes sense." Then: "Write design now given what we discussed." The model is installed with the transcription
   service, not in the program's setup (superseding "Should be part of the setup for openPMS"); ambient recording is opt-in for
   consultations, superseding "dictation only" ([specs/scribing.md](../specs/scribing.md), sections 2, 9 and 14).
+- **Scribing's questions, 2026-11-30** (answered as cards): the default model large-v3 q5_0 ("large-v3 q5_0 (Recommended)"); unreviewed
+  audio deleted after "7 days (Recommended)"; handheld dictation microphones first; ambient recording offered on consultations, new-patient
+  exams and emergency or limited exams; the API's speech part requested "Send now (Recommended)". The answers about the office's own
+  agreement with Anthropic, its transcription computer and its microphones are in its private records ([specs/scribing.md](../specs/scribing.md), 15).
