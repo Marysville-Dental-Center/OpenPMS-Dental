@@ -1155,8 +1155,8 @@ The questions as asked:
 ## 13. CRM-3b: who is calling
 
 Package CRM-3b, on CRM-3a's seams (4.1.6), API-0's connection and CRM-1's adapters (11.6). The owner, 2026-11-30: the CRM is part of the
-cut-over and goes first ([owner-questions.md](../decisions/owner-questions.md), "Priorities, 2026-11-30"). Status: **designed**, waiting
-for the owner's review and the answers to 13.12. Three things, each off until the office has the API and its staff Communication Contacts:
+cut-over and goes first ([owner-questions.md](../decisions/owner-questions.md), "Priorities, 2026-11-30"). Status: **designed**; the
+owner answered 13.12 on 2026-11-30; built once the API's placed-call request lands. Three things, each off until the office has the API and its staff Communication Contacts:
 
 1. **Who is calling:** the caller's chart or CRM contact on the incoming-call notice and in the softphone window, from
    `matchCommPhoneNumber` (`GET /comm/contacts/Match`).
