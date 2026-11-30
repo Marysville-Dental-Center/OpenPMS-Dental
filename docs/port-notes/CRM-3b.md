@@ -78,4 +78,19 @@ approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the owne
 
 ## 5. Results and open points
 
-RESULTS
+Results (2026-11-30, this PC, on `main` at 82d7f9729 plus this package): the full build of `OpenDental.Local.slnf` (x64, analyzers on)
+passes. `tools\run-tests.ps1 -Mode Full -Platform x64`: 133 assemblies, 12,170 tests, 12,025 passed, 145 skipped, 0 failed (it runs every
+assembly of the Core gate too; the M2MISC parallel-pool timing test passed this time). SoftphoneTests 85: 70 passed, the 15 skipped are
+CRM-3a's live tests without `opms_sip.dll` and the opt-in pictures; OpenPmsApiTests 227: 221 passed, 6 skipped (opt-in pictures).
+`element_inventory.py --check` (after regenerating: the tool tips' count), `colour_literals.py --check`, `check_doc_links.py` and the
+generator's `--check` pass. GridRulesTests and FinalSweepTests pass; the notice (wider, the band) and the softphone window (the band and
+the line's second row) changed size, laid out by code.
+
+For the owner:
+
+- Review the gallery (`crm3b-gallery`, `index.txt`); the approvals then go to `approved.tsv`.
+- The softphone window keeps the band's four rows empty when no call is up (so nothing moves when a call comes): keep, or let the window
+  grow only during a call.
+- A number typed in the softphone window is now reported and dialled as the API's `DialString` (with the workstation's dial prefix); staff
+  who type the prefix themselves would dial it twice. Keep, or report typed numbers without using the API's dial string.
+- Answering does not open the chart (13.12, answer 2); Open chart is a button.
