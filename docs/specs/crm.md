@@ -726,7 +726,7 @@ which the roadmap's CRM-3a, 3b and 3c refine); the `Fork` preference row's prece
 
 Package CRM-1b, after CRM-1 (section 11), on the same API connection and the same adapters (11.6). The owner, 2026-11-29: "For CRM UI.
 Make it close to the CRM website. That's what the staff is familiar with." and "doesn't have match 100%, but flow navigation should be very
-samiliar". Status: **designed, waiting for the owner's review** (questions in 12.15). Port note: written with the package. Where this section
+samiliar". Status: **designed; the owner answered its questions on 2026-11-29** (12.15). Built after FORKSET and API-PIN2. Port note: written with the package. Where this section
 and 11.2 differ, this section is the design CRM-1b builds; 11.2 stays the description of what is built until then.
 
 ### 12.1 The principle
@@ -1104,6 +1104,23 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 9. The owner reviews the gallery; the approvals go to `approved.tsv`.
 
 ### 12.15 Questions for the owner
+
+**Answered (owner, 2026-11-29, "All as recommended").** These answers override the sections above where they differ:
+
+1. Calls and Voicemail stay, after All (12.4.1).
+2. **Add to Open PMS...** (12.6) replaces Make patient and Link to patient.
+3. Lists page with **Previous** and **Next** under the list, as the website does, not More (12.4, the Inbox, the History's entries).
+4. **On a call now** (12.3, 12.5.2's call bar) is read every 10 seconds while the Inbox tab or a contact window is on screen and the user
+   is active (11.5's gate), apart from the CRM's refresh.
+5. The wait colours are a practice setting kept by the OpenPMS API, shared with the website; until the API serves it, Setup > CRM keeps
+   the two values (15 and 60 minutes) in the program's own settings table (package FORKSET, below), not in `preference`.
+6. No desktop notification in CRM-1b.
+7. The inbox's Why and Assigned to filters stay, after the order.
+8. The specification pin moves first, in a package of its own (API-PIN2), so How they heard of us is the practice's list from the start.
+9. (Raised in review.) The CRM's settings (`ForkCrmRefreshSeconds`, `ForkCrmPollActiveMinutes` and 12.3's two) move out of Open Dental's
+   `preference` table into a fork table of the program's own (package FORKSET); the other `Fork*` preference rows follow over time.
+
+The questions as asked:
 
 1. **Calls and Voicemail tabs:** the website has none (calls and voicemail are in each contact's history). Keep them after All (this
    design), or remove them?

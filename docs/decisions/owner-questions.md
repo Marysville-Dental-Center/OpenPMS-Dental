@@ -1511,3 +1511,10 @@ Scribing:
   Then: "doesn't have match 100%, but flow navigation should be very samiliar". Its windows are redesigned so the flow and navigation
   follow the office's CRM website (where things are, what leads to what, the words staff know); the look need not match it exactly. Then
   they are drawn and reviewed again.
+- **CRM-1b's questions, 2026-11-29:** "All as recommended" ([specs/crm.md](../specs/crm.md), 12.15): the Calls and Voicemail tabs stay,
+  after All; one **Add to Open PMS...** window replaces Make patient and Link to patient; lists page with **Previous** and **Next**, as the
+  website does; **On a call now** is read every 10 seconds while the Inbox tab is on screen; the inbox's wait colours become a practice
+  setting the OpenPMS API keeps and the website shares (Setup > CRM until the API serves it); no desktop notification for now; the inbox's
+  Why and Assigned to filters stay, after the website's controls; the specification pin moves first, in a package of its own; and the
+  program's own settings move out of Open Dental's `preference` table into a fork table of their own, starting with the CRM's (the other
+  `Fork*` preference rows follow over time, listed on the roadmap).
