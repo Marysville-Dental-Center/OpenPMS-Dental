@@ -1518,3 +1518,5 @@ Scribing:
   Why and Assigned to filters stay, after the website's controls; the specification pin moves first, in a package of its own; and the
   program's own settings move out of Open Dental's `preference` table into a fork table of their own, starting with the CRM's (the other
   `Fork*` preference rows follow over time, listed on the roadmap).
+- **The Microsoft 365 setup and About gallery, 2026-11-29:** "Ui approved": G-MS365-ABOUT's four after pictures (100% and 150%) in
+  `approved.tsv`.
