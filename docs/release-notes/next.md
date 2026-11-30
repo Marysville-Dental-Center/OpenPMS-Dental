@@ -65,6 +65,15 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 - **Calls** and **Voicemail** lists; a voicemail or (with Listen to Call Recordings) a call's recording plays from memory, never saved on
   the computer.
 - **Communication** on the Family and Chart modules' toolbars: the patient's calls and texts beside the commlog, which is unchanged.
+- **Texts:** **Send a text** at the top of a contact's History and in the patient's Communication window, through the OpenPMS API's text
+  service: a counter that says one text or a picture message, the practice's templates, a picture (made smaller and its location data
+  dropped on the computer), quiet hours with **Send anyway**, and the reason when a text cannot go (STOP, Text OK, not a mobile number,
+  texting turned off). A send whose answer was lost is never sent twice. Texts show in History as conversations, with who sent each and
+  whether it was delivered; a received picture opens in its own window and can be saved to the chart's images. **Asked not to be
+  texted?** records a request made by phone or at the desk. A reply from the inbox opens the contact with the keyboard in the text box
+  ([how-to](../how-to/use-the-crm.md), [specs/crm.md](../specs/crm.md) section 14).
+- **The patient text window is replaced** where the OpenPMS API's texting is set up: the main toolbar's **Text**, the appointment's **Send
+  Text** and **Send Confirmation Text** and Edit Appointment's **Text** open the patient's Communication window with Send a text.
 - **Setup > OpenPMS API > Practice settings**, its **Communication** tab: the inbox's amber and red limits, the practice's list of how people
   hear of it, Recently closed's days and the users left out of the CRM, kept by the OpenPMS API for every workstation.
 - **Setup > CRM:** how often the CRM refreshes (60 seconds), and after how many idle minutes a computer stops (10), so an idle computer

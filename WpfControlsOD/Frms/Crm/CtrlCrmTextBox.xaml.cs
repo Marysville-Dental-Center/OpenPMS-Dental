@@ -367,7 +367,8 @@ namespace OpenPmsDental {
 			labelTitle.Width=Math.Ceiling(MeasureText(labelTitle.Text,labelTitle))+8;
 			Place(labelTitle,x,0,labelTitle.Width,FieldHeight);
 			x+=labelTitle.Width+6;
-			double widthTemplates=comboTemplate.Items.Count>0 ? labelTemplate.Width+6+comboTemplate.Width : 0;
+			//The templates fill the box: not offered while a reason takes its place.
+			double widthTemplates=comboTemplate.Items.Count>0 && !isReason ? labelTemplate.Width+6+comboTemplate.Width : 0;
 			labelTemplate.Visible=widthTemplates>0;
 			comboTemplate.Visible=widthTemplates>0;
 			if(widthTemplates>0) {

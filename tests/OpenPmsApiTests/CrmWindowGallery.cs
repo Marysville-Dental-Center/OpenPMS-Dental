@@ -93,6 +93,7 @@ namespace OpenPmsApi.Tests {
 				Render(Create("contact-lead"),Path.Combine(folder!,"howto-crm-contact.png"),1f);
 				Render(Create("addtoopms-matches"),Path.Combine(folder!,"howto-crm-add-to-open-pms.png"),1f);
 				Render(Create("practice-settings"),Path.Combine(folder!,"howto-crm-practice-settings.png"),1f);
+				Render(Create("texts-thread"),Path.Combine(folder!,"howto-crm-text.png"),1f);//CRM-2: Text a contact
 			});
 		}
 

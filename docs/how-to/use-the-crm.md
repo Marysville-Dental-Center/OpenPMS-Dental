@@ -1,6 +1,6 @@
 # Work leads and the follow-up inbox in the CRM
 
-Keep track of everyone who calls or texts the practice: new callers and leads, their calls, voicemail and notes, and what still needs
+Keep track of everyone who calls or texts the practice: new callers and leads, their calls, texts, voicemail and notes, and what still needs
 someone. The CRM's places and words follow the practice's CRM website, so it works the way staff already know. Its data is kept by the
 practice's OpenPMS API, not in the program's database.
 
@@ -55,6 +55,33 @@ practice's OpenPMS API, not in the program's database.
 5. **Details**: fill in the fields and **Save details**; only what you changed is saved. A field Open PMS or the API refuses is marked with
    the reason. Two contacts for one person: **Merge...**.
 
+## Text a contact
+
+![Send a text above a contact's History, with its texts as conversations](../screenshots/howto-crm-text.png)
+
+You need **Text Message Send** to send and **Text Message View** to see texts. The OpenPMS API sends them through the practice's text
+service and checks STOP replies, the chart's Text OK and quiet hours before anything goes.
+
+1. In the contact, write in **Send a text** at the top of History (Enter starts a new line). The counter says whether it goes as one text
+   or as a picture message. Pick a **Template** to fill one in (a template with a patient's details needs a contact linked to a chart);
+   with several texting lines, choose **From**.
+2. **Picture...** adds a picture (JPEG, PNG, GIF or BMP); it is made smaller and its location data dropped before it goes. **Remove** takes
+   it off.
+3. Press **Send text** (Ctrl+Enter, or Alt+X). The line under the box says what happened. A text that cannot go keeps your words and says
+   why; inside quiet hours the button reads **Send anyway**. If Open PMS did not hear back, look at History: pressing Send text again never
+   sends the same text twice.
+4. Where a text cannot go at all (they replied STOP, the chart says not OK to text, the number cannot take texts, texting is turned off
+   for the practice), the reason takes the place of the box.
+5. In History, texts close together are one conversation: who sent each, when, and whether it was delivered or not sent. Select a text
+   with a picture and click **Picture** (or double-click it) to see it; for a contact linked to a chart, **Save to the chart's images**.
+6. Someone asked by phone or at the desk not to be texted: **Asked not to be texted?**, write how they asked, **Record**. Only a START
+   texted from their phone turns texts back on.
+
+A reply from the inbox: **Open** a row there for a text and the keyboard is in the text box. The patient's **Communication** window has the
+same Send a text, also for a patient with no contact yet (it texts the chart's mobile number). Where the program used to open its own text
+window (the main toolbar's **Text**, the appointment's **Send Text** and **Send Confirmation Text**, Edit Appointment's **Text**), it now
+opens the patient's Communication window with Send a text.
+
 ## Add the contact to Open PMS
 
 ![Add to Open PMS checks for an existing chart first](../screenshots/howto-crm-add-to-open-pms.png)
@@ -78,4 +105,4 @@ The patient's calls and texts are then in **Communication**, on the Family and C
 - **Setup** > **CRM** (Setup): how often the inbox refreshes on this program (60 seconds by default), and after how many idle minutes a
   computer stops refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
 
-Reference: [the CRM](../specs/crm.md), sections 11 and 12.
+Reference: [the CRM](../specs/crm.md), sections 11, 12 and 14.

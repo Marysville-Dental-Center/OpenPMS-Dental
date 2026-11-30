@@ -587,7 +587,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			}
 			HistoryItem historyItemLatest=listConversation[listConversation.Count-1];
 			return new CommTimelineRow { What="Texts",Text=string.Join(", ",listParts),When=CommFormat.DateTimeText(historyItemLatest.DateTime,timeZoneInfo),
-				IsConversationHead=true,IsDanger=countNotSent>0 };
+				IsConversationHead=true };
 		}
 
 		private static bool IsUnsure(CommText commText,DateTimeOffset serverNow) {

@@ -143,6 +143,11 @@ namespace OpenPmsApi.Tests {
 				//The text just sent: not yet on the timeline, shown by its time (14.6).
 				listTexts.Add(GalleryText(47,"Outbound","We moved you to Saturday at 9:00 AM. Reply here with any questions.",0.3,state=="text-sent" ? "Sent" : "Sending"));
 			}
+			if(state=="text-noview") {
+				//Without Text Message View the API leaves texts off the timeline (14.10).
+				listEntries=listEntries.Where(x => x.Kind!="Text").ToList();
+				listTexts=new List<CommText>();
+			}
 			if(state=="text-stop") {
 				commContact.IsOptedOut=true;
 			}

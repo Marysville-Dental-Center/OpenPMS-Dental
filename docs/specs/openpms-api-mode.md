@@ -841,6 +841,13 @@ provider's texts; no value lets it choose); `listWorkflowJobTypes` changed only 
 new text, for the practice's website) is not added: the program does not call it. `CommClient.UpdateSettings` sends `TextPollSeconds` and
 may set it back to no value; the fake API checks its range.
 
+**Moved again with CRM-2 (2026-11-30):** to the specification's `main` at `e6e47bc2fb950911889eec6d9592947bf6990a02` (still `1.0.0-draft`,
+bundle SHA-256 `7ecb2d4528b10e1198fe7c87e42585b6f33f2261db2dc1f3cb1d04aafaebc601`), the commit with the API's answers to CRM-2's two cut-over
+requests ([crm.md](crm.md) 14.12): `CommLine.MaxPictureBytes`, and a text sent by `PatNum` or `Phone` filed under the number's contact. The
+same commit changed placed calls (`Phone` and `PatNum`, `AnsweredByComputerNum`) and the inbox's `LatestInboundAnsweredBy*`: the program
+lists none of the placed-call operations yet, so only `CommCall`, `CommLiveCall`, `CommInboxRow` and `CommTimelineEntry` gained fields
+(nothing read them, nothing broke). CRM-2 added its eight operations ([CRM-2](../port-notes/CRM-2.md)).
+
 **The review's answers (2026-11-29):**
 
 1. Wait for `InboxAmberMinutes` and `InboxRedMinutes` on `main`: they came in `229bce5d`, the pinned commit.

@@ -8,7 +8,8 @@ call log, texting, etc". 2026-11-29: features built on the OpenPMS API come firs
 > **Status (2026-11-29): designed; the owner answered its seven questions the same day (section 9).** Packages in section 8. CRM-1 (the
 > CRM module) is built: its design is section 11, its port note [CRM-1](../port-notes/CRM-1.md). CRM-3a, the softphone core, is built
 > (section 4.1; [port note](../port-notes/CRM-3a.md)). CRM-1b, the module's flow and navigation after the practice's CRM website, is
-> built (section 12; [port note](../port-notes/CRM-1b.md)); its gallery waits for the owner's review (12.14, step 9).
+> built (section 12; [port note](../port-notes/CRM-1b.md)); its gallery was approved on 2026-11-30 (12.14, step 9). CRM-2, texts, is built
+> (section 14; [port note](../port-notes/CRM-2.md)); its gallery waits for the owner's review (14.17, step 9).
 
 ## 1. What it is
 
@@ -358,7 +359,7 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view; calls and voicemail as read views (design: section 11) | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
-| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14; designed, the owner's answers in 14.18) | CRM-1, CRM-1b; a text provider behind the API |
+| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14, the owner's answers in 14.18; built, [port note](../port-notes/CRM-2.md), its gallery waiting for the owner's review) | CRM-1, CRM-1b; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13; designed, the owner's answers in 13.12) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
 | CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, the owner's answers in its section 14; being built) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
@@ -1170,7 +1171,9 @@ settings, which stay this workstation's own (4.1.4).
 
 ### 13.1 The operations, and the pin
 
-All at the program's current pin (`8488901b`, `tools/api-client/spec-pin.txt`); none needs the pin to move.
+All at the program's pin (`8488901b` when this was designed; CRM-2 moved it to `e6e47bc`, which also has placed calls by `Phone` and
+`PatNum` and who answered where, `tools/api-client/spec-pin.txt`); none needs the pin to move again. `listCommLines` is already in the
+operations since CRM-2.
 
 | Operation | What CRM-3b uses it for | Permission | In `operations.txt` |
 |---|---|---|---|
@@ -1496,13 +1499,14 @@ The questions as asked:
 
 Package CRM-2, after CRM-1 (section 11) and CRM-1b (section 12), on the same API connection, adapters and refresh (11.5, 11.6). The owner,
 2026-11-30: the CRM is part of the cut-over and goes first; and for the module's flow (2026-11-29, CRM-1b): "doesn't have match 100%, but
-flow navigation should be very samiliar". Status: **designed; the owner answered its questions on 2026-11-30** (14.18). Where this section and sections 3 and
-5 differ, this section holds.
+flow navigation should be very samiliar". Status: **built** (2026-11-30; the owner answered its questions the same day, 14.18), at the specification pin `e6e47bc`, which
+has the API's answers to the two cut-over requests of 14.12. Port note: [CRM-2](../port-notes/CRM-2.md), with the choices the build made where
+this section left one open; its gallery waits for the owner's review (14.17, step 9). Where this section and sections 3 and 5 differ, this
+section holds; where it and 14.18's answers differ, the answers hold (templates are in, Open Dental's own patient text window is replaced).
 
 Texts go through the OpenPMS API's communication part only: the API sends and reads them through the practice's text provider, checks
 every rule before a text leaves and records each send (section 2); the program never talks to a provider and keeps no text in its own
-database. Not here: e-mail and fax, templates (14.18, question 2), the program's own patient text window (question 4), desktop notices for
-new texts (12.15, answer 6), the event stream (11.8, 3).
+database. Not here: e-mail and fax, desktop notices for new texts (12.15, answer 6), the event stream (11.8, 3).
 
 ### 14.1 The principle
 
@@ -1584,8 +1588,8 @@ One picture per text, with words (the API's picture send needs a `Text` part wit
   and saved as a JPEG, lowering the quality until it fits the API's picture limit. Saving it anew drops what the camera wrote into the file
   (where it was taken, the device). While it is made ready the row says "Getting the picture ready..." and Send text waits; a later choice, or
   Remove, drops what an earlier one finishes (the website's rule).
-- **The limit:** the API's own (`sendCommText`: "at most the provider's limit"), which the specification does not serve yet (14.12, gap 1);
-  until it does, the program's own ceiling of 900 KB.
+- **The limit:** the API's own: `CommLine.MaxPictureBytes` of the line the text goes from (the API's answer to 14.12, gap 1, at the pin
+  `e6e47bc`; 900000 for a texting line, null for a line that cannot text). A line without one takes no pictures: Picture... is disabled.
 - The picture lives in memory only: never written to a file, never logged (neither it nor its size), and dropped when the text is sent,
   Remove is pressed or the window closes.
 
@@ -1755,8 +1759,8 @@ An ended session (`Ended`) disables the band for good with the banner's words; t
 
 ### 14.12 Operations to add, and what the API lacks
 
-**At the pin, to add to `tools/api-client/operations.txt`** (a `# CRM-2` block; the pin stays at `8488901b`, so `ApiModels.g.cs` is
-regenerated with the same bundle): `listCommTexts`, `sendCommText`, `checkCommTextable`, `getCommText`, `getCommTextMedia`, `createCommOptOut`,
+**Added to `tools/api-client/operations.txt`** (a `# CRM-2` block; built: the pin moved to the specification's `main` at `e6e47bc`, which has
+the answers to gaps 1 and 2, and `ApiModels.g.cs` was regenerated from it): `listCommTexts`, `sendCommText`, `checkCommTextable`, `getCommText`, `getCommTextMedia`, `createCommOptOut`,
 `getCommOptOutStatus` and `listCommLines`. `listCommOptOuts` (a number's opt-out history) is not added: nothing here reads it. Already there (API-2): `getWorkflowCalendar`
 (the quiet hours) and, for templates later, `listWorkflowTemplates` and `previewWorkflowTemplate`. `notifyCommText` is the relaying client's,
 not the program's (CRM-1b), and is not added.
@@ -1772,11 +1776,18 @@ allows, `image/jpeg` here, bounded by the transport's 16 MB); `getCommTextMedia`
 1. **The picture limit** (*cut-over request*). `sendCommText` takes a picture "at most the provider's limit" but no operation says what it
    is, so every client hard-codes one. Ask: `CommSendCheck` (or `CommLine`) to carry the largest picture the provider takes in bytes and the
    types it takes. Until then the program's own 900 KB (14.3.2), and the API's refusal (`400` on `Picture`) is shown as 14.5 says.
+   **Answered at `e6e47bc`:** `CommLine.MaxPictureBytes` (900000 for a texting line, null for one that cannot text); a larger picture is
+   refused with the `Picture` field's code `too_large`. The program's own ceiling is gone.
 2. **A text sent to a patient with no contact** (*cut-over request, a clarification*). `sendCommText` with `PatNum` sends to the chart's
    wireless phone; the specification does not say whether the text is filed under a contact (made for the number, linked to the chart) or
    only under the `PatNum`. The patient's Communication window (14.7) works either way, but would show the contact at once if one is made.
-3. **Templates for a contact without a chart** (*later; only if question 2 adds templates*): `previewWorkflowTemplate` fills a template's
-   variables from a `PatNum` only, so a lead's name cannot go into a template; a `ContactNum` there would.
+   **Answered at `e6e47bc`:** a text sent by `PatNum` or `Phone` is filed under the contact with that number, or a new `Unreviewed` one, and
+   the answer's `ContactNum` says which; sending by `PatNum` does not link the contact, so the text's `PatNum` (its contact's linked chart)
+   is null until it is linked. The Communication window keeps reading the contacts it texted by their `ContactNum`, so the text just sent
+   still shows.
+3. **Templates for a contact without a chart** (*later*; templates are in, 14.18 answer 2): `previewWorkflowTemplate` fills a template's
+   variables from a `PatNum` only, so a lead's name cannot go into a template; a `ContactNum` there would. Built: a contact with no chart
+   is offered only the templates without variables (never the API's sample values in a real text).
 4. **Whether a text goes as one text or a picture message** (*later*): the API decides from rules it does not publish; the counter
    (14.3.1) follows the common rules. `checkCommTextable` taking the words and answering `Channel` would make the counter exact.
 
