@@ -1535,3 +1535,6 @@ Scribing:
   text queue". The service only claims jobs, transcribes and posts the text (and deletes closed jobs' audio); the rule-based readers run in
   Open PMS on the workstation, and Claude's drafts are made by the OpenPMS API, which holds the Anthropic key
   ([specs/scribing.md](../specs/scribing.md), section 2).
+- **Priorities, 2026-11-30:** "Let's focus on getting crm done first", then, after the owner told the API side to focus on the cut-over:
+  "Crm is part of the cut over". The CRM packages (CRM-1b, CRM-3c, CRM-3b, CRM-2) go first; scribing (SCRIBE-1 on) waits until after
+  the cut-over.
