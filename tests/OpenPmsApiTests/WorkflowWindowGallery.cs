@@ -31,10 +31,10 @@ namespace OpenPmsApi.Tests {
 			List<string> listProblems=new List<string>();
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
 			using WorkflowHarness workflowHarnessNoSending=new WorkflowHarness(null,"getWorkflowSending","updateWorkflowSending");
-			WpfGalleryKit.RunSta(() => {
+			WorkflowGalleryKit.RunSta(() => {
 				foreach(string state in _arrayStates) {
 					FrameworkElement frm=CreateWindow(state,state=="settings-sending-not-offered" ? workflowHarnessNoSending : workflowHarness);
-					listProblems.AddRange(WpfGalleryKit.Audit(frm).Select(x => state+": "+x));
+					listProblems.AddRange(WorkflowGalleryKit.Audit(frm).Select(x => state+": "+x));
 				}
 			});
 			File.WriteAllLines(Path.Combine(Path.GetTempPath(),"WorkflowLayoutAudit.txt"),listProblems);
@@ -52,12 +52,12 @@ namespace OpenPmsApi.Tests {
 			Directory.CreateDirectory(folder!);
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
 			using WorkflowHarness workflowHarnessNoSending=new WorkflowHarness(null,"getWorkflowSending","updateWorkflowSending");
-			WpfGalleryKit.RunSta(() => {
-				WpfGalleryKit.ThrowIfNotDrawing();
+			WorkflowGalleryKit.RunSta(() => {
+				WorkflowGalleryKit.ThrowIfNotDrawing();
 				foreach(string state in _arrayStates) {
 					foreach(float scale in new[] { 1f,1.5f }) {
 						FrameworkElement frm=CreateWindow(state,state=="settings-sending-not-offered" ? workflowHarnessNoSending : workflowHarness);
-						WpfGalleryKit.Render(frm,Path.Combine(folder!,"workflow-"+state+"-"+(int)Math.Round(scale*100)+".png"),scale);
+						WorkflowGalleryKit.Render(frm,Path.Combine(folder!,"workflow-"+state+"-"+(int)Math.Round(scale*100)+".png"),scale);
 					}
 				}
 			});
@@ -72,10 +72,10 @@ namespace OpenPmsApi.Tests {
 			}
 			Directory.CreateDirectory(folder!);
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
-			WpfGalleryKit.RunSta(() => {
-				WpfGalleryKit.ThrowIfNotDrawing();
-				WpfGalleryKit.Render(CreateWindow("jobs",workflowHarness),Path.Combine(folder!,"howto-workflow-jobs.png"),1f);
-				WpfGalleryKit.Render(CreateWindow("job-form",workflowHarness),Path.Combine(folder!,"howto-workflow-job-form.png"),1f);
+			WorkflowGalleryKit.RunSta(() => {
+				WorkflowGalleryKit.ThrowIfNotDrawing();
+				WorkflowGalleryKit.Render(CreateWindow("jobs",workflowHarness),Path.Combine(folder!,"howto-workflow-jobs.png"),1f);
+				WorkflowGalleryKit.Render(CreateWindow("job-form",workflowHarness),Path.Combine(folder!,"howto-workflow-job-form.png"),1f);
 			});
 		}
 
@@ -126,12 +126,12 @@ namespace OpenPmsApi.Tests {
 						WorkflowField workflowField=workflowForm.GetField("Settings.Steps")!;
 						FrmWorkflowRows frmWorkflowRows=new FrmWorkflowRows(workflowField.Title,workflowField.ItemSchema!,workflowField.ListRows,workflowWindowContext,
 							workflowField.Depth+1,true);
-						WpfGalleryKit.RaiseLoad(frmWorkflowRows);
+						WorkflowGalleryKit.RaiseLoad(frmWorkflowRows);
 						return frmWorkflowRows;
 					}
 					FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Job: "+workflowJob.Name,workflowForm,workflowWindowContext,false);
 					frmWorkflowForm.ActionExtra=x => { };
-					WpfGalleryKit.RaiseLoad(frmWorkflowForm);
+					WorkflowGalleryKit.RaiseLoad(frmWorkflowForm);
 					return frmWorkflowForm;
 				}
 				case "preview": {
@@ -142,7 +142,7 @@ namespace OpenPmsApi.Tests {
 						+WorkflowView.GetCounts(workflowPreview.Counts)+". Nothing is sent by a preview.";
 					frmWorkflowGrid.FuncDetail=x => x is WorkflowPreviewItem item ? item.Text??"" : "";
 					frmWorkflowGrid.FuncMore=() => Tuple.Create(new WorkflowGrid(),false);
-					WpfGalleryKit.RaiseLoad(frmWorkflowGrid);
+					WorkflowGalleryKit.RaiseLoad(frmWorkflowGrid);
 					return frmWorkflowGrid;
 				}
 				case "run-items": {
@@ -152,7 +152,7 @@ namespace OpenPmsApi.Tests {
 					frmWorkflowGrid.TextTop="Running: 9 sent, 3 skipped.";
 					frmWorkflowGrid.IsMore=workflowListData.IsMore;
 					frmWorkflowGrid.FuncMore=() => Tuple.Create(new WorkflowGrid(),false);
-					WpfGalleryKit.RaiseLoad(frmWorkflowGrid);
+					WorkflowGalleryKit.RaiseLoad(frmWorkflowGrid);
 					return frmWorkflowGrid;
 				}
 				case "template-form": {
@@ -162,18 +162,18 @@ namespace OpenPmsApi.Tests {
 					WorkflowForm workflowForm=new WorkflowForm(WorkflowSchemas.GetTemplate(isNew:false),jsonObjectValue,workflowWindowContext.Time);
 					FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Template: first-text Text (en)",workflowForm,workflowWindowContext,false);
 					frmWorkflowForm.ActionExtra=x => { };
-					WpfGalleryKit.RaiseLoad(frmWorkflowForm);
+					WorkflowGalleryKit.RaiseLoad(frmWorkflowForm);
 					return frmWorkflowForm;
 				}
 				case "alert-note": {
 					WorkflowForm workflowForm=new WorkflowForm(WorkflowForm.ParseSchema(WorkflowSchemas.GetNote(1000,"What was done")),null,workflowWindowContext.Time);
 					FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Acknowledge: The morning staff list failed",workflowForm,workflowWindowContext,false);
-					WpfGalleryKit.RaiseLoad(frmWorkflowForm);
+					WorkflowGalleryKit.RaiseLoad(frmWorkflowForm);
 					return frmWorkflowForm;
 				}
 			}
 			FrmWorkflow frmWorkflow=new FrmWorkflow(workflowWindowContext);
-			WpfGalleryKit.RaiseLoad(frmWorkflow);
+			WorkflowGalleryKit.RaiseLoad(frmWorkflow);
 			switch(state) {
 				case "jobs":
 					frmWorkflow.ShowJobs(workflowJobsData);
@@ -198,7 +198,7 @@ namespace OpenPmsApi.Tests {
 					break;
 				default://settings-...
 					frmWorkflow.SelectTab(EnumWorkflowTab.Settings);
-					WpfGalleryKit.LayOut(frmWorkflow);
+					WorkflowGalleryKit.LayOut(frmWorkflow);
 					frmWorkflow.ShowSettings(workflowLoader.LoadSettings(null));
 					frmWorkflow.ShowSection(state=="settings-quiet-hours" ? "Quiet hours" : state.StartsWith("settings-sending",StringComparison.Ordinal) ? "Sending" : "Alert task");
 					break;
@@ -207,8 +207,8 @@ namespace OpenPmsApi.Tests {
 		}
 	}
 
-	///<summary>Draws and audits WPF windows off screen (as API-0's gallery does): on an STA thread, a hidden HwndSource, RenderTargetBitmap.</summary>
-	public static class WpfGalleryKit {
+	///<summary>API-2's gallery helper (API-1 has its own, WpfGalleryKit). Draws and audits WPF windows off screen (as API-0's gallery does): on an STA thread, a hidden HwndSource, RenderTargetBitmap.</summary>
+	public static class WorkflowGalleryKit {
 		public static void RunSta(Action action) {
 			Exception? exception=null;
 			Thread thread=new Thread(() => {
