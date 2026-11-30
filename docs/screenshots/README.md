@@ -26,7 +26,8 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-openpms-api-connection-settings.png` | The connection settings tool's OpenPMS API section after a successful Test API, fictional servers | FitGallery (`FormDbSettings#api-ok`, ApiSectionGallery) |
 | `howto-front-desk-devices.png`, `howto-front-desk-pin.png` | Setup > Front Desk Devices with fictional tablets, and a new PIN shown once (the fictional `123 456`) | FrontDeskWindowGallery |
 | `howto-crm-inbox.png`, `howto-crm-leads.png`, `howto-crm-contact.png`, `howto-crm-add-to-open-pms.png`, `howto-crm-practice-settings.png`, `howto-crm-text.png` | The CRM module's inbox and Lead tab, a contact, Add to Open PMS, Setup > OpenPMS API > Practice settings, and a contact's Send a text with its conversations (CRM-2), with fictional contacts | CrmWindowGallery (`HowToScreenshots_Crm`, `OPMS_UI_DOC_SCREENSHOTS`) |
-| `howto-softphone-settings.png`, `howto-softphone.png`, `howto-softphone-incoming.png` | Softphone Settings with a fictional phone system, the softphone during a call, an incoming call | SoftphoneWindowTests |
+| `howto-softphone-settings.png`, `howto-softphone.png`, `howto-softphone-incoming.png` | Softphone Settings with a fictional phone system (and the dial prefix of CRM-3c), the softphone during a call, an incoming call | SoftphoneWindowTests |
+| `howto-click-to-call-field.png`, `howto-click-to-call-menu.png` | Edit Patient's phone fields with the call button, a recall list row's menu with its Call items (fictional numbers) | ClickToCallGallery (`OPMS_CLICKTOCALL_GALLERY`, the ready state at 100%, cropped) |
 
 ## How they are made
 

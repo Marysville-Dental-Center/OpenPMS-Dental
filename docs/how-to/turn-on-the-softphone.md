@@ -53,6 +53,8 @@ whether Open PMS - Dental may accept connections: allow it on the office's netwo
 - An incoming call shows its number (and the name the phone system sends) on every workstation the ring group rings: **Answer**, or
   **Decline** here.
 - Emergency calls are dialled like any number; their routing and location are the phone system's and its carrier's.
+- Every window that shows a phone number can call it: [Call a number from any window](call-a-number-from-any-window.md). The **Dial prefix**
+  in Setup > Softphone (digits before an outside number, such as 9) is kept for the workstation in the OpenPMS API.
 
 ![The softphone during a call](../screenshots/howto-softphone.png) ![An incoming call](../screenshots/howto-softphone-incoming.png)
 

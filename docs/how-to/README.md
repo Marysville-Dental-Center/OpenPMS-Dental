@@ -32,6 +32,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Track inventory](track-inventory.md) | Stock that goes down as procedures are completed, with scanning, lots, counts and alerts |
 | [Track routine maintenance](track-routine-maintenance.md) | A board of the office's maintenance routines, what is due, and a record of each time one is done |
 | [Turn on the softphone](turn-on-the-softphone.md) | The office's calls placed and answered at the workstation, every workstation ringing on an incoming call |
+| [Call a number from any window](call-a-number-from-any-window.md) | A click on a phone number anywhere in the program places the call through the softphone |
 
 ## Writing a guide
 

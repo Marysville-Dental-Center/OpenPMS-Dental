@@ -47,8 +47,9 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,
   insurance carriers and subscribers, providers, pharmacies, labs, clinics, the CRM's contacts) and click to call on each of them, the same
   control everywhere, dialling through the softphone. Shown only on a workstation whose softphone is on; elsewhere the numbers look and
-  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid. Designed, with the audit, and the owner's
-  answers recorded; being built ([click-to-call.md](specs/click-to-call.md)).
+  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid. Built for every window outside the CRM
+  (slices 1 to 5, [click-to-call.md](specs/click-to-call.md), [how-to](how-to/call-a-number-from-any-window.md)); the CRM's windows follow
+  CRM-1b. The dial prefix is the OpenPMS API's (owner, 2026-11-30).
 
 ### Scribing: dictation, structured drafts and ambient notes
 

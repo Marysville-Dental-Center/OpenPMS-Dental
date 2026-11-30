@@ -5,8 +5,9 @@ Owner decision (2026-11-29, [owner-questions.md](../decisions/owner-questions.md
 workstation." Package CRM-3c of [crm.md](crm.md) (section 8), after the softphone core, CRM-3a ([crm.md](crm.md), section 4.1;
 [port note](../port-notes/CRM-3a.md)).
 
-> **Status (2026-11-30): designed; the owner answered section 14 the same day** (all as recommended). Nothing of it is built. The audit
-> is appendix A.
+> **Status (2026-11-30): slices 1 to 5 built** (the core and every window of appendix A outside the CRM; [port note](../port-notes/CRM-3c.md),
+> [how-to](../how-to/call-a-number-from-any-window.md)); slice 6, the CRM windows, follows CRM-1b. The owner answered section 14 the same
+> day (all as recommended) and then gave the dial prefix one home, the OpenPMS API (section 10). The audit is appendix A.
 
 ## 1. What it is
 
@@ -31,8 +32,8 @@ passes the service on. CRM-3a has **no dial prefix** and no handling of an exten
 
 CRM-3c adds:
 
-- the parsing of a stored number into what is dialled (section 4), with an optional **dial prefix** setting of the workstation and the
-  extension sent as tones after the call connects (section 10);
+- the parsing of a stored number into what is dialled (section 4), with an optional **dial prefix** of the workstation (kept in the OpenPMS
+  API, section 10) and the extension sent as tones after the call connects (section 10);
 - **one shared helper** for WinForms and WPF, so a window adds a line, not logic (section 7);
 - the control itself in its three forms (section 3), the grid and text box support it needs, and a **Call** icon;
 - the audit test that fails when a phone number appears in a window without the control or a recorded reason (section 11.3);
@@ -215,12 +216,18 @@ reports return) marks a column whose untranslated SQL name names a phone (`HmPho
 
 ## 10. Settings and the softphone window
 
-- **Dial prefix** (question 4): `softphone.xml` gains `DialPrefix`, empty by default: 0 to 4 characters of digits, `*` and `#`, checked
-  when the file is read like every other value (refused whole otherwise, crm.md, section 4.1.4). **Setup > Softphone** gets one row,
-  "Dial prefix for outside numbers", a narrow field on the window's field column with the note "Digits the phone system needs before an
-  outside number, such as 9. Usually empty." The dial pad of the softphone window dials what is typed, without the prefix.
-- **The softphone window** gets the extension row of section 5 ("Extension 45" and **Send extension**) and the line for a call already up;
-  both appear in the window's existing message area, which grows downward as CRM-3a's other messages do.
+- **Dial prefix** (question 4; owner, 2026-11-30, for CRM-3b's design: **one home, the OpenPMS API's softphone record of the workstation**,
+  `comm/softphones/{ComputerNum}`, superseding a `softphone.xml` value): the program keeps **no copy**. A dial reads the record's `DialPrefix`
+  (`getCommSoftphone`, at most 3 seconds) and puts it in front; the API's value is untrusted, so one that is not 0 to 8 characters of
+  digits, `*` and `#` is not used. When the computer does not use the API, the workstation has no record, or the API does not answer in
+  time, the number is dialled as stored. **Setup > Softphone** gets one row, **Dial prefix**, a narrow field read from the API when the
+  window opens and saved to it with OK (`updateCommSoftphone`, only `DialPrefix` sent, with the ETag read; a 412 reads it again and says
+  so); read-only, with the reason, for a user without the Setup or Phone Extension permission, and when there is no API or no record (the
+  program's API transport requires If-Match, so it does not create the record). The note says "Digits the phone system needs before an
+  outside number, such as 9. Usually empty. Kept for this workstation in the OpenPMS API." The dial pad of the softphone window dials what
+  is typed, without the prefix.
+- **The softphone window** gets the extension line of section 5 ("Extension 45" under the call, and **Send ext.** in the free place beside
+  Transfer: "Send extension" does not fit a call button's width) and the line for a call already up, both in the call's message area.
 - Both windows stay on the layout grid; their galleries are redrawn (section 12).
 
 ## 11. Tests
@@ -232,7 +239,8 @@ In `tests/SoftphoneTests` (CRM-3a's assembly, `[assembly: DoNotParallelize]`), s
 - `CallNumber`: each row of section 4's table, every extension form, a label prefix, a note after the number, letters inside, two numbers,
   6 and 16 digits, a leading `+` with and without a prefix, a prefix refused by the settings, the extension kind.
 - `CallTargets.ForPatient`: the order for each preferred contact method, empty and repeated numbers left out, the emergency contact.
-- The settings: `DialPrefix` round trip, a bad prefix refused whole, no prefix in an older file.
+- The dial prefix: from the API's store, dialled as stored without the API, without a record, with a value that is not valid, and when
+  the API does not answer in time.
 - `SoftphoneClickToCallDialer` over CRM-3a's fake library: Absent, NotRegistered and Ready from the service's states; a dial carries the
   digits with the prefix and the patient; a refused number places nothing; the log after a refused and a placed call holds no number.
 
@@ -310,7 +318,9 @@ say what is built; commit and push; the owner reviews the galleries and the appr
 and confirmation lists offer Call items for every number the patient has; (2) "Disabled, with reason": with the softphone on but not
 registered, the control shows disabled with the reason, and with the softphone off every window is as today; (3) "On a button press":
 **Send extension** after the call connects; (4) "Yes, optional setting": a dial prefix per workstation in Setup > Softphone, empty by
-default, with its own gallery.
+default, with its own gallery. **Later the same day** (owner, for CRM-3b's design, relayed by the coordinator): the dial prefix has one
+home, the OpenPMS API's per-workstation softphone record; the program keeps no local copy and dials the number as stored without it
+(section 10).
 
 The questions as asked:
 
