@@ -90,8 +90,8 @@ The gallery folder `crm3c-gallery` in the build PC's temp folder (`before`, `aft
 `main` at 20e235d27 (after CRM-1b's fixes and CRM-2; nothing attached), the after pictures in the states off, ready and not registered, at
 100% and 150%, for each window class of section 12 and the CRM windows (`CrmWindowGallery` with `OPMS_CRM1_CLICKTOCALL`). **off equals
 before pixel for pixel** in all 48 pairs (compared). The softphone windows from `SoftphoneWindowTests`
-(`OPMS_SOFTPHONE_GALLERY`) with Setup > Softphone's dial prefix and the new softphone lines. The owner's approvals go to
-`tests/WindowChecksTests/UiApproved/approved.tsv` after the review.
+(`OPMS_SOFTPHONE_GALLERY`) with Setup > Softphone's dial prefix and the new softphone lines. The owner approved the galleries on
+2026-11-30: rows `G-CRM-3c` in `tests/WindowChecksTests/UiApproved/approved.tsv`.
 
 ## 5. Results and open points
 

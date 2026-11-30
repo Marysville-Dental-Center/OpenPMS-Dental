@@ -7,7 +7,7 @@ workstation." Package CRM-3c of [crm.md](crm.md) (section 8), after the softphon
 
 > **Status (2026-11-30): built, slices 1 to 6** (every window of appendix A, the CRM's after CRM-1b and CRM-2; [port note](../port-notes/CRM-3c.md),
 > [how-to](../how-to/call-a-number-from-any-window.md)). The owner answered section 14 the same day (all as recommended) and then gave the dial
-> prefix one home, the OpenPMS API (section 10). The audit is appendix A.
+> prefix one home, the OpenPMS API (section 10). The owner approved the galleries on 2026-11-30 (`G-CRM-3c`). The audit is appendix A.
 
 ## 1. What it is
 
