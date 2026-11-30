@@ -1,6 +1,6 @@
 # Port note: SCRIBE-0, the speech engine's packages, the program's layer and the benchmark
 
-Design: [scribing.md, section 8.1](../specs/scribing.md#81-scribe-0-the-packages-the-programs-layer-and-the-benchmark) (reviewed once before
+Design: [scribing.md, section 8.1](../specs/scribing.md#131-scribe-0-the-packages-the-programs-layer-and-the-benchmark-built) (reviewed once before
 the code; the review's findings are applied there). Results: [the benchmark report](../reports/2026-11-29-scribe-benchmark.md). Nothing
 user-visible: no window, setting or how-to guide (SCRIBE-1 adds them), so no release note.
 

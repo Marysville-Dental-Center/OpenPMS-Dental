@@ -48,24 +48,22 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   control everywhere, dialling through the softphone. Shown only on a workstation whose softphone is on; elsewhere the numbers look and
   behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid.
 
-### Scribing with a local speech-to-text model
+### Scribing: dictation, structured drafts and ambient notes
 
-Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local model".
+Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local model"; redesigned 2026-11-30.
 
-- **Dictation and visit notes.** Speech to text for clinical notes, procedure notes and the perio chart, with the transcript reviewed and
-  edited before it is saved; nothing is filed without the user's OK.
-- **Local only.** An open-source speech-to-text model running on the workstation (candidates for the design: Whisper models through
-  whisper.cpp, both MIT-licensed), so no audio or text leaves the computer. Audio is not kept after the transcript is saved unless the
-  office chooses to keep it.
-- **To settle in the design:** the model and its size against workstation hardware (CPU and GPU), dental vocabulary (tooth numbers,
-  surfaces, CDT terms), the microphone and push-to-talk, how it relates to the existing voice perio charting, recording consent, and how
-  the model files are shipped with their licences.
-- Design: [specs/scribing.md](specs/scribing.md) (designed; the owner's answers of 2026-11-29 applied: dictation only, GPUs, the model
-  in the setup package, audio dropped after insert, summaries later through Anthropic's API, voice perio charting moved later), then
-  packages SCRIBE-0 to SCRIBE-4.
+- **Speech to drafts staff accept.** Dictation into notes and note templates, and into structured data: perio charting (live), existing
+  conditions, endodontic measurements, treatment plans, completed procedures, next steps, lab slips, prescription drafts and medical
+  history flags; claim narratives, referral letters and visit summaries written from the notes; ambient recording for consultations,
+  opt-in with the patient's consent (hybrid, owner, 2026-11-30). Nothing is filed without the speaker's acceptance.
+- **One transcription computer.** Workstations record to the practice's file share and create a job in the OpenPMS API; a service on
+  the practice's GPU computer transcribes with Whisper (local), reads fixed-shape speech with rule-based readers (local), and writes
+  summaries and structured drafts through Anthropic's API when the office turns that on. A one-minute dictation is a transcript in about
+  3 to 5 seconds, a Claude draft in about 10 to 30; a live perio phrase in 1 to 2.
+- Design: [specs/scribing.md](specs/scribing.md) (redesigned 2026-11-30, waiting for the owner's review; questions in its section 15),
+  packages SCRIBE-1 to SCRIBE-8. SCRIBE-1 needs the OpenPMS API's speech part (its section 11).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
-  ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default. Next: SCRIBE-1, the window and the model in
-  the setup.
+  ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default.
 
 ### The OpenPMS API (replaces the Rust Middle Tier plan)
 

@@ -1,134 +1,298 @@
-# Scribing with a local speech-to-text model
+# Scribing: dictation, structured drafts and ambient notes
 
 Owner decision of 2026-11-26 ([roadmap.md](../roadmap.md), "Scribing with a local speech-to-text model"): "add some scribing features with
-OSS voice-to-text local model".
+OSS voice-to-text local model". Redesigned on 2026-11-30 around one transcription computer and the uses of section 1 (the owner's words in
+section 14).
 
-> **Status (2026-11-29): designed; the owner answered its six questions the same day (section 9). SCRIBE-0 is done:** the packages, the
-> program's speech layer and the benchmark ([port note](../port-notes/SCRIBE-0.md), [report](../reports/2026-11-29-scribe-benchmark.md)), with
-> large-v3 q5_0 as the recommended default (section 3). Nothing is user-visible yet; SCRIBE-1 adds the window. Packages in section 8.
+> **Status (2026-11-30): redesigned, waiting for the owner's review** (questions in section 15). SCRIBE-0 is done: the packages, the
+> program's speech layer and the benchmark ([port note](../port-notes/SCRIBE-0.md), [report](../reports/2026-11-29-scribe-benchmark.md)),
+> with large-v3 q5_0 as the recommended model (section 5). Nothing is user-visible yet. Packages in section 13.
 
 ## 1. What it does
 
-- **Dictation into the program's notes:** a provider or assistant speaks, the program writes the words into the note being edited:
-  procedure notes, clinical notes in the Chart, commlog entries, treatment plan notes, and the perio chart's notes.
-- **Reviewed before it is saved:** the transcript appears in an editable box as it is recognised; the user corrects it and presses
-  **Insert**. Nothing is filed without that.
-- **Transcription is local:** an open-source speech-to-text model runs on the workstation. No audio leaves the computer, and dictation
-  makes no network call (`NoHqTests`). The only outside step is the optional summary (SCRIBE-3), off until the office turns it on.
-- **Off until the office turns it on,** and only on the workstations where the model is installed.
+Staff speak; the program turns the speech into a **draft**; the person who spoke checks it and accepts it; Open PMS saves it through the
+same code that saves it when typed, with the usual note history and security log. Nothing is filed without that acceptance.
 
-Dictation only (owner, 2026-11-29): staff dictate; whole visits are not recorded. Summarising a transcript into a structured note is a
-later package through Anthropic's API (section 8, SCRIBE-3; owner: "Will use Anthropic API"), off until the office turns it on; the
-transcription itself stays local.
+| Use | Spoken as | Becomes | Package |
+|---|---|---|---|
+| Visit and clinical notes | Dictation | A note, or a summary of the dictation, in the note field it was started from | SCRIBE-1, SCRIBE-3 |
+| The practice's note templates (auto notes with prompts) | Dictation | The template's blanks filled (anesthetic, carpules, shade, materials) | SCRIBE-3 |
+| Perio charting | Live dictation, phrase by phrase | Probing depths, bleeding, suppuration, recession, mobility, furcation, filled as they are spoken | SCRIBE-5 |
+| Existing conditions (new-patient exam) | Dictation | Missing teeth and existing work on the tooth chart | SCRIBE-2 |
+| Endodontic measurements | Dictation | Working lengths per canal and reference points | SCRIBE-2 |
+| Treatment plans | Dictation | Planned procedures: tooth, surfaces, procedure code, priority | SCRIBE-4 |
+| Completing procedures | Dictation | The planned procedure set complete, its note filled | SCRIBE-4 |
+| Next steps | Dictation | An appointment request, a task for the front desk, a referral | SCRIBE-6 |
+| Lab slips | Dictation | A lab case: restoration, material, shade, due date | SCRIBE-6 |
+| Prescriptions | Dictation | A prescription draft (sending stays with the eRx service, off until the office turns it on) | SCRIBE-6 |
+| Medical history said aloud | Dictation | A flag on the medical history and medication list, never an automatic change | SCRIBE-6 |
+| Claim narratives, referral letters, the patient's visit summary | Written from the notes | A draft document | SCRIBE-7 |
+| Consultations and new-patient exams | **Ambient recording**, opt-in (section 9) | A narrative note written from the conversation | SCRIBE-8 |
+| A few operatory commands | Fixed voice commands | "Next tooth", "back", "repeat", "undo" | SCRIBE-5 |
 
-### 1.1 The existing voice perio charting stays
+**Hybrid** (owner, 2026-11-30: "I think hybrid makes sense"): **dictation** for everything structured, where the speaker talks to the
+program in note language; **ambient recording** only for consultations, opt-in per office, per visit and per patient (section 9).
 
-Voice perio charting (`OpenPmsDental/UI/Voice/VoiceController.cs`, `FormPerioVoice`) uses Windows speech recognition (`System.Speech`)
-with a fixed grammar of commands ("tooth 3", "probing 3 2 3", ...). It recognises commands, not free speech, and it works today, so it is
-kept as it is until dictation works; then a later package moves it onto the new engine (owner, 2026-11-29: "Move to Whisper later";
-SCRIBE-4), keeping every command it has.
+**Never automatic:** allergies, medications and prescriptions are always drafts with the uncertain parts marked; voice commands are a
+small fixed set, and a command that is not recognised exactly does nothing.
 
-## 2. The engine
+## 2. How it works: the transcription host
+
+A practice needs one computer with a capable GPU (owner, 2026-11-30, section 14). Workstations record; that computer, the
+**transcription host**, turns the recordings into drafts:
+
+1. **A workstation records** the dictation and writes it as a WAV file (16 kHz, 16-bit, mono; about 1.9 MB a minute) to the practice's
+   file share, in the dictation folder (section 10), named by a random job ID only.
+2. **It creates a job in the OpenPMS API** (section 11): the job's kind (note, perio, treatment plan, ...), the patient, the place it
+   came from (the window and the record it fills), the author, the file's name and its SHA-256. The API is the job's one home; the share
+   holds only the audio.
+3. **The Open PMS Transcription service** on the transcription host hears of the job through the API's event stream (or a poll every few
+   seconds when the stream is down), claims it, reads the file from the share, checks it (section 10) and transcribes it with Whisper on
+   the GPU (sections 4 and 5).
+4. **It turns the transcript into the draft:** the rule-based readers for perio, existing conditions and measurements (section 6), run on
+   the host; Claude through Anthropic's API for summaries, templates, treatment plans and the other free-form uses (section 7), only when
+   the office has turned that on.
+5. **It posts the transcript and the draft to the API**; the job becomes *ready*. The workstation hears of it, shows it in **My
+   dictations** and, when the window it came from is still open, in that window's review panel (section 8).
+6. **The author accepts, edits or discards.** Open PMS saves the accepted draft through its usual code; the job is closed, and the
+   service deletes the audio file (section 10).
+
+**Live perio** (SCRIBE-5) uses a short path instead of the share: the workstation cuts the audio at each pause and sends the phrase (a
+few seconds, about 100 KB) to the API's live speech operation, the API hands it to the host over its event stream, and the reader's
+result comes back the same way, about 1 to 2 seconds after the speaker stops (section 3). Nothing is written to the share, and nothing
+leaves the practice.
+
+**Why this shape:** one GPU serves every workstation; no workstation needs a GPU, the model or its runtimes, so the setup package does not
+grow by the model's 1 GB (this supersedes the owner's answer of 2026-11-29 that the model be part of the setup, section 14); the CPU and
+onboard-graphics questions of the per-workstation design no longer arise; and the API, the practice's one home for its data, knows every
+job and its state.
+
+**The service** is a program of this repository: `OpenPmsTranscription.exe`, a .NET 10 Windows service on the transcription host, using
+the speech layer SCRIBE-0 built (`OpenPmsDentalBusiness/Speech/`). It is an OpenPMS API client registered as a **Service** client with its
+own certificate (the API's client registry; Architecture `docs/auth-model.md`); it never connects to the database. It is installed by its
+own small setup, with the model, the Whisper runtimes and the model's SHA-256 check (section 5), and it is off until the office turns
+dictation on.
+
+## 3. How long it takes
+
+From the end of speaking until the draft is on screen, on the benchmark's GPU (NVIDIA RTX A1000), with the model kept loaded:
+
+| Step | Time |
+|---|---|
+| The workstation writes the file to the share and creates the job | under 1 s |
+| The host hears of the job | at once through the event stream (up to the poll interval without it) |
+| Whisper transcribes | about 1.1 s for each 30 seconds of speech (measured per 30-second pass; whisper.cpp pads every pass to 30 s): 2 to 3 s for a one-minute dictation, 10 to 12 s for five minutes |
+| A rule-based reader (perio, conditions, measurements) | milliseconds |
+| Claude writes the summary or structured draft | several seconds to about 20 s, by model and length (measured in SCRIBE-3) |
+| The workstation hears the job is ready | at once through the event stream |
+| **A one-minute dictation, total** | **about 3 to 5 s for a transcript or a reader's draft; about 10 to 30 s with Claude** |
+| **A live perio phrase** | **about 1 to 2 s** |
+
+- **One GPU, one queue:** jobs run one at a time, live perio phrases first. A handful arriving together finish within about half a minute.
+- **The host's other work** (when it also runs other heavy programs) slows transcription; the service runs at normal priority and
+  records each job's wait and run time, so the practice can see it.
+- **When the host is off,** jobs wait in the API and run when it is back; the workstation says "waiting for the transcription computer".
+  Live perio says so at once and offers the existing voice perio charting (Windows speech recognition, section 6) until SCRIBE-5 replaces it.
+
+## 4. The engine
 
 - **whisper.cpp** (MIT licence), the C/C++ implementation of OpenAI's Whisper models (whose code and weights are MIT-licensed too). Native
-  64-bit, runs on the CPU (AVX2) and, where the workstation has one, a GPU through Vulkan (any vendor) or CUDA (NVIDIA).
+  64-bit, on the GPU through Vulkan (any vendor), with the CPU as the fallback.
 - **Through Whisper.net, a .NET package from NuGet** (owner, 2026-11-29: "If we are redoing the work of whisper.net. Maybe we should
-  consider just use it"; .NET packages via NuGet). Whisper.net (MIT) is the maintained .NET binding of whisper.cpp: it already does what the
-  program would otherwise write itself, the native layer kept in step with whisper.cpp's changing settings struct (`whisper_full_params`,
-  which changes every few months), its tests, and the choice of back end at run time. The packages: **Whisper.net** and its native
-  runtimes **Whisper.net.Runtime.Vulkan** (any vendor's GPU) and **Whisper.net.Runtime** (the CPU fallback; it loads them in that order),
-  pinned in `Directory.Packages.props`, locked by version and content hash, restored from the offline package folder like every other
-  package. Their native libraries are built in the project's own published CI from whisper.cpp's source at a pinned commit, so every
-  shipped file has published source (CLAUDE.md, "Open all the way down"). No whisper.cpp source in this repository and no native build here.
-- **What it costs:** Whisper.net's stable package trails whisper.cpp's releases by months (1.9.1, of 2026-06-01, bundles whisper.cpp
-  v1.8.5 of 2026-05-29; whisper.cpp is at v1.9.6 at the end of November 2026), and the project rests mostly on one maintainer. Neither matters for dictation, which needs no newest feature. If it falls behind badly or stops
-  being maintained, the fallback is whisper.cpp itself as a GitHub dependency at a pinned commit (CLAUDE.md, native libraries via GitHub)
-  with a short C file of the program's own compiled against its `whisper.h`, exposing flat functions so no whisper.cpp struct is declared
-  in C#.
-- **The program's own layer** (`OpenPmsDentalBusiness/Speech/`, `#nullable enable`) wraps Whisper.net behind a small interface (load a model,
-  transcribe with a prompt, stream segments, cancel), so the screens and tests do not depend on it and the fallback could replace it.
-- **On a background thread:** transcription never blocks the UI thread (CLAUDE.md, "C#"); Whisper.net's asynchronous API runs there, and the
-  window shows partial results as they come and can be cancelled.
-- **Its licence** (MIT, Whisper.net and whisper.cpp) is recorded in THIRD-PARTY-NOTICES.txt with the versions used.
+  consider just use it"; .NET packages via NuGet). Whisper.net (MIT) is the maintained .NET binding of whisper.cpp. The packages:
+  **Whisper.net** and its native runtimes **Whisper.net.Runtime.Vulkan** and **Whisper.net.Runtime** (the CPU build), pinned in
+  `Directory.Packages.props`, locked by version and content hash, restored from the offline package folder. Their native libraries are built
+  in the project's own published CI from whisper.cpp's source at a pinned commit, so every shipped file has published source (CLAUDE.md,
+  "Open all the way down").
+- **What it costs:** the stable package trails whisper.cpp's releases by months (1.9.1, of 2026-06-01, bundles whisper.cpp v1.8.5), and the
+  project rests mostly on one maintainer; dictation needs no newest feature. The fallback is whisper.cpp itself as a GitHub dependency at a
+  pinned commit with a short C file of the program's own exposing flat functions.
+- **The program's own layer** (`OpenPmsDentalBusiness/Speech/`, built in SCRIBE-0, section 13.1) wraps Whisper.net behind a small interface:
+  load a model, transcribe with a prompt, stream segments, cancel. Only the service loads it now; workstations do not.
+- **CUDA is not used:** Whisper.net's CUDA runtime needs NVIDIA's CUDA runtime and cuBLAS, which have no published source.
 
-## 3. The model
+## 5. The model
 
-Whisper models in whisper.cpp's format, as measured by SCRIBE-0 ([report](../reports/2026-11-29-scribe-benchmark.md); synthetic dental
-dictation with the benchmark's prompt, on an NVIDIA RTX A1000 through Vulkan; word-error rate over all words and over the dental terms):
+Measured by SCRIBE-0 ([report](../reports/2026-11-29-scribe-benchmark.md); synthetic dental dictation with the benchmark's prompt, on an
+NVIDIA RTX A1000 through Vulkan):
 
-| Model | File | GPU memory | Words wrong / dental terms wrong | Use |
+| Model | File | GPU memory | Words wrong / dental terms wrong | Time after a short clip |
 |---|---|---|---|---|
-| tiny, base | 75 MB, 142 MB | | not measured | too inaccurate for clinical notes; tests only |
-| small (q5_1) | 465 MB (181 MB) | 0.85 GB (0.55 GB) | 13% / 15% (14% / 17%) | the only model near real time on a slow CPU; tests (`OPMS_SCRIBE_MODEL`) |
-| medium | 1.5 GB | 2.1 GB | 8.2% / 11.9% | no better than large-v3-turbo |
-| large-v3-turbo (q8_0, q5_0) | 1.6 GB (834 MB, 547 MB) | 2.1 GB (1.3 GB, 1.0 GB) | 8.7% / 10.8% (8.7% / 10.8%, 9.3% / 11.7%) | the next candidate: q8_0, a little faster, a little less accurate |
-| large-v3 (q5_0) | 2.9 GB (1.0 GB) | 3.8 GB (1.8 GB) | 6.5% / 8.0% (6.4% / 8.0%) | **the default: large-v3 q5_0**, the most accurate, the text about 1.1 s after a short clip |
+| **large-v3 q5_0 (the default)** | 1.03 GB | 1.8 GB | 6.4% / 8.0% | 1.1 s |
+| large-v3 | 2.95 GB | 3.8 GB | 6.5% / 8.0% | 1.1 s |
+| large-v3-turbo q8_0 (the next candidate) | 0.83 GB | 1.3 GB | 8.7% / 10.8% | 0.8 s |
+| medium | 1.46 GB | 2.1 GB | 8.2% / 11.9% | 0.8 s |
+| small q5_1 | 0.18 GB | 0.55 GB | 13.9% / 16.7% | 0.3 s |
 
-- **Chosen by measurement, not guess** (CLAUDE.md, "Measure before tuning"): the dictation workstations have GPUs (owner, 2026-11-29:
-  "GPUs available"), so package SCRIBE-0 times the larger models (large-v3-turbo and large-v3, full precision and quantised) with GPU
-  acceleration through Vulkan, which works with any vendor's GPU, NVIDIA's included, on synthetic dental dictation, and the default is the
-  most accurate one that keeps up with speech: **large-v3 q5_0** (`ggml-large-v3-q5_0.bin`, SHA-256 `d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1`;
-  the owner confirms it, section 9). A computer without a usable GPU falls back to the CPU and is told it may be slow: on the benchmark's
-  35 W CPU it takes about 35 to 40 seconds per short clip, too slow for live dictation. CUDA is not
-  used: Whisper.net's CUDA runtime needs NVIDIA's CUDA runtime and cuBLAS, which have no published source (CLAUDE.md, "Open all the way down"),
-  and the packages are the Vulkan and CPU runtimes.
-- **Part of the program's setup** (owner, 2026-11-29: "Should be part of the setup for openPMS"): the setup package carries the default model
-  and installs it with the program, so nothing is downloaded. The program checks the installed file against the SHA-256 it lists for the
-  model; any other file is refused, with the reason in the log (CLAUDE.md, untrusted input). The setup package grows by the model's size,
-  which SCRIBE-0 reports: 1.03 GB for large-v3 q5_0.
-- The model's licence (MIT) is shown in Setup and listed in THIRD-PARTY-NOTICES.txt.
+- **The default is large-v3 q5_0** (`ggml-large-v3-q5_0.bin`, SHA-256
+  `d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1`): the most accurate model measured, 1.8 GB of GPU memory.
+- **Installed with the service only,** by its setup, which checks the file against that SHA-256; any other file is refused, with the reason
+  in the log (CLAUDE.md, untrusted input). Nothing is downloaded at run time, and the program's own setup package does not carry it.
+- **The GPU is chosen by name** in the service's settings (the Vulkan device order is the driver's); without a usable GPU the service runs
+  on the CPU and says so in its status, since a one-minute dictation then takes several minutes.
+- The model's licence (MIT) is listed in THIRD-PARTY-NOTICES.txt and shown in the service's About.
 
-## 4. Dental vocabulary
+## 6. Dental vocabulary and the rule-based readers
 
-- **A prompt** given to the model with each transcription: the office's own terms, built from what the program already has (procedure
-  code abbreviations the office uses, provider names, the tooth numbering system in use, surface letters), so the model expects them. No
-  CDT descriptor text (the project's copyright rule).
-- **Normalising after recognition**, in tested code without a window: "tooth number fourteen" to "#14", "mesial occlusal distal" to "MOD",
-  quadrants and sextants, numbers as digits, units (mm), the office's tooth numbering (universal, FDI, Haderup, Palmer) as set in the
-  program.
-- **Measured:** the SCRIBE-0 benchmark includes a word-error rate on dental terms with and without the prompt and the normalising.
+- **A prompt** given to Whisper with each job: the office's own terms, built from what the program already has (the procedure code
+  abbreviations the office uses, provider names, the tooth numbering system in use, surface letters), under the 224 tokens whisper.cpp
+  keeps. No CDT descriptor text in the program (the project's copyright rule); the office's own procedure codes come from its database.
+- **Normalising** after recognition, in tested code without a window: tooth numbers ("tooth number fourteen" to "#14"), surfaces ("mesial
+  occlusal distal" to "MOD"), quadrants and sextants, numbers as digits, millimetres, the office's tooth numbering (Universal, FDI, Haderup,
+  Palmer).
+- **The rule-based readers** (`OpenPmsDentalBusiness/Speech/Readers/`), for speech with a fixed shape, run on the host with no outside
+  service: **perio** (tooth, then six depths in charting order, bleeding, suppuration, recession, mobility, furcation, and the commands),
+  **existing conditions** (missing teeth, existing restorations by tooth and surface, root canals, implants, fractures), and
+  **measurements** (canal, working length, reference point). Because they know what comes next (six depths per tooth, teeth in charting
+  order), they correct what the benchmark found Whisper gets wrong in dental speech: "tooth" heard as "two", "4 4 5" written "445", "MO"
+  written "ammo", "buccal" written "buckle". What a reader cannot read is marked, never guessed.
+- **The existing voice perio charting** (`OpenPmsDental/UI/Voice/VoiceController.cs`, `FormPerioVoice`; Windows speech recognition with
+  a fixed grammar) stays as it is until SCRIBE-5 moves perio onto the host, keeping every command it has (owner, 2026-11-29: "Move to Whisper
+  later").
+- **Measured** against SCRIBE-0's baseline: the word and dental-term error rates with the prompt, the normalising and each reader.
 
-## 5. The window and the microphone
+## 7. From speech to structured data
 
-- **Dictation** (an ordinary standalone window, CLAUDE.md "Native UI"), opened by a **Dictate** button beside each note field in 1, or a
-  keyboard shortcut. It shows the microphone level, the live transcript in an editable box, **Insert** (into the field it was opened from),
-  **Discard** and a pause.
-- **Push to talk** (a key held down, or a foot pedal that acts as a key) or toggle, chosen per user; the microphone chosen in Setup >
-  Dictation per workstation.
-- **Audio is kept in memory only** and dropped when the transcript is inserted or discarded; it is never written to disk (owner,
-  2026-11-29: "Drop after insert").
-- Layout grid, the theme's fonts and colours, galleries at 100% and 150% (CLAUDE.md, "UI").
+For the free-form uses, the service sends **the transcript only** to Anthropic's API, with the practice's own lists the draft must choose
+from, and asks for **structured output** (the API's `output_config.format` with a JSON schema): the reply can only be a draft of that
+shape.
 
-## 6. Consent and privacy
+- **Treatment plans:** each item a tooth (in the office's numbering), surfaces from the five letters, a procedure code chosen from the
+  practice's own procedure code list (sent with the request, so no code can be invented), a priority and a note; anything uncertain ("probably
+  PFM") comes back marked as a question, not a choice.
+- **Open PMS checks every item with its own rules** before it is shown: a valid tooth for the code, the surfaces the code's treatment area
+  needs, not a tooth already extracted, the code active in the practice's list. Where a code follows from the facts (a composite's code from
+  the number of surfaces and the tooth's position), the program computes it and the model's choice is only compared with it.
+- **Summaries, templates, next steps, lab slips, prescriptions, documents:** each its own schema; a template's blanks are its prompts;
+  a prescription draft names the drug, strength, directions and quantity from the practice's list, with any unclear field marked.
+- **What is sent:** the transcript and the lists, never the patient's name, birth date or chart number; the service attaches the reply to
+  the patient on its own side. Clinical speech can still identify a patient, so it is treated as patient information (section 10).
+- **The model:** Claude Opus 5.5 by default, with adaptive thinking and the effort set per use (lower for summaries, higher for treatment
+  plans), measured in SCRIBE-3 and SCRIBE-4; the API key in the host's key store (section 10).
+- **Off until the office turns it on,** and only once the office's agreement with Anthropic covers patient information (section 15).
+  Without it, the readers of section 6 and plain transcripts still work.
 
-- **Dictation** by staff records only the speaker; whole visits are not recorded (owner, 2026-11-29: dictation only).
-- **Summaries through Anthropic's API** (SCRIBE-3) send the transcript, patient information, to an outside service: off until the office
-  turns it on, with the office's own account, and designed in its own package before it is built (where the call is made from: the
-  program or the OpenPMS API, which keeps the key off the workstations; what the office's agreement with the provider must cover).
-- The transcript is a note like any other: it goes where the user inserts it, under their name, with the program's usual note history and
-  security log.
+## 8. The screens
 
-## 7. Tests
+All are ordinary windows and panels (CLAUDE.md, "Native UI"), on the layout grid, in the theme's fonts and colours, with galleries at 100%
+and 150%.
 
-- The pipeline with a fake engine (no model): partial results, cancel, insert, discard, the UI thread never blocked.
-- Normalising: a table of spoken forms to written forms for each tooth numbering system.
-- Model files: a wrong hash refused, a missing file reported, nothing downloaded without the administrator's action.
-- An optional engine test that runs only when a model path is set in the environment (a small model on the build PC), transcribing
-  synthetic audio made with Windows speech synthesis from synthetic sentences.
+**While dictating** (a small bar at the bottom of the window dictation was started from):
 
-## 8. Packages
-
-| Package | What |
+| Control | What it does |
 |---|---|
-| SCRIBE-0 | Whisper.net with its Vulkan and CPU runtimes from NuGet, the program's own layer over it, and the benchmark (models on the GPU and the CPU, word-error rate on dental terms): the measurements that choose the default model |
-| SCRIBE-1 | The model in the setup package with its hash check, Setup > Dictation (microphone, push to talk), the Dictation window, the Dictate buttons in the note fields of section 1 |
-| SCRIBE-2 | The dental prompt and the normalising, measured against SCRIBE-0's baseline |
-| SCRIBE-3 | Structured note drafts from a transcript through Anthropic's API, reviewed before saving; off until the office turns it on; its own design first |
-| SCRIBE-4 | Voice perio charting moved onto the new engine, keeping every command it has |
+| **Dictate** (a microphone button beside each field or window that takes dictation) | Starts dictation into that place. Hold to talk, or press to start and again to stop (a setting per user). |
+| Shortcut key and foot pedal | The same as Dictate, hands free; a dictation microphone's record and stop buttons can be mapped to them. |
+| **Pause / Resume** | For an interruption. |
+| **Stop** | Ends the recording and sends it. |
+| **Cancel** | Throws the recording away; nothing is sent or saved. |
 
-Each gets its design section before code, its tests, and a how-to guide with screenshots.
+The bar shows a red dot, the time, the microphone's level, and **the patient's name and where the result will go**, so nothing is dictated
+into the wrong chart.
 
-### 8.1 SCRIBE-0: the packages, the program's layer and the benchmark
+**Reviewing** (a panel in the window, or the **Review dictation** window from My dictations):
+
+| Control | What it does |
+|---|---|
+| **Accept** | Saves the draft through the usual code: the note, or the ticked items. |
+| **Edit** | The transcript and each structured line (tooth, surfaces, code, values) can be corrected first. |
+| Tick per item | For plans and charting: only the ticked lines are saved; marked lines need a choice first. |
+| **Play** | Plays the recording, to check a doubtful word, until the job is closed. |
+| **Re-dictate** | Discards this result and records again. |
+| **Discard** | Throws the result away; the job is closed and the audio deleted. |
+
+**My dictations:** each of the user's jobs as *recording*, *waiting*, *transcribing*, *ready* or *failed*, with a count on the main
+toolbar, so a provider can dictate between patients and review later. A failed job says why and offers Retry or Discard.
+
+**Live perio** (SCRIBE-5): **Start voice charting** and **Stop**; the current tooth highlighted; each reading filled as it is heard; **Back**
+and **Repeat** as buttons and spoken commands.
+
+**Ambient** (SCRIBE-8): **Record visit**, **Pause** and **Stop** on the appointment and the Chart, a recording indicator visible in every
+window while it runs, and the patient's consent (section 9).
+
+**Setup > Dictation:** the microphone and its test, hold or toggle, the shortcut and pedal, whether summaries and structured drafts are on
+(Claude), whether ambient recording is offered (off by default), and the status of the transcription host (reachable, GPU or CPU, model,
+queue). The host's own settings (the GPU by name, the share's folder, the API key's entry in the key store) are in the service's settings.
+
+## 9. Ambient recording (consultations)
+
+- **Off by default** for the practice; when on, offered only on the appointment types the office lists (consultations, new-patient exams).
+- **Consent per patient**, asked before the first recording and kept on the chart (agreed, declined, when, by whom); a declined patient
+  cannot be recorded. The consent text is the office's own (a setting), since recording laws differ: many states need everyone's consent.
+- **Visible and stoppable:** the indicator shows in every window while recording; Pause and Stop are always one click away; the recording
+  stops on its own when the appointment is set complete or after a time limit (a setting, 60 minutes by default).
+- **Whisper transcribes the whole conversation** (about 1 to 2 minutes of GPU time per hour of audio); Claude writes the narrative note
+  from it with a schema of its own (complaint, history, findings discussed, plan discussed, the patient's questions). Whisper does not tell
+  speakers apart, so the note says what was discussed, not who said each line.
+- **Reviewed harder:** the draft is marked "written from a conversation", and the provider confirms each section before it is saved.
+  Numbers, codes and surfaces are never taken from ambient recording into structured data; those are dictated.
+
+## 10. Storage, privacy and security
+
+- **The dictation folder** on the practice's file share: only the workstations' accounts may create files in it, only the service's
+  account may read and delete them, and nobody may list it but the service; SMB encryption on. Files are named by the job's random ID, never
+  by a patient's name, and the job in the API holds the file's SHA-256, which the service checks before reading it.
+- **Audio is deleted** when its job is accepted or discarded (owner, 2026-11-29: "Drop after insert"), and an unreviewed job's audio after
+  a number of days (a setting, 7 by default), with the job marked expired. Transcripts live only in the API's job until accepted, then in the
+  note they became.
+- **Untrusted input** (CLAUDE.md): the service refuses a file that is not a WAV of the expected format, is larger than the bound (the speech
+  layer's limit, 30 minutes by default; 90 for ambient), has a name that is not a job ID, or lies outside the dictation folder; the reason is
+  logged with the job ID only.
+- **Logs and errors carry job IDs only,** never names, transcripts or audio (common rules, patient data).
+- **The Anthropic API key** is in the host's key store (Windows' protected storage for the service's account), never in a file or the
+  repository, and never on a workstation. The call is made by the service only.
+- **The service authenticates to the API with its certificate** as a registered Service client; the API checks on every request that the
+  service may claim and post speech jobs, and that a user may see only their own jobs (and a provider's assistant those the office allows).
+  No security by obscurity (common rules): nothing rests on the folder's name or the job IDs being unknown.
+- **Nothing phones home** (`NoHqTests`): the workstation calls only the API and the share; the service calls the API, the share and, when
+  turned on, Anthropic's API.
+
+## 11. What the OpenPMS API must serve
+
+A **speech** part in the OpenPMS API specification (the API's own repository designs and builds it; the program follows its pin):
+
+- **Jobs:** create (kind, patient, place, author, file name and SHA-256), get, list mine, list the queue, claim with a lease (the service),
+  post the transcript and the draft, accept or discard (the author), retry, expire; each change an event on the event stream.
+- **Live phrases:** a short request with the audio itself (bounded to a few seconds), relayed to the claiming service over the event
+  stream, answered with the reader's result, for live perio.
+- **Settings:** the practice's dictation settings that are not per workstation (summaries on or off, ambient on or off and its appointment
+  types, retention days, the consent text), edited in Setup > OpenPMS API > Practice settings like the API's other settings.
+- **Permissions:** who may dictate, who may review whose jobs, and the Service client's right to claim and post jobs.
+- **The consent record** for ambient recording, per patient.
+
+## 12. Tests
+
+- **The pipeline with a fake engine and a fake API:** a job created, claimed, transcribed, posted and accepted; cancel and discard at each
+  step; the host off (jobs wait); a lease that expires (another claim takes it); the audio deleted at each end; the UI thread never blocked.
+- **The readers:** tables of spoken forms to written results for perio, existing conditions and measurements, in each tooth numbering, with
+  the benchmark's error forms ("two" for "tooth", "445", "ammo", "buckle") read correctly and the unreadable marked.
+- **Structured drafts:** a fake Claude answering the schemas; Open PMS's checks refusing an invalid tooth, missing surfaces, an extracted
+  tooth, a code not in the list; a code computed from the facts compared with the model's.
+- **Untrusted input:** a wrong hash, a wrong format, too long, a name that is not a job ID, a path outside the folder: each refused with its
+  reason.
+- **Privacy:** nothing sent to Anthropic carries the patient's name, birth date or chart number; logs carry job IDs only; `NoHqTests` passes.
+- **An optional engine test** when `OPMS_SCRIBE_MODEL` names a model file, transcribing synthetic speech made with Windows speech synthesis.
+
+## 13. Packages
+
+| Package | What | Needs |
+|---|---|---|
+| SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done**, 13.1) | |
+| SCRIBE-1 | The transcription service and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes | The API's speech part (section 11) |
+| SCRIBE-2 | The dental prompt and normalising; the readers for existing conditions and endodontic measurements | SCRIBE-1 |
+| SCRIBE-3 | Summaries and note templates through Anthropic's API, off until turned on | SCRIBE-1; the office's agreement with Anthropic |
+| SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review | SCRIBE-3 |
+| SCRIBE-5 | Live perio on the host (the live path, the perio reader, the commands), replacing Windows speech recognition | SCRIBE-2; the API's live phrases |
+| SCRIBE-6 | Next steps, lab slips, prescription drafts, medical history flags | SCRIBE-3 |
+| SCRIBE-7 | Claim narratives, referral letters, the patient's visit summary | SCRIBE-3 |
+| SCRIBE-8 | Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
+
+Each gets its own design section before code, its tests, a how-to guide with screenshots, and a gallery for every window it adds or changes.
+
+### 13.1 SCRIBE-0: the packages, the program's layer and the benchmark (built)
+
+As built on 2026-11-29; its references to sections and to SCRIBE-1 to SCRIBE-4 are those of the design of that day (the engine is now
+section 4, the model section 5). The runtimes it leaves out of the program's release now ship with the transcription service (SCRIBE-1).
 
 Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them). Port note: [SCRIBE-0](../port-notes/SCRIBE-0.md).
 
@@ -242,21 +406,44 @@ platform's files, macOS's Metal file included; the same in the program's output 
 script's skip of the `runtimes\` folder (`tests\ReleaseFlowTests`); and an engine test that runs only when
 `OPMS_SCRIBE_MODEL` names a model file, transcribing one synthetic sentence made with Windows speech synthesis.
 
-## 9. The owner's answers (2026-11-29)
+## 14. The owner's decisions
 
-Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and scribing designs":
+Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and scribing designs" (2026-11-29) and "Scribing redesigned"
+(2026-11-30):
 
-1. **Hardware:** "GPUs available" (section 3).
-2. **What is recorded:** dictation only (section 1).
-3. **Summaries:** "Will use Anthropic API" (SCRIBE-3; sections 1 and 6).
-4. **Audio:** dropped after insert (section 5).
-5. **Installing the model:** "Should be part of the setup for openPMS" (section 3).
-6. **Voice perio charting:** "Move to Whisper later" (SCRIBE-4; section 1.1).
+1. **Hardware** (2026-11-29): "GPUs available". Superseded by 6: one computer has the GPU.
+2. **What is recorded** (2026-11-29): dictation only. Superseded by 8: hybrid.
+3. **Summaries** (2026-11-29): "Will use Anthropic API" (section 7).
+4. **Audio** (2026-11-29): dropped after insert (section 10: deleted when the job is accepted or discarded).
+5. **Installing the model** (2026-11-29): "Should be part of the setup for openPMS". Superseded by 6: the model is installed with the
+   transcription service, on the one computer that runs it.
+6. **The transcription host** (2026-11-30): one computer with a GPU serves the practice: "On each workstation, it only records and save
+   the recordings to the samba share and have metadata in API. Then a separate program on [that computer] calls API and retrieves
+   recording. Then speech to text. Then Anthropic API to summarize." (section 2)
+7. **Structured uses** (2026-11-30): "Scribing has a few uses: perio charting -> this inputs structured data into openpms. Treatment plan
+   too how to go from speech to structured data into openPMS" (sections 1, 6 and 7).
+8. **Dictation and ambient** (2026-11-30): "I think hybrid makes sense." (sections 1 and 9)
+9. **Voice perio charting** (2026-11-29): "Move to Whisper later" (SCRIBE-5).
 
-## 10. Sources
+## 15. Questions for the owner
+
+1. **The transcription host:** is it on during office hours every day, and does it run other heavy work then? If it does,
+   transcription slows while that work runs (section 3).
+2. **The share:** which server holds the dictation folder, and is 7 days right for deleting audio nobody reviewed?
+3. **Anthropic:** is there an agreement with Anthropic that covers patient information (a business associate agreement) for the API
+   account the service will use? SCRIBE-3 and every package after it wait for it; transcripts and the readers do not.
+4. **Ambient recording:** which appointment types should offer it, and what consent wording should staff read or show?
+5. **Microphones:** headsets, handheld dictation microphones with buttons, or foot pedals, per operatory? The design supports each; the
+   choice decides which button mappings SCRIBE-1 tests.
+6. **The default model:** large-v3 q5_0 (most accurate) or large-v3-turbo q8_0 (a little faster, about one more word wrong in 40)?
+
+## 16. Sources
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and its [releases](https://github.com/ggml-org/whisper.cpp/releases).
 - [Whisper](https://github.com/openai/whisper) (OpenAI; code and model weights under MIT).
 - [Whisper.net](https://www.nuget.org/packages/Whisper.net) and
-  [Whisper.net.Runtime.Vulkan](https://www.nuget.org/packages/whisper.net.runtime.vulkan) (MIT), the packages of section 2; its
+  [Whisper.net.Runtime.Vulkan](https://www.nuget.org/packages/whisper.net.runtime.vulkan) (MIT); its
   [repository](https://github.com/sandrohanea/whisper.net), which builds the native runtimes from whisper.cpp at a pinned commit.
+- Anthropic: [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) and the
+  [Files API's supported types](https://platform.claude.com/docs/en/build-with-claude/files) (text, images and documents: the Messages API
+  takes no audio, so transcription stays with Whisper).

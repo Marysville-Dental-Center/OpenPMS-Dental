@@ -1520,3 +1520,10 @@ Scribing:
   `Fork*` preference rows follow over time, listed on the roadmap).
 - **The Microsoft 365 setup and About gallery, 2026-11-29:** "Ui approved": G-MS365-ABOUT's four after pictures (100% and 150%) in
   `approved.tsv`.
+- **Scribing redesigned, 2026-11-30:** the transcription host: one computer with a GPU serves the practice: "On each workstation, it only
+  records and save the recordings to the samba share and have metadata in API. Then a separate program on [that computer] calls API and
+  retrieves recording. Then speech to text. Then Anthropic API to summarize." Structured uses: "Scribing has a few uses: perio charting ->
+  this inputs structured data into openpms. Treatment plan too how to go from speech to structured data into openPMS". Dictation and
+  ambient: "I think hybrid makes sense." Then: "Write design now given what we discussed." The model is installed with the transcription
+  service, not in the program's setup (superseding "Should be part of the setup for openPMS"); ambient recording is opt-in for
+  consultations, superseding "dictation only" ([specs/scribing.md](../specs/scribing.md), sections 2, 9 and 14).
