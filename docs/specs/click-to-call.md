@@ -5,8 +5,8 @@ Owner decision (2026-11-29, [owner-questions.md](../decisions/owner-questions.md
 workstation." Package CRM-3c of [crm.md](crm.md) (section 8), after the softphone core, CRM-3a ([crm.md](crm.md), section 4.1;
 [port note](../port-notes/CRM-3a.md)).
 
-> **Status (2026-11-30): designed, waiting for the owner's review and the answers to section 14.** Nothing of it is built. The audit is
-> appendix A.
+> **Status (2026-11-30): designed; the owner answered section 14 the same day** (all as recommended). Nothing of it is built. The audit
+> is appendix A.
 
 ## 1. What it is
 
@@ -305,6 +305,14 @@ and from [turn-on-the-softphone.md](../how-to/turn-on-the-softphone.md)); crm.md
 say what is built; commit and push; the owner reviews the galleries and the approvals go to `approved.tsv`.
 
 ## 14. Questions for the owner
+
+**Answered (owner, 2026-11-30, as cards, all as recommended):** (1) "Yes, all numbers": the four lists without a number and the recall
+and confirmation lists offer Call items for every number the patient has; (2) "Disabled, with reason": with the softphone on but not
+registered, the control shows disabled with the reason, and with the softphone off every window is as today; (3) "On a button press":
+**Send extension** after the call connects; (4) "Yes, optional setting": a dial prefix per workstation in Setup > Softphone, empty by
+default, with its own gallery.
+
+The questions as asked:
 
 1. **Lists of patients to call that show no number** (the Unscheduled List, the Planned Appointment Tracker, the A/R Manager, Other
    Appointments; A.2): give their rows' menus the Call items with the patient's numbers too? And in the recall and confirmation lists, offer
