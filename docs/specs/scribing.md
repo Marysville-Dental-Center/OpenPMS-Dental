@@ -3,8 +3,9 @@
 Owner decision of 2026-11-26 ([roadmap.md](../roadmap.md), "Scribing with a local speech-to-text model"): "add some scribing features with
 OSS voice-to-text local model".
 
-> **Status (2026-11-29): designed; the owner answered its six questions the same day (section 9).** Nothing is built. Packages in
-> section 8.
+> **Status (2026-11-29): designed; the owner answered its six questions the same day (section 9). SCRIBE-0 is done:** the packages, the
+> program's speech layer and the benchmark ([port note](../port-notes/SCRIBE-0.md), [report](../reports/2026-11-29-scribe-benchmark.md)), with
+> large-v3 q5_0 as the recommended default (section 3). Nothing is user-visible yet; SCRIBE-1 adds the window. Packages in section 8.
 
 ## 1. What it does
 
@@ -52,26 +53,29 @@ SCRIBE-4), keeping every command it has.
 
 ## 3. The model
 
-Whisper models in whisper.cpp's format, sizes approximately (full precision; the quantised files are roughly a third):
+Whisper models in whisper.cpp's format, as measured by SCRIBE-0 ([report](../reports/2026-11-29-scribe-benchmark.md); synthetic dental
+dictation with the benchmark's prompt, on an NVIDIA RTX A1000 through Vulkan; word-error rate over all words and over the dental terms):
 
-| Model | File | Use |
-|---|---|---|
-| tiny, base | 75 MB, 142 MB | too inaccurate for clinical notes; tests only |
-| small | 466 MB | a fallback for slow computers |
-| medium | 1.5 GB | accurate, slow on a CPU |
-| large-v3-turbo | 1.6 GB (about 550 MB quantised) | the likely default: close to large-v3's accuracy at several times its speed |
-| large-v3 | 2.9 GB | the most accurate, slow without a GPU |
+| Model | File | GPU memory | Words wrong / dental terms wrong | Use |
+|---|---|---|---|---|
+| tiny, base | 75 MB, 142 MB | | not measured | too inaccurate for clinical notes; tests only |
+| small (q5_1) | 465 MB (181 MB) | 0.85 GB (0.55 GB) | 13% / 15% (14% / 17%) | the only model near real time on a slow CPU; tests (`OPMS_SCRIBE_MODEL`) |
+| medium | 1.5 GB | 2.1 GB | 8.2% / 11.9% | no better than large-v3-turbo |
+| large-v3-turbo (q8_0, q5_0) | 1.6 GB (834 MB, 547 MB) | 2.1 GB (1.3 GB, 1.0 GB) | 8.7% / 10.8% (8.7% / 10.8%, 9.3% / 11.7%) | the next candidate: q8_0, a little faster, a little less accurate |
+| large-v3 (q5_0) | 2.9 GB (1.0 GB) | 3.8 GB (1.8 GB) | 6.5% / 8.0% (6.4% / 8.0%) | **the default: large-v3 q5_0**, the most accurate, the text about 1.1 s after a short clip |
 
 - **Chosen by measurement, not guess** (CLAUDE.md, "Measure before tuning"): the dictation workstations have GPUs (owner, 2026-11-29:
   "GPUs available"), so package SCRIBE-0 times the larger models (large-v3-turbo and large-v3, full precision and quantised) with GPU
   acceleration through Vulkan, which works with any vendor's GPU, NVIDIA's included, on synthetic dental dictation, and the default is the
-  most accurate one that keeps up with speech; a computer without a usable GPU falls back to the CPU and is told it may be slow. CUDA is not
+  most accurate one that keeps up with speech: **large-v3 q5_0** (`ggml-large-v3-q5_0.bin`, SHA-256 `d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1`;
+  the owner confirms it, section 9). A computer without a usable GPU falls back to the CPU and is told it may be slow: on the benchmark's
+  35 W CPU it takes about 35 to 40 seconds per short clip, too slow for live dictation. CUDA is not
   used: Whisper.net's CUDA runtime needs NVIDIA's CUDA runtime and cuBLAS, which have no published source (CLAUDE.md, "Open all the way down"),
   and the packages are the Vulkan and CPU runtimes.
 - **Part of the program's setup** (owner, 2026-11-29: "Should be part of the setup for openPMS"): the setup package carries the default model
   and installs it with the program, so nothing is downloaded. The program checks the installed file against the SHA-256 it lists for the
   model; any other file is refused, with the reason in the log (CLAUDE.md, untrusted input). The setup package grows by the model's size,
-  which SCRIBE-0 reports.
+  which SCRIBE-0 reports: 1.03 GB for large-v3 q5_0.
 - The model's licence (MIT) is shown in Setup and listed in THIRD-PARTY-NOTICES.txt.
 
 ## 4. Dental vocabulary
@@ -126,7 +130,7 @@ Each gets its design section before code, its tests, and a how-to guide with scr
 
 ### 8.1 SCRIBE-0: the packages, the program's layer and the benchmark
 
-Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them). Port note: `docs/port-notes/SCRIBE-0.md` (written with the package).
+Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them). Port note: [SCRIBE-0](../port-notes/SCRIBE-0.md).
 
 **The packages** (nuget.org, newest stable on 2026-11-29: 1.9.1 of all three, MIT; licences checked in each `.nuspec`):
 
@@ -223,7 +227,7 @@ Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them
 - **Models:** downloaded by the operator from whisper.cpp's model repository on Hugging Face (`ggerganov/whisper.cpp`, the official ggml
   files) into a folder outside the repository; never committed. Candidates: large-v3-turbo (full, q8_0, q5_0), large-v3 (full, q5_0), medium
   (full), small (full, q5_1). The report lists each file's SHA-256 for SCRIBE-1's check.
-- **Results:** `docs/reports/2026-11-29-scribe-benchmark.md` (in the reports index), with the test computer described by its parts only (no
+- **Results:** [the benchmark report](../reports/2026-11-29-scribe-benchmark.md) (in the reports index), with the test computer described by its parts only (no
   office's computer is named or described), every
   measurement, the decisive runs repeated, and the recommended default (the most accurate model that keeps up with speech on the GPU) with the
   CPU fallback's behaviour; section 3 takes its sizes and the default. Synthetic speech is cleaner than a person's, so the numbers rank the
