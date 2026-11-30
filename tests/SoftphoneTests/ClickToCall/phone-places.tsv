@@ -1,7 +1,8 @@
 # Click to call (CRM-3c): every place in the windows' source that shows a phone number (docs/specs/click-to-call.md, sections 11.3
 # and appendix A), from ClickToCallAuditTests' search. covered: the window attaches the call control; exempt: not a number to call here,
 # with the reason; pending: the CRM windows until slice 6.
-file	key	kind	status	reasonOpenPmsDental/Bridges/FormDrCeph.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
+file	key	kind	status	reason
+OpenPmsDental/Bridges/FormDrCeph.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 OpenPmsDental/Bridges/FormPatienteBill.cs	TelephoneNumbers.ReFormat	formatting	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 OpenPmsDental/Forms Reports/FormRpBirthday.cs	TelephoneNumbers.ReFormat	formatting	exempt	a printout or an export (paper or a file), not a screen to call from (A.3)
 OpenPmsDental/Forms Reports/FormRpInsPayPlansPastDue.cs	.Phone	value	covered	

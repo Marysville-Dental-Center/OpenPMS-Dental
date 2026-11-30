@@ -916,6 +916,10 @@ using OpenPmsDental.UI;
 
 		///<summary>Must be called after adding rows.  This computes the columns, computes the rows, lays out the scrollbars, clears SelectedIndices, and invalidates.  Does not zero out scrollVal.  Also used to recompute columns and rows when you want a different dpi. Examples are: 96dpi old monitors, 96dpi sheets, 100dpi printing, 144 dpi for 150% monitor, etc.</summary>
 		public void EndUpdate(){
+			//Click to call (CRM-3c): a phone column set in this fill hooks the menu (once; again after the grid's own handler, so it runs last).
+			if(_contextMenuStripHookedProvided==null && ContextMenuStrip!=null && IsProvidingItems()) {
+				HookContextMenuStripProvided();
+			}
 			//Sometimes, it seems like scrollVal needs to be reset somehow because it's an inappropriate number, and when you first grab the scrollbar, it jumps.  No time to investigate.
 			if(this.IsDisposed) {
 				//todo:
@@ -2097,12 +2101,25 @@ using OpenPmsDental.UI;
 				RemoveProvidedItems(_contextMenuStripHookedProvided);
 				_contextMenuStripHookedProvided=null;
 			}
-			if(ContextMenuStrip==null) {
-				return;
+			if(ContextMenuStrip==null || !IsProvidingItems()) {
+				return;//a grid without providers or phone columns keeps exactly its menus' handlers
 			}
 			ContextMenuStrip.Opening-=ContextMenuStrip_OpeningProvided;
 			ContextMenuStrip.Opening+=ContextMenuStrip_OpeningProvided;
 			_contextMenuStripHookedProvided=ContextMenuStrip;
+		}
+
+		///<summary>True when the grid has a menu item provider or a phone column (GridColumn.IsPhoneNumber).</summary>
+		private bool IsProvidingItems() {
+			if(_listMenuItemProviders.Count>0) {
+				return true;
+			}
+			for(int i=0;i<Columns.Count;i++) {
+				if(Columns[i].IsPhoneNumber) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private void ContextMenuStrip_OpeningProvided(object sender,CancelEventArgs e) {

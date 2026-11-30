@@ -130,6 +130,7 @@ WpfControlsOD/UI/Controls/Menu	UI-6	the menu bar
 WpfControlsOD/UI/Controls/MenuItem	UI-6	the menu items
 WpfControlsOD/UI/Controls/ContextMenu	UI-6	the context menu
 WpfControlsOD/UI/IconLibrary/*	UI-7a,UI-7b	the icon library
+WpfControlsOD/UI/ClickToCall/ClickToCallWpf	UI-13	click to call's call button and menu items (CRM-3c), drawn in UI-13's look: the theme's tokens and the Fluent Call icon
 WpfControlsOD/UI/ColorOD	UI-1,UI-11	keeps today's values (UI-1 adds the tokens beside it); UI-11 points it at the tokens
 WpfControlsOD/UI/ColorODtemp	UI-1,UI-11	as ColorOD
 WpfControlsOD/UI/Graphics	UI-1,UI-11	the drawing helpers that take ColorOD's colours
