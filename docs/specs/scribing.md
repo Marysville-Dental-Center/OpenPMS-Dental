@@ -228,6 +228,10 @@ queue). The host's own settings (the GPU by name, the share's folder, the API ke
 - **Off by default** for the practice; when on, offered only on the appointment types the office lists (consultations, new-patient exams).
 - **Consent per patient**, asked before the first recording and kept on the chart (agreed, declined, when, by whom); a declined patient
   cannot be recorded. The consent text is the office's own (a setting), since recording laws differ: many states need everyone's consent.
+- **The spoken announcement is recorded:** pressing **Record visit** starts recording at once and shows the office's announcement (a
+  setting) for the provider to read, then asks "Did everyone agree?": **Yes** continues, **No** stops and discards. Some states accept
+  consent given to a recorded announcement, so the announcement is always the start of the recording. Resuming after a pause shows a
+  shorter line ("We're recording again", a setting).
 - **Visible and stoppable:** the indicator shows in every window while recording; Pause and Stop are always one click away; the recording
   stops on its own when the appointment is set complete or after a time limit (a setting, 60 minutes by default).
 - **Whisper transcribes the whole conversation** (about 1 to 2 minutes of GPU time per hour of audio); Claude, through the API, writes the narrative note
