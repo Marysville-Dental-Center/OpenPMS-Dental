@@ -120,7 +120,7 @@ public class WindowsTime {
 }
 
 namespace OpenPmsDentalBusiness {
-	///<summary>The time check (docs/specs/ehr-rebuild-plan.md, section 4). The setting ForkTimeSyncMode is Off (the default) or Warn. With Warn, on the
+	///<summary>The time check (docs/specs/ehr-rebuild-plan.md, section 4). The setting TimeSyncMode is Off (the default) or Warn. With Warn, on the
 	///database server's computer, the program asks the NTP server in the NistTimeServerUrl preference when the thread starts (at every logon there)
 	///and then every 4 hours, and raises an alert when the clock is more than 5 seconds off. An alert of the same kind suppresses a new one only
 	///while it exists and was raised less than 24 hours ago (HasRecentAlert): an older one, read or not, does not, and deleting one re-arms it. It
@@ -129,9 +129,9 @@ namespace OpenPmsDentalBusiness {
 	///changes only its state argument. The rest reads or writes the setting, alerts, the log, the clock (through WindowsTime) and the Windows Time
 	///service.</summary>
 	public class TimeSyncCheck {
-		///<summary>The fork's own preference row: 0 Off, 1 Warn. A missing row or any other value means Off, so no database step is needed. It is not
-		///in PrefName and is read and written by name.</summary>
-		public const string PREF_NAME="ForkTimeSyncMode";
+		///<summary>The program's setting (forksetting; FORKSET-2 moved it from the preference row ForkTimeSyncMode): 0 Off, 1 Warn. A missing row or
+		///any other value means Off.</summary>
+		public const string KEY_NAME="TimeSyncMode";
 		///<summary>A valid reply that shows the clock more than this many seconds off raises the alert. ONC's test tolerance is 5 seconds.</summary>
 		public const double ALERT_OFFSET_SECONDS=5;
 		///<summary>Failed checks in a row that make about one day at one check every 4 hours. Approximate: the thread also checks when it starts, at
@@ -165,7 +165,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The setting. A missing row, a cache that is not loaded yet or any value but 1 reads as Off. Never throws.</summary>
 		public static EnumTimeSyncMode GetMode() {
 			Meth.NoCheckMiddleTierRole();
-			return ParseMode(PrefC.GetRawOrDefault(PREF_NAME,"0"));
+			return ParseMode(ForkSettings.GetCachedOrDefault(KEY_NAME,"0"));
 		}
 
 		///<summary>The mode of a stored value: "1" is Warn, anything else (missing, blank, 0, another number, text) is Off.</summary>
@@ -176,23 +176,16 @@ namespace OpenPmsDentalBusiness {
 			return EnumTimeSyncMode.Off;
 		}
 
-		///<summary>Stores the setting with PrefC.UpsertRaw, inserting the row the first time, and updates this workstation's cache. Returns true if the
-		///value changed. The caller signals InvalidType.Prefs so other workstations reload, and writes the Setup audit entry (GetChangeLogLine), as
-		///RecallProphyPerioSwitch's caller does. The thread reads it when it starts, so a change applies at the next start.</summary>
+		///<summary>Stores the setting through ForkSettings.Save (Setup; one security-log entry, "Database server clock check: Off to Warn"; the
+		///preference signal), writing the row the first time. Returns true if the value changed. The thread reads it when it starts, so a change
+		///applies at the next start.</summary>
 		public static bool SaveMode(EnumTimeSyncMode mode) {
 			Meth.NoCheckMiddleTierRole();
 			if(GetMode()==mode) {
 				return false;
 			}
-			return PrefC.UpsertRaw(PREF_NAME,((int)mode).ToString(CultureInfo.InvariantCulture));
-		}
-
-		///<summary>The audit line of a change of the setting, or "" when unchanged.</summary>
-		public static string GetChangeLogLine(EnumTimeSyncMode modeOld,EnumTimeSyncMode modeNew) {
-			if(modeOld==modeNew) {
-				return "";
-			}
-			return "Check the database server's clock every 4 hours (time check) changed from '"+modeOld+"' to '"+modeNew+"'";
+			return ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_NAME,
+				SettingValue=((int)mode).ToString(CultureInfo.InvariantCulture) } },EnumPermType.Setup,"").Count>0;
 		}
 		#endregion Setting
 
@@ -572,7 +565,7 @@ namespace OpenPmsDentalBusiness {
 		}
 	}
 
-	///<summary>The time check's setting (ForkTimeSyncMode). Stored as its number.</summary>
+	///<summary>The time check's setting (TimeSyncMode). Stored as its number.</summary>
 	public enum EnumTimeSyncMode {
 		///<summary>0 - No check (the default).</summary>
 		Off=0,

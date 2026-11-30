@@ -14,7 +14,7 @@ namespace OpenPmsDental {
 	///they never set the clock. Only "Set this computer's clock" does: it measures again on the click, and sets the clock from that measurement only,
 	///when TimeSyncCheck.GetManualSetOffer allows it on that fresh reply (a valid reply, an offset from 1 second to 1 hour, the Setup permission,
 	///Windows Time disabled) and after a confirmation that shows its server and offset. The check box is the time check's setting
-	///(ForkTimeSyncMode, section 4.2).</summary>
+	///(the program's setting TimeSyncMode, section 4.2).</summary>
 	public partial class FormEhrTimeSynch:FormODBase {
 		private DateTime _timeNist;
 		private DateTime _timeServer;
@@ -127,20 +127,15 @@ namespace OpenPmsDental {
 			refreshDisplays();
 		}
 
-		///<summary>The time check's setting: saved at once, with the preference signal and a Setup audit entry, as the Recall Types window saves its
-		///switch. The database server's computer reads it at the next start.</summary>
+		///<summary>The time check's setting: saved at once, as the Recall Types window saves its switch; ForkSettings.Save writes the Setup audit
+		///entry and the preference signal. The database server's computer reads it at the next start.</summary>
 		private void checkTimeSyncWarn_Click(object sender,EventArgs e) {
 			EnumTimeSyncMode timeSyncModeOld=TimeSyncCheck.GetMode();
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				checkTimeSyncWarn.Checked=timeSyncModeOld==EnumTimeSyncMode.Warn;
 				return;
 			}
-			EnumTimeSyncMode timeSyncModeNew=checkTimeSyncWarn.Checked ? EnumTimeSyncMode.Warn : EnumTimeSyncMode.Off;
-			if(!TimeSyncCheck.SaveMode(timeSyncModeNew)) {
-				return;
-			}
-			DataValid.SetInvalid(InvalidType.Prefs);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,TimeSyncCheck.GetChangeLogLine(timeSyncModeOld,timeSyncModeNew));
+			TimeSyncCheck.SaveMode(checkTimeSyncWarn.Checked ? EnumTimeSyncMode.Warn : EnumTimeSyncMode.Off);
 		}
 
 		///<summary>Do not allow user to send another request until timer has ticked.</summary>

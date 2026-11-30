@@ -38,7 +38,7 @@ namespace ODOPTSTests {
 			Assert.AreEqual(StatementAutoSendMode.Never,StatementAutoSend.GetEmailMode());
 			Assert.AreEqual(StatementAutoSendMode.Never,StatementAutoSend.GetSmsMode());
 			Assert.IsFalse(StatementAutoSend.IsAnyOn());
-			Assert.IsNull(ScratchDb.GetPrefRaw(StatementAutoSend.PREF_SETUP_SAVED));
+			Assert.IsNull(ScratchDb.GetForkSettingRaw(StatementAutoSend.KEY_SETUP_SAVED));
 			Assert.IsFalse(StatementAutoSend.IsSetupSavedHere());
 			Assert.AreEqual(StatementAutoSendMode.Never,StatementAutoSend.GetEmailModeToUse());
 		}
@@ -120,7 +120,8 @@ namespace ODOPTSTests {
 			Assert.IsFalse(StatementAutoSend.SetModes(StatementAutoSendMode.Always,StatementAutoSendMode.Never));
 			Assert.AreEqual(StatementAutoSendMode.Ask,StatementAutoSend.GetEmailModeToUse());
 			Assert.IsTrue(StatementAutoSend.SetSetupSavedHere());
-			Assert.AreEqual("1",ScratchDb.GetPrefRaw(StatementAutoSend.PREF_SETUP_SAVED));
+			Assert.AreEqual("1",ScratchDb.GetForkSettingRaw(StatementAutoSend.KEY_SETUP_SAVED));
+			Assert.IsNull(ScratchDb.GetPrefRaw("ForkStatementSendSetupSaved"),"A setting of the program's own, not a preference row (FORKSET-2).");
 			Assert.AreEqual("2",ScratchDb.GetPrefRaw("StatementAutoSendEmail"),"Open Dental's row is left as it was.");
 			Assert.IsFalse(StatementAutoSend.SetSetupSavedHere(),"Recorded once.");
 			Prefs.RefreshCache();//as another workstation reads it

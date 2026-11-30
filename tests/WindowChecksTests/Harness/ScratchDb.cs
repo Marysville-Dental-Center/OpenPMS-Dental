@@ -136,10 +136,11 @@ namespace WindowChecksTests {
 				}
 			}
 			Results.Log("Restored the dump into "+name+" in "+stopwatch.Elapsed.TotalSeconds.ToString("0.0")+" s");
-			//Never let the program contact a time server: a ForkTimeSyncMode other than 0 stops the run.
-			string timeSync=Scalar("SELECT ValueString FROM preference WHERE PrefName='ForkTimeSyncMode'");
+			//Never let the program contact a time server: a time check setting other than 0 stops the run (TimeSyncMode in forksetting, or the
+			//preference row ForkTimeSyncMode of a copy from before FORKSET-2).
+			string timeSync=GetTimeSyncMode();
 			if(timeSync!="" && timeSync!="0") {
-				throw new Exception("ForkTimeSyncMode is "+timeSync+" in the copy: the checks would contact a time server. Stopped.");
+				throw new Exception("The time check setting is "+timeSync+" in the copy: the checks would contact a time server. Stopped.");
 			}
 			string patient=Scalar("SELECT CONCAT(LName,', ',FName) FROM patient WHERE PatNum=1");
 			if(patient!="Gatetest, Stage") {
@@ -261,6 +262,23 @@ namespace WindowChecksTests {
 		}
 
 		///<summary>The first value of the first row of a query on this run's copy, or "" when there is none.</summary>
+		///<summary>The time check's setting in the copy: TimeSyncMode in the program's settings table (FORKSET-2), or, in a copy made before step
+		///2026113001 moved it, the preference row ForkTimeSyncMode. The first of the two that is set and not "0"; otherwise "0" when either is set,
+		///"" when neither is. A check that read only the preference row would pass silently on a migrated copy.</summary>
+		public static string GetTimeSyncMode() {
+			string valuePref=Scalar("SELECT ValueString FROM preference WHERE PrefName='ForkTimeSyncMode'");
+			string valueSetting="";
+			if(Scalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='forksetting'")!="0") {
+				valueSetting=Scalar("SELECT SettingValue FROM forksetting WHERE SettingKey='TimeSyncMode'");
+			}
+			foreach(string value in new[] { valueSetting,valuePref }) {
+				if(value!="" && value!="0") {
+					return value;
+				}
+			}
+			return valueSetting!="" || valuePref!="" ? "0" : "";
+		}
+
 		public static string Scalar(string command) {
 			using MySqlConnection connection=Open(_name);
 			using MySqlCommand mySqlCommand=new MySqlCommand(command,connection);

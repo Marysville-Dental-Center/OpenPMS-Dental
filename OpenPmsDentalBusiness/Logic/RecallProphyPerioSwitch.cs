@@ -30,19 +30,19 @@ namespace OpenPmsDentalBusiness {
 	///sets the previous and due dates as usual. Each switch is written to the audit trail (RecallEdit).</para>
 	///<para>Not done by Synch All (Setup, Recall Types, Sync): it brings every patient's dates up to date without switching anyone, so turning the
 	///setting on never switches patients for procedures completed before.</para>
-	///Open Dental's preference name is not public, so the value lives in the fork's own preference row PREF_NAME, which is not in PrefName and is
-	///read and written by name (PrefC.GetRawOrDefault and PrefC.UpsertRaw, as ModuleSwitchBlur does): the row is inserted the first time the office
-	///turns the setting on, and a database without it (every new or adopted database) reads as off. No migration step is needed.</summary>
+	///Open Dental's preference name is not public, so the value is a setting of the program's own, KEY_NAME in forksetting (FORKSET-2 moved it from
+	///the preference row ForkRecallSwitchProphyPerio), read through the cache (every recall sync asks): the row is written the first time the office
+	///turns the setting on, and a database without it (every new or adopted database) reads as off.</summary>
 	public class RecallProphyPerioSwitch {
-		///<summary>The fork's own preference row. Boolean, default off. Global. INFERRED: Open Dental's name is not public.</summary>
-		public const string PREF_NAME="ForkRecallSwitchProphyPerio";
+		///<summary>The program's setting. Boolean, default off. Global. INFERRED: Open Dental's name is not public.</summary>
+		public const string KEY_NAME="RecallSwitchProphyPerio";
 
 		#region Setting
-		///<summary>True when the office turned the setting on. A missing row, or a cache that is not loaded yet, reads as off. Never throws.</summary>
+		///<summary>True when the office turned the setting on. A missing row, or a cache that cannot be read, reads as off. Never throws.</summary>
 		public static bool IsOn() {
 			Meth.NoCheckMiddleTierRole();
 			try {
-				return PIn.Bool(PrefC.GetRawOrDefault(PREF_NAME,"0"));
+				return PIn.Bool(ForkSettings.GetCachedOrDefault(KEY_NAME,"0"));
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
@@ -50,22 +50,16 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Stores the setting, inserting the row the first time, and updates this workstation's cache. Returns true if the value changed. The
-		///caller signals InvalidType.Prefs so other workstations reload, and writes the audit entry (GetChangeLogLine).</summary>
+		///<summary>Stores the setting through ForkSettings.Save (Setup, the permission of the Recall Types window; one security-log entry,
+		///"Automatic Prophy/Perio recall switch: Off to On"; the preference signal), writing the row the first time. Returns true if the value
+		///changed.</summary>
 		public static bool Save(bool isOn) {
 			Meth.NoCheckMiddleTierRole();
 			if(IsOn()==isOn) {
 				return false;
 			}
-			return PrefC.UpsertRaw(PREF_NAME,POut.Bool(isOn));
-		}
-
-		///<summary>The audit line for the Recall Types window, or "" when unchanged.</summary>
-		public static string GetChangeLogLine(bool isOnOld,bool isOnNew) {
-			if(isOnOld==isOnNew) {
-				return "";
-			}
-			return "Automatically switch between Prophy and Perio recall changed from '"+isOnOld+"' to '"+isOnNew+"'";
+			return ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_NAME,SettingValue=POut.Bool(isOn) } },EnumPermType.Setup,"")
+				.Count>0;
 		}
 		#endregion Setting
 

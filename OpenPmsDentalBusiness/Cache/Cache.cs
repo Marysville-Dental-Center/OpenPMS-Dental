@@ -266,6 +266,7 @@ namespace OpenPmsDentalBusiness {
 			if(listITypes.Contains(InvalidType.Prefs) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.Prefs.ToString());
 				ds.Tables.Add(Prefs.GetTableFromCache(doRefreshServerCache));
+				ds.Tables.Add(ForkSettings.GetTableFromCache(doRefreshServerCache));//FORKSET-2: the program's own settings, in the preferences' group.
 			}
 			if(listITypes.Contains(InvalidType.ProcButtons) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.ProcButtons.ToString());
@@ -613,6 +614,7 @@ namespace OpenPmsDentalBusiness {
 			if(listITypes.Contains(InvalidType.Prefs) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,suffix+InvalidType.Prefs.ToString());
 				Prefs.FillCacheFromTable(ds.Tables["Pref"]);
+				ForkSettings.FillCacheFromTable(ds.Tables["ForkSetting"]);
 			}
 			if(listITypes.Contains(InvalidType.ProcButtons) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,suffix+InvalidType.ProcButtons.ToString());
@@ -1073,6 +1075,7 @@ namespace OpenPmsDentalBusiness {
 			if(listITypes.Contains(InvalidType.Prefs) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.Prefs.ToString());
 				Prefs.ClearCache();
+				ForkSettings.ClearCache();
 			}
 			if(listITypes.Contains(InvalidType.ProcButtons) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.ProcButtons.ToString());

@@ -18,11 +18,11 @@ namespace OpenPmsDentalBusiness {
 	///with internal links pointing at the other files; an index.html that lists every page alphabetically and has a small title and content search
 	///in plain JavaScript (no libraries, works from file://); and the images and wiki-folder files that pages reference, copied into _files\.
 	///Archived pages, drafts and pages whose title starts with an underscore (_Master) are left out. Every page carries a "Read-only copy exported"
-	///banner. Settings live in two preference rows that are not in the PrefName enum (the same pattern as DxcPartnerIdentity):
-	///ForkWikiReadOnlyExportPath (blank means off) and ForkWikiReadOnlyAutoExport (blank or missing means on).</summary>
+	///banner. Settings are two of the program's own (forksetting; FORKSET-2 moved them from the preference rows ForkWikiReadOnlyExportPath and
+	///ForkWikiReadOnlyAutoExport): WikiReadOnlyExportPath (blank means off) and WikiReadOnlyAutoExport (blank or missing means on).</summary>
 	public class WikiStaticExport {
-		public const string PREF_EXPORT_PATH="ForkWikiReadOnlyExportPath";
-		public const string PREF_AUTO_EXPORT="ForkWikiReadOnlyAutoExport";
+		public const string KEY_EXPORT_PATH="WikiReadOnlyExportPath";
+		public const string KEY_AUTO_EXPORT="WikiReadOnlyAutoExport";
 		///<summary>The suggested folder inside the A-to-Z folder.</summary>
 		public const string DEFAULT_FOLDER_NAME="WikiReadOnly";
 		public const string INDEX_FILE_NAME="index.html";
@@ -60,17 +60,13 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The folder of the read-only copy, trimmed. Blank means the read-only copy is off.</summary>
 		public static string GetExportPath() {
 			Meth.NoCheckMiddleTierRole();
-			return (GetPrefOrNull(PREF_EXPORT_PATH)??"").Trim();
+			return (GetPrefOrNull(KEY_EXPORT_PATH)??"").Trim();
 		}
 
 		///<summary>Whether each saved page is exported right away. On unless the office turned it off.</summary>
 		public static bool GetAutoExport() {
 			Meth.NoCheckMiddleTierRole();
-			string value=GetPrefOrNull(PREF_AUTO_EXPORT);
-			if(string.IsNullOrWhiteSpace(value)) {
-				return true;
-			}
-			return value.Trim()!="0";
+			return GetAutoExportFromValue(GetPrefOrNull(KEY_AUTO_EXPORT));
 		}
 
 		///<summary>True when a folder is set.</summary>
@@ -83,35 +79,32 @@ namespace OpenPmsDentalBusiness {
 			return IsEnabled() && GetAutoExport();
 		}
 
-		///<summary>Stores both settings (the path trimmed; blank turns the copy off), inserting the rows if needed, and updates this workstation's
-		///cache. Returns true if anything changed; the caller then signals InvalidType.Prefs.</summary>
+		///<summary>Stores both settings (the path trimmed; blank turns the copy off) through ForkSettings.Save (Setup, which the window's read-only
+		///copy box needs; one security-log entry; the preference signal), writing the rows if needed. Returns true if anything changed.</summary>
 		public static bool SaveSettings(string exportPath,bool isAutoExport) {
 			Meth.NoCheckMiddleTierRole();
 			exportPath=(exportPath??"").Trim();
 			string autoExport=(isAutoExport ? "1" : "0");
-			if(GetPrefOrNull(PREF_EXPORT_PATH)==exportPath && GetPrefOrNull(PREF_AUTO_EXPORT)==autoExport) {
+			if(GetPrefOrNull(KEY_EXPORT_PATH)==exportPath && GetPrefOrNull(KEY_AUTO_EXPORT)==autoExport) {
 				return false;
 			}
-			UpsertSettings(exportPath,autoExport);
-			Prefs.UpdateValueForKey(new Pref { PrefName=PREF_EXPORT_PATH,ValueString=exportPath });
-			Prefs.UpdateValueForKey(new Pref { PrefName=PREF_AUTO_EXPORT,ValueString=autoExport });
-			return true;
+			return ForkSettings.Save(new List<ForkSetting> {
+				new ForkSetting { SettingKey=KEY_EXPORT_PATH,SettingValue=exportPath },
+				new ForkSetting { SettingKey=KEY_AUTO_EXPORT,SettingValue=autoExport },
+			},EnumPermType.Setup,"").Count>0;
 		}
 
-		///<summary>Writes both preference rows straight to the table, inserting missing ones.</summary>
-		public static void UpsertSettings(string exportPath,string autoExport) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),exportPath,autoExport);
-				return;
+		///<summary>Whether pages are exported after each save, for a stored value (null: no row): on unless it is "0".</summary>
+		public static bool GetAutoExportFromValue(string value) {
+			if(string.IsNullOrWhiteSpace(value)) {
+				return true;
 			}
-			PrefC.UpsertRawNoCache(PREF_EXPORT_PATH,exportPath??"");
-			PrefC.UpsertRawNoCache(PREF_AUTO_EXPORT,autoExport??"1");
+			return value.Trim()!="0";
 		}
 
-		///<summary>The raw value from the preference cache, or null when the row does not exist. Never throws. Uses B-SERVER's shared helper for
-		///fork-owned preference rows.</summary>
-		private static string GetPrefOrNull(string prefName) {
-			return PrefC.GetRawOrDefault(prefName,null);
+		///<summary>The stored value from the cache of the program's settings, or null when the row does not exist. Never throws.</summary>
+		private static string GetPrefOrNull(string key) {
+			return ForkSettings.GetCachedOrDefault(key,null);
 		}
 
 		///<summary>The suggested folder, A-to-Z\WikiReadOnly, or blank when the office keeps images in the database or the A-to-Z folder is not

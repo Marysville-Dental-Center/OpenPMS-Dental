@@ -23,7 +23,8 @@ computer's clock is never set.
 
 ## 2. The time check (section 4)
 
-**The setting.** `TimeSyncCheck.PREF_NAME` = `ForkTimeSyncMode`, a fork-owned preference row: `0` Off (the default), `1` Warn. A missing
+**The setting.** Since [FORKSET-2](FORKSET-2.md) `TimeSyncCheck.KEY_NAME` = `TimeSyncMode` in the program's own settings table `forksetting`,
+written by `ForkSettings.Save` (which logs and signals). Before it, `TimeSyncCheck.PREF_NAME` = `ForkTimeSyncMode`, a fork-owned preference row: `0` Off (the default), `1` Warn. A missing
 row, a cache that is not loaded or any other value reads as Off (`ParseMode`), so no database step and no seed row. Read with
 `PrefC.GetRawOrDefault`, written with `PrefC.UpsertRaw` (`SaveMode`); the window then signals `InvalidType.Prefs` and writes a Setup
 security log entry (`GetChangeLogLine`), as the Recall Types window does for `RecallProphyPerioSwitch`. `EnumTimeSyncMode` is a new enum of

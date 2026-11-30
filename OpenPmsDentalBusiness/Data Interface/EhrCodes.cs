@@ -650,7 +650,7 @@ namespace OpenPmsDentalBusiness {
 		}
 	}
 
-	///<summary>The import the Code System Importer records in the ForkEhrValueSetRelease preference row (JSON): the release, its three files, its
+	///<summary>The import the Code System Importer records in the program's setting EhrValueSetRelease (JSON): the release, its three files, its
 	///code-system versions and the role table (docs/specs/ehr-2027-measures-plan.md, section 7.1).</summary>
 	public class EhrValueSetRelease {
 		public string Label="";
@@ -753,8 +753,9 @@ namespace OpenPmsDentalBusiness {
 	///System Versions file (the header on row 5), each a .zip holding one .xlsx with inline strings. Only the manifest's value sets and the
 	///catalog's seven measures' direct reference codes are kept as the files are read (E-30).</summary>
 	public class EhrValueSetImport {
-		///<summary>The fork-owned preference row with the last import (EhrValueSetRelease as JSON). Read by string (no PrefName).</summary>
-		public const string PREF_RELEASE="ForkEhrValueSetRelease";
+		///<summary>The program's setting with the last import (EhrValueSetRelease as JSON; forksetting, up to ForkSettingKeys.EHR_RELEASE_BYTES_MAX
+		///bytes). FORKSET-2 moved it from the preference row ForkEhrValueSetRelease.</summary>
+		public const string KEY_RELEASE="EhrValueSetRelease";
 		///<summary>The release this program's measures need (section 7.1).</summary>
 		public const string RELEASE_LABEL=CqmCatalog.RELEASE_LABEL;
 		///<summary>Largest file the importer reads, and largest part inside a .zip or a workbook once uncompressed (counted as it is read). The
@@ -2583,7 +2584,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Replaces every row of ehrcode with the pick's rows, the value-set codes and the direct reference codes together in one swap, and
-		///records the release (ForkEhrValueSetRelease: the three files, the code-system versions and the roles) and a Setup security log entry
+		///records the release (the setting EhrValueSetRelease: the three files, the code-system versions and the roles) and a Setup security log entry
 		///(section 7.1). Returns "" on success, otherwise the reason, and then the release is not recorded. Needs the Setup permission (checked here,
 		///without a message, as well as by the window) and a direct connection: it refuses under the Middle Tier, as the CPT import does. A refused
 		///pick (not the three files, or a refused file) writes nothing. MyISAM has no transactions, so the rows are written into a scratch table of
@@ -2675,8 +2676,10 @@ namespace OpenPmsDentalBusiness {
 				release.ListCodeSystemVersions=pick.FileCodeSystemVersions.ListCodeSystemVersions.ToList();
 				release.ListCodeSystemVersionsUsed=pick.ListCodeSystemVersionsUsed;
 				release.ListRoles=pick.ListRoles.ToList();
-				PrefC.UpsertRaw(PREF_RELEASE,JsonConvert.SerializeObject(release));
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(release));
+				//The program's setting (FORKSET-2): one Setup security-log entry, the import's summary followed by "EHR value-set import record:
+				//changed" (the record itself is not logged).
+				ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_RELEASE,SettingValue=JsonConvert.SerializeObject(release) } },
+					EnumPermType.Setup,GetLogText(release));
 			}
 			catch(Exception ex) {
 				return GetRecordFailedText(ex.Message);
@@ -2684,7 +2687,7 @@ namespace OpenPmsDentalBusiness {
 			return "";
 		}
 
-		///<summary>The result of an import whose rows replaced the old ones but whose release record (the ForkEhrValueSetRelease row, or the
+		///<summary>The result of an import whose rows replaced the old ones but whose release record (the EhrValueSetRelease setting, or the
 		///security log entry) was not saved.</summary>
 		public static string GetRecordFailedText(string message) {
 			Meth.NoCheckMiddleTierRole();
@@ -2894,10 +2897,10 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>The last import (the ForkEhrValueSetRelease row), or null when there was none or the row cannot be read.</summary>
+		///<summary>The last import (the EhrValueSetRelease setting), or null when there was none or the row cannot be read.</summary>
 		public static EhrValueSetRelease GetRelease() {
 			Meth.NoCheckMiddleTierRole();
-			string json=PrefC.GetRawOrDefault(PREF_RELEASE,"");
+			string json=ForkSettings.GetCachedOrDefault(KEY_RELEASE,"");
 			if(string.IsNullOrWhiteSpace(json)) {
 				return null;
 			}

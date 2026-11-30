@@ -171,6 +171,8 @@ The 43 `ShowFeatureEhr` lines in 25 files (hooks survey, section 3) behave as Op
 
 ### 4.2 The setting
 
+- Since FORKSET-2 ([fork-settings-table.md](fork-settings-table.md)) the setting `TimeSyncMode` in the program's own settings table
+  `forksetting`, read through its cache and written by `ForkSettings.Save` (Setup, the audit entry and the signal). Before it:
 - A fork-owned preference row `ForkTimeSyncMode`: `0` Off, `1` Warn. A missing row or any other value means Off, so no database step is
   needed. It is not in `PrefName`.
 - It is read with `PrefC.GetRawOrDefault`. It is written with `PrefC.UpsertRaw`, then `DataValid.SetInvalid(InvalidType.Prefs)` and a
@@ -615,7 +617,7 @@ The key was a licence check, but it was also the only thing that kept these acti
        warning, and a file with none of the nine at the right versions is refused. When it names none, its value-set OIDs are checked
        against the manifest, a file with none of them is refused, and the report says that the measure versions could not be checked.
      - It parses the whole file first. Then it replaces all rows and records the release label, file name, SHA-256 and date in a
-       `ForkEhrValueSetRelease` row (`PrefC.UpsertRaw`, as in section 4.2). A failed parse leaves the old rows.
+       `ForkEhrValueSetRelease` row (`PrefC.UpsertRaw`, as in section 4.2; since FORKSET-2 the setting `EhrValueSetRelease` in `forksetting`). A failed parse leaves the old rows.
      - It reports how many of the manifest's value sets it found (about 80; the two surveys counted 79 and 81) and names the missing ones.
      - It refuses under the Middle Tier, as the CPT import does (`FormCodeSystemsImport.cs:69`).
      - A licence prompt names the office's UMLS licence and the CPT, CDT and SNOMED CT terms.

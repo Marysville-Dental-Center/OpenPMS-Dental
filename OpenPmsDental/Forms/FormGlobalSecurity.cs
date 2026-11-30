@@ -219,10 +219,8 @@ namespace OpenPmsDental {
 			}
 			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.SecurityLogOffAllowUserOverride,checkAllowLogoffOverride.Checked);
 			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.PatientMaintainedOnUserChange,checkMaintainPatient.Checked);
-			if(PatientSelectedAudit.SetEnabled(checkAuditPatientSelected.Checked)) {
-				doInvalidatePrefs=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Patient selection audit turned "+(checkAuditPatientSelected.Checked ? "on" : "off")+".");
-			}
+			//The program's setting: ForkSettings.Save writes the security-log entry and the preference signal.
+			PatientSelectedAudit.SetEnabled(checkAuditPatientSelected.Checked);
 			//if PasswordsMustBeStrong was unchecked, then reset the strong password flags.
 			if(Prefs.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked) && !checkPasswordsMustBeStrong.Checked) {
 				doInvalidatePrefs=true;

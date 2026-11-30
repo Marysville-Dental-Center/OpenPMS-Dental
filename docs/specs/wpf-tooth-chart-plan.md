@@ -422,7 +422,8 @@ text paint types and the extraction graphic; gallery G2 (its fourth version) wai
   procedures it paints, of any treatment area, joined in ProcDate order with "; ", hidden when there is none, shown again after every
   layout and never in a layout without the slider (fix round 5). Pictures for sheets,
   printouts, the big chart and the dashboard do not carry it.
-- The extraction graphic (O-20) is `ForkToothChartShowCompletedExtractions` in `ToothChartExtractionGraphic`, read and written by name,
+- The extraction graphic (O-20) is `ToothChartShowCompletedExtractions` (the program's own settings table `forksetting` since FORKSET-2;
+  before it the preference row `ForkToothChartShowCompletedExtractions`) in `ToothChartExtractionGraphic`, read and written by name,
   **on** when the row is missing (Open Dental 26.2's default); the Chart preferences page's check box saves it with an audit line and the
   preference signal, and the settings snapshot redraws the Chart module. On, the painter draws every completed extraction's X in its
   status's colour over the missing tooth, in list order, whatever else is on the tooth (a plain switch: round 2's implant and pontic

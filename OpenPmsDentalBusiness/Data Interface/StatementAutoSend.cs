@@ -48,11 +48,12 @@ namespace OpenPmsDentalBusiness {
 		public const string PREF_EMAIL="StatementAutoSendEmail";
 		///<summary>Open Dental's preference row for texts. A missing row reads as Never.</summary>
 		public const string PREF_SMS="StatementAutoSendSMS";
-		///<summary>This program's own row, not Open Dental's: "1" once the Statement Send Setup window has been saved in this program. A missing row
-		///means it never was, as on a database adopted from Open Dental, whose StatementAutoSendEmail row was set in Open Dental's window for what
-		///that window does there (most likely Message-to-Pay links). Until the row is "1", a stored Always is used as Ask, so no statement is
-		///e-mailed without a question on the strength of Open Dental's setting alone.</summary>
-		public const string PREF_SETUP_SAVED="ForkStatementSendSetupSaved";
+		///<summary>This program's own setting (forksetting; FORKSET-2 moved it from the preference row ForkStatementSendSetupSaved), not Open Dental's:
+		///"1" once the Statement Send Setup window has been saved in this program. A missing row means it never was, as on a database adopted from
+		///Open Dental, whose StatementAutoSendEmail row was set in Open Dental's window for what that window does there (most likely Message-to-Pay
+		///links). Until the row is "1", a stored Always is used as Ask, so no statement is e-mailed without a question on the strength of Open
+		///Dental's setting alone.</summary>
+		public const string KEY_SETUP_SAVED="StatementSendSetupSaved";
 		///<summary>The window's note about texts.</summary>
 		public const string TEXT_NEEDS_PROVIDER="Texting statements needs a texting provider. None is set up, so no statement is texted.";
 		///<summary>Set by a texting provider package. Null: no provider, nothing is texted.</summary>
@@ -102,20 +103,22 @@ namespace OpenPmsDentalBusiness {
 			return modeStored;
 		}
 
-		///<summary>True once the Statement Send Setup window has been saved in this program (PREF_SETUP_SAVED is "1").</summary>
+		///<summary>True once the Statement Send Setup window has been saved in this program (KEY_SETUP_SAVED is "1").</summary>
 		public static bool IsSetupSavedHere() {
 			Meth.NoCheckMiddleTierRole();
-			return (PrefC.GetRawOrDefault(PREF_SETUP_SAVED,null)??"").Trim()=="1";
+			return (ForkSettings.GetCachedOrDefault(KEY_SETUP_SAVED,null)??"").Trim()=="1";
 		}
 
-		///<summary>Records that the Statement Send Setup window was saved in this program and updates this workstation's cache. Returns true if the row
-		///was written now (the first save); the caller signals InvalidType.Prefs and makes the log entry.</summary>
+		///<summary>Records that the Statement Send Setup window was saved in this program, through ForkSettings.Save (Setup; one security-log entry,
+		///"Statement Send Setup saved in this program: No to Yes"; the preference signal). Returns true if the row was written now (the first save).
+		///</summary>
 		public static bool SetSetupSavedHere() {
 			Meth.NoCheckMiddleTierRole();
 			if(IsSetupSavedHere()) {
 				return false;
 			}
-			return PrefC.UpsertRaw(PREF_SETUP_SAVED,"1");
+			return ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_SETUP_SAVED,SettingValue="1" } },EnumPermType.Setup,"")
+				.Count>0;
 		}
 
 		///<summary>True when the stored e-mail mode is Always but billing asks, because the Statement Send Setup window was not saved in this program
@@ -131,13 +134,6 @@ namespace OpenPmsDentalBusiness {
 			return Lans.g("StatementAutoSend","'By e-mail' is Always, carried over from Open Dental, where this setting most likely sent Message-to-Pay "
 				+"links rather than the statement itself. Until Statement Send Setup is saved in this program (Billing Defaults, Send Setup), billing asks "
 				+"before e-mailing new statements.");
-		}
-
-		///<summary>The security log text of the first save of the setup window in this program.</summary>
-		public static string GetSetupSavedHereLogText(StatementAutoSendMode modeEmail) {
-			Meth.NoCheckMiddleTierRole();
-			return Lans.g("StatementAutoSend","Statement Send Setup saved in this program for the first time")+" ("+PREF_SETUP_SAVED+"): "
-				+Lans.g("StatementAutoSend","by e-mail")+" '"+GetDescription(modeEmail)+"' "+Lans.g("StatementAutoSend","now applies as shown.");
 		}
 
 		///<summary>The stored number of a mode.</summary>

@@ -67,7 +67,8 @@ aware (`Meth.GetObject` on `ClientMT`), every statement with parameters:
 **Reads and caching.** The table is not cached in this package. A cache like `PrefC` is a static of the process (CLAUDE.md: no new static
 mutable state), and the CRM does not need one: it reads its two values once per refresh (60 seconds by default), in one query. So nothing
 has to be invalidated: a save on one computer takes effect on every computer at its next refresh, which is what Setup > CRM's hint already
-says, and the save no longer signals `InvalidType.Prefs` (nothing in `preference` changes).
+says. (Since FORKSET-2 the table has the cache described below, every save signals `InvalidType.Prefs`, a CRM save included, and the
+entries of the keys FORKSET-2 lists are readable; the CRM keeps reading the database directly.)
 
 When a setting that is read often (on every chart draw, say) moves later, the cache joins the preferences' group in `Cache.cs`:
 filled, refreshed and cleared with `Prefs`, so a save signals `InvalidType.Prefs` and other computers reload it with their preferences. No
@@ -227,7 +228,9 @@ Answered in the design review of 2026-11-29:
 
 ## FORKSET-2: the other settings
 
-Package **FORKSET-2**. Status: **design, under review** (2026-11-30). It moves the 14 setting rows of the inventory above out of Open
+Package **FORKSET-2**. Status: **built** ([port-notes/FORKSET-2.md](../port-notes/FORKSET-2.md)); the design review of 2026-11-30 approved it
+and answered its four questions (at the end of this section; where the build follows an answer rather than the text below, the answer
+wins and the port note says how). It moves the 14 setting rows of the inventory above, and a 15th, out of Open
 Dental's `preference` table into `forksetting`, with one SQL step, and adds the cache that five of them need. Nothing changes on screen:
 no window, default, permission or behaviour changes, so there is no gallery and no how-to guide. Source paths below are under
 `OpenPmsDentalBusiness/` unless they name another project.
@@ -272,7 +275,7 @@ inserter-barcode switch under the name the 25.3 spec proposed, and SWMAP found t
 `StatementInserterBarcode` (`SheetFramework/StatementInserterBarcode.cs`): `IsEnabled` (each print run), `SetEnabled` (`UpsertPref`);
 window Billing Defaults (`FormBillingDefaults`; **Billing**, the permission that opens the billing window; Billing Defaults has no Setup
 check); value `0`/`1`, missing off. Moving it also removes the risk that a later Open Dental release adds a preference of that very name,
-which would make two rows. This design moves it as row 15 under the same key (it has no prefix to drop); the review decides (question 1).
+which would make two rows. It moves as row 15 under the same key (it has no prefix to drop; answer 1).
 
 ### The cache
 
@@ -280,8 +283,9 @@ Five settings are read on hot paths (rows 1, 5, 7, 8 and 12): a query per read w
 web call) to every patient change, every chart paint and module refresh, every signal check, every recall sync and every procedure
 completion. So this package adds the cache FORKSET described, in the preferences' group:
 
-- **`ForkSettings`** gains the cache pattern of `Prefs`: a private nested `ForkSettingCache : CacheDictNonPkAbs<ForkSetting,string,ForkSetting>`
-  keyed by `SettingKey` (the dictionary ignores case, as the column does), holding the whole table: at most a few dozen rows, the largest
+- **`ForkSettings`** gains the cache pattern of `Prefs`, the program's established cache mechanism: a private nested
+  `ForkSettingCache : CacheDictAbs<ForkSetting,string,ForkSetting>` keyed by `SettingKey` (the dictionary ignores case, as the column does),
+  holding the whole table: at most a few dozen rows, the largest
   the EHR record of a few kilobytes, one query, and no list of which keys are cached. `GetCacheFromDb` is `SELECT * FROM forksetting`
   through `Crud.ForkSettingCrud`, the path every cache uses (so its fills follow the read-only server rules of the preferences').
   `GetTableFromCache(bool)` (a Middle Tier client gets the table from the server, as `Prefs` does), `FillCacheFromTable`, `ClearCache`.
@@ -298,7 +302,8 @@ completion. So this package adds the cache FORKSET described, in the preferences
   sees the table.
 - **`Cache.cs`:** in the `InvalidType.Prefs` blocks of `GetCacheDs`, `FillCache` and `ClearCache`, the table `ForkSetting` beside `Pref`.
   A preference signal reloads both on every workstation and on the Middle Tier server; no new `InvalidType` value (FORKSET: signal numbers
-  are rows of Open Dental's `signalod`).
+  are rows of Open Dental's `signalod`). Preferences filled anew (`Prefs`' cache, `GotNewCache`) also clear it, so a direct
+  `Prefs.RefreshCache()`, or connecting to another database, makes it read the database again at its next use.
 - **Saves:** `ForkSettings.Save` puts each changed value into the cache of the process that wrote it (on a Middle Tier client also the
   client's own, after the call returns) and, when anything changed, inserts the preference signal (`Signalods.SetInvalid(InvalidType.Prefs)`),
   so no caller can forget it. Callers drop their own `DataValid.SetInvalid(InvalidType.Prefs)` where it was only for these rows, and keep it
@@ -318,35 +323,42 @@ Middle Tier aware itself.
 
 **`ForkSettingKeys`** (`Data Interface/ForkSettingKeys.cs`, `#nullable enable`): a `static readonly` list (fixed data, not mutable state) of
 the program's keys, one `ForkSettingKey` each: `Key`, `PrefNameBefore` (the preference row it came from, for the step's tests), `Package`,
-`IsValueLogged` and `ValueLengthMax`. It holds the CRM's two and rows 1 to 15. `Save` applies a listed key's length and log rules; a key
-not listed keeps FORKSET's (4,000 characters, logged), so FORKSET's tests stand. Two keys differ:
+`DisplayName` (the setting's name in the security log), `FuncFormat` (a stored value, null for no row, as the owner reads it: "On",
+"30 days", "3000 ms", "Warn"; none for a key whose values are not logged) and `ValueLengthMax`. It holds rows 1 to 15. `Save` applies a
+listed key's length and log rules; a key not listed (the CRM's two, whose files belong to package CRM-1b) keeps FORKSET's (4,000
+characters, logged as the key with its stored values after the prefix), so FORKSET's tests stand. The display name and formatter live in the
+catalog, which each caller names by its key, rather than being passed with each save: `Save` runs on the Middle Tier server, and a
+formatter cannot cross that call. Two kinds of key differ:
 
-- `DxcPartnerClient` and `DxcPartnerServiceID`: **not logged** ("DxcPartnerServiceID changed"), as today's entry names no value: the
-  identity DentalXChange issued is the office's, not something to copy into the audit trail.
+- `DxcPartnerClient` and `DxcPartnerServiceID`: **not logged** ("DentalXChange partner service ID: changed"): the identity DentalXChange
+  issued is the office's, not something to copy into the audit trail.
 - `EhrValueSetRelease`: **not logged**, and up to **60,000 bytes** in UTF-8 (the column holds 65,535): the record lists the release's
   code-system versions and roles and can exceed 4,000 characters. The import passes its summary (`GetLogText(release)`) as the prefix
-  and drops its own entry, so an import still writes one entry.
+  and drops its own entry, so an import still writes one entry ("EHR value sets imported ...: EHR value-set import record: changed").
 
-**One entry per save, written by `Save`.** The windows' own entries for these rows go (`FormGlobalSecurity`, `FormRecallTypes`,
-`FormEhrTimeSynch`, `UserControlChartGeneral`, `FormInventorySetup`, `FrmWikiSetup`, `FrmStatementSendSetup`, `FormClearinghouseEdit`, and the
-look-back line of `UserControlServerConnections`, which keeps its read-delay line); the descriptive text moves into the prefix, for example
-`Recall Types, switch between Prophy and Perio recall automatically: RecallSwitchProphyPerio 0 to 1`. The `GetChangeLogLine` helpers that
-only served those entries go with them.
+**One entry per save, written by `Save`, readable** (answer 3): each change as "display name: old to new", formatted as a person reads it
+("Patient selected audit: Off to On", "Inventory expiry alert: 30 days to 45 days"; a missing row written with the value it already read
+as shows the value once, "Inventory tracking: Off"), the changes of one save joined by "; ". The prefix is empty for the listed keys (only
+the EHR import passes one); a save without a prefix is refused when a key is not listed. The windows' own entries for these rows go
+(`FormGlobalSecurity`, `FormRecallTypes`, `FormEhrTimeSynch`, `UserControlChartGeneral`, `FormInventorySetup`, `FrmWikiSetup`,
+`FrmStatementSendSetup`, `FormClearinghouseEdit`, and the look-back line of `UserControlServerConnections`, which keeps its read-delay line),
+with the `GetChangeLogLine` helpers and `StatementAutoSend.GetSetupSavedHereLogText` that only served them; the display names keep their
+sentences' wording.
 
-| # | Owner method | Permission | Log prefix |
+| # | Owner method | Permission | Display name in the log |
 |---|---|---|---|
-| 1 | `PatientSelectedAudit.SetEnabled` | Security Admin | `Global Security Settings, audit patient selection` |
-| 2, 3 | `DxcPartnerIdentity.Save` | Setup | `Clearinghouse, DentalXChange partner identity` (and, when either is blank, `; DentalXChange web services are off`) |
-| 4 | `EhrValueSetImport.Import` | Setup | the import's summary |
-| 5, 6 | `InventoryTracking.SaveSettings` | Setup | `Inventory setup` |
-| 7 | `RecallProphyPerioSwitch.Save` | Setup | `Recall Types, switch between Prophy and Perio recall automatically` |
-| 8 | `ReplicationDelay.SaveSettings` (the look-back only; the read delay stays in Open Dental's two rows) | Setup | `Server Connections, write delay for signals (ms)` |
-| 9 | `RpProcNote.SetAllNoNotesDefault` | Setup | `Report Setup, include all procedures with no notes` |
-| 10 | `StatementAutoSend.SetSetupSavedHere(modeEmail)` | Setup | today's `GetSetupSavedHereLogText(modeEmail)` |
-| 11 | `TimeSyncCheck.SaveMode` | Setup | `Time Synchronization, check the database server's clock` |
-| 12 | `ToothChartExtractionGraphic.Save` | Setup | `Chart preferences, show completed extractions with an X` |
-| 13, 14 | `WikiStaticExport.SaveSettings` | Setup | `Wiki Setup, read-only copy` |
-| 15 | `StatementInserterBarcode.SetEnabled` | Billing | `Billing Defaults, print inserter barcode on statements` |
+| 1 | `PatientSelectedAudit.SetEnabled` | Security Admin | Patient selected audit |
+| 2, 3 | `DxcPartnerIdentity.Save` | Setup | DentalXChange partner client, DentalXChange partner service ID (no values) |
+| 4 | `EhrValueSetImport.Import` | Setup | EHR value-set import record (no values; the import's summary as the prefix) |
+| 5, 6 | `InventoryTracking.SaveSettings` | Setup | Inventory tracking, Inventory expiry alert |
+| 7 | `RecallProphyPerioSwitch.Save` | Setup | Automatically switch between Prophy and Perio recall |
+| 8 | `ReplicationDelay.SaveSettings` (the look-back only; the read delay stays in Open Dental's two rows) | Setup | Write delay for signals |
+| 9 | `RpProcNote.SetAllNoNotesDefault` | Setup | Incomplete Procedures report, include all procedures with no notes |
+| 10 | `StatementAutoSend.SetSetupSavedHere` | Setup | Statement Send Setup saved in this program |
+| 11 | `TimeSyncCheck.SaveMode` | Setup | Check the database server's clock every 4 hours (time check) |
+| 12 | `ToothChartExtractionGraphic.Save` | Setup | Show completed extractions with an X on the tooth chart |
+| 13, 14 | `WikiStaticExport.SaveSettings` | Setup | Wiki read-only copy folder, Wiki read-only copy, update after each save |
+| 15 | `StatementInserterBarcode.SetEnabled` | Billing | Print inserter barcode on statements |
 
 The permission is the one that opens the window or, for row 1, the one its window needs, so nobody who can save today is refused. Each
 owner keeps its rules: an unchanged value writes nothing (so Report Setup in the Security window's report-permission mode, whose box
@@ -361,7 +373,7 @@ before it links the alert types and grants Inventory Adjust, so a refused save c
 A SQL step, `db/migrations/2026113001_fork_settings_moved.sql`, "Program settings: move the program's other settings out of Open
 Dental's preference table into forksetting". Level **2026113001**: the highest level in use is FORKSET's 2026112911, with 2026112912 to
 2026112919 kept for it, and the README's rule is today's date with a sequence number; 2026113002 to 2026113009 are kept for this
-package. If another package takes 2026113001 first, this one takes the next free level when it is built.
+package.
 
 1. For each of the 15 rows, with a `-- log:` line ("Moved the setting ForkTimeSyncMode from preference to forksetting TimeSyncMode"),
    FORKSET's statement: `INSERT INTO forksetting (SettingKey,SettingValue,DateTEdit) SELECT '<key>',ValueString,'0001-01-01 00:00:00'
@@ -379,8 +391,8 @@ these rows, every statement changes nothing and the step "found nothing to chang
 (`allowed-differences.adoption.json`: no new table), `AdoptionRowCheck` (`forksetting` empty after adoption: an Open Dental database has
 none of the rows) and the adoption procedure. Two texts of the [adoption runbook](../admin/adoption-runbook.md) follow: step 0.11's third
 column names the new keys (`forksetting` instead of rows of the program's own in `preference`), and step 4's expected output lists the
-step as "found nothing to change", with the step count and level. `db/init/new-database.sql` (regenerated with `tools/initsql.py` and
-MariaDB) has none of the rows today and gains only the level.
+step as "found nothing to change". `db/init/new-database.sql` (regenerated with `tools/New-InitSql.ps1`) has none of the rows and gains
+only the level (`ForkSchemaLevel`, `ForkMigrationsApplied` and the level in `ForkAdoptedFrom`).
 
 ### Tests
 
@@ -411,7 +423,7 @@ MariaDB) has none of the rows today and gains only the level.
 
 ### Steps
 
-1. This design is reviewed.
+1. This design is reviewed (2026-11-30: approved).
 2. `ForkSettingKeys`; the cache in `ForkSettings` and `Cache.cs`; `Save`'s cache update, signal and per-key rules.
 3. The owners of rows 1 to 15 read through `GetCachedOrDefault` and write through `Save`; the windows' own log entries and signals go.
 4. The SQL step; `db/init/new-database.sql` regenerated with MariaDB.
@@ -421,15 +433,17 @@ MariaDB) has none of the rows today and gains only the level.
    B-SERVER, B-WIKI, EHR-0, EHR-2, EHR-6, M2-SHELL, ODOPTS, P262-MISC, SWMAP, TC-5; `ehr-2027-measures-plan.md`, `ehr-rebuild-plan.md`,
    `features-25.3.md`, `inventory-tracking.md`, `vendor-direct/dentalxchange.md`, `wpf-tooth-chart-plan.md`); the roadmap item; this
    design's status.
-7. A full build of `OpenDental.Local.slnf` (Debug | x64); `tools\run-tests.ps1 -Mode Full` (a wide change: every hot path and many suites);
-   `python -I tools/check_doc_links.py`; commit.
+7. A full build of `OpenDental.Local.slnf` (Debug | x64); the touched suites while iterating; `tools\run-tests.ps1 -Mode Core -Platform x64
+   -RequireBuildOutput` and the migration suites; `python -I tools/check_doc_links.py`; commit.
 
 ### Questions for the review
 
-1. Move `BillingStatementInserterBarcode` too, as row 15 (recommended: it is the program's own row, and a later Open Dental preference of
-   that name would collide)? Or keep this package to the 14 `Fork*` rows?
-2. The cache: one static cache of the whole table in the preferences' group, read by every owner (recommended), or only by the five
-   hot-path owners, the others reading the database each time?
-3. One log entry per save, written by `ForkSettings.Save` with the stored values (`0 to 1`), in place of the windows' own sentences
-   ("changed from 'False' to 'True'")?
-4. `EhrValueSetRelease` in `forksetting` with its own limit (60,000 bytes, not logged), or a table of the EHR's own for its import record?
+Answered in the design review of 2026-11-30 (the owner's words are in [port-notes/FORKSET-2.md](../port-notes/FORKSET-2.md)):
+
+1. `BillingStatementInserterBarcode` moves too, under the same rule and step. (Asked: or keep this package to the 14 `Fork*` rows?)
+2. Every owner reads through the cache, one path; the cache is registered in the existing cache framework (the preferences' group,
+   `InvalidType.Prefs`) as the existing caches work, with no other static. (Asked: or only the five hot-path owners?)
+3. One security-log entry written by `ForkSettings.Save`, but readable by people: the setting's display name and its values formatted, not
+   raw stored values; the EHR record and the DentalXChange identity log no values ("changed"). (Asked: with the stored values, `0 to 1`?)
+4. The EHR record stays in `forksetting`, with its own 60,000-byte limit in `ForkSettingKeys`. (Asked: or a table of the EHR's own for its
+   import record?)

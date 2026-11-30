@@ -92,7 +92,7 @@ namespace ODOPTSTests {
 			Security.CurUser=Userods.GetUser(1)??new Userod { UserNum=1,UserName="Synthetic" };
 			DataCore.NonQ("DELETE FROM preference WHERE PrefName IN ("+string.Join(",",OdOptions.ArrayPrefNames.Select(x => "'"+POut.String(x)+"'"))+")");
 			//This program's own row of the Statement Send Setup window (saved here or not) starts missing too.
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+POut.String(StatementAutoSend.PREF_SETUP_SAVED)+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+POut.String(StatementAutoSend.KEY_SETUP_SAVED)+"'");
 			Prefs.RefreshCache();
 		}
 
@@ -109,6 +109,15 @@ namespace ODOPTSTests {
 		}
 
 		///<summary>The stored value of a preference row, or null when there is no row.</summary>
+		///<summary>The stored value of one of the program's own settings (forksetting, FORKSET-2), or null when it has no row.</summary>
+		public static string GetForkSettingRaw(string key) {
+			System.Data.DataTable table=DataCore.GetTable("SELECT SettingValue FROM forksetting WHERE SettingKey='"+POut.String(key)+"'");
+			if(table.Rows.Count==0) {
+				return null;
+			}
+			return table.Rows[0]["SettingValue"].ToString();
+		}
+
 		public static string GetPrefRaw(string prefName) {
 			System.Data.DataTable table=DataCore.GetTable("SELECT ValueString FROM preference WHERE PrefName='"+POut.String(prefName)+"'");
 			if(table.Rows.Count==0) {

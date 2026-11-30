@@ -53,7 +53,7 @@ namespace InventoryTests {
 				foreach(string table in _arrayInventoryTables) {
 					DataCore.NonQ("DROP TABLE IF EXISTS `"+table+"`");
 				}
-				DataCore.NonQ("DELETE FROM preference WHERE PrefName IN('"+InventoryTracking.PREF_ENABLED+"','"+InventoryTracking.PREF_EXPIRY_ALERT_DAYS+"')");
+				DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey IN('"+InventoryTracking.KEY_ENABLED+"','"+InventoryTracking.KEY_EXPIRY_ALERT_DAYS+"')");
 				DataCore.NonQ("DELETE FROM alertcategorylink WHERE AlertType IN("+(int)AlertType.InventoryLowStock+","+(int)AlertType.InventoryExpiring+")");
 				DataCore.NonQ("DELETE FROM grouppermission WHERE PermType="+(int)EnumPermType.InventoryAdjust);
 				//Synthetic supplies as an office's supply list has them, with the old free-typed On Hand.
@@ -103,8 +103,10 @@ namespace InventoryTests {
 		}
 
 		private static Dictionary<string,string> ReadPrefs() {
-			return DataCore.GetTable("SELECT PrefName,ValueString FROM preference WHERE PrefName LIKE 'ForkInventory%'").Select()
-				.ToDictionary(x => x["PrefName"].ToString(),x => x["ValueString"].ToString());
+			//The program's settings table (FORKSET-2); the preference rows of before it must not come back.
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName LIKE 'ForkInventory%'"));
+			return DataCore.GetTable("SELECT SettingKey,SettingValue FROM forksetting WHERE SettingKey LIKE 'Inventory%'").Select()
+				.ToDictionary(x => x["SettingKey"].ToString(),x => x["SettingValue"].ToString());
 		}
 
 		private static int CountLinks() {
@@ -181,8 +183,8 @@ namespace InventoryTests {
 
 		[TestMethod]
 		public void TurningOn_WritesThePrefs_TheLinksOnce_AndTheGrantOnlyTheFirstTime() {
-			Assert.AreEqual("1",_dictPrefs[InventoryTracking.PREF_ENABLED]);
-			Assert.AreEqual("30",_dictPrefs[InventoryTracking.PREF_EXPIRY_ALERT_DAYS]);
+			Assert.AreEqual("1",_dictPrefs[InventoryTracking.KEY_ENABLED]);
+			Assert.AreEqual("30",_dictPrefs[InventoryTracking.KEY_EXPIRY_ALERT_DAYS]);
 			Assert.AreEqual(2,_countLinks,"One link per alert type, also after turning it on twice.");
 			Assert.IsTrue(_countGrantedFirst>=1);
 			Assert.AreEqual(0,_countGrantedSecond,"Granted only the first time.");

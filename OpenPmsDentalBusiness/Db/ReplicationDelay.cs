@@ -19,7 +19,8 @@ namespace OpenPmsDentalBusiness {
 	///this delay. With replication, data written on the main server reaches a replica after a lag. For this many milliseconds after this workstation
 	///wrote to the database, reads that would go to the read-only server (ReportsComplex.RunFuncOnReadOnlyServer, which also fills the caches) run on
 	///the main server instead, so users do not see stale data right after saving.</para>
-	///<para>Write delay for signals (ForkReplicationSignalLookbackMs, a fork-owned row: Open Dental 25.3.48 has no such setting). When a workstation
+	///<para>Write delay for signals (the program's setting ReplicationSignalLookbackMs in forksetting, read through the cache because every signal
+	///check asks; FORKSET-2 moved it from the preference row ForkReplicationSignalLookbackMs: Open Dental 25.3.48 has no such setting). When a workstation
 	///checks for cache-refresh signals (signalod), it looks back
 	///this many milliseconds before its last check, so a signal that reaches its replica late (daisy-chain replication) is not missed. Signals it
 	///already processed are filtered out, so nothing is processed twice (unless the server clock goes back, as in 24.3), and its own signals are
@@ -31,7 +32,8 @@ namespace OpenPmsDentalBusiness {
 		public const string PREF_READ_DELAY_ENABLED="ReplicationWriteReadDelayEnabled";
 		///<summary>Open Dental's row: the read delay in milliseconds, used only while PREF_READ_DELAY_ENABLED is 1.</summary>
 		public const string PREF_READ_DELAY_MS="ReplicationWriteReadDelayMS";
-		public const string PREF_SIGNAL_LOOKBACK_MS="ForkReplicationSignalLookbackMs";
+		///<summary>The program's setting (forksetting): the write delay for signals in milliseconds.</summary>
+		public const string KEY_SIGNAL_LOOKBACK_MS="ReplicationSignalLookbackMs";
 		///<summary>Largest value either setting accepts, in milliseconds.</summary>
 		public const int MAX_DELAY_MS=60000;
 		///<summary>No write noted yet.</summary>
@@ -87,13 +89,14 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The stored write delay for signals, as set, whether or not it is in effect. Never throws.</summary>
 		public static int GetSignalLookbackMs() {
-			return ParseMs(PrefC.GetRawOrDefault(PREF_SIGNAL_LOOKBACK_MS,"0"));
+			return ParseMs(ForkSettings.GetCachedOrDefault(KEY_SIGNAL_LOOKBACK_MS,"0"));
 		}
 
 		///<summary>Stores both settings (clamped), inserting a row the first time its value differs from the current one (a missing row is 0, so
 		///saving 0 on a database without the rows writes nothing). A read delay above 0 writes Open Dental's milliseconds row and turns its Enabled row
-		///on; a read delay of 0 turns the Enabled row off and keeps the milliseconds. Returns true if either changed. The caller signals
-		///InvalidType.Prefs so other workstations reload.</summary>
+		///on; a read delay of 0 turns the Enabled row off and keeps the milliseconds. The write delay for signals goes through ForkSettings.Save
+		///(Setup; its own security-log entry and the preference signal). Returns true if either changed. The caller signals InvalidType.Prefs for
+		///Open Dental's rows and logs the read delay.</summary>
 		public static bool SaveSettings(int readDelayMs,int signalLookbackMs) {
 			Meth.NoCheckMiddleTierRole();
 			bool isChanged=false;
@@ -108,7 +111,8 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			if(ClampMs(signalLookbackMs)!=GetSignalLookbackMs()) {
-				isChanged|=PrefC.UpsertRaw(PREF_SIGNAL_LOOKBACK_MS,POut.Int(ClampMs(signalLookbackMs)));
+				isChanged|=ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_SIGNAL_LOOKBACK_MS,
+					SettingValue=POut.Int(ClampMs(signalLookbackMs)) } },EnumPermType.Setup,"").Count>0;
 			}
 			return isChanged;
 		}

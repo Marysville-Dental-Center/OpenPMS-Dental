@@ -180,16 +180,14 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Open Dental 26.2's extraction graphic (O-20, TC-5): the fork's own preference row, saved by name (ToothChartExtractionGraphic). A change
-		///is written to the audit trail and sets Changed, so the Preferences window sends the preference signal and the charts redraw.</summary>
+		///<summary>Open Dental 26.2's extraction graphic (O-20, TC-5): a setting of the program's own (ToothChartExtractionGraphic, FORKSET-2). Its
+		///save writes the audit-trail entry and the preference signal (ForkSettings.Save); a change also sets Changed, so the Preferences window
+		///refreshes this workstation and the charts redraw.</summary>
 		private void SaveToothChartExtractionGraphic() {
-			bool isOnOld=ToothChartExtractionGraphic.IsOn();
-			bool isOnNew=checkToothChartShowCompletedExtractions.Checked;
-			if(!ToothChartExtractionGraphic.Save(isOnNew)) {
+			if(!ToothChartExtractionGraphic.Save(checkToothChartShowCompletedExtractions.Checked)) {
 				return;
 			}
 			Changed=true;
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,ToothChartExtractionGraphic.GetChangeLogLine(isOnOld,isOnNew));
 		}
 		#endregion Methods - Public
 	}

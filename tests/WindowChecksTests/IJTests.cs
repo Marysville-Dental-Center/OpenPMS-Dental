@@ -186,8 +186,8 @@ namespace WindowChecksTests {
 			checkResultJ14.Expect(!Directory.Exists(folderDocuments),"No Documents\\Logger\\TimeSync after the log-ons with EHR on (Admin, "
 				+InProc.InProcChecks.USER_SETUP+", "+InProc.InProcChecks.USER_NOSETUP+")");
 			checkResultJ14.Expect(!Directory.Exists(folderDebug),"No <dbg>\\Logger\\TimeSync");
-			string timeSync=ScratchDb.Scalar("SELECT ValueString FROM preference WHERE PrefName='ForkTimeSyncMode'");
-			checkResultJ14.Expect(timeSync=="" || timeSync=="0","ForkTimeSyncMode: "+(timeSync=="" ? "no row" : timeSync));
+			string timeSync=ScratchDb.GetTimeSyncMode();
+			checkResultJ14.Expect(timeSync=="" || timeSync=="0","TimeSyncMode: "+(timeSync=="" ? "no row" : timeSync));
 			checkResultJ14.Note("Time Synchronization is never opened; text instead of a picture");
 			Results.Write(checkResultJ14);
 			listResults.Add(checkResultJ14);

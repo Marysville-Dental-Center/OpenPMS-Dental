@@ -53,7 +53,7 @@ namespace EhrTests {
 			foreach(string table in new[] { "ehrcode","snomed","rxnorm","icd9","icd10","loinc","cpt","hcpcs","cvx","cdcrec","sop" }) {
 				DataCore.NonQ("DELETE FROM "+table);
 			}
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+EhrValueSetImport.PREF_RELEASE+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+EhrValueSetImport.KEY_RELEASE+"'");
 			ValueSetDb.RefreshCaches();
 			EhrCodes.ClearList();
 		}
@@ -205,7 +205,7 @@ namespace EhrTests {
 			Assert.IsTrue(DateTime.TryParse(release.DateImportedUtc,System.Globalization.CultureInfo.InvariantCulture,
 				System.Globalization.DateTimeStyles.AdjustToUniversal,out DateTime dateImported));
 			Assert.IsTrue(Math.Abs((DateTime.UtcNow-dateImported).TotalMinutes)<10,release.DateImportedUtc);
-			string json=PIn.String(DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+EhrValueSetImport.PREF_RELEASE+"'"));
+			string json=PIn.String(DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+EhrValueSetImport.KEY_RELEASE+"'"));
 			StringAssert.Contains(json,fileSecond.Sha256,"The row in the table, not only the cache.");
 			//One Setup entry per import, with the file and the hash, and no code.
 			List<SecurityLog> listLogs=ScratchDb.GetSecurityLogsAfter(securityLogNum).Where(x => x.LogText.StartsWith("EHR value sets imported")).ToList();

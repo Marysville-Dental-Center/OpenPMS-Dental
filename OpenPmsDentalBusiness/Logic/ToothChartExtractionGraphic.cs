@@ -2,6 +2,7 @@
 // 2026-11-14, "keep it the same as OD latest version", on by default as in Open Dental 26.2). Package TC-5; the rules are in docs/port-notes/TC-5.md.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Generic;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness {
@@ -13,23 +14,21 @@ namespace OpenPmsDentalBusiness {
 	///only as the missing tooth, with no X. One setting for the whole office: every chart draws it the same way (the Chart module, the big chart,
 	///the Treatment Plan printout, sheets and the Patient Dashboard). The Chart module's date slider needs nothing: it already shows an extraction
 	///completed after the slider date as planned, or not at all.
-	///Open Dental's preference name is not public, so the value lives in the fork's own preference row PREF_NAME, which is not in PrefName and is
-	///read and written by name (PrefC.GetRawOrDefault and PrefC.UpsertRaw, as RecallProphyPerioSwitch does): a database without the row (every new
-	///or adopted database, and every fork database from before TC-5) reads as on, and the row is inserted, as "0", the first time the office turns
-	///the setting off. No migration step is needed. If Open Dental's name becomes known, a fork migration step renames the row (as
-	///OdSettingNamesStep does).</summary>
+	///Open Dental's preference name is not public, so the value is a setting of the program's own, KEY_NAME in forksetting (FORKSET-2 moved it from
+	///the preference row ForkToothChartShowCompletedExtractions), read through the cache because every chart paint asks: a database without the
+	///row (every new or adopted database) reads as on, and the row is written, as "0", the first time the office turns the setting off.</summary>
 	public class ToothChartExtractionGraphic {
-		///<summary>The fork's own preference row. Boolean, default on (Open Dental 26.2's default). Global. INFERRED: Open Dental's name is not public.</summary>
-		public const string PREF_NAME="ForkToothChartShowCompletedExtractions";
+		///<summary>The program's setting. Boolean, default on (Open Dental 26.2's default). Global. INFERRED: Open Dental's name is not public.</summary>
+		public const string KEY_NAME="ToothChartShowCompletedExtractions";
 
-		///<summary>False when the office turned the setting off. A missing row reads as on, the default. A cache that is not loaded yet also reads
-		///as on: GetRawOrDefault gives the default then, and the catch below, which only an unexpected fault reaches, returns the same default
-		///on purpose, so a chart painted before the cache loads looks like one painted after it in an office that never changed the setting.
-		///Never throws, because every chart paint reads it.</summary>
+		///<summary>False when the office turned the setting off. A missing row reads as on, the default. A cache that cannot be read also reads as
+		///on: GetCachedOrDefault gives the default then, and the catch below, which only an unexpected fault reaches, returns the same default on
+		///purpose, so a chart painted before the cache loads looks like one painted after it in an office that never changed the setting. Never
+		///throws, because every chart paint reads it.</summary>
 		public static bool IsOn() {
 			Meth.NoCheckMiddleTierRole();
 			try {
-				return PIn.Bool(PrefC.GetRawOrDefault(PREF_NAME,"1"));
+				return PIn.Bool(ForkSettings.GetCachedOrDefault(KEY_NAME,"1"));
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
@@ -37,23 +36,16 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Stores the setting and updates this workstation's cache. Returns true if the value changed. Saving the default (on) over a
-		///missing row writes nothing; the first time the office turns it off the row is inserted as "0", and a later change updates that row. The
-		///caller signals InvalidType.Prefs so other workstations reload, and writes the audit entry (GetChangeLogLine).</summary>
+		///<summary>Stores the setting through ForkSettings.Save (Setup; one security-log entry, "Show completed extractions with an X on the tooth
+		///chart: On to Off"; the preference signal, which redraws the charts). Returns true if the value changed. Saving the default (on) over a
+		///missing row writes nothing; the first time the office turns it off the row is written as "0", and a later change updates that row.</summary>
 		public static bool Save(bool isOn) {
 			Meth.NoCheckMiddleTierRole();
 			if(IsOn()==isOn) {
 				return false;
 			}
-			return PrefC.UpsertRaw(PREF_NAME,POut.Bool(isOn));
-		}
-
-		///<summary>The audit line for the Chart preferences page, or "" when unchanged.</summary>
-		public static string GetChangeLogLine(bool isOnOld,bool isOnNew) {
-			if(isOnOld==isOnNew) {
-				return "";
-			}
-			return "Show completed extractions with an X on the tooth chart changed from '"+isOnOld+"' to '"+isOnNew+"'";
+			return ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_NAME,SettingValue=POut.Bool(isOn) } },EnumPermType.Setup,"")
+				.Count>0;
 		}
 	}
 }

@@ -24,7 +24,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool wasEnabled=InventoryTracking.IsEnabled();
-			int daysOld=InventoryTracking.GetExpiryAlertDays();
 			int countGroupsGranted;
 			try {
 				countGroupsGranted=InventoryTracking.SaveSettings(checkEnabled.Checked,PIn.Int(textExpiryDays.Text));
@@ -33,12 +32,9 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,ex.Message);
 				return;
 			}
+			//The settings' security-log entry and preference signal are written by ForkSettings.Save; the grant and the alert links need these.
 			Cache.Refresh(InvalidType.Prefs,InvalidType.Security,InvalidType.AlertCategoryLinks);
-			DataValid.SetInvalid(InvalidType.Prefs,InvalidType.Security,InvalidType.AlertCategoryLinks);
-			if(wasEnabled!=checkEnabled.Checked || daysOld!=PIn.Int(textExpiryDays.Text)) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Inventory tracking "+(checkEnabled.Checked ? "on" : "off")+", expiring alert "
-					+PIn.Int(textExpiryDays.Text)+" days.");
-			}
+			DataValid.SetInvalid(InvalidType.Security,InvalidType.AlertCategoryLinks);
 			if(countGroupsGranted>0) {
 				MessageBox.Show(this,Lan.g(this,"Inventory Adjust (stock counts and adjustments) was granted to the user groups with Supplier Edit")+": "
 					+countGroupsGranted);

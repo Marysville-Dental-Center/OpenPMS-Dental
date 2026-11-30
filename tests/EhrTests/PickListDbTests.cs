@@ -22,7 +22,7 @@ namespace EhrTests {
 			foreach(string table in new[] { "ehrcode","snomed","loinc","rxnorm","hcpcs","icd10","cvx","diseasedef" }) {
 				DataCore.NonQ("DELETE FROM "+table);
 			}
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+EhrValueSetImport.PREF_RELEASE+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+EhrValueSetImport.KEY_RELEASE+"'");
 			ValueSetDb.RefreshCaches();
 			EhrCodes.ClearList();
 		}

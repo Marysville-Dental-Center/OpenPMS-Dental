@@ -127,7 +127,8 @@ the engine, the seven measures, the window and QRDA, with E-36 deciding which sl
    code literals listed in section 8. After EHR-7, the only measure code literals left are LOINC ones (E-37) and the two over- and
    underweight literals that the vital-sign windows write (E-35, E-8).
 6. No schema change. Direct reference codes are `ehrcode` rows, and the three files are imported together in one swap. The fork-owned
-   `ForkEhrValueSetRelease` row records the release, its three files, its code-system versions and the role table.
+   `EhrValueSetRelease` setting (the program's own settings table `forksetting`, [fork-settings-table.md](fork-settings-table.md); before
+   FORKSET-2 the preference row `ForkEhrValueSetRelease`) records the release, its three files, its code-system versions and the role table.
 7. The window stays labelled for internal review only (E-1). The program is not certified, and the numbers cannot be submitted.
 8. The three NCQA measures (CMS138, CMS155, CMS165) are built in the normal order (owner decision 5): their catalog data in EHR-6a, their
    classes in EHR-8c and EHR-8d, before QRDA. NCQA's copyright and disclaimer statements are kept with them wherever they are shown,
@@ -534,7 +535,7 @@ ICD-10-CM 2, HL7 ActCode 1. The engine needs a few of them by role, and the QRDA
 
 ### 7.4 The Code System Versions file
 
-- Read and recorded in `ForkEhrValueSetRelease` (code system and version), in the same import as the other two files.
+- Read and recorded in `EhrValueSetRelease` (code system and version), in the same import as the other two files.
 - The Code-System Status grid (`EhrCodes.GetCodeSystemStatuses`, `EhrCodes.cs:188`; `FormCodeSystemsImport.cs:91`) gains a column "In the
   release" next to the loaded version (`codesystem.VersionCur`, `TableTypes/CodeSystem.cs`). The release's version strings and
   `VersionCur` do not use one format; each code system writes its versions its own way. So EHR-6a maps each code system's two formats to

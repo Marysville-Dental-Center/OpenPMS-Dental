@@ -77,6 +77,8 @@ namespace M2SHELLTests {
 					foreach(SchemaTable table in SchemaVerifier.GetReference().Tables) {
 						Exec(connection,table.ToDdl());
 					}
+					//The program's own settings table (FORKSET, FORKSET-2), where the Patient Selected audit's setting is kept.
+					Exec(connection,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkSettingTables.CREATE_FORK_SETTING);
 				}
 				_isCreated=true;
 				Connect();
@@ -94,6 +96,20 @@ namespace M2SHELLTests {
 		}
 
 		///<summary>Empties the tables a test uses and puts back the preferences the business layer reads, at their defaults.</summary>
+		///<summary>Gives the synthetic user 1 (whom Connect logs on) a group with exactly these permissions, and reloads the security caches. The
+		///program's own settings are saved only by a user with their permission (ForkSettings.Save, FORKSET-2).</summary>
+		public static void GrantUser1(params EnumPermType[] arrayPermTypes) {
+			DataCore.NonQ("DELETE FROM userod WHERE UserNum=1");
+			DataCore.NonQ("DELETE FROM usergroupattach WHERE UserNum=1");
+			DataCore.NonQ("DELETE FROM grouppermission WHERE UserGroupNum=1");
+			DataCore.NonQ("INSERT INTO userod (UserNum,UserName) VALUES (1,'Synthetic')");
+			DataCore.NonQ("INSERT INTO usergroupattach (UserNum,UserGroupNum) VALUES (1,1)");
+			foreach(EnumPermType permType in arrayPermTypes) {
+				DataCore.NonQ("INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,1,"+(int)permType+",0)");
+			}
+			Cache.Refresh(InvalidType.Security);
+		}
+
 		public static void Reset(params string[] arrayTables) {
 			foreach(string table in arrayTables) {
 				DataCore.NonQ("DELETE FROM `"+table+"`");

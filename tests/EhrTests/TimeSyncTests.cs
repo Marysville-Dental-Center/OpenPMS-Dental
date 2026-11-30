@@ -52,7 +52,8 @@ namespace EhrTests {
 		#region The setting
 		[TestMethod]
 		public void Setting_IsAForkRow_OffUnlessItHolds1() {
-			Assert.AreEqual("ForkTimeSyncMode",TimeSyncCheck.PREF_NAME);
+			Assert.AreEqual("TimeSyncMode",TimeSyncCheck.KEY_NAME,"A setting of the program's own (forksetting; FORKSET-2).");
+			Assert.AreEqual("ForkTimeSyncMode",ForkSettingKeys.Find(TimeSyncCheck.KEY_NAME).PrefNameBefore);
 			Assert.IsFalse(Enum.GetNames(typeof(PrefName)).Any(x => x.IndexOf("TimeSyncMode",StringComparison.OrdinalIgnoreCase)>=0),
 				"The setting is read by name, not a PrefName member.");
 			Assert.AreEqual(EnumTimeSyncMode.Warn,TimeSyncCheck.ParseMode("1"));
@@ -72,19 +73,20 @@ namespace EhrTests {
 		}
 
 		[TestMethod]
-		public void Setting_IsWrittenWithUpsertRaw_ThePrefsSignal_AndASetupAuditEntry() {
+		public void Setting_IsWrittenWithForkSettingsSave_WhichSignalsAndWritesTheSetupAuditEntry() {
+			//FORKSET-2: the one writer of the program's settings checks Setup, writes the audit entry and the preference signal.
 			string business=CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDentalBusiness\Misc\WindowsTime.cs"),"public static bool SaveMode(");
-			StringAssert.Contains(business,"PrefC.UpsertRaw(PREF_NAME,");
-			Assert.IsFalse(business.Contains("UpsertRawNoCache"),"UpsertRawNoCache would leave this workstation's cache stale.");
+			StringAssert.Contains(business,"ForkSettings.Save(");
+			StringAssert.Contains(business,"EnumPermType.Setup");
 			StringAssert.Contains(CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDentalBusiness\Misc\WindowsTime.cs"),"public static EnumTimeSyncMode GetMode("),
-				"PrefC.GetRawOrDefault(PREF_NAME,\"0\")");
+				"ForkSettings.GetCachedOrDefault(KEY_NAME,\"0\")");
 			string window=CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrTimeSynch.cs"),"private void checkTimeSyncWarn_Click(");
 			StringAssert.Contains(window,"Security.IsAuthorized(EnumPermType.Setup)");
-			StringAssert.Contains(window,"if(!TimeSyncCheck.SaveMode(timeSyncModeNew)) {");
-			StringAssert.Contains(window,"DataValid.SetInvalid(InvalidType.Prefs);");
-			StringAssert.Contains(window,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,TimeSyncCheck.GetChangeLogLine(timeSyncModeOld,timeSyncModeNew));");
-			Assert.AreEqual("",TimeSyncCheck.GetChangeLogLine(EnumTimeSyncMode.Warn,EnumTimeSyncMode.Warn));
-			StringAssert.Contains(TimeSyncCheck.GetChangeLogLine(EnumTimeSyncMode.Off,EnumTimeSyncMode.Warn),"from 'Off' to 'Warn'");
+			StringAssert.Contains(window,"TimeSyncCheck.SaveMode(checkTimeSyncWarn.Checked ? EnumTimeSyncMode.Warn : EnumTimeSyncMode.Off);");
+			Assert.AreEqual("Check the database server's clock every 4 hours (time check): Off to Warn",
+				ForkSettings.GetChangeText(new ForkSettingChange(TimeSyncCheck.KEY_NAME,null,"1")));
+			Assert.AreEqual("Check the database server's clock every 4 hours (time check): Warn to Off",
+				ForkSettings.GetChangeText(new ForkSettingChange(TimeSyncCheck.KEY_NAME,"1","0")));
 			StringAssert.Contains(TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrTimeSynch.designer.cs"),
 				"this.checkTimeSyncWarn.Text = \"Check the database server's clock every 4 hours\";");
 		}

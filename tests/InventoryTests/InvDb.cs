@@ -85,6 +85,14 @@ namespace InventoryTests {
 			}
 		}
 
+		///<summary>Writes the setting that turns tracking on ("1") or off ("0") straight to forksetting, as another workstation's save would, and
+		///refreshes the cache as the preference signal does. Unlike SaveSettings it grants nothing and links nothing.</summary>
+		public static void SetTrackingRow(string value) {
+			DataCore.NonQ("INSERT INTO forksetting (SettingKey,SettingValue,DateTEdit) VALUES ('"+InventoryTracking.KEY_ENABLED+"','"+value+"',NOW()) "
+				+"ON DUPLICATE KEY UPDATE SettingValue=VALUES(SettingValue),DateTEdit=NOW()");
+			Cache.Refresh(InvalidType.Prefs);
+		}
+
 		///<summary>This run's scratch database for the given purpose, like test_inv_261102101500_1234_5678_main. At most 64 characters.</summary>
 		public static string Name(string purpose) {
 			string name=PREFIX+_runId+"_"+purpose;

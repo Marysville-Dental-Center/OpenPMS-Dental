@@ -101,7 +101,8 @@ June eCQM Specifications for Eligible Professionals" (download batch E lists it;
 - `Import(file)` refuses under the Middle Tier (as the CPT import does), then checks Setup without a message (the standard reason; also
   with no user), then refuses a refused file. Otherwise it writes the file's rows into a scratch table `ehrcode_import_<UTC time>_<6 hex>`
   (`CREATE TABLE ... LIKE ehrcode`), counts them, swaps it in with one `RENAME TABLE` and drops the old table (section 9), and records the
-  release in the fork-owned preference row `ForkEhrValueSetRelease` (`PrefC.UpsertRaw`, JSON: label, file name,
+  release in the fork-owned preference row `ForkEhrValueSetRelease` (since [FORKSET-2](FORKSET-2.md) the setting `EhrValueSetRelease` in
+  `forksetting`) (`PrefC.UpsertRaw`, JSON: label, file name,
   SHA-256, UTC date, codes, value sets, manifest value sets found, the measure check) and one Setup security log entry ("EHR value sets
   imported (Code System Importer): file '...', SHA-256 ..., N codes in M value sets, K of the 79 value sets the measures use; 9 of 9
   measures at the versions this program reports. Every earlier value-set code was replaced."; no code is logged). MyISAM has no

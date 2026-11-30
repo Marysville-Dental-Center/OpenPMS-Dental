@@ -21,7 +21,10 @@ namespace VendorDirectTests.DentalXChange {
 	public class DentalXChangeDbTests {
 		private static readonly string DB_NAME=ScratchDb.Name("vendordirect_dxc_tests");
 		private const string CONNECTION="Server=127.0.0.1;Port=3306;User ID=root;Password=;Connection Timeout=15";
-		private static readonly string[] _arrayTables={ "preference","clearinghouse","etrans","etransmessagetext","insplan" };
+		///<summary>The partner identity is a setting of the program's own (FORKSET-2): forksetting, and for its save the permission check (Setup), the
+		///security log and the preference signal.</summary>
+		private static readonly string[] _arrayTables={ "preference","clearinghouse","etrans","etransmessagetext","insplan","securitylog","userod",
+			"usergroup","grouppermission","usergroupattach","signalod" };
 		private static string _skipReason;
 
 		[ClassInitialize]
@@ -39,6 +42,7 @@ namespace VendorDirectTests.DentalXChange {
 					for(int i=0;i<_arrayTables.Length;i++) {
 						Exec(connection,DxcTestFiles.GetReferenceCreateTable(_arrayTables[i]));
 					}
+					Exec(connection,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkSettingTables.CREATE_FORK_SETTING);
 				}
 				RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 				new DataConnection().SetDb("127.0.0.1",DB_NAME,"root","","root","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
@@ -75,9 +79,17 @@ namespace VendorDirectTests.DentalXChange {
 				for(int i=0;i<_arrayTables.Length;i++) {
 					Exec(connection,"DELETE FROM "+_arrayTables[i]);
 				}
+				Exec(connection,"DELETE FROM forksetting");
 				Exec(connection,"INSERT INTO preference (PrefName,ValueString) VALUES ('RandomPrimaryKeys','0'),('DataBaseVersion','24.3.63.0')");
+				//User 1 has Setup, the Clearinghouses window's permission, which saving the partner identity needs.
+				Exec(connection,"INSERT INTO userod (UserNum,UserName) VALUES (1,'Synthetic')");
+				Exec(connection,"INSERT INTO usergroupattach (UserNum,UserGroupNum) VALUES (1,1)");
+				Exec(connection,"INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,1,"
+					+(int)EnumPermType.Setup+",0)");
 			}
 			Prefs.RefreshCache();
+			Cache.Refresh(InvalidType.Security);
+			Security.CurUser=new Userod { UserNum=1,UserName="Synthetic" };
 			XConnect.HttpHandlerForTests=null;
 		}
 
@@ -111,10 +123,10 @@ namespace VendorDirectTests.DentalXChange {
 		[TestMethod]
 		public void PartnerIdentity_BlankUntilSaved_ThenStoredInForkRows() {
 			Assert.IsFalse(DxcPartnerIdentity.GetCur().IsConfigured,"An Open Dental database has no rows: blank and off.");
-			Assert.IsNull(Scalar("SELECT ValueString FROM preference WHERE PrefName='"+DxcPartnerIdentity.PREF_CLIENT+"'"));
+			Assert.IsNull(Scalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+DxcPartnerIdentity.KEY_CLIENT+"'"));
 			Assert.IsTrue(DxcPartnerIdentity.Save(" Test Partner ","TEST-SERVICE-0001"));
-			Assert.AreEqual("Test Partner",Scalar("SELECT ValueString FROM preference WHERE PrefName='"+DxcPartnerIdentity.PREF_CLIENT+"'"));
-			Assert.AreEqual("TEST-SERVICE-0001",Scalar("SELECT ValueString FROM preference WHERE PrefName='"+DxcPartnerIdentity.PREF_SERVICE_ID+"'"));
+			Assert.AreEqual("Test Partner",Scalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+DxcPartnerIdentity.KEY_CLIENT+"'"));
+			Assert.AreEqual("TEST-SERVICE-0001",Scalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+DxcPartnerIdentity.KEY_SERVICE_ID+"'"));
 			Assert.IsTrue(DxcPartnerIdentity.GetCur().IsConfigured,"This workstation's cache is updated.");
 			Prefs.RefreshCache();
 			DxcPartnerIdentity identity=DxcPartnerIdentity.GetCur();
@@ -125,7 +137,7 @@ namespace VendorDirectTests.DentalXChange {
 			Assert.IsTrue(DxcPartnerIdentity.Save("",""));
 			Prefs.RefreshCache();
 			Assert.IsFalse(DxcPartnerIdentity.GetCur().IsConfigured);
-			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+DxcPartnerIdentity.PREF_CLIENT+"'"));
+			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+DxcPartnerIdentity.KEY_CLIENT+"'"));
 		}
 
 		[TestMethod]

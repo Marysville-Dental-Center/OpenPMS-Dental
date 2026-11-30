@@ -52,7 +52,8 @@ The release note says only that statements can carry a barcode for envelope-inse
 setting's name are not public, so all of the following is this fork's design (**INFERRED**):
 
 - Setting: **Print inserter barcode on statements** in Billing Defaults, off by default. Stored as the preference row
-  `BillingStatementInserterBarcode` (`1`/`0`). The row is written the first time the office turns the barcode on
+  `BillingStatementInserterBarcode` (`1`/`0`; since [FORKSET-2](FORKSET-2.md) the setting of that key in the program's own settings table
+  `forksetting`). The row is written the first time the office turns the barcode on
   (`StatementInserterBarcode.SetEnabled`, same pattern as the DentalXChange partner preference); a database without the row reads as off. No
   fork migration step, no `PrefName` entry and no `PrefInfos.xml` entry, so no foundation registry changes.
 - Symbology: Code 39 (`OpenDentBusiness/Misc/Code39Barcode.cs`, written from the public symbology; no barcode library), narrow:wide 1:3,

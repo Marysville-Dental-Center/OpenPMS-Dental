@@ -63,7 +63,9 @@ and the bool settings are taken to store 1 for on, as every Open Dental bool pre
 ## Settings kept under this program's names
 
 An Open Dental 25.3.48 database has no setting for these (none of the 51 names matches them), so there is nothing to carry over and an office cannot
-have set them in Open Dental. They keep their rows and their defaults:
+have set them in Open Dental. They keep their rows and their defaults (since [FORKSET-2](FORKSET-2.md) these rows are settings of the
+program's own settings table `forksetting`: `ReplicationSignalLookbackMs`, `ReportsIncompleteProcsAllNoNotes`, `WikiReadOnlyExportPath`,
+`WikiReadOnlyAutoExport` and `BillingStatementInserterBarcode`):
 
 | Setting (package) | Row |
 |---|---|

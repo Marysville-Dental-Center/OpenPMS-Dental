@@ -8,23 +8,26 @@ using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	public class RpProcNote {
-		///<summary>B-SERVER (v24_4-reports-incomplete-procnotes-all): the Report Setup default for "Include all procedures with no notes". A
-		///fork-owned preference row, not in the PrefName enum, because Open Dental's own key is not public. A missing row reads as false.</summary>
-		public const string PREF_ALL_NO_NOTES="ForkReportsIncompleteProcsAllNoNotes";
-			
+		///<summary>B-SERVER (v24_4-reports-incomplete-procnotes-all): the Report Setup default for "Include all procedures with no notes". A setting
+		///of the program's own (forksetting; FORKSET-2 moved it from the preference row ForkReportsIncompleteProcsAllNoNotes), because Open Dental's
+		///own key is not public. A missing row reads as false.</summary>
+		public const string KEY_ALL_NO_NOTES="ReportsIncompleteProcsAllNoNotes";
+
 		///<summary>The Report Setup default for "Include all procedures with no notes". Never throws.</summary>
 		public static bool GetAllNoNotesDefault() {
-			return PIn.Bool(PrefC.GetRawOrDefault(PREF_ALL_NO_NOTES,"0"));
+			return PIn.Bool(ForkSettings.GetCachedOrDefault(KEY_ALL_NO_NOTES,"0"));
 		}
 
-		///<summary>Stores the Report Setup default for "Include all procedures with no notes". Returns true if it changed. Writes nothing when the
-		///value is unchanged, so a database without the row keeps having none until the box is first checked.</summary>
+		///<summary>Stores the Report Setup default for "Include all procedures with no notes" through ForkSettings.Save (Setup; one security-log
+		///entry; the preference signal). Returns true if it changed. Writes nothing when the value is unchanged, so a database without the row keeps
+		///having none until the box is first checked.</summary>
 		public static bool SetAllNoNotesDefault(bool isChecked) {
 			Meth.NoCheckMiddleTierRole();
 			if(GetAllNoNotesDefault()==isChecked) {
 				return false;
 			}
-			return PrefC.UpsertRaw(PREF_ALL_NO_NOTES,POut.Bool(isChecked));
+			return ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_ALL_NO_NOTES,SettingValue=POut.Bool(isChecked) } },
+				EnumPermType.Setup,"").Count>0;
 		}
 
 		///<summary>includeAllNoNotes (24.4): also list every completed procedure whose own latest note is blank or missing, not only the ones on a day

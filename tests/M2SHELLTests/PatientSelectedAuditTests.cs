@@ -53,8 +53,9 @@ namespace M2SHELLTests {
 			if(skipReason!=null) {
 				Assert.Inconclusive(skipReason);
 			}
-			ScratchDb.Reset("securitylog","securityloghash");
+			ScratchDb.Reset("securitylog","securityloghash","forksetting");
 			Security.CurUser=new Userod { UserNum=1,UserName="Synthetic" };
+			ScratchDb.GrantUser1(EnumPermType.SecurityAdmin);//Global Security Settings' permission, which saving the setting needs.
 		}
 
 		private static List<(long PatNum,long UserNum,string LogText)> GetEntries() {
@@ -68,7 +69,7 @@ namespace M2SHELLTests {
 			Assert.IsFalse(PatientSelectedAudit.IsEnabled(),"No preference row means off.");
 			Assert.IsFalse(PatientSelectedAudit.LogIfEnabled(100));
 			Assert.AreEqual(0,GetEntries().Count);
-			Assert.AreEqual(0,ScratchDb.GetLong("SELECT COUNT(*) FROM preference WHERE PrefName='"+PatientSelectedAudit.PREF_NAME+"'"),
+			Assert.AreEqual(0,ScratchDb.GetLong("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+PatientSelectedAudit.KEY_NAME+"'"),
 				"Reading the setting never inserts a row.");
 		}
 
@@ -76,14 +77,14 @@ namespace M2SHELLTests {
 		public void SetEnabled_InsertsTheRowOnce_AndReportsChanges() {
 			Prepare();
 			Assert.IsFalse(PatientSelectedAudit.SetEnabled(false),"Off is already the value a missing row reads as.");
-			Assert.AreEqual(0,ScratchDb.GetLong("SELECT COUNT(*) FROM preference WHERE PrefName='"+PatientSelectedAudit.PREF_NAME+"'"));
+			Assert.AreEqual(0,ScratchDb.GetLong("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+PatientSelectedAudit.KEY_NAME+"'"));
 			Assert.IsTrue(PatientSelectedAudit.SetEnabled(true));
 			Assert.IsTrue(PatientSelectedAudit.IsEnabled(),"The writing workstation's cache is updated at once.");
-			Assert.AreEqual("1",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+PatientSelectedAudit.PREF_NAME+"'"));
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+PatientSelectedAudit.KEY_NAME+"'"));
 			Assert.IsFalse(PatientSelectedAudit.SetEnabled(true));
 			Assert.IsTrue(PatientSelectedAudit.SetEnabled(false));
-			Assert.AreEqual("0",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+PatientSelectedAudit.PREF_NAME+"'"));
-			Assert.AreEqual(1,ScratchDb.GetLong("SELECT COUNT(*) FROM preference WHERE PrefName='"+PatientSelectedAudit.PREF_NAME+"'"));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+PatientSelectedAudit.KEY_NAME+"'"));
+			Assert.AreEqual(1,ScratchDb.GetLong("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+PatientSelectedAudit.KEY_NAME+"'"));
 		}
 
 		[TestMethod]
@@ -134,10 +135,13 @@ namespace M2SHELLTests {
 
 		[TestMethod]
 		public void Setting_IsTheForksOwnRow_NotInPrefName() {
-			Assert.AreEqual("ForkAuditTrailPatientSelected",PatientSelectedAudit.PREF_NAME);
-			Assert.IsFalse(Enum.IsDefined(typeof(PrefName),PatientSelectedAudit.PREF_NAME),
+			//FORKSET-2: a setting of the program's own in forksetting, moved from the preference row ForkAuditTrailPatientSelected.
+			Assert.AreEqual("AuditTrailPatientSelected",PatientSelectedAudit.KEY_NAME);
+			Assert.AreEqual("ForkAuditTrailPatientSelected",ForkSettingKeys.Find(PatientSelectedAudit.KEY_NAME).PrefNameBefore);
+			Assert.IsFalse(Enum.IsDefined(typeof(PrefName),PatientSelectedAudit.KEY_NAME),
 				"A fork-invented setting stays out of PrefName, which holds only names Open Dental publishes (RegistryTests).");
-			Assert.IsFalse(Enum.GetNames(typeof(PrefName)).Any(x => x=="AuditTrailPatientSelected"),"The unprefixed name of the first build is gone.");
+			Assert.AreEqual("Patient selected audit: Off to On",
+				ForkSettings.GetChangeText(new ForkSettingChange(PatientSelectedAudit.KEY_NAME,null,"1")));
 		}
 
 		[TestMethod]

@@ -105,8 +105,10 @@ namespace SWMAPTests {
 				Assert.IsFalse(ArrayNamesFromTheOffice.Contains(name),name);
 				Assert.IsFalse(Enum.IsDefined(typeof(PrefName),name),name);
 			}
-			CollectionAssert.AreEquivalent(new[] { ReplicationDelay.PREF_SIGNAL_LOOKBACK_MS,RpProcNote.PREF_ALL_NO_NOTES,WikiStaticExport.PREF_EXPORT_PATH,
-				WikiStaticExport.PREF_AUTO_EXPORT,StatementInserterBarcode.PREF_NAME },OdNames.ArrayKeptUnderOurNames);
+			//Since FORKSET-2 they are settings of the program's own in forksetting; these were their preference rows.
+			CollectionAssert.AreEquivalent(new[] { ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS,RpProcNote.KEY_ALL_NO_NOTES,WikiStaticExport.KEY_EXPORT_PATH,
+				WikiStaticExport.KEY_AUTO_EXPORT,StatementInserterBarcode.KEY_NAME }.Select(x => ForkSettingKeys.Find(x).PrefNameBefore).ToArray(),
+				OdNames.ArrayKeptUnderOurNames);
 		}
 
 		#region The payment plan lock and the read delay

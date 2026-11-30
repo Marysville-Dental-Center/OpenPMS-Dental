@@ -38,12 +38,12 @@ namespace BPRINTTests {
 		}
 
 		private static void DeleteBarcodeRow() {
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+StatementInserterBarcode.PREF_NAME+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+StatementInserterBarcode.KEY_NAME+"'");
 			Cache.Refresh(InvalidType.Prefs);
 		}
 
 		private static string BarcodeRowValue() {
-			DataTable table=DataCore.GetTable("SELECT ValueString FROM preference WHERE PrefName='"+StatementInserterBarcode.PREF_NAME+"'");
+			DataTable table=DataCore.GetTable("SELECT SettingValue FROM forksetting WHERE SettingKey='"+StatementInserterBarcode.KEY_NAME+"'");
 			if(table.Rows.Count==0) {
 				return null;
 			}

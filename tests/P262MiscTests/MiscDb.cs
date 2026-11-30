@@ -51,7 +51,7 @@ namespace P262MiscTests {
 				Cache.Refresh(InvalidType.AllLocal);
 				Security.CurUser=Userods.GetUser(1)??new Userod { UserNum=1,UserName="Admin" };
 				CountReferralTypesAtStart=DataCore.GetScalar("SELECT COUNT(*) FROM definition WHERE Category="+(int)DefCat.CommLogReferralTypes);
-				CountRecallSwitchRowsAtStart=DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+RecallProphyPerioSwitch.PREF_NAME+"'");
+				CountRecallSwitchRowsAtStart=DataCore.GetScalar("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+RecallProphyPerioSwitch.KEY_NAME+"'");
 				_isBuilt=true;
 			}
 			catch(Exception ex) {

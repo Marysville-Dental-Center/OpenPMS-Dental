@@ -1,6 +1,6 @@
-// The program's own settings table (docs/specs/fork-settings-table.md, package FORKSET): the settings of the program that Open Dental does not have,
-// kept in the fork table forksetting instead of rows of the program's own in Open Dental's preference table. The CRM's refresh settings are the
-// first (CrmRefreshSetting); the other Fork* preference rows move here over time (the roadmap).
+// The program's own settings table (docs/specs/fork-settings-table.md, packages FORKSET and FORKSET-2): the settings of the program that Open Dental
+// does not have, kept in the fork table forksetting instead of rows of the program's own in Open Dental's preference table: the CRM's refresh
+// settings (FORKSET) and the settings listed in ForkSettingKeys (FORKSET-2), read through the cache of the preferences' group.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -10,14 +10,19 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using CodeBase;
 using DataConnectionBase;
 using MySqlConnector;
 
 namespace OpenPmsDentalBusiness {
-	///<summary>The program's settings (forksetting): one row per key, written only by Save, which checks the permission the settings need and writes
-	///the security-log entry. Every statement runs with parameters on a connection of its own. The owner of each key applies its default and its
-	///bounds to what GetValue and GetValues return (null or missing: no row). Not cached: each reader reads when it needs the value (the CRM once
-	///per refresh), so a save counts on every workstation from its next read, and nothing has to be signalled.</summary>
+	///<summary>The program's settings (forksetting): one row per key, written only by Save, which checks the permission the settings need, writes
+	///the security-log entry and signals InvalidType.Prefs. Save and the direct reads run with parameters on a connection of their own. The owner
+	///of each key applies its default and its bounds to what it reads (null or missing: no row).
+	///<para>Reads: GetCachedOrDefault reads the cache, which holds the whole table and belongs to the preferences' group in Cache.cs (filled,
+	///refreshed and cleared with InvalidType.Prefs, so a preference signal reloads it on every workstation and on the Middle Tier server). It is
+	///the program's established cache mechanism, used because five settings are read on hot paths (every patient change, every chart paint, every
+	///signal check, every recall sync and every procedure completion; FORKSET-2). GetValue and GetValues read the database directly (the CRM,
+	///which reads at each refresh).</para></summary>
 	public class ForkSettings {
 		///<summary>The longest key this class writes (the column holds 255).</summary>
 		public const int KEY_LENGTH_MAX=64;
@@ -27,6 +32,132 @@ namespace OpenPmsDentalBusiness {
 		public const int PAIRS_MAX=20;
 		///<summary>How the log entry shows a key that had no row.</summary>
 		public const string TEXT_NONE="(none)";
+		///<summary>MySQL's error number for a table that does not exist.</summary>
+		private const int MYSQL_ERROR_NO_SUCH_TABLE=1146;
+
+		#region CachePattern
+		///<summary>The whole table by key (without case, as the column compares keys).</summary>
+		private class ForkSettingCache:CacheDictAbs<ForkSetting,string,ForkSetting> {
+			protected override List<ForkSetting> GetCacheFromDb() {
+				try {
+					return Crud.ForkSettingCrud.SelectMany("SELECT * FROM forksetting ORDER BY ForkSettingNum");
+				}
+				catch(Exception ex) when(IsNoSuchTable(ex)) {
+					//A database from before step 2026112911: the preferences are filled before the migration runs (startup, the version guard), and the
+					//adoption tools fill them on Open Dental databases. No table means no settings: every owner reads its default.
+					ODException.SwallowAnyException(() => Logger.WriteLine("The forksetting table does not exist yet; the program's settings read as their "
+						+"defaults until the fork migration creates it.","ForkSettings"));
+					return new List<ForkSetting>();
+				}
+			}
+			protected override List<ForkSetting> TableToList(DataTable table) {
+				return Crud.ForkSettingCrud.TableToList(table);
+			}
+			protected override ForkSetting Copy(ForkSetting forkSetting) {
+				return forkSetting.Copy();
+			}
+			protected override DataTable DictToTable(Dictionary<string,ForkSetting> dictForkSettings) {
+				return Crud.ForkSettingCrud.ListToTable(dictForkSettings.Values.OrderBy(x => x.ForkSettingNum).ToList(),"ForkSetting");
+			}
+			protected override void FillCacheIfNeeded() {
+				ForkSettings.GetTableFromCache(false);
+			}
+			protected override string GetDictKey(ForkSetting forkSetting) {
+				return forkSetting.SettingKey;
+			}
+			protected override ForkSetting GetDictValue(ForkSetting forkSetting) {
+				return forkSetting;
+			}
+			protected override ForkSetting CopyDictValue(ForkSetting forkSetting) {
+				return forkSetting.Copy();
+			}
+			protected override Dictionary<string,ForkSetting> GetDictFromList(List<ForkSetting> listForkSettings) {
+				Dictionary<string,ForkSetting> dict=new Dictionary<string,ForkSetting>(StringComparer.OrdinalIgnoreCase);
+				foreach(ForkSetting forkSetting in listForkSettings) {
+					dict[forkSetting.SettingKey]=forkSetting;//The unique key allows one row per key, without case.
+				}
+				return dict;
+			}
+		}
+
+		///<summary>The cache of the table, as every cached table has one (Prefs, Defs, ...).</summary>
+		private static ForkSettingCache _forkSettingCache=new ForkSettingCache();
+
+		///<summary>The table from the cache, filled from the database when doRefreshCache or not filled yet (on a Middle Tier client from the
+		///server). Cache.GetCacheDs calls it with the preferences.</summary>
+		public static DataTable GetTableFromCache(bool doRefreshCache) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				DataTable table=Meth.GetTable(MethodBase.GetCurrentMethod(),doRefreshCache);
+				_forkSettingCache.FillCacheFromTable(table);
+				return table;
+			}
+			return _forkSettingCache.GetTableFromCache(doRefreshCache);
+		}
+
+		///<summary>Fills the cache with the table (Cache.FillCache, with the preferences).</summary>
+		public static void FillCacheFromTable(DataTable table) {
+			_forkSettingCache.FillCacheFromTable(table);
+		}
+
+		public static void ClearCache() {
+			_forkSettingCache.ClearCache();
+		}
+
+		public static bool DictIsNull() {
+			return _forkSettingCache.DictIsNull();
+		}
+
+		///<summary>The cached value of the key, or defaultValue when it has no row. Fills the cache the first time when nothing filled it yet and
+		///there is a database (or a Middle Tier server) to fill it from. Never throws, so it is safe on any thread and in any code path (the tooth
+		///chart reads it on every paint): a cache that cannot be filled reads as defaultValue, and the exception's type goes to the log (a
+		///database message can quote values).</summary>
+		public static string? GetCachedOrDefault(string key,string? defaultValue) {
+			try {
+				if(_forkSettingCache.DictIsNull()) {
+					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !DataConnection.HasDatabaseConnection) {
+						return defaultValue;
+					}
+					GetTableFromCache(false);
+				}
+				if(!_forkSettingCache.GetContainsKey(key)) {
+					return defaultValue;
+				}
+				return _forkSettingCache.GetOne(key).SettingValue??defaultValue;
+			}
+			catch(Exception ex) {
+				ODException.SwallowAnyException(() => Logger.WriteLine("Reading the program's setting "+key+" from the cache failed: "+ex.GetType().Name,
+					"ForkSettings"));
+				return defaultValue;
+			}
+		}
+
+		///<summary>Puts the saved values of the changed keys into this process's cache, when it is filled (a cache that is not filled yet reads them
+		///when it fills).</summary>
+		private static void UpdateCache(List<ForkSetting> listSettings,List<string> listKeysChanged) {
+			if(_forkSettingCache.DictIsNull() || listKeysChanged==null) {
+				return;
+			}
+			foreach(ForkSetting forkSetting in listSettings.Where(x => listKeysChanged.Contains(x.SettingKey,StringComparer.OrdinalIgnoreCase))) {
+				ForkSetting forkSettingCached=new ForkSetting { SettingKey=forkSetting.SettingKey,SettingValue=forkSetting.SettingValue,DateTEdit=DateTime.Now };
+				if(_forkSettingCache.GetContainsKey(forkSetting.SettingKey)) {
+					ForkSetting forkSettingOld=_forkSettingCache.GetOne(forkSetting.SettingKey);
+					forkSettingCached.ForkSettingNum=forkSettingOld.ForkSettingNum;
+					forkSettingCached.SettingKey=forkSettingOld.SettingKey;
+				}
+				_forkSettingCache.SetValueForKey(forkSettingCached.SettingKey,forkSettingCached);
+			}
+		}
+
+		///<summary>True when the exception, or one inside it, is MySQL's "table does not exist".</summary>
+		public static bool IsNoSuchTable(Exception? ex) {
+			for(Exception? exCur=ex;exCur!=null;exCur=exCur.InnerException) {
+				if(exCur is MySqlException mySqlException && mySqlException.Number==MYSQL_ERROR_NO_SUCH_TABLE) {
+					return true;
+				}
+			}
+			return false;
+		}
+		#endregion CachePattern
 
 		#region Get Methods
 		///<summary>The stored value of the key, or null when it has no row. Throws ApplicationException for a key that is not valid (GetKeyProblem).</summary>
@@ -68,22 +199,27 @@ namespace OpenPmsDentalBusiness {
 		#region Modification Methods
 		///<summary>Saves the settings (each SettingKey with its SettingValue; their other fields are ignored) and returns the keys whose value changed.
 		///Writes only those (ordinal: a change of case is a change), each with the database server's time, and, when any changed, one security-log
-		///entry under permType: logPrefix, then each changed key with its old and new value (GetLogText). Throws an ApplicationException, changing
-		///nothing, when the user does not have permType (checked here, so the rule holds through the Middle Tier) or the list is not valid
-		///(ValidatePairs). A key saved at the same time by another computer cannot get two rows (the unique key); the last save wins.</summary>
+		///entry under permType (GetLogText: a key of ForkSettingKeys by its display name and its values as a person reads them, or "changed" for one
+		///whose values are not logged; another key with its stored values after logPrefix, which it needs), puts the new values into the cache of
+		///the process that saved (on a Middle Tier client also the client's) and signals InvalidType.Prefs so every other workstation reloads them.
+		///Throws an ApplicationException, changing nothing, when the user does not have permType (checked here, so the rule holds through the
+		///Middle Tier) or the list is not valid (ValidatePairs). A key saved at the same time by another computer cannot get two rows (the unique
+		///key); the last save wins.</summary>
 		public static List<string> Save(List<ForkSetting> listSettings,EnumPermType permType,string logPrefix) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),listSettings,permType,logPrefix);
+				List<string> listKeysChangedMT=Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),listSettings,permType,logPrefix);
+				UpdateCache(listSettings,listKeysChangedMT);
+				return listKeysChangedMT;
 			}
 			//Security.CurUser gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			if(!Security.IsAuthorized(permType,true)) {
 				throw new ApplicationException(Lans.g("ForkSettings","Only a user with this permission can save these settings:")+" "
 					+GroupPermissions.GetDesc(permType));
 			}
-			if(string.IsNullOrWhiteSpace(logPrefix)) {
+			List<ForkSetting> listNew=ValidatePairs(listSettings);
+			if(string.IsNullOrWhiteSpace(logPrefix) && listNew.Any(x => ForkSettingKeys.Find(x.SettingKey)==null)) {
 				throw new ApplicationException("A save of the program's settings needs its security-log text.");
 			}
-			List<ForkSetting> listNew=ValidatePairs(listSettings);
 			List<ForkSettingChange> listChanges;
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				Dictionary<string,ForkSetting> dictOld=new Dictionary<string,ForkSetting>(StringComparer.OrdinalIgnoreCase);
@@ -102,10 +238,13 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
+			List<string> listKeysChanged=listChanges.Select(x => x.Key).ToList();
 			if(listChanges.Count>0) {
 				SecurityLogs.MakeLogEntry(permType,0,GetLogText(logPrefix,listChanges));
+				UpdateCache(listNew,listKeysChanged);
+				Signalods.SetInvalid(InvalidType.Prefs);
 			}
-			return listChanges.Select(x => x.Key).ToList();
+			return listKeysChanged;
 		}
 		#endregion Modification Methods
 
@@ -124,14 +263,23 @@ namespace OpenPmsDentalBusiness {
 			return "";
 		}
 
-		///<summary>Why the value cannot be saved under key, or "" when it can: at most VALUE_LENGTH_MAX characters, and no control character but tab.
-		///</summary>
+		///<summary>Why the value cannot be saved under key, or "" when it can: at most VALUE_LENGTH_MAX characters (a key of ForkSettingKeys: its own
+		///limit, in characters or UTF-8 bytes), and no control character but tab.</summary>
 		public static string GetValueProblem(string key,string? value) {
 			if(value==null) {
 				return "The setting "+key+" has no value.";
 			}
-			if(value.Length>VALUE_LENGTH_MAX) {
-				return "The value of the setting "+key+" is longer than "+VALUE_LENGTH_MAX+" characters.";
+			ForkSettingKey? forkSettingKey=ForkSettingKeys.Find(key);
+			if(forkSettingKey!=null && forkSettingKey.IsLengthInBytes) {
+				if(Encoding.UTF8.GetByteCount(value)>forkSettingKey.ValueLengthMax) {
+					return "The value of the setting "+key+" is longer than "+forkSettingKey.ValueLengthMax+" bytes.";
+				}
+			}
+			else {
+				int lengthMax=forkSettingKey?.ValueLengthMax??VALUE_LENGTH_MAX;
+				if(value.Length>lengthMax) {
+					return "The value of the setting "+key+" is longer than "+lengthMax+" characters.";
+				}
 			}
 			if(value.Any(x => char.IsControl(x) && x!='\t')) {
 				return "The value of the setting "+key+" has a control character.";
@@ -185,11 +333,34 @@ namespace OpenPmsDentalBusiness {
 			return listChanges;
 		}
 
-		///<summary>"CRM settings: CrmRefreshSeconds 60 to 90; CrmPollActiveMinutes (none) to 20".</summary>
-		public static string GetLogText(string logPrefix,IEnumerable<ForkSettingChange> changes) {
-			StringBuilder stringBuilder=new StringBuilder(logPrefix.Trim()).Append(": ");
-			stringBuilder.Append(string.Join("; ",changes.Select(x => x.Key+" "+(x.ValueOld??TEXT_NONE)+" to "+x.ValueNew)));
+		///<summary>The security-log text of a save: logPrefix (when given) and each change, separated by "; ". A key of ForkSettingKeys shows its
+		///display name and its values as a person reads them ("Patient selected audit: Off to On", "Inventory expiry alert: 30 days to 45 days"), or
+		///"changed" when its values are not logged ("DentalXChange partner service ID: changed"); another key its stored values ("CRM settings:
+		///CrmRefreshSeconds 60 to 90; CrmPollActiveMinutes (none) to 20").</summary>
+		public static string GetLogText(string? logPrefix,IEnumerable<ForkSettingChange> changes) {
+			StringBuilder stringBuilder=new StringBuilder();
+			if(!string.IsNullOrWhiteSpace(logPrefix)) {
+				stringBuilder.Append(logPrefix.Trim()).Append(": ");
+			}
+			stringBuilder.Append(string.Join("; ",changes.Select(x => GetChangeText(x))));
 			return stringBuilder.ToString();
+		}
+
+		///<summary>One change as GetLogText shows it.</summary>
+		public static string GetChangeText(ForkSettingChange change) {
+			ForkSettingKey? forkSettingKey=ForkSettingKeys.Find(change.Key);
+			if(forkSettingKey==null) {
+				return change.Key+" "+(change.ValueOld??TEXT_NONE)+" to "+change.ValueNew;
+			}
+			if(forkSettingKey.FuncFormat==null) {
+				return forkSettingKey.DisplayName+": changed";
+			}
+			string textOld=forkSettingKey.FuncFormat(change.ValueOld);
+			string textNew=forkSettingKey.FuncFormat(change.ValueNew);
+			if(textOld==textNew) {
+				return forkSettingKey.DisplayName+": "+textNew;//A missing row written with the value it already read as ("Inventory tracking: Off").
+			}
+			return forkSettingKey.DisplayName+": "+textOld+" to "+textNew;
 		}
 
 		///<summary>The keys, as given, or an ApplicationException for a key that is not valid or more than PAIRS_MAX keys.</summary>

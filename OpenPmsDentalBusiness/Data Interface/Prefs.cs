@@ -82,6 +82,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			protected override void GotNewCache(List<Pref> listAllItems) {
 				base.GotNewCache(listAllItems);
+				//FORKSET-2: the program's own settings belong to the preferences' group. Preferences filled anew (also by a direct Prefs.RefreshCache, or
+				//after connecting to another database) make the settings' cache read the database again at its next use.
+				ForkSettings.ClearCache();
 				ODException.SwallowAnyException(() => OnCacheRefresh?.Invoke());
 			}
 		}

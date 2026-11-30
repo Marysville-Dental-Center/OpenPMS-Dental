@@ -66,12 +66,17 @@ namespace VendorDirectTests.DentalXChange {
 		}
 
 		[TestMethod]
-		public void PrefNames_AreForkOnlyAndNotInThePrefNameEnum() {
-			//The rows are fork rows like ForkSchemaLevel: an Open Dental database never has them, so adoption leaves the identity blank.
-			Assert.IsFalse(System.Enum.IsDefined(typeof(PrefName),DxcPartnerIdentity.PREF_CLIENT));
-			Assert.IsFalse(System.Enum.IsDefined(typeof(PrefName),DxcPartnerIdentity.PREF_SERVICE_ID));
-			StringAssert.StartsWith(DxcPartnerIdentity.PREF_CLIENT,"Fork");
-			StringAssert.StartsWith(DxcPartnerIdentity.PREF_SERVICE_ID,"Fork");
+		public void SettingKeys_AreTheProgramsOwn_NotLogged_AndNotInThePrefNameEnum() {
+			//Settings of the program's own (forksetting; FORKSET-2 moved them from the preference rows ForkDxcPartnerClient and
+			//ForkDxcPartnerServiceID): an Open Dental database never has them, so adoption leaves the identity blank.
+			Assert.IsFalse(System.Enum.IsDefined(typeof(PrefName),DxcPartnerIdentity.KEY_CLIENT));
+			Assert.IsFalse(System.Enum.IsDefined(typeof(PrefName),DxcPartnerIdentity.KEY_SERVICE_ID));
+			Assert.AreEqual("ForkDxcPartnerClient",ForkSettingKeys.Find(DxcPartnerIdentity.KEY_CLIENT).PrefNameBefore);
+			Assert.AreEqual("ForkDxcPartnerServiceID",ForkSettingKeys.Find(DxcPartnerIdentity.KEY_SERVICE_ID).PrefNameBefore);
+			//The identity DentalXChange issued is never copied into the audit trail.
+			Assert.AreEqual("DentalXChange partner service ID: changed",
+				ForkSettings.GetChangeText(new ForkSettingChange(DxcPartnerIdentity.KEY_SERVICE_ID,"OLD-SECRET-0001","NEW-SECRET-0002")));
+			Assert.IsFalse(ForkSettingKeys.Find(DxcPartnerIdentity.KEY_CLIENT).IsValueLogged);
 		}
 	}
 }

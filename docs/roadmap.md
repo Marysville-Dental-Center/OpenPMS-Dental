@@ -171,17 +171,10 @@ computes or checks them.
 
 ### Smaller items
 
-- **Move the program's own preference rows to `forksetting`** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). The
-  program's own settings belong in its settings table, not in Open Dental's `preference` table; FORKSET built the table and moved the CRM's
-  two ([specs/fork-settings-table.md](specs/fork-settings-table.md)). Still in `preference`, to move with a SQL step that copies each value
-  and deletes the row: `ForkAuditTrailPatientSelected`, `ForkDxcPartnerClient`, `ForkDxcPartnerServiceID`,
-  `ForkEhrValueSetRelease`, `ForkInventoryTrackingEnabled`, `ForkInventoryExpiryAlertDays`, `ForkRecallSwitchProphyPerio`,
-  `ForkReplicationSignalLookbackMs`, `ForkReportsIncompleteProcsAllNoNotes`, `ForkStatementSendSetupSaved`, `ForkTimeSyncMode`,
-  `ForkToothChartShowCompletedExtractions`, `ForkWikiReadOnlyExportPath` and `ForkWikiReadOnlyAutoExport` (14 rows), and
-  `BillingStatementInserterBarcode`, the program's own row without the prefix. **FORKSET-2** moves them together and adds the cache five of
-  them need (the tooth chart's, on every draw, among them): design under review (2026-11-30), in the same spec, "FORKSET-2: the other
-  settings". The migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Other rows of the program's own in Open Dental's tables, to look at with this item:
-  its own permission numbers in `grouppermission` and the release's `documentmisc` rows.
+- **The program's own other rows in Open Dental's tables** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). Every setting
+  of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
+  the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
+  program's own permission numbers in `grouppermission` and the release's `documentmisc` rows.
 - **A setting "each active patient has a different e-mail address"** (owner, 2026-11-25; **deferred**, owner, 2026-11-26). Off by
   default; when on, checked before saving, with a clear message, wherever a patient's e-mail or status changes. It must be coordinated with
   the patient portal that uses `patient._portal_active_email`, and will likely move that column out of Open Dental's tables. The design and
@@ -231,6 +224,9 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
 - **The program's own settings table** (owner, 2026-11-29): the fork table `forksetting` for the settings Open Dental does not have, and SQL
   step 2026112911 moving the CRM's refresh interval and idle minutes out of Open Dental's `preference` table into it; Setup > CRM looks the
   same and logs the values it changes ([specs/fork-settings-table.md](specs/fork-settings-table.md), [FORKSET](port-notes/FORKSET.md)).
+  FORKSET-2 (SQL step 2026113001) moved the other fifteen settings of the program's own there (the fourteen `Fork*` rows and
+  `BillingStatementInserterBarcode`), read through a cache in the preferences' group, each saved with its window's permission and one
+  readable security-log entry; the windows look the same ([FORKSET-2](port-notes/FORKSET-2.md)).
 - **The security log's hash removed** (owner, 2026-11-28): the program writes no `securityloghash` rows and the Audit Trail shows no entry
   in red; the table stays, with its rows ([specs/remove-security-log-hash.md](specs/remove-security-log-hash.md),
   [SECLOGHASH](port-notes/SECLOGHASH.md)).

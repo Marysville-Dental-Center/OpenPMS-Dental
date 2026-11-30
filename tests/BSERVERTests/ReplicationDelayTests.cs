@@ -10,12 +10,15 @@ namespace BSERVERTests {
 	[TestClass]
 	public class ReplicationDelayTests {
 		[TestMethod]
-		public void PrefNames_AreForkOwnedAndNotInPrefName() {
-			//Open Dental 25.3.48 has no setting for these two (docs/port-notes/SWMAP.md), so they keep this program's own rows.
-			foreach(string name in new[] { ReplicationDelay.PREF_SIGNAL_LOOKBACK_MS,RpProcNote.PREF_ALL_NO_NOTES }) {
-				StringAssert.StartsWith(name,"Fork");
+		public void SettingKeys_AreTheProgramsOwnAndNotInPrefName() {
+			//Open Dental 25.3.48 has no setting for these two (docs/port-notes/SWMAP.md), so they are this program's own settings, in forksetting
+			//since FORKSET-2.
+			foreach(string name in new[] { ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS,RpProcNote.KEY_ALL_NO_NOTES }) {
+				Assert.IsNotNull(ForkSettingKeys.Find(name),name+" is a key of the program's settings table.");
 				Assert.IsFalse(Enum.IsDefined(typeof(PrefName),name),name+" must not be an Open Dental preference name.");
 			}
+			Assert.AreEqual("ForkReplicationSignalLookbackMs",ForkSettingKeys.Find(ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS).PrefNameBefore);
+			Assert.AreEqual("ForkReportsIncompleteProcsAllNoNotes",ForkSettingKeys.Find(RpProcNote.KEY_ALL_NO_NOTES).PrefNameBefore);
 		}
 
 		[TestMethod]

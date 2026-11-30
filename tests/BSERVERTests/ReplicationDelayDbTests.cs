@@ -28,8 +28,18 @@ namespace BSERVERTests {
 			}
 			_dbPrimary=ServerTestDb.ScratchName("main");
 			_dbReplica=ServerTestDb.ScratchName("replica");
-			ServerTestDb.Create(_dbPrimary,"preference","replicationserver","signalod");
-			ServerTestDb.Create(_dbReplica,"preference");
+			//The write delay for signals and the Report Setup default are settings of the program's own (FORKSET-2): forksetting, and for their save
+			//the permission check (Setup) and the security log.
+			ServerTestDb.Create(_dbPrimary,"preference","replicationserver","signalod","securitylog","userod","usergroup","grouppermission","usergroupattach");
+			ServerTestDb.Create(_dbReplica,"preference","userod","usergroup","grouppermission","usergroupattach");
+			//The user with Setup, on both servers: with a read-only server the caches are filled from the replica, as replication copies these rows.
+			foreach(string dbName in new[] { _dbPrimary,_dbReplica }) {
+				ServerTestDb.Seed(dbName,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkSettingTables.CREATE_FORK_SETTING,
+					"INSERT INTO userod (UserNum,UserName) VALUES (1,'Synthetic')",
+					"INSERT INTO usergroup (UserGroupNum,Description) VALUES (1,'Synthetic group')",
+					"INSERT INTO usergroupattach (UserNum,UserGroupNum) VALUES (1,1)",
+					"INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,1,"+(int)EnumPermType.Setup+",0)");
+			}
 			ServerTestDb.Seed(_dbReplica,"INSERT INTO preference (PrefName,ValueString) VALUES ('"+PROBE+"','replica')");
 			_funcGetNowMsOriginal=ReplicationDelay.FuncGetNowMs;
 			_funcHasReadOnlyServerOriginal=PrefC.HasReadOnlyServer;
@@ -61,11 +71,16 @@ namespace BSERVERTests {
 			ServerTestDb.Seed(_dbPrimary,
 				"DELETE FROM preference",
 				"INSERT INTO preference (PrefName,ValueString) VALUES ('"+PROBE+"','primary'),('ReadOnlyServerCompName',''),('ReadOnlyServerURI',''),"
-					+"('ReadOnlyServerDbName',''),('ReadOnlyServerMySqlUser',''),('ReadOnlyServerMySqlPassHash',''),('ReadOnlyServerSslCa','')",
+					+"('ReadOnlyServerDbName',''),('ReadOnlyServerMySqlUser',''),('ReadOnlyServerMySqlPassHash',''),('ReadOnlyServerSslCa',''),"
+					+"('RandomPrimaryKeys','0')",//A save of the program's settings inserts the preference signal and a security-log row.
 				"DELETE FROM replicationserver",
-				"DELETE FROM signalod");
+				"DELETE FROM signalod",
+				"DELETE FROM forksetting");
 			Prefs.RefreshCache();
 			ReplicationServers.RefreshCache();
+			//User 1 has Setup, which saving the program's settings needs (FORKSET-2).
+			Security.CurUser=new Userod { UserNum=1,UserName="Synthetic" };
+			Cache.Refresh(InvalidType.Security);
 			//ConnectionStoreBase directly: CentralConnection's conversion to CentralConnectionBase does not carry SslCA, and the local test
 			//server's CA (DevDbTls) must reach ConnectionStoreBase.SetDbT.
 			ConnectionStoreBase.OverrideConnection(ConnectionNames.DentalOfficeReadOnlyServer,
@@ -93,11 +108,14 @@ namespace BSERVERTests {
 			Assert.IsFalse(ReplicationDelay.SaveSettings(0,0),"Saving the defaults changes nothing.");
 			Assert.AreEqual("0",ServerTestDb.Scalar(_dbPrimary,"SELECT COUNT(*) FROM preference WHERE PrefName LIKE 'ForkReplication%' "
 				+"OR PrefName LIKE 'ReplicationWriteReadDelay%'"),"An office that never sets the delays gets no rows.");
+			Assert.AreEqual("0",ServerTestDb.Scalar(_dbPrimary,"SELECT COUNT(*) FROM forksetting"));
 			Assert.IsTrue(ReplicationDelay.SaveSettings(1500,3000));
 			Assert.AreEqual("1500",ServerTestDb.Scalar(_dbPrimary,"SELECT ValueString FROM preference WHERE PrefName='"+ReplicationDelay.PREF_READ_DELAY_MS+"'"));
 			Assert.AreEqual("1",ServerTestDb.Scalar(_dbPrimary,"SELECT ValueString FROM preference WHERE PrefName='"+ReplicationDelay.PREF_READ_DELAY_ENABLED+"'"),
 				"Open Dental's Enabled row is turned on with the delay.");
-			Assert.AreEqual("3000",ServerTestDb.Scalar(_dbPrimary,"SELECT ValueString FROM preference WHERE PrefName='"+ReplicationDelay.PREF_SIGNAL_LOOKBACK_MS+"'"));
+			Assert.AreEqual("3000",ServerTestDb.Scalar(_dbPrimary,"SELECT SettingValue FROM forksetting WHERE SettingKey='"+ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS+"'"));
+			Assert.AreEqual("0",ServerTestDb.Scalar(_dbPrimary,"SELECT COUNT(*) FROM preference WHERE PrefName LIKE 'ForkReplication%'"),
+				"The write delay for signals is a setting of the program's own (FORKSET-2), not a preference row.");
 			Assert.IsFalse(ReplicationDelay.SaveSettings(1500,3000),"Saving the same values changes nothing.");
 			Assert.IsTrue(ReplicationDelay.SaveSettings(70000,-1));
 			Prefs.RefreshCache();//What another workstation reads after the Prefs signal.
@@ -140,7 +158,7 @@ namespace BSERVERTests {
 		public void AllNoNotesDefault_RoundTrip() {
 			Assert.IsFalse(RpProcNote.GetAllNoNotesDefault(),"A database without the row reads as off.");
 			Assert.IsFalse(RpProcNote.SetAllNoNotesDefault(false),"Saving the default changes nothing.");
-			Assert.IsNull(ServerTestDb.Scalar(_dbPrimary,"SELECT ValueString FROM preference WHERE PrefName='"+RpProcNote.PREF_ALL_NO_NOTES+"'"));
+			Assert.IsNull(ServerTestDb.Scalar(_dbPrimary,"SELECT SettingValue FROM forksetting WHERE SettingKey='"+RpProcNote.KEY_ALL_NO_NOTES+"'"));
 			Assert.IsTrue(RpProcNote.SetAllNoNotesDefault(true));
 			Prefs.RefreshCache();
 			Assert.IsTrue(RpProcNote.GetAllNoNotesDefault());
@@ -244,8 +262,8 @@ namespace BSERVERTests {
 
 		[TestMethod]
 		public void SignalWriteDelay_ShutdownAllWorkstations_SenderDoesNotShutItselfDown() {
-			ServerTestDb.Seed(_dbPrimary,"INSERT INTO replicationserver (ReplicationServerNum,Descript,ServerId) VALUES (1,'Synthetic server',1)",
-				"INSERT INTO preference (PrefName,ValueString) VALUES ('RandomPrimaryKeys','0')");
+			//RandomPrimaryKeys, which Signalods.Insert reads, is among every test's rows (TestInitialize).
+			ServerTestDb.Seed(_dbPrimary,"INSERT INTO replicationserver (ReplicationServerNum,Descript,ServerId) VALUES (1,'Synthetic server',1)");
 			Prefs.RefreshCache();
 			ReplicationServers.RefreshCache();
 			ReplicationDelay.SaveSettings(0,10000);

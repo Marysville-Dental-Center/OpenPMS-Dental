@@ -261,7 +261,7 @@ namespace BWIKITests {
 			FileAtoZ.LocalAtoZpath=_folderAtoZ;
 			Security.CurUser=Security.CurUser??new Userod { UserNum=1 };
 			WikiScratchDb.ClearWiki();
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName LIKE 'ForkWikiReadOnly%'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey LIKE 'WikiReadOnly%'");//The program's own settings (FORKSET-2).
 			Prefs.RefreshCache();
 			_numMaster=WikiScratchDb.InsertPage("_Master",WikiStaticExportRuleTests.MASTER_PAGE);
 			WikiPages.ClearCache();
@@ -484,12 +484,12 @@ namespace BWIKITests {
 			Assert.IsFalse(WikiStaticExport.GetAutoExport());
 			Assert.IsFalse(WikiStaticExport.SaveSettings(_folderExport,isAutoExport:false),"No change.");
 			Prefs.RefreshCache();
-			Assert.AreEqual(_folderExport,WikiStaticExport.GetExportPath(),"Stored in the preference table.");
-			Assert.AreEqual("0",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+WikiStaticExport.PREF_AUTO_EXPORT+"'"));
+			Assert.AreEqual(_folderExport,WikiStaticExport.GetExportPath(),"Stored in the program's settings table.");
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+WikiStaticExport.KEY_AUTO_EXPORT+"'"));
 			Assert.IsTrue(WikiStaticExport.SaveSettings("",isAutoExport:true));
 			Prefs.RefreshCache();
 			Assert.IsFalse(WikiStaticExport.IsEnabled());
-			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+WikiStaticExport.PREF_EXPORT_PATH+"'"),"One row each.");
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+WikiStaticExport.KEY_EXPORT_PATH+"'"),"One row each.");
 			string expectedDefault=Path.Combine(_folderAtoZ,"WikiReadOnly");
 			Assert.AreEqual(expectedDefault.TrimEnd('\\'),WikiStaticExport.GetDefaultExportPath().TrimEnd('\\'));
 			Assert.AreEqual(_folderWiki.TrimEnd('\\'),WikiStaticExport.GetWikiFolderOrNull().TrimEnd('\\'));

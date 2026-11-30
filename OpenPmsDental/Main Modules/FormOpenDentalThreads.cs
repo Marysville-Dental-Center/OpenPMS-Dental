@@ -755,7 +755,7 @@ namespace OpenPmsDental {
 		private TimeSyncCheckState _timeSyncCheckState=new TimeSyncCheckState();
 
 		///<summary>Begins the time check (docs/specs/ehr-rebuild-plan.md, section 4). It no longer follows ShowFeatureEhr: it starts only when
-		///TimeSyncCheck.ShouldStart says so, that is when the setting ForkTimeSyncMode is Warn and the program runs on the database server's computer,
+		///TimeSyncCheck.ShouldStart says so, that is when the setting TimeSyncMode is Warn and the program runs on the database server's computer,
 		///whose clock the audit timestamps come from. The setting is read here, so a change applies at the next start.</summary>
 		private void BeginTimeSyncThread() {
 			if(IsThreadAlreadyRunning(FormODThreadNames.TimeSync)) {

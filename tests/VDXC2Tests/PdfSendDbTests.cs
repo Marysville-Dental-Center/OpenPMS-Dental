@@ -70,7 +70,8 @@ namespace VDXC2Tests {
 				Assert.Inconclusive(_skipReason);
 			}
 			TestDb.Connect(DB_NAME);
-			Security.CurUser=Security.CurUser??new Userod();
+			//Admin of the seed database: Setup, which saving the DentalXChange partner identity needs (a setting of the program's own, FORKSET-2).
+			Security.CurUser=Userods.GetUser(1)??Security.CurUser??new Userod();
 			_recordingApiRequest=new RecordingApiRequest();
 			APIRequest.Inst=_recordingApiRequest;
 			FakeDeaHandler.Inst.Reset();

@@ -398,9 +398,8 @@ namespace OpenPmsDentalBusiness {
 			return Prefs.DictIsNull();
 		}
 
-		///<summary>Preference rows that are not in the PrefName enum: fork-owned rows (package B-SERVER: ForkReportsIncompleteProcsAllNoNotes,
-		///ForkReplicationSignalLookbackMs) and Open Dental rows this program reads by name (docs/port-notes/SWMAP.md, for example
-		///ReplicationWriteReadDelayMS). Returns the cached value, or defaultValue when the preference cache is not filled yet or has no row with that
+		///<summary>Preference rows that are not in the PrefName enum: Open Dental rows this program reads by name (docs/port-notes/SWMAP.md, for
+		///example ReplicationWriteReadDelayMS) and the migration bookkeeping rows. The program's own settings are in forksetting (ForkSettings). Returns the cached value, or defaultValue when the preference cache is not filled yet or has no row with that
 		///name. Never fills the cache and never throws, so it is safe on any thread and in any code path.</summary>
 		public static string GetRawOrDefault(string prefName,string defaultValue) {
 			try {

@@ -166,8 +166,11 @@ namespace P262MiscTests {
 
 		[TestMethod]
 		public void ChangeLogLine() {
-			Assert.AreEqual("",RecallProphyPerioSwitch.GetChangeLogLine(true,true));
-			StringAssert.Contains(RecallProphyPerioSwitch.GetChangeLogLine(false,true),"from 'False' to 'True'");
+			//FORKSET-2: ForkSettings.Save writes the one audit entry, by the setting's display name and its values as a person reads them.
+			Assert.AreEqual("Automatically switch between Prophy and Perio recall: Off to On",
+				ForkSettings.GetChangeText(new ForkSettingChange(RecallProphyPerioSwitch.KEY_NAME,null,"1")));
+			Assert.AreEqual("Automatically switch between Prophy and Perio recall: On to Off",
+				ForkSettings.GetChangeText(new ForkSettingChange(RecallProphyPerioSwitch.KEY_NAME,"1","0")));
 		}
 	}
 }

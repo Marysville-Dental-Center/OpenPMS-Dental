@@ -58,6 +58,18 @@ namespace BWIKITests {
 						Exec(connection,"CREATE TABLE preference (PrefName varchar(255) NOT NULL DEFAULT '',ValueString text NOT NULL,"
 							+"PrefNum bigint(20) NOT NULL AUTO_INCREMENT,Comments text DEFAULT NULL,PRIMARY KEY (PrefNum),KEY PrefName (PrefName)) "
 							+"ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
+						//The read-only copy's settings are the program's own (FORKSET-2): forksetting, and what their save needs, the permission check
+						//(Setup) and the security log.
+						Exec(connection,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkSettingTables.CREATE_FORK_SETTING);
+						foreach(string table in new[] { "securitylog","securityloghash","userod","usergroup","grouppermission","usergroupattach" }) {
+							OpenPmsDentalBusiness.ForkMigrations.SchemaTable schemaTable=OpenPmsDentalBusiness.ForkMigrations.SchemaVerifier.GetReference().GetTable(table);
+							if(schemaTable!=null) {
+								Exec(connection,schemaTable.ToDdl());
+							}
+						}
+						Exec(connection,"INSERT INTO usergroupattach (UserNum,UserGroupNum) VALUES (1,1)");
+						Exec(connection,"INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,1,"
+							+(int)EnumPermType.Setup+",0)");
 						//The CRUD layer reads RandomPrimaryKeys before every insert. Images live in a local A to Z folder (DataStorageType.LocalAtoZ).
 						Exec(connection,"INSERT INTO preference (PrefName,ValueString) VALUES('RandomPrimaryKeys','0'),('AtoZfolderUsed','1'),"
 							+"('DocPath',''),('CorruptedDatabase','0')");
@@ -65,6 +77,7 @@ namespace BWIKITests {
 					RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 					new DataConnection().SetDb("127.0.0.1",DbName,"root","","root","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 					Prefs.RefreshCache();
+					Cache.Refresh(InvalidType.Security);//User 1 has Setup, which saving the read-only copy's settings needs.
 					_isCreated=true;
 				}
 				catch(Exception ex) {

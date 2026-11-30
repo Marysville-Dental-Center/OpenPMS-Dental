@@ -134,16 +134,14 @@ namespace InventoryTests {
 			Supply supply=InvData.Supply(onHand:0,reorderLevel:1);
 			InventoryTracking.RefreshLowStockAlerts(new List<long> { supply.SupplyNum });
 			Assert.AreEqual(1,GetAlerts(AlertType.InventoryLowStock,supply.SupplyNum).Count);
-			PrefC.UpsertRaw(InventoryTracking.PREF_ENABLED,"0");//The shared helper for fork-owned preference rows.
-			Cache.Refresh(InvalidType.Prefs);
+			InvDb.SetTrackingRow("0");
 			try {
 				InventoryTracking.DeleteAllAlerts();
 				InventoryTracking.RefreshAlertsIfDue();
 				Assert.AreEqual(0,AlertItems.RefreshForType(AlertType.InventoryLowStock).Count);
 			}
 			finally {
-				PrefC.UpsertRaw(InventoryTracking.PREF_ENABLED,"1");
-				Cache.Refresh(InvalidType.Prefs);
+				InvDb.SetTrackingRow("1");
 			}
 		}
 

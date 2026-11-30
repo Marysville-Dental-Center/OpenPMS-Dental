@@ -331,7 +331,7 @@ Two alert types, raised for all clinics (`ClinicNum` -1), linked to the "All" al
 - **Inventory Low Stock** (`AlertType.InventoryLowStock`, `FKey` the supply): a supply that is not hidden, whose reorder level is above 0
   and whose on hand is at or below it.
 - **Inventory Expiring** (`AlertType.InventoryExpiring`, `FKey` the lot): a lot with stock whose expiry date is within the preference's lead
-  days (the `ForkInventoryExpiryAlertDays` preference, default 30) or already past.
+  days (the `InventoryExpiryAlertDays` setting, default 30) or already past.
 
 Both open the Supply Inventory window (`FormType.FormSupplyInventory`), with Mark as Read and Open Form (no Delete: a deleted alert that
 still applies would come back). They are refreshed for the supplies of every stock movement, and in full by the program's alert check
@@ -353,7 +353,9 @@ ledger and the stock agree from the start. Supplies, orders, suppliers and categ
 
 ## 4. Settings, permissions and enum values
 
-- Preferences: `ForkInventoryTrackingEnabled` and `ForkInventoryExpiryAlertDays` (30; 0 turns the expiring alert off), fork-owned preference
+- Settings (since FORKSET-2, [fork-settings-table.md](fork-settings-table.md)): `InventoryTrackingEnabled` and `InventoryExpiryAlertDays` in
+  the program's own settings table `forksetting`, read through its cache, written by `ForkSettings.Save` (Setup, checked before the grant).
+- Preferences before FORKSET-2: `ForkInventoryTrackingEnabled` and `ForkInventoryExpiryAlertDays` (30; 0 turns the expiring alert off), fork-owned preference
   rows outside the `PrefName` enum, which holds only the names Open Dental publishes (the "Fork" prefix keeps a later Open Dental name from
   clashing): `InventoryTracking.PREF_ENABLED` and `PREF_EXPIRY_ALERT_DAYS`, read with `PrefC.GetRawOrDefault` and written with
   `PrefC.UpsertRawNoCache`, as every fork-owned setting is. Their rows are written the first

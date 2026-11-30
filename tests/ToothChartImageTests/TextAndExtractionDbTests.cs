@@ -21,11 +21,11 @@ namespace ToothChartImageTests {
 	[TestClass]
 	public class TextAndExtractionDbTests {
 		private static string CountRows() {
-			return DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+POut.String(ToothChartExtractionGraphic.PREF_NAME)+"'");
+			return DataCore.GetScalar("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+POut.String(ToothChartExtractionGraphic.KEY_NAME)+"'");
 		}
 
 		private static void DeleteRow() {
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+POut.String(ToothChartExtractionGraphic.PREF_NAME)+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+POut.String(ToothChartExtractionGraphic.KEY_NAME)+"'");
 			Prefs.RefreshCache();
 		}
 
@@ -35,7 +35,7 @@ namespace ToothChartImageTests {
 			//Open Dental 26.2: "The preference is enabled by default." (the parity round of TC-5, EXT-2).
 			CallLogFixtures.EnsureBuilt();
 			string text=System.IO.File.ReadAllText(System.IO.Path.Combine(TestPaths.RepoRoot,"db","init","new-database.sql"));
-			Assert.IsFalse(text.Contains(ToothChartExtractionGraphic.PREF_NAME),"No migration step or init row: a missing row is the default.");
+			Assert.IsFalse(text.Contains(ToothChartExtractionGraphic.KEY_NAME),"No migration step or init row: a missing row is the default.");
 			try {
 				DeleteRow();
 				Assert.IsTrue(ToothChartExtractionGraphic.IsOn(),"No row: on, as in Open Dental 26.2.");
@@ -51,24 +51,24 @@ namespace ToothChartImageTests {
 			try {
 				DeleteRow();
 				Assert.IsTrue(ToothChartExtractionGraphic.IsOn(),"No row: on.");
-				Assert.IsFalse(ToothChartExtractionGraphic.Save(true),"Saving on when on (the default) changes nothing.");
+				Assert.IsFalse(CallLogFixtures.SaveExtractionGraphic(true),"Saving on when on (the default) changes nothing.");
 				Assert.AreEqual("0",CountRows(),"Nothing is written while the setting stays at its default.");
-				Assert.IsTrue(ToothChartExtractionGraphic.Save(false),"The office turns it off.");
+				Assert.IsTrue(CallLogFixtures.SaveExtractionGraphic(false),"The office turns it off.");
 				Assert.IsFalse(ToothChartExtractionGraphic.IsOn());
 				Assert.AreEqual("1",CountRows(),"The first save off inserts the row.");
-				Assert.AreEqual("0",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+ToothChartExtractionGraphic.PREF_NAME+"'"));
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+ToothChartExtractionGraphic.KEY_NAME+"'"));
 				Prefs.RefreshCache();
 				Assert.IsFalse(ToothChartExtractionGraphic.IsOn(),"Read back from the database.");
-				Assert.IsTrue(ToothChartExtractionGraphic.Save(true));
+				Assert.IsTrue(CallLogFixtures.SaveExtractionGraphic(true));
 				Prefs.RefreshCache();
 				Assert.IsTrue(ToothChartExtractionGraphic.IsOn());
 				Assert.AreEqual("1",CountRows(),"The row is updated, never doubled.");
-				Assert.AreEqual("1",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+ToothChartExtractionGraphic.PREF_NAME+"'"));
-				Assert.IsFalse(Enum.GetNames(typeof(PrefName)).Contains(ToothChartExtractionGraphic.PREF_NAME),"Open Dental's name is not public: not in PrefName.");
-				StringAssert.StartsWith(ToothChartExtractionGraphic.PREF_NAME,"Fork","The fork's own row, like the other fork-owned preference rows.");
-				Assert.AreEqual("",ToothChartExtractionGraphic.GetChangeLogLine(true,true));
-				Assert.AreEqual("Show completed extractions with an X on the tooth chart changed from 'True' to 'False'",
-					ToothChartExtractionGraphic.GetChangeLogLine(true,false));
+				Assert.AreEqual("1",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+ToothChartExtractionGraphic.KEY_NAME+"'"));
+				Assert.IsFalse(Enum.GetNames(typeof(PrefName)).Contains(ToothChartExtractionGraphic.KEY_NAME),"Open Dental's name is not public: not in PrefName.");
+				Assert.AreEqual("ForkToothChartShowCompletedExtractions",ForkSettingKeys.Find(ToothChartExtractionGraphic.KEY_NAME).PrefNameBefore,
+					"A setting of the program's own (forksetting; FORKSET-2 moved it from this preference row).");
+				Assert.AreEqual("Show completed extractions with an X on the tooth chart: On to Off",
+					ForkSettings.GetChangeText(new ForkSettingChange(ToothChartExtractionGraphic.KEY_NAME,null,"0")));
 			}
 			finally {
 				DeleteRow();
@@ -82,7 +82,7 @@ namespace ToothChartImageTests {
 			try {
 				CallLogFixtures.ApplyUser(new CallLogUser { IsExtractionGraphicOn=false });
 				Assert.IsFalse(ToothChartExtractionGraphic.IsOn());
-				Assert.AreEqual("0",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+ToothChartExtractionGraphic.PREF_NAME+"'"));
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+ToothChartExtractionGraphic.KEY_NAME+"'"));
 				CallLogFixtures.ApplyUser(new CallLogUser { IsExtractionGraphicOn=null });
 				Assert.AreEqual("0",CountRows(),"Unset: no row.");
 				Assert.IsTrue(ToothChartExtractionGraphic.IsOn(),"Unset: the default, on.");
@@ -104,7 +104,7 @@ namespace ToothChartImageTests {
 				Assert.IsTrue(snapshot.HasChanged(),"Nothing taken yet.");
 				snapshot.Take();
 				Assert.IsFalse(snapshot.HasChanged());
-				ToothChartExtractionGraphic.Save(false);
+				CallLogFixtures.SaveExtractionGraphic(false);
 				Assert.IsTrue(snapshot.HasChanged(),"Turning the graphic off (it is on by default) redraws the Chart module.");
 				snapshot.Take();
 				Assert.IsFalse(snapshot.HasChanged());
@@ -118,9 +118,10 @@ namespace ToothChartImageTests {
 		public void PreferencesPage_ShowsAndSavesTheSetting_WithAnAuditLineAndTheSignal() {
 			string code=SourceText.ReadCode("OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.cs");
 			StringAssert.Contains(code,"checkToothChartShowCompletedExtractions.Checked=ToothChartExtractionGraphic.IsOn();");
-			StringAssert.Contains(code,"if(!ToothChartExtractionGraphic.Save(isOnNew)) {");
+			StringAssert.Contains(code,"if(!ToothChartExtractionGraphic.Save(checkToothChartShowCompletedExtractions.Checked)) {");
 			StringAssert.Contains(code,"Changed=true;");
-			StringAssert.Contains(code,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,ToothChartExtractionGraphic.GetChangeLogLine(isOnOld,isOnNew));");
+			//FORKSET-2: the audit line and the signal are written by ForkSettings.Save, under Setup.
+			StringAssert.Contains(SourceText.ReadCode("OpenPmsDentalBusiness/Logic/ToothChartExtractionGraphic.cs"),"EnumPermType.Setup");
 			StringAssert.Contains(code,"SaveToothChartExtractionGraphic();\n\t\t\treturn true;");
 			string designer=SourceText.Read("OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.Designer.cs");
 			StringAssert.Contains(designer,"this.checkToothChartShowCompletedExtractions.Text = \"Show completed extractions with an X on the tooth chart\";");

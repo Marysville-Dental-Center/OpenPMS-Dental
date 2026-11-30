@@ -66,7 +66,8 @@ Public sources only, as the owner decided. No Open Dental program was installed,
 
 - The setting: a check box in Setup, Recall Types ("Automatically switch between the Prophy and Perio recall based on completed
   procedures"), saved at once with an Audit Trail entry (Setup) and a preference signal. Off by default. Its preference row
-  (`ForkRecallSwitchProphyPerio`, the fork's own) is not in `PrefName`; it is read and written by name with the shared helpers for fork-owned
+  (`ForkRecallSwitchProphyPerio`, the fork's own; since [FORKSET-2](FORKSET-2.md) the setting `RecallSwitchProphyPerio` in `forksetting`,
+  read through its cache) is not in `PrefName`; it is read and written by name with the shared helpers for fork-owned
   rows (`PrefC.GetRawOrDefault`, `PrefC.UpsertRaw`, as `ModuleSwitchBlur` does) and inserted the first time the office turns the setting on: a
   database without the row reads as off, so no migration step and no adoption change are needed.
 - `Recalls.Synch` (one patient) calls `RecallProphyPerioSwitch.SwitchIfNeeded` with the patient's recalls before it works out whether the

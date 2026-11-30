@@ -55,8 +55,9 @@ namespace P262MiscTests {
 			string source=Read("OpenPmsDental","Forms","FormRecallTypes.cs");
 			StringAssert.Contains(source,"checkAutoSwitchProphyPerio.Checked=RecallProphyPerioSwitch.IsOn();");
 			StringAssert.Contains(source,"RecallProphyPerioSwitch.Save(isOnNew)");
-			StringAssert.Contains(source,"DataValid.SetInvalid(InvalidType.Prefs);");
-			StringAssert.Contains(source,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,RecallProphyPerioSwitch.GetChangeLogLine(isOnOld,isOnNew));");
+			//FORKSET-2: the one writer of the program's settings checks Setup, writes the audit entry and the preference signal.
+			string business=Read("OpenPmsDentalBusiness","Logic","RecallProphyPerioSwitch.cs");
+			StringAssert.Contains(business,"ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_NAME,SettingValue=POut.Bool(isOn) } },EnumPermType.Setup,\"\")");
 		}
 
 		[TestMethod]

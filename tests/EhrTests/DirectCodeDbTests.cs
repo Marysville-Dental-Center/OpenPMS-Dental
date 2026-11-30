@@ -25,7 +25,7 @@ namespace EhrTests {
 			foreach(string table in new[] { "ehrcode","snomed","loinc" }) {
 				DataCore.NonQ("DELETE FROM "+table);
 			}
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+EhrValueSetImport.PREF_RELEASE+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+EhrValueSetImport.KEY_RELEASE+"'");
 			DataCore.NonQ("UPDATE codesystem SET VersionCur='' WHERE CodeSystemName IN ('SNOMEDCT','LOINC')");
 			ValueSetDb.RefreshCaches();
 			EhrCodes.ClearList();
@@ -153,7 +153,7 @@ namespace EhrTests {
 
 		///<summary>The text of the ForkEhrValueSetRelease row in the table, or "" when there is none.</summary>
 		private static string ReadReleaseJson() {
-			return PIn.String(DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+EhrValueSetImport.PREF_RELEASE+"'")??"");
+			return PIn.String(DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+EhrValueSetImport.KEY_RELEASE+"'")??"");
 		}
 
 		private static List<string> ReadRowKeys() {

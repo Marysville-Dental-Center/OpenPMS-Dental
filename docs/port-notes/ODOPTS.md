@@ -65,7 +65,8 @@ marked **INFERRED** and listed as owner questions below, to confirm by testing a
   e-mail statement e-mailed as soon as billing creates it after adoption, a stored Always (2) is used as Ask
   (`StatementAutoSend.GetEmailModeToUse`) until the Statement Send Setup window has been saved once in this program; the Billing List's
   question and the window say why, and `migration-preview` shows the row as "Always (asks until Statement Send Setup is saved in this
-  program)". The first save writes this program's own row `ForkStatementSendSetupSaved` = 1 (missing = never saved here; no migration writes
+  program)". The first save writes this program's own row `ForkStatementSendSetupSaved` = 1 (since [FORKSET-2](FORKSET-2.md) the setting
+  `StatementSendSetupSaved` in `forksetting`) (missing = never saved here; no migration writes
   it) with a Setup Audit Trail entry. Owner question ODOPTS 6 asked first whether an office uses the rows for Message-to-Pay and whether it
   wants them to mean "e-mail the statement" here; decided as built on 2026-11-07.
 - **eForm entries that are not imported** (`EFormImportAllergiesAsOther` or `EFormImportProblemsAsOther` off) are collected by

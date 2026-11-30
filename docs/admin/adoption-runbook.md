@@ -509,8 +509,9 @@ after the switch). After the deadline the original database is archived (step 11
 0.10. **Open Dental installers.** Keep the Open Dental 25.3.48 installer and the office's registration details at hand; rollback needs them.
 
 0.11. **Settings that do not carry over** (see "What adoption does"). These five settings of this program have no preference in an
-Open Dental 25.3.48 database (its setting names show none; [port-notes/SWMAP.md](../port-notes/SWMAP.md)), so this program keeps each in the
-row of its own in the third column, and after adoption each shows its default. Open Dental may still offer a matching box somewhere (the
+Open Dental 25.3.48 database (its setting names show none; [port-notes/SWMAP.md](../port-notes/SWMAP.md)), so this program keeps each in its
+own settings table `forksetting`, under the key in the third column, and after adoption each shows its default. Open Dental may still
+offer a matching box somewhere (the
 inserter barcode, for example, may belong to its statement layout). In the week before the day, in Open Dental 25.3.48, the second person
 looks for each box below and writes in the fourth column what it holds: ticked or not ticked, the number, or the folder; most likely the
 box is not there, and is written "not found". Change nothing in Open Dental. The switch does not wait for this table. These are settings,
@@ -518,11 +519,11 @@ no patient data; keep the filled table with the checklist. Step 7.1 sets each va
 
 | # | Window and box (as this program names them) | Read from (package) | In Open Dental 25.3.48 (0.11) | Set in this program (7.1) | Initials |
 |---|---|---|---|---|---|
-| 1 | Preferences, Server Connections - General, Replication: "Write delay for signals (ms)" | `ForkReplicationSignalLookbackMs` (B-SERVER) | | | |
-| 2 | Report Setup, Misc Settings: "Include all procedures with no notes in the Incomplete Procedures Report" | `ForkReportsIncompleteProcsAllNoNotes` (B-SERVER) | | | |
+| 1 | Preferences, Server Connections - General, Replication: "Write delay for signals (ms)" | `ReplicationSignalLookbackMs` (B-SERVER) | | | |
+| 2 | Report Setup, Misc Settings: "Include all procedures with no notes in the Incomplete Procedures Report" | `ReportsIncompleteProcsAllNoNotes` (B-SERVER) | | | |
 | 3 | Billing Defaults: "Print inserter barcode on statements" | `BillingStatementInserterBarcode` (B-PRINT) | | | |
-| 4 | Wiki Setup, Read-only copy of the wiki: on or off, and its folder | `ForkWikiReadOnlyExportPath` (B-WIKI) | | | |
-| 5 | Wiki Setup, Read-only copy of the wiki: "Update the copy after each save" | `ForkWikiReadOnlyAutoExport` (B-WIKI) | | | |
+| 4 | Wiki Setup, Read-only copy of the wiki: on or off, and its folder | `WikiReadOnlyExportPath` (B-WIKI) | | | |
+| 5 | Wiki Setup, Read-only copy of the wiki: "Update the copy after each save" | `WikiReadOnlyAutoExport` (B-WIKI) | | | |
 
 The defaults after adoption: rows 2 and 3 not ticked, row 1 `0`, row 4 blank (no read-only copy), row 5 ticked.
 
@@ -726,6 +727,8 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   2026112911 nothing else: an Open Dental database has none of the program's CRM settings to move); step 2026112303 ("Image
   adjust tools: grant Image Adjust Presets to the Setup groups") with the grants step 0.2 listed; step 2026110801 ("Fill the blank
   OrthoComposite patient arguments with its public arguments") "found nothing to change" (an Open Dental database has no OrthoComposite row)
+- step 2026113001 ("Program settings: move the program's other settings out of Open Dental's preference table into forksetting") "found
+  nothing to change" (an Open Dental database has none of the program's own setting rows)
 - step 2026112451 ("Rename the Dental Studio and Podium program property descriptions") "changed the database:", followed by one line for each
   `programproperty` row step 0.2 listed (Open Dental's conversions wrote both rows into every database, so normally two)
 - step 2026112801 ("OpenPMS API permissions: grant Communication Contacts, Workflow Setup and Analytics Drill Down to the groups with their

@@ -616,7 +616,7 @@ namespace OpenPmsDental{
 			_dictionaryChartPrefsCache.Add(PrefName.ShowFeatureEhr.ToString(),PrefC.GetBool(PrefName.ShowFeatureEhr));
 			_dictionaryChartPrefsCache.Add(PrefName.OrthoShowInChart.ToString(),PrefC.GetBool(PrefName.OrthoShowInChart));
 			//The extraction graphic (TC-5): a change on the Chart preferences page redraws the Chart module.
-			_dictionaryChartPrefsCache.Add(ToothChartExtractionGraphic.PREF_NAME,ToothChartExtractionGraphic.IsOn());
+			_dictionaryChartPrefsCache.Add(ToothChartExtractionGraphic.KEY_NAME,ToothChartExtractionGraphic.IsOn());
 		}
 
 		///<summary>True when nothing was taken yet or a setting differs from the last snapshot. Throws when a setting cannot be read or compared (a
@@ -628,7 +628,7 @@ namespace OpenPmsDental{
 				|| ToothChartRelay.IsDrawnInSoftware(ComputerPrefs.LocalComputer)!=(bool)_dictionaryChartPrefsCache["WpfDrawInSoftware"]
 				|| PrefC.GetBool(PrefName.ShowFeatureEhr)!=(bool)_dictionaryChartPrefsCache["ShowFeatureEhr"]
 				|| PrefC.GetBool(PrefName.OrthoShowInChart)!=(bool)_dictionaryChartPrefsCache["OrthoShowInChart"]
-				|| ToothChartExtractionGraphic.IsOn()!=(bool)_dictionaryChartPrefsCache[ToothChartExtractionGraphic.PREF_NAME];
+				|| ToothChartExtractionGraphic.IsOn()!=(bool)_dictionaryChartPrefsCache[ToothChartExtractionGraphic.KEY_NAME];
 		}
 	}
 

@@ -333,9 +333,11 @@ namespace ODOPTSTests {
 			StringAssert.StartsWith(question,"Send the new e-mail statements now? (3)");
 			StringAssert.Contains(question,StatementAutoSend.GetAlwaysNotSavedHereNote(),"The question says why it is asked.");
 			StringAssert.Contains(StatementAutoSend.GetAlwaysNotSavedHereNote(),"Message-to-Pay");
-			StringAssert.Contains(StatementAutoSend.GetSetupSavedHereLogText(StatementAutoSendMode.Always),"(ForkStatementSendSetupSaved): by e-mail 'Always'");
-			Assert.IsFalse(Enum.IsDefined(typeof(PrefName),StatementAutoSend.PREF_SETUP_SAVED),"This program's own row, read by name.");
-			CollectionAssert.DoesNotContain(OdOptions.ArrayPrefNames,StatementAutoSend.PREF_SETUP_SAVED,"Not one of Open Dental's rows.");
+			Assert.AreEqual("Statement Send Setup saved in this program: No to Yes",
+				ForkSettings.GetChangeText(new ForkSettingChange(StatementAutoSend.KEY_SETUP_SAVED,null,"1")));
+			Assert.AreEqual("ForkStatementSendSetupSaved",ForkSettingKeys.Find(StatementAutoSend.KEY_SETUP_SAVED).PrefNameBefore);
+			Assert.IsFalse(Enum.IsDefined(typeof(PrefName),StatementAutoSend.KEY_SETUP_SAVED),"This program's own row, read by name.");
+			CollectionAssert.DoesNotContain(OdOptions.ArrayPrefNames,StatementAutoSend.KEY_SETUP_SAVED,"Not one of Open Dental's rows.");
 			//migration-preview says so for an office row that reads as Always.
 			List<string> listLines=OdSettingNames.DescribeReads(x => x==StatementAutoSend.PREF_EMAIL ? "2" : null);
 			CollectionAssert.Contains(listLines,"Send statements by e-mail when billing creates them (ODOPTS): Always (asks until Statement Send Setup is saved "

@@ -110,6 +110,8 @@ layout), `57fd2cab4` (tests), then the docs commit.
 
 ### 1.4 The extraction graphic (O-20, revised in the parity round)
 
+- Since [FORKSET-2](FORKSET-2.md) the setting is `ToothChartShowCompletedExtractions` in the program's own settings table `forksetting`,
+  read through its cache (every chart paint asks). Before it:
 - The setting is the fork's own preference row `ForkToothChartShowCompletedExtractions`, in the new business class
   `OpenPmsDentalBusiness/Logic/ToothChartExtractionGraphic.cs`, read and written by name (`PrefC.GetRawOrDefault`, `PrefC.UpsertRaw`), as
   `RecallProphyPerioSwitch` does. It is not in `PrefName`, so there is no `Pref.cs`, `PrefInfos.xml`, convert-script or migration change,

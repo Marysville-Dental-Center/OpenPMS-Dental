@@ -254,20 +254,15 @@ namespace OpenPmsDental {
 		///<summary>B-SERVER (v25_2-server-replication-delay): stores the read and write delays and writes an Audit Trail entry when they change.</summary>
 		private void SaveReplicationDelays() {
 			int readDelayMsOld=ReplicationDelay.GetReadDelayMs();
-			int signalLookbackMsOld=ReplicationDelay.GetSignalLookbackMs();
 			int readDelayMs=textReplicationReadDelayMs.Value;
 			int signalLookbackMs=textReplicationSignalLookbackMs.Value;
 			if(!ReplicationDelay.SaveSettings(readDelayMs,signalLookbackMs)) {
 				return;
 			}
-			List<string> listChanges=new List<string>();
+			//The write delay for signals is the program's own setting: ForkSettings.Save logged it (FORKSET-2). The read delay is Open Dental's.
 			if(readDelayMsOld!=readDelayMs) {
-				listChanges.Add("Replication read delay after write changed from "+readDelayMsOld+" to "+readDelayMs+" ms");
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Replication read delay after write changed from "+readDelayMsOld+" to "+readDelayMs+" ms");
 			}
-			if(signalLookbackMsOld!=signalLookbackMs) {
-				listChanges.Add("Replication write delay for signals changed from "+signalLookbackMsOld+" to "+signalLookbackMs+" ms");
-			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,string.Join("\n",listChanges));
 			//Changed makes Preferences signal InvalidType.Prefs on close, so other workstations reload the values.
 			Changed=true;
 		}

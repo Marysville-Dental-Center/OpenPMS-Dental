@@ -432,8 +432,7 @@ namespace InventoryTests {
 			InventoryTracking.ConfirmMaterials(new List<long> { procedureUsed.ProcNum },InventoryTracking.GetDefaultMaterials(new List<Procedure> { procedureUsed }));
 			List<long> listProcNumsRaised=new List<long>();
 			Action<long> action=x => listProcNumsRaised.Add(x);
-			PrefC.UpsertRaw(InventoryTracking.PREF_ENABLED,"0");//The shared helper for fork-owned preference rows.
-			Cache.Refresh(InvalidType.Prefs);
+			InvDb.SetTrackingRow("0");
 			InventoryTracking.ProcSetComplete+=action;
 			try {
 				Assert.IsFalse(InventoryTracking.IsEnabled());
@@ -445,8 +444,7 @@ namespace InventoryTests {
 			}
 			finally {
 				InventoryTracking.ProcSetComplete-=action;
-				PrefC.UpsertRaw(InventoryTracking.PREF_ENABLED,"1");
-				Cache.Refresh(InvalidType.Prefs);
+				InvDb.SetTrackingRow("1");
 			}
 		}
 	}

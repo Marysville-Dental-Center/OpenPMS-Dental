@@ -12,8 +12,8 @@ using PdfSharp.Pdf;
 namespace OpenPmsDentalBusiness {
 	///<summary>A machine-readable barcode on every printed statement page, so an envelope-inserting machine can keep the pages of one statement
 	///together. Open Dental's release notes give no symbology, content or placement, so all three are this fork's design (port note B-PRINT):
-	///- Off by default. The Billing Defaults window turns it on (preference row BillingStatementInserterBarcode, a fork preference that is written
-	///  the first time the office saves the setting; a database without the row reads as off).
+	///- Off by default. The Billing Defaults window turns it on (the program's setting BillingStatementInserterBarcode in forksetting, which
+	///  FORKSET-2 moved from the preference row of the same name; written the first time the office saves the setting; no row reads as off).
 	///- Code 39, digits only, 12 characters: the statement's sequence number in the print run (5 digits, starting at 1), the page number (3), the
 	///  page count (3), and an end-of-set flag (1 on the statement's last page, else 0). For example 000070020021 is page 2 of 2 of the 7th statement.
 	///- Placement: a Special field named StatementInserterBarcode on a custom statement layout sets the position and size (on the first page; the
@@ -23,8 +23,9 @@ namespace OpenPmsDentalBusiness {
 	public static class StatementInserterBarcode {
 		///<summary>The Special sheet field that places the barcode on a custom statement layout.</summary>
 		public const string FIELD_NAME="StatementInserterBarcode";
-		///<summary>The preference row (fork preference; "1" turns the barcode on).</summary>
-		public const string PREF_NAME="BillingStatementInserterBarcode";
+		///<summary>The program's setting ("1" turns the barcode on). The key is the name of the preference row it was kept in before FORKSET-2 (the name
+		///the 25.3 spec proposed; an Open Dental 25.3.48 database has no such row).</summary>
+		public const string KEY_NAME="BillingStatementInserterBarcode";
 		///<summary>Default size of the Special field on a custom layout, in sheet units (1/100 inch): 2 inches wide, a quarter inch high.</summary>
 		public const int DEFAULT_WIDTH=200;
 		public const int DEFAULT_HEIGHT=25;
@@ -39,11 +40,11 @@ namespace OpenPmsDentalBusiness {
 		public const int MAX_PAGE=999;
 
 		#region Setting
-		///<summary>True if the office turned the inserter barcode on. False when the preference row is missing or the cache is not loaded.</summary>
+		///<summary>True if the office turned the inserter barcode on. False when the setting has no row or cannot be read.</summary>
 		public static bool IsEnabled() {
 			Meth.NoCheckMiddleTierRole();
 			try {
-				return PIn.Bool(PrefC.GetRawOrDefault(PREF_NAME,"0"));//B-SERVER's shared helper for fork-owned preference rows.
+				return PIn.Bool(ForkSettings.GetCachedOrDefault(KEY_NAME,"0"));
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
@@ -51,29 +52,16 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Saves the setting, inserting the preference row the first time it is turned on, and updates this workstation's cache. Returns true
-		///if it changed. Turning it off on a database without the row writes nothing. The caller signals InvalidType.Prefs so other workstations
-		///reload.</summary>
+		///<summary>Saves the setting through ForkSettings.Save (Billing, the permission that opens the billing window and its Billing Defaults; one
+		///security-log entry; the preference signal), writing the row the first time it is turned on. Returns true if it changed. Turning it off on a
+		///database without the row writes nothing.</summary>
 		public static bool SetEnabled(bool isEnabled) {
 			Meth.NoCheckMiddleTierRole();
 			if(IsEnabled()==isEnabled) {
 				return false;
 			}
-			string value=POut.Bool(isEnabled);
-			UpsertPref(value);
-			if(!Prefs.DictIsNull()) {
-				Prefs.UpdateValueForKey(new Pref { PrefName=PREF_NAME,ValueString=value });
-			}
-			return true;
-		}
-
-		///<summary>Writes the preference row straight to the table, inserting it when missing.</summary>
-		public static void UpsertPref(string value) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),value);
-				return;
-			}
-			PrefC.UpsertRawNoCache(PREF_NAME,value);//B-SERVER's shared helper for fork-owned preference rows.
+			return ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_NAME,SettingValue=POut.Bool(isEnabled) } },
+				EnumPermType.Billing,"").Count>0;
 		}
 		#endregion Setting
 

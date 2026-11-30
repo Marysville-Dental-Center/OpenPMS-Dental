@@ -374,6 +374,23 @@ namespace ToothChartImageTests {
 			InsertProc(PatNumProvColors,dictCodeNums["Z2013"],"30","","",ProcStat.C,ProvNum1,date,date,date);
 		}
 
+		///<summary>Saves the extraction graphic setting as the Chart preferences page does, as a user of the seed database who has Setup (a setting of
+		///the program's own, saved only with its window's permission; FORKSET-2), then puts the scene's user back. Returns whether it changed.</summary>
+		public static bool SaveExtractionGraphic(bool isOn) {
+			Userod userodScene=Security.CurUser;
+			Userod userodSetup=Userods.GetFirstOrDefault(x => GroupPermissions.HasPermission(x,EnumPermType.Setup,0));
+			if(userodSetup==null) {
+				throw new InvalidOperationException("The seed database has no user with Setup.");
+			}
+			Security.CurUser=userodSetup;
+			try {
+				return ToothChartExtractionGraphic.Save(isOn);
+			}
+			finally {
+				Security.CurUser=userodScene;
+			}
+		}
+
 		#region Per-scene data, read from the database each time
 		///<summary>Sets the user state of a scene: Security.CurUser and the per-provider colour preference, with the caches the chart reads.</summary>
 		public static void ApplyUser(CallLogUser callLogUser) {
@@ -393,14 +410,14 @@ namespace ToothChartImageTests {
 			//value changes (the first false over a missing row inserts "0").
 			bool isOnExpected;
 			if(callLogUser.IsExtractionGraphicOn==null) {
-				if(PrefC.GetRawOrDefault(ToothChartExtractionGraphic.PREF_NAME,null)!=null) {
-					DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+POut.String(ToothChartExtractionGraphic.PREF_NAME)+"'");
+				if(ForkSettings.GetCachedOrDefault(ToothChartExtractionGraphic.KEY_NAME,null)!=null) {
+					DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+POut.String(ToothChartExtractionGraphic.KEY_NAME)+"'");
 					Prefs.RefreshCache();
 				}
 				isOnExpected=true;
 			}
 			else {
-				ToothChartExtractionGraphic.Save(callLogUser.IsExtractionGraphicOn.Value);
+				SaveExtractionGraphic(callLogUser.IsExtractionGraphicOn.Value);
 				isOnExpected=callLogUser.IsExtractionGraphicOn.Value;
 			}
 			if(ToothChartExtractionGraphic.IsOn()!=isOnExpected) {

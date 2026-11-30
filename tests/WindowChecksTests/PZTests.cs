@@ -63,6 +63,8 @@ namespace WindowChecksTests {
 			string prefs=ScratchDb.Rows(QUERY_PREFS);
 			listLines.Add("5. "+prefs);
 			checkResult.Expect(!prefs.Contains("ForkTimeSyncMode|1"),"#5 ForkTimeSyncMode absent or 0");
+			string timeSync=ScratchDb.GetTimeSyncMode();
+			checkResult.Expect(timeSync=="" || timeSync=="0","#5 the time check setting (TimeSyncMode in forksetting, FORKSET-2) absent or 0");
 			checkResult.Expect(prefs.Contains("ProgramVersion|99.0.0.0"),"#5 ProgramVersion 99.0.0.0");
 			checkResult.Expect(prefs.Contains("ShowFeatureEhr|0") || prefs.Contains("ShowFeatureEhr|;") || prefs.EndsWith("ShowFeatureEhr|"),"#5 ShowFeatureEhr 0 or empty");
 			string counts=ScratchDb.Rows(QUERY_COUNTS);

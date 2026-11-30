@@ -677,10 +677,9 @@ namespace OpenPmsDental{
 			}
 			//If the DXC attachment saving preferences changed send a signal to have all clients update their preference cache.
 			bool hasPrefChanged=Prefs.UpdateBool(PrefName.SaveDXCSOAPAsXML,checkSaveDXCSoap.Checked);//Can't do this in the if check or we risk not running the right side of the OR.
-			if(_isPartnerIdentityLoaded && DxcPartnerIdentity.Save(textPartnerClient.Text,textPartnerServiceID.Text)) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"DentalXChange partner identity changed"
-					+(DxcPartnerIdentity.GetCur().IsConfigured ? "." : "; it is now blank, so DentalXChange web services are off."));
-				hasPrefChanged=true;
+			//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
+			if(_isPartnerIdentityLoaded) {
+				DxcPartnerIdentity.Save(textPartnerClient.Text,textPartnerServiceID.Text);
 			}
 			if(ClearinghouseCur.CommBridge==EclaimsCommBridge.ClaimConnect) {
 				hasPrefChanged|=Prefs.UpdateBool(PrefName.SaveDXCAttachments,checkSaveAttachments.Checked);

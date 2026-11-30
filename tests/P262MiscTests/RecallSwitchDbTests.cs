@@ -67,20 +67,22 @@ namespace P262MiscTests {
 
 		[TestMethod]
 		public void Setting_MissingRowReadsOff_SaveInsertsThenUpdatesOneRow() {
-			DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+RecallProphyPerioSwitch.PREF_NAME+"'");
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+RecallProphyPerioSwitch.KEY_NAME+"'");
 			Prefs.RefreshCache();
 			Assert.IsFalse(RecallProphyPerioSwitch.IsOn(),"No row: off.");
 			Assert.IsFalse(RecallProphyPerioSwitch.Save(false),"Saving off when off changes nothing.");
-			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+RecallProphyPerioSwitch.PREF_NAME+"'"));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+RecallProphyPerioSwitch.KEY_NAME+"'"));
 			Assert.IsTrue(RecallProphyPerioSwitch.Save(true));
 			Assert.IsTrue(RecallProphyPerioSwitch.IsOn());
-			Assert.AreEqual("1",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='"+RecallProphyPerioSwitch.PREF_NAME+"'"));
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+RecallProphyPerioSwitch.KEY_NAME+"'"));
 			Assert.IsTrue(RecallProphyPerioSwitch.Save(false));
 			Prefs.RefreshCache();
 			Assert.IsFalse(RecallProphyPerioSwitch.IsOn());
-			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+RecallProphyPerioSwitch.PREF_NAME+"'"));
-			Assert.IsFalse(Enum.GetNames(typeof(PrefName)).Contains(RecallProphyPerioSwitch.PREF_NAME),"Open Dental's name is not public: not in PrefName.");
-			StringAssert.StartsWith(RecallProphyPerioSwitch.PREF_NAME,"Fork","The fork's own row, like the other fork-owned preference rows.");
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM forksetting WHERE SettingKey='"+RecallProphyPerioSwitch.KEY_NAME+"'"));
+			Assert.IsFalse(Enum.GetNames(typeof(PrefName)).Contains(RecallProphyPerioSwitch.KEY_NAME),"Open Dental's name is not public: not in PrefName.");
+			Assert.AreEqual("ForkRecallSwitchProphyPerio",ForkSettingKeys.Find(RecallProphyPerioSwitch.KEY_NAME).PrefNameBefore,
+				"A setting of the program's own (forksetting; FORKSET-2 moved it from this preference row).");
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='ForkRecallSwitchProphyPerio'"));
 		}
 
 		[TestMethod]

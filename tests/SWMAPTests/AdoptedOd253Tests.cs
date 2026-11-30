@@ -356,7 +356,6 @@ namespace SWMAPTests {
 			Assert.IsTrue(PayPlanGlobalLock.IsOn());
 			Assert.IsTrue(PerioMeasures.GetUseRecessionTerm());
 			Assert.AreEqual(2000,ReplicationDelay.GetReadDelayMs());
-			Assert.AreEqual(3000,ReplicationDelay.GetSignalLookbackMs());
 			Assert.IsFalse(ModuleSwitchBlur.IsEnabled());
 			//Run again (as a rerun of every step would): nothing left to do.
 			List<(string prefName,string value)> listBefore=ScratchDb.GetPrefRows(DB_V0).Where(x => !x.prefName.StartsWith("ForkMigration")
@@ -366,6 +365,17 @@ namespace SWMAPTests {
 			Assert.AreEqual(0,resultAgain.ListStepsChanged.Count,string.Join("\r\n",resultAgain.ListChanges));
 			CollectionAssert.AreEqual(listBefore,ScratchDb.GetPrefRows(DB_V0).Where(x => !x.prefName.StartsWith("ForkMigration")
 				&& x.prefName!="ForkSchemaLevel").ToList());
+			//The program's own rows move to its settings table with the later SQL steps (FORKSET 2026112911, FORKSET-2 2026113001), and the program
+			//reads the value v0.0 used from there.
+			ForkMigrationResult resultSettings=ForkMigrationRunner.Run(new ForkMigrationOptions { RunAll=true,
+				ListSteps=ForkMigrationRunner.GetSteps().Where(x => x.Level==ForkSettingTables.LEVEL || x.Level==ForkSettingKeys.STEP_LEVEL).ToList() });
+			Assert.AreEqual(2,resultSettings.ListStepsChanged.Count,string.Join("\r\n",resultSettings.ListChanges));
+			dictRows=ScratchDb.GetPrefRows(DB_V0).ToDictionary(x => x.prefName,x => x.value);
+			Assert.IsFalse(dictRows.ContainsKey("ForkReplicationSignalLookbackMs"));
+			Assert.IsFalse(dictRows.ContainsKey("ForkWikiReadOnlyAutoExport"));
+			Prefs.RefreshCache();
+			Assert.AreEqual(3000,ReplicationDelay.GetSignalLookbackMs());
+			Assert.IsTrue(WikiStaticExport.GetAutoExport());
 		}
 		#endregion A database release v0.0 used
 	}

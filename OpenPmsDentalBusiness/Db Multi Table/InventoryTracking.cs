@@ -60,39 +60,55 @@ namespace OpenPmsDentalBusiness {
 			return isInstalled;
 		}
 
-		///<summary>The preference row that turns inventory tracking on (boolean, "0" or "1"). A fork-owned preference, not in PrefName (the registry of
-		///the names Open Dental publishes; the "Fork" prefix keeps a later Open Dental name from clashing with it): read with PrefC.GetRawOrDefault,
-		///written by SaveSettings. No database has the row until the office saves the settings, and without it tracking is off. While off the
-		///Materials used panel never opens, completing a procedure records nothing and nothing is deducted; receipts, counts and manual adjustments
-		///still go through the stock ledger.</summary>
-		public const string PREF_ENABLED="ForkInventoryTrackingEnabled";
-		///<summary>The preference row with the lead days of the Inventory Expiring alert (integer, 30 when the row is missing; 0 turns the alert off).
-		///Fork-owned, not in PrefName, like PREF_ENABLED.</summary>
-		public const string PREF_EXPIRY_ALERT_DAYS="ForkInventoryExpiryAlertDays";
+		///<summary>The program's setting that turns inventory tracking on (boolean, "0" or "1"; forksetting, FORKSET-2 moved it from the preference
+		///row ForkInventoryTrackingEnabled): read through the cache, written by SaveSettings. No database has the row until the office saves the
+		///settings, and without it tracking is off. While off the Materials used panel never opens, completing a procedure records nothing and nothing
+		///is deducted; receipts, counts and manual adjustments still go through the stock ledger.</summary>
+		public const string KEY_ENABLED="InventoryTrackingEnabled";
+		///<summary>The program's setting with the lead days of the Inventory Expiring alert (integer, 30 when the row is missing; 0 turns the alert
+		///off). FORKSET-2 moved it from the preference row ForkInventoryExpiryAlertDays.</summary>
+		public const string KEY_EXPIRY_ALERT_DAYS="InventoryExpiryAlertDays";
+		///<summary>The lead days when the setting has no row.</summary>
+		public const int EXPIRY_ALERT_DAYS_DEFAULT=30;
 
-		///<summary>True when the office turned inventory tracking on (PREF_ENABLED). The preference row exists only once the office saved the settings
-		///(SaveSettings); without it tracking is off.</summary>
+		///<summary>True when the office turned inventory tracking on (KEY_ENABLED). The row exists only once the office saved the settings
+		///(SaveSettings); without it tracking is off. Read from the cache: the procedure save path asks for every procedure that becomes complete.
+		///</summary>
 		public static bool IsEnabled() {
 			Meth.NoCheckMiddleTierRole();
-			return PIn.Bool(PrefC.GetRawOrDefault(PREF_ENABLED,"0"));
+			return PIn.Bool(ForkSettings.GetCachedOrDefault(KEY_ENABLED,"0"));
 		}
 
-		///<summary>The lead days of the expiring alert (PREF_EXPIRY_ALERT_DAYS); 30 when the row is missing.</summary>
+		///<summary>The lead days of the expiring alert (KEY_EXPIRY_ALERT_DAYS); 30 when the row is missing.</summary>
 		public static int GetExpiryAlertDays() {
 			Meth.NoCheckMiddleTierRole();
-			return PIn.Int(PrefC.GetRawOrDefault(PREF_EXPIRY_ALERT_DAYS,"30"));
+			return GetExpiryAlertDaysFromValue(ForkSettings.GetCachedOrDefault(KEY_EXPIRY_ALERT_DAYS,null));
 		}
 
-		///<summary>Supply Inventory, Inventory, Setup: saves the two preferences, writing their rows when missing (a database gets them the first time
-		///the office saves the settings, so adopting a database adds none). Turning tracking on also links the two alert types to the "All" alert
-		///category where missing, and the first time ever (no preference row yet) grants Inventory Adjust to every user group that holds Supplier
-		///Edit, unless a group has it already. The caller refreshes the preference, security and alert category caches. Returns the number of user
-		///groups granted Inventory Adjust.</summary>
+		///<summary>The lead days of a stored value (null: no row, 30).</summary>
+		public static int GetExpiryAlertDaysFromValue(string value) {
+			if(value==null) {
+				return EXPIRY_ALERT_DAYS_DEFAULT;
+			}
+			return PIn.Int(value,hasExceptions:false);
+		}
+
+		///<summary>Supply Inventory, Inventory, Setup: saves the two settings through ForkSettings.Save (Setup; one security-log entry; the preference
+		///signal), writing their rows when missing (a database gets them the first time the office saves the settings, so adopting a database adds
+		///none). Turning tracking on also links the two alert types to the "All" alert category where missing, and the first time ever (no row yet)
+		///grants Inventory Adjust to every user group that holds Supplier Edit, unless a group has it already. The Setup permission is checked first,
+		///so a refused save changes nothing. The caller refreshes the preference (and with it the settings), security and alert category caches.
+		///Returns the number of user groups granted Inventory Adjust.</summary>
 		public static int SaveSettings(bool isEnabled,int expiryAlertDays) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),isEnabled,expiryAlertDays);
 			}
-			bool isFirstTime=PIn.Long(Db.GetScalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+POut.String(PREF_ENABLED)+"'"))==0;
+			//Security.CurUser gets set on MT by the DtoProcessor. ForkSettings.Save checks it again, but only after the links and the grant below.
+			if(!Security.IsAuthorized(EnumPermType.Setup,true)) {
+				throw new ApplicationException(Lans.g("ForkSettings","Only a user with this permission can save these settings:")+" "
+					+GroupPermissions.GetDesc(EnumPermType.Setup));
+			}
+			bool isFirstTime=ForkSettings.GetValue(KEY_ENABLED)==null;
 			int countGroupsGranted=0;
 			if(isEnabled) {
 				//Links and grant first, the preference that turns tracking on last.
@@ -101,9 +117,11 @@ namespace OpenPmsDentalBusiness {
 					countGroupsGranted=GrantAdjustToSupplierGroups();
 				}
 			}
-			//The shared helper for fork-owned preference rows (B-SERVER): inserts the row the first time, updates it afterwards.
-			PrefC.UpsertRawNoCache(PREF_EXPIRY_ALERT_DAYS,POut.Int(Math.Max(0,expiryAlertDays)));
-			PrefC.UpsertRawNoCache(PREF_ENABLED,POut.Bool(isEnabled));
+			//The program's settings (FORKSET-2): the row is written the first time, updated afterwards; the setting that turns tracking on last.
+			ForkSettings.Save(new List<ForkSetting> {
+				new ForkSetting { SettingKey=KEY_EXPIRY_ALERT_DAYS,SettingValue=POut.Int(Math.Max(0,expiryAlertDays)) },
+				new ForkSetting { SettingKey=KEY_ENABLED,SettingValue=POut.Bool(isEnabled) },
+			},EnumPermType.Setup,"");
 			return countGroupsGranted;
 		}
 

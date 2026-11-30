@@ -46,11 +46,11 @@ namespace RegistryTests {
 		///program keeps it in. It starts at its default after adoption, so docs/admin/adoption-runbook.md step 0.11 lists each row for the office to look for
 		///in Open Dental before the day and set again in step 7.1.</summary>
 		public static readonly Dictionary<string,string> DictRowReadByUnconfirmedName=new Dictionary<string,string> {
-			{ "ReportsIncompleteProcsAllNoNotes",RpProcNote.PREF_ALL_NO_NOTES },//B-SERVER
-			{ "ReplicationSignalLookbackMs",ReplicationDelay.PREF_SIGNAL_LOOKBACK_MS },//B-SERVER
-			{ "WikiReadOnlyExportPath",WikiStaticExport.PREF_EXPORT_PATH },//B-WIKI
-			{ "WikiReadOnlyAutoExport",WikiStaticExport.PREF_AUTO_EXPORT },//B-WIKI
-			{ "BillingStatementInserterBarcode",StatementInserterBarcode.PREF_NAME },//B-PRINT
+			{ "ReportsIncompleteProcsAllNoNotes",RpProcNote.KEY_ALL_NO_NOTES },//B-SERVER
+			{ "ReplicationSignalLookbackMs",ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS },//B-SERVER
+			{ "WikiReadOnlyExportPath",WikiStaticExport.KEY_EXPORT_PATH },//B-WIKI
+			{ "WikiReadOnlyAutoExport",WikiStaticExport.KEY_AUTO_EXPORT },//B-WIKI
+			{ "BillingStatementInserterBarcode",StatementInserterBarcode.KEY_NAME },//B-PRINT
 		};
 		///<summary>Unconfirmed names of settings this program does not build, so there is nothing to carry over.</summary>
 		public static readonly string[] ArrayUnconfirmedNamesNotBuilt=new[] { "ChartLetterDefaultCategory" };

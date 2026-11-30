@@ -298,7 +298,8 @@ the improvement notation, each population and stratum with its ID and define, an
   value sets: this file and ..."), so its rows are never held; a refused file keeps only its report. `MakePick` then checks the three as
   before. An office that picks the workbook and the SVS `.zip` of the same release with the two companions (four files) is refused unread;
   one that picks two value-set files and one companion holds one value-set parse.
-- **The release record** (`ForkEhrValueSetRelease`, `EhrValueSetRelease`): as EHR-2 (label, the value-set file's name and SHA-256, date,
+- **The release record** (`ForkEhrValueSetRelease`, since [FORKSET-2](FORKSET-2.md) the setting `EhrValueSetRelease` in `forksetting`, up to
+  60,000 bytes; class `EhrValueSetRelease`): as EHR-2 (label, the value-set file's name and SHA-256, date,
   counts, the measure check), plus the three files (kind, name, SHA-256, size), the code-system versions, the roles and how each resolved, the
   number of direct reference codes, and the Direct Reference Codes file's own measure check (`MeasureCheckDirectCodes`, section 13). A record
   written by EHR-2 still reads (the new lists are empty), and the window says it is the old release (section 13). The Setup security log entry names

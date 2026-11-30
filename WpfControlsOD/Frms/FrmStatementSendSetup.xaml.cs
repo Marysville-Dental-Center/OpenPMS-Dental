@@ -55,10 +55,8 @@ namespace OpenPmsDental {
 				isChanged=true;
 			}
 			//The first save here: from now on Always means Always (until then a stored Always is used as Ask).
-			if(StatementAutoSend.SetSetupSavedHere()) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,StatementAutoSend.GetSetupSavedHereLogText(modeEmail));
-				isChanged=true;
-			}
+			//A setting of the program's own (FORKSET-2): ForkSettings.Save writes its security-log entry and the preference signal.
+			StatementAutoSend.SetSetupSavedHere();
 			if(isChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

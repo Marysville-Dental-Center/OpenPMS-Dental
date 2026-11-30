@@ -179,8 +179,8 @@ namespace ODOPTSTests {
 			StringAssert.Contains(ScratchDb.ReadRepoFile("WpfControlsOD","Frms","FrmStatementSendSetup.xaml"),StatementAutoSend.TEXT_NEEDS_PROVIDER);
 			//Always carried over from Open Dental asks until this window is saved here; the first save is recorded and logged.
 			StringAssert.Contains(code,"labelAlwaysNotSavedHere.Visible=StatementAutoSend.IsEmailAlwaysNotSavedHere();");
-			StringAssert.Contains(code,"if(StatementAutoSend.SetSetupSavedHere()) {");
-			StringAssert.Contains(code,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,StatementAutoSend.GetSetupSavedHereLogText(modeEmail));");
+			//FORKSET-2: the setting's save (ForkSettings.Save) writes the audit entry and the preference signal itself.
+			StringAssert.Contains(code,"StatementAutoSend.SetSetupSavedHere();");
 			StringAssert.Contains(ScratchDb.ReadRepoFile("WpfControlsOD","Frms","FrmStatementSendSetup.xaml"),"x:Name=\"labelAlwaysNotSavedHere\"");
 		}
 
@@ -241,7 +241,7 @@ namespace ODOPTSTests {
 			string rowEmail=Line(odopts,"| `StatementAutoSendEmail` |");
 			StringAssert.Contains(rowEmail,"`v25_1-eservices-msgtopay-on-statement-creation`");
 			StringAssert.Contains(rowEmail,"INFERRED substitute");
-			StringAssert.Contains(rowEmail,StatementAutoSend.PREF_SETUP_SAVED);
+			StringAssert.Contains(rowEmail,StatementAutoSend.KEY_SETUP_SAVED);
 			StringAssert.Contains(Line(odopts,"| `StatementAutoSendSMS` |"),"Message-to-Pay");
 			StringAssert.Contains(odopts,"- **Statement Send Setup is Message-to-Pay in Open Dental.**");
 			StringAssert.Contains(ScratchDb.ReadRepoFile("docs","specs","features-25.1.md"),

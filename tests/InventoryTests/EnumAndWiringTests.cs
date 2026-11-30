@@ -59,20 +59,26 @@ namespace InventoryTests {
 			Assert.IsFalse(sourceCentral.Contains("(AlertType)i") || sourceCentral.Contains("(AlertType)index"),"No loop casts a counter to an alert type.");
 		}
 
-		///<summary>The two settings are fork-owned preference rows with the "Fork" prefix, outside PrefName, which holds only the names Open Dental
-		///publishes (RegistryTests), as every package's settings are.</summary>
+		///<summary>The two settings are the program's own (forksetting, FORKSET-2; before it the preference rows ForkInventoryTrackingEnabled and
+		///ForkInventoryExpiryAlertDays), outside PrefName, which holds only the names Open Dental publishes (RegistryTests).</summary>
 		[TestMethod]
-		public void Preferences_AreForkOwnedRows_NotPrefNames() {
-			Assert.AreEqual("ForkInventoryTrackingEnabled",InventoryTracking.PREF_ENABLED);
-			Assert.AreEqual("ForkInventoryExpiryAlertDays",InventoryTracking.PREF_EXPIRY_ALERT_DAYS);
-			foreach(string prefName in new[] { InventoryTracking.PREF_ENABLED,InventoryTracking.PREF_EXPIRY_ALERT_DAYS,"InventoryTrackingEnabled",
-				"InventoryExpiryAlertDays" })
+		public void Settings_AreTheProgramsOwn_NotPrefNames() {
+			Assert.AreEqual("InventoryTrackingEnabled",InventoryTracking.KEY_ENABLED);
+			Assert.AreEqual("InventoryExpiryAlertDays",InventoryTracking.KEY_EXPIRY_ALERT_DAYS);
+			Assert.AreEqual("ForkInventoryTrackingEnabled",ForkSettingKeys.Find(InventoryTracking.KEY_ENABLED).PrefNameBefore);
+			Assert.AreEqual("ForkInventoryExpiryAlertDays",ForkSettingKeys.Find(InventoryTracking.KEY_EXPIRY_ALERT_DAYS).PrefNameBefore);
+			foreach(string prefName in new[] { InventoryTracking.KEY_ENABLED,InventoryTracking.KEY_EXPIRY_ALERT_DAYS,"ForkInventoryTrackingEnabled",
+				"ForkInventoryExpiryAlertDays" })
 			{
 				Assert.IsFalse(Enum.IsDefined(typeof(PrefName),prefName),prefName+" must not be an Open Dental preference name.");
 			}
 			string source=ReadRepoFile("OpenPmsDentalBusiness","Db Multi Table","InventoryTracking.cs");
-			Assert.IsFalse(source.Contains("INSERT INTO preference"),"Written with the shared helper (PrefC.UpsertRawNoCache).");
-			StringAssert.Contains(source,"PrefC.UpsertRawNoCache(PREF_ENABLED,");
+			Assert.IsFalse(source.Contains("INSERT INTO preference"),"Written by ForkSettings.Save, the one writer of the program's settings.");
+			Assert.IsFalse(source.Contains("PrefC.UpsertRaw"),"Not a preference row any more.");
+			StringAssert.Contains(source,"ForkSettings.Save(");
+			Assert.AreEqual("Inventory expiry alert: 30 days to 45 days",
+				ForkSettings.GetChangeText(new ForkSettingChange(InventoryTracking.KEY_EXPIRY_ALERT_DAYS,null,"45")));
+			Assert.AreEqual("Inventory tracking: Off to On",ForkSettings.GetChangeText(new ForkSettingChange(InventoryTracking.KEY_ENABLED,"0","1")));
 		}
 
 		[TestMethod]

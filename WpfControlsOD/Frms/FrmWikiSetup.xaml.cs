@@ -162,17 +162,12 @@ namespace OpenPmsDental {
 			}
 			bool isReadOnlyChanged=false;
 			if(_canEditReadOnlyCopy) {
+				//Settings of the program's own (FORKSET-2): ForkSettings.Save writes the security-log entry and the preference signal.
 				isReadOnlyChanged=WikiStaticExport.SaveSettings(exportPath,checkReadOnlyAuto.Checked==true);
-				if(isReadOnlyChanged) {
-					string logText=(exportPath=="" ? "Wiki read-only copy turned off."
-						: "Wiki read-only copy folder set to "+exportPath+", update after each save "+(checkReadOnlyAuto.Checked==true ? "on." : "off."));
-					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText);
-				}
 			}
 			//Prefs
 			if(Prefs.UpdateBool(PrefName.WikiDetectLinks,(bool)checkDetectLinks.Checked)
-				| Prefs.UpdateBool(PrefName.WikiCreatePageFromLink,(bool)checkCreatePageFromLinks.Checked)
-				| isReadOnlyChanged)
+				| Prefs.UpdateBool(PrefName.WikiCreatePageFromLink,(bool)checkCreatePageFromLinks.Checked))
 			{
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
