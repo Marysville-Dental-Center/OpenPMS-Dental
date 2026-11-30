@@ -65,7 +65,7 @@ namespace OpenPmsDental{
 			this.labelCopyright.Name = "labelCopyright";
 			this.labelCopyright.Size = new System.Drawing.Size(550, 20);
 			this.labelCopyright.TabIndex = 3;
-			this.labelCopyright.Text = "Copyright 2003-2007, Jordan S. Sparks, D.M.D.";
+			this.labelCopyright.Text = "Copyright (C) 2026 Open PMS - Dental contributors";
 			this.labelCopyright.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelMySQLCopyright
@@ -192,7 +192,7 @@ namespace OpenPmsDental{
 			this.labelAttribution.Name = "labelAttribution";
 			this.labelAttribution.Size = new System.Drawing.Size(612, 58);
 			this.labelAttribution.TabIndex = 61;
-			this.labelAttribution.Text = "Open PMS - Dental is a fork of Open Dental.";
+			this.labelAttribution.Text = "Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and contributors, licensed under the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc.";
 			this.labelAttribution.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
 			// butDiagnostics

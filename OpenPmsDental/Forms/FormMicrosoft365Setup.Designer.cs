@@ -27,6 +27,7 @@ namespace OpenPmsDental {
 			this.labelSignInMethod = new System.Windows.Forms.Label();
 			this.comboSignInMethod = new OpenPmsDental.UI.ComboBox();
 			this.checkAllowPersonal = new OpenPmsDental.UI.CheckBox();
+			this.checkLargeMessages = new OpenPmsDental.UI.CheckBox();
 			this.labelPersonalWarning = new System.Windows.Forms.Label();
 			this.labelSteps = new System.Windows.Forms.Label();
 			this.textSteps = new System.Windows.Forms.TextBox();
@@ -89,9 +90,10 @@ namespace OpenPmsDental {
 			this.groupAdvanced.Controls.Add(this.labelSignInMethod);
 			this.groupAdvanced.Controls.Add(this.comboSignInMethod);
 			this.groupAdvanced.Controls.Add(this.checkAllowPersonal);
+			this.groupAdvanced.Controls.Add(this.checkLargeMessages);
 			this.groupAdvanced.Location = new System.Drawing.Point(8, 139);
 			this.groupAdvanced.Name = "groupAdvanced";
-			this.groupAdvanced.Size = new System.Drawing.Size(504, 105);
+			this.groupAdvanced.Size = new System.Drawing.Size(504, 132);
 			this.groupAdvanced.TabIndex = 6;
 			this.groupAdvanced.Text = "Advanced";
 			//
@@ -136,10 +138,18 @@ namespace OpenPmsDental {
 			this.checkAllowPersonal.Text = "Allow personal Microsoft accounts";
 			this.checkAllowPersonal.CheckedChanged += new System.EventHandler(this.checkAllowPersonal_CheckedChanged);
 			//
+			// checkLargeMessages
+			//
+			this.checkLargeMessages.Location = new System.Drawing.Point(167, 104);
+			this.checkLargeMessages.Name = "checkLargeMessages";
+			this.checkLargeMessages.Size = new System.Drawing.Size(320, 20);
+			this.checkLargeMessages.TabIndex = 5;
+			this.checkLargeMessages.Text = "Large messages (sign-in asks for Mail.ReadWrite)";
+			//
 			// labelPersonalWarning
 			//
 			this.labelPersonalWarning.ForeColor = System.Drawing.Color.DarkRed;
-			this.labelPersonalWarning.Location = new System.Drawing.Point(8, 404);
+			this.labelPersonalWarning.Location = new System.Drawing.Point(8, 431);
 			this.labelPersonalWarning.Name = "labelPersonalWarning";
 			this.labelPersonalWarning.Size = new System.Drawing.Size(496, 32);
 			this.labelPersonalWarning.TabIndex = 7;
@@ -148,7 +158,7 @@ namespace OpenPmsDental {
 			//
 			// labelSteps
 			//
-			this.labelSteps.Location = new System.Drawing.Point(8, 252);
+			this.labelSteps.Location = new System.Drawing.Point(8, 279);
 			this.labelSteps.Name = "labelSteps";
 			this.labelSteps.Size = new System.Drawing.Size(496, 18);
 			this.labelSteps.TabIndex = 8;
@@ -157,7 +167,7 @@ namespace OpenPmsDental {
 			// textSteps
 			//
 			this.textSteps.BackColor = System.Drawing.SystemColors.Control;
-			this.textSteps.Location = new System.Drawing.Point(8, 272);
+			this.textSteps.Location = new System.Drawing.Point(8, 299);
 			this.textSteps.Multiline = true;
 			this.textSteps.Name = "textSteps";
 			this.textSteps.ReadOnly = true;
@@ -169,7 +179,7 @@ namespace OpenPmsDental {
 			// butSave
 			//
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(437, 454);
+			this.butSave.Location = new System.Drawing.Point(437, 481);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 10;
@@ -178,7 +188,7 @@ namespace OpenPmsDental {
 			//
 			// FormMicrosoft365Setup
 			//
-			this.ClientSize = new System.Drawing.Size(520, 486);
+			this.ClientSize = new System.Drawing.Size(520, 513);
 			this.Controls.Add(this.checkEnabled);
 			this.Controls.Add(this.labelDescription);
 			this.Controls.Add(this.labelClientId);
@@ -215,6 +225,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelSignInMethod;
 		private OpenPmsDental.UI.ComboBox comboSignInMethod;
 		private OpenPmsDental.UI.CheckBox checkAllowPersonal;
+		private OpenPmsDental.UI.CheckBox checkLargeMessages;
 		private System.Windows.Forms.Label labelPersonalWarning;
 		private System.Windows.Forms.Label labelSteps;
 		private System.Windows.Forms.TextBox textSteps;

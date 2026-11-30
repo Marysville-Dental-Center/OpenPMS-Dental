@@ -102,6 +102,9 @@ namespace AttributionTests {
 		[TestMethod]
 		public void AboutBox_AttributionIsExact() {
 			Assert.AreEqual(ExpectedAttribution,AboutBoxInfo.Attribution);
+			//The program's own copyright (owner, 2026-11-29), one year in 2026 and a range after; the window's placeholder text says the same.
+			Assert.AreEqual("Copyright (C) 2026 Open PMS - Dental contributors",AboutBoxInfo.GetCopyright(new DateTime(2026,11,29)));
+			Assert.AreEqual("Copyright (C) 2026-2028 Open PMS - Dental contributors",AboutBoxInfo.GetCopyright(new DateTime(2028,1,2)));
 		}
 
 		[TestMethod]
@@ -167,7 +170,7 @@ namespace AttributionTests {
 		[TestMethod]
 		public void AboutBox_KeepsEveryCopyrightLine() {
 			string code=ReadRepoFile("OpenPmsDental","Forms","FormAbout.cs");
-			StringAssert.Contains(code,"\"Copyright 2026-\"");
+			StringAssert.Contains(code,"labelCopyright.Text=AboutBoxInfo.GetCopyright(DateTime.Now);");
 			StringAssert.Contains(code,"Open PMS - Dental contributors");
 			//Open Dental's copyright is in the attribution label, once (AboutBox_ShowsTheAttribution); not in a second line.
 			Assert.IsFalse(code.Contains("Jordan Sparks"),"FormAbout.cs credits Open Dental only through AboutBoxInfo.Attribution.");

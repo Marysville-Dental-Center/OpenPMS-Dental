@@ -1495,3 +1495,19 @@ Scribing:
   - The office's own phone system, named in the CRM design, roadmap, how-to and release notes: "Yes move to private repo". The product
     describes any phone system that accepts a third-party SIP device; the office's system, its setup and what is known of its TLS and
     SRTP for third-party devices are in the office's private repository.
+- **Microsoft 365, About and the API's certificates, 2026-11-29:**
+  - Large messages: "ms 365 keep the setting". The setting **Large messages (Mail.ReadWrite)** comes back with its check box in Setup >
+    Program Links > Microsoft 365 email, off by default (the vendor fix of 2026-10-19 that never reached `main`;
+    [specs/vendor-direct/microsoft-365.md](../specs/vendor-direct/microsoft-365.md), 7.3 question 3).
+  - Help > About: "about should have something to mention copyright to openpms". The program's own line reads "Copyright (C) 2026 Open
+    PMS - Dental contributors" (a range from 2027), beside the attribution to Open Dental; the window's placeholder texts say the same, so
+    a picture drawn without the program's start-up shows them too.
+  - The API server's certificate: "for api server cert, shouldn't it be a file just like mariadb's?" It is: the API service reads its
+    certificate and key from PEM files signed by the office CA, as MariaDB does; a workstation checks it against the same office CA file
+    the database connection uses (`/DBCA=`) and presents the database's client certificate. No separate file is added.
+- **Today's window galleries, 2026-11-29:** "rest of the UI approve" and "softphone approved": API-0b, API-1, API-2, SECLOGHASH and
+  CRM-3a's window pictures are approved (104 rows in `tests/WindowChecksTests/UiApproved/approved.tsv`; DEVSET's pictures were lost and
+  are not in it). The CRM module (CRM-1) is not: "For CRM UI. Make it close to the CRM website. That's what the staff is familiar with."
+  Then: "doesn't have match 100%, but flow navigation should be very samiliar". Its windows are redesigned so the flow and navigation
+  follow the office's CRM website (where things are, what leads to what, the words staff know); the look need not match it exactly. Then
+  they are drawn and reviewed again.

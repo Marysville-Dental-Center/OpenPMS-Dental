@@ -100,10 +100,11 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			+"Directory (tenant) ID.";
 		public const string MessageConsent="An administrator must grant consent for this app (Microsoft Entra admin center > App registrations > "
 			+"API permissions).";
-		///<summary>A message over about 3 MB goes through a draft, which needs Mail.ReadWrite; this version's sign-in does not ask for it
-		///(docs/specs/vendor-direct/microsoft-365.md, open question 3), so the mailbox is not locked out and smaller messages still send.</summary>
-		public const string MessageLargeMessagePermission="Messages over about 3 MB need the Mail.ReadWrite permission, which this version of "
-			+"Open PMS - Dental does not ask for. Send the attachments in smaller messages; smaller messages still send.";
+		///<summary>A message over about 3 MB goes through a draft, which needs Mail.ReadWrite; sign-in asks for it only with Large messages on
+		///(docs/specs/vendor-direct/microsoft-365.md, 7.3 question 3). The mailbox is not locked out, and smaller messages still send.</summary>
+		public const string MessageLargeMessagePermission="Messages over about 3 MB need the Mail.ReadWrite permission. An administrator adds it to "
+			+"the app registration and grants consent, ticks Large messages in Setup > Program Links > Microsoft 365 email, and then this address "
+			+"signs in again. Smaller messages still send.";
 		public const string MessageAccessBlocked="Microsoft 365 refused this sign-in. The office's IT administrator has to allow it.";
 		public const string MessageNoMailbox="This account has no Exchange Online mailbox.";
 		public const string MessageTooLarge="The message is larger than Microsoft 365 accepts for this mailbox.";

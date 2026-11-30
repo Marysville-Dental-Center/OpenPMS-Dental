@@ -37,8 +37,8 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		}
 
 		#region Sign-in
-		///<summary>Blank accountInfo: interactive sign-in in the system browser (or device code), asking for User.Read and Mail.Send. Non-blank: a
-		///silent token from that cache, never a prompt. Never throws. A blank AccessToken with a blank ErrorMessage means the user cancelled.</summary>
+		///<summary>Blank accountInfo: interactive sign-in in the system browser (or device code), asking for User.Read and Mail.Send, plus
+		///Mail.ReadWrite when the setup allows large messages. Non-blank: a silent token from that cache, never a prompt. Never throws. A blank AccessToken with a blank ErrorMessage means the user cancelled.</summary>
 		public static Task<MicrosoftTokenHelper> GetAccessToken(string emailUsername,string accountInfo) {
 			return GetAccessToken(emailUsername,accountInfo,false,CancellationToken.None);
 		}
@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 				Microsoft365Config config=GetConfigForSignIn();
 				if(string.IsNullOrEmpty(accountInfo)) {
 					Microsoft365SignInResult microsoft365SignInResult=await Microsoft365Session.SignInInteractiveAsync(config,emailUsername,
-						Microsoft365Scopes.GetSignInScopes(includeMailRead),cancellationToken).ConfigureAwait(false);
+						Microsoft365Scopes.GetSignInScopes(includeMailRead,config.AllowLargeMessages),cancellationToken).ConfigureAwait(false);
 					microsoftTokenHelper.AccessToken=microsoft365SignInResult.AccountMarker;
 					microsoftTokenHelper.AccountInfo=microsoft365SignInResult.StoredCache;
 					microsoftTokenHelper.EmailAddress=microsoft365SignInResult.Profile.GetAddress();

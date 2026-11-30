@@ -281,6 +281,7 @@ Optional fallback, program property `Sign-in Method = DeviceCode`, for locked-do
 | `Redirect URI` | Default `http://localhost`. `http://localhost:<port>` only if the office registered a fixed port | no | no |
 | `Sign-in Method` | `SystemBrowser` (default) or `DeviceCode` | no | no |
 | `Allow personal accounts` | `0` (default) or `1` (3.7) | no | no |
+| `Large messages (Mail.ReadWrite)` | `0` (default) or `1`: sign-in also asks for `Mail.ReadWrite`, which messages over about 3 MB need (7.3, question 3) | no | no |
 
 There are **no secrets** at office level, so these rows need no `IsHighSecurity`. Changing them needs the `Setup` permission, as Program Links already does.
 
@@ -323,8 +324,8 @@ New `OpenDentBusiness/WebBridges/Microsoft365/Microsoft365Session.cs`:
     The exception is a failure that is about a permission, not the sign-in: consent missing (AADSTS65001/65004, `consent_required`) gives
     `Consent`, and any other refusal for a scope beyond the sign-in's own (`Mail.Read`, `Mail.ReadWrite`; `Microsoft365Scopes.IsWithinSignInScopes`)
     gives `MissingPermission`; neither marks the mailbox or raises the alert, so ordinary sends go on. A revocation or sign-in AADSTS code
-    still marks it for any scope. A message over about 3 MB needs `Mail.ReadWrite`, which sign-in does not ask for (open question 3): it
-    fails with that message alone.
+    still marks it for any scope. A message over about 3 MB needs `Mail.ReadWrite`, which sign-in asks for only with **Large messages** on
+    (7.3, question 3): without it, that message alone fails, with a message saying what fixes it.
 - **Graph 401 (`InvalidAuthenticationToken`):** call `AcquireTokenSilent(...).WithForceRefresh(true)` once and retry the request once. A second 401 counts as needing re-authentication.
 - **Background senders** (statements, other `EmailMessages.SendEmail` callers):
   - They get tokens the same way, silently, from whatever process sends.
@@ -388,7 +389,7 @@ New `OpenDentBusiness/WebBridges/Microsoft365/Microsoft365Session.cs`:
   - `radioMicrosoft` and `groupMicrosoft` are visible only when `Programs.IsEnabled(ProgramName.Microsoft365Email)` **or** the address being edited is already `OAuthType.Microsoft`, so a migrated row still shows its state.
   - **Interim, before the code lands:** hide `radioMicrosoft` behind the same check, so nobody signs in again under Open Dental's registration.
 - **New `FormMicrosoft365Setup`**, opened by double-clicking the row in Program Links:
-  - Fields: Enabled, Application (client) ID, Directory (tenant) ID, Redirect URI (advanced), Sign-in method (advanced), Allow personal accounts.
+  - Fields: Enabled, Application (client) ID, Directory (tenant) ID, Redirect URI (advanced), Sign-in method (advanced), Allow personal accounts, Large messages (sign-in asks for Mail.ReadWrite; advanced, off by default).
   - Each field is validated: client ID is a GUID; tenant is a GUID, a domain, or one of the reserved words; redirect is `http://localhost[:port][/path]`.
   - A short help text gives the registration steps by name (section 5), with no links to buy anything.
 - **FormEmailAddressEdit, Microsoft group:**
@@ -518,7 +519,7 @@ Done once per office in the office's Microsoft 365 tenant. Registering the app n
 7. **API permissions.**
    - Add **Microsoft Graph > Delegated**: `User.Read` (already present), `Mail.Send`, `offline_access`, `openid`, `profile`.
    - Add `Mail.Read` only if staff will download incoming email into the program.
-   - Add `Mail.ReadWrite` only if attachments over about 3 MB must be sent (open question 3).
+   - Add `Mail.ReadWrite` only if messages over about 3 MB must be sent, then tick **Large messages** in the setup window (7.3, question 3).
    - Click **Grant admin consent for <tenant>**.
 8. **Limit who can use it (recommended).** **Entra ID > Enterprise apps** > the new app > **Properties** > **Assignment required = Yes**. Then, under **Users and groups**, add only the people whose mailboxes the program will send from.
 9. **Optional: Conditional Access.** With Entra ID P1, allow sign-in to this app only from the office network or from compliant devices.
@@ -633,7 +634,10 @@ No partner agreement, NDA or Microsoft review is involved.
 
    `Mail.Read` should only be requested once one of these exists.
 2. **Per-clinic registrations.** One office-wide client ID is assumed (ClinicNum 0). Multi-org groups with separate tenants would need per-clinic properties via `GetPropValForClinicOrDefault`.
-3. **Large attachments.** They need `Mail.ReadWrite` (draft path). Options: accept that scope, cap Microsoft messages at about 2.9 MB of MIME with a clear error, or use SMTP AUTH with XOAUTH2 (MailKit is already in the repo, scope `https://outlook.office.com/SMTP.Send`, about 35 MB). The last option needs SMTP AUTH enabled per mailbox, which many tenants turn off.
+3. **Large attachments.** Answered (owner, 2026-11-29, "ms 365 keep the setting"): the setting **Large messages (Mail.ReadWrite)**, off by
+   default, in Setup > Program Links > Microsoft 365 email; when on, sign-in also asks for `Mail.ReadWrite`, so the draft path works. Off
+   keeps least privilege, and a message over about 3 MB then fails alone, without locking the mailbox out. The question was: they need
+   `Mail.ReadWrite` (draft path). Options: accept that scope, cap Microsoft messages at about 2.9 MB of MIME with a clear error, or use SMTP AUTH with XOAUTH2 (MailKit is already in the repo, scope `https://outlook.office.com/SMTP.Send`, about 35 MB). The last option needs SMTP AUTH enabled per mailbox, which many tenants turn off.
 4. **Sending as a shared mailbox or alias** (`SenderAddress`): it needs `Mail.Send.Shared` and Send As rights in Exchange. In scope or not?
 5. **WAM broker** (`Microsoft.Identity.Client.Broker`) gives better SSO on Windows 10+ and no localhost listener. Add it as a third sign-in method later?
 6. **GCC / GCC High tenants** (US government clouds) need different authority and Graph hosts. Out of scope unless an office needs them.

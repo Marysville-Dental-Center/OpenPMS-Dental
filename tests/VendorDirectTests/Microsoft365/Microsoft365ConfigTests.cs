@@ -1,6 +1,7 @@
 // Tests for the Microsoft 365 email settings and the error mapping (docs/specs/vendor-direct/microsoft-365.md, 3.3, 3.5 and 3.7). No network.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Microsoft365;
 
@@ -78,9 +79,11 @@ namespace VendorDirectTests.Microsoft365 {
 			Assert.AreEqual("http://localhost",config.RedirectUri);
 			Assert.AreEqual(Microsoft365SignInMethod.SystemBrowser,config.SignInMethod);
 			Assert.IsFalse(config.AllowPersonalAccounts);
-			config=Microsoft365Program.ConfigFromValues(CLIENT_ID,TENANT_ID,"http://localhost:5000","DeviceCode","1");
+			Assert.IsFalse(config.AllowLargeMessages,"Mail.ReadWrite only when the office turns it on.");
+			config=Microsoft365Program.ConfigFromValues(CLIENT_ID,TENANT_ID,"http://localhost:5000","DeviceCode","1","1");
 			Assert.AreEqual(Microsoft365SignInMethod.DeviceCode,config.SignInMethod);
 			Assert.IsTrue(config.AllowPersonalAccounts);
+			Assert.IsTrue(config.AllowLargeMessages);
 			Assert.AreEqual("http://localhost:5000",config.GetRedirectUriOrDefault());
 			Assert.IsTrue(config.IsComplete);
 			Assert.IsFalse(new Microsoft365Config().IsComplete);
@@ -94,7 +97,9 @@ namespace VendorDirectTests.Microsoft365 {
 			Assert.AreEqual("Redirect URI",Microsoft365Program.PropertyRedirectUri);
 			Assert.AreEqual("Sign-in Method",Microsoft365Program.PropertySignInMethod);
 			Assert.AreEqual("Allow personal accounts",Microsoft365Program.PropertyAllowPersonalAccounts);
-			Assert.AreEqual(5,Microsoft365Program.ListPropertyDefaults.Count);
+			Assert.AreEqual("Large messages (Mail.ReadWrite)",Microsoft365Program.PropertyLargeMessages);
+			Assert.AreEqual(6,Microsoft365Program.ListPropertyDefaults.Count);
+			Assert.AreEqual("0",Microsoft365Program.ListPropertyDefaults.Single(x => x.Key==Microsoft365Program.PropertyLargeMessages).Value);
 		}
 
 		[TestMethod]
@@ -173,6 +178,7 @@ namespace VendorDirectTests.Microsoft365 {
 			CollectionAssert.AreEqual(new[] { "User.Read","Mail.Send" },Microsoft365Scopes.GetSignInScopes(false));
 			CollectionAssert.AreEqual(new[] { "User.Read","Mail.Send","Mail.Read" },Microsoft365Scopes.GetSignInScopes(true));
 			CollectionAssert.DoesNotContain(new List<string>(Microsoft365Scopes.ListSend),"Mail.ReadWrite");
+			CollectionAssert.AreEqual(new[] { "User.Read","Mail.Send","Mail.ReadWrite" },Microsoft365Scopes.GetSignInScopes(false,true));
 			//A silent failure for the sign-in's own scopes means the sign-in is gone; for any other scope it may be just that permission.
 			Assert.IsTrue(Microsoft365Scopes.IsWithinSignInScopes(Microsoft365Scopes.ListSend));
 			Assert.IsTrue(Microsoft365Scopes.IsWithinSignInScopes(Microsoft365Scopes.ListProfile));

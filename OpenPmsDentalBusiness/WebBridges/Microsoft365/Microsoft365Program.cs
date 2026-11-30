@@ -28,6 +28,8 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		public string RedirectUri=Microsoft365Program.DefaultRedirectUri;
 		public Microsoft365SignInMethod SignInMethod=Microsoft365SignInMethod.SystemBrowser;
 		public bool AllowPersonalAccounts;
+		///<summary>Sign-ins also ask for Mail.ReadWrite, which the large-message path (over about 3 MB) needs. Off by default (least privilege).</summary>
+		public bool AllowLargeMessages;
 
 		///<summary>True if the client ID and tenant are both filled in.</summary>
 		public bool IsComplete {
@@ -51,7 +53,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		}
 	}
 
-	///<summary>The Microsoft365Email program link: its row (inserted at runtime, Enabled=0), its five settings, and their validation.
+	///<summary>The Microsoft365Email program link: its row (inserted at runtime, Enabled=0), its six settings, and their validation.
 	///No schema change and no ConvertDatabases step. All rows use ClinicNum 0. See docs/specs/vendor-direct/microsoft-365.md, section 3.3.</summary>
 	public static class Microsoft365Program {
 		public const string ProgDesc="Microsoft 365 email (Microsoft Graph)";
@@ -60,6 +62,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		public const string PropertyRedirectUri="Redirect URI";
 		public const string PropertySignInMethod="Sign-in Method";
 		public const string PropertyAllowPersonalAccounts="Allow personal accounts";
+		public const string PropertyLargeMessages="Large messages (Mail.ReadWrite)";
 		public const string DefaultRedirectUri="http://localhost";
 		public const string TenantOrganizations="organizations";
 		public const string TenantCommon="common";
@@ -72,6 +75,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			new KeyValuePair<string,string>(PropertyRedirectUri,DefaultRedirectUri),
 			new KeyValuePair<string,string>(PropertySignInMethod,Microsoft365SignInMethod.SystemBrowser.ToString()),
 			new KeyValuePair<string,string>(PropertyAllowPersonalAccounts,"0"),
+			new KeyValuePair<string,string>(PropertyLargeMessages,"0"),
 		};
 
 		///<summary>Inserts the program row (Enabled=0) and any missing property rows. Returns true if it inserted anything. Never calls Microsoft.
@@ -129,11 +133,13 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			}
 			Func<string,string> funcGet=desc => ProgramProperties.GetValOrDefault(programNum,desc,0)??"";
 			return ConfigFromValues(funcGet(PropertyClientId),funcGet(PropertyTenantId),funcGet(PropertyRedirectUri),funcGet(PropertySignInMethod),
-				funcGet(PropertyAllowPersonalAccounts));
+				funcGet(PropertyAllowPersonalAccounts),funcGet(PropertyLargeMessages));
 		}
 
 		///<summary>Builds a configuration from stored property values. Unknown sign-in methods read as SystemBrowser.</summary>
-		public static Microsoft365Config ConfigFromValues(string clientId,string tenantId,string redirectUri,string signInMethod,string allowPersonal) {
+		public static Microsoft365Config ConfigFromValues(string clientId,string tenantId,string redirectUri,string signInMethod,string allowPersonal,
+			string largeMessages="")
+		{
 			Microsoft365Config config=new Microsoft365Config();
 			config.ClientId=(clientId??"").Trim();
 			config.TenantId=(tenantId??"").Trim();
@@ -144,6 +150,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			}
 			config.SignInMethod=method;
 			config.AllowPersonalAccounts=(allowPersonal??"").Trim()=="1";
+			config.AllowLargeMessages=(largeMessages??"").Trim()=="1";
 			return config;
 		}
 
@@ -159,6 +166,7 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			VendorCredentials.WriteSetting(programNum,PropertyRedirectUri,0,config.GetRedirectUriOrDefault());
 			VendorCredentials.WriteSetting(programNum,PropertySignInMethod,0,config.SignInMethod.ToString());
 			VendorCredentials.WriteSetting(programNum,PropertyAllowPersonalAccounts,0,config.AllowPersonalAccounts ? "1" : "0");
+			VendorCredentials.WriteSetting(programNum,PropertyLargeMessages,0,config.AllowLargeMessages ? "1" : "0");
 		}
 
 		///<summary>True for a GUID, the form Entra shows the Application (client) ID in.</summary>

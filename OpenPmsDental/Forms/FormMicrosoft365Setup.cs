@@ -40,6 +40,7 @@ namespace OpenPmsDental {
 			comboSignInMethod.Items.Add(Lan.g(this,"Device code"),Microsoft365SignInMethod.DeviceCode);
 			comboSignInMethod.SetSelected(config.SignInMethod==Microsoft365SignInMethod.DeviceCode ? 1 : 0);
 			checkAllowPersonal.Checked=config.AllowPersonalAccounts;
+			checkLargeMessages.Checked=config.AllowLargeMessages;
 			labelPersonalWarning.Visible=checkAllowPersonal.Checked;
 			textSteps.Text=GetRegistrationSteps();
 		}
@@ -53,7 +54,8 @@ namespace OpenPmsDental {
 			listSteps.Add(Lan.g(this,"2. Authentication > Add a platform > Mobile and desktop applications, with the redirect URI http://localhost. "
 				+"Leave Allow public client flows off unless the device code sign-in method is used. Add no client secret or certificate."));
 			listSteps.Add(Lan.g(this,"3. API permissions > Microsoft Graph > Delegated: User.Read, Mail.Send, offline_access, openid, profile. Add "
-				+"Mail.Read only if incoming email will be downloaded, and Mail.ReadWrite only for attachments over about 3 MB. Then Grant admin consent."));
+				+"Mail.Read only if incoming email will be downloaded, and Mail.ReadWrite only for messages over about 3 MB (then tick Large messages "
+				+"below). Then Grant admin consent."));
 			listSteps.Add(Lan.g(this,"4. Recommended: Enterprise apps > the app > Properties > Assignment required = Yes, then add only the users whose "
 				+"mailboxes send from this program."));
 			listSteps.Add(Lan.g(this,"5. Copy the Application (client) ID and Directory (tenant) ID from the app's Overview page into this window."));
@@ -74,6 +76,7 @@ namespace OpenPmsDental {
 			config.RedirectUri=string.IsNullOrWhiteSpace(textRedirectUri.Text) ? Microsoft365Program.DefaultRedirectUri : textRedirectUri.Text.Trim();
 			config.SignInMethod=(comboSignInMethod.SelectedIndex==1) ? Microsoft365SignInMethod.DeviceCode : Microsoft365SignInMethod.SystemBrowser;
 			config.AllowPersonalAccounts=checkAllowPersonal.Checked;
+			config.AllowLargeMessages=checkLargeMessages.Checked;
 			List<string> listErrors=Microsoft365Program.Validate(config,checkEnabled.Checked);
 			if(listErrors.Count>0) {
 				MsgBox.Show(string.Join("\r\n",listErrors.Select(x => Lan.g(this,x))));

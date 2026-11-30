@@ -20,7 +20,7 @@ OpenPmsDental/Forms/FormAbout.cs	Open Dental	Open Dental's stored default values
 OpenPmsDental/Forms/FormAbout.cs	Open Dental Software	Open Dental's stored default values of the MainWindowTitle and SoftwareName preferences, matched so they show as this product's name
 OpenPmsDental/Forms/FormAbout.cs	PMS - Dental is a fork of Open Dental (c) Open Dental Software,	GPL attribution and copyright notice (required)
 OpenPmsDental/Forms/FormAbout.cs	the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc.	GPL attribution and copyright notice (required)
-OpenPmsDental/Forms/FormAbout.designer.cs	Open PMS - Dental is a fork of Open Dental.	GPL attribution and copyright notice (required)
+OpenPmsDental/Forms/FormAbout.designer.cs	Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and contributors, licensed under the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc.	GPL attribution and copyright notice (required)
 OpenPmsDental/Forms/FormAdoptDatabase.cs	Adopt this database now? Open Dental programs will no longer be able to use it.	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDental/Forms/FormAdoptDatabase.cs	blanks the addresses of Open Dental's servers, and sets	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDental/Forms/FormAdoptDatabase.cs	its unique index, deletes Open Dental's 	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)

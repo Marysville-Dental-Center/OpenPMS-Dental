@@ -101,6 +101,20 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   administrator grants it. A grant removed afterwards is not given back
   ([specs/openpms-api-permissions.md](../specs/openpms-api-permissions.md)).
 
+## Email and payment fixes
+
+- **Microsoft 365 email: large messages.** A new setting, **Large messages (Mail.ReadWrite)** in Setup > Program Links > Microsoft 365
+  email (off by default): when on, signing in also asks for the permission that messages over about 3 MB need. Without it such a message
+  fails alone, with a message saying what fixes it, and every other message still sends.
+- **Microsoft 365 email: no lockout for a missing permission.** A permission the tenant never granted no longer marks the mailbox as
+  needing to sign in again or raises the alert; a revoked sign-in still does. A sign-in another workstation refreshed no longer resets the
+  session on every send.
+- **CareCredit:** one refused token request no longer stops CareCredit until the program restarts; it asks again after a minute, and a
+  successful Test connection clears it at once.
+- **EdgeExpress / X-Web:** the merchant's auth key is masked in the gateway's output log event too, as it already was in the input event.
+- **Help > About** names the program's own copyright, "Copyright (C) 2026 Open PMS - Dental contributors", beside the attribution to Open
+  Dental.
+
 ## The Audit Trail shows every entry in black
 
 - **No more red entries.** The Audit Trail and its printout no longer draw an entry in red when it has no matching security log hash: the

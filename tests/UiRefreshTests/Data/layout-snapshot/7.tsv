@@ -831,17 +831,18 @@ OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelClientId	41,81	128,23
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	textClientId	175,81	329,23	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelTenantId	49,108	120,23	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	textTenantId	175,108	329,23	
-OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	groupAdvanced	8,139	504,105	
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	groupAdvanced	8,139	504,132	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelRedirectUri	85,23	76,23	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	textRedirectUri	167,23	329,23	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelSignInMethod	65,50	96,23	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	comboSignInMethod	167,50	200,23	
 OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	checkAllowPersonal	167,77	210,20	
-OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelPersonalWarning	8,404	496,32	
-OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelSteps	8,252	496,18	
-OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	textSteps	8,272	504,128	
-OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	butSave	437,454	75,24	
-OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	.			520,486
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	checkLargeMessages	167,104	320,20	
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelPersonalWarning	8,431	496,32	
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	labelSteps	8,279	496,18	
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	textSteps	8,299	504,128	
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	butSave	437,481	75,24	
+OpenPmsDental/Forms/FormMicrosoft365Setup.Designer.cs	.			520,513
 OpenPmsDental/Forms/FormMountDefGenerate.designer.cs	butOK	516,256	75,24	
 OpenPmsDental/Forms/FormMountDefGenerate.designer.cs	label2	48,46	36,23	
 OpenPmsDental/Forms/FormMountDefGenerate.designer.cs	listType	90,46	185,95	

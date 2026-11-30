@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -35,7 +36,7 @@ namespace OpenPmsDental{
 			}
 			//The program's own copyright line. Open Dental's copyright is credited once, in labelAttribution (owner, 2026-11-26: Open Dental is
 			//named only where its licence needs it). Never built from the SoftwareName preference, which an office may change.
-			labelCopyright.Text=Lan.g(this,"Copyright 2026-")+DateTime.Now.ToString("yyyy")+", Open PMS - Dental contributors";
+			labelCopyright.Text=AboutBoxInfo.GetCopyright(DateTime.Now);
 			labelMySQLCopyright.Text=Lan.g(this,"MySQL - Copyright 1995-")+DateTime.Now.ToString("yyyy")+Lan.g(this,", www.mysql.com");
 			labelMariaDBCopyright.Text=Lan.g(this,"MariaDB - Copyright 2009-")+DateTime.Now.ToString("yyyy")+Lan.g(this,", www.mariadb.com");
 			//Database Server----------------------------------------------------------		
@@ -111,6 +112,18 @@ namespace OpenPmsDental{
 		///place the About box names Open Dental. Never translated or shortened.</summary>
 		public const string Attribution="Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and contributors, licensed under "
 			+"the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc.";
+
+		///<summary>The year the program's own copyright starts: the fork's first release.</summary>
+		public const int CopyrightYearFirst=2026;
+
+		///<summary>The program's own copyright line (owner, 2026-11-29: About mentions Open PMS's copyright), the same holder as the setup's
+		///AppCopyright: "Copyright (C) 2026 Open PMS - Dental contributors", with a range from 2027 on. A legal notice, so never translated.</summary>
+		public static string GetCopyright(DateTime dateTimeNow) {
+			string years=dateTimeNow.Year>CopyrightYearFirst
+				? CopyrightYearFirst.ToString(CultureInfo.InvariantCulture)+"-"+dateTimeNow.Year.ToString(CultureInfo.InvariantCulture)
+				: CopyrightYearFirst.ToString(CultureInfo.InvariantCulture);
+			return "Copyright (C) "+years+" Open PMS - Dental contributors";
+		}
 
 		///<summary>The release version of the program: the assembly's AssemblyInformationalVersion when it is set, otherwise its assembly version.
 		///Returns "0.0" if neither is available.</summary>

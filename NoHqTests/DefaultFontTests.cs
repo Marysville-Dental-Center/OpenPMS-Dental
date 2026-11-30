@@ -72,7 +72,7 @@ namespace NoHqTests {
 			List<string> listRunners=new List<string>();
 			foreach(string path in Directory.GetFiles(root,"*.cs",SearchOption.AllDirectories)) {
 				string relative=path.Substring(root.Length+1);
-				if(Regex.IsMatch(relative,@"^(tests|UnitTests|UnitTestsCore|NoHqTests|third-party|spike|\.claude)\\",RegexOptions.IgnoreCase)
+				if(Regex.IsMatch(relative,@"^(tests|UnitTests|UnitTestsCore|NoHqTests|third-party|spike|\.claude|\.git)\\",RegexOptions.IgnoreCase)
 					|| relative.Contains(@"\bin\") || relative.Contains(@"\obj\"))
 				{
 					continue;

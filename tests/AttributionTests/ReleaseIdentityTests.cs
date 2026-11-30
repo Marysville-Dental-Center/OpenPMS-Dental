@@ -319,7 +319,7 @@ namespace AttributionTests {
 		public void AboutBox_CopyrightLineIsTheProgramsWhateverSoftwareNameSays() {
 			string formAbout=StripComments(ReadRepoFile("OpenPmsDental","Forms","FormAbout.cs"));
 			StringAssert.Contains(formAbout,
-				"labelCopyright.Text=Lan.g(this,\"Copyright 2026-\")+DateTime.Now.ToString(\"yyyy\")+\", Open PMS - Dental contributors\";");
+				"labelCopyright.Text=AboutBoxInfo.GetCopyright(DateTime.Now);");
 			StringAssert.Contains(formAbout,"labelAttribution.Text=AboutBoxInfo.Attribution;");
 			int indexLoad=formAbout.IndexOf("private void FormAbout_Load(");
 			int indexNext=formAbout.IndexOf("private void butDiagnostics_Click(");
