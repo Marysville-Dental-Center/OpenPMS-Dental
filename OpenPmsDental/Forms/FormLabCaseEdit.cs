@@ -7,6 +7,8 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -29,6 +31,15 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the lab list's menu calls the selected laboratory (its items show the lab's phone). The menu
+			//has no item of its own: while the softphone is off it never opens, as before.
+			if(listLab.ContextMenuStrip==null) {
+				ContextMenuStrip contextMenuStripLab=new ContextMenuStrip();
+				listLab.ContextMenuStrip=contextMenuStripLab;
+				Disposed+=(sender,e) => contextMenuStripLab.Dispose();
+			}
+			ClickToCall.AddToMenu(listLab.ContextMenuStrip,() => listLab.SelectedIndex<0 || _listLaboratories==null || listLab.SelectedIndex>=_listLaboratories.Count ? null
+				: CallTargets.ForNumber(CallKind.Lab,_listLaboratories[listLab.SelectedIndex].Phone));
 			Lan.F(this);
 		}
 

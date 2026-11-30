@@ -16,6 +16,7 @@ using OpenPmsDental.Bridges;
 using OpenPmsDentalBusiness;
 using WpfControls;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 ///<summary>All this dialog does is set the patnum and it is up to the calling form to do an immediate refresh, or possibly just change the patnum back to what it was.</summary>
@@ -64,6 +65,11 @@ namespace OpenPmsDental {
 		///Currently only implements FName, LName, and HmPhone.</summary>
 		public FrmPatientSelect(){
 			InitializeComponent();//required first
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers.
+			ClickToCallWpf.AddToGrid(gridMain,x => _tablePats==null || x<0 || x>=_tablePats.Rows.Count ? null
+				: CallTargets.ForPatient(_tablePats.Rows[x]["HmPhone"].ToString(),_tablePats.Rows[x]["WkPhone"].ToString(),
+					_tablePats.Columns.Contains("WirelessPhone") ? _tablePats.Rows[x]["WirelessPhone"].ToString() : "",null,ContactMethod.None,
+					PIn.Long(_tablePats.Rows[x]["PatNum"].ToString())));
 			Load+=FrmPatientSelect_Load;
 			#region FilterControls
 			_filterControlsAndAction=new FilterControlsAndAction();
@@ -623,14 +629,14 @@ namespace OpenPmsDental {
 							break;
 						case "Hm Phone":
 							row.Cells.Add(_tablePats.Rows[i]["HmPhone"].ToString());
-							if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+							if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !OpenPmsDental.UI.ClickToCall.IsOn()) {
 								row.Cells[row.Cells.Count-1].ColorText=Color.FromRgb(0,0,255);//Blue color
 								row.Cells[row.Cells.Count-1].Underline=true;
 							}
 							break;
 						case "Wk Phone":
 							row.Cells.Add(_tablePats.Rows[i]["WkPhone"].ToString());
-							if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+							if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !OpenPmsDental.UI.ClickToCall.IsOn()) {
 								row.Cells[row.Cells.Count-1].ColorText=Color.FromRgb(0,0,255);//Blue color
 								row.Cells[row.Cells.Count-1].Underline=true;
 							}
@@ -684,7 +690,7 @@ namespace OpenPmsDental {
 							break;
 						case "Wireless Ph":
 							row.Cells.Add(_tablePats.Rows[i]["WirelessPhone"].ToString());
-							if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+							if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !OpenPmsDental.UI.ClickToCall.IsOn()) {
 								row.Cells[row.Cells.Count-1].ColorText=Color.FromRgb(0,0,255);//Blue color
 								row.Cells[row.Cells.Count-1].Underline=true;
 							}
@@ -750,7 +756,7 @@ namespace OpenPmsDental {
 			GridCell gridCell=gridMain.ListGridRows[e.Row].Cells[e.Col];
 			//Only grid cells with phone numbers are blue and underlined.
 			if(gridCell.ColorText==Color.FromRgb(0,0,255) //Blue color
-				&& gridCell.Underline==true && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+				&& gridCell.Underline==true && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !OpenPmsDental.UI.ClickToCall.IsOn()) {
 				DentalTek.PlaceCall(gridCell.Text);
 			}
 		}

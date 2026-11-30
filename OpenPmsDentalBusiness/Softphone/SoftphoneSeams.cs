@@ -82,4 +82,57 @@ namespace OpenPmsDentalBusiness.Softphone {
 			return Task.FromResult("");
 		}
 	}
+
+	///<summary>Where the dial prefix comes from (CRM-3c): the OpenPMS API's record of this workstation's softphone.</summary>
+	public enum SoftphoneDialPrefixState {
+		///<summary>This computer does not use the OpenPMS API.</summary>
+		NoApi,
+		///<summary>The API has no softphone record for this workstation (404).</summary>
+		NoRecord,
+		///<summary>The API could not be reached, refused, or answered too late.</summary>
+		Unreachable,
+		///<summary>The record was read: Prefix is its DialPrefix ("" for none).</summary>
+		Read,
+	}
+
+	///<summary>The dial prefix as the API holds it for this workstation, with the record's ETag for a change. Only Read gives a prefix: in every
+	///other state numbers are dialled as stored (owner, 2026-11-30).</summary>
+	public sealed class SoftphoneDialPrefix {
+		public SoftphoneDialPrefix(SoftphoneDialPrefixState state,string prefix="",string eTag="",string problem="") {
+			State=state;
+			Prefix=prefix;
+			ETag=eTag;
+			Problem=problem;
+		}
+
+		public SoftphoneDialPrefixState State { get; }
+		public string Prefix { get; }
+		public string ETag { get; }
+		///<summary>Why there is no prefix, for Setup > Softphone ("" when read). Never a number or a credential.</summary>
+		public string Problem { get; }
+		public string PrefixToDial => State==SoftphoneDialPrefixState.Read ? Prefix : "";
+	}
+
+	///<summary>The dial prefix's one home (owner, 2026-11-30): the OpenPMS API's softphone record of this workstation
+	///(comm/softphones/{ComputerNum}, getCommSoftphone and updateCommSoftphone). The program keeps no copy: it is read when a number is
+	///dialled and when Setup > Softphone opens. The calls go off the UI thread.</summary>
+	public interface ISoftphoneDialPrefixStore {
+		///<summary>The record's prefix. Never throws for the API's failures: they are logged (without a number or a credential) and answered as
+		///NoRecord or Unreachable.</summary>
+		Task<SoftphoneDialPrefix> ReadAsync(CancellationToken cancellationToken);
+		///<summary>Sets the record's DialPrefix ("" clears it) with eTag, the ETag read. Throws ApiException (refused, 412 when the record changed
+		///since it was read, the API down) and ArgumentException for a prefix that is not 0 to 8 characters of digits, * and #.</summary>
+		Task<SoftphoneDialPrefix> SaveAsync(string prefix,string eTag,CancellationToken cancellationToken);
+	}
+
+	///<summary>Without the OpenPMS API: no prefix; numbers are dialled as stored.</summary>
+	public sealed class NoSoftphoneDialPrefixStore:ISoftphoneDialPrefixStore {
+		public Task<SoftphoneDialPrefix> ReadAsync(CancellationToken cancellationToken) {
+			return Task.FromResult(new SoftphoneDialPrefix(SoftphoneDialPrefixState.NoApi));
+		}
+
+		public Task<SoftphoneDialPrefix> SaveAsync(string prefix,string eTag,CancellationToken cancellationToken) {
+			throw new InvalidOperationException("This computer does not use the OpenPMS API, which keeps the dial prefix.");
+		}
+	}
 }

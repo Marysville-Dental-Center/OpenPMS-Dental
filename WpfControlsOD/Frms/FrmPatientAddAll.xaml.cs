@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness.HL7;
 using WpfControls.UI;
 using OpenPmsDental.Drawing;
 using WpfControls;
+using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 	public partial class FrmPatientAddAll:FrmODBase {
 		public string LName;
@@ -66,6 +67,15 @@ namespace OpenPmsDental {
 
 		public FrmPatientAddAll() {
 			InitializeComponent();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the phone fields (the new family's numbers and the carriers').
+			ClickToCallWpf.AddToField(textHmPhone,CallKind.Home);
+			ClickToCallWpf.AddToField(textWirelessPhone1,CallKind.Wireless);
+			ClickToCallWpf.AddToField(textWirelessPhone2,CallKind.Wireless);
+			ClickToCallWpf.AddToField(textWirelessPhone3,CallKind.Wireless);
+			ClickToCallWpf.AddToField(textWirelessPhone4,CallKind.Wireless);
+			ClickToCallWpf.AddToField(textWirelessPhone5,CallKind.Wireless);
+			ClickToCallWpf.AddToField(textPhone1,CallKind.Carrier);
+			ClickToCallWpf.AddToField(textPhone2,CallKind.Carrier);
 			Load+=FrmPatientAddAll_Load;
 			#region Subscribing to events
 			//Comboboxes

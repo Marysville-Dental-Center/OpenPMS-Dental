@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.HL7;
 using System.Diagnostics;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	/*
@@ -115,6 +116,11 @@ End of Checklist================================================================
 		public FormPatientEdit(){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the patient's phone fields.
+			ClickToCall.AddToField(textHmPhone,CallKind.Home,() => Patient?.PatNum??0);
+			ClickToCall.AddToField(textWkPhone,CallKind.Work,() => Patient?.PatNum??0);
+			ClickToCall.AddToField(textWirelessPhone,CallKind.Wireless,() => Patient?.PatNum??0);
+			ClickToCall.AddToField(textIcePhone,CallKind.EmergencyContact,() => Patient?.PatNum??0);
 			listBoxEmps=new OpenPmsDental.UI.ListBox();
 			listBoxEmps.Location=new Point(LayoutManager.Scale(textEmployer.Left),LayoutManager.Scale(textEmployer.Bottom));
 			listBoxEmps.Font=new Font(this.Font.FontFamily,LayoutManager.ScaleF(this.Font.Size));

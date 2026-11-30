@@ -13,9 +13,12 @@ namespace OpenPmsDental {
 	///<summary>The main window's part of the softphone (CRM-3a, docs/specs/crm.md section 4.1): the service it holds (an instance field, no static
 	///state of its own), the Phone menu item, Setup > Softphone, the windows (SoftphoneWindows), and the unregistration before the program closes.
 	///</summary>
-	public partial class FormOpenDental {
+	public partial class FormOpenDental:IClickToCallHost {
 		private SoftphoneService _softphoneService;
 		private SoftphoneWindows _softphoneWindows;
+		///<summary>Click to call (CRM-3c, docs/specs/click-to-call.md, section 7.1): the dialer every window's call controls find through
+		///IClickToCallHost. Made with the softphone service; its state is Absent while the softphone is off here.</summary>
+		private SoftphoneClickToCallDialer _clickToCallDialer;
 		private MenuItemOD _menuItemPhone;
 		///<summary>Set once the softphone has stopped for the program's close, so the close that follows neither asks again nor waits.</summary>
 		private bool _isClosingAfterSoftphone;
@@ -26,11 +29,18 @@ namespace OpenPmsDental {
 			return _formOpenDentalSingleton?._softphoneService;
 		}
 
+		///<summary>Click to call (CRM-3c): the dialer of this workstation's softphone. Null before the main window has loaded.</summary>
+		public IClickToCallDialer ClickToCallDialer => _clickToCallDialer;
+
 		///<summary>From Load: reads this workstation's softphone settings and starts the softphone when it is on. Needs no database.</summary>
 		private void StartSoftphone() {
 			_softphoneService=SoftphoneService.CreateDefault(System.Threading.SynchronizationContext.Current,x => Logger.WriteLine(x,"Softphone"));
 			_softphoneWindows=new SoftphoneWindows(this,_softphoneService);
 			_softphoneService.WindowHost=_softphoneWindows;
+			//CRM-3c: the dial prefix's one home is the OpenPMS API's softphone record of this workstation (owner, 2026-11-30); no copy is kept.
+			_softphoneService.DialPrefixStore=new OpenPmsDentalBusiness.Api.Comm.ApiSoftphoneDialPrefixStore(() => OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null,
+				OpenPmsDentalBusiness.Api.ApiConnection.GetSession,() => Computers.GetCur()?.ComputerNum??0,x => Logger.WriteLine(x,"Softphone"));
+			_clickToCallDialer=new SoftphoneClickToCallDialer(_softphoneService,x => Logger.WriteLine(x,"Softphone"));
 			_softphoneService.StatusChanged+=(sender,e) => {
 				//The engine is made at the first start, which may come later (Setup > Softphone).
 				if(_softphoneService.Engine!=null) {
@@ -152,6 +162,16 @@ namespace OpenPmsDental {
 
 			public void ShowMessage(string text) {
 				MessageBox.Show(_formSoftphone!=null && !_formSoftphone.IsDisposed ? (IWin32Window)_formSoftphone : _formOwner,text,"Softphone");
+			}
+
+			public void ShowNumberWhileBusy(string number) {
+				ShowSoftphone();
+				_formSoftphone.ShowNumberWhileBusy(number);
+			}
+
+			public void ShowExtension(string extension) {
+				ShowSoftphone();
+				_formSoftphone.ShowExtension(extension);
 			}
 		}
 	}

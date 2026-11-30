@@ -97,3 +97,6 @@ getCommTextMedia
 createCommOptOut
 getCommOptOutStatus
 listCommLines
+# CRM-3c (docs/specs/click-to-call.md, section 10): this workstation's softphone record, whose DialPrefix is the dial prefix's one home (owner, 2026-11-30).
+getCommSoftphone
+updateCommSoftphone

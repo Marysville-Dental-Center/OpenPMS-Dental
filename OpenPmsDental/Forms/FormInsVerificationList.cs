@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FormInsVerificationList:FormODBase {
@@ -36,6 +37,8 @@ namespace OpenPmsDental {
 		public FormInsVerificationList() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the selected carrier's phone field (read-only).
+			ClickToCall.AddToField(textCarrierPhoneNumber,CallKind.Carrier);
 			_contextMenuRightClick.Opening+=gridContextMenuStrip_Popup;
 			gridMain.ContextMenuStrip=_contextMenuRightClick;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;

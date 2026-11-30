@@ -14,6 +14,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.HL7;
 using System.Windows.Interop;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary>The Appointments Module.</summary>
@@ -475,8 +476,21 @@ namespace OpenPmsDental {
 				menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Go To ")+OrthoChartTabs.GetFirst(true).TabName,null,menuApt_Click,MenuItemNames.OrthoChart));
 			}
 			//Phone numbers
-			//The menu items to "Call Home/Work/Cell" place the call through the DentalTek bridge, so they are only added when that bridge is enabled.
-			if(Programs.IsEnabled(ProgramName.DentalTekSmartOfficePhone)) {
+			//CRM-3c (docs/specs/click-to-call.md, section 5): with this workstation's softphone on, the patient's numbers are the softphone's Call
+			//items. Otherwise, as before, the menu items to "Call Home/Work/Cell" place the call through the DentalTek bridge, so they are only added
+			//when that bridge is enabled.
+			while(menuApt.Items.ContainsKey(ClickToCall.MenuItemName)) {
+				menuApt.Items.RemoveByKey(ClickToCall.MenuItemName);
+			}
+			IClickToCallDialer clickToCallDialer=ClickToCall.FindDialer();
+			if(ClickToCall.IsOn(clickToCallDialer)) {
+				List<ToolStripItem> listCallItems=ClickToCall.CreateMenuItems(CallTargets.ForPatient(_patient),clickToCallDialer,nameof(ControlAppt),ClickToCall.GetScale(this));
+				if(listCallItems.Count>0) {
+					menuApt.Items.Add(new ToolStripSeparator() { Name=MenuItemNames.PhoneDiv });
+					listCallItems.ForEach(x => menuApt.Items.Add(x));
+				}
+			}
+			else if(Programs.IsEnabled(ProgramName.DentalTekSmartOfficePhone)) {
 				if(!String.IsNullOrEmpty(_patient.HmPhone)||!String.IsNullOrEmpty(_patient.WkPhone)||!String.IsNullOrEmpty(_patient.WirelessPhone)) {
 					menuApt.Items.Add(new ToolStripSeparator() { Name=MenuItemNames.PhoneDiv });
 				}

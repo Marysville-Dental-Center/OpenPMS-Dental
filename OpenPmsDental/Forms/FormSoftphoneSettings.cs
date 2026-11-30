@@ -27,6 +27,13 @@ namespace OpenPmsDental {
 		private Label labelPasswordNote;
 		private UI.CheckBox checkVerify;
 		private UI.ComboBox comboSrtp;
+		///<summary>CRM-3c: the dial prefix, read from and saved to the OpenPMS API's softphone record of this workstation (owner, 2026-11-30: its one
+		///home); enabled only once the record has been read.</summary>
+		private TextBox textDialPrefix;
+		private Label labelDialPrefixNote;
+		///<summary>The prefix as read from the API (state, value and ETag), or null while it is being read.</summary>
+		private SoftphoneDialPrefix _dialPrefixRead;
+		private bool _isSaving;
 		private UI.Button butTest;
 		private Label labelTestResult;
 		private UI.Button butOK;
@@ -41,6 +48,7 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			Lan.F(this);
 			FormClosed+=FormSoftphoneSettings_FormClosed;
+			Shown+=FormSoftphoneSettings_Shown;
 		}
 
 		#region Methods - Build
@@ -113,7 +121,15 @@ namespace OpenPmsDental {
 			AddLabel("labelSrtp","Encrypted calls (SRTP)",y);
 			comboSrtp=new UI.ComboBox { Name="comboSrtp",Location=new Point(xField,y),Size=new Size(widthField,UiGrid.FIELD_HEIGHT),TabIndex=tabIndex++ };
 			Controls.Add(comboSrtp);
-			y+=UiGrid.FIELD_HEIGHT+UiGrid.SECTION_GAP;
+			y+=UiGrid.PITCH;
+			//CRM-3c (docs/specs/click-to-call.md, section 10): the dial prefix of click to call, kept in the OpenPMS API.
+			AddLabel("labelDialPrefix","Dial prefix",y);
+			textDialPrefix=new TextBox { Name="textDialPrefix",Location=new Point(xField,y),Size=new Size(70,UiGrid.FIELD_HEIGHT),MaxLength=CallNumber.MaxPrefixLength,
+				TabIndex=tabIndex++,Enabled=false };
+			Controls.Add(textDialPrefix);
+			y+=UiGrid.PITCH;
+			labelDialPrefixNote=AddNote("labelDialPrefixNote","",y,2);
+			y+=UiGrid.CHECK_HEIGHT*2+UiGrid.SECTION_GAP;
 			AddHeading("labelHeadingTest","Test",y);
 			y+=heightHeading+UiGrid.ROW_GAP;
 			butTest=new UI.Button { Name="butTest",Text="Test",Location=new Point(xField,y),Size=new Size(75,26),TabIndex=tabIndex++ };
@@ -153,6 +169,7 @@ namespace OpenPmsDental {
 			comboSrtp.Items.Add(Lan.g(this,"Off"));
 			comboSrtp.Items.Add(Lan.g(this,"Required"));
 			comboSrtp.SelectedIndex=_settings.SrtpMode==SipSrtpMode.Off ? 1 : _settings.SrtpMode==SipSrtpMode.Mandatory ? 2 : 0;
+			labelDialPrefixNote.Text=Lan.g(this,"Reading the dial prefix from the OpenPMS API...");
 			if(!_softphoneService.IsInstalled) {
 				labelTestResult.Text=Lan.g(this,"The softphone is not installed on this workstation (opms_sip.dll is missing).");
 				butTest.Enabled=false;
@@ -162,6 +179,68 @@ namespace OpenPmsDental {
 			}
 		}
 		#endregion Methods - Build
+
+		///<summary>CRM-3c: reads this workstation's dial prefix from the OpenPMS API (its one home); the field is enabled only when it was read.</summary>
+		private async void FormSoftphoneSettings_Shown(object sender,EventArgs e) {
+			await ReadDialPrefixAsync();
+		}
+
+		///<summary>Reads the dial prefix and shows it. Public for the tests and the gallery, which run the window without showing it.</summary>
+		public async System.Threading.Tasks.Task ReadDialPrefixAsync() {
+			try {
+				SoftphoneDialPrefix softphoneDialPrefix=await _softphoneService.DialPrefixStore.ReadAsync(System.Threading.CancellationToken.None);
+				if(IsDisposed) {
+					return;
+				}
+				ShowDialPrefix(softphoneDialPrefix);
+			}
+			catch(InvalidOperationException ex) {
+				Logger.WriteLine("Softphone: the dial prefix could not be read: "+ex.Message,"Softphone");
+				if(!IsDisposed) {
+					ShowDialPrefix(new SoftphoneDialPrefix(SoftphoneDialPrefixState.Unreachable,problem:Lan.g(this,"The dial prefix could not be read.")));
+				}
+			}
+		}
+
+		private void ShowDialPrefix(SoftphoneDialPrefix softphoneDialPrefix) {
+			_dialPrefixRead=softphoneDialPrefix;
+			bool isRead=softphoneDialPrefix.State==SoftphoneDialPrefixState.Read;
+			textDialPrefix.Text=softphoneDialPrefix.Prefix;
+			textDialPrefix.Enabled=isRead;
+			labelDialPrefixNote.ForeColor=UiTheme.TextSecondary;
+			labelDialPrefixNote.Text=softphoneDialPrefix.Problem!="" ? Lan.g(this,softphoneDialPrefix.Problem)
+				: Lan.g(this,"Digits the phone system needs before an outside number, such as 9. Usually empty. Kept for this workstation in the OpenPMS API.");
+		}
+
+		///<summary>CRM-3c: saves a changed dial prefix to the OpenPMS API with the ETag read. False (with the reason shown) when it was refused.</summary>
+		private async System.Threading.Tasks.Task<bool> SaveDialPrefixAsync() {
+			if(_dialPrefixRead==null || _dialPrefixRead.State!=SoftphoneDialPrefixState.Read) {
+				return true;//nothing read, so nothing can have changed
+			}
+			string prefix=textDialPrefix.Text.Trim();
+			if(prefix==_dialPrefixRead.Prefix) {
+				return true;
+			}
+			if(!CallNumber.IsValidPrefix(prefix)) {
+				MsgBox.Show(this,"The dial prefix may have at most 8 characters, only digits, * and #.");
+				return false;
+			}
+			try {
+				ShowDialPrefix(await _softphoneService.DialPrefixStore.SaveAsync(prefix,_dialPrefixRead.ETag,System.Threading.CancellationToken.None));
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Softphone dial prefix of this workstation changed in the OpenPMS API.");
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiPreconditionFailedException) {
+				MessageBox.Show(this,Lan.g(this,"The softphone record of this workstation changed in the OpenPMS API since this window read it. Close the window and open it again."));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,Lan.g(this,"The dial prefix could not be saved in the OpenPMS API: ")+ex.Message);
+			}
+			catch(Exception ex) when(ex is ArgumentException || ex is InvalidOperationException) {
+				MessageBox.Show(this,Lan.g(this,"The dial prefix could not be saved: ")+ex.Message);
+			}
+			return false;
+		}
 
 		private static int TransportToIndex(SipTransportKind transport) {
 			return transport==SipTransportKind.Tcp ? 1 : transport==SipTransportKind.Udp ? 2 : 0;
@@ -253,13 +332,27 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void ButOK_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+		private async void ButOK_Click(object sender,EventArgs e) {
+			if(_isSaving || !Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
 			SoftphoneSettings settings=GetSettingsTyped(out string password);
 			if(settings==null) {
 				return;
+			}
+			//CRM-3c: the dial prefix goes to the OpenPMS API first; when it is refused the window stays open and nothing is written.
+			_isSaving=true;
+			butOK.Enabled=false;
+			try {
+				if(!await SaveDialPrefixAsync()) {
+					return;
+				}
+			}
+			finally {
+				_isSaving=false;
+				if(!IsDisposed) {
+					butOK.Enabled=true;
+				}
 			}
 			if(textPassword.Text!="") {
 				settings.SetPassword(textPassword.Text);

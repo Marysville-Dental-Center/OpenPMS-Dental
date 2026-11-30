@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using System.Collections;
 using OpenPmsDental.UI;
 using CodeBase;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FormRpOutstandingIns:FormODBase {
@@ -32,6 +33,8 @@ namespace OpenPmsDental {
 		public FormRpOutstandingIns() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the selected claim's carrier phone field; the grid's Phone column is marked.
+			ClickToCall.AddToField(textCarrierPhone,CallKind.Carrier);
 			gridMain.ContextMenuStrip=rightClickMenu;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;
 			Lan.F(this);
@@ -161,6 +164,9 @@ namespace OpenPmsDental {
 					,fieldCur.ColumnWidth
 					,textAlign
 					,sortingStrat));
+				if(fieldCur.InternalName=="Phone") {
+					gridMain.Columns[gridMain.Columns.Count-1].IsPhoneNumber=true;//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on
+				}
 			}
 			gridMain.ListGridRows.Clear();
 			DateTime dateTimeFrom=GetDateFrom();

@@ -22,6 +22,12 @@ namespace OpenPmsDentalBusiness.Softphone {
 		void ShowCallerMatch(int callId,SoftphoneCallerMatch callerMatch);
 		///<summary>A message for the user (a call that could not be placed).</summary>
 		void ShowMessage(string text);
+		///<summary>Click to call while a call is up (CRM-3c): the softphone window forward with number in its number box and the line "End or hold
+		///the current call, then press Call."; no second call is placed.</summary>
+		void ShowNumberWhileBusy(string number);
+		///<summary>Click to call of a number with an extension (CRM-3c): the softphone window shows "Extension 45" and Send extension, which sends
+		///the digits as tones once the call is connected.</summary>
+		void ShowExtension(string extension);
 	}
 
 	public sealed class SoftphoneService:IDisposable {
@@ -75,6 +81,9 @@ namespace OpenPmsDentalBusiness.Softphone {
 		///<summary>Set by the program once its main window is up.</summary>
 		public ISoftphoneWindowHost? WindowHost { get; set; }
 		public ISoftphoneLineSource LineSource { get; }
+		///<summary>Click to call (CRM-3c): the dial prefix's one home, the OpenPMS API's record of this workstation (owner, 2026-11-30). Set by the
+		///program once its main window is up; without the API, no prefix.</summary>
+		public ISoftphoneDialPrefixStore DialPrefixStore { get; set; }=new NoSoftphoneDialPrefixStore();
 		public string SettingsPath => _pathSettings;
 		public string AudioSettingsPath => _pathAudioSettings;
 		///<summary>A copy of the settings as last read.</summary>
@@ -209,6 +218,41 @@ namespace OpenPmsDentalBusiness.Softphone {
 				Post(() => WindowHost?.ShowMessage(message));
 			},TaskContinuationOptions.OnlyOnFaulted);
 			return true;
+		}
+
+		///<summary>Click to call (CRM-3c, docs/specs/click-to-call.md, section 5): digits (CallNumber's, the dial prefix in front) for patNum.
+		///False when the softphone is not on here or there is nothing to dial. While a call is up no second call is placed: the window comes
+		///forward with displayText in its number box and says to end or hold the current call. An extension goes to the window, which offers
+		///Send extension once the call is connected. On the UI thread.</summary>
+		public bool Dial(string digits,long patNum,string extension,string displayText) {
+			if(!IsEnabledOnThisWorkstation || DialString.Normalize(digits)==null) {
+				return false;
+			}
+			if(IsCallUp()) {
+				WindowHost?.ShowNumberWhileBusy(displayText=="" ? digits : displayText);
+				return true;
+			}
+			if(!Dial(digits,patNum)) {
+				return false;
+			}
+			if(!string.IsNullOrEmpty(extension)) {
+				WindowHost?.ShowExtension(extension);
+			}
+			return true;
+		}
+
+		///<summary>True while a call of this softphone has not ended (ringing, connected or on hold).</summary>
+		public bool IsCallUp() {
+			SoftphoneEngine? engine=_engine;
+			if(engine==null || !engine.IsRunning) {
+				return false;
+			}
+			foreach(SoftphoneCall call in engine.Calls) {
+				if(!call.IsEnded) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		///<summary>Places a call to number (any form a person types: 555-0123, (555) 555-0123, +1 555 555 0123). Throws ArgumentException when it

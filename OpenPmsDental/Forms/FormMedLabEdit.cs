@@ -217,7 +217,7 @@ namespace OpenPmsDental {
 			gridFacilities.Columns.Add(col);
 			col=new GridColumn("Zip",70);
 			gridFacilities.Columns.Add(col);
-			col=new GridColumn("Phone",130);
+			col=new GridColumn("Phone",130){ IsPhoneNumber=true };//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on
 			gridFacilities.Columns.Add(col);
 			col=new GridColumn("Director",200);//FName LName, Title
 			gridFacilities.Columns.Add(col);

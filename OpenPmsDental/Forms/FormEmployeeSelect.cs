@@ -77,7 +77,7 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("FormEmployeeSelect","Reports To"),70);
 			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g("FormEmployeeSelect","Wireless"),120);
+			col=new GridColumn(Lan.g("FormEmployeeSelect","Wireless"),120){ IsPhoneNumber=true };//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("FormEmployeeSelect","Email Work"),220);
 			gridMain.Columns.Add(col);

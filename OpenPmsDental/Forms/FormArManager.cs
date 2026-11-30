@@ -10,6 +10,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalStorage;
 using OpenPmsDentalStorage.Core;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FormArManager:FormODBase {
@@ -42,6 +43,13 @@ namespace OpenPmsDental {
 		public FormArManager() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the guarantor's numbers (owner, 2026-11-30).
+			ClickToCall.AddToGrid(gridUnsent,x => x>=0 && x<gridUnsent.ListGridRows.Count && gridUnsent.ListGridRows[x].Tag is int index && _listPatAgingUnsentAll!=null && index>=0 && index<_listPatAgingUnsentAll.Count
+				? ClickToCall.GetPatientTargets(_listPatAgingUnsentAll[index].PatNum) : null);
+			ClickToCall.AddToGrid(gridExcluded,x => x>=0 && x<gridExcluded.ListGridRows.Count && gridExcluded.ListGridRows[x].Tag is int index && _listPatAgingExcludedAll!=null && index>=0 && index<_listPatAgingExcludedAll.Count
+				? ClickToCall.GetPatientTargets(_listPatAgingExcludedAll[index].PatNum) : null);
+			ClickToCall.AddToGrid(gridSent,x => x>=0 && x<gridSent.ListGridRows.Count && gridSent.ListGridRows[x].Tag is int index && _listPatAgingSentAll!=null && index>=0 && index<_listPatAgingSentAll.Count
+				? ClickToCall.GetPatientTargets(_listPatAgingSentAll[index].PatNum) : null);
 			Lan.F(this);
 		}
 

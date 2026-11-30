@@ -9,6 +9,7 @@ using CodeBase;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 
@@ -32,6 +33,10 @@ namespace OpenPmsDental{
 		private List <PatPlan> _listPatPlans;
 		///<summary>The patient's pending insurance (inspending, Open Dental 25.2), shown as columns to the left of the real plans. Set by FillInsData.</summary>
 		private List<InsPending> _listInsPendings=new List<InsPending>();
+		///<summary>CRM-3c: the patient information grid's phone rows and what they call (the call button and menu); refilled with the grid.</summary>
+		private Dictionary<GridRow,CallTarget> _dictCallTargetsPat=new Dictionary<GridRow,CallTarget>();
+		///<summary>CRM-3c: the referral rows' numbers, offered in the row's menu only.</summary>
+		private Dictionary<GridRow,CallTarget> _dictCallTargetsPatMenu=new Dictionary<GridRow,CallTarget>();
 		private List<Patient> _listPatientsSuperFamilyGuarantors;
 		private List<Patient> _listPatientsSuperFamilyMembers;
 		private List<PatField> _listPatFieldsForSuperFam;
@@ -69,6 +74,10 @@ namespace OpenPmsDental{
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.Start);
 			InitializeComponent();// This call is required by the Windows.Forms Form Designer.
 			toolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-1: the list of icons (program links and plug-ins add to it)
+			//CRM-3c (docs/specs/click-to-call.md): the patient's phone rows get the call button and their Call menu items, a referral row its menu item.
+			ClickToCall.AddToDetailsGrid(gridPat,x => _dictCallTargetsPat.TryGetValue(x,out CallTarget callTarget) ? callTarget : null,columnValue:1);
+			ClickToCall.AddToGrid(gridPat,x => x>=0 && x<gridPat.ListGridRows.Count && _dictCallTargetsPatMenu.TryGetValue(gridPat.ListGridRows[x],out CallTarget callTarget)
+				? new[] { callTarget } : null);
 			Font=LayoutManagerForms.FontInitial;
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.End);
 		}
@@ -79,7 +88,9 @@ namespace OpenPmsDental{
 			GridCell gridCell=gridPat.ListGridRows[e.Row].Cells[e.Col];
 			//Only grid cells with phone numbers are blue and underlined. 
 			//If we support color and underline in the future, this might be changed to a regex of the cell text.
-			if(gridCell.ColorText==System.Drawing.Color.Blue && gridCell.Underline==YN.Yes && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+			if(gridCell.ColorText==System.Drawing.Color.Blue && gridCell.Underline==YN.Yes && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled
+				&& !ClickToCall.IsOn())//CRM-3c: the softphone's call button dials when the softphone is on
+			{
 				DentalTek.PlaceCall(gridCell.Text);
 			}
 		}
@@ -740,6 +751,8 @@ namespace OpenPmsDental{
 			col=new GridColumn("",150);
 			gridPat.Columns.Add(col);
 			gridPat.ListGridRows.Clear();
+			_dictCallTargetsPat.Clear();
+			_dictCallTargetsPatMenu.Clear();
 			GridRow row;
 			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.PatientInformation);
 			DisplayField displayField;
@@ -945,10 +958,11 @@ namespace OpenPmsDental{
 					#region Hm Phone
 					case "Hm Phone":
 						row.Cells.Add(_patient.HmPhone);
+						_dictCallTargetsPat[row]=new CallTarget(CallKind.Home,_patient.HmPhone,_patient.PatNum);
 						if(_patient.PreferContactMethod==ContactMethod.HmPhone || _patient.PreferContactMethod==ContactMethod.None) {
 							row.Bold=true;
 						}
-						if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+						if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !ClickToCall.IsOn()) {//CRM-3c: the softphone's call button instead
 							row.Cells[row.Cells.Count-1].ColorText=Color.Blue;
 							row.Cells[row.Cells.Count-1].Underline=YN.Yes;
 						}
@@ -963,6 +977,7 @@ namespace OpenPmsDental{
 					#region ICE Phone
 					case "ICE Phone":
 						row.Cells.Add(_patientNote.ICEPhone);
+						_dictCallTargetsPat[row]=new CallTarget(CallKind.EmergencyContact,_patientNote.ICEPhone,_patient.PatNum);
 						row.ColorBackG=listDefsMiscColor[(int)DefCatMiscColors.FamilyModuleICE].ItemColor;
 						break;
 					#endregion ICE Phone
@@ -1086,6 +1101,7 @@ namespace OpenPmsDental{
 							Referral referral=Referrals.GetFromList(listRefs[i].ReferralNum);
 							string refInfo=Referrals.GetNameLF(listRefs[i].ReferralNum);
 							string phoneInfo=Referrals.GetPhone(listRefs[i].ReferralNum);
+							_dictCallTargetsPatMenu[row]=new CallTarget(CallKind.Referral,phoneInfo);
 							if(!string.IsNullOrWhiteSpace(phoneInfo)) {
 								refInfo+=$"\r\n{phoneInfo}";
 							}
@@ -1187,10 +1203,11 @@ namespace OpenPmsDental{
 					#region Wireless Ph
 					case "Wireless Ph":
 						row.Cells.Add(_patient.WirelessPhone);
+						_dictCallTargetsPat[row]=new CallTarget(CallKind.Wireless,_patient.WirelessPhone,_patient.PatNum);
 						if(_patient.PreferContactMethod==ContactMethod.WirelessPh) {
 							row.Bold=true;
 						}
-						if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+						if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !ClickToCall.IsOn()) {//CRM-3c: the softphone's call button instead
 							row.Cells[row.Cells.Count-1].ColorText=Color.Blue;
 							row.Cells[row.Cells.Count-1].Underline=YN.Yes;
 						}
@@ -1199,10 +1216,11 @@ namespace OpenPmsDental{
 					#region Wk Phone
 					case "Wk Phone":
 						row.Cells.Add(_patient.WkPhone);
+						_dictCallTargetsPat[row]=new CallTarget(CallKind.Work,_patient.WkPhone,_patient.PatNum);
 						if(_patient.PreferContactMethod==ContactMethod.WkPhone) {
 							row.Bold=true;
 						}
-						if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+						if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !ClickToCall.IsOn()) {//CRM-3c: the softphone's call button instead
 							row.Cells[row.Cells.Count-1].ColorText=Color.Blue;
 							row.Cells[row.Cells.Count-1].Underline=YN.Yes;
 						}

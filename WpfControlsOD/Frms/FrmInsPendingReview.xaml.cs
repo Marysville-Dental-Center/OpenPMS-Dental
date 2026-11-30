@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Input;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary>Review of one pending insurance row (inspending, Open Dental 25.2), opened from the Family module. Staff can fix the details, delete the row
@@ -30,6 +31,8 @@ namespace OpenPmsDental {
 
 		public FrmInsPendingReview(long insPendingNum) {
 			InitializeComponent();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the pending plan's phone field (the carrier picker's numbers are exempt).
+			ClickToCallWpf.AddToField(textPhone,CallKind.Carrier);
 			_insPendingNum=insPendingNum;
 			Load+=FrmInsPendingReview_Load;
 			PreviewKeyDown+=FrmInsPendingReview_PreviewKeyDown;

@@ -5,6 +5,8 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -24,6 +26,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the contact's work phone field (not the fax).
+			ClickToCall.AddToField(textWkPhone,CallKind.Contact);
 			Lan.F(this);
 		}
 

@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -24,6 +25,9 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the laboratory's phone fields.
+			ClickToCall.AddToField(textPhone,CallKind.Lab);
+			ClickToCall.AddToField(textWirelessPhone,CallKind.Lab);
 			Lan.F(this);
 		}
 

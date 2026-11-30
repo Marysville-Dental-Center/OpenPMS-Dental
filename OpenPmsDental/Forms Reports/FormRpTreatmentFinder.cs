@@ -11,6 +11,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using PdfSharp.Pdf;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -27,6 +28,8 @@ namespace OpenPmsDental{
 		public FormRpTreatmentFinder() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
+			ClickToCall.AddToGrid(gridMain,x => x>=0 && x<gridMain.ListGridRows.Count && gridMain.ListGridRows[x].Tag is System.Data.DataRow dataRow ? ClickToCall.GetPatientTargets(PIn.Long(dataRow["PatNum"].ToString())) : null);
 			Lan.F(this);
 			gridMain.ContextMenuStrip=contextRightClick;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;

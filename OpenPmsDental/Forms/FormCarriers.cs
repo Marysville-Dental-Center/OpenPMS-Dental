@@ -124,7 +124,7 @@ namespace OpenPmsDental{
 				//gridMain.Size=new Size(839,gridMain.Height);
 			column=new GridColumn(Lan.g("TableCarriers","Carrier Name"),160);
 			gridMain.Columns.Add(column);
-			column=new GridColumn(Lan.g("TableCarriers","Phone"),90);
+			column=new GridColumn(Lan.g("TableCarriers","Phone"),90){ IsPhoneNumber=true };//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on
 			gridMain.Columns.Add(column);
 			column=new GridColumn(Lan.g("TableCarriers","Address"),130);
 			gridMain.Columns.Add(column);
@@ -176,7 +176,7 @@ namespace OpenPmsDental{
 				else{*/
 				row.Cells.Add(_table.Rows[i]["CarrierName"].ToString());
 				row.Cells.Add(_table.Rows[i]["Phone"].ToString());
-				if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+				if(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !ClickToCall.IsOn()) {//CRM-3c: the softphone's Call item instead, when it is on
 					row.Cells[row.Cells.Count-1].ColorText=Color.Blue;
 					row.Cells[row.Cells.Count-1].Underline=YN.Yes;
 				}
@@ -268,7 +268,7 @@ namespace OpenPmsDental{
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
 			GridCell cell=gridMain.ListGridRows[e.Row].Cells[e.Col];
 			//Only grid cells with phone numbers are blue and underlined.
-			if(cell.ColorText==System.Drawing.Color.Blue && cell.Underline==YN.Yes && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+			if(cell.ColorText==System.Drawing.Color.Blue && cell.Underline==YN.Yes && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !ClickToCall.IsOn()) {
 				DentalTek.PlaceCall(cell.Text);
 			}
 		}

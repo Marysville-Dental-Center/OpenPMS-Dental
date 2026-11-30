@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -27,6 +28,9 @@ namespace OpenPmsDental{
 		public FormUnsched(){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
+			ClickToCall.AddToGrid(grid,x => _listAppointmentsUnsched!=null && x>=0 && x<_listAppointmentsUnsched.Count
+				? ClickToCall.GetPatientTargets(_listAppointmentsUnsched[x].PatNum) : null);
 			Lan.F(this);
 		}
 

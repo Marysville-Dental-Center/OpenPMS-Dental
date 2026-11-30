@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -15,6 +17,8 @@ namespace OpenPmsDental {
 		public FormPharmacyEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the pharmacy's phone field.
+			ClickToCall.AddToField(textPhone,CallKind.Pharmacy);
 			Lan.F(this);
 		}
 

@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.UI;
 using OpenPmsDentalBusiness.HL7;
 using CodeBase;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -55,6 +56,8 @@ namespace OpenPmsDental {
 		public FormApptsOther(long patNum,List<long> listPinboardApptNums) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
+			ClickToCall.AddToGrid(gridMain,x => x>=0 && x<gridMain.ListGridRows.Count ? ClickToCall.GetPatientTargets(_patient?.PatNum??0) : null);//the window's patient's appointments
 			_family=Patients.GetFamily(patNum);
 			_patient=_family.GetPatient(patNum);
 			Lan.F(this);

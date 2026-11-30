@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -23,6 +24,9 @@ namespace OpenPmsDental {
 		public FormASAP() {
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
+			ClickToCall.AddToGrid(gridAppts,x => x>=0 && x<gridAppts.ListGridRows.Count && gridAppts.ListGridRows[x].Tag is Appointment appointment ? ClickToCall.GetPatientTargets(appointment.PatNum) : null);
+			ClickToCall.AddToGrid(gridRecalls,x => x>=0 && x<gridRecalls.ListGridRows.Count && gridRecalls.ListGridRows[x].Tag is Recall recall ? ClickToCall.GetPatientTargets(recall.PatNum) : null);
 			Lan.F(this);
 		}
 

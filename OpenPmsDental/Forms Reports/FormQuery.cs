@@ -63,6 +63,8 @@ namespace OpenPmsDental{
 		public FormQuery(ReportSimpleGrid report, bool submitQueryOnLoad = false){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md, section 7.3): a column named like a phone field offers Call <number> in the cell's menu.
+			OpenPmsDental.UI.ClickToCall.AddToDataGridView(grid2);
 			this.Visible=false;
 			this.DoubleBuffered=true;
 			Lan.F(this,new System.Windows.Forms.Control[] {

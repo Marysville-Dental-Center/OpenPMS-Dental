@@ -100,6 +100,11 @@ namespace WpfControls.UI {
 		///<summary>Default Left</summary>
 		[DefaultValue(HorizontalAlignment.Left)]
 		public HorizontalAlignment TextAlign { get; set; } = HorizontalAlignment.Left;
+
+		///<summary>Click to call (CRM-3c, docs/specs/click-to-call.md, section 7.3): the column shows phone numbers. When this workstation's
+		///softphone is on, the right-clicked cell's menu offers "Call &lt;number&gt;" for its text. The marker, not the title, decides.</summary>
+		[DefaultValue(false)]
+		public bool IsPhoneNumber { get; set; } = false;
 		#endregion Properties
 
 		public GridColumn Copy() {

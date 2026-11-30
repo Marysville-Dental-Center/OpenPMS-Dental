@@ -13,6 +13,7 @@ using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 ///<summary></summary>
@@ -33,6 +34,9 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FrmReferralEdit(Referral referral){
 			InitializeComponent();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the referral's phone fields.
+			ClickToCallWpf.AddToField(textPhone,CallKind.Referral,() => ReferralCur?.PatNum??0);
+			ClickToCallWpf.AddToField(textOtherPhone,CallKind.Referral,() => ReferralCur?.PatNum??0);
 			ReferralCur=referral;
 			if(referral.PatNum>0) {
 				_isPatient=true;

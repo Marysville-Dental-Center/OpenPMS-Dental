@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 			gridCommlogHist.Columns.Add(col);
 			col=new GridColumn(Lang.g("TableCommlogHist","Hist Source"),80);
 			gridCommlogHist.Columns.Add(col);
-			col=new GridColumn(Lang.g("TableCommlogHist","Cust. Phone Raw"),80);
+			col=new GridColumn(Lang.g("TableCommlogHist","Cust. Phone Raw"),80){ IsPhoneNumber=true };//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on
 			gridCommlogHist.Columns.Add(col);
 			gridCommlogHist.ListGridRows.Clear();
 			GridRow row;

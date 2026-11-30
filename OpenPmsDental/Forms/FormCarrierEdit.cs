@@ -8,6 +8,8 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Text;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -25,6 +27,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the carrier's phone field.
+			ClickToCall.AddToField(textPhone,CallKind.Carrier);
 			Lan.F(this);
 		}
 

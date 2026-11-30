@@ -210,6 +210,19 @@ using OpenPmsDental.UI;
 		private int _widthNote;
 		///<summary>The total width of the grid, including the parts hidden by scroll.</summary>
 		private int _widthTotal;
+		///<summary>Click to call (CRM-3c): the providers asked for a row's extra menu items (row, column) each time the row's menu opens.</summary>
+		private readonly List<Func<int,int,IEnumerable<ToolStripItem>>> _listMenuItemProviders=new List<Func<int,int,IEnumerable<ToolStripItem>>>();
+		///<summary>The items the providers (and the phone columns) put in the menu the last time it opened, removed before the next ones go in.</summary>
+		private readonly List<ToolStripItem> _listToolStripItemsProvided=new List<ToolStripItem>();
+		///<summary>The strip ContextMenuStrip_OpeningProvided is subscribed to.</summary>
+		private ContextMenuStrip _contextMenuStripHookedProvided;
+		///<summary>The cell button under the mouse (row, column), or (-1,-1).</summary>
+		private Point _pointActionHover=new Point(-1,-1);
+		///<summary>The cell button pressed by the left mouse button (row, column), or (-1,-1).</summary>
+		private Point _pointActionPressed=new Point(-1,-1);
+		///<summary>The cell buttons' tool tip, made on first use.</summary>
+		private ToolTip _toolTipAction;
+		private const int WM_CONTEXTMENU=0x007B;
 		#endregion Fields - Private
 
 		#region Contructor
@@ -256,6 +269,10 @@ using OpenPmsDental.UI;
 				_fontForSheets?.Dispose();
 				_fontForSheetsBold?.Dispose();
 				comboBox?.Dispose();
+				_toolTipAction?.Dispose();
+				foreach(ToolStripItem toolStripItem in _listToolStripItemsProvided) {
+					toolStripItem.Dispose();
+				}
 				_contextMenuStripGrid?.Dispose();
 				components?.Dispose();//vScroll and hScroll
 			}
@@ -291,6 +308,11 @@ using OpenPmsDental.UI;
 		[Category("OD")]
 		[Description("Occurs when a cell is single clicked.")]
 		public event ODGridClickEventHandler CellClick=null;
+
+		///<summary>Click to call (CRM-3c): a cell's button (FuncGetCellAction) was clicked with the left mouse button.</summary>
+		[Category("OD")]
+		[Description("Occurs when the button drawn at a cell's right end is clicked.")]
+		public event ODGridClickEventHandler CellActionClick=null;
 
 		///<summary></summary>
 		[Category("OD")]
@@ -604,6 +626,23 @@ using OpenPmsDental.UI;
 			}
 		}
 		private bool _doAddGridItemsToContextMenuStrip=false;
+
+		///<summary>Click to call (CRM-3c, docs/specs/click-to-call.md, section 7.2): the button drawn at the right end of a cell, asked per row and
+		///column while drawing and hit testing; null for none. A click raises CellActionClick. Set by ClickToCall.AddToDetailsGrid.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Func<GridRow,int,GridCellAction> FuncGetCellAction { get; set; }
+
+		///<summary>Click to call (CRM-3c): adds a provider of extra items for the row's right-click menu (row, column of the click; the focused row
+		///when the menu is opened from the keyboard). Each time the menu opens, the items go after the window's own items and before Copy Cell
+		///Text, in every menu the grid shows (its own and a caller's). A provider gives none when it has nothing for the row.</summary>
+		public void AddMenuItemProvider(Func<int,int,IEnumerable<ToolStripItem>> funcGetItems) {
+			if(funcGetItems==null) {
+				return;
+			}
+			_listMenuItemProviders.Add(funcGetItems);
+			HookContextMenuStrip();
+		}
 
 		///<summary>The title of the grid which shows across the top.</summary>
 		[Category("OD")]
@@ -1752,6 +1791,19 @@ using OpenPmsDental.UI;
 				}
 			}
 			penLborder?.Dispose();
+			//Click to call (CRM-3c): the cells' buttons, at each cell's right end over its fill.
+			if(FuncGetCellAction!=null) {
+				for(int i=0;i<Columns.Count && i<gridRow.Cells.Count;i++) {
+					GridCellAction gridCellAction=FuncGetCellAction(gridRow,i);
+					if(gridCellAction==null) {
+						continue;
+					}
+					Rectangle rectangleAction=GetCellActionRectangle(rowI,i);
+					bool isHover=_pointActionHover==new Point(i,rowI);
+					bool isPressed=_pointActionPressed==new Point(i,rowI);
+					ClickToCallLook.DrawButton(g,rectangleAction,gridCellAction.IconEnum,gridCellAction.IconName,gridCellAction.IsEnabled && Enabled,isHover,isPressed);
+				}
+			}
 			//note text
 			if(hNote>0 && NoteSpanStop>0 && NoteSpanStart<Columns.Count) {
 				int noteW=0;
@@ -1958,6 +2010,9 @@ using OpenPmsDental.UI;
 			if(_mouseDownCol==-1) {
 				return;//click was to the right of the columns
 			}
+			if(HitTestCellAction(((MouseEventArgs)e).Location).X!=-1) {
+				return;//click to call (CRM-3c): a double click on a cell's button is two clicks of the button, not the row's double click
+			}
 			_mouseDownRow=row;
 			CellDoubleClick?.Invoke(this, new ODGridClickEventArgs(_mouseDownCol,_mouseDownRow,MouseButtons.Left));
 		}
@@ -2031,6 +2086,136 @@ using OpenPmsDental.UI;
 				ContextMenuStrip.Opening+=ContextMenuStrip_Opening;
 				_contextMenuStripHooked=ContextMenuStrip;
 			}
+			HookContextMenuStripProvided();
+		}
+
+		///<summary>Click to call (CRM-3c): every menu the grid shows gets the providers' items and the phone columns' items, after the grid's own
+		///Opening (so Copy Cell Text is there to go in front of). Unsubscribed from the strip the grid had before.</summary>
+		private void HookContextMenuStripProvided() {
+			if(_contextMenuStripHookedProvided!=null) {
+				_contextMenuStripHookedProvided.Opening-=ContextMenuStrip_OpeningProvided;
+				RemoveProvidedItems(_contextMenuStripHookedProvided);
+				_contextMenuStripHookedProvided=null;
+			}
+			if(ContextMenuStrip==null) {
+				return;
+			}
+			ContextMenuStrip.Opening-=ContextMenuStrip_OpeningProvided;
+			ContextMenuStrip.Opening+=ContextMenuStrip_OpeningProvided;
+			_contextMenuStripHookedProvided=ContextMenuStrip;
+		}
+
+		private void ContextMenuStrip_OpeningProvided(object sender,CancelEventArgs e) {
+			ContextMenuStrip contextMenuStrip=sender as ContextMenuStrip;
+			if(contextMenuStrip==null || contextMenuStrip.SourceControl!=this) {
+				return;//a strip shared by several grids: only the grid it opens on
+			}
+			RemoveProvidedItems(contextMenuStrip);
+			List<ToolStripItem> listItems=GetProvidedItems(_mouseDownRow,_mouseDownCol);
+			if(listItems.Count==0) {
+				return;
+			}
+			//After the window's own items, in front of the grid's Copy Cell Text (and the separator before it).
+			int index=contextMenuStrip.Items.Count;
+			ToolStripItem toolStripItemCopy=contextMenuStrip.Items.OfType<ToolStripMenuItem>().FirstOrDefault(x => x.Text=="Copy Cell Text");
+			if(toolStripItemCopy!=null) {
+				index=contextMenuStrip.Items.IndexOf(toolStripItemCopy);
+				if(index>0 && contextMenuStrip.Items[index-1] is ToolStripSeparator) {
+					index--;
+				}
+			}
+			bool hasItemsBefore=contextMenuStrip.Items.Cast<ToolStripItem>().Take(index).Any(x => x.Available && !(x is ToolStripSeparator));
+			bool hasItemsAfter=contextMenuStrip.Items.Cast<ToolStripItem>().Skip(index).Any(x => x.Available && !(x is ToolStripSeparator));
+			bool isSeparatorAfter=index<contextMenuStrip.Items.Count && contextMenuStrip.Items[index] is ToolStripSeparator;
+			if(hasItemsBefore) {
+				listItems.Insert(0,new ToolStripSeparator());
+			}
+			if(hasItemsAfter && !isSeparatorAfter) {
+				listItems.Add(new ToolStripSeparator());
+			}
+			for(int i=0;i<listItems.Count;i++) {
+				contextMenuStrip.Items.Insert(index+i,listItems[i]);
+				_listToolStripItemsProvided.Add(listItems[i]);
+			}
+			e.Cancel=false;
+		}
+
+		///<summary>The providers' items for the row, else the "Call" item of a phone column's cell (GridColumn.IsPhoneNumber).</summary>
+		private List<ToolStripItem> GetProvidedItems(int row,int col) {
+			List<ToolStripItem> listItems=new List<ToolStripItem>();
+			if(row<0 || row>=ListGridRows.Count) {
+				return listItems;
+			}
+			foreach(Func<int,int,IEnumerable<ToolStripItem>> funcGetItems in _listMenuItemProviders) {
+				IEnumerable<ToolStripItem> enumerableItems=funcGetItems(row,col);
+				if(enumerableItems!=null) {
+					listItems.AddRange(enumerableItems);
+				}
+			}
+			if(listItems.Count==0 && col>=0 && col<Columns.Count && Columns[col].IsPhoneNumber && col<ListGridRows[row].Cells.Count) {
+				listItems.AddRange(ClickToCall.GetItemsForPhoneText(this,ListGridRows[row].Cells[col].Text));
+			}
+			return listItems;
+		}
+
+		private void RemoveProvidedItems(ContextMenuStrip contextMenuStrip) {
+			foreach(ToolStripItem toolStripItem in _listToolStripItemsProvided) {
+				contextMenuStrip.Items.Remove(toolStripItem);
+				toolStripItem.Dispose();
+			}
+			_listToolStripItemsProvided.Clear();
+		}
+
+		///<summary>Click to call (CRM-3c, section 9): the menu key or Shift+F10 opens the menu of the focused row (or the first selected one) at that
+		///row, with its Call items, instead of the last clicked row's at the last click. False when there is no row or no menu.</summary>
+		private bool ShowContextMenuForFocusedRow() {
+			int row=_indexRowFocused;
+			if(row<0 || row>=ListGridRows.Count) {
+				row=_listSelectedIndices.Count>0 ? _listSelectedIndices[0] : -1;
+			}
+			if(row<0 || row>=ListGridRows.Count) {
+				return false;
+			}
+			if(ContextMenuStrip==null) {
+				if(!ShowContextMenu) {
+					return false;
+				}
+				_contextMenuStripGrid?.Dispose();
+				_contextMenuStripGrid=new ContextMenuStrip();
+				ContextMenuStrip=_contextMenuStripGrid;
+			}
+			ScrollToMakeVisible(row);
+			int col=0;
+			for(int i=0;i<Columns.Count;i++) {
+				if(Columns[i].IsPhoneNumber) {
+					col=i;
+					break;
+				}
+			}
+			_mouseDownRow=row;
+			_mouseDownCol=col;
+			_gridRowMouseDown=ListGridRows[row];
+			_gridColumnMouseDown=Columns.Count>0 ? Columns[col] : null;
+			_mouseButtonLastPressed=MouseButtons.Right;
+			int top=-vScroll.Value+OriginY()+ListGridRows[row].State.YPos;
+			int x=Columns.Count>0 ? Math.Max(0,-hScroll.Value+Columns[col].State.XPos)+ScaleI(8) : ScaleI(8);
+			_mouseClickLocation=new Point(x,top+ListGridRows[row].State.HeightMain);
+			try {
+				ContextMenuStrip.Show(this,_mouseClickLocation);
+			}
+			catch(InvalidOperationException ex) {
+				ex.DoNothing();//the window is closing
+				return false;
+			}
+			return true;
+		}
+
+		protected override void WndProc(ref Message m) {
+			//WM_CONTEXTMENU from the keyboard (the menu key, Shift+F10) has the position -1.
+			if(m.Msg==WM_CONTEXTMENU && m.LParam==new IntPtr(-1) && ShowContextMenuForFocusedRow()) {
+				return;
+			}
+			base.WndProc(ref m);
 		}
 
 		///<summary>Just prior to displaying the context menu strip, add the copy items and the wiki links if neccesary.</summary>
@@ -2172,6 +2357,13 @@ using OpenPmsDental.UI;
 			Focus();
 			_mouseButtonLastPressed=e.Button;//used in the click event.
 			_mouseClickLocation=e.Location;//stored for later use during context menu display
+			if(e.Button==MouseButtons.Left) {
+				//Click to call (CRM-3c): a cell's button shows pressed until the mouse goes up; the row is selected as by any click.
+				Point pointAction=HitTestCellAction(e.Location);
+				if(pointAction.X!=-1 && FuncGetCellAction(ListGridRows[pointAction.Y],pointAction.X).IsEnabled) {
+					_pointActionPressed=pointAction;
+				}
+			}
 			_mouseDownRow=PointToRow(e.Y);
 			_mouseDownCol=PointToCol(e.X);
 			if(_mouseDownRow.Between(0,ListGridRows.Count-1)) {
@@ -2327,7 +2519,53 @@ using OpenPmsDental.UI;
 		protected override void OnMouseLeave(EventArgs e) {
 			base.OnMouseLeave(e);
 			_hoverRow=-1;
+			if(_pointActionHover.X!=-1) {
+				_pointActionHover=new Point(-1,-1);
+				_toolTipAction?.SetToolTip(this,"");
+			}
 			Invalidate();
+		}
+
+		///<summary>Click to call (CRM-3c): the cell whose button is at point (column, row), or (-1,-1).</summary>
+		private Point HitTestCellAction(Point point) {
+			if(FuncGetCellAction==null) {
+				return new Point(-1,-1);
+			}
+			int row=PointToRow(point.Y);
+			int col=PointToCol(point.X);
+			if(row<0 || row>=ListGridRows.Count || col<0 || col>=Columns.Count || col>=ListGridRows[row].Cells.Count) {
+				return new Point(-1,-1);
+			}
+			if(FuncGetCellAction(ListGridRows[row],col)==null || !GetCellActionRectangle(row,col).Contains(point)) {
+				return new Point(-1,-1);
+			}
+			return new Point(col,row);
+		}
+
+		///<summary>The button of a cell in client coordinates: a square of the row's height at the cell's right end, inside its gridlines.</summary>
+		private Rectangle GetCellActionRectangle(int row,int col) {
+			GridRow gridRow=ListGridRows[row];
+			int top=-vScroll.Value+OriginY()+gridRow.State.YPos;
+			int size=Math.Max(1,gridRow.State.HeightMain-1);
+			int right=-hScroll.Value+Columns[col].State.Right;
+			return new Rectangle(right-size,top+1,size,size);
+		}
+
+		///<summary>Click to call (CRM-3c): the hovered button and its tool tip.</summary>
+		private void UpdateCellActionHover(Point point) {
+			Point pointHit=HitTestCellAction(point);
+			if(pointHit==_pointActionHover) {
+				return;
+			}
+			_pointActionHover=pointHit;
+			string toolTipText="";
+			if(pointHit.X!=-1) {
+				toolTipText=FuncGetCellAction(ListGridRows[pointHit.Y],pointHit.X)?.ToolTipText??"";
+			}
+			if(_toolTipAction==null && toolTipText!="") {
+				_toolTipAction=new ToolTip();
+			}
+			_toolTipAction?.SetToolTip(this,toolTipText);
 		}
 
 		///<summary>The purpose of this is to allow dragging to select multiple rows.  Only makes sense if selectionMode==MultiExtended.  Doesn't matter whether ctrl is down, because that only affects the mouse down event.</summary>
@@ -2335,6 +2573,7 @@ using OpenPmsDental.UI;
 			base.OnMouseMove(e);
 			if(!_isMouseDown) {
 				_hoverRow=PointToRow(e.Y);
+				UpdateCellActionHover(e.Location);
 				Invalidate();
 				return;
 			}
@@ -2394,6 +2633,14 @@ using OpenPmsDental.UI;
 		///<summary></summary>
 		protected override void OnMouseUp(MouseEventArgs e) {
 			base.OnMouseUp(e);
+			if(_pointActionPressed.X!=-1) {
+				Point pointPressed=_pointActionPressed;
+				_pointActionPressed=new Point(-1,-1);
+				Invalidate();
+				if(e.Button==MouseButtons.Left && HitTestCellAction(e.Location)==pointPressed) {
+					CellActionClick?.Invoke(this,new ODGridClickEventArgs(pointPressed.X,pointPressed.Y,MouseButtons.Left));
+				}
+			}
 			//if(e.Button==MouseButtons.Right){
 			//	return;
 			//}		

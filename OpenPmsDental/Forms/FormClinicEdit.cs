@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Text.RegularExpressions;
 using System.ComponentModel;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -37,6 +38,8 @@ namespace OpenPmsDental {
 			}
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the clinic's phone field.
+			ClickToCall.AddToField(textPhone,CallKind.Clinic);
 			Lan.F(this);
 		}
 

@@ -238,6 +238,10 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			public void ShowIncomingCall(SoftphoneCall call) { }
 			public void ShowCallerMatch(int callId,SoftphoneCallerMatch callerMatch) { }
 			public void ShowMessage(string text) { }
+			public readonly List<string> ListBusyNumbers=new List<string>();
+			public readonly List<string> ListExtensions=new List<string>();
+			public void ShowNumberWhileBusy(string number) { ListBusyNumbers.Add(number); }
+			public void ShowExtension(string extension) { ListExtensions.Add(extension); }
 		}
 	}
 

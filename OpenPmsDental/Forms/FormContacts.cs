@@ -49,7 +49,7 @@ namespace OpenPmsDental{
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableContacts","Last Name"),100));
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableContacts","First Name"),100));
-			gridMain.Columns.Add(new GridColumn(Lan.g("TableContacts","Wk Phone"),90));
+			gridMain.Columns.Add(new GridColumn(Lan.g("TableContacts","Wk Phone"),90){ IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on (not the fax)
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableContacts","Fax"),90));
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableContacts","Note"),250));
 			gridMain.ListGridRows.Clear();

@@ -6,6 +6,8 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using System.IO;
 using OpenPmsDentalBusiness;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -18,6 +20,9 @@ namespace OpenPmsDental{
 		public FormEmployeeEdit(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the employee's wireless phone and extension fields.
+			ClickToCall.AddToField(textWirelessPhone,CallKind.Employee);
+			ClickToCall.AddToField(textPhoneExt,CallKind.Extension);
 			Lan.F(this);
 		}
 

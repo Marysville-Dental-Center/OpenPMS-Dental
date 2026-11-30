@@ -1419,6 +1419,13 @@ using WpfControls.UI;
 
 		#region Method - Event Handlers - Key
 		private void Grid_PreviewKeyDown(object sender,KeyEventArgs e) {
+			//Click to call (CRM-3c, section 9): the menu key or Shift+F10 opens the selected row's menu, with its Call items, at that row.
+			bool isMenuKey=e.Key==Key.Apps || e.Key==Key.System && e.SystemKey==Key.F10 && (Keyboard.Modifiers & ModifierKeys.Shift)==ModifierKeys.Shift
+				|| e.Key==Key.F10 && (Keyboard.Modifiers & ModifierKeys.Shift)==ModifierKeys.Shift;
+			if(isMenuKey && sender==this && ShowContextMenuForSelectedRow()) {
+				e.Handled=true;
+				return;
+			}
 			if(_selectionMode!=GridSelectionMode.OneRow) {
 				return;
 			}
@@ -1865,11 +1872,18 @@ using WpfControls.UI;
 				//clicks do not trigger selection of rows, but cell click event still gets fired
 				//and right click menu still works.
 			}
+			FillContextMenu();
+		}
+
+		///<summary>The grid's items in its menu for the row and column clicked (_mouseDownRow, _mouseDownCol): Copy Cell Text, Copy Rows, the links,
+		///and (CRM-3c) the providers' Call items in front of Copy Cell Text.</summary>
+		private void FillContextMenu() {
 			ContextMenu contextMenu=(ContextMenu)this.ContextMenu;
 			if(contextMenu is null){
 				contextMenu=new ContextMenu();
 				ContextMenu=contextMenu;
 			}
+			RemoveProvidedMenuItems(contextMenu);
 			if(!ContextMenuShowDefaults) {
 				//Remove any default menu items in place when there is more than one grid sharing the same context menu
 				List<MenuItem> listMenuItemsRemove=contextMenu.GetMenuItems();
@@ -1881,6 +1895,7 @@ using WpfControls.UI;
 				if(contextMenu.Items.Count>0 && menuItemCopyRemove!=null && menuItemCopyRowsRemove!=null) {
 					contextMenu.RemoveAt(contextMenu.Items.Count-1);
 				}
+				InsertProvidedMenuItems(contextMenu);
 				return;//Kick out after the row is highlighted and before the default items are added
 			}
 			List<MenuItem> listMenuItems=contextMenu.GetMenuItems();
@@ -1931,9 +1946,112 @@ using WpfControls.UI;
 				}
 				contextMenu.Add(listMenuItemsLinks[i]);
 			}
+			InsertProvidedMenuItems(contextMenu);
 			//_mouseClickLocation
 			ContextMenu.Visibility=Visibility.Visible;
 		}
+
+		#region Click to call (CRM-3c)
+		///<summary>Click to call (CRM-3c, docs/specs/click-to-call.md, section 7.3): adds a provider of extra items for the row's menu (row, column);
+		///each time the menu opens they go after the window's own items and in front of Copy Cell Text.</summary>
+		public void AddMenuItemProvider(Func<int,int,IEnumerable<MenuItem>> funcGetItems) {
+			if(funcGetItems!=null) {
+				_listMenuItemProviders.Add(funcGetItems);
+			}
+		}
+
+		private readonly List<Func<int,int,IEnumerable<MenuItem>>> _listMenuItemProviders=new List<Func<int,int,IEnumerable<MenuItem>>>();
+		///<summary>The items (and separators) put in the menu the last time it opened.</summary>
+		private readonly List<object> _listMenuItemsProvided=new List<object>();
+
+		private void RemoveProvidedMenuItems(ContextMenu contextMenu) {
+			foreach(object item in _listMenuItemsProvided) {
+				contextMenu.Items.Remove(item);
+			}
+			_listMenuItemsProvided.Clear();
+		}
+
+		private void InsertProvidedMenuItems(ContextMenu contextMenu) {
+			if(_mouseDownRow<0 || _mouseDownRow>=ListGridRows.Count) {
+				return;
+			}
+			List<object> listItems=new List<object>();
+			foreach(Func<int,int,IEnumerable<MenuItem>> funcGetItems in _listMenuItemProviders) {
+				IEnumerable<MenuItem> enumerableItems=funcGetItems(_mouseDownRow,_mouseDownCol);
+				if(enumerableItems!=null) {
+					listItems.AddRange(enumerableItems);
+				}
+			}
+			if(listItems.Count==0 && _mouseDownCol>=0 && _mouseDownCol<Columns.Count && Columns[_mouseDownCol].IsPhoneNumber
+				&& _mouseDownCol<ListGridRows[_mouseDownRow].Cells.Count)
+			{
+				listItems.AddRange(ClickToCallWpf.GetItemsForPhoneText(this,ListGridRows[_mouseDownRow].Cells[_mouseDownCol].Text));
+			}
+			if(listItems.Count==0) {
+				return;
+			}
+			int index=contextMenu.Items.Count;
+			for(int i=0;i<contextMenu.Items.Count;i++) {
+				if(contextMenu.Items[i] is MenuItem menuItem && menuItem.Tag?.ToString()=="copy") {
+					index=i;
+					if(index>0 && contextMenu.Items[index-1] is System.Windows.Controls.Separator) {
+						index--;
+					}
+					break;
+				}
+			}
+			bool hasItemsBefore=false;
+			for(int i=0;i<index;i++) {
+				if(contextMenu.Items[i] is System.Windows.Controls.MenuItem menuItemBefore && menuItemBefore.Visibility==Visibility.Visible) {
+					hasItemsBefore=true;
+				}
+			}
+			bool hasItemsAfter=index<contextMenu.Items.Count;
+			bool isSeparatorAfter=hasItemsAfter && contextMenu.Items[index] is System.Windows.Controls.Separator;
+			if(hasItemsBefore) {
+				listItems.Insert(0,new System.Windows.Controls.Separator());
+			}
+			if(hasItemsAfter && !isSeparatorAfter) {
+				listItems.Add(new System.Windows.Controls.Separator());
+			}
+			for(int i=0;i<listItems.Count;i++) {
+				contextMenu.Items.Insert(index+i,listItems[i]);
+				_listMenuItemsProvided.Add(listItems[i]);
+			}
+		}
+
+		///<summary>The menu key or Shift+F10: the selected (or focused) row's menu at that row. False when there is no row or no menu.</summary>
+		private bool ShowContextMenuForSelectedRow() {
+			if(!ContextMenuShows) {
+				return false;
+			}
+			int row=_listSelectedIndices.Count>0 ? _listSelectedIndices[0] : _indexRowFocused;
+			if(row<0 || row>=ListGridRows.Count) {
+				return false;
+			}
+			int col=0;
+			for(int i=0;i<Columns.Count;i++) {
+				if(Columns[i].IsPhoneNumber) {
+					col=i;
+					break;
+				}
+			}
+			_mouseDownRow=row;
+			_mouseDownCol=col;
+			ScrollToMakeVisible(row);
+			FillContextMenu();
+			ContextMenu contextMenu=(ContextMenu)this.ContextMenu;
+			if(contextMenu==null || contextMenu.Items.Count==0) {
+				return false;
+			}
+			contextMenu.PlacementTarget=canvasMain;
+			contextMenu.Placement=System.Windows.Controls.Primitives.PlacementMode.Relative;
+			contextMenu.HorizontalOffset=Columns.Count>0 ? Columns[col].State.XPos+8 : 8;
+			contextMenu.VerticalOffset=ListGridRows[row].State.YPos+ListGridRows[row].State.HeightMain;
+			contextMenu.IsOpen=true;
+			return true;
+		}
+		#endregion Click to call (CRM-3c)
 
 		private void CopyCellClick(object sender,EventArgs e) {
 			try {

@@ -23,6 +23,11 @@ namespace OpenPmsDental {
 		private bool _isFillingDevices;
 		///<summary>A command that failed: shown in the call line until the call changes or another command starts.</summary>
 		private string _problemText="";
+		///<summary>Click to call (CRM-3c): the extension of the number called, sent with Send extension once the call is connected ("" for none).
+		///Cleared when the call ends.</summary>
+		private string _extensionPending="";
+		///<summary>Click to call while a call was up (CRM-3c): the line under the call ("" for none). Cleared when the calls end.</summary>
+		private string _noticeText="";
 		private Label labelRegistration;
 		private Label labelLine;
 		private TextBox textNumber;
@@ -34,6 +39,7 @@ namespace OpenPmsDental {
 		private UI.Button butHold;
 		private UI.Button butMute;
 		private UI.Button butTransfer;
+		private UI.Button butSendExtension;
 		private UI.ComboBox comboMicrophone;
 		private UI.ComboBox comboSpeaker;
 		private UI.Button butClose;
@@ -113,6 +119,9 @@ namespace OpenPmsDental {
 			butHold=AddCallButton("butHold","Hold",2,0,32,ButHold_Click);
 			butMute=AddCallButton("butMute","Mute",0,1,33,ButMute_Click);
 			butTransfer=AddCallButton("butTransfer","Transfer",1,1,34,ButTransfer_Click);
+			//Click to call (CRM-3c): in the free place beside Transfer, shown only while a number's extension waits to be sent.
+			butSendExtension=AddCallButton("butSendExtension","Send extension",2,1,35,ButSendExtension_Click);
+			butSendExtension.Visible=false;
 			y+=2*heightButton+UiGrid.ITEM_GAP+UiGrid.SECTION_GAP;
 			Controls.Add(new Label { Name="labelHeadingAudio",Text="Audio (yours on this workstation)",Location=new Point(xLabel,y),Size=new Size(widthAll,heightHeading),
 				TextAlign=ContentAlignment.BottomLeft,Font=UiTheme.FontTitle });
@@ -175,7 +184,8 @@ namespace OpenPmsDental {
 			labelRegistration.Text=_panelState.RegistrationText;
 			labelRegistration.ForeColor=_softphoneService.Registration.State==SoftphoneRegistrationState.Registered ? UiTheme.Success
 				: _softphoneService.Registration.State==SoftphoneRegistrationState.Failed ? UiTheme.Danger : UiTheme.Text;
-			labelCall.Text=_problemText!="" ? _problemText : _panelState.CallText;
+			string textLine2=_extensionPending!="" ? Lan.g(this,"Extension")+" "+_extensionPending : _noticeText;
+			labelCall.Text=_problemText!="" ? _problemText : textLine2=="" ? _panelState.CallText : _panelState.CallText+"\r\n"+textLine2;
 			labelCall.ForeColor=_problemText!="" ? UiTheme.Danger : UiTheme.Text;
 			butCall.Enabled=_panelState.CanCall;
 			butAnswer.Enabled=_panelState.CanAnswer;
@@ -185,6 +195,8 @@ namespace OpenPmsDental {
 			butMute.Enabled=_panelState.CanMute;
 			butMute.Text=Lan.g(this,_panelState.MuteText);
 			butTransfer.Enabled=_panelState.CanTransfer;
+			butSendExtension.Visible=_extensionPending!="";
+			butSendExtension.Enabled=_panelState.IsDialPadTones;//connected
 			foreach(UI.Button butKey in _listDialButtons) {
 				butKey.Enabled=isRunning;
 			}
@@ -219,6 +231,21 @@ namespace OpenPmsDental {
 		///<summary>Puts number in the number box (the host after a click to call, CRM-3c).</summary>
 		public void SetNumber(string number) {
 			textNumber.Text=number??"";
+		}
+
+		///<summary>Click to call while a call is up (CRM-3c, docs/specs/click-to-call.md, section 5): the number in the box and the line that says to
+		///end or hold the current call first. No second call is placed.</summary>
+		public void ShowNumberWhileBusy(string number) {
+			textNumber.Text=number??"";
+			_noticeText=Lan.g(this,"End or hold the current call, then press Call.");
+			RefreshState();
+		}
+
+		///<summary>Click to call of a number with an extension (CRM-3c): "Extension 45" under the call and Send extension, enabled once the call is
+		///connected.</summary>
+		public void ShowExtension(string extension) {
+			_extensionPending=extension??"";
+			RefreshState();
 		}
 
 		#region Event handlers
@@ -257,6 +284,11 @@ namespace OpenPmsDental {
 
 		private void Engine_CallChanged(object sender,SoftphoneCallEventArgs e) {
 			_problemText="";
+			if(_softphoneService.Engine==null || _softphoneService.Engine.Calls.All(x => x.IsEnded)) {
+				//The calls ended: the extension and the notice were theirs.
+				_extensionPending="";
+				_noticeText="";
+			}
 			RefreshState();
 		}
 
@@ -296,6 +328,15 @@ namespace OpenPmsDental {
 			finally {
 				RefreshState();
 			}
+		}
+
+		///<summary>Sends the waiting extension as tones on the connected call (CRM-3c).</summary>
+		private async void ButSendExtension_Click(object sender,EventArgs e) {
+			string extension=_extensionPending;
+			await RunOnCurrentCall(async (engine,call) => {
+				await engine.SendDtmfAsync(call.CallId,extension);
+				_extensionPending="";
+			});
 		}
 
 		private async void ButAnswer_Click(object sender,EventArgs e) {

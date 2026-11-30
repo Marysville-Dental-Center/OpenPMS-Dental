@@ -16,6 +16,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Linq;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -36,6 +37,9 @@ namespace OpenPmsDental{
 		public FormConfirmList(){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
+			ClickToCall.AddToGrid(gridMain,x => _tableAppointments!=null && x>=0 && x<_tableAppointments.Rows.Count
+				? ClickToCall.GetPatientTargets(PIn.Long(_tableAppointments.Rows[x]["PatNum"].ToString())) : null);
 			Lan.F(this);
 		}
 

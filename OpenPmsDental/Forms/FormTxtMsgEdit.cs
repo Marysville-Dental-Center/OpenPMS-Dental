@@ -7,6 +7,8 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	///<summary>Sends a text message through the CallFire program link. Open Dental's hosted Integrated Texting was removed.</summary>
@@ -24,6 +26,8 @@ namespace OpenPmsDental {
 		public FormTxtMsgEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the recipient's phone field.
+			ClickToCall.AddToField(textWirelessPhone,CallKind.Wireless,() => PatNum);
 			Lan.F(this);
 		}
 

@@ -17,6 +17,7 @@ using PdfSharp.Pdf;
 using CodeBase;
 using System.Collections;
 using System.Globalization;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
 	///<summary>_appointment.AptNum cannot be trusted fully inside of this form. This form can create new appointments without inserting them into the DB. Due to this, make sure you consider new appointments and handle accordingly. See _isInsertRequired. Edit window for appointments.  Will have a DialogResult of Cancel if the appointment was marked as new and is deleted.</summary>
@@ -78,6 +79,8 @@ namespace OpenPmsDental{
 		///<summary>The data necessary to load the form.</summary>
 		private ApptEdit.LoadData _loadData;
 		private Patient _patient;
+		///<summary>CRM-3c: the patient grid's phone rows and what they call (the call button and the row's menu); refilled with the grid.</summary>
+		private Dictionary<GridRow,CallTarget> _dictCallTargetsPatient=new Dictionary<GridRow,CallTarget>();
 		private ProcedureCode _procedureCodeBroken=null;
 		private DataTable _tableComms;
 		private DataTable _tableFields;
@@ -97,6 +100,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the patient grid's phone rows get the call button and their Call menu items.
+			ClickToCall.AddToDetailsGrid(gridPatient,x => _dictCallTargetsPatient.TryGetValue(x,out CallTarget callTarget) ? callTarget : null,columnValue:1);
 			Lan.F(this);
 			_isClickLocked=true;
 			if(aptNum==0) {//Creating a new appointment
@@ -1047,7 +1052,9 @@ namespace OpenPmsDental{
 		private void gridPatient_CellClick(object sender,ODGridClickEventArgs e) {
 			GridCell gridCell=gridPatient.ListGridRows[e.Row].Cells[e.Col];
 			//Only grid cells with phone numbers are blue and underlined.
-			if(gridCell.ColorText==System.Drawing.Color.Blue && gridCell.Underline==YN.Yes && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+			if(gridCell.ColorText==System.Drawing.Color.Blue && gridCell.Underline==YN.Yes && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled
+				&& !ClickToCall.IsOn())//CRM-3c: the softphone's call button dials when the softphone is on
+			{
 				DentalTek.PlaceCall(gridCell.Text);
 			}
 		}
@@ -1738,12 +1745,18 @@ namespace OpenPmsDental{
 			col=new GridColumn("",120);
 			gridPatient.Columns.Add(col);
 			gridPatient.ListGridRows.Clear();
+			_dictCallTargetsPatient.Clear();
 			GridRow row;
 			for(int i = 1;i<table.Rows.Count;i++) {//starts with 1 to skip name
 				row=new GridRow();
 				row.Cells.Add(table.Rows[i]["field"].ToString());
 				row.Cells.Add(table.Rows[i]["value"].ToString());
-				if(table.Rows[i]["field"].ToString().EndsWith("Phone")  && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled) {
+				if(table.Rows[i]["field"].ToString().EndsWith("Phone")) {
+					string field=table.Rows[i]["field"].ToString();
+					CallKind callKind=field.Contains("Home") ? CallKind.Home : field.Contains("Work") ? CallKind.Work : field.Contains("Wireless") ? CallKind.Wireless : CallKind.Other;
+					_dictCallTargetsPatient[row]=new CallTarget(callKind,table.Rows[i]["value"].ToString(),_appointment?.PatNum??0);
+				}
+				if(table.Rows[i]["field"].ToString().EndsWith("Phone")  && Programs.GetCur(ProgramName.DentalTekSmartOfficePhone).Enabled && !ClickToCall.IsOn()) {
 					row.Cells[row.Cells.Count-1].ColorText=System.Drawing.Color.Blue;
 					row.Cells[row.Cells.Count-1].Underline=YN.Yes;
 				}

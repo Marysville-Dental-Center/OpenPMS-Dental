@@ -6,6 +6,8 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 	public partial class FormSupplierEdit:FormODBase {
@@ -14,6 +16,8 @@ namespace OpenPmsDental {
 		public FormSupplierEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the supplier's phone field.
+			ClickToCall.AddToField(textPhone,CallKind.Supplier);
 			Lan.F(this);
 		}
 

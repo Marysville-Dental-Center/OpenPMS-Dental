@@ -19,6 +19,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Crud;
 using System.Linq;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
 ///<summary></summary>
@@ -94,6 +95,8 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			InitializeComponent();
 			InitializeLayoutManager();
+			//CRM-3c (docs/specs/click-to-call.md): the call button in the carrier's phone field.
+			ClickToCall.AddToField(textPhone,CallKind.Carrier);
 			_insPlan=insPlan;
 			_insPlanOld=_insPlan.Copy();
 			_patPlan=patPlan;
