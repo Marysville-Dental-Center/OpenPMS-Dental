@@ -464,7 +464,9 @@ microphones) are in its private records; for the product they mean:
    still reports each job's wait and run time.
 7. **The API's speech part is requested now** (section 11), so the API side designs it in parallel with this review.
 
-Still open: the consent wording for ambient recording (a setting the office writes) and which server holds the dictation folder.
+Settled in the office's own records (2026-11-30): its consent wording for ambient recording (a setting the office writes; its draft
+awaits legal review) and the server that holds its dictation folder. Nothing in this design is open; SCRIBE-1 waits for the API's
+speech part (section 11).
 
 ## 16. Sources
 
