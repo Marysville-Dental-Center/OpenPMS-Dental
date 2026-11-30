@@ -225,7 +225,7 @@ namespace OpenPmsApi.Tests {
 			FrontdeskSettings frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out List<string> listNullFields);
 			ApiForbiddenException apiForbiddenException=Assert.ThrowsExactly<ApiForbiddenException>(
 				() => client.ApiFrontDesk.UpdateSettings(frontdeskSettingsChanges,listNullFields));
-			Assert.AreEqual("Not authorized for SecurityAdmin.",FrontDeskMessages.Get(apiForbiddenException,"settings",fakeApiServer.Address));
+			Assert.AreEqual("Not authorized for Security Admin.",FrontDeskMessages.Get(apiForbiddenException,"settings",fakeApiServer.Address));
 			Assert.ThrowsExactly<ApiForbiddenException>(() => client.ApiFrontDesk.ListDevices());
 			Assert.ThrowsExactly<ApiForbiddenException>(() => client.ApiFrontDesk.AssignPin(AdminUserNum));
 		}

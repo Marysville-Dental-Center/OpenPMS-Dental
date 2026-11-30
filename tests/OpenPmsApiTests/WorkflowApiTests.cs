@@ -449,7 +449,7 @@ namespace OpenPmsApi.Tests {
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
 			workflowHarness.Server.Workflow.HashSetForbidden.Add("listWorkflowJobs");
 			ApiForbiddenException apiForbiddenException=Assert.Throws<ApiForbiddenException>(() => workflowHarness.Api.ListJobs());
-			Assert.AreEqual("Not authorized for WorkflowSetup.",apiForbiddenException.Message);
+			Assert.AreEqual("Not authorized for Workflow Setup.",apiForbiddenException.Message);
 		}
 
 		[TestMethod]
