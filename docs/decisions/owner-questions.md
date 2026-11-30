@@ -1555,3 +1555,9 @@ Scribing:
   buttons and the narrow Latest column cut with "..." and shown in full on hover); rows `G-CRM-1b` in `approved.tsv`.
 - **CRM-2 gallery approved, 2026-11-30:** "approve text gallery" (all 31 states at 100% and 150%, including the contact window's History list
   filling down to its buttons); rows `G-CRM-2` in `approved.tsv`.
+- **Click to call and who is calling galleries approved, 2026-11-30:** "window gallery approved" (CRM-3c's 60 states and CRM-3b's 30, at
+  100% and 150%, including the softphone window's band rows kept empty when no call is up); rows `G-CRM-3c` and `G-CRM-3b` in
+  `approved.tsv`.
+- **The release for the API cut-over, 2026-11-30:** the program needs nothing more for the cut-over than what is on `main`
+  (the API side's list); a release for the workstations: "Yes, after the fix (Recommended)". What next: "don't start anything before the
+  cut over. API-SET is the next thing after that" ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.10).

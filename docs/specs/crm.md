@@ -9,7 +9,9 @@ call log, texting, etc". 2026-11-29: features built on the OpenPMS API come firs
 > CRM module) is built: its design is section 11, its port note [CRM-1](../port-notes/CRM-1.md). CRM-3a, the softphone core, is built
 > (section 4.1; [port note](../port-notes/CRM-3a.md)). CRM-1b, the module's flow and navigation after the practice's CRM website, is
 > built (section 12; [port note](../port-notes/CRM-1b.md)); its gallery was approved on 2026-11-30 (12.14, step 9). CRM-2, texts, is built
-> (section 14; [port note](../port-notes/CRM-2.md)); its gallery was approved on 2026-11-30 (14.17, step 9; `G-CRM-2`).
+> (section 14; [port note](../port-notes/CRM-2.md)); its gallery was approved on 2026-11-30 (14.17, step 9; `G-CRM-2`). CRM-3c, click to call everywhere, is built
+> ([click-to-call.md](click-to-call.md); [port note](../port-notes/CRM-3c.md)) and CRM-3b, who is calling, is built (section 13;
+> [port note](../port-notes/CRM-3b.md)); their galleries were approved on 2026-11-30 (`G-CRM-3c`, `G-CRM-3b`). The CRM's packages are all built.
 
 ## 1. What it is
 
@@ -361,8 +363,8 @@ section 8):
 | CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
 | CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14, the owner's answers in 14.18; built, [port note](../port-notes/CRM-2.md), its gallery approved 2026-11-30) | CRM-1, CRM-1b; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
-| CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13, the owner's answers in 13.12; built, [port note](../port-notes/CRM-3b.md)) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
-| CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md); built, slices 1 to 6) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
+| CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13, the owner's answers in 13.12; built, [port note](../port-notes/CRM-3b.md), its gallery approved 2026-11-30) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
+| CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md); built, slices 1 to 6, its gallery approved 2026-11-30) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
 
@@ -1500,7 +1502,8 @@ The questions as asked:
 
 ### 13.14 The package's steps
 
-Steps 1 to 7 are done (2026-11-30; [port note](../port-notes/CRM-3b.md)); step 8 waits for the owner, and step 9 was not needed (13.9).
+Steps 1 to 7 are done (2026-11-30; [port note](../port-notes/CRM-3b.md)); step 8 is done (the owner approved the gallery on
+2026-11-30, `G-CRM-3b`), and step 9 was not needed (13.9).
 
 1. The owner reviews this section and answers 13.12; the answers go to [owner-questions.md](../decisions/owner-questions.md) and are
    applied here; request 1 of 13.9 goes to the API side if the owner says so.

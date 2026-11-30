@@ -39,8 +39,8 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
   [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
   CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
-  approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done** (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
-  call everywhere: done** ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)).
+  approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done**, its gallery approved by the owner on 2026-11-30 (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
+  call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)).
   The CRM is part of the cut-over (owner, 2026-11-30).
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
@@ -112,7 +112,8 @@ password in every request and checks no permissions on the server, so it is neit
   settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
   the shared devices' in Front Desk Devices), package API-SET after Workflow ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
   **Status:** the window and its first section, Communication (the inbox's wait colours, the lead sources, the users left out), are built
-  with CRM-1b ([port note](port-notes/CRM-1b.md)); forms, online scheduling and patient self-service follow in API-SET.
+  with CRM-1b ([port note](port-notes/CRM-1b.md)); forms, online scheduling and patient self-service follow in API-SET, the next package after the API cut-over
+  (owner, 2026-11-30; not needed at the cut-over: the API is seeded with the website's own values).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

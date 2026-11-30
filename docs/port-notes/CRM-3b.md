@@ -75,7 +75,7 @@ Results: section 5.
 of 13.11 at 100% and 150%, and `index.txt` mapping each after picture to its before. Drawn by `PrintWindow` on a connected desktop (no
 `DrawToBitmap` fallback was used); a picture is taken once two in a row are the same. The list of several matches draws its rows at the
 screen's DPI, which the off-screen 150% picture does not have: its text shows at the 100% size there (the program draws it at 150%). The
-approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the owner's review, none before.
+owner approved the gallery on 2026-11-30: rows `G-CRM-3b` in `tests/WindowChecksTests/UiApproved/approved.tsv`.
 
 ## 5. Results and open points
 
@@ -89,8 +89,7 @@ the line's second row) changed size, laid out by code.
 
 For the owner:
 
-- Review the gallery (`crm3b-gallery`, `index.txt`); the approvals then go to `approved.tsv`.
-- The softphone window keeps the band's four rows empty when no call is up (so nothing moves when a call comes): keep, or let the window
-  grow only during a call.
+- The gallery was approved (2026-11-30, "window gallery approved"), with the softphone window keeping the band's four rows empty when no
+  call is up, so nothing moves when a call comes.
 - Answered (2026-11-30, "Don't double it"): a typed number that already starts with the workstation's prefix is dialled with it once.
 - Answering does not open the chart (13.12, answer 2); Open chart is a button.
