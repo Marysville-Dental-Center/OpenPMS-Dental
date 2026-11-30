@@ -63,10 +63,6 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmCrmContactPick_PreviewKeyDown(object sender,KeyEventArgs e) {
-			if(e.Key==Key.Enter && textSearch.IsKeyboardFocusWithin) {
-				butSearch_Click(this,new EventArgs());
-				e.Handled=true;
-			}
 			if(butSearch.IsAltKey(Key.S,e)) {
 				butSearch_Click(this,new EventArgs());
 			}

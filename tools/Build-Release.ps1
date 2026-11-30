@@ -257,6 +257,10 @@ $ThirdPartyFiles=[ordered]@{
 	'MySqlConnector.dll'='package:MySqlConnector'
 	'Newtonsoft.Json.dll'='package:Newtonsoft.Json'
 	'Renci.SshNet.dll'='package:SSH.NET'
+	#CRM-1: the CRM's playback (docs/specs/crm.md 11.4), and the tensors library NAudio.Core uses.
+	'NAudio.Core.dll'='package:NAudio.Core'
+	'NAudio.Wasapi.dll'='package:NAudio.Wasapi'
+	'System.Numerics.Tensors.dll'='package:System.Numerics.Tensors'
 	#Packages of .NET's own libraries that are not part of the shared runtime, so a .NET 10 program carries them (S3b-3, S3b-4): their
 	#runtimes\win\lib\net10.0 files, the Windows implementations.
 	'System.DirectoryServices.AccountManagement.dll'='package:System.DirectoryServices.AccountManagement'

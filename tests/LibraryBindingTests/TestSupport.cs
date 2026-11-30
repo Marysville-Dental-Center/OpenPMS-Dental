@@ -332,6 +332,10 @@ namespace LibraryBindingTests {
 			//its three assemblies come from the package's build files (lib_manual), not from the restore's assets (S3b-0 item 5).
 			{ "Microsoft.Web.WebView2",new[] { "runtimes/win-x64/native/WebView2Loader.dll" } },
 			{ "MySqlConnector",new[] { "lib/net10.0/MySqlConnector.dll" } },
+			//NAudio (CRM-1, docs/specs/crm.md 11.4): the CRM's playback of recordings and voicemail, with the tensors library NAudio.Core uses.
+			{ "NAudio.Core",new[] { "lib/net9.0/NAudio.Core.dll" } },
+			{ "NAudio.Wasapi",new[] { "lib/net9.0/NAudio.Wasapi.dll" } },
+			{ "System.Numerics.Tensors",new[] { "lib/net9.0/System.Numerics.Tensors.dll" } },
 			{ "Newtonsoft.Json",new[] { "lib/net6.0/Newtonsoft.Json.dll" } },
 			{ "SSH.NET",new[] { "lib/net10.0/Renci.SshNet.dll" } },
 			{ "Microsoft.Extensions.DependencyInjection.Abstractions",new[] { "lib/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll" } },

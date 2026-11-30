@@ -16,7 +16,7 @@ namespace AttributionTests {
 	public class ReleaseIdentityTests {
 		///<summary>Every third-party component the release ships, by its name in THIRD-PARTY-NOTICES.txt (report-release.md 1.3 to 1.5).</summary>
 		private static readonly string[] _arrayShippedComponents=new string[] {
-			"MySqlConnector",".NET libraries","Newtonsoft.Json","MimeKit","MailKit","MSAL.NET","SSH.NET","Bouncy Castle Cryptography","PDFsharp",
+			"MySqlConnector","NAudio",".NET libraries","Newtonsoft.Json","MimeKit","MailKit","MSAL.NET","SSH.NET","Bouncy Castle Cryptography","PDFsharp",
 			"MigraDoc","Helix Toolkit",".NET Community Toolkit","Direct Project","WeCantSpell.Hunspell","Hunspell en_US dictionary",
 			"Fluent UI System Icons",
 			"RDL Project","Google APIs Client Library for .NET","Microsoft Edge WebView2 SDK","TWAIN","Pearl API notice",
@@ -31,6 +31,7 @@ namespace AttributionTests {
 			"System.Numerics.Vectors.dll","System.Runtime.CompilerServices.Unsafe.dll","System.Text.Encodings.Web.dll","System.Text.Json.dll",
 			"System.Threading.Tasks.Extensions.dll","Newtonsoft.Json.dll","MimeKit.dll","MailKit.dll",
 			"Microsoft.Identity.Client.dll","Microsoft.IdentityModel.Abstractions.dll","Renci.SshNet.dll","BouncyCastle.Cryptography.dll",
+			"NAudio.Core.dll","NAudio.Wasapi.dll","System.Numerics.Tensors.dll",
 			"PdfSharp-gdi.dll","PdfSharp.Charting-gdi.dll","PdfSharp.Shared.dll","PdfSharp.System.dll",
 			"MigraDoc.DocumentObjectModel.dll","MigraDoc.Rendering-gdi.dll","Health.Direct.Agent.dll",
 			"Health.Direct.Common.dll","Health.Direct.ResolverPlugins.dll","WeCantSpell.Hunspell.dll","RdlEngine.dll","RdlViewer.dll",

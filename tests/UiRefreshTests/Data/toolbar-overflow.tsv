@@ -4,12 +4,12 @@
 # preference); the office's program link buttons come after them. Since UI-OVF these buttons are not lost: the overflow button at the toolbar's
 # right end opens a drop-down with each of them (same text, icon, enabled and checked state, click, sub-menu). The main menu has no overflow
 # button and must fit (no menu row).
-family	today	1024	Discount Plan
-family	segoe9	1024	Discount Plan
-chart	today	1024	Commlog | CCD | EHR | hl7Def.Description | hl7DefMedLab.Description | Layout
-chart	today	1366	hl7DefMedLab.Description | Layout
-chart	segoe9	1024	Commlog | CCD | EHR | hl7Def.Description | hl7DefMedLab.Description | Layout
-chart	segoe9	1366	hl7DefMedLab.Description | Layout
+family	today	1024	Discount Plan | Communication
+family	segoe9	1024	Discount Plan | Communication
+chart	today	1024	Commlog | CCD | EHR | hl7Def.Description | hl7DefMedLab.Description | Layout | Communication
+chart	today	1366	hl7DefMedLab.Description | Layout | Communication
+chart	segoe9	1024	Commlog | CCD | EHR | hl7Def.Description | hl7DefMedLab.Description | Layout | Communication
+chart	segoe9	1366	hl7DefMedLab.Description | Layout | Communication
 imaging	today	1024	Copy | Paste | Forms
 imaging-paint	today	1024	Unmount
 imaging-paint	segoe9	1024	Unmount

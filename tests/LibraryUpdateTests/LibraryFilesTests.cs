@@ -32,6 +32,10 @@ namespace LibraryUpdateTests {
 			new[] { "Renci.SshNet.dll","2026.0.0.1","2026.0.0.1","SSH.NET 2026.0.0" },
 			//The database client, upgraded from 2.3.7 in S2-2 of the .NET 10 move (its assembly version stays 2.0.0.0).
 			new[] { "MySqlConnector.dll","2.0.0.0","2.6.2.0","MySqlConnector 2.6.2" },
+			//CRM-1: the CRM's playback (docs/specs/crm.md 11.4), and the tensors library NAudio.Core uses.
+			new[] { "NAudio.Core.dll","3.3.0.0","3.3.0.0","NAudio.Core 3.3.0" },
+			new[] { "NAudio.Wasapi.dll","3.3.0.0","3.3.0.0","NAudio.Wasapi 3.3.0" },
+			new[] { "System.Numerics.Tensors.dll","9.0.0.0","9.0.24.52809","System.Numerics.Tensors 9.0.0" },
 		};
 
 		///<summary>The libraries of the update that .NET 10 has in its shared framework (S3b-5): NuGet prunes their packages from every lock file,

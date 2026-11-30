@@ -5,8 +5,8 @@ Owner decisions ([owner-questions.md](../decisions/owner-questions.md); [roadmap
 thing: the CRM module uses the communication API", and "OpenPMS has native softphone with local config to toggle. communication API is for
 call log, texting, etc". 2026-11-29: features built on the OpenPMS API come first ([openpms-api-mode.md](openpms-api-mode.md), section 1).
 
-> **Status (2026-11-29): designed; the owner answered its seven questions the same day (section 9).** Packages in section 8; CRM-1's
-> design is section 11.
+> **Status (2026-11-29): designed; the owner answered its seven questions the same day (section 9).** Packages in section 8. CRM-1 (the
+> CRM module) is built: its design is section 11, its port note [CRM-1](../port-notes/CRM-1.md).
 
 ## 1. What it is
 

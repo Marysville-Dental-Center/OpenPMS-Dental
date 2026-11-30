@@ -29,6 +29,10 @@ namespace ReleaseFlowTests {
 			{ "Microsoft.IdentityModel.Abstractions","MSAL.NET" },
 			{ "Microsoft.Web.WebView2","Microsoft Edge WebView2 SDK" },
 			{ "MySqlConnector","MySqlConnector" },
+			//CRM-1: the CRM's playback (docs/specs/crm.md 11.4).
+			{ "NAudio.Core","NAudio" },
+			{ "NAudio.Wasapi","NAudio" },
+			{ "System.Numerics.Tensors",".NET libraries" },
 			{ "Newtonsoft.Json","Newtonsoft.Json" },
 			{ "SSH.NET","SSH.NET" },
 			{ "Microsoft.Extensions.DependencyInjection.Abstractions",".NET libraries" },
@@ -197,7 +201,7 @@ namespace ReleaseFlowTests {
 			string folder=TestPaths.NewTempFolder("packages");
 			try {
 				List<string> listPackageNames=FillStaging(folder,dictPackageFiles);
-				Assert.AreEqual(35,listPackageNames.Count,"The third-party files of packages (since S3b-7: 28, the 4 Helix Toolkit and 3 Community Toolkit files of Helix Toolkit's closure, TC-4, and the 3 WebView2 files the package's build files copy): "+string.Join(", ",listPackageNames));
+				Assert.AreEqual(38,listPackageNames.Count,"The third-party files of packages (since S3b-7: 28, the 4 Helix Toolkit and 3 Community Toolkit files of Helix Toolkit's closure, TC-4, the 3 WebView2 files the package's build files copy, and CRM-1's NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors): "+string.Join(", ",listPackageNames));
 				KeyValuePair<int,List<string>> pairResult=RunBuildRelease("-CheckFolder \""+folder+"\" -Full");
 				Assert.AreEqual(1,pairResult.Key,"Synthetic files fail the other checks.");
 				List<string> listPackageLines=pairResult.Value.Where(x => IsPackageProblem(x)).ToList();
@@ -268,7 +272,8 @@ namespace ReleaseFlowTests {
 				StringAssert.Contains(script,"'"+fileName+"'=@('Microsoft.Web.WebView2','"+_dictBuildFiles[fileName]+"')");
 			}
 			Assert.AreEqual(0,listProblems.Count,string.Join("\r\n",listProblems));
-			Assert.AreEqual(32,dictPackageFiles.Count,string.Join(", ",dictPackageFiles.Keys));
+			//35 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors.
+			Assert.AreEqual(35,dictPackageFiles.Count,string.Join(", ",dictPackageFiles.Keys));
 		}
 
 		///<summary>THIRD-PARTY-NOTICES.txt names, for each package of OpenPmsDental's lock file whose files ship, the version the lock file names: in

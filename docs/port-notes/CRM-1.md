@@ -2,54 +2,72 @@
 
 Why: package CRM-1 (API-3 in [the API mode's packages](../specs/openpms-api-mode.md), section 8) of [the CRM](../specs/crm.md), on API-0's
 connection. Design: [crm.md](../specs/crm.md), section 11; reviewed once by a read-only reviewer (17 findings, applied before the code: section
-11.9).
-
-> **Status (2026-11-29): partial.** The communication client, the CRM's logic and their tests are built. The windows, the module in the
-> main window, the toolbar's Inbox, the Family and Chart modules' Communication button, Setup > CRM, playback through NAudio, the gallery
-> and the how-to guide are not built yet (see "Not done here").
+11.9). The owner's answers of 2026-11-29 (polling only while the user is active; NAudio) and the API's answers to CRM-1's six questions
+(section 11.8) are applied. How-to: [work leads and the follow-up inbox in the CRM](../how-to/use-the-crm.md).
 
 ## What it does
 
-- **Generated types at the same pin.** The 27 communication operations CRM-1 uses are in `tools/api-client/operations.txt`, and
-  `OpenPmsDentalBusiness/Api/Generated/ApiModels.g.cs` is regenerated at API-0's pin (commit `48f76936`, unchanged). The generator learns two
-  shapes `comm.yaml` uses: `oneOf: [X, {type: 'null'}]` is X that may be null, and `allOf: [X]` around an enum is X (both came out as
-  `JsonElement` or empty classes). API-0's types are unchanged; only the operation table's `All` line grew.
-- **The transport** (API-0's `ApiTransport`) gains `SendForMedia` for operations that answer with audio: a `GET`, the media type checked
-  against the caller's list, at most 16 MB, a `206` refused, failures as problem details like every other call; `ApiSession.SendForMedia`
-  refreshes once on a `401`. A `403`'s text now names the permissions by their display names (`GroupPermissions.GetDesc`), for every
-  package. `ApiPreconditionFailedException` takes what changed ("contact", "note").
-- **`CommClient`** (`OpenPmsDentalBusiness/Api/Comm/`): one synchronous method per operation. An update sends the `ETag` of what the window
-  shows (`CommVersioned<T>`), never a newer one from the shared store; nothing is sent without one. It is bound to the user it serves and
-  refuses a call after a log off or user switch, before anything is sent. A contact's `404` is worded as merged, a recording's as gone from
-  the phone system; `duplicates_changed`, `changed_since_read` and another user's note have the CRM's own messages.
-- **Clearing a field:** `CommContactUpdate` gets a hand-written partial declaration with a converter that writes exactly the fields set and
-  those cleared (as `null`); the generated file is not edited.
-- **Logic out of the windows:** `CrmAvailability.Decide` and `CrmSession` (presence fixed at sign-in, an `Ended` state, writes disabled while
-  the API is not answering); `CrmPermissions`; `CrmRefreshSetting` (`ForkCrmRefreshSeconds`, 60 s, 15 to 3600, and `ForkCrmPollActiveMinutes`,
-  10, 1 to 120: no poll while the user is idle); `CrmRefreshState` (the badge, failures logged once); `CommFormat` (numbers, stages, reasons,
-  outcomes, durations, the practice's time zone); `CommContactEdit` (the card's checks and the update); `CommTimelineRows` and
-  `CommTimelineMerge` (entries keyed by `Kind` and `Resource`, replaced on refresh, paged by `Offset`); `CommInboxRows` (with `SeenAt` from
-  the server's clock); `CommAudio` and `CommSoundPlayer` (type and size checks; the player behind `ICommSoundOutput`).
-- **Settings:** the two preference rows are fork-owned rows of `preference`, named with the `Fork` prefix (crm.md 11.5); no migration.
+- **The CRM module** (`EnumModuleType.Crm`, after Manage, so the other modules' numbers stay): a WPF control (`CtrlCrm`, WpfControlsOD) in a
+  WinForms host of one `ElementHost` (`ControlCrm`), with Contacts, Inbox, Calls and Voicemail tabs and a status banner. It is there only when
+  the computer has an OpenPMS API address, the server serves the core communication operations, and the user has Communication Contacts;
+  otherwise nothing of it shows and nothing is sent. Its module-bar button takes no slot while hidden, so the bar and the signal grid stay
+  where they were. A user whose last module was the CRM logs back on to the first module they may open.
+- **The windows** (WPF, `WpfControlsOD/Frms/Crm`): the contact window (card and timeline; one per contact; can be minimised, maximised
+  and resized), patient matches (Link, Other patient, Make new patient), the patient's Communication window (from the Family and Chart
+  modules' toolbars), the note (with its earlier versions), the inbox actions (Handled, Not a fit, Put in inbox), Add contact, the merge
+  picker, and Setup > CRM (the two refresh settings, Setup permission). Every API call runs off the UI thread with the window disabled;
+  writes are disabled while the API is not answering or the session ended; the contact for callers with no caller ID is read only.
+- **The main window** (`FormOpenDentalCrm.cs`, `CrmHost`): at each sign-in the check runs on a background thread; a sign-in generation drops
+  any result of an earlier sign-in; the host stops before the API session ends at log off and exit. The toolbar's **Inbox** shows the
+  count of contacts waiting and opens the module's Inbox tab. The refresh is behind one seam (`ICrmRefreshTrigger`, today
+  `PollingRefreshTrigger`): every 60 seconds by default (`ForkCrmRefreshSeconds`), and only while the user was active in the last 10 minutes
+  (`ForkCrmPollActiveMinutes`), so an idle computer lets its API session end (owner, 2026-11-29).
+- **Playback** (`NAudioSoundOutput`, behind `ICommSoundOutput`): NAudio.Wasapi 3.3.0 (MIT; with NAudio.Core and System.Numerics.Tensors
+  9.0.0) decodes a recording or voicemail with Media Foundation from memory and plays it through WASAPI, on its own device. Nothing is written
+  to a file. The packages are in the offline package folder and `Directory.Packages.props`; the lock files of the program and of the 35
+  projects that reference it were written again by the lane's restore (additions only); THIRD-PARTY-NOTICES.txt names them.
+- **The API's answers, read before the pin moves** (`CommExtras`, hand-written partial declarations with `[JsonExtensionData]` beside the
+  generated file): the derived Contacted and Booking facts and the Source (their columns and filter appear when the server sends them), a
+  call's or voicemail's ContactName, and a list item's own ETag (a contact opened from the list is then not read twice). When the pin moves,
+  `CommExtras` is the one place that changes.
+- **The client layer** (from the first CRM-1 commits): the 27 communication operations generated at API-0's pin, `CommClient` (the window's
+  own ETag on every update, a client bound to its user), media answers, the CRM's messages, and the logic out of the windows.
 
 ## Tests
 
-- `tests/OpenPmsApiTests` (`[assembly: DoNotParallelize]`): the fake API's communication part (`FakeCommApi`, served by `FakeApiServer`
-  when a test sets its `Comm`; synthetic contacts with 555-01xx numbers) and `CommClientTests`: availability (no address, no permission, a
-  part off, an operation missing, the API down and back, presence kept once available, an ended session), a call refused after a user
-  switch, list and search, create, update (only changed fields, cleared as `null`, the window's own `ETag`, `412`, none without an `ETag`),
-  classify (Lost's reason; the no-caller-ID contact), merge, the timeline's paging and refresh, notes (revisions, `412`, another user's
-  note), make patient (`duplicates_changed`, `EmailLeftOut`), link and unlink, the inbox (Handled's `SeenAt` with the clocks apart, Not a
-  fit, Reopen, put in inbox, the count, `403`), recordings and voicemail (the permission, `404`, another media type), and the log.
-- `CommLogicTests`: the card's checks, the update's JSON, availability, the settings and the activity gate, the badge, permissions, the
-  audio checks and the player, the words people read, the timeline's rows, the `403` text.
+- `tests/OpenPmsApiTests`: the fake API's communication part and `CommClientTests` (availability, the client refused after a user switch,
+  list and search, create, update with only changed fields and cleared ones as null, the window's own ETag and 412, classify, merge, the
+  timeline's paging and refresh, notes, make and link patient, the inbox with the server's SeenAt and the clocks apart, recordings and
+  voicemail, the log); `CommLogicTests` (the card's checks, the update's JSON, the settings and the activity gate, the badge, permissions,
+  audio checks and the player, the words, the extras read when the server sends them and not otherwise, the status banner, the 403 text);
+  `CrmWindowGallery`: the layout audit of the module and every window in 19 states (every control inside its container, no overlap, no text
+  cut), everywhere; the gallery and the how-to pictures opt-in.
+- `tests/UiRefreshTests/CrmModuleBarTests`: the module bar's height with the CRM hidden is the seven modules' height, as before; shown, one
+  more slot; another hidden module keeps its slot. `ControlCrm` is on the layout grid's list (slice 16, laid out by code).
+
+## The gallery
+
+Drawn on 2026-11-29 on the connected desktop, one state after another, at 100% and 150%: `crm-<state>-<100|150>.png` (19 states: the
+module's four tabs and its contacts with the derived facts; the contact window as a lead, a linked patient and the contact for callers with
+no caller ID; patient matches; the Communication window with contacts and with none; a new and an edited note; the three inbox actions; Add
+contact; the merge picker; Setup > CRM), kept outside the repository for the owner's review. The windows are new, so there is no "before".
+The audit of the first drawing found: the dialogs had a band of empty space above their buttons (each made 8 px, as the grid says); with
+the derived facts the contacts' columns were wider than a narrow module and the last column was squeezed (fixed widths and a horizontal
+scroll bar then); and the grids' dynamic columns were drawn before their sizing timer ran (the gallery now lets it run, as the screen does).
+The second drawing has none of these. The how-to pictures are `docs/screenshots/howto-crm-inbox.png`, `howto-crm-contact.png` and
+`howto-crm-make-patient.png`, at 100%.
+
+```powershell
+$env:OPMS_CRM1_GALLERY = "$env:TEMP\crm1-gallery"     # crm-<state>-100.png and -150.png; OPMS_CRM1_STATE draws one state only
+$env:OPMS_UI_DOC_SCREENSHOTS = "docs\screenshots"     # the how-to pictures
+vstest.console.exe tests\OpenPmsApiTests\bin\Debug\OpenPmsApiTests.dll /Platform:x64 /TestCaseFilter:"FullyQualifiedName~CrmWindowGallery"
+```
+
+No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first.
 
 ## Not done here
 
-- **The windows and the module** (crm.md 11.2): `CtrlCrm` and its WinForms host, the contact window, the patient matches, the patient's
-  Communication window, the small dialogs and Setup > CRM; `EnumModuleType.Crm` and the main window's code paths (11.1); the module bar's
-  slot for a hidden button; the toolbar's Inbox; `CrmHost` (the sign-in generation, the activity-gated poll).
-- **Playback through NAudio** (11.4): the package is to be declared in `Directory.Packages.props` with its lock files; the program's
-  `ICommSoundOutput` on NAudio's wave-out device.
-- **The gallery at 100% and 150%, the layout audits, and the how-to guide with its screenshots.**
-- The design's questions for the owner and for the API's session are in crm.md, sections 11.5 and 11.8.
+- Texts (CRM-2); the softphone, who is calling and placed calls (CRM-3a, CRM-3b); click to call (CRM-3c: the contact window's **Call**
+  button is the seam, disabled until it passes a dial action).
+- The event stream: when the API serves it, an event-stream `ICrmRefreshTrigger` replaces the timer (crm.md 11.5, 11.8).
+- Moving the pin to the API's next specification: the lead regenerates once at merge; `CommExtras` then reads the generated properties.
