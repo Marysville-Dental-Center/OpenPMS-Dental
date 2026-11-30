@@ -132,8 +132,9 @@ namespace LibraryBindingTests {
 			//The files of the packages on .NET 10 (S3b-5): 37, every one the asset an exe's or test's win-x64 target copies (until S3b-5 the 38 .NET
 			//Framework files: the 30 of S2-1, S2-2 and S2-3 that S2-4 took out of Required dlls and the 8 of Helix Toolkit's closure, TC-4), and
 			//since S3b-FMT 38: Roslyn's C# compiler for tools\FormatSweep and FormatParityTests.
-			//41 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors.
-			Assert.AreEqual(41,listPackageFiles.Count,"The files the packages supply: "+string.Join(", ",listPackageFiles));
+			//41 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors; 43 since SCRIBE-0: Whisper.net and its
+			//Microsoft.Extensions.AI.Abstractions.
+			Assert.AreEqual(43,listPackageFiles.Count,"The files the packages supply: "+string.Join(", ",listPackageFiles));
 			foreach(string fileName in listPackageFiles.Concat(_arrayDeletedWithoutPackage)) {
 				Assert.IsFalse(File.Exists(Path.Combine(RepoPaths.RequiredDlls,fileName)),"Required dlls\\"+fileName+" is back.");
 			}
@@ -298,7 +299,8 @@ namespace LibraryBindingTests {
 				"NAudio.Core.dll","NAudio.Wasapi.dll","System.Numerics.Tensors.dll",
 				"Renci.SshNet.dll","System.DirectoryServices.AccountManagement.dll","System.DirectoryServices.Protocols.dll","System.IO.Ports.dll",
 				"System.Management.dll","System.ServiceProcess.ServiceController.dll","System.Speech.dll","WebView2Loader.dll",
-				"WinForms.DataVisualization.dll","WinForms.DataVisualization.Utilities.dll" },
+				"WinForms.DataVisualization.dll","WinForms.DataVisualization.Utilities.dll",
+				"Whisper.net.dll","Microsoft.Extensions.AI.Abstractions.dll" },
 				listFromPackages.ToArray(),string.Join(", ",listFromPackages));
 			CollectionAssert.AreEquivalent(new[] { "Health.Direct.Agent.dll","Health.Direct.Common.dll","Health.Direct.ResolverPlugins.dll" },
 				listThird.Where(x => RequiredDlls.Files.ContainsKey(x)).ToArray(),"The shipped files of Required dlls.");

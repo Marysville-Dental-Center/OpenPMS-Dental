@@ -110,6 +110,36 @@
     </ItemGroup>
   </Target>
 
+  <!--
+    The native runtimes of Whisper.net (dictation, SCRIBE-0; docs/specs/scribing.md section 8.1, docs/port-notes/SCRIBE-0.md): whisper.cpp
+    built for the CPU (Whisper.net.Runtime) and for Vulkan (Whisper.net.Runtime.Vulkan, any vendor's GPU), x64, for a project that sets
+    ODWhisperRuntimes to true (the program, tools\ScribeBench, tests\SpeechTests). The packages' own build files copy every platform's files
+    (Linux, x86 and arm64 too) as None items, and a project's copied None items also reach the output of every project that references it, so
+    the test projects that reference the program would each get them. So the packages come without their build files and without flowing to
+    other projects (ExcludeAssets and PrivateAssets all), and after the build only their win-x64 files are copied, to the folders Whisper.net's
+    loader looks in: runtimes\win-x64\ (CPU) and runtimes\vulkan\win-x64\ (Vulkan). A copy in a target is not an item another project
+    collects. GeneratePathProperty gives each package's folder in the restore's package folder. The release leaves the runtimes folder out
+    until SCRIBE-1 ships dictation (tools\Build-Release.ps1, $NotShippedFolders).
+  -->
+  <ItemGroup Condition="'$(ODWhisperRuntimes)' == 'true'">
+    <PackageReference Include="Whisper.net.Runtime" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="ODCopyWhisperRuntimes" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(ODWhisperRuntimes)' == 'true'">
+    <Error Condition="'$(PkgWhisper_net_Runtime)' == '' or '$(PkgWhisper_net_Runtime_Vulkan)' == ''"
+      Text="ODWhisperRuntimes: the restore gave no folder for Whisper.net.Runtime or Whisper.net.Runtime.Vulkan (restore the project first)." />
+    <ItemGroup>
+      <_ODWhisperCpu Include="$(PkgWhisper_net_Runtime)\build\win-x64\*.dll" />
+      <_ODWhisperVulkan Include="$(PkgWhisper_net_Runtime_Vulkan)\build\win-x64\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ODWhisperCpu)" DestinationFolder="$(OutDir)runtimes\win-x64" SkipUnchangedFiles="true">
+      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
+    </Copy>
+    <Copy SourceFiles="@(_ODWhisperVulkan)" DestinationFolder="$(OutDir)runtimes\vulkan\win-x64" SkipUnchangedFiles="true">
+      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+
   <Target Name="ODRecordCompilerAnalyzers" BeforeTargets="CoreCompile" Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
     <WriteLinesToFile File="$(IntermediateOutputPath)$(MSBuildProjectName).analyzers.txt" Lines="@(Analyzer->'%(NuGetPackageId)|%(Filename)%(Extension)')"
       Overwrite="true" WriteOnlyWhenDifferent="true" />

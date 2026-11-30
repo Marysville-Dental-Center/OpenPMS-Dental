@@ -31,6 +31,8 @@
     <ApplicationIcon>..\branding\app.ico</ApplicationIcon>
     <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
     <CodeAnalysisRuleSet>OpenPmsDental.ruleset</CodeAnalysisRuleSet>
+    <!-- whisper.cpp's native x64 runtimes for dictation (SCRIBE-0; Directory.Build.targets, ODCopyWhisperRuntimes). -->
+    <ODWhisperRuntimes>true</ODWhisperRuntimes>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
     <DebugType>full</DebugType>
@@ -83,6 +85,9 @@
     <!-- Voice perio charting (UI\Voice\VoiceController.cs; decision 13): System.Speech is a package on .NET. The runtime identifier puts its
          Windows implementation (runtimes\win\lib\net10.0) flat in the output folder (S3b-0 item 7). -->
     <PackageReference Include="System.Speech" />
+    <!-- Dictation (SCRIBE-0, docs/specs/scribing.md section 8.1): ODWhisperRuntimes (the PropertyGroup below) gives the output folder whisper.cpp's
+         native x64 runtimes for the business library's speech layer, the CPU build in runtimes\win-x64\ and the Vulkan build in
+         runtimes\vulkan\win-x64\ (Directory.Build.targets). A release leaves that folder out until SCRIBE-1 (tools\Build-Release.ps1). -->
     <ProjectReference Include="..\third-party\build\MigraDoc.DocumentObjectModel\MigraDoc.DocumentObjectModel.csproj" />
     <ProjectReference Include="..\third-party\build\MigraDoc.Rendering-gdi\MigraDoc.Rendering-gdi.csproj" />
     <ProjectReference Include="..\third-party\build\PdfSharp-gdi\PdfSharp-gdi.csproj" />

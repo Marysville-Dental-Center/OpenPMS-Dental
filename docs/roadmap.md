@@ -60,6 +60,9 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
 - Design: [specs/scribing.md](specs/scribing.md) (designed; the owner's answers of 2026-11-29 applied: dictation only, GPUs, the model
   in the setup package, audio dropped after insert, summaries later through Anthropic's API, voice perio charting moved later), then
   packages SCRIBE-0 to SCRIBE-4.
+- **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
+  ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default. Next: SCRIBE-1, the window and the model in
+  the setup.
 
 ### The OpenPMS API (replaces the Rust Middle Tier plan)
 

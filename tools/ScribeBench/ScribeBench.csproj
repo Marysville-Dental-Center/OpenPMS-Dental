@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    ScribeBench (package SCRIBE-0, docs/specs/scribing.md section 8.1, docs/port-notes/SCRIBE-0.md): the benchmark that chooses the default
+    dictation model. It writes synthetic dental dictation with Windows speech synthesis (System.Speech), transcribes it with each candidate
+    model through the business library's speech layer (OpenPmsDentalBusiness\Speech) on the GPU (Vulkan) and on the CPU, and measures the
+    real-time factor, latency, load time, memory and the word-error rate on dental terms. ODWhisperRuntimes gives it whisper.cpp's native
+    runtimes (Directory.Build.targets). The files under Scoring\ are linked into tests\SpeechTests, which tests them. Not shipped. In
+    OpenDental.sln and OpenDental.Local.slnf, so every solution build compiles it. x64 and self-contained, as every exe of the repository
+    (Directory.Build.Net.props).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ScribeBench</RootNamespace>
+    <AssemblyName>ScribeBench</AssemblyName>
+    <LangVersion>8.0</LangVersion>
+    <Platforms>x86;x64</Platforms>
+    <!-- Windows Forms and WPF: the business library's Windows Desktop framework. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <ODWhisperRuntimes>true</ODWhisperRuntimes>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugType>full</DebugType>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <DebugType>pdbonly</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Speech" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+  </ItemGroup>
+</Project>

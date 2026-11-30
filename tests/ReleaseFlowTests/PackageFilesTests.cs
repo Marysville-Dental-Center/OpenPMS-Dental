@@ -57,6 +57,9 @@ namespace ReleaseFlowTests {
 			{ "CommunityToolkit.Common",".NET Community Toolkit" },
 			{ "CommunityToolkit.Diagnostics",".NET Community Toolkit" },
 			{ "CommunityToolkit.Mvvm",".NET Community Toolkit" },
+			//SCRIBE-0: Whisper.net for dictation, and the Microsoft.Extensions.AI.Abstractions it depends on.
+			{ "Whisper.net","Whisper.net" },
+			{ "Microsoft.Extensions.AI.Abstractions",".NET libraries" },
 		};
 
 		///<summary>Packages of the program's lock file that ship no file, with why.</summary>
@@ -82,6 +85,11 @@ namespace ReleaseFlowTests {
 			{ "Microsoft.CodeAnalysis.Analyzers","Roslyn's analyzers for the build only; no runtime file" },
 			{ "Microsoft.XmlSerializer.Generator","a build tool: it writes OpenPmsDental.XmlSerializers.dll, the program's own file" },
 			{ "runtime.native.System.IO.Ports","no file for win-x64: System.IO.Ports' native files are for other platforms" },
+			//SCRIBE-0: whisper.cpp's native runtimes, copied by Directory.Build.targets (ODWhisperRuntimes) into runtimes\, which a release leaves out
+			//until SCRIBE-1 (Build-Release.ps1, $NotShippedFolders); Metal is macOS's.
+			{ "Whisper.net.Runtime","its native files go to runtimes\\, not shipped until SCRIBE-1" },
+			{ "Whisper.net.Runtime.Vulkan","its native files go to runtimes\\, not shipped until SCRIBE-1" },
+			{ "Whisper.net.Runtime.Metal","macOS only: no file for Windows" },
 		};
 
 		///<summary>Package files that the package's own build files copy instead of its restore assets, as Build-Release.ps1's $PackageBuildFiles
@@ -201,7 +209,7 @@ namespace ReleaseFlowTests {
 			string folder=TestPaths.NewTempFolder("packages");
 			try {
 				List<string> listPackageNames=FillStaging(folder,dictPackageFiles);
-				Assert.AreEqual(38,listPackageNames.Count,"The third-party files of packages (since S3b-7: 28, the 4 Helix Toolkit and 3 Community Toolkit files of Helix Toolkit's closure, TC-4, the 3 WebView2 files the package's build files copy, and CRM-1's NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors): "+string.Join(", ",listPackageNames));
+				Assert.AreEqual(40,listPackageNames.Count,"The third-party files of packages (since S3b-7: 28, the 4 Helix Toolkit and 3 Community Toolkit files of Helix Toolkit's closure, TC-4, the 3 WebView2 files the package's build files copy, and CRM-1's NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors, and since SCRIBE-0 Whisper.net.dll and Microsoft.Extensions.AI.Abstractions.dll): "+string.Join(", ",listPackageNames));
 				KeyValuePair<int,List<string>> pairResult=RunBuildRelease("-CheckFolder \""+folder+"\" -Full");
 				Assert.AreEqual(1,pairResult.Key,"Synthetic files fail the other checks.");
 				List<string> listPackageLines=pairResult.Value.Where(x => IsPackageProblem(x)).ToList();
@@ -272,8 +280,9 @@ namespace ReleaseFlowTests {
 				StringAssert.Contains(script,"'"+fileName+"'=@('Microsoft.Web.WebView2','"+_dictBuildFiles[fileName]+"')");
 			}
 			Assert.AreEqual(0,listProblems.Count,string.Join("\r\n",listProblems));
-			//35 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors.
-			Assert.AreEqual(35,dictPackageFiles.Count,string.Join(", ",dictPackageFiles.Keys));
+			//35 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors; 37 since SCRIBE-0: Whisper.net and
+			//Microsoft.Extensions.AI.Abstractions.
+			Assert.AreEqual(37,dictPackageFiles.Count,string.Join(", ",dictPackageFiles.Keys));
 		}
 
 		///<summary>THIRD-PARTY-NOTICES.txt names, for each package of OpenPmsDental's lock file whose files ship, the version the lock file names: in

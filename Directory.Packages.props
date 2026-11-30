@@ -160,5 +160,13 @@
     <!-- The in-process test server of tests/MiddleTierHostTests (S3b-6): the package Mvc.Testing brings, from batch D's folder, named alone
          because the tests build the Middle Tier's own host on it instead of a WebApplicationFactory. -->
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
+    <!-- Dictation (SCRIBE-0, docs/specs/scribing.md section 8.1; docs/port-notes/SCRIBE-0.md): Whisper.net, the .NET binding of whisper.cpp,
+         in the business library's speech layer, and its native runtimes, the CPU build and the Vulkan build (any vendor's GPU), which the
+         projects that set ODWhisperRuntimes take (Directory.Build.targets). The newest stable versions on nuget.org on 2026-11-29, MIT, fetched
+         under the standing rule (od-tools/downloads/scribe0-whisper-net-20261129). Their closure needs no version here: Whisper.net's
+         Microsoft.Extensions.AI.Abstractions 10.2.0 and Whisper.net.Runtime's Whisper.net.Runtime.Metal 1.9.1 have one version in the graph. -->
+    <PackageVersion Include="Whisper.net" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime.Vulkan" Version="1.9.1" />
   </ItemGroup>
 </Project>
