@@ -83,6 +83,8 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(apiConnectionTestResult.IsOk);
 			StringAssert.Contains(apiConnectionTestResult.GetText(),"has not registered this computer's certificate as a workstation client");
 			StringAssert.Contains(apiConnectionTestResult.GetText(),"SHA-256 fingerprint");
+			fakeApiServer.HealthRefuseCode=ApiTls.CodeClientUnregistered;
+			StringAssert.Contains(RunTest(fakeApiServer.Address).GetText(),"has not registered this computer's certificate","API-PIN2: client_unregistered.");
 			fakeApiServer.HealthRefuseCode="other_reason";
 			StringAssert.Contains(RunTest(fakeApiServer.Address).GetText(),"refused this computer (status 403, other_reason): This client is not trusted.");
 		}

@@ -81,3 +81,9 @@ listWorkflowAlerts
 getWorkflowAlert
 acknowledgeWorkflowAlert
 resolveWorkflowAlert
+# API-PIN2 (section 3.12), for CRM-1b (docs/specs/crm.md, section 12): the communication settings (lead sources, the inbox's wait colours),
+# the calls going on now, and a number given to a call without caller ID.
+getCommSettings
+updateCommSettings
+listCommLiveCalls
+assignCommCallNumber

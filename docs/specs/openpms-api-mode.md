@@ -242,10 +242,10 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   sign-in, which would undo a revocation.
 - **Sign-out** refreshes first when the access token has expired (`SignOut` needs a valid token), is never retried, and waits at most 3
   seconds, so log off and exit do not wait long for an API that is down; a sign-out that fails is logged, the tokens are forgotten anyway,
-  and the API ends the session by inactivity. The API writes a `UserLogOnOff` "has logged off" entry on sign-out, and the program writes its
-  own: until the security log of sign-in and sign-out moves (3.6), both are written; that the API should not write it for a `Client`
-  session is a question for the API's session. Setup's **Test** ends its own session with `DELETE /auth/sessions/{SessionNum}`
-  (`revokeAuthSession`), which writes no log-off entry.
+  and the API ends the session by inactivity. The program writes its own log-on and log-off entries and never asks the API to
+  (`createAuthSession`'s `LogSignIn`, which it never sends); since API-PIN2's pin (3.12) the API writes a log-off entry only for a session
+  it logged on itself, so a sign-out leaves one entry, the program's. Setup's **Test** ends its own session with
+  `DELETE /auth/sessions/{SessionNum}` (`revokeAuthSession`), which writes no log-off entry.
 - `AuthMethod` says how the program signed the user in: `Password` for its own sign-in, `OperatingSystem` for the Windows sign-in
   (`DomainLoginEnabled`). `SessionName` is the computer's name, for the API's log only (3.4). `ClinicNum` is the clinic the program works
   in when clinics are on; a later clinic change needs a new session, which the first package that routes an area with clinic data designs.
@@ -719,16 +719,16 @@ the owner's review runs on a connected desktop, and a layout audit runs everywhe
 Package API-PIN2 (owner, 2026-11-29, "All as recommended": [crm.md](crm.md) 12.15, answer 8): the specification pin moves in a package of its
 own, before CRM-1b, so that CRM-1b starts from the practice's lead sources, the Reached, Booked and source filters, the source sort and the
 communication settings. It is designed here, not in crm.md 12.9, because the pin and its generator are the client's (3.2, 3.11) and the
-changes reach the sign-in (3.5) and every part the program calls, not the CRM alone; crm.md 12.9 points here. Status: **designed, waiting
-for review**.
+changes reach the sign-in (3.5) and every part the program calls, not the CRM alone; crm.md 12.9 points here. Status: **done**
+([port note](../port-notes/API-PIN2.md)); the review's answers (2026-11-29) are applied below.
 
-**The commit.** From `2ef99f91d30a560b5554b8a77d706e0b0d824ec5` (API-1 and API-2's pin) to the specification's `main`. When this was written
-`main` was `6989e06c55c7b719bc54faa1ed2da4810bc123e4` (15 commits later, still `1.0.0-draft`, 1,937 operations against 1,931; bundle SHA-256
-`e1670196f90559ba44dc030616490b4ccf0b3ed08b10278fb2cb40d90b42bb03`). The API's session is adding two fields to `CommSettings`,
-`InboxAmberMinutes` (15 by default, 1 to 1440) and `InboxRedMinutes` (60 by default, more than the first, at most 10080), validated by the
-server (`422` with field errors) and read and changed with the other communication settings; they were not on `main` yet. The package pins
-the first commit of `main` that has them, or a later one: `main` is read again when the pin moves, the comparison below is run again
-against that commit, and anything further it finds for the listed operations is handled the same way and recorded in the port note.
+**The commit.** From `2ef99f91d30a560b5554b8a77d706e0b0d824ec5` (API-1 and API-2's pin) to the specification's `main` at
+`229bce5dfc0777f5571e65fd0987405e4536c676` (16 commits later, still `1.0.0-draft`; bundle SHA-256
+`40a1448b3aa6b6ae4b096b1035ec65909635b1c98fe5f2a72680733ca355e7dd`), the first commit with the two fields the API's session added to
+`CommSettings` for the inbox's wait colours: `InboxAmberMinutes` (15 by default, 1 to 1440) and `InboxRedMinutes` (60 by default, 2 to
+10080, greater than the first: `422` `red_not_after_amber`), read and changed with the other communication settings. When the design was
+written `main` was `6989e06c`, without them; the comparison below was run again against `229bce5d`, which adds only those two fields and
+`updateCommSettings`' `422` answer for the operations the program calls.
 
 **What changed for the operations the program calls.** Found by generating the program's file from both bundles (the operations of
 `operations.txt` and the four added below) and comparing every parameter and every schema they reach: properties, types, `null`, required,
@@ -743,7 +743,7 @@ program's own code, in five places:
    `ReferralSource` (at most 100 characters, without regard to case, empty for the contacts with none). No server sends `Source` and no
    server knows the `Source` parameter, so both are replaced.
 2. **The lead source is checked.** `updateCommContact`'s `ReferralSource` must now be one of the practice's `LeadSources` (any case, stored
-   as the list spells it), the value the contact has now, or `null`; other text is refused (`422`, a field error). That is the server's
+   as the list spells it), the value the contact has now, or `null`; other text is refused (`400` `validation_failed`, a field error). That is the server's
    rule whatever the program's pin. The contact window's free-text box (CRM-1) stays until CRM-1b's list (12.5.3); a refused value shows the
    server's reason under the field, through the field errors CRM-1 already shows (11.6).
 3. **Editing another user's note.** `updateCommNote`'s `x-permission` is now `CommContacts` alone (it was `CommContacts` and `CommlogEdit`);
@@ -777,14 +777,14 @@ history changes.
 
 **The operations added now: `getCommSettings`, `updateCommSettings`, `listCommLiveCalls` and `assignCommCallNumber`**, and no others. They
 are the whole of the contract CRM-1b adds: the practice's lead sources (12.4, 12.5.3), the inbox colours' thresholds (12.3; answer 5: the
-API's setting, shared with the website; Setup > CRM edits them where the server serves them, as 3.10 says for every setting the API keeps),
+API's setting, shared with the website, edited in Setup > OpenPMS API > Practice settings, its Communication section, as 3.10 says),
 On a call now and the call bar (12.3, 12.5.2), and Got their number? (12.5.2). Adding them with the pin puts every change of the generated
 file in one reviewed package, and their client methods and fake handlers with it, tested at the client, so CRM-1b is windows and logic on
 a client it does not change. 3.2's rule that each package adds the operations it uses holds: API-PIN2 adds their `CommClient` methods.
 `listCommLiveCalls` and `assignCommCallNumber` are the same at both commits; `getCommSettings` and `updateCommSettings` are new (`CommSettings`:
 `InboxClosedDays` 1 to 60, 4 by default; `ExcludedUserNames`; `LeadSources`, each 1 to 100 characters, unique without regard to case;
 `DateTimeModified`, read-only; and the two thresholds). `updateCommSettings` is a `PUT` of a `...Settings` schema, so the generator also
-writes `ApiSchemaFields.CommSettings` (types, limits, defaults), which Setup's fields take their limits from. `countCommContactSources`
+writes `ApiSchemaFields.CommSettings` (types, limits, defaults), which the Communication section's fields take their limits from. `countCommContactSources`
 waits for the package that reports on lead sources.
 
 **How the callers are adapted:**
@@ -796,7 +796,8 @@ waits for the package that reports on lead sources.
 - **`CommClient`:** `CommContactQuery.Source` becomes `ReferralSource`, sent as `ReferralSource` (not sent when null; sent empty for the
   contacts with none), and gains `Contacted` and `Booking`; `Sort`'s values include `Source`. New methods: `GetSettings` (with its `ETag`,
   kept under `/comm/settings`), `UpdateSettings` (a new body with only the changed fields, never the read-only `DateTimeModified`;
-  `If-Match`; `412` and `422` field errors as 11.6), `ListLiveCalls`, and `AssignCallNumber` (the call and the number; `Idempotency-Key`;
+  `If-Match`; `412`, `400` `validation_failed` for a value out of range and `422` `red_not_after_amber`, each with its field errors as 11.6),
+  `ListLiveCalls`, and `AssignCallNumber` (the call and the number; `Idempotency-Key`;
   the call moved, or `422` with the server's reason, such as a practice line's own number).
 - **The CRM module** (`CtrlCrm`, CRM-1's windows): the source filter appears when the server's contacts carry `IsReferralSourceListed`
   (instead of a `Source` no server sends), offers the sources seen, as now, and sends `ReferralSource`; the Contacted and Booking columns and
@@ -806,9 +807,10 @@ waits for the package that reports on lead sources.
 - **API-1 (front desk) and API-2 (workflow):** nothing changes.
 - **The fakes** (`tests/OpenPmsApiTests`): `FakeCommApi` sends `Contacted`, `Booking`, `IsReferralSourceListed`, the list items' `ETag`
   and `ContactName`, filters by the three new parameters and sorts by source, answers `not_author`, and serves `getCommSettings` and
-  `updateCommSettings` (`ETag`, `If-Match`, `412`, `422` with field errors for a lead source and for the thresholds), `listCommLiveCalls`
-  (live, stale, off) and `assignCommCallNumber` (a practice line's number refused); `FakeApiServer` gains switches for
-  `client_unregistered` and `service_account`; `FakeFrontDesk` and `FakeWorkflowApi` are unchanged. `CrmWindowGallery` sets the typed
+  `updateCommSettings` (`ETag`, `If-Match`, `412`, `400` with field errors for a value out of range or a lead source, `422`
+  `red_not_after_amber`), `listCommLiveCalls`
+  (live, stale, off) and `assignCommCallNumber` (a practice line's number refused); `FakeApiServer`'s existing refusal switches
+  (`RefuseSessionsCode`, `HealthRefuseCode`) answer `client_unregistered` and `service_account`; `FakeFrontDesk` and `FakeWorkflowApi` are unchanged. `CrmWindowGallery` sets the typed
   fields instead of `ExtraMembers`; its pictures must come out as before (compared, so no new approval is needed).
 
 **Tests:** the generated file matches the pin (the existing test, and `generate_api_client.py --check`); `CommLogicTests`' reading of the
@@ -824,14 +826,13 @@ targeted while iterating, and `tools\run-tests.ps1 -Mode Core -Platform x64 -Req
 come with API-PIN2); the port note `docs/port-notes/API-PIN2.md`; the roadmap; no how-to and no release note line beyond the two sign-in
 messages, which users can see.
 
-**Questions for the review:**
+**The review's answers (2026-11-29):**
 
-1. If `InboxAmberMinutes` and `InboxRedMinutes` are not on `main` when the pin moves: wait for them (this design), or pin `main` without
-   them and leave them to CRM-1b's own pin move?
-2. The red threshold's upper limit: the API's is 10080 minutes (7 days), crm.md 12.7's local value goes to 2880. This design takes the API's
-   limits for Setup > CRM's fields and for FORKSET's fallback values.
-3. Where staff edit the practice's `LeadSources` (and `ExcludedUserNames`), which 3.10 says the program edits: Setup > CRM in CRM-1b, beside
-   the thresholds (this design's suggestion), or API-SET's Practice settings?
+1. Wait for `InboxAmberMinutes` and `InboxRedMinutes` on `main`: they came in `229bce5d`, the pinned commit.
+2. The API's limits apply (red at most 10080 minutes), and the program keeps no copy of the thresholds at all ([crm.md](crm.md) 12.15,
+   answer 5): with the API unreachable the inbox is too.
+3. Not in API-PIN2: the communication settings (lead sources, `ExcludedUserNames`, the thresholds) are edited in Setup > OpenPMS API >
+   Practice settings, its Communication section, which CRM-1b builds as API-SET's first section (crm.md 12.15, answer 5).
 
 ## 4. What changes for an office
 

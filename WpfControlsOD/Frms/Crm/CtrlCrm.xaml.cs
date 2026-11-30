@@ -85,7 +85,8 @@ namespace OpenPmsDental {
 			SetPermissions();
 		}
 
-		///<summary>The Source filter appears when the server offers it (its contacts carry a Source, crm.md 11.8); Search follows the last filter.</summary>
+		///<summary>The Source filter appears when the server offers it (its contacts say whether their source is on the practice's list, crm.md 11.8,
+		///openpms-api-mode.md 3.12); Search follows the last filter.</summary>
 		private void ShowSourceFilter(bool isShown) {
 			labelSource.Visible=isShown;
 			comboSource.Visible=isShown;
@@ -94,12 +95,12 @@ namespace OpenPmsDental {
 
 		///<summary>Adds the sources the contacts shown carry to the filter, keeping the one chosen.</summary>
 		private void UpdateSourceFilter(IEnumerable<CommContact> listContacts) {
-			List<string> listSources=listContacts.Select(CommExtras.GetSource).Where(x => x!="").Distinct().ToList();
+			List<string> listSources=listContacts.Select(CommExtras.GetFilterSource).Where(x => x!="").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 			if(listSources.Count==0 && !comboSource.Visible) {
 				return;
 			}
 			List<string> listKnown=comboSource.Items.GetAll<string>();
-			foreach(string source in listSources.Where(x => !listKnown.Contains(x)).OrderBy(x => x)) {
+			foreach(string source in listSources.Where(x => !listKnown.Contains(x,StringComparer.OrdinalIgnoreCase)).OrderBy(x => x,StringComparer.OrdinalIgnoreCase)) {
 				comboSource.Items.Add(source,source);
 			}
 			ShowSourceFilter(true);
@@ -294,8 +295,7 @@ namespace OpenPmsDental {
 				if(hasBooking) {
 					gridRow.Cells.Add(CommExtras.BookingText(CommExtras.GetBooking(commContact),timeZoneInfo));
 				}
-				string source=CommExtras.GetSource(commContact);
-				gridRow.Cells.Add(source!="" ? source : CommFormat.SourceText(commContact));
+				gridRow.Cells.Add(CommFormat.SourceText(commContact));
 				gridRow.Cells.Add(commContact.AssignedUserNum>0 ? _crmUi.FuncUserName(commContact.AssignedUserNum!.Value) : "");
 				gridRow.Cells.Add(CommFormat.DateTimeText(commContact.FollowUpAt,timeZoneInfo));
 				gridRow.Cells.Add(CommFormat.DateTimeText(commContact.DateTimeLastInbound,timeZoneInfo));
@@ -403,7 +403,7 @@ namespace OpenPmsDental {
 				AssignedUserNum=comboAssigned.GetSelected<long?>(),
 				IsFollowUpDue=checkFollowUpDue.Checked==true,
 				Sort=comboSort.GetSelected<string>(),
-				Source=comboSource.Visible ? comboSource.GetSelected<string>() : null,
+				ReferralSource=comboSource.Visible && comboSource.GetSelected<string>()!="" ? comboSource.GetSelected<string>() : null,
 				Offset=offset,
 			};
 		}

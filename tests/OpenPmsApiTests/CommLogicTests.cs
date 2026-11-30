@@ -198,23 +198,30 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("alex",listRows[2].By);
 		}
 
-		///<summary>The fields the API is adding (crm.md 11.8), read from a server's answer that has them, and nothing from one that does not.</summary>
+		///<summary>The fields of crm.md 11.8, generated since API-PIN2 (openpms-api-mode.md 3.12), read from a server's answer that has them, and nothing
+		///from one of an older specification that does not.</summary>
 		[TestMethod]
 		public void Extras_ReadWhenTheServerSendsThem() {
 			string json="{\"ContactNum\":1,\"Phone\":\"+15555550101\",\"Category\":\"Prospect\",\"Stage\":\"Lead\",\"IsNoCallerId\":false,"
 				+"\"DateTimeCreated\":\"2026-11-20T09:00:00-08:00\",\"Contacted\":{\"State\":\"Tried\",\"DateTime\":\"2026-11-28T15:30:00-08:00\"},"
-				+"\"Booking\":{\"State\":\"Scheduled\",\"AptDateTime\":\"2026-12-03T09:00:00-08:00\"},\"Source\":\"Website\",\"ETag\":\"\\\"c1-v4\\\"\"}";
+				+"\"Booking\":{\"State\":\"Scheduled\",\"AptNum\":77,\"AptDateTime\":\"2026-12-03T09:00:00-08:00\"},\"ReferralSource\":\"Website\","
+				+"\"IsReferralSourceListed\":false,\"ETag\":\"\\\"c1-v4\\\"\"}";
 			CommContact commContact=JsonSerializer.Deserialize<CommContact>(json,ApiJson.Options)!;
 			Assert.AreEqual("Tried",CommExtras.GetContacted(commContact)!.State);
 			Assert.AreEqual(new DateTimeOffset(2026,12,3,9,0,0,TimeSpan.FromHours(-8)),CommExtras.GetBooking(commContact)!.DateTime);
-			Assert.AreEqual("Website",CommExtras.GetSource(commContact));
+			Assert.AreEqual("Website",CommExtras.GetFilterSource(commContact),"Offered in the source filter, listed or not.");
+			Assert.AreEqual("Website",CommFormat.SourceText(commContact),"The Source column.");
 			Assert.AreEqual("\"c1-v4\"",CommExtras.GetItemETag(commContact),"A list item's own ETag.");
+			string jsonNoDate="{\"ContactNum\":3,\"Phone\":\"+15555550103\",\"Category\":\"Prospect\",\"Stage\":\"Lead\",\"IsNoCallerId\":false,"
+				+"\"DateTimeCreated\":\"2026-11-20T09:00:00-08:00\",\"Contacted\":{\"State\":\"Tried\"}}";
+			Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<CommContact>(jsonNoDate,ApiJson.Options),
+				"Contacted without its required DateTime is refused as a whole (openpms-api-mode.md 3.12, item 5).");
 			TimeZoneInfo timeZoneInfo=CommFormat.ResolveTimeZone("America/Los_Angeles",null);
 			StringAssert.StartsWith(CommExtras.BookingText(CommExtras.GetBooking(commContact),timeZoneInfo),"Scheduled, ");
 			CommContact commContactPinned=JsonSerializer.Deserialize<CommContact>("{\"ContactNum\":2,\"Phone\":null,\"Category\":\"Unreviewed\","
 				+"\"Stage\":\"New\",\"IsNoCallerId\":true,\"DateTimeCreated\":\"2026-11-20T09:00:00-08:00\"}",ApiJson.Options)!;
 			Assert.IsNull(CommExtras.GetContacted(commContactPinned),"A server of the pinned specification: no column.");
-			Assert.AreEqual("",CommExtras.GetSource(commContactPinned));
+			Assert.AreEqual("",CommExtras.GetFilterSource(commContactPinned));
 			Assert.AreEqual("",CommExtras.GetItemETag(commContactPinned));
 			CommCall commCall=JsonSerializer.Deserialize<CommCall>("{\"CallNum\":5,\"Direction\":\"Inbound\",\"State\":\"Ended\","
 				+"\"DateTimeStart\":\"2026-11-29T09:00:00-08:00\",\"ContactName\":\"Alex Sample\"}",ApiJson.Options)!;

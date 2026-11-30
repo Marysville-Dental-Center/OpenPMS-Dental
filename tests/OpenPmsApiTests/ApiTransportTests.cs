@@ -250,6 +250,31 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(apiForbiddenException.Message,"SHA-256");
 		}
 
+		///<summary>API-PIN2 (openpms-api-mode.md 3.12, item 4): a certificate no client is registered by, and a user that is a service account.</summary>
+		[TestMethod]
+		public void ClientUnregistered_And_ServiceAccount_HaveTheirWords() {
+			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
+			List<string> listLog=new List<string>();
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(fakeApiServer.Address,listLog);
+			fakeApiServer.RefuseSessionsCode="client_unregistered";
+			StringAssert.Contains(Assert.ThrowsExactly<ApiForbiddenException>(() => OpenSession(apiTransport,TimeProvider.System)).Message,"SHA-256");
+			fakeApiServer.RefuseSessionsCode=ApiTransport.CodeServiceAccount;
+			ApiForbiddenException apiForbiddenException=Assert.ThrowsExactly<ApiForbiddenException>(() => OpenSession(apiTransport,TimeProvider.System));
+			Assert.AreEqual(ApiTransport.MessageServiceAccount,apiForbiddenException.Message);
+			Assert.IsFalse(apiForbiddenException.Message.Contains("Open Dental"),"The program's name is Open PMS.");
+		}
+
+		///<summary>API-PIN2: the program writes its own log-on and log-off entries, so it never asks the server to (LogSignIn).</summary>
+		[TestMethod]
+		public void SessionRequest_NeverAsksTheServerToLogTheSignIn() {
+			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
+			List<string> listLog=new List<string>();
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(fakeApiServer.Address,listLog);
+			OpenSession(apiTransport,TimeProvider.System);
+			RecordedRequest recordedRequest=fakeApiServer.GetRequests().Last(x => x.Method=="POST" && x.PathAndQuery.EndsWith("/auth/sessions",StringComparison.Ordinal));
+			Assert.IsFalse(recordedRequest.Body.Contains("LogSignIn"),recordedRequest.Body);
+		}
+
 		[TestMethod]
 		public void ETag_IsKeptAndSentAsIfMatch_And412IsRefusedWithTheMessage() {
 			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();

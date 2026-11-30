@@ -39,6 +39,9 @@ This file collects the notes of the version after 0.1.1 until it is released; th
   The connection uses the database's client certificate and office CA, TLS 1.3 (Windows 11 or Windows Server 2022 and later), and sends
   no password ([how-to](../how-to/set-up-the-openpms-api.md)).
 - The program has no window for the address: Setup > OpenPMS API is gone. Help > About shows what the API serves once a session is open.
+- **Two refusals say what to do:** a computer whose certificate the API has registered for no client gets the same words as one not
+  registered as a workstation (register its fingerprint with the API), and a user the API knows as a service account is told to sign in
+  as themselves.
 - The connection settings tool also saves the address alone: `OpenPmsDentalDbSettings.exe /silent /apiaddress=<host[:port]>`, or
   `/apioff`.
 

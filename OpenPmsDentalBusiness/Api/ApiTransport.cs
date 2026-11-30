@@ -117,6 +117,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public const int MaxAnswerBytes=16*1024*1024;
 		private const string MediaJson="application/json";
 		private const string MediaProblem="application/problem+json";
+		///<summary>API-PIN2 (3.12): createAuthSession's 403 for a user the communication settings name as a service account (ExcludedUserNames).</summary>
+		public const string CodeServiceAccount="service_account";
+		public const string MessageServiceAccount="The OpenPMS API does not sign people in as this user: it is a service account that programs use. Sign in "
+			+"to Open PMS as yourself.";
 		private readonly HttpClient _httpClient;
 		private readonly bool _isHttpClientOwned;
 		private readonly ApiServerCertificateValidator? _apiServerCertificateValidator;
@@ -453,12 +457,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return listFieldErrors;
 		}
 
-		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users), "Not authorized for" the operation's
-		///x-permission, or the problem's title when the operation names no permission.</summary>
+		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users, client_unregistered), a service account
+		///(service_account, 3.12), "Not authorized for" the operation's x-permission, or the problem's title when the operation names no permission.
+		///</summary>
 		internal static string GetForbiddenMessage(ApiOperation apiOperation,string code,string title) {
-			if(code==ApiTls.CodeClientNotTrusted) {
+			if(ApiTls.IsCertificateNotRegistered(code)) {
 				return "The OpenPMS API has not registered this computer's certificate as a workstation that signs its users in. Register its SHA-256 "
 					+"fingerprint (the connection settings tool, OpenPMS API) with the API.";
+			}
+			if(code==CodeServiceAccount) {
+				return MessageServiceAccount;
 			}
 			if(apiOperation.Permission!="") {
 				return "Not authorized for "+GetPermissionNames(apiOperation.Permission)+".";

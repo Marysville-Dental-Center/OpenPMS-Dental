@@ -131,15 +131,16 @@ namespace OpenPmsApi.Tests {
 			listContacts[0].FollowUpAt=_now.AddDays(1);
 			listContacts[5].DisplayName="(555) 555-0106";
 			if(hasFacts) {
-				//The derived facts the API is adding (crm.md 11.8), as a server with them answers.
+				//The derived facts and the listed lead sources (crm.md 11.8, generated since API-PIN2), as a server with them answers.
 				string[] arrayContacted={ "Tried","NotYet","Reached","Reached","Tried","NotYet" };
 				string[] arrayBooking={ "None","None","Scheduled","FirstVisitDone","None","None" };
+				DateTimeOffset dateTimeContacted=new DateTimeOffset(2026,11,28,15,30,0,TimeSpan.FromHours(-8));
+				DateTimeOffset dateTimeApt=new DateTimeOffset(2026,12,3,9,0,0,TimeSpan.FromHours(-8));
 				for(int i=0;i<listContacts.Count;i++) {
-					listContacts[i].ExtraMembers=new Dictionary<string,JsonElement> {
-						{ "Contacted",JsonDocument.Parse("{\"State\":\""+arrayContacted[i]+"\",\"DateTime\":\"2026-11-28T15:30:00-08:00\"}").RootElement },
-						{ "Booking",JsonDocument.Parse("{\"State\":\""+arrayBooking[i]+"\",\"AptDateTime\":\"2026-12-03T09:00:00-08:00\"}").RootElement },
-						{ "Source",JsonDocument.Parse(i%2==0 ? "\"Website\"" : "\"Referral\"").RootElement },
-					};
+					listContacts[i].Contacted=new CommContactContacted { State=arrayContacted[i],DateTime=dateTimeContacted };
+					listContacts[i].Booking=new CommContactBooking { State=arrayBooking[i],AptDateTime=dateTimeApt };
+					listContacts[i].ReferralSource=i%2==0 ? "Website" : "Referral";
+					listContacts[i].IsReferralSourceListed=true;
 				}
 			}
 			return listContacts;

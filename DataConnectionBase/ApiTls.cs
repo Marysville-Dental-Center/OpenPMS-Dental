@@ -27,6 +27,14 @@ namespace DataConnectionBase {
 		public const int MaxCaFileBytes=1024*1024;
 		///<summary>The problem code of a 403 that says the API has not registered this computer's certificate as a workstation client (3.3).</summary>
 		public const string CodeClientNotTrusted="client_not_trusted_for_users";
+		///<summary>API-PIN2 (3.12): the problem code of a 403 that says no client is registered by this computer's certificate at all (no certificate
+		///registers itself).</summary>
+		public const string CodeClientUnregistered="client_unregistered";
+
+		///<summary>Whether a 401 or 403 code says the API has not registered this computer's certificate (as a workstation client, or at all).</summary>
+		public static bool IsCertificateNotRegistered(string code) {
+			return code==CodeClientNotTrusted || code==CodeClientUnregistered;
+		}
 
 		#region The client certificate
 		///<summary>The certificate with thumbprint in LocalMachine\My, with its private key; null with the reason in problem when no thumbprint is set,

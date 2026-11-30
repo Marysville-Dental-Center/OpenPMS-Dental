@@ -42,6 +42,20 @@ namespace OpenPmsApi.Tests {
 		///<summary>The body of the last updateCommContact, as sent.</summary>
 		public string LastContactUpdateBody { get; private set; }="";
 		public long PatNumNext { get; set; }=9001;
+		///<summary>API-PIN2: the communication settings getCommSettings serves (the specification's defaults, two lead sources).</summary>
+		public CommSettings Settings { get; }=new CommSettings { InboxClosedDays=4,InboxAmberMinutes=15,InboxRedMinutes=60,
+			ExcludedUserNames=new List<string> { "webapp" },LeadSources=new List<string> { "Website","A friend" } };
+		private int _settingsVersion=1;
+		///<summary>The body of the last updateCommSettings, as sent.</summary>
+		public string LastSettingsUpdateBody { get; private set; }="";
+		///<summary>API-PIN2: the calls going on now (listCommLiveCalls), whether live calls are on and whether they can be seen now.</summary>
+		public List<CommLiveCall> ListLiveCalls { get; }=new List<CommLiveCall>();
+		public bool IsLiveCallsEnabled { get; set; }=true;
+		public bool IsLiveCallsStale { get; set; }
+		///<summary>The practice's own line numbers, which assignCommCallNumber refuses.</summary>
+		public HashSet<string> PracticeLineNumbers { get; }=new HashSet<string>(StringComparer.Ordinal) { "+15555550199" };
+		///<summary>False: list items carry no ETag of their own, as a server of the older specification answers.</summary>
+		public bool IsListItemETagSent { get; set; }=true;
 
 		public FakeCommApi(FakeApiServer fakeApiServer) {
 			_fakeApiServer=fakeApiServer;
@@ -71,6 +85,8 @@ namespace OpenPmsApi.Tests {
 					DateTimeCreated=ServerNow.AddDays(-3),
 					DateTimeLastInbound=ServerNow.AddHours(-1),
 					CreatedFrom="Call",
+					Contacted=new CommContactContacted { State="NotYet" },
+					Booking=new CommContactBooking { State="None" },
 				};
 				_dictContacts[commContact.ContactNum]=commContact;
 				_dictContactVersions[commContact.ContactNum]=1;
@@ -98,7 +114,8 @@ namespace OpenPmsApi.Tests {
 		public CommCall AddCall(long contactNum,string phone,bool hasRecording) {
 			lock(_lock) {
 				CommCall commCall=new CommCall { CallNum=_listCalls.Count+1,ContactNum=contactNum,Phone=phone,Direction="Inbound",State="Ended",
-					Outcome="AnsweredByStaff",DateTimeStart=ServerNow.AddMinutes(-30),Duration="00:03:12",HasRecording=hasRecording,CallerName="ALEX SAMPLE" };
+					Outcome="AnsweredByStaff",DateTimeStart=ServerNow.AddMinutes(-30),Duration="00:03:12",HasRecording=hasRecording,CallerName="ALEX SAMPLE",
+					ContactName=ContactNameOf(contactNum) };
 				_listCalls.Add(commCall);
 				return commCall;
 			}
@@ -108,10 +125,14 @@ namespace OpenPmsApi.Tests {
 			lock(_lock) {
 				CommVoicemail commVoicemail=new CommVoicemail { VoicemailNum=_listVoicemails.Count+1,CallNum=1,ContactNum=contactNum,Phone=phone,
 					Mailbox="Front desk",Duration="00:00:41",DateTimeLeft=ServerNow.AddMinutes(-20),IsAvailable=isAvailable,
-					Transcript="Hi, this is a sample message about a cleaning." };
+					Transcript="Hi, this is a sample message about a cleaning.",ContactName=ContactNameOf(contactNum) };
 				_listVoicemails.Add(commVoicemail);
 				return commVoicemail;
 			}
+		}
+
+		private string? ContactNameOf(long contactNum) {
+			return _dictContacts.TryGetValue(contactNum,out CommContact? commContact) ? commContact.DisplayName : null;
 		}
 
 		///<summary>Makes a note another user's, as a note written on another computer.</summary>
@@ -204,6 +225,16 @@ namespace OpenPmsApi.Tests {
 							Items=_dictRevisions.TryGetValue(ParseNum(arrayParts[2]),out List<CommNoteRevision>? listRevisions) ? listRevisions : new List<CommNoteRevision>() });
 					case 2 when arrayParts[1]=="calls":
 						return Granted(userNum,"CommContacts") ?? Json(200,new CommCallList { Items=Page(_listCalls,dictQuery),ServerDateTime=ServerNow });
+					case 3 when arrayParts[1]=="calls" && arrayParts[2]=="Live":
+						return Granted(userNum,"CommContacts") ?? Json(200,new CommLiveCallList { Items=IsLiveCallsEnabled && !IsLiveCallsStale
+							? ListLiveCalls.ToList() : new List<CommLiveCall>(),IsEnabled=IsLiveCallsEnabled,IsStale=IsLiveCallsStale,
+							DateTimeRead=IsLiveCallsEnabled ? ServerNow.AddSeconds(-2) : (DateTimeOffset?)null,ServerDateTime=ServerNow });
+					case 4 when arrayParts[1]=="calls" && arrayParts[3]=="AssignNumber" && method=="POST":
+						return Granted(userNum,"CommContacts") ?? AssignNumber(ParseNum(arrayParts[2]),recordedRequest.Body);
+					case 2 when arrayParts[1]=="settings" && method=="GET":
+						return Granted(userNum,"CommContacts") ?? JsonWithETag(200,Settings,SettingsETag());
+					case 2 when arrayParts[1]=="settings" && method=="PUT":
+						return Granted(userNum,"Setup") ?? UpdateSettings(recordedRequest);
 					case 3 when arrayParts[1]=="calls":
 						return Granted(userNum,"CommContacts") ?? Json(200,_listCalls.Single(x => x.CallNum==ParseNum(arrayParts[2])));
 					case 4 when arrayParts[1]=="calls" && arrayParts[3]=="recording":
@@ -251,7 +282,32 @@ namespace OpenPmsApi.Tests {
 			if(dictQuery.TryGetValue("PatNum",out string? patNum)) {
 				enumerableContacts=enumerableContacts.Where(x => x.PatNum==ParseNum(patNum));
 			}
-			return Json(200,new CommContactList { Items=Page(enumerableContacts.OrderBy(x => x.ContactNum).ToList(),dictQuery),ServerDateTime=ServerNow });
+			if(dictQuery.TryGetValue("Contacted",out string? contacted)) {
+				enumerableContacts=enumerableContacts.Where(x => x.Contacted?.State==contacted);
+			}
+			if(dictQuery.TryGetValue("Booking",out string? booking)) {
+				enumerableContacts=enumerableContacts.Where(x => x.Booking?.State==booking);
+			}
+			if(dictQuery.TryGetValue("ReferralSource",out string? referralSource)) {
+				enumerableContacts=referralSource=="" ? enumerableContacts.Where(x => string.IsNullOrEmpty(x.ReferralSource))
+					: enumerableContacts.Where(x => string.Equals(x.ReferralSource,referralSource,StringComparison.OrdinalIgnoreCase));
+			}
+			List<CommContact> listContacts=dictQuery.TryGetValue("Sort",out string? sort) && sort=="Source"
+				? enumerableContacts.OrderBy(x => string.IsNullOrEmpty(x.ReferralSource)).ThenBy(x => x.ReferralSource,StringComparer.OrdinalIgnoreCase)
+					.ThenByDescending(x => x.DateTimeLastInbound).ToList()
+				: enumerableContacts.OrderBy(x => x.ContactNum).ToList();
+			List<CommContact> listPage=Page(listContacts,dictQuery);
+			foreach(CommContact commContact in listPage) {
+				//A list item's own ETag: in a list only, never in the answer of a read of one contact.
+				commContact.ETag=IsListItemETagSent ? ContactETag(commContact.ContactNum) : null;
+				commContact.IsReferralSourceListed=string.IsNullOrEmpty(commContact.ReferralSource) ? (bool?)null
+					: Settings.LeadSources!.Contains(commContact.ReferralSource!,StringComparer.OrdinalIgnoreCase);
+			}
+			(int,string,string,string,bool,bool) answer=Json(200,new CommContactList { Items=listPage,ServerDateTime=ServerNow });
+			foreach(CommContact commContact in listPage) {
+				commContact.ETag=null;
+			}
+			return answer;
 		}
 
 		private (int,string,string,string,bool,bool) CreateContact(string body) {
@@ -288,6 +344,17 @@ namespace OpenPmsApi.Tests {
 			}
 			LastContactUpdateBody=recordedRequest.Body;
 			using(JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body)) {
+				//API-PIN2: a lead source is one of the practice's (stored as the list spells it), the contact's own, or null; other text is refused.
+				string? referralSourceNew=null;
+				if(jsonDocument.RootElement.TryGetProperty("ReferralSource",out JsonElement jsonElementSource) && jsonElementSource.ValueKind==JsonValueKind.String) {
+					string referralSource=jsonElementSource.GetString()!;
+					referralSourceNew=Settings.LeadSources!.FirstOrDefault(x => string.Equals(x,referralSource,StringComparison.OrdinalIgnoreCase))
+						?? (referralSource==commContact.ReferralSource ? referralSource : null);
+					if(referralSourceNew==null) {
+						return Problem(400,"validation_failed","The request is invalid.",new List<FieldError> { new FieldError { Field="ReferralSource",
+							Code="not_a_lead_source",Message="Not one of the practice's lead sources." } });
+					}
+				}
 				foreach(JsonProperty jsonProperty in jsonDocument.RootElement.EnumerateObject()) {
 					bool isNull=jsonProperty.Value.ValueKind==JsonValueKind.Null;
 					switch(jsonProperty.Name) {
@@ -297,6 +364,7 @@ namespace OpenPmsApi.Tests {
 						case "City": commContact.City=isNull ? null : jsonProperty.Value.GetString(); break;
 						case "AssignedUserNum": commContact.AssignedUserNum=isNull ? (long?)null : jsonProperty.Value.GetInt64(); break;
 						case "FollowUpAt": commContact.FollowUpAt=isNull ? (DateTimeOffset?)null : jsonProperty.Value.GetDateTimeOffset(); break;
+						case "ReferralSource": commContact.ReferralSource=isNull ? null : referralSourceNew; break;
 					}
 				}
 			}
@@ -425,7 +493,7 @@ namespace OpenPmsApi.Tests {
 				return JsonWithETag(200,commNote,NoteETag(noteNum));
 			}
 			if(commNote.AuthorUserNum!=userNum && !Has(userNum,"CommlogEdit")) {
-				return Problem(403,"not_granted","Not permitted.");
+				return Problem(403,"not_author","Another user's note also needs Commlog Edit.");
 			}
 			if(recordedRequest.GetHeader("If-Match")!=NoteETag(noteNum)) {
 				return Problem(412,"precondition_failed","The note changed since it was read.");
@@ -530,6 +598,79 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Inbox
 
+		#region Settings and calls going on now (API-PIN2)
+		private string SettingsETag() {
+			return "\"s-v"+_settingsVersion.ToString(CultureInfo.InvariantCulture)+"\"";
+		}
+
+		///<summary>Only the fields sent change, each checked against the specification's limits (400 validation_failed with field errors, as the
+		///service answers), then red after amber (422 red_not_after_amber, a field error on InboxRedMinutes).</summary>
+		private (int,string,string,string,bool,bool) UpdateSettings(RecordedRequest recordedRequest) {
+			if(recordedRequest.GetHeader("If-Match")!=SettingsETag()) {
+				return Problem(412,"precondition_failed","The settings changed since they were read.");
+			}
+			LastSettingsUpdateBody=recordedRequest.Body;
+			CommSettings commSettingsSent=JsonSerializer.Deserialize<CommSettings>(recordedRequest.Body,ApiJson.Options)!;
+			List<FieldError> listFieldErrors=new List<FieldError>();
+			void Range(string field,int? value,int minimum,int maximum) {
+				if(value!=null && (value<minimum || value>maximum)) {
+					listFieldErrors.Add(new FieldError { Field=field,Code="out_of_range",Message="Must be from "+minimum+" to "+maximum+"." });
+				}
+			}
+			Range("InboxClosedDays",commSettingsSent.InboxClosedDays,1,60);
+			Range("InboxAmberMinutes",commSettingsSent.InboxAmberMinutes,1,1440);
+			Range("InboxRedMinutes",commSettingsSent.InboxRedMinutes,2,10080);
+			if(commSettingsSent.LeadSources!=null && (commSettingsSent.LeadSources.Any(x => x.Length<1 || x.Length>100)
+				|| commSettingsSent.LeadSources.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=commSettingsSent.LeadSources.Count))
+			{
+				listFieldErrors.Add(new FieldError { Field="LeadSources",Code="invalid",Message="Each lead source is 1 to 100 characters, and unique." });
+			}
+			if(listFieldErrors.Count>0) {
+				return Problem(400,"validation_failed","The request is invalid.",listFieldErrors);
+			}
+			int amber=commSettingsSent.InboxAmberMinutes??Settings.InboxAmberMinutes??15;
+			int red=commSettingsSent.InboxRedMinutes??Settings.InboxRedMinutes??60;
+			if(red<=amber) {
+				return Problem(422,"red_not_after_amber","The red threshold must be greater than the amber one.",new List<FieldError> {
+					new FieldError { Field="InboxRedMinutes",Code="red_not_after_amber",Message="Must be greater than InboxAmberMinutes." } });
+			}
+			Settings.InboxClosedDays=commSettingsSent.InboxClosedDays??Settings.InboxClosedDays;
+			Settings.InboxAmberMinutes=amber;
+			Settings.InboxRedMinutes=red;
+			Settings.ExcludedUserNames=commSettingsSent.ExcludedUserNames??Settings.ExcludedUserNames;
+			Settings.LeadSources=commSettingsSent.LeadSources??Settings.LeadSources;
+			Settings.DateTimeModified=ServerNow;
+			_settingsVersion++;
+			return JsonWithETag(200,Settings,SettingsETag());
+		}
+
+		///<summary>Moves a call to the number's contact (made when there is none); a practice line's own number is refused.</summary>
+		private (int,string,string,string,bool,bool) AssignNumber(long callNum,string body) {
+			CommCall? commCall=_listCalls.FirstOrDefault(x => x.CallNum==callNum);
+			if(commCall==null) {
+				return Problem(404,"not_found","No such call.");
+			}
+			AssignCommCallNumberRequest assignCommCallNumberRequest=JsonSerializer.Deserialize<AssignCommCallNumberRequest>(body,ApiJson.Options)!;
+			string phone="+1"+new string(assignCommCallNumberRequest.Phone.Where(char.IsDigit).ToArray()).TrimStart('1');
+			if(phone.Length!=12 || PracticeLineNumbers.Contains(phone)) {
+				return Problem(422,"validation_failed","The request is invalid.",new List<FieldError> { new FieldError { Field="Phone",
+					Code=phone.Length!=12 ? "invalid_phone" : "practice_line",Message=phone.Length!=12 ? "Not a phone number." : "That is one of the practice's own lines." } });
+			}
+			CommContact? commContact=_dictContacts.Values.FirstOrDefault(x => x.Phone==phone);
+			if(commContact==null) {
+				_contactNumLast++;
+				commContact=new CommContact { ContactNum=_contactNumLast,Phone=phone,DisplayName=phone,Category="Unreviewed",Stage="New",
+					DateTimeCreated=ServerNow,CreatedFrom="Call",Contacted=new CommContactContacted { State="NotYet" },Booking=new CommContactBooking { State="None" } };
+				_dictContacts[commContact.ContactNum]=commContact;
+				_dictContactVersions[commContact.ContactNum]=1;
+			}
+			commCall.ContactNum=commContact.ContactNum;
+			commCall.Phone=phone;
+			commCall.ContactName=commContact.DisplayName;
+			return Json(200,commCall);
+		}
+		#endregion Settings and calls going on now
+
 		#region Helpers
 		///<summary>Null when the user has the permission; otherwise the 403 answer.</summary>
 		private (int,string,string,string,bool,bool)? Granted(long userNum,string permission) {
@@ -593,9 +734,9 @@ namespace OpenPmsApi.Tests {
 			return (status,JsonSerializer.Serialize(value,value.GetType(),_jsonSerializerOptionsAnswers),eTag,"application/json; charset=utf-8",false,false);
 		}
 
-		private static (int,string,string,string,bool,bool) Problem(int status,string code,string title) {
+		private static (int,string,string,string,bool,bool) Problem(int status,string code,string title,List<FieldError>? listFieldErrors=null) {
 			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance="req-comm-"+status,
-				Detail="Synthetic detail that must never reach the log." };
+				Detail="Synthetic detail that must never reach the log.",Errors=listFieldErrors };
 			return (status,JsonSerializer.Serialize(problem,ApiJson.Options),"","application/problem+json",false,false);
 		}
 		#endregion Helpers

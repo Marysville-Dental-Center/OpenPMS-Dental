@@ -207,6 +207,11 @@ Built after 0.1.1 (tagged on 2026-11-26); the release notes collect them in [rel
   ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.7.1, [API-2](port-notes/API-2.md),
   [how-to](how-to/use-the-workflow-window.md)).
 
+- **The specification pin before CRM-1b (API-PIN2)**: the pin moved to the specification's main at `229bce5d`, with the communication
+  settings (the practice's lead sources and the inbox's wait colours), the contacts' Reached and Booked facts, filters and source sort, and
+  the calls going on now; CRM-1's code reads the generated fields, sign-in words the two new refusals, and the four operations CRM-1b calls
+  are in its client and the fake API ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.12, [API-PIN2](port-notes/API-PIN2.md)).
+
 - **The OpenPMS API's permissions**: Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill
   Down in the security tree, and fork step 2026112801 granting the first, third and fourth to the groups that held their stand-ins
   ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md), [API-PERMS](port-notes/API-PERMS.md)).

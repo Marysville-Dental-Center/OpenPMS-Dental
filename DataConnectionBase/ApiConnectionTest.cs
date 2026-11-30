@@ -194,7 +194,7 @@ namespace DataConnectionBase {
 					code=ApiTls.CleanCode(GetString(jsonElementRoot,"code"),80,true);
 					title=ApiTls.CleanText(GetString(jsonElementRoot,"title"),300);
 				}
-				if((status==401 || status==403) && code==ApiTls.CodeClientNotTrusted) {
+				if((status==401 || status==403) && ApiTls.IsCertificateNotRegistered(code)) {
 					apiConnectionTestResult.ListLines.Add("The OpenPMS API has not registered this computer's certificate as a workstation client. Register its "
 						+"SHA-256 fingerprint (shown above) with the API.");
 					return;

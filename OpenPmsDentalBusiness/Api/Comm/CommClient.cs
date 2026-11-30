@@ -18,11 +18,15 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public long? AssignedUserNum { get; set; }
 		public bool IsFollowUpDue { get; set; }
 		public long? PatNum { get; set; }
-		///<summary>Heard (the API's default), Name, Added, FollowUp or Status.</summary>
+		///<summary>Heard (the API's default), Name, Added, FollowUp, Status or Source (by lead source, those with none last).</summary>
 		public string? Sort { get; set; }
-		///<summary>A lead source of the practice's list (crm.md 11.8: the API is adding it; the module offers the filter only when the server's contacts
-		///carry a Source). Null or empty: not sent.</summary>
-		public string? Source { get; set; }
+		///<summary>API-PIN2: the contacts with this lead source (ReferralSource, without regard to case). Null: not sent; "": sent empty, the contacts
+		///with none.</summary>
+		public string? ReferralSource { get; set; }
+		///<summary>API-PIN2: Contacted.State, NotYet, Tried or Reached. Null or empty: not sent.</summary>
+		public string? Contacted { get; set; }
+		///<summary>API-PIN2: Booking.State, None, Scheduled or FirstVisitDone. Null or empty: not sent.</summary>
+		public string? Booking { get; set; }
 		public int Offset { get; set; }
 		public int Limit { get; set; }=CommClient.PageSize;
 	}
@@ -97,6 +101,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return "/comm/contacts/"+contactNum.ToString(CultureInfo.InvariantCulture);
 		}
 
+		///<summary>The resource the communication settings' ETag is kept under.</summary>
+		public const string SettingsResource="/comm/settings";
+
 		public static string NoteResource(long noteNum) {
 			return "/comm/notes/"+noteNum.ToString(CultureInfo.InvariantCulture);
 		}
@@ -116,8 +123,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(commContactQuery.PatNum!=null) {
 				AddLong(listQuery,"PatNum",commContactQuery.PatNum.Value);
 			}
+			AddText(listQuery,"Contacted",commContactQuery.Contacted);
+			AddText(listQuery,"Booking",commContactQuery.Booking);
+			if(commContactQuery.ReferralSource!=null) {
+				listQuery.Add(Pair("ReferralSource",commContactQuery.ReferralSource.Trim()));
+			}
 			AddText(listQuery,"Sort",commContactQuery.Sort);
-			AddText(listQuery,"Source",commContactQuery.Source);
 			AddPage(listQuery,commContactQuery.Offset,commContactQuery.Limit);
 			return Send<CommContactList>(new ApiCall(ApiOperations.ListCommContacts) { Query=listQuery }).Value!;
 		}
@@ -254,7 +265,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			try {
 				return SendKeepingETag<CommNote>(apiCall,resource,"note");
 			}
-			catch(ApiForbiddenException ex) when(ex.Code!="client_not_trusted_for_users") {
+			catch(ApiForbiddenException ex) when(!DataConnectionBase.ApiTls.IsCertificateNotRegistered(ex.Code)) {
 				throw new ApiForbiddenException(ex.OperationId,ex.Code,ex.RequestId,MessageNoteEditForbidden);
 			}
 		}
@@ -374,6 +385,48 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public GetCommStatusResponse GetStatus() {
 			return Send<GetCommStatusResponse>(new ApiCall(ApiOperations.GetCommStatus)).Value!;
 		}
+
+		#region Settings and calls going on now (API-PIN2, openpms-api-mode.md 3.12; for CRM-1b)
+		///<summary>The communication part's practice settings (lead sources, the inbox's wait colours, ...) with their ETag, kept under SettingsResource for
+		///UpdateSettings.</summary>
+		public CommVersioned<CommSettings> GetSettings() {
+			ApiResponse<CommSettings> apiResponse=Send<CommSettings>(new ApiCall(ApiOperations.GetCommSettings));
+			Remember(SettingsResource,apiResponse.ETag);
+			return new CommVersioned<CommSettings>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		///<summary>Changes the settings: commSettingsChanged is a new body with only the fields to change (only the fields sent change; DateTimeModified is
+		///read-only and never sent), with eTag of the settings as the window read them. A 412 is worded for the settings; a 422 carries the field errors
+		///(red_not_after_amber when InboxRedMinutes would not be greater than InboxAmberMinutes).</summary>
+		public CommVersioned<CommSettings> UpdateSettings(CommSettings commSettingsChanged,string eTag) {
+			CommSettings commSettings=new CommSettings { InboxClosedDays=commSettingsChanged.InboxClosedDays,
+				InboxAmberMinutes=commSettingsChanged.InboxAmberMinutes,InboxRedMinutes=commSettingsChanged.InboxRedMinutes,
+				ExcludedUserNames=commSettingsChanged.ExcludedUserNames?.ToList(),LeadSources=commSettingsChanged.LeadSources?.ToList() };
+			if(commSettings.InboxClosedDays==null && commSettings.InboxAmberMinutes==null && commSettings.InboxRedMinutes==null
+				&& commSettings.ExcludedUserNames==null && commSettings.LeadSources==null)
+			{
+				throw new ArgumentException("Nothing to change.",nameof(commSettingsChanged));
+			}
+			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommSettings) { Body=commSettings,
+				IfMatch=RequireETag(eTag,"communication setting",ApiOperations.UpdateCommSettings) };
+			return SendKeepingETag<CommSettings>(apiCall,SettingsResource,"communication setting");
+		}
+
+		///<summary>The calls going on now (IsEnabled false: live calls are off; IsStale: they cannot be seen right now).</summary>
+		public CommLiveCallList ListLiveCalls() {
+			return Send<CommLiveCallList>(new ApiCall(ApiOperations.ListCommLiveCalls)).Value!;
+		}
+
+		///<summary>Moves a call of the contact for callers with no caller ID to the number given (its contact, made when there is none). A 422 carries the
+		///server's reason (a practice line's own number, a number that is not one).</summary>
+		public CommCall AssignCallNumber(long callNum,string phone) {
+			if(string.IsNullOrWhiteSpace(phone)) {
+				throw new ArgumentException("No number.",nameof(phone));
+			}
+			return Send<CommCall>(new ApiCall(ApiOperations.AssignCommCallNumber) { PathValues=new Dictionary<string,long> { { "CallNum",callNum } },
+				Body=new AssignCommCallNumberRequest { Phone=phone.Trim() } }).Value!;
+		}
+		#endregion Settings and calls going on now
 
 		#region Helpers
 		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {

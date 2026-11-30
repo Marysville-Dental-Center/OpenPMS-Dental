@@ -354,7 +354,7 @@ section 8):
 | Package | What | Needs |
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view; calls and voicemail as read views (design: section 11) | API-0; the API's `comm` contacts, notes, inbox, timeline |
-| CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, waiting for review) | CRM-1; `listCommLiveCalls` and `assignCommCallNumber` at the same pin |
+| CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
@@ -693,15 +693,17 @@ In `tests/OpenPmsApiTests` (`[assembly: DoNotParallelize]`, the fake API on loop
 ### 11.8 What the API's specification lacks for these windows, and its answers
 
 CRM-1 asked the API's session six things (the windows work without them). The answers (2026-11-29, owner-decided, in the Architecture
-decisions log) are being added to the specification; until the pin moves, the program reads each one when the server's answer has it
-(`CommExtras` and the hand-written partial declarations beside the generated file, which keep members the pinned types do not know), and
-shows nothing of it otherwise. When the pin moves, `CommExtras` is the one place that reads the generated properties instead.
+decisions log) are in the specification, and package API-PIN2 moved the pin to them ([openpms-api-mode.md](openpms-api-mode.md) section
+3.12): `CommExtras` reads the generated properties (`Contacted`, `Booking`, a list item's `ETag`, `ContactName`), and the program shows
+nothing of a field a server of an older specification does not send. CRM-1 read them by hand before the pin moved; the source it expected
+as a `Source` member is the contact's `ReferralSource`, with `IsReferralSourceListed`, and its filter the parameter `ReferralSource`.
 
 1. **The pipeline.** The stages stay as they are. Each contact gets two derived facts, never set by staff: **Contacted** (`State`
    NotYet, Tried or Reached, and `DateTime`) and **Booking** (`State` None, Scheduled or FirstVisitDone, and `AptDateTime`). The Contacts
    tab's Contacted and Booking columns appear when the server's contacts carry them (section 3).
 2. **The source.** A list the practice sets (a setting of the communication part); contacts filter and sort by it, and a counts-by-source
-   read serves reports. The Contacts tab's **Source** filter appears when the server's contacts carry a `Source`, and sends `Source`.
+   read serves reports. The Contacts tab's **Source** filter appears when the server's contacts carry `IsReferralSourceListed`, offers
+   the sources seen, and sends `ReferralSource` (API-PIN2).
 3. **Events.** An event stream (Server-Sent Events) for staff clients. The refresh is behind one seam (`ICrmRefreshTrigger`): today a timer
    (`PollingRefreshTrigger`, 11.5); an event-stream trigger replaces it, the timer kept as its fallback.
 4. **Editing a note.** A note of one's own needs Communication Contacts only; another user's also Commlog Edit. The program already checks
@@ -995,22 +997,20 @@ of 12.10 in `CommFormat`.
 
 Not designed in; none stops the package.
 
-1. **The wait colours' thresholds** are the website's own configuration, not a practice setting of the API (`CommSettings` has none), so
-   the program keeps its own two (12.7) and the two clients can disagree. A gap to put to the API: the thresholds in `CommSettings`.
+1. **The wait colours' thresholds** were the website's own configuration; the API now keeps them (`CommSettings.InboxAmberMinutes` and
+   `InboxRedMinutes`, at the program's pin since API-PIN2), so the two clients share them (12.15, answer 5).
 2. **The answering service's name:** the website names the practice's answering service in its words; the API gives `AnsweredByService`
    only, so the program says "Answering service took the call".
 3. **Recently closed's reply:** the call that closed an item on its own is one `getCommCall` per row (its time, extension, length, no
    answer), which the module reads for the rows shown; the item could carry them. A text reply needs `getCommText` (Text Message View, CRM-2),
    so until CRM-2 it reads "staff texted them at <the item's close time>".
 
-**Waiting for the specification pin, not the API:** the practice's list of lead sources (`getCommSettings`' `LeadSources`) and the
-`Contacted`, `Booking` and `ReferralSource` filters and the `Source` sort of `listCommContacts` are in the API's specification after the
-program's pin (`tools/api-client/spec-pin.txt`). CRM-1 reads the facts and the source when the server's answers carry them (11.8); CRM-1b
-sends the filters and the sort when the server's contacts carry them, as CRM-1 does for the source, and shows How they heard of us as a text
-box and the source filter from the sources seen until the pin moves (question 8). `listCommLiveCalls` and `assignCommCallNumber` are at the
-pin: CRM-1b adds them to `tools/api-client/operations.txt` and regenerates at the same pin. Answer 8 (12.15) moves the pin first, in
-package API-PIN2, designed in [openpms-api-mode.md](openpms-api-mode.md) section 3.12 (what changed between the two commits, and the
-operations it adds for CRM-1b); this paragraph is brought in line when it is built.
+**At the pin since API-PIN2** ([openpms-api-mode.md](openpms-api-mode.md) section 3.12; answer 8, 12.15): the practice's list of lead
+sources and the wait colours' thresholds (`getCommSettings`, `updateCommSettings`), the `Contacted`, `Booking` and `ReferralSource` filters
+and the `Source` sort of `listCommContacts` (`CommContactQuery`), `listCommLiveCalls` and `assignCommCallNumber`: the operations are in
+`tools/api-client/operations.txt`, the generated types in `ApiModels.g.cs`, their methods in `CommClient` and their answers in `FakeCommApi`.
+Nothing of the CRM-1b design waits for the pin any more. CRM-1b sends the filters and the sort when the server's contacts carry them, and
+offers How they heard of us from the practice's list when the server serves `getCommSettings`.
 
 ### 12.10 The words
 
@@ -1093,8 +1093,8 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 
 1. The owner reviews this section and answers 12.15; the answers are recorded in [owner-questions.md](../decisions/owner-questions.md) and
    applied here.
-2. Add `listCommLiveCalls` and `assignCommCallNumber` to `tools/api-client/operations.txt`, regenerate `ApiModels.g.cs` at the same pin, and
-   add them to `CommClient` and `FakeCommApi`.
+2. (Done in API-PIN2: `getCommSettings`, `updateCommSettings`, `listCommLiveCalls` and `assignCommCallNumber` are in the operations, in
+   `CommClient` and in `FakeCommApi`.) Use them; nothing is regenerated unless the pin moves again.
 3. The logic classes of 12.7 and the words of 12.10, with their tests (targeted: `OpenPmsApiTests`).
 4. The module: the tabs, the contact tabs' filters and list, the Sync tab, the banner's link.
 5. The Inbox tab: the band, the view row, the two lists, the strip and the boxes in place, the refresh's wait.

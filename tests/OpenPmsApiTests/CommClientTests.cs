@@ -411,6 +411,143 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Calls and voicemail
 
+		#region API-PIN2 (openpms-api-mode.md 3.12)
+		[TestMethod]
+		public void ListContacts_FactsSourceAndItemETag_FiltersSentAndApplied() {
+			using Rig rig=new Rig(x => {
+				CommContact commContactAlex=x.AddContact("+15555550121","Alex","Sample","Lead");
+				commContactAlex.ReferralSource="Website";
+				commContactAlex.Contacted=new CommContactContacted { State="Reached",DateTime=x.ServerNow.AddDays(-1) };
+				commContactAlex.Booking=new CommContactBooking { State="Scheduled",AptNum=77,AptDateTime=x.ServerNow.AddDays(4) };
+				CommContact commContactJordan=x.AddContact("+15555550122","Jordan","Example","Lead");
+				commContactJordan.ReferralSource="Old flyer";
+				x.AddContact("+15555550123","Riley","Sample","Lead");
+			});
+			CommContactList commContactList=rig.Client.ListContacts(new CommContactQuery());
+			CommContact commContactListed=commContactList.Items.Single(x => x.ContactNum==1);
+			Assert.AreEqual("Reached",CommExtras.GetContacted(commContactListed)!.State);
+			Assert.AreEqual("Scheduled",CommExtras.GetBooking(commContactListed)!.State);
+			Assert.AreEqual("Website",CommExtras.GetFilterSource(commContactListed));
+			Assert.AreEqual(true,commContactListed.IsReferralSourceListed);
+			Assert.AreEqual(false,commContactList.Items.Single(x => x.ContactNum==2).IsReferralSourceListed,"Text from before the list.");
+			Assert.IsNull(commContactList.Items.Single(x => x.ContactNum==3).IsReferralSourceListed,"No source.");
+			Assert.AreEqual("\"c1-v1\"",CommExtras.GetItemETag(commContactListed),"A list item's own ETag.");
+			Assert.AreEqual("",CommExtras.GetItemETag(rig.Client.GetContact(1).Value),"Only in a list.");
+			rig.Server.ClearRequests();
+			commContactList=rig.Client.ListContacts(new CommContactQuery { ReferralSource="website",Contacted="Reached",Booking="Scheduled",Sort="Source" });
+			string pathAndQuery=rig.Server.GetRequests().Single().PathAndQuery;
+			StringAssert.Contains(pathAndQuery,"ReferralSource=website");
+			StringAssert.Contains(pathAndQuery,"Contacted=Reached");
+			StringAssert.Contains(pathAndQuery,"Booking=Scheduled");
+			StringAssert.Contains(pathAndQuery,"Sort=Source");
+			Assert.IsFalse(pathAndQuery.Contains("?Source=") || pathAndQuery.Contains("&Source="),"Never the name CRM-1 guessed.");
+			Assert.AreEqual(1,commContactList.Items.Single().ContactNum);
+			rig.Server.ClearRequests();
+			commContactList=rig.Client.ListContacts(new CommContactQuery { ReferralSource="" });
+			StringAssert.Contains(rig.Server.GetRequests().Single().PathAndQuery,"ReferralSource=&");
+			Assert.AreEqual(3,commContactList.Items.Single().ContactNum,"Empty: the contacts with no source.");
+			rig.Server.ClearRequests();
+			rig.Client.ListContacts(new CommContactQuery());
+			pathAndQuery=rig.Server.GetRequests().Single().PathAndQuery;
+			Assert.IsFalse(pathAndQuery.Contains("ReferralSource") || pathAndQuery.Contains("Contacted") || pathAndQuery.Contains("Booking"),pathAndQuery);
+		}
+
+		[TestMethod]
+		public void UpdateContact_SourceNotOnTheList_RefusedWithTheFieldsReason() {
+			//The service answers 400 validation_failed with a field error (updateCommContact has no 422).
+			using Rig rig=new Rig(x => x.AddContact("+15555550124","Casey","Sample","Lead"));
+			CommVersioned<CommContact> commVersioned=rig.Client.GetContact(1);
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => rig.Client.UpdateContact(1,new CommContactUpdate { ReferralSource="Billboard" },
+				commVersioned.ETag));
+			Assert.AreEqual(400,apiException.Status);
+			Assert.AreEqual("validation_failed",apiException.Code);
+			Assert.AreEqual("ReferralSource",apiException.FieldErrors.Single().Field);
+			commVersioned=rig.Client.UpdateContact(1,new CommContactUpdate { ReferralSource="a friend" },commVersioned.ETag);
+			Assert.AreEqual("A friend",commVersioned.Value.ReferralSource,"Stored as the practice's list spells it.");
+		}
+
+		[TestMethod]
+		public void Settings_ReadAndSavedWithTheirETag_OnlyTheFieldsChanged_412_422_400() {
+			using Rig rig=new Rig();
+			CommVersioned<CommSettings> commVersioned=rig.Client.GetSettings();
+			Assert.AreEqual(15,commVersioned.Value.InboxAmberMinutes);
+			Assert.AreEqual(60,commVersioned.Value.InboxRedMinutes);
+			CollectionAssert.AreEqual(new[] { "Website","A friend" },commVersioned.Value.LeadSources);
+			Assert.AreEqual(commVersioned.ETag,rig.ETags.Get(CommClient.SettingsResource));
+			commVersioned.Value.DateTimeModified=rig.Comm.ServerNow;
+			CommVersioned<CommSettings> commVersionedSaved=rig.Client.UpdateSettings(new CommSettings { InboxAmberMinutes=20 },commVersioned.ETag);
+			Assert.AreEqual("{\"InboxAmberMinutes\":20}",rig.Comm.LastSettingsUpdateBody,"Only the field changed; never the read-only time.");
+			Assert.AreEqual(20,commVersionedSaved.Value.InboxAmberMinutes);
+			Assert.AreNotEqual(commVersioned.ETag,commVersionedSaved.ETag);
+			ApiPreconditionFailedException apiPreconditionFailedException=Assert.ThrowsExactly<ApiPreconditionFailedException>(
+				() => rig.Client.UpdateSettings(new CommSettings { InboxRedMinutes=90 },commVersioned.ETag));
+			StringAssert.StartsWith(apiPreconditionFailedException.Message,"This communication setting was changed on another computer.");
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(
+				() => rig.Client.UpdateSettings(new CommSettings { InboxRedMinutes=20 },commVersionedSaved.ETag));
+			Assert.AreEqual(422,apiException.Status);
+			Assert.AreEqual("red_not_after_amber",apiException.Code);
+			Assert.AreEqual("InboxRedMinutes",apiException.FieldErrors.Single().Field);
+			apiException=Assert.ThrowsExactly<ApiException>(
+				() => rig.Client.UpdateSettings(new CommSettings { InboxAmberMinutes=1441,InboxRedMinutes=10081 },commVersionedSaved.ETag));
+			Assert.AreEqual(400,apiException.Status,"Out of range: validation_failed, as for the other settings.");
+			Assert.AreEqual("validation_failed",apiException.Code);
+			CollectionAssert.AreEquivalent(new[] { "InboxAmberMinutes","InboxRedMinutes" },apiException.FieldErrors.Select(x => x.Field).ToList(),
+				"Both field errors carried.");
+			Assert.IsTrue(apiException.FieldErrors.All(x => x.Message!=""));
+			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.UpdateSettings(new CommSettings(),commVersionedSaved.ETag),"Nothing to change.");
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => rig.Client.UpdateSettings(new CommSettings { InboxClosedDays=5 },""),
+				"Never sent without the ETag of a read.");
+		}
+
+		[TestMethod]
+		public void Settings_SavedOnlyWithSetup() {
+			using Rig rig=new Rig();
+			rig.Comm.SetPermissions(UserNum,"CommContacts");
+			CommVersioned<CommSettings> commVersioned=rig.Client.GetSettings();
+			ApiForbiddenException apiForbiddenException=Assert.ThrowsExactly<ApiForbiddenException>(
+				() => rig.Client.UpdateSettings(new CommSettings { LeadSources=new List<string> { "Website" } },commVersioned.ETag));
+			StringAssert.StartsWith(apiForbiddenException.Message,"Not authorized for ");
+		}
+
+		[TestMethod]
+		public void LiveCalls_Live_Stale_Off() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550125","Morgan","Sample","Lead");
+				x.ListLiveCalls.Add(new CommLiveCall { CallNum=40,ContactNum=1,ContactName="Morgan Sample",Phone="+15555550125",State="Answered",
+					AnsweredByUserNum=UserNum,DateTimeStart=x.ServerNow.AddMinutes(-2) });
+			});
+			CommLiveCallList commLiveCallList=rig.Client.ListLiveCalls();
+			Assert.AreEqual(true,commLiveCallList.IsEnabled);
+			Assert.IsFalse(commLiveCallList.IsStale);
+			Assert.AreEqual("Morgan Sample",commLiveCallList.Items.Single().ContactName);
+			Assert.AreEqual(rig.Comm.ServerNow,commLiveCallList.ServerDateTime);
+			rig.Comm.IsLiveCallsStale=true;
+			commLiveCallList=rig.Client.ListLiveCalls();
+			Assert.IsTrue(commLiveCallList.IsStale);
+			Assert.AreEqual(0,commLiveCallList.Items.Count);
+			rig.Comm.IsLiveCallsEnabled=false;
+			Assert.AreEqual(false,rig.Client.ListLiveCalls().IsEnabled);
+		}
+
+		[TestMethod]
+		public void AssignCallNumber_MovesTheCall_PracticeLineRefused() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("","","","New",null,isNoCallerId:true);
+				x.AddCall(1,"",false);
+			});
+			rig.Server.ClearRequests();
+			CommCall commCall=rig.Client.AssignCallNumber(1,"(555) 555-0126");
+			Assert.AreEqual("+15555550126",commCall.Phone);
+			Assert.AreNotEqual(1L,commCall.ContactNum,"The number's own contact.");
+			Assert.IsTrue(rig.Comm.HasContact(commCall.ContactNum!.Value));
+			Assert.AreNotEqual("",rig.Server.GetRequests().Single().GetHeader("Idempotency-Key"),"An action carries its Idempotency-Key.");
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => rig.Client.AssignCallNumber(1,"(555) 555-0199"));
+			Assert.AreEqual(422,apiException.Status);
+			Assert.AreEqual("Phone",apiException.FieldErrors.Single().Field);
+			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.AssignCallNumber(1," "));
+		}
+		#endregion API-PIN2
+
 		[TestMethod]
 		public void NoTokenOrBodyInTheLog_OnlyTheConfiguredHost() {
 			using Rig rig=new Rig(x => x.AddContact("+15555550120","Blake","Example"));
