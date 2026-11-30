@@ -40,10 +40,10 @@ namespace OpenPmsDental {
 		public void FillGrid(List<CommContact> listContacts) {
 			gridContacts.BeginUpdate();
 			gridContacts.Columns.Clear();
-			gridContacts.Columns.Add(new GridColumn("Name",180));
-			gridContacts.Columns.Add(new GridColumn("Phone",120));
-			gridContacts.Columns.Add(new GridColumn("Stage",110));
-			gridContacts.Columns.Add(new GridColumn("Last heard",130));
+			gridContacts.Columns.Add(new GridColumn("Name",150));
+			gridContacts.Columns.Add(new GridColumn("Phone",110));
+			gridContacts.Columns.Add(new GridColumn("Status",160));
+			gridContacts.Columns.Add(new GridColumn("Last heard from",130));
 			gridContacts.ListGridRows.Clear();
 			foreach(CommContact commContact in listContacts.Where(x => x.ContactNum!=_commContactInto.ContactNum && !x.IsNoCallerId)) {
 				GridRow gridRow=new GridRow();

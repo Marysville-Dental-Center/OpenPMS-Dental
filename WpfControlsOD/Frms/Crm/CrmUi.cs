@@ -53,9 +53,88 @@ namespace OpenPmsDental {
 		public int RefreshSeconds { get; set; }=CrmRefreshSetting.DefaultSeconds;
 		///<summary>Raised after a contact changed through a window (saved, sorted, merged, linked), so the module reads its lists again.</summary>
 		public event EventHandler? ContactChanged;
+		///<summary>The gallery and the layout audits: the windows show what they are given and read nothing, and no timer runs.</summary>
+		public bool IsPreview { get; set; }
+		///<summary>The clock of the inbox's wait (CrmInboxAge); the gallery passes a fixed one.</summary>
+		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;
+		private readonly object _lockCache=new object();
+		private CommVersioned<CommSettings>? _commVersionedSettings;
+		private DateTimeOffset _dateTimeSettingsRead;
+		private CommLiveCallList? _commLiveCallList;
+		private DateTimeOffset _dateTimeLiveRead;
 
 		public CrmUi(CrmSession crmSession) {
 			Session=crmSession;
+		}
+
+		///<summary>The communication part's practice settings (the inbox's wait colours, the practice's lead sources: the OpenPMS API keeps them, crm.md
+		///12.15 answer 5), read again when older than the refresh interval; null when the server does not serve them or they could not be read (the
+		///windows then show no colours and keep the free-text source). Synchronous: call it on a background thread.</summary>
+		public CommSettings? GetSettingsCached() {
+			if(!Session.Permissions.IsServed(ApiOperations.GetCommSettings)) {
+				return null;
+			}
+			lock(_lockCache) {
+				if(_commVersionedSettings!=null && TimeProvider.GetUtcNow()-_dateTimeSettingsRead<TimeSpan.FromSeconds(RefreshSeconds)) {
+					return _commVersionedSettings.Value;
+				}
+			}
+			try {
+				CommVersioned<CommSettings> commVersioned=Client.GetSettings();
+				lock(_lockCache) {
+					_commVersionedSettings=commVersioned;
+					_dateTimeSettingsRead=TimeProvider.GetUtcNow();
+				}
+				return commVersioned.Value;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM could not read the communication settings: "+ex.GetType().Name+" "+ex.Status);
+				lock(_lockCache) {
+					return _commVersionedSettings?.Value;
+				}
+			}
+		}
+
+		///<summary>For the gallery and the tests: settings as if read now.</summary>
+		public void SetSettingsForPreview(CommSettings commSettings) {
+			lock(_lockCache) {
+				_commVersionedSettings=new CommVersioned<CommSettings>(commSettings,"");
+				_dateTimeSettingsRead=TimeProvider.GetUtcNow();
+			}
+		}
+
+		///<summary>The settings as last read, without reading (the UI thread), or null.</summary>
+		public CommSettings? SettingsLastRead {
+			get {
+				lock(_lockCache) {
+					return _commVersionedSettings?.Value;
+				}
+			}
+		}
+
+		///<summary>The calls going on now, read at most every few seconds however many windows ask (the module's Inbox tab and each contact window on
+		///screen, crm.md 12.15 answer 4); null when the server does not serve them. Synchronous: call it on a background thread. Throws ApiException.
+		///</summary>
+		public CommLiveCallList? GetLiveCallsCached() {
+			if(!Session.Permissions.IsServed(ApiOperations.ListCommLiveCalls)) {
+				return null;
+			}
+			lock(_lockCache) {
+				if(_commLiveCallList!=null && TimeProvider.GetUtcNow()-_dateTimeLiveRead<TimeSpan.FromSeconds(CrmLiveCalls.PollSeconds-1)) {
+					return _commLiveCallList;
+				}
+			}
+			CommLiveCallList commLiveCallList=Client.ListLiveCalls();
+			lock(_lockCache) {
+				_commLiveCallList=commLiveCallList;
+				_dateTimeLiveRead=TimeProvider.GetUtcNow();
+			}
+			return commLiveCallList;
+		}
+
+		///<summary>Whether On a call now may be read now: the CRM available and answering, and the user active (11.5's gate).</summary>
+		public bool IsLivePollAllowed() {
+			return !IsPreview && Session.State==CrmState.Available && FuncIsPollAllowed();
 		}
 
 		public CommClient Client {
@@ -73,6 +152,20 @@ namespace OpenPmsDental {
 		public void OpenContact(CommContact commContact) {
 			string eTag=CommExtras.GetItemETag(commContact);
 			OpenContact(commContact.ContactNum,eTag=="" ? null : new CommVersioned<CommContact>(commContact,eTag));
+		}
+
+		///<summary>Adds a number (createCommContact: the number's contact when it has one) on a background thread and opens it; the message of a refusal
+		///otherwise.</summary>
+		public async Task<string> AddAndOpenAsync(UIElement uIElement,string phone) {
+			try {
+				CommContact commContact=await RunAsync(uIElement,() => Client.CreateContact(phone,null,null));
+				OpenContact(commContact.ContactNum);
+				RaiseContactChanged();
+				return "";
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
+				return GetMessage(ex);
+			}
 		}
 
 		///<summary>Opens the contact's window, or brings it to the front when it is open (one window per contact).</summary>

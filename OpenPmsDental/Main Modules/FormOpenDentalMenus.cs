@@ -36,6 +36,9 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemFrontDeskDevices;
 		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemFrontDeskPin;
+		///<summary>CRM-1b (API-SET's first section): Setup > OpenPMS API > Practice settings, for Setup or Security Admin on a computer with an OpenPMS API
+		///address (RefreshMenuFrontDesk).</summary>
+		private MenuItemOD _menuItemOpenPmsApi;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemFinanceCharges;
 		private MenuItemOD _menuItemHL7;
@@ -208,6 +211,10 @@ namespace OpenPmsDental{
 			_menuItemFrontDeskDevices.Available=false;
 			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
+			//CRM-1b: the settings the OpenPMS API keeps for the practice (docs/specs/openpms-api-mode.md 3.10; docs/specs/crm.md 12.15, answer 5).
+			_menuItemOpenPmsApi=new MenuItemOD("OpenPMS API") { Available=false };
+			_menuItemOpenPmsApi.Add("Practice settings",menuItemApiPracticeSettings_Click);
+			menuItemSetup.Add(_menuItemOpenPmsApi);
 			menuItemSetup.Add("Practice",menuItemPractice_Click);
 			menuItemSetup.Add("Program Links",menuItemLinks_Click);
 			menuItemSetup.Add("Quick Paste Notes",menuItemQuickPasteNotes_Click);

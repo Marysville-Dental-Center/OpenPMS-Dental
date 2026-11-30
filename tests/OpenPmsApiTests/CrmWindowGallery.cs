@@ -1,5 +1,5 @@
-// CRM-1: the gallery and the layout audit of the CRM's module and windows (docs/specs/crm.md, sections 11.2 and 11.7): each in its states with
-// fictional values, built without a server. The layout audit runs everywhere: in each state, every named control shown is inside its container,
+// CRM-1 and CRM-1b: the gallery and the layout audit of the CRM's module and windows (docs/specs/crm.md, sections 11.7, 12.12 and 12.13): each in its
+// states with fictional values, built without a server. The layout audit runs everywhere: in each state, every named control shown is inside its container,
 // no two siblings overlap, and no label's or button's text is cut. The gallery draws them off screen (a hidden HwndSource, RenderTargetBitmap) at
 // 100% and 150%; opt-in (OPMS_CRM1_GALLERY names the folder; OPMS_UI_DOC_SCREENSHOTS the how-to pictures) and inconclusive where WPF draws nothing
 // (a disconnected or locked desktop). As API-0's ApiSetupWindowGallery. Fictional people, 555-01xx numbers, example.com addresses.
@@ -22,12 +22,16 @@ namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class CrmWindowGallery {
 		private static readonly DateTimeOffset _now=new DateTimeOffset(2026,11,29,10,0,0,TimeSpan.FromHours(-8));
-		///<summary>Every state drawn and audited: the module's four tabs (and its contacts with the derived facts), the contact window (a lead, a
-		///linked patient, the contact for callers with no caller ID), the patient matches, the patient's Communication window (with contacts and with
-		///none), a note (new, and edited with its history), the inbox actions, Add contact, the merge picker and Setup > CRM.</summary>
-		private static readonly string[] _arrayStates={ "module-contacts","module-contacts-facts","module-inbox","module-calls","module-voicemail",
-			"contact-lead","contact-patient","contact-nocallerid","patient-match","patient-comm","patient-comm-none","note-new","note-edit",
-			"inbox-handled","inbox-notafit","inbox-put","add-contact","contact-pick","settings" };
+		///<summary>Every state of crm.md 12.13 drawn and audited: the module (the Inbox tab in its views, boxes and bands, the contact tabs, Calls,
+		///Voicemail and Sync), the contact window in each status and situation, and the other windows (Add to Open PMS, Add a number, earlier versions,
+		///the merge picker, the patient's Communication window, Setup > CRM and Setup > OpenPMS API > Practice settings with its list editor).</summary>
+		private static readonly string[] _arrayStates={ "inbox","inbox-live","inbox-live-stale","inbox-box-handled","inbox-box-callnote",
+			"inbox-box-notafit","inbox-empty","inbox-closed","inbox-closed-empty","tab-lead","tab-patient","tab-lost","tab-spam","tab-business","tab-all",
+			"tab-all-facts","contacts-empty","contacts-nomatch","calls","voicemail","sync","sync-down",
+			"contact-new","contact-lead","contact-lost","contact-patient-new","contact-patient-matched","contact-nocallerid","contact-oncall",
+			"contact-needsnote","contact-note-edit","contact-stop","contact-history-empty","contact-api-down",
+			"addtoopms-matches","addtoopms-none","addtoopms-missing-name","add-number","note-versions","contact-pick","patient-comm","patient-comm-none",
+			"settings","practice-settings","practice-settings-sources" };
 
 		[TestMethod]
 		public void LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut() {
@@ -78,24 +82,42 @@ namespace OpenPmsApi.Tests {
 				if(!RendersWpf()) {
 					throw new AssertInconclusiveException("WPF draws nothing in this session (a disconnected or locked desktop): run it on a connected desktop.");
 				}
-				Render(Create("module-inbox"),Path.Combine(folder!,"howto-crm-inbox.png"),1f);
+				Render(Create("inbox"),Path.Combine(folder!,"howto-crm-inbox.png"),1f);
+				Render(Create("tab-lead"),Path.Combine(folder!,"howto-crm-leads.png"),1f);
 				Render(Create("contact-lead"),Path.Combine(folder!,"howto-crm-contact.png"),1f);
-				Render(Create("patient-match"),Path.Combine(folder!,"howto-crm-make-patient.png"),1f);
+				Render(Create("addtoopms-matches"),Path.Combine(folder!,"howto-crm-add-to-open-pms.png"),1f);
+				Render(Create("practice-settings"),Path.Combine(folder!,"howto-crm-practice-settings.png"),1f);
 			});
 		}
 
 		#region The states
+		///<summary>A clock fixed at the gallery's now (the inbox's wait).</summary>
+		private sealed class FixedTimeProvider:TimeProvider {
+			public override DateTimeOffset GetUtcNow() {
+				return _now.ToUniversalTime();
+			}
+		}
+
 		private static CrmUi CreateUi() {
 			HashSet<string> hashSetAll=new HashSet<string>(ApiOperations.All.Select(x => x.OperationId));
 			CrmPermissions crmPermissions=new CrmPermissions(hashSetAll,x => true);
 			TimeZoneInfo timeZoneInfo=CommFormat.ResolveTimeZone("America/Los_Angeles",null);
 			CrmSession crmSession=CrmSession.ForTests(crmPermissions,timeZoneInfo,7,() => throw new InvalidOperationException("The gallery reads nothing."));
 			CrmUi crmUi=new CrmUi(crmSession);
+			crmUi.IsPreview=true;
+			crmUi.TimeProvider=new FixedTimeProvider();
 			crmUi.ListUsers=new List<CrmUser> { new CrmUser(3,"alex"),new CrmUser(7,"jordan"),new CrmUser(9,"sam") };
 			crmUi.FuncUserName=x => crmUi.ListUsers.FirstOrDefault(y => y.UserNum==x)?.Name??"";
 			crmUi.FuncPatientName=x => x==501 ? "Robin Sample" : (x==601 ? "Casey Example" : "");
 			crmUi.FuncNow=() => _now;
+			crmUi.SetSettingsForPreview(Settings());
 			return crmUi;
+		}
+
+		///<summary>The communication settings as the OpenPMS API keeps them (the specification's defaults and a practice's list of lead sources).</summary>
+		private static CommSettings Settings() {
+			return new CommSettings { InboxClosedDays=4,InboxAmberMinutes=15,InboxRedMinutes=60,ExcludedUserNames=new List<string> { "webapp" },
+				LeadSources=new List<string> { "Website","A friend","Insurance directory","Sign out front" },DateTimeModified=_now.AddDays(-2) };
 		}
 
 		private static CommContact Contact(long contactNum,string phone,string fName,string lName,string stage,long? assigned=null,
@@ -104,9 +126,9 @@ namespace OpenPmsApi.Tests {
 			return new CommContact {
 				ContactNum=contactNum,
 				Phone=phone,
-				FName=fName,
-				LName=lName,
-				DisplayName=(fName+" "+lName).Trim(),
+				FName=fName=="" ? null : fName,
+				LName=lName=="" ? null : lName,
+				DisplayName=(fName+" "+lName).Trim()=="" ? CommFormat.FormatPhone(phone) : (fName+" "+lName).Trim(),
 				Stage=stage,
 				Category=stage=="Lead" ? "Prospect" : "Unreviewed",
 				AssignedUserNum=assigned,
@@ -118,41 +140,102 @@ namespace OpenPmsApi.Tests {
 			};
 		}
 
+		///<summary>Contacts of every status; with the derived facts and the listed lead sources when hasFacts (a server of CRM-1b's specification).
+		///</summary>
 		private static List<CommContact> Contacts(bool hasFacts) {
 			List<CommContact> listContacts=new List<CommContact> {
 				Contact(1,"+15555550101","Alex","Sample","Lead",3,"MissedCall"),
-				Contact(2,"+15555550102","Jordan","Example","New",null,"NewNumber"),
+				Contact(2,"+15555550102","","","New",null,"NewNumber"),
 				Contact(3,"+15555550103","Riley","Sample","NewPatient",7),
 				Contact(4,"+15555550104","Casey","Example","ExistingPatient"),
 				Contact(5,"+15555550105","Morgan","Sample","Lost",9),
 				Contact(6,"+15555550106","","","Spam"),
+				Contact(7,"+15555550107","Example","Dental Lab","Business"),
 			};
 			listContacts[0].ReferralSource="A friend";
-			listContacts[0].FollowUpAt=_now.AddDays(1);
-			listContacts[5].DisplayName="(555) 555-0106";
+			listContacts[0].FollowUpAt=_now.AddHours(-2);
+			listContacts[1].CallerName="JORDAN EXAMPLE";
+			listContacts[2].PatNum=1234;
+			listContacts[3].PatNum=601;
+			listContacts[4].LostReason="Cost";
 			if(hasFacts) {
 				//The derived facts and the listed lead sources (crm.md 11.8, generated since API-PIN2), as a server with them answers.
-				string[] arrayContacted={ "Tried","NotYet","Reached","Reached","Tried","NotYet" };
-				string[] arrayBooking={ "None","None","Scheduled","FirstVisitDone","None","None" };
+				string[] arrayContacted={ "Tried","NotYet","Reached","Reached","Tried","NotYet","Reached" };
+				string[] arrayBooking={ "None","None","Scheduled","FirstVisitDone","None","None","None" };
+				string?[] arraySources={ "A friend","Website","Insurance directory","Website","Radio ad",null,null };
 				DateTimeOffset dateTimeContacted=new DateTimeOffset(2026,11,28,15,30,0,TimeSpan.FromHours(-8));
 				DateTimeOffset dateTimeApt=new DateTimeOffset(2026,12,3,9,0,0,TimeSpan.FromHours(-8));
 				for(int i=0;i<listContacts.Count;i++) {
-					listContacts[i].Contacted=new CommContactContacted { State=arrayContacted[i],DateTime=dateTimeContacted };
-					listContacts[i].Booking=new CommContactBooking { State=arrayBooking[i],AptDateTime=dateTimeApt };
-					listContacts[i].ReferralSource=i%2==0 ? "Website" : "Referral";
-					listContacts[i].IsReferralSourceListed=true;
+					listContacts[i].Contacted=new CommContactContacted { State=arrayContacted[i],DateTime=arrayContacted[i]=="NotYet" ? (DateTimeOffset?)null : dateTimeContacted };
+					listContacts[i].Booking=new CommContactBooking { State=arrayBooking[i],AptDateTime=arrayBooking[i]=="None" ? (DateTimeOffset?)null : dateTimeApt };
+					listContacts[i].ReferralSource=arraySources[i];
+					listContacts[i].IsReferralSourceListed=arraySources[i]==null ? (bool?)null : Settings().LeadSources!.Contains(arraySources[i]!);
 				}
 			}
 			return listContacts;
 		}
 
+		private static CommInboxItem Item(long inboxItemNum,long contactNum,string reason,DateTimeOffset dateTimeOpened) {
+			return new CommInboxItem { InboxItemNum=inboxItemNum,ContactNum=contactNum,Reason=reason,IsOpen=true,DateTimeOpened=dateTimeOpened,
+				DateTimeLastEvent=dateTimeOpened };
+		}
+
+		///<summary>Needs attention: a row under the first threshold, one amber, one red (Overdue), one waiting a day, one waiting only for a call's note,
+		///and the contact for callers with no caller ID.</summary>
+		private static List<CommInboxRow> InboxRows() {
+			List<CommContact> listContacts=Contacts(true);
+			CommContact commContactNoCallerId=new CommContact { ContactNum=99,Phone=null,IsNoCallerId=true,DisplayName="(no caller ID)",Stage="New",
+				Category="Unreviewed",DateTimeCreated=_now.AddDays(-30) };
+			return new List<CommInboxRow> {
+				new CommInboxRow { Contact=listContacts[1],CallerName="JORDAN EXAMPLE",DateTimeWaitingSince=_now.AddMinutes(-5),LatestInboundSummary="Missed call, 0:12",
+					Items=new List<CommInboxItem> { Item(21,2,"NewNumber",_now.AddMinutes(-5)),Item(22,2,"MissedCall",_now.AddMinutes(-5)) } },
+				new CommInboxRow { Contact=listContacts[0],DateTimeWaitingSince=_now.AddMinutes(-25),LatestInboundSummary="Voicemail, 0:41: about a cleaning",
+					Items=new List<CommInboxItem> { Item(23,1,"Voicemail",_now.AddMinutes(-25)) } },
+				new CommInboxRow { Contact=listContacts[4],DateTimeWaitingSince=_now.AddMinutes(-130),LatestInboundSummary="Text: Is Saturday open?",
+					Items=new List<CommInboxItem> { Item(24,5,"InboundText",_now.AddMinutes(-130)) } },
+				new CommInboxRow { Contact=listContacts[3],DateTimeWaitingSince=_now.AddMinutes(-40),
+					Items=new List<CommInboxItem> { Item(25,4,"CallNote",_now.AddMinutes(-40)) } },
+				new CommInboxRow { Contact=commContactNoCallerId,DateTimeWaitingSince=_now.AddDays(-1),LatestInboundSummary="Hung up at the greeting",
+					Items=new List<CommInboxItem> { Item(26,99,"RepeatHangup",_now.AddDays(-1)) } },
+			};
+		}
+
+		///<summary>Recently closed: items closed on their own and by people.</summary>
+		private static List<CommInboxRow> ClosedRows() {
+			List<CommContact> listContacts=Contacts(true);
+			CommInboxItem Closed(long inboxItemNum,long contactNum,string reason,string resolution,long? byUserNum,double hoursAgo,string? closedBy=null,
+				string? note=null)
+			{
+				return new CommInboxItem { InboxItemNum=inboxItemNum,ContactNum=contactNum,Reason=reason,IsOpen=false,Resolution=resolution,
+					ResolvedByUserNum=byUserNum,ClosedByResource=closedBy,ResolutionNote=note,DateTimeOpened=_now.AddHours(-hoursAgo-1),
+					DateTimeLastEvent=_now.AddHours(-hoursAgo-1),DateTimeResolved=_now.AddHours(-hoursAgo) };
+			}
+			return new List<CommInboxRow> {
+				new CommInboxRow { Contact=listContacts[0],Items=new List<CommInboxItem> {
+					Closed(31,1,"MissedCall","Responded",null,1,"/comm/calls/42"),Closed(32,1,"NewNumber","Handled",3,26) } },
+				new CommInboxRow { Contact=listContacts[2],Items=new List<CommInboxItem> { Closed(33,3,"Voicemail","Booked",null,3) } },
+				new CommInboxRow { Contact=listContacts[4],Items=new List<CommInboxItem> { Closed(34,5,"InboundText","NotALead",7,5) } },
+				new CommInboxRow { Contact=listContacts[6],Items=new List<CommInboxItem> { Closed(35,7,"MissedCall","Handled",9,8,null,"Left VM about the case") } },
+				new CommInboxRow { Contact=listContacts[5],Items=new List<CommInboxItem> { Closed(36,6,"MissedCall","MarkedSpam",3,30) } },
+			};
+		}
+
+		private static CommLiveCallList LiveCalls() {
+			return new CommLiveCallList { IsEnabled=true,ServerDateTime=_now,Items=new List<CommLiveCall> {
+				new CommLiveCall { CallNum=50,ContactNum=1,ContactName="Alex Sample",Phone="+15555550101",State="Answered",AnsweredByUserNum=7,
+					DateTimeStart=_now.AddSeconds(-151) },
+				new CommLiveCall { CallNum=51,Phone="+15555550111",CallerName="SAM EXAMPLE",State="Ringing",DateTimeStart=_now.AddSeconds(-9) } } };
+		}
+
 		private static List<CommTimelineEntry> Timeline() {
 			return new List<CommTimelineEntry> {
 				new CommTimelineEntry { Kind="Call",Resource="/comm/calls/12",Key=12,DateTime=_now.AddMinutes(-40),Direction="Inbound",
-					Summary="Missed call, 0:12",Notes=new List<CommNote> { new CommNote { NoteNum=4,ContactNum=1,AuthorUserNum=3,
+					Summary="Missed call, 0:12",Notes=new List<CommNote> { new CommNote { NoteNum=4,ContactNum=1,AuthorUserNum=3,RevisionCount=1,
 					Body="Called back, left a message about a cleaning next week.",DateTimeCreated=_now.AddMinutes(-30) } } },
 				new CommTimelineEntry { Kind="Voicemail",Resource="/comm/voicemails/3",Key=3,DateTime=_now.AddMinutes(-41),Direction="Inbound",
 					Summary="Voicemail, 0:41" },
+				new CommTimelineEntry { Kind="Text",Resource="/comm/texts/8",Key=8,DateTime=_now.AddHours(-20),Direction="Outbound",
+					Summary="Thanks for calling! Reply with a good time for a call back.",UserNum=7 },
 				new CommTimelineEntry { Kind="Change",Resource="/audit/88",DateTime=_now.AddDays(-1),UserNum=3,Summary="Sorted as lead by a user",
 					Change=new CommTimelineChange { Action="Classified",From="New",To="Lead" } },
 				new CommTimelineEntry { Kind="Change",Resource="/audit/89",DateTime=_now.AddDays(-1).AddMinutes(1),UserNum=3,Summary="Assigned",
@@ -160,99 +243,248 @@ namespace OpenPmsApi.Tests {
 				new CommTimelineEntry { Kind="Note",Resource="/comm/notes/2",Key=2,DateTime=_now.AddDays(-2),UserNum=7,
 					Summary="Asked about insurance; sent our list of plans." },
 				new CommTimelineEntry { Kind="Call",Resource="/comm/calls/9",Key=9,DateTime=_now.AddDays(-3),Direction="Inbound",
-					Summary="Answered, 3:12",UserNum=7 },
+					Summary="Answered, 3:12",UserNum=7,Notes=new List<CommNote> { new CommNote { NoteNum=5,ContactNum=1,AuthorUserNum=7,
+					Body="Wants a cleaning; works days, prefers Saturdays.",DateTimeCreated=_now.AddDays(-3).AddMinutes(4) } } },
 			};
+		}
+
+		private static CtrlCrm Module(CrmUi crmUi) {
+			CtrlCrm ctrlCrm=new CtrlCrm { Width=1100,Height=620 };
+			ctrlCrm.Initialize(crmUi);
+			ctrlCrm.SetInboxCount("4");
+			return ctrlCrm;
 		}
 
 		private static System.Windows.FrameworkElement Create(string state) {
 			CrmUi crmUi=CreateUi();
+			if(state.StartsWith("inbox",StringComparison.Ordinal)) {
+				CtrlCrm ctrlCrm=Module(crmUi);
+				ctrlCrm.SelectTab(0);
+				switch(state) {
+					case "inbox-live":
+						ctrlCrm.ShowLive(LiveCalls());
+						break;
+					case "inbox-live-stale":
+						ctrlCrm.ShowLive(new CommLiveCallList { IsEnabled=true,IsStale=true,ServerDateTime=_now });
+						break;
+				}
+				if(state=="inbox-closed" || state=="inbox-closed-empty") {
+					ctrlCrm.ShowClosedView();
+					ctrlCrm.ShowClosed(state=="inbox-closed" ? ClosedRows() : new List<CommInboxRow>(),_now,new Dictionary<long,CommCall> {
+						{ 42,new CommCall { CallNum=42,Direction="Outbound",State="Ended",Outcome="OutboundUnanswered",Extension="104",Duration="00:00:31",
+							DateTimeStart=_now.AddHours(-1) } } });
+					ctrlCrm.SelectClosedRow(0);
+					return ctrlCrm;
+				}
+				ctrlCrm.ShowInbox(state=="inbox-empty" ? new List<CommInboxRow>() : InboxRows(),_now);
+				switch(state) {
+					case "inbox":
+					case "inbox-live":
+					case "inbox-live-stale":
+						ctrlCrm.SelectInboxRow(1);
+						break;
+					case "inbox-box-handled":
+						ctrlCrm.SelectInboxRow(1);
+						ctrlCrm.OpenBox(CrmInboxBox.MarkHandled,null,"Left VM, will try again after 3");
+						break;
+					case "inbox-box-callnote":
+						ctrlCrm.SelectInboxRow(3);
+						ctrlCrm.OpenBox(CrmInboxBox.AddNote,null,"Asked to move Thursday's visit; moved to the 9th");
+						break;
+					case "inbox-box-notafit":
+						ctrlCrm.SelectInboxRow(1);
+						ctrlCrm.OpenBox(CrmInboxBox.NotAFit,null,"Looking for an office closer to work",lostReason:"TooFar");
+						break;
+				}
+				return ctrlCrm;
+			}
+			if(state.StartsWith("tab-",StringComparison.Ordinal) || state.StartsWith("contacts-",StringComparison.Ordinal)) {
+				CtrlCrm ctrlCrm=Module(crmUi);
+				List<CommContact> listContacts=Contacts(state=="tab-all-facts" || state=="tab-lost");
+				switch(state) {
+					case "tab-lead":
+						ctrlCrm.ShowContactTab(CrmContactTab.Lead,null,listContacts.Where(x => x.Stage=="Lead").Concat(new[] {
+							Contact(11,"+15555550111","Sam","Example","Lead",null,"Voicemail"),Contact(12,"+15555550112","Taylor","Sample","Lead",7) }).ToList());
+						break;
+					case "tab-patient":
+						ctrlCrm.ShowContactTab(CrmContactTab.Patient,null,listContacts.Where(x => x.Stage=="NewPatient" || x.Stage=="ExistingPatient").ToList());
+						break;
+					case "tab-lost":
+						List<CommContact> listLost=listContacts.Where(x => x.Stage=="Lost").ToList();
+						CommContact commContactLost=Contact(13,"+15555550113","Jamie","Example","Lost");
+						commContactLost.LostReason="InNetworkOnly";
+						listLost.Add(commContactLost);
+						ctrlCrm.ShowContactTab(CrmContactTab.Lost,null,listLost);
+						break;
+					case "tab-spam":
+						ctrlCrm.ShowContactTab(CrmContactTab.Spam,null,listContacts.Where(x => x.Stage=="Spam").ToList());
+						break;
+					case "tab-business":
+						ctrlCrm.ShowContactTab(CrmContactTab.Business,null,listContacts.Where(x => x.Stage=="Business").ToList());
+						break;
+					case "tab-all":
+						ctrlCrm.ShowContactTab(CrmContactTab.All,new CrmContactFilters { Status="",Sort="Name" },Contacts(false));
+						break;
+					case "tab-all-facts":
+						ctrlCrm.ShowContactTab(CrmContactTab.All,new CrmContactFilters { Reached="Reached",Sort="Heard" },listContacts);
+						break;
+					case "contacts-empty":
+						ctrlCrm.ShowContactTab(CrmContactTab.All,null,new List<CommContact>());
+						break;
+					case "contacts-nomatch":
+						ctrlCrm.ShowContactTab(CrmContactTab.Lead,new CrmContactFilters { Search="(555) 555-0123" },new List<CommContact>());
+						break;
+				}
+				return ctrlCrm;
+			}
 			switch(state) {
-				case "module-contacts":
-				case "module-contacts-facts":
-				case "module-inbox":
-				case "module-calls":
-				case "module-voicemail": {
-					CtrlCrm ctrlCrm=new CtrlCrm { Width=1100,Height=620 };
-					ctrlCrm.Initialize(crmUi);
-					if(state.StartsWith("module-contacts",StringComparison.Ordinal)) {
-						ctrlCrm.ShowContacts(Contacts(state=="module-contacts-facts"),isAppend:false);
+				case "calls": {
+					CtrlCrm ctrlCrm=Module(crmUi);
+					ctrlCrm.ShowCalls(new List<CommCall> {
+						new CommCall { CallNum=12,ContactNum=1,Phone="+15555550101",Direction="Inbound",State="Ended",Outcome="RingHangup",
+							DateTimeStart=_now.AddMinutes(-40),Duration="00:00:12",CallerName="ALEX SAMPLE" },
+						new CommCall { CallNum=11,ContactNum=4,PatNum=601,Phone="+15555550104",Direction="Inbound",State="Ended",
+							Outcome="AnsweredByStaff",DateTimeStart=_now.AddHours(-2),Duration="00:03:12",AnsweredByUserNum=7,HasRecording=true },
+						new CommCall { CallNum=10,ContactNum=3,Phone="+15555550103",Direction="Outbound",State="Ended",Outcome="OutboundAnswered",
+							DateTimeStart=_now.AddHours(-3),Duration="00:01:45",AnsweredByUserNum=3 },
+					},isAppend:false);
+					ctrlCrm.SelectTab(7);
+					return ctrlCrm;
+				}
+				case "voicemail": {
+					CtrlCrm ctrlCrm=Module(crmUi);
+					ctrlCrm.ShowVoicemails(new List<CommVoicemail> {
+						new CommVoicemail { VoicemailNum=3,CallNum=13,ContactNum=1,Phone="+15555550101",Mailbox="Front desk",Duration="00:00:41",
+							DateTimeLeft=_now.AddMinutes(-41),IsAvailable=true,Transcript="Hi, this is Alex, calling about a cleaning next week." },
+						new CommVoicemail { VoicemailNum=2,CallNum=8,ContactNum=4,PatNum=601,Phone="+15555550104",Mailbox="Front desk",
+							Duration="00:00:20",DateTimeLeft=_now.AddDays(-1),IsAvailable=false,HeardByUserNums=new List<long> { 7 } },
+					},isAppend:false);
+					ctrlCrm.SelectTab(8);
+					return ctrlCrm;
+				}
+				case "sync":
+				case "sync-down": {
+					CtrlCrm ctrlCrm=Module(crmUi);
+					GetCommStatusResponse getCommStatusResponse=new GetCommStatusResponse { ServerDateTime=_now };
+					bool isDown=state=="sync-down";
+					getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="CallHistory",State=isDown ? "Failing" : "Ok",
+						DateTimeLastSuccess=isDown ? _now.AddMinutes(-25) : _now.AddMinutes(-1),ConsecutiveFailures=isDown ? 3 : 0,
+						DateTimeLastError=isDown ? _now.AddMinutes(-2) : (DateTimeOffset?)null,LastError=isDown ? "The phone system did not answer." : null,StoredRecords=12480,UnparsedRecords=2 });
+					getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="LiveCalls",State="Ok",DateTimeLastSuccess=_now.AddSeconds(-5) });
+					getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="Texts",State="Ok",DateTimeLastSuccess=_now.AddMinutes(-1),StoredRecords=3310,
+						DateTimeLastWarning=_now.AddHours(-3),LastWarning="One message had no sender number." });
+					getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="Fax",State="Disabled" });
+					getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="ChartMatching",State="Ok",DateTimeLastSuccess=_now.AddMinutes(-3) });
+					getCommStatusResponse.Sources.Add(new CommSourceStatus { Source="Inbox",State="Ok",DateTimeLastSuccess=_now.AddMinutes(-1) });
+					ctrlCrm.ShowSync(getCommStatusResponse);
+					if(isDown) {
+						ctrlCrm.ShowBanner(CommFormat.StatusBannerText(getCommStatusResponse,crmUi.Session.TimeZone),isSyncProblem:true);
 						ctrlCrm.SelectTab(0);
+						ctrlCrm.ShowInbox(InboxRows(),_now);
 					}
-					if(state=="module-inbox") {
-						List<CommContact> listContacts=Contacts(false);
-						List<CommInboxRow> listRows=new List<CommInboxRow> {
-							new CommInboxRow { Contact=listContacts[0],DateTimeWaitingSince=_now.AddHours(-2),LatestInboundSummary="Missed call",
-								Items=new List<CommInboxItem> { new CommInboxItem { InboxItemNum=21,ContactNum=1,Reason="MissedCall",IsOpen=true,
-								DateTimeOpened=_now.AddHours(-2),DateTimeLastEvent=_now.AddHours(-2) } } },
-							new CommInboxRow { Contact=listContacts[1],DateTimeWaitingSince=_now.AddHours(-5),LatestInboundSummary="Voicemail",
-								IsOnCallNow=true,Items=new List<CommInboxItem> {
-								new CommInboxItem { InboxItemNum=22,ContactNum=2,Reason="NewNumber",IsOpen=true,DateTimeOpened=_now.AddHours(-5),
-									DateTimeLastEvent=_now.AddHours(-5) },
-								new CommInboxItem { InboxItemNum=23,ContactNum=2,Reason="Voicemail",IsOpen=true,DateTimeOpened=_now.AddHours(-5),
-									DateTimeLastEvent=_now.AddHours(-4) } } },
-							new CommInboxRow { Contact=listContacts[4],DateTimeWaitingSince=_now.AddDays(-1),LatestInboundSummary="Answered by the service",
-								Items=new List<CommInboxItem> { new CommInboxItem { InboxItemNum=24,ContactNum=5,Reason="FollowUpDue",IsOpen=true,
-								DateTimeOpened=_now.AddDays(-1),DateTimeLastEvent=_now.AddDays(-1) } } },
-						};
-						ctrlCrm.ShowInbox(listRows,_now);
-						ctrlCrm.ShowBanner("The phone system's call history has not been read since "+CommFormat.DateTimeText(_now.AddMinutes(-25),
-							crmUi.Session.TimeZone)+": the inbox may be missing calls.");
-						ctrlCrm.SelectTab(1);
-					}
-					if(state=="module-calls") {
-						ctrlCrm.ShowCalls(new List<CommCall> {
-							new CommCall { CallNum=12,ContactNum=1,Phone="+15555550101",Direction="Inbound",State="Ended",Outcome="RingHangup",
-								DateTimeStart=_now.AddMinutes(-40),Duration="00:00:12",CallerName="ALEX SAMPLE" },
-							new CommCall { CallNum=11,ContactNum=4,PatNum=601,Phone="+15555550104",Direction="Inbound",State="Ended",
-								Outcome="AnsweredByStaff",DateTimeStart=_now.AddHours(-2),Duration="00:03:12",AnsweredByUserNum=7,HasRecording=true },
-							new CommCall { CallNum=10,ContactNum=3,Phone="+15555550103",Direction="Outbound",State="Ended",Outcome="OutboundAnswered",
-								DateTimeStart=_now.AddHours(-3),Duration="00:01:45",AnsweredByUserNum=3 },
-						},isAppend:false);
-						ctrlCrm.SelectTab(2);
-					}
-					if(state=="module-voicemail") {
-						ctrlCrm.ShowVoicemails(new List<CommVoicemail> {
-							new CommVoicemail { VoicemailNum=3,CallNum=13,ContactNum=1,Phone="+15555550101",Mailbox="Front desk",Duration="00:00:41",
-								DateTimeLeft=_now.AddMinutes(-41),IsAvailable=true,Transcript="Hi, this is Alex, calling about a cleaning next week." },
-							new CommVoicemail { VoicemailNum=2,CallNum=8,ContactNum=4,PatNum=601,Phone="+15555550104",Mailbox="Front desk",
-								Duration="00:00:20",DateTimeLeft=_now.AddDays(-1),IsAvailable=false,HeardByUserNums=new List<long> { 7 } },
-						},isAppend:false);
-						ctrlCrm.SelectTab(3);
+					else {
+						ctrlCrm.SelectTab(9);
 					}
 					return ctrlCrm;
 				}
-				case "contact-lead":
-				case "contact-patient":
-				case "contact-nocallerid": {
-					CommContact commContact=Contacts(false)[0];
+			}
+			if(state.StartsWith("contact-",StringComparison.Ordinal) && state!="contact-pick") {
+				List<CommContact> listContacts=Contacts(true);
+				CommContact commContact=listContacts[0];
+				commContact.Email="alex.sample@example.com";
+				commContact.City="Exampleville";
+				commContact.State="WA";
+				commContact.Zip="98101";
+				commContact.OtherPhones=new List<string> { "+15555550109" };
+				List<CommTimelineEntry> listEntries=Timeline();
+				CommLiveCallList? commLiveCallList=null;
+				switch(state) {
+					case "contact-new":
+						commContact=listContacts[1];
+						commContact.OpenInboxReasons=new List<string> { "NewNumber","MissedCall" };
+						listEntries=listEntries.Take(2).ToList();
+						listEntries[0].Notes=null;
+						break;
+					case "contact-lost":
+						commContact=listContacts[4];
+						break;
+					case "contact-patient-new":
+						commContact=listContacts[2];
+						commContact.LinkedHow="AutoBooked";
+						commContact.PatientName="Riley Sample";
+						break;
+					case "contact-patient-matched":
+						commContact=listContacts[3];
+						commContact.LinkedHow="AutoMatched";
+						commContact.FName=null;
+						commContact.LName=null;
+						commContact.PatientName="Casey Example";
+						commContact.DisplayName="Casey Example";
+						break;
+					case "contact-nocallerid":
+						commContact=new CommContact { ContactNum=99,Phone=null,IsNoCallerId=true,DisplayName="(no caller ID)",Stage="New",
+							Category="Unreviewed",DateTimeCreated=_now.AddDays(-30),IsOptedOut=null,OpenInboxReasons=new List<string> { "RepeatHangup" } };
+						listEntries=new List<CommTimelineEntry> {
+							new CommTimelineEntry { Kind="Call",Resource="/comm/calls/30",Key=30,DateTime=_now.AddMinutes(-15),Direction="Inbound",Summary="Hung up at the greeting" },
+							new CommTimelineEntry { Kind="Call",Resource="/comm/calls/29",Key=29,DateTime=_now.AddDays(-1),Direction="Inbound",Summary="Missed call, 0:20" },
+						};
+						break;
+					case "contact-oncall":
+						commLiveCallList=LiveCalls();
+						break;
+					case "contact-needsnote":
+						commContact.OpenInboxReasons=new List<string> { "CallNote" };
+						listEntries.Insert(0,new CommTimelineEntry { Kind="Call",Resource="/comm/calls/14",Key=14,DateTime=_now.AddMinutes(-18),Direction="Inbound",
+							Summary="Answered, 4:05",UserNum=7 });
+						break;
+					case "contact-stop":
+						commContact.IsOptedOut=true;
+						break;
+					case "contact-history-empty":
+						commContact=listContacts[1];
+						listEntries=new List<CommTimelineEntry>();
+						break;
+					case "contact-api-down":
+						crmUi.Session.ApplyRefresh(false,null);
+						break;
+				}
+				FrmCrmContact frmCrmContact=new FrmCrmContact(crmUi,commContact.ContactNum,new CommVersioned<CommContact>(commContact,"\"c1-v1\""),listEntries);
+				RaiseLoad(frmCrmContact);
+				if(commLiveCallList!=null) {
+					frmCrmContact.ShowLive(commLiveCallList);
+				}
+				if(state=="contact-note-edit") {
+					frmCrmContact.SelectHistoryRow(1);
+					frmCrmContact.OpenBox(CrmHistoryBox.EditNote,listEntries[0],4,"\"n4-v2\"","Called back, left a message about a cleaning next week; will try Friday.");
+				}
+				if(state=="contact-nocallerid") {
+					frmCrmContact.SelectHistoryRow(0);
+					frmCrmContact.OpenBox(CrmHistoryBox.GotNumber,listEntries[0],0,"","(555) 555-0131");
+				}
+				return frmCrmContact;
+			}
+			switch(state) {
+				case "addtoopms-matches":
+				case "addtoopms-none":
+				case "addtoopms-missing-name": {
+					CommContact commContact=Contacts(true)[0];
 					commContact.Email="alex.sample@example.com";
+					commContact.Birthdate=new DateOnly(1988,4,2);
+					commContact.Gender="Female";
+					commContact.Address="100 Example St";
 					commContact.City="Exampleville";
 					commContact.State="WA";
 					commContact.Zip="98101";
-					commContact.OtherPhones=new List<string> { "+15555550109" };
-					if(state=="contact-patient") {
-						commContact=Contacts(false)[3];
-						commContact.PatNum=601;
-						commContact.PatientName="Casey Example";
-						commContact.LinkedHow="AutoMatched";
+					if(state=="addtoopms-missing-name") {
+						commContact=Contacts(true)[1];
 					}
-					if(state=="contact-nocallerid") {
-						commContact=new CommContact { ContactNum=99,Phone=null,IsNoCallerId=true,DisplayName="(no caller ID)",Stage="New",
-							Category="Unreviewed",DateTimeCreated=_now.AddDays(-30),IsOptedOut=null };
-					}
-					FrmCrmContact frmCrmContact=new FrmCrmContact(crmUi,commContact.ContactNum,new CommVersioned<CommContact>(commContact,"\"c1-v1\""),
-						Timeline());
-					RaiseLoad(frmCrmContact);
-					return frmCrmContact;
-				}
-				case "patient-match": {
-					FrmCrmPatientMatch frmCrmPatientMatch=new FrmCrmPatientMatch(crmUi,Contacts(false)[0],"\"c1-v1\"",isMakeFirst:true,isReadOnLoad:false);
+					FrmCrmPatientMatch frmCrmPatientMatch=new FrmCrmPatientMatch(crmUi,commContact,"\"c1-v1\"",isReadOnLoad:false);
 					RaiseLoad(frmCrmPatientMatch);
-					frmCrmPatientMatch.FillGrid(new List<CommPatientCandidate> {
+					frmCrmPatientMatch.FillGrid(state!="addtoopms-matches" ? new List<CommPatientCandidate>() : new List<CommPatientCandidate> {
 						new CommPatientCandidate { PatNum=501,Name="Alex Sample",Birthdate=new DateOnly(1988,4,2),PatStatus="Inactive",Guarantor=501,
 							MatchedOn=new List<string> { "Name","Phone" } },
 						new CommPatientCandidate { PatNum=502,Name="Alexandra Sample",Birthdate=new DateOnly(1961,9,14),PatStatus="Patient",Guarantor=500,
-							MatchedOn=new List<string> { "Phone" } },
+							MatchedOn=new List<string> { "Phone","Email" } },
 					});
 					return frmCrmPatientMatch;
 				}
@@ -264,31 +496,16 @@ namespace OpenPmsApi.Tests {
 					RaiseLoad(frmCrmPatientComm);
 					return frmCrmPatientComm;
 				}
-				case "note-new": {
-					FrmCrmNoteEdit frmCrmNoteEdit=new FrmCrmNoteEdit(crmUi,1,0);
-					RaiseLoad(frmCrmNoteEdit);
-					frmCrmNoteEdit.ShowBody("Asked about a cleaning next week; will call back Friday.");
-					return frmCrmNoteEdit;
-				}
-				case "note-edit": {
-					FrmCrmNoteEdit frmCrmNoteEdit=new FrmCrmNoteEdit(crmUi,1,4,null,isReadOnLoad:false);
-					RaiseLoad(frmCrmNoteEdit);
-					frmCrmNoteEdit.ShowBody("Called back, left a message about a cleaning next week.");
-					frmCrmNoteEdit.FillHistory(new List<CommNoteRevision> {
+				case "note-versions": {
+					FrmCrmNoteVersions frmCrmNoteVersions=new FrmCrmNoteVersions(crmUi,4,isReadOnLoad:false);
+					RaiseLoad(frmCrmNoteVersions);
+					frmCrmNoteVersions.FillHistory(new List<CommNoteRevision> {
 						new CommNoteRevision { NoteNum=4,Body="Called back.",DateTimeReplaced=_now.AddMinutes(-20),ReplacedByUserNum=3 },
+						new CommNoteRevision { NoteNum=4,Body="Called back, no answer.",DateTimeReplaced=_now.AddMinutes(-26),ReplacedByUserNum=3 },
 					});
-					return frmCrmNoteEdit;
+					return frmCrmNoteVersions;
 				}
-				case "inbox-handled":
-				case "inbox-notafit":
-				case "inbox-put": {
-					CrmInboxActionKind crmInboxActionKind=state=="inbox-handled" ? CrmInboxActionKind.Handled
-						: (state=="inbox-notafit" ? CrmInboxActionKind.NotAFit : CrmInboxActionKind.PutInInbox);
-					FrmCrmInboxAction frmCrmInboxAction=new FrmCrmInboxAction(crmUi,crmInboxActionKind,1,"Alex Sample",new List<long> { 21 },_now);
-					RaiseLoad(frmCrmInboxAction);
-					return frmCrmInboxAction;
-				}
-				case "add-contact": {
+				case "add-number": {
 					FrmCrmAddContact frmCrmAddContact=new FrmCrmAddContact(crmUi);
 					RaiseLoad(frmCrmAddContact);
 					return frmCrmAddContact;
@@ -304,6 +521,23 @@ namespace OpenPmsApi.Tests {
 					FrmCrmSettings frmCrmSettings=new FrmCrmSettings(60,10,(x,y) => false);
 					RaiseLoad(frmCrmSettings);
 					return frmCrmSettings;
+				}
+				case "practice-settings":
+				case "practice-settings-sources": {
+					List<FrontDeskChoice> listUsers=new List<FrontDeskChoice> { new FrontDeskChoice(3,"alex"),new FrontDeskChoice(7,"jordan"),
+						new FrontDeskChoice(9,"sam") };
+					ApiPracticeSettingsWindowData apiPracticeSettingsWindowData=new ApiPracticeSettingsWindowData { Address="api.example.com",ListUsers=listUsers };
+					ApiPracticeSettingsContent apiPracticeSettingsContent=new ApiPracticeSettingsContent {
+						Comm=new CommVersioned<CommSettings>(Settings(),"\"s-v3\"") };
+					if(state=="practice-settings") {
+						FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings(apiPracticeSettingsWindowData,apiPracticeSettingsContent);
+						RaiseLoad(frmApiPracticeSettings);
+						return frmApiPracticeSettings;
+					}
+					ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.ForComm(Settings());
+					FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow("LeadSources"),listUsers);
+					RaiseLoad(frmApiSettingEdit);
+					return frmApiSettingEdit;
 				}
 			}
 			throw new ArgumentException("No such state: "+state);

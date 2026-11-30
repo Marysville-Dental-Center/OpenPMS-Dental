@@ -273,7 +273,9 @@ namespace OpenPmsApi.Tests {
 					|| (digits.Length>=3 && (x.Phone??"").Contains(digits)));
 			}
 			if(dictQuery.TryGetValue("Stage",out string? stage)) {
-				enumerableContacts=enumerableContacts.Where(x => x.Stage==stage);
+				//CRM-1b's Patient tab: Stage Patient lists new and existing patients (the specification's "Patient": a patient of either kind).
+				enumerableContacts=stage=="Patient" ? enumerableContacts.Where(x => x.Stage=="NewPatient" || x.Stage=="ExistingPatient")
+					: enumerableContacts.Where(x => x.Stage==stage);
 			}
 			if(dictQuery.TryGetValue("AssignedUserNum",out string? assigned)) {
 				long assignedUserNum=ParseNum(assigned);

@@ -92,6 +92,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool CanNotAFit => Can(ApiOperations.MarkCommContactNotAFit);
 		public bool CanReopen => Can(ApiOperations.ReopenCommInboxItem);
 		public bool CanSeeStatus => Can(ApiOperations.GetCommStatus,null);
+		///<summary>CRM-1b: On a call now and the contact window's call bar (listCommLiveCalls).</summary>
+		public bool CanSeeLiveCalls => Can(ApiOperations.ListCommLiveCalls);
+		///<summary>CRM-1b: Got their number? on a call of the contact for callers with no caller ID (assignCommCallNumber).</summary>
+		public bool CanAssignCallNumber => Can(ApiOperations.AssignCommCallNumber);
+		///<summary>CRM-1b: the practice's lead sources and the inbox's wait colours (getCommSettings).</summary>
+		public bool CanReadSettings => Can(ApiOperations.GetCommSettings);
 		///<summary>Setup > CRM: the program's own setting (Setup).</summary>
 		public bool CanEditSettings => _funcIsAuthorized(EnumPermType.Setup);
 

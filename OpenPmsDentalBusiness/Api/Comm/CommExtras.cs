@@ -54,34 +54,6 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return ApiTransport.CleanText(commVoicemail.ContactName,200);
 		}
 
-		public static string ContactedText(CommContactFact? commContactFact,TimeZoneInfo timeZoneInfo) {
-			if(commContactFact==null) {
-				return "";
-			}
-			string state;
-			switch(commContactFact.State) {
-				case "NotYet": return "Not yet";
-				case "Tried": state="Tried"; break;
-				case "Reached": state="Reached"; break;
-				default: state=commContactFact.State; break;
-			}
-			return commContactFact.DateTime==null ? state : state+", "+CommFormat.DateTimeText(commContactFact.DateTime,timeZoneInfo);
-		}
-
-		public static string BookingText(CommContactFact? commContactFact,TimeZoneInfo timeZoneInfo) {
-			if(commContactFact==null) {
-				return "";
-			}
-			string state;
-			switch(commContactFact.State) {
-				case "None": return "Not booked";
-				case "Scheduled": state="Scheduled"; break;
-				case "FirstVisitDone": state="First visit done"; break;
-				default: state=commContactFact.State; break;
-			}
-			return commContactFact.DateTime==null ? state : state+", "+CommFormat.DateTimeText(commContactFact.DateTime,timeZoneInfo);
-		}
-
 		///<summary>The fact, its state cleaned (the server's text is untrusted; an unknown state is shown as given); null without a state.</summary>
 		private static CommContactFact? GetFact(string? state,DateTimeOffset? dateTime) {
 			string stateClean=ApiTransport.CleanText(state,40);

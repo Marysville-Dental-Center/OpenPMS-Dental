@@ -36,6 +36,13 @@ namespace OpenPmsDental {
 			textValue.Visible=_apiSettingRow.Kind==ApiSettingKind.Duration || _apiSettingRow.Kind==ApiSettingKind.Integer || _apiSettingRow.Kind==ApiSettingKind.Text;
 			checkValue.Visible=_apiSettingRow.Kind==ApiSettingKind.Boolean;
 			comboUser.Visible=_apiSettingRow.Kind==ApiSettingKind.User;
+			//CRM-1b: a list (the practice's lead sources, the users left out of the CRM), one item per line; the window grows by the list's height.
+			textList.Visible=_apiSettingRow.Kind==ApiSettingKind.TextList;
+			if(textList.Visible) {
+				textList.Text=string.Join("\r\n",_apiSettingsEditor.GetItems(_apiSettingRow.Name));
+				labelHint.Margin=new System.Windows.Thickness(labelHint.Margin.Left,textList.Margin.Top+textList.Height+6,0,0);
+				Height+=textList.Height+6-textValue.Height;
+			}
 			textValue.Text=_apiSettingRow.ValueText;
 			checkValue.Checked=_apiSettingRow.ValueText=="true";
 			if(comboUser.Visible) {
@@ -58,6 +65,9 @@ namespace OpenPmsDental {
 			List<string> listParts=new List<string>();
 			if(apiSettingRow.Kind==ApiSettingKind.Duration) {
 				listParts.Add("type as h:mm:ss");
+			}
+			if(apiSettingRow.Kind==ApiSettingKind.TextList) {
+				listParts.Add("one per line");
 			}
 			if(apiSettingRow.Minimum!=null && apiSettingRow.Maximum!=null) {
 				listParts.Add(apiSettingRow.Minimum.Value.ToString("0",CultureInfo.CurrentCulture)+" to "+apiSettingRow.Maximum.Value.ToString("0",CultureInfo.CurrentCulture));
@@ -89,6 +99,9 @@ namespace OpenPmsDental {
 					break;
 				case ApiSettingKind.User:
 					text=comboUser.SelectedItem is FrontDeskChoice frontDeskChoice ? frontDeskChoice.Num.ToString(CultureInfo.InvariantCulture) : "";
+					break;
+				case ApiSettingKind.TextList:
+					text=textList.Text.Replace("\r\n","\n");
 					break;
 				default:
 					text=textValue.Text;

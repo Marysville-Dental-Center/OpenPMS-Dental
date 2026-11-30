@@ -6,14 +6,21 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="680" Height="370"
-             Text="Patient for This Contact" MinMaxBoxes="False">
+             Width="700" Height="580"
+             Text="Add to Open PMS" MinMaxBoxes="False">
 	<Grid>
-		<ui:Label x:Name="labelIntro" Width="650" Height="34" Margin="8,8,0,0" Text="(set on load)" />
-		<ui:Grid x:Name="gridMatches" Width="650" Height="280" Margin="8,50,0,0" Title="Charts that may be this person" />
-		<ui:Button x:Name="butLink" HorizontalAlignment="Left" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Link" Click="butLink_Click" />
-		<ui:Button x:Name="butOther" HorizontalAlignment="Left" Width="110" VerticalAlignment="Bottom" Height="24" Margin="91,0,0,8" Text="_Other patient..." Click="butOther_Click" />
-		<ui:Button x:Name="butCreate" HorizontalAlignment="Left" Width="130" VerticalAlignment="Bottom" Height="24" Margin="209,0,0,8" Text="_Make new patient" Click="butCreate_Click" />
+		<ui:Label x:Name="labelNewChart" Width="670" Height="23" Margin="8,8,0,0" Text="The new chart" VAlign="Center" />
+		<ui:Label x:Name="labelNewChartIntro" Width="670" Height="36" Margin="8,35,0,0" Text="Add someone when they are confirmed and ready to schedule. The chart is made as a patient, with the practice's default provider and billing type." IsWrap="True" />
+		<ui:Grid x:Name="gridCarry" Width="670" Height="160" Margin="8,77,0,0" Title="What the chart will carry" />
+		<ui:Label x:Name="labelNewChartNote" Width="670" Height="23" Margin="8,243,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelAlready" Width="670" Height="23" Margin="8,274,0,0" Text="Already in Open PMS?" VAlign="Center" />
+		<ui:Label x:Name="labelAlreadyIntro" Width="670" Height="23" Margin="8,301,0,0" Text="These charts share the number, the name or the email. If one is them, link it instead of making another." VAlign="Center" />
+		<ui:Grid x:Name="gridMatches" Width="670" Height="112" Margin="8,328,0,0" Title="Charts that may be them" />
+		<ui:Label x:Name="labelNoMatches" Width="670" Height="23" Margin="8,328,0,0" Text="No chart has this number, name or email." VAlign="Center" />
+		<ui:Button x:Name="butLink" Width="120" Height="24" Margin="8,448,0,0" Text="_Link to this chart" Click="butLink_Click" />
+		<ui:Button x:Name="butOther" Width="110" Height="24" Margin="136,448,0,0" Text="_Other patient..." Click="butOther_Click" />
+		<ui:Label x:Name="labelPermissions" Width="670" Height="23" Margin="8,480,0,0" Text="" VAlign="Center" />
+		<ui:Button x:Name="butCreate" HorizontalAlignment="Right" Width="130" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="Create a _new chart" IsPrimary="True" Click="butCreate_Click" />
 		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
 	</Grid>
 </local:FrmODBase>

@@ -253,19 +253,28 @@ namespace OpenPmsDental {
 			}
 			string tip=_crmRefreshState.DateTimeRead==null ? "The follow-up inbox."
 				: "The follow-up inbox; read at "+_crmRefreshState.DateTimeRead.Value.LocalDateTime.ToShortTimeString()+".";
+			//CRM-1b: a source behind or down says so with Sync status, which opens the Sync tab (crm.md 12.4.2).
+			bool isSyncProblem=banner!="";
 			if(crmSession.State==CrmState.Ended) {
 				_crmRefreshTrigger.Stop();
 				banner=ApiSession.MessageEnded;
+				isSyncProblem=false;
 			}
 			else if(!isAnswering) {
 				banner="The OpenPMS API is not answering; the CRM's lists may be out of date and changes cannot be saved until it is back.";
+				isSyncProblem=false;
 			}
 			_actionSetBadge(_crmRefreshState.GetBadgeText(),tip);
-			_controlCrm.CtrlCrm.ShowBanner(banner);
+			_controlCrm.CtrlCrm.SetInboxCount(_crmRefreshState.GetBadgeText());
+			_controlCrm.CtrlCrm.ShowBanner(banner,isSyncProblem);
 			_controlCrm.CtrlCrm.SetWriteEnabled();
-			//11.5: the Inbox tab on screen reads its first page again at every interval (the count alone misses some items).
+			if(Ui!=null) {
+				Ui.RefreshSeconds=_crmRefreshValues.Seconds;
+			}
+			//11.5: the Inbox tab on screen reads its first page again at every interval (the count alone misses some items); it waits while a box is
+			//open, at most two minutes (12.3).
 			if(isAnswering && _controlCrm.Visible && _controlCrm.CtrlCrm.IsInboxShown) {
-				_controlCrm.CtrlCrm.RefreshShown();
+				_controlCrm.CtrlCrm.RefreshInboxFromTimer();
 			}
 		}
 

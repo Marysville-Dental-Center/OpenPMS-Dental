@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness.Api {
 		User,
 		///<summary>A plain string.</summary>
 		Text,
+		///<summary>CRM-1b (API-SET's Communication section): a list of strings, typed one per line (the practice's lead sources, the users left out).
+		///</summary>
+		TextList,
 		///<summary>Shown only: a field the table does not have, or one of a type the form does not edit (an array, an object).</summary>
 		ReadOnly,
 	}
@@ -117,6 +120,13 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>CRM-1b: the communication settings' form (Setup > OpenPMS API > Practice settings, its Communication section; openpms-api-mode.md
+		///3.10, crm.md 12.15 answer 5): CommSettings' field table and the answer. DateTimeModified is read-only.</summary>
+		public static ApiSettingsEditor ForComm(CommSettings commSettings) {
+			JsonObject jsonObject=(JsonObject)JsonSerializer.SerializeToNode(commSettings,ApiJson.Options)!;
+			return new ApiSettingsEditor(ApiSchemaFields.CommSettings,jsonObject);
+		}
+
 		///<summary>The front desk settings' form: FrontdeskSettings' field table and the answer, its unknown fields included (ExtensionData).</summary>
 		public static ApiSettingsEditor ForFrontDesk(FrontdeskSettings frontdeskSettings) {
 			JsonObject jsonObject=(JsonObject)JsonSerializer.SerializeToNode(frontdeskSettings,ApiJson.Options)!;
@@ -140,6 +150,8 @@ namespace OpenPmsDentalBusiness.Api {
 						return ApiSettingKind.Duration;
 					}
 					return apiField.Format=="" && apiField.Values.Count==0 ? ApiSettingKind.Text : ApiSettingKind.ReadOnly;
+				case "array":
+					return ApiSettingKind.TextList;
 				case "integer":
 					return apiField.Name.EndsWith("UserNum",StringComparison.Ordinal) ? ApiSettingKind.User : ApiSettingKind.Integer;
 				case "boolean":
@@ -219,6 +231,8 @@ namespace OpenPmsDentalBusiness.Api {
 						return jsonNode.GetValue<bool>() ? "true" : "false";
 					case ApiSettingKind.Text:
 						return ApiTransport.CleanText(jsonNode.GetValue<string>(),MaxShownLength);
+					case ApiSettingKind.TextList:
+						return ApiTransport.CleanText(string.Join(", ",GetItems(jsonNode)),MaxShownLength);
 				}
 			}
 			catch(Exception ex) when(ex is InvalidOperationException || ex is FormatException) {
@@ -275,12 +289,51 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiSettingKind.Text:
 					jsonNode=text=="" && apiSettingRow.IsNullable ? null : JsonValue.Create(text);
 					break;
+				case ApiSettingKind.TextList: {
+					//One item per line; empty lines dropped; each once (without regard to case); the API checks the lengths and the count again.
+					List<string> listItems=text.Split('\n').Select(x => x.Trim()).Where(x => x!="").ToList();
+					if(listItems.Any(x => x.Any(char.IsControl))) {
+						return apiSettingRow.Label+": a line has a character that is not allowed.";
+					}
+					string? duplicate=listItems.GroupBy(x => x,StringComparer.OrdinalIgnoreCase).Where(x => x.Count()>1).Select(x => x.Key).FirstOrDefault();
+					if(duplicate!=null) {
+						return apiSettingRow.Label+": "+duplicate+" is listed twice.";
+					}
+					JsonArray jsonArray=new JsonArray();
+					foreach(string item in listItems) {
+						jsonArray.Add(JsonValue.Create(item));
+					}
+					jsonNode=jsonArray;
+					break;
+				}
 				default:
 					return apiSettingRow.Label+" is shown only: this version of Open PMS does not change it.";
 			}
 			apiSettingRow.Value=jsonNode;
 			apiSettingRow.ValueText=GetText(apiSettingRow.Kind,jsonNode);
 			return "";
+		}
+
+		///<summary>A list row's items, for editing one per line ("" for none); a row of another kind gives its value text.</summary>
+		public List<string> GetItems(string name) {
+			ApiSettingRow apiSettingRow=GetRow(name);
+			if(apiSettingRow.Kind!=ApiSettingKind.TextList) {
+				return new List<string> { apiSettingRow.ValueText };
+			}
+			return GetItems(apiSettingRow.Value);
+		}
+
+		private static List<string> GetItems(JsonNode? jsonNode) {
+			List<string> listItems=new List<string>();
+			if(!(jsonNode is JsonArray jsonArray)) {
+				return listItems;
+			}
+			foreach(JsonNode? jsonNodeItem in jsonArray) {
+				if(jsonNodeItem is JsonValue jsonValue && jsonValue.TryGetValue(out string? item)) {
+					listItems.Add(ApiTransport.CleanText(item,ApiSettingsEditor.MaxShownLength));
+				}
+			}
+			return listItems;
 		}
 
 		///<summary>The changed fields only, as JSON (a field set to no value is null in it), and their names.</summary>

@@ -232,6 +232,12 @@ namespace WpfControls.UI{
 			Click?.Invoke(this,new EventArgs());
 		}
 
+		///<summary>Sets a toggle button's pushed state from code (the state a window shows rather than a click, CRM-1b) and draws it.</summary>
+		public void SetTogglePushed(bool isPushed){
+			IsTogglePushed=isPushed;
+			SetColors();
+		}
+
 		///<summary>Opens the drop-down button's menu below it (the arrow's click). False when there is none.</summary>
 		public bool ShowDropDown(){
 			if(ToolBarButtonStyle!=ToolBarButtonStyle.DropDownButton || ContextMenuDropDown==null || !IsEnabled){

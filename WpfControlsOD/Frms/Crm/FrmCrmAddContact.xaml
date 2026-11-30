@@ -7,16 +7,16 @@
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
              Width="400" Height="147"
-             Text="Add Contact" MinMaxBoxes="False">
+             Text="Add a Number" MinMaxBoxes="False">
 	<Grid>
-		<ui:Label x:Name="labelPhone" Width="100" Height="23" Margin="8,8,0,0" Text="Number" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelPhone" Width="100" Height="23" Margin="8,8,0,0" Text="Phone number" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textPhone" Width="160" Height="23" Margin="114,8,0,0" />
 		<ui:Label x:Name="labelFName" Width="100" Height="23" Margin="8,35,0,0" Text="First name" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textFName" Width="260" Height="23" Margin="114,35,0,0" />
 		<ui:Label x:Name="labelLName" Width="100" Height="23" Margin="8,62,0,0" Text="Last name" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textLName" Width="260" Height="23" Margin="114,62,0,0" />
 		<ui:Label x:Name="labelHint" Width="260" Height="18" Margin="114,89,0,0" Text="A number that has a contact opens it." />
-		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" Click="butOK_Click" />
+		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Add" Click="butOK_Click" />
 		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
 	</Grid>
 </local:FrmODBase>

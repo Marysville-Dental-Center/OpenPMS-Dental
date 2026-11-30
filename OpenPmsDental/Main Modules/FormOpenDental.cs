@@ -4826,6 +4826,22 @@ namespace OpenPmsDental{
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn && Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+			_menuItemOpenPmsApi.Available=hasApi && isSignedIn
+				&& (Security.IsAuthorized(EnumPermType.Setup,true) || Security.IsAuthorized(EnumPermType.SecurityAdmin,true));
+		}
+
+		///<summary>CRM-1b: Setup > OpenPMS API > Practice settings (openpms-api-mode.md 3.10): the settings the OpenPMS API keeps for the practice, its
+		///Communication section first. Setup or Security Admin; the API checks its own permission on the save.</summary>
+		private void menuItemApiPracticeSettings_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
+				RefreshMenuFrontDesk();
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,true) && !Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
+			FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings(ApiPracticeSettingsWindowData.ForThisComputer());
+			frmApiPracticeSettings.ShowDialog();
 		}
 
 		///<summary>API-1: File > Get a new PIN for the shared devices (3.8), for the signed-in user; the API makes the PIN and the window shows it once.</summary>

@@ -240,10 +240,14 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		#endregion Contacts
 
 		#region Notes
-		///<summary>Adds a note to the contact (or to one of its calls); isPutInInbox also opens a PutInInbox item (a general note only).</summary>
-		public CommNote CreateNote(long contactNum,string body,bool isPutInInbox,long? callNum=null) {
-			CommNoteCreate commNoteCreate=new CommNoteCreate { ContactNum=contactNum,Body=body,CallNum=callNum,
-				PutInInbox=isPutInInbox && callNum==null ? (bool?)true : null };
+		///<summary>Adds a note to the contact, or to one of its calls (callNum) or texts (textNum, CRM-1b); isPutInInbox also opens a PutInInbox item (a
+		///general note only).</summary>
+		public CommNote CreateNote(long contactNum,string body,bool isPutInInbox,long? callNum=null,long? textNum=null) {
+			if(callNum!=null && textNum!=null) {
+				throw new ArgumentException("A note is on a call or on a text, not both.",nameof(textNum));
+			}
+			CommNoteCreate commNoteCreate=new CommNoteCreate { ContactNum=contactNum,Body=body,CallNum=callNum,TextNum=textNum,
+				PutInInbox=isPutInInbox && callNum==null && textNum==null ? (bool?)true : null };
 			ApiResponse<CommNote> apiResponse=Send<CommNote>(new ApiCall(ApiOperations.CreateCommNote) { Body=commNoteCreate });
 			Remember(NoteResource(apiResponse.Value!.NoteNum),apiResponse.ETag);
 			return apiResponse.Value!;

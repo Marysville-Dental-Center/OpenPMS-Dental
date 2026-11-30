@@ -12,6 +12,7 @@
 		<ui:Label x:Name="labelSetting" Width="220" Height="23" Margin="8,8,0,0" Text="(set on load)" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textValue" Width="120" Height="23" Margin="234,8,0,0" MaxLength="200" />
 		<ui:CheckBox x:Name="checkValue" Width="120" Height="18" Margin="234,10,0,0" Text="On" CheckAlign="MiddleLeft" />
+		<ui:TextBox x:Name="textList" Width="288" Height="150" Margin="234,8,0,0" IsMultiline="True" MaxLength="20000" />
 		<ui:ComboBox x:Name="comboUser" Width="288" Height="23" Margin="234,8,0,0" />
 		<ui:Label x:Name="labelHint" Width="288" Height="18" Margin="234,37,0,0" Text="" />
 		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" IsPrimary="True" Click="butOK_Click" />

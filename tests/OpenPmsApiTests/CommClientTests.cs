@@ -568,6 +568,128 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion API-PIN2
 
+		#region CRM-1b (crm.md 12.12, against the fake API)
+		[TestMethod]
+		public void CrmOneB_StatusTabs_PatientTabListsBothKinds_ReachedFilterSentWhenServed() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550141","Riley","Sample","NewPatient");
+				x.AddContact("+15555550142","Casey","Example","ExistingPatient");
+				x.AddContact("+15555550143","Alex","Sample","Lead");
+			});
+			CommContactList commContactList=rig.Client.ListContacts(CrmContactQuery.Build(CrmContactTab.Patient,new CrmContactFilters(),0,true,true));
+			CollectionAssert.AreEquivalent(new[] { "NewPatient","ExistingPatient" },commContactList.Items.Select(x => x.Stage).ToList());
+			rig.Server.ClearRequests();
+			rig.Client.ListContacts(CrmContactQuery.Build(CrmContactTab.All,new CrmContactFilters { Reached="NotYet",Booked="None" },0,true,true));
+			string pathAndQuery=rig.Server.GetRequests().Single().PathAndQuery;
+			StringAssert.Contains(pathAndQuery,"Contacted=NotYet");
+			StringAssert.Contains(pathAndQuery,"Booking=None");
+			Assert.IsFalse(pathAndQuery.Contains("Stage="),"All with any status sends no stage.");
+		}
+
+		[TestMethod]
+		public void CrmOneB_LiveCalls_BandAndCallBar_AddAndOpenANewNumber() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550125","Morgan","Sample","Lead");
+				x.ListLiveCalls.Add(new CommLiveCall { CallNum=40,ContactNum=1,ContactName="Morgan Sample",Phone="+15555550125",State="Answered",
+					DateTimeStart=x.ServerNow.AddSeconds(-90) });
+				x.ListLiveCalls.Add(new CommLiveCall { CallNum=41,Phone="+15555550144",CallerName="NEW CALLER",State="Ringing",DateTimeStart=x.ServerNow.AddSeconds(-4) });
+			});
+			CommLiveCallList commLiveCallList=rig.Client.ListLiveCalls();
+			List<CrmLiveRow> listRows=CrmLiveCalls.Rows(commLiveCallList);
+			Assert.AreEqual(2,listRows.Count);
+			Assert.IsTrue(listRows[0].IsKnownContact,"Open.");
+			Assert.AreEqual("1:30",listRows[0].Time);
+			Assert.IsFalse(listRows[1].IsKnownContact,"Add and open.");
+			StringAssert.StartsWith(CrmLiveCalls.CallBar(rig.Comm.GetContactStored(1),commLiveCallList,new List<CommTimelineEntry>(),TimeZoneInfo.Utc),
+				"On a call with the office now, 1:30.");
+			CommContact commContactAdded=rig.Client.CreateContact(listRows[1].Call.Phone!,null,null);
+			Assert.AreEqual("+15555550144",commContactAdded.Phone,"Add and open: the new number's contact.");
+			rig.Comm.IsLiveCallsStale=true;
+			Assert.AreEqual(CrmLiveBandMode.Stale,CrmLiveCalls.Mode(rig.Client.ListLiveCalls()));
+		}
+
+		[TestMethod]
+		public void CrmOneB_PushedSortPressedAgain_SendsClassifyAgain() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550145","Alex","Sample","Lead"));
+			CommContact commContact=rig.Client.GetContact(1).Value;
+			rig.Server.ClearRequests();
+			CrmStatusPress crmStatusPress=CrmStatusRow.Press(CrmStatusButton.Lead,commContact,null);
+			rig.Client.Classify(1,crmStatusPress.Stage,crmStatusPress.LostReason,crmStatusPress.IsCorrection);
+			Assert.AreEqual(1,rig.Server.GetRequests().Count,"The pushed one pressed again is sent: the API closes what was reopened since.");
+			StringAssert.Contains(rig.Server.GetRequests().Single().Body,"\"Stage\":\"Lead\"");
+			CrmStatusPress crmStatusPressCorrection=CrmStatusRow.Correct(new CrmCorrection("It was already a patient","ExistingPatient"));
+			rig.Client.Classify(1,crmStatusPressCorrection.Stage,null,crmStatusPressCorrection.IsCorrection);
+			StringAssert.Contains(rig.Server.GetRequests().Last().Body,"\"IsCorrection\":true");
+		}
+
+		[TestMethod]
+		public void CrmOneB_AssignedAndFollowUp_EachSentAloneWithTheWindowsETag() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550146","Alex","Sample","Lead"));
+			CommVersioned<CommContact> commVersioned=rig.Client.GetContact(1);
+			rig.Server.ClearRequests();
+			commVersioned=rig.Client.UpdateContact(1,CrmContactUpdates.Assigned(commVersioned.Value,3)!,commVersioned.ETag);
+			Assert.AreEqual("{\"AssignedUserNum\":3}",rig.Comm.LastContactUpdateBody,"Assigned to alone.");
+			Assert.AreEqual("\"c1-v1\"",rig.Server.GetRequests().Single().GetHeader("If-Match"),"The ETag the window shows.");
+			Assert.IsNull(CrmContactUpdates.Assigned(commVersioned.Value,3),"Unchanged: nothing to send.");
+			DateTimeOffset dateTimeFollowUp=rig.Comm.ServerNow.AddDays(1);
+			CommContactUpdate? commContactUpdate=CrmContactUpdates.FollowUp(dateTimeFollowUp,rig.Comm.ServerNow,out string problem);
+			Assert.AreEqual("",problem);
+			commVersioned=rig.Client.UpdateContact(1,commContactUpdate!,commVersioned.ETag);
+			StringAssert.StartsWith(rig.Comm.LastContactUpdateBody,"{\"FollowUpAt\":");
+			Assert.IsFalse(rig.Comm.LastContactUpdateBody.Contains("AssignedUserNum"),"Follow up alone.");
+			rig.Client.UpdateContact(1,CrmContactUpdates.FollowUp(null,rig.Comm.ServerNow,out _)!,commVersioned.ETag);
+			Assert.AreEqual("{\"FollowUpAt\":null}",rig.Comm.LastContactUpdateBody,"Clear: sent as null.");
+			Assert.IsNull(CrmContactUpdates.FollowUp(rig.Comm.ServerNow.AddYears(3),rig.Comm.ServerNow,out string problemFar));
+			Assert.AreNotEqual("",problemFar);
+		}
+
+		[TestMethod]
+		public void CrmOneB_PutInInboxFromTheNoteBox_AndANoteOnAText() {
+			using Rig rig=new Rig(x => x.AddContact("+15555550147","Alex","Sample","Lead"));
+			CommNote commNote=rig.Client.CreateNote(1,"Call back after the holiday.",isPutInInbox:true);
+			Assert.IsTrue(rig.Comm.GetItem(1).IsOpen);
+			Assert.AreEqual("PutInInbox",rig.Comm.GetItem(1).Reason);
+			Assert.AreEqual(commNote.NoteNum,rig.Comm.GetItem(1).NoteNum);
+			rig.Client.CreateNote(1,"Sent the forms.",isPutInInbox:true,callNum:null,textNum:8);
+			StringAssert.Contains(rig.Server.GetRequests().Last().Body,"\"TextNum\":8");
+			Assert.IsFalse(rig.Server.GetRequests().Last().Body.Contains("PutInInbox"),"Only a general note goes in the inbox.");
+			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.CreateNote(1,"x",false,callNum:3,textNum:8));
+		}
+
+		[TestMethod]
+		public void CrmOneB_RecentlyClosedPerItem_ReopenTheSelectedOne() {
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550148","Alex","Sample","Lead");
+				x.AddInboxItem(1,"MissedCall",x.ServerNow.AddHours(-3),isOpen:false);
+				x.AddInboxItem(1,"Voicemail",x.ServerNow.AddHours(-2),isOpen:false);
+			});
+			CommInboxList commInboxList=rig.Client.ListInbox(new CommInboxQuery { IsClosed=true,ClosedDays=4 });
+			List<CrmClosedRow> listRows=CrmClosedWords.Build(commInboxList.Items,TimeZoneInfo.Utc,x => "",new Dictionary<long,CommCall>());
+			Assert.AreEqual(2,listRows.Count,"One row per closed item, not one per contact.");
+			Assert.AreEqual("Voicemail",listRows[0].Was,"Newest first.");
+			rig.Client.ReopenItem(listRows[1].Item.InboxItemNum);
+			Assert.IsTrue(rig.Comm.GetItem(listRows[1].Item.InboxItemNum).IsOpen,"The selected item, not the contact's latest.");
+			Assert.IsFalse(rig.Comm.GetItem(listRows[0].Item.InboxItemNum).IsOpen);
+		}
+
+		[TestMethod]
+		public void CrmOneB_RefreshWaitsForAnOpenBox_AtMostTwoMinutes_KeepingItsSeenAt() {
+			DateTimeOffset dateTimeOpened=new DateTimeOffset(2026,11,29,10,0,0,TimeSpan.FromHours(-8));
+			Assert.IsFalse(CrmInboxBoxWait.IsWaiting(null,dateTimeOpened),"No box: the refresh reads.");
+			Assert.IsTrue(CrmInboxBoxWait.IsWaiting(dateTimeOpened,dateTimeOpened.AddSeconds(90)));
+			Assert.IsFalse(CrmInboxBoxWait.IsWaiting(dateTimeOpened,dateTimeOpened.AddMinutes(2)),"Not past two minutes.");
+			using Rig rig=new Rig(x => {
+				x.AddContact("+15555550149","Alex","Sample","Lead");
+				x.AddInboxItem(1,"MissedCall",x.ServerNow.AddMinutes(-10));
+			});
+			CommInboxGridRow commInboxGridRowBox=CommInboxRows.Build(rig.Client.ListInbox(new CommInboxQuery()).Items,TimeZoneInfo.Utc,rig.Comm.ServerNow)[0];
+			rig.Comm.ServerNow=rig.Comm.ServerNow.AddMinutes(3);//the list is read again past the two minutes; the box keeps its own row
+			rig.Client.ListInbox(new CommInboxQuery());
+			rig.Client.Handle(1,commInboxGridRowBox.ListOpenItemNums,"Left VM",commInboxGridRowBox.SeenAt);
+			StringAssert.Contains(rig.Server.GetRequests().Last().Body,"\"SeenAt\":\"2026-11-29T10:00:00-08:00\"","The SeenAt the box was opened with.");
+		}
+		#endregion CRM-1b
+
 		[TestMethod]
 		public void NoTokenOrBodyInTheLog_OnlyTheConfiguredHost() {
 			using Rig rig=new Rig(x => x.AddContact("+15555550120","Blake","Example"));

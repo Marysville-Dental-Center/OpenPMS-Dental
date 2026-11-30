@@ -1,4 +1,4 @@
-// CRM-1: Add contact (docs/specs/crm.md, 11.2): a number and a name; createCommContact returns the number's contact when it already has one, which
+// CRM-1: Add contact (docs/specs/crm.md, 11.2), CRM-1b's Add a number (12.2, the website's words): a number and a name; createCommContact returns the number's contact when it already has one, which
 // then opens. The call runs off the UI thread.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmCrmAddContact_PreviewKeyDown(object sender,KeyEventArgs e) {
-			if(butOK.IsAltKey(Key.O,e)) {
+			if(butOK.IsAltKey(Key.A,e)) {
 				butOK_Click(this,new EventArgs());
 			}
 			if(butCancel.IsAltKey(Key.C,e)) {
@@ -40,7 +40,7 @@ namespace OpenPmsDental {
 		private async void butOK_Click(object? sender,EventArgs e) {
 			string phone=textPhone.Text.Trim();
 			if(phone=="") {
-				MsgBox.Show("Enter the contact's number.");
+				MsgBox.Show("Enter the phone number.");
 				return;
 			}
 			string fName=textFName.Text;

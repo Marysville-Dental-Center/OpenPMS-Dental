@@ -1,14 +1,19 @@
-// CRM-1: the CRM module (docs/specs/crm.md, 11.2), in the main window like the other modules (its WinForms host is ControlCrm): a toolbar (Add
-// contact, Refresh), the banner (a stale source, the API not answering, an ended session), and four tabs: Contacts (search, stage, assignee,
-// follow-up due, sort; More pages without repeating a contact), the follow-up Inbox (open or closed, Handled with the server's SeenAt, Not a fit,
-// Reopen), and Calls and Voicemail as read views with Play for who may. Every call runs off the UI thread; the logic is in
-// OpenPmsDentalBusiness.Api.Comm.
+// CRM-1b: the CRM module (docs/specs/crm.md, section 12), its flow and navigation after the practice's CRM website, in the main window like the
+// other modules (its WinForms host is ControlCrm). Refresh and the banner (with Sync status) above the tabs, in the website's order: Inbox (its count),
+// Lead, Patient, Not going ahead, Spam, Business, All, then CRM-1's Calls and Voicemail, then Sync. The Inbox tab: On a call now (read every 10 seconds
+// while on screen and the user is active), Needs attention and Recently closed with the order and CRM-1's Why and Assigned to filters, the wait's
+// colours from the OpenPMS API's practice setting, the action strip and the boxes in place. The contact tabs: one list with the website's filters,
+// columns and sort words, Previous and Next, and Add a number. Every call runs off the UI thread; the logic is in OpenPmsDentalBusiness.Api.Comm
+// (CrmFlow, CommFormat).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -16,23 +21,86 @@ using OpenPmsDentalBusiness.Api.Comm;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
+	///<summary>The box in place under the inbox's strip (12.3, item 5).</summary>
+	public enum CrmInboxBox {
+		None,
+		MarkHandled,
+		AddNote,
+		NotAFit,
+	}
+
 	public partial class CtrlCrm:UserControl {
+		///<summary>The layout grid's numbers (UI-12): padding, a field's height and its row pitch, a label's gap before its field, a button's height.</summary>
+		private const double Pad=8;
+		private const double FieldHeight=23;
+		private const double Pitch=27;
+		private const double LabelGap=6;
+		private const double ButtonHeight=24;
 		private CrmUi? _crmUi;
+		private CommSoundPlayer? _commSoundPlayer;
+		private DispatcherTimer? _dispatcherTimerLive;
+		#region Inbox state
+		private bool _isClosedView;
+		private readonly CrmPager _crmPagerInbox=new CrmPager();
+		private readonly CrmPager _crmPagerClosed=new CrmPager();
+		private List<CommInboxGridRow> _listInboxRows=new List<CommInboxGridRow>();
+		private List<CrmClosedRow> _listClosedRows=new List<CrmClosedRow>();
+		private readonly Dictionary<long,CommCall> _dictClosingCalls=new Dictionary<long,CommCall>();
+		private CommLiveCallList? _commLiveCallList;
+		///<summary>How far the server's clock was ahead of the workstation's at the last read (the wait is the server's).</summary>
+		private TimeSpan _timeSpanServerAhead;
+		private DateTimeOffset? _dateTimeInboxRead;
+		private bool _isLoadingInbox;
+		private CrmInboxBox _crmInboxBox=CrmInboxBox.None;
+		///<summary>The row the box was opened on: its items and the SeenAt it was read with stay while the list is read again.</summary>
+		private CommInboxGridRow? _commInboxGridRowBox;
+		private DateTimeOffset _dateTimeBoxOpened;
+		private bool _isRefreshWaiting;
+		private ToolBarButton? _toolBarButtonNeeds;
+		private ToolBarButton? _toolBarButtonClosed;
+		private ToolBarButton? _toolBarButtonLead;
+		private ToolBarButton? _toolBarButtonPatient;
+		private ToolBarButton? _toolBarButtonSpam;
+		private ToolBarButton? _toolBarButtonBusiness;
+		private ToolBarButton? _toolBarButtonOpen;
+		private ToolBarButton? _toolBarButtonHandle;
+		private ToolBarButton? _toolBarButtonNotAFit;
+		private ToolBarButton? _toolBarButtonReopen;
+		private ToolBarButton? _toolBarButtonOpenClosed;
+		#endregion Inbox state
+		#region Contacts state
+		private CrmContactTab _crmContactTab=CrmContactTab.Lead;
+		private readonly CrmContactFilters _crmContactFilters=new CrmContactFilters();
+		private readonly CrmPager _crmPagerContacts=new CrmPager();
 		private readonly List<CommContact> _listContacts=new List<CommContact>();
+		///<summary>Whether the server's contacts carry Contacted and Booking (the Reached and Booked filters and columns), as last seen.</summary>
+		private bool _isFactsServed;
+		#endregion Contacts state
 		private readonly List<CommCall> _listCalls=new List<CommCall>();
 		private readonly List<CommVoicemail> _listVoicemails=new List<CommVoicemail>();
-		private List<CommInboxGridRow> _listInboxRows=new List<CommInboxGridRow>();
-		private CommSoundPlayer? _commSoundPlayer;
-		private bool _isLoadingInbox;
 
 		public CtrlCrm() {
 			InitializeComponent();
 			gridRoot.Background=UiTheme.GetBrushWpf(EnumUiColor.Surface);
-			gridContacts.CellDoubleClick+=(sender,e) => butOpen_Click(this,new EventArgs());
-			gridInbox.CellDoubleClick+=(sender,e) => butInboxOpen_Click(this,new EventArgs());
+			linkSyncStatus.ColorBack=UiTheme.GetColorWpf(EnumUiColor.Surface);
+			gridContacts.CellDoubleClick+=(sender,e) => butOpen_Click(this,EventArgs.Empty);
+			gridInbox.CellDoubleClick+=(sender,e) => OpenInboxContact();
+			gridClosed.CellDoubleClick+=(sender,e) => OpenClosedContact();
+			gridLive.CellDoubleClick+=(sender,e) => butLiveOpen_Click(this,EventArgs.Empty);
+			gridInbox.SelectionCommitted+=(sender,e) => SetStrip();
+			gridClosed.SelectionCommitted+=(sender,e) => SetStrip();
+			gridLive.SelectionCommitted+=(sender,e) => SetLiveButton();
+			gridInbox.PreviewKeyDown+=GridInbox_PreviewKeyDown;
+			gridClosed.PreviewKeyDown+=GridInbox_PreviewKeyDown;
+			gridContacts.PreviewKeyDown+=GridContacts_PreviewKeyDown;
+			textSearch.PreviewKeyDown+=TextSearch_PreviewKeyDown;
+			textBox.PreviewKeyDown+=Box_PreviewKeyDown;
+			textBoxNote.PreviewKeyDown+=Box_PreviewKeyDown;
+			comboBoxWhy.PreviewKeyDown+=Box_PreviewKeyDown;
+			IsVisibleChanged+=(sender,e) => StartOrStopLivePoll();
 		}
 
-		///<summary>Sets the sign-in's CRM (a new one at every sign-in): the filters, the columns, the permissions. Reads nothing.</summary>
+		///<summary>Sets the sign-in's CRM (a new one at every sign-in): the filters, the columns, the strips, the permissions. Reads nothing.</summary>
 		public void Initialize(CrmUi crmUi) {
 			if(_crmUi!=null) {
 				_crmUi.ContactChanged-=CrmUi_ContactChanged;
@@ -40,96 +108,206 @@ namespace OpenPmsDental {
 			_crmUi=crmUi;
 			_crmUi.ContactChanged+=CrmUi_ContactChanged;
 			labelBanner.ColorText=UiTheme.GetColorWpf(EnumUiColor.Danger);
-			comboStage.Items.Clear();
-			comboStage.Items.Add("All","");
-			foreach(string stage in CommFormat.Stages) {
-				comboStage.Items.Add(CommFormat.StageText(stage),stage);
-			}
-			comboStage.SelectedIndex=0;
-			FillAssignedCombo(comboAssigned);
-			FillAssignedCombo(comboInboxAssigned);
-			comboSort.Items.Clear();
-			comboSort.Items.Add("Last heard","Heard");
-			comboSort.Items.Add("Name","Name");
-			comboSort.Items.Add("Added","Added");
-			comboSort.Items.Add("Follow-up","FollowUp");
-			comboSort.Items.Add("Status","Status");
-			comboSort.SelectedIndex=0;
-			comboInboxState.Items.Clear();
-			comboInboxState.Items.Add("Open",0);
-			comboInboxState.Items.Add("Closed in the last day",1);
-			comboInboxState.Items.Add("Closed in the last 4 days",4);
-			comboInboxState.Items.Add("Closed in the last 7 days",7);
-			comboInboxState.Items.Add("Closed in the last 30 days",30);
-			comboInboxState.SelectedIndex=0;
-			comboReason.Items.Clear();
-			comboReason.Items.Add("Any","");
+			labelBoxProblem.ColorText=UiTheme.GetColorWpf(EnumUiColor.Danger);
+			labelUpdated.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelInboxEmptyDetail.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelContactsEmptyDetail.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelSyncNote.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			labelInboxEmpty.IsBold=true;
+			labelContactsEmpty.IsBold=true;
+			labelSyncNote.Text=CrmSyncRows.Note;
+			linkSyncStatus.Visible=false;
+			//The inbox's view row and filters.
+			radioNewest.Checked=true;
+			comboWhy.Items.Clear();
+			comboWhy.Items.Add("Any","");
 			foreach(string reason in CommFormat.InboxReasons) {
-				comboReason.Items.Add(CommFormat.InboxReasonText(reason),reason);
+				comboWhy.Items.Add(CommFormat.InboxReasonText(reason),reason);
 			}
-			comboReason.SelectedIndex=0;
-			comboInboxSort.Items.Clear();
-			comboInboxSort.Items.Add("Newest first","Newest");
-			comboInboxSort.Items.Add("Waiting longest","Waiting");
-			comboInboxSort.SelectedIndex=0;
+			comboWhy.SelectedIndex=0;
+			FillAssignedCombo(comboInboxAssigned,"Anyone","Me","Nobody");
+			comboClosedDays.Items.Clear();
+			foreach(int days in new[] { 1,4,7,30 }) {
+				comboClosedDays.Items.Add(days.ToString(System.Globalization.CultureInfo.CurrentCulture),days);
+			}
+			comboClosedDays.SelectedIndex=1;//4 days, the API's default
+			comboBoxWhy.Items.Clear();
+			FillLostReasons(comboBoxWhy);
+			//The contact tabs' filters.
+			FillChoices(comboStatus,CrmContactQuery.StatusChoices);
+			FillAssignedCombo(comboAssigned,"Anyone","Assigned to me","Nobody");
+			FillChoices(comboReached,CrmContactQuery.ReachedChoices);
+			FillChoices(comboBooked,CrmContactQuery.BookedChoices);
+			FillSourceCombo(null);
+			FillSortCombo();
 			comboDirection.Items.Clear();
 			comboDirection.Items.Add("Both","");
 			comboDirection.Items.Add("In","Inbound");
 			comboDirection.Items.Add("Out","Outbound");
 			comboDirection.SelectedIndex=0;
-			comboSource.Items.Clear();
-			comboSource.Items.Add("Any","");
-			comboSource.SelectedIndex=0;
-			ShowSourceFilter(false);
+			BuildToolBars();
 			FillColumns();
+			_isClosedView=false;
+			CloseBox(isRefreshing:false);
+			ShowLive(null);
+			ShowContactTabControls();
 			SetPermissions();
+			LayOutInbox();
+			LayOutContacts();
 		}
 
-		///<summary>The Source filter appears when the server offers it (its contacts say whether their source is on the practice's list, crm.md 11.8,
-		///openpms-api-mode.md 3.12); Search follows the last filter.</summary>
-		private void ShowSourceFilter(bool isShown) {
-			labelSource.Visible=isShown;
-			comboSource.Visible=isShown;
-			butSearch.Margin=new System.Windows.Thickness(isShown ? 830 : 652,35,0,0);
-		}
-
-		///<summary>Adds the sources the contacts shown carry to the filter, keeping the one chosen.</summary>
-		private void UpdateSourceFilter(IEnumerable<CommContact> listContacts) {
-			List<string> listSources=listContacts.Select(CommExtras.GetFilterSource).Where(x => x!="").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-			if(listSources.Count==0 && !comboSource.Visible) {
-				return;
-			}
-			List<string> listKnown=comboSource.Items.GetAll<string>();
-			foreach(string source in listSources.Where(x => !listKnown.Contains(x,StringComparer.OrdinalIgnoreCase)).OrderBy(x => x,StringComparer.OrdinalIgnoreCase)) {
-				comboSource.Items.Add(source,source);
-			}
-			ShowSourceFilter(true);
-		}
-
-		private void FillAssignedCombo(WpfControls.UI.ComboBox comboBox) {
+		#region Fill
+		private void FillAssignedCombo(WpfControls.UI.ComboBox comboBox,string anyone,string me,string nobody) {
 			comboBox.Items.Clear();
-			comboBox.Items.Add("Anyone",(long?)null);
-			comboBox.Items.Add("Me",(long?)_crmUi!.Session.UserNum);
-			comboBox.Items.Add("Nobody",(long?)0);
+			comboBox.Items.Add(anyone,(long?)null);
+			comboBox.Items.Add(me,(long?)_crmUi!.Session.UserNum);
+			comboBox.Items.Add(nobody,(long?)0);
 			foreach(CrmUser crmUser in _crmUi.ListUsers.Where(x => x.UserNum!=_crmUi.Session.UserNum)) {
 				comboBox.Items.Add(crmUser.Name,(long?)crmUser.UserNum);
 			}
 			comboBox.SelectedIndex=0;
 		}
 
+		///<summary>The index of an item's value. The ui ComboBox keeps an item's text as its value when the value is null, so a null value is found at
+		///indexOfNull (where the list puts it), never by its text.</summary>
+		public static int IndexOfValue(WpfControls.UI.ComboBox comboBox,object? value,int indexOfNull) {
+			if(value==null) {
+				return indexOfNull;
+			}
+			for(int i=0;i<comboBox.Items.Count;i++) {
+				if(Equals(comboBox.Items.GetObjectAt(i),value)) {
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		///<summary>The lost reason picked in a list of FillLostReasons, or null (nothing, or a group's title).</summary>
+		public static string? GetLostReason(WpfControls.UI.ComboBox comboBox) {
+			if(comboBox.SelectedIndex<0) {
+				return null;
+			}
+			string reason=comboBox.GetSelected<string>()??"";
+			return CommFormat.LostReasons.Contains(reason) ? reason : null;
+		}
+
+		private static void FillChoices(WpfControls.UI.ComboBox comboBox,IEnumerable<CrmChoice> listChoices) {
+			comboBox.Items.Clear();
+			foreach(CrmChoice crmChoice in listChoices) {
+				comboBox.Items.Add(crmChoice.Text,crmChoice.Value);
+			}
+			comboBox.SelectedIndex=0;
+		}
+
+		///<summary>The lost reasons in their two groups (12.10): each group's title is a choice that picks nothing.</summary>
+		public static void FillLostReasons(WpfControls.UI.ComboBox comboBox) {
+			comboBox.Items.Clear();
+			comboBox.Items.Add(CommFormat.LostGroupNotAFit+":",(string?)null);
+			foreach(string reason in CommFormat.LostReasonsNotAFit) {
+				comboBox.Items.Add("    "+CommFormat.LostReasonText(reason),reason);
+			}
+			comboBox.Items.Add(CommFormat.LostGroupTheirChoice+":",(string?)null);
+			foreach(string reason in CommFormat.LostReasonsTheirChoice) {
+				comboBox.Items.Add("    "+CommFormat.LostReasonText(reason),reason);
+			}
+			comboBox.SelectedIndex=-1;
+		}
+
+		///<summary>How they heard of us: any, the practice's list (the OpenPMS API's setting, when served), the sources the list shows that are not on
+		///it, and Not known.</summary>
+		private void FillSourceCombo(CommSettings? commSettings) {
+			string? sourceSelected=_crmContactFilters.Source;
+			comboSource.Items.Clear();
+			comboSource.Items.Add(CrmContactQuery.SourceAny,(string?)null);
+			List<string> listSources=(commSettings?.LeadSources??new List<string>()).Select(x => CommFormat.Clean(x,100).Trim()).Where(x => x!="").ToList();
+			foreach(string source in _listContacts.Select(CommExtras.GetFilterSource).Where(x => x!="")) {
+				if(!listSources.Contains(source,StringComparer.OrdinalIgnoreCase)) {
+					listSources.Add(source);
+				}
+			}
+			foreach(string source in listSources) {
+				comboSource.Items.Add(source,(string?)source);
+			}
+			comboSource.Items.Add(CrmContactQuery.SourceNotKnown,(string?)"");
+			int index=IndexOfValue(comboSource,sourceSelected,0);
+			comboSource.SelectedIndex=Math.Max(0,index);
+		}
+
+		private void FillSortCombo() {
+			string sortSelected=_crmContactFilters.Sort;
+			FillChoices(comboSort,CrmContactQuery.SortChoices(IsSourceServed));
+			int index=comboSort.Items.GetAll<string>().IndexOf(sortSelected);
+			comboSort.SelectedIndex=Math.Max(0,index);
+		}
+
+		///<summary>The server filters and sorts by lead source: it serves the practice's list (getCommSettings) and its contacts say whether theirs is on
+		///it.</summary>
+		private bool IsSourceServed {
+			get {
+				return _crmUi!=null && _crmUi.Session.Permissions.CanReadSettings;
+			}
+		}
+
+		///<summary>The inbox's two strips: the view row's two toggle buttons and the action strip (12.3).</summary>
+		private void BuildToolBars() {
+			toolBarView.Clear();
+			_toolBarButtonNeeds=new ToolBarButton("Needs attention",ToolBarButtonView_Click,toolBarButtonStyle:ToolBarButtonStyle.ToggleButton);
+			_toolBarButtonClosed=new ToolBarButton("Recently closed",ToolBarButtonView_Click,toolBarButtonStyle:ToolBarButtonStyle.ToggleButton);
+			toolBarView.Add(_toolBarButtonNeeds);
+			toolBarView.Add(_toolBarButtonClosed);
+			_toolBarButtonLead=StatusToggle("Lead");
+			_toolBarButtonPatient=StatusToggle("Patient");
+			_toolBarButtonSpam=StatusToggle("Spam");
+			_toolBarButtonBusiness=StatusToggle("Business");
+			_toolBarButtonOpen=new ToolBarButton("Open",(sender,e) => OpenInboxContact(),toolTipText:"Open the contact (Enter or a double-click too).");
+			_toolBarButtonHandle=new ToolBarButton(CrmInboxStrip.TextMarkHandled,ToolBarButtonHandle_Click,toolBarButtonStyle:ToolBarButtonStyle.ToggleButton,
+				toolTipText:"Close what waits for this contact, with a note of what was done.");
+			_toolBarButtonNotAFit=new ToolBarButton("Not a fit",ToolBarButtonNotAFit_Click,toolBarButtonStyle:ToolBarButtonStyle.ToggleButton,
+				toolTipText:"Not going ahead: pick why; nothing of theirs comes to the inbox until they call or text again.");
+			_toolBarButtonReopen=new ToolBarButton("Reopen",ToolBarButtonReopen_Click,toolTipText:"Put the selected item back in Needs attention.");
+			_toolBarButtonOpenClosed=new ToolBarButton("Open",(sender,e) => OpenClosedContact(),toolTipText:"Open the contact.");
+			FillStrip();
+		}
+
+		private ToolBarButton StatusToggle(string stage) {
+			return new ToolBarButton(stage,ToolBarButtonStatus_Click,toolBarButtonStyle:ToolBarButtonStyle.ToggleButton,toolTipText:CommFormat.StatusMeaning(stage),
+				tag:stage);
+		}
+
+		///<summary>The strip of the view shown: Needs attention's (Lead, Patient, Spam, Business, Open, Mark handled, Not a fit) or Recently closed's
+		///(Reopen, Open).</summary>
+		private void FillStrip() {
+			toolBarStrip.Clear();
+			if(_isClosedView) {
+				toolBarStrip.Add(_toolBarButtonReopen!);
+				toolBarStrip.Add(_toolBarButtonOpenClosed!);
+			}
+			else {
+				toolBarStrip.Add(_toolBarButtonLead!);
+				toolBarStrip.Add(_toolBarButtonPatient!);
+				toolBarStrip.Add(_toolBarButtonSpam!);
+				toolBarStrip.Add(_toolBarButtonBusiness!);
+				toolBarStrip.AddSeparator();
+				toolBarStrip.Add(_toolBarButtonOpen!);
+				toolBarStrip.AddSeparator();
+				toolBarStrip.Add(_toolBarButtonHandle!);
+				toolBarStrip.Add(_toolBarButtonNotAFit!);
+			}
+			_toolBarButtonNeeds!.SetTogglePushed(!_isClosedView);
+			_toolBarButtonClosed!.SetTogglePushed(_isClosedView);
+		}
+
 		private void SetPermissions() {
 			CrmPermissions crmPermissions=_crmUi!.Session.Permissions;
-			butAddContact.Visible=crmPermissions.CanAddContact;
-			butHandled.Visible=crmPermissions.CanHandle;
-			butNotAFit.Visible=crmPermissions.CanNotAFit;
-			butReopen.Visible=crmPermissions.CanReopen;
-			tabCalls.Visibility=crmPermissions.CanSeeCalls ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
-			tabVoicemail.Visibility=crmPermissions.CanSeeVoicemail ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+			butAddNumber.Visible=crmPermissions.CanAddContact;
+			tabCalls.Visibility=crmPermissions.CanSeeCalls ? Visibility.Visible : Visibility.Collapsed;
+			tabVoicemail.Visibility=crmPermissions.CanSeeVoicemail ? Visibility.Visible : Visibility.Collapsed;
+			tabSync.Visibility=crmPermissions.CanSeeStatus ? Visibility.Visible : Visibility.Collapsed;
 			butCallPlay.Visible=crmPermissions.CanPlayRecording;
 			butCallStop.Visible=crmPermissions.CanPlayRecording;
 			butVmPlay.Visible=crmPermissions.CanPlayVoicemail;
 			butVmStop.Visible=crmPermissions.CanPlayVoicemail;
-			SetInboxButtons();
+			_toolBarButtonReopen!.Visibility=crmPermissions.CanReopen ? Visibility.Visible : Visibility.Collapsed;
 			SetWriteEnabled();
 		}
 
@@ -139,38 +317,33 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool canWrite=_crmUi.Session.CanWrite;
-			butAddContact.IsEnabled=canWrite;
-			butHandled.IsEnabled=canWrite;
-			butNotAFit.IsEnabled=canWrite;
-			butReopen.IsEnabled=canWrite;
+			butAddNumber.IsEnabled=canWrite;
+			butAddFound.IsEnabled=canWrite;
+			butBoxDone.IsEnabled=canWrite;
+			butLiveOpen.IsEnabled=canWrite || (_commLiveCallList!=null && GetLiveSelected()?.IsKnownContact==true);
+			SetStrip();
 		}
+		#endregion Fill
 
-		///<summary>Handled and Not a fit act on open items, Reopen on a closed one: the buttons of the view shown.</summary>
-		private void SetInboxButtons() {
-			if(_crmUi==null) {
-				return;
-			}
-			bool isClosed=comboInboxState.SelectedIndex>0;
-			CrmPermissions crmPermissions=_crmUi.Session.Permissions;
-			butHandled.Visible=crmPermissions.CanHandle && !isClosed;
-			butNotAFit.Visible=crmPermissions.CanNotAFit && !isClosed;
-			butReopen.Visible=crmPermissions.CanReopen && isClosed;
-			butReopen.Margin=new System.Windows.Thickness(120,0,0,8);
-			if(!isClosed) {
-				butReopen.Margin=new System.Windows.Thickness(316,0,0,8);
-			}
-		}
-
-		///<summary>The banner: what is wrong with the CRM now, "" for nothing.</summary>
-		public void ShowBanner(string text) {
+		#region Banner and tabs
+		///<summary>The banner: what is wrong with the CRM now, "" for nothing. isSyncProblem: a source the API reads is behind or down, and Sync status
+		///opens the Sync tab (12.4.2).</summary>
+		public void ShowBanner(string text,bool isSyncProblem=false) {
 			labelBanner.Text=text;
+			linkSyncStatus.Visible=text!="" && isSyncProblem && _crmUi!=null && _crmUi.Session.Permissions.CanSeeStatus;
+		}
+
+		///<summary>The Inbox tab's count, "Inbox (3)" (the toolbar's badge, 12.2).</summary>
+		public void SetInboxCount(string badgeText) {
+			tabInbox.Header=badgeText=="" ? "Inbox" : "Inbox ("+badgeText+")";
 		}
 
 		public void ShowInboxTab() {
 			tabControl.SelectedItem=tabInbox;
 		}
 
-		///<summary>For the gallery: shows a tab without reading anything (0 Contacts, 1 Inbox, 2 Calls, 3 Voicemail).</summary>
+		///<summary>For the gallery: shows a tab without reading anything (0 Inbox, 1 Lead, 2 Patient, 3 Not going ahead, 4 Spam, 5 Business, 6 All, 7
+		///Calls, 8 Voicemail, 9 Sync).</summary>
 		public void SelectTab(int index) {
 			tabControl.SelectedIndex=index;
 		}
@@ -182,15 +355,84 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private void linkSyncStatus_LinkClicked(object? sender,EventArgs e) {
+			tabControl.SelectedItem=tabSync;
+		}
+
+		private static readonly Dictionary<string,CrmContactTab> _dictTabs=new Dictionary<string,CrmContactTab> {
+			{ "tabLead",CrmContactTab.Lead },{ "tabPatient",CrmContactTab.Patient },{ "tabLost",CrmContactTab.Lost },{ "tabSpam",CrmContactTab.Spam },
+			{ "tabBusiness",CrmContactTab.Business },{ "tabAll",CrmContactTab.All } };
+
+		private void tabControl_SelectionChanged(object sender,SelectionChangedEventArgs e) {
+			if(!ReferenceEquals(e.OriginalSource,tabControl) || _crmUi==null) {
+				return;
+			}
+			if(tabControl.SelectedItem is TabPage tabPage && _dictTabs.TryGetValue(tabPage.Name,out CrmContactTab crmContactTab)) {
+				//One list for the six contact tabs: it moves into the tab chosen, with the filters cleared, as the website's tabs do (12.4).
+				MoveContactsPanel(tabPage);
+				if(crmContactTab!=_crmContactTab) {
+					_crmContactTab=crmContactTab;
+					_crmContactFilters.Clear();
+					SetFiltersFromState();
+					_listContacts.Clear();
+					_crmPagerContacts.First();
+					ShowContacts(new List<CommContact>(),0);
+				}
+				ShowContactTabControls();
+			}
+			StartOrStopLivePoll();
+			if(!_crmUi.IsPreview) {
+				RefreshShown();
+			}
+		}
+
+		private void MoveContactsPanel(TabPage tabPage) {
+			if(ReferenceEquals(gridContactsPanel.Parent,tabPage)) {
+				return;
+			}
+			if(gridContactsPanel.Parent is TabPage tabPageOld) {
+				tabPageOld.Content=null;
+			}
+			tabPage.Content=gridContactsPanel;
+		}
+
+		///<summary>For the gallery: the contact tab, its filters and its contacts, without reading anything.</summary>
+		public void ShowContactTab(CrmContactTab crmContactTab,CrmContactFilters? crmContactFilters,List<CommContact> listContacts) {
+			_crmContactTab=crmContactTab;
+			TabPage tabPage=new TabPage[] { tabLead,tabPatient,tabLost,tabSpam,tabBusiness,tabAll }[CrmContactQuery.Tabs.ToList().IndexOf(crmContactTab)];
+			MoveContactsPanel(tabPage);
+			_crmContactFilters.Clear();
+			if(crmContactFilters!=null) {
+				_crmContactFilters.Search=crmContactFilters.Search;
+				_crmContactFilters.Status=crmContactFilters.Status;
+				_crmContactFilters.AssignedUserNum=crmContactFilters.AssignedUserNum;
+				_crmContactFilters.Reached=crmContactFilters.Reached;
+				_crmContactFilters.Booked=crmContactFilters.Booked;
+				_crmContactFilters.Source=crmContactFilters.Source;
+				_crmContactFilters.IsFollowUpDue=crmContactFilters.IsFollowUpDue;
+				_crmContactFilters.Sort=crmContactFilters.Sort;
+			}
+			tabControl.SelectedItem=tabPage;
+			_crmPagerContacts.Read(0,listContacts.Count);
+			ShowContacts(listContacts,0);
+			FillSourceCombo(_crmUi!.SettingsLastRead);
+			FillSortCombo();
+			SetFiltersFromState();
+			ShowContactTabControls();
+		}
+
 		private void CrmUi_ContactChanged(object? sender,EventArgs e) {
 			RefreshShown();
 		}
 
 		///<summary>Reads the tab on screen again (Refresh, a contact changed in a window, the refresh's interval for the inbox).</summary>
 		public async void RefreshShown() {
+			if(_crmUi==null || _crmUi.IsPreview) {
+				return;
+			}
 			try {
 				if(tabControl.SelectedItem==tabInbox) {
-					await ReadInboxAsync();
+					await ReadInboxAsync(isFromTimer:false,offset:null);
 				}
 				else if(tabControl.SelectedItem==tabCalls) {
 					await ReadCallsAsync(isMore:false);
@@ -198,37 +440,48 @@ namespace OpenPmsDental {
 				else if(tabControl.SelectedItem==tabVoicemail) {
 					await ReadVoicemailsAsync(isMore:false);
 				}
+				else if(tabControl.SelectedItem==tabSync) {
+					await ReadSyncAsync();
+				}
 				else {
-					await ReadContactsAsync(isMore:false);
+					await ReadContactsAsync(_crmPagerContacts.Offset);
 				}
 			}
-			catch(ApiException ex) {
+			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
 				ShowBanner(CrmUi.GetMessage(ex));
 			}
 		}
 
+		///<summary>The refresh at the CRM's interval (CrmHost, 11.5): the Inbox tab on screen reads its list again, except while a box is open, when it
+		///waits, at most two minutes (12.3).</summary>
+		public void RefreshInboxFromTimer() {
+			if(_crmUi==null || _crmUi.IsPreview || !IsInboxShown) {
+				return;
+			}
+			RunQuietly(() => ReadInboxAsync(isFromTimer:true,offset:null));
+		}
+		#endregion Banner and tabs
+
 		#region Columns and rows
 		private void FillColumns() {
-			gridContacts.BeginUpdate();
-			gridContacts.Columns.Clear();
-			gridContacts.Columns.Add(new GridColumn("Name",180));
-			gridContacts.Columns.Add(new GridColumn("Phone",115));
-			gridContacts.Columns.Add(new GridColumn("Stage",110));
-			gridContacts.Columns.Add(new GridColumn("Source",120));
-			gridContacts.Columns.Add(new GridColumn("Assigned to",110));
-			gridContacts.Columns.Add(new GridColumn("Follow-up",130));
-			gridContacts.Columns.Add(new GridColumn("Last heard",130));
-			gridContacts.Columns.Add(new GridColumn("Open items",150) { IsWidthDynamic=true });
-			gridContacts.EndUpdate();
-			gridInbox.BeginUpdate();
-			gridInbox.Columns.Clear();
-			gridInbox.Columns.Add(new GridColumn("Name",180));
-			gridInbox.Columns.Add(new GridColumn("Phone",115));
-			gridInbox.Columns.Add(new GridColumn("Why",220));
-			gridInbox.Columns.Add(new GridColumn("Waiting since",130));
-			gridInbox.Columns.Add(new GridColumn("Latest",200) { IsWidthDynamic=true });
-			gridInbox.Columns.Add(new GridColumn("On a call",70));
-			gridInbox.EndUpdate();
+			gridLive.BeginUpdate();
+			gridLive.Columns.Clear();
+			gridLive.Columns.Add(new GridColumn("Caller",330));
+			gridLive.Columns.Add(new GridColumn("State",120));
+			gridLive.Columns.Add(new GridColumn("Time",70));
+			gridLive.EndUpdate();
+			gridClosed.BeginUpdate();
+			gridClosed.Columns.Clear();
+			gridClosed.Columns.Add(new GridColumn("Contact",180));
+			gridClosed.Columns.Add(new GridColumn("Was",160));
+			gridClosed.Columns.Add(new GridColumn("Closed",130));
+			gridClosed.Columns.Add(new GridColumn("How",440));
+			gridClosed.Columns.Add(new GridColumn("By",70));
+			gridClosed.Columns.Add(new GridColumn("Note",240));
+			gridClosed.HScrollVisible=true;
+			gridClosed.EndUpdate();
+			FillInboxColumns(false);
+			FillContactColumns(false);
 			gridCalls.BeginUpdate();
 			gridCalls.Columns.Clear();
 			gridCalls.Columns.Add(new GridColumn("Started",130));
@@ -250,86 +503,336 @@ namespace OpenPmsDental {
 			gridVoicemail.Columns.Add(new GridColumn("Heard",50));
 			gridVoicemail.Columns.Add(new GridColumn("Transcript",250) { IsWidthDynamic=true });
 			gridVoicemail.EndUpdate();
+			gridSync.BeginUpdate();
+			gridSync.Columns.Clear();
+			gridSync.Columns.Add(new GridColumn("Source",140));
+			gridSync.Columns.Add(new GridColumn("State",70));
+			gridSync.Columns.Add(new GridColumn("Last good read",140));
+			gridSync.Columns.Add(new GridColumn("Problem",300) { IsWidthDynamic=true });
+			gridSync.Columns.Add(new GridColumn("Stored",80));
+			gridSync.Columns.Add(new GridColumn("Unusable records",120));
+			gridSync.EndUpdate();
 		}
 
-		///<summary>Shows contacts (also called by the gallery). isAppend: More's page, without a contact already shown (11.5).</summary>
-		public void ShowContacts(List<CommContact> listContacts,bool isAppend) {
-			if(!isAppend) {
-				_listContacts.Clear();
+		///<summary>Needs attention's columns in the website's order (12.3); Reached and Booked when the server sends them. Wider than a narrow module:
+		///fixed widths and a horizontal scroll bar, never a squeezed column.</summary>
+		private void FillInboxColumns(bool hasFacts) {
+			gridInbox.BeginUpdate();
+			gridInbox.Columns.Clear();
+			gridInbox.Columns.Add(new GridColumn("Contact",250));
+			gridInbox.Columns.Add(new GridColumn("Phone",105));
+			gridInbox.Columns.Add(new GridColumn("Status",170));
+			if(hasFacts) {
+				gridInbox.Columns.Add(new GridColumn("Reached",150));
+				gridInbox.Columns.Add(new GridColumn("Booked",110));
 			}
-			HashSet<long> hashSetShown=new HashSet<long>(_listContacts.Select(x => x.ContactNum));
-			_listContacts.AddRange(listContacts.Where(x => hashSetShown.Add(x.ContactNum)));
-			TimeZoneInfo timeZoneInfo=_crmUi!.Session.TimeZone;
-			UpdateSourceFilter(_listContacts);
-			//The derived facts the API is adding (crm.md 11.8): their columns appear when the server's contacts carry them.
-			bool hasContacted=_listContacts.Any(x => CommExtras.GetContacted(x)!=null);
-			bool hasBooking=_listContacts.Any(x => CommExtras.GetBooking(x)!=null);
+			gridInbox.Columns.Add(new GridColumn("Why",210));
+			gridInbox.Columns.Add(new GridColumn("Latest",200));
+			gridInbox.Columns.Add(new GridColumn("Waiting",130));
+			gridInbox.Columns.Add(new GridColumn("Since",130));
+			gridInbox.HScrollVisible=true;
+			gridInbox.EndUpdate();
+		}
+
+		///<summary>The contact tabs' columns in the website's order (12.4); Reached and Booked when the server sends them; In the inbox (CRM-1's Open
+		///items) last.</summary>
+		private void FillContactColumns(bool hasFacts) {
 			gridContacts.BeginUpdate();
 			gridContacts.Columns.Clear();
-			gridContacts.Columns.Add(new GridColumn("Name",180));
-			gridContacts.Columns.Add(new GridColumn("Phone",115));
-			gridContacts.Columns.Add(new GridColumn("Stage",110));
-			if(hasContacted) {
-				gridContacts.Columns.Add(new GridColumn("Contacted",180));
+			gridContacts.Columns.Add(new GridColumn("Contact",250));
+			gridContacts.Columns.Add(new GridColumn("Phone",105));
+			gridContacts.Columns.Add(new GridColumn("Heard of us",250));
+			gridContacts.Columns.Add(new GridColumn("Status",170));
+			if(hasFacts) {
+				gridContacts.Columns.Add(new GridColumn("Reached",150));
+				gridContacts.Columns.Add(new GridColumn("Booked",110));
 			}
-			if(hasBooking) {
-				gridContacts.Columns.Add(new GridColumn("Booking",210));
-			}
-			gridContacts.Columns.Add(new GridColumn("Source",120));
-			gridContacts.Columns.Add(new GridColumn("Assigned to",110));
-			gridContacts.Columns.Add(new GridColumn("Follow-up",130));
-			gridContacts.Columns.Add(new GridColumn("Last heard",130));
-			//With the derived facts the columns are wider than a narrow module: fixed widths and a horizontal scroll bar then, never a squeezed column
-			//(the gallery's audit); without them the last column takes the room left.
-			gridContacts.Columns.Add(new GridColumn("Open items",150) { IsWidthDynamic=!(hasContacted || hasBooking) });
-			gridContacts.HScrollVisible=hasContacted || hasBooking;
+			gridContacts.Columns.Add(new GridColumn("Assigned",90));
+			gridContacts.Columns.Add(new GridColumn("Follow-up",150));
+			gridContacts.Columns.Add(new GridColumn("Last heard from",130));
+			gridContacts.Columns.Add(new GridColumn("In the inbox",160));
+			gridContacts.HScrollVisible=true;
+			gridContacts.EndUpdate();
+		}
+
+		///<summary>Shows a page of contacts at offset (also called by the gallery).</summary>
+		public void ShowContacts(List<CommContact> listContacts,int offset) {
+			_listContacts.Clear();
+			_listContacts.AddRange(listContacts);
+			TimeZoneInfo timeZoneInfo=_crmUi!.Session.TimeZone;
+			_isFactsServed|=listContacts.Any(x => x.Contacted!=null || x.Booking!=null);
+			FillContactColumns(_isFactsServed);
+			DateTimeOffset now=_crmUi.TimeProvider.GetUtcNow();
+			System.Windows.Media.Color colorDanger=UiTheme.GetColorWpf(EnumUiColor.Danger);
+			gridContacts.BeginUpdate();
 			gridContacts.ListGridRows.Clear();
 			foreach(CommContact commContact in _listContacts) {
 				GridRow gridRow=new GridRow();
-				gridRow.Cells.Add(CommFormat.ContactName(commContact));
-				gridRow.Cells.Add(CommFormat.FormatPhone(commContact.Phone));
-				gridRow.Cells.Add(CommFormat.StageText(commContact.Stage));
-				if(hasContacted) {
-					gridRow.Cells.Add(CommExtras.ContactedText(CommExtras.GetContacted(commContact),timeZoneInfo));
+				gridRow.Cells.Add(CrmInboxRows.ContactText(commContact));
+				gridRow.Cells.Add(CrmInboxRows.PhoneText(commContact));
+				string source=CommFormat.Clean(commContact.ReferralSource,100).Trim();
+				gridRow.Cells.Add(source!="" && commContact.IsReferralSourceListed==false ? source+" (not on the practice's list)" : source);
+				gridRow.Cells.Add(CommFormat.StatusText(commContact));
+				if(_isFactsServed) {
+					gridRow.Cells.Add(CommFormat.ReachedText(commContact,timeZoneInfo));
+					gridRow.Cells.Add(CommFormat.BookedText(commContact,timeZoneInfo));
 				}
-				if(hasBooking) {
-					gridRow.Cells.Add(CommExtras.BookingText(CommExtras.GetBooking(commContact),timeZoneInfo));
-				}
-				gridRow.Cells.Add(CommFormat.SourceText(commContact));
 				gridRow.Cells.Add(commContact.AssignedUserNum>0 ? _crmUi.FuncUserName(commContact.AssignedUserNum!.Value) : "");
-				gridRow.Cells.Add(CommFormat.DateTimeText(commContact.FollowUpAt,timeZoneInfo));
-				gridRow.Cells.Add(CommFormat.DateTimeText(commContact.DateTimeLastInbound,timeZoneInfo));
+				GridCell gridCellFollowUp=new GridCell(CommFormat.DateTimeText(commContact.FollowUpAt,timeZoneInfo));
+				if(commContact.FollowUpAt!=null && commContact.FollowUpAt.Value<=now) {
+					gridCellFollowUp.Text+=", Due";
+					gridCellFollowUp.ColorText=colorDanger;
+				}
+				gridRow.Cells.Add(gridCellFollowUp);
+				gridRow.Cells.Add(commContact.DateTimeLastInbound==null ? "-" : CommFormat.DateTimeText(commContact.DateTimeLastInbound,timeZoneInfo));
 				gridRow.Cells.Add(string.Join(", ",(commContact.OpenInboxReasons??new List<string>()).Select(CommFormat.InboxReasonText)));
 				gridRow.Tag=commContact;
 				gridContacts.ListGridRows.Add(gridRow);
 			}
 			gridContacts.EndUpdate();
-			gridContacts.Title=_listContacts.Count==0 ? "Contacts: none found" : "Contacts";
+			gridContacts.Title=CrmContactQuery.TabText(_crmContactTab);
+			labelContactsPage.Text=_crmPagerContacts.RangeText(_listContacts.Count);
+			butContactsPrevious.IsEnabled=_crmPagerContacts.HasPrevious;
+			butContactsNext.IsEnabled=_crmPagerContacts.HasNext;
+			ShowContactsEmpty();
+			ShowContactTabControls();
 		}
 
-		///<summary>Shows inbox rows with the server's time of the answer that showed them (also called by the gallery).</summary>
-		public void ShowInbox(List<CommInboxRow> listRows,DateTimeOffset serverDateTime) {
+		///<summary>The empty list's words in the list's place (12.4).</summary>
+		private void ShowContactsEmpty() {
+			bool isEmpty=_listContacts.Count==0 && !_crmPagerContacts.HasPrevious;
+			CrmEmpty crmEmpty=CrmEmptyState.ForContacts(_crmContactTab,_crmContactFilters);
+			gridContacts.Visible=!isEmpty;
+			labelContactsEmpty.Visible=isEmpty;
+			labelContactsEmptyDetail.Visible=isEmpty && crmEmpty.Detail!="";
+			labelContactsEmpty.Text=crmEmpty.Title;
+			labelContactsEmptyDetail.Text=crmEmpty.Detail;
+			butSearchAll.Visible=isEmpty && crmEmpty.IsSearchAllShown;
+			butAddFound.Visible=isEmpty && crmEmpty.AddNumberPhone!="" && _crmUi!.Session.Permissions.CanAddContact;
+			butAddFound.Text=crmEmpty.AddNumberText;
+			butAddFound.Tag=crmEmpty.AddNumberPhone;
+			butOpen.IsEnabled=!isEmpty;
+			LayOutContacts();
+		}
+
+		///<summary>The filters the tab and the server offer: Status on All only; Reached, Booked, the source filter and sort when served (12.4).</summary>
+		private void ShowContactTabControls() {
+			if(_crmUi==null) {
+				return;
+			}
+			bool isAll=_crmContactTab==CrmContactTab.All;
+			labelStatus.Visible=isAll;
+			comboStatus.Visible=isAll;
+			labelReached.Visible=_isFactsServed;
+			comboReached.Visible=_isFactsServed;
+			labelBooked.Visible=_isFactsServed;
+			comboBooked.Visible=_isFactsServed;
+			labelSource.Visible=IsSourceServed;
+			comboSource.Visible=IsSourceServed;
+			butClear.Visible=_crmContactFilters.IsFiltered;
+			LayOutContacts();
+		}
+
+		///<summary>Shows Needs attention's rows with the server's time of the answer that showed them (also called by the gallery). The selection is kept
+		///by contact; after an action took the selected row out, the row now in its place is selected (12.3).</summary>
+		public void ShowInbox(List<CommInboxRow> listRows,DateTimeOffset serverDateTime,int indexAfterAction=-1) {
 			long contactNumSelected=gridInbox.GetSelectedIndex()<0 ? 0 : gridInbox.SelectedTag<CommInboxGridRow>().Row.Contact.ContactNum;
-			_listInboxRows=CommInboxRows.Build(listRows,_crmUi!.Session.TimeZone,serverDateTime);
+			_timeSpanServerAhead=serverDateTime-_crmUi!.TimeProvider.GetUtcNow();
+			_dateTimeInboxRead=serverDateTime;
+			_listInboxRows=CommInboxRows.Build(listRows,_crmUi.Session.TimeZone,serverDateTime);
+			bool hasFacts=listRows.Any(x => x.Contact.Contacted!=null || x.Contact.Booking!=null);
+			FillInboxColumns(hasFacts);
+			CommSettings? commSettings=_crmUi.SettingsLastRead;
+			CrmInboxAge crmInboxAge=new CrmInboxAge(_crmUi.TimeProvider,_timeSpanServerAhead,commSettings?.InboxAmberMinutes,commSettings?.InboxRedMinutes);
+			System.Windows.Media.Color colorDanger=UiTheme.GetColorWpf(EnumUiColor.Danger);
 			gridInbox.BeginUpdate();
 			gridInbox.ListGridRows.Clear();
 			foreach(CommInboxGridRow commInboxGridRow in _listInboxRows) {
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(commInboxGridRow.Name);
 				gridRow.Cells.Add(commInboxGridRow.Phone);
+				gridRow.Cells.Add(commInboxGridRow.Status);
+				if(hasFacts) {
+					gridRow.Cells.Add(commInboxGridRow.Reached);
+					gridRow.Cells.Add(commInboxGridRow.Booked);
+				}
 				gridRow.Cells.Add(commInboxGridRow.Why);
-				gridRow.Cells.Add(commInboxGridRow.WaitingSince);
 				gridRow.Cells.Add(commInboxGridRow.Latest);
-				gridRow.Cells.Add(commInboxGridRow.IsOnCallNow ? "Yes" : "");
+				CrmWaitLevel crmWaitLevel=crmInboxAge.Level(commInboxGridRow.Row.DateTimeWaitingSince);
+				GridCell gridCellWaiting=new GridCell(crmInboxAge.WaitingText(commInboxGridRow.Row.DateTimeWaitingSince));
+				if(crmWaitLevel==CrmWaitLevel.Red) {
+					gridCellWaiting.ColorText=colorDanger;
+				}
+				gridRow.Cells.Add(gridCellWaiting);
+				gridRow.Cells.Add(commInboxGridRow.WaitingSince);
+				if(crmWaitLevel==CrmWaitLevel.Amber) {
+					gridRow.ColorBackG=UiTheme.GetColorWpf(EnumUiColor.WarningSubtle);
+				}
+				else if(crmWaitLevel==CrmWaitLevel.Red) {
+					gridRow.ColorBackG=UiTheme.GetColorWpf(EnumUiColor.DangerSubtle);
+				}
 				gridRow.Tag=commInboxGridRow;
 				gridInbox.ListGridRows.Add(gridRow);
 			}
 			gridInbox.EndUpdate();
 			int indexSelected=_listInboxRows.FindIndex(x => x.Row.Contact.ContactNum==contactNumSelected);
-			if(indexSelected>=0) {
-				gridInbox.SetSelected(indexSelected);//the selection is kept across a refresh
+			if(indexSelected<0 && indexAfterAction>=0 && _listInboxRows.Count>0) {
+				indexSelected=Math.Min(indexAfterAction,_listInboxRows.Count-1);
 			}
-			gridInbox.Title=_listInboxRows.Count==0 ? "Follow-up inbox: nothing waiting" : "Follow-up inbox";
+			if(indexSelected>=0) {
+				gridInbox.SetSelected(indexSelected);
+			}
+			labelUpdated.Text="Updated "+CommFormat.TimeText(serverDateTime,_crmUi.Session.TimeZone);
+			labelInboxPage.Text=_crmPagerInbox.RangeText(_listInboxRows.Count);
+			ShowInboxEmpty();
+			SetStrip();
+		}
+
+		///<summary>Shows Recently closed: one row per closed item, newest first (also called by the gallery).</summary>
+		public void ShowClosed(List<CommInboxRow> listRows,DateTimeOffset serverDateTime,IReadOnlyDictionary<long,CommCall>? dictCalls=null) {
+			foreach(KeyValuePair<long,CommCall> keyValuePair in dictCalls??new Dictionary<long,CommCall>()) {
+				_dictClosingCalls[keyValuePair.Key]=keyValuePair.Value;//the gallery's calls
+			}
+			long inboxItemNumSelected=gridClosed.GetSelectedIndex()<0 ? 0 : gridClosed.SelectedTag<CrmClosedRow>().Item.InboxItemNum;
+			_dateTimeInboxRead=serverDateTime;
+			_listClosedRows=CrmClosedWords.Build(listRows,_crmUi!.Session.TimeZone,_crmUi.FuncUserName,_dictClosingCalls);
+			gridClosed.BeginUpdate();
+			gridClosed.ListGridRows.Clear();
+			foreach(CrmClosedRow crmClosedRow in _listClosedRows) {
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add(crmClosedRow.Contact);
+				gridRow.Cells.Add(crmClosedRow.Was);
+				gridRow.Cells.Add(crmClosedRow.Closed);
+				gridRow.Cells.Add(crmClosedRow.How);
+				gridRow.Cells.Add(crmClosedRow.By);
+				gridRow.Cells.Add(crmClosedRow.Note);
+				gridRow.Tag=crmClosedRow;
+				gridClosed.ListGridRows.Add(gridRow);
+			}
+			gridClosed.EndUpdate();
+			int indexSelected=_listClosedRows.FindIndex(x => x.Item.InboxItemNum==inboxItemNumSelected);
+			if(indexSelected>=0) {
+				gridClosed.SetSelected(indexSelected);
+			}
+			labelUpdated.Text="Updated "+CommFormat.TimeText(serverDateTime,_crmUi.Session.TimeZone);
+			labelInboxPage.Text=_crmPagerClosed.RangeText(listRows.Count);//a page is of contacts, as the API pages
+			ShowInboxEmpty();
+			SetStrip();
+		}
+
+		///<summary>For the gallery: Recently closed as the view, without reading anything.</summary>
+		public void ShowClosedView() {
+			_isClosedView=true;
+			CloseBox(isRefreshing:false);
+			FillStrip();
+			ShowInboxEmpty();
+		}
+
+		///<summary>For the gallery: selects a row of Needs attention, as a click does.</summary>
+		public void SelectInboxRow(int index) {
+			if(index>=0 && index<gridInbox.ListGridRows.Count) {
+				gridInbox.SetSelected(index);
+				SetStrip();
+			}
+		}
+
+		///<summary>For the gallery: selects a row of Recently closed, as a click does.</summary>
+		public void SelectClosedRow(int index) {
+			if(index>=0 && index<gridClosed.ListGridRows.Count) {
+				gridClosed.SetSelected(index);
+				SetStrip();
+			}
+		}
+
+		private void ShowInboxEmpty() {
+			CrmEmpty crmEmpty=_isClosedView ? CrmEmptyState.RecentlyClosed(comboClosedDays.GetSelected<int>()) : CrmEmptyState.NeedsAttention();
+			CrmPager crmPager=_isClosedView ? _crmPagerClosed : _crmPagerInbox;
+			bool isEmpty=(_isClosedView ? _listClosedRows.Count : _listInboxRows.Count)==0 && !crmPager.HasPrevious;
+			gridInbox.Visible=!_isClosedView && !isEmpty;
+			gridClosed.Visible=_isClosedView && !isEmpty;
+			labelInboxEmpty.Visible=isEmpty;
+			labelInboxEmptyDetail.Visible=isEmpty && crmEmpty.Detail!="";
+			labelInboxEmpty.Text=crmEmpty.Title;
+			labelInboxEmptyDetail.Text=crmEmpty.Detail;
+			butInboxPrevious.IsEnabled=crmPager.HasPrevious;
+			butInboxNext.IsEnabled=crmPager.HasNext;
+			LayOutInbox();
+		}
+
+		///<summary>On a call now (12.3, item 1): a grid at most three rows high while a call is going on, one line when they cannot be seen, nothing when
+		///live calls are off or none is going on (also called by the gallery).</summary>
+		public void ShowLive(CommLiveCallList? commLiveCallList) {
+			_commLiveCallList=commLiveCallList;
+			CrmLiveBandMode crmLiveBandMode=_crmUi==null || !_crmUi.Session.Permissions.CanSeeLiveCalls ? CrmLiveBandMode.Hidden
+				: CrmLiveCalls.Mode(commLiveCallList);
+			long callNumSelected=gridLive.GetSelectedIndex()<0 ? 0 : gridLive.SelectedTag<CrmLiveRow>().Call.CallNum;
+			gridLive.BeginUpdate();
+			gridLive.ListGridRows.Clear();
+			if(crmLiveBandMode==CrmLiveBandMode.Rows) {
+				foreach(CrmLiveRow crmLiveRow in CrmLiveCalls.Rows(commLiveCallList!)) {
+					GridRow gridRow=new GridRow();
+					gridRow.Cells.Add(crmLiveRow.Caller);
+					gridRow.Cells.Add(crmLiveRow.State);
+					gridRow.Cells.Add(crmLiveRow.Time);
+					gridRow.Tag=crmLiveRow;
+					gridLive.ListGridRows.Add(gridRow);
+				}
+			}
+			gridLive.EndUpdate();
+			int indexSelected=gridLive.ListGridRows.FindIndex(x => ((CrmLiveRow)x.Tag).Call.CallNum==callNumSelected);
+			if(gridLive.ListGridRows.Count>0) {
+				gridLive.SetSelected(Math.Max(0,indexSelected));
+			}
+			gridLive.Visible=crmLiveBandMode==CrmLiveBandMode.Rows;
+			butLiveOpen.Visible=crmLiveBandMode==CrmLiveBandMode.Rows;
+			labelLiveStale.Visible=crmLiveBandMode==CrmLiveBandMode.Stale;
+			labelLiveStale.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			SetLiveButton();
+			LayOutInbox();
+		}
+
+		private CrmLiveRow? GetLiveSelected() {
+			return gridLive.GetSelectedIndex()<0 ? null : gridLive.SelectedTag<CrmLiveRow>();
+		}
+
+		private void SetLiveButton() {
+			CrmLiveRow? crmLiveRow=GetLiveSelected();
+			butLiveOpen.Text=crmLiveRow==null || crmLiveRow.IsKnownContact ? CrmLiveCalls.TextOpen : CrmLiveCalls.TextAddAndOpen;
+			butLiveOpen.IsEnabled=crmLiveRow!=null && (crmLiveRow.IsKnownContact || (_crmUi!=null && _crmUi.Session.CanWrite
+				&& _crmUi.Session.Permissions.CanAddContact));
+		}
+
+		///<summary>The strip's buttons for the selected row (CrmInboxStrip): always there in the same order, enabled for the row.</summary>
+		private void SetStrip() {
+			if(_crmUi==null || _toolBarButtonLead==null) {
+				return;
+			}
+			if(_isClosedView) {
+				bool isSelected=gridClosed.GetSelectedIndex()>=0;
+				_toolBarButtonReopen!.IsEnabled=isSelected && _crmUi.Session.CanWrite;
+				_toolBarButtonOpenClosed!.IsEnabled=isSelected;
+				return;
+			}
+			CommInboxGridRow? commInboxGridRow=gridInbox.GetSelectedIndex()<0 ? null : gridInbox.SelectedTag<CommInboxGridRow>();
+			CrmInboxStrip crmInboxStrip=CrmInboxStrip.For(commInboxGridRow?.Row,_crmUi.Session.Permissions,_crmUi.Session.CanWrite);
+			foreach(ToolBarButton toolBarButton in new[] { _toolBarButtonLead,_toolBarButtonPatient!,_toolBarButtonSpam!,_toolBarButtonBusiness! }) {
+				toolBarButton.Visibility=crmInboxStrip.IsStatusShown ? Visibility.Visible : Visibility.Collapsed;
+				toolBarButton.SetTogglePushed(crmInboxStrip.Pushed==(string)toolBarButton.Tag);
+			}
+			_toolBarButtonLead.IsEnabled=crmInboxStrip.IsLeadEnabled;
+			_toolBarButtonPatient!.IsEnabled=crmInboxStrip.IsPatientEnabled;
+			_toolBarButtonSpam!.IsEnabled=crmInboxStrip.IsSpamEnabled;
+			_toolBarButtonBusiness!.IsEnabled=crmInboxStrip.IsBusinessEnabled;
+			_toolBarButtonOpen!.IsEnabled=crmInboxStrip.IsOpenEnabled;
+			_toolBarButtonHandle!.Visibility=crmInboxStrip.IsHandleShown ? Visibility.Visible : Visibility.Collapsed;
+			_toolBarButtonHandle.IsEnabled=crmInboxStrip.IsHandleEnabled;
+			if(_crmInboxBox!=CrmInboxBox.MarkHandled && _crmInboxBox!=CrmInboxBox.AddNote) {
+				_toolBarButtonHandle.Text=crmInboxStrip.HandleText;
+			}
+			_toolBarButtonHandle.SetTogglePushed(_crmInboxBox==CrmInboxBox.MarkHandled || _crmInboxBox==CrmInboxBox.AddNote);
+			_toolBarButtonNotAFit!.Visibility=crmInboxStrip.IsNotAFitShown ? Visibility.Visible : Visibility.Collapsed;
+			_toolBarButtonNotAFit.IsEnabled=crmInboxStrip.IsNotAFitEnabled;
+			_toolBarButtonNotAFit.SetTogglePushed(_crmInboxBox==CrmInboxBox.NotAFit);
 		}
 
 		///<summary>Shows calls (also called by the gallery). The Caller column: the caller ID name and the program's patient when linked (11.2).</summary>
@@ -380,6 +883,30 @@ namespace OpenPmsDental {
 			gridVoicemail.EndUpdate();
 		}
 
+		///<summary>The Sync tab (12.4.2), one row per source the API reads (also called by the gallery).</summary>
+		public void ShowSync(GetCommStatusResponse getCommStatusResponse) {
+			List<CrmSyncRow> listRows=CrmSyncRows.Build(getCommStatusResponse,_crmUi!.Session.TimeZone);
+			gridSync.BeginUpdate();
+			gridSync.ListGridRows.Clear();
+			foreach(CrmSyncRow crmSyncRow in listRows) {
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add(crmSyncRow.Source);
+				gridRow.Cells.Add(crmSyncRow.State);
+				gridRow.Cells.Add(crmSyncRow.LastGoodRead);
+				gridRow.Cells.Add(crmSyncRow.Problem);
+				gridRow.Cells.Add(crmSyncRow.Stored);
+				gridRow.Cells.Add(crmSyncRow.Unusable);
+				if(crmSyncRow.IsProblem) {
+					gridRow.ColorBackG=UiTheme.GetColorWpf(EnumUiColor.DangerSubtle);
+				}
+				gridSync.ListGridRows.Add(gridRow);
+			}
+			gridSync.EndUpdate();
+			gridSync.Visible=listRows.Count>0;
+			labelSyncEmpty.Visible=listRows.Count==0;
+			labelSyncEmpty.Text=CrmSyncRows.Empty;
+		}
+
 		///<summary>The Caller column: the call's contact name when the server gives one (crm.md 11.8), else the program's patient and the caller ID
 		///name.</summary>
 		private string CallerText(string contactName,string? callerName,long? patNum) {
@@ -395,50 +922,367 @@ namespace OpenPmsDental {
 		}
 		#endregion Columns and rows
 
-		#region Reading
-		private CommContactQuery GetContactQuery(int offset) {
-			return new CommContactQuery {
-				Q=textSearch.Text.Trim(),
-				Stage=comboStage.GetSelected<string>(),
-				AssignedUserNum=comboAssigned.GetSelected<long?>(),
-				IsFollowUpDue=checkFollowUpDue.Checked==true,
-				Sort=comboSort.GetSelected<string>(),
-				ReferralSource=comboSource.Visible && comboSource.GetSelected<string>()!="" ? comboSource.GetSelected<string>() : null,
-				Offset=offset,
-			};
+		#region Layout
+		///<summary>Lays out label-and-field pairs left to right on the grid's pitch, wrapping to the next row where the width ends (the module's narrowest
+		///width at 150%: a third row rather than a cut, 12.11). A null in the list starts a new row. Returns the y below the last row.</summary>
+		private static double LayOutFlow(List<FrameworkElement[]?> listGroups,double widthAvailable,double yStart) {
+			double x=Pad;
+			double y=yStart;
+			bool isRowEmpty=true;
+			foreach(FrameworkElement[]? arrayElements in listGroups) {
+				if(arrayElements==null) {
+					if(!isRowEmpty) {
+						x=Pad;
+						y+=Pitch;
+						isRowEmpty=true;
+					}
+					continue;
+				}
+				List<FrameworkElement> listShown=arrayElements.Where(e => e.Visibility==Visibility.Visible).ToList();
+				if(listShown.Count==0) {
+					continue;
+				}
+				double width=listShown.Sum(e => e.Width)+LabelGap*(listShown.Count-1);
+				if(!isRowEmpty && x+width>widthAvailable-Pad) {
+					x=Pad;
+					y+=Pitch;
+				}
+				foreach(FrameworkElement frameworkElement in listShown) {
+					frameworkElement.HorizontalAlignment=HorizontalAlignment.Left;
+					frameworkElement.VerticalAlignment=VerticalAlignment.Top;
+					frameworkElement.Margin=new Thickness(x,y,0,0);
+					x+=frameworkElement.Width+LabelGap;
+				}
+				x+=Pad*2-LabelGap;
+				isRowEmpty=false;
+			}
+			return isRowEmpty ? y : y+Pitch;
 		}
 
-		private async System.Threading.Tasks.Task ReadContactsAsync(bool isMore) {
-			string q=textSearch.Text.Trim();
-			if(q!="" && q.All(char.IsDigit) && q.Length<3) {
-				MsgBox.Show("Search a number with at least three digits.");
+		private static void Place(FrameworkElement frameworkElement,double x,double y,double width,double height) {
+			frameworkElement.HorizontalAlignment=HorizontalAlignment.Left;
+			frameworkElement.VerticalAlignment=VerticalAlignment.Top;
+			frameworkElement.Margin=new Thickness(x,y,0,0);
+			frameworkElement.Width=Math.Max(0,width);
+			frameworkElement.Height=Math.Max(0,height);
+		}
+
+		private void gridInboxPanel_SizeChanged(object sender,SizeChangedEventArgs e) {
+			LayOutInbox();
+		}
+
+		private void gridContactsPanel_SizeChanged(object sender,SizeChangedEventArgs e) {
+			LayOutContacts();
+		}
+
+		///<summary>The Inbox tab top to bottom (12.3): the band, the view row, the list, the strip with Previous and Next at its right, the box's band
+		///(kept under the strip whether a box is open or not, so opening one moves nothing).</summary>
+		private void LayOutInbox() {
+			double width=gridInboxPanel.ActualWidth>0 ? gridInboxPanel.ActualWidth : (double.IsNaN(gridInboxPanel.Width) ? 0 : gridInboxPanel.Width);
+			double height=gridInboxPanel.ActualHeight>0 ? gridInboxPanel.ActualHeight : (double.IsNaN(gridInboxPanel.Height) ? 0 : gridInboxPanel.Height);
+			if(width<=0 || height<=0) {
 				return;
 			}
-			CommContactQuery commContactQuery=GetContactQuery(isMore ? _listContacts.Count : 0);
-			CommContactList commContactList=await CrmUi.RunAsync(this,() => _crmUi!.Client.ListContacts(commContactQuery));
-			ShowContacts(commContactList.Items,isMore);
+			double y=Pad;
+			if(gridLive.Visible) {
+				double heightLive=FieldHeight*4+4;//the title, the header and three rows
+				Place(gridLive,Pad,y,Math.Min(gridLive.Columns.WidthAll()+20,width-Pad*3-butLiveOpen.Width),heightLive);
+				Place(butLiveOpen,gridLive.Margin.Left+gridLive.Width+Pad,y,butLiveOpen.Width,ButtonHeight);
+				y+=heightLive+Pad;
+			}
+			else if(labelLiveStale.Visible) {
+				Place(labelLiveStale,Pad,y,width-Pad*2,FieldHeight);
+				y+=Pitch;
+			}
+			bool isClosed=_isClosedView;
+			labelOrder.Visible=!isClosed;
+			radioNewest.Visible=!isClosed;
+			radioWaiting.Visible=!isClosed;
+			labelWhy.Visible=!isClosed;
+			comboWhy.Visible=!isClosed;
+			labelInboxAssigned.Visible=!isClosed;
+			comboInboxAssigned.Visible=!isClosed;
+			labelInLast.Visible=isClosed;
+			comboClosedDays.Visible=isClosed;
+			labelDays.Visible=isClosed;
+			labelUpdated.Visible=_dateTimeInboxRead!=null;
+			toolBarView.Width=Math.Ceiling(ToolBarWidth(toolBarView));
+			List<FrameworkElement[]?> listGroups=new List<FrameworkElement[]?> {
+				new FrameworkElement[] { toolBarView },
+				new FrameworkElement[] { labelOrder,radioNewest,radioWaiting },
+				new FrameworkElement[] { labelInLast,comboClosedDays,labelDays },
+				new FrameworkElement[] { labelWhy,comboWhy },
+				new FrameworkElement[] { labelInboxAssigned,comboInboxAssigned },
+			};
+			double yAfter=LayOutFlow(listGroups,width-labelUpdated.Width-Pad,y);
+			Place(labelUpdated,width-Pad-labelUpdated.Width,y,labelUpdated.Width,FieldHeight);
+			y=yAfter+Pad-(Pitch-FieldHeight);
+			//From the bottom: the box's band (two rows: its fields, and a refusal's message), then the strip.
+			double heightBox=Pitch+18;
+			double yBox=height-Pad-heightBox;
+			double yStrip=yBox-Pad-ButtonHeight;
+			double heightList=Math.Max(FieldHeight*3,yStrip-Pad-y);
+			foreach(FrameworkElement frameworkElement in new FrameworkElement[] { gridInbox,gridClosed }) {
+				Place(frameworkElement,Pad,y,width-Pad*2,heightList);
+			}
+			Place(labelInboxEmpty,Pad,y,width-Pad*2,FieldHeight);
+			Place(labelInboxEmptyDetail,Pad,y+Pitch,width-Pad*2,FieldHeight);
+			double xPaging=width-Pad-butInboxNext.Width;
+			Place(butInboxNext,xPaging,yStrip,butInboxNext.Width,ButtonHeight);
+			xPaging-=labelInboxPage.Width+LabelGap;
+			Place(labelInboxPage,xPaging,yStrip,labelInboxPage.Width,ButtonHeight);
+			xPaging-=butInboxPrevious.Width+LabelGap;
+			Place(butInboxPrevious,xPaging,yStrip,butInboxPrevious.Width,ButtonHeight);
+			Place(toolBarStrip,Pad,yStrip-0.5,Math.Max(0,Math.Min(Math.Ceiling(ToolBarWidth(toolBarStrip)),xPaging-Pad*2)),25);
+			LayOutBox(yBox,width);
 		}
 
-		private async System.Threading.Tasks.Task ReadInboxAsync() {
+		///<summary>The toolbar's width for its buttons shown.</summary>
+		private static double ToolBarWidth(WpfControls.UI.ToolBar toolBar) {
+			double width=0;
+			//The buttons and the separators (a Grid each, ToolBar.AddSeparator).
+			foreach(UIElement uIElement in FindChildren<UIElement>(toolBar).Where(x => x is ToolBarButton || x is System.Windows.Controls.Grid)) {
+				if(uIElement.Visibility!=Visibility.Visible) {
+					continue;
+				}
+				uIElement.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+				width+=uIElement.DesiredSize.Width;
+			}
+			return Math.Max(40,width+4);
+		}
+
+		private static IEnumerable<T> FindChildren<T>(DependencyObject dependencyObject) where T:DependencyObject {
+			if(dependencyObject is WpfControls.UI.ToolBar toolBar) {
+				foreach(object child in toolBar.stackPanel.Children) {
+					if(child is T t) {
+						yield return t;
+					}
+				}
+			}
+		}
+
+		///<summary>The box in place: its label right-aligned before its field, Done, and a refusal's message on the row under them.</summary>
+		private void LayOutBox(double y,double width) {
+			bool isOpen=_crmInboxBox!=CrmInboxBox.None;
+			bool isNotAFit=_crmInboxBox==CrmInboxBox.NotAFit;
+			labelBox.Visible=isOpen;
+			textBox.Visible=isOpen && !isNotAFit;
+			comboBoxWhy.Visible=isNotAFit;
+			labelBoxNote.Visible=isNotAFit;
+			textBoxNote.Visible=isNotAFit;
+			butBoxDone.Visible=isOpen;
+			labelBoxProblem.Visible=isOpen && labelBoxProblem.Text!="";
+			double x=Pad;
+			Place(labelBox,x,y,labelBox.Width,FieldHeight);
+			x+=labelBox.Width+LabelGap;
+			double widthRest=width-x-Pad-butBoxDone.Width-Pad;
+			if(isNotAFit) {
+				Place(comboBoxWhy,x,y,comboBoxWhy.Width,FieldHeight);
+				x+=comboBoxWhy.Width+Pad;
+				Place(labelBoxNote,x,y,labelBoxNote.Width,FieldHeight);
+				x+=labelBoxNote.Width+LabelGap;
+				double widthNote=Math.Max(80,Math.Min(400,width-x-Pad-butBoxDone.Width-Pad));
+				Place(textBoxNote,x,y,widthNote,FieldHeight);
+				x+=widthNote+Pad;
+			}
+			else {
+				double widthText=Math.Max(120,Math.Min(500,widthRest));
+				Place(textBox,x,y,widthText,FieldHeight);
+				x+=widthText+Pad;
+			}
+			Place(butBoxDone,x,y-0.5,butBoxDone.Width,ButtonHeight);
+			Place(labelBoxProblem,labelBox.Margin.Left+labelBox.Width+LabelGap,y+Pitch,Math.Max(0,width-labelBox.Width-LabelGap-Pad*2),18);
+		}
+
+		///<summary>The contact tabs (12.4): the two filter rows (wrapping where too narrow), the list, Open and Previous and Next.</summary>
+		private void LayOutContacts() {
+			double width=gridContactsPanel.ActualWidth>0 ? gridContactsPanel.ActualWidth : (double.IsNaN(gridContactsPanel.Width) ? 0 : gridContactsPanel.Width);
+			double height=gridContactsPanel.ActualHeight>0 ? gridContactsPanel.ActualHeight
+				: (double.IsNaN(gridContactsPanel.Height) ? 0 : gridContactsPanel.Height);
+			if(width<=0 || height<=0) {
+				return;
+			}
+			List<FrameworkElement[]?> listGroups=new List<FrameworkElement[]?> {
+				new FrameworkElement[] { labelSearch,textSearch },
+				new FrameworkElement[] { labelStatus,comboStatus },
+				new FrameworkElement[] { labelAssigned,comboAssigned },
+				new FrameworkElement[] { labelReached,comboReached },
+				new FrameworkElement[] { labelBooked,comboBooked },
+				null,
+				new FrameworkElement[] { labelSource,comboSource },
+				new FrameworkElement[] { checkFollowUpDue },
+				new FrameworkElement[] { labelSort,comboSort },
+				new FrameworkElement[] { butFilter,butClear },
+			};
+			double widthAddNumber=butAddNumber.Visible ? butAddNumber.Width+Pad : 0;
+			double y=LayOutFlow(listGroups,width-widthAddNumber,Pad);
+			//Add a number at the right edge of the last filter row.
+			Place(butAddNumber,width-Pad-butAddNumber.Width,y-Pitch-0.5,butAddNumber.Width,ButtonHeight);
+			foreach(FrameworkElement frameworkElement in new FrameworkElement[] { butFilter,butClear }) {
+				frameworkElement.Height=ButtonHeight;
+				frameworkElement.Margin=new Thickness(frameworkElement.Margin.Left,frameworkElement.Margin.Top-0.5,0,0);
+			}
+			y+=Pad-(Pitch-FieldHeight);
+			double yBottom=height-Pad-ButtonHeight;
+			Place(gridContacts,Pad,y,width-Pad*2,Math.Max(FieldHeight*3,yBottom-Pad-y));
+			Place(labelContactsEmpty,Pad,y,width-Pad*2,FieldHeight);
+			Place(labelContactsEmptyDetail,Pad,y+Pitch,width-Pad*2,FieldHeight);
+			double yEmptyButtons=labelContactsEmptyDetail.Visible ? y+Pitch*2 : y+Pitch;
+			Place(butSearchAll,Pad,yEmptyButtons,butSearchAll.Width,ButtonHeight);
+			Place(butAddFound,butSearchAll.Visible ? Pad*2+butSearchAll.Width : Pad,yEmptyButtons,butAddFound.Width,ButtonHeight);
+			double x=Pad;
+			Place(butOpen,x,yBottom,butOpen.Width,ButtonHeight);
+			x+=butOpen.Width+Pad;
+			Place(butContactsPrevious,x,yBottom,butContactsPrevious.Width,ButtonHeight);
+			x+=butContactsPrevious.Width+LabelGap;
+			Place(labelContactsPage,x,yBottom,labelContactsPage.Width,ButtonHeight);
+			x+=labelContactsPage.Width+LabelGap;
+			Place(butContactsNext,x,yBottom,butContactsNext.Width,ButtonHeight);
+		}
+		#endregion Layout
+
+		#region Reading
+		private CrmContactFilters ReadFilters() {
+			_crmContactFilters.Search=textSearch.Text;
+			_crmContactFilters.Status=comboStatus.Visible ? comboStatus.GetSelected<string>() : "";
+			_crmContactFilters.AssignedUserNum=comboAssigned.GetSelected<long?>();
+			_crmContactFilters.Reached=comboReached.Visible ? comboReached.GetSelected<string>() : "";
+			_crmContactFilters.Booked=comboBooked.Visible ? comboBooked.GetSelected<string>() : "";
+			_crmContactFilters.Source=comboSource.Visible && comboSource.SelectedIndex>0 ? comboSource.GetSelected<string>() : null;
+			_crmContactFilters.IsFollowUpDue=checkFollowUpDue.Checked==true;
+			_crmContactFilters.Sort=comboSort.GetSelected<string>();
+			return _crmContactFilters;
+		}
+
+		///<summary>The filter controls from the filters (a tab chosen clears them; the gallery sets them).</summary>
+		private void SetFiltersFromState() {
+			textSearch.Text=_crmContactFilters.Search;
+			comboStatus.SelectedIndex=Math.Max(0,comboStatus.Items.GetAll<string>().IndexOf(_crmContactFilters.Status));
+			comboAssigned.SelectedIndex=Math.Max(0,IndexOfValue(comboAssigned,_crmContactFilters.AssignedUserNum,0));
+			comboReached.SelectedIndex=Math.Max(0,comboReached.Items.GetAll<string>().IndexOf(_crmContactFilters.Reached));
+			comboBooked.SelectedIndex=Math.Max(0,comboBooked.Items.GetAll<string>().IndexOf(_crmContactFilters.Booked));
+			comboSource.SelectedIndex=Math.Max(0,IndexOfValue(comboSource,_crmContactFilters.Source,0));
+			checkFollowUpDue.Checked=_crmContactFilters.IsFollowUpDue;
+			comboSort.SelectedIndex=Math.Max(0,comboSort.Items.GetAll<string>().IndexOf(_crmContactFilters.Sort));
+		}
+
+		private async System.Threading.Tasks.Task ReadContactsAsync(int offset) {
+			CrmContactFilters crmContactFilters=ReadFilters();
+			string problem=CrmContactQuery.GetProblem(crmContactFilters);
+			if(problem!="") {
+				MsgBox.Show(problem);
+				return;
+			}
+			CommContactQuery commContactQuery=CrmContactQuery.Build(_crmContactTab,crmContactFilters,offset,_isFactsServed,IsSourceServed);
+			CrmUi crmUi=_crmUi!;
+			(CommContactList commContactList,CommSettings? commSettings)=await CrmUi.RunAsync(this,() => (crmUi.Client.ListContacts(commContactQuery),
+				crmUi.GetSettingsCached()));
+			if(commContactList.Items.Count==0 && offset>0) {
+				_crmPagerContacts.Read(offset,0,"");
+				MsgBox.Show("There are no more contacts.");
+				butContactsNext.IsEnabled=false;
+				return;
+			}
+			_crmPagerContacts.Read(offset,commContactList.Items.Count,commContactList.Next);
+			ShowContacts(commContactList.Items,offset);
+			FillSourceCombo(commSettings);
+			FillSortCombo();
+		}
+
+		///<summary>Reads the inbox view shown (and the settings with its colours, and On a call now). isFromTimer: the refresh's interval, which waits
+		///while a box is open, at most two minutes. offset: a page (Previous, Next), else the page shown.</summary>
+		private async System.Threading.Tasks.Task ReadInboxAsync(bool isFromTimer,int? offset,int indexAfterAction=-1) {
 			if(_isLoadingInbox) {
 				return;
 			}
+			if(isFromTimer && CrmInboxBoxWait.IsWaiting(_crmInboxBox==CrmInboxBox.None ? (DateTimeOffset?)null : _dateTimeBoxOpened,_crmUi!.TimeProvider.GetUtcNow())) {
+				_isRefreshWaiting=true;
+				return;
+			}
+			_isRefreshWaiting=false;
 			_isLoadingInbox=true;
 			try {
-				int closedDays=comboInboxState.GetSelected<int>();
+				bool isClosed=_isClosedView;
+				CrmPager crmPager=isClosed ? _crmPagerClosed : _crmPagerInbox;
+				int offsetRead=offset??crmPager.Offset;
 				CommInboxQuery commInboxQuery=new CommInboxQuery {
-					IsClosed=closedDays>0,
-					ClosedDays=Math.Max(1,closedDays),
-					Reason=comboReason.GetSelected<string>(),
-					AssignedUserNum=comboInboxAssigned.GetSelected<long?>(),
-					Sort=comboInboxSort.GetSelected<string>(),
+					IsClosed=isClosed,
+					ClosedDays=comboClosedDays.GetSelected<int>(),
+					Reason=isClosed ? null : comboWhy.GetSelected<string>(),
+					AssignedUserNum=isClosed ? null : comboInboxAssigned.GetSelected<long?>(),
+					Sort=radioWaiting.Checked ? "Waiting" : "Newest",
+					Offset=offsetRead,
 				};
-				CommInboxList commInboxList=await CrmUi.RunAsync(this,() => _crmUi!.Client.ListInbox(commInboxQuery));
-				ShowInbox(commInboxList.Items,commInboxList.ServerDateTime);
+				CrmUi crmUi=_crmUi!;
+				Dictionary<long,CommCall> dictCallsKnown=new Dictionary<long,CommCall>(_dictClosingCalls);
+				bool canSeeLive=crmUi.Session.Permissions.CanSeeLiveCalls && !isClosed;
+				//While the box is open its list is read again in the background: the box is kept with what was typed (12.3).
+				UIElement uIElementBusy=_crmInboxBox==CrmInboxBox.None ? (UIElement)gridInboxPanel : gridInbox;
+				InboxRead inboxRead=await CrmUi.RunAsync(uIElementBusy,() => {
+					InboxRead inboxReadNew=new InboxRead(crmUi.Client.ListInbox(commInboxQuery),crmUi.GetSettingsCached());
+					if(canSeeLive) {
+						try {
+							inboxReadNew.LiveCalls=crmUi.GetLiveCallsCached();
+						}
+						catch(ApiException ex) {
+							ApiLog.Write("The CRM could not read the calls going on now: "+ex.GetType().Name+" "+ex.Status);
+						}
+					}
+					if(isClosed) {
+						//The call that closed an item on its own: one getCommCall per row shown (12.9), each read once.
+						foreach(long callNum in inboxReadNew.List.Items.SelectMany(x => x.Items).Where(x => !x.IsOpen)
+							.Select(CrmClosedWords.GetClosingCallNum).Where(x => x!=null).Select(x => x!.Value).Distinct()
+							.Where(x => !dictCallsKnown.ContainsKey(x)).Take(CommClient.PageSize))
+						{
+							try {
+								inboxReadNew.Calls[callNum]=crmUi.Client.GetCall(callNum);
+							}
+							catch(ApiException ex) when(ex.Status==404 || ex is ApiForbiddenException) {
+								//Gone or not allowed: the row says "staff called back" without the call's details.
+							}
+						}
+					}
+					return inboxReadNew;
+				});
+				foreach(KeyValuePair<long,CommCall> keyValuePair in inboxRead.Calls) {
+					_dictClosingCalls[keyValuePair.Key]=keyValuePair.Value;
+				}
+				crmPager.Read(offsetRead,inboxRead.List.Items.Count,inboxRead.List.Next);
+				if(isClosed!=_isClosedView) {
+					return;//the view changed while reading
+				}
+				if(canSeeLive) {
+					ShowLive(inboxRead.LiveCalls);
+				}
+				if(isClosed) {
+					ShowClosed(inboxRead.List.Items,inboxRead.List.ServerDateTime);
+				}
+				else {
+					ShowInbox(inboxRead.List.Items,inboxRead.List.ServerDateTime,indexAfterAction);
+				}
 			}
 			finally {
 				_isLoadingInbox=false;
 			}
+		}
+
+		///<summary>One read of the inbox tab, on the background thread.</summary>
+		private sealed class InboxRead {
+			public CommInboxList List { get; }
+			public CommSettings? Settings { get; }
+			public CommLiveCallList? LiveCalls { get; set; }
+			public Dictionary<long,CommCall> Calls { get; }=new Dictionary<long,CommCall>();
+
+			public InboxRead(CommInboxList commInboxList,CommSettings? commSettings) {
+				List=commInboxList;
+				Settings=commSettings;
+			}
+		}
+
+		private async System.Threading.Tasks.Task ReadSyncAsync() {
+			CrmUi crmUi=_crmUi!;
+			GetCommStatusResponse getCommStatusResponse=await CrmUi.RunAsync(this,() => crmUi.Client.GetStatus());
+			ShowSync(getCommStatusResponse);
 		}
 
 		private CommCallQuery? GetCallQuery(TextVDate textFrom,TextVDate textTo,int offset) {
@@ -474,6 +1318,43 @@ namespace OpenPmsDental {
 		}
 		#endregion Reading
 
+		#region On a call now: read every 10 seconds while on screen (12.15, answer 4)
+		private void StartOrStopLivePoll() {
+			bool isOn=_crmUi!=null && !_crmUi.IsPreview && IsInboxShown && _crmUi.Session.Permissions.CanSeeLiveCalls;
+			if(!isOn) {
+				_dispatcherTimerLive?.Stop();
+				return;
+			}
+			if(_dispatcherTimerLive==null) {
+				_dispatcherTimerLive=new DispatcherTimer { Interval=TimeSpan.FromSeconds(CrmLiveCalls.PollSeconds) };
+				_dispatcherTimerLive.Tick+=DispatcherTimerLive_Tick;
+			}
+			_dispatcherTimerLive.Start();
+		}
+
+		private bool _isReadingLive;
+
+		private async void DispatcherTimerLive_Tick(object? sender,EventArgs e) {
+			if(_crmUi==null || _isReadingLive || !IsInboxShown || _isClosedView || !_crmUi.IsLivePollAllowed()) {
+				return;
+			}
+			_isReadingLive=true;
+			CrmUi crmUi=_crmUi;
+			try {
+				CommLiveCallList? commLiveCallList=await System.Threading.Tasks.Task.Run(() => crmUi.GetLiveCallsCached());
+				if(ReferenceEquals(crmUi,_crmUi)) {
+					ShowLive(commLiveCallList);
+				}
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The CRM could not read the calls going on now: "+ex.GetType().Name+" "+ex.Status);
+			}
+			finally {
+				_isReadingLive=false;
+			}
+		}
+		#endregion On a call now
+
 		#region Buttons
 		private async void Run(Func<System.Threading.Tasks.Task> func) {
 			try {
@@ -484,7 +1365,21 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void butAddContact_Click(object? sender,EventArgs e) {
+		///<summary>A refresh nobody asked for: a failure is logged, not shown (the banner says when the API is down).</summary>
+		private async void RunQuietly(Func<System.Threading.Tasks.Task> func) {
+			try {
+				await func();
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
+				ApiLog.Write("The CRM's inbox could not be read again: "+ex.GetType().Name);
+			}
+		}
+
+		private void butRefresh_Click(object? sender,EventArgs e) {
+			RefreshShown();
+		}
+
+		private void butAddNumber_Click(object? sender,EventArgs e) {
 			FrmCrmAddContact frmCrmAddContact=new FrmCrmAddContact(_crmUi!);
 			frmCrmAddContact.ShowDialog();
 			if(frmCrmAddContact.IsDialogOK) {
@@ -493,16 +1388,58 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void butRefresh_Click(object? sender,EventArgs e) {
-			RefreshShown();
+		private async void butAddFound_Click(object? sender,EventArgs e) {
+			string phone=butAddFound.Tag as string??"";
+			if(phone=="") {
+				return;
+			}
+			string problem=await _crmUi!.AddAndOpenAsync(this,phone);
+			if(problem!="") {
+				MsgBox.Show(problem);
+			}
 		}
 
-		private void butSearch_Click(object? sender,EventArgs e) {
-			Run(() => ReadContactsAsync(isMore:false));
+		private void butFilter_Click(object? sender,EventArgs e) {
+			_crmPagerContacts.First();
+			Run(() => ReadContactsAsync(0));
 		}
 
-		private void butMoreContacts_Click(object? sender,EventArgs e) {
-			Run(() => ReadContactsAsync(isMore:true));
+		private void butClear_Click(object? sender,EventArgs e) {
+			_crmContactFilters.Clear();
+			SetFiltersFromState();
+			_crmPagerContacts.First();
+			Run(() => ReadContactsAsync(0));
+		}
+
+		private void butSearchAll_Click(object? sender,EventArgs e) {
+			//The same search on All (12.4): the tab changes, the search stays.
+			string search=textSearch.Text;
+			tabControl.SelectedItem=tabAll;
+			textSearch.Text=search;
+			_crmPagerContacts.First();
+			Run(() => ReadContactsAsync(0));
+		}
+
+		private void butContactsPrevious_Click(object? sender,EventArgs e) {
+			Run(() => ReadContactsAsync(_crmPagerContacts.PreviousOffset));
+		}
+
+		private void butContactsNext_Click(object? sender,EventArgs e) {
+			Run(() => ReadContactsAsync(_crmPagerContacts.NextOffset));
+		}
+
+		private void TextSearch_PreviewKeyDown(object sender,KeyEventArgs e) {
+			if(e.Key==Key.Enter) {
+				e.Handled=true;
+				butFilter_Click(this,EventArgs.Empty);
+			}
+		}
+
+		private void GridContacts_PreviewKeyDown(object sender,KeyEventArgs e) {
+			if(e.Key==Key.Enter) {
+				e.Handled=true;
+				butOpen_Click(this,EventArgs.Empty);
+			}
 		}
 
 		private void butOpen_Click(object? sender,EventArgs e) {
@@ -513,75 +1450,296 @@ namespace OpenPmsDental {
 			_crmUi!.OpenContact(gridContacts.SelectedTag<CommContact>());
 		}
 
-		private void comboInboxState_SelectionChangeCommitted(object? sender,EventArgs e) {
-			SetInboxButtons();
-			Run(ReadInboxAsync);
+		private void ToolBarButtonView_Click(object? sender,EventArgs e) {
+			bool isClosed=ReferenceEquals(sender,_toolBarButtonClosed);
+			if(isClosed==_isClosedView) {
+				FillStrip();//the pushed one pressed again stays pushed
+				return;
+			}
+			_isClosedView=isClosed;
+			CloseBox(isRefreshing:false);
+			FillStrip();
+			ShowInboxEmpty();
+			if(!_crmUi!.IsPreview) {
+				Run(() => ReadInboxAsync(isFromTimer:false,offset:0));
+			}
 		}
 
-		private void butInboxShow_Click(object? sender,EventArgs e) {
-			Run(ReadInboxAsync);
+		private void radioOrder_Click(object? sender,EventArgs e) {
+			Run(() => ReadInboxAsync(isFromTimer:false,offset:0));
+		}
+
+		private void comboInboxFilter_SelectionChangeCommitted(object? sender,EventArgs e) {
+			Run(() => ReadInboxAsync(isFromTimer:false,offset:0));
+		}
+
+		private void butInboxPrevious_Click(object? sender,EventArgs e) {
+			CrmPager crmPager=_isClosedView ? _crmPagerClosed : _crmPagerInbox;
+			Run(() => ReadInboxAsync(isFromTimer:false,offset:crmPager.PreviousOffset));
+		}
+
+		private void butInboxNext_Click(object? sender,EventArgs e) {
+			CrmPager crmPager=_isClosedView ? _crmPagerClosed : _crmPagerInbox;
+			Run(() => ReadInboxAsync(isFromTimer:false,offset:crmPager.NextOffset));
+		}
+
+		private void GridInbox_PreviewKeyDown(object sender,KeyEventArgs e) {
+			if(e.Key!=Key.Enter) {
+				return;
+			}
+			e.Handled=true;
+			if(_isClosedView) {
+				OpenClosedContact();
+			}
+			else {
+				OpenInboxContact();
+			}
 		}
 
 		private CommInboxGridRow? GetInboxRow() {
-			if(gridInbox.GetSelectedIndex()<0) {
-				MsgBox.Show("Choose a contact in the inbox.");
-				return null;
-			}
-			return gridInbox.SelectedTag<CommInboxGridRow>();
+			return gridInbox.GetSelectedIndex()<0 ? null : gridInbox.SelectedTag<CommInboxGridRow>();
 		}
 
-		private void butInboxOpen_Click(object? sender,EventArgs e) {
+		private void OpenInboxContact() {
 			CommInboxGridRow? commInboxGridRow=GetInboxRow();
 			if(commInboxGridRow!=null) {
 				_crmUi!.OpenContact(commInboxGridRow.Row.Contact.ContactNum);
 			}
 		}
 
-		private void butHandled_Click(object? sender,EventArgs e) {
-			CommInboxGridRow? commInboxGridRow=GetInboxRow();
-			if(commInboxGridRow==null) {
-				return;
-			}
-			if(commInboxGridRow.ListOpenItemNums.Count==0) {
-				MsgBox.Show("This contact has nothing open in the inbox.");
-				return;
-			}
-			//The items the person saw, and when by the server's clock (SeenAt, review finding 4).
-			FrmCrmInboxAction frmCrmInboxAction=new FrmCrmInboxAction(_crmUi!,CrmInboxActionKind.Handled,commInboxGridRow.Row.Contact.ContactNum,
-				commInboxGridRow.Name,commInboxGridRow.ListOpenItemNums,commInboxGridRow.SeenAt);
-			frmCrmInboxAction.ShowDialog();
-			if(frmCrmInboxAction.IsDialogOK) {
-				Run(ReadInboxAsync);
+		private void OpenClosedContact() {
+			if(gridClosed.GetSelectedIndex()>=0) {
+				_crmUi!.OpenContact(gridClosed.SelectedTag<CrmClosedRow>().Item.ContactNum);
 			}
 		}
 
-		private void butNotAFit_Click(object? sender,EventArgs e) {
-			CommInboxGridRow? commInboxGridRow=GetInboxRow();
-			if(commInboxGridRow==null) {
+		private async void butLiveOpen_Click(object? sender,EventArgs e) {
+			CrmLiveRow? crmLiveRow=GetLiveSelected();
+			if(crmLiveRow==null) {
 				return;
 			}
-			FrmCrmInboxAction frmCrmInboxAction=new FrmCrmInboxAction(_crmUi!,CrmInboxActionKind.NotAFit,commInboxGridRow.Row.Contact.ContactNum,
-				commInboxGridRow.Name);
-			frmCrmInboxAction.ShowDialog();
-			if(frmCrmInboxAction.IsDialogOK) {
-				Run(ReadInboxAsync);
+			if(crmLiveRow.IsKnownContact) {
+				_crmUi!.OpenContact(crmLiveRow.Call.ContactNum!.Value);
+				return;
+			}
+			if(string.IsNullOrWhiteSpace(crmLiveRow.Call.Phone)) {
+				MsgBox.Show("This caller hid their number.");
+				return;
+			}
+			//Add and open: a new number becomes a contact, which then opens (12.3).
+			string problem=await _crmUi!.AddAndOpenAsync(this,crmLiveRow.Call.Phone!);
+			if(problem!="") {
+				MsgBox.Show(problem);
 			}
 		}
 
-		private void butReopen_Click(object? sender,EventArgs e) {
+		///<summary>Lead, Patient, Spam or Business on the selected row: sorts the contact at once (classifyCommContact); pressing the pushed one again
+		///closes what was reopened since, as the API does (12.3).</summary>
+		private void ToolBarButtonStatus_Click(object? sender,EventArgs e) {
 			CommInboxGridRow? commInboxGridRow=GetInboxRow();
-			if(commInboxGridRow==null) {
+			if(!(sender is ToolBarButton toolBarButton) || commInboxGridRow==null) {
+				SetStrip();
 				return;
 			}
-			if(commInboxGridRow.InboxItemNumLastClosed==null) {
-				MsgBox.Show("This contact has no closed item to reopen.");
-				return;
-			}
-			long inboxItemNum=commInboxGridRow.InboxItemNumLastClosed.Value;
+			string stage=(string)toolBarButton.Tag;
+			long contactNum=commInboxGridRow.Row.Contact.ContactNum;
+			int index=gridInbox.GetSelectedIndex();
 			Run(async () => {
-				await CrmUi.RunAsync(this,() => _crmUi!.Client.ReopenItem(inboxItemNum));
-				await ReadInboxAsync();
+				try {
+					await CrmUi.RunAsync(gridInboxPanel,() => _crmUi!.Client.Classify(contactNum,stage,null,false));
+				}
+				finally {
+					SetStrip();
+				}
+				_crmUi!.RaiseContactChanged();
+				await ReadInboxAsync(isFromTimer:false,offset:null,indexAfterAction:index);
+				gridInbox.Focus();
 			});
+		}
+
+		private void ToolBarButtonHandle_Click(object? sender,EventArgs e) {
+			CommInboxGridRow? commInboxGridRow=GetInboxRow();
+			if(commInboxGridRow==null || commInboxGridRow.ListOpenItemNums.Count==0) {
+				SetStrip();
+				return;
+			}
+			bool isCallNoteOnly=commInboxGridRow.Row.Items.Where(x => x.IsOpen).All(x => x.Reason=="CallNote");
+			CrmInboxBox crmInboxBox=isCallNoteOnly ? CrmInboxBox.AddNote : CrmInboxBox.MarkHandled;
+			if(_crmInboxBox==crmInboxBox) {
+				CloseBox(isRefreshing:true);//its button pressed again closes it
+				return;
+			}
+			OpenBox(crmInboxBox,commInboxGridRow);
+		}
+
+		private void ToolBarButtonNotAFit_Click(object? sender,EventArgs e) {
+			CommInboxGridRow? commInboxGridRow=GetInboxRow();
+			if(commInboxGridRow==null) {
+				SetStrip();
+				return;
+			}
+			if(_crmInboxBox==CrmInboxBox.NotAFit) {
+				CloseBox(isRefreshing:true);
+				return;
+			}
+			OpenBox(CrmInboxBox.NotAFit,commInboxGridRow);
+		}
+
+		private void ToolBarButtonReopen_Click(object? sender,EventArgs e) {
+			if(gridClosed.GetSelectedIndex()<0) {
+				return;
+			}
+			CrmClosedRow crmClosedRow=gridClosed.SelectedTag<CrmClosedRow>();
+			long inboxItemNum=crmClosedRow.Item.InboxItemNum;
+			int index=gridClosed.GetSelectedIndex();
+			Run(async () => {
+				await CrmUi.RunAsync(gridInboxPanel,() => _crmUi!.Client.ReopenItem(inboxItemNum));
+				_crmUi!.RaiseContactChanged();
+				await ReadInboxAsync(isFromTimer:false,offset:null);
+				if(_listClosedRows.Count>0) {
+					gridClosed.SetSelected(Math.Min(index,_listClosedRows.Count-1));
+				}
+			});
+		}
+
+		///<summary>Opens the box in place for the row (one at a time; its button stays pushed while it is open), with the row's items and the SeenAt it was
+		///read with (also called by the gallery, with text typed).</summary>
+		public void OpenBox(CrmInboxBox crmInboxBox,CommInboxGridRow? commInboxGridRow=null,string textTyped="",string? lostReason=null) {
+			commInboxGridRow??=GetInboxRow();
+			if(commInboxGridRow==null) {
+				return;
+			}
+			_crmInboxBox=crmInboxBox;
+			_commInboxGridRowBox=commInboxGridRow;
+			_dateTimeBoxOpened=_crmUi!.TimeProvider.GetUtcNow();
+			labelBoxProblem.Text="";
+			textBox.Text=crmInboxBox==CrmInboxBox.NotAFit ? "" : textTyped;
+			textBoxNote.Text=crmInboxBox==CrmInboxBox.NotAFit ? textTyped : "";
+			comboBoxWhy.SelectedIndex=IndexOfValue(comboBoxWhy,lostReason,-1);
+			switch(crmInboxBox) {
+				case CrmInboxBox.MarkHandled:
+					labelBox.Text="What was done, e.g. left VM";
+					butBoxDone.Text="Done";
+					break;
+				case CrmInboxBox.AddNote:
+					labelBox.Text="What the call was about";
+					butBoxDone.Text="Done";
+					break;
+				case CrmInboxBox.NotAFit:
+					labelBox.Text="Why...";
+					butBoxDone.Text="Save";
+					break;
+			}
+			SetStrip();
+			LayOutInbox();
+			if(crmInboxBox==CrmInboxBox.NotAFit) {
+				comboBoxWhy.Focus();
+			}
+			else {
+				textBox.Focus();
+			}
+		}
+
+		///<summary>Closes the box and drops what was typed; a refresh that waited for it reads the list now.</summary>
+		private void CloseBox(bool isRefreshing) {
+			_crmInboxBox=CrmInboxBox.None;
+			_commInboxGridRowBox=null;
+			labelBoxProblem.Text="";
+			textBox.Text="";
+			textBoxNote.Text="";
+			SetStrip();
+			LayOutInbox();
+			if(isRefreshing && _isRefreshWaiting && _crmUi!=null && !_crmUi.IsPreview) {
+				RunQuietly(() => ReadInboxAsync(isFromTimer:false,offset:null));
+			}
+		}
+
+		private void Box_PreviewKeyDown(object sender,KeyEventArgs e) {
+			if(e.Key==Key.Enter) {
+				e.Handled=true;
+				butBoxDone_Click(this,EventArgs.Empty);
+			}
+			else if(e.Key==Key.Escape) {
+				e.Handled=true;
+				CloseBox(isRefreshing:true);
+				gridInbox.Focus();
+			}
+		}
+
+		///<summary>Done or Save: Mark handled and Add note close the row's items with the note and the SeenAt the row was read with
+		///(handleCommInboxContact); Not a fit sorts the contact as not going ahead with its reason and the optional note (markCommContactNotAFit). A
+		///refusal shows its message in the box, which stays open; the list is read again, and the next Done closes what is now shown (12.3).</summary>
+		private void butBoxDone_Click(object? sender,EventArgs e) {
+			CommInboxGridRow? commInboxGridRow=_commInboxGridRowBox;
+			if(_crmInboxBox==CrmInboxBox.None || commInboxGridRow==null) {
+				return;
+			}
+			long contactNum=commInboxGridRow.Row.Contact.ContactNum;
+			int index=_listInboxRows.FindIndex(x => x.Row.Contact.ContactNum==contactNum);
+			if(_crmInboxBox==CrmInboxBox.NotAFit) {
+				string? lostReason=GetLostReason(comboBoxWhy);
+				if(string.IsNullOrEmpty(lostReason)) {
+					labelBoxProblem.Text="Pick why they are not going ahead.";
+					LayOutInbox();
+					return;
+				}
+				string note=textBoxNote.Text.Trim();
+				Run(async () => {
+					try {
+						await CrmUi.RunAsync(gridInboxPanel,() => _crmUi!.Client.NotAFit(contactNum,lostReason,note));
+					}
+					catch(ApiException ex) {
+						labelBoxProblem.Text=CrmUi.GetMessage(ex);
+						LayOutInbox();
+						return;
+					}
+					CloseBox(isRefreshing:false);
+					_crmUi!.RaiseContactChanged();
+					await ReadInboxAsync(isFromTimer:false,offset:null,indexAfterAction:index);
+					FocusAfterAction();
+				});
+				return;
+			}
+			string text=textBox.Text.Trim();
+			if(text=="") {
+				labelBoxProblem.Text=_crmInboxBox==CrmInboxBox.AddNote ? "Write what the call was about." : "Write what was done.";
+				LayOutInbox();
+				return;
+			}
+			List<long> listItemNums=commInboxGridRow.ListOpenItemNums.ToList();
+			DateTimeOffset dateTimeSeen=commInboxGridRow.SeenAt;
+			Run(async () => {
+				try {
+					await CrmUi.RunAsync(gridInboxPanel,() => _crmUi!.Client.Handle(contactNum,listItemNums,text,dateTimeSeen));
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code=="changed_since_read") {
+					//Something new arrived: the box stays with what was typed; the list is read again and the next Done closes what is now shown.
+					labelBoxProblem.Text=CrmUi.GetMessage(ex);
+					await ReadInboxAsync(isFromTimer:false,offset:null);
+					_commInboxGridRowBox=_listInboxRows.FirstOrDefault(x => x.Row.Contact.ContactNum==contactNum)??_commInboxGridRowBox;
+					LayOutInbox();
+					return;
+				}
+				catch(ApiException ex) {
+					labelBoxProblem.Text=CrmUi.GetMessage(ex);
+					LayOutInbox();
+					return;
+				}
+				CloseBox(isRefreshing:false);
+				_crmUi!.RaiseContactChanged();
+				await ReadInboxAsync(isFromTimer:false,offset:null,indexAfterAction:index);
+				FocusAfterAction();
+			});
+		}
+
+		///<summary>After an action took a row out: the keyboard stays in the list, or goes to the view row when no row is left (12.3).</summary>
+		private void FocusAfterAction() {
+			if(_listInboxRows.Count>0) {
+				gridInbox.Focus();
+			}
+			else {
+				_toolBarButtonNeeds?.Focus();
+			}
 		}
 
 		private void butCallsShow_Click(object? sender,EventArgs e) {
@@ -651,10 +1809,11 @@ namespace OpenPmsDental {
 			_commSoundPlayer?.Stop();
 		}
 
-		///<summary>At log off: stops what plays and frees its bytes, and forgets the sign-in's CRM.</summary>
+		///<summary>At log off: stops what plays and frees its bytes, stops reading the calls going on now, and forgets the sign-in's CRM.</summary>
 		public void Clear() {
 			_commSoundPlayer?.Dispose();
 			_commSoundPlayer=null;
+			_dispatcherTimerLive?.Stop();
 			if(_crmUi!=null) {
 				_crmUi.ContactChanged-=CrmUi_ContactChanged;
 				_crmUi=null;
@@ -663,11 +1822,22 @@ namespace OpenPmsDental {
 			_listCalls.Clear();
 			_listVoicemails.Clear();
 			_listInboxRows.Clear();
+			_listClosedRows.Clear();
+			_dictClosingCalls.Clear();
+			_commLiveCallList=null;
+			_commInboxGridRowBox=null;
+			_crmInboxBox=CrmInboxBox.None;
+			_isFactsServed=false;
+			_dateTimeInboxRead=null;
 			gridContacts.ListGridRows.Clear();
 			gridInbox.ListGridRows.Clear();
+			gridClosed.ListGridRows.Clear();
+			gridLive.ListGridRows.Clear();
 			gridCalls.ListGridRows.Clear();
 			gridVoicemail.ListGridRows.Clear();
+			gridSync.ListGridRows.Clear();
 			labelBanner.Text="";
+			tabInbox.Header="Inbox";
 		}
 		#endregion Buttons
 	}

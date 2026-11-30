@@ -42,11 +42,11 @@ namespace OpenPmsDental {
 			labelNote.Text="Calls, texts, voicemail and notes from the OpenPMS API. The patient's commlog is separate and unchanged.";
 			gridTimeline.BeginUpdate();
 			gridTimeline.Columns.Clear();
-			gridTimeline.Columns.Add(new GridColumn("When",130));
+			//CRM-1b: the History's columns (crm.md 12.5.2): What, the line, When.
 			gridTimeline.Columns.Add(new GridColumn("What",80));
-			gridTimeline.Columns.Add(new GridColumn("In/Out",50));
 			gridTimeline.Columns.Add(new GridColumn("",300) { IsWidthDynamic=true });
-			gridTimeline.Columns.Add(new GridColumn("By",80));
+			gridTimeline.Columns.Add(new GridColumn("When",130));
+			gridTimeline.WrapText=true;
 			gridTimeline.EndUpdate();
 			if(_listContactsPreloaded!=null) {
 				FillContacts(_listContactsPreloaded);
@@ -84,11 +84,12 @@ namespace OpenPmsDental {
 			gridTimeline.ListGridRows.Clear();
 			foreach(CommTimelineRow commTimelineRow in CommTimelineRows.Build(listEntries,_crmUi.Session.TimeZone,_crmUi.FuncUserName)) {
 				GridRow gridRow=new GridRow();
-				gridRow.Cells.Add(commTimelineRow.IsNote ? "" : commTimelineRow.When);
 				gridRow.Cells.Add(commTimelineRow.What);
-				gridRow.Cells.Add(commTimelineRow.InOut);
-				gridRow.Cells.Add(commTimelineRow.IsNote ? "    "+commTimelineRow.Text : commTimelineRow.Text);
-				gridRow.Cells.Add(commTimelineRow.By);
+				gridRow.Cells.Add(commTimelineRow.IsNote ? "      "+commTimelineRow.Text+": "+commTimelineRow.NoteText : commTimelineRow.Text);
+				gridRow.Cells.Add(commTimelineRow.When);
+				if(commTimelineRow.IsNote) {
+					gridRow.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+				}
 				gridTimeline.ListGridRows.Add(gridRow);
 			}
 			gridTimeline.EndUpdate();

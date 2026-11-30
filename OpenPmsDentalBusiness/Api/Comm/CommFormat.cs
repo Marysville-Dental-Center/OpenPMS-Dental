@@ -35,28 +35,63 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return text;
 		}
 
+		///<summary>A stage as its status (crm.md 12.10, the words staff know from the practice's CRM website): New, Lead, Patient (new patient), Patient
+		///(already a patient), Not going ahead, Spam, Business.</summary>
 		public static string StageText(string? stage) {
 			switch(stage) {
 				case null: return "";
-				case "NewPatient": return "New patient";
-				case "ExistingPatient": return "Existing patient";
+				case "NewPatient": return "Patient (new patient)";
+				case "ExistingPatient": return "Patient (already a patient)";
 				case "Patient": return "Patient";
+				case "Lost": return "Not going ahead";
 				default: return stage;
 			}
 		}
 
+		///<summary>The contact's status, a Not going ahead with its reason in brackets: "Not going ahead (Cost)".</summary>
+		public static string StatusText(CommContact commContact) {
+			string text=StageText(commContact.Stage);
+			if(commContact.Stage=="Lost" && !string.IsNullOrEmpty(commContact.LostReason)) {
+				text+=" ("+LostReasonText(commContact.LostReason)+")";
+			}
+			return text;
+		}
+
+		///<summary>What a status means (the Status buttons' and labels' tool tips, crm.md 12.10).</summary>
+		public static string StatusMeaning(string? stage) {
+			switch(stage) {
+				case "New": return "New: not sorted yet.";
+				case "Lead": return "Lead: could become a new patient.";
+				case "Patient":
+				case "NewPatient":
+				case "ExistingPatient": return "Patient: a lead who booked, or a number already a patient.";
+				case "Lost": return "Not going ahead: a lead who will not book; nothing of theirs comes to the inbox until they call or text again.";
+				case "Spam": return "Spam: sales calls, robocalls and the like.";
+				case "Business": return "Business: a lab, an insurer, a pharmacy; not a lead.";
+				default: return "";
+			}
+		}
+
+		///<summary>The lost reasons that mean the practice was not a fit (the first group of the reason list).</summary>
+		public static readonly IReadOnlyList<string> LostReasonsNotAFit=Array.AsReadOnly(new[] { "InNetworkOnly","PublicCoverage","InsuranceNotTaken",
+			"TreatmentNotOffered","TooFar" });
+		///<summary>The lost reasons that were the person's own choice (the second group).</summary>
+		public static readonly IReadOnlyList<string> LostReasonsTheirChoice=Array.AsReadOnly(new[] { "Cost","ChoseElsewhere","NoResponse","Other" });
+		public const string LostGroupNotAFit="Not a good fit for us";
+		public const string LostGroupTheirChoice="Their choice";
+
 		public static string LostReasonText(string? lostReason) {
 			switch(lostReason) {
 				case null: return "";
-				case "InNetworkOnly": return "Wants a practice in their plan's network";
-				case "PublicCoverage": return "Has public coverage the practice does not take";
-				case "InsuranceNotTaken": return "Insurance not taken";
-				case "TreatmentNotOffered": return "Treatment not offered";
-				case "TooFar": return "Too far";
+				case "InNetworkOnly": return "Wants in-network only";
+				case "PublicCoverage": return "Public coverage we don't take";
+				case "InsuranceNotTaken": return "Insurance we don't take";
+				case "TreatmentNotOffered": return "Treatment we don't offer";
+				case "TooFar": return "Too far away";
 				case "Cost": return "Cost";
-				case "ChoseElsewhere": return "Chose another practice";
-				case "NoResponse": return "No response";
-				case "Other": return "Other (see the notes)";
+				case "ChoseElsewhere": return "Chose another office";
+				case "NoResponse": return "Stopped responding";
+				case "Other": return "Other (see notes)";
 				default: return lostReason;
 			}
 		}
@@ -64,19 +99,70 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public static string InboxReasonText(string? reason) {
 			switch(reason) {
 				case null: return "";
-				case "NewNumber": return "New number";
+				case "NewNumber": return "New number to sort";
 				case "MissedCall": return "Missed call";
-				case "AnsweredByService": return "Answering service took it";
+				case "AnsweredByService": return "Answering service took the call";
 				case "Voicemail": return "Voicemail";
 				case "InboundText": return "Text";
-				case "RepeatHangup": return "Hung up twice";
+				case "RepeatHangup": return "Called twice, hung up";
 				case "FollowUpDue": return "Follow-up due";
-				case "CallNote": return "Call needs a note";
-				case "PutInInbox": return "Put in the inbox";
-				case "IncomingFax": return "Fax to file";
+				case "CallNote": return "Answered: needs a note";
+				case "PutInInbox": return "Put in inbox";
+				case "IncomingFax": return "Fax";
 				case "WebMessage": return "Web message";
 				default: return reason;
 			}
+		}
+
+		///<summary>A text from the server, cleaned for showing (control characters removed, at most maxLength): the windows' use of the transport's
+		///cleaning (the server's text is untrusted).</summary>
+		public static string Clean(string? text,int maxLength) {
+			return ApiTransport.CleanText(text,maxLength);
+		}
+
+		///<summary>A short date as people read it ("Nov 28"), in the current culture.</summary>
+		public static string ShortDateText(DateTimeOffset dateTimeOffset,TimeZoneInfo timeZoneInfo) {
+			return ToPractice(dateTimeOffset,timeZoneInfo).ToString("MMM d",CultureInfo.CurrentCulture);
+		}
+
+		///<summary>A time of day as people read it ("10:42 AM"), in the practice's time.</summary>
+		public static string TimeText(DateTimeOffset dateTimeOffset,TimeZoneInfo timeZoneInfo) {
+			return ToPractice(dateTimeOffset,timeZoneInfo).ToString("t",CultureInfo.CurrentCulture);
+		}
+
+		///<summary>Reached (crm.md 12.10): "Not reached yet", "Called Nov 28, no answer", "Reached Nov 28"; "" when the server does not send it.</summary>
+		public static string ReachedText(CommContact commContact,TimeZoneInfo timeZoneInfo) {
+			CommContactFact? commContactFact=CommExtras.GetContacted(commContact);
+			if(commContactFact==null) {
+				return "";
+			}
+			string date=commContactFact.DateTime==null ? "" : " "+ShortDateText(commContactFact.DateTime.Value,timeZoneInfo);
+			switch(commContactFact.State) {
+				case "NotYet": return "Not reached yet";
+				case "Tried": return "Called"+date+", no answer";
+				case "Reached": return "Reached"+date;
+				default: return commContactFact.State;
+			}
+		}
+
+		///<summary>Booked (crm.md 12.10): "Not booked", "Booked Mar 4", "First visit Dec 1"; "" when the server does not send it.</summary>
+		public static string BookedText(CommContact commContact,TimeZoneInfo timeZoneInfo) {
+			CommContactFact? commContactFact=CommExtras.GetBooking(commContact);
+			if(commContactFact==null) {
+				return "";
+			}
+			string date=commContactFact.DateTime==null ? "" : " "+ShortDateText(commContactFact.DateTime.Value,timeZoneInfo);
+			switch(commContactFact.State) {
+				case "None": return "Not booked";
+				case "Scheduled": return "Booked"+date;
+				case "FirstVisitDone": return "First visit"+date;
+				default: return commContactFact.State;
+			}
+		}
+
+		///<summary>The program's chart by number: "chart #1234" (never another program's name).</summary>
+		public static string ChartText(long patNum) {
+			return "chart #"+patNum.ToString(CultureInfo.InvariantCulture);
 		}
 
 		public static string ResolutionText(string? resolution) {
@@ -275,14 +361,16 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///<summary>What is wrong, one line each; empty when it can be sent. now and today (the practice's date) bound the follow-up and the birth date;
 		///the follow-up is checked only when it changed (an old one may stay).</summary>
 		public List<string> GetProblems(CommContact commContactOriginal,DateTimeOffset now,DateOnly today) {
-			List<string> listProblems=new List<string>();
-			CheckLength(listProblems,"First name",FName);
-			CheckLength(listProblems,"Last name",LName);
-			CheckLength(listProblems,"Preferred name",Preferred);
-			CheckLength(listProblems,"Address",Address);
-			CheckLength(listProblems,"Address 2",Address2);
-			CheckLength(listProblems,"City",City);
-			CheckLength(listProblems,"How they heard of us",ReferralSource);
+			return GetFieldProblems(commContactOriginal,now,today).Select(x => x.Value).ToList();
+		}
+
+		///<summary>What is wrong, by the field's specification name (FName, Email, ...), so the Details column says each refused field's reason under it
+		///(crm.md 12.5.3); in the fields' order.</summary>
+		public List<KeyValuePair<string,string>> GetFieldProblems(CommContact commContactOriginal,DateTimeOffset now,DateOnly today) {
+			List<KeyValuePair<string,string>> listProblems=new List<KeyValuePair<string,string>>();
+			CheckLength(listProblems,"FName","First name",FName);
+			CheckLength(listProblems,"LName","Last name",LName);
+			CheckLength(listProblems,"Preferred","Goes by",Preferred);
 			string email=Email.Trim();
 			if(email!="") {
 				int indexAt=email.IndexOf('@');
@@ -290,29 +378,37 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 					&& email.Substring(indexAt+1).Contains('.') && !email.Substring(indexAt+1).StartsWith(".",StringComparison.Ordinal)
 					&& !email.EndsWith(".",StringComparison.Ordinal) && !email.Any(char.IsWhiteSpace);
 				if(!isEmailOk) {
-					listProblems.Add("The e-mail address needs one @ and a domain with a dot, for example name@example.com.");
+					listProblems.Add(Problem("Email","The email address needs one @ and a domain with a dot, for example name@example.com."));
 				}
 			}
 			if(Birthdate!=null && (Birthdate.Value<new DateOnly(1900,1,1) || Birthdate.Value>today)) {
-				listProblems.Add("The birth date must be between 1900 and today.");
+				listProblems.Add(Problem("Birthdate","The date of birth must be between 1900 and today."));
 			}
+			CheckLength(listProblems,"Address","Address",Address);
+			CheckLength(listProblems,"Address2","Address line 2",Address2);
+			CheckLength(listProblems,"City","City",City);
 			string state=State.Trim().ToUpperInvariant();
 			if(state!="" && !_regexState.IsMatch(state)) {
-				listProblems.Add("The state is two letters, for example WA.");
+				listProblems.Add(Problem("State","The state is two letters, for example WA."));
 			}
 			string zip=Zip.Trim();
 			if(zip!="" && !_regexZip.IsMatch(zip)) {
-				listProblems.Add("The ZIP code is 5 digits or ZIP+4 (12345-6789).");
+				listProblems.Add(Problem("Zip","The ZIP code is 5 digits or ZIP+4 (12345-6789)."));
 			}
+			CheckLength(listProblems,"ReferralSource","How they heard of us",ReferralSource);
 			if(FollowUpAt!=null && FollowUpAt!=commContactOriginal.FollowUpAt && (FollowUpAt.Value<now || FollowUpAt.Value>now.AddYears(2))) {
-				listProblems.Add("The follow-up must be between now and two years ahead.");
+				listProblems.Add(Problem("FollowUpAt","The follow-up must be between now and two years ahead."));
 			}
 			return listProblems;
 		}
 
-		private static void CheckLength(List<string> listProblems,string label,string value) {
+		private static KeyValuePair<string,string> Problem(string field,string message) {
+			return new KeyValuePair<string,string>(field,message);
+		}
+
+		private static void CheckLength(List<KeyValuePair<string,string>> listProblems,string field,string label,string value) {
 			if(value.Trim().Length>MaxNameLength) {
-				listProblems.Add(label+" is at most "+MaxNameLength+" characters.");
+				listProblems.Add(Problem(field,label+" is at most "+MaxNameLength+" characters."));
 			}
 		}
 
@@ -381,6 +477,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public string InOut { get; set; }="";
 		public string Text { get; set; }="";
 		public string By { get; set; }="";
+		///<summary>A note row's text, spanning the list under its header line (Text).</summary>
+		public string NoteText { get; set; }="";
 		public bool IsNote { get; set; }
 		public CommTimelineEntry? Entry { get; set; }
 		public CommNote? Note { get; set; }
@@ -441,16 +539,31 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 	///<summary>The timeline's rows (11.2): entries newest first as the API lists them, the notes of a call or text under it, a Change worded from what it
 	///changed where the program knows the action, else the API's summary.</summary>
 	public static class CommTimelineRows {
-		///<summary>funcUserName: a user's name by UserNum ("" when unknown).</summary>
-		public static List<CommTimelineRow> Build(IEnumerable<CommTimelineEntry> listEntries,TimeZoneInfo timeZoneInfo,Func<long,string> funcUserName) {
+		///<summary>The History's rows (crm.md 12.5.2): What, the line and When; a call's or text's notes as rows under it, "<author>, <time>, edited" with
+		///the note's text spanning the list (NoteText). funcUserName: a user's name by UserNum ("" when unknown); commTimelineEntryWaiting: the answered
+		///call waiting for its note (CrmLiveCalls.GetCallWaitingForNote), whose line says "No note yet".</summary>
+		public static List<CommTimelineRow> Build(IEnumerable<CommTimelineEntry> listEntries,TimeZoneInfo timeZoneInfo,Func<long,string> funcUserName,
+			CommTimelineEntry? commTimelineEntryWaiting=null)
+		{
 			List<CommTimelineRow> listRows=new List<CommTimelineRow>();
 			foreach(CommTimelineEntry commTimelineEntry in listEntries) {
+				string line=GetText(commTimelineEntry,timeZoneInfo,funcUserName);
+				string by=commTimelineEntry.UserNum>0 ? funcUserName(commTimelineEntry.UserNum!.Value) : "";
+				if(commTimelineEntry.Kind=="Call" && commTimelineEntry.Direction=="Inbound" && by!="") {
+					line+=(line=="" ? "Answered by " : ", answered by ")+by;
+				}
+				if(commTimelineEntryWaiting!=null && ReferenceEquals(commTimelineEntry,commTimelineEntryWaiting)) {
+					line+=(line=="" ? "" : ". ")+"No note yet";
+				}
+				if(commTimelineEntry.Kind=="Note" && by!="") {
+					line=by+": "+line;
+				}
 				CommTimelineRow commTimelineRow=new CommTimelineRow {
 					When=CommFormat.DateTimeText(commTimelineEntry.DateTime,timeZoneInfo),
-					What=CommFormat.KindText(commTimelineEntry.Kind),
+					What=WhatText(commTimelineEntry),
 					InOut=CommFormat.DirectionText(commTimelineEntry.Direction),
-					Text=GetText(commTimelineEntry,timeZoneInfo,funcUserName),
-					By=commTimelineEntry.UserNum>0 ? funcUserName(commTimelineEntry.UserNum!.Value) : "",
+					Text=line,
+					By=by,
 					Entry=commTimelineEntry,
 				};
 				listRows.Add(commTimelineRow);
@@ -458,11 +571,14 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 					continue;//a note entry is the note itself
 				}
 				foreach(CommNote commNote in commTimelineEntry.Notes??new List<CommNote>()) {
+					bool isEdited=commNote.RevisionCount>0 || commNote.DateTimeModified!=null;
+					string author=funcUserName(commNote.AuthorUserNum);
 					listRows.Add(new CommTimelineRow {
-						When=CommFormat.DateTimeText(commNote.DateTimeCreated,timeZoneInfo),
-						What="Note",
-						Text=OneLine(commNote.Body),
-						By=funcUserName(commNote.AuthorUserNum),
+						When="",
+						What="",
+						Text=(author=="" ? "Note" : author)+", "+CommFormat.DateTimeText(commNote.DateTimeCreated,timeZoneInfo)+(isEdited ? ", edited" : ""),
+						NoteText=OneLine(commNote.Body),
+						By=author,
 						IsNote=true,
 						Entry=commTimelineEntry,
 						Note=commNote,
@@ -470,6 +586,23 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				}
 			}
 			return listRows;
+		}
+
+		///<summary>The What column (12.5.2): Call in, Call out, Voicemail, Text in, Text out, Note, empty for a change.</summary>
+		public static string WhatText(CommTimelineEntry commTimelineEntry) {
+			string inOut=commTimelineEntry.Direction=="Outbound" ? " out" : " in";
+			switch(commTimelineEntry.Kind) {
+				case "Call": return "Call"+inOut;
+				case "PlacedCall": return "Call out";
+				case "Voicemail": return "Voicemail";
+				case "Text": return "Text"+inOut;
+				case "Email": return "Email"+inOut;
+				case "Fax": return "Fax"+inOut;
+				case "Note": return "Note";
+				case "Change": return "";
+				case "InboxItem": return "Inbox";
+				default: return commTimelineEntry.Kind;
+			}
 		}
 
 		public static string GetText(CommTimelineEntry commTimelineEntry,TimeZoneInfo timeZoneInfo,Func<long,string> funcUserName) {
@@ -482,8 +615,17 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				case "Classified":
 				case "StatusChanged":
 					if(!string.IsNullOrEmpty(commTimelineChange.To)) {
-						return "Sorted as "+CommFormat.StageText(commTimelineChange.To)
+						//crm.md 12.10: "<user> marked as Lead", "Found automatically: marked as Patient (already a patient)", "No longer booked: back to Lead".
+						string status=CommFormat.StageText(commTimelineChange.To)
 							+(string.IsNullOrEmpty(commTimelineChange.Reason) ? "" : " ("+CommFormat.LostReasonText(commTimelineChange.Reason)+")");
+						string user=commTimelineEntry.UserNum>0 ? funcUserName(commTimelineEntry.UserNum!.Value) : "";
+						if(commTimelineEntry.UserNum>0) {
+							return (user=="" ? "Marked" : user+" marked")+" as "+status;
+						}
+						if(commTimelineChange.To=="Lead" && commTimelineChange.From=="NewPatient") {
+							return "No longer booked: back to Lead";
+						}
+						return "Found automatically: marked as "+status;
 					}
 					break;
 				case "Assigned":
@@ -525,10 +667,14 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 	}
 
-	///<summary>One row of the inbox grid (11.2), with the items Handled closes and the item Reopen opens.</summary>
+	///<summary>One row of Needs attention (crm.md 12.3), with the items Mark handled closes. Its Waiting words and colour come from CrmInboxAge when
+	///drawn.</summary>
 	public sealed class CommInboxGridRow {
 		public string Name { get; set; }="";
 		public string Phone { get; set; }="";
+		public string Status { get; set; }="";
+		public string Reached { get; set; }="";
+		public string Booked { get; set; }="";
 		public string Why { get; set; }="";
 		public string WaitingSince { get; set; }="";
 		public string Latest { get; set; }="";
@@ -552,20 +698,23 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				List<CommInboxItem> listShown=listOpen.Count>0 ? listOpen : commInboxRow.Items;
 				CommInboxItem? commInboxItemLastClosed=commInboxRow.Items.Where(x => !x.IsOpen)
 					.OrderByDescending(x => x.DateTimeResolved??x.DateTimeLastEvent).FirstOrDefault();
-				string name=CommFormat.ContactName(commInboxRow.Contact);
-				if(string.IsNullOrWhiteSpace(commInboxRow.Contact.DisplayName) && !string.IsNullOrWhiteSpace(commInboxRow.CallerName)) {
-					name=commInboxRow.CallerName!.Trim();
-				}
 				string why=string.Join(", ",listShown.Select(x => CommFormat.InboxReasonText(x.Reason)).Distinct());
 				if(listOpen.Count==0 && commInboxItemLastClosed!=null) {
 					why+=" - "+CommFormat.ResolutionText(commInboxItemLastClosed.Resolution);
 				}
+				string latest=CommTimelineRows.OneLine(commInboxRow.LatestInboundSummary);
+				if(latest=="" && listOpen.Count>0 && listOpen.All(x => x.Reason=="CallNote")) {
+					latest="Answered: needs a note";
+				}
 				listGridRows.Add(new CommInboxGridRow {
-					Name=name,
-					Phone=CommFormat.FormatPhone(commInboxRow.Contact.Phone),
+					Name=CrmInboxRows.ContactText(commInboxRow.Contact,commInboxRow.CallerName),
+					Phone=CrmInboxRows.PhoneText(commInboxRow.Contact),
+					Status=CommFormat.StatusText(commInboxRow.Contact),
+					Reached=CommFormat.ReachedText(commInboxRow.Contact,timeZoneInfo),
+					Booked=CommFormat.BookedText(commInboxRow.Contact,timeZoneInfo),
 					Why=why,
 					WaitingSince=CommFormat.DateTimeText(commInboxRow.DateTimeWaitingSince,timeZoneInfo),
-					Latest=CommTimelineRows.OneLine(commInboxRow.LatestInboundSummary),
+					Latest=latest,
 					IsOnCallNow=commInboxRow.IsOnCallNow==true,
 					Row=commInboxRow,
 					ListOpenItemNums=listOpen.Select(x => x.InboxItemNum).ToList(),
