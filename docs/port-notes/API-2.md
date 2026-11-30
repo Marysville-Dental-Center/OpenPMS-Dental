@@ -66,6 +66,11 @@ section 9).
   - `WorkflowWindowGallery`: the layout audit of 17 states (every tab, a job's and a sequence's form, the steps, a preview, run items, a
     template, a note, the Alerts tab without Workflow Setup, Settings with sending not offered); the gallery and the how-to pictures opt-in.
 
+- **The gate** (2026-11-29): the full build (`OpenDental.Local.slnf`, x64) with no error; `toolsun-tests.ps1 -Mode Core -Platform x64
+  -RequireBuildOutput`: 126 assemblies, 11,600 tests, 11,479 passed, 121 skipped, none failed (`OpenPmsApiTests` 62 of 66, the 4 opt-in
+  pictures skipped; `NoHqTests` 143 of 143). `element_inventory.py --check` (counts regenerated), `colour_literals.py --check` and
+  `check_doc_links.py` pass.
+
 ## The gallery
 
 Drawn on 2026-11-29 on a connected desktop, at 100% and 150%, 17 states (every tab, Settings with each part and with sending not offered,
