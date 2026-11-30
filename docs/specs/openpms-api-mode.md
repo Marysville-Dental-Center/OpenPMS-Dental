@@ -842,7 +842,7 @@ new text, for the practice's website) is not added: the program does not call it
 may set it back to no value; the fake API checks its range.
 
 **Moved again with CRM-2 (2026-11-30):** to the specification's `main` at `e6e47bc2fb950911889eec6d9592947bf6990a02` (still `1.0.0-draft`,
-bundle SHA-256 `7ecb2d4528b10e1198fe7c87e42585b6f33f2261db2dc1f3cb1d04aafaebc601`), the commit with the API's answers to CRM-2's two cut-over
+bundle SHA-256 `7ecb2d4528b10e1198fe7c87e42585b6f33f2261db2dc1f3cb1d04aafaebc601`), the commit with the API's answers to CRM-2's two
 requests ([crm.md](crm.md) 14.12): `CommLine.MaxPictureBytes`, and a text sent by `PatNum` or `Phone` filed under the number's contact. The
 same commit changed placed calls (`Phone` and `PatNum`, `AnsweredByComputerNum`) and the inbox's `LatestInboundAnsweredBy*`: the program
 lists none of the placed-call operations yet, so only `CommCall`, `CommLiveCall`, `CommInboxRow` and `CommTimelineEntry` gained fields

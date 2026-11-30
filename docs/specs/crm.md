@@ -1157,8 +1157,8 @@ The questions as asked:
 
 ## 13. CRM-3b: who is calling
 
-Package CRM-3b, on CRM-3a's seams (4.1.6), API-0's connection and CRM-1's adapters (11.6). The owner, 2026-11-30: the CRM is part of the
-cut-over and goes first ([owner-questions.md](../decisions/owner-questions.md), "Priorities, 2026-11-30"). Status: **built** (2026-11-30;
+Package CRM-3b, on CRM-3a's seams (4.1.6), API-0's connection and CRM-1's adapters (11.6). The owner, 2026-11-30: the CRM's packages go
+first ([owner-questions.md](../decisions/owner-questions.md), "Priorities, 2026-11-30"). Status: **built** (2026-11-30;
 [port note](../port-notes/CRM-3b.md), [how-to](../how-to/see-who-is-calling.md)); the owner answered 13.12 on 2026-11-30, and the API's
 placed-call request (13.9) is in the program's pin. Three things, each off until the office has the API and its staff Communication Contacts:
 
@@ -1388,14 +1388,14 @@ opens (at most once a minute), and `listCommLines` for the lines named in its `L
 
 The softphone never waits on the API to ring, answer, hold, transfer or hang up; CRM-3a's behaviour without the API is the floor.
 
-### 13.9 What the specification lacked: cut-over requests to the API
+### 13.9 What the specification lacked: requests to the API
 
 **Closed (2026-11-30):** the API built request 1 (spec `e6e47bc`, the program's pin since CRM-2): `Phone` on `CommPlacedCallCreate` (outbound,
 instead of `ContactNum`; both: 400), `PatNum` on the create and on `CommPlacedCall` (422 `no_such_patient`), answered calls reported with
 `Direction: Inbound` and the live call's `CallNum`, `AnsweredByComputerNum` on calls and live calls, and the inbox's
 `LatestInboundAnsweredBy*`. CRM-3b sends them; no pin package was needed. The request as made:
 
-1. **A placed call by number, tied to the chart** (cut-over request). `CommPlacedCallCreate` takes only `ContactNum` for an outbound call,
+1. **A placed call by number, tied to the chart** (a request to the API). `CommPlacedCallCreate` takes only `ContactNum` for an outbound call,
    and `CommPlacedCall` has no `PatNum`. Click to call (CRM-3c) dials a patient's number with the patient's `PatNum`; at this pin such a
    call is reported only when its number already has a contact, and it is tied to that contact (whose linked chart may be another family
    member's, or none), not to the chart it was placed from. The request: **`Phone`** on `CommPlacedCallCreate` (the number dialled; the
@@ -1404,7 +1404,7 @@ instead of `ContactNum`; both: 400), `PatNum` on the create and on `CommPlacedCa
    chart's Communication view). Once a pin has them, a pin package of its own moves the pin (as API-PIN2) and CRM-3b sends them; every
    call from a patient is then reported and tied to that patient, and 13.5's step 1 sends no Match first.
 2. Not requests, noted: there is no `Transferred` end reason (a transfer reports `HungUp`); an inbound report needs the live call's
-   `CallNum`, so it is not made when live calls are off. Neither blocks the cut-over.
+   `CallNum`, so it is not made when live calls are off. Neither blocks this package.
 
 ### 13.10 The logic, out of the windows
 
@@ -1459,7 +1459,7 @@ The approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the 
 (`updateCommSoftphone`): Setup > Softphone shows and edits it through the API, the program keeps no copy, and with the API unreachable the
 softphone dials the number as stored ("The API (Recommended)"); this replaces CRM-3c's local prefix. (2) Answering does not open the chart
 by itself: Open chart stays a button ("No, a button (Recommended)"). (3) Calls the workstation's softphone answers are reported too, so the
-inbox shows who answered ("Yes (Recommended)"). (4) The `Phone`/`PatNum` request went to the API side as a cut-over request and is being
+inbox shows who answered ("Yes (Recommended)"). (4) The `Phone`/`PatNum` request went to the API side as a request and is being
 built (with answered calls reported and `updateCommSoftphone` confirmed); CRM-3b moves the pin to the spec commit that has them.
 
 The questions as asked:
@@ -1474,7 +1474,7 @@ The questions as asked:
    chart** (recommended: a button; the person answering may be in another patient's chart in the middle of something)?
 3. **Report the calls this softphone answers** (13.5, inbound) as well as those it places, so the inbox and On a call now say which user
    answered (recommended), or only the calls it places?
-4. **Send request 1 of 13.9** (`Phone` and `PatNum` on a placed call) to the API side now as a cut-over request (recommended: without it
+4. **Send request 1 of 13.9** (`Phone` and `PatNum` on a placed call) to the API side now (recommended: without it
    click to call from a chart is reported only for numbers the CRM already has)?
 
 ### 13.13 Tests
@@ -1522,9 +1522,9 @@ Steps 1 to 7 are done (2026-11-30; [port note](../port-notes/CRM-3b.md)); step 8
 ## 14. CRM-2: texts
 
 Package CRM-2, after CRM-1 (section 11) and CRM-1b (section 12), on the same API connection, adapters and refresh (11.5, 11.6). The owner,
-2026-11-30: the CRM is part of the cut-over and goes first; and for the module's flow (2026-11-29, CRM-1b): "doesn't have match 100%, but
+2026-11-30: the CRM's packages go first; and for the module's flow (2026-11-29, CRM-1b): "doesn't have match 100%, but
 flow navigation should be very samiliar". Status: **built** (2026-11-30; the owner answered its questions the same day, 14.18), at the specification pin `e6e47bc`, which
-has the API's answers to the two cut-over requests of 14.12. Port note: [CRM-2](../port-notes/CRM-2.md), with the choices the build made where
+has the API's answers to the two requests of 14.12. Port note: [CRM-2](../port-notes/CRM-2.md), with the choices the build made where
 this section left one open; its gallery was approved on 2026-11-30 (14.17, step 9; `G-CRM-2`). Where this section and sections 3 and 5 differ, this
 section holds; where it and 14.18's answers differ, the answers hold (templates are in, Open Dental's own patient text window is replaced).
 
@@ -1795,14 +1795,14 @@ parameters by name) and takes the box's key (`ApiCall.IdempotencyKey`); its `mul
 allows, `image/jpeg` here, bounded by the transport's 16 MB); `getCommTextMedia` answers `image/*` through CRM-1's `SendForMedia` with
 `image/jpeg`, `image/png` and `image/gif` allowed.
 
-**What the API lacks** (none stops the package; the API side builds only cut-over work now, so each is marked):
+**What the API lacks** (none stops the package; each went to the API side as a request):
 
-1. **The picture limit** (*cut-over request*). `sendCommText` takes a picture "at most the provider's limit" but no operation says what it
+1. **The picture limit** (*a request to the API*). `sendCommText` takes a picture "at most the provider's limit" but no operation says what it
    is, so every client hard-codes one. Ask: `CommSendCheck` (or `CommLine`) to carry the largest picture the provider takes in bytes and the
    types it takes. Until then the program's own 900 KB (14.3.2), and the API's refusal (`400` on `Picture`) is shown as 14.5 says.
    **Answered at `e6e47bc`:** `CommLine.MaxPictureBytes` (900000 for a texting line, null for one that cannot text); a larger picture is
    refused with the `Picture` field's code `too_large`. The program's own ceiling is gone.
-2. **A text sent to a patient with no contact** (*cut-over request, a clarification*). `sendCommText` with `PatNum` sends to the chart's
+2. **A text sent to a patient with no contact** (*a request to the API, a clarification*). `sendCommText` with `PatNum` sends to the chart's
    wireless phone; the specification does not say whether the text is filed under a contact (made for the number, linked to the chart) or
    only under the `PatNum`. The patient's Communication window (14.7) works either way, but would show the contact at once if one is made.
    **Answered at `e6e47bc`:** a text sent by `PatNum` or `Phone` is filed under the contact with that number, or a new `Unreviewed` one, and
@@ -1890,7 +1890,7 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 ### 14.17 The package's steps
 
 1. The owner reviews this section and answers 14.18; the answers are recorded in [owner-questions.md](../decisions/owner-questions.md) and
-   applied here. The cut-over requests of 14.12 go to the API's session.
+   applied here. The requests of 14.12 go to the API side.
 2. The operations of 14.12 added at the same pin and `ApiModels.g.cs` regenerated (`--check`); `CommClient`'s methods; the transport's
    multipart call and the image types of the media call; `FakeCommApi`'s texts.
 3. The logic classes of 14.13 and the words of 14.4 to 14.6, with their tests (targeted: `OpenPmsApiTests`).
@@ -1911,7 +1911,7 @@ API's message templates, filled for the contact or patient. (3) **Asked not to b
 ("Yes (Recommended)"). (4) **Pictures received** can be viewed and saved to the patient's images ("View and save to chart (Recommended)").
 (5) **Open Dental's own patient text window is replaced** by CRM-2's band: wherever it opened, the patient's Communication window opens with
 **Send a text** ("Replace it with CRM-2's band"). (6) With the practice's send switch off, one line says texting is turned off for the
-practice and who can turn it on ("Show why (Recommended)"). The two cut-over requests (the provider's largest picture, and what a text sent
+practice and who can turn it on ("Show why (Recommended)"). The two requests (the provider's largest picture, and what a text sent
 by chart number is filed under) went to the API side and are being built; CRM-2 moves the pin to the spec commit that has them.
 
 The questions as asked:

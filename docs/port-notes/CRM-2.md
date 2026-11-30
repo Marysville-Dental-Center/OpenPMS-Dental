@@ -9,7 +9,7 @@ contact](../how-to/use-the-crm.md#text-a-contact).
 ## What it does
 
 - **The pin** moved from `8488901b` to the specification's `main` at `e6e47bc2fb950911889eec6d9592947bf6990a02` (bundle SHA-256 `7ecb2d45...`,
-  `tools/api-client/spec-pin.txt`), the commit with the API's answers to the two cut-over requests of 14.12: `CommLine.MaxPictureBytes`
+  `tools/api-client/spec-pin.txt`), the commit with the API's answers to the two requests of 14.12: `CommLine.MaxPictureBytes`
   replaces the design's own 900 KB ceiling, and a text sent by `PatNum` or `Phone` is filed under the number's contact (made `Unreviewed`
   when there is none; its `PatNum` stays null until that contact is linked). The same commit changed placed calls and the inbox's
   `LatestInboundAnsweredBy*`; the program lists none of the placed-call operations, so only fields were added to `CommCall`, `CommLiveCall`,

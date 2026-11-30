@@ -1535,9 +1535,8 @@ Scribing:
   text queue". The service only claims jobs, transcribes and posts the text (and deletes closed jobs' audio); the rule-based readers run in
   Open PMS on the workstation, and Claude's drafts are made by the OpenPMS API, which holds the Anthropic key
   ([specs/scribing.md](../specs/scribing.md), section 2).
-- **Priorities, 2026-11-30:** "Let's focus on getting crm done first", then, after the owner told the API side to focus on the cut-over:
-  "Crm is part of the cut over". The CRM packages (CRM-1b, CRM-3c, CRM-3b, CRM-2) go first; scribing (SCRIBE-1 on) waits until after
-  the cut-over.
+- **Priorities, 2026-11-30:** "Let's focus on getting crm done first". The CRM packages (CRM-1b, CRM-3c, CRM-3b, CRM-2) go first;
+  scribing (SCRIBE-1 on) waits until after them.
 - **Click to call everywhere, CRM-3c's questions, 2026-11-30** (answered as cards): "Yes, all numbers (Recommended)" for the call lists
   and the lists without a number; "Disabled, with reason (Recommended)" while the softphone is on but not connected; extensions "On a
   button press (Recommended)"; a dial prefix "Yes, optional setting (Recommended)" ([specs/click-to-call.md](../specs/click-to-call.md),
@@ -1558,7 +1557,7 @@ Scribing:
 - **Click to call and who is calling galleries approved, 2026-11-30:** "window gallery approved" (CRM-3c's 60 states and CRM-3b's 30, at
   100% and 150%, including the softphone window's band rows kept empty when no call is up); rows `G-CRM-3c` and `G-CRM-3b` in
   `approved.tsv`.
-- **The release for the API cut-over, 2026-11-30:** the program needs nothing more for the cut-over than what is on `main`
-  (the API side's list); a release for the workstations: "Yes, after the fix (Recommended)". What next: "don't start anything before the
-  cut over. API-SET is the next thing after that" ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.10).
-- **Release 0.2, 2026-11-30:** "Yes, after the fix (Recommended)": the release the workstations install for the OpenPMS API cut-over; a tag `v0.2` on `main`, built from the tag (no release branch).
+- **A release with the CRM, 2026-11-30:** "Yes, after the fix (Recommended)". What comes next: API-SET, the Practice settings sections
+  for forms, online scheduling and patient self-service ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.10); a
+  practice's OpenPMS API starts with its own values for them, so they are not needed in the program first.
+- **Release 0.2, 2026-11-30:** "Yes, after the fix (Recommended)": a tag `v0.2` on `main`, built from the tag (no release branch).
