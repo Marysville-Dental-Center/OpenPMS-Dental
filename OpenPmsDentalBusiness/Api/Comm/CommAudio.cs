@@ -66,6 +66,10 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			_commSoundOutput=commSoundOutput;
 		}
 
+		///<summary>CRM-1b: raised when a sound starts or stops (Stop, the natural end, a failure), so Stop is enabled only while one plays. The natural
+		///end comes on the output's thread: a window marshals to its own.</summary>
+		public event EventHandler? PlayingChanged;
+
 		public bool IsPlaying {
 			get {
 				return _arrayPlaying!=null;
@@ -80,10 +84,15 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				return problem;
 			}
 			_arrayPlaying=apiMedia.Bytes;
-			string problemPlay=_commSoundOutput.Play(apiMedia.Bytes,commAudioKind.Value,() => _arrayPlaying=null);
+			string problemPlay=_commSoundOutput.Play(apiMedia.Bytes,commAudioKind.Value,() => {
+				_arrayPlaying=null;
+				PlayingChanged?.Invoke(this,EventArgs.Empty);
+			});
 			if(problemPlay!="") {
 				Stop();
+				return problemPlay;
 			}
+			PlayingChanged?.Invoke(this,EventArgs.Empty);
 			return problemPlay;
 		}
 
@@ -93,6 +102,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			}
 			_commSoundOutput.Stop();
 			_arrayPlaying=null;
+			PlayingChanged?.Invoke(this,EventArgs.Empty);
 		}
 
 		public void Dispose() {

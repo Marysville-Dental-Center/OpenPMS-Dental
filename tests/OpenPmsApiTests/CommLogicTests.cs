@@ -141,6 +141,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(CommAudio.MessageTooLong,problemSize);
 			RecordingOutput recordingOutput=new RecordingOutput();
 			using CommSoundPlayer commSoundPlayer=new CommSoundPlayer(recordingOutput);
+			//CRM-1b: Stop is enabled only while a sound plays; the player says when that changes.
+			List<bool> listPlaying=new List<bool>();
+			commSoundPlayer.PlayingChanged+=(sender,e) => listPlaying.Add(commSoundPlayer.IsPlaying);
 			Assert.AreEqual("",commSoundPlayer.Play(new ApiMedia(200,"audio/wav",FakeCommApi.MakeWav())));
 			Assert.IsTrue(commSoundPlayer.IsPlaying);
 			recordingOutput.ActionEnded!();
@@ -149,6 +152,9 @@ namespace OpenPmsApi.Tests {
 			commSoundPlayer.Stop();
 			Assert.IsFalse(commSoundPlayer.IsPlaying);
 			Assert.AreEqual(1,recordingOutput.CountStops);
+			CollectionAssert.AreEqual(new[] { true,false,true,false },listPlaying,"Started, ended, started, stopped.");
+			commSoundPlayer.Stop();
+			Assert.AreEqual(4,listPlaying.Count,"Stop with nothing playing changes nothing.");
 		}
 
 		private sealed class RecordingOutput:ICommSoundOutput {

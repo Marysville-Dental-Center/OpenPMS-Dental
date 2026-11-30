@@ -406,6 +406,7 @@ namespace OpenPmsDental {
 			butPutInInbox.IsEnabled=canWrite;
 			butPlay.Visible=crmPermissions.CanPlayRecording || crmPermissions.CanPlayVoicemail;
 			butStop.Visible=butPlay.Visible;
+			butStop.IsEnabled=_commSoundPlayer?.IsPlaying==true;//Stop only while something plays
 			butVersions.Visible=crmPermissions.CanSeeNoteHistory;
 			butGotNumber.Visible=isNoCallerId && crmPermissions.CanAssignCallNumber;
 			butBoxSave.IsEnabled=canWrite;
@@ -1409,8 +1410,7 @@ namespace OpenPmsDental {
 					}
 					apiMedia=await CrmUi.RunAsync(this,() => _crmUi.Client.GetCallRecording(key));
 				}
-				_commSoundPlayer??=new CommSoundPlayer(_crmUi.FuncCreateSoundOutput());
-				string problem=_commSoundPlayer.Play(apiMedia);
+				string problem=GetSoundPlayer().Play(apiMedia);
 				if(problem!="") {
 					MsgBox.Show(problem);
 				}
@@ -1418,6 +1418,15 @@ namespace OpenPmsDental {
 			catch(ApiException ex) {
 				MsgBox.Show(CrmUi.GetMessage(ex));
 			}
+		}
+
+		///<summary>The window's player, made at the first Play; Stop follows whether it plays (the natural end comes on the output's thread).</summary>
+		private CommSoundPlayer GetSoundPlayer() {
+			if(_commSoundPlayer==null) {
+				_commSoundPlayer=new CommSoundPlayer(_crmUi.FuncCreateSoundOutput());
+				_commSoundPlayer.PlayingChanged+=(sender,e) => Dispatcher.BeginInvoke(new Action(() => butStop.IsEnabled=_commSoundPlayer?.IsPlaying==true));
+			}
+			return _commSoundPlayer;
 		}
 
 		private void butStop_Click(object? sender,EventArgs e) {

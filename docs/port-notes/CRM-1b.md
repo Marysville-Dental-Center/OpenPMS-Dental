@@ -94,7 +94,17 @@ answers of 2026-11-29 (12.15, "All as recommended"), which override the sections
 states, each at 100% and 150%. The audit of the first drawing found and fixed: Recently closed's How cut and its Note squeezed (fixed
 widths and a horizontal scroll bar), the Contact and Heard of us columns wrapping, an empty contact list moving Open away, the "what the
 chart will carry" list scrolling, the merge picker's last column cut, the strip of the History not following a row selected by code, the
-practice settings' modified time shown as its JSON, and rows not selected in the gallery's inbox states. No approval is added to
+practice settings' modified time shown as its JSON, and rows not selected in the gallery's inbox states. The review of 2026-11-30 found two
+more, fixed and drawn again (58 of the 90 after pictures: every inbox state but the empty ones, the contact tabs with rows, Calls, Voicemail,
+sync-down and every contact window state):
+
+- **Needs attention's Waiting and Since were off the right edge** at the module's default size (1100 wide at 100%), behind the horizontal
+  scroll bar. Every column of the three CRM lists now shows at that size in the website's order (`CrmGridFit`): the fixed columns are as
+  wide as their usual content, one is the fill column (Needs attention: Latest; Recently closed: How; the contact tabs: Heard of us), rows
+  are one line, a longer text is cut with an ellipsis and is whole in the cell's tool tip, and the times in narrow columns are compact
+  ("9:35 AM" today, "Nov 28 10:00 AM" this year, `CommFormat.CompactDateTimeText`). No horizontal scroll bar on those lists.
+- **Stop was enabled with nothing playing** (the contact window's History strip, Calls and Voicemail): it is enabled only during playback;
+  `CommSoundPlayer.PlayingChanged` says when a sound starts and ends (the natural end on the output's thread, marshalled to the window's). No approval is added to
 `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first (12.14, step 9). The how-to pictures are
 `docs/screenshots/howto-crm-inbox.png`, `howto-crm-leads.png`, `howto-crm-contact.png`, `howto-crm-add-to-open-pms.png` (replacing
 `howto-crm-make-patient.png`) and `howto-crm-practice-settings.png`, at 100%.

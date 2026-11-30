@@ -125,6 +125,24 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return ToPractice(dateTimeOffset,timeZoneInfo).ToString("MMM d",CultureInfo.CurrentCulture);
 		}
 
+		///<summary>A moment in a list's narrow column (CRM-1b), in the practice's time: "10:42 AM" today, "Nov 28 10:42 AM" this year, the short date and
+		///time otherwise; "" for none.</summary>
+		public static string CompactDateTimeText(DateTimeOffset? dateTimeOffset,TimeZoneInfo timeZoneInfo,DateTimeOffset now) {
+			if(dateTimeOffset==null) {
+				return "";
+			}
+			DateTime dateTime=ToPractice(dateTimeOffset.Value,timeZoneInfo);
+			DateTime dateTimeNow=ToPractice(now,timeZoneInfo);
+			string time=dateTime.ToString("t",CultureInfo.CurrentCulture);
+			if(dateTime.Date==dateTimeNow.Date) {
+				return time;
+			}
+			if(dateTime.Year==dateTimeNow.Year) {
+				return dateTime.ToString("MMM d",CultureInfo.CurrentCulture)+" "+time;
+			}
+			return dateTime.ToString("d",CultureInfo.CurrentCulture)+" "+time;
+		}
+
 		///<summary>A time of day as people read it ("10:42 AM"), in the practice's time.</summary>
 		public static string TimeText(DateTimeOffset dateTimeOffset,TimeZoneInfo timeZoneInfo) {
 			return ToPractice(dateTimeOffset,timeZoneInfo).ToString("t",CultureInfo.CurrentCulture);

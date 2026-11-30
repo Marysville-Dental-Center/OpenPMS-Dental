@@ -77,11 +77,17 @@ namespace OpenPmsDental {
 		private bool _isFactsServed;
 		#endregion Contacts state
 		private readonly List<CommCall> _listCalls=new List<CommCall>();
+		private readonly CrmGridFit _crmGridFitInbox;
+		private readonly CrmGridFit _crmGridFitClosed;
+		private readonly CrmGridFit _crmGridFitContacts;
 		private readonly List<CommVoicemail> _listVoicemails=new List<CommVoicemail>();
 
 		public CtrlCrm() {
 			InitializeComponent();
 			gridRoot.Background=UiTheme.GetBrushWpf(EnumUiColor.Surface);
+			_crmGridFitInbox=new CrmGridFit(gridInbox);
+			_crmGridFitClosed=new CrmGridFit(gridClosed);
+			_crmGridFitContacts=new CrmGridFit(gridContacts);
 			linkSyncStatus.ColorBack=UiTheme.GetColorWpf(EnumUiColor.Surface);
 			gridContacts.CellDoubleClick+=(sender,e) => butOpen_Click(this,EventArgs.Empty);
 			gridInbox.CellDoubleClick+=(sender,e) => OpenInboxContact();
@@ -307,6 +313,7 @@ namespace OpenPmsDental {
 			butCallStop.Visible=crmPermissions.CanPlayRecording;
 			butVmPlay.Visible=crmPermissions.CanPlayVoicemail;
 			butVmStop.Visible=crmPermissions.CanPlayVoicemail;
+			SetStopEnabled();
 			_toolBarButtonReopen!.Visibility=crmPermissions.CanReopen ? Visibility.Visible : Visibility.Collapsed;
 			SetWriteEnabled();
 		}
@@ -472,13 +479,13 @@ namespace OpenPmsDental {
 			gridLive.EndUpdate();
 			gridClosed.BeginUpdate();
 			gridClosed.Columns.Clear();
-			gridClosed.Columns.Add(new GridColumn("Contact",180));
-			gridClosed.Columns.Add(new GridColumn("Was",160));
-			gridClosed.Columns.Add(new GridColumn("Closed",130));
-			gridClosed.Columns.Add(new GridColumn("How",440));
+			//Every column shows at the module's default size (1100 wide at 100%): How is the fill column (CrmGridFit).
+			gridClosed.Columns.Add(new GridColumn("Contact",150));
+			gridClosed.Columns.Add(new GridColumn("Was",140));
+			gridClosed.Columns.Add(new GridColumn("Closed",100));
+			gridClosed.Columns.Add(new GridColumn("How",200) { IsWidthDynamic=true });
 			gridClosed.Columns.Add(new GridColumn("By",70));
-			gridClosed.Columns.Add(new GridColumn("Note",240));
-			gridClosed.HScrollVisible=true;
+			gridClosed.Columns.Add(new GridColumn("Note",170));
 			gridClosed.EndUpdate();
 			FillInboxColumns(false);
 			FillContactColumns(false);
@@ -519,18 +526,19 @@ namespace OpenPmsDental {
 		private void FillInboxColumns(bool hasFacts) {
 			gridInbox.BeginUpdate();
 			gridInbox.Columns.Clear();
-			gridInbox.Columns.Add(new GridColumn("Contact",250));
-			gridInbox.Columns.Add(new GridColumn("Phone",105));
-			gridInbox.Columns.Add(new GridColumn("Status",170));
+			//Every column shows at the module's default size (1100 wide at 100%), Waiting and Since above all: the fixed columns are as wide as their
+			//usual content and Latest is the fill column, a longer text cut with an ellipsis and whole in its tool tip (CrmGridFit).
+			gridInbox.Columns.Add(new GridColumn("Contact",140));
+			gridInbox.Columns.Add(new GridColumn("Phone",92));
+			gridInbox.Columns.Add(new GridColumn("Status",150));
 			if(hasFacts) {
-				gridInbox.Columns.Add(new GridColumn("Reached",150));
-				gridInbox.Columns.Add(new GridColumn("Booked",110));
+				gridInbox.Columns.Add(new GridColumn("Reached",135));
+				gridInbox.Columns.Add(new GridColumn("Booked",95));
 			}
-			gridInbox.Columns.Add(new GridColumn("Why",210));
-			gridInbox.Columns.Add(new GridColumn("Latest",200));
-			gridInbox.Columns.Add(new GridColumn("Waiting",130));
-			gridInbox.Columns.Add(new GridColumn("Since",130));
-			gridInbox.HScrollVisible=true;
+			gridInbox.Columns.Add(new GridColumn("Why",126));
+			gridInbox.Columns.Add(new GridColumn("Latest",80) { IsWidthDynamic=true });
+			gridInbox.Columns.Add(new GridColumn("Waiting",112));
+			gridInbox.Columns.Add(new GridColumn("Since",100));
 			gridInbox.EndUpdate();
 		}
 
@@ -539,19 +547,19 @@ namespace OpenPmsDental {
 		private void FillContactColumns(bool hasFacts) {
 			gridContacts.BeginUpdate();
 			gridContacts.Columns.Clear();
-			gridContacts.Columns.Add(new GridColumn("Contact",250));
-			gridContacts.Columns.Add(new GridColumn("Phone",105));
-			gridContacts.Columns.Add(new GridColumn("Heard of us",250));
-			gridContacts.Columns.Add(new GridColumn("Status",170));
+			//Every column shows at the module's default size: Heard of us is the fill column (CrmGridFit).
+			gridContacts.Columns.Add(new GridColumn("Contact",125));
+			gridContacts.Columns.Add(new GridColumn("Phone",92));
+			gridContacts.Columns.Add(new GridColumn("Heard of us",80) { IsWidthDynamic=true });
+			gridContacts.Columns.Add(new GridColumn("Status",140));
 			if(hasFacts) {
-				gridContacts.Columns.Add(new GridColumn("Reached",150));
-				gridContacts.Columns.Add(new GridColumn("Booked",110));
+				gridContacts.Columns.Add(new GridColumn("Reached",136));
+				gridContacts.Columns.Add(new GridColumn("Booked",92));
 			}
-			gridContacts.Columns.Add(new GridColumn("Assigned",90));
-			gridContacts.Columns.Add(new GridColumn("Follow-up",150));
-			gridContacts.Columns.Add(new GridColumn("Last heard from",130));
-			gridContacts.Columns.Add(new GridColumn("In the inbox",160));
-			gridContacts.HScrollVisible=true;
+			gridContacts.Columns.Add(new GridColumn("Assigned",62));
+			gridContacts.Columns.Add(new GridColumn("Follow-up",118));
+			gridContacts.Columns.Add(new GridColumn("Last heard from",100));
+			gridContacts.Columns.Add(new GridColumn("In the inbox",100));
 			gridContacts.EndUpdate();
 		}
 
@@ -578,18 +586,19 @@ namespace OpenPmsDental {
 					gridRow.Cells.Add(CommFormat.BookedText(commContact,timeZoneInfo));
 				}
 				gridRow.Cells.Add(commContact.AssignedUserNum>0 ? _crmUi.FuncUserName(commContact.AssignedUserNum!.Value) : "");
-				GridCell gridCellFollowUp=new GridCell(CommFormat.DateTimeText(commContact.FollowUpAt,timeZoneInfo));
+				GridCell gridCellFollowUp=new GridCell(CommFormat.CompactDateTimeText(commContact.FollowUpAt,timeZoneInfo,now));
 				if(commContact.FollowUpAt!=null && commContact.FollowUpAt.Value<=now) {
 					gridCellFollowUp.Text+=", Due";
 					gridCellFollowUp.ColorText=colorDanger;
 				}
 				gridRow.Cells.Add(gridCellFollowUp);
-				gridRow.Cells.Add(commContact.DateTimeLastInbound==null ? "-" : CommFormat.DateTimeText(commContact.DateTimeLastInbound,timeZoneInfo));
+				gridRow.Cells.Add(commContact.DateTimeLastInbound==null ? "-" : CommFormat.CompactDateTimeText(commContact.DateTimeLastInbound,timeZoneInfo,now));
 				gridRow.Cells.Add(string.Join(", ",(commContact.OpenInboxReasons??new List<string>()).Select(CommFormat.InboxReasonText)));
 				gridRow.Tag=commContact;
 				gridContacts.ListGridRows.Add(gridRow);
 			}
 			gridContacts.EndUpdate();
+			_crmGridFitContacts.Capture();
 			gridContacts.Title=CrmContactQuery.TabText(_crmContactTab);
 			labelContactsPage.Text=_crmPagerContacts.RangeText(_listContacts.Count);
 			butContactsPrevious.IsEnabled=_crmPagerContacts.HasPrevious;
@@ -664,7 +673,7 @@ namespace OpenPmsDental {
 					gridCellWaiting.ColorText=colorDanger;
 				}
 				gridRow.Cells.Add(gridCellWaiting);
-				gridRow.Cells.Add(commInboxGridRow.WaitingSince);
+				gridRow.Cells.Add(CommFormat.CompactDateTimeText(commInboxGridRow.Row.DateTimeWaitingSince,_crmUi.Session.TimeZone,crmInboxAge.Now));
 				if(crmWaitLevel==CrmWaitLevel.Amber) {
 					gridRow.ColorBackG=UiTheme.GetColorWpf(EnumUiColor.WarningSubtle);
 				}
@@ -675,6 +684,7 @@ namespace OpenPmsDental {
 				gridInbox.ListGridRows.Add(gridRow);
 			}
 			gridInbox.EndUpdate();
+			_crmGridFitInbox.Capture();
 			int indexSelected=_listInboxRows.FindIndex(x => x.Row.Contact.ContactNum==contactNumSelected);
 			if(indexSelected<0 && indexAfterAction>=0 && _listInboxRows.Count>0) {
 				indexSelected=Math.Min(indexAfterAction,_listInboxRows.Count-1);
@@ -702,7 +712,8 @@ namespace OpenPmsDental {
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(crmClosedRow.Contact);
 				gridRow.Cells.Add(crmClosedRow.Was);
-				gridRow.Cells.Add(crmClosedRow.Closed);
+				gridRow.Cells.Add(CommFormat.CompactDateTimeText(crmClosedRow.Item.DateTimeResolved??crmClosedRow.Item.DateTimeLastEvent,_crmUi.Session.TimeZone,
+					_crmUi.TimeProvider.GetUtcNow()));
 				gridRow.Cells.Add(crmClosedRow.How);
 				gridRow.Cells.Add(crmClosedRow.By);
 				gridRow.Cells.Add(crmClosedRow.Note);
@@ -710,6 +721,7 @@ namespace OpenPmsDental {
 				gridClosed.ListGridRows.Add(gridRow);
 			}
 			gridClosed.EndUpdate();
+			_crmGridFitClosed.Capture();
 			int indexSelected=_listClosedRows.FindIndex(x => x.Item.InboxItemNum==inboxItemNumSelected);
 			if(indexSelected>=0) {
 				gridClosed.SetSelected(indexSelected);
@@ -1798,11 +1810,22 @@ namespace OpenPmsDental {
 		}
 
 		private void Play(ApiMedia apiMedia) {
-			_commSoundPlayer??=new CommSoundPlayer(_crmUi!.FuncCreateSoundOutput());
+			if(_commSoundPlayer==null) {
+				_commSoundPlayer=new CommSoundPlayer(_crmUi!.FuncCreateSoundOutput());
+				//The natural end comes on the output's thread.
+				_commSoundPlayer.PlayingChanged+=(sender,e) => Dispatcher.BeginInvoke(new Action(SetStopEnabled));
+			}
 			string problem=_commSoundPlayer.Play(apiMedia);
 			if(problem!="") {
 				MsgBox.Show(problem);
 			}
+		}
+
+		///<summary>Calls' and Voicemail's Stop: enabled only while a recording or voicemail plays.</summary>
+		private void SetStopEnabled() {
+			bool isPlaying=_commSoundPlayer?.IsPlaying==true;
+			butCallStop.IsEnabled=isPlaying;
+			butVmStop.IsEnabled=isPlaying;
 		}
 
 		private void butStop_Click(object? sender,EventArgs e) {
