@@ -1112,12 +1112,15 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 3. Lists page with **Previous** and **Next** under the list, as the website does, not More (12.4, the Inbox, the History's entries).
 4. **On a call now** (12.3, 12.5.2's call bar) is read every 10 seconds while the Inbox tab or a contact window is on screen and the user
    is active (11.5's gate), apart from the CRM's refresh.
-5. The wait colours are a practice setting kept by the OpenPMS API, shared with the website; until the API serves it, Setup > CRM keeps
-   the two values (15 and 60 minutes) in the program's own settings table (package FORKSET, below), not in `preference`.
+5. The wait colours are a practice setting kept by the OpenPMS API, shared with the website: `CommSettings.InboxAmberMinutes` (15,
+   1 to 1440) and `InboxRedMinutes` (60, above amber, at most 10080), read and saved through `/comm/settings` with its `ETag`. The API
+   is their one home (the common rule: one authoritative home for each kind of data): API-PIN2 pins a specification that has them, so the
+   program keeps no copy. Setup > CRM shows and edits the API's two values (the comm settings permission; a refusal says so), and 12.7's
+   two preference rows are not added. With the API unreachable the inbox is too, so no local fallback is needed.
 6. No desktop notification in CRM-1b.
 7. The inbox's Why and Assigned to filters stay, after the order.
 8. The specification pin moves first, in a package of its own (API-PIN2), so How they heard of us is the practice's list from the start.
-9. (Raised in review.) The CRM's settings (`ForkCrmRefreshSeconds`, `ForkCrmPollActiveMinutes` and 12.3's two) move out of Open Dental's
+9. (Raised in review.) The CRM's settings (`ForkCrmRefreshSeconds`, `ForkCrmPollActiveMinutes`) move out of Open Dental's
    `preference` table into a fork table of the program's own (package FORKSET); the other `Fork*` preference rows follow over time.
 
 The questions as asked:
