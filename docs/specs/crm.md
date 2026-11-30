@@ -1428,6 +1428,15 @@ The approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the 
 
 ### 13.12 Questions for the owner
 
+**Answered (owner, 2026-11-30, as cards):** (1) the dial prefix has one home, the OpenPMS API's per-workstation softphone record
+(`updateCommSoftphone`): Setup > Softphone shows and edits it through the API, the program keeps no copy, and with the API unreachable the
+softphone dials the number as stored ("The API (Recommended)"); this replaces CRM-3c's local prefix. (2) Answering does not open the chart
+by itself: Open chart stays a button ("No, a button (Recommended)"). (3) Calls the workstation's softphone answers are reported too, so the
+inbox shows who answered ("Yes (Recommended)"). (4) The `Phone`/`PatNum` request went to the API side as a cut-over request and is being
+built (with answered calls reported and `updateCommSoftphone` confirmed); CRM-3b moves the pin to the spec commit that has them.
+
+The questions as asked:
+
 1. **The dial prefix's one home.** The API's softphone settings hold a `DialPrefix` per workstation and the API's `DialString` includes
    it; CRM-3c (owner, 2026-11-30) put a dial prefix in `softphone.xml`. Two homes can disagree (the API's empty, the workstation's "9", and
    the reported call dials without it). Recommended: when the API serves this workstation's softphone (`getCommSoftphone` 200), the API's
