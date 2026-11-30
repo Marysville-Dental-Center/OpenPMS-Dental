@@ -108,7 +108,9 @@ $env:OPMS_UI_DOC_SCREENSHOTS = "docs\screenshots"            # the how-to pictur
 vstest.console.exe tests\OpenPmsApiTests\bin\Debug\OpenPmsApiTests.dll /Platform:x64 /TestCaseFilter:"FullyQualifiedName~CrmWindowGallery"
 ```
 
-No approval was added to `tests/WindowChecksTests/UiApproved/approved.tsv`: the owner reviews the gallery first.
+The owner approved the gallery on 2026-11-30: its 62 pictures are rows `G-CRM-2` in `tests/WindowChecksTests/UiApproved/approved.tsv`.
+The CRM-1b contact-window states it changes (the band above History, the list filling down to its strip) supersede CRM-1b's approved
+pictures of those states.
 
 ## Results
 

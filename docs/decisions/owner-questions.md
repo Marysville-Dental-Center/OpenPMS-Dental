@@ -1552,3 +1552,5 @@ Scribing:
   (Recommended)" ([specs/crm.md](../specs/crm.md), 14.18).
 - **CRM-1b gallery approved, 2026-11-30:** "Approve gallery" (all 45 states at 100% and 150%, including the inbox's empty band under its
   buttons and the narrow Latest column cut with "..." and shown in full on hover); rows `G-CRM-1b` in `approved.tsv`.
+- **CRM-2 gallery approved, 2026-11-30:** "approve text gallery" (all 31 states at 100% and 150%, including the contact window's History list
+  filling down to its buttons); rows `G-CRM-2` in `approved.tsv`.

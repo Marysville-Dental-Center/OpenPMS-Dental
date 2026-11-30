@@ -9,7 +9,7 @@ call log, texting, etc". 2026-11-29: features built on the OpenPMS API come firs
 > CRM module) is built: its design is section 11, its port note [CRM-1](../port-notes/CRM-1.md). CRM-3a, the softphone core, is built
 > (section 4.1; [port note](../port-notes/CRM-3a.md)). CRM-1b, the module's flow and navigation after the practice's CRM website, is
 > built (section 12; [port note](../port-notes/CRM-1b.md)); its gallery was approved on 2026-11-30 (12.14, step 9). CRM-2, texts, is built
-> (section 14; [port note](../port-notes/CRM-2.md)); its gallery waits for the owner's review (14.17, step 9).
+> (section 14; [port note](../port-notes/CRM-2.md)); its gallery was approved on 2026-11-30 (14.17, step 9; `G-CRM-2`).
 
 ## 1. What it is
 
@@ -359,7 +359,7 @@ section 8):
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view; calls and voicemail as read views (design: section 11) | API-0; the API's `comm` contacts, notes, inbox, timeline |
 | CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
-| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14, the owner's answers in 14.18; built, [port note](../port-notes/CRM-2.md), its gallery waiting for the owner's review) | CRM-1, CRM-1b; a text provider behind the API |
+| CRM-2 | Texts: threads, send, opt-out and consent results (design: section 14, the owner's answers in 14.18; built, [port note](../port-notes/CRM-2.md), its gallery approved 2026-11-30) | CRM-1, CRM-1b; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13; designed, the owner's answers in 13.12) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
 | CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, the owner's answers in its section 14; being built) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
@@ -1501,7 +1501,7 @@ Package CRM-2, after CRM-1 (section 11) and CRM-1b (section 12), on the same API
 2026-11-30: the CRM is part of the cut-over and goes first; and for the module's flow (2026-11-29, CRM-1b): "doesn't have match 100%, but
 flow navigation should be very samiliar". Status: **built** (2026-11-30; the owner answered its questions the same day, 14.18), at the specification pin `e6e47bc`, which
 has the API's answers to the two cut-over requests of 14.12. Port note: [CRM-2](../port-notes/CRM-2.md), with the choices the build made where
-this section left one open; its gallery waits for the owner's review (14.17, step 9). Where this section and sections 3 and 5 differ, this
+this section left one open; its gallery was approved on 2026-11-30 (14.17, step 9; `G-CRM-2`). Where this section and sections 3 and 5 differ, this
 section holds; where it and 14.18's answers differ, the answers hold (templates are in, Open Dental's own patient text window is replaced).
 
 Texts go through the OpenPMS API's communication part only: the API sends and reads them through the practice's text provider, checks
