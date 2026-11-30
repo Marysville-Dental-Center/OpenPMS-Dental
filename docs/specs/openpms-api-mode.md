@@ -714,6 +714,125 @@ in the log; no request to any host but the configured one; the address rules and
 **Not in API-0** (CLAUDE.md, a visual change): no approvals are added to `approved.tsv`; the gallery at 100% and 150% is made by a test
 the owner's review runs on a connected desktop, and a layout audit runs everywhere.
 
+### 3.12 API-PIN2: the pin moves before CRM-1b
+
+Package API-PIN2 (owner, 2026-11-29, "All as recommended": [crm.md](crm.md) 12.15, answer 8): the specification pin moves in a package of its
+own, before CRM-1b, so that CRM-1b starts from the practice's lead sources, the Reached, Booked and source filters, the source sort and the
+communication settings. It is designed here, not in crm.md 12.9, because the pin and its generator are the client's (3.2, 3.11) and the
+changes reach the sign-in (3.5) and every part the program calls, not the CRM alone; crm.md 12.9 points here. Status: **designed, waiting
+for review**.
+
+**The commit.** From `2ef99f91d30a560b5554b8a77d706e0b0d824ec5` (API-1 and API-2's pin) to the specification's `main`. When this was written
+`main` was `6989e06c55c7b719bc54faa1ed2da4810bc123e4` (15 commits later, still `1.0.0-draft`, 1,937 operations against 1,931; bundle SHA-256
+`e1670196f90559ba44dc030616490b4ccf0b3ed08b10278fb2cb40d90b42bb03`). The API's session is adding two fields to `CommSettings`,
+`InboxAmberMinutes` (15 by default, 1 to 1440) and `InboxRedMinutes` (60 by default, more than the first, at most 10080), validated by the
+server (`422` with field errors) and read and changed with the other communication settings; they were not on `main` yet. The package pins
+the first commit of `main` that has them, or a later one: `main` is read again when the pin moves, the comparison below is run again
+against that commit, and anything further it finds for the listed operations is handled the same way and recorded in the port note.
+
+**What changed for the operations the program calls.** Found by generating the program's file from both bundles (the operations of
+`operations.txt` and the four added below) and comparing every parameter and every schema they reach: properties, types, `null`, required,
+enum values, limits and defaults. **No field was renamed, removed or retyped, and no field of an existing schema became required**: every
+change is a new optional field, a new optional parameter or a new enum value, so the program at the old pin keeps working against a server
+at the new one, and the program at the new pin against a server at the old one (the new fields are then absent). What breaks is the
+program's own code, in five places:
+
+1. **The lead source's name.** CRM-1 read the source from a member named `Source` (crm.md 11.8, `CommExtras.GetSource`) and sent a
+   `Source` filter (`CommContactQuery.Source`). The specification settled on the contact's existing `ReferralSource`, with a new read-only
+   `IsReferralSourceListed` (whether it is on the practice's list now; `null` without a source), and the filter is the query parameter
+   `ReferralSource` (at most 100 characters, without regard to case, empty for the contacts with none). No server sends `Source` and no
+   server knows the `Source` parameter, so both are replaced.
+2. **The lead source is checked.** `updateCommContact`'s `ReferralSource` must now be one of the practice's `LeadSources` (any case, stored
+   as the list spells it), the value the contact has now, or `null`; other text is refused (`422`, a field error). That is the server's
+   rule whatever the program's pin. The contact window's free-text box (CRM-1) stays until CRM-1b's list (12.5.3); a refused value shows the
+   server's reason under the field, through the field errors CRM-1 already shows (11.6).
+3. **Editing another user's note.** `updateCommNote`'s `x-permission` is now `CommContacts` alone (it was `CommContacts` and `CommlogEdit`);
+   another user's note also needs Commlog Edit and is refused with `403` `not_author`. `CommClient` already replaces that `403`'s message
+   with `MessageNoteEditForbidden` (who may change a note), so only the generated table and the fake's code change.
+4. **Two refusals at sign-in.** Every operation refuses a certificate that no client is registered by (`403` `client_unregistered`; no
+   certificate registers itself), and `createAuthSession` refuses a user that the communication settings' `ExcludedUserNames` names as a
+   service account (`403` `service_account`). The first gets the same words as `client_not_trusted_for_users` (register this computer's
+   certificate's fingerprint with the API) in `ApiTransport.GetForbiddenMessage` and in the connection settings tool's Test
+   (`ApiConnectionTest`); the second: "The OpenPMS API does not sign people in as this user: it is a service account that programs use. Sign
+   in to Open PMS as yourself." Neither names a patient or the user's name in the log (3.11).
+5. **Required members of new nested objects.** `Contacted` (`State` NotYet, Tried or Reached; `DateTime`, `null` for NotYet) and `Booking`
+   (`State` None, Scheduled or FirstVisitDone; `AptNum`; `AptDateTime`) are optional on a contact, but each member is required when the
+   object is there. The generator names them `CommContactContacted` and `CommContactBooking` (an `allOf` inside `CommContact`, 3.2) and marks
+   their members `[JsonRequired]`, so a server that sends one without its members has its answer refused as a whole, as for any required
+   field (untrusted input, CLAUDE.md); CRM-1's hand-written reader skipped such an object instead.
+
+**Added, and used now:** `Contacted`, `Booking`, `IsReferralSourceListed` and `ETag` (a list item's own) on `CommContact`; `ETag` on
+`CommNote`; `ContactName` on `CommCall` and `CommVoicemail`; `listCommContacts`' `Contacted`, `Booking` and `ReferralSource` filters and its
+`Sort` value `Source`; and `CreateAuthSessionRequest.LogSignIn` (optional), which the program never sends: it writes its own log-on and
+log-off entries (3.5). The server now writes a log-off entry only for a session it logged on (`LogSignIn`), which answers 3.5's question:
+the program's sign-out no longer leaves two log-off entries.
+
+**Changed, and nothing to do:** `enrollFrontdeskDevice` (a shared device's operation, not the program's) refuses a certificate already
+registered (`409` `already_enrolled`); the workflow's sending switch now fails closed and raises a `SendingStopped` alert with code
+`sending_unreadable` (the Workflow window shows an alert's type and code as the API gives them, 3.7.1); the event stream checks each event
+against the caller's permissions and keeps at most 4 streams per session (no stream is read yet; crm.md 11.8, item 3). None of API-1's 14
+and API-2's 29 operations changed in shape. **New, not used:** `countCommContactSources` (counts by lead source for reports: a later
+package), the directory sign-in operations (for a client with no database access of its own), and the patient, intake, forms and health
+history changes.
+
+**The operations added now: `getCommSettings`, `updateCommSettings`, `listCommLiveCalls` and `assignCommCallNumber`**, and no others. They
+are the whole of the contract CRM-1b adds: the practice's lead sources (12.4, 12.5.3), the inbox colours' thresholds (12.3; answer 5: the
+API's setting, shared with the website; Setup > CRM edits them where the server serves them, as 3.10 says for every setting the API keeps),
+On a call now and the call bar (12.3, 12.5.2), and Got their number? (12.5.2). Adding them with the pin puts every change of the generated
+file in one reviewed package, and their client methods and fake handlers with it, tested at the client, so CRM-1b is windows and logic on
+a client it does not change. 3.2's rule that each package adds the operations it uses holds: API-PIN2 adds their `CommClient` methods.
+`listCommLiveCalls` and `assignCommCallNumber` are the same at both commits; `getCommSettings` and `updateCommSettings` are new (`CommSettings`:
+`InboxClosedDays` 1 to 60, 4 by default; `ExcludedUserNames`; `LeadSources`, each 1 to 100 characters, unique without regard to case;
+`DateTimeModified`, read-only; and the two thresholds). `updateCommSettings` is a `PUT` of a `...Settings` schema, so the generator also
+writes `ApiSchemaFields.CommSettings` (types, limits, defaults), which Setup's fields take their limits from. `countCommContactSources`
+waits for the package that reports on lead sources.
+
+**How the callers are adapted:**
+
+- **`CommExtras`** (crm.md 11.8: "When the pin moves, `CommExtras` is the one place that reads the generated properties instead"): each
+  accessor reads the generated property (`Contacted`, `Booking`, `ETag`, `ContactName`), cleaned as before (`ApiTransport.CleanText`), the
+  states kept as strings and an unknown one shown as given; `GetSource` goes, since the Source column already shows `ReferralSource`
+  (`CommFormat.SourceText`); the `[JsonExtensionData]` partial declarations of `CommContact`, `CommCall` and `CommVoicemail` go.
+- **`CommClient`:** `CommContactQuery.Source` becomes `ReferralSource`, sent as `ReferralSource` (not sent when null; sent empty for the
+  contacts with none), and gains `Contacted` and `Booking`; `Sort`'s values include `Source`. New methods: `GetSettings` (with its `ETag`,
+  kept under `/comm/settings`), `UpdateSettings` (a new body with only the changed fields, never the read-only `DateTimeModified`;
+  `If-Match`; `412` and `422` field errors as 11.6), `ListLiveCalls`, and `AssignCallNumber` (the call and the number; `Idempotency-Key`;
+  the call moved, or `422` with the server's reason, such as a practice line's own number).
+- **The CRM module** (`CtrlCrm`, CRM-1's windows): the source filter appears when the server's contacts carry `IsReferralSourceListed`
+  (instead of a `Source` no server sends), offers the sources seen, as now, and sends `ReferralSource`; the Contacted and Booking columns and
+  the list item's `ETag` (`CrmUi`) read the typed fields. Same controls in the same places: no layout change; CRM-1b replaces the filter's
+  items with the practice's list.
+- **Sign-in and the connection settings tool:** the two `403` codes of item 4.
+- **API-1 (front desk) and API-2 (workflow):** nothing changes.
+- **The fakes** (`tests/OpenPmsApiTests`): `FakeCommApi` sends `Contacted`, `Booking`, `IsReferralSourceListed`, the list items' `ETag`
+  and `ContactName`, filters by the three new parameters and sorts by source, answers `not_author`, and serves `getCommSettings` and
+  `updateCommSettings` (`ETag`, `If-Match`, `412`, `422` with field errors for a lead source and for the thresholds), `listCommLiveCalls`
+  (live, stale, off) and `assignCommCallNumber` (a practice line's number refused); `FakeApiServer` gains switches for
+  `client_unregistered` and `service_account`; `FakeFrontDesk` and `FakeWorkflowApi` are unchanged. `CrmWindowGallery` sets the typed
+  fields instead of `ExtraMembers`; its pictures must come out as before (compared, so no new approval is needed).
+
+**Tests:** the generated file matches the pin (the existing test, and `generate_api_client.py --check`); `CommLogicTests`' reading of the
+facts, the source and the item `ETag` on the typed fields, and a contact of the older specification (none of them) read without a column;
+`CommClientTests`: the query parameters sent (invariant; an empty source sent empty, a null one not sent), settings read and saved with
+their `ETag`, `412` and `422`, live calls, a number assigned and refused; `ApiTransportTests` and `ConnectionTestTests`: the two `403`
+codes and their words; the session request carries no `LogSignIn`. The gate: a full build of `OpenDental.Local.slnf`, `OpenPmsApiTests`
+targeted while iterating, and `tools\run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput`; `element_inventory.py --check` and
+`colour_literals.py --check` because `CtrlCrm` changes.
+
+**Docs with the package:** `spec-pin.txt` and its comment; 3.5 (the doubled log-off answered); crm.md 11.8 (the typed fields,
+`ReferralSource`), 12.9 (what waited for the pin, and its first gap: the thresholds are now the API's) and 12.14 step 2 (the operations
+come with API-PIN2); the port note `docs/port-notes/API-PIN2.md`; the roadmap; no how-to and no release note line beyond the two sign-in
+messages, which users can see.
+
+**Questions for the review:**
+
+1. If `InboxAmberMinutes` and `InboxRedMinutes` are not on `main` when the pin moves: wait for them (this design), or pin `main` without
+   them and leave them to CRM-1b's own pin move?
+2. The red threshold's upper limit: the API's is 10080 minutes (7 days), crm.md 12.7's local value goes to 2880. This design takes the API's
+   limits for Setup > CRM's fields and for FORKSET's fallback values.
+3. Where staff edit the practice's `LeadSources` (and `ExcludedUserNames`), which 3.10 says the program edits: Setup > CRM in CRM-1b, beside
+   the thresholds (this design's suggestion), or API-SET's Practice settings?
+
 ## 4. What changes for an office
 
 None until it sets up an API server and turns an area on. Then, for that area: the same screens; an edit someone else saved first is
@@ -750,6 +869,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-0b | The API's address configured like the database connection (3.9): the setup package's connection page and `/APIADDRESS=`, the connection settings tool's OpenPMS API section (address, fingerprint, Test); the program's Setup > OpenPMS API window removed | API-0 |
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, the alert task, sending), runs and history, alerts with the toolbar count (polled; the event stream later, 3.7.1). On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
+| API-PIN2 | The specification pin moved to its `main` with the communication settings (3.12): the program's code adapted to the changed names and codes, the four operations CRM-1b calls added to its client and the fake API; no layout change | API-2; before CRM-1b |
 | API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas | API-0; the API's settings operations |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |

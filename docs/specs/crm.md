@@ -1008,7 +1008,9 @@ Not designed in; none stops the package.
 program's pin (`tools/api-client/spec-pin.txt`). CRM-1 reads the facts and the source when the server's answers carry them (11.8); CRM-1b
 sends the filters and the sort when the server's contacts carry them, as CRM-1 does for the source, and shows How they heard of us as a text
 box and the source filter from the sources seen until the pin moves (question 8). `listCommLiveCalls` and `assignCommCallNumber` are at the
-pin: CRM-1b adds them to `tools/api-client/operations.txt` and regenerates at the same pin.
+pin: CRM-1b adds them to `tools/api-client/operations.txt` and regenerates at the same pin. Answer 8 (12.15) moves the pin first, in
+package API-PIN2, designed in [openpms-api-mode.md](openpms-api-mode.md) section 3.12 (what changed between the two commits, and the
+operations it adds for CRM-1b); this paragraph is brought in line when it is built.
 
 ### 12.10 The words
 
