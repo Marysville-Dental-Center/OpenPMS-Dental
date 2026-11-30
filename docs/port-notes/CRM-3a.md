@@ -78,6 +78,10 @@ One read-only review of section 4.1 before code. Its findings and what was done 
   (`OPMS_SOFTPHONE_GALLERY`) and the how-to pictures (`OPMS_UI_DOC_SCREENSHOTS`), drawn with the windows shown off screen and taken with
   PrintWindow (a connected desktop).
 
+Results (2026-11-29, this PC): the native build (PJSIP 2.18 and the shim) and the full build of `OpenDental.Local.slnf` (x64) pass; the
+Core gate passes, 127 assemblies, 11,613 tests: 11,492 passed, 0 failed, 121 skipped (SoftphoneTests 46: 44 passed, the two opt-in
+picture tests skipped; their gallery and how-to pictures were drawn on a connected desktop and audited at 100% and 150%).
+
 ## 4. What CRM-3b needs
 
 - An `ICallerLookup` that calls `comm/contacts/Match` and an `IPlacedCallReporter` that posts to `comm/placedcalls`, passed to
