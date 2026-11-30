@@ -226,11 +226,24 @@ def main():
     return 0
 
 
+def set_adopted_level(db):
+    """The file's own adoption record (ForkAdoptedFrom, "new=1;source=...;level=N;adopted=...") names the level it was made at: as the
+    C# generator writes it (DevDbTool's InitSqlScrub), its level= becomes ForkSchemaLevel once the steps ran. Any other record is left alone."""
+    adopted = sql_steps.get_pref(db, "ForkAdoptedFrom")
+    level = sql_steps.get_pref(db, sql_steps.PREF_LEVEL)
+    if adopted and level and adopted.startswith("new=1;"):
+        updated = re.sub(r"(?<=;level=)[0-9]+(?=;)", level, adopted, count=1)
+        if updated != adopted:
+            sql_steps.set_pref(db, "ForkAdoptedFrom", updated)
+
+
 def build(source=INIT_SQL, out=INIT_SQL, steps_dir=sql_steps.STEPS_DIR, csharp_dir=sql_steps.CSHARP_DIR):
     """Loads `source`, applies the SQL steps it lacks and, when any ran, writes the database to `out`. Returns the levels applied. Refused
     while the file lacks a C# step below a pending SQL step: the file is then regenerated on Windows first (db/README.md)."""
     def run(db):
         ran = sql_steps.apply_pending(db, steps_dir, log=lambda m: None, csharp_dir=csharp_dir)
+        if ran:
+            set_adopted_level(db)
         return ran, (write(db) if ran else None)
     ran, text = with_committed_file(run, source)
     if ran:

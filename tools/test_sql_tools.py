@@ -167,6 +167,8 @@ class InitSqlTests(unittest.TestCase):
         self.assertIn("/*Table structure for table `forkexample` */", text)
         self.assertIn("at fork schema level 2099010101", text)
         self.assertIn("2099010101", text.split("INSERT INTO `preference`")[1].split(";\n")[0], "the step is recorded")
+        self.assertRegex(text, r"\('ForkAdoptedFrom','new=1;source=[0-9.]+;level=2099010101;adopted=db/init/new-database.sql'",
+                         "the file's adoption record names the level it is now at, as the C# generator writes it")
 
 
 if __name__ == "__main__":
