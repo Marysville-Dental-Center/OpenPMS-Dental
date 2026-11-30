@@ -415,8 +415,19 @@ namespace OpenPmsDentalBusiness.Softphone {
 				generation=_generation;
 			}
 			Guid clientCallKey=Guid.NewGuid();
-			Task<string> taskPrefix=dialRequest.Kind==null ? Task.FromResult("") : ReadPrefixAsync();
-			string? dialStringApi=await StartOutboundAsync(placedCallReporter,dialRequest,clientCallKey).ConfigureAwait(false);
+			bool isReporting=!(placedCallReporter is NoPlacedCallReporter);
+			Task<string> taskPrefix=dialRequest.Kind==null && !isReporting ? Task.FromResult("") : ReadPrefixAsync();
+			SoftphoneDialRequest dialRequestReported=dialRequest;
+			if(dialRequest.Kind==null && isReporting) {
+				//A typed number that already starts with the workstation's prefix is reported without it, so the API's dial string adds it once
+				//(owner, 2026-11-30: "Don't double it"); unreported it is dialled as typed.
+				string numberReported=CallNumber.RemoveTypedPrefix(number,await taskPrefix.ConfigureAwait(false));
+				if(numberReported!=number) {
+					dialRequestReported=new SoftphoneDialRequest(numberReported,dialRequest.PatNum,dialRequest.ContactNum) { Extension=dialRequest.Extension,
+						DisplayText=dialRequest.DisplayText };
+				}
+			}
+			string? dialStringApi=await StartOutboundAsync(placedCallReporter,dialRequestReported,clientCallKey).ConfigureAwait(false);
 			string? digits=null;
 			bool isReported=false;
 			if(dialStringApi!=null) {

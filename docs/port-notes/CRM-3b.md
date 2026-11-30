@@ -46,7 +46,8 @@ A feature of the fork's own (no Open Dental code), on CRM-3a's softphone ([port 
 - The band is kept by the service under the call's `ClientCallKey`, not inside the `SoftphoneCall` snapshot; `ICallerLookup` gained
   `GetInitialView`; the reporter gained `MoveToNumberAsync`, `IsReported` and `FlushAsync` (all written into 13.10).
 - A number typed in the softphone window is reported too (the API's `DialString`, with the prefix); unreported it is dialled as typed, as in
-  CRM-3c. Click to call's numbers, unreported, get the prefix from the same API record (CRM-3c's read, now started with the report).
+  CRM-3c. One typed with the workstation's prefix already in front is reported without it, so the prefix is dialled once (owner,
+  2026-11-30: "Don't double it"; `CallNumber.RemoveTypedPrefix`, crm.md 13.5; tests `TypedNumber_*` in `CallerTests`). Click to call's numbers, unreported, get the prefix from the same API record (CRM-3c's read, now started with the report).
 - The notice is 420 px wide (was 300) so 13.3's longest lines show whole at 100% and 150%; the line row of the softphone window is two rows
   high and, with a line's problem, wholly amber (one label) rather than only the problem.
 - The softphone window keeps the band's four rows when there is no call, so the call buttons never move when a call comes (an empty area in
@@ -91,6 +92,5 @@ For the owner:
 - Review the gallery (`crm3b-gallery`, `index.txt`); the approvals then go to `approved.tsv`.
 - The softphone window keeps the band's four rows empty when no call is up (so nothing moves when a call comes): keep, or let the window
   grow only during a call.
-- A number typed in the softphone window is now reported and dialled as the API's `DialString` (with the workstation's dial prefix); staff
-  who type the prefix themselves would dial it twice. Keep, or report typed numbers without using the API's dial string.
+- Answered (2026-11-30, "Don't double it"): a typed number that already starts with the workstation's prefix is dialled with it once.
 - Answering does not open the chart (13.12, answer 2); Open chart is a button.

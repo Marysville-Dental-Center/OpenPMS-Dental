@@ -231,6 +231,29 @@ namespace OpenPmsDentalBusiness.Softphone {
 
 		///<summary>What is dialled for digits (from Parse): the prefix in front, except for an internal extension and a number that starts with +
 		///(dialled as stored; the phone system's dial plan routes it). A prefix that is not valid is never applied.</summary>
+		///<summary>A number typed in the softphone window (CRM-3b, owner 2026-11-30: "Don't double it"): when it starts with the workstation's dial
+		///prefix, is longer than a normal number (not 7 or 10 digits, nor 11 starting with 1, nor starting with +), and what follows the prefix
+		///parses as a complete number (Parse), the prefix is removed, so the API's dial string adds it once. Otherwise, and without a prefix, the
+		///digits are returned as typed.</summary>
+		public static string RemoveTypedPrefix(string digits,string? prefix) {
+			digits??="";
+			if(string.IsNullOrEmpty(prefix) || !IsValidPrefix(prefix) || !digits.StartsWith(prefix,StringComparison.Ordinal) || IsNormalLength(digits)) {
+				return digits;
+			}
+			string rest=digits.Substring(prefix.Length);
+			CallNumber callNumber=Parse(rest);
+			if(!callNumber.IsValid || callNumber.Extension!="" || callNumber.Digits!=rest) {
+				return digits;
+			}
+			return rest;
+		}
+
+		///<summary>The lengths a number has without a prefix: 7 or 10 digits, 11 starting with 1, or any number written with +.</summary>
+		private static bool IsNormalLength(string digits) {
+			return digits.StartsWith("+",StringComparison.Ordinal) || digits.Length==7 || digits.Length==10
+				|| digits.Length==11 && digits.StartsWith("1",StringComparison.Ordinal);
+		}
+
 		public static string ApplyPrefix(string digits,string? prefix,CallKind kind) {
 			if(string.IsNullOrEmpty(prefix) || !IsValidPrefix(prefix) || kind==CallKind.Extension || digits.StartsWith("+",StringComparison.Ordinal)) {
 				return digits;

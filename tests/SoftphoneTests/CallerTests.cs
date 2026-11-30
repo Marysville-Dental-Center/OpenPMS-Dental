@@ -364,6 +364,42 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		}
 
 		[TestMethod]
+		public void TypedNumber_StartingWithThePrefix_IsNotDoubled() {
+			//Owner, 2026-11-30: "Don't double it": the prefix typed in front of a complete number is removed; the API's dial string adds it once.
+			Assert.AreEqual("5550142",CallNumber.RemoveTypedPrefix("95550142","9"));
+			Assert.AreEqual("5555550142",CallNumber.RemoveTypedPrefix("95555550142","9"));
+			Assert.AreEqual("15555550142",CallNumber.RemoveTypedPrefix("915555550142","9"));
+			Assert.AreEqual("5555550142",CallNumber.RemoveTypedPrefix("*95555550142","*9"),"a prefix with *");
+			//A prefix that is also a valid leading digit: a number of a normal length is a number, not prefix and number.
+			Assert.AreEqual("9165550142",CallNumber.RemoveTypedPrefix("9165550142","9"),"10 digits: an area code starting with 9");
+			Assert.AreEqual("9550142",CallNumber.RemoveTypedPrefix("9550142","9"),"7 digits");
+			Assert.AreEqual("19555550142",CallNumber.RemoveTypedPrefix("19555550142","1"),"11 digits starting with 1");
+			Assert.AreEqual("955501",CallNumber.RemoveTypedPrefix("955501","9"),"the rest is not a complete number");
+			Assert.AreEqual("9555014",CallNumber.RemoveTypedPrefix("9555014","9"),"the rest is 6 digits");
+			Assert.AreEqual("95550142#45",CallNumber.RemoveTypedPrefix("95550142#45","9"),"an extension: sent as typed");
+			Assert.AreEqual("+15555550142",CallNumber.RemoveTypedPrefix("+15555550142","9"));
+			Assert.AreEqual("95555550142",CallNumber.RemoveTypedPrefix("95555550142",""),"no prefix: as typed");
+			Assert.AreEqual("95555550142",CallNumber.RemoveTypedPrefix("95555550142",null));
+			Assert.AreEqual("85555550142",CallNumber.RemoveTypedPrefix("85555550142","9"),"another prefix: as typed");
+		}
+
+		[TestMethod]
+		public async Task TypedNumber_WithThePrefix_IsReportedWithoutIt_AndDialledAsTypedUnreported() {
+			using Fixture fixture=await Fixture.StartAsync();
+			fixture.Service.DialPrefixStore=new ClickToCallDialerTests.FakePrefixStore { Prefix=new SoftphoneDialPrefix(SoftphoneDialPrefixState.Read,"9","\"e1\"") };
+			fixture.Reporter.DialString="95555550142";
+			SoftphoneCall call=await fixture.Service.DialAsync("9 (555) 555-0142");
+			Assert.AreEqual("outbound "+call.ClientCallKey.ToString("N")+" 5555550142 0",fixture.Reporter.Steps.First(x => x.StartsWith("outbound",StringComparison.Ordinal)),"reported without the prefix");
+			Assert.AreEqual("sip:95555550142@pbx.example.com:5061;transport=tls",fixture.Library.CallUris.Single(),"the API's dial string: the prefix once");
+			fixture.Reporter.DialString=null;//unreported
+			SoftphoneCall callUnreported=await PlaceAfterHangup(fixture,call,new SoftphoneDialRequest("95555550143"));
+			StringAssert.StartsWith(fixture.Library.CallUris.Last(),"sip:95555550143@","unreported: dialled as typed, the prefix once");
+			Assert.AreEqual("outbound "+callUnreported.ClientCallKey.ToString("N")+" 5555550143 0",fixture.Reporter.Steps.First(x => x.StartsWith("outbound "+callUnreported.ClientCallKey.ToString("N"),StringComparison.Ordinal)));
+			SoftphoneCall callTen=await PlaceAfterHangup(fixture,callUnreported,new SoftphoneDialRequest("9165550142"));
+			Assert.AreEqual("outbound "+callTen.ClientCallKey.ToString("N")+" 9165550142 0",fixture.Reporter.Steps.First(x => x.StartsWith("outbound "+callTen.ClientCallKey.ToString("N"),StringComparison.Ordinal)),"a normal number starting with 9: as typed");
+		}
+
+		[TestMethod]
 		public async Task Log_HoldsNoNumberNameOrDialString() {
 			using Fixture fixture=await Fixture.StartAsync();
 			fixture.Reporter.DialString="95555550123";

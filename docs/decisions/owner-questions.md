@@ -1546,6 +1546,7 @@ Scribing:
   Softphone edits the API's per-workstation softphone record; CRM-3c keeps no local prefix); answering does not open the chart ("No, a
   button (Recommended)"); calls answered at a workstation's softphone are reported ("Yes (Recommended)") ([specs/crm.md](../specs/crm.md),
   13.12).
+- **Typed numbers and the dial prefix, 2026-11-30** (card): "Don't double it (Recommended)": a typed number that already starts with the prefix is dialled with the prefix once ([specs/crm.md](../specs/crm.md), 13).
 - **Texts, CRM-2's questions, 2026-11-30** (answered as cards): reply from the inbox by opening the contact ("Open the contact
   (Recommended)"); templates "Include"; "Asked not to be texted?" ("Yes (Recommended)"); pictures received "View and save to chart
   (Recommended)"; Open Dental's own patient text window: "Replace it with CRM-2's band"; with the send switch off, "Show why

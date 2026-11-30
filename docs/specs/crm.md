@@ -1287,6 +1287,11 @@ the CRM). Before the engine dials, the service asks the reporter to start the re
 3. **What is dialled:** the answer's `DialString`, through CRM-3a's `DialString.Normalize` like any number (digits, `*`, `#`, a leading
    `+`; anything else refused as a whole, logged with its reason and the record ended `Failed`). CRM-3c's extension stays the program's own
    (Send extension, after the call connects). The dial prefix's one home is the API (13.12, answer 1): its `DialString` includes it.
+   **A number typed in the softphone window** is reported too, and is not given the prefix twice (owner, 2026-11-30: "Don't double it"):
+   when it starts with the workstation's prefix (the API's record, read with the report), is longer than a normal number (not 7 or 10
+   digits, 11 starting with 1, or written with +) and what follows the prefix parses as a complete number (click to call's parser), it is
+   reported without the prefix, so the `DialString` adds it once (`CallNumber.RemoveTypedPrefix`); otherwise it is reported as typed.
+   Unreported, it is dialled as typed. Without the API or a prefix nothing changes.
 4. **Without a report** (the CRM not available, no contact, a refusal, a `409` it cannot clear, no answer within 2 seconds) the call is
    placed at once as CRM-3a and CRM-3c place it, unreported: a click to call number with the API's dial prefix (CRM-3c's read of the same
    record, started with the report, at most 3 seconds), a number typed in the softphone window as typed; the phone system's
