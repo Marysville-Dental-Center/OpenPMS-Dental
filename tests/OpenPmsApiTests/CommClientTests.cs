@@ -509,6 +509,26 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(apiForbiddenException.Message,"Not authorized for ");
 		}
 
+		///<summary>CRM-1b's pin (f46cc2f and later): TextPollSeconds, null by default (the server chooses), 15 to 3600, set and set back to no value.
+		///</summary>
+		[TestMethod]
+		public void Settings_TextPollSeconds_SetAndClearedToTheServersChoice() {
+			using Rig rig=new Rig();
+			CommVersioned<CommSettings> commVersioned=rig.Client.GetSettings();
+			Assert.IsNull(commVersioned.Value.TextPollSeconds,"No value: the server chooses.");
+			commVersioned=rig.Client.UpdateSettings(new CommSettings { TextPollSeconds=120 },commVersioned.ETag);
+			Assert.AreEqual("{\"TextPollSeconds\":120}",rig.Comm.LastSettingsUpdateBody);
+			Assert.AreEqual(120,commVersioned.Value.TextPollSeconds);
+			commVersioned=rig.Client.UpdateSettings(new CommSettings(),commVersioned.ETag,new[] { "TextPollSeconds" });
+			Assert.AreEqual("{\"TextPollSeconds\":null}",rig.Comm.LastSettingsUpdateBody,"Set back to no value: sent as null.");
+			Assert.IsNull(commVersioned.Value.TextPollSeconds);
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => rig.Client.UpdateSettings(new CommSettings { TextPollSeconds=10 },
+				commVersioned.ETag));
+			Assert.AreEqual("TextPollSeconds",apiException.FieldErrors.Single().Field);
+			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.UpdateSettings(new CommSettings(),commVersioned.ETag,new[] { "InboxRedMinutes" }),
+				"Only TextPollSeconds may be null.");
+		}
+
 		[TestMethod]
 		public void LiveCalls_Live_Stale_Off() {
 			using Rig rig=new Rig(x => {

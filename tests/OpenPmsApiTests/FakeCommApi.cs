@@ -620,6 +620,11 @@ namespace OpenPmsApi.Tests {
 			Range("InboxClosedDays",commSettingsSent.InboxClosedDays,1,60);
 			Range("InboxAmberMinutes",commSettingsSent.InboxAmberMinutes,1,1440);
 			Range("InboxRedMinutes",commSettingsSent.InboxRedMinutes,2,10080);
+			Range("TextPollSeconds",commSettingsSent.TextPollSeconds,15,3600);
+			bool isTextPollCleared;
+			using(JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body)) {
+				isTextPollCleared=jsonDocument.RootElement.TryGetProperty("TextPollSeconds",out JsonElement jsonElement) && jsonElement.ValueKind==JsonValueKind.Null;
+			}
 			if(commSettingsSent.LeadSources!=null && (commSettingsSent.LeadSources.Any(x => x.Length<1 || x.Length>100)
 				|| commSettingsSent.LeadSources.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=commSettingsSent.LeadSources.Count))
 			{
@@ -637,6 +642,7 @@ namespace OpenPmsApi.Tests {
 			Settings.InboxClosedDays=commSettingsSent.InboxClosedDays??Settings.InboxClosedDays;
 			Settings.InboxAmberMinutes=amber;
 			Settings.InboxRedMinutes=red;
+			Settings.TextPollSeconds=isTextPollCleared ? null : (commSettingsSent.TextPollSeconds??Settings.TextPollSeconds);
 			Settings.ExcludedUserNames=commSettingsSent.ExcludedUserNames??Settings.ExcludedUserNames;
 			Settings.LeadSources=commSettingsSent.LeadSources??Settings.LeadSources;
 			Settings.DateTimeModified=ServerNow;

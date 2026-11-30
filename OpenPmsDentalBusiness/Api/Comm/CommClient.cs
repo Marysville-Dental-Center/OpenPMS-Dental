@@ -396,18 +396,24 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 
 		///<summary>Changes the settings: commSettingsChanged is a new body with only the fields to change (only the fields sent change; DateTimeModified is
-		///read-only and never sent), with eTag of the settings as the window read them. A 412 is worded for the settings; a 422 carries the field errors
-		///(red_not_after_amber when InboxRedMinutes would not be greater than InboxAmberMinutes).</summary>
-		public CommVersioned<CommSettings> UpdateSettings(CommSettings commSettingsChanged,string eTag) {
+		///read-only and never sent), with eTag of the settings as the window read them. listNullFields: the fields set back to no value (only
+		///TextPollSeconds may be null: the server then chooses). A 412 is worded for the settings; a 422 carries the field errors (red_not_after_amber when
+		///InboxRedMinutes would not be greater than InboxAmberMinutes).</summary>
+		public CommVersioned<CommSettings> UpdateSettings(CommSettings commSettingsChanged,string eTag,IReadOnlyCollection<string>? listNullFields=null) {
 			CommSettings commSettings=new CommSettings { InboxClosedDays=commSettingsChanged.InboxClosedDays,
 				InboxAmberMinutes=commSettingsChanged.InboxAmberMinutes,InboxRedMinutes=commSettingsChanged.InboxRedMinutes,
+				TextPollSeconds=commSettingsChanged.TextPollSeconds,
 				ExcludedUserNames=commSettingsChanged.ExcludedUserNames?.ToList(),LeadSources=commSettingsChanged.LeadSources?.ToList() };
+			List<string> listNulls=(listNullFields??Array.Empty<string>()).Distinct(StringComparer.Ordinal).ToList();
+			if(listNulls.Any(x => x!="TextPollSeconds")) {
+				throw new ArgumentException("Only TextPollSeconds may be set to no value.",nameof(listNullFields));
+			}
 			if(commSettings.InboxClosedDays==null && commSettings.InboxAmberMinutes==null && commSettings.InboxRedMinutes==null
-				&& commSettings.ExcludedUserNames==null && commSettings.LeadSources==null)
+				&& commSettings.TextPollSeconds==null && commSettings.ExcludedUserNames==null && commSettings.LeadSources==null && listNulls.Count==0)
 			{
 				throw new ArgumentException("Nothing to change.",nameof(commSettingsChanged));
 			}
-			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommSettings) { Body=commSettings,
+			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommSettings) { Body=commSettings,NullFields=listNulls.Count==0 ? null : listNulls,
 				IfMatch=RequireETag(eTag,"communication setting",ApiOperations.UpdateCommSettings) };
 			return SendKeepingETag<CommSettings>(apiCall,SettingsResource,"communication setting");
 		}
