@@ -55,6 +55,9 @@ the list is at the end of section 9). How-to: [manage the front desk devices and
 - `FrontDeskWindowGallery`: the layout audit of every window in 21 states (clinics on and off) runs everywhere; the PIN window drops the PIN
   when closed; the gallery and the how-to pictures are opt-in.
 
+Gate (2026-11-29): a full build of `OpenDental.Local.slnf` (x64, no errors) and `tools/run-tests.ps1 -Mode Core -Platform x64
+-RequireBuildOutput`: 126 assemblies, 11,595 tests, 11,474 passed, 0 failed, 121 skipped (the opt-in pictures and checks).
+
 ## The gallery
 
 Opt-in, on a connected desktop, one test at a time:
