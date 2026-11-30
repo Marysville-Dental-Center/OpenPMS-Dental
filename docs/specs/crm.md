@@ -1,7 +1,7 @@
 # CRM: leads, calls and texts in the program
 
 Owner decisions ([owner-questions.md](../decisions/owner-questions.md); [roadmap.md](../roadmap.md), "CRM: leads, calls and texts"):
-2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with Unifi Talk) and text"; 2026-11-28: "Same
+2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with [the office's phone system]) and text"; 2026-11-28: "Same
 thing: the CRM module uses the communication API", and "OpenPMS has native softphone with local config to toggle. communication API is for
 call log, texting, etc". 2026-11-29: features built on the OpenPMS API come first ([openpms-api-mode.md](openpms-api-mode.md), section 1).
 
@@ -17,8 +17,8 @@ prospects, their timeline, notes, calls, voicemail, texts, e-mails, faxes, opt-o
 workstation's softphone settings (without credentials). The program adds no table of its own for it. It brings three things:
 
 1. **The windows** staff use: contacts and leads, the follow-up inbox, a contact's timeline, texts, and the patient's side of it.
-2. **A native softphone** in the program, turned on per workstation in its local settings, that registers with the office's UniFi Talk
-   phone system as a SIP device and places and answers calls.
+2. **A native softphone** in the program, turned on per workstation in its local settings, that registers with the office's phone system
+   as a SIP device and places and answers calls.
 3. **The glue:** who is calling (the caller's chart or contact on an incoming call), click to call from a patient or contact, and the
    calls the softphone placed reported to the API.
 
@@ -76,17 +76,16 @@ Owner: "OpenPMS has native softphone with local config to toggle."
 - **Turned on per workstation**, in its local settings (a file of its own beside the connection settings, section 4.1.4; not a database preference):
   off by default. The API holds the line and the softphone's settings for that workstation without credentials
   (`comm/softphones/{ComputerNum}`).
-- **One SIP device per workstation** (owner, 2026-11-29: "One device per workstation", UniFi Talk's documented way; it supersedes the
+- **One SIP device per workstation** (owner, 2026-11-29: "One device per workstation", the phone system's documented way; it supersedes the
   same day's "Will generate a single one and all workstations share."): the office creates one third-party SIP device per workstation in
   its phone system, each with its own credentials, kept on that workstation protected with DPAPI for the computer, as the database
   connection's are; they go only to the phone system. A **ring group** in the phone system rings every workstation's device together on an
   incoming call; each workstation calls out under its own device. Nothing in the program assumes the workstations share credentials: a
   phone system that takes several registrations of one account works the same way.
-- **Registers with UniFi Talk as a third-party SIP device.** UniFi Talk lets an administrator add a third-party device and gives its SIP
-  server, port, user name and password; the softphone uses those. What a UniFi Talk plan allows (third-party devices, how many, codecs,
-  encryption of the signalling and media) is checked on the office's own system before the package is built; Ubiquiti documents its own
-  softphone (in its UniFi Identity app) and third-party desk phones, and a reseller documents third-party softphones, but no Ubiquiti page
-  covers them (sources in section 10).
+- **Registers with the phone system as a third-party SIP device.** A phone system that accepts third-party devices lets an administrator
+  add one and gives its SIP server, port, user name and password; the softphone uses those. What a phone system allows (third-party
+  devices, how many, codecs, TLS for the signalling and SRTP for the media) differs between systems and plans, so the transport and SRTP
+  are settings of the workstation (section 4.1.4), and an office checks them on its own system.
 - **Calls:** click to call from a contact, a patient's phone number or the dialpad; answer, hold, transfer, mute, end; a headset or the
   computer's audio devices, chosen in its settings. Signalling over TLS and media over SRTP when the phone system offers them; G.711 at
   least.
@@ -149,7 +148,7 @@ seams 3b and 3c plug into (section 4.1.6) and nothing of theirs. Port note: [CRM
     finds, as on GitHub's images; the build checks the DLL imports only Windows' own DLLs and the Visual C++ runtime): SDES keys in the SDP, AES-CM-128 with HMAC-SHA1, which every
     SIP phone system that offers SRTP speaks. A setting of the workstation, **Optional by default** (offered over TLS only, so the keys never
     cross the network in clear; a call without it is taken), Off, or Mandatory (over any transport): a softphone that requires SRTP gets
-    "488 Not Acceptable Here" from a phone system that offers plain RTP, as third-party phones on UniFi Talk report.
+    "488 Not Acceptable Here" from a phone system that offers plain RTP, as third-party phones report from such systems.
   - **Codecs:** G.711 (PCMU, PCMA), which every phone system takes, and G.722 (wideband) when the phone system offers it; DTMF as RFC 4733
     events. No other codec is built.
   - **Audio: WMME**, PJSIP's default and best-tested Windows desktop back end, in C, with every input and output device by name (headsets
@@ -371,7 +370,7 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 3. **Softphone credentials:** "Will generate a single one and all workstations share." (superseded 2026-11-29: "One device per
    workstation", each with its own credentials, in a ring group; section 4).
 4. **Incoming calls:** "Every softphone" (section 4).
-5. **Call recordings:** "Unifi handles it. It's out of your scope" (section 4).
+5. **Call recordings:** "[The phone system] handles it. It's out of your scope" (section 4).
 6. **911:** out of scope; the phone system and its carrier handle emergency calling (section 4).
 7. **Texts:** "API should cover this"; the provider is the API's integration (section 5).
 
@@ -379,10 +378,6 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 
 - The OpenPMS API: [proposal](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/proposal.md) (4.2
   Communication), `openapi/comm.yaml`.
-- Ubiquiti: [Using the UniFi Talk Softphone](https://help.ui.com/hc/en-us/articles/27791888654871-Using-the-UniFi-Talk-Softphone) (its own
-  softphone, in the UniFi Identity app).
-- A reseller's test of third-party softphones with UniFi Talk ("Add Third-Party Device", SIP host, port, user name and password):
-  [UniFi Talk: testing third party softphone apps](https://blog.linitx.com/?p=6750).
 - SIP libraries: [PJSIP](https://www.pjsip.org/) ([licensing](https://www.pjsip.org/licensing.htm), [documentation](https://docs.pjsip.org/)), [baresip](https://github.com/baresip/baresip),
   [SIPSorcery on NuGet](https://www.nuget.org/packages/SIPSorcery) (its licence's added restriction).
 

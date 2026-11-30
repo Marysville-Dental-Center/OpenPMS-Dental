@@ -8,7 +8,7 @@ This file collects the notes of the version after 0.1.1 until it is released; th
 ## A softphone in the program
 
 - **Calls at the workstation.** Turned on per workstation in **Setup** > **Softphone** (off by default), the softphone registers with the
-  office's phone system as a third-party SIP device of its own (UniFi Talk or any phone system that accepts one); the phone system's ring
+  office's phone system as a third-party SIP device of its own (any phone system that accepts one); the phone system's ring
   group rings every workstation together. A dial pad, hold, mute, transfer, tones during a call, and each user's microphone and speaker;
   TLS (or TCP or UDP) and SRTP (optional by default) as the workstation's settings choose.
 - **The password stays on the workstation,** protected for the computer (Windows DPAPI) in `softphone.xml` beside the connection

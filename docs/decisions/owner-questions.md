@@ -1250,8 +1250,8 @@ and E-10b), where each is set out in full with its recommendation. You first ans
 - **Owner, 2026-11-28, on the Rust Middle Tier:** "our plan today will replace the prior The Middle Tier plan." The roadmap's Middle Tier
   item is replaced by the OpenPMS API, an HTTP API with a published specification, reached through a new "API" mode in the program
   ([roadmap.md](../roadmap.md), "The OpenPMS API"). The Middle Tier's own protocol is not extended or written again in Rust.
-- **Owner, 2026-11-26, new roadmap items:** "1. Add CRM functionality with lead tracking and in program VOIP calls (integrating with Unifi
-  Talk) and text 2. add some scribing features with OSS voice-to-text local model." Both are on the roadmap, each to start with a design in
+- **Owner, 2026-11-26, new roadmap items:** "1. Add CRM functionality with lead tracking and in program VOIP calls (integrating with [the office's
+  phone system]) and text 2. add some scribing features with OSS voice-to-text local model." Both are on the roadmap, each to start with a design in
   `docs/specs/`.
 
 ## The roadmap's smaller items (2026-11-26)
@@ -1405,7 +1405,7 @@ CRM:
 - **Softphone credentials:** "Will generate a single one and all workstations share." One SIP account for the practice; every
   workstation's softphone registers with it. Superseded the same day (below, "The softphone's SIP devices").
 - **Incoming calls:** "Every softphone".
-- **Call recordings:** "Unifi handles it. It's out of your scope".
+- **Call recordings:** "[The phone system] handles it. It's out of your scope".
 - **911 from the softphone:** "Out of your scope. [The office's carrier] has it set up already". The softphone dials emergency numbers like
   any other; emergency calling is the phone system's and its carrier's.
 - **Texts:** "API should cover this. It has integration with [the office's carrier]". The provider is the API's integration.
@@ -1466,9 +1466,9 @@ Scribing:
   configured." The workstation's API address moves to where the database connection is set: the setup package's connection page (with
   `/APIADDRESS=`) and the connection settings tool's window (address, certificate fingerprint, Test); the program's Setup > OpenPMS API
   window, built in API-0, is removed (package API-0b; [specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.9).
-- **The softphone's SIP devices, 2026-11-29:** asked to "Check unifi documentation": UniFi Talk documents one third-party device, with its
-  own SIP credentials, per phone, ringing together through a ring group; several registrations of one account are not documented and may
-  conflict, and a third-party phone that requires SRTP fails inbound calls. The owner chose "One device per workstation": a third-party
+- **The softphone's SIP devices, 2026-11-29:** asked to "Check [the phone system's] documentation": it documents one third-party device,
+  with its own SIP credentials, per phone, ringing together through a ring group; several registrations of one account are not documented
+  and may conflict, and a third-party phone that requires SRTP fails inbound calls. The owner chose "One device per workstation": a third-party
   device per workstation in a ring group, each workstation keeping its own credentials; SRTP optional by default and the transport a
   setting ([specs/crm.md](../specs/crm.md), section 4).
 - **Sensor settings per device, DEVSET's calls, 2026-11-29:** all three confirmed as built: shared settings changed outside Open PMS (or
@@ -1492,3 +1492,6 @@ Scribing:
     an administrator, not moved to the connection settings tool ([specs/crm.md](../specs/crm.md), section 4.1.4).
   - Windows Defender Firewall: "Add firewall too": the setup adds an inbound rule for the program on private and domain networks, so
     Windows does not ask on the softphone's first start; the uninstall removes it ([specs/crm.md](../specs/crm.md), section 4.1.4).
+  - The office's own phone system, named in the CRM design, roadmap, how-to and release notes: "Yes move to private repo". The product
+    describes any phone system that accepts a third-party SIP device; the office's system, its setup and what is known of its TLS and
+    SRTP for third-party devices are in the office's private repository.

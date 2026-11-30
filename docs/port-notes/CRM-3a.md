@@ -25,7 +25,7 @@ the fork's own (no Open Dental code); nothing of the OpenPMS API (CRM-3b adds th
 - **One SIP device per workstation** (owner, 2026-11-29, superseding one shared account): each workstation's own credentials; the phone
   system's ring group rings them together. Nothing assumes shared credentials; a phone system that takes several registrations of one
   account works too (tested both ways). SRTP is a setting, **Optional** by default (Off, Mandatory): third-party phones that required SRTP
-  got 488 from UniFi Talk (community reports, given by the coordinator); the transport is a setting (TLS preferred, TCP, UDP), and a failed
+  got 488 from a phone system that offers plain RTP (community reports, given by the coordinator); the transport is a setting (TLS preferred, TCP, UDP), and a failed
   TLS registration says so and what to try.
 - **Settings:** `softphone.xml` beside `FreeDentalConfig.xml` (its own file; `DbConnectionConfig` is not touched); the password through
   `CodeBase.MachineSecret` (DPAPI, machine scope, the database password's helper, called as it is). Each user's audio devices:
@@ -92,8 +92,8 @@ picture tests skipped; their gallery and how-to pictures were drawn on a connect
 
 ## 5. Open points for the owner
 
-- On the office's phone system: a third-party device per workstation in a ring group (UniFi Talk's documented way); whether it offers TLS
-  to third-party devices and SRTP, and its certificate (trusted, self-signed, a name or an IP address).
+- An office's own phone system, its TLS and SRTP for third-party devices and its certificate are the office's to check: they are kept in
+  its own records, not in this repository (owner, 2026-11-29).
 - Answered (owner, 2026-11-29): saving Setup > Softphone needs the program started as an administrator (the program folder is
   administrator-only), and the settings stay there ("Setup > Softphone yes"), not in the connection settings tool.
 - Answered (owner, 2026-11-29, "Add firewall too"): the setup adds the Windows Defender Firewall rule **Open PMS - Dental softphone** for

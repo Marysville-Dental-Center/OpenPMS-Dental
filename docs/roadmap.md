@@ -12,7 +12,7 @@ Not scheduled yet; the owner sets the order.
 
 ### CRM: leads, calls and texts
 
-Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with Unifi Talk) and text".
+Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with [the office's phone system]) and text".
 
 - **Built on the OpenPMS API** (owner, 2026-11-28: "Same thing: the CRM module uses the communication API; update the OpenPMS roadmap";
   "OpenPMS has native softphone with local config to toggle. communication API is for call log, texting, etc"). The call log, texts,
@@ -24,9 +24,10 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   (new, contacted, scheduled, converted, lost), follow-up tasks and reminders, notes and the history of every contact. A lead becomes a
   patient without typing the data again, and keeps its history. Reports on lead sources and conversion.
 - **Calls from the program.** Click to call a patient or lead, see who is calling (the caller's chart or lead on an incoming call), and
-  log each call as a communication item, through UniFi Talk. The design first settles what UniFi Talk's published interfaces allow (call
-  control, call events, call records) and where they run (the console on the practice's network, the workstation).
-- **Texts.** Send and receive texts with patients and leads from the program, threaded with the calls, through UniFi Talk where it
+  log each call as a communication item, through the office's phone system. The design first settles what a phone system's published
+  interfaces allow (call control, call events, call records) and where they run (the phone system on the practice's network, the
+  workstation).
+- **Texts.** Send and receive texts with patients and leads from the program, threaded with the calls, through the phone system where it
   supports messaging or another provider the office chooses.
 - **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
   own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's

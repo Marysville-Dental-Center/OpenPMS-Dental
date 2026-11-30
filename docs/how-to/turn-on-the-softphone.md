@@ -1,12 +1,12 @@
 # Turn on the softphone
 
 Place and answer the office's phone calls in Open PMS - Dental: a softphone on each workstation that registers with the office's phone
-system (UniFi Talk, or any phone system that accepts a third-party SIP device) and rings with the other workstations on an incoming call.
+system (any phone system that accepts a third-party SIP device) and rings with the other workstations on an incoming call.
 It is off until it is turned on, workstation by workstation. Design: [specs/crm.md](../specs/crm.md), section 4.1.
 
 ## In the phone system
 
-1. Create **one third-party SIP device for each workstation** (in UniFi Talk: **Add Third-Party Device**). Each gives a SIP server, a
+1. Create **one third-party SIP device for each workstation** (the phone system's "add a third-party device" or "SIP device"). Each gives a SIP server, a
    port, a user name and a password of its own.
 2. Put those devices in a **ring group** that the office's incoming calls go to, so every workstation rings together; the first to answer
    takes the call.
