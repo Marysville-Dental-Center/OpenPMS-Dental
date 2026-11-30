@@ -37,8 +37,10 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   provider left to the phone system and the API; PJSIP as the softphone's SIP library). Packages, by what each needs: **CRM-3a, the
   softphone core (no API): done** ([port note](port-notes/CRM-3a.md)); **CRM-1, the CRM module: done** (contacts and leads, the timeline,
   notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
-  [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); CRM-3b, who is calling and placed calls reported, after CRM-1;
-  CRM-3c, click to call everywhere, after CRM-3a; CRM-2, texts, after CRM-1.
+  [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
+  CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): designed, waiting for
+  the owner's review ([crm.md](specs/crm.md), section 12); CRM-3b, who is calling and placed calls reported, after CRM-1; CRM-3c, click to
+  call everywhere, after CRM-3a; CRM-2, texts, after CRM-1.
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
   shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,

@@ -7,7 +7,8 @@ call log, texting, etc". 2026-11-29: features built on the OpenPMS API come firs
 
 > **Status (2026-11-29): designed; the owner answered its seven questions the same day (section 9).** Packages in section 8. CRM-1 (the
 > CRM module) is built: its design is section 11, its port note [CRM-1](../port-notes/CRM-1.md). CRM-3a, the softphone core, is built
-> (section 4.1; [port note](../port-notes/CRM-3a.md)).
+> (section 4.1; [port note](../port-notes/CRM-3a.md)). CRM-1b, the module's flow and navigation after the practice's CRM website, is
+> designed and waiting for the owner's review (section 12).
 
 ## 1. What it is
 
@@ -353,6 +354,7 @@ section 8):
 | Package | What | Needs |
 |---|---|---|
 | CRM-1 (API-3) | Contacts and leads, the timeline, notes, the follow-up inbox and its count, make patient and link patient, the patient's Communication view; calls and voicemail as read views (design: section 11) | API-0; the API's `comm` contacts, notes, inbox, timeline |
+| CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, waiting for review) | CRM-1; `listCommLiveCalls` and `assignCommCallNumber` at the same pin |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
 | CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
@@ -440,7 +442,8 @@ All are ordinary windows (CLAUDE.md, "Native UI"): the contact window and the pa
 and resized, and several stay open beside the program; the small dialogs are modal with OK and Cancel. Fonts and colours from `UiTheme`,
 the layout grid's numbers (8 px padding, labels 6 px before their fields, fields 23 px on a 27 px pitch, dialog buttons bottom right 8 px
 apart). Texts say "Open PMS" or "OpenPMS API". All are WPF (`WpfControlsOD`); the module's WinForms host is one
-`ElementHost`, as the Imaging module's toolbar is.
+`ElementHost`, as the Imaging module's toolbar is. CRM-1b (section 12, designed) changes the module's and the windows' layout and flow
+after the practice's CRM website; this section describes what is built until then.
 
 **The module bar takes no space for a hidden CRM** (review finding 3). `ModuleBar.ComputeButtonSizes` and `GetButtonsHeight` give every
 button a slot, hidden or not, and the main window places the signal grid under that height, so a hidden CRM button would move every
@@ -718,3 +721,401 @@ by `Offset`, entries keyed and replaced, the card re-read on a change (11.5); th
 in messages (11.6); the contact for callers with no caller ID (11.2); the `404` wording scoped to contacts (11.6); the module's code paths
 named (11.1); actions off the UI thread (11.2). Consider: sections 1 and 3 brought in line with section 11 (section 8 keeps its CRM-3 row,
 which the roadmap's CRM-3a, 3b and 3c refine); the `Fork` preference row's precedent cited (11.5); the smaller points (11.2, 11.5).
+
+## 12. CRM-1b: the module's flow after the practice's CRM website
+
+Package CRM-1b, after CRM-1 (section 11), on the same API connection and the same adapters (11.6). The owner, 2026-11-29: "For CRM UI.
+Make it close to the CRM website. That's what the staff is familiar with." and "doesn't have match 100%, but flow navigation should be very
+samiliar". Status: **designed, waiting for the owner's review** (questions in 12.15). Port note: written with the package. Where this section
+and 11.2 differ, this section is the design CRM-1b builds; 11.2 stays the description of what is built until then.
+
+### 12.1 The principle
+
+- **Flow and navigation as staff know them** from the practice's CRM website: the same places in the same order, each list with its
+  columns in the same order, the same actions in the same order beside what they act on, the same words (12.10), and the same result of a
+  press: an action that applies at once on the website applies at once here, and a box that opens in place there opens in place here
+  instead of a dialog.
+- **This program's look:** the theme's fonts and colours (`UiTheme`), the layout grid, the program's grids, buttons and toolbars, ordinary
+  windows. Nothing of the website's styling is copied (its cards, text bubbles, rounded badges, links styled as buttons); a badge is a label
+  coloured with theme tokens.
+- **Desktop habits stay where a web page has none:** a contact opens in its own window (one per contact, CRM-1) beside the module, so the
+  list stays where it was instead of being navigated away from; double-click or Enter opens a row; buttons have access keys; Refresh stays.
+- **Nothing is cut** (CLAUDE.md): what CRM-1 has and the website lacks stays, placed where it disturbs the website's order least (12.7).
+- **Only what the API serves:** every control is backed by an operation of `comm.yaml` (section 2); what the website does that the API cannot
+  serve, or that waits for the specification pin, is listed in 12.9 and not designed in.
+
+### 12.2 Where each of the website's places goes
+
+| The website | The module |
+|---|---|
+| The bar across the top: Inbox (with its count), Lead, Patient, Not going ahead, Spam, Business, All, Sync | The CRM module's tabs in that order: **Inbox (3)**, **Lead**, **Patient**, **Not going ahead**, **Spam**, **Business**, **All**, then CRM-1's **Calls** and **Voicemail**, then **Sync**. The module opens on Inbox, as the website opens on its inbox. The main toolbar's **Inbox** button and its count (CRM-1) open the Inbox tab. |
+| The inbox: calls going on now, Needs attention and Recently closed, the order | The Inbox tab (12.3). |
+| A status tab, or All: the contacts list with its filters | The six contact tabs, one list each (12.4). |
+| Add a number | **Add a number** at the right end of the contact tabs' filters: CRM-1's Add contact window, renamed, with the website's fields (Phone number; First name and Last name, optional; **Add**); the contact then opens. |
+| The contact page | The contact window (12.5). |
+| Add to the practice's chart system: the new chart, the charts that may be them, link or create | **Add to Open PMS...** in the contact window: one window with the same three parts (12.6). It replaces CRM-1's two buttons Make patient and Link to patient. |
+| Sync status, and the banner on every page when a source is down | The **Sync** tab (12.4.2), and the module's banner (CRM-1) with a **Sync status** link to it, shown in each contact window too. |
+| Sign in, the signed-in name, Sign out | The program's own sign-in; not repeated in the module. |
+| Ringing calls on every page, the call window, answering | The softphone and its incoming-call notice (CRM-3a, CRM-3b); not CRM-1b. |
+| Send a text on the contact page | CRM-2, at the top of the contact window's History (12.5.2 keeps its place). |
+| Turn on notifications (the browser's) | Not carried over (12.8). |
+
+### 12.3 The Inbox tab
+
+Top to bottom:
+
+1. **On a call now** (`listCommLiveCalls`, added to the operations), only while a call is going on: a grid at most three rows high, columns
+   **Caller** (the contact's name, else the number, with "Caller ID: NAME" when the API gives one), **State** (Answered, Not answered yet) and
+   **Time** (how long, from `DateTimeStart` and the answer's `ServerDateTime`), and for the selected row **Open** (a contact the API knows) or
+   **Add and open** (a new number: `createCommContact`, then the contact opens). With `IsStale`, one line instead: "Calls in progress can't be
+   seen right now."; with live calls off (`IsEnabled` false), nothing. Read with the inbox at each refresh while the tab is on screen (11.5;
+   question 4). It replaces CRM-1's On a call column.
+2. **The view row:** two toggle buttons, **Needs attention** and **Recently closed** (one pushed); for Needs attention **Order:** with
+   **Newest first** and **Waiting longest** (two radio buttons, the API's `Newest` and `Waiting`, kept through refreshes and actions); then
+   CRM-1's **Why** and **Assigned to** filters (the website has none; Any by default; question 7); at the right, "Updated 10:42 AM" (the
+   server's time of the last read). For Recently closed: **in the last** [1, 4, 7 or 30] **days** (4 by default, the API's default).
+3. **Needs attention**, one row per contact (`listCommInbox`), the columns in this order:
+
+   | Column | Shows |
+   |---|---|
+   | Contact | The name; without one the number, and "Caller ID: NAME" when the API gives a caller ID name |
+   | Phone | The number, when the row shows a name |
+   | Status | The contact's status (12.10) |
+   | Reached | The derived fact (12.10), when the server sends it (11.8) |
+   | Booked | The derived fact (12.10), when the server sends it |
+   | Why | The open items' reasons (12.10), comma-separated |
+   | Latest | The latest call's outcome or text's first words (`LatestInboundSummary`); for a contact staff put in, "<user>: <the note>"; for a call waiting for its note, who answered it ("Answered by <user>", or the extension) |
+   | Waiting | How long it has waited ("just now", "12 min", "3 h 5 min", "2 days"), and "Overdue" once it is red |
+   | Since | When the wait began (`DateTimeWaitingSince`), in the practice's time |
+
+   A row's background shows its wait: none under the first threshold, the theme's `WarningSubtle` until the second, `DangerSubtle` after it
+   (two settings in Setup > CRM, 12.7).
+4. **The action strip** under the list, for the selected row, always all there in this order so nothing moves under the pointer: **Lead**,
+   **Patient**, **Spam**, **Business** (toggle buttons, the row's current status pushed; `classifyCommContact`; pressing the pushed one again
+   closes what was reopened since, as the API does), **Open**, **Mark handled** (it reads **Add note** for a row waiting only for a call's note),
+   **Not a fit** (not for the contact for callers with no caller ID). Buttons of operations the server does not serve are hidden (11.1).
+5. **The box in place**, a band that opens under the strip (one at a time; its button stays pushed while it is open), replacing CRM-1's
+   Handled... and Not a fit... dialogs:
+   - Mark handled: one line, "What was done, e.g. left VM" (required, 500 characters), and **Done** (`handleCommInboxContact` with the items
+     and the `SeenAt` the row was read with, 11.2).
+   - Add note: one line, "What the call was about", and **Done** (the same call; the API saves the note on the answered call).
+   - Not a fit: **Why...** (the lost reasons in two groups, 12.10), an optional note (CRM-1 has it; the website does not), and **Save**
+     (`markCommContactNotAFit`).
+   - Enter is Done or Save; Esc closes the box and drops what was typed. A refusal (`changed_since_read`, 11.6) shows its message in the box,
+     which stays open; the list is read again and the next Done closes what is now shown.
+6. **Recently closed**, one row per closed item (not per contact as in CRM-1), newest first, columns **Contact**, **Was** (its reason),
+   **Closed** (when), **How** (12.10), **By** (the user; empty when it closed on its own) and **Note** (the resolution note). Strip: **Reopen**
+   (`reopenCommInboxItem` for the selected item) and **Open**.
+7. **Empty:** Needs attention: "All caught up." and under it "Missed calls, voicemails and texts show up here until someone follows up, and
+   calls staff answered until someone writes a note." Recently closed: "Nothing closed in the last 4 days." (its number of days). Each is a
+   label in the list's place.
+
+**Keyboard and refresh.** Enter or a double-click on a row opens the contact. After an action takes a row out of the list, the selection
+moves to the row now in its place (the next one; the last when it was last) and the keyboard stays in the list; with no rows left, it goes
+to the view row. The refresh (11.5) keeps the selection by contact. While a box is open, the refresh waits, at most two minutes, then reads
+the list, keeps the box with what was typed and the `SeenAt` it was opened with, as the website does.
+
+### 12.4 The contact tabs: Lead, Patient, Not going ahead, Spam, Business, All
+
+One list; the tab fixes `Stage`: **Lead** (`Lead`), **Patient** (`Patient`: new and existing patients, each row's Status saying which),
+**Not going ahead** (`Lost`), **Spam**, **Business**, and **All** (no stage, with the Status filter). A new number has no tab of its own: it
+waits in the inbox and shows under All, as on the website. Choosing a tab shows its list with the filters cleared, as the website's tabs do.
+
+**The filters**, two rows of label and field on the grid's pitch:
+
+- Row 1: **Search** ("Name or number"; `Q`), **Status** (All only: Any status, New, Lead, Patient, Not going ahead, Spam, Business),
+  **Assigned** (Anyone, Assigned to me, Nobody, each user), **Reached** (Reached or not, Not reached yet, Called, no answer, Reached),
+  **Booked** (Booked or not, Not booked, Booked, First visit done).
+- Row 2: **How they heard of us** (Any way they heard of us, each source, Not known), **Follow-up due** (a check box), **Sort by** (Last heard
+  from (newest first), Name (A-Z), Newest added, Follow-up date, Status, How they heard of us), **Filter**, **Clear** (while filtered), and at
+  the right edge **Add a number**.
+- Enter in Search is Filter. Reached, Booked, the source filter and the source sort are shown only when the server serves them (11.8, 12.9).
+
+**The list**, columns in this order:
+
+| Column | Shows |
+|---|---|
+| Contact | The name; without one the number, with "Caller ID: NAME" |
+| Phone | The number, when the row shows a name |
+| Heard of us | How they heard of the practice; "(not on the practice's list)" after one that is not (`IsReferralSourceListed` false) |
+| Status | The status (12.10); "Not going ahead (Cost)" with its reason |
+| Reached | The derived fact with its date (12.10) |
+| Booked | The derived fact with its date (12.10) |
+| Assigned | The user, else empty |
+| Follow-up | Date and time; in the theme's `Danger` colour with "Due" once it has passed |
+| Last heard from | Their latest call or text in, never the practice's own; a dash when never |
+| In the inbox | CRM-1's Open items: the open reasons (the website has no such column; last, so the website's order stands) |
+
+Under the list: **Open** and **More** (the next page, as CRM-1; the website pages with Previous and Next; question 3). Enter or a double-click
+opens the contact.
+
+**Empty:** All with no filter: "No contacts yet." and "Calls and texts from new numbers will show up here."; a status tab with no filter:
+"Nobody here yet."; filtered: "No contacts match.", with **Search all contacts** on a status tab (the same search on All) and **Add
+(555) 555-0123** when the search is a whole number and nothing else is filtered (`createCommContact`, then the contact opens).
+
+#### 12.4.1 Calls and Voicemail
+
+As CRM-1 (11.2): unchanged, after All. The website has no such lists (calls and voicemail are in each contact's history); question 1.
+
+#### 12.4.2 Sync
+
+`getCommStatus`, one row per source: **Source** (Call history, Calls going on now, Texts, E-mail, Fax, Chart matching, Inbox), **State** (OK,
+Behind, Down, Off: the API's `Ok`, `Stale`, `Failing`, `Disabled`), **Last good read**, **Problem** (the last error, "3 failed in a row, last
+10:42 AM", and a warning with its time), **Stored**, **Unusable records**. Under it: "The OpenPMS API reads these sources; one shows as down
+when it has had no good read for longer than it should take." With no source reporting: "No calls or texts sync yet." The module's banner
+(CRM-1, 11.2) gains a **Sync status** link that opens this tab. Hidden with the banner when `getCommStatus` is not served.
+
+### 12.5 The contact window
+
+The same window (`FrmCrmContact`, one per contact, resizable, minimise and maximise). Its layout follows the website's page: the **header**
+across the top, then **History** on the left, taking the window's extra width, and **Details** on the right, a fixed column. CRM-1 has the
+card on the left and the timeline on the right; CRM-1b swaps them. **Close** stays bottom right.
+
+#### 12.5.1 The header, top to bottom
+
+1. **Who:** the name in the theme's title font (`UiTheme.FontTitle`), then the number and **Call** (CRM-1's seam: disabled until CRM-3c
+   passes its dial action); under the name "Name from chart #1234" when the name shown is the linked chart's, "Caller ID: NAME" for a number
+   without a name, and CRM-1's other numbers ("Also: ..."). At the right: **Status**, **Reached** and **Booked** labels, and "Replied STOP"
+   (`IsOptedOut` true) or "STOP status unknown" (null), each with a tool tip saying what it means; under them CRM-1's open inbox reasons ("In
+   the inbox: Missed call, Voicemail").
+2. **The message line:** CRM-1's banner (the API not answering, the session ended, the contact changed elsewhere, a refusal), and "Saved".
+3. **Status:** a toolbar of toggle buttons (the program's `ToolBar` with toggle buttons), in this order: **New**, **Lead**, **Patient**,
+   **Why not going ahead...** (a combo of the lost reasons in their two groups), **Not going ahead**, **Spam**, **Business**; the current status
+   pushed, each with its meaning as a tool tip. A press sorts the contact at once (`classifyCommContact`); Not going ahead needs a reason picked
+   first ("Pick why first."), and a new reason picked while it is pushed is applied. The contact for callers with no caller ID offers New, Spam
+   and Business only. This replaces CRM-1's read-only stage, **Sort as**, **Sort** and the **Correction** check box.
+4. **The patient line**, for a patient only: what kind, with its corrections as link buttons, each a `classifyCommContact` with
+   `IsCorrection`:
+
+   | Status | The line | Corrections |
+   |---|---|---|
+   | New patient | "New patient: booked on chart #N (found automatically)." (`LinkedHow` `AutoBooked`), "New patient: on chart #N.", or "New patient (no chart linked yet)." | **It was already a patient** (`ExistingPatient`) |
+   | Already a patient | "Already a patient: this number is on chart #N (found automatically)." (`AutoMatched`, `AutoBooked`), "Already a patient: chart #N.", or "Already a patient." | **They're a new patient we won** (`NewPatient`); **Someone new calling from that number? Make them a Lead** (`AutoMatched`, whose chart the Lead lets go) or **Not a patient after all? Make them a Lead** (otherwise) (`Lead`) |
+
+5. **Assigned to** (Nobody, each user) and **Save**; then **Follow up** (date and time, in the practice's time zone, 11.6), **Set**, **Clear**
+   (when one is set), and "Due" once it has passed. Each saves at once on its own (`updateCommContact` with that field only and the window's
+   `ETag`), not with the details: the website saves them apart. For the contact for callers with no caller ID this row is the line "Calls
+   that hid their number are collected here, from many people. There is no number to call back: add notes to the calls themselves."
+6. **The chart:** a linked chart shows "Chart #N, created from the CRM" (or linked by staff, found when they booked, found by the number) as a
+   link that opens it (CRM-1's Open chart), and **Unlink** (Patient Edit; CRM-1). A contact with none has **Add to Open PMS...** (12.6),
+   enabled for New and Lead only, as on the website; for any other status it is disabled with the tool tip "Only new numbers and leads are
+   added. Mark this number as a Lead first."
+
+#### 12.5.2 History, on the left
+
+1. The title **History** (CRM-2 puts Send a text above it).
+2. **The call bar**, only when it applies: "On a call with the office now, 2:31. Write what they say in the note below as you talk." (a live
+   call of this contact, `listCommLiveCalls`, read at each refresh while the window is active), or "No note yet for the call answered at
+   10:42 AM. Write one below: saving it clears it from the inbox." (an open `CallNote` reason).
+3. **Add a note:** a box of three lines (5000 characters), **Save note** and **Put in inbox** (the same note with `PutInInbox`; not for spam or
+   the contact for callers with no caller ID). This replaces CRM-1's Add note dialog for a general note and its Put in inbox... dialog.
+4. **The entries** (`listCommContactTimeline`, newest first; CRM-1's grid with its keyed refresh and paging, 11.5), columns **What** (Call in,
+   Call out, Voicemail, Text in, Text out, Note, or empty for a change), the **line** (a call's outcome and length, its Caller ID, "answered by
+   <user>" or the extension, and "No note yet" for an answered call waiting for one; a change worded as 11.2) and **When**, last, as on the
+   website. A call's or text's notes are rows under it spanning the list (the grid's note rows): "<author>, <time>, edited" and the text.
+5. **The strip** under the entries, for the selected entry: **Add note** (a call or a text: the box in place below the strip, with **Save
+   note**; it opens by itself on an answered call waiting for its note), **Edit** (the user's own note, or with Commlog Edit: the box in place
+   with its text and **Save**, `updateCommNote` with its `ETag`), **Earlier versions...** (an edited note: CRM-1's list of its versions, read
+   only), **Play** and **Stop** (CRM-1, 11.4), **Got their number?** (a call on the contact for callers with no caller ID: the box in place
+   with the number and **Move this call to that number**, `assignCommCallNumber`, added; the number's contact then opens), and **More**.
+6. **Empty:** "No calls, texts or notes yet."
+
+#### 12.5.3 Details, on the right
+
+The title **Details**, then the fields in this order, side by side where the website pairs them: **First name** and **Last name**; **Goes by**;
+**Email**; **Date of birth** and **Gender** (blank, Female, Male, Unknown); **Address**; **Address line 2**; **City**, **State** and **ZIP**;
+**How they heard of us** (a combo of the practice's sources when the server serves the list, else CRM-1's text box, 12.9; a value not on the
+list is offered as itself, "(not on the practice's list)"). Then **Save details** with "Saved" beside it, or "Fix the fields marked above." with
+each refused field's reason under it; it sends only what changed (CRM-1, 11.6). **Merge...** (CRM-1) at the column's right end, on Save
+details' row. For the contact for callers with no caller ID the column is the line "Calls without caller ID are grouped here and can't be
+given a name. Use Add a number for the caller."
+
+**Keyboard.** When the window opens, the keyboard goes to Add a note when the contact is on a call or a call waits for its note, else to
+the entries. The tab order is the header (Status, Assigned to, Follow up, the chart row), History (the note box, its buttons, the entries,
+the strip), Details, Close. After a Status press the keyboard stays on the pushed button; after Save note, on the note it saved.
+
+### 12.6 Add to Open PMS
+
+A modal window from the chart row (`FrmCrmPatientMatch`, reworked), top to bottom:
+
+1. **The new chart:** "Add someone when they are confirmed and ready to schedule. The chart is made as a patient, with the practice's
+   default provider and billing type." Then what the chart will carry (label and value: name, goes by, date of birth, gender, address, the
+   number; "No details yet." with none), a line when the email will be left off (`EmailLeftOut`), and "Fill in their first name and last name
+   under Details first." when a name is missing, with Create disabled.
+2. **Already in Open PMS?** "These charts share the number, the name or the email. If one is them, link it instead of making another." The
+   grid (`listCommContactPatientMatches`): **Chart** (name and #number), **Born**, **Status**, **Matched on** (CRM-1); **Link to this chart**
+   for the selected row; "No chart has this number, name or email." with none. **Other patient...** (CRM-1: the program's patient select).
+3. At the bottom right **Create a new chart** (`createCommContactPatient` with the `ShownPatNums`) and **Cancel**.
+
+Permissions as 11.2 (link and Other patient: Patient Edit; create: Patient Create); a missing one hides its button and says so in a line
+("Linking a chart needs the permission Patient Edit."). After a link or a create, as 11.3: the contact is read again and the chart opens.
+
+### 12.7 What changes from CRM-1 and what stays
+
+| Place | CRM-1 | CRM-1b |
+|---|---|---|
+| Module tabs | Contacts, Inbox, Calls, Voicemail | Inbox (count), Lead, Patient, Not going ahead, Spam, Business, All, Calls, Voicemail, Sync |
+| Module toolbar | Add contact, Refresh, the banner | Refresh and the banner (with Sync status) above the tabs; Add a number moves to the contact tabs' filter row |
+| Contacts | One list, a Stage filter | A list per status tab; Status filter on All only; Reached, Booked and source filters; the website's column order and sort words |
+| Inbox | Open or Closed combo; Handled... and Not a fit... dialogs; Reopen of the contact's latest item | On a call now; Needs attention and Recently closed; the order as two choices; the four sort buttons, Open, Mark handled, Not a fit in a strip; boxes in place; Recently closed per item with How and By |
+| Contact window | Card left, timeline right; one Save for everything; Sort as and Correction; Make patient, Link to patient; dialogs for notes and Put in inbox | Header, History left, Details right; Status buttons that sort at once, with the patient line's corrections; Assigned and Follow up saved on their own; Add to Open PMS; notes and Put in inbox in place |
+| Make or link a patient | Patient matches, from two buttons | Add to Open PMS, one window in the website's order |
+| Setup > CRM | Refresh interval, idle minutes | Also the two inbox colour thresholds (12.3): `ForkCrmInboxAmberMinutes` (15 by default, 1 to 1440) and `ForkCrmInboxRedMinutes` (60, above the first, to 2880), fork preference rows read with their defaults as `ForkCrmRefreshSeconds` (11.5; no migration) |
+
+**Stays as it is:** when the module is there and its sign-in rules (11.1), the module bar's slot (11.2), actions off the UI thread, the
+refresh and its activity gate (11.5), the adapters, `ETag`s and messages (11.6), recordings and voicemail (11.4), the patient's
+Communication window (its timeline drawn as 12.5.2's entries), the merge picker, the API's permissions and the controls hidden for them,
+Calls and Voicemail.
+
+**The logic, out of the windows** (CLAUDE.md), in `OpenPmsDentalBusiness/Api/Comm/`, each tested without a window: `CrmContactQuery` (a tab
+and its filters to `listCommContacts`' parameters, invariant), `CrmStatusRow` (the buttons a contact offers, which is pushed, the patient
+line and its corrections, and the classify request of a press), `CrmInboxStrip` (which strip buttons a row shows and enables, Mark handled or
+Add note), `CrmInboxAge` (the wait's words and colour from a `TimeProvider` and the two settings), `CrmClosedWords` (Recently closed's How),
+`CrmEmptyState` (which empty text and buttons a list shows), `CrmLiveCalls` (the band's rows and the contact window's call bar), and the words
+of 12.10 in `CommFormat`.
+
+### 12.8 Dropped and added, and why
+
+- **Added from the website:** the status tabs; On a call now; Needs attention and Recently closed with the order; the inbox's four sort
+  buttons; boxes in place; Recently closed per item; the header's Status buttons and patient line; Assigned and Follow up saved apart; the
+  call bar; Put in inbox beside Save note; Got their number?; Add to Open PMS's single window; the Sync tab; the website's words and empty
+  states; the inbox's wait colours.
+- **Dropped:** the dialogs Handled..., Not a fit... and Put in inbox... (`FrmCrmInboxAction`) and the general note dialog (`FrmCrmNoteEdit`
+  keeps only its list of earlier versions): their features move into the boxes in place. CRM-1's Contacts tab and its Stage filter: the status
+  tabs replace them. The Sort as combo, its Sort button and the Correction check box: the Status buttons and the patient line's corrections
+  replace them. The inbox's On a call column: the band replaces it. None is a feature removed.
+- **Not carried over from the website:** browser notifications for new inbox items (the main toolbar's count is the program's; question 6);
+  the website's own sign-in and sign-out; its call window and ringing banner (the softphone, CRM-3a and CRM-3b); its fixing of a linked chart
+  that has no guarantor (the program's own Family module and Database Maintenance do that); the phone line on its Sync page (the softphone's
+  line is CRM-3b's, from `comm/softphones/{ComputerNum}`).
+- **Kept though the website lacks them** (nothing is cut): Calls and Voicemail tabs, the inbox's Why and Assigned to filters, Not a fit's
+  optional note, Merge, Unlink, Other patient, Earlier versions, Matched on, the In the inbox column, More, Refresh.
+
+### 12.9 What the website does that the API cannot serve, and what waits for the pin
+
+Not designed in; none stops the package.
+
+1. **The wait colours' thresholds** are the website's own configuration, not a practice setting of the API (`CommSettings` has none), so
+   the program keeps its own two (12.7) and the two clients can disagree. A gap to put to the API: the thresholds in `CommSettings`.
+2. **The answering service's name:** the website names the practice's answering service in its words; the API gives `AnsweredByService`
+   only, so the program says "Answering service took the call".
+3. **Recently closed's reply:** the call that closed an item on its own is one `getCommCall` per row (its time, extension, length, no
+   answer), which the module reads for the rows shown; the item could carry them. A text reply needs `getCommText` (Text Message View, CRM-2),
+   so until CRM-2 it reads "staff texted them at <the item's close time>".
+
+**Waiting for the specification pin, not the API:** the practice's list of lead sources (`getCommSettings`' `LeadSources`) and the
+`Contacted`, `Booking` and `ReferralSource` filters and the `Source` sort of `listCommContacts` are in the API's specification after the
+program's pin (`tools/api-client/spec-pin.txt`). CRM-1 reads the facts and the source when the server's answers carry them (11.8); CRM-1b
+sends the filters and the sort when the server's contacts carry them, as CRM-1 does for the source, and shows How they heard of us as a text
+box and the source filter from the sources seen until the pin moves (question 8). `listCommLiveCalls` and `assignCommCallNumber` are at the
+pin: CRM-1b adds them to `tools/api-client/operations.txt` and regenerates at the same pin.
+
+### 12.10 The words
+
+Labels the staff know from the website, in the program's own spelling; "chart #N" for the program's patient (never another program's
+name, `BrandTests`).
+
+| What | Words |
+|---|---|
+| Status | New; Lead; Patient (new patient); Patient (already a patient); Not going ahead (with its reason in brackets); Spam; Business |
+| Status meanings (tool tips) | New: not sorted yet. Lead: could become a new patient. Patient: a lead who booked, or a number already a patient. Not going ahead: a lead who will not book; nothing of theirs comes to the inbox until they call or text again. Spam: sales calls, robocalls and the like. Business: a lab, an insurer, a pharmacy; not a lead. |
+| Reached | Not reached yet; Called Nov 28, no answer; Reached Nov 28 (filter: Reached or not, Not reached yet, Called, no answer, Reached) |
+| Booked | Not booked; Booked Mar 4; First visit Dec 1 (filter: Booked or not, Not booked, Booked, First visit done) |
+| Inbox reasons | New number to sort; Missed call; Answering service took the call; Voicemail; Text; Called twice, hung up; Follow-up due; Answered: needs a note; Put in inbox; Fax; Web message |
+| Lost reasons | Not a good fit for us: Wants in-network only; Public coverage we don't take; Insurance we don't take; Treatment we don't offer; Too far away. Their choice: Cost; Chose another office; Stopped responding; Other (see notes) |
+| How an item closed | Closed automatically: staff called back at <time> (<ext.>, no answer, <length>); Closed automatically: staff texted them at <time>; Closed automatically: booked; Closed automatically: found to be a patient; Sorted as patient (already a patient); Sorted as business; Sorted as lead; Not going ahead: <reason>; Marked spam; Marked handled; Follow-up date changed; Note written; Fax filed |
+| History changes | "<user> marked as Lead", "marked as Patient (new patient)", "marked as Not going ahead (Cost)", "Found automatically: marked as Patient (already a patient)", "No longer booked: back to Lead", from the API's `Change` (11.2) |
+
+CRM-1's words that change: Stage becomes Status; Lost becomes Not going ahead; New patient and Existing patient become Patient (new
+patient) and Patient (already a patient); Last heard becomes Last heard from; Source becomes Heard of us (column) and How they heard of us
+(filter, field); Handled... becomes Mark handled; Follow up on becomes Follow up; Preferred name becomes Goes by; E-mail becomes Email;
+Birth date becomes Date of birth; Address 2 becomes Address line 2.
+
+### 12.11 Layout and theme rules that apply
+
+- **Fonts and colours from `UiTheme`** and its tokens, never literals (`element_inventory.py --check`, `colour_literals.py --check`): the
+  name in `FontTitle`, the rest in the body and grid fonts; the status labels in token colours (New and Lead `AccentSubtle` with `Accent`
+  text, Patient `Success`, Not going ahead `SurfaceSubtle` with `TextSecondary`, Spam `DangerSubtle`, Business plain), the wait rows
+  `WarningSubtle` and `DangerSubtle`, Due and Overdue in `Danger`.
+- **On the layout grid** (UI-12; `GridRulesTests`, `FinalSweepTests`): 8 px padding, labels 6 px before their fields, fields 23 px on a
+  27 px pitch, the filter rows' fields sharing their columns, toggle buttons in one toolbar, the strips' buttons 8 px apart in one row,
+  dialog buttons bottom right. `ControlCrm` stays on the layout grid's list (slice 16, laid out by code), and the reworked windows keep
+  their entries.
+- **A window never shrinks, nothing is cut at 100% or 150%:** the contact window keeps at least CRM-1's size (1040 by 600 at 100%; at 150%
+  it still fits a 1080-pixel screen), History takes the extra width; the module's filter rows fit the module's narrowest width at 150%
+  (they wrap to a third row there rather than cut); grid columns hold their values (`GridColumnFit`), with the horizontal scroll bar CRM-1
+  added for narrow modules.
+- **No hard-coded pixel sizes** in code: the boxes in place and the bands that appear and hide are laid out from the grid's numbers and
+  scaled with the window's DPI; showing one moves only what is below it, never the strip's buttons.
+- **"Open PMS" in every text** (`BrandTests`); the GPL attribution untouched. Synthetic data only in the gallery (555-01xx, example.com).
+
+### 12.12 Tests
+
+- **The logic** (`tests/OpenPmsApiTests`, `CommLogicTests`): each class of 12.7 without a window: a tab and filters to the query (each status
+  tab, All with Status, Reached, Booked, the source, the sorts, formatted invariantly, the filters sent only when served); the status row for
+  each status and for the contact for callers with no caller ID, Not going ahead without a reason refused, the corrections for each linked
+  kind; the strip for each reason mix (Add note for a call-note-only row; Not a fit hidden for no caller ID); the wait's words and colour at
+  each threshold with a fake `TimeProvider`; the How words for each resolution; the empty states (Search all contacts, Add a number for a
+  whole number); the live calls' rows (stale, off); the changed words of 12.10.
+- **Against the fake API** (`CommClientTests`, `FakeCommApi` learning `listCommLiveCalls` and `assignCommCallNumber`): the band and the call
+  bar from live calls; Add and open; Got their number? moving a call (a practice line's number refused, `422`); a press of the pushed sort
+  button sending the classify again; Assigned and Follow up each sending one field with the window's `ETag`; Put in inbox from the note box;
+  Recently closed per item and Reopen of the selected one; the refresh waiting while a box is open and not past two minutes, keeping its
+  `SeenAt`.
+- **`CrmWindowGallery`'s layout audit** (every control inside its container, no overlap, no text cut, at 100% and 150%, everywhere) covers
+  every state of 12.13; the states of the retired dialogs (`inbox-handled`, `inbox-notafit`, `inbox-put`, `note-new`) go, as their windows
+  do. `CrmModuleBarTests` unchanged.
+- `NoHqTests`, `BrandTests`, `element_inventory.py --check`, `colour_literals.py --check`, `GridRulesTests`, `FinalSweepTests` and
+  `GridColumnFit` keep passing; the gate runs `-Mode Full` (a UI change).
+
+### 12.13 The gallery the owner reviews
+
+Each state at 100% and 150% (`OPMS_CRM1_GALLERY`, `crm-<state>-<100|150>.png`), **before and after**: "before" is CRM-1's state of the same
+place drawn from the CRM-1 commit, "after" CRM-1b's; a state CRM-1 does not have is after only. Audited and fixed before the owner sees it.
+
+- **The module:** `inbox` (rows of each wait colour, Overdue), `inbox-live` (On a call now with Open and Add and open), `inbox-live-stale`,
+  `inbox-box-handled` (the box open, text typed), `inbox-box-callnote`, `inbox-box-notafit`, `inbox-empty`, `inbox-closed`,
+  `inbox-closed-empty`; `tab-lead`, `tab-patient` (both kinds), `tab-lost` (reasons), `tab-spam`, `tab-business`, `tab-all` (the Status
+  filter), `tab-all-facts` (Reached, Booked and the source), `contacts-empty`, `contacts-nomatch` (Search all contacts, Add a number),
+  `calls`, `voicemail`, `sync`, `sync-down` (the banner and its link).
+- **The contact window:** `contact-new`, `contact-lead` (assigned, follow-up due), `contact-lost` (the reason combo), `contact-patient-new`,
+  `contact-patient-matched` (the patient line and its corrections), `contact-nocallerid` (New, Spam, Business; Got their number? open),
+  `contact-oncall`, `contact-needsnote` (the call bar, Add note open on the call), `contact-note-edit`, `contact-stop`,
+  `contact-history-empty`, `contact-api-down` (writes disabled).
+- **The other windows:** `addtoopms-matches`, `addtoopms-none`, `addtoopms-missing-name`, `add-number`, `note-versions`, `contact-pick`,
+  `patient-comm`, `patient-comm-none`, `settings` (with the two thresholds).
+
+The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the review; none is added before it.
+
+### 12.14 The package's steps
+
+1. The owner reviews this section and answers 12.15; the answers are recorded in [owner-questions.md](../decisions/owner-questions.md) and
+   applied here.
+2. Add `listCommLiveCalls` and `assignCommCallNumber` to `tools/api-client/operations.txt`, regenerate `ApiModels.g.cs` at the same pin, and
+   add them to `CommClient` and `FakeCommApi`.
+3. The logic classes of 12.7 and the words of 12.10, with their tests (targeted: `OpenPmsApiTests`).
+4. The module: the tabs, the contact tabs' filters and list, the Sync tab, the banner's link.
+5. The Inbox tab: the band, the view row, the two lists, the strip and the boxes in place, the refresh's wait.
+6. The contact window: the header, History with its strip and boxes, Details; Add to Open PMS; Setup > CRM's thresholds; the dialogs retired.
+7. The gallery before and after at 100% and 150%, its audit and fixes, the layout audit's states; a full build of `OpenDental.Local.slnf`
+   and `tools\run-tests.ps1 -Mode Full`.
+8. The port note `docs/port-notes/CRM-1b.md`, the how-to [use-the-crm.md](../how-to/use-the-crm.md) with new pictures, section 11.2 brought in
+   line (this section's layout becomes the description), the roadmap and the project site where they link it; commit and push.
+9. The owner reviews the gallery; the approvals go to `approved.tsv`.
+
+### 12.15 Questions for the owner
+
+1. **Calls and Voicemail tabs:** the website has none (calls and voicemail are in each contact's history). Keep them after All (this
+   design), or remove them?
+2. **"Add to Open PMS...":** the website's button names the chart system; in the program this design says Add to Open PMS, with the
+   website's three parts. Or keep CRM-1's words, Make patient and Link to patient?
+3. **Paging:** More adds the next page under the list (CRM-1, usual in the program); the website pages with Previous and Next. Keep More?
+4. **On a call now:** the website reads it every 5 seconds; this design reads it at the CRM's refresh (60 seconds by default, and only
+   while the user is active, 11.5). Read it faster while the Inbox tab is on screen (every 10 seconds, say), or wait for the event stream?
+5. **The wait colours:** program settings (15 and 60 minutes, this design), or ask the API for a practice setting the website and the
+   program share (12.9, 1)?
+6. **Notifications:** the website can show a desktop notification for each new inbox item; the program has the toolbar's count. Add a
+   notice in a later package, or leave it?
+7. **The inbox's Why and Assigned to filters** (CRM-1; the website has none): keep them after the order (this design)?
+8. **The pin:** move the specification pin before CRM-1b (a package of its own) so How they heard of us is the practice's list from the
+   start, or build CRM-1b at the current pin with the text box (this design) and move the pin after?
