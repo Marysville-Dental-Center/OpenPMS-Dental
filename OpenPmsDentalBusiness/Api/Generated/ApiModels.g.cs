@@ -108,9 +108,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation ListCommLines=new ApiOperation("listCommLines","GET","/comm/lines","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(CommLineList));
 		public static readonly ApiOperation GetCommSoftphone=new ApiOperation("getCommSoftphone","GET","/comm/softphones/{ComputerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(CommSoftphone));
 		public static readonly ApiOperation UpdateCommSoftphone=new ApiOperation("updateCommSoftphone","PUT","/comm/softphones/{ComputerNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,PhoneExtension",typeRequest:typeof(CommSoftphoneUpdate),typeResponse:typeof(CommSoftphone));
+		public static readonly ApiOperation MatchCommPhoneNumber=new ApiOperation("matchCommPhoneNumber","GET","/comm/contacts/Match","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommPhoneMatch));
+		public static readonly ApiOperation CreateCommPlacedCall=new ApiOperation("createCommPlacedCall","POST","/comm/placedcalls","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(CommPlacedCallCreate),typeResponse:typeof(CommPlacedCall));
+		public static readonly ApiOperation UpdateCommPlacedCall=new ApiOperation("updateCommPlacedCall","PUT","/comm/placedcalls/{PlacedCallNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CommContacts",typeRequest:typeof(CommPlacedCallUpdate),typeResponse:typeof(CommPlacedCall));
+		public static readonly ApiOperation GetCommPlacedCall=new ApiOperation("getCommPlacedCall","GET","/comm/placedcalls/{PlacedCallNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommPlacedCall));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,GetFrontdeskSettings,UpdateFrontdeskSettings,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowSettings,UpdateWorkflowSettings,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,GetCommSettings,UpdateCommSettings,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,GetFrontdeskSettings,UpdateFrontdeskSettings,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowSettings,UpdateWorkflowSettings,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,GetCommSettings,UpdateCommSettings,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -124,6 +128,8 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(CommContactUpdate),new string[] {"Address","Address2","AssignedUserNum","Birthdate","City","Email","FName","FollowUpAt","Gender","LName","Preferred","ReferralSource","State","Zip"} },
 			{ typeof(CommNoteCreate),new string[] {"CallNum","TextNum"} },
 			{ typeof(CommOptOutCreate),new string[] {} },
+			{ typeof(CommPlacedCallCreate),new string[] {"CallNum","ComputerNum","ContactNum","LineNum","PatNum","Phone"} },
+			{ typeof(CommPlacedCallUpdate),new string[] {} },
 			{ typeof(CommSettings),new string[] {"DateTimeModified","TextPollSeconds"} },
 			{ typeof(CommSoftphoneUpdate),new string[] {"DialPrefix","DisplayName","Extension","MaxCallLength","Port","RegisterInterval","RingTimeout"} },
 			{ typeof(CommTextSend),new string[] {"ContactNum","LineNum","PatNum","Phone"} },
@@ -811,6 +817,121 @@ namespace OpenPmsDentalBusiness.Api {
 		public long PatNum { get; set; }
 		[JsonPropertyName("PatStatus")]
 		public string? PatStatus { get; set; }
+	}
+
+	public partial class CommPhoneMatch {
+		[JsonRequired]
+		[JsonPropertyName("Businesses")]
+		public List<CommPhoneMatchBusinessesItem> Businesses { get; set; }=new List<CommPhoneMatchBusinessesItem>();
+		[JsonPropertyName("Contact")]
+		public CommContact? Contact { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("IsPracticeLine")]
+		public bool IsPracticeLine { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("IsTextable")]
+		public bool IsTextable { get; set; }
+		[JsonPropertyName("IsTollFree")]
+		public bool? IsTollFree { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Patients")]
+		public List<CommPhoneMatchPatientsItem> Patients { get; set; }=new List<CommPhoneMatchPatientsItem>();
+		[JsonRequired]
+		[JsonPropertyName("Phone")]
+		public string? Phone { get; set; }
+	}
+
+	public partial class CommPhoneMatchBusinessesItem {
+		[JsonRequired]
+		[JsonPropertyName("Key")]
+		public long Key { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+	}
+
+	public partial class CommPhoneMatchPatientsItem {
+		[JsonPropertyName("HasUpcomingAppointment")]
+		public bool? HasUpcomingAppointment { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonPropertyName("PatStatus")]
+		public string? PatStatus { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PhoneField")]
+		public string PhoneField { get; set; }="";
+		[JsonPropertyName("TxtMsgOk")]
+		public string? TxtMsgOk { get; set; }
+	}
+
+	public partial class CommPlacedCall {
+		[JsonPropertyName("CallNum")]
+		public long? CallNum { get; set; }
+		[JsonPropertyName("ComputerNum")]
+		public long? ComputerNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ContactNum")]
+		public long ContactNum { get; set; }
+		[JsonPropertyName("DateTimeAnswered")]
+		public DateTimeOffset? DateTimeAnswered { get; set; }
+		[JsonPropertyName("DateTimeEnded")]
+		public DateTimeOffset? DateTimeEnded { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeStart")]
+		public DateTimeOffset DateTimeStart { get; set; }
+		[JsonPropertyName("DialString")]
+		public string? DialString { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Direction")]
+		public string Direction { get; set; }="";
+		[JsonPropertyName("EndReason")]
+		public string? EndReason { get; set; }
+		[JsonPropertyName("LineNum")]
+		public long? LineNum { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PlacedCallNum")]
+		public long PlacedCallNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("UserNum")]
+		public long UserNum { get; set; }
+	}
+
+	public partial class CommPlacedCallCreate {
+		[JsonPropertyName("CallNum")]
+		public long? CallNum { get; set; }
+		[JsonPropertyName("ComputerNum")]
+		public long? ComputerNum { get; set; }
+		[JsonPropertyName("ContactNum")]
+		public long? ContactNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Direction")]
+		public string Direction { get; set; }="";
+		[JsonPropertyName("LineNum")]
+		public long? LineNum { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Phone")]
+		public string? Phone { get; set; }
+	}
+
+	public partial class CommPlacedCallUpdate {
+		[JsonPropertyName("DateTimeAnswered")]
+		public DateTimeOffset? DateTimeAnswered { get; set; }
+		[JsonPropertyName("DateTimeEnded")]
+		public DateTimeOffset? DateTimeEnded { get; set; }
+		[JsonPropertyName("EndReason")]
+		public string? EndReason { get; set; }
+		[JsonPropertyName("Phone")]
+		public string? Phone { get; set; }
 	}
 
 	public partial class CommSendCheck {

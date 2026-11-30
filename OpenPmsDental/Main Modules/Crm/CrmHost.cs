@@ -75,6 +75,11 @@ namespace OpenPmsDental {
 
 		///<summary>The sign-in's CRM, or null while it is not there.</summary>
 		public CrmSession? Session { get; private set; }
+		///<summary>CRM-3b (crm.md 13.2, 13.10): told the sign-in's session once checked (Available, or Unavailable: the API not answering) and null at
+		///log off; the main window gives the softphone its providers for the sign-in. On the UI thread.</summary>
+		public Action<CrmSession?>? ActionSessionChanged { get; set; }
+		///<summary>CRM-3b (13.5): after each refresh the API answered, the softphone sends the reports it kept. On the UI thread.</summary>
+		public Action? ActionRefreshed { get; set; }
 		///<summary>The windows' services for the sign-in, or null while the CRM is not there.</summary>
 		public CrmUi? Ui { get; private set; }
 
@@ -152,6 +157,7 @@ namespace OpenPmsDental {
 			}
 			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable) {
 				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));
+				ActionSessionChanged?.Invoke(crmSession);
 			}
 			if(crmSession.State==CrmState.Available) {
 				Timer_Tick(this,EventArgs.Empty);//the first count now
@@ -283,6 +289,9 @@ namespace OpenPmsDental {
 			if(isAnswering && _controlCrm.Visible && _controlCrm.CtrlCrm.IsInboxShown) {
 				_controlCrm.CtrlCrm.RefreshInboxFromTimer();
 			}
+			if(isAnswering) {
+				ActionRefreshed?.Invoke();
+			}
 		}
 
 		///<summary>Log off, user switch, exit: before the API session ends. Stops the refresh, closes the CRM's windows, hides its buttons; a result
@@ -300,6 +309,7 @@ namespace OpenPmsDental {
 				_actionSetAvailable(false);
 			}
 			_actionSetBadge("","");
+			ActionSessionChanged?.Invoke(null);
 		}
 
 		public void Dispose() {

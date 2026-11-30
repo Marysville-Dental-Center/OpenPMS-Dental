@@ -77,7 +77,6 @@ namespace OpenPmsDentalBusiness.Softphone {
 		private readonly SynchronizationContext? _synchronizationContext;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
-		private readonly IPlacedCallReporter _placedCallReporter;
 		private readonly ConcurrentQueue<Action> _queueCommands=new ConcurrentQueue<Action>();
 		private readonly AutoResetEvent _autoResetEventCommand=new AutoResetEvent(false);
 		private readonly object _lock=new object();
@@ -109,13 +108,12 @@ namespace OpenPmsDentalBusiness.Softphone {
 		///<param name="synchronizationContext">Where events are raised (the UI thread's); null: on the engine thread.</param>
 		///<param name="actionLog">Gets the library's log lines and the engine's own (no password, no number).</param>
 		public SoftphoneEngine(ISipLibrary sipLibrary,SynchronizationContext? synchronizationContext,TimeProvider? timeProvider=null,
-			Action<string>? actionLog=null,IPlacedCallReporter? placedCallReporter=null)
+			Action<string>? actionLog=null)
 		{
 			_sipLibrary=sipLibrary??throw new ArgumentNullException(nameof(sipLibrary));
 			_synchronizationContext=synchronizationContext;
 			_timeProvider=timeProvider??TimeProvider.System;
 			_actionLog=actionLog??(x => { });
-			_placedCallReporter=placedCallReporter??new NoPlacedCallReporter();
 		}
 
 		#region Properties
@@ -235,6 +233,9 @@ namespace OpenPmsDentalBusiness.Softphone {
 
 		private void StopOnThread() {
 			if(_isLibraryStarted) {
+				foreach(CallRecord callRecord in _dictCalls.Values) {
+					callRecord.IsEndedHere=true;//the program closed with the call up (crm.md 13.5: HungUp)
+				}
 				_sipLibrary.HangupAll();
 				if(_accountId>=0 && _registration.State==SoftphoneRegistrationState.Registered) {
 					if(_sipLibrary.AccountSetRegistration(_accountId,false)==SipApi.Success) {
@@ -273,12 +274,13 @@ namespace OpenPmsDentalBusiness.Softphone {
 		#endregion Start and stop
 
 		#region Commands
-		///<summary>Calls uri (a sip: address from DialString.ToUri). number and patNum are what the call shows and reports.</summary>
-		public Task<SoftphoneCall> CallAsync(string uri,string number,long patNum=0) {
+		///<summary>Calls uri (a sip: address from DialString.ToUri). number and patNum are what the call shows and reports; clientCallKey is the
+		///program's own ID of the call (CRM-3b's report), a new one when empty.</summary>
+		public Task<SoftphoneCall> CallAsync(string uri,string number,long patNum=0,Guid clientCallKey=default) {
 			return Run(() => {
 				RequireStarted();
 				Check(_sipLibrary.CallMake(_accountId,uri,out int callId),"place the call");
-				CallRecord callRecord=new CallRecord(callId,SoftphoneCallDirection.Outgoing,number,"",patNum,Now());
+				CallRecord callRecord=new CallRecord(callId,SoftphoneCallDirection.Outgoing,number,"",patNum,Now(),clientCallKey);
 				_dictCalls[callId]=callRecord;
 				PublishCalls();
 				SoftphoneCall call=callRecord.ToCall();
@@ -293,11 +295,17 @@ namespace OpenPmsDentalBusiness.Softphone {
 
 		///<summary>Declines here with 486 Busy Here: the phone system keeps offering the call to the other workstations.</summary>
 		public Task DeclineAsync(int callId) {
-			return RunCall(callId,x => _sipLibrary.CallAnswer(x,486),"decline the call");
+			return RunCall(callId,x => {
+				_dictCalls[x].IsEndedHere=true;
+				return _sipLibrary.CallAnswer(x,486);
+			},"decline the call");
 		}
 
 		public Task HangupAsync(int callId) {
-			return RunCall(callId,x => _sipLibrary.CallHangup(x,0),"end the call");
+			return RunCall(callId,x => {
+				_dictCalls[x].IsEndedHere=true;//staff ended it (crm.md 13.5: HungUp, or NoAnswer before it connected)
+				return _sipLibrary.CallHangup(x,0);
+			},"end the call");
 		}
 
 		public Task HoldAsync(int callId) {
@@ -490,7 +498,9 @@ namespace OpenPmsDentalBusiness.Softphone {
 					return;
 				case SipEventKind.TransferStatus:
 					Raise(TransferProgress,new SoftphoneCallInfoEventArgs(sipEvent.Id,'\0',sipEvent.Code,sipEvent.State==1));
-					if(sipEvent.State==1 && sipEvent.Code/100==2 && _dictCalls.ContainsKey(sipEvent.Id)) {
+					if(sipEvent.State==1 && sipEvent.Code/100==2 && _dictCalls.TryGetValue(sipEvent.Id,out CallRecord? callRecordTransferred)) {
+						callRecordTransferred.IsTransferred=true;
+						callRecordTransferred.IsEndedHere=true;
 						_sipLibrary.CallHangup(sipEvent.Id,0);//the blind transfer is done: this side leaves
 					}
 					return;
@@ -522,16 +532,8 @@ namespace OpenPmsDentalBusiness.Softphone {
 			callRecord.EndedUtc=Now();
 			_dictCalls.Remove(sipEvent.Id);//the library reuses call ids
 			PublishCalls();
-			SoftphoneCall callEnded=callRecord.ToCall();
-			Raise(CallChanged,new SoftphoneCallEventArgs(callEnded));
-			if(callRecord.Direction==SoftphoneCallDirection.Outgoing) {
-				SoftphonePlacedCall placedCall=new SoftphonePlacedCall(callEnded.Number,callEnded.PatNum,callEnded.StartedUtc,callEnded.ConnectedUtc,
-					callEnded.EndedUtc,callEnded.LastCode);
-				//On the thread pool, never on the engine thread (CRM-3b's reporter talks to the API).
-				_=Task.Run(() => _placedCallReporter.ReportAsync(placedCall,CancellationToken.None)).ContinueWith(
-					x => _actionLog("Softphone: the placed call could not be reported: "+x.Exception?.GetBaseException().Message),
-					TaskContinuationOptions.OnlyOnFaulted);
-			}
+			//CRM-3b: the service reports the end from this event, on the thread pool (never on the engine thread).
+			Raise(CallChanged,new SoftphoneCallEventArgs(callRecord.ToCall()));
 		}
 
 		private void SetRegistration(SoftphoneRegistration registration) {
@@ -583,6 +585,8 @@ namespace OpenPmsDentalBusiness.Softphone {
 			public readonly string DisplayName;
 			public readonly long PatNum;
 			public readonly DateTime StartedUtc;
+			///<summary>CRM-3b: the program's own ID of the call, for its report (the library's call id is reused).</summary>
+			public readonly Guid ClientCallKey;
 			public SipCallState SipState=SipCallState.Calling;
 			public SipMediaState MediaState=SipMediaState.None;
 			public bool IsSecure;
@@ -591,14 +595,21 @@ namespace OpenPmsDentalBusiness.Softphone {
 			public string LastReason="";
 			public DateTime ConnectedUtc=DateTime.MinValue;
 			public DateTime EndedUtc=DateTime.MinValue;
+			///<summary>Staff ended or declined it here, or the program closed with it up.</summary>
+			public bool IsEndedHere;
+			///<summary>A blind transfer of it succeeded.</summary>
+			public bool IsTransferred;
 
-			public CallRecord(int callId,SoftphoneCallDirection direction,string number,string displayName,long patNum,DateTime startedUtc) {
+			public CallRecord(int callId,SoftphoneCallDirection direction,string number,string displayName,long patNum,DateTime startedUtc,
+				Guid clientCallKey=default)
+			{
 				CallId=callId;
 				Direction=direction;
 				Number=number??"";
 				DisplayName=displayName??"";
 				PatNum=patNum;
 				StartedUtc=startedUtc;
+				ClientCallKey=clientCallKey==Guid.Empty ? Guid.NewGuid() : clientCallKey;
 			}
 
 			public SoftphoneCallStatus GetStatus() {
@@ -628,7 +639,8 @@ namespace OpenPmsDentalBusiness.Softphone {
 			}
 
 			public SoftphoneCall ToCall() {
-				return new SoftphoneCall(CallId,Direction,GetStatus(),Number,DisplayName,IsSecure,LastCode,LastReason,PatNum,StartedUtc,ConnectedUtc,EndedUtc);
+				return new SoftphoneCall(CallId,Direction,GetStatus(),Number,DisplayName,IsSecure,LastCode,LastReason,PatNum,StartedUtc,ConnectedUtc,EndedUtc,
+					ClientCallKey,IsEndedHere,IsTransferred);
 			}
 		}
 	}

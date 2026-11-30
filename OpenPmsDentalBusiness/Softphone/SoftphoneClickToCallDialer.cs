@@ -14,8 +14,8 @@ namespace OpenPmsDentalBusiness.Softphone {
 	using Task=System.Threading.Tasks.Task;
 
 	public sealed class SoftphoneClickToCallDialer:IClickToCallDialer,IDisposable {
-		///<summary>How long a dial waits for the API's dial prefix before dialling the number as stored.</summary>
-		public static readonly TimeSpan PrefixTimeout=TimeSpan.FromSeconds(3);
+		///<summary>How long a dial waits for the API's dial prefix before dialling the number as stored (the softphone's own bound).</summary>
+		public static readonly TimeSpan PrefixTimeout=SoftphoneService.PrefixTimeout;
 		private readonly SoftphoneService _softphoneService;
 		private readonly Action<string> _actionLog;
 		private SoftphoneEngine? _engineHooked;
@@ -49,16 +49,12 @@ namespace OpenPmsDentalBusiness.Softphone {
 			if(!CanDial(callTarget,sourceWindow)) {
 				return false;
 			}
-			_=DialWithPrefixAsync(callTarget,sourceWindow);
-			return true;
+			return DialRequest(callTarget,sourceWindow);
 		}
 
 		///<summary>Dial, awaited (the tests): false when nothing was placed.</summary>
-		public async Task<bool> DialAsync(CallTarget callTarget,string sourceWindow) {
-			if(!CanDial(callTarget,sourceWindow)) {
-				return false;
-			}
-			return await DialWithPrefixAsync(callTarget,sourceWindow);
+		public Task<bool> DialAsync(CallTarget callTarget,string sourceWindow) {
+			return Task.FromResult(Dial(callTarget,sourceWindow));
 		}
 
 		private bool CanDial(CallTarget callTarget,string sourceWindow) {
@@ -72,44 +68,20 @@ namespace OpenPmsDentalBusiness.Softphone {
 			return true;
 		}
 
-		///<summary>Reads the prefix (at most PrefixTimeout), then dials. Deliberately without ConfigureAwait(false): the dial continues on the
-		///caller's thread, the UI thread, where SoftphoneService.Dial runs.</summary>
-		private async Task<bool> DialWithPrefixAsync(CallTarget callTarget,string sourceWindow) {
-			string prefix=await ReadPrefixAsync();
-			string digits=CallNumber.ApplyPrefix(callTarget.Number.Digits,prefix,callTarget.Kind);
-			bool isPlaced=_softphoneService.Dial(digits,callTarget.PatNum,callTarget.Number.Extension,callTarget.Number.DisplayText);
+		///<summary>Hands the call to the softphone as a dial request (CRM-3b, crm.md 13.5): the number as stored, its patient, extension, text and
+		///kind. The softphone reports it and dials the API's dial string, or, unreported, the number with the API's dial prefix (read then, at most
+		///PrefixTimeout; the prefix's one home is the API, owner 2026-11-30). On the UI thread.</summary>
+		private bool DialRequest(CallTarget callTarget,string sourceWindow) {
+			SoftphoneDialRequest softphoneDialRequest=new SoftphoneDialRequest(callTarget.Number.Digits,callTarget.PatNum) {
+				Extension=callTarget.Number.Extension,
+				DisplayText=callTarget.Number.DisplayText,
+				Kind=callTarget.Kind,
+			};
+			bool isPlaced=_softphoneService.Dial(softphoneDialRequest);
 			if(!isPlaced) {
 				_actionLog("Click to call: the number of "+sourceWindow+" "+callTarget.Kind+" could not be dialled.");
 			}
 			return isPlaced;
-		}
-
-		///<summary>The API's dial prefix for this workstation, or "" (dialled as stored) when there is none, it is not valid, or the API does not
-		///answer in time. Never throws.</summary>
-		private async Task<string> ReadPrefixAsync() {
-			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
-			try {
-				Task<SoftphoneDialPrefix> taskRead=_softphoneService.DialPrefixStore.ReadAsync(cancellationTokenSource.Token);
-				Task taskFirst=await Task.WhenAny(taskRead,Task.Delay(PrefixTimeout,cancellationTokenSource.Token));
-				if(taskFirst!=taskRead) {
-					cancellationTokenSource.Cancel();
-					_actionLog("Click to call: the OpenPMS API did not give the dial prefix in time; the number is dialled as stored.");
-					return "";
-				}
-				cancellationTokenSource.Cancel();//ends the delay
-				SoftphoneDialPrefix softphoneDialPrefix=await taskRead;
-				string prefix=softphoneDialPrefix.PrefixToDial;
-				if(!CallNumber.IsValidPrefix(prefix)) {
-					_actionLog("Click to call: the OpenPMS API's dial prefix is not 0 to 8 characters of digits, * and #; the number is dialled as stored.");
-					return "";
-				}
-				return prefix;
-			}
-			catch(Exception ex) when(ex is OperationCanceledException || ex is InvalidOperationException) {
-				//The store answers Unreachable rather than throw (ISoftphoneDialPrefixStore.ReadAsync); a dial never fails for want of a prefix.
-				_actionLog("Click to call: the dial prefix could not be read ("+ex.GetType().Name+"); the number is dialled as stored.");
-				return "";
-			}
 		}
 
 		private void SoftphoneService_StatusChanged(object? sender,EventArgs e) {

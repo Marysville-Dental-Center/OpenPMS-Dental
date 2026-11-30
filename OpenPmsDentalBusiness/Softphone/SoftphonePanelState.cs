@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 				who=current.Number=="" ? current.DisplayName : current.DisplayName+" ("+current.Number+")";
 			}
 			if(who=="") {
-				who="Unknown number";
+				who=CallerView.TextNumberNoCallerId;//CRM-3b: "No caller ID", as the notice says
 			}
 			string duration=current.GetDurationText(nowUtc);
 			state.CallText=who+": "+current.GetStatusText()+(duration=="" ? "" : " "+duration);

@@ -1,5 +1,6 @@
-// What CRM-3b plugs into (docs/specs/crm.md, section 4.1.6): who is calling, the calls the softphone placed, this workstation's line.
-// CRM-3a's defaults do nothing; the engine calls them on the thread pool, never on its own thread.
+// What CRM-3b plugs into (docs/specs/crm.md, sections 4.1.6 and 13.10): who is calling (a CallerView), the calls the softphone places and
+// answers through their life, this workstation's line. CRM-3a's defaults do nothing; the service calls them on the thread pool, never on the
+// engine thread. No type of the OpenPMS API here: the softphone stays free of the API (the adapters are in Api/Comm).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -10,61 +11,111 @@ namespace OpenPmsDentalBusiness.Softphone {
 	//OpenPmsDentalBusiness.Task is the task list's table: Task here is the .NET one.
 	using Task=System.Threading.Tasks.Task;
 
-	///<summary>Who a number belongs to: a contact of the CRM, a patient, or both.</summary>
-	public sealed class SoftphoneCallerMatch {
-		public string Name { get; }
-		public long PatNum { get; }
-		public long ContactNum { get; }
+	///<summary>Looks up who a number is (CRM-3b: comm/contacts/Match), for the incoming-call notice and the softphone window's band.</summary>
+	public interface ICallerLookup {
+		///<summary>What the band shows at once, before any request (no request is sent here): LookingUp when LookupAsync will ask, Unavailable when
+		///the API is already known not to answer, NoCallerId for a hidden number, None when nothing is looked up (no permission, no CRM, nobody
+		///signed in). Cheap; called on the UI thread.</summary>
+		CallerView GetInitialView(string number);
+		///<summary>The caller of number (patNumPreferred: the chart an outgoing call was placed from, 0 for none). Never throws for the API's
+		///failures: they come back as TimedOut, Unavailable or NotAllowed. Called on the thread pool.</summary>
+		Task<CallerView> LookupAsync(string number,long patNumPreferred,CancellationToken cancellationToken);
+	}
 
-		public SoftphoneCallerMatch(string name,long patNum,long contactNum) {
-			Name=name??"";
+	///<summary>CRM-3a's lookup: nobody is looked up, and the notice shows the number (a hidden one says so).</summary>
+	public sealed class NoCallerLookup:ICallerLookup {
+		public CallerView GetInitialView(string number) {
+			return CallerView.None;
+		}
+
+		public Task<CallerView> LookupAsync(string number,long patNumPreferred,CancellationToken cancellationToken) {
+			return Task.FromResult(CallerView.None);
+		}
+	}
+
+	///<summary>A call about to be placed (crm.md 13.5): the number as clicked or typed (digits, no dial prefix), the chart it is placed from and the
+	///contact it is placed to, when there are. Click to call (CRM-3c) also gives the number's extension, its text and its kind, whose dial prefix
+	///applies when the call is placed unreported; a number typed in the softphone window has no kind and is then dialled as typed.</summary>
+	public sealed class SoftphoneDialRequest {
+		public SoftphoneDialRequest(string number,long patNum=0,long contactNum=0) {
+			Number=number??"";
 			PatNum=patNum;
 			ContactNum=contactNum;
 		}
-	}
 
-	///<summary>Looks up the caller of an incoming call. CRM-3b: comm/contacts/Match.</summary>
-	public interface ICallerLookup {
-		///<summary>The match for number, or null when nobody has it.</summary>
-		Task<SoftphoneCallerMatch?> LookupAsync(string number,CancellationToken cancellationToken);
-	}
-
-	///<summary>CRM-3a's lookup: nobody is found, and the incoming-call notice shows the number.</summary>
-	public sealed class NoCallerLookup:ICallerLookup {
-		public Task<SoftphoneCallerMatch?> LookupAsync(string number,CancellationToken cancellationToken) {
-			return Task.FromResult<SoftphoneCallerMatch?>(null);
-		}
-	}
-
-	///<summary>A call this softphone placed, when it ended.</summary>
-	public sealed class SoftphonePlacedCall {
 		public string Number { get; }
 		public long PatNum { get; }
-		public DateTime StartedUtc { get; }
-		///<summary>MinValue when never connected.</summary>
-		public DateTime ConnectedUtc { get; }
-		public DateTime EndedUtc { get; }
-		///<summary>The last SIP status (200 answered; 486 busy; ...).</summary>
-		public int LastCode { get; }
-
-		public SoftphonePlacedCall(string number,long patNum,DateTime startedUtc,DateTime connectedUtc,DateTime endedUtc,int lastCode) {
-			Number=number??"";
-			PatNum=patNum;
-			StartedUtc=startedUtc;
-			ConnectedUtc=connectedUtc;
-			EndedUtc=endedUtc;
-			LastCode=lastCode;
-		}
+		public long ContactNum { get; }
+		///<summary>The extension to send after the call connects ("" for none; CRM-3c).</summary>
+		public string Extension { get; set; }="";
+		///<summary>What the window shows of the number while a call is up ("" for the number; CRM-3c).</summary>
+		public string DisplayText { get; set; }="";
+		///<summary>Click to call's kind of number: the API's dial prefix applies to an unreported call as CallNumber.ApplyPrefix says. Null: a number
+		///typed in the softphone window, dialled as typed when unreported.</summary>
+		public CallKind? Kind { get; set; }
 	}
 
-	///<summary>Reports the calls this softphone placed. CRM-3b: comm/placedcalls.</summary>
+	///<summary>Why a call ended, as the API's CommPlacedCallEndReason names it (crm.md 13.5's table).</summary>
+	public enum PlacedCallEndReason {
+		HungUp,
+		TheyHungUp,
+		Busy,
+		NoAnswer,
+		Declined,
+		BadNumber,
+		Refused,
+		Failed,
+	}
+
+	///<summary>Reports the calls this softphone places and answers (CRM-3b: comm/placedcalls), through their life. Every call is one record, keyed by
+	///the softphone's own ClientCallKey. Each method is called on the thread pool and never throws for the API's failures (they are logged, with IDs
+	///only, and the call goes on unreported).</summary>
 	public interface IPlacedCallReporter {
-		Task ReportAsync(SoftphonePlacedCall placedCall,CancellationToken cancellationToken);
+		///<summary>Before an outgoing call is dialled: records it and returns what to dial (the API's DialString), or null when it is not reported
+		///(the CRM not there, a refusal, no answer before cancellationToken is cancelled: the service gives it 2 seconds). A create that answers after
+		///the cancellation is ended at once as Failed, so the API holds no open call for it.</summary>
+		Task<string?> StartOutboundAsync(SoftphoneDialRequest dialRequest,Guid clientCallKey,CancellationToken cancellationToken);
+		///<summary>After this softphone answered an incoming call: the phone system's live call with the caller's number (phone: the lookup's E.164,
+		///or the number as the phone system sent it; "" for a hidden caller) is recorded as answered here. Nothing waits for it.</summary>
+		Task StartInboundAsync(Guid clientCallKey,string phone,long patNum,CancellationToken cancellationToken);
+		Task AnsweredAsync(Guid clientCallKey,CancellationToken cancellationToken);
+		Task EndedAsync(Guid clientCallKey,PlacedCallEndReason endReason,CancellationToken cancellationToken);
+		///<summary>Got their number? (crm.md 13.4): moves a reported call from a hidden caller to the number staff typed. Returns the problem to show
+		///("" when moved).</summary>
+		Task<string> MoveToNumberAsync(Guid clientCallKey,string phone,CancellationToken cancellationToken);
+		///<summary>True when the call has a record in the API (Got their number? is offered only then).</summary>
+		bool IsReported(Guid clientCallKey);
+		///<summary>Sends the updates kept while the API did not answer, oldest first (the CRM's refresh, the program's exit).</summary>
+		Task FlushAsync(CancellationToken cancellationToken);
 	}
 
-	///<summary>CRM-3a's reporter: nothing is reported.</summary>
+	///<summary>CRM-3a's reporter: nothing is reported, and calls are dialled as the program makes them.</summary>
 	public sealed class NoPlacedCallReporter:IPlacedCallReporter {
-		public Task ReportAsync(SoftphonePlacedCall placedCall,CancellationToken cancellationToken) {
+		public Task<string?> StartOutboundAsync(SoftphoneDialRequest dialRequest,Guid clientCallKey,CancellationToken cancellationToken) {
+			return Task.FromResult<string?>(null);
+		}
+
+		public Task StartInboundAsync(Guid clientCallKey,string phone,long patNum,CancellationToken cancellationToken) {
+			return Task.CompletedTask;
+		}
+
+		public Task AnsweredAsync(Guid clientCallKey,CancellationToken cancellationToken) {
+			return Task.CompletedTask;
+		}
+
+		public Task EndedAsync(Guid clientCallKey,PlacedCallEndReason endReason,CancellationToken cancellationToken) {
+			return Task.CompletedTask;
+		}
+
+		public Task<string> MoveToNumberAsync(Guid clientCallKey,string phone,CancellationToken cancellationToken) {
+			return Task.FromResult("This call is not reported to the OpenPMS API.");
+		}
+
+		public bool IsReported(Guid clientCallKey) {
+			return false;
+		}
+
+		public Task FlushAsync(CancellationToken cancellationToken) {
 			return Task.CompletedTask;
 		}
 	}
@@ -72,14 +123,15 @@ namespace OpenPmsDentalBusiness.Softphone {
 	///<summary>The line and extension the API holds for this workstation (CRM-3b: comm/softphones/{ComputerNum}), shown in the softphone
 	///window. Never credentials.</summary>
 	public interface ISoftphoneLineSource {
-		///<summary>A short text such as "Front desk, extension 201", or "" when there is none.</summary>
-		Task<string> GetLineTextAsync(CancellationToken cancellationToken);
+		///<summary>The line text (SoftphoneLineText), or null when there is none (no session, no record, an error): the window shows CRM-3a's account
+		///line then.</summary>
+		Task<SoftphoneLineText?> GetLineTextAsync(CancellationToken cancellationToken);
 	}
 
 	///<summary>CRM-3a's line source: no line.</summary>
 	public sealed class NoSoftphoneLineSource:ISoftphoneLineSource {
-		public Task<string> GetLineTextAsync(CancellationToken cancellationToken) {
-			return Task.FromResult("");
+		public Task<SoftphoneLineText?> GetLineTextAsync(CancellationToken cancellationToken) {
+			return Task.FromResult<SoftphoneLineText?>(null);
 		}
 	}
 

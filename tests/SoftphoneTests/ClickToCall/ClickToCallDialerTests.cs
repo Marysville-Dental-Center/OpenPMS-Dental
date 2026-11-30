@@ -177,7 +177,6 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			public readonly List<string> ListExtensions=new List<string>();
 			public void ShowSoftphone() { }
 			public void ShowIncomingCall(SoftphoneCall call) { }
-			public void ShowCallerMatch(int callId,SoftphoneCallerMatch callerMatch) { }
 			public void ShowMessage(string text) { }
 			public void ShowNumberWhileBusy(string number) { ListBusyNumbers.Add(number); }
 			public void ShowExtension(string extension) { ListExtensions.Add(extension); }

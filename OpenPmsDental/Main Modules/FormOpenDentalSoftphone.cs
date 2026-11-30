@@ -41,6 +41,11 @@ namespace OpenPmsDental {
 			_softphoneService.DialPrefixStore=new OpenPmsDentalBusiness.Api.Comm.ApiSoftphoneDialPrefixStore(() => OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null,
 				OpenPmsDentalBusiness.Api.ApiConnection.GetSession,() => Computers.GetCur()?.ComputerNum??0,x => Logger.WriteLine(x,"Softphone"));
 			_clickToCallDialer=new SoftphoneClickToCallDialer(_softphoneService,x => Logger.WriteLine(x,"Softphone"));
+			//CRM-3b: who is calling, the reports and the line, for each sign-in whose CRM is there (crm.md 13.2); CRM-3a's do-nothing ones otherwise.
+			if(_crmHost!=null) {
+				_crmHost.ActionSessionChanged=SetSoftphoneProviders;
+				_crmHost.ActionRefreshed=() => _=_softphoneService.PlacedCallReporter.FlushAsync(System.Threading.CancellationToken.None);
+			}
 			_softphoneService.StatusChanged+=(sender,e) => {
 				//The engine is made at the first start, which may come later (Setup > Softphone).
 				if(_softphoneService.Engine!=null) {
@@ -52,6 +57,37 @@ namespace OpenPmsDental {
 			_softphoneService.LoadSettings();
 			RefreshMenuPhone();
 			StartSoftphoneEngine();
+		}
+
+		///<summary>CRM-3b (crm.md 13.10): the softphone's lookup, reporter and line source for the sign-in's CRM session (null: CRM-3a's, which send
+		///nothing). The softphone keeps running; a result of the earlier sign-in is dropped (its generation).</summary>
+		private void SetSoftphoneProviders(OpenPmsDentalBusiness.Api.Comm.CrmSession crmSession) {
+			if(_softphoneService==null) {
+				return;
+			}
+			if(crmSession==null) {
+				_softphoneService.SetProviders(null,null,null);
+				return;
+			}
+			Action<string> actionLog=x => Logger.WriteLine(x,"Softphone");
+			Func<long> funcComputerNum=() => Computers.GetCur()?.ComputerNum??0;
+			_softphoneService.SetProviders(
+				new OpenPmsDentalBusiness.Api.Comm.ApiCallerLookup(crmSession,IsPatientInDatabase,GetUserNameQuietly,actionLog),
+				new OpenPmsDentalBusiness.Api.Comm.ApiPlacedCallReporter(crmSession,funcComputerNum,actionLog),
+				new OpenPmsDentalBusiness.Api.Comm.ApiSoftphoneLineSource(crmSession,funcComputerNum,actionLog));
+		}
+
+		///<summary>Whether this database has the chart the API named (called on the thread pool): a chart it does not have gets no Open chart.</summary>
+		private static bool IsPatientInDatabase(long patNum) {
+			bool isThere=true;//a database that does not answer does not take the button away
+			ODException.SwallowAnyException(() => isThere=Patients.GetLim(patNum)!=null);
+			return isThere;
+		}
+
+		private static string GetUserNameQuietly(long userNum) {
+			string name="";
+			ODException.SwallowAnyException(() => name=Userods.GetName(userNum)??"");
+			return name;
 		}
 
 		private async void StartSoftphoneEngine() {
@@ -124,21 +160,22 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The softphone's windows: one softphone window, an incoming-call notice per ringing call.</summary>
-		private sealed class SoftphoneWindows:ISoftphoneWindowHost {
-			private readonly Form _formOwner;
+		///<summary>The softphone's windows: one softphone window, an incoming-call notice per ringing call; and what their caller bands' buttons do
+		///(CRM-3b, crm.md 13.3).</summary>
+		private sealed class SoftphoneWindows:ISoftphoneWindowHost,ISoftphoneCallerBandHost {
+			private readonly FormOpenDental _formOwner;
 			private readonly SoftphoneService _softphoneService;
 			private FormSoftphone _formSoftphone;
 			private readonly List<FormSoftphoneIncoming> _listIncoming=new List<FormSoftphoneIncoming>();
 
-			public SoftphoneWindows(Form formOwner,SoftphoneService softphoneService) {
+			public SoftphoneWindows(FormOpenDental formOwner,SoftphoneService softphoneService) {
 				_formOwner=formOwner;
 				_softphoneService=softphoneService;
 			}
 
 			public void ShowSoftphone() {
 				if(_formSoftphone==null || _formSoftphone.IsDisposed) {
-					_formSoftphone=new FormSoftphone(_softphoneService);
+					_formSoftphone=new FormSoftphone(_softphoneService,this);
 					_formSoftphone.Show();
 				}
 				if(_formSoftphone.WindowState==FormWindowState.Minimized) {
@@ -149,21 +186,57 @@ namespace OpenPmsDental {
 
 			public void ShowIncomingCall(SoftphoneCall call) {
 				_listIncoming.RemoveAll(x => x.IsDisposed);
-				FormSoftphoneIncoming formSoftphoneIncoming=new FormSoftphoneIncoming(_softphoneService,call);
+				FormSoftphoneIncoming formSoftphoneIncoming=new FormSoftphoneIncoming(_softphoneService,call,this);
 				formSoftphoneIncoming.Answered+=(sender,e) => ShowSoftphone();
 				_listIncoming.Add(formSoftphoneIncoming);
 				formSoftphoneIncoming.Show();
 				formSoftphoneIncoming.Activate();
 			}
 
-			public void ShowCallerMatch(int callId,SoftphoneCallerMatch callerMatch) {
-				_listIncoming.FirstOrDefault(x => !x.IsDisposed && x.CallId==callId)?.ShowCallerMatch(callerMatch);
+			#region The caller band's buttons (CRM-3b)
+			public string OpenChart(long patNum) {
+				//A modal window disables the main window: the patient cannot be changed now (13.3), and the band says so instead of waiting.
+				if(!_formOwner.Enabled || Application.OpenForms.Cast<Form>().Any(x => x.Modal && x.Visible)) {
+					return Lan.g("FormSoftphone","Close the open window first to open the chart.");
+				}
+				_formOwner.CrmOpenPatient(patNum);
+				return "";
 			}
+
+			public void OpenContact(long contactNum) {
+				_formOwner._crmHost?.Ui?.OpenContact(contactNum);
+			}
+
+			public async System.Threading.Tasks.Task<string> AddAndOpenAsync(string phone) {
+				CrmUi crmUi=_formOwner._crmHost?.Ui;
+				if(crmUi==null) {
+					return Lan.g("FormSoftphone","The CRM is not there for this user.");
+				}
+				try {
+					OpenPmsDentalBusiness.Api.CommContact commContact=await System.Threading.Tasks.Task.Run(() => crmUi.Client.CreateContact(phone,null,null));
+					crmUi.OpenContact(commContact.ContactNum);
+					crmUi.RaiseContactChanged();
+					return "";
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					Logger.WriteLine("Softphone: Add and open: "+ex.ToLogLine(),"Softphone");
+					return CrmUi.GetMessage(ex);
+				}
+			}
+
+			public void SelectPatientByPhone(string phone) {
+				FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
+				frmPatientSelect.PatientInitial=new Patient { HmPhone=OpenPmsDentalBusiness.Api.Comm.CommFormat.FormatPhone(phone) };
+				frmPatientSelect.ShowDialog();
+				if(frmPatientSelect.IsDialogOK && frmPatientSelect.PatNumSelected>0) {
+					_formOwner.CrmOpenPatient(frmPatientSelect.PatNumSelected);
+				}
+			}
+			#endregion The caller band's buttons
 
 			public void ShowMessage(string text) {
 				MessageBox.Show(_formSoftphone!=null && !_formSoftphone.IsDisposed ? (IWin32Window)_formSoftphone : _formOwner,text,"Softphone");
 			}
-
 			public void ShowNumberWhileBusy(string number) {
 				ShowSoftphone();
 				_formSoftphone.ShowNumberWhileBusy(number);

@@ -109,20 +109,30 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		}
 
 		[TestMethod]
-		public async Task PlacedCall_IsReportedOffTheEngineThread() {
+		public async Task PlacedCall_CarriesItsKey_AndWhoEndedIt() {
+			//CRM-3b: the program's own ID of the call (never the library's reused slot) and whether staff ended it, for the report's end reason.
 			FakeSipLibrary fake=new FakeSipLibrary();
-			RecordingReporter reporter=new RecordingReporter();
-			using SoftphoneEngine engine=new SoftphoneEngine(fake,null,null,null,reporter);
+			using SoftphoneEngine engine=new SoftphoneEngine(fake,null);
+			List<SoftphoneCall> listChanges=new List<SoftphoneCall>();
+			engine.CallChanged+=(sender,e) => { lock(listChanges) { listChanges.Add(e.Call); } };
 			await engine.StartAsync(Options());
-			int engineThreadId=engine.EngineThread!.ManagedThreadId;
-			SoftphoneCall call=await engine.CallAsync("sip:5550123@pbx.example.com:5061;transport=tls","5550123",patNum:42);
+			Guid clientCallKey=Guid.NewGuid();
+			SoftphoneCall call=await engine.CallAsync("sip:5550123@pbx.example.com:5061;transport=tls","5550123",patNum:42,clientCallKey:clientCallKey);
+			Assert.AreEqual(clientCallKey,call.ClientCallKey);
 			await WaitUntil(() => engine.Calls.Any(x => x.Status==SoftphoneCallStatus.Connected));
 			await engine.HangupAsync(call.CallId);
-			Assert.IsTrue(reporter.Reported.Wait(Timeout),"the placed call was not reported");
-			Assert.AreEqual("5550123",reporter.PlacedCall!.Number);
-			Assert.AreEqual(42,reporter.PlacedCall.PatNum);
-			Assert.AreNotEqual(DateTime.MinValue,reporter.PlacedCall.ConnectedUtc);
-			Assert.AreNotEqual(engineThreadId,reporter.ThreadId);
+			await WaitUntil(() => { lock(listChanges) { return listChanges.Any(x => x.IsEnded); } });
+			SoftphoneCall ended;
+			lock(listChanges) {
+				ended=listChanges.Last(x => x.IsEnded);
+			}
+			Assert.AreEqual(clientCallKey,ended.ClientCallKey);
+			Assert.IsTrue(ended.IsEndedHere);
+			Assert.IsTrue(ended.WasConnected);
+			Assert.AreEqual(PlacedCallEndReason.HungUp,PlacedCallEnd.From(ended.LastCode,ended.WasConnected,ended.IsEndedHere,ended.IsTransferred));
+			SoftphoneCall second=await engine.CallAsync("sip:5550124@pbx.example.com:5061;transport=tls","5550124");
+			Assert.AreNotEqual(Guid.Empty,second.ClientCallKey,"a call placed without a key gets one");
+			Assert.AreNotEqual(clientCallKey,second.ClientCallKey);
 			await engine.StopAsync();
 		}
 
@@ -219,24 +229,10 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			}
 		}
 
-		private sealed class RecordingReporter:IPlacedCallReporter {
-			public readonly ManualResetEventSlim Reported=new ManualResetEventSlim();
-			public SoftphonePlacedCall? PlacedCall;
-			public int ThreadId;
-
-			public Task ReportAsync(SoftphonePlacedCall placedCall,CancellationToken cancellationToken) {
-				PlacedCall=placedCall;
-				ThreadId=Environment.CurrentManagedThreadId;
-				Reported.Set();
-				return Task.CompletedTask;
-			}
-		}
-
 		private sealed class RecordingHost:ISoftphoneWindowHost {
 			public int ShowSoftphoneCount;
 			public void ShowSoftphone() { ShowSoftphoneCount++; }
 			public void ShowIncomingCall(SoftphoneCall call) { }
-			public void ShowCallerMatch(int callId,SoftphoneCallerMatch callerMatch) { }
 			public void ShowMessage(string text) { }
 			public readonly List<string> ListBusyNumbers=new List<string>();
 			public readonly List<string> ListExtensions=new List<string>();
@@ -297,18 +293,41 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			return 0;
 		}
 
+		///<summary>CRM-3b: a final status the called side answers with instead of connecting (486 busy, ...); 0: it connects.</summary>
+		public int CallRejectCode;
+
 		public int CallMake(int accountId,string uri,out int callId) {
 			Record();
-			CallUris.Add(uri);
+			lock(CallUris) {
+				CallUris.Add(uri);
+			}
 			callId=_nextCallId++;
 			Push(new SipEvent(SipEventKind.CallState,callId,(int)SipCallState.Calling,0,0,""));
 			Push(new SipEvent(SipEventKind.CallState,callId,(int)SipCallState.Early,180,0,"Ringing"));
+			if(CallRejectCode!=0) {
+				Push(new SipEvent(SipEventKind.CallState,callId,(int)SipCallState.Disconnected,CallRejectCode,0,"Rejected"));
+				return 0;
+			}
 			Push(new SipEvent(SipEventKind.CallState,callId,(int)SipCallState.Confirmed,200,0,"OK"));
 			Push(new SipEvent(SipEventKind.CallMedia,callId,(int)SipMediaState.Active,0,1,""));
 			return 0;
 		}
 
-		public int CallAnswer(int callId,int code) { Record(); LastAnswerCode=code; return 0; }
+		///<summary>Answering with 200 connects the call (CRM-3b's answered calls); other codes (486) only decline.</summary>
+		public int CallAnswer(int callId,int code) {
+			Record();
+			LastAnswerCode=code;
+			if(code==200) {
+				Push(new SipEvent(SipEventKind.CallState,callId,(int)SipCallState.Confirmed,200,0,"OK"));
+				Push(new SipEvent(SipEventKind.CallMedia,callId,(int)SipMediaState.Active,0,1,""));
+			}
+			return 0;
+		}
+
+		///<summary>The other side hangs up a call (BYE).</summary>
+		public void PushRemoteHangup(int callId) {
+			Push(new SipEvent(SipEventKind.CallState,callId,(int)SipCallState.Disconnected,200,0,"Normal call clearing"));
+		}
 
 		public int CallHangup(int callId,int code) {
 			Record();

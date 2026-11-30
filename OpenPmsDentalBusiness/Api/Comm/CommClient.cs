@@ -573,6 +573,65 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 		#endregion Texts, opt-outs and lines
 
+		#region Who is calling and the softphone's calls (CRM-3b, crm.md 13)
+		///<summary>Who a number belongs to (matchCommPhoneNumber): its contact, the patients and businesses with it, whether it is a practice line.
+		///timeout: the call's own time limit (the incoming-call notice's 3 seconds), null for the transport's.</summary>
+		public CommPhoneMatch MatchPhone(string phone,TimeSpan? timeout=null) {
+			if(string.IsNullOrWhiteSpace(phone)) {
+				throw new ArgumentException("No number.",nameof(phone));
+			}
+			string phoneTrimmed=phone.Trim();
+			if(phoneTrimmed.Length>32) {
+				throw new ArgumentException("A number is at most 32 characters.",nameof(phone));
+			}
+			return Send<CommPhoneMatch>(new ApiCall(ApiOperations.MatchCommPhoneNumber) { Query=new List<KeyValuePair<string,string>> { Pair("Phone",phoneTrimmed) },
+				Timeout=timeout }).Value!;
+		}
+
+		///<summary>Records a call this workstation's softphone is about to place (Outbound: ContactNum or Phone) or has just answered (Inbound: the live
+		///call's CallNum), with its Idempotency-Key, so a retried create never makes two records. Answers with the record and its ETag.</summary>
+		public CommVersioned<CommPlacedCall> CreatePlacedCall(CommPlacedCallCreate commPlacedCallCreate,string idempotencyKey,TimeSpan? timeout=null) {
+			if(string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length>80) {
+				throw new ArgumentException("A placed call needs its own Idempotency-Key (at most 80 characters).",nameof(idempotencyKey));
+			}
+			if(commPlacedCallCreate.ContactNum!=null && !string.IsNullOrEmpty(commPlacedCallCreate.Phone)) {
+				throw new ArgumentException("A placed call names its contact or its number, not both.",nameof(commPlacedCallCreate));
+			}
+			ApiResponse<CommPlacedCall> apiResponse=Send<CommPlacedCall>(new ApiCall(ApiOperations.CreateCommPlacedCall) { Body=commPlacedCallCreate,
+				IdempotencyKey=idempotencyKey,Timeout=timeout });
+			return new CommVersioned<CommPlacedCall>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		///<summary>Reports a call's answer or end, or a hidden caller's number (updateCommPlacedCall, If-Match). Throws ApiPreconditionFailedException
+		///(412: read it again), ApiException 409 (already ended) and the others.</summary>
+		public CommVersioned<CommPlacedCall> UpdatePlacedCall(long placedCallNum,CommPlacedCallUpdate commPlacedCallUpdate,string eTag,TimeSpan? timeout=null) {
+			ApiResponse<CommPlacedCall> apiResponse=Send<CommPlacedCall>(new ApiCall(ApiOperations.UpdateCommPlacedCall) { PathValues=PlacedCallPath(placedCallNum),
+				Body=commPlacedCallUpdate,IfMatch=RequireETag(eTag,"call",ApiOperations.UpdateCommPlacedCall),Timeout=timeout });
+			return new CommVersioned<CommPlacedCall>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		public CommVersioned<CommPlacedCall> GetPlacedCall(long placedCallNum,TimeSpan? timeout=null) {
+			ApiResponse<CommPlacedCall> apiResponse=Send<CommPlacedCall>(new ApiCall(ApiOperations.GetCommPlacedCall) { PathValues=PlacedCallPath(placedCallNum),
+				Timeout=timeout });
+			return new CommVersioned<CommPlacedCall>(apiResponse.Value!,apiResponse.ETag);
+		}
+
+		///<summary>This workstation's softphone record (getCommSoftphone); null when the API has none for it (404).</summary>
+		public CommSoftphone? GetSoftphone(long computerNum,TimeSpan? timeout=null) {
+			try {
+				return Send<CommSoftphone>(new ApiCall(ApiOperations.GetCommSoftphone) { PathValues=new Dictionary<string,long> { { "ComputerNum",computerNum } },
+					Timeout=timeout }).Value;
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
+		}
+
+		private static Dictionary<string,long> PlacedCallPath(long placedCallNum) {
+			return new Dictionary<string,long> { { "PlacedCallNum",placedCallNum } };
+		}
+		#endregion Who is calling and the softphone's calls
+
 		#region Helpers
 		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			CheckUser(apiCall.Operation);

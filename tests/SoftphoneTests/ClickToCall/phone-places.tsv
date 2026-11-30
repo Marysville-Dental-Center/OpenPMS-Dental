@@ -326,3 +326,5 @@ WpfControlsOD/Frms/FrmTestAllControls.xaml	textWirelessPhone	field	exempt	a setu
 WpfControlsOD/Frms/InputBox.xaml.cs	ValidPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the generic input box
 WpfControlsOD/Frms/InputBox.xaml.cs	textPhone	field	exempt	a setup value, a template or the control itself, not a number to call (A.3); the generic input box
 WpfControlsOD/Logic/PatientL.cs	TelephoneNumbers.AutoFormat	formatting	exempt	a setup value, a template or the control itself, not a number to call (A.3); the formatting helper
+OpenPmsDental/Forms/SoftphoneCallerBand.cs	.Phone	value	exempt	the caller band passes the caller's number to Add and open and Select Patient; the notice and the softphone window show the number they are on (CRM-3b)
+OpenPmsDental/Main Modules/FormOpenDentalSoftphone.cs	CommFormat.FormatPhone	formatting	exempt	the number put in Select Patient's phone box for the caller band's "<N> more..." row, a search, not a number to call (CRM-3b)

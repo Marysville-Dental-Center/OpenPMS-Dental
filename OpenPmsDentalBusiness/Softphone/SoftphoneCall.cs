@@ -117,9 +117,21 @@ namespace OpenPmsDentalBusiness.Softphone {
 		///<summary>MinValue until ended.</summary>
 		public DateTime EndedUtc { get; }
 
+		///<summary>CRM-3b (crm.md 13.5): the program's own ID of the call, the same for its whole life and never reused (CallId is the library's
+		///slot, which is); its report's Idempotency-Key is made from it, and its caller band is kept by it.</summary>
+		public Guid ClientCallKey { get; }
+		///<summary>Staff ended or declined it here (Hang up, Decline), or the program closed with it up.</summary>
+		public bool IsEndedHere { get; }
+		///<summary>A blind transfer of it succeeded (this side then left).</summary>
+		public bool IsTransferred { get; }
+
 		public SoftphoneCall(int callId,SoftphoneCallDirection direction,SoftphoneCallStatus status,string number,string displayName,bool isSecure,
-			int lastCode,string lastReason,long patNum,DateTime startedUtc,DateTime connectedUtc,DateTime endedUtc)
+			int lastCode,string lastReason,long patNum,DateTime startedUtc,DateTime connectedUtc,DateTime endedUtc,Guid clientCallKey=default,
+			bool isEndedHere=false,bool isTransferred=false)
 		{
+			ClientCallKey=clientCallKey;
+			IsEndedHere=isEndedHere;
+			IsTransferred=isTransferred;
 			CallId=callId;
 			Direction=direction;
 			Status=status;
@@ -135,6 +147,8 @@ namespace OpenPmsDentalBusiness.Softphone {
 		}
 
 		public bool IsEnded => Status==SoftphoneCallStatus.Ended;
+		///<summary>True once the call was connected (ConnectedUtc set), even after it ended.</summary>
+		public bool WasConnected => ConnectedUtc!=DateTime.MinValue;
 		public bool IsConnected => Status==SoftphoneCallStatus.Connected || Status==SoftphoneCallStatus.OnHold || Status==SoftphoneCallStatus.HeldByOtherSide;
 		public bool IsRingingHere => Status==SoftphoneCallStatus.RingingHere;
 

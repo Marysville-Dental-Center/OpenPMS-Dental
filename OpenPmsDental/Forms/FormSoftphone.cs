@@ -28,6 +28,15 @@ namespace OpenPmsDental {
 		private string _extensionPending="";
 		///<summary>Click to call while a call was up (CRM-3c): the line under the call ("" for none). Cleared when the calls end.</summary>
 		private string _noticeText="";
+		///<summary>CRM-3b: the call whose caller band is shown (Guid.Empty: none).</summary>
+		private Guid _clientCallKeyBand=Guid.Empty;
+		private bool _isGotNumberShown;
+		///<summary>The call moved to a number by Got their number? (it is not offered again for it).</summary>
+		private Guid _clientCallKeyMoved=Guid.Empty;
+		private readonly ToolTip _toolTip=new ToolTip();
+		private SoftphoneCallerBand _softphoneCallerBand;
+		private TextBox textGotNumber;
+		private UI.Button butMoveToNumber;
 		private Label labelRegistration;
 		private Label labelLine;
 		private TextBox textNumber;
@@ -45,12 +54,15 @@ namespace OpenPmsDental {
 		private UI.Button butClose;
 		#endregion Fields
 
-		public FormSoftphone(SoftphoneService softphoneService) {
+		///<param name="softphoneCallerBandHost">What the caller band's buttons do (the main window's, CRM-3b); null: they do nothing.</param>
+		public FormSoftphone(SoftphoneService softphoneService,ISoftphoneCallerBandHost softphoneCallerBandHost=null) {
 			_softphoneService=softphoneService;
 			BuildControls();
+			_softphoneCallerBand.Host=softphoneCallerBandHost;
 			InitializeLayoutManager();
 			Lan.F(this);
 			_softphoneService.StatusChanged+=SoftphoneService_StatusChanged;
+			_softphoneService.CallerViewChanged+=SoftphoneService_CallerViewChanged;
 			AttachEngine();
 			_timer.Tick+=(sender,e) => RefreshState();
 			Shown+=FormSoftphone_Shown;
@@ -74,10 +86,12 @@ namespace OpenPmsDental {
 				TextAlign=ContentAlignment.MiddleLeft };
 			Controls.Add(labelRegistration);
 			y+=heightHeading+UiGrid.ROW_GAP;
-			labelLine=new Label { Name="labelLine",Location=new Point(xLabel,y),Size=new Size(widthAll,UiGrid.CHECK_HEIGHT),ForeColor=UiTheme.TextSecondary,
-				TextAlign=ContentAlignment.MiddleLeft };
+			//CRM-3b (crm.md 13.7): two rows for the API's line text ("Front desk, extension 201 · calls out on Main line (555) 555-0100" and a line's
+			//problem), wrapped; CRM-3a's account line takes the first.
+			labelLine=new Label { Name="labelLine",Location=new Point(xLabel,y),Size=new Size(widthAll,UiGrid.CHECK_HEIGHT*2),ForeColor=UiTheme.TextSecondary,
+				TextAlign=ContentAlignment.TopLeft,UseMnemonic=false };
 			Controls.Add(labelLine);
-			y+=UiGrid.CHECK_HEIGHT+UiGrid.SECTION_GAP;
+			y+=UiGrid.CHECK_HEIGHT*2+UiGrid.SECTION_GAP;
 			Controls.Add(new Label { Name="labelNumber",Text="Number",Location=new Point(xLabel,y),Size=new Size(widthLabel,UiGrid.FIELD_HEIGHT),
 				TextAlign=ContentAlignment.MiddleRight });
 			int widthNumber=widthField-widthButton-UiGrid.ITEM_GAP;
@@ -107,6 +121,19 @@ namespace OpenPmsDental {
 			labelCall=new Label { Name="labelCall",Location=new Point(xLabel,y),Size=new Size(widthAll,UiGrid.CHECK_HEIGHT*2),TextAlign=ContentAlignment.TopLeft };
 			Controls.Add(labelCall);
 			y+=UiGrid.CHECK_HEIGHT*2+UiGrid.ROW_GAP;
+			//CRM-3b (crm.md 13.4): the current call's caller band above the call controls, four rows reserved whatever it shows; its button row holds
+			//Got their number? for a hidden caller's reported call.
+			_softphoneCallerBand=new SoftphoneCallerBand(this,_toolTip,xLabel,y,widthAll,tabIndex:20);
+			int widthGotNumber=140;
+			textGotNumber=new TextBox { Name="textGotNumber",Location=new Point(xLabel,_softphoneCallerBand.YButtons+(26-UiGrid.FIELD_HEIGHT)/2),
+				Size=new Size(widthGotNumber,UiGrid.FIELD_HEIGHT),MaxLength=32,TabIndex=26,Visible=false };
+			textGotNumber.TextChanged+=(sender,e) => butMoveToNumber.Enabled=textGotNumber.Text.Trim()!="";
+			Controls.Add(textGotNumber);
+			butMoveToNumber=new UI.Button { Name="butMoveToNumber",Text="Move this call to that number",Location=new Point(xLabel+widthGotNumber+UiGrid.ITEM_GAP,
+				_softphoneCallerBand.YButtons),Size=new Size(widthAll-widthGotNumber-UiGrid.ITEM_GAP,26),TabIndex=27,Visible=false,Enabled=false };
+			butMoveToNumber.Click+=ButMoveToNumber_Click;
+			Controls.Add(butMoveToNumber);
+			y=_softphoneCallerBand.YButtons+26+UiGrid.SECTION_GAP;
 			UI.Button AddCallButton(string name,string text,int column,int row,int tabIndex,EventHandler eventHandler) {
 				UI.Button button=new UI.Button { Name=name,Text=text,Location=new Point(xField+column*(widthButton+UiGrid.ITEM_GAP),y+row*(heightButton+UiGrid.ITEM_GAP)),
 					Size=new Size(widthButton,heightButton),TabIndex=tabIndex };
@@ -202,6 +229,66 @@ namespace OpenPmsDental {
 				butKey.Enabled=isRunning;
 			}
 			_timer.Enabled=_panelState.CurrentCall!=null;
+			RefreshCallerBand(isCallChanged:false);
+		}
+
+		///<summary>CRM-3b (crm.md 13.4): the current call's band; cleared when the call ends. Got their number? for an answered incoming call without
+		///caller ID that was reported. isCallChanged: a view arrived, show it again even for the same call.</summary>
+		private void RefreshCallerBand(bool isCallChanged) {
+			SoftphoneCall call=_panelState.CurrentCall;
+			Guid clientCallKey=call==null || call.IsEnded ? Guid.Empty : call.ClientCallKey;
+			bool isGotNumber=call!=null && call.Direction==SoftphoneCallDirection.Incoming && call.Number=="" && call.IsConnected
+				&& clientCallKey!=_clientCallKeyMoved && _softphoneService.IsCallReported(clientCallKey);
+			if(clientCallKey==_clientCallKeyBand && isGotNumber==_isGotNumberShown && !isCallChanged) {
+				return;
+			}
+			if(clientCallKey!=_clientCallKeyBand) {
+				textGotNumber.Text="";
+			}
+			_clientCallKeyBand=clientCallKey;
+			_isGotNumberShown=isGotNumber;
+			CallerView callerView=clientCallKey==Guid.Empty ? CallerView.None : _softphoneService.GetCallerView(clientCallKey);
+			if(isGotNumber) {
+				callerView=callerView.WithLine(new CallerLine(Lan.g(this,"Got their number? Type it, then move this call to it."),CallerLineStyle.Detail));
+			}
+			_softphoneCallerBand.Show(callerView);
+			_softphoneCallerBand.IsButtonRowHidden=isGotNumber;
+			textGotNumber.Visible=isGotNumber;
+			butMoveToNumber.Visible=isGotNumber;
+		}
+
+		///<summary>Shows a band for the tests and the gallery (the service's results come through CallerViewChanged).</summary>
+		public void ShowCallerViewForTest(CallerView callerView,bool isGotNumber) {
+			_softphoneCallerBand.Show(isGotNumber ? callerView.WithLine(new CallerLine(Lan.g(this,"Got their number? Type it, then move this call to it."),
+				CallerLineStyle.Detail)) : callerView);
+			_softphoneCallerBand.IsButtonRowHidden=isGotNumber;
+			textGotNumber.Visible=isGotNumber;
+			butMoveToNumber.Visible=isGotNumber;
+			_isGotNumberShown=isGotNumber;
+			_clientCallKeyBand=_panelState.CurrentCall?.ClientCallKey??Guid.Empty;
+		}
+
+		///<summary>The number typed in Got their number? (the gallery).</summary>
+		public void SetGotNumberForTest(string number) {
+			textGotNumber.Text=number??"";
+		}
+
+		///<summary>CRM-3b (crm.md 13.7): the API's line text for this workstation, or CRM-3a's account line when there is none. A line that is not
+		///working shows the row in the theme's Warning colour.</summary>
+		public void ShowLine(SoftphoneLineText softphoneLineText) {
+			if(IsDisposed) {
+				return;
+			}
+			if(softphoneLineText==null) {
+				SoftphoneSettings settings=_softphoneService.Settings;
+				labelLine.Text=settings.UserName=="" ? "" : settings.UserName+" at "+settings.Server+" ("+settings.Transport.ToString().ToUpperInvariant()+")";
+				labelLine.ForeColor=UiTheme.TextSecondary;
+			}
+			else {
+				labelLine.Text=softphoneLineText.Text;
+				labelLine.ForeColor=softphoneLineText.IsWarning ? UiTheme.Warning : UiTheme.TextSecondary;
+			}
+			_toolTip.SetToolTip(labelLine,labelLine.Text);
 		}
 
 		private void FillDevices(IReadOnlyList<SoftphoneAudioDevice> listDevices,SoftphoneAudioSettings audioSettings) {
@@ -252,15 +339,9 @@ namespace OpenPmsDental {
 		#region Event handlers
 		private async void FormSoftphone_Shown(object sender,EventArgs e) {
 			try {
-				string line=await _softphoneService.LineSource.GetLineTextAsync(System.Threading.CancellationToken.None);
-				if(line=="") {
-					//CRM-3a: no line from the API yet; the account this workstation registers.
-					SoftphoneSettings settings=_softphoneService.Settings;
-					line=settings.UserName=="" ? "" : settings.UserName+" at "+settings.Server+" ("+settings.Transport.ToString().ToUpperInvariant()+")";
-				}
-				if(!IsDisposed) {
-					labelLine.Text=line;
-				}
+				//CRM-3a's account line at once; CRM-3b's line text from the API when it answers (null: none, the account line stays).
+				ShowLine(null);
+				ShowLine(await _softphoneService.LineSource.GetLineTextAsync(System.Threading.CancellationToken.None));
 				SoftphoneEngine engine=_softphoneService.Engine;
 				if(engine!=null && engine.IsRunning && !IsDisposed) {
 					FillDevices(await engine.GetAudioDevicesAsync(),_softphoneService.ReadAudioSettings());
@@ -275,7 +356,46 @@ namespace OpenPmsDental {
 			_timer.Stop();
 			_timer.Dispose();
 			_softphoneService.StatusChanged-=SoftphoneService_StatusChanged;
+			_softphoneService.CallerViewChanged-=SoftphoneService_CallerViewChanged;
 			DetachEngine();
+			_toolTip.Dispose();
+		}
+
+		private void SoftphoneService_CallerViewChanged(object sender,SoftphoneCallerViewEventArgs e) {
+			if(e.ClientCallKey==_clientCallKeyBand && !IsDisposed) {
+				RefreshCallerBand(isCallChanged:true);
+			}
+		}
+
+		///<summary>Got their number? (crm.md 13.4): updateCommPlacedCall with the number; the number's contact then shows in the band.</summary>
+		private async void ButMoveToNumber_Click(object sender,EventArgs e) {
+			Guid clientCallKey=_clientCallKeyBand;
+			string number=textGotNumber.Text.Trim();
+			if(clientCallKey==Guid.Empty || number=="") {
+				return;
+			}
+			butMoveToNumber.Enabled=false;
+			try {
+				string problem=await _softphoneService.MoveCallToNumberAsync(clientCallKey,number);
+				if(IsDisposed) {
+					return;
+				}
+				if(problem!="") {
+					_softphoneCallerBand.ShowNote(problem);
+					return;
+				}
+				_clientCallKeyMoved=clientCallKey;
+				_isGotNumberShown=false;
+				textGotNumber.Visible=false;
+				butMoveToNumber.Visible=false;
+				_softphoneCallerBand.IsButtonRowHidden=false;
+				_softphoneCallerBand.Show(CallerView.LookingUp);
+			}
+			finally {
+				if(!butMoveToNumber.IsDisposed) {
+					butMoveToNumber.Enabled=textGotNumber.Text.Trim()!="";
+				}
+			}
 		}
 
 		private void SoftphoneService_StatusChanged(object sender,EventArgs e) {
