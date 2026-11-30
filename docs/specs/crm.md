@@ -357,7 +357,7 @@ section 8):
 | CRM-1b | The CRM module's flow and navigation after the practice's CRM website, which staff already use: its tabs, lists, columns, actions and words, in this program's look (design: section 12; designed, the owner's answers in 12.15) | CRM-1; FORKSET; API-PIN2 (the specification pin with the lead sources, the wait colours, `listCommLiveCalls` and `assignCommCallNumber`) |
 | CRM-2 | Texts: threads, send, opt-out and consent results | CRM-1; a text provider behind the API |
 | CRM-3a | The softphone core: PJSIP as a GitHub dependency and the program's shim, the local settings with this workstation's SIP device, registration with the phone system as a third-party SIP device, placing and answering calls, hold, transfer, mute, DTMF, audio devices, the incoming-call notice on every softphone (section 4.1) | Nothing of the API; a third-party SIP device per workstation and a ring group in the phone system (section 4.1.7) |
-| CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
+| CRM-3b | Who is calling (`comm/contacts/Match`) on the incoming-call notice, the placed calls reported (`comm/placedcalls`), the workstation's line from `comm/softphones/{ComputerNum}` (design: section 13; designed, waiting for the owner's review) | API-0, CRM-1, CRM-3a (its seams, section 4.1.6) |
 | CRM-3c | Click to call everywhere: every window that shows a phone number gets the same click-to-call control, only where the workstation's softphone is on (owner, 2026-11-29; [roadmap](../roadmap.md); design and audit: [click-to-call.md](click-to-call.md), designed, waiting for the owner's review) | CRM-3a (`SoftphoneService.Dial`, section 4.1.3) |
 
 Each gets its design section before code, a how-to guide with screenshots, and its tests.
@@ -1148,3 +1148,335 @@ The questions as asked:
 7. **The inbox's Why and Assigned to filters** (CRM-1; the website has none): keep them after the order (this design)?
 8. **The pin:** move the specification pin before CRM-1b (a package of its own) so How they heard of us is the practice's list from the
    start, or build CRM-1b at the current pin with the text box (this design) and move the pin after?
+
+## 13. CRM-3b: who is calling
+
+Package CRM-3b, on CRM-3a's seams (4.1.6), API-0's connection and CRM-1's adapters (11.6). The owner, 2026-11-30: the CRM is part of the
+cut-over and goes first ([owner-questions.md](../decisions/owner-questions.md), "Priorities, 2026-11-30"). Status: **designed**, waiting
+for the owner's review and the answers to 13.12. Three things, each off until the office has the API and its staff Communication Contacts:
+
+1. **Who is calling:** the caller's chart or CRM contact on the incoming-call notice and in the softphone window, from
+   `matchCommPhoneNumber` (`GET /comm/contacts/Match`).
+2. **The calls the softphone places and answers, reported** to `comm/placedcalls`, so the API's timeline and inbox know who called whom
+   from which workstation, and a call placed from a patient is tied to that patient (as far as the pinned specification allows, 13.9).
+3. **This workstation's line** from `getCommSoftphone` (`GET /comm/softphones/{ComputerNum}`): the softphone window shows the API's line
+   text.
+
+Not here: click to call (CRM-3c, [click-to-call.md](click-to-call.md)), texts (CRM-2), the event stream (11.8, 3), and the softphone's SIP
+settings, which stay this workstation's own (4.1.4).
+
+### 13.1 The operations, and the pin
+
+All at the program's current pin (`8488901b`, `tools/api-client/spec-pin.txt`); none needs the pin to move.
+
+| Operation | What CRM-3b uses it for | Permission | In `operations.txt` |
+|---|---|---|---|
+| `matchCommPhoneNumber` (`GET /comm/contacts/Match?Phone=`) | Who is calling; the contact of a number dialled | Communication Contacts | **added** |
+| `createCommPlacedCall` (`POST /comm/placedcalls`) | A call about to be placed (outbound) or just answered (inbound) | Communication Contacts | **added** |
+| `updateCommPlacedCall` (`PUT /comm/placedcalls/{PlacedCallNum}`) | Answered, ended with its reason; a hidden caller's number | Communication Contacts (its owner only) | **added** |
+| `getCommPlacedCall` | Read again after a `412` | Communication Contacts | **added** |
+| `getCommSoftphone` (`GET /comm/softphones/{ComputerNum}`) | The line text | none | **added** |
+| `listCommLines` (`GET /comm/lines`) | The names and numbers of the lines the workstation calls out on | none | **added** |
+| `listCommLiveCalls` | The phone system's ringing call that the softphone answered (13.5) | Communication Contacts | already (API-PIN2) |
+| `createCommContact`, `getCommContact` | Add and open; the contact window | Communication Contacts | already (CRM-1) |
+
+The six operations go into `tools/api-client/operations.txt` under a `# CRM-3b` heading and `ApiModels.g.cs` is regenerated at the same
+pin (the generator already names `CommPhoneMatch`'s inline `Patients` and `Businesses` items, `PatientsItem` and `BusinessesItem`); API-0's
+and CRM-1's types come out unchanged (the test of 11.7). `CommClient` gains one method each; `FakeCommApi` learns them. Each control that
+needs one is hidden when the server does not list it (`ApiRouting.IsServed`, 11.1).
+
+### 13.2 When it works, and the sign-in
+
+- **The lookup and the reports go through the CRM's session** (`CrmSession`, 11.6), so they run only while the CRM is **Available** for
+  the signed-in user (11.1: an API address, Communication Contacts, the core set served). In any other state nothing is sent and the
+  softphone works as CRM-3a: the notice shows the number and the phone system's caller name, and calls are placed unreported.
+- **The softphone is the workstation's, the session the user's.** The softphone runs while the program runs (4.1.3), through log off and
+  user switch; the lookup and the reports use whoever is signed in when the call rings or is placed. Every result carries the CRM's
+  **sign-in generation** (11.1) and is dropped on the UI thread when the generation has moved on, so user A's lookup never shows on user
+  B's screen. At the sign-in window (nobody signed in) the notice shows the number only.
+- **A report belongs to the sign-in that made it.** The API lets only the call's owner update it, and `CommClient` refuses to send for
+  another user (11.1); so when the user logs off or switches during a reported call, the program sends nothing more for it, and the API
+  ends it itself (`ClientGone` or, at its restart, `Lost`). The next user's own calls are reported as theirs.
+- **The line text** needs no permission, but it needs a session: it is read through the CRM's session when there is one and the program
+  opens none of its own for it (as 11.1: a user without Communication Contacts opens no API session); without one the window shows
+  CRM-3a's account line.
+
+### 13.3 The incoming-call notice
+
+`FormSoftphoneIncoming` (CRM-3a, 4.1.5) keeps its place, its size rules and its buttons. **Nothing slows answering:**
+
+- The notice opens **at once** with what the phone system sent (the number, formatted as the program formats numbers, and the caller ID
+  name), Answer focused, exactly as in CRM-3a. The lookup starts at the same moment on the thread pool, never on the UI or the engine
+  thread.
+- **The caller area is reserved from the start:** a fixed band of four rows on the grid's pitch under the caller ID name, whose last row
+  holds the caller's buttons at the left. A result that arrives fills the band and never moves **Answer** or **Decline**, nor takes the
+  keyboard from them.
+- **The lookup is bounded:** one request with its own time limit of **3 seconds** (`ApiCall.Timeout`, not the transport's 30). While it
+  runs the band says "Looking up who is calling..."; after 3 seconds without an answer, "Open PMS could not look up who is calling in
+  time." An answer that comes later is still shown while the call is on screen. When the CRM is already known to be unavailable (the API
+  not answering, 11.1) no request is sent and the band says at once "Who is calling can't be looked up: the OpenPMS API is not answering."
+- Answer and Decline work whatever the band shows; answering does not wait for the lookup, and the lookup is not cancelled by answering
+  (its result moves to the softphone window, 13.4).
+
+**What the band shows** (`CallerView`, 13.10, from the `CommPhoneMatch` answer; the words are CRM-1b's, 12.10):
+
+| The answer | The band | Buttons |
+|---|---|---|
+| One patient (`Patients` has one) | The patient's name in the body font, bold; under it "Patient, home phone" (which field the number is in: home, work, mobile), and "Has an appointment booked" when `HasUpcomingAppointment`. With a contact too: "In the CRM: <status>", and "In the inbox: <reasons>" when it has open items | **Open chart**; **Open contact** with a contact |
+| Several patients, or patients and businesses (a family's home number) | A list three rows high, one row per match: patients first (name, field), then businesses ("Insurance carrier: <name>", "Referral: <name>", "Pharmacy: <name>"); the first row selected. More than three: the last row reads "<N> more..." | **Open chart** for the selected patient; "<N> more..." opens the program's Select Patient with the number in its phone box; **Open contact** with a contact |
+| A contact, no patient (a lead, a new number already called in, a business, spam) | The contact's name (12.10's "Caller ID: NAME" without one); its status, "Not going ahead (Cost)" with its reason; "Assigned to <user>"; "In the inbox: <reasons>"; a Spam contact in the theme's `Danger` text: "Marked spam" | **Open contact** |
+| Businesses only, no contact | "Insurance carrier: <name>" (or Referral, Pharmacy), one line each, at most three | none |
+| Nothing matched | "New number" and under it "Not in Open PMS or the CRM yet." | **Add and open** (`createCommContact`, which returns the number's contact if the API made one meanwhile, then the contact window opens) |
+| `IsPracticeLine` | "One of the practice's own lines." | none |
+| `Phone` null (not a valid number) | "Not a number Open PMS can look up." | none |
+| No caller ID (the phone system sent no number, or "anonymous") | The number row reads "No caller ID"; the band "The caller's number is hidden." No request is sent | none (after answering: Got their number?, 13.4) |
+| No permission, CRM not available, nobody signed in | Nothing: the band stays empty, as CRM-3a | none |
+
+**What each button does.** None answers or declines the call, and none closes the notice:
+
+- **Open chart** selects the patient in the main window (the Family module, as CRM-1's Open chart, 11.2) and brings the main window
+  forward; the notice stays on top while the call rings. Where the program cannot change the patient now (a modal window is open), the
+  band says "Close the open window first to open the chart." instead of waiting.
+- **Open contact** opens or brings forward the CRM-1b contact window (12.5) for the match's `ContactNum`.
+- **Add and open**, then the contact window as above. Shown only when `createCommContact` is served.
+
+The program's own patient row is not read to show the name: the API's answer names the chart (`Patients[].Name`), and **Open chart**
+reads the chart by `PatNum` as any selection does. A `PatNum` the program's database does not have is shown without the button and logged
+with its `PatNum` only.
+
+### 13.4 The softphone window
+
+`FormSoftphone` (CRM-3a, 4.1.5) gains the same caller band above its call controls, for the current call:
+
+- **An answered call** carries its band over from the notice (the result is kept with the call, `SoftphoneCall.CallerView`), so Open chart
+  and Open contact stay at hand during the call; a lookup that finishes after the answer fills it there.
+- **An outgoing call** shows who is being called: the match the report used (13.5), else, for a call from a patient (CRM-3c's `patNum`)
+  or a contact (its `ContactNum`), that patient's or contact's name; a typed number with neither shows only the number.
+- **Got their number?** (CRM-1b's words, 12.5.2), only for an answered incoming call without caller ID that was reported (13.5): a box in
+  place with the number and **Move this call to that number** (`updateCommPlacedCall` with `Phone`); the number's contact then shows in
+  the band. The API keeps one contact for hidden callers (11.2), so this is how the call reaches the right person.
+- **The line text** (13.7) replaces CRM-3a's account line at the top of the window.
+- The band is cleared when the call ends; nothing of the match is kept after the window shows the next call.
+
+### 13.5 The placed-call report
+
+What the API expects (`comm.yaml`, `createCommPlacedCall`): a client's softphone posts **before dialling** (`Direction: Outbound`, the
+`ContactNum`) and the server answers with the record and **`DialString`, the number to dial** on the workstation's line, with the line's
+dial prefix; it posts **when it answers** a ringing call (`Direction: Inbound`, the live call's `CallNum`); then it reports
+`DateTimeAnswered`, and `DateTimeEnded` with `EndReason` (`updateCommPlacedCall`, `If-Match`). Each user has one open softphone call at a
+time (`409` `already_on_a_call`). The API matches the record to the phone system's history, so the timeline shows one call.
+
+**Outbound, when.** `SoftphoneService.Dial` (CRM-3c) and the softphone window's Call build a **dial request** (`SoftphoneDialRequest`:
+the number as clicked or typed, the patient's `PatNum` when the call comes from a patient, the contact's `ContactNum` when it comes from
+the CRM). Before the engine dials, the service asks the reporter to start the report, **bounded to 2 seconds in all**:
+
+1. The contact: the request's `ContactNum` when it has one (the contact window's Call); otherwise `matchCommPhoneNumber` for the number,
+   and its `Contact.ContactNum` when the number has a contact. A number with no contact is **not reported** at this pin (13.9, request 1):
+   no contact is created for it, because a contact made for every patient called would fill the CRM with new numbers to sort.
+2. `createCommPlacedCall` with `Direction` `Outbound`, the `ContactNum` and this workstation's `ComputerNum` (`Computers.GetCur()`); no
+   `LineNum` (the API takes the workstation's line from its softphone settings).
+3. **What is dialled:** the answer's `DialString`, through CRM-3a's `DialString.Normalize` like any number (digits, `*`, `#`, a leading
+   `+`; anything else refused as a whole, logged with its reason and the record ended `Failed`). CRM-3c's extension stays the program's own
+   (Send extension, after the call connects). Which dial prefix applies is question 1 (13.12).
+4. **Without a report** (the CRM not available, no contact, a refusal, a `409` it cannot clear, no answer within 2 seconds) the call is
+   placed at once as CRM-3a and CRM-3c place it, from the number and the workstation's prefix, and is not reported; the phone system's
+   history still has it (`comm/calls`). A `422` (a practice line, an internal extension, a number not valid for calling) is such a case:
+   the softphone still dials it, since staff call extensions too.
+
+**Inbound, when.** When this softphone answers a call (the other workstations' notices close as in CRM-3a), the reporter reads the live
+calls (`listCommLiveCalls`) and takes the one whose number is the caller's (E.164, from the lookup's `Phone`), `Ringing` or `Answered`
+without an answering user. Exactly one: `createCommPlacedCall` with `Direction` `Inbound`, its `CallNum` and the `ComputerNum`. None or
+several (two hidden callers at once, live calls off or stale): not reported. This runs after the answer, never before it, and nothing
+waits for it. The API then knows who answered: CRM-1b's On a call now and the inbox's "Answered by <user>" (12.3) name the user instead of
+the extension (question 3).
+
+**What is sent, and what never is.** Sent: the direction, the `ContactNum` or the live `CallNum`, the `ComputerNum`, then the answered and
+ended times and the end reason; a hidden caller's number only when staff type it (Got their number?). Never: the SIP `Call-ID` (it can
+hold the workstation's address), the SIP server, user name or password, the caller ID name, the audio, or anything of the chart.
+
+**The times are the server's clock.** The record's `DateTimeStart` is the server's time of the create. The answered and ended times are
+that `DateTimeStart` plus the time elapsed on the workstation since the create's answer (`TimeProvider.GetTimestamp`, monotonic), never
+the workstation's wall clock: a workstation clock minutes off would otherwise put the answer before the start (the lesson of `SeenAt`,
+11.2). ISO 8601 with the offset, invariant.
+
+**The end reason**, from the call's last SIP state (`PlacedCallEnd.From`, 13.10):
+
+| The call | `EndReason` |
+|---|---|
+| Staff hung up a connected call, or ended one that never connected; the program closed with a call up | `HungUp` (never connected and ended by staff: `NoAnswer`) |
+| The other side hung up | `TheyHungUp` |
+| 486 or 600 | `Busy` |
+| 408, 480, or no answer within the phone system's time | `NoAnswer` |
+| 603 | `Declined` |
+| 404, 484, 604 | `BadNumber` |
+| 403, 488 and any other final 4xx to 6xx | `Refused` |
+| The transport failed, 5xx, or the engine stopped with an error | `Failed` |
+| A blind transfer (REFER accepted) | `HungUp` (the specification has no `Transferred`; the phone system's history shows the transfer) |
+
+**Idempotency, the softphone's own call ID.** CRM-3a's `CallId` is PJSIP's call slot, which is reused; CRM-3b gives each call a
+**`ClientCallKey`** (a new GUID when the engine creates the call record), the program's own ID for the call. The create's
+`Idempotency-Key` is made from it, so the transport's one retry and any later retry of the same create never make two records; the key
+and the `PlacedCallNum` are kept with the call. The updates send `If-Match` with the `ETag` of the last answer; a `412` reads the record
+again (`getCommPlacedCall`) and sends once more; a `409` (already ended: the API ended it, `TooLong` or `ClientGone`) is final and logged.
+
+**Failures and the one open call.** An update that cannot be sent (the API down) is kept in memory with its call (at most 20 reports, for
+at most 15 minutes) and sent again at the CRM's next refresh (11.5) or before the next create, oldest first; after that it is dropped and
+logged, and the API ends the record itself. A create answered `409` `already_on_a_call` first sends this workstation's own pending end for
+the same user, if it has one, and tries once more; otherwise (the user is on a call on another workstation) the call is placed unreported.
+At exit, the pending ends are tried once within the softphone's stop (4.1.3, at most 2 of its 5 seconds); the session's end follows.
+
+**Never patient data in logs.** A report logs its step, the HTTP status, the problem's `type`, the API's request ID, the `ClientCallKey`
+and the `PlacedCallNum`, `ContactNum` or `PatNum` (IDs only): never the number, the dial string, the caller ID name, a patient's or
+contact's name, or the text of a problem (it can quote values, CLAUDE.md "Secrets and patient data"). The lookup logs its outcome
+(matched, no match, timed out, refused, with the counts of patients and businesses) and its duration. An outage is logged once until the
+next success, as CRM-1's refresh does (11.5). The match is held in memory with its call and dropped with it; nothing of it is written to
+disk.
+
+### 13.6 Permissions
+
+| User | Notice and window | Reports | Line |
+|---|---|---|---|
+| Communication Contacts, CRM available | The band, its buttons | Sent | The API's line text |
+| Without Communication Contacts | **Only the number** and the phone system's caller ID name, as CRM-3a; no request is sent | Not sent (the phone system's history still has the call) | CRM-3a's account line (no session, 13.2) |
+
+**Open chart** needs nothing more than selecting a patient does today; **Add and open** needs `createCommContact` served; the API checks
+every request again (`403` is logged and the band says "Not authorized to look up callers." once).
+
+### 13.7 The line text
+
+`getCommSoftphone` for this workstation's `ComputerNum`, read at sign-in when the CRM becomes available and when the softphone window
+opens (at most once a minute), and `listCommLines` for the lines named in its `LineNums`:
+
+- The text: "<DisplayName>, extension <Extension>", then " · calls out on <line name> <number>" for the first line that can call
+  (`CanCall`), and ", and <N> more" for the rest; parts the API leaves empty are left out ("Extension 201 · calls out on Main line
+  (555) 555-0100"). A line whose `State` is not `Ok` adds its `StateDetail` in the theme's `Warning` colour ("Main line: not
+  registered").
+- **Untrusted text:** each value cut to 100 characters, printable characters only; the numbers formatted as the program formats them.
+- `404` (the API has no softphone for this workstation), no session, or an error: CRM-3a's account line, unchanged; an error is logged
+  once.
+- **Shown, not applied.** The other fields of `CommSoftphone` (`Server`, `Port`, `Transport`, `Codecs`, `StunServers`, `RegisterInterval`,
+  `RingTimeout`, `MaxCallLength`, `AnswersIncoming`) do not change the softphone: its SIP settings are this workstation's own file (4.1.4)
+  and no STUN server is ever used (4.1.1). `DialPrefix` is question 1.
+
+### 13.8 The API unreachable
+
+| Moment | What happens |
+|---|---|
+| Already known down (the CRM's state `Unavailable` or `Ended`, 11.1) | No request. The notice: the number and "Who is calling can't be looked up: the OpenPMS API is not answering." Calls placed at once, unreported. The line: the account line |
+| A lookup that does not answer | 3 seconds, then the timed-out line (13.3); the call is untouched |
+| A create that does not answer | 2 seconds, then the call is placed unreported (13.5); a create that succeeds after that is ended at once as `Failed` with the time it took, so the API holds no open call for it |
+| An update that does not answer | Kept and sent again (13.5) |
+
+The softphone never waits on the API to ring, answer, hold, transfer or hang up; CRM-3a's behaviour without the API is the floor.
+
+### 13.9 What the specification lacks: cut-over requests to the API
+
+1. **A placed call by number, tied to the chart** (cut-over request). `CommPlacedCallCreate` takes only `ContactNum` for an outbound call,
+   and `CommPlacedCall` has no `PatNum`. Click to call (CRM-3c) dials a patient's number with the patient's `PatNum`; at this pin such a
+   call is reported only when its number already has a contact, and it is tied to that contact (whose linked chart may be another family
+   member's, or none), not to the chart it was placed from. The request: **`Phone`** on `CommPlacedCallCreate` (the number dialled; the
+   server finds the number's contact, or makes one without an inbox item, and answers with its `DialString` as today) and **`PatNum`** on
+   `CommPlacedCallCreate` and `CommPlacedCall` (the chart the call was placed from, checked to exist, shown on the timeline and on the
+   chart's Communication view). Once a pin has them, a pin package of its own moves the pin (as API-PIN2) and CRM-3b sends them; every
+   call from a patient is then reported and tied to that patient, and 13.5's step 1 sends no Match first.
+2. Not requests, noted: there is no `Transferred` end reason (a transfer reports `HungUp`); an inbound report needs the live call's
+   `CallNum`, so it is not made when live calls are off. Neither blocks the cut-over.
+
+### 13.10 The logic, out of the windows
+
+In `OpenPmsDentalBusiness/Softphone/` (no API types: the softphone stays free of the API) and `OpenPmsDentalBusiness/Api/Comm/` (the
+adapters), `#nullable enable`, each tested without a window or database:
+
+- **The seams, reworked** (4.1.6; one change of shared signatures, made in the first step): `ICallerLookup.LookupAsync` returns a
+  **`CallerView`** (its state: looking up, matched, no match, no caller ID, practice line, not a number, timed out, unavailable, not
+  allowed; its rows: kind, name, detail line, `PatNum`, `ContactNum`; its buttons) in place of `SoftphoneCallerMatch`.
+  **`IPlacedCallReporter`** becomes the record's life: `StartOutboundAsync(dialRequest, clientCallKey)` returning the dial string or none,
+  `StartInboundAsync(call)`, `AnsweredAsync(clientCallKey)`, `EndedAsync(clientCallKey, endReason)`; CRM-3a's `ReportAsync` at the end goes.
+  **`SoftphoneDialRequest`** (number, `PatNum`, `ContactNum`) and `SoftphoneService.Dial(SoftphoneDialRequest)` beside CRM-3a's
+  `Dial(number, patNum)`, which stays and builds one. The no-op defaults stay, so CRM-3a without the API is unchanged.
+- **`CallerView`** from a `CommPhoneMatch` (`CallerViewBuilder`): the rows' order, the words of 13.3 and 12.10, the buttons per row and
+  per permission and served operation, the "<N> more" row.
+- **`PlacedCallReport`**: the record's states (none, starting, open, answered, ended, given up), the server-clock times from a
+  `TimeProvider`, the pending updates and their limits, the `409` and `412` handling.
+- **`PlacedCallEnd.From`**: the end reason from the call's last SIP code and who ended it (13.5's table).
+- **`LiveCallPick`**: the live call an answered call is (exactly one, by number and state).
+- **`SoftphoneLineText`**: the text of 13.7 from a `CommSoftphone` and the lines.
+- **The adapters:** `ApiCallerLookup`, `ApiPlacedCallReporter` and `ApiSoftphoneLineSource`, made by `CrmHost` for each sign-in and given
+  to `SoftphoneService` (it takes them as providers, so a sign-in replaces them without restarting the softphone); they call `CommClient`
+  synchronously on the thread pool with their time limits, and carry the sign-in generation (13.2).
+
+### 13.11 The windows, and the gallery
+
+Ordinary windows as CRM-3a's (4.1.5): the notice and the softphone window are WinForms, built in code on the layout grid (`UiGrid`), fonts
+and colours from `UiTheme` (the name in the body font bold, details in `TextSecondary`, Spam and warnings in token colours, never literals),
+"Open PMS" in every text (`BrandTests`). The band's height is the grid's: four rows on the 27 px pitch at 100%, scaled with the window's DPI;
+the notice grows by that band once, in CRM-3b, and never with its content (a long name is cut with an ellipsis and its full text in a tool
+tip, never wrapped). Nothing cut at 100% or 150%; the windows never shrink.
+
+The gallery (`OPMS_SOFTPHONE_GALLERY`, CRM-3a's, `softphone-<state>-<100|150>.png`), **before and after** where CRM-3a has the state
+("before" drawn from the CRM-3a commit), at 100% and 150%, audited and fixed before the owner sees it, synthetic data only (555-01xx
+numbers, fictional names):
+
+- **The notice:** `incoming-number-only` (before and after, the same but for the reserved band), `incoming-looking-up`,
+  `incoming-patient`, `incoming-patient-contact` (inbox reasons), `incoming-several` (a family's home number with a carrier),
+  `incoming-more` (five matches), `incoming-contact-lead`, `incoming-contact-spam`, `incoming-business`, `incoming-new` (Add and open),
+  `incoming-nocallerid`, `incoming-practice-line`, `incoming-timed-out`, `incoming-api-down`.
+- **The softphone window:** `call-connected-patient` (the band carried over), `call-outgoing-patient`, `call-nocallerid-number` (Got their
+  number? open), `line-text` (a line not registered), `line-none` (CRM-3a's account line).
+
+The approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` after the owner's review, none before.
+
+### 13.12 Questions for the owner
+
+1. **The dial prefix's one home.** The API's softphone settings hold a `DialPrefix` per workstation and the API's `DialString` includes
+   it; CRM-3c (owner, 2026-11-30) put a dial prefix in `softphone.xml`. Two homes can disagree (the API's empty, the workstation's "9", and
+   the reported call dials without it). Recommended: when the API serves this workstation's softphone (`getCommSoftphone` 200), the API's
+   prefix is the one home and Setup > Softphone shows it read only ("Set in the OpenPMS API"), and the API's `DialString` is dialled;
+   `softphone.xml`'s prefix applies only where the API has no softphone for the workstation or cannot be reached. Or: keep
+   `softphone.xml`'s prefix always, and dial the number with it, not the API's `DialString`?
+2. **Open the chart on answer?** When exactly one patient matches, open the chart by itself when the call is answered, or only on **Open
+   chart** (recommended: a button; the person answering may be in another patient's chart in the middle of something)?
+3. **Report the calls this softphone answers** (13.5, inbound) as well as those it places, so the inbox and On a call now say which user
+   answered (recommended), or only the calls it places?
+4. **Send request 1 of 13.9** (`Phone` and `PatNum` on a placed call) to the API side now as a cut-over request (recommended: without it
+   click to call from a chart is reported only for numbers the CRM already has)?
+
+### 13.13 Tests
+
+- **The logic** (`tests/SoftphoneTests`, no API, synthetic numbers): `CallerViewBuilder` for each row of 13.3's table, each permission and
+  each operation not served, the "<N> more" row, a hostile name (control characters, 10,000 characters); `PlacedCallEnd.From` for each row
+  of 13.5's table; `PlacedCallReport` with a fake `TimeProvider` (server-clock times with the workstation's clock an hour off, pending
+  updates kept, sent in order and dropped at their limits, `409` and `412`); `LiveCallPick` (one, none, several, hidden callers);
+  `SoftphoneLineText` (each part empty, a line down, long and hostile values).
+- **The engine and the service** on CRM-3a's fake library: the notice's call shown before the lookup answers and Answer completing while
+  a lookup hangs; a lookup result after the call ended, and one of an earlier sign-in generation, dropped; the create awaited at most 2
+  seconds and the call placed unreported after it; the API's dial string dialled, a bad one refused and the number not dialled from it;
+  the reporter called on the thread pool, never on the engine thread; the same `ClientCallKey` on a retried create.
+- **Against the fake API** (`tests/OpenPmsApiTests`, `FakeCommApi` learning the six operations, synthetic contacts and patients): Match
+  for each kind; the placed call's create, answered and ended with `If-Match`; `Idempotency-Key` kept on the transport's retry; `422`
+  dialled unreported; `409` `already_on_a_call` cleared by the pending end; `403` for a user without Communication Contacts and nothing
+  sent for them; another user's update refused by `CommClient` after a switch; `getCommSoftphone` `404`; the generated file at the pin
+  with the new operations and the older types unchanged.
+- **The log:** after a looked-up, a placed and an answered call, the log holds none of the synthetic numbers, dial strings or names
+  (searched as CRM-3a's test searches PJSIP's log).
+- **The windows:** the layout audit of every gallery state at 100% and 150% (controls inside, no overlap, no text cut, Answer and
+  Decline at the same place in every state); the gallery opt-in, drawn on a connected desktop.
+- `NoHqTests`, `BrandTests`, `element_inventory.py --check`, `colour_literals.py --check`, `GridRulesTests` and `FinalSweepTests` keep
+  passing; the gate runs `-Mode Full` (a UI change).
+
+### 13.14 The package's steps
+
+1. The owner reviews this section and answers 13.12; the answers go to [owner-questions.md](../decisions/owner-questions.md) and are
+   applied here; request 1 of 13.9 goes to the API side if the owner says so.
+2. The six operations into `operations.txt`, `ApiModels.g.cs` regenerated at the same pin, `CommClient`'s methods, `FakeCommApi`
+   (targeted: `OpenPmsApiTests`).
+3. The seams reworked (13.10) with CRM-3a's tests kept passing (targeted: `SoftphoneTests`); the shared signatures change here only.
+4. The logic classes and their tests; the adapters and `CrmHost`'s wiring.
+5. The notice's band and buttons; the softphone window's band, Got their number? and line text; CRM-3c's `Dial` through the dial request.
+6. The gallery before and after at 100% and 150%, its audit and fixes; a full build of `OpenDental.Local.slnf` and
+   `tools\run-tests.ps1 -Mode Full`.
+7. The port note `docs/port-notes/CRM-3b.md`; the how-to (a "See who is calling" guide with pictures, linked from the how-to index and
+   from [turn-on-the-softphone.md](../how-to/turn-on-the-softphone.md)); this file's section 8 and status, the roadmap, the release notes
+   and the project site where they say what is built; commit and push.
+8. The owner reviews the gallery; the approvals go to `approved.tsv`.
+9. Later, in a package of its own: when the API's pin carries request 1, move the pin and send `Phone` and `PatNum` (13.9).
