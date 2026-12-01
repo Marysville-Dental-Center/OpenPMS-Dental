@@ -16,7 +16,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `tooth-chart.png` | The 3D tooth chart (WPF) with a crown, a filling, a sealant, an extraction and a root canal | ToothChartImageTests, gallery G5 of TC-6 |
 | `perio-chart.png` | The perio chart of a full exam | ToothChartImageTests, gallery G5 of TC-6 |
 | `camera-capture.png` | Intraoral camera capture with a synthetic camera picture | The imaging gallery G-IMG10 |
-| `howto-db-settings.png` | The connection settings tool with a fictional server, database and user | HowToScreenshots |
+| `howto-db-settings.png` | The connection settings tool with a fictional server, database and user, and its empty OpenPMS API section | HowToScreenshots |
 | `howto-adopt-database.png` | The Adopt Database window as it opens on a copy of an Open Dental 25.3.48 database | HowToScreenshots |
 | `howto-inventory-setup.png`, `howto-inventory-materials-used.png`, `howto-inventory-stock-count.png` | Inventory setup, the Materials used window after a filling, a stock count | HowToScreenshots |
 | `howto-maintenance-board.png`, `howto-maintenance-item.png`, `howto-maintenance-record.png` | The maintenance board, an item, recording a spore test | HowToScreenshots |
@@ -82,9 +82,10 @@ The Account module (`account.png`) and the Edit Appointment window (`dialog-appo
 (docs/port-notes/UI-COLS.md) widened the grid columns the new font had made too narrow (the Account grid's dates wrapped, Edit
 Appointment's Fee was cut). DocScreenshots draws the account grid and Edit Appointment's patient grid from their first row.
 
-The WinForms pictures (DocScreenshots, HowToScreenshots) take the session's font smoothing: the committed ones have greyscale text, and a
-session with ClearType on draws the labels and buttons with coloured fringes and a pixel's difference of place. Draw them again with
-ClearType off before replacing one, so a picture changes only where the program did.
+The WinForms pictures (DocScreenshots, HowToScreenshots) take the session's font smoothing (Windows' "Smooth edges of screen fonts" and
+ClearType). The committed module and dialog pictures of DocScreenshots have unsmoothed text; the how-to pictures have ClearType text. Draw
+a picture again with the same smoothing before replacing it, so it changes only where the program did; a picture that shows the date
+changes with the day it is drawn.
 
 The pictures are lossless PNGs, each under 400 KB. Before a picture is committed, someone looks at it: fictional names only, no real
 person, practice, path or host, nothing blank or cut off.

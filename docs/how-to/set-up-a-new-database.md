@@ -33,7 +33,8 @@ connected to it. An office that moves from Open Dental follows [Move from Open D
 5. **Install the program** on each workstation ([Installing in an office](../admin/installing.md#workstations)). Setup opens the
    connection settings tool, `OpenPmsDentalDbSettings.exe` (above): enter the **Server**, **Database** and **User**, then the password, or
    the office CA and client certificate for a server over the network ([securing the connection](../admin/db-connection-security.md)). Click
-   **Test connection**, then **Save**.
+   **Test connection**, then **Save**. The tool's **OpenPMS API** section stays empty unless the practice runs the OpenPMS API
+   ([Set up the OpenPMS API](set-up-the-openpms-api.md)).
 6. **Start the program.** It logs on as `Admin` and asks for a new password straight away.
 7. **Enter the practice's settings:** practice name, address and phone, providers (two placeholders, `DOC` and `HYG`, are there to rename),
    operatories, fee schedules, the images folder (**Setup** > **Data Paths**) and your procedure code descriptions (the file names the codes only).
