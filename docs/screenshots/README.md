@@ -27,7 +27,14 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-front-desk-devices.png`, `howto-front-desk-pin.png` | Setup > Front Desk Devices with fictional tablets, and a new PIN shown once (the fictional `123 456`) | FrontDeskWindowGallery |
 | `howto-crm-inbox.png`, `howto-crm-leads.png`, `howto-crm-contact.png`, `howto-crm-add-to-open-pms.png`, `howto-crm-practice-settings.png`, `howto-crm-text.png` | The CRM module's inbox and Lead tab, a contact, Add to Open PMS, Setup > OpenPMS API > Practice settings, and a contact's Send a text with its conversations (CRM-2), with fictional contacts | CrmWindowGallery (`HowToScreenshots_Crm`, `OPMS_UI_DOC_SCREENSHOTS`) |
 | `howto-softphone-settings.png`, `howto-softphone.png`, `howto-softphone-incoming.png` | Softphone Settings with a fictional phone system (and the dial prefix of CRM-3c), the softphone during a call, an incoming call | SoftphoneWindowTests |
+| `howto-softphone-caller.png`, `howto-softphone-caller-call.png`, `howto-softphone-got-their-number.png` | An incoming call naming a patient and the CRM contact, the softphone during that call, Got their number? for a caller with a hidden number (CRM-3b) | SoftphoneWindowTests |
 | `howto-click-to-call-field.png`, `howto-click-to-call-menu.png` | Edit Patient's phone fields with the call button, a recall list row's menu with its Call items (fictional numbers) | ClickToCallGallery (`OPMS_CLICKTOCALL_GALLERY`, the ready state at 100%, cropped) |
+| `howto-workflow-jobs.png`, `howto-workflow-job-form.png` | Manage > Workflow's Jobs tab and a reminder's form (API-2) | WorkflowWindowGallery (`HowToScreenshots_Workflow`) |
+
+The project site shows the module and window pictures above (`site/screenshots/`, the same files) and three of the new features that have
+no copy here: `crm-inbox.png` (the CRM inbox's Needs attention, drawn by CrmWindowGallery's `Gallery_Crm_At100And150` with
+`OPMS_CRM1_STATE=inbox` and `OPMS_CRM1_MODULE_SIZE=1440x380`, the 100% picture), `crm-contact-text.png` (`howto-crm-text.png`) and
+`incoming-call.png` (`howto-softphone-caller.png`).
 
 ## How they are made
 
@@ -74,6 +81,10 @@ screen capture of a real office.
 The Account module (`account.png`) and the Edit Appointment window (`dialog-appointment-edit.png`) were held back until UI-COLS
 (docs/port-notes/UI-COLS.md) widened the grid columns the new font had made too narrow (the Account grid's dates wrapped, Edit
 Appointment's Fee was cut). DocScreenshots draws the account grid and Edit Appointment's patient grid from their first row.
+
+The WinForms pictures (DocScreenshots, HowToScreenshots) take the session's font smoothing: the committed ones have greyscale text, and a
+session with ClearType on draws the labels and buttons with coloured fringes and a pixel's difference of place. Draw them again with
+ClearType off before replacing one, so a picture changes only where the program did.
 
 The pictures are lossless PNGs, each under 400 KB. Before a picture is committed, someone looks at it: fictional names only, no real
 person, practice, path or host, nothing blank or cut off.

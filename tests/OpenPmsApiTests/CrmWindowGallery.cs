@@ -263,6 +263,13 @@ namespace OpenPmsApi.Tests {
 
 		private static CtrlCrm Module(CrmUi crmUi) {
 			CtrlCrm ctrlCrm=new CtrlCrm { Width=1100,Height=620 };
+			//Docs for 0.2: OPMS_CRM1_MODULE_SIZE (<width>x<height>, e.g. 1100x400) draws the module at another size, for the project site's picture.
+			string? moduleSize=Environment.GetEnvironmentVariable("OPMS_CRM1_MODULE_SIZE");
+			if(!string.IsNullOrEmpty(moduleSize)) {
+				string[] arrayParts=moduleSize.Split('x');
+				ctrlCrm.Width=double.Parse(arrayParts[0],System.Globalization.CultureInfo.InvariantCulture);
+				ctrlCrm.Height=double.Parse(arrayParts[1],System.Globalization.CultureInfo.InvariantCulture);
+			}
 			ctrlCrm.Initialize(crmUi);
 			ctrlCrm.SetInboxCount("4");
 			return ctrlCrm;
