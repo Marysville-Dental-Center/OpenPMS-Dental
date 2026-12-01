@@ -1566,3 +1566,5 @@ Scribing:
   CLAUDE.md ("New features take the API path") and the roadmap.
 - **Release 0.2 published without the elevated install test, 2026-11-30:** "publish without the test". `tools/Test-Installer.ps1` was not
   run for 0.2; the setup was built from the tag `v0.2` on GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.
+- **Docs pictures for 0.2 approved, 2026-11-30:** "approve the gallery": the redrawn connection settings and adoption how-to pictures, and
+  the project site's three new screenshots (the CRM inbox, a contact with texts, the incoming-call notice).
