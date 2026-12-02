@@ -1842,9 +1842,11 @@ namespace OpenPmsDental{
 				ToolBarMain.Buttons.Add(toolBarButton);
 			}
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Popups"),-1,Lan.g(this,"Edit popups for this patient"),"Popups"));
-			AddCrmInboxButton();//CRM-1: the follow-up inbox's count, while the CRM is available (FormOpenDentalCrm.cs)
 			ProgramL.LoadToolBar(ToolBarMain,EnumToolBar.MainToolbar);
-			AddWorkflowToolBarButton();//API-2: the open workflow alerts, while the OpenPMS API serves them (3.7.1)
+			//UI-ORG-1 (docs/specs/ui-organization.md, U4; owner, 2026-12-02, answer 2): the program's counts together, after Open Dental's buttons and the
+			//program links' buttons, three at most; each shown from sign-in whenever this computer has an OpenPMS API address.
+			AddCrmInboxButton();//CRM-1: the follow-up inbox's count (FormOpenDentalCrm.cs)
+			AddWorkflowToolBarButton();//API-2: the open workflow alerts (3.7.1)
 			Plugins.HookAddCode(this,"FormOpenDental.LayoutToolBar_end");
 			ToolBarMain.Invalidate();
 			UpdateToolbarButtons();
@@ -3976,15 +3978,17 @@ namespace OpenPmsDental{
 					controlManage.ModuleSelected(PatNumCur);
 					break;
 				case EnumModuleType.Crm:
-					//CRM-1: there only while the CRM is available (FormOpenDentalCrm.cs); otherwise the first module the user may open.
-					if(_crmHost==null || !_crmHost.IsAvailable) {
+					//CRM-1, UI-ORG-1: there whenever this computer has an API address (FormOpenDentalCrm.cs); otherwise the first module the user may open.
+					//While the CRM is not there for the user, the module says why (its empty state).
+					if(_crmHost==null || !_isCrmShown) {
 						moduleBar.SelectedIndex=Security.GetModule(-1);
 						SetModuleSelected(menuBarClicked);
 						return;
 					}
+					CrmShowState();
 					controlCrm.Visible=true;
 					this.ActiveControl=this.controlCrm;
-					if(menuBarClicked) {
+					if(menuBarClicked && _crmHost.IsAvailable) {
 						controlCrm.CtrlCrm.RefreshShown();
 					}
 					break;
@@ -4833,20 +4837,22 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Insurance Blue Book");
 		}
 
-		///<summary>API-1: the front desk menu items, set both ways at every sign-in and user switch (docs/specs/openpms-api-mode.md, 3.8): both need an
-		///OpenPMS API address on this computer, Front Desk Devices also Security Admin. Reads no network: sign-in never waits for the API.</summary>
+		///<summary>API-1: the OpenPMS API's menu items, set both ways at every sign-in and user switch (docs/specs/openpms-api-mode.md, 3.8): each needs an
+		///OpenPMS API address on this computer. UI-ORG-1 (docs/specs/ui-organization.md #3 and #4, U8; owner, 2026-12-02, answer 4): a missing permission
+		///no longer hides Front Desk Devices or Practice settings; the click says which permission is needed. Reads no network: sign-in never waits for
+		///the API.</summary>
 		private void RefreshMenuFrontDesk() {
 			bool hasApi=false;
 			ODException.SwallowAnyException(() => hasApi=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
-			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn && Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
-			_menuItemOpenPmsApi.Available=hasApi && isSignedIn
-				&& (Security.IsAuthorized(EnumPermType.Setup,true) || Security.IsAuthorized(EnumPermType.SecurityAdmin,true));
+			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
+			_menuItemOpenPmsApi.Available=hasApi && isSignedIn;
 		}
 
-		///<summary>CRM-1b: Setup > OpenPMS API > Practice settings (openpms-api-mode.md 3.10): the settings the OpenPMS API keeps for the practice, its
-		///Communication section first. Setup or Security Admin; the API checks its own permission on the save.</summary>
+		///<summary>CRM-1b: Setup > OpenPMS API > Practice settings (openpms-api-mode.md 3.10): the settings the OpenPMS API keeps for the practice's other
+		///front ends. UI-ORG-1 (answer 3): the Communication section moved to Setup > CRM. Setup or Security Admin; without either the click says so.
+		///</summary>
 		private void menuItemApiPracticeSettings_Click(object sender,EventArgs e) {
 			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
 				RefreshMenuFrontDesk();
@@ -4855,7 +4861,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,true) && !Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
-			FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings(ApiPracticeSettingsWindowData.ForThisComputer());
+			FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings();
 			frmApiPracticeSettings.ShowDialog();
 		}
 
@@ -4869,7 +4875,8 @@ namespace OpenPmsDental{
 			frmFrontDeskPin.ShowDialog();
 		}
 
-		///<summary>API-1: Setup > Front Desk Devices (3.8). Security Admin.</summary>
+		///<summary>API-1: Setup > Front Desk Devices (3.8). Security Admin: without it the click says so (Security.IsAuthorized's message; UI-ORG-1, U8).
+		///</summary>
 		private void menuItemFrontDeskDevices_Click(object sender,EventArgs e) {
 			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
 				RefreshMenuFrontDesk();
@@ -6940,6 +6947,7 @@ namespace OpenPmsDental{
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			EndWorkflow();//API-2: the Workflow window and the alert monitor end with the sign-in (3.7.1)
+			CloseCameraSetup();//UI-ORG-1: Setup > Imaging > Camera's window lets the camera go
 			Userod userod=Security.CurUser;
 			Security.CurUser=null;
 			_listTasksReminders=null;

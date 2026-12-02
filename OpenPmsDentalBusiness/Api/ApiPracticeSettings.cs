@@ -2,6 +2,8 @@
 // Practice settings reads and saves the settings the OpenPMS API keeps for the practice, one section per part the server serves. Its first section is
 // Communication (getCommSettings, updateCommSettings): the inbox's wait colours, the closed items' days, how often texts are read, the practice's lead
 // sources and the users left out of the CRM. The program keeps no copy; each is read and saved with its ETag. No window, no database.
+// UI-ORG-1 (docs/specs/ui-organization.md #3; owner, 2026-12-02, answer 3): the Communication section is edited in Setup > CRM (FrmCrmSettings), the
+// CRM's setup home; Setup > OpenPMS API > Practice settings keeps the sections of the API's other parts as API-SET adds them.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -28,7 +30,8 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiPracticeSettingsContent apiPracticeSettingsContent=new ApiPracticeSettingsContent();
 			SystemCapabilities systemCapabilities=funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
 			if(!ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) || !ApiRouting.IsServed(systemCapabilities,CommOperationIds)) {
-				apiPracticeSettingsContent.NotServedMessage="The OpenPMS API at "+address+" does not offer the practice settings this version of Open PMS edits.";
+				apiPracticeSettingsContent.NotServedMessage="The OpenPMS API at "+address+" does not offer the communication settings this version of Open PMS "
+					+"edits.";
 				return apiPracticeSettingsContent;
 			}
 			apiPracticeSettingsContent.Comm=new CommClient(funcSession,apiETags).GetSettings();

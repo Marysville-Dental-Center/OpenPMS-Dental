@@ -3102,6 +3102,12 @@ namespace OpenPmsDental{
 			form.Dispose();
 		}
 
+		///<summary>UI-ORG-1: ends the module's camera session, if one runs (one program at a time can use the camera), before Setup > Imaging > Camera
+		///opens the camera for its settings.</summary>
+		public void EndCameraSession(){
+			_controlCameraSession?.End();
+		}
+
 		private void menuCameraVideo_Click(object sender,System.Windows.RoutedEventArgs e){
 			_controlCameraSession?.End();//one program at a time can use the camera
 			ToolBarVideo_Click(sender,EventArgs.Empty);

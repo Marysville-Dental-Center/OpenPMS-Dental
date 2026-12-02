@@ -32,6 +32,8 @@ namespace OpenPmsApi.Tests {
 			"contact-needsnote","contact-note-edit","contact-stop","contact-history-empty","contact-api-down",
 			"addtoopms-matches","addtoopms-none","addtoopms-missing-name","add-number","note-versions","contact-pick","patient-comm","patient-comm-none",
 			"settings","practice-settings","practice-settings-sources",
+			//UI-ORG-1 (ui-organization.md #3, #9 and #13): Setup > CRM with the Communication settings, and the module's empty state.
+			"settings-api-down","module-unavailable-checking","module-unavailable-not-answering","module-unavailable-not-served",
 			//CRM-2 (crm.md 14.16): the Send a text band in each state, the History's conversations, the Picture window, the patient's Communication window
 			//with texts, and the Communication window opened where Open Dental's own patient text window opened (14.18, answer 5).
 			"text-ready","text-typing","text-unicode","text-long","text-toolong","text-picture","text-picture-preparing","text-from","text-quiet","text-stop",
@@ -92,7 +94,7 @@ namespace OpenPmsApi.Tests {
 				Render(Create("tab-lead"),Path.Combine(folder!,"howto-crm-leads.png"),1f);
 				Render(Create("contact-lead"),Path.Combine(folder!,"howto-crm-contact.png"),1f);
 				Render(Create("addtoopms-matches"),Path.Combine(folder!,"howto-crm-add-to-open-pms.png"),1f);
-				Render(Create("practice-settings"),Path.Combine(folder!,"howto-crm-practice-settings.png"),1f);
+				Render(Create("settings"),Path.Combine(folder!,"howto-crm-setup.png"),1f);//UI-ORG-1: Setup > CRM
 				Render(Create("texts-thread"),Path.Combine(folder!,"howto-crm-text.png"),1f);//CRM-2: Text a contact
 			});
 		}
@@ -278,6 +280,13 @@ namespace OpenPmsApi.Tests {
 		private static System.Windows.FrameworkElement Create(string state) {
 			if(IsTextState(state)) {
 				return CreateTextState(state);//CRM-2: CrmWindowGallery.Texts.cs
+			}
+			if(state.StartsWith("module-unavailable-",StringComparison.Ordinal)) {
+				//UI-ORG-1 (ui-organization.md #9, U8): the module is there from sign-in with an API address and says why until the CRM is there.
+				CtrlCrm ctrlCrmUnavailable=new CtrlCrm { Width=1100,Height=620 };
+				ctrlCrmUnavailable.ShowUnavailable(state=="module-unavailable-checking" ? CrmEntry.TextChecking
+					: state=="module-unavailable-not-served" ? CrmEntry.TextNotServed : CrmEntry.TextNotAnswering);
+				return ctrlCrmUnavailable;
 			}
 			CrmUi crmUi=CreateUi();
 			if(state.StartsWith("inbox",StringComparison.Ordinal)) {
@@ -543,11 +552,8 @@ namespace OpenPmsApi.Tests {
 					frmCrmContactPick.FillGrid(Contacts(false).Where(x => x.LName=="Sample").ToList());
 					return frmCrmContactPick;
 				}
-				case "settings": {
-					FrmCrmSettings frmCrmSettings=new FrmCrmSettings(60,10,(x,y) => false);
-					RaiseLoad(frmCrmSettings);
-					return frmCrmSettings;
-				}
+				case "settings":
+				case "settings-api-down":
 				case "practice-settings":
 				case "practice-settings-sources": {
 					List<FrontDeskChoice> listUsers=new List<FrontDeskChoice> { new FrontDeskChoice(3,"alex"),new FrontDeskChoice(7,"jordan"),
@@ -555,8 +561,18 @@ namespace OpenPmsApi.Tests {
 					ApiPracticeSettingsWindowData apiPracticeSettingsWindowData=new ApiPracticeSettingsWindowData { Address="api.example.com",ListUsers=listUsers };
 					ApiPracticeSettingsContent apiPracticeSettingsContent=new ApiPracticeSettingsContent {
 						Comm=new CommVersioned<CommSettings>(Settings(),"\"s-v3\"") };
+					if(state=="settings" || state=="settings-api-down") {
+						//UI-ORG-1 (ui-organization.md #3 and #13): Setup > CRM holds the refresh settings and the Communication settings the API keeps.
+						if(state=="settings-api-down") {
+							apiPracticeSettingsContent=new ApiPracticeSettingsContent { NotServedMessage="The OpenPMS API at api.example.com is not answering." };
+						}
+						FrmCrmSettings frmCrmSettings=new FrmCrmSettings(60,10,(x,y) => false,apiPracticeSettingsWindowData,apiPracticeSettingsContent);
+						RaiseLoad(frmCrmSettings);
+						return frmCrmSettings;
+					}
 					if(state=="practice-settings") {
-						FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings(apiPracticeSettingsWindowData,apiPracticeSettingsContent);
+						//UI-ORG-1: Setup > OpenPMS API > Practice settings keeps the API's other parts' sections, none built yet.
+						FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings();
 						RaiseLoad(frmApiPracticeSettings);
 						return frmApiPracticeSettings;
 					}

@@ -441,6 +441,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "The OpenPMS API's open workflow alerts";
 					case WorkflowAlertMonitorState.Ended:
 						return ApiSession.MessageEnded;
+					case WorkflowAlertMonitorState.Off://UI-ORG-1: shown from sign-in, before the first answer
+						return "The open workflow alerts have not been read yet.";
+					case WorkflowAlertMonitorState.NotServed:
+						return WorkflowUnavailable.TextNotOffered;
 				}
 				return Message;
 			}

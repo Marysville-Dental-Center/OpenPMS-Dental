@@ -6,14 +6,20 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="520" Height="160"
-             Text="CRM Setup" MinMaxBoxes="False">
+             Width="900" Height="520"
+             Text="CRM Setup">
 	<Grid>
 		<ui:Label x:Name="labelRefresh" Width="240" Height="23" Margin="8,8,0,0" Text="Refresh the inbox count every (seconds)" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textRefresh" Width="60" Height="23" Margin="254,8,0,0" />
 		<ui:Label x:Name="labelActive" Width="240" Height="23" Margin="8,35,0,0" Text="Only while used in the last (minutes)" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textActive" Width="60" Height="23" Margin="254,35,0,0" />
-		<ui:Label x:Name="labelHint" Width="490" Height="54" Margin="8,66,0,0" Text="(set on load)" />
+		<ui:Label x:Name="labelHint" HorizontalAlignment="Stretch" Height="36" Margin="8,66,8,0" Text="(set on load)" />
+		<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,110,164,66" Title="Communication settings, kept by the OpenPMS API" />
+		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,110,164,0" Text="" IsWrap="True" />
+		<ui:Button x:Name="butEditSetting" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,110,8,0" Text="_Edit..." Click="butEditSetting_Click" />
+		<ui:Button x:Name="butReloadSettings" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,142,8,0" Text="Re_load" Click="butReloadSettings_Click" />
+		<ui:Label x:Name="labelSettingsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,40" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelStatus" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="8,0,174,8" Text="" VAlign="Center" />
 		<ui:Button x:Name="butSave" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Save" Click="butSave_Click" />
 		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
 	</Grid>

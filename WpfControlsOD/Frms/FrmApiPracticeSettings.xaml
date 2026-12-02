@@ -6,23 +6,11 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="900" Height="460"
-             Text="Practice Settings">
+             Width="820" Height="200"
+             Text="Practice Settings" MinMaxBoxes="False">
 	<Grid>
 		<ui:Label x:Name="labelIntro" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="23" Margin="8,8,8,0" Text="Settings the OpenPMS API keeps for the whole practice; every workstation and the practice's other clients use them." VAlign="Center" />
-		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40">
-			<ui:TabPage x:Name="tabComm" Header="Communication">
-				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-					<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="Communication settings, kept by the OpenPMS API" />
-					<ui:Label x:Name="labelSettingsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,8" Text="" VAlign="Center" />
-					<ui:Button x:Name="butEditSetting" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Edit..." Click="butEditSetting_Click" />
-					<ui:Button x:Name="butSaveSettings" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,40,8,0" Text="_Save" Click="butSaveSettings_Click" />
-					<ui:Button x:Name="butReloadSettings" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="Re_load" Click="butReloadSettings_Click" />
-				</ui:Panel>
-			</ui:TabPage>
-		</ui:TabControl>
-		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,39,8,0" Text="" IsWrap="True" />
-		<ui:Label x:Name="labelStatus" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="8,0,91,8" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="90" Margin="8,39,8,0" Text="" IsWrap="True" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
 	</Grid>
 </local:FrmODBase>

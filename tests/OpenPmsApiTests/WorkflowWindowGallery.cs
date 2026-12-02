@@ -118,6 +118,8 @@ namespace OpenPmsApi.Tests {
 				return frmWorkflowUnavailable;
 			}
 			WorkflowWindowContext workflowWindowContext=CreateContext(workflowHarness,isSetup:state!="alerts-no-setup");
+			//UI-ORG-1 (ui-organization.md #6): the daily window shows Alerts, Runs and History; the setup window Jobs, Templates and Settings.
+			workflowWindowContext.Part=state=="runs" || state=="history" || state.StartsWith("alerts",StringComparison.Ordinal) ? WorkflowPart.Daily : WorkflowPart.Setup;
 			WorkflowLoader workflowLoader=workflowWindowContext.FuncCreateLoader();
 			WorkflowJobsData workflowJobsData=workflowLoader.LoadJobs();
 			switch(state) {
@@ -191,27 +193,27 @@ namespace OpenPmsApi.Tests {
 			switch(state) {
 				case "jobs":
 					frmWorkflow.ShowJobs(workflowJobsData);
-					frmWorkflow.SelectTab(EnumWorkflowTab.Jobs);
+					frmWorkflow.SelectTab(WorkflowTab.Jobs);
 					break;
 				case "templates":
 					frmWorkflow.ShowTemplates(workflowLoader.LoadTemplates(),workflowJobsData);
-					frmWorkflow.SelectTab(EnumWorkflowTab.Templates);
+					frmWorkflow.SelectTab(WorkflowTab.Templates);
 					break;
 				case "runs":
 					frmWorkflow.ShowRuns(workflowLoader.LoadRuns(),workflowJobsData);
-					frmWorkflow.SelectTab(EnumWorkflowTab.Runs);
+					frmWorkflow.SelectTab(WorkflowTab.Runs);
 					break;
 				case "history":
 					frmWorkflow.ShowHistory(workflowLoader.LoadHistory(101,0),isAppend:false);
-					frmWorkflow.SelectTab(EnumWorkflowTab.History);
+					frmWorkflow.SelectTab(WorkflowTab.History);
 					break;
 				case "alerts":
 				case "alerts-no-setup":
 					frmWorkflow.ShowAlerts(workflowLoader.LoadAlerts());
-					frmWorkflow.SelectTab(EnumWorkflowTab.Alerts);
+					frmWorkflow.SelectTab(WorkflowTab.Alerts);
 					break;
 				default://settings-...
-					frmWorkflow.SelectTab(EnumWorkflowTab.Settings);
+					frmWorkflow.SelectTab(WorkflowTab.Settings);
 					WorkflowGalleryKit.LayOut(frmWorkflow);
 					frmWorkflow.ShowSettings(workflowLoader.LoadSettings(null));
 					frmWorkflow.ShowSection(state=="settings-quiet-hours" ? "Quiet hours" : state.StartsWith("settings-sending",StringComparison.Ordinal) ? "Sending" : "Alert task");

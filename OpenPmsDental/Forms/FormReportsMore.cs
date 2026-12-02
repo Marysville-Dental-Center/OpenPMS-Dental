@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 		private List<DisplayReport> _listDisplayReportsMonthly;
 		private List<DisplayReport> _listDisplayReportsDaily;
 		private List<DisplayReport> _listDisplayReportsList;
+		///<summary>UI-ORG-1: where Supply Usage is in listLists (it is no displayreport row).</summary>
+		private int _indexSupplyUsage=-1;
 		private List<DisplayReport> _listDisplayReportsPublicHealth;
 		private List<DisplayReport> _listDisplayReportsArizonaPrimary;
 		private List<GroupPermission> _listGroupPermissions;
@@ -127,7 +129,12 @@ namespace OpenPmsDental {
 				listMonthly.Height=Math.Min((_listDisplayReportsMonthly.Count+1) * LayoutManager.Scale(15),listMonthly.Height);
 			}
 			//Lists----------------------------------------------------------------------------------------------------------------------------------------
+			//UI-ORG-1 (docs/specs/ui-organization.md #23): inventory tracking's Supply Usage in its alphabetical place; it is no displayreport row.
+			_indexSupplyUsage=ForkStandardReports.GetIndex(_listDisplayReportsList.Select(x => x.Description).ToList(),ForkStandardReports.SupplyUsage);
 			for(int i=0;i<_listDisplayReportsList.Count;i++) {
+				if(i==_indexSupplyUsage) {
+					listLists.Items.Add(Lan.g(this,"Supply Usage"));
+				}
 				if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,_listDisplayReportsList[i].DisplayReportNum,listGroupPermissions:_listGroupPermissions)) {
 					listLists.Items.Add(_listDisplayReportsList[i].Description);
 				}
@@ -135,15 +142,12 @@ namespace OpenPmsDental {
 					listLists.Items.Add(_listDisplayReportsList[i].Description+" [Locked]");
 				}
 			}
-			if(_listDisplayReportsList.Count==0) {
-				listLists.Visible=false;
-				labelLists.Visible=false;
+			if(_indexSupplyUsage==_listDisplayReportsList.Count) {
+				listLists.Items.Add(Lan.g(this,"Supply Usage"));
 			}
-			else {
-				listLists.Visible=true;
-				labelLists.Visible=true;
-				listLists.Height=Math.Min((_listDisplayReportsList.Count+1) * LayoutManager.Scale(15),listLists.Height);
-			}
+			listLists.Visible=true;
+			labelLists.Visible=true;
+			listLists.Height=Math.Min((_listDisplayReportsList.Count+2) * LayoutManager.Scale(15),listLists.Height);
 			//Public Health--------------------------------------------------------------------------------------------------------------------------------
 			for(int i=0;i<_listDisplayReportsPublicHealth.Count;i++) {
 				if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,_listDisplayReportsPublicHealth[i].DisplayReportNum,listGroupPermissions:_listGroupPermissions)) {
@@ -287,7 +291,13 @@ namespace OpenPmsDental {
 			if(selected==-1) {
 				return;
 			}
-			OpenReportLocalHelper(_listDisplayReportsList[selected],_listGroupPermissions);
+			if(selected==_indexSupplyUsage) {
+				//UI-ORG-1: inventory tracking's usage report, as Supply Inventory's Inventory > Usage Report opens it.
+				using FormSupplyUsageReport formSupplyUsageReport=new FormSupplyUsageReport();
+				formSupplyUsageReport.ShowDialog();
+				return;
+			}
+			OpenReportLocalHelper(_listDisplayReportsList[selected>_indexSupplyUsage ? selected-1 : selected],_listGroupPermissions);
 		}
 
 		private void listPublicHealth_MouseDown(object sender,MouseEventArgs e) {

@@ -29,6 +29,7 @@ namespace OpenPmsDental {
 			this.textExpiryDays = new OpenPmsDental.ValidNum();
 			this.labelExpiryNote = new System.Windows.Forms.Label();
 			this.butSave = new OpenPmsDental.UI.Button();
+			this.butDefaultMaterials = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			//
 			// checkEnabled
@@ -85,9 +86,20 @@ namespace OpenPmsDental {
 			this.butSave.Text = "&Save";
 			this.butSave.Click += new System.EventHandler(this.butSave_Click);
 			//
+			// butDefaultMaterials
+			//
+			this.butDefaultMaterials.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butDefaultMaterials.Location = new System.Drawing.Point(8, 146);
+			this.butDefaultMaterials.Name = "butDefaultMaterials";
+			this.butDefaultMaterials.Size = new System.Drawing.Size(140, 24);
+			this.butDefaultMaterials.TabIndex = 6;
+			this.butDefaultMaterials.Text = "Default &Materials...";
+			this.butDefaultMaterials.Click += new System.EventHandler(this.butDefaultMaterials_Click);
+			//
 			// FormInventorySetup
 			//
 			this.ClientSize = new System.Drawing.Size(452, 178);
+			this.Controls.Add(this.butDefaultMaterials);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.labelExpiryNote);
 			this.Controls.Add(this.textExpiryDays);
@@ -111,5 +123,6 @@ namespace OpenPmsDental {
 		private ValidNum textExpiryDays;
 		private System.Windows.Forms.Label labelExpiryNote;
 		private UI.Button butSave;
+		private UI.Button butDefaultMaterials;
 	}
 }

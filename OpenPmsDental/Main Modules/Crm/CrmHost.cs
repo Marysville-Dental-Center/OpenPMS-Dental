@@ -5,6 +5,8 @@
 // keeps sign-ins apart: a result of an earlier sign-in is dropped. At log off it stops before the API session ends. One per main window; no static.
 // CRM-1c (crm.md 12.16; owner, 2026-12-02): the count is also read again right after every action that changed a contact (the CRM's ContactChanged),
 // coalesced, never overwritten by an older read (CrmCountRefresh).
+// UI-ORG-1 (docs/specs/ui-organization.md #9, U8): the check no longer decides whether the CRM's entries are shown (the main window shows them from
+// sign-in by the API address); it decides whether the module shows its tabs or says why (GetUnavailableText), and the module's Refresh asks again.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -107,6 +109,29 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>UI-ORG-1: whether the sign-in's check is on its way (the module says so meanwhile).</summary>
+		public bool IsChecking { get; private set; }
+
+		///<summary>UI-ORG-1 (ui-organization.md #9, U8): why the CRM cannot be used now, "" when it can (CrmEntry): the module's empty state and the
+		///Communication button's message.</summary>
+		public string GetUnavailableText() {
+			bool hasAddress=false;
+			CodeBase.ODException.SwallowAnyException(() => hasAddress=ApiConnection.GetAddress()!=null);
+			bool hasPermission=Security.CurUser!=null && Security.IsAuthorized(EnumPermType.CommContacts,true);
+			if(IsAvailable) {
+				return "";
+			}
+			return CrmEntry.GetUnavailableText(hasAddress,hasPermission,IsChecking,Session?.State);
+		}
+
+		///<summary>UI-ORG-1: the module's Refresh while it says why the CRM is not there: asks again now (a new check), unless one is on its way.</summary>
+		public void Recheck() {
+			if(IsChecking || IsAvailable) {
+				return;
+			}
+			Start();
+		}
+
 		///<summary>After a sign-in (start-up, log on again, user switch). Sends nothing without an address, and opens no session for a user without
 		///Communication Contacts; otherwise checks on a background thread and never makes sign-in wait.</summary>
 		public void Start() {
@@ -116,6 +141,8 @@ namespace OpenPmsDental {
 			if(userod==null || ApiConnection.GetAddress()==null || !Security.IsAuthorized(EnumPermType.CommContacts,true)) {
 				return;
 			}
+			IsChecking=true;
+			_actionSetAvailable(false);//UI-ORG-1: the module says it is asking
 			long userNum=userod.UserNum;
 			System.Threading.Tasks.Task.Run(() => {
 				CrmSession crmSession=CrmSession.Check(true,userNum,IsAuthorizedQuietly,ApiConnection.GetSession,ApiConnection.ETags,ApiLog.Write,
@@ -152,7 +179,14 @@ namespace OpenPmsDental {
 
 		private void ApplyCheck(CrmSession crmSession) {
 			Session=crmSession;
+			IsChecking=false;
 			ReadRefreshValues();
+			if(crmSession.State!=CrmState.Available) {
+				_actionSetAvailable(false);//UI-ORG-1: the module says why (not served, not answering), from the state now
+			}
+			if(crmSession.State==CrmState.NotServed) {
+				_crmRefreshTrigger.Stop();//final until the next sign-in or the module's Refresh
+			}
 			if(crmSession.State==CrmState.Available) {
 				if(Ui!=null) {
 					Ui.ContactChanged-=Ui_ContactChanged;
@@ -283,8 +317,8 @@ namespace OpenPmsDental {
 					bool isChanged=crmSession.Recheck(true,IsAuthorizedQuietly,ApiConnection.GetSession,ApiLog.Write);
 					ApplyOnUiThread(generation,() => {
 						_isPolling=false;
-						if(isChanged && crmSession.State==CrmState.Available) {
-							ApplyCheck(crmSession);
+						if(isChanged) {
+							ApplyCheck(crmSession);//Available: the module's tabs; NotServed: it says so (UI-ORG-1)
 						}
 					});
 					return;
@@ -358,6 +392,7 @@ namespace OpenPmsDental {
 			_crmCountRefresh=null;
 			Ui=null;
 			Session=null;
+			IsChecking=false;
 			if(wasAvailable) {
 				_actionSetAvailable(false);
 			}

@@ -24,7 +24,7 @@ OpenPmsDental.SheetEditMobilePreviewPanel	own control	1	0	keeps		(outside covera
 OpenPmsDental.TableTimeBar	own control	3	0	yes	TableTimeBar.PaintModern (UI-13)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a framed column of 5-minute cells, filled cells Accent/AccentSubtle, cells, letters and slider steps at the window's scale (owner row 'Time pattern on the left looks odd')
 OpenPmsDental.TextBoxWiki	own control	1	0	yes	UiInputFrame (UI-12); UiScrollLook (UI-13)	CodeBase/UI/UiInputFrame	a rich text box: framed; scroll bars in the Fluent look
 OpenPmsDental.ToothChartTextBelowStrip	own control	1	0	yes	ToothChartTextBelowStrip (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
-OpenPmsDental.UI.Button	own control	2894	14	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
+OpenPmsDental.UI.Button	own control	2896	14	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
 OpenPmsDental.UI.CheckBox	own control	1252	3	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
 OpenPmsDental.UI.ComboBox	own control	556	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
 OpenPmsDental.UI.ComboBoxClinicPicker	own control	84	0	yes	ComboBoxClinicPicker (UI-4b)	OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	
@@ -148,28 +148,28 @@ part: grid titles drawn as ActiveCaption labels (FormQuery's)	owner-drawn part	0
 part: the input frame's corners printed through WM_PRINT	owner-drawn part	0	0	yes	UiInputFrame (UI-12; UI-13 clears Windows' corner pixel)	CodeBase/UI/UiInputFrame	the dark pixel the Windows border left in each outer corner
 WPF ScrollBar	wpf	4	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	the Fluent scroll bar in the WPF grid, lists, tree, rich text and pickers
 WPF ScrollViewer	wpf	15	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	its scroll bars in the Fluent look
-WPF ui:Button	wpf	575	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
+WPF ui:Button	wpf	574	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
 WPF ui:CheckBox	wpf	174	0	yes	WpfControlsOD's CheckBox (UI-4a)	WpfControlsOD/UI/Controls/CheckBox	
 WPF ui:ComboBox	wpf	86	0	yes	WpfControlsOD's ComboBox (UI-4b)	WpfControlsOD/UI/Controls/ComboBox	
 WPF ui:ComboClinic	wpf	10	0	yes	WpfControlsOD's ComboClinic (UI-4b)	WpfControlsOD/UI/Controls/ComboClinic	
 WPF ui:DatePicker	wpf	3	0	yes	WpfControlsOD's DatePicker (UI-4b)	WpfControlsOD/UI/Controls/DatePicker	
 WPF ui:Grid	wpf	65	0	yes	WpfControlsOD's Grid (UI-5)	WpfControlsOD/UI/Controls/Grid	
 WPF ui:GroupBox	wpf	69	0	yes	WpfControlsOD's GroupBox (UI-4a)	WpfControlsOD/UI/Controls/GroupBox	
-WPF ui:Label	wpf	875	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
+WPF ui:Label	wpf	878	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
 WPF ui:LinkLabel	wpf	8	0	yes	WpfControlsOD's LinkLabel (UI-4a)	WpfControlsOD/UI/Controls/LinkLabel	
 WPF ui:ListBox	wpf	61	0	yes	WpfControlsOD's ListBox (UI-4b)	WpfControlsOD/UI/Controls/ListBox	
 WPF ui:ListView	wpf	1	0	yes	WpfControlsOD's ListView (UI-4b)	WpfControlsOD/UI/Controls/ListView	
 WPF ui:Menu	wpf	2	0	yes	WpfControlsOD's Menu (UI-6)	WpfControlsOD/UI/Controls/Menu	
 WPF ui:MonthCalendar	wpf	2	0	yes	WpfControlsOD's MonthCalendar (UI-4b)	WpfControlsOD/UI/Controls/MonthCalendar	
-WPF ui:Panel	wpf	39	0	yes	WpfControlsOD's Panel (UI-4a)	WpfControlsOD/UI/Controls/Panel	
+WPF ui:Panel	wpf	38	0	yes	WpfControlsOD's Panel (UI-4a)	WpfControlsOD/UI/Controls/Panel	
 WPF ui:PanelAutoScroll	wpf	3	0	yes	WpfControlsOD's PanelAutoScroll (UI-4a)	WpfControlsOD/UI/Controls/PanelAutoScroll	
 WPF ui:PictureBox	wpf	3	0	yes	WpfControlsOD's PictureBox (UI-4a)	WpfControlsOD/UI/Controls/PictureBox	
 WPF ui:ProgressBarFlat	wpf	1	0	yes	WpfControlsOD's ProgressBarFlat (UI-4c)	WpfControlsOD/UI/Progress/*	
 WPF ui:RadioButton	wpf	38	0	yes	WpfControlsOD's RadioButton (UI-4a)	WpfControlsOD/UI/Controls/RadioButton	
 WPF ui:SignatureBoxWrapper	wpf	2	0	yes	WpfControlsOD's SignatureBoxWrapper (UI-4c)	WpfControlsOD/UI/Controls/SignatureBoxWrapper	
 WPF ui:SplitContainer	wpf	4	0	yes	WpfControlsOD's SplitContainer (UI-4b)	WpfControlsOD/UI/Controls/SplitContainer	
-WPF ui:TabControl	wpf	5	0	yes	WpfControlsOD's TabControl (UI-4b)	WpfControlsOD/UI/Controls/TabControl	
-WPF ui:TabPage	wpf	26	0	yes	WpfControlsOD's TabPage (UI-4b)	WpfControlsOD/UI/Controls/TabPage	
+WPF ui:TabControl	wpf	4	0	yes	WpfControlsOD's TabControl (UI-4b)	WpfControlsOD/UI/Controls/TabControl	
+WPF ui:TabPage	wpf	25	0	yes	WpfControlsOD's TabPage (UI-4b)	WpfControlsOD/UI/Controls/TabPage	
 WPF ui:TextBox	wpf	405	0	yes	WpfControlsOD's TextBox (UI-4b)	WpfControlsOD/UI/Controls/TextBox	
 WPF ui:TextPassword	wpf	1	0	yes	WpfControlsOD's TextPassword (UI-4b)	WpfControlsOD/UI/Controls/TextPassword	
 WPF ui:TextRich	wpf	23	0	yes	WpfControlsOD's TextRich (UI-4b)	WpfControlsOD/UI/Controls/TextRich	

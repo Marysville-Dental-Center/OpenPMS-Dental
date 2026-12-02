@@ -1,6 +1,10 @@
 // API-2: the main window's part of the Workflow window (docs/specs/openpms-api-mode.md, section 3.7.1): the alert monitor on its own thread,
 // the toolbar count, Manage > Workflow, the Family module's Workflow history, and the one Workflow window. Nothing here runs without an API
 // address; the state is this window's (fields), made at sign-in and dropped at log off, as the API session is.
+// UI-ORG-1 (docs/specs/ui-organization.md, 4.2; owner, 2026-12-02, answers 1, 2 and 4): the daily part (Alerts, Runs, History) opens from the Manage
+// module's Workflow button, the toolbar's Workflow alerts (on Alerts) and the Family module's Workflow history (on History); the setup part (Jobs,
+// Templates, Settings) from Setup > Manage > Workflow. One window per part, of the one class. Every entry is shown from sign-in whenever this
+// computer has an API address (the toolbar's count also needs the alert check on); a window that cannot show its part says why.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -18,14 +22,16 @@ namespace OpenPmsDental {
 		private WorkflowAlertMonitor? _workflowAlertMonitor;
 		///<summary>What the toolbar button shows; Off until a poll says otherwise.</summary>
 		private WorkflowAlertStatus _workflowAlertStatus=new WorkflowAlertStatus(WorkflowAlertMonitorState.Off,0,false,"");
-		///<summary>The one Workflow window, while it is open.</summary>
-		private FrmWorkflow? _frmWorkflow;
+		///<summary>The daily Workflow window (Alerts, Runs, History), while it is open.</summary>
+		private FrmWorkflow? _frmWorkflowDaily;
+		///<summary>The setup Workflow window (Jobs, Templates, Settings), while it is open.</summary>
+		private FrmWorkflow? _frmWorkflowSetup;
 		private MenuItemOD? _menuItemWorkflow;
 		private const string TagWorkflowAlerts="WorkflowAlerts";
 
 		///<summary>Starts the poll of the open workflow alerts (3.7.1) at the program's alert interval (AlertCheckFrequencySeconds; 0: never), on a thread of
-		///its own; its first poll runs at once (API-2b: promptly after sign-in). Nothing when this computer has no API address. Setup > Manage > Workflow
-		///is shown by the address alone (WorkflowEntry), so it is set here too, at each sign-in.</summary>
+		///its own; its first poll runs at once (API-2b: promptly after sign-in). Nothing when this computer has no API address. Workflow's entries are
+		///shown by the address alone (WorkflowEntry), so they are set here too, at each sign-in.</summary>
 		private void BeginWorkflowAlertsThread() {
 			bool hasAddress=ApiConnection.GetAddress()!=null;
 			this.InvokeIfRequired(() => SetWorkflowMenuItem(hasAddress));
@@ -61,38 +67,50 @@ namespace OpenPmsDental {
 			return _workflowAlertMonitor;
 		}
 
-		///<summary>Setup > Manage > Workflow: shown whenever this computer has an OpenPMS API address (WorkflowEntry; owner, 2026-12-02).</summary>
+		///<summary>Workflow's entries, set at each sign-in from the address alone (WorkflowEntry; owner, 2026-12-02; UI-ORG-1, U8): Setup > Manage >
+		///Workflow, the Manage module's Workflow button and the Family module's Workflow history; the toolbar's count with the toolbar's layout.</summary>
 		private void SetWorkflowMenuItem(bool hasAddress) {
+			bool isShown=WorkflowEntry.IsMenuShown(hasAddress);
 			if(_menuItemWorkflow!=null) {
-				_menuItemWorkflow.Available=WorkflowEntry.IsMenuShown(hasAddress);
+				_menuItemWorkflow.Available=isShown;
 			}
+			controlManage.ActionOpenWorkflow=() => OpenWorkflow(WorkflowPart.Daily,WorkflowTab.Alerts,0);
+			controlManage.SetWorkflowShown(isShown);
+			controlFamily.FuncIsWorkflowHistoryShown=() => isShown;
+			controlFamily.ActionWorkflowHistory=patNum => OpenWorkflow(WorkflowPart.Daily,WorkflowTab.History,patNum);
+			LayoutToolBar();
 		}
 
-		///<summary>Shows a poll's status (on the UI thread): the toolbar button (while the alert check is on), the count, and the Family module's menu
-		///item. A status of a monitor that is no longer this sign-in's is ignored. The menu item does not depend on it (API-2b).</summary>
+		///<summary>Shows a poll's status (on the UI thread): the toolbar button's count, colour and tool tip. A status of a monitor that is no longer this
+		///sign-in's is ignored. Whether the entries are shown does not depend on it (API-2b, UI-ORG-1).</summary>
 		private void ApplyWorkflowStatus(WorkflowAlertMonitor workflowAlertMonitor,WorkflowAlertStatus workflowAlertStatus) {
 			if(workflowAlertMonitor!=_workflowAlertMonitor) {
 				return;
 			}
-			int seconds=PrefC.GetInt(PrefName.AlertCheckFrequencySeconds);
-			bool wasShown=WorkflowEntry.IsToolBarButtonShown(seconds,_workflowAlertStatus);
 			string textBefore=_workflowAlertStatus.ButtonText;
+			string tipBefore=_workflowAlertStatus.ToolTip;
+			bool isRedBefore=IsWorkflowAlertsRed(_workflowAlertStatus);
 			_workflowAlertStatus=workflowAlertStatus;
-			controlFamily.FuncIsWorkflowHistoryShown=() => _workflowAlertStatus.IsShown && GetWorkflowAccess()?.IsHistoryShown==true;
-			controlFamily.ActionWorkflowHistory=patNum => OpenWorkflow(EnumWorkflowTab.History,patNum);
-			if(wasShown!=WorkflowEntry.IsToolBarButtonShown(seconds,workflowAlertStatus) || textBefore!=workflowAlertStatus.ButtonText) {
+			if(textBefore!=workflowAlertStatus.ButtonText || tipBefore!=workflowAlertStatus.ToolTip || isRedBefore!=IsWorkflowAlertsRed(workflowAlertStatus)) {
 				LayoutToolBar();
 			}
 		}
 
-		///<summary>Adds the Workflow alerts button at the end of the main toolbar while workflow is served and the alert check is on (LayoutToolBar rebuilds
-		///every button).</summary>
+		///<summary>The count in red: open alerts, or no count to show (not read yet, not answering, not served, the session ended).</summary>
+		private static bool IsWorkflowAlertsRed(WorkflowAlertStatus workflowAlertStatus) {
+			return workflowAlertStatus.State!=WorkflowAlertMonitorState.Counted || workflowAlertStatus.Count>0;
+		}
+
+		///<summary>Adds the Workflow alerts button with the program's other counts, after the program links' buttons (U4; LayoutToolBar rebuilds every
+		///button): from sign-in whenever this computer has an API address and the alert check is on, whatever the poll found.</summary>
 		private void AddWorkflowToolBarButton() {
-			if(!WorkflowEntry.IsToolBarButtonShown(PrefC.GetInt(PrefName.AlertCheckFrequencySeconds),_workflowAlertStatus)) {
+			bool hasAddress=false;
+			ODException.SwallowAnyException(() => hasAddress=ApiConnection.GetAddress()!=null);
+			if(Security.CurUser==null || !WorkflowEntry.IsToolBarButtonShown(hasAddress,PrefC.GetInt(PrefName.AlertCheckFrequencySeconds))) {
 				return;
 			}
 			ODToolBarButton toolBarButton=new ODToolBarButton(_workflowAlertStatus.ButtonText,-1,_workflowAlertStatus.ToolTip,TagWorkflowAlerts);
-			toolBarButton.IsRed=_workflowAlertStatus.State!=WorkflowAlertMonitorState.Counted || _workflowAlertStatus.Count>0;
+			toolBarButton.IsRed=IsWorkflowAlertsRed(_workflowAlertStatus);
 			ToolBarMain.Buttons.Add(toolBarButton);
 		}
 
@@ -104,24 +122,26 @@ namespace OpenPmsDental {
 			return WorkflowAccess.FromCapabilities(systemCapabilities,x => Security.IsAuthorized(x,true));
 		}
 
+		///<summary>Setup > Manage > Workflow: the setup part (UI-ORG-1, U9).</summary>
 		private void menuItemWorkflow_Click(object sender,EventArgs e) {
-			OpenWorkflow(EnumWorkflowTab.Jobs,0);
+			OpenWorkflow(WorkflowPart.Setup,WorkflowTab.Jobs,0);
 		}
 
+		///<summary>The toolbar's Workflow alerts: the daily part on Alerts (U4).</summary>
 		private void toolButWorkflowAlerts_Click() {
 			if(_workflowAlertStatus.State==WorkflowAlertMonitorState.Ended) {
 				MsgBox.Show(this,ApiSession.MessageEnded);
 				return;
 			}
-			OpenWorkflow(EnumWorkflowTab.Alerts,0);
+			OpenWorkflow(WorkflowPart.Daily,WorkflowTab.Alerts,0);
 		}
 
-		///<summary>Opens the Workflow window on a tab (brings it to the front when it is open); patNum, for History, the patient to show. When the
+		///<summary>Opens the Workflow window of a part on a tab (brings it to the front when it is open); patNum, for History, the patient to show. When the
 		///capabilities were not read yet (the alert check off, or its first poll not back), they are read now, on a background thread. When the API cannot
-		///serve workflow, the window opens and says why (WorkflowEntry; owner, 2026-12-02).</summary>
-		private async void OpenWorkflow(EnumWorkflowTab enumWorkflowTab,long patNum) {
+		///serve the part, the window opens and says why (WorkflowEntry; owner, 2026-12-02).</summary>
+		private async void OpenWorkflow(WorkflowPart workflowPart,WorkflowTab workflowTab,long patNum) {
 			try {
-				await OpenWorkflowAsync(enumWorkflowTab,patNum);
+				await OpenWorkflowAsync(workflowPart,workflowTab,patNum);
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
 				ApiLog.Write("Workflow: the window could not be opened: "+ex.GetType().Name);
@@ -129,34 +149,47 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private async System.Threading.Tasks.Task OpenWorkflowAsync(EnumWorkflowTab enumWorkflowTab,long patNum) {
-			if(_frmWorkflow!=null) {
-				_frmWorkflow.Activate();
-				if(_frmWorkflow.UnavailableText!="") {
-					_frmWorkflow.Recheck();//its empty state: look again
-				}
-				else if(enumWorkflowTab==EnumWorkflowTab.History && patNum!=0) {
-					_frmWorkflow.ShowPatientHistory(patNum);
-				}
-				else {
-					_frmWorkflow.SelectTab(enumWorkflowTab);
-				}
-				return;
-			}
-			WorkflowWindowContext workflowWindowContext=await GetWorkflowContextAsync(patNum,isRecheck:false);
-			if(_frmWorkflow!=null) {
-				_frmWorkflow.Activate();//opened meanwhile
-				return;
-			}
-			_frmWorkflow=new FrmWorkflow(workflowWindowContext) { TabInitial=enumWorkflowTab };
-			_frmWorkflow.FormClosed+=(sender,e) => _frmWorkflow=null;
-			_frmWorkflow.Show();
+		private FrmWorkflow? GetWorkflowWindow(WorkflowPart workflowPart) {
+			return workflowPart==WorkflowPart.Daily ? _frmWorkflowDaily : _frmWorkflowSetup;
 		}
 
-		///<summary>The Workflow window's context: reads the capabilities first when they were not read (or, isRecheck, anew: the empty state's Refresh), on
-		///a background thread; the empty state's when the API cannot serve workflow (WorkflowEntry; owner, 2026-12-02). Its FuncRecheck looks again.
-		///</summary>
-		private async System.Threading.Tasks.Task<WorkflowWindowContext> GetWorkflowContextAsync(long patNum,bool isRecheck) {
+		private async System.Threading.Tasks.Task OpenWorkflowAsync(WorkflowPart workflowPart,WorkflowTab workflowTab,long patNum) {
+			FrmWorkflow? frmWorkflowOpen=GetWorkflowWindow(workflowPart);
+			if(frmWorkflowOpen!=null) {
+				frmWorkflowOpen.Activate();
+				if(frmWorkflowOpen.UnavailableText!="") {
+					frmWorkflowOpen.Recheck();//its empty state: look again
+				}
+				else if(workflowTab==WorkflowTab.History && patNum!=0) {
+					frmWorkflowOpen.ShowPatientHistory(patNum);
+				}
+				else {
+					frmWorkflowOpen.SelectTab(workflowTab);
+				}
+				return;
+			}
+			WorkflowWindowContext workflowWindowContext=await GetWorkflowContextAsync(workflowPart,patNum,isRecheck:false);
+			frmWorkflowOpen=GetWorkflowWindow(workflowPart);
+			if(frmWorkflowOpen!=null) {
+				frmWorkflowOpen.Activate();//opened meanwhile
+				return;
+			}
+			FrmWorkflow frmWorkflow=new FrmWorkflow(workflowWindowContext) { TabInitial=workflowTab };
+			if(workflowPart==WorkflowPart.Daily) {
+				_frmWorkflowDaily=frmWorkflow;
+				frmWorkflow.FormClosed+=(sender,e) => _frmWorkflowDaily=null;
+			}
+			else {
+				_frmWorkflowSetup=frmWorkflow;
+				frmWorkflow.FormClosed+=(sender,e) => _frmWorkflowSetup=null;
+			}
+			frmWorkflow.Show();
+		}
+
+		///<summary>The Workflow window's context for a part: reads the capabilities first when they were not read (or, isRecheck, anew: the empty state's
+		///Refresh), on a background thread; the empty state's when the API cannot serve the part (WorkflowEntry; owner, 2026-12-02). Its FuncRecheck looks
+		///again.</summary>
+		private async System.Threading.Tasks.Task<WorkflowWindowContext> GetWorkflowContextAsync(WorkflowPart workflowPart,long patNum,bool isRecheck) {
 			bool hasAddress=ApiConnection.GetAddress()!=null;
 			if(hasAddress && (isRecheck || GetWorkflowAccess()==null) && _workflowAlertStatus.State!=WorkflowAlertMonitorState.Ended
 				&& Security.CurUser!=null)
@@ -175,10 +208,11 @@ namespace OpenPmsDental {
 				}
 			}
 			WorkflowAccess? workflowAccess=GetWorkflowAccess();
-			WorkflowUnavailable? workflowUnavailable=WorkflowEntry.GetUnavailable(hasAddress,_workflowAlertStatus,workflowAccess);
+			WorkflowUnavailable? workflowUnavailable=WorkflowEntry.GetUnavailable(hasAddress,_workflowAlertStatus,workflowAccess,workflowPart);
 			WorkflowWindowContext workflowWindowContext=workflowUnavailable==null ? CreateWorkflowContext(workflowAccess!,patNum)
 				: new WorkflowWindowContext { UnavailableText=workflowUnavailable.Text,IsLoadAutomatic=false };
-			workflowWindowContext.FuncRecheck=() => GetWorkflowContextAsync(patNum,isRecheck:true);
+			workflowWindowContext.Part=workflowPart;
+			workflowWindowContext.FuncRecheck=() => GetWorkflowContextAsync(workflowPart,patNum,isRecheck:true);
 			return workflowWindowContext;
 		}
 
@@ -234,13 +268,16 @@ namespace OpenPmsDental {
 			return new List<KeyValuePair<long,string>>();
 		}
 
-		///<summary>At log off and exit: the window closed, the monitor dropped (the session is ended by ApiConnection.EndSession).</summary>
+		///<summary>At log off and exit: both windows closed, the monitor dropped (the session is ended by ApiConnection.EndSession).</summary>
 		private void EndWorkflow() {
 			_workflowAlertMonitor=null;
 			_workflowAlertStatus=new WorkflowAlertStatus(WorkflowAlertMonitorState.Off,0,false,"");
-			FrmWorkflow? frmWorkflow=_frmWorkflow;
-			_frmWorkflow=null;
-			frmWorkflow?.Close();
+			FrmWorkflow? frmWorkflowDaily=_frmWorkflowDaily;
+			FrmWorkflow? frmWorkflowSetup=_frmWorkflowSetup;
+			_frmWorkflowDaily=null;
+			_frmWorkflowSetup=null;
+			frmWorkflowDaily?.Close();
+			frmWorkflowSetup?.Close();
 		}
 	}
 }

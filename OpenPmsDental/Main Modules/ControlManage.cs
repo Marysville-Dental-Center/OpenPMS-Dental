@@ -373,6 +373,21 @@ namespace OpenPmsDental{
 			formMaintBoard.ShowDialog();
 		}
 
+		///<summary>UI-ORG-1 (docs/specs/ui-organization.md, 4.2; owner, 2026-12-02, answer 1): the daily part of workflow (alerts, runs, history), an
+		///office-wide daily operation. The main window opens it (ActionOpenWorkflow).</summary>
+		private void butWorkflow_Click(object sender,EventArgs e) {
+			ActionOpenWorkflow?.Invoke();
+		}
+
+		///<summary>UI-ORG-1: opens the daily Workflow window on Alerts; set by the main window at sign-in.</summary>
+		public Action ActionOpenWorkflow { get; set; }
+
+		///<summary>UI-ORG-1 (U8): the Workflow button is shown whenever this computer has an OpenPMS API address, decided at sign-in from that local fact
+		///alone; the window says why when the API cannot serve workflow.</summary>
+		public void SetWorkflowShown(bool isShown) {
+			butWorkflow.Visible=isShown;
+		}
+
 		private void butSupply_Click(object sender,EventArgs e) {
 			using FormSupplyInventory formSupplyInventory=new FormSupplyInventory();
 			formSupplyInventory.ShowDialog();
@@ -668,6 +683,7 @@ namespace OpenPmsDental{
 				butDeposit,
 				butSupply,
 				butMaintenance,
+				butWorkflow,
 				butTasks,
 				butBackup,
 				butAccounting,

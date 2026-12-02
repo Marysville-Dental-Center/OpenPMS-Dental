@@ -19,16 +19,9 @@ using OpenPmsDentalBusiness.Api.Workflow;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
-	///<summary>The tabs of the Workflow window.</summary>
-	public enum EnumWorkflowTab {
-		Jobs,
-		Templates,
-		Settings,
-		Runs,
-		History,
-		Alerts,
-	}
-
+	///<summary>UI-ORG-1 (docs/specs/ui-organization.md, U9; owner, 2026-12-02, answer 1): one window class for both parts of workflow. The daily window
+	///(the Manage module's Workflow, the toolbar's count, the Family module's Workflow history) shows Alerts, Runs and History; the setup window (Setup >
+	///Manage > Workflow) Jobs, Templates and Settings (WorkflowEntry.GetTabs). The part comes with the window's context.</summary>
 	public partial class FrmWorkflow:FrmODBase {
 		private WorkflowWindowContext _workflowWindowContext;
 		private WorkflowLoader? _workflowLoader;
@@ -46,8 +39,16 @@ namespace OpenPmsDental {
 		private const string SectionCalendar="Quiet hours";
 		private const string SectionSending="Sending";
 
-		///<summary>The tab shown when the window opens (the toolbar count opens Alerts, the patient's menu History).</summary>
-		public EnumWorkflowTab TabInitial { get; set; }=EnumWorkflowTab.Jobs;
+		///<summary>The tab shown when the window opens (the toolbar count opens Alerts, the patient's menu History); the part's first tab when it is not
+		///one of the part's.</summary>
+		public WorkflowTab TabInitial { get; set; }=WorkflowTab.Alerts;
+
+		///<summary>The part this window shows (its context's).</summary>
+		public WorkflowPart Part {
+			get {
+				return _workflowWindowContext.Part;
+			}
+		}
 
 		public FrmWorkflow(WorkflowWindowContext workflowWindowContext) {
 			_workflowWindowContext=workflowWindowContext;
@@ -68,6 +69,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmWorkflow_Load(object? sender,EventArgs e) {
+			Text=WorkflowEntry.GetTitle(_workflowWindowContext.Part);
 			Lang.F(this);
 			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window shows an empty state
 			//in its body (a heading, why, what to do), and Refresh looks again.
@@ -127,12 +129,11 @@ namespace OpenPmsDental {
 		///<summary>The tabs and buttons the user gets for what the server serves, then the first tab's read (once per window).</summary>
 		private void ShowWorkflow() {
 			WorkflowAccess workflowAccess=_workflowWindowContext.Access;
-			tabJobs.Visibility=ToVisibility(workflowAccess.IsJobsShown);
-			tabTemplates.Visibility=ToVisibility(workflowAccess.IsTemplatesShown);
-			tabSettings.Visibility=ToVisibility(workflowAccess.IsSettingsShown);
-			tabRuns.Visibility=ToVisibility(workflowAccess.IsRunsShown);
-			tabHistory.Visibility=ToVisibility(workflowAccess.IsHistoryShown);
-			tabAlerts.Visibility=ToVisibility(workflowAccess.IsAlertsShown);
+			//UI-ORG-1: only this part's tabs, each as the server and the user's permissions allow.
+			foreach(WorkflowTab workflowTab in Enum.GetValues(typeof(WorkflowTab))) {
+				GetTabItem(workflowTab).Visibility=ToVisibility(WorkflowEntry.GetPart(workflowTab)==_workflowWindowContext.Part
+					&& WorkflowEntry.IsTabShown(workflowAccess,workflowTab));
+			}
 			butJobAdd.IsEnabled=workflowAccess.CanEditJobs;
 			butJobOn.IsEnabled=workflowAccess.CanEditJobs;
 			butJobOff.IsEnabled=workflowAccess.CanEditJobs;
@@ -173,7 +174,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Shows a tab (the first shown one when that one is hidden) and loads it.</summary>
-		public void SelectTab(EnumWorkflowTab enumWorkflowTab) {
+		public void SelectTab(WorkflowTab enumWorkflowTab) {
 			System.Windows.Controls.TabItem tabItem=GetTabItem(enumWorkflowTab);
 			if(tabItem.Visibility!=Visibility.Visible) {
 				tabItem=tabControl.Items.OfType<System.Windows.Controls.TabItem>().FirstOrDefault(x => x.Visibility==Visibility.Visible)??tabItem;
@@ -187,30 +188,30 @@ namespace OpenPmsDental {
 			tabControl.SelectedItem=tabItem;//loads it (SelectionChanged)
 		}
 
-		private System.Windows.Controls.TabItem GetTabItem(EnumWorkflowTab enumWorkflowTab) {
+		private System.Windows.Controls.TabItem GetTabItem(WorkflowTab enumWorkflowTab) {
 			switch(enumWorkflowTab) {
-				case EnumWorkflowTab.Templates:
+				case WorkflowTab.Templates:
 					return tabTemplates;
-				case EnumWorkflowTab.Settings:
+				case WorkflowTab.Settings:
 					return tabSettings;
-				case EnumWorkflowTab.Runs:
+				case WorkflowTab.Runs:
 					return tabRuns;
-				case EnumWorkflowTab.History:
+				case WorkflowTab.History:
 					return tabHistory;
-				case EnumWorkflowTab.Alerts:
+				case WorkflowTab.Alerts:
 					return tabAlerts;
 			}
 			return tabJobs;
 		}
 
-		private EnumWorkflowTab GetSelectedTab() {
+		private WorkflowTab GetSelectedTab() {
 			object selected=tabControl.SelectedItem;
-			if(selected==tabTemplates) return EnumWorkflowTab.Templates;
-			if(selected==tabSettings) return EnumWorkflowTab.Settings;
-			if(selected==tabRuns) return EnumWorkflowTab.Runs;
-			if(selected==tabHistory) return EnumWorkflowTab.History;
-			if(selected==tabAlerts) return EnumWorkflowTab.Alerts;
-			return EnumWorkflowTab.Jobs;
+			if(selected==tabTemplates) return WorkflowTab.Templates;
+			if(selected==tabSettings) return WorkflowTab.Settings;
+			if(selected==tabRuns) return WorkflowTab.Runs;
+			if(selected==tabHistory) return WorkflowTab.History;
+			if(selected==tabAlerts) return WorkflowTab.Alerts;
+			return WorkflowTab.Jobs;
 		}
 
 		private void tabControl_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e) {
@@ -263,20 +264,20 @@ namespace OpenPmsDental {
 		private async void RefreshSelected() {
 			try {
 				switch(GetSelectedTab()) {
-					case EnumWorkflowTab.Jobs:
+					case WorkflowTab.Jobs:
 						await RunAsync(x => x.LoadJobs(),ShowJobs);
 						break;
-					case EnumWorkflowTab.Templates:
+					case WorkflowTab.Templates:
 						await RunAsync(x => Tuple.Create(x.LoadTemplates(),x.LoadJobsIfAllowed()),x => ShowTemplates(x.Item1,x.Item2));
 						break;
-					case EnumWorkflowTab.Settings:
+					case WorkflowTab.Settings:
 						long? clinicNum=comboCalendarClinic.SelectedIndex>0 ? comboCalendarClinic.GetSelected<long>() : (long?)null;
 						await RunAsync(x => x.LoadSettings(clinicNum),ShowSettings);
 						break;
-					case EnumWorkflowTab.Runs:
+					case WorkflowTab.Runs:
 						await RunAsync(x => Tuple.Create(x.LoadRuns(),x.LoadJobsIfAllowed()),x => ShowRuns(x.Item1,x.Item2));
 						break;
-					case EnumWorkflowTab.History:
+					case WorkflowTab.History:
 						if(_patNumHistory==0) {
 							ShowHistory(new WorkflowListData<WorkflowRunItem>(),isAppend:false);
 							ShowStatus("Select a patient to see what workflow did for them.",isDanger:false);
@@ -285,7 +286,7 @@ namespace OpenPmsDental {
 						long patNum=_patNumHistory;
 						await RunAsync(x => x.LoadHistory(patNum,0),x => ShowHistory(x,isAppend:false));
 						break;
-					case EnumWorkflowTab.Alerts:
+					case WorkflowTab.Alerts:
 						await RunAsync(x => x.LoadAlerts(),ShowAlerts);
 						break;
 				}
@@ -447,8 +448,8 @@ namespace OpenPmsDental {
 			if(_isBusy || _workflowWindowContext.FuncIsInactive()) {
 				return;
 			}
-			EnumWorkflowTab enumWorkflowTab=GetSelectedTab();
-			if(enumWorkflowTab==EnumWorkflowTab.Alerts || enumWorkflowTab==EnumWorkflowTab.Runs) {
+			WorkflowTab enumWorkflowTab=GetSelectedTab();
+			if(enumWorkflowTab==WorkflowTab.Alerts || enumWorkflowTab==WorkflowTab.Runs) {
 				RefreshSelected();
 			}
 		}
@@ -1014,7 +1015,7 @@ namespace OpenPmsDental {
 		public void ShowPatientHistory(long patNum) {
 			_patNumHistory=patNum;
 			ShowPatient();
-			SelectTab(EnumWorkflowTab.History);
+			SelectTab(WorkflowTab.History);
 		}
 
 		private void butSelectPatient_Click(object? sender,EventArgs e) {

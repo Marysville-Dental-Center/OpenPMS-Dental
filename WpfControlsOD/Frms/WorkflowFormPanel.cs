@@ -45,6 +45,9 @@ namespace OpenPmsDental {
 		///<summary>API-2b: looks again (Refresh on the empty state): the window's context now, its UnavailableText "" once the API serves workflow. Null
 		///where nothing can look again (the gallery).</summary>
 		public Func<System.Threading.Tasks.Task<WorkflowWindowContext>>? FuncRecheck { get; set; }
+		///<summary>UI-ORG-1 (ui-organization.md, U9): the part the window shows, Daily (Alerts, Runs, History) or Setup (Jobs, Templates, Settings).
+		///</summary>
+		public WorkflowPart Part { get; set; }=WorkflowPart.Daily;
 		///<summary>The templates and jobs as pick lists for a Reference field (set by the window as it loads them).</summary>
 		public List<KeyValuePair<long,string>> ListTemplates { get; } =new List<KeyValuePair<long,string>>();
 		public List<KeyValuePair<long,string>> ListJobs { get; } =new List<KeyValuePair<long,string>>();

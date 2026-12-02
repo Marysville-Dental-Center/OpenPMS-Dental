@@ -122,5 +122,9 @@
 				</Grid>
 			</ui:TabPage>
 		</ui:TabControl>
+		<Grid x:Name="gridUnavailable" Width="560" Height="100" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,40,8,8" Visibility="Collapsed">
+			<ui:Label x:Name="labelUnavailableTitle" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="23" Margin="0,0,0,0" Text="" HAlign="Center" VAlign="Center" />
+			<ui:Label x:Name="labelUnavailable" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="69" Margin="0,31,0,0" Text="" HAlign="Center" />
+		</Grid>
 	</Grid>
 </UserControl>

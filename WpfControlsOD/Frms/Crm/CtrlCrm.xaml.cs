@@ -1447,7 +1447,39 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object? sender,EventArgs e) {
+			if(IsUnavailableShown) {
+				ActionRecheck?.Invoke();//UI-ORG-1: the empty state's Refresh asks the OpenPMS API again
+				return;
+			}
 			RefreshShown();
+		}
+
+		///<summary>UI-ORG-1 (ui-organization.md #9, U8): looks again while the module shows why the CRM is not there; set by the main window.</summary>
+		public Action? ActionRecheck { get; set; }
+
+		///<summary>Whether the module shows its empty state instead of its tabs.</summary>
+		public bool IsUnavailableShown {
+			get {
+				return gridUnavailable.Visibility==Visibility.Visible;
+			}
+		}
+
+		///<summary>UI-ORG-1 (#9, U8): the module is there from sign-in whenever this computer has an OpenPMS API address; until the CRM is there for the
+		///user (the check not back yet, the API not answering, the CRM not served) it says why, in its body, with what to do, as the Workflow window's empty
+		///state does; Refresh looks again. "" shows the tabs.</summary>
+		public void ShowUnavailable(string text) {
+			bool isUnavailable=text!="";
+			tabControl.Visibility=isUnavailable ? Visibility.Collapsed : Visibility.Visible;
+			gridUnavailable.Visibility=isUnavailable ? Visibility.Visible : Visibility.Collapsed;
+			if(!isUnavailable) {
+				return;
+			}
+			labelBanner.Text="";
+			linkSyncStatus.Visible=false;
+			labelUnavailableTitle.Text=CrmEntry.Title;
+			labelUnavailableTitle.IsBold=true;
+			labelUnavailable.Text=text;
+			labelUnavailable.IsWrap=true;
 		}
 
 		private void butAddNumber_Click(object? sender,EventArgs e) {

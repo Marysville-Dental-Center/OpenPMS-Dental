@@ -32,12 +32,13 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemEditTestModeOverrides;
 		private MenuItemOD _menuItemEvaluations;
 		private MenuItemOD _menuItemFeeSchedGroups;
-		///<summary>API-1: Setup > Front Desk Devices, for Security Admin on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		///<summary>API-1: Setup > Front Desk Devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk); the click needs Security Admin.
+		///</summary>
 		private MenuItemOD _menuItemFrontDeskDevices;
 		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemFrontDeskPin;
-		///<summary>CRM-1b (API-SET's first section): Setup > OpenPMS API > Practice settings, for Setup or Security Admin on a computer with an OpenPMS API
-		///address (RefreshMenuFrontDesk).</summary>
+		///<summary>CRM-1b (API-SET's first section): Setup > OpenPMS API > Practice settings, on a computer with an OpenPMS API address
+		///(RefreshMenuFrontDesk); the click needs Setup or Security Admin.</summary>
 		private MenuItemOD _menuItemOpenPmsApi;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemFinanceCharges;
@@ -193,7 +194,8 @@ namespace OpenPmsDental{
 			menuItemSetup.Add("Automation",menuItemAutomation_Click);
 			menuItemSetup.Add("Auto Notes",menuItemAutoNotes_Click);
 			menuItemSetup.Add("Code Groups",menuItemCodeGroups_Click);
-			//CRM-1: the CRM's refresh settings, there only while the CRM is available (docs/specs/crm.md, 11.5; FormOpenDentalCrm.cs).
+			//CRM-1: the CRM's setup (docs/specs/crm.md, 11.5; FormOpenDentalCrm.cs): its refresh settings and (UI-ORG-1) the Communication settings the
+			//OpenPMS API keeps; shown whenever this computer has an OpenPMS API address (docs/specs/ui-organization.md #13).
 			_menuItemSetupCrm=new MenuItemOD("CRM",menuItemSetupCrm_Click) { Available=false };
 			menuItemSetup.Add(_menuItemSetupCrm);
 			menuItemSetup.Add("Data Paths",menuItemDataPath_Click);
@@ -211,7 +213,8 @@ namespace OpenPmsDental{
 			_menuItemFrontDeskDevices.Available=false;
 			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
-			//CRM-1b: the settings the OpenPMS API keeps for the practice (docs/specs/openpms-api-mode.md 3.10; docs/specs/crm.md 12.15, answer 5).
+			//CRM-1b: the settings the OpenPMS API keeps for the practice's other front ends (docs/specs/openpms-api-mode.md 3.10); the CRM's moved to
+			//Setup > CRM (UI-ORG-1, docs/specs/ui-organization.md #3).
 			_menuItemOpenPmsApi=new MenuItemOD("OpenPMS API") { Available=false };
 			_menuItemOpenPmsApi.Add("Practice settings",menuItemApiPracticeSettings_Click);
 			menuItemSetup.Add(_menuItemOpenPmsApi);
@@ -283,6 +286,8 @@ namespace OpenPmsDental{
 
 		///<summary>Setup: Imaging</summary>
 		private void LayoutSubMenuImaging(MenuItemOD menuItemImaging) {
+			//UI-ORG-1: this computer's camera settings, also from Setup (docs/specs/ui-organization.md #31): the camera starts for the live picture.
+			menuItemImaging.Add("Camera",menuItemImagingCamera_Click);
 			MenuItemOD menuItemImagingDevices=new MenuItemOD("Devices",menuItemImagingDevices_Click);
 			menuItemImaging.Add(menuItemImagingDevices);
 			menuItemImaging.Add("Mounts",menuItemMounts_Click);
@@ -292,11 +297,14 @@ namespace OpenPmsDental{
 		///<summary>Setup: Manage</summary>
 		private void LayoutSubMenuManage(MenuItemOD menuItemManage) {
 			menuItemManage.Add("E-mail",menuItemEmail_Click);
+			//UI-ORG-1: inventory tracking's setup and the default materials, also from Setup (docs/specs/ui-organization.md #20 and #21).
+			menuItemManage.Add("Inventory",menuItemInventorySetup_Click);
 			menuItemManage.Add("Messaging",menuItemMessaging_Click);
 			menuItemManage.Add("Messaging Buttons",menuItemMessagingButs_Click);
 			menuItemManage.Add("Time Cards",menuItemTimeCards_Click);
 			//API-2b: shown whenever this computer has an OpenPMS API address; the window says why when the API cannot serve workflow
-			//(docs/specs/openpms-api-mode.md, 3.7.1; owner, 2026-12-02). Set again at each sign-in (BeginWorkflowAlertsThread).
+			//(docs/specs/openpms-api-mode.md, 3.7.1; owner, 2026-12-02). Set again at each sign-in (BeginWorkflowAlertsThread). UI-ORG-1: workflow's
+			//setup part (jobs, templates, settings); its daily part is the Manage module's Workflow button (docs/specs/ui-organization.md #6).
 			_menuItemWorkflow=new MenuItemOD("Workflow",menuItemWorkflow_Click);
 			bool hasApiAddress=false;
 			ODException.SwallowAnyException(() => hasApiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);

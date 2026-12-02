@@ -35,14 +35,50 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(WorkflowEntry.IsPollStarted(true,false,180),"Not signed in: no poll.");
 		}
 
+		///<summary>UI-ORG-1 (ui-organization.md #7, U8): the count is shown from sign-in by local facts alone, the address and the alert check, never by
+		///the poll's answer; before the first answer and when the API does not serve workflow it says so.</summary>
 		[TestMethod]
-		public void ToolBarButton_KeepsItsRule_HiddenWhileTheAlertCheckIsOff() {
-			Assert.IsTrue(WorkflowEntry.IsToolBarButtonShown(180,Status(WorkflowAlertMonitorState.Counted)));
-			Assert.IsTrue(WorkflowEntry.IsToolBarButtonShown(180,Status(WorkflowAlertMonitorState.Failed,"x")));
-			Assert.IsTrue(WorkflowEntry.IsToolBarButtonShown(180,Status(WorkflowAlertMonitorState.Ended)));
-			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(180,Status(WorkflowAlertMonitorState.NotServed)));
-			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(180,Status(WorkflowAlertMonitorState.Off)));
-			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(0,Status(WorkflowAlertMonitorState.Counted)),"A read when the window opens does not show it.");
+		public void ToolBarButton_ShownByTheAddressAndTheAlertCheck_NeverByThePoll() {
+			Assert.IsTrue(WorkflowEntry.IsToolBarButtonShown(true,180));
+			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(true,0),"The alert check off (a local preference): no count to show.");
+			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(false,180),"No address: nothing of workflow.");
+			Assert.AreEqual("Workflow alerts (?)",Status(WorkflowAlertMonitorState.Off).ButtonText,"Before the first answer.");
+			StringAssert.Contains(Status(WorkflowAlertMonitorState.Off).ToolTip,"not been read yet");
+			Assert.AreEqual(WorkflowUnavailable.TextNotOffered,Status(WorkflowAlertMonitorState.NotServed).ToolTip);
+		}
+
+		///<summary>UI-ORG-1 (answer 1, U9): the daily part is Alerts, Runs and History; the setup part Jobs, Templates and Settings; every tab in one part.
+		///</summary>
+		[TestMethod]
+		public void Parts_SplitTheTabs_DailyAndSetup() {
+			CollectionAssert.AreEqual(new[] { WorkflowTab.Alerts,WorkflowTab.Runs,WorkflowTab.History },WorkflowEntry.GetTabs(WorkflowPart.Daily).ToArray());
+			CollectionAssert.AreEqual(new[] { WorkflowTab.Jobs,WorkflowTab.Templates,WorkflowTab.Settings },WorkflowEntry.GetTabs(WorkflowPart.Setup).ToArray());
+			foreach(WorkflowTab workflowTab in System.Enum.GetValues(typeof(WorkflowTab))) {
+				WorkflowPart workflowPart=WorkflowEntry.GetPart(workflowTab);
+				Assert.IsTrue(WorkflowEntry.GetTabs(workflowPart).Contains(workflowTab),workflowTab+" is in its part.");
+				Assert.IsFalse(WorkflowEntry.GetTabs(workflowPart==WorkflowPart.Daily ? WorkflowPart.Setup : WorkflowPart.Daily).Contains(workflowTab),
+					workflowTab+" is in one part only.");
+			}
+			Assert.AreEqual("Workflow",WorkflowEntry.GetTitle(WorkflowPart.Daily));
+			Assert.AreEqual("Workflow Setup",WorkflowEntry.GetTitle(WorkflowPart.Setup));
+		}
+
+		///<summary>A part none of whose tabs the user may see says so; the other part still opens.</summary>
+		[TestMethod]
+		public void Part_WithoutItsTabs_SaysWhy() {
+			HashSet<string> hashSetAll=new HashSet<string>(ApiOperations.All.Select(x => x.OperationId));
+			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),AccessAll(),WorkflowPart.Daily));
+			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),AccessAll(),WorkflowPart.Setup));
+			//Served without the settings and template operations, and no permission: the setup part has nothing; the daily part has the alerts.
+			HashSet<string> hashSetNoSetup=new HashSet<string>(hashSetAll.Where(x => !x.Contains("Settings") && !x.Contains("Calendar")
+				&& !x.Contains("Sending") && !x.Contains("Template")));
+			WorkflowAccess workflowAccessNoSetup=new WorkflowAccess(hashSetNoSetup,x => false);
+			Assert.AreEqual(WorkflowUnavailable.TextNoTabSetup,
+				WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoSetup,WorkflowPart.Setup)?.Text);
+			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoSetup,WorkflowPart.Daily),
+				"The alerts are everyone's.");
+			Assert.AreEqual(WorkflowUnavailable.TextNotOffered,
+				WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.NotServed),null,WorkflowPart.Daily)?.Text,"The reasons before the part's.");
 		}
 
 		[TestMethod]

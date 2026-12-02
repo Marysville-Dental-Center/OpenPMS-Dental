@@ -185,20 +185,49 @@ namespace OpenPmsDental {
 			labelBanner.Text=GetBannerText();
 			labelTitle.Text=_mount==null ? Lan.g(this,"Quick photos") : _mount.Description;
 			RefreshGuide();
+			StartCamera(patient.PatNum);
+			ODEvent.Fired+=ODEvent_Fired;
+			VideoFiles.RecoverStale();//a recording left by a program that stopped goes to the unsaved photos
+			return "";
+		}
+
+		///<summary>UI-ORG-1 (docs/specs/ui-organization.md #31, U2; owner, 2026-12-02): a session for this computer's camera settings alone, from Setup >
+		///Imaging > Camera: no patient, so nothing is saved; the live picture shows what the settings change, and the camera's button can be learned and
+		///tested. A press or R says that nothing is saved here. The camera opens after the control is shown (OpenCamera), then Camera settings.</summary>
+		public void StartSetup() {
+			_isSetupOnly=true;
+			_patient=null;
+			_categoryDefNum=0;
+			_model=PhotoSessionModel.CreateQuickPhotos();
+			labelBanner.Text=Lan.g(this,"Camera setup on this computer")+"      "+DateTime.Today.ToShortDateString();
+			labelTitle.Text=Lan.g(this,"Camera setup");
+			RefreshGuide();
+			StartCamera(0);
+		}
+
+		///<summary>Whether this is a session for the camera settings alone (StartSetup): nothing is saved.</summary>
+		public bool IsSetupOnly => _isSetupOnly;
+
+		private bool _isSetupOnly;
+
+		private void StartCamera(long patNum) {
 			LocalCaptureConfig localCaptureConfig=LocalCaptureConfig.Load();
 			ApplySessionConfig(PhotoSessionConfig.Read(localCaptureConfig));
-			_videoCaptureSession=new VideoCaptureSession(new DirectShowUvcBackend(),localCaptureConfig,patient.PatNum);
+			_videoCaptureSession=new VideoCaptureSession(new DirectShowUvcBackend(),localCaptureConfig,patNum);
 			_videoCaptureSession.FuncIsWindowEnabled=IsEnabledForCapture;
 			_videoCaptureSession.FrameReady+=videoCaptureSession_FrameReady;
 			_videoCaptureSession.CameraError+=videoCaptureSession_CameraError;
 			_videoCaptureSession.TriggerPressed+=videoCaptureSession_TriggerPressed;
 			_videoCaptureSession.LevelChanged+=videoCaptureSession_LevelChanged;
-			ODEvent.Fired+=ODEvent_Fired;
-			VideoFiles.RecoverStale();//a recording left by a program that stopped goes to the unsaved photos
 			ShowStatus(VideoStatusText.Starting());
 			_dateTimeActivity=DateTime.Now;
 			timerIdle.Start();
-			return "";
+		}
+
+		///<summary>UI-ORG-1: Setup > Imaging > Camera opens Camera settings once the camera is open, as the session's own Camera settings button does.
+		///</summary>
+		public void OpenSettingsForSetup() {
+			OpenSettings();
 		}
 
 		///<summary>Opens the camera; call after the control is shown, so "Starting the camera" is painted first.</summary>
@@ -460,6 +489,10 @@ namespace OpenPmsDental {
 			_dateTimeActivity=DateTime.Now;
 			if(_isAsleep) {
 				RefreshCamera();//one press wakes the camera; the next takes the photo
+				return;
+			}
+			if(_isSetupOnly) {
+				ShowInfo(Lan.g(this,"Camera setup: the press arrived. No photo is saved here."));//UI-ORG-1: testing the button saves nothing
 				return;
 			}
 			PhotoShotPlan photoShotPlan=_model.PlanShot();
@@ -826,6 +859,10 @@ namespace OpenPmsDental {
 			_dateTimeActivity=DateTime.Now;
 			if(IsRecording) {
 				StopRecording();
+				return;
+			}
+			if(_isSetupOnly) {
+				ShowInfo(Lan.g(this,"Camera setup: no video is recorded here."));//UI-ORG-1
 				return;
 			}
 			if(_isAsleep || _videoCaptureSession==null || !_videoCaptureSession.IsStreaming || _videoCaptureSession.FrameSource==null) {
@@ -1561,7 +1598,8 @@ namespace OpenPmsDental {
 			labelGuide.Text=(IsFrozen ? Lan.g(this,"FROZEN")+"  " : "")+_model.GetGuideText(FuncDisplayTeeth);
 			panelLive.BackColor=IsFrozen ? Color.FromArgb(255,210,74) : Color.FromArgb(14,16,18);//the frozen picture has a yellow border
 			labelProgress.Text=_model.GetProgressText();
-			labelHint.Text=_model.IsQuickPhotos ? Lan.g(this,"Each photo is saved unmounted in the photo category. Right-click a photo: Teeth, Rotate, Delete.")
+			labelHint.Text=_isSetupOnly ? Lan.g(this,"Change the settings and watch the live picture. Nothing is saved to a patient here.")
+				: _model.IsQuickPhotos ? Lan.g(this,"Each photo is saved unmounted in the photo category. Right-click a photo: Teeth, Rotate, Delete.")
 				: Lan.g(this,"Yellow is next. Click an empty slot to shoot it next. Right-click a photo: Retake, Teeth, Rotate, Delete. Ctrl+Z retakes the last.");
 			panelMount.SetSlots(_model,_mount,_dictThumbs,_listThumbsQuick);
 			if(butFreeze!=null) {

@@ -47,6 +47,7 @@ namespace OpenPmsDental {
 			this.butTasks = new OpenPmsDental.UI.Button();
 			this.butManageAR = new OpenPmsDental.UI.Button();
 			this.butMaintenance = new OpenPmsDental.UI.Button();
+			this.butWorkflow = new OpenPmsDental.UI.Button();
 			this.groupBox2 = new OpenPmsDental.UI.GroupBox();
 			this.listBoxMessages = new OpenPmsDental.UI.ListBox();
 			this.butSend = new OpenPmsDental.UI.Button();
@@ -110,6 +111,7 @@ namespace OpenPmsDental {
 			this.groupBox3.Controls.Add(this.butTasks);
 			this.groupBox3.Controls.Add(this.butManageAR);
 			this.groupBox3.Controls.Add(this.butMaintenance);
+			this.groupBox3.Controls.Add(this.butWorkflow);
 			this.groupBox3.Location = new System.Drawing.Point(17, 8);
 			this.groupBox3.Name = "groupBox3";
 			this.groupBox3.Size = new System.Drawing.Size(272, 237);
@@ -249,6 +251,16 @@ namespace OpenPmsDental {
 			this.butMaintenance.TabIndex = 32;
 			this.butMaintenance.Text = "Maintenance";
 			this.butMaintenance.Click += new System.EventHandler(this.butMaintenance_Click);
+			//
+			// butWorkflow
+			//
+			this.butWorkflow.Location = new System.Drawing.Point(139, 203);
+			this.butWorkflow.Name = "butWorkflow";
+			this.butWorkflow.Size = new System.Drawing.Size(117, 26);
+			this.butWorkflow.TabIndex = 33;
+			this.butWorkflow.Text = "Workflow";
+			this.butWorkflow.Visible = false;
+			this.butWorkflow.Click += new System.EventHandler(this.butWorkflow_Click);
 			// 
 			// groupBox2
 			// 
@@ -665,6 +677,7 @@ namespace OpenPmsDental {
 		private UI.Button butManage;
 		private UI.Button butManageAR;
 		private UI.Button butMaintenance;
+		private UI.Button butWorkflow;
 		private UI.Button butSend;
 		private UI.Button butSendClaims;
 		private UI.Button butSupply;

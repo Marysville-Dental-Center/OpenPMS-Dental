@@ -58,8 +58,8 @@ namespace OpenPmsDental {
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Chart,"Chart",GetIcon(EnumModuleType.Chart)));              //4
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Imaging,"Imaging",GetIcon(EnumModuleType.Imaging)));           //5
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Manage,"Manage",GetIcon(EnumModuleType.Manage)));           //6
-			//CRM-1 (docs/specs/crm.md, 11.1 and 11.2): hidden until the OpenPMS API serves the CRM to the signed-in user, and while hidden it takes no
-			//slot, so the bar and the signal grid under it are where they always were.
+			//CRM-1 (docs/specs/crm.md, 11.1 and 11.2): hidden on a computer without an OpenPMS API address (UI-ORG-1: shown from sign-in whenever it has
+			//one, docs/specs/ui-organization.md #9), and while hidden it takes no slot, so the bar and the signal grid under it are where they always were.
 			_listButtons.Add(new ModuleBarButton(EnumModuleType.Crm,"CRM",GetIcon(EnumModuleType.Crm)) { Visible=false,IsSlotWhenHidden=false });//7
 			_selectedIndex=0;
 			ComputeButtonSizes();

@@ -1,13 +1,18 @@
 // CRM-1: the CRM in the main window (docs/specs/crm.md, 11.1, 11.2 and 11.5): the CRM module (ControlCrm) after Manage, the toolbar's Inbox with its
-// count, Setup > CRM, and the patient's Communication window for the Family and Chart modules; all of it there only while CrmHost says the CRM is
-// available for the signed-in user, and nothing of it otherwise. CrmHost starts at each sign-in and stops at log off and exit, before the API session
-// ends.
+// count, Setup > CRM, and the patient's Communication window for the Family and Chart modules. CrmHost starts at each sign-in and stops at log off
+// and exit, before the API session ends.
+// UI-ORG-1 (docs/specs/ui-organization.md, 4.3; owner, 2026-12-02, answers 2, 3 and 4): all of these are shown from sign-in whenever this computer has
+// an OpenPMS API address (CrmEntry), never after the background check; until the CRM is there for the user the module says why (its empty state) and
+// the Communication button says so; a user without Communication Contacts is refused with the permission's name, as Open Dental's modules do. The
+// toolbar's Inbox sits with the program's other counts after the program links' buttons; Setup > CRM also holds the Communication settings the
+// OpenPMS API keeps (moved from Setup > OpenPMS API > Practice settings), each value saved to its owner.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Comm;
 
 namespace OpenPmsDental {
 	public partial class FormOpenDental {
@@ -15,20 +20,28 @@ namespace OpenPmsDental {
 		private CrmHost _crmHost;
 		private ODToolBarButton _toolBarButtonCrmInbox;
 		private MenuItemOD _menuItemSetupCrm;
+		///<summary>UI-ORG-1: whether the CRM's entries are shown for this sign-in (this computer has an API address), set at sign-in.</summary>
+		private bool _isCrmShown;
 
-		///<summary>Makes the CRM module's control and its host; nothing is shown or sent until a sign-in's check says the CRM is there.</summary>
+		///<summary>Makes the CRM module's control and its host; nothing is sent until a sign-in.</summary>
 		private void InitializeCrm() {
 			controlCrm=new ControlCrm() { Visible=false };
 			controlCrm.Dock=DockStyle.Fill;
 			LayoutManager.Add(controlCrm,splitContainer.Panel1);
 			_crmHost=new CrmHost(this,controlCrm,CrmSetAvailable,CrmSetBadge,CrmOpenPatient,CrmSelectPatient);
+			controlCrm.CtrlCrm.ActionRecheck=() => _crmHost?.Recheck();
 			controlFamily.ActionOpenCrmCommunication=OpenCrmCommunication;
 			controlChart.ActionOpenCrmCommunication=OpenCrmCommunication;
 		}
 
-		///<summary>After a sign-in (start-up, log on again). Never waits for the API.</summary>
+		///<summary>After a sign-in (start-up, log on again): the CRM's entries from the address alone (U8), then the check on a background thread. Never
+		///waits for the API.</summary>
 		private void StartCrm() {
+			bool hasAddress=false;
+			ODException.SwallowAnyException(() => hasAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			CrmShowEntries(Security.CurUser!=null && CrmEntry.IsShown(hasAddress));
 			_crmHost?.Start();
+			CrmShowState();
 		}
 
 		///<summary>At log off and exit, before ApiConnection.EndSession.</summary>
@@ -36,21 +49,23 @@ namespace OpenPmsDental {
 			_crmHost?.Stop();
 		}
 
-		///<summary>Shows or hides everything of the CRM (11.1): the module button (no slot while hidden), the toolbar's Inbox, Setup > CRM, and the
-		///Family and Chart modules' Communication button. A user on the CRM module when it goes away is sent to the first module they may open.</summary>
-		private void CrmSetAvailable(bool isAvailable) {
-			moduleBar.SetVisible(EnumModuleType.Crm,isAvailable);
+		///<summary>UI-ORG-1: shows or hides the CRM's entries for the sign-in (11.1, U8): the module button (no slot while hidden), the toolbar's Inbox,
+		///Setup > CRM, and the Family and Chart modules' Communication button. A user on the CRM module when it goes away is sent to the first module
+		///they may open.</summary>
+		private void CrmShowEntries(bool isShown) {
+			_isCrmShown=isShown;
+			moduleBar.SetVisible(EnumModuleType.Crm,isShown);
 			if(_menuItemSetupCrm!=null) {
-				_menuItemSetupCrm.Available=isAvailable;
+				_menuItemSetupCrm.Available=isShown;
 			}
-			if(!isAvailable && moduleBar.SelectedModule==EnumModuleType.Crm) {
+			if(!isShown && moduleBar.SelectedModule==EnumModuleType.Crm) {
 				controlCrm.Visible=false;
 				moduleBar.SelectedIndex=Security.GetModule(-1);
 				SetModuleSelected();
 			}
 			LayoutToolBar();
-			controlFamily.CrmCommunicationAvailable=isAvailable;
-			controlChart.CrmCommunicationAvailable=isAvailable;
+			controlFamily.CrmCommunicationAvailable=isShown;
+			controlChart.CrmCommunicationAvailable=isShown;
 			if(controlFamily.Visible) {
 				controlFamily.LayoutToolBar();
 			}
@@ -58,6 +73,20 @@ namespace OpenPmsDental {
 				controlChart.LayoutToolBar();
 			}
 			moduleBar.Invalidate();
+		}
+
+		///<summary>The host's answer (on the UI thread): the module shows its tabs once the CRM is there for the user, else why it is not (UI-ORG-1).
+		///</summary>
+		private void CrmSetAvailable(bool isAvailable) {
+			CrmShowState();
+		}
+
+		///<summary>The module's tabs, or its empty state with the reason now.</summary>
+		private void CrmShowState() {
+			if(_crmHost==null) {
+				return;
+			}
+			controlCrm.CtrlCrm.ShowUnavailable(_isCrmShown ? _crmHost.GetUnavailableText() : "");
 		}
 
 		///<summary>The toolbar Inbox's count (the number of contacts in the follow-up inbox; nothing at 0) and its tool tip.</summary>
@@ -75,9 +104,10 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Adds the toolbar's Inbox while the CRM is there (LayoutToolBar).</summary>
+		///<summary>Adds the toolbar's Inbox, with the program's other counts after the program links' buttons (U4; LayoutToolBar), from sign-in whenever
+		///this computer has an API address.</summary>
 		private void AddCrmInboxButton() {
-			if(_crmHost==null || !_crmHost.IsAvailable) {
+			if(_crmHost==null || !_isCrmShown) {
 				return;
 			}
 			string notificationText=_toolBarButtonCrmInbox?.NotificationText??"";
@@ -86,33 +116,42 @@ namespace OpenPmsDental {
 			ToolBarMain.Buttons.Add(_toolBarButtonCrmInbox);
 		}
 
-		///<summary>The toolbar's Inbox: the CRM module on its Inbox tab.</summary>
+		///<summary>The toolbar's Inbox: the CRM module on its Inbox tab; without Communication Contacts the click says so; while the CRM is not there the
+		///module says why.</summary>
 		private void toolButCrmInbox_Click() {
-			if(_crmHost==null || !_crmHost.IsAvailable || !Security.IsAuthorized(EnumPermType.CommContacts)) {
+			if(_crmHost==null || !_isCrmShown || !Security.IsAuthorized(EnumPermType.CommContacts)) {
 				return;
 			}
 			moduleBar.SelectedModule=EnumModuleType.Crm;
 			UnselectActive();
 			AllNeutral();
 			SetModuleSelected(true);
-			controlCrm.CtrlCrm.ShowInboxTab();
-			controlCrm.CtrlCrm.RefreshShown();
+			if(_crmHost.IsAvailable) {
+				controlCrm.CtrlCrm.ShowInboxTab();
+				controlCrm.CtrlCrm.RefreshShown();
+			}
 			moduleBar.Invalidate();
 		}
 
-		///<summary>Setup > CRM (11.5): the refresh settings. Setup permission. The save writes the security-log entry, naming what changed
-		///(ForkSettings.Save, package FORKSET).</summary>
+		///<summary>Setup > CRM (11.5): the refresh settings, kept by the program, and (UI-ORG-1, answer 3) the Communication settings the OpenPMS API keeps,
+		///each saved to its owner. Setup permission. The refresh settings' save writes the security-log entry, naming what changed (ForkSettings.Save,
+		///package FORKSET); the API logs its own.</summary>
 		private void menuItemSetupCrm_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
-			FrmCrmSettings frmCrmSettings=new FrmCrmSettings();
+			FrmCrmSettings frmCrmSettings=new FrmCrmSettings(ApiPracticeSettingsWindowData.ForThisComputer());
 			frmCrmSettings.ShowDialog();
 		}
 
-		///<summary>The patient's Communication window (11.2), from the Family and Chart modules.</summary>
+		///<summary>The patient's Communication window (11.2), from the Family and Chart modules. Without Communication Contacts the click says so; while
+		///the CRM is not there it says why (UI-ORG-1, U8).</summary>
 		public void OpenCrmCommunication(long patNum) {
-			if(_crmHost?.Ui==null || patNum==0 || !Security.IsAuthorized(EnumPermType.CommContacts)) {
+			if(_crmHost==null || patNum==0 || !Security.IsAuthorized(EnumPermType.CommContacts)) {
+				return;
+			}
+			if(_crmHost.Ui==null) {
+				MsgBox.Show(this,_crmHost.GetUnavailableText());
 				return;
 			}
 			Patient patient=Patients.GetPat(patNum);
