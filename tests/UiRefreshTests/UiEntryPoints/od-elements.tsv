@@ -1,0 +1,197 @@
+place	path
+menu	Log Off
+menu	File
+menu	File > User Password
+menu	File > User Email Address
+menu	File > User Settings
+menu	File > Printer
+menu	File > Graphics
+menu	File > Choose Database
+menu	File > Exit
+menu	Setup
+menu	Setup > Preferences
+menu	Setup > Appointments
+menu	Setup > Appointments > Appointment Field Defs
+menu	Setup > Appointments > Appointment Rules
+menu	Setup > Appointments > Appointment Types
+menu	Setup > Appointments > Appointment Views
+menu	Setup > Appointments > Confirmations
+menu	Setup > Appointments > Insurance Verification
+menu	Setup > Appointments > Operatories
+menu	Setup > Appointments > Recall
+menu	Setup > Appointments > Recall Types
+menu	Setup > Appointments > Reactivation
+menu	Setup > Family / Insurance
+menu	Setup > Family / Insurance > Claim Forms
+menu	Setup > Family / Insurance > Clearinghouses
+menu	Setup > Family / Insurance > Insurance Blue Book
+menu	Setup > Family / Insurance > Insurance Categories
+menu	Setup > Family / Insurance > Insurance Filing Codes
+menu	Setup > Family / Insurance > Patient Field Defs
+menu	Setup > Family / Insurance > Payer IDs
+menu	Setup > Account
+menu	Setup > Account > Allocations
+menu	Setup > Account > Default CC Procedures
+menu	Setup > Account > Pay Plan Templates
+menu	Setup > Chart
+menu	Setup > Chart > EHR
+menu	Setup > Chart > Procedure Buttons
+menu	Setup > Imaging
+menu	Setup > Imaging > Devices
+menu	Setup > Imaging > Mounts
+menu	Setup > Imaging > Scanning
+menu	Setup > Manage
+menu	Setup > Manage > E-mail
+menu	Setup > Manage > Messaging
+menu	Setup > Manage > Messaging Buttons
+menu	Setup > Manage > Time Cards
+menu	Setup > Advanced Setup
+menu	Setup > Advanced Setup > Computers
+menu	Setup > Advanced Setup > HIE
+menu	Setup > Advanced Setup > HL7
+menu	Setup > Advanced Setup > Replication
+menu	Setup > Advanced Setup > Show Features
+menu	Setup > Advanced Setup > Scheduled Processes
+menu	Setup > Alert Categories
+menu	Setup > Auto Codes
+menu	Setup > Automation
+menu	Setup > Auto Notes
+menu	Setup > Code Groups
+menu	Setup > Data Paths
+menu	Setup > Definitions
+menu	Setup > Dental Schools
+menu	Setup > Display Fields
+menu	Setup > eForms
+menu	Setup > Fee Schedules
+menu	Setup > Fee Schedule Groups
+menu	Setup > Laboratories
+menu	Setup > Practice
+menu	Setup > Program Links
+menu	Setup > Quick Paste Notes
+menu	Setup > Reports
+menu	Setup > Required Fields
+menu	Setup > Requirements Needed
+menu	Setup > Schedules
+menu	Setup > Security
+menu	Setup > Security Add User
+menu	Setup > Security Badges
+menu	Setup > Sheets
+menu	Setup > Spell Check
+menu	Setup > Tasks
+menu	Setup > Obsolete
+menu	Setup > Obsolete > Letters
+menu	Setup > Obsolete > Questionnaire
+menu	Lists
+menu	Lists > Procedure Codes
+menu	Lists > Allergies
+menu	Lists > Clinics
+menu	Lists > Contacts
+menu	Lists > Counties
+menu	Lists > Dental School Classes
+menu	Lists > Dental School Courses
+menu	Lists > Discount Plans
+menu	Lists > Employees
+menu	Lists > Employers
+menu	Lists > Insurance Carriers
+menu	Lists > Insurance Plans
+menu	Lists > Lab Cases
+menu	Lists > Medications
+menu	Lists > Pharmacies
+menu	Lists > Prescriptions
+menu	Lists > Problems
+menu	Lists > Providers
+menu	Lists > Referrals
+menu	Lists > Sites
+menu	Lists > State Abbreviations
+menu	Lists > Postal Codes
+menu	Lists > Zip Codes
+menu	Reports
+menu	Reports > Standard
+menu	Reports > Standard Favorites
+menu	Reports > Graphic
+menu	Reports > User Query
+menu	Reports > Unfinalized Payments
+menu	Custom Reports
+menu	Tools
+menu	Tools > Screen Snipping Tool
+menu	Tools > Print Screen Tool
+menu	Tools > Misc Tools
+menu	Tools > Misc Tools > Close Payment Plans
+menu	Tools > Misc Tools > Create A to Z Folders
+menu	Tools > Misc Tools > Database Maintenance Pat
+menu	Tools > Misc Tools > Merge Billing Types
+menu	Tools > Misc Tools > Merge Discount Plans
+menu	Tools > Misc Tools > Merge Image Categories
+menu	Tools > Misc Tools > Merge Medications
+menu	Tools > Misc Tools > Merge Patients
+menu	Tools > Misc Tools > Merge Providers
+menu	Tools > Misc Tools > Merge Referrals
+menu	Tools > Misc Tools > Move Subscribers
+menu	Tools > Misc Tools > Patient Status Setter
+menu	Tools > Misc Tools > Procedure Lock Tool
+menu	Tools > Misc Tools > Service Manager
+menu	Tools > Misc Tools > Shutdown All Workstations
+menu	Tools > Misc Tools > Telephone Numbers
+menu	Tools > Misc Tools > Test Latency
+menu	Tools > Misc Tools > Testing Mode Overrides
+menu	Tools > Misc Tools > X-Charge Reconcile
+menu	Tools > Advertising
+menu	Tools > Advertising > Postcards
+menu	Tools > Audit Trail
+menu	Tools > Billing/Finance Charges
+menu	Tools > CareCredit Transactions
+menu	Tools > CC Recurring Charges
+menu	Tools > Certifications
+menu	Tools > Database Maintenance
+menu	Tools > Evaluations
+menu	Tools > Kiosk
+menu	Tools > Kiosk Manager
+menu	Tools > Language Translation
+menu	Tools > Late Charges
+menu	Tools > Ortho Auto Claims
+menu	Tools > Patient Dashboards
+menu	Tools > Patient Portal Transactions
+menu	Tools > Online Payments
+menu	Tools > Public Health Screening
+menu	Tools > Repeating Charges
+menu	Tools > Setup Wizard
+menu	Tools > Student Requirements
+menu	Tools > Wiki
+menu	Tools > Zoom
+menu	Clinics
+menu	Alerts (0)
+menu	Help
+menu	Help > Payload Monitor
+menu	Help > Query Monitor
+menu	Help > File Monitor
+menu	Help > Update
+menu	Help > About
+toolbar	Main toolbar > Select Patient
+toolbar	Main toolbar > Commlog
+toolbar	Main toolbar > E-mail
+toolbar	Main toolbar > Text
+toolbar	Main toolbar > Letter
+toolbar	Main toolbar > Forms
+toolbar	Main toolbar > Tasks
+toolbar	Main toolbar > Label
+toolbar	Main toolbar > Popups
+toolbar	Main toolbar > (program links)
+module-bar	Module bar > Appts
+module-bar	Module bar > Family
+module-bar	Module bar > Account
+module-bar	Module bar > Tx Plan
+module-bar	Module bar > Chart
+module-bar	Module bar > Imaging
+module-bar	Module bar > Manage
+manage-daily	Manage module > Daily > Send Claims
+manage-daily	Manage module > Daily > Tasks
+manage-daily	Manage module > Daily > Batch Ins
+manage-daily	Manage module > Daily > Backup
+manage-daily	Manage module > Daily > Billing
+manage-daily	Manage module > Daily > Accounting
+manage-daily	Manage module > Daily > Deposits
+manage-daily	Manage module > Daily > Emails
+manage-daily	Manage module > Daily > Supply Inventory
+manage-daily	Manage module > Daily > ERAs
+manage-daily	Manage module > Daily > Collections
+manage-daily	Manage module > Daily > Import Ins Plans
