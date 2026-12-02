@@ -1382,6 +1382,7 @@ OpenPmsDental/Main Modules/ControlManage.designer.cs	butSendClaims	16,23	117,26
 OpenPmsDental/Main Modules/ControlManage.designer.cs	butTasks	139,23	117,26	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	butManageAR	16,173	117,26	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	butMaintenance	16,203	117,26	
+OpenPmsDental/Main Modules/ControlManage.designer.cs	butWorkflow	139,203	117,26	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	groupBox2	8,302	911,441	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	listBoxMessages	251,50	106,322	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	butSend	251,376	106,25	

@@ -398,7 +398,8 @@ namespace OpenPmsApi.Tests {
 			string method=source.Substring(start,source.IndexOf("\t\t}",start,StringComparison.Ordinal)-start);
 			StringAssert.Contains(method,"hasApi=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null");
 			StringAssert.Contains(method,"_menuItemFrontDeskPin.Available=hasApi && isSignedIn;");
-			StringAssert.Contains(method,"_menuItemFrontDeskDevices.Available=hasApi && isSignedIn && Security.IsAuthorized(EnumPermType.SecurityAdmin,true);");
+			//UI-ORG-1 (ui-organization.md #4, U8): shown by the address; the click without Security Admin says so.
+			StringAssert.Contains(method,"_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;");
 			string sourceLf=source.Replace("\r\n","\n");
 			StringAssert.Contains(sourceLf,"RefreshMenuReports();\n\t\t\tRefreshMenuFrontDesk();","At start-up.");
 			StringAssert.Contains(sourceLf,"RefreshMenuFrontDesk();//API-1: the signed-in user may differ.","At every sign-in.");

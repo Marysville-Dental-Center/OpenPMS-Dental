@@ -504,6 +504,7 @@ OpenPmsDental/Forms/FormInventorySetup.Designer.cs	labelExpiryDays	8,104	228,23
 OpenPmsDental/Forms/FormInventorySetup.Designer.cs	textExpiryDays	242,104	48,23	
 OpenPmsDental/Forms/FormInventorySetup.Designer.cs	labelExpiryNote	296,106	140,18	
 OpenPmsDental/Forms/FormInventorySetup.Designer.cs	butSave	369,146	75,24	
+OpenPmsDental/Forms/FormInventorySetup.Designer.cs	butDefaultMaterials	8,146	140,24	
 OpenPmsDental/Forms/FormInventorySetup.Designer.cs	.			452,178
 OpenPmsDental/Forms/FormInvoiceItemSelect.designer.cs	label1	8,8	673,26	
 OpenPmsDental/Forms/FormInvoiceItemSelect.designer.cs	_gridMain	8,36	577,518	

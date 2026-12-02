@@ -160,7 +160,8 @@ namespace ImagingTests {
 			Assert.IsTrue(capture.IndexOf("_photoSessionConfig.IsFreezeFirst && !IsFrozen")<capture.IndexOf("BeginCaptureFrozen("),
 				"Freeze first: the first press freezes, before any photo is taken.");
 			StringAssert.Contains(MethodBody(session,"private void ToggleRecording("),"_photoSessionConfig.VideoLimitSeconds");
-			StringAssert.Contains(MethodBody(session,"public string Start("),"PhotoSessionConfig.Read(localCaptureConfig)");
+			StringAssert.Contains(MethodBody(session,"public string Start("),"StartCamera(patient.PatNum);");//UI-ORG-1: shared with StartSetup
+			StringAssert.Contains(MethodBody(session,"private void StartCamera("),"PhotoSessionConfig.Read(localCaptureConfig)");
 			string open=MethodBody(session,"private void OpenSettings(");
 			StringAssert.Contains(open,"if(IsRecording) {");
 			StringAssert.Contains(open,"if(_isAsleep) {");
