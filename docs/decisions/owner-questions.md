@@ -1615,3 +1615,8 @@ Scribing:
 - **UI-ORG-1 gallery approved, 2026-12-02:** the WinForms half ("approve gallery") and the WPF half ("approve WPF"): Workflow split into
   its daily part and Workflow Setup, the toolbar's counts together, the CRM's setup in Setup > CRM, the fork's elements shown from
   sign-in; rows `G-UI-ORG-1` in `approved.tsv`.
+- **The sensor's display image beside the 16-bit original (IMG-DISP), 2026-12-02** (as cards): the working image in the mount is the
+  source's enhanced 8-bit image, the 16-bit original kept in a raw category ("Enhanced picture (Recommended)"); a rotated or mirrored
+  display image is paired anyway, shown as the source made it ("Pair it anyway (Recommended)"); deleting either image deletes both
+  ("Always delete both"); the two device settings are shared in the database ("Shared in the database (Recommended)")
+  ([specs/xray-display-rendering.md](../specs/xray-display-rendering.md)). Design only; not built until the owner says so.
