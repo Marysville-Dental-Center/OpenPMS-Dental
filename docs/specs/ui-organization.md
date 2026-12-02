@@ -1,7 +1,7 @@
 # Where UI elements go
 
 > **Status (2026-12-02): approved; the owner answered section 5 the same day; built by UI-ORG-1** ([port note](../port-notes/UI-ORG-1.md);
-> the owner approved the WinForms half of its gallery on 2026-12-02; the WPF half awaits review). The rules (section 3) hold for every UI element the program adds from now on and for the
+> the owner approved its gallery on 2026-12-02, `G-UI-ORG-1`). The rules (section 3) hold for every UI element the program adds from now on and for the
 > program's own additions so far; Open Dental's own elements stay as they are unless staff ask for a change (U11). Section 4 lists what UI-ORG-1 changed; section 6.2's test
 > is built.
 

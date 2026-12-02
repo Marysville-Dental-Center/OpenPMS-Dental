@@ -80,6 +80,6 @@ Before (main 22c24d349) and after, at 100% and 150%, in `%TEMP%\uiorg1-gallery\b
   howto-crm-setup.png in the CRM how-to; the Practice settings picture was removed.
 
 **The owner approved the WinForms half of the gallery** (2026-12-02, "approve gallery"): the Setup menus, the main toolbar, the Manage
-module's Daily group, Inventory Setup and Reports > Standard. Its rows go into pproved.tsv at the merge; the WPF half awaits review.
+module's Daily group, Inventory Setup and Reports > Standard. The owner approved the WPF half the same day ("approve WPF"): rows `G-UI-ORG-1` in `approved.tsv` for both halves.
 
 No rows are added to `approved.tsv` in this package.

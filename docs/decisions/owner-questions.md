@@ -1612,3 +1612,6 @@ Scribing:
   an emptied mount deleted unless it has a note or drawings ([specs/fb2-blockouts-and-mounts.md](../specs/fb2-blockouts-and-mounts.md)).
   Modules: "Own window (Recommended)", opened by "Right-click or Shift+click", reopened at sign-in, always the current patient
   ([specs/fb2-modules-side-by-side.md](../specs/fb2-modules-side-by-side.md)).
+- **UI-ORG-1 gallery approved, 2026-12-02:** the WinForms half ("approve gallery") and the WPF half ("approve WPF"): Workflow split into
+  its daily part and Workflow Setup, the toolbar's counts together, the CRM's setup in Setup > CRM, the fork's elements shown from
+  sign-in; rows `G-UI-ORG-1` in `approved.tsv`.

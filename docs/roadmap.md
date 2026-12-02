@@ -41,7 +41,7 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
   approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done**, its gallery approved by the owner on 2026-11-30 (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
   call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)); **CRM-1c, the action strips at the top
-  and the inbox count after every action** (owner, 2026-12-02): built, its gallery waiting for the owner's review (section 12.16;
+  and the inbox count after every action** (owner, 2026-12-02): built, its gallery approved by the owner on 2026-12-02 (section 12.16;
   [port note](port-notes/CRM-1c.md)).
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
@@ -182,8 +182,8 @@ computes or checks them.
 
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
-  package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **built**, the WinForms half of its gallery
-  approved (2026-12-02), the WPF half awaiting review ([specs/ui-organization.md](specs/ui-organization.md); [port note](port-notes/UI-ORG-1.md)).
+  package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **built**, its gallery
+  approved (2026-12-02) ([specs/ui-organization.md](specs/ui-organization.md); [port note](port-notes/UI-ORG-1.md)).
 - **The program's own other rows in Open Dental's tables** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). Every setting
   of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
   the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
