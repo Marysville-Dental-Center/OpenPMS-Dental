@@ -18,6 +18,36 @@ and a staff request may replace Open Dental's behaviour, with a design and appro
 in ordinary windows: the pattern this design reuses), [where UI elements go](ui-organization.md) (sections 2.2 and 2.6; its section 1 and
 U11 still say Open Dental's modules are never changed, see section 8), the layout grid ([port note UI-12](../port-notes/UI-12.md)).
 
+## Mocks
+
+Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't start implementing. commit and push the design with
+mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
+numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
+
+**Mock 1. Open a module in its own window.** Mock: not built. The module bar's right-click: Open in its own window, with Shift+Click shown beside it.
+
+Today:
+
+![Open a module in its own window, today](fb2-mocks/fb2c-module-bar-menu-before.png)
+
+Mock: not built:
+
+![Open a module in its own window, mock: not built](fb2-mocks/fb2c-module-bar-menu-after.png)
+
+**Mock 2. A module that is in its own window.** Mock: not built. The button's outline look and window mark; its right-click offers Show its window and Put back in the main window.
+
+![A module that is in its own window, mock: not built](fb2-mocks/fb2c-module-bar-in-window-after.png)
+
+**Mock 3. Family and Account side by side.** Mock: not built. Family in the main window, Account in its own window on the second monitor, both on the same fictional patient.
+
+Today:
+
+![Family and Account side by side, today](fb2-mocks/fb2c-family-and-account-before.png)
+
+Mock: not built:
+
+![Family and Account side by side, mock: not built](fb2-mocks/fb2c-family-and-account-after.png)
+
 ## 1. Summary
 
 - **Recommended: option A**, a module in its own standalone window, opened from a new right-click menu on the module bar ("Open in its own

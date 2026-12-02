@@ -15,7 +15,63 @@ what staff wants. change my earlier rule. You can replace OD", and "Design now, 
 Dental's own menus, modules and windows stay as they are unless staff ask for a change, and that such a change needs a design and approval:
 this document is that design for package FB-2b. The other requests of FB-2 have their own designs.
 
+## Mocks
+
+Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't start implementing. commit and push the design with
+mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
+numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
+
+**Mock 1. A blockout dragged on the schedule.** Mock: not built. A half-transparent copy follows the pointer, snapped to the increment, with the new time shown; the original stays outlined until the drop.
+
+Today:
+
+![A blockout dragged on the schedule, today](fb2-mocks/fb2b-blockout-drag-before.png)
+
+Mock: not built:
+
+![A blockout dragged on the schedule, mock: not built](fb2-mocks/fb2b-blockout-drag-after.png)
+
+**Mock 2. "Move blockout?" on the drop.** Mock: not built. The question asked on the drop, as for appointments; refusals give their reason and write nothing.
+
+!["Move blockout?" on the drop, mock: not built](fb2-mocks/fb2b-blockout-move-prompt-after.png)
+
+**Mock 3. Double-click zones on a blockout.** Mock: not built. The top band edits (Edit Blockout); lower in an ordinary blockout a double-click still books; a blocking blockout edits anywhere.
+
+Today:
+
+![Double-click zones on a blockout, today](fb2-mocks/fb2b-blockout-double-click-before.png)
+
+Mock: not built:
+
+![Double-click zones on a blockout, mock: not built](fb2-mocks/fb2b-blockout-double-click-after.png)
+
+**Mock 4. Images out of a mount.** Mock: not built. Save as Single Image on a mount slot's right-click, Split into Single Images on a mount; nothing is copied or deleted.
+
+Today:
+
+![Images out of a mount, today](fb2-mocks/fb2b-mount-single-image-before.png)
+
+Mock: not built:
+
+![Images out of a mount, mock: not built](fb2-mocks/fb2b-mount-single-image-after.png)
+
+**Mock 5. Several images selected, Group into Mount....** Mock: not built. Ctrl+click and Shift+click select several images in the image list; Group into Mount... on its right-click.
+
+Today:
+
+![Several images selected, Group into Mount..., today](fb2-mocks/fb2b-group-into-mount-before.png)
+
+Mock: not built:
+
+![Several images selected, Group into Mount..., mock: not built](fb2-mocks/fb2b-group-into-mount-after.png)
+
+**Mock 6. The Group into Mount window.** Mock: not built. Layout (a simple grid or a mount layout), order, preview, category, description and date; an ordinary standalone window.
+
+![The Group into Mount window, mock: not built](fb2-mocks/fb2b-group-into-mount-window-after.png)
+
 ## Contents
+
+- [Mocks](#mocks)
 
 1. [Where this sits: changes to Open Dental's windows on Open Dental's data](#1-where-this-sits-changes-to-open-dentals-windows-on-open-dentals-data)
 2. [Blockouts today](#2-blockouts-today)

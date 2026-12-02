@@ -13,8 +13,55 @@ Staff asked:
    editable in the 'Edit Claim' window directly, rather than clicking 'by procedure' or double clicking each procedure one by one. Also,
    allow to go back to OpenPMS, when Edit Claim is opened."
 
+## Mocks
+
+Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't start implementing. commit and push the design with
+mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
+numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
+
+**Mock 1. Chart notes typed in a pane under Progress Notes.** Mock: not built. The selected procedure's note, its signature box and the Auto Note buttons in a pane under the grid; saved on leaving the row, with Ctrl+Enter or Save.
+
+Today:
+
+![Chart notes typed in a pane under Progress Notes, today](fb2-mocks/fb2a-chart-note-pane-before.png)
+
+Mock: not built:
+
+![Chart notes typed in a pane under Progress Notes, mock: not built](fb2-mocks/fb2a-chart-note-pane-after.png)
+
+**Mock 2. Progress notes right-click menu.** Mock: not built. Edit Procedure..., Auto Note... and Add Procedure... added above Open Dental's items; Delete stays the way to remove.
+
+Today:
+
+![Progress notes right-click menu, today](fb2-mocks/fb2a-progress-note-menu-before.png)
+
+Mock: not built:
+
+![Progress notes right-click menu, mock: not built](fb2-mocks/fb2a-progress-note-menu-after.png)
+
+**Mock 3. Claim payments typed into Edit Claim.** Mock: not built. Deduct, Allowed, Ins Pay, Write-off, Pay Tracking and Remarks typed in the procedure grid; staged rows, live totals and Save Payment.
+
+Today:
+
+![Claim payments typed into Edit Claim, today](fb2-mocks/fb2a-edit-claim-columns-before.png)
+
+Mock: not built:
+
+![Claim payments typed into Edit Claim, mock: not built](fb2-mocks/fb2a-edit-claim-columns-after.png)
+
+**Mock 4. Edit Claim in its own window.** Mock: not built. Opened from the Account module (and three reports), Edit Claim is an ordinary window beside the main window instead of a modal one.
+
+Today:
+
+![Edit Claim in its own window, today](fb2-mocks/fb2a-edit-claim-window-before.png)
+
+Mock: not built:
+
+![Edit Claim in its own window, mock: not built](fb2-mocks/fb2a-edit-claim-window-after.png)
+
 ## Contents
 
+- [Mocks](#mocks)
 - [1. In short](#1-in-short)
 - [2. What Open Dental offers through 26.2](#2-what-open-dental-offers-through-262)
 - [3. Chart notes edited in the Chart module](#3-chart-notes-edited-in-the-chart-module)
