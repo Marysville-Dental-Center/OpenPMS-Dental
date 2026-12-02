@@ -1,0 +1,325 @@
+# Where UI elements go
+
+> **Status (2026-12-02): draft for the owner's review.** Docs only; nothing is built. Section 4 lists what a follow-up package (UI-ORG-1)
+> would change, and section 5 the questions that package waits for.
+
+The owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all modules defeat the purpose.
+should have an organization strategy", then "have a design yes. but don't change OD's existing stuff b/c we want to keep staff
+familariarty. This design the rule for future UI elements", and "future UI element and stuff we have added from OD".
+
+The trigger: the Workflow window was hard to find. It is under Setup > Manage > Workflow and stays hidden until a background poll of the
+OpenPMS API has answered; staff looked for it in the Manage module. Adding a Manage module button as well would have put one window in two
+more places. This document sets where each kind of element goes, so a feature has one home that staff can predict.
+
+## Contents
+
+1. [Scope](#1-scope)
+2. [How Open Dental organizes its UI](#2-how-open-dental-organizes-its-ui)
+3. [The rules](#3-the-rules)
+4. [What the program has added so far](#4-what-the-program-has-added-so-far)
+5. [Questions for the owner](#5-questions-for-the-owner)
+6. [How it is enforced](#6-how-it-is-enforced)
+
+## 1. Scope
+
+The rules cover **every UI element the program adds on top of Open Dental**: those built from now on, and those already built (section 4).
+An element is a menu item, a module, a module button, a toolbar button (main or module), a right-click item, a setup page, a window and
+whatever opens a window.
+
+**Open Dental's own elements stay where they are and as they are**, for staff familiarity: its menus and their items, the modules, the main
+toolbar's buttons, the module toolbars, the Manage module's buttons, right-click menus and windows. The rules never move, rename, hide or
+reorder them. They are the model the rules follow (section 2).
+
+Two kinds of element count as Open Dental's, not the program's:
+
+- a feature **re-implemented from an Open Dental release** (the parity lists, `features-<version>.md`) goes where that release puts it;
+- an integration **rebuilt direct to its vendor** ([vendor-direct](vendor-direct/README.md)) keeps Open Dental's place for it (Setup >
+  Program Links, the Setup > Email address window, Tools > Advertising).
+
+An element the program adds **inside** an Open Dental window (an Inventory menu in Supply Inventory, a Materials tab in the procedure
+window) is the program's and follows the rules; the window around it is not touched beyond the addition.
+
+## 2. How Open Dental organizes its UI
+
+Read from `OpenPmsDental/Main Modules/FormOpenDentalMenus.cs` (the menu bar), `FormOpenDental.cs` (`LayoutToolBar`, the main toolbar),
+the modules' `LayoutToolBar` methods (`ControlFamily`, `ControlAccount`, `ControlChart`, `ControlImages` and the others) and
+`ControlManage.designer.cs` (the Manage module).
+
+### 2.1 The menu bar
+
+| Menu | What lives there |
+|---|---|
+| Log Off | One action. |
+| **File** | The signed-in user's own things (User Password, User Email Address, User Settings), this computer's printer and graphics, Exit. |
+| **Setup** | Configuration only. Preferences first; then one **submenu per module** (Appointments, Family / Insurance, Account, Chart, Imaging, Manage) holding that module's setup; **Advanced Setup** for this computer, the network and the server (Computers, HIE, HL7, Replication, Show Features, Scheduled Processes); then a **flat alphabetical list** of practice-wide setup used across modules (Alert Categories ... Data Paths, Definitions, Fee Schedules, Practice, Program Links, Security, Sheets, Tasks ...); Obsolete last. |
+| **Lists** | Reference records used across the program: procedure codes, allergies, clinics, contacts, employees, employers, carriers, insurance plans, medications, providers, referrals, zip codes. |
+| **Reports** | Standard (the window of standard reports), Graphic, User Query and their favourites, Unfinalized Payments. Custom Reports beside it. |
+| **Tools** | Work done now and then on the whole practice or database: Audit Trail, Billing/Finance Charges, CC Recurring Charges, Database Maintenance, Kiosk, Repeating Charges, Setup Wizard, Wiki, Zoom; **Misc Tools** for one-off fixes and merges; the screen tools first. |
+| **Clinics** | Choose the clinic. |
+| **Alerts (n)** | A live status item: the count of the user's alerts, and the list of them. Program events that need someone (low stock, a task due) become alerts here. |
+| **Help** | Monitors (Payload, Query, File), Update, About. |
+
+### 2.2 The module bar
+
+Appointments, Family, Account, Treatment Plan, Chart, Imaging, Manage: each a **work area** staff spend their day in, with its own lists
+and its own toolbar. The set is fixed; Show Features and HL7 settings hide some for a whole practice.
+
+### 2.3 The main toolbar
+
+Select Patient, Commlog, E-mail, Text, Letter, Forms, Tasks, Label, Popups: **actions on the selected patient, the same in every module**,
+plus **Tasks**, which carries the count of new tasks. After them, the buttons of the program links the practice placed there (Setup >
+Program Links).
+
+### 2.4 The module toolbars
+
+**Actions on that module's records for the selected patient**: Family has the family members, clones, super family, insurance and
+discount plan; Account has payment, adjustment, claim, payment plan, statement; Imaging has acquisition, scanning, import, export. A
+patient button is there but disabled while no patient is selected.
+
+### 2.5 The Manage module
+
+A **Daily** group of buttons for **office-wide daily operations** that are not one patient's: Billing, Send Claims, Batch Ins, ERAs,
+Deposits, Collections, Emails, Tasks, Supply Inventory, Accounting, Backup, Import Ins Plans. Then Messaging (between workstations) and
+the Time Clock.
+
+### 2.6 Right-click menus
+
+**Actions on the row or object under the mouse**, in the grid or schedule that shows it (an appointment: break, complete, send a text; a
+procedure; an image).
+
+### 2.7 Daily windows and their setup
+
+A daily window often carries a **Setup** button that opens the same window as its Setup menu item: the Email inbox (Setup > Manage >
+E-mail), Time Card Manage (Setup > Manage > Time Cards), Accounting, the Reports window (Setup > Reports). Daily and setup are separate
+windows with the same name in two places: the Manage module's **Tasks** and **Setup > Tasks**, its **Emails** and **Setup > Manage >
+E-mail**. Records a daily window manages (supplies, equipment) are added and edited in that window.
+
+### 2.8 In short
+
+| Kind of thing | Open Dental puts it in |
+|---|---|
+| Configuration of one module's work | Setup > that module's submenu |
+| Configuration for this computer, the network, servers | Setup > Advanced Setup |
+| Practice-wide configuration used across modules | Setup, the flat alphabetical list |
+| Another program's link and its settings | Setup > Program Links |
+| The signed-in user's own settings | File |
+| Reference records used across the program | Lists |
+| An action on the selected patient, in every module | The main toolbar |
+| An action on a module's records | That module's toolbar |
+| An action on one row or object | Its right-click menu |
+| An office-wide daily operation | The Manage module, Daily group |
+| Work done now and then on the whole practice | Tools (one-off fixes: Misc Tools) |
+| A report | Reports |
+| Something that needs someone's attention | Alerts (n); Tasks' count |
+| Diagnostics | Help |
+
+## 3. The rules
+
+**U1. One home per part.** A feature has one home for its daily part and one for its setup part. Every other entry point is an attention
+count (U4), one in-context shortcut (U5) or an action on a value (U5), and each opens the same home. *Example:* routine maintenance's daily
+home is the Manage module's **Maintenance** button; its alerts open the same board.
+
+**U2. Configuration lives in the Setup menu**, in the place section 2.8 gives: the module's submenu, Advanced Setup, the flat list, Program
+Links, or File for the user's own. A daily window may carry a **Setup** button as its one shortcut to it (2.7). Records the daily work
+manages are edited in the daily window, as supplies are. *Example:* inventory tracking's on/off and expiry warning go to **Setup > Manage >
+Inventory**; Supply Inventory's own Setup stays as the shortcut.
+
+**U3. Daily work goes where Open Dental puts comparable work** (2.8): an office-wide operation in the Manage module's Daily group, a
+patient's record work in its module's toolbar or right-click menu, an occasional whole-practice job in Tools, a report in Reports,
+diagnostics in Help. *Example:* workflow's runs and alerts are office-wide operations, so their home is the Manage module.
+
+**U4. The main toolbar takes only counts that need attention now**: a queue staff work through during the day, shown as a count, opening
+the feature's daily home at that queue. The program adds **at most three** such buttons, together, after Open Dental's buttons and the program links.
+A one-off event goes to the **Alerts** menu instead (as low stock and maintenance reminders do). Patient actions on the main toolbar stay
+Open Dental's. *Example:* the CRM's **Inbox (n)** opens the CRM module on its Inbox.
+
+**U5. At most one in-context shortcut per part**, where the user works on the same record, opening the same home on that record (same
+window, tab and record). An **action on a value** is not a shortcut: it goes with the value wherever the value shows, through one shared
+control, and every place is listed in an audit file. *Examples:* the Family module's right-click **Workflow history** (one shortcut); a call
+button on every phone number (click to call, audited in `tests/SoftphoneTests/ClickToCall/phone-places.tsv`).
+
+**U6. A new module only for a whole work area**: staff spend part of their day in it, it has its own lists and its own toolbar, and the
+owner approved it. It goes after Manage. A feature is never a module because it is large. *Example:* the CRM.
+
+**U7. Names and order.** Names say what staff do or see, in the program's words ("Open PMS"), not the technology ("API", "SIP", "OAuth").
+The same name in the Setup menu and in a module is the setup and the daily part of one feature (Tasks, 2.7). In an alphabetical list an
+element takes its alphabetical place; in an ordered group (a toolbar, the Manage buttons) it goes at the end of the group it belongs to.
+No new top-level menu; the menu bar's right side takes only a live status item, as Alerts (n) is. *Example:* **Setup > Softphone** in the
+flat list between Sheets and Spell Check.
+
+**U8. Visibility is decided at sign-in from local facts, never from a background check.** An element is hidden only when this computer
+cannot use the feature at all: it is turned off for this workstation (the softphone), the computer has no OpenPMS API address, the program
+link or Show Features switch is off. Otherwise it is shown. When it cannot work right now (the API not answering, the server not offering
+that part), it is still there and says why when opened, or is disabled with the reason. A missing permission does not hide it: the click
+says which permission is needed, as Open Dental's `Security.IsAuthorized` does. Nothing appears or disappears while staff work. *Example:*
+the Workflow entries are shown whenever an API address is set; with the API down the window says so.
+
+**U9. A feature with daily and setup parts splits along U2 and U3.** Each part has its own entry; both may use one window class, but each
+entry shows only its part's tabs. Settings kept by another component (the OpenPMS API) are edited in the feature's setup home and saved to
+their owner: the UI home follows the feature, the storage follows the component. A feature whose setup is a handful of values puts them in
+its Setup entry, not in the daily window. *Example:* the Manage module's **Workflow** (alerts, runs, history) and **Setup > Manage >
+Workflow** (jobs, templates, settings).
+
+**U10. Windows.** A new window is an ordinary standalone window (CLAUDE.md, "Native UI"), opened from one of the entries above. A window
+opens on its own only for an event that needs the user now and in that flow. *Examples:* the incoming-call notice; **Materials used** when a
+procedure is completed.
+
+**U11. Open Dental's elements are left alone.** A fork element may be added to an Open Dental menu, toolbar or window where U1 to U10 put it;
+no Open Dental element is moved, renamed, hidden or reordered to make room. Re-implemented Open Dental features and vendor-direct rebuilds
+take Open Dental's place (section 1).
+
+## 4. What the program has added so far
+
+Searched: the menu bar (`FormOpenDentalMenus.cs` and the partial classes `FormOpenDentalCrm.cs`, `FormOpenDentalSoftphone.cs`,
+`FormOpenDentalWorkflow.cs`), the main toolbar (`LayoutToolBar`), the module bar, the module toolbars and right-click menus
+(`ControlFamily`, `ControlChart`, `ControlAppt`, `ControlImages`), the Manage module, the click-to-call audit, the how-to guides and the
+feature designs. **Fits** means it follows section 3 as it is; otherwise the last column is the proposed change for UI-ORG-1.
+
+### 4.1 The OpenPMS API connection
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 1 | API address and certificate | Outside the program: the setup's connection page and the connection settings tool (`OpenPmsDentalDbSettings.exe`), beside the database connection | Yes (owner, 2026-11-29; [API mode](openpms-api-mode.md) 3.9) | - |
+| 2 | What the server serves | Help > About, read only | Yes (diagnostics in Help) | - |
+| 3 | **Setup > OpenPMS API > Practice settings** (its Communication section: the CRM inbox's wait colours, closed days, lead sources, excluded users) | Setup flat list, a submenu; hidden without an API address, or without Setup or Security Admin | **No**: the CRM's setup is split between this and Setup > CRM (U1); named for the technology (U7); hidden by permission (U8) | The Communication section moves to **Setup > CRM** (#13). The submenu stays for settings of what the API serves to its other front ends (forms, online scheduling, patient self-service; later the area switches of [API mode](openpms-api-mode.md) 3.1). Shown with an API address; a click without the permission says so. Question 3. |
+| 4 | **Setup > Front Desk Devices** (shared devices, PINs, sessions, their settings) | Setup flat list; hidden without an API address or without Security Admin | Place yes; visibility **no** (U8) | Shown with an API address; a click without Security Admin says so. |
+| 5 | **File > Get a new PIN for the shared devices** | File, after User Settings; hidden without an API address | Yes (the user's own, 2.1) | - |
+
+### 4.2 Workflow
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 6 | **Setup > Manage > Workflow**: one window with Alerts, Jobs, Templates, Runs, History and Settings | Setup > Manage; hidden until the first alert poll has answered | **No**: the daily part sits in Setup (U3, U9); hidden until a background check (U8) | Daily part (Alerts, Runs, History): a **Workflow** button in the Manage module's Daily group. Setup part (Jobs, Templates, Settings): **Setup > Manage > Workflow**, as today. Both shown whenever an API address is set (the visibility fix being built separately does this for the menu item). Question 1. |
+| 7 | **Workflow alerts (n)** | Main toolbar, last; shown after the first poll answers | Place yes (U4); visibility **no** (U8) | Shown whenever an API address is set; until the first answer, and while the API is down, the button says so (as its Failed state does today). Opens the Manage module's Workflow on Alerts. Question 2. |
+| 8 | **Workflow history** | Family module, patient grid right-click; shown while workflow is served and the user may see history | Place yes (U5, the one shortcut); visibility **no** (U8) | Shown with an API address; the window says when it cannot load the history. Opens the daily Workflow on History. |
+
+### 4.3 The CRM
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 9 | **CRM** module | Module bar, after Manage; there only after the sign-in's background check finds the CRM served and the user has Communication Contacts | Place yes (U6, owner-approved); visibility **no** (U8) | Shown with an API address. Until the check answers, and while the API is down or does not offer the CRM, the module says why (its banner already does this once shown). Without the permission, the click says so. This changes [crm.md](crm.md) 11.1. Question 4. |
+| 10 | **Inbox (n)** | Main toolbar, after Popups and before the program links' buttons; with the module | Place yes (U4); visibility as #9 | As #9; placed beside Workflow alerts (n), after the program links' buttons, so the program's counts sit together. |
+| 11 | **Communication** (the patient's Communication window) | Family module toolbar; with the module | Yes (U5, one shortcut) | Visibility as #9. |
+| 12 | **Communication** | Chart module toolbar; with the module | **No**: a second shortcut to the same window (U5) | Removed; the Family module's stays. Question 5. |
+| 13 | **Setup > CRM** (refresh interval) | Setup flat list; with the module | Place yes; visibility **no** (U8); half of the CRM's setup (U1) | Shown with an API address; also holds the Communication settings of #3, each value saved to its owner (U9). |
+| 14 | Open Dental's text entry points (main toolbar **Text**, the appointment's right-click text items) open the patient's Communication window with Send a text | Open Dental's places, unchanged | Yes (U11; owner, 2026-11-30) | - |
+
+### 4.4 The softphone and calls
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 15 | **Setup > Softphone** | Setup flat list; always shown | Yes (U2, U7) | - |
+| 16 | **Phone** / **Phone (not registered)** | Menu bar, after Alerts; shown when the softphone is on at this workstation | Yes, as a live status item (U7); the condition is local (U8) | Question 6 confirms. |
+| 17 | The softphone window | From Phone, and when a call is answered | Yes (U10) | - |
+| 18 | The incoming-call notice | Opens on a ringing call | Yes (U10) | - |
+| 19 | **Click to call**: the call button in phone fields and detail grids, Call items in list grids' and the appointment's right-click menus | Every place a number shows, when the softphone is on | Yes: an action on a value, one shared control, audited (U5) | - |
+
+### 4.5 Inventory tracking (inside Open Dental's Supply Inventory)
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 20 | **Inventory > Setup** (tracking on, expiry warning days) | Supply Inventory window only | **No**: configuration outside Setup (U2) | **Setup > Manage > Inventory** opens it; the Supply Inventory entry stays as its shortcut. |
+| 21 | **Inventory > Default Materials of Procedure Codes** | Supply Inventory window only | **No** (U2) | Reached from Setup > Manage > Inventory as well; the Supply Inventory entry stays as the shortcut. |
+| 22 | **Stock Count**, Orders > **Receive** | Supply Inventory window | Yes (daily records in their window, 2.7) | - |
+| 23 | **Inventory > Usage Report** | Supply Inventory window only | **No**: a practice report outside Reports (U3) | Listed in **Reports > Standard**; the Supply Inventory entry stays as its shortcut. |
+| 24 | **Materials used** on completing a procedure; Materials in the procedure window | In the procedure's flow | Yes (U10, U5) | - |
+| 25 | Low stock and expiry alerts | Alerts menu | Yes (U4) | - |
+
+### 4.6 Routine maintenance
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 26 | **Maintenance** (the board) | Manage module, Daily group | Yes (U3) | - |
+| 27 | Item setup, history, corrections | From the board | Yes (records the daily window manages, U2) | - |
+| 28 | Maintenance reminders | Alerts menu | Yes (U4) | - |
+
+### 4.7 Imaging
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 29 | **Camera** (drop-down: photo mounts, Quick photos, Unsaved photos (n), Video window) | Imaging module toolbar, in the place of Open Dental's Video | Yes (U11: replaces it in place) | - |
+| 30 | The X-ray capture session, its Last image window, the camera session and its own window (F11) | From Mount / Acquire and Camera | Yes (U10; [visuals in their own windows](visuals-in-own-windows.md)) | - |
+| 31 | **Camera settings**: Picture settings, Learn button | Only from a running camera session | **No**: setup reached only from daily work (U2) | **Setup > Imaging > Camera** opens the same window (it starts the camera for the live picture); the session's Camera settings stays as its shortcut. |
+| 32 | **Capture settings**, **Test capture**, the Shared column | Setup > Imaging > Devices, the device's window | Yes (U2) | - |
+
+### 4.8 Other
+
+| # | Element | Where now | Fits | Proposed |
+|---|---|---|---|---|
+| 33 | **Setup > SSH Host Keys** (and its button on Data Paths' SFTP tab, the prompt on a refused key) | Setup flat list | Yes (beside Data Paths and Security; one shortcut) | - |
+| 34 | The program's own permissions (Communication Contacts, Workflow Setup, Maintenance Setup, Inventory Adjust and the others) | Setup > Security | Yes | - |
+| 35 | The settings table (`forksetting`) | No window of its own; each value is edited in its feature's setup ([settings table](fork-settings-table.md)) | Yes (U9) | - |
+| 36 | Vendor-direct rebuilds (Microsoft 365 email, Gmail API, PostcardMania, CareCredit and the others) | Setup > Program Links, Setup > Manage > E-mail, Tools > Advertising | Yes (U11) | - |
+
+**Designed, not built** (the rules apply when each is built): [scribing](scribing.md)'s Dictate buttons beside the fields (actions on a
+value), My dictations' count on the main toolbar (the third program count, U4), Setup > Dictation (flat list); the API's area switches under
+Setup > OpenPMS API (#3).
+
+### 4.9 UI-ORG-1, the follow-up package
+
+After the owner's answers, one package brings #3, #4, #6 to #10, #12, #13, #20, #21, #23 and #31 into line: a before/after gallery at 100%
+and 150% (the Manage module's Daily group gains a button, so it is checked on the layout grid again), the
+how-to guides ([Workflow](../how-to/use-the-workflow-window.md), [CRM](../how-to/use-the-crm.md), [inventory](../how-to/track-inventory.md),
+[camera](../how-to/set-up-the-intraoral-camera.md), [front desk devices](../how-to/manage-front-desk-devices.md)), [crm.md](crm.md) 11.1
+and 11.2 and [API mode](openpms-api-mode.md) 3.7.1, 3.8 and 3.10 updated in the same commits, and a line in the release notes for staff who
+used 0.2.
+
+## 5. Questions for the owner
+
+1. **Workflow's two parts.** Daily (Alerts, Runs, History) in a **Workflow** button in the Manage module's Daily group; setup (Jobs,
+   Templates, Settings) in **Setup > Manage > Workflow**, where it is now; the toolbar count opens the Manage module's Workflow on Alerts.
+   *Recommended:* yes, one window class showing each part's tabs, as Open Dental's Tasks and Setup > Tasks.
+2. **The main toolbar's counts.** May it hold the CRM's **Inbox (n)** and **Workflow alerts (n)**, and later My dictations, with three
+   program buttons at most? *Recommended:* yes, counts only, three at most; a fourth means folding one into the Alerts menu.
+3. **The API's practice settings.** Move the CRM's Communication settings from Setup > OpenPMS API > Practice settings to Setup > CRM, and
+   keep Setup > OpenPMS API for the settings of what the API serves to its other front ends (forms, online scheduling, patient
+   self-service, the area switches)? This narrows the decision of 2026-11-29 that put all the API's settings in Practice settings.
+   *Recommended:* yes: staff look for a feature's setup by the feature's name.
+4. **Shown, not hidden, until the API answers.** Show the CRM module, Inbox, Communication and Setup > CRM whenever this computer has an
+   API address, saying why when the API is not answering or does not offer the CRM, and let a missing permission refuse with a message
+   rather than hide (U8; the same for Workflow, Front Desk Devices and Practice settings)? *Recommended:* yes: the module bar and menus
+   then never change during a sign-in.
+5. **The Communication button.** Keep it on the Family module's toolbar only, and remove it from the Chart module's? *Recommended:* yes; the
+   patient's contact details are in the Family module. Staff who used 0.2 from the Chart would go to Family, or use Text.
+6. **Phone in the menu bar.** Keep **Phone** beside Alerts as the menu bar's second live status item? *Recommended:* yes: it shows the
+   softphone's state, and staff who use the softphone in 0.2 know it there.
+7. **Moves staff of 0.2 would notice:** the Workflow window's daily tabs moving to the Manage module (#6) and the Chart module's
+   Communication button going (#12). The other changes only add a place or show what was hidden. *Recommended:* make them in UI-ORG-1 with
+   a release-notes line.
+
+## 6. How it is enforced
+
+### 6.1 In every feature's design
+
+Every new feature's design (CLAUDE.md, "Design before code") has a section **"Where it lives"** that answers, with the rule behind each
+answer:
+
+- [ ] the daily part's home, and the Open Dental element it sits beside (U1, U3);
+- [ ] the setup part's home in the Setup menu, and which submenu (U2, U9);
+- [ ] an attention count, if any, and the main toolbar's count of program buttons after it (U4);
+- [ ] the one in-context shortcut, if any, and what it opens (U5); actions on a value and their audit file;
+- [ ] a new module: why it is a whole work area, and the owner's approval (U6);
+- [ ] names and the place in its list (U7);
+- [ ] when it is hidden (local facts only) and what it says when it cannot work (U8);
+- [ ] any window that opens on its own, and the event (U10);
+- [ ] that no Open Dental element moves (U11).
+
+The design's review checks this section; an exception to a rule needs the owner's answer, recorded in
+[owner-questions.md](../decisions/owner-questions.md).
+
+### 6.2 A test (proposed, not built)
+
+A list of the program's entry points, as `phone-places.tsv` is for click to call: `tests/WindowChecksTests/UiEntryPoints/entry-points.tsv`,
+one row per element: feature, part (daily, setup, count, shortcut, value action), kind (menu item, module, module button, toolbar button,
+right-click item, window), path ("Setup > Manage > Workflow"), what it opens (window and tab), its visibility condition, and the design
+that names it. A test would:
+
+- build the main window's menu tree, main toolbar, module bar and the Manage module's buttons headless (as the window checks already build
+  windows), and compare them with the list and with a frozen list of Open Dental's own elements: an unlisted program element fails, and so
+  does an Open Dental element that moved, was renamed or is gone (U11);
+- fail on a feature with two daily or two setup homes, two shortcuts to one part, or more than three program buttons on the main toolbar
+  (U1, U4, U5);
+- for each visibility condition, call it with an API address set and the API unreachable, and fail if the element is hidden (U8);
+- for right-click items, scan the source for items added to a context menu, as the click-to-call audit scans for phone numbers.
+
+The test would come with UI-ORG-1, once the list holds section 4's answers.

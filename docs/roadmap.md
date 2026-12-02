@@ -178,6 +178,10 @@ computes or checks them.
 
 ### Smaller items
 
+- **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
+  feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
+  package UI-ORG-1 brings the program's additions so far into line once the owner has answered the design's questions
+  ([specs/ui-organization.md](specs/ui-organization.md)).
 - **The program's own other rows in Open Dental's tables** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). Every setting
   of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
   the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
