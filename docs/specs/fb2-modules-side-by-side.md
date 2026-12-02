@@ -205,7 +205,8 @@ narrow layout for every module and still breaks the layout grid; C answers one p
 - **A left click on a module that is in its own window** brings that window forward (restores it when minimised) instead of switching the
   main window; the main window keeps the module it shows. The button shows the module is elsewhere: the button is drawn with the selected
   look's outline only (not filled) and a small window mark in its corner, both from `UiTheme` tokens. Question 3.
-- **Shift+click** is not added in slice 1: one entry, visible in the menu (question 2).
+- **Shift+click** on a module bar button also opens it in its own window, from slice 1, beside the right-click menu item (owner,
+  2026-12-02, question 2: "Right-click or Shift+click"); the menu item shows Shift+Click as its hint.
 - **When the module shown in the main window is opened in its own window**, the main window switches to the module it showed before; when
   there was none, to the first module the user may open (`Security.GetModule`). The main window always keeps one module: the item is
   disabled, with the reason in its tooltip, when no other module the user may open is left in the main window.
