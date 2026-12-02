@@ -1568,3 +1568,11 @@ Scribing:
   run for 0.2; the setup was built from the tag `v0.2` on GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.
 - **Docs pictures for 0.2 approved, 2026-11-30:** "approve the gallery": the redrawn connection settings and adoption how-to pictures, and
   the project site's three new screenshots (the CRM inbox, a contact with texts, the incoming-call notice).
+- **Where UI elements go, 2026-12-02:** "we want the UI to be more consistent. Just having everything show up everywhere in all modules
+  defeat the purpose. should have an organization strategy"; "have a design yes. but don't change OD's existing stuff b/c we want to keep
+  staff familariarty. This design the rule for future UI elements"; "future UI element and stuff we have added from OD". The design's
+  questions, as cards: Workflow "Split (Recommended)"; toolbar counts "Yes, at most three (Recommended)"; CRM settings "Move to Setup > CRM
+  (Recommended)"; visibility "Hide only if unusable (Recommended)"; the Communication button "Keep both"; moves staff of 0.2 notice "Yes,
+  with a notes line (Recommended)" ([specs/ui-organization.md](../specs/ui-organization.md)).
+- **No backwards compatibility for 0.2's places, 2026-12-02:** "staff haven't really used 2.0 yet. no backwards compatibities needed"
+  (0.2): the program's own UI elements move to fit [specs/ui-organization.md](../specs/ui-organization.md) without a transition.

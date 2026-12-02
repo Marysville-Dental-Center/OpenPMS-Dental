@@ -1,7 +1,8 @@
 # Where UI elements go
 
-> **Status (2026-12-02): draft for the owner's review.** Docs only; nothing is built. Section 4 lists what a follow-up package (UI-ORG-1)
-> would change, and section 5 the questions that package waits for.
+> **Status (2026-12-02): approved; the owner answered section 5 the same day.** The rules (section 3) hold for every UI element the
+> program adds from now on and for the program's own additions so far; Open Dental's own elements never move (U11). Section 4 lists what
+> the follow-up package UI-ORG-1 changes.
 
 The owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all modules defeat the purpose.
 should have an organization strategy", then "have a design yes. but don't change OD's existing stuff b/c we want to keep staff
@@ -200,7 +201,7 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 | 9 | **CRM** module | Module bar, after Manage; there only after the sign-in's background check finds the CRM served and the user has Communication Contacts | Place yes (U6, owner-approved); visibility **no** (U8) | Shown with an API address. Until the check answers, and while the API is down or does not offer the CRM, the module says why (its banner already does this once shown). Without the permission, the click says so. This changes [crm.md](crm.md) 11.1. Question 4. |
 | 10 | **Inbox (n)** | Main toolbar, after Popups and before the program links' buttons; with the module | Place yes (U4); visibility as #9 | As #9; placed beside Workflow alerts (n), after the program links' buttons, so the program's counts sit together. |
 | 11 | **Communication** (the patient's Communication window) | Family module toolbar; with the module | Yes (U5, one shortcut) | Visibility as #9. |
-| 12 | **Communication** | Chart module toolbar; with the module | **No**: a second shortcut to the same window (U5) | Removed; the Family module's stays. Question 5. |
+| 12 | **Communication** | Chart module toolbar; with the module | **No**: a second shortcut to the same window (U5) | **Kept** (owner, 2026-12-02, question 5: "Keep both"): an exception to U5, so clinical staff open it from the Chart too. |
 | 13 | **Setup > CRM** (refresh interval) | Setup flat list; with the module | Place yes; visibility **no** (U8); half of the CRM's setup (U1) | Shown with an API address; also holds the Communication settings of #3, each value saved to its owner (U9). |
 | 14 | Open Dental's text entry points (main toolbar **Text**, the appointment's right-click text items) open the patient's Communication window with Send a text | Open Dental's places, unchanged | Yes (U11; owner, 2026-11-30) | - |
 
@@ -257,7 +258,7 @@ Setup > OpenPMS API (#3).
 
 ### 4.9 UI-ORG-1, the follow-up package
 
-After the owner's answers, one package brings #3, #4, #6 to #10, #12, #13, #20, #21, #23 and #31 into line: a before/after gallery at 100%
+After the owner's answers, one package brings #3, #4, #6 to #10, #13, #20, #21, #23 and #31 into line (not #12: question 5): a before/after gallery at 100%
 and 150% (the Manage module's Daily group gains a button, so it is checked on the layout grid again), the
 how-to guides ([Workflow](../how-to/use-the-workflow-window.md), [CRM](../how-to/use-the-crm.md), [inventory](../how-to/track-inventory.md),
 [camera](../how-to/set-up-the-intraoral-camera.md), [front desk devices](../how-to/manage-front-desk-devices.md)), [crm.md](crm.md) 11.1
@@ -265,6 +266,16 @@ and 11.2 and [API mode](openpms-api-mode.md) 3.7.1, 3.8 and 3.10 updated in the 
 used 0.2.
 
 ## 5. Questions for the owner
+
+**Answered (owner, 2026-12-02, as cards):** (1) Workflow split: "Split (Recommended)". (2) The toolbar's counts: "Yes, at most three
+(Recommended)". (3) The Communication settings move to Setup > CRM: "Move to Setup > CRM (Recommended)", which narrows the decision of
+2026-11-29. (4) Visibility: "Hide only if unusable (Recommended)". (5) The Communication button: "Keep both", on the Family and the Chart
+modules, an exception to U5. (6) Phone in the menu bar was not asked; it stays as it is (the recommendation). (7) The move staff of 0.2
+would notice (Workflow's daily tabs to the Manage module): "Yes, with a notes line (Recommended)"; and then: "staff haven't really used
+2.0 yet. no backwards compatibities needed" (0.2): the program's own elements move freely to fit the rules, with no transition kept for
+0.2's places.
+
+The questions as asked:
 
 1. **Workflow's two parts.** Daily (Alerts, Runs, History) in a **Workflow** button in the Manage module's Daily group; setup (Jobs,
    Templates, Settings) in **Setup > Manage > Workflow**, where it is now; the toolbar count opens the Manage module's Workflow on Alerts.

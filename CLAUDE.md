@@ -66,6 +66,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 
 ## UI
 
+- **Where a UI element goes follows [docs/specs/ui-organization.md](docs/specs/ui-organization.md)** (owner, 2026-12-02): every new
+  element, and the program's own additions so far, has one home by its rules; Open Dental's own menus, modules and windows never move.
 - **Fonts and colours come from `UiTheme` and its tokens,** never literals (`element_inventory.py --check`, `colour_literals.py --check`).
 - **Every window is on the layout grid** ([docs/port-notes/UI-12.md](docs/port-notes/UI-12.md); `GridRulesTests`, `FinalSweepTests`): a
   window never shrinks, nothing is cut at 100% or 150%, grid columns hold their values (`GridColumnFit`).
