@@ -5,8 +5,8 @@ built yet.
 
 > **Status (2026-12-02): design, for review.** The owner asked for this on 2026-12-02 and answered its questions the same day (section 9:
 > the rendering is the working image, a rotated or mirrored rendering is paired anyway, deleting either image deletes both, the settings are
-> shared). The example source's answers to the program's requests are folded in (section 10). One point is left for the owner's
-> confirmation (Q8, `window8`).
+> shared; the questions not asked take the design's recommendations). The example source's answers to the program's requests are folded
+> in (section 10).
 
 It builds on the capture design ([imaging-capture-design.md](imaging-capture-design.md), sections 7.1 CAP-3, 7.8, 7.9, 7.10, 9.3), the
 capture metadata ([capture-metadata-v1.md](capture-metadata-v1.md)) and the shared device settings
@@ -244,7 +244,7 @@ rendering, the planner makes a **pair plan**; otherwise it makes today's plan.
 | Window | the percentile window on the 0-255 scale, as today | 0 / 0 (8-bit, shown as stored) |
 | Date, provider | from `acquiredAt` and the banner, as today | the same |
 | Tooth numbers | the slot's | the slot's, as today |
-| Rotation, flip (`DegreesRotated`, `IsFlipped`) | the slot's, as today | the slot's, combined with the undoing of the source's rotate and flip (4.10), so both show the same way round |
+| Rotation, flip (`DegreesRotated`, `IsFlipped`) | the slot's, as today | the slot's, as today; nothing undoes the source's rotation or flip, so a rendering the source rotated or mirrored shows that way (4.10) |
 | Description | "16-bit original: <slot label>" | empty, as today |
 | Security log | Import's ImageCreate entry | Import's entry, plus the capture entry of an 8-bit capture, which names the device, serial, `captureId`, the rendering (`vendor8-hd`, ...), its adjustments as the source reported them, and "display image of the 16-bit original DocNum N" |
 
@@ -290,8 +290,8 @@ CREATE TABLE `documentpair` (
   images, by the source's contract), kept so a redelivered or recovered copy can be matched to the pair; empty when the image had no
   metadata. `Rendering` is `display.rendering`, or empty when not reported. `Adjustments` records `display.adjustments` with the pair
   (owner, Q6): its members as `name=value` pairs, in the order received, separated by `;`, written invariantly, control characters removed,
-  at most 1000 characters (a longer text is cut and ends with `...`); empty when the source applied none. It is what the program applied
-  the undoing of (4.10) and what Image Info shows. No `PatNum`: both documents carry it, so it cannot drift.
+  at most 1000 characters (a longer text is cut and ends with `...`); empty when the source applied none. It is what Image Info shows to
+  explain why the two images differ (4.10). No `PatNum`: both documents carry it, so it cannot drift.
 - Business class `DocumentPairs` on a generated CRUD class, parameters in every statement, Middle Tier aware. `Documents.Delete` deletes the
   rows that name the document, as it deletes its `documentadjust` row today, so no link outlives a document, whatever window deleted it.
 - A link is used only when both documents exist and belong to the same patient; otherwise the program shows "The linked image is missing or
@@ -330,22 +330,19 @@ the rendering.
 ### 4.10 Size and rotation
 
 The working image normally has the original's size and orientation: the source's adjust settings are neutral by default. When the
-practice has set them to rotate or mirror, the owner's answer is to pair the rendering anyway (Q6), so the program undoes the source's
-orientation in the display transform instead of in the pixels (the file stays exactly as the source made it):
+practice has set them to rotate or mirror, the owner's answer is to pair the rendering anyway, in the option's own words "the enhanced
+picture shows as the driver made it; the two images just differ in orientation" (Q6):
 
-- The source rotated the original clockwise by `rotate`, then mirrored it by `flip` (capture metadata section 3.2: the flip after the
-  rotation). The slot wants the original shown with its `RotateOnAcquire` and the mount's `FlipOnAcquire`.
-- The working document's `DegreesRotated` and `IsFlipped` are the slot's transform combined with the inverse of the source's: shown, the
-  rendering then looks exactly as the original does in the same slot. Each of these is one of the eight right-angle rotations and mirrors,
-  and every one can be written as Open Dental's pair (mirrored left to right first, then rotated clockwise, as `ImageHelper` draws a
-  document); a vertical flip is a left-to-right mirror plus 180 degrees.
-- A test covers every source value (four rotations by four flips) against every slot value (four rotations, mirrored or not), checking
-  that a marked test pattern shows the same way round in both documents.
-- The size check of 4.3 already holds the DIB to the reported rotation; the pair records the adjustments (4.7) and Image Info shows them.
-- The original keeps the slot's values, as today, and its DICOM Patient Orientation is unchanged (design 7.10).
+- The working document is stored and shown exactly as the source delivered it. The program adds nothing to undo the source's rotation or
+  flip: its `DegreesRotated` and `IsFlipped` are the slot's, as for any capture in that slot (`MountPlacement`), and the file is the
+  source's pixels.
+- The original keeps its own orientation: the slot's values, as today, and its DICOM Patient Orientation is unchanged (design 7.10).
+- The two images then differ by the source's rotation and flip. The size check of 4.3 holds the DIB to the reported rotation, the pair
+  records the adjustments (4.7), and Image Info states them on both images ("The display image was rotated 90 degrees and mirrored left to
+  right by the sensor software"), so staff know why they differ. The capture entry logs them too.
 
-The 8-bit captures' warning about non-neutral adjustments (design 7.9) stays for 8-bit captures; for a pair it is replaced by the
-compensation, logged in the capture entry ("source rotated 90, mirrored left to right; undone in the display transform").
+The 8-bit captures' warning about non-neutral adjustments (design 7.9) stays for 8-bit captures; a pair shows the adjustments in Image Info
+instead.
 
 ## 5. The API rule
 
@@ -383,7 +380,8 @@ without the display payload, and a version mismatch refused; the journal and qua
   the axes exchanged under rotation; a block shorter than the computed length, a length over 64 MiB; metadata disagreeing on item, width
   or height, and `display: null` with a handle; `window8` and an unknown rendering name recorded; and a valid DIB accepted, with and
   without metadata.
-- The orientation compensation (4.10): every source rotate and flip against every slot rotation and mount flip.
+- A rotated or mirrored pair (4.10): the working document gets the slot's `DegreesRotated` and `IsFlipped` unchanged, whatever the
+  source's adjustments; the adjustments are recorded and Image Info's text names them.
 - The settings: `DisplayItem` parsing (hex, the custom range only), `RawCategory` validation, the picker's rules; the device hash unchanged
   for a device without the keys (pinned against today's value), changed when either is set; a stale Test capture record after turning it on.
 - The planner: the pair plan's two files and fields (table in 4.6), today's plan in every fallback case of 4.8.
@@ -403,7 +401,7 @@ without the display payload, and a version mismatch refused; the journal and qua
 - **The source's fake mode** (manual, on a test computer with the source installed, before the owner's sign-off; the fake mode takes the
   image size from the environment and delivers both images without hardware): Test capture, then a four-slot series: four pairs, the
   working images in the slots, the originals in the category, Info leading both ways, delete and Move to Patient taking both; the same with
-  the source's adjust settings set to rotate and to mirror, checking that each pair shows the same way round; a redelivered image paired
+  the source's adjust settings set to rotate and to mirror, checking that each working image shows as the source made it and Image Info states the adjustments; a redelivered image paired
   like the others; then an 8-bit series, which pairs nothing. A malformed DIB comes from the fake DSM, not the source. The program's
   automated tests never depend on a source that is not in this repository.
 
@@ -440,7 +438,7 @@ to `approved.tsv`. The delete and move questions are message boxes and get no ga
 | A handle leaked or freed twice | One `finally`, one free per handle; the fake DSM's counts in every test. |
 | A pair split by a tool outside the program | Links are checked on use and shown as broken; Move to Patient and delete in the program keep pairs whole. |
 | Storage grows | An 8-bit PNG adds roughly a quarter to a half of the DICOM's size per X-ray. |
-| A source rotates or mirrors the rendering | Paired anyway (Q6): the size is checked against the reported rotation, the orientation undone in the display transform and tested for every combination (4.10). A source that mirrors without saying so cannot be detected; the runbook keeps the adjust settings neutral unless the practice wants them. |
+| A source rotates or mirrors the rendering | Paired anyway, shown as the source made it (Q6): the size is checked against the reported rotation, and Image Info states the adjustments on both images so staff know why they differ in orientation (4.10). A source that mirrors without saying so cannot be detected; the runbook keeps the adjust settings neutral unless the practice wants them. |
 | Deleting one image deletes both | The question names both; both must pass their checks or neither is deleted (Q4). |
 | A slow call in state 7 | The source makes the rendering before it reports the image ready; the call only reads it (milliseconds). Test capture shows the time the call took. |
 | Turning it on makes the device take 8 bits until Test capture runs | Capture settings says so on save (Q5). |
@@ -455,10 +453,11 @@ to `approved.tsv`. The delete and move questions are message boxes and get no ga
   (4.1).
 - **Q4. Deleting and moving:** "Always delete both". Deleting either image of a pair deletes both; moving to another patient moves both
   (4.9). This replaces the first draft's question with Yes, No and Cancel.
-- **Q6. A rotated or mirrored rendering:** "Pair it anyway (Recommended)". A rendering whose size is exchanged or that is mirrored is
-  paired when `display.adjustments` says so, checked against it (rotate 90 or 270 exchanges width and height, flip mirrors; anything else
-  is still refused), and the adjustments are recorded with the pair (4.3, 4.7, 4.10). This replaces the first draft's recommendation to
-  refuse it.
+- **Q6. A rotated or mirrored rendering:** "Pair it anyway (Recommended)", the option reading "the enhanced picture shows as the driver
+  made it; the two images just differ in orientation". A rendering whose size is exchanged or that is mirrored is paired when
+  `display.adjustments` says so, checked against it (rotate 90 or 270 exchanges width and height, flip mirrors; anything else is still
+  refused). The working image is stored and shown as the source delivered it, the original keeps its own orientation, and the adjustments
+  are recorded with the pair and stated in Image Info (4.3, 4.7, 4.10). This replaces the first draft's recommendation to refuse it.
 
 Not asked; the design's recommendations are taken:
 
@@ -467,14 +466,10 @@ Not asked; the design's recommendations are taken:
 - **Q5. Turning it on needs one Test capture:** yes, because the keys are in the device's settings hash, so their change is logged and
   checked like `Bits`; Test capture then also checks the display image.
 - **Q7. Automatic image analysis upload:** the working image goes under its category's rule, as 8-bit captures do; the original never.
-
-### Open
-
-- **Q8. A `window8` rendering.** The source sends `window8` only when the sensor software supplied neither of its own renderings: it is the
-  source's own linear window of the 16-bit image, not the sensor software's enhancement. *Recommended: store it as the working image like
-  the others, and record and log its name (`Rendering` = `window8`, shown in Image Info),* since it is still the source's own 8-bit view
-  of the image and the original is kept beside it. Alternative: treat `window8` as no rendering and keep today's behaviour for that image.
-  The design is written with the recommendation (4.3).
+- **Q8. A `window8` rendering:** the source sends `window8` only when the sensor software supplied neither of its own renderings: it is the
+  source's own linear window of the 16-bit image, not the sensor software's enhancement. It is stored as the working image like the
+  others, and its name is recorded and logged (`Rendering` = `window8`, shown in Image Info), since it is still the source's own 8-bit view
+  of the image and the original is kept beside it (4.3).
 
 ## 10. The source's answers (closed)
 
@@ -505,4 +500,4 @@ the program checks every one of them itself and falls back when one does not hol
    writes, recovery, Test capture, Image Info, delete and Move to Patient, the galleries, the how-to with screenshots, the documents of
    section 7, the port note, a full build and `-Mode Full` (schema and UI change).
 
-Each package starts after this design is reviewed; IMG-DISP-2's handling of `window8` follows the owner's answer to Q8.
+Each package starts after this design is reviewed.
