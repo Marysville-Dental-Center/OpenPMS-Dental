@@ -9,8 +9,8 @@ program shows it and changes it.
 ## Before you start
 
 - The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)) and the server offers the front desk
-  part. Without an address the two menu items below are not shown.
-- Front Desk Devices needs the **Security Admin** permission. Getting your own PIN needs no permission.
+  part. Without an address the two menu items below are not shown; with one they are, and a window the server cannot serve says why.
+- Front Desk Devices needs the **Security Admin** permission: without it, a click says so. Getting your own PIN needs no permission.
 
 ## Enroll a tablet
 

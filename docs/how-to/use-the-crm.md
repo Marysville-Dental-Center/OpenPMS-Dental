@@ -9,14 +9,15 @@ practice's OpenPMS API, not in the program's database.
 ## Before you start
 
 - The computer has the OpenPMS API set up ([set up the OpenPMS API](set-up-the-openpms-api.md)) and the server serves the communication
-  part. Without it the CRM is not shown at all.
+  part. Without an OpenPMS API address the CRM is not shown at all; with one it is, and says why when it cannot work (below).
 - You have the **Communication Contacts, Notes and Inbox** permission. **Patient Create** is needed to create a chart from a contact,
   **Patient Edit** to link or unlink one, **Listen to Call Recordings** to play a call's recording, and **Commlog Edit** to change another
   user's note. Voicemail needs no permission of its own.
 
 ## Follow up on what came in
 
-1. Click **Inbox** on the main toolbar (its number is how many contacts are waiting, read again after everything you do in the CRM), or
+1. Click **Inbox** on the main toolbar, after the program links' buttons (its number is how many contacts are waiting, read again after
+   everything you do in the CRM), or
    the **CRM** module: it opens on **Inbox**.
 2. **On a call now** lists the calls going on (it shows only while there is one): **Open** the caller, or **Add and open** a new number.
 3. **Needs attention** lists each contact with something to do; **Why** says what. A row turns amber, then red ("Overdue"), as it waits
@@ -98,13 +99,23 @@ The patient's calls and texts are then in **Communication**, on the Family and C
 
 ## Change the practice's CRM settings
 
-![Setup > OpenPMS API > Practice settings, Communication](../screenshots/howto-crm-practice-settings.png)
+All of the CRM's setup is in **Setup** > **CRM** (Setup permission):
 
-- **Setup** > **OpenPMS API** > **Practice settings**, the **Communication** tab (Setup or Security Admin; the API checks its own
-  permission): when an inbox row turns amber and red (15 and 60 minutes by default), how many days Recently closed looks back, the
-  practice's list of how people heard of it, and the users left out of the CRM. Select a setting, **Edit...**, then **Save**. The OpenPMS
-  API keeps these for every workstation and the practice's website.
-- **Setup** > **CRM** (Setup): how often the inbox refreshes on this program (60 seconds by default), and after how many idle minutes a
-  computer stops refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
+1. At the top, how often the inbox refreshes on this program (60 seconds by default), and after how many idle minutes a computer stops
+   refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
+2. Below, the **communication settings the OpenPMS API keeps** for every workstation and the practice's website: when an inbox row turns
+   amber and red (15 and 60 minutes by default), how many days Recently closed looks back, the practice's list of how people heard of it,
+   and the users left out of the CRM. Select a setting and click **Edit...**; changed ones are in bold. When the API does not answer, the
+   window says so and **Reload** asks again.
+3. Click **Save**: each value goes to its owner (the refresh settings to this program's database, the communication settings to the
+   OpenPMS API, which checks its own permission).
 
-Reference: [the CRM](../specs/crm.md), sections 11, 12 and 14.
+These were in Setup > OpenPMS API > Practice settings in 0.2.
+
+## When the CRM is not there
+
+On a computer set up for the OpenPMS API the **CRM** module, the toolbar's **Inbox**, **Communication** and **Setup** > **CRM** are always
+there. If the API is not answering, or its server does not offer the CRM, the module says why and what to do; click **Refresh** once it is
+fixed. Without the Communication Contacts permission, a click says the permission is needed.
+
+Reference: [the CRM](../specs/crm.md), sections 11, 12 and 14; [where UI elements go](../specs/ui-organization.md), 4.3.

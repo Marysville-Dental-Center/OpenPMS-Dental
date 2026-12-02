@@ -182,8 +182,8 @@ computes or checks them.
 
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
-  package UI-ORG-1 brings the program's additions so far into line once the owner has answered the design's questions
-  ([specs/ui-organization.md](specs/ui-organization.md)).
+  package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **built**, its gallery awaiting the owner's
+  review ([specs/ui-organization.md](specs/ui-organization.md); [port note](port-notes/UI-ORG-1.md)).
 - **The program's own other rows in Open Dental's tables** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). Every setting
   of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
   the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
@@ -201,7 +201,12 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.2 (tagged on 2026-11-30); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.2 (tagged on 2026-11-30); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **UI-ORG-1, where the program's additions go** ([port note](port-notes/UI-ORG-1.md)): Workflow split into the Manage module's daily
+  window and Setup > Manage > Workflow; the program's toolbar counts together after the program links; the CRM's communication settings in
+  Setup > CRM; the API's entries shown from sign-in with an address, saying why when they cannot work; Setup > Manage > Inventory, Setup >
+  Imaging > Camera and Supply Usage in Reports > Standard; the entry points checked against the menus and toolbars (`UiEntryPointTests`).
 
 ## Released in 0.2
 

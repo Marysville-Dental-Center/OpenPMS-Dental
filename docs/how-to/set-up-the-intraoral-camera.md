@@ -7,8 +7,10 @@ offers), and what each button on the handpiece does. Everything is saved on the 
 
 ![Camera Picture Settings: every setting the camera offers, with Exposure just changed to 1/128 s](../screenshots/howto-camera-picture-settings.png)
 
-1. Connect the camera, select a patient, open **Imaging** and start a **Camera** session.
-2. Click **Camera settings...**, then **Picture settings...** (needs the Setup permission).
+1. Connect the camera and open **Setup** > **Imaging** > **Camera** (needs the Setup permission): the camera starts for the live picture
+   and **Camera settings** opens; nothing is saved to a patient there. During a **Camera** session in **Imaging**, the session's **Camera
+   settings...** opens the same window.
+2. Click **Picture settings...**.
 3. Click a setting, type or pick its value (for example **60 Hz**, **1/128 s** or **Auto**) and click **Apply**. The live picture changes at
    once. **Camera default** puts back the camera's own value.
 4. Click **Save**. The values are applied each time the camera opens, and the change is recorded in the security log.
@@ -20,7 +22,8 @@ A setting the camera's buttons are read from is shown greyed out and is never ch
 
 ![Learn, Other buttons: three buttons learned, the next one set up to lower Brightness](../screenshots/howto-camera-learn-buttons.png)
 
-1. In **Camera settings...**, click **Learn button...**, and follow the steps with the camera in your hand.
+1. In **Camera settings** (from **Setup** > **Imaging** > **Camera**, or a session's **Camera settings...**), click **Learn button...**, and
+   follow the steps with the camera in your hand.
 2. **Baseline A** (held, no button pressed) and **Baseline B** (resting in its holder, optional), then the **Capture key**: press the photo
    button three times.
 3. **Other buttons** (optional): for each other button, choose in **Button does** what it does, then click **Record** and press it three

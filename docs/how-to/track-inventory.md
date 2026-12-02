@@ -7,15 +7,16 @@ tracked by lot and expiry date; low stock and expiring lots raise alerts. Tracki
 
 ## Turn it on (once)
 
-1. **Manage** module > **Supply Inventory** > **Inventory** > **Setup**: tick **Inventory tracking is on**, set how many days before expiry
-   to be alerted, and click **Save** (needs Setup).
+1. **Setup** > **Manage** > **Inventory** (or, in the **Manage** module, **Supply Inventory** > **Inventory** > **Setup**): tick
+   **Inventory tracking is on**, set how many days before expiry to be alerted, and click **Save** (needs Setup).
 
    ![Inventory setup](../screenshots/howto-inventory-setup.png)
 
 2. For each supply (**Supply Inventory** > **Supplies**, double-click it): enter its barcode and a **Reorder Level** (the low-stock alert),
    and tick **Tracked by lot and expiry** for supplies with lot numbers, and **Implant (lot on procedure)** to record the lot with the
    patient's procedure.
-3. **Inventory** > **Default Materials of Procedure Codes**: give each procedure code the supplies it uses, with quantities.
+3. **Default Materials...** in the same window (or **Supply Inventory** > **Inventory** > **Default Materials of Procedure Codes**): give
+   each procedure code the supplies it uses, with quantities.
 
 ## Every day
 
@@ -34,5 +35,6 @@ so a count can be closed and resumed on any workstation. Enter a **Reason** and 
 
 ## More
 
-- **Inventory** > **Usage Report**: quantity and cost used, by item and by procedure code.
+- **Reports** > **Standard**, **Lists**, **Supply Usage** (or **Supply Inventory** > **Inventory** > **Usage Report**): quantity and cost
+  used, by item and by procedure code.
 - The full design: [inventory-tracking.md](../specs/inventory-tracking.md).

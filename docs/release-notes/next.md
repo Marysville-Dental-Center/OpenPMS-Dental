@@ -17,9 +17,27 @@ This file collects the notes of the version after 0.2 until it is released; the 
 - **The CRM button is no longer covered by the signal lights.** When the CRM became available after signing in, its button on the left
   bar could sit under Op1, Op2 and the other lights until the window was resized; the lights now move down at once.
 
+## Where things are (staff who used 0.2)
+
+The program's own additions now each have one home, after Open Dental's own pattern ([where UI elements go](../specs/ui-organization.md));
+nothing of Open Dental's moved.
+
+- **Workflow** is two windows: the daily one (alerts, runs, a patient's history) is the **Workflow** button in the Manage module's Daily
+  group, also opened by the toolbar's **Workflow alerts** and the Family module's right-click **Workflow history**; the setup one (jobs,
+  templates, settings) is **Setup > Manage > Workflow**.
+- **The toolbar's Inbox** now sits beside **Workflow alerts**, after the program links' buttons.
+- **The CRM's communication settings** (the inbox's colours, lead sources, the users left out) moved from Setup > OpenPMS API > Practice
+  settings to **Setup > CRM**, under the refresh settings.
+- **Shown, not hidden:** on a computer with an OpenPMS API address the CRM module, Inbox, Communication, Setup > CRM, Workflow, Front Desk
+  Devices and Practice settings are there from sign-in. When the OpenPMS API does not answer or does not offer that part, the module or
+  window says why; without the permission, a click says which one is needed.
+- **New Setup places:** **Setup > Manage > Inventory** (inventory tracking's setup, with the default materials of procedure codes),
+  **Setup > Imaging > Camera** (this computer's camera settings, with the live picture), and the inventory **Supply Usage** report in
+  **Reports > Standard** (Lists). Their old places in Supply Inventory and the camera session stay.
+
 ## Setup > Manage > Workflow
 
 - **Always there with the OpenPMS API.** Setup > Manage > Workflow is shown on every computer with an OpenPMS API address, even before the
   workflow alerts were first checked or when the alert check is off. When the API cannot show workflow, the window says why and what to do,
   and Refresh shows the tabs once it can. The
-  toolbar's Workflow alerts button still shows only while the program checks for alerts, and its first check after signing in is at once.
+  toolbar's Workflow alerts button is shown whenever the program checks for alerts (it says when the count is not known yet), and its first check after signing in is at once.

@@ -397,7 +397,18 @@ click to call (CRM-3c), and the Workflow and Front Desk windows (API-2, API-1).
 
 ### 11.1 When the module is there
 
-The **CRM** module is in the module bar, after Manage, only when all three hold for the signed-in user:
+> **UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 4: "Hide only if unusable"; rule U8) replaces when the
+> CRM's entries are shown.** The **CRM** module, the toolbar's **Inbox**, **Communication** in the Family and Chart modules and **Setup > CRM**
+> are shown from sign-in whenever this computer has an OpenPMS API address (`CrmEntry.IsShown`), decided from that local fact alone, never
+> after the background check, so the module bar and the menus never change while staff work. The check below still runs after each sign-in;
+> it decides whether the module shows its lists or says why it cannot (`CrmEntry.GetUnavailableText`, in the module's body as the Workflow
+> window's empty state does: "Open PMS is asking the OpenPMS API for the CRM", "The OpenPMS API is not answering", "The OpenPMS API on this
+> server doesn't serve the CRM"), with the module's **Refresh** asking again. **Communication** says the same in a message while the CRM is
+> not there. A user without **Communication Contacts** sees the module and its buttons and is refused with the permission's name when
+> clicking them, as Open Dental's modules refuse; no API session is opened for that user. The toolbar's Inbox sits after the program links'
+> buttons, beside Workflow alerts (U4). The rest of this section is CRM-1's original design where the paragraph above does not change it.
+
+CRM-1 showed the **CRM** module in the module bar, after Manage, only when all three held for the signed-in user:
 
 1. this computer has an OpenPMS API address (API-0's `FreeDentalConfig.xml` element);
 2. the server serves CRM-1: its capabilities list, in a part that is not turned off, every operation of the **core set** (`listCommContacts`,
@@ -540,7 +551,10 @@ caller ID)".
   and shows the selected one's timeline, read only, with **Open contact**. The patient's commlog is the program's own and stays as it is:
   this window shows the API's timeline beside it and copies nothing into it. A patient with no linked contact shows "No contact in the
   CRM is linked to this patient." 
-- **Setup > CRM** (`FrmCrmSettings`, Setup permission, shown only while the CRM is available): the refresh interval (11.5).
+- **Setup > CRM** (`FrmCrmSettings`, Setup permission, shown whenever this computer has an OpenPMS API address, UI-ORG-1): the refresh
+  interval and idle minutes (11.5), and since UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 3) also the
+  Communication settings the OpenPMS API keeps (12.15, answer 5), moved from Setup > OpenPMS API > Practice settings: one window for the
+  CRM's setup, each value saved to its owner (the refresh settings to `forksetting`, the Communication settings to the API with their `ETag`).
 
 ### 11.3 Make patient and Link to patient
 
@@ -1129,10 +1143,12 @@ The owner's approvals go to `tests/WindowChecksTests/UiApproved/approved.tsv` af
 5. The wait colours are a practice setting kept by the OpenPMS API, shared with the website: `CommSettings.InboxAmberMinutes` (15,
    1 to 1440) and `InboxRedMinutes` (60, above amber, at most 10080), read and saved through `/comm/settings` with its `ETag`. The API
    is their one home (the common rule: one authoritative home for each kind of data): API-PIN2 pins a specification that has them, so the
-   program keeps no copy. They are edited where the owner put the API's own settings (2026-11-29, owner-questions.md): **Setup > OpenPMS
-   API > Practice settings**, in its **Communication** section (`getCommSettings`, `updateCommSettings`, with the practice's lead
-   sources and the users left out of the CRM), which CRM-1b builds as the first section of package API-SET with API-1's settings editor
-   (`ApiSettingsEditor`). Setup > CRM keeps only the program's own two settings (FORKSET), and 12.7's two preference rows are not added.
+   program keeps no copy. CRM-1b edited them where the owner put the API's own settings (2026-11-29, owner-questions.md): Setup > OpenPMS
+   API > Practice settings, in its Communication section (`getCommSettings`, `updateCommSettings`, with the practice's lead sources and the
+   users left out of the CRM), built as the first section of package API-SET with API-1's settings editor (`ApiSettingsEditor`).
+   **UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 3: "Move to Setup > CRM") moved that section to
+   Setup > CRM**, below the program's own two settings (FORKSET): staff find a feature's setup by its name, and each value is still saved to
+   its owner. 12.7's two preference rows are not added.
    With the API unreachable the inbox is too, so no local fallback is needed; the API's limits apply (red at most 10080 minutes).
 6. No desktop notification in CRM-1b.
 7. The inbox's Why and Assigned to filters stay, after the order.

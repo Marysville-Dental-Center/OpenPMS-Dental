@@ -1,8 +1,9 @@
 # Where UI elements go
 
-> **Status (2026-12-02): approved; the owner answered section 5 the same day.** The rules (section 3) hold for every UI element the
-> program adds from now on and for the program's own additions so far; Open Dental's own elements never move (U11). Section 4 lists what
-> the follow-up package UI-ORG-1 changes.
+> **Status (2026-12-02): approved; the owner answered section 5 the same day; built by UI-ORG-1** ([port note](../port-notes/UI-ORG-1.md);
+> its gallery awaits the owner's review). The rules (section 3) hold for every UI element the program adds from now on and for the
+> program's own additions so far; Open Dental's own elements never move (U11). Section 4 lists what UI-ORG-1 changed; section 6.2's test
+> is built.
 
 The owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all modules defeat the purpose.
 should have an organization strategy", then "have a design yes. but don't change OD's existing stuff b/c we want to keep staff
@@ -258,6 +259,12 @@ Setup > OpenPMS API (#3).
 
 ### 4.9 UI-ORG-1, the follow-up package
 
+**Built** ([port note](../port-notes/UI-ORG-1.md)): every "Proposed" of #3, #4, #6 to #10, #13, #20, #21, #23 and #31 as the rows say. Two
+points the rows left open were settled in the build: Supply Usage is an entry of Reports > Standard's **Lists** made in code (Open Dental's
+reports are rows of its `displayreport` table, which the program never adds to), in its alphabetical place; and with the Communication
+section moved, **Setup > OpenPMS API > Practice settings** holds no section until API-SET adds the first (forms, online scheduling,
+patient self-service), so its window says so and points to Setup > CRM.
+
 After the owner's answers, one package brings #3, #4, #6 to #10, #13, #20, #21, #23 and #31 into line (not #12: question 5): a before/after gallery at 100%
 and 150% (the Manage module's Daily group gains a button, so it is checked on the layout grid again), the
 how-to guides ([Workflow](../how-to/use-the-workflow-window.md), [CRM](../how-to/use-the-crm.md), [inventory](../how-to/track-inventory.md),
@@ -318,12 +325,21 @@ answer:
 The design's review checks this section; an exception to a rule needs the owner's answer, recorded in
 [owner-questions.md](../decisions/owner-questions.md).
 
-### 6.2 A test (proposed, not built)
+### 6.2 A test (built in UI-ORG-1)
 
-A list of the program's entry points, as `phone-places.tsv` is for click to call: `tests/WindowChecksTests/UiEntryPoints/entry-points.tsv`,
-one row per element: feature, part (daily, setup, count, shortcut, value action), kind (menu item, module, module button, toolbar button,
-right-click item, window), path ("Setup > Manage > Workflow"), what it opens (window and tab), its visibility condition, and the design
-that names it. A test would:
+**Built** as `UiEntryPointTests` with its lists in `tests/UiRefreshTests/UiEntryPoints/` (beside the source readers it shares with the
+toolbar tests, rather than under WindowChecksTests as first proposed): `entry-points.tsv` (feature, part, kind, path, what it opens, its
+visibility, the design, the source, and an exception the owner made) and `od-elements.tsv`, Open Dental's own elements of the main menu,
+the main toolbar, the module bar and the Manage module's Daily group, frozen in their order. Read from the source as the code lays them
+out, with no window and no database, it fails on an unlisted program element, an Open Dental element moved, renamed, reordered or gone,
+two daily or setup homes or two shortcuts of a feature (but the owner's exception, the Chart module's Communication), more than three
+program counts or counts not together after the program links' buttons, a visibility that is not a local fact, and a right-click item,
+module toolbar button or window button whose text is not in its source file. Not built: calling each visibility condition with the API
+unreachable (the conditions are tested where they are made, `WorkflowEntryTests` and `CrmEntryTests`).
+
+As proposed: a list of the program's entry points, as `phone-places.tsv` is for click to call, one row per element: feature, part (daily,
+setup, count, shortcut, value action), kind (menu item, module, module button, toolbar button, right-click item, window), path ("Setup >
+Manage > Workflow"), what it opens (window and tab), its visibility condition, and the design that names it. A test would:
 
 - build the main window's menu tree, main toolbar, module bar and the Manage module's buttons headless (as the window checks already build
   windows), and compare them with the list and with a frozen list of Open Dental's own elements: an unlisted program element fails, and so

@@ -271,7 +271,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 Owner, 2026-11-29 (the Architecture decisions log): "Open PMS Windows app would also show what workflow is on and settings associated with
 them." The API's workflow part runs the practice's automation (appointment reminders, recalls, follow-up sequences, staff lists, the call
 report, the missed-call follow-up); after the cut-over this window is where the practice turns it on, so it is on the critical path for
-reminders. **Workflow** (Setup > Manage > Workflow), through the API's `workflow` operations, with Workflow Setup (changing a job's acting user needs
+reminders. **Workflow** (its daily part from the Manage module's Workflow button, its setup part from Setup > Manage > Workflow; UI-ORG-1,
+3.7.1), through the API's `workflow` operations, with Workflow Setup (changing a job's acting user needs
 Security Admin, as the API requires):
 
 - **Jobs:** every job with its type (`/workflow/jobtypes`), on or off, and its settings: templates, timing (for example reminders 72, 24 and
@@ -341,9 +342,10 @@ and alerts open ones first, as the API returns them. Problem details become the 
 (`Settings.Steps[1].TemplateNum`) names each field by its title in the form. Nothing of the API's answers is written to the database or the
 security log: the API logs its own changes (3.6).
 
-**Served, shown, allowed.** With no API address the program shows nothing of this. With one, **Setup > Manage > Workflow** is always
-there (API-2b, below), and the toolbar count appears once the capabilities (read on the alert check, below) list `listWorkflowAlerts` in an
-enabled part (`ApiRouting.IsServed`);
+**Served, shown, allowed.** With no API address the program shows nothing of this. With one, **Setup > Manage > Workflow**, the Manage
+module's **Workflow** and the Family module's **Workflow history** are always there, and the toolbar count while the alert check is on
+(API-2b and UI-ORG-1, below); whether the window can show workflow follows the capabilities (read on the alert check, below), which must
+list `listWorkflowAlerts` in an enabled part (`ApiRouting.IsServed`);
 each tab appears when the server serves all of its read operations (the table above) and the user holds one of its permissions
 (`Security.IsAuthorized(..., suppressMessage: true)`; an `x-permission` name is mapped to `EnumPermType` by its exact name, and an operation
 naming one this build does not have is treated as not allowed), and its buttons that change something only with the change's permission (a
@@ -429,8 +431,20 @@ log on. The rules are logic with no window (`WorkflowEntry`, `WorkflowUnavailabl
 `WorkflowEntryTests`); the window's three new states (`unavailable-not-offered`, `unavailable-not-answering`, `unavailable-no-permission`)
 are in the layout audit and the gallery.
 
-**The toolbar count.** A **Workflow alerts (n)** button at the end of the main toolbar (after Popups and the program links), while workflow
-is served and the alert check is on; a click opens the Workflow window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the
+**UI-ORG-1: the daily part in the Manage module, the setup part in Setup (owner, 2026-12-02, [ui-organization.md](ui-organization.md)
+questions 1, 2 and 4; rules U3, U4, U8 and U9).** This replaces API-2b's "no other entry point" and the toolbar's rule above. Workflow's
+**daily part** (Alerts, Runs, History) opens from a **Workflow** button in the Manage module's Daily group (after Maintenance), from the
+toolbar's **Workflow alerts (n)** (on Alerts) and from the Family module's **Workflow history** (on History for the patient); its **setup
+part** (Jobs, Templates, Settings) from **Setup > Manage > Workflow**. One window class, `FrmWorkflow`, shows each part's tabs only
+(`WorkflowEntry.GetTabs`), titled Workflow and Workflow Setup, one window per part; a part none of whose tabs the user may see says so in the
+empty state. Every entry is shown from sign-in whenever this computer has an API address; the toolbar count also needs the alert check on (a
+local preference) and, before the first answer, while the API does not answer or does not serve workflow, shows "Workflow alerts (?)" with
+the reason as its tool tip, never hidden by the poll's answer. The count sits with the CRM's **Inbox (n)** after the program links' buttons,
+the program's counts together (three at most). Tested in `WorkflowEntryTests` and the entry-point list (`UiEntryPointTests`).
+
+**The toolbar count.** API-2 put a **Workflow alerts (n)** button at the end of the main toolbar (after Popups and the program links), while
+workflow was served and the alert check was on (UI-ORG-1 above shows it by the address and the alert check); a click opens the Workflow
+window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the
 text and the state live in the main window's fields (the monitor below) and are applied on each rebuild. It is not folded into the program's
 **Alerts (n)** menu: those are the program's own alerts (rows of its database, per user and their subscriptions, marked read by each user),
 these are the API's, the same for everyone and closed only by someone with Workflow Setup; the owner asked for the count on the toolbar
@@ -459,7 +473,8 @@ per program (opening it again brings it to the front), not modal. Tabs, each a g
 - **Runs:** job, trigger, state, queued, started, ended, the counts; **Items** (a window: patient, step, channel, recipient, outcome, reason,
   detail, when), **Cancel** (a run queued or running; confirmed).
 - **History:** a patient (the selected patient, or **Select Patient**): every item for that patient, newest first, with its job. Reached also
-  from the Family module: the patient grid's right-click **Workflow history**, while workflow is served and the user may see it.
+  from the Family module: the patient grid's right-click **Workflow history** (UI-ORG-1: shown with an API address; the window says when it
+  cannot load the history).
 - **Alerts:** severity, state, title, raised, last occurred, occurrences, source; the selected alert's detail. **Acknowledge** and
   **Resolve** (each with an optional note, no patient data) and **Open job** (the job it names) with Workflow Setup.
 
@@ -559,11 +574,12 @@ keep the answer for an idempotent replay. The window's other operations: `listFr
   operations, which name none: `staff_required`); the session ended 3.5's message; no certificate or CA the configuration's message; the API
   down 3.3's "The OpenPMS API at <address> is not answering; Front Desk Devices cannot be used until it is back." Every call runs on a
   background thread; the windows await it.
-- **When it shows.** Setup > **Front Desk Devices** is shown to a user with Security Admin on a computer that has an API address; File >
-  **Get a new PIN for the shared devices** (after User Settings, the program's user items) to every signed-in user on such a computer.
-  Neither reads the network to decide (sign-in never waits for the API, 3.5): `FormOpenDental` sets both items' `Available` both ways at
-  every sign-in and user switch (the end of `ShowLogOn`, and at start-up), from the address file and `Security.IsAuthorized(SecurityAdmin,
-  suppress)`, and each click checks again. Each window, when it opens, reads `GET /capabilities` and says "The OpenPMS API at <address> does
+- **When it shows.** Setup > **Front Desk Devices** and File > **Get a new PIN for the shared devices** (after User Settings, the program's
+  user items) are shown to every signed-in user on a computer that has an API address; Front Desk Devices needs Security Admin, and a click
+  without it says so (`Security.IsAuthorized`'s message; UI-ORG-1, [ui-organization.md](ui-organization.md) #4 and U8, owner 2026-12-02:
+  a missing permission no longer hides it). Neither reads the network to decide (sign-in never waits for the API, 3.5): `FormOpenDental`
+  sets both items' `Available` both ways at every sign-in and user switch (the end of `ShowLogOn`, and at start-up), from the address file,
+  and each click checks again. Each window, when it opens, reads `GET /capabilities` and says "The OpenPMS API at <address> does
   not offer Front Desk Devices." when the server does not serve every operation of its own list (`FrontDeskOperations`: the window's twelve,
   the PIN window's `getFrontdeskPinMe` and `assignFrontdeskPinMe`; the PINs tab's admin PIN needs `assignFrontdeskPin`, in the window's
   list); a window works whole or says why, no tab is hidden. With no address neither is shown. The API still checks every call.
@@ -684,9 +700,16 @@ serves (capabilities), each read and saved with its `ETag` (a change saved first
 - **Times are the practice's:** hours are shown and entered in the practice's time zone from capabilities (3.9), never the workstation's.
 - **Only the parts the server serves** appear; with no API configured the window is not shown.
 
+**UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 3: "Move to Setup > CRM", which narrows the decision of
+2026-11-29 that put all the API's settings here):** a feature's setup lives in the feature's Setup entry and is saved to its owner (U9), so
+the **Communication** section below moved to **Setup > CRM** (`FrmCrmSettings`, [crm.md](crm.md) 11.2), still read and saved through the
+API with its `ETag`. **Setup > OpenPMS API > Practice settings** keeps the sections of what the API serves to its other front ends (the table
+above, and later the area switches of 3.1); it is shown on every computer with an API address (a click without Setup or Security Admin says
+so, U8) and, until API-SET adds its first section, says that no section is edited yet and that the communication settings are in Setup > CRM.
+
 **Built so far** (CRM-1b, as API-SET's first section; [crm.md](crm.md) 12.15, answer 5; [port note](../port-notes/CRM-1b.md)): the window
 (`FrmApiPracticeSettings`, Setup or Security Admin on a computer with an API address; the save is checked by the API's own permission,
-Setup for the communication part) with its **Communication** section (`getCommSettings`, `updateCommSettings`): the inbox's wait colours
+Setup for the communication part) with its **Communication** section (since UI-ORG-1 in Setup > CRM) (`getCommSettings`, `updateCommSettings`): the inbox's wait colours
 (`InboxAmberMinutes`, `InboxRedMinutes`), `InboxClosedDays`, `TextPollSeconds` (no value: the API chooses), the practice's `LeadSources`
 and the `ExcludedUserNames`. API-1's settings editor (`ApiSettingsEditor`) builds it from `ApiSchemaFields.CommSettings` and learned a
 list row (an array of strings, typed one per line, each once without regard to case; the API checks the lengths and counts again).
@@ -807,7 +830,7 @@ history changes.
 
 **The operations added now: `getCommSettings`, `updateCommSettings`, `listCommLiveCalls` and `assignCommCallNumber`**, and no others. They
 are the whole of the contract CRM-1b adds: the practice's lead sources (12.4, 12.5.3), the inbox colours' thresholds (12.3; answer 5: the
-API's setting, shared with the website, edited in Setup > OpenPMS API > Practice settings, its Communication section, as 3.10 says),
+API's setting, shared with the website, edited in Setup > OpenPMS API > Practice settings, its Communication section, as 3.10 says; since UI-ORG-1 in Setup > CRM),
 On a call now and the call bar (12.3, 12.5.2), and Got their number? (12.5.2). Adding them with the pin puts every change of the generated
 file in one reviewed package, and their client methods and fake handlers with it, tested at the client, so CRM-1b is windows and logic on
 a client it does not change. 3.2's rule that each package adds the operations it uses holds: API-PIN2 adds their `CommClient` methods.
@@ -878,7 +901,7 @@ lists none of the placed-call operations yet, so only `CommCall`, `CommLiveCall`
 2. The API's limits apply (red at most 10080 minutes), and the program keeps no copy of the thresholds at all ([crm.md](crm.md) 12.15,
    answer 5): with the API unreachable the inbox is too.
 3. Not in API-PIN2: the communication settings (lead sources, `ExcludedUserNames`, the thresholds) are edited in Setup > OpenPMS API >
-   Practice settings, its Communication section, which CRM-1b builds as API-SET's first section (crm.md 12.15, answer 5).
+   Practice settings, its Communication section, which CRM-1b builds as API-SET's first section (crm.md 12.15, answer 5); UI-ORG-1 moved it to Setup > CRM.
 
 ## 4. What changes for an office
 
