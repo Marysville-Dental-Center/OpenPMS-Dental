@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="900" Height="520"
+             Width="900" Height="390"
              Text="CRM Setup">
 	<Grid>
 		<ui:Label x:Name="labelRefresh" Width="240" Height="23" Margin="8,8,0,0" Text="Refresh the inbox count every (seconds)" HAlign="Right" VAlign="Center" />

@@ -10,7 +10,7 @@ computer set up for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms
 When the API cannot show workflow (its server does not offer it, it is not answering, your user has no permission, or your session
 ended), the window says "Workflow isn't available", why, and what to do; once that is fixed, click **Refresh** to show the tabs.
 
-![Setup > Manage > Workflow, the Jobs tab](../screenshots/howto-workflow-jobs.png)
+![Workflow Setup (Setup > Manage > Workflow), the Jobs tab](../screenshots/howto-workflow-jobs.png)
 
 ## Before you start
 

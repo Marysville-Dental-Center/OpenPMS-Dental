@@ -68,16 +68,18 @@ Before (main 22c24d349) and after, at 100% and 150%, in `%TEMP%\uiorg1-gallery\b
 - WinForms, drawn here by `UiOrgGallery` (`OPMS_UIORG1_GALLERY`, `OPMS_UIORG1_SIDE`, `OPMS_UIORG1_SOURCE` for main's source): the Setup
   menu and its Manage, Imaging and OpenPMS API submenus drawn open (for a user with Setup, without Security Admin, before the CRM check), the
   main toolbar, the Manage module's Daily group, Inventory Setup and Reports > Standard.
-- WPF (the Workflow windows of each part, Setup > CRM, Practice settings, the CRM module's empty state): **not drawn in this session**: the
-  build machine's session was disconnected and WPF draws nothing there (the galleries skip themselves; checked again after the owner's
-  answer on Practice settings, still disconnected). Their layout audit passes. Draw them
-  on a connected desktop: `OPMS_API2_GALLERY` (`Gallery_Workflow_At100And150`) and `OPMS_CRM1_GALLERY` with `OPMS_CRM1_STATE` set to
-  `settings`, `settings-api-down`, `practice-settings`, `module-unavailable-checking`, `module-unavailable-not-answering`,
-  `module-unavailable-not-served` (`Gallery_Crm_At100And150`), from this build for after and from main's build for before.
+- WPF, drawn once the build machine's session was connected again over Remote Desktop (the first runs found it disconnected, where WPF
+  draws nothing): both Workflow parts (the daily window's Alerts, Runs and History; Workflow Setup's Jobs, Templates and Settings) against
+  main's one window of six tabs (OPMS_API2_GALLERY, Gallery_Workflow_At100And150, main's build for before), Setup > CRM with the
+  Communication settings and with the API down against main's Setup > CRM and Practice settings, and the CRM module's empty state (asking,
+  not answering, not offered; OPMS_CRM1_GALLERY with OPMS_CRM1_STATE). The audit of these pictures moved the daily window's Alerts tab
+  first (where the window opens) and made Setup > CRM shorter (520 to 390), so its grid leaves no dead space.
 - The Camera Setup window needs a camera; not drawn. Its contents are the camera session (unchanged but for its banner and hint) and the
   unchanged Camera settings window.
-- How-to pictures: `howto-inventory-setup.png` redrawn (Default Materials). `howto-workflow-jobs.png` still shows the window's six tabs and
-  the CRM how-to's Setup > CRM picture (`howto-crm-setup.png`, `HowToScreenshots_Crm`) is not drawn yet, both WPF; the CRM how-to has no
-  picture of Setup > CRM until then, and the Practice settings picture was removed.
+- How-to pictures: howto-inventory-setup.png (Default Materials), howto-workflow-jobs.png (now Workflow Setup's three tabs) and the new
+  howto-crm-setup.png in the CRM how-to; the Practice settings picture was removed.
 
-No rows are added to `approved.tsv`: the owner reviews the gallery first.
+**The owner approved the WinForms half of the gallery** (2026-12-02, "approve gallery"): the Setup menus, the main toolbar, the Manage
+module's Daily group, Inventory Setup and Reports > Standard. Its rows go into pproved.tsv at the merge; the WPF half awaits review.
+
+No rows are added to `approved.tsv` in this package.

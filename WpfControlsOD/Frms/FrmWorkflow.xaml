@@ -43,6 +43,15 @@
 					<ui:Button x:Name="butSettingsSave" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Save" Click="butSettingsSave_Click" />
 				</ui:Panel>
 			</ui:TabPage>
+			<ui:TabPage x:Name="tabAlerts" Header="Alerts" >
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
+					<ui:Grid x:Name="gridAlerts" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,148" Title="Alerts, open ones first" TranslationName="TableWorkflowAlerts" SelectionCommitted="gridAlerts_SelectionCommitted" />
+					<ui:TextBox x:Name="textAlertDetail" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="100" Margin="8,0,8,40" IsMultiline="True" ReadOnly="True" />
+					<ui:Button x:Name="butAlertAcknowledge" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Acknowledge" Click="butAlertAcknowledge_Click" />
+					<ui:Button x:Name="butAlertResolve" Width="100" VerticalAlignment="Bottom" Height="24" Margin="116,0,0,8" Text="R_esolve" Click="butAlertResolve_Click" />
+					<ui:Button x:Name="butAlertJob" Width="100" VerticalAlignment="Bottom" Height="24" Margin="224,0,0,8" Text="Open _job" Click="butAlertJob_Click" />
+				</ui:Panel>
+			</ui:TabPage>
 			<ui:TabPage x:Name="tabRuns" Header="Runs" >
 				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
 					<ui:Grid x:Name="gridRuns" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" Title="Recent runs" TranslationName="TableWorkflowRuns" CellDoubleClick="gridRuns_CellDoubleClick" />
@@ -58,15 +67,6 @@
 					<ui:Button x:Name="butCurrentPatient" Width="100" Height="23" Margin="450,8,0,0" Text="C_urrent patient" Click="butCurrentPatient_Click" />
 					<ui:Grid x:Name="gridHistory" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="What workflow did for this patient" TranslationName="TableWorkflowHistory" />
 					<ui:Button x:Name="butHistoryMore" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="Show _more" Click="butHistoryMore_Click" />
-				</ui:Panel>
-			</ui:TabPage>
-			<ui:TabPage x:Name="tabAlerts" Header="Alerts" >
-				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
-					<ui:Grid x:Name="gridAlerts" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,148" Title="Alerts, open ones first" TranslationName="TableWorkflowAlerts" SelectionCommitted="gridAlerts_SelectionCommitted" />
-					<ui:TextBox x:Name="textAlertDetail" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="100" Margin="8,0,8,40" IsMultiline="True" ReadOnly="True" />
-					<ui:Button x:Name="butAlertAcknowledge" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Acknowledge" Click="butAlertAcknowledge_Click" />
-					<ui:Button x:Name="butAlertResolve" Width="100" VerticalAlignment="Bottom" Height="24" Margin="116,0,0,8" Text="R_esolve" Click="butAlertResolve_Click" />
-					<ui:Button x:Name="butAlertJob" Width="100" VerticalAlignment="Bottom" Height="24" Margin="224,0,0,8" Text="Open _job" Click="butAlertJob_Click" />
 				</ui:Panel>
 			</ui:TabPage>
 		</ui:TabControl>

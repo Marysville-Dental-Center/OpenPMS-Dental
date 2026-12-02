@@ -101,6 +101,8 @@ The patient's calls and texts are then in **Communication**, on the Family and C
 
 All of the CRM's setup is in **Setup** > **CRM** (Setup permission):
 
+![Setup > CRM: the refresh settings and the communication settings the OpenPMS API keeps](../screenshots/howto-crm-setup.png)
+
 1. At the top, how often the inbox refreshes on this program (60 seconds by default), and after how many idle minutes a computer stops
    refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
 2. Below, the **communication settings the OpenPMS API keeps** for every workstation and the practice's website: when an inbox row turns
