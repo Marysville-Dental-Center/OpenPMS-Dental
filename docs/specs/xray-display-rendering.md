@@ -3,8 +3,10 @@
 Packages **IMG-DISP-1** (receive and check the display image) and **IMG-DISP-2** (store and link the pair). A design: nothing here is
 built yet.
 
-> **Status (2026-12-02): design, for review.** The owner asked for this on 2026-12-02. Section 9 has the questions for the owner, section 10
-> what the program needs from a TWAIN source that offers the display image.
+> **Status (2026-12-02): design, for review.** The owner asked for this on 2026-12-02 and answered its questions the same day (section 9:
+> the rendering is the working image, a rotated or mirrored rendering is paired anyway, deleting either image deletes both, the settings are
+> shared). The example source's answers to the program's requests are folded in (section 10). One point is left for the owner's
+> confirmation (Q8, `window8`).
 
 It builds on the capture design ([imaging-capture-design.md](imaging-capture-design.md), sections 7.1 CAP-3, 7.8, 7.9, 7.10, 9.3), the
 capture metadata ([capture-metadata-v1.md](capture-metadata-v1.md)) and the shared device settings
@@ -69,23 +71,39 @@ always `original`. The program does not yet read the `display` member a source a
 
 ## 3. The source's side (one example; the program names no source)
 
-A source that offers a display rendering publishes, in its own contract:
+A source that offers a display rendering publishes, in its own contract, the following. This is one example source's contract, with its
+answers to the program's questions of 2026-12-02 (section 10); the program relies only on what it checks itself.
 
-- **An extended image information item** with a number from the custom range, listed in `ICAP_SUPPORTEDEXTIMAGEINFO` (in one source's
-  contract, 0x8001). It needs `ICAP_EXTIMAGEINFO` TRUE, as `TWEI_TWAINDIRECTMETADATA` does.
-- **When:** after a 16-bit memory transfer (`ICAP_BITDEPTH` 16) completes, in state 7: after `TWRC_XFERDONE`, before `MSG_ENDXFER`.
-- **What:** `DAT_EXTIMAGEINFO` returns the item with `ItemType` `TWTY_HANDLE`: a packed DIB as an 8-bit native transfer would be
-  (BITMAPINFOHEADER, 8 bits, a 256-entry grey palette, bottom-up rows padded to 4 bytes, `biXPelsPerMeter` from the resolution). The handle
-  is the application's to free. Its size may differ from the original's (the source may rotate it).
-- **When there is none:** with an 8-bit transfer, or when it has no rendering, the item's `ReturnCode` is `TWRC_DATANOTAVAILABLE` (9);
-  older builds answer `TWRC_INFONOTSUPPORTED`.
-- **Metadata:** at 16 bits the capture-metadata object gains `display`:
+- **An extended image information item** with a number from the custom range, listed in `ICAP_SUPPORTEDEXTIMAGEINFO` (in the example,
+  0x8001). It needs `ICAP_EXTIMAGEINFO` TRUE, as `TWEI_TWAINDIRECTMETADATA` does. **Support is detected only by that listing,** never by
+  the source's version text.
+- **When:** after a 16-bit memory transfer (`ICAP_BITDEPTH` 16) completes, in state 7: after `TWRC_XFERDONE`, before `MSG_ENDXFER`. Any
+  number of `DAT_EXTIMAGEINFO` calls in that state are answered, each with a new handle, and the item may be asked alone or with others in
+  one call. Outside state 7, or without `ICAP_EXTIMAGEINFO` TRUE, the call fails with `TWCC_SEQERROR`. The example source offers only 8 or
+  16 bits, and redelivered 16-bit images get a rendering too.
+- **What:** the item with `ItemType` `TWTY_HANDLE`: a packed DIB equal to what an 8-bit transfer of the same image delivers. Always a 40-byte BITMAPINFOHEADER,
+  8 bits per pixel, `BI_RGB`, `biHeight` positive (bottom-up), `biClrUsed` = `biClrImportant` = 256, then 256 ascending RGBQUADs
+  (*i*, *i*, *i*, 0), rows padded to 4 bytes, `biSizeImage` = stride x height. `biXPelsPerMeter` = `biYPelsPerMeter` = pixels per inch /
+  0.0254, rounded, never 0.
+- **Size and orientation:** never scaled or cropped. It has the original's size and orientation unless the source's own adjust settings
+  rotate it (90 or 270 degrees exchange width and height) or flip it; `display.adjustments` then says so. Those settings are neutral by
+  default.
+- **The handle** comes from `DSM_MemAllocate` when the DSM supplied its entry points (`DAT_ENTRYPOINT`), otherwise from `GlobalAlloc(GHND)`.
+  The application frees it once, with `DSM_MemFree` or `GlobalFree` to match: the rule for every other handle of the source.
+- **Per-item answers:** `TWRC_SUCCESS` with the handle; `TWRC_DATANOTAVAILABLE` (9) at 8 bits, when there is no rendering, or when the
+  source ran out of memory; `TWRC_INFONOTSUPPORTED` (8) from older sources and sources that do not list the item. The only call-level
+  failures are `TWCC_SEQERROR` and `TWCC_BADVALUE` (a null pointer).
+- **Time:** the rendering is made before the source reports the image ready (about 1 s per image); the `DAT_EXTIMAGEINFO` answer only reads
+  it (milliseconds).
+- **Metadata:** from the source version that offers the item, the capture-metadata object always has `display`: at 16 bits an object
   `{"item": 32769, "rendering": "vendor8-hd" | "vendor8" | "window8", "width": W, "height": H}`, plus `adjustments` when the source applied
-  any; `null` at 8 bits or when there is none. This is an additive member, so `capture-metadata/1` keeps its name (its section 7).
-- **Testing:** the source has a fake mode that delivers both images without hardware.
+  any, or `null` when there is no rendering; `null` at 8 bits. `window8` means the sensor software supplied neither of its own renderings
+  and the source made its own linear window. This is an additive member, so `capture-metadata/1` keeps its name (its section 7).
+- **Testing:** the source has a fake mode, turned on and given an image size from the environment, that delivers both images without
+  hardware.
 
-The program treats all of it as untrusted device input (CLAUDE.md): it bounds every size, accepts only the one layout above, and refuses a
-bad rendering as a whole, with the reason in the log. The rendering is data the source hands over at run time; the program ships no code
+The program treats all of it as untrusted device input (CLAUDE.md): another source, or a faulty build, may send anything. It bounds every
+size, accepts only the one layout above, and refuses a bad rendering as a whole, with the reason in the log. The rendering is data the source hands over at run time; the program ships no code
 of the sensor software and calls none of it (CLAUDE.md, "Open all the way down").
 
 ## 4. The proposal
@@ -103,19 +121,19 @@ logged like every gated key):
 - The feature is on for a device only when **both** are set and the category exists. Capture settings says so in one line under the rows:
   "16-bit originals are kept in <category>; staff work with the sensor software's display image." or "Off: X-rays are stored as 16-bit
   DICOM in their slot."
-- **Shared, like `Bits`** (owner question Q2): both are rows of `imagingdevicesetting` once the device is stored (in `[Device.N]` of
+- **Shared, like `Bits`** (owner, 2026-12-02, Q2): both are rows of `imagingdevicesetting` once the device is stored (in `[Device.N]` of
   capture.ini before that, as `Bits` is), with the "all computers" mark and no Shared tick. They decide how the practice files the
   device's images, which must not depend on the computer. A computer whose installed source does not list the item simply falls back
   (section 4.8).
 - **The device hash** (`capture-device-settings/1`) includes the two keys **only when they are set**, so the hash of every device that does
   not use them stays exactly what it is today (a test pins this). Turning the feature on therefore changes the device's hash, so its Test
-  capture record goes stale and the device takes 8-bit X-rays until Test capture runs once, on any computer (owner question Q5). Test capture
+  capture record goes stale and the device takes 8-bit X-rays until Test capture runs once, on any computer (Q5, the recommendation taken). Test capture
   then also checks the display image (section 6.3). Capture settings says this when the save changes either key.
 - **The category picker** lists the image categories that are not hidden, plus the current one if it is hidden (as the other capture
   pickers do, `ImageCategoryRule.GetPickList`). It warns about a category carrying the patient picture letter P (`ImageCategoryRule`), and
   refuses one used as the default category of an X-ray mount template, so originals never land where staff file working images.
 - **Creating the category:** a **New...** button beside the picker asks for a name (filled with "X-ray originals") and creates an image
-  category with no usage letters, not hidden, at the end of the list, through `Defs.Insert` exactly as Setup > Definitions does (Setup
+  category with no usage letters, not hidden (Q3, the recommendation taken), at the end of the list, through `Defs.Insert` exactly as Setup > Definitions does (Setup
   permission, its DefEdit security-log entry), then selects it. This is the practice's own data entered by a user, not a migration: no
   migration step writes rows into Open Dental's `definition` table. With no usage letters the originals stay out of the Chart module, the
   patient portal, statements, treatment plans and the claim attachment lists.
@@ -131,21 +149,25 @@ All of these, in this order:
 2. In state 4, after `ICAP_EXTIMAGEINFO=TRUE` was accepted, `ICAP_SUPPORTEDEXTIMAGEINFO` lists the number. If it does not, the session logs
    once per open "<source> does not list the display item 0x8001: X-rays are stored as today", and never asks.
 3. The enable runs at more than 8 bits over memory transfer, and this image came as `Gray16` (`DAT_IMAGEINFO` 16 bits per pixel, grey).
-   An 8-bit image in a 16-bit enable, any native transfer, and any 8-bit enable are never asked about.
+   An 8-bit image in a 16-bit enable, any native transfer, and any 8-bit enable are never asked about. The rule is the program's own and
+   holds for any source; a 14-bit image (from a source that offers 14 bits) is asked about like a 16-bit one, and a source without a
+   rendering for it answers "not available".
 4. The transfer ended with `TWRC_XFERDONE` and the session is in state 7.
 
 **How:** a **second** `DAT_EXTIMAGEINFO / MSG_GET` with only that item, right after today's call for the metadata and pixel flavour, and
-before `MSG_ENDXFER`. A separate call means a source that fails the whole triplet over the display item cannot cost the image its metadata
-(request S5 confirms that the source answers both).
+before `MSG_ENDXFER`. The example source answers either way (one call or two, each with a new handle); a separate call is kept because it
+means a source that fails the whole triplet over the display item cannot cost the image its metadata. The call costs milliseconds: the
+source made the rendering before it reported the image ready.
 
 **The answer:**
 
 | Item `ReturnCode` and type | Meaning |
 |---|---|
 | `TWRC_SUCCESS`, `TWTY_HANDLE`, `NumItems` 1, a non-null handle | A rendering: read and checked (4.3), the handle freed (4.4). |
-| `TWRC_DATANOTAVAILABLE` or `TWRC_INFONOTSUPPORTED` | No rendering for this image: today's behaviour, logged as "none". |
+| `TWRC_DATANOTAVAILABLE` (9) | No rendering for this image (none made, or the source ran out of memory): today's behaviour, logged as "not available". |
+| `TWRC_INFONOTSUPPORTED` (8) | The source does not offer the item after all: today's behaviour, logged as "not supported". |
 | `TWRC_SUCCESS` with another item type | Refused ("not a handle"); a handle-sized item is freed by today's rule (`TwExtImageInfo.IsItemHandle`), anything else is not touched. |
-| Any other return code, or the triplet failing | No rendering, logged with the code (and `DAT_STATUS` for a failed triplet). |
+| Any other return code, or the triplet failing (`TWCC_SEQERROR`, `TWCC_BADVALUE`, any other condition) | No rendering, logged with the code (and `DAT_STATUS` for a failed triplet); a failed triplet is a contract deviation in the log. |
 
 A non-success item's `Item` is never read or freed: TWAIN leaves it undefined, and freeing a pointer the source did not hand over can crash
 the program.
@@ -162,20 +184,29 @@ refused as a whole:
   many bytes are copied, nothing past them is read.
 - **The header, exactly:** `biSize` 40 (not a V4 or V5 header); `biWidth` and `biHeight` from 1 to 8192, `biHeight` positive (bottom-up);
   `biPlanes` 1; `biBitCount` 8; `biCompression` `BI_RGB`; `biSizeImage` 0 or stride x height; `biClrUsed` 0 or 256; `biClrImportant` 0 or
-  256; `biXPelsPerMeter` and `biYPelsPerMeter` above 0.
+  256; `biXPelsPerMeter` and `biYPelsPerMeter` above 0. (The example source always sends 256, 256 and stride x height; the program also
+  accepts the 0 that a BITMAPINFOHEADER allows for these, which means the same layout.)
 - **The palette, exactly:** 256 entries, entry *i* = blue *i*, green *i*, red *i*, reserved 0. Anything else (a colour table, an inverted
   ramp, fewer entries) is refused: the program never guesses what a palette means.
-- **The size:** width and height equal the original's, or are exchanged only when the metadata's `display.adjustments.rotate` is 90 or 270.
-  Any other size (scaled, cropped, or exchanged without a reported rotation) is refused, because the pair would no longer show the same
-  anatomy pixel for pixel (request S1).
-- **The resolution:** equal to the original's (`DAT_IMAGEINFO` resolution, exchanged with the axes when rotated) within 0.5%. A rendering
-  with another resolution would make measurements on the working image wrong.
-- **The metadata, when present:** `display.item` equals the number asked for, and `display.width` and `display.height` equal the DIB's. A
-  disagreement refuses the rendering. Metadata without `display`, or no metadata, does not refuse it; the pair then records the rendering as
-  "not reported" (request S8).
-- **Orientation:** a `display.adjustments` that is not orientation-neutral (rotate not 0, or flip not `none`; the rule of capture metadata
-  section 3.2) refuses the rendering (owner question Q6): the slot's own rotation would be applied on top of the source's, and a mirrored
-  radiograph shows the wrong side. Brightness and contrast adjustments are accepted and recorded.
+- **The orientation the source reports** (owner, 2026-12-02, Q6: a rotated or mirrored rendering is paired anyway). The rendering's
+  orientation is read from `display.adjustments`: `rotate` must be one of 0, 90, 180 or 270 and `flip` one of `none`, `h`, `v` or `both`
+  (a missing member counts as 0 or `none`; a missing `adjustments` as neutral). Any other or unreadable value of these two refuses the
+  rendering, since the program could not tell which way round it is. The other members (brightness, contrast, invert, levels, relief,
+  sharpen, gamma, and any the program does not know) do not refuse it: they are the sensor software's look, recorded as they are (4.7).
+- **The size, against that orientation:** never scaled or cropped. With `rotate` 0 or 180 the width and height equal the original's; with
+  90 or 270 they are the original's exchanged; a flip changes neither. Any other size (scaled, cropped, exchanged without a reported
+  rotation, not exchanged with one) is refused, because the pair would no longer show the same anatomy pixel for pixel. A mirror cannot be
+  seen in the size: the program trusts `flip` for it, and the source's adjust settings are neutral by default.
+- **The resolution:** `biXPelsPerMeter` and `biYPelsPerMeter` each equal the original's (`DAT_IMAGEINFO` resolution in dots per inch /
+  0.0254, rounded, the axes exchanged when rotated by 90 or 270) within 1 pixel per metre, the rounding. A rendering with another
+  resolution would make measurements on the working image wrong.
+- **The metadata:** when `display` is an object, `display.item` equals the number asked for and `display.width` and `display.height` equal
+  the DIB's. When the metadata has `display: null` but the item answered with a handle, the two disagree and the rendering is refused. A
+  source whose metadata has no `display` member at all (or no metadata), but whose item answers, is accepted with the rendering recorded
+  as "not reported" and neutral orientation, so the size must then be the original's.
+- **The rendering name:** `vendor8-hd`, `vendor8` and `window8` are all accepted and recorded; `window8` is the source's own linear window,
+  still its 8-bit view of the image (Q8). Any other name is recorded as written (bounded to 32 characters, control characters removed)
+  and does not refuse the rendering.
 - The padding bytes at the end of each row are not looked at.
 
 A refusal is logged with the reason ("Display image of <source> refused: biBitCount 24, not 8"), written to the image's sidecar
@@ -185,14 +216,16 @@ software's display image could not be used (<reason>). X-rays of this session ar
 ### 4.4 The handle
 
 Freed exactly once, by the library, in the `finally` of the read, whether the check passed, refused it or threw: with `DSM_MemFree` when the
-DSM supplied its entry points, otherwise `GlobalFree`, the rule every other source handle follows (design 7.1, "Handle ownership"). The
+DSM supplied its entry points (`DAT_ENTRYPOINT`), otherwise `GlobalFree`, the rule every other source handle follows (design 7.1, "Handle
+ownership"), and the one the example source allocates for (`DSM_MemAllocate`, else `GlobalAlloc(GHND)`). Each call's handle is new, so a
+second call never frees the first call's handle twice. The
 copy is made while the handle is locked and the lock is released before the free. Nothing keeps the pointer after the call. The fake DSM
 counts allocations and frees, and every test ends with none outstanding (6.1).
 
 ### 4.5 What travels with the image
 
 `AcquiredImage` gains `DisplayDib` (the checked packed DIB, or null), `DisplayRenderingStatus` (`None`, `NotListed`, `NotAvailable`,
-`Refused`, `Received`) and `DisplayRenderingReason`. On the 32-bit path the helper runs the same read and check and sends the DIB as a second
+`NotSupported`, `Refused`, `Received`), `DisplayRenderingReason`, and `DisplayOrientation` (the rotate and flip the check accepted). On the 32-bit path the helper runs the same read and check and sends the DIB as a second
 payload; the wire's version goes up and both ends refuse a mismatch, as today. The journal writes the rendering beside the 16-bit copy
 (`<name>.display.bmp`) with the two sidecar keys, so a capture that has to be recovered keeps both images; the quarantine does the same.
 
@@ -210,9 +243,10 @@ rendering, the planner makes a **pair plan**; otherwise it makes today's plan.
 | `ImgType`, print heading | Radiograph, yes | Radiograph, yes |
 | Window | the percentile window on the 0-255 scale, as today | 0 / 0 (8-bit, shown as stored) |
 | Date, provider | from `acquiredAt` and the banner, as today | the same |
-| Tooth numbers, rotation, flip | the slot's (so it opens the same way round when viewed on its own) | the slot's, as today |
+| Tooth numbers | the slot's | the slot's, as today |
+| Rotation, flip (`DegreesRotated`, `IsFlipped`) | the slot's, as today | the slot's, combined with the undoing of the source's rotate and flip (4.10), so both show the same way round |
 | Description | "16-bit original: <slot label>" | empty, as today |
-| Security log | Import's ImageCreate entry | Import's entry, plus the capture entry of an 8-bit capture, which names the device, serial, `captureId`, the rendering (`vendor8-hd`, ...), its adjustments if any, and "display image of the 16-bit original DocNum N" |
+| Security log | Import's ImageCreate entry | Import's entry, plus the capture entry of an 8-bit capture, which names the device, serial, `captureId`, the rendering (`vendor8-hd`, ...), its adjustments as the source reported them, and "display image of the 16-bit original DocNum N" |
 
 Neither file is altered by the other: the original is never re-windowed from the rendering, and the rendering is never re-made from the
 original. The working image is the one that takes staff's adjust filters (IMG-P3a), drawings, signatures and tooth chart use.
@@ -242,6 +276,7 @@ CREATE TABLE `documentpair` (
   `DocNumDisplay` bigint(20) NOT NULL,
   `CaptureId` varchar(255) NOT NULL DEFAULT '',
   `Rendering` varchar(32) NOT NULL DEFAULT '',
+  `Adjustments` varchar(1000) NOT NULL DEFAULT '',
   `ImagingDeviceNum` bigint(20) NOT NULL DEFAULT 0,
   `DateTCreated` datetime NOT NULL DEFAULT '0001-01-01 00:00:00',
   PRIMARY KEY (`DocumentPairNum`),
@@ -253,7 +288,10 @@ CREATE TABLE `documentpair` (
 
 - One row per pair; a document is in at most one pair (the unique keys). `CaptureId` is the metadata's `captureId` (the same for both
   images, by the source's contract), kept so a redelivered or recovered copy can be matched to the pair; empty when the image had no
-  metadata. `Rendering` is `display.rendering`, or empty when not reported. No `PatNum`: both documents carry it, so it cannot drift.
+  metadata. `Rendering` is `display.rendering`, or empty when not reported. `Adjustments` records `display.adjustments` with the pair
+  (owner, Q6): its members as `name=value` pairs, in the order received, separated by `;`, written invariantly, control characters removed,
+  at most 1000 characters (a longer text is cut and ends with `...`); empty when the source applied none. It is what the program applied
+  the undoing of (4.10) and what Image Info shows. No `PatNum`: both documents carry it, so it cannot drift.
 - Business class `DocumentPairs` on a generated CRUD class, parameters in every statement, Middle Tier aware. `Documents.Delete` deletes the
   rows that name the document, as it deletes its `documentadjust` row today, so no link outlives a document, whatever window deleted it.
 - A link is used only when both documents exist and belong to the same patient; otherwise the program shows "The linked image is missing or
@@ -278,22 +316,36 @@ the rendering.
 | Where | What happens |
 |---|---|
 | The mount | Shows the working image in its slot. The original is not in the mount. |
-| The Imaging tree | The original shows under `RawCategory`, as any document of a category does. A practice that wants originals out of sight hides the category in Setup > Definitions; the link still reaches them (owner question Q3). |
+| The Imaging tree | The original shows under `RawCategory`, as any document of a category does. A practice that wants originals out of sight hides the category in Setup > Definitions; the link still reaches them (Q3). |
 | The capture session | The slot tile, the preview and Last image show the working image (what staff will work with). The status line says "Saved (16-bit original kept)". A fallback shows the 16-bit image through its window, as today. |
-| Image Info (the Info button, `FrmDocInfo`) | One new line: on the working image, "16-bit original: <category>, <date>" with an **Open** button; on the original, "Display image in <mount>, <slot>" with **Open**. Open shows the other document in the image viewer (`FormImageViewer`, its own window), so it works when the original's category is hidden. |
-| Delete | Deleting either asks once: "This X-ray has a linked 16-bit original (or display image). Delete it too?" Yes deletes both, No only this one, Cancel nothing (owner question Q4). Each document goes through its own checks (ImageDelete for its date, signed images, task and lab attachments); one that may not be deleted stays, and the message says why. Deleting a mount asks the same once for all its working images' originals. |
-| Move to Patient | Moves both, always, with one question naming both; a pair is never split across patients. |
+| Image Info (the Info button, `FrmDocInfo`) | One new line: on the working image, "16-bit original: <category>, <date>" with an **Open** button, followed by the rendering's name and, when the source applied any, its adjustments (for example "vendor8-hd, rotated 90, mirrored left to right"); on the original, "Display image in <mount>, <slot>" with **Open**. Open shows the other document in the image viewer (`FormImageViewer`, its own window), so it works when the original's category is hidden. |
+| Delete | Deleting either image of a pair **always deletes both** (owner, 2026-12-02, Q4). The usual question names both ("Delete this X-ray and its 16-bit original?"). Both go through their checks first (ImageDelete for each one's date, signed images, task and lab attachments); if either may not be deleted, neither is, and the message says which and why. Deleting the original removes the working image from its slot too. Deleting a mount deletes the originals of its working images with them, and its question says how many. As a safety net, `ImageStore.DeleteDocuments` adds a missing partner to the list it deletes, so no path of the program leaves half a pair; `Documents.Delete` removes the link row. |
+| Move to Patient | Moves both, always (owner, Q4), with one question naming both; a pair is never split across patients. |
 | Move out of or into a mount, Retake | Moves the working image only; the link stays. |
 | Export, Copy, Print, e-mail, claim attachment | Act on the document selected, as today: the working image is an 8-bit PNG, so it is exported, printed and attached as 8-bit captures are; the original exports as its `.dcm` when it is the one selected. |
-| Automatic image analysis upload | The working image is offered under its category's rule, as an 8-bit capture is today; the original never is (owner question Q7). |
+| Automatic image analysis upload | The working image is offered under its category's rule, as an 8-bit capture is today; the original never is (Q7). |
 | DICOM network send | The program has none (design section 3: DICOM export and PACS are out of scope). A later design that adds one sends the original and names its pair. |
 | Patient merge, Open Dental's own tools | They move or delete ordinary documents; the link follows the DocNums, and a broken link is shown as above. |
 
 ### 4.10 Size and rotation
 
-The working image normally has the original's size. An exchanged width and height is accepted only with a reported 90 or 270 degree
-rotation, and Q6 recommends refusing any rotation, so in practice the pair has the same grid. The working image takes the slot's rotation
-and flip; the original takes the same values, so both open the same way round.
+The working image normally has the original's size and orientation: the source's adjust settings are neutral by default. When the
+practice has set them to rotate or mirror, the owner's answer is to pair the rendering anyway (Q6), so the program undoes the source's
+orientation in the display transform instead of in the pixels (the file stays exactly as the source made it):
+
+- The source rotated the original clockwise by `rotate`, then mirrored it by `flip` (capture metadata section 3.2: the flip after the
+  rotation). The slot wants the original shown with its `RotateOnAcquire` and the mount's `FlipOnAcquire`.
+- The working document's `DegreesRotated` and `IsFlipped` are the slot's transform combined with the inverse of the source's: shown, the
+  rendering then looks exactly as the original does in the same slot. Each of these is one of the eight right-angle rotations and mirrors,
+  and every one can be written as Open Dental's pair (mirrored left to right first, then rotated clockwise, as `ImageHelper` draws a
+  document); a vertical flip is a left-to-right mirror plus 180 degrees.
+- A test covers every source value (four rotations by four flips) against every slot value (four rotations, mirrored or not), checking
+  that a marked test pattern shows the same way round in both documents.
+- The size check of 4.3 already holds the DIB to the reported rotation; the pair records the adjustments (4.7) and Image Info shows them.
+- The original keeps the slot's values, as today, and its DICOM Patient Orientation is unchanged (design 7.10).
+
+The 8-bit captures' warning about non-neutral adjustments (design 7.9) stays for 8-bit captures; for a pair it is replaced by the
+compensation, logged in the capture entry ("source rotated 90, mirrored left to right; undone in the display transform").
 
 ## 5. The API rule
 
@@ -314,9 +366,10 @@ CLAUDE.md: "New features take the API path." This feature keeps the **direct pat
 
 ### 6.1 The library (ImagingDeviceManagerTests, the fake DSM)
 
-The fake DSM gains a display item: listed or not; answering with a valid DIB, `TWRC_DATANOTAVAILABLE`, `TWRC_INFONOTSUPPORTED`, a failed
-triplet, a non-handle type, a handle in a non-success item; handles from `DSM_MemAllocate` and from `GlobalAlloc`; a block smaller than the
-header says. Tests: asked only when configured, listed, 16-bit and in state 7, in a second call after the metadata; never at 8 bits, for an
+The fake DSM gains a display item: listed or not; answering with a valid DIB (also rotated and mirrored, with matching `display`
+metadata), `TWRC_DATANOTAVAILABLE`, `TWRC_INFONOTSUPPORTED`, a failed triplet (`TWCC_SEQERROR`, `TWCC_BADVALUE`), a non-handle type, a
+handle in a non-success item; a new handle on each call; handles from `DSM_MemAllocate` and from `GlobalAlloc(GHND)`; a block smaller than
+the header says. Tests: asked only when configured, listed, 16-bit and in state 7, in a second call after the metadata; never at 8 bits, for an
 8-bit image in a 16-bit enable, or over native transfer; the metadata survives a failing display call; every handle freed exactly once on
 every path (the fake's allocation count ends at zero), a non-success item's pointer never freed; the helper's wire round trip with and
 without the display payload, and a version mismatch refused; the journal and quarantine write the `.display.bmp` and the sidecar keys.
@@ -324,16 +377,20 @@ without the display payload, and a version mismatch refused; the journal and qua
 ### 6.2 Units (ImagingCaptureTests, no database)
 
 - `DisplayDibCheck`, one test per rule with a crafted DIB: header 108 or 124, 24 or 16 bits, `BI_RLE8` and `BI_BITFIELDS`, 128 colours, a
-  non-grey entry, an inverted ramp, a reserved byte set, top-down, zero or negative sizes, 8193 wide, the original's size plus one, exchanged
-  without rotation, exchanged with rotate 90 (refused under Q6, accepted if the owner decides otherwise), wrong `biSizeImage`, zero and
-  0.6%-off resolution, a block shorter than the computed length, a length over 64 MiB, metadata disagreeing on item, width or height; and a
-  valid DIB accepted, with and without metadata.
+  non-grey entry, an inverted ramp, a reserved byte set, top-down, zero or negative sizes, 8193 wide, the original's size plus one;
+  exchanged without a rotation, not exchanged with rotate 90 or 270, exchanged with rotate 90 and 270 (accepted), rotate 45 or `"90"` and
+  flip `"x"` (refused), unknown adjustment members (accepted and recorded); wrong `biSizeImage`; zero resolution, 2 pixels per metre off,
+  the axes exchanged under rotation; a block shorter than the computed length, a length over 64 MiB; metadata disagreeing on item, width
+  or height, and `display: null` with a handle; `window8` and an unknown rendering name recorded; and a valid DIB accepted, with and
+  without metadata.
+- The orientation compensation (4.10): every source rotate and flip against every slot rotation and mount flip.
 - The settings: `DisplayItem` parsing (hex, the custom range only), `RawCategory` validation, the picker's rules; the device hash unchanged
   for a device without the keys (pinned against today's value), changed when either is set; a stale Test capture record after turning it on.
 - The planner: the pair plan's two files and fields (table in 4.6), today's plan in every fallback case of 4.8.
 - `RadiographImport` with a fake store: the order of writes; a failure at each step undoes exactly what was written and quarantines; the
   link row's values.
-- The pair rules: delete asks once, Yes and No; a partner that may not be deleted; Move to Patient moves both; a broken link.
+- The pair rules: deleting either deletes both, from the image, from the original and with its mount; a partner that may not be deleted
+  stops both; `ImageStore.DeleteDocuments` adds a missing partner; Move to Patient moves both; a broken link.
 
 ### 6.3 Database, migration, end to end
 
@@ -343,10 +400,12 @@ without the display payload, and a version mismatch refused; the journal and qua
 - **Test capture** gains a line for the display image: "Display image: received, vendor8-hd, 1500 x 2000, checks passed" (or "none" or
   "refused: <reason>"), and shows it beside the 16-bit image. The verification record gains `displayItem=` and `display=received|none|refused`
   (an unknown pair already parses), for the audit trail; it does not decide the bit depth.
-- **The source's fake mode** (manual, on a test computer, before the owner's sign-off): Test capture, then a four-slot series, with the
-  source producing both images: four pairs, the working images in the slots, the originals in the category, Info leading both ways, delete
-  and Move to Patient asking as above; then the source's display item answering "not available" and a malformed DIB from the fake DSM give
-  today's result. The program's automated tests never depend on a private source.
+- **The source's fake mode** (manual, on a test computer with the source installed, before the owner's sign-off; the fake mode takes the
+  image size from the environment and delivers both images without hardware): Test capture, then a four-slot series: four pairs, the
+  working images in the slots, the originals in the category, Info leading both ways, delete and Move to Patient taking both; the same with
+  the source's adjust settings set to rotate and to mirror, checking that each pair shows the same way round; a redelivered image paired
+  like the others; then an 8-bit series, which pairs nothing. A malformed DIB comes from the fake DSM, not the source. The program's
+  automated tests never depend on a source that is not in this repository.
 
 ### 6.4 Windows and galleries
 
@@ -369,62 +428,72 @@ to `approved.tsv`. The delete and move questions are message boxes and get no ga
   among the "all computers" rows. Synthetic patients only.
 - [capture-metadata-v1.md](capture-metadata-v1.md): the `display` member in section 3 and its use in section 5.
 - [imaging-capture-design.md](imaging-capture-design.md): 7.1 CAP-3 (the second call), 7.8 (the pair), 7.9, 9.3 (the keys); the
-  [clinic setup runbook](../admin/intraoral-capture-setup.md); the fork migration README; [docs/README.md](../README.md).
+  [capture setup runbook](../admin/intraoral-capture-setup.md); the fork migration README; [docs/README.md](../README.md).
 - Port notes `IMG-DISP-1.md` and `IMG-DISP-2.md`.
 
 ## 8. Risks
 
 | Risk | Mitigation |
 |---|---|
-| Staff diagnose on the sensor software's enhancement, which can add halos or hide fine detail | It is what the sensor's own viewer shows; the untouched original is one click away; the owner decides (Q1). |
+| Staff diagnose on the sensor software's enhancement, which can add halos or hide fine detail | It is what the sensor's own viewer shows; the untouched original is one click away; the owner chose it (Q1). |
 | A malformed or hostile DIB | Exact layout only, every size bounded before reading, refused as a whole; fuzz-style unit tests. |
 | A handle leaked or freed twice | One `finally`, one free per handle; the fake DSM's counts in every test. |
 | A pair split by a tool outside the program | Links are checked on use and shown as broken; Move to Patient and delete in the program keep pairs whole. |
 | Storage grows | An 8-bit PNG adds roughly a quarter to a half of the DICOM's size per X-ray. |
-| A source rotates or mirrors the rendering | Refused unless orientation-neutral (Q6); the runbook keeps the sensor software's adjustments neutral. |
-| A slow rendering in state 7 | The call blocks the transfer; Test capture shows the time it took, and the source is asked for a typical time (S6). |
+| A source rotates or mirrors the rendering | Paired anyway (Q6): the size is checked against the reported rotation, the orientation undone in the display transform and tested for every combination (4.10). A source that mirrors without saying so cannot be detected; the runbook keeps the adjust settings neutral unless the practice wants them. |
+| Deleting one image deletes both | The question names both; both must pass their checks or neither is deleted (Q4). |
+| A slow call in state 7 | The source makes the rendering before it reports the image ready; the call only reads it (milliseconds). Test capture shows the time the call took. |
 | Turning it on makes the device take 8 bits until Test capture runs | Capture settings says so on save (Q5). |
 
 ## 9. Questions for the owner
 
-- **Q1. The working image.** File the sensor software's display image as the radiograph staff work with (in the slot), and keep the 16-bit
-  original beside it? *Recommended: yes, as asked.* Alternative: keep the DICOM in the slot and the rendering as the extra document.
-- **Q2. Where the two settings live.** *Recommended: shared for the device, in the database, like `Bits`,* so every computer files the
-  device's X-rays the same way. Alternative: per computer, in capture.ini, like the capability numbers.
-- **Q3. The originals' category.** *Recommended: a visible category with no usage letters, created from Capture settings (New...), named
-  "X-ray originals" by default;* a practice may hide it later. Alternative: created hidden, so originals are reached only through Image Info.
-- **Q4. Deleting and moving.** *Recommended: deleting one asks once (Yes deletes both); Move to Patient always moves both.*
-- **Q5. Turning it on needs one Test capture.** *Recommended: yes,* because the keys are in the device's settings hash, so their change is
-  logged and checked like `Bits`; Test capture then also checks the display image.
-- **Q6. A rotated or mirrored rendering.** *Recommended: refuse it and keep the 16-bit original in the slot,* with the notice. Alternative:
-  store it with a warning, as 8-bit captures do today.
-- **Q7. Automatic image analysis upload.** *Recommended: the working image goes under its category's rule, as 8-bit captures do; the
-  original never.*
+### Answered (owner, 2026-12-02, as cards)
 
-## 10. Requests to the source
+- **Q1. The working image:** "Enhanced picture (Recommended)". The sensor software's display image is the radiograph staff work with, in
+  the slot; the 16-bit original is kept beside it.
+- **Q2. Where the two settings live:** "Shared in the database (Recommended)". Both are device settings for every computer, like `Bits`
+  (4.1).
+- **Q4. Deleting and moving:** "Always delete both". Deleting either image of a pair deletes both; moving to another patient moves both
+  (4.9). This replaces the first draft's question with Yes, No and Cancel.
+- **Q6. A rotated or mirrored rendering:** "Pair it anyway (Recommended)". A rendering whose size is exchanged or that is mirrored is
+  paired when `display.adjustments` says so, checked against it (rotate 90 or 270 exchanges width and height, flip mirrors; anything else
+  is still refused), and the adjustments are recorded with the pair (4.3, 4.7, 4.10). This replaces the first draft's recommendation to
+  refuse it.
 
-To be sent through the session that maintains the source; the program does not depend on any answer to stay safe, but the answers decide
-whether a valid rendering is ever refused.
+Not asked; the design's recommendations are taken:
 
-- **S1. Size.** Is the rendering ever scaled, cropped or padded, or only rotated? The program accepts the original's size, or the exchanged
-  size only with a reported 90 or 270 degree rotation.
-- **S2. Resolution.** Are `biXPelsPerMeter` and `biYPelsPerMeter` always set, and equal to the original's resolution (exchanged when
-  rotated)?
-- **S3. Palette and sense.** Is the palette always the ascending grey ramp (*i*, *i*, *i*, 0), with 0 as black whatever `ICAP_PIXELFLAVOR`
-  says, so the rendering never needs the program's inversion?
-- **S4. Allocation.** Is the handle allocated with `DSM_MemAllocate` when the DSM gave its entry points, else `GlobalAlloc`, as the other
-  handles are, and does its block hold exactly the packed DIB?
-- **S5. Calls.** Is the item answered in a second `DAT_EXTIMAGEINFO` call in the same state 7, after the call for 0x124B and 0x123F? Does
-  asking it in the same call change the other items' answers? Does each call that returns it hand over a new handle?
-- **S6. Time.** How long does the rendering take, typically and at most (the call blocks the transfer)? Is it made only when asked?
-- **S7. Redelivery and 14 bits.** Does a redelivered 16-bit image come with its rendering and the same `captureId`? Is it offered after a
-  14-bit transfer, or only at 16?
-- **S8. Metadata.** Is `display` always present at 16 bits (null when there is none), with `item` equal to the number answered and `width`
-  and `height` equal to the DIB's? When does the source give `window8` rather than its own enhancement?
-- **S9. Errors.** Is a rendering that failed in the sensor software reported in the item's `ReturnCode` (which code), never by failing the
-  whole triplet?
-- **S10. The number.** Which contract version publishes the item, and is it listed in `ICAP_SUPPORTEDEXTIMAGEINFO` only by builds that
-  implement it?
+- **Q3. The originals' category:** a visible category with no usage letters, created from Capture settings (New...), named "X-ray
+  originals" by default; a practice may hide it later in Setup > Definitions.
+- **Q5. Turning it on needs one Test capture:** yes, because the keys are in the device's settings hash, so their change is logged and
+  checked like `Bits`; Test capture then also checks the display image.
+- **Q7. Automatic image analysis upload:** the working image goes under its category's rule, as 8-bit captures do; the original never.
+
+### Open
+
+- **Q8. A `window8` rendering.** The source sends `window8` only when the sensor software supplied neither of its own renderings: it is the
+  source's own linear window of the 16-bit image, not the sensor software's enhancement. *Recommended: store it as the working image like
+  the others, and record and log its name (`Rendering` = `window8`, shown in Image Info),* since it is still the source's own 8-bit view
+  of the image and the original is kept beside it. Alternative: treat `window8` as no rendering and keep today's behaviour for that image.
+  The design is written with the recommendation (4.3).
+
+## 10. The source's answers (closed)
+
+The program's requests S1 to S10 were sent to the example source on 2026-12-02 and answered the same day; its published contract now
+offers the item and matches the answers. They are folded into section 3 and the checks of 4.3. None of them is a condition of safety:
+the program checks every one of them itself and falls back when one does not hold.
+
+| Request | Answer | Where it is used |
+|---|---|---|
+| S1. Size | Never scaled or cropped; the original's size and orientation unless the source's adjust settings rotate (90 or 270 exchanges width and height) or flip it, which `display.adjustments` states; neutral by default. | 4.3 size and orientation, 4.10 |
+| S2. Resolution | `biXPelsPerMeter` = `biYPelsPerMeter` = pixels per inch / 0.0254, rounded, never 0. | 4.3 resolution |
+| S3. Layout | Always a 40-byte BITMAPINFOHEADER, 8 bpp, `BI_RGB`, positive `biHeight`, `biClrUsed` = `biClrImportant` = 256, 256 ascending (*i*, *i*, *i*, 0), rows padded to 4 bytes, `biSizeImage` = stride x height; equal to what an 8-bit transfer of the same image delivers. | 4.3 header and palette |
+| S4. Allocation | `DSM_MemAllocate` when the DSM supplied its entry points, else `GlobalAlloc(GHND)`; freed once with `DSM_MemFree` or `GlobalFree` to match. | 4.4 |
+| S5. Calls | Any number of calls in the same state 7, each with a new handle; both items may be asked in one call; outside state 7 or without `ICAP_EXTIMAGEINFO` TRUE, `TWCC_SEQERROR`. | 4.2, 4.4 |
+| S6. Time | Made before the image is reported ready (about 1 s); the call only reads it (milliseconds). | 4.2, section 8 |
+| S7. Redelivery, depth | Redelivered 16-bit images get one; the source's depths are only 8 or 16. | 4.2, 6.3 |
+| S8. Metadata | `display` always present from the version that offers the item: an object at 16 bits with a rendering, else null; null at 8 bits; `window8` only when the sensor software supplied neither of its renderings. | 4.3 metadata and rendering name, Q8 |
+| S9. Errors | Per item: `TWRC_SUCCESS` with the handle; `TWRC_DATANOTAVAILABLE` (9) at 8 bits, with no rendering, or out of memory; `TWRC_INFONOTSUPPORTED` (8) from older sources and those that do not list the item. Call-level failures only `TWCC_SEQERROR` and `TWCC_BADVALUE` (a null pointer). | 4.2 answer table |
+| S10. Support | Detect it by `ICAP_SUPPORTEDEXTIMAGEINFO` listing the configured item, never by the version text. | 4.2 step 2 |
 
 ## 11. Packages
 
@@ -436,4 +505,4 @@ whether a valid rendering is ever refused.
    writes, recovery, Test capture, Image Info, delete and Move to Patient, the galleries, the how-to with screenshots, the documents of
    section 7, the port note, a full build and `-Mode Full` (schema and UI change).
 
-Each package starts after this design is reviewed and the owner has answered section 9.
+Each package starts after this design is reviewed; IMG-DISP-2's handling of `window8` follows the owner's answer to Q8.
