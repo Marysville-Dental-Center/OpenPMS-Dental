@@ -416,16 +416,18 @@ too and then held back (owner, 2026-12-02: "we want the UI to be more consistent
 defeat the purpose. should have an organization strategy"): where Workflow finally lives follows a navigation design the owner reviews
 first, and no other entry point is added. So: (1) **Setup > Manage > Workflow** is shown whenever this computer has an OpenPMS API address,
 whatever the poll found, and set again at each sign-in. (2) Opening it before the capabilities were read (the alert check off, or its first
-poll not back) reads them then, on a background thread (the monitor's own poll). When the API cannot serve workflow, the window opens and
-says why where its tabs would be, as a settings part not offered says it: "The OpenPMS API does not offer workflow: its workflow part is off
-or not there on the server." in the secondary colour; the API's own message (not answering, not signed in) or "the session has ended" in
-the danger colour; Refresh does nothing there, and opening it again from the menu looks again. Without Workflow Setup the Alerts and Settings
-tabs still show, read only, as before. (3) The toolbar button keeps its rule (shown while the count is known, failed or the session ended)
+poll not back) reads them then, on a background thread (the monitor's own poll). When the API cannot serve workflow, the window opens on an
+empty state in the middle of its body, in the theme's text: the heading "Workflow isn't available", then the reason and what to do (not
+answering: the API's message and "Check that the OpenPMS API's computer is on and connected to the network, then click Refresh."; not
+offered: the OpenPMS API on this server doesn't serve workflow, ask whoever runs it to turn it on; no permission for any tab: an
+administrator gives Workflow Setup in Setup > Security; the session ended: sign in again). **Refresh** looks again (the capabilities read
+anew) and shows the tabs once the API serves workflow; the menu item while the window is open does the same; **Close**. Without Workflow
+Setup the Alerts and Settings tabs still show, read only, as before. (3) The toolbar button keeps its rule (shown while the count is known, failed or the session ended)
 and stays hidden while the alert check is off; the poll's first run is at once when the poll's thread starts at sign-in (the thread runs
 its first poll before waiting), and the user counts as active from the sign-in, so that first poll is not skipped for the idle time before a
 log on. The rules are logic with no window (`WorkflowEntry`, `WorkflowUnavailable` in `OpenPmsDentalBusiness/Api/Workflow/`; tested in
-`WorkflowEntryTests`); the window's two new states (`unavailable-not-offered`, `unavailable-not-answering`) are in the layout audit and
-the gallery.
+`WorkflowEntryTests`); the window's three new states (`unavailable-not-offered`, `unavailable-not-answering`, `unavailable-no-permission`)
+are in the layout audit and the gallery.
 
 **The toolbar count.** A **Workflow alerts (n)** button at the end of the main toolbar (after Popups and the program links), while workflow
 is served and the alert check is on; a click opens the Workflow window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the

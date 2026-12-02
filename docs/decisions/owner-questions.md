@@ -1591,3 +1591,7 @@ Scribing:
   other entry point is: only Setup > Manage > Workflow is shown whenever an API address is set (the window says why when the API cannot
   serve workflow), and the alert poll's first run is prompt after sign-in (API-2b, [specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
   3.7.1). Where Workflow finally lives follows a navigation design the owner reviews first.
+- **The CRM button covered by the signal lights, 2026-12-02:** "the left side bar has an issue: CRM is sometimes covered by Op1, Op2 etc".
+  The CRM button takes its slot when the CRM becomes available, after the main window's first layout, and the lights were not laid out
+  again. Fixed in CRM-1c ([port note](../port-notes/CRM-1c.md)): the module bar raises `SlotsChanged` when a button takes or gives up its
+  slot, and the main window lays out again, for any module button.

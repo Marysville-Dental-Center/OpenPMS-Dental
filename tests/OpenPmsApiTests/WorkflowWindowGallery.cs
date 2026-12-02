@@ -26,7 +26,7 @@ namespace OpenPmsApi.Tests {
 		private static readonly string[] _arrayStates={ "jobs","templates","settings-alert-task","settings-quiet-hours","settings-sending","settings-sending-not-offered",
 			"runs","history","alerts","alerts-no-setup","job-form","sequence-form","sequence-steps","preview","run-items","template-form","alert-note",
 			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why.
-			"unavailable-not-offered","unavailable-not-answering" };
+			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission" };
 
 		[TestMethod]
 		public void LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut() {
@@ -109,10 +109,11 @@ namespace OpenPmsApi.Tests {
 				//What the main window opens when the API cannot serve workflow (WorkflowEntry.GetUnavailable): nothing loads.
 				WorkflowUnavailable workflowUnavailable=state=="unavailable-not-offered"
 					? WorkflowEntry.GetUnavailable(true,new WorkflowAlertStatus(WorkflowAlertMonitorState.NotServed,0,false,""),null)!
+					: state=="unavailable-no-permission" ? new WorkflowUnavailable(WorkflowUnavailable.TextNoTab)
 					: WorkflowEntry.GetUnavailable(true,new WorkflowAlertStatus(WorkflowAlertMonitorState.Failed,0,false,
-						"The OpenPMS API is not answering. Check that the API's computer is on and try again."),null)!;
+						"The OpenPMS API is not answering."),null)!;
 				FrmWorkflow frmWorkflowUnavailable=new FrmWorkflow(new WorkflowWindowContext { UnavailableText=workflowUnavailable.Text,
-					IsUnavailableProblem=workflowUnavailable.IsProblem,IsLoadAutomatic=false });
+					IsLoadAutomatic=false });
 				WorkflowGalleryKit.RaiseLoad(frmWorkflowUnavailable);
 				return frmWorkflowUnavailable;
 			}

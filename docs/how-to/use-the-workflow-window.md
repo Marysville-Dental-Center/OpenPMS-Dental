@@ -3,8 +3,8 @@
 See which automated jobs the practice's OpenPMS API runs (appointment reminders, recalls, follow-ups, staff lists), turn them on or off,
 change their settings, preview what they would send, and see what they did and what failed. Open it from **Setup** > **Manage** >
 **Workflow**, there on every computer set up for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)). When the API
-cannot show workflow (its server does not offer it, it is not answering, or your session ended), the window opens and says why instead;
-open it again from the menu once that is fixed.
+cannot show workflow (its server does not offer it, it is not answering, your user has no permission, or your session ended), the window
+says "Workflow isn't available", why, and what to do; once that is fixed, click **Refresh** to show the tabs.
 
 ![Setup > Manage > Workflow, the Jobs tab](../screenshots/howto-workflow-jobs.png)
 

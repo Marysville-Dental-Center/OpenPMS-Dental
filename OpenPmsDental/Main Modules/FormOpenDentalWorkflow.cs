@@ -130,15 +130,41 @@ namespace OpenPmsDental {
 		}
 
 		private async System.Threading.Tasks.Task OpenWorkflowAsync(EnumWorkflowTab enumWorkflowTab,long patNum) {
-			if(_frmWorkflow!=null && _frmWorkflow.UnavailableText!="") {
-				_frmWorkflow.Close();//it said why it could not show workflow: look again
-				_frmWorkflow=null;
+			if(_frmWorkflow!=null) {
+				_frmWorkflow.Activate();
+				if(_frmWorkflow.UnavailableText!="") {
+					_frmWorkflow.Recheck();//its empty state: look again
+				}
+				else if(enumWorkflowTab==EnumWorkflowTab.History && patNum!=0) {
+					_frmWorkflow.ShowPatientHistory(patNum);
+				}
+				else {
+					_frmWorkflow.SelectTab(enumWorkflowTab);
+				}
+				return;
 			}
+			WorkflowWindowContext workflowWindowContext=await GetWorkflowContextAsync(patNum,isRecheck:false);
+			if(_frmWorkflow!=null) {
+				_frmWorkflow.Activate();//opened meanwhile
+				return;
+			}
+			_frmWorkflow=new FrmWorkflow(workflowWindowContext) { TabInitial=enumWorkflowTab };
+			_frmWorkflow.FormClosed+=(sender,e) => _frmWorkflow=null;
+			_frmWorkflow.Show();
+		}
+
+		///<summary>The Workflow window's context: reads the capabilities first when they were not read (or, isRecheck, anew: the empty state's Refresh), on
+		///a background thread; the empty state's when the API cannot serve workflow (WorkflowEntry; owner, 2026-12-02). Its FuncRecheck looks again.
+		///</summary>
+		private async System.Threading.Tasks.Task<WorkflowWindowContext> GetWorkflowContextAsync(long patNum,bool isRecheck) {
 			bool hasAddress=ApiConnection.GetAddress()!=null;
-			if(hasAddress && _frmWorkflow==null && GetWorkflowAccess()==null && _workflowAlertStatus.State!=WorkflowAlertMonitorState.Ended
+			if(hasAddress && (isRecheck || GetWorkflowAccess()==null) && _workflowAlertStatus.State!=WorkflowAlertMonitorState.Ended
 				&& Security.CurUser!=null)
 			{
 				WorkflowAlertMonitor workflowAlertMonitor=GetOrCreateWorkflowMonitor();
+				if(isRecheck) {
+					workflowAlertMonitor.ForgetCapabilities();
+				}
 				Cursor=System.Windows.Forms.Cursors.WaitCursor;
 				try {
 					WorkflowAlertStatus workflowAlertStatus=await System.Threading.Tasks.Task.Run(workflowAlertMonitor.Poll);
@@ -150,34 +176,10 @@ namespace OpenPmsDental {
 			}
 			WorkflowAccess? workflowAccess=GetWorkflowAccess();
 			WorkflowUnavailable? workflowUnavailable=WorkflowEntry.GetUnavailable(hasAddress,_workflowAlertStatus,workflowAccess);
-			if(workflowUnavailable!=null) {
-				if(_frmWorkflow!=null) {
-					_frmWorkflow.Activate();
-					return;
-				}
-				WorkflowWindowContext workflowWindowContextUnavailable=new WorkflowWindowContext {
-					UnavailableText=workflowUnavailable.Text,
-					IsUnavailableProblem=workflowUnavailable.IsProblem,
-					IsLoadAutomatic=false,
-				};
-				_frmWorkflow=new FrmWorkflow(workflowWindowContextUnavailable) { TabInitial=enumWorkflowTab };
-				_frmWorkflow.FormClosed+=(sender,e) => _frmWorkflow=null;
-				_frmWorkflow.Show();
-				return;
-			}
-			if(_frmWorkflow!=null) {
-				_frmWorkflow.Activate();
-				if(enumWorkflowTab==EnumWorkflowTab.History && patNum!=0) {
-					_frmWorkflow.ShowPatientHistory(patNum);
-				}
-				else {
-					_frmWorkflow.SelectTab(enumWorkflowTab);
-				}
-				return;
-			}
-			_frmWorkflow=new FrmWorkflow(CreateWorkflowContext(workflowAccess!,patNum)) { TabInitial=enumWorkflowTab };
-			_frmWorkflow.FormClosed+=(sender,e) => _frmWorkflow=null;
-			_frmWorkflow.Show();
+			WorkflowWindowContext workflowWindowContext=workflowUnavailable==null ? CreateWorkflowContext(workflowAccess!,patNum)
+				: new WorkflowWindowContext { UnavailableText=workflowUnavailable.Text,IsLoadAutomatic=false };
+			workflowWindowContext.FuncRecheck=() => GetWorkflowContextAsync(patNum,isRecheck:true);
+			return workflowWindowContext;
 		}
 
 		///<summary>What the Workflow window needs from the program: the API through this sign-in's session, the practice's time zone, the names and the

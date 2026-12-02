@@ -806,8 +806,7 @@ Top to bottom:
    **Patient**, **Spam**, **Business** (toggle buttons, the row's current status pushed; `classifyCommContact`; pressing the pushed one again
    closes what was reopened since, as the API does), **Open**, **Mark handled** (it reads **Add note** for a row waiting only for a call's note),
    **Not a fit** (not for the contact for callers with no caller ID). Buttons of operations the server does not serve are hidden (11.1).
-5. **The box in place**, a band that opens under the list, beside Previous and Next (one at a time; its button in the strip stays pushed while
-   it is open; 12.16), replacing CRM-1's
+5. **The box in place**, which opens in the strip's own row in its place, with **Cancel** to go back (one at a time; 12.16), replacing CRM-1's
    Handled... and Not a fit... dialogs:
    - Mark handled: one line, "What was done, e.g. left VM" (required, 500 characters), and **Done** (`handleCommInboxContact` with the items
      and the `SeenAt` the row was read with, 11.2).
@@ -1169,7 +1168,7 @@ that has one; the same buttons in the same order:
 
 | List | The strip, above the list | Under the list |
 |---|---|---|
-| Inbox, Needs attention | Lead, Patient, Spam, Business \| Open \| Mark handled, Not a fit | The box in place, with Previous, 1-5, Next at its right |
+| Inbox, Needs attention | Lead, Patient, Spam, Business \| Open \| Mark handled, Not a fit (a box opens in this row, in the strip's place) | Previous, 1-5, Next at the right |
 | Inbox, Recently closed | Reopen, Open | Previous, 1-5, Next at the right |
 | Lead, Patient, Not going ahead, Spam, Business, All | Open | Previous, 1-5, Next |
 | Calls | Open contact, Play, Stop | More |
@@ -1178,11 +1177,12 @@ that has one; the same buttons in the same order:
 - **Paging stays under the list,** as the owner's answer put it (12.15, answer 3: Previous and Next under the list, as the website
   does): the website pages under its rows, and the last row read is where staff look for the next page. Beside the strip at the top it
   would also sit far from the rows it moves through.
-- **The boxes in place** (Mark handled, Add note for a call, Not a fit) open in the band under the list, where the strip was: that band is
-  kept whether a box is open or not, so opening one moves neither the list nor the strip's buttons (12.11). The box shares its row with the
-  paging at the right; where the module is too narrow for Not a fit's box beside the paging, the paging takes its own row above the box's,
-  decided by the width alone, so a box opening still moves nothing. The box's button at the top stays pushed while it is open, and the
-  keyboard goes into the box (12.3, item 5, unchanged).
+- **The boxes in place** (Mark handled, Add note for a call, Not a fit) open in the strip's own row, in its place: the strip is replaced by
+  the box (its label, its field or fields, **Done** or **Save**, and **Cancel**), the same height, so nothing below moves (12.11), and the
+  keyboard goes into its field. Done that succeeds, Cancel or Esc brings the strip back. A refusal's message stays in the box's row after
+  Cancel, whole in its tool tip. No band is kept under the list: the list fills down to the paging row. (A first build opened the box in a
+  band kept under the list; the review of the gallery, 2026-12-02, found clicking at the top and typing at the bottom disconnected and the
+  band dead space the rest of the time.)
 - **Not moved:** the contact window's History strip (Add note ... More, 12.5.2) sits right under its entries, beside the box it opens, in
   a window a fraction of the module's height, so it is not hard to find there; the On a call now band's Open (beside the band); the Sync
   tab's Refresh (a tab action, not a row action, at the bottom right beside its note).
@@ -1210,6 +1210,10 @@ that has one; the same buttons in the same order:
   and the threads passed in), used by `CrmHost`; tested against the fake API (`CrmCountRefreshTests`): the count after each action the fake
   models (Mark handled, Not a fit, Spam, Business, a call's note, Reopen, Put in inbox, a text sent, Add to Open PMS), coalescing, a stale
   poll's answer dropped, a failure.
+
+**3. The left bar (owner, 2026-12-02: "the left side bar has an issue: CRM is sometimes covered by Op1, Op2 etc").** The CRM button takes its
+slot after the main window's first layout (11.1); the module bar now raises `SlotsChanged` when a button takes or gives up its slot, and the
+main window lays out again, so the signal lights stay a section gap under the buttons (port note CRM-1c).
 
 **Gallery:** every module state whose layout changes (12.13's module states: `inbox` to `inbox-closed-empty`, `tab-lead` to
 `contacts-nomatch`, `calls`, `voicemail`, `sync-down`), before (CRM-1b) and after, at 100% and 150%, audited before the owner sees it; the

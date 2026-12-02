@@ -1,26 +1,28 @@
 // API-2b: where the Workflow window is reached and what it says when it cannot show workflow (docs/specs/openpms-api-mode.md, section 3.7.1;
 // owner, 2026-12-02), with no window, tested without one. Setup > Manage > Workflow is there whenever this computer has an OpenPMS API address,
-// whatever the alert poll found; the window then opens and says why it cannot show workflow (not offered, not answering, the session ended)
-// instead of the menu item hiding. The toolbar's Workflow alerts button keeps its rule, and stays hidden while the alert check is off.
+// whatever the alert poll found; the window then opens on an empty state that says why it cannot show workflow and what to do (not offered, not
+// answering, the session ended, no permission) instead of the menu item hiding, and its Refresh looks again. The toolbar's Workflow alerts button
+// keeps its rule, and stays hidden while the alert check is off.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 
 namespace OpenPmsDentalBusiness.Api.Workflow {
-	///<summary>Why the Workflow window cannot show workflow: the line it shows where its tabs would be, and whether it is a failure (the danger colour)
-	///or a plain fact (not offered: the secondary colour, as a settings part not offered says it, 3.7.1).</summary>
+	///<summary>Why the Workflow window cannot show workflow: its empty state's heading and the reason in plain words with what to do.</summary>
 	public sealed class WorkflowUnavailable {
-		public const string TextNoAddress="This computer has no OpenPMS API address, so workflow cannot be shown. An administrator sets it in Setup > "
-			+"OpenPMS API.";
-		public const string TextNotOffered="The OpenPMS API does not offer workflow: its workflow part is off or not there on the server.";
-		public const string TextNotReached="The OpenPMS API has not been reached yet. Close this window and open it again.";
-		public const string TextNoTab="Your user has no permission for any part of workflow. Ask an administrator for Workflow Setup.";
+		public const string Title="Workflow isn't available";
+		public const string TextNoAddress="This computer is not set up for the OpenPMS API, so there is no workflow to show. An administrator sets the "
+			+"OpenPMS API's address on this computer.";
+		public const string TextNotOffered="The OpenPMS API on this server doesn't serve workflow: its workflow part is off or not installed. Ask "
+			+"whoever runs the practice's OpenPMS API to turn it on, then click Refresh.";
+		public const string TextNotAnswering="Check that the OpenPMS API's computer is on and connected to the network, then click Refresh.";
+		public const string TextNotReached="The OpenPMS API has not been reached yet. Click Refresh to try again.";
+		public const string TextNoTab="Your user has no permission for any part of workflow. An administrator can give your user Workflow Setup "
+			+"in Setup > Security, then click Refresh.";
 
 		public string Text { get; }
-		public bool IsProblem { get; }
 
-		public WorkflowUnavailable(string text,bool isProblem) {
+		public WorkflowUnavailable(string text) {
 			Text=text;
-			IsProblem=isProblem;
 		}
 	}
 
@@ -46,29 +48,32 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///capabilities, null when they were not read.</summary>
 		public static WorkflowUnavailable? GetUnavailable(bool hasAddress,WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess) {
 			if(!hasAddress) {
-				return new WorkflowUnavailable(WorkflowUnavailable.TextNoAddress,isProblem:false);
+				return new WorkflowUnavailable(WorkflowUnavailable.TextNoAddress);
 			}
 			switch(workflowAlertStatus.State) {
 				case WorkflowAlertMonitorState.Ended:
-					return new WorkflowUnavailable(ApiSession.MessageEnded,isProblem:true);
+					return new WorkflowUnavailable(ApiSession.MessageEnded);
 				case WorkflowAlertMonitorState.Failed:
 					if(workflowAccess==null) {
-						return new WorkflowUnavailable(workflowAlertStatus.Message=="" ? WorkflowUnavailable.TextNotReached : workflowAlertStatus.Message,isProblem:true);
+						//The API's own message (not answering, not signed in), then what to do.
+						string message=workflowAlertStatus.Message.Trim();
+						return new WorkflowUnavailable(message=="" ? WorkflowUnavailable.TextNotReached
+							: message+(message.EndsWith(".") ? " " : ". ")+WorkflowUnavailable.TextNotAnswering);
 					}
 					break;//the capabilities were read before: the window opens, and a tab's own read says what fails
 				case WorkflowAlertMonitorState.NotServed:
-					return new WorkflowUnavailable(WorkflowUnavailable.TextNotOffered,isProblem:false);
+					return new WorkflowUnavailable(WorkflowUnavailable.TextNotOffered);
 			}
 			if(workflowAccess==null) {
-				return new WorkflowUnavailable(WorkflowUnavailable.TextNotReached,isProblem:true);
+				return new WorkflowUnavailable(WorkflowUnavailable.TextNotReached);
 			}
 			if(!workflowAccess.IsWorkflowShown) {
-				return new WorkflowUnavailable(WorkflowUnavailable.TextNotOffered,isProblem:false);
+				return new WorkflowUnavailable(WorkflowUnavailable.TextNotOffered);
 			}
 			if(!workflowAccess.IsJobsShown && !workflowAccess.IsTemplatesShown && !workflowAccess.IsSettingsShown && !workflowAccess.IsRunsShown
 				&& !workflowAccess.IsHistoryShown && !workflowAccess.IsAlertsShown)
 			{
-				return new WorkflowUnavailable(WorkflowUnavailable.TextNoTab,isProblem:true);
+				return new WorkflowUnavailable(WorkflowUnavailable.TextNoTab);
 			}
 			return null;
 		}

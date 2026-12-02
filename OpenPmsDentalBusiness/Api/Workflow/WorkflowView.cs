@@ -500,6 +500,14 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 		}
 
+		///<summary>API-2b: the Workflow window's Refresh on its empty state looks again: the next poll reads the capabilities anew (a server whose workflow
+		///part was turned on since).</summary>
+		public void ForgetCapabilities() {
+			lock(_lock) {
+				_systemCapabilities=null;
+			}
+		}
+
 		///<summary>Whether the user has been inactive longer than the limit: no poll then.</summary>
 		public bool IsInactive() {
 			return _funcNow()-_funcLastActivity()>_timeSpanInactiveLimit;

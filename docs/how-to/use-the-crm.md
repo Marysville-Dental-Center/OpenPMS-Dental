@@ -24,11 +24,11 @@ practice's OpenPMS API, not in the program's database.
 4. Select a row and use the strip above the list:
    - **Lead**, **Patient**, **Spam** or **Business** sorts the contact at once.
    - **Open** (or Enter, or a double-click) opens the contact.
-   - **Mark handled** opens a line under the list: write what was done ("left VM") and press **Done** (Enter). For a call that is only
+   - **Mark handled** opens a line in the strip's place: write what was done ("left VM") and press **Done** (Enter). For a call that is only
      waiting for its note the button reads **Add note**. If a call or text came in after you looked, Open PMS says so; look again and press
      Done once more.
    - **Not a fit**: pick **Why...**, add a note if you like, and **Save**.
-   - Esc closes the line without saving.
+   - **Cancel** (or Esc) closes the line without saving and brings the strip back.
 5. **Recently closed** lists each item closed in the last days, how it closed and by whom; **Reopen** puts the selected one back.
 
 ## Find a contact

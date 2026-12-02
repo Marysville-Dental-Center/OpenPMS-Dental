@@ -1,4 +1,4 @@
-// The screenshots of the README and the project site (package DOCS-SITE, docs/differences.md, docs/screenshots/README.md): the program's own
+﻿// The screenshots of the README and the project site (package DOCS-SITE, docs/differences.md, docs/screenshots/README.md): the program's own
 // module controls (with the module bar and the light signal grid under it, UI-COLS-2) and two dialogs, drawn off screen as the galleries
 // draw them (DesignSheetWindows.Capture), with a fictional patient selected and the module's data loaded from a scratch database.
 // Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder for the pictures; skipped otherwise, so the default runs keep the
@@ -189,7 +189,7 @@ namespace UiRefreshTests {
 		///reads the parents too), so the capture shows it blank. The grid is moved, as it is, to a borderless window shown far off the screen
 		///(ProgressRingTests.ShowWindowOffScreen), drawn there, and its picture put where it stands in the main window's client area, in front
 		///of the module bar as there.</summary>
-		private static void DrawSignalGridShown(Bitmap bitmap,LightSignalGrid lightSignalGrid) {
+		internal static void DrawSignalGridShown(Bitmap bitmap,LightSignalGrid lightSignalGrid) {
 			Rectangle rectangle=lightSignalGrid.Bounds;
 			using(Form formShown=ProgressRingTests.ShowWindowOffScreen()) {
 				formShown.Size=new Size(rectangle.Width+20,rectangle.Height+20);
@@ -208,10 +208,7 @@ namespace UiRefreshTests {
 		///one pixel narrower than the bar) and fills it (FillSignalButtons: this computer's signal button definitions, 25 px a button), with no
 		///signal lit. True when it is shown (the computer has signal buttons).</summary>
 		private static bool LayOutSignalGrid(LayoutManagerForms layoutManager,ModuleBar moduleBar,LightSignalGrid lightSignalGrid,Control panelClient) {
-			int topSignals=layoutManager.Scale(489);
-			if(moduleBar.GetButtonsHeight()>0) {
-				topSignals=moduleBar.Top+moduleBar.GetButtonsHeight()+layoutManager.Scale(UiGrid.SECTION_GAP);
-			}
+			int topSignals=moduleBar.GetTopUnderButtons(layoutManager.Scale(489),layoutManager.Scale(UiGrid.SECTION_GAP));
 			layoutManager.MoveLocation(lightSignalGrid,new Point(0,topSignals));
 			layoutManager.MoveWidth(lightSignalGrid,moduleBar.Width-1);
 			SigButDef[] arraySigButDefs=SigButDefs.GetByComputer(ODEnvironment.MachineName);

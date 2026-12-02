@@ -97,6 +97,11 @@ namespace OpenPmsDental {
 		[Category("OD")]
 		[Description("Occurs when a module button is clicked.")]
 		public event ButtonClickedEventHandler ButtonClicked = null;
+		///<summary>Raised (on the thread that called SetVisible, the UI thread) when a button takes or gives up its slot, so GetButtonsHeight changed and
+		///what is placed under the bar must be laid out again.</summary>
+		[Category("OD")]
+		[Description("Occurs when a module button takes or gives up its slot.")]
+		public event EventHandler SlotsChanged = null;
 		///<summary></summary>
 		protected void OnButtonClicked(ModuleBarButton myButton,bool myCancel){
 			if(ButtonClicked != null){
@@ -160,6 +165,16 @@ namespace OpenPmsDental {
 
 		///<summary>UI-12 slice 14: the height the module buttons take from the bar's top (ComputeButtonSizes: each button and 1 px under it), 0 when
 		///the bar has no buttons yet. The main window puts the signal grid a section gap under it.</summary>
+		///<summary>The top of what is placed under the bar's buttons (the main window's signal lights): a gap under the buttons, or topNoButtons while the
+		///bar has none yet. Pixels as the caller scales them.</summary>
+		public int GetTopUnderButtons(int topNoButtons,int gap) {
+			int heightButtons=GetButtonsHeight();
+			if(heightButtons<=0) {
+				return topNoButtons;
+			}
+			return Top+heightButtons+gap;
+		}
+
 		public int GetButtonsHeight() {
 			return _listButtons.Count(x => x.HasSlot)*(LayoutManager.Scale(_heightButton)+1);
 		}
@@ -213,8 +228,14 @@ namespace OpenPmsDental {
 			if(moduleBarButton==null){
 				return;
 			}
+			bool hadSlot=moduleBarButton.HasSlot;
 			moduleBarButton.Visible=isVisible;
 			Invalidate();
+			//A button that takes or gives up a slot changes the buttons' height: whatever is placed under the bar (the main window's signal lights) is
+			//laid out again (owner, 2026-12-02: the CRM button was covered by the lights).
+			if(hadSlot!=moduleBarButton.HasSlot) {
+				SlotsChanged?.Invoke(this,EventArgs.Empty);
+			}
 		}
 		#endregion Methods - Public
 

@@ -190,6 +190,7 @@ namespace OpenPmsDental{
 			moduleBar.Size=new Size(51,626);
 			moduleBar.Dock=DockStyle.Left;
 			moduleBar.ButtonClicked+=new ButtonClickedEventHandler(moduleBar_ButtonClicked);
+			moduleBar.SlotsChanged+=moduleBar_SlotsChanged;
 			LayoutManager.Add(moduleBar,this);
 			menuMain.SendToBack();//so it has top dock priority
 			//MAIN MODULE CONTROLS
@@ -1970,6 +1971,19 @@ namespace OpenPmsDental{
 			LayoutManager.LayoutFormBoundsAndFonts(this);
 		}
 
+		///<summary>A module button took or gave up its slot (the CRM's, when the CRM becomes available or goes): the signal lights move with the buttons'
+		///height (owner, 2026-12-02: "the left side bar has an issue: CRM is sometimes covered by Op1, Op2 etc"). On the UI thread.</summary>
+		private void moduleBar_SlotsChanged(object sender,EventArgs e) {
+			if(InvokeRequired) {
+				BeginInvoke(new Action(() => moduleBar_SlotsChanged(sender,e)));
+				return;
+			}
+			LayoutControls();
+			if(_arraySigButDefs!=null) {
+				FillSignalButtons(null);//the lights' height within the window from their new top (no database call)
+			}
+		}
+
 		///<summary>This used to be called much more frequently when it was an actual layout event.</summary>
 		private void LayoutControls(){
 			if(WindowState==FormWindowState.Minimized) {
@@ -1984,10 +1998,7 @@ namespace OpenPmsDental{
 			userControlDashboard.SuspendLayout();//Prevents scrollbar flicker
 			//UI-12 slice 14: the signal grid a section gap (UiGrid.SECTION_GAP) under the module bar's buttons. Main's fixed 489 px stood 3 px under
 			//the taller buttons of Open Dental's bar (65 px each); it stays the place while the bar has no buttons yet.
-			int topSignals=LayoutManager.Scale(489);
-			if(moduleBar.GetButtonsHeight()>0) {
-				topSignals=moduleBar.Top+moduleBar.GetButtonsHeight()+LayoutManager.Scale(UiGrid.SECTION_GAP);
-			}
+			int topSignals=moduleBar.GetTopUnderButtons(LayoutManager.Scale(489),LayoutManager.Scale(UiGrid.SECTION_GAP));
 			LayoutManager.MoveLocation(lightSignalGrid1,new Point(0,topSignals));
 			LayoutManager.MoveWidth(lightSignalGrid1,moduleBar.Width-1);
 			//LayoutManager.SynchRecursive(userControlDashboard);

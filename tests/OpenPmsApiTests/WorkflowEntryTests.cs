@@ -51,14 +51,15 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(WorkflowUnavailable.TextNoAddress,workflowUnavailable?.Text);
 			workflowUnavailable=WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.NotServed),null);
 			Assert.AreEqual(WorkflowUnavailable.TextNotOffered,workflowUnavailable?.Text);
-			Assert.IsFalse(workflowUnavailable!.IsProblem,"Not offered is a fact, in the secondary colour.");
 			workflowUnavailable=WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Failed,"The OpenPMS API is not answering."),null);
-			Assert.AreEqual("The OpenPMS API is not answering.",workflowUnavailable?.Text,"Unreachable or not signed in: the API's own message.");
-			Assert.IsTrue(workflowUnavailable!.IsProblem);
+			Assert.AreEqual("The OpenPMS API is not answering. "+WorkflowUnavailable.TextNotAnswering,workflowUnavailable?.Text,
+				"Unreachable or not signed in: the API's own message, then what to do.");
 			workflowUnavailable=WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Ended,ApiSession.MessageEnded),null);
 			Assert.AreEqual(ApiSession.MessageEnded,workflowUnavailable?.Text);
 			workflowUnavailable=WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Off),null);
 			Assert.AreEqual(WorkflowUnavailable.TextNotReached,workflowUnavailable?.Text,"Not reached (an idle computer's poll skipped).");
+			workflowUnavailable=WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Failed,"No session for this user"),null);
+			Assert.AreEqual("No session for this user. "+WorkflowUnavailable.TextNotAnswering,workflowUnavailable?.Text,"A sentence is closed first.");
 			WorkflowAccess workflowAccessNoAlerts=new WorkflowAccess(new HashSet<string> { ApiOperations.GetCapabilities.OperationId },x => true);
 			workflowUnavailable=WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoAlerts);
 			Assert.AreEqual(WorkflowUnavailable.TextNotOffered,workflowUnavailable?.Text,"The capabilities without the alerts: not offered.");

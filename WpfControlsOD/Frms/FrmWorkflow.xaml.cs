@@ -30,7 +30,7 @@ namespace OpenPmsDental {
 	}
 
 	public partial class FrmWorkflow:FrmODBase {
-		private readonly WorkflowWindowContext _workflowWindowContext;
+		private WorkflowWindowContext _workflowWindowContext;
 		private WorkflowLoader? _workflowLoader;
 		private WorkflowJobsData _workflowJobsData=new WorkflowJobsData();
 		private WorkflowSettingsData? _workflowSettingsData;
@@ -69,17 +69,63 @@ namespace OpenPmsDental {
 
 		private void FrmWorkflow_Load(object? sender,EventArgs e) {
 			Lang.F(this);
-			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why where its
-			//tabs would be, as a settings part not offered says it (the secondary colour), or a failure (the danger colour).
-			labelUnavailable.Visible=_workflowWindowContext.UnavailableText!="";
+			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window shows an empty state
+			//in its body (a heading, why, what to do), and Refresh looks again.
 			if(_workflowWindowContext.UnavailableText!="") {
-				tabControl.Visibility=Visibility.Collapsed;
-				labelUnavailable.Text=_workflowWindowContext.UnavailableText;
-				labelUnavailable.IsWrap=true;
-				labelUnavailable.ColorText=UiTheme.GetColorWpf(_workflowWindowContext.IsUnavailableProblem ? EnumUiColor.Danger : EnumUiColor.TextSecondary);
-				butRefresh.IsEnabled=false;
+				ShowUnavailable();
 				return;
 			}
+			ShowWorkflow();
+		}
+
+		///<summary>The empty state: the heading and the reason with what to do, in the middle of the body, in the theme's text; the tabs hidden.</summary>
+		private void ShowUnavailable() {
+			tabControl.Visibility=Visibility.Collapsed;
+			gridUnavailable.Visibility=Visibility.Visible;
+			labelUnavailableTitle.Text=WorkflowUnavailable.Title;
+			labelUnavailableTitle.IsBold=true;
+			labelUnavailable.Text=_workflowWindowContext.UnavailableText;
+			labelUnavailable.IsWrap=true;
+		}
+
+		///<summary>Looks again (Refresh on the empty state, or the menu item while this window is open): the tabs once the API serves workflow, else the
+		///empty state with the reason now.</summary>
+		public async void Recheck() {
+			Func<System.Threading.Tasks.Task<WorkflowWindowContext>>? funcRecheck=_workflowWindowContext.FuncRecheck;
+			if(funcRecheck==null || _isRechecking) {
+				return;
+			}
+			_isRechecking=true;
+			butRefresh.IsEnabled=false;
+			ShowStatus("Looking again...",isDanger:false);
+			try {
+				WorkflowWindowContext workflowWindowContext=await funcRecheck();
+				ShowStatus("",isDanger:false);
+				if(workflowWindowContext.UnavailableText!="") {
+					_workflowWindowContext=workflowWindowContext;
+					ShowUnavailable();
+					return;
+				}
+				_workflowWindowContext=workflowWindowContext;
+				_patNumHistory=workflowWindowContext.PatNumCurrent;
+				gridUnavailable.Visibility=Visibility.Collapsed;
+				tabControl.Visibility=Visibility.Visible;
+				ShowWorkflow();
+			}
+			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
+				ApiLog.Write("Workflow: looking again failed: "+ex.GetType().Name);
+				ShowStatus(ex.Message,isDanger:true);
+			}
+			finally {
+				_isRechecking=false;
+				butRefresh.IsEnabled=true;
+			}
+		}
+
+		private bool _isRechecking;
+
+		///<summary>The tabs and buttons the user gets for what the server serves, then the first tab's read (once per window).</summary>
+		private void ShowWorkflow() {
 			WorkflowAccess workflowAccess=_workflowWindowContext.Access;
 			tabJobs.Visibility=ToVisibility(workflowAccess.IsJobsShown);
 			tabTemplates.Visibility=ToVisibility(workflowAccess.IsTemplatesShown);
@@ -422,7 +468,8 @@ namespace OpenPmsDental {
 
 		private void butRefresh_Click(object? sender,EventArgs e) {
 			if(_workflowWindowContext.UnavailableText!="") {
-				return;//nothing to read: Setup > Manage > Workflow looks again
+				Recheck();//the empty state: look again, and show the tabs once the API serves workflow
+				return;
 			}
 			RefreshSelected();
 		}
