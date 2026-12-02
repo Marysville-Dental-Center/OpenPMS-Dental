@@ -414,6 +414,10 @@ namespace OpenPmsApi.Tests {
 					}
 					commContact.Stage=commClassifyRequest.Stage=="Patient" ? "NewPatient" : commClassifyRequest.Stage;
 					commContact.LostReason=commClassifyRequest.LostReason;
+					//CRM-1c: sorting as spam or business closes what waits for the contact (crm.md 12.10's How words), so the inbox count drops.
+					if(commClassifyRequest.Stage=="Spam" || commClassifyRequest.Stage=="Business") {
+						CloseOpenItemsLocked(contactNum,commClassifyRequest.Stage=="Spam" ? "MarkedSpam" : "NotALead",userNum,x => true);
+					}
 					_dictContactVersions[contactNum]++;
 					return JsonWithETag(200,commContact,ContactETag(contactNum));
 				}
@@ -497,7 +501,21 @@ namespace OpenPmsApi.Tests {
 			if(commNoteCreate.PutInInbox==true) {
 				AddInboxItemLocked(commNoteCreate.ContactNum,"PutInInbox",commNote.NoteNum);
 			}
+			//CRM-1c: a note on an answered call closes the contact's "Answered: needs a note" item (Note written).
+			if(commNoteCreate.CallNum!=null) {
+				CloseOpenItemsLocked(commNoteCreate.ContactNum,"Noted",userNum,x => x.Reason=="CallNote");
+			}
 			return JsonWithETag(201,commNote,NoteETag(commNote.NoteNum));
+		}
+
+		///<summary>Closes the contact's open items that match, with the resolution, as the server does after an action.</summary>
+		private void CloseOpenItemsLocked(long contactNum,string resolution,long userNum,Func<CommInboxItem,bool> funcMatch) {
+			foreach(CommInboxItem commInboxItem in _listItems.Where(x => x.ContactNum==contactNum && x.IsOpen).Where(funcMatch)) {
+				commInboxItem.IsOpen=false;
+				commInboxItem.Resolution=resolution;
+				commInboxItem.ResolvedByUserNum=userNum;
+				commInboxItem.DateTimeResolved=ServerNow;
+			}
 		}
 
 		private (int,string,string,string,bool,bool) NoteOne(RecordedRequest recordedRequest,string method,long noteNum,long userNum) {

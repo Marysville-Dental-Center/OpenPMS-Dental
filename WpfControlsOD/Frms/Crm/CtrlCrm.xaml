@@ -29,14 +29,11 @@
 					<ui:ComboBox x:Name="comboClosedDays" Width="60" Height="23" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" SelectionChangeCommitted="comboInboxFilter_SelectionChangeCommitted" />
 					<ui:Label x:Name="labelDays" Width="40" Height="23" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="days" VAlign="Center" />
 					<ui:Label x:Name="labelUpdated" Width="140" Height="23" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Right" VAlign="Center" />
+					<ui:ToolBar x:Name="toolBarStrip" Width="560" Height="25" Margin="8,62,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 					<ui:Grid x:Name="gridInbox" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="200" Margin="8,100,0,0" Title="Needs attention" />
 					<ui:Grid x:Name="gridClosed" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="200" Margin="8,100,0,0" Title="Recently closed" />
 					<ui:Label x:Name="labelInboxEmpty" Width="600" Height="23" Margin="8,100,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
 					<ui:Label x:Name="labelInboxEmptyDetail" Width="600" Height="23" Margin="8,127,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
-					<ui:ToolBar x:Name="toolBarStrip" Width="560" Height="25" Margin="8,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
-					<ui:Button x:Name="butInboxPrevious" Width="75" Height="24" Margin="700,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Previous" Click="butInboxPrevious_Click" />
-					<ui:Label x:Name="labelInboxPage" Width="90" Height="24" Margin="783,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Center" VAlign="Center" />
-					<ui:Button x:Name="butInboxNext" Width="75" Height="24" Margin="879,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Next" Click="butInboxNext_Click" />
 					<ui:Label x:Name="labelBox" Width="210" Height="23" Margin="8,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Right" VAlign="Center" />
 					<ui:TextBox x:Name="textBox" Width="400" Height="23" Margin="224,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" MaxLength="500" />
 					<ui:ComboBox x:Name="comboBoxWhy" Width="230" Height="23" Margin="224,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
@@ -44,6 +41,9 @@
 					<ui:TextBox x:Name="textBoxNote" Width="300" Height="23" Margin="506,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" MaxLength="500" />
 					<ui:Button x:Name="butBoxDone" Width="75" Height="24" Margin="812,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Done" Click="butBoxDone_Click" />
 					<ui:Label x:Name="labelBoxProblem" Width="800" Height="18" Margin="224,460,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
+					<ui:Button x:Name="butInboxPrevious" Width="75" Height="24" Margin="700,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Previous" Click="butInboxPrevious_Click" />
+					<ui:Label x:Name="labelInboxPage" Width="90" Height="24" Margin="783,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Center" VAlign="Center" />
+					<ui:Button x:Name="butInboxNext" Width="75" Height="24" Margin="879,433,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Next" Click="butInboxNext_Click" />
 				</Grid>
 			</ui:TabPage>
 			<ui:TabPage x:Name="tabLead" Header="Lead">
@@ -66,15 +66,15 @@
 					<ui:Button x:Name="butFilter" Width="75" Height="24" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Filter" Click="butFilter_Click" />
 					<ui:Button x:Name="butClear" Width="75" Height="24" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="C_lear" Click="butClear_Click" />
 					<ui:Button x:Name="butAddNumber" Width="104" Height="24" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Add a number" Click="butAddNumber_Click" />
-					<ui:Grid x:Name="gridContacts" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="300" Margin="8,70,0,0" Title="Contacts" />
-					<ui:Label x:Name="labelContactsEmpty" Width="600" Height="23" Margin="8,70,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
-					<ui:Label x:Name="labelContactsEmptyDetail" Width="600" Height="23" Margin="8,97,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
-					<ui:Button x:Name="butSearchAll" Width="130" Height="24" Margin="8,124,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Search all contacts" Click="butSearchAll_Click" />
-					<ui:Button x:Name="butAddFound" Width="160" Height="24" Margin="146,124,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" Click="butAddFound_Click" />
-					<ui:Button x:Name="butOpen" Width="75" Height="24" Margin="8,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Open" Click="butOpen_Click" />
-					<ui:Button x:Name="butContactsPrevious" Width="75" Height="24" Margin="91,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Previous" Click="butContactsPrevious_Click" />
-					<ui:Label x:Name="labelContactsPage" Width="90" Height="24" Margin="174,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Center" VAlign="Center" />
-					<ui:Button x:Name="butContactsNext" Width="75" Height="24" Margin="270,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Next" Click="butContactsNext_Click" />
+					<ui:Button x:Name="butOpen" Width="75" Height="24" Margin="8,62,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Open" Click="butOpen_Click" />
+					<ui:Grid x:Name="gridContacts" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="300" Margin="8,94,0,0" Title="Contacts" />
+					<ui:Label x:Name="labelContactsEmpty" Width="600" Height="23" Margin="8,94,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
+					<ui:Label x:Name="labelContactsEmptyDetail" Width="600" Height="23" Margin="8,121,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
+					<ui:Button x:Name="butSearchAll" Width="130" Height="24" Margin="8,148,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Search all contacts" Click="butSearchAll_Click" />
+					<ui:Button x:Name="butAddFound" Width="160" Height="24" Margin="146,148,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" Click="butAddFound_Click" />
+					<ui:Button x:Name="butContactsPrevious" Width="75" Height="24" Margin="8,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Previous" Click="butContactsPrevious_Click" />
+					<ui:Label x:Name="labelContactsPage" Width="90" Height="24" Margin="89,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Center" VAlign="Center" />
+					<ui:Button x:Name="butContactsNext" Width="75" Height="24" Margin="185,400,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Next" Click="butContactsNext_Click" />
 				</Grid>
 			</ui:TabPage>
 			<ui:TabPage x:Name="tabPatient" Header="Patient" />
@@ -91,11 +91,11 @@
 					<ui:Label x:Name="labelCallsTo" Width="30" Height="23" Margin="416,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="To" HAlign="Right" VAlign="Center" />
 					<ui:TextVDate x:Name="textCallsTo" Width="100" Height="23" Margin="452,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 					<ui:Button x:Name="butCallsShow" Width="75" Height="23" Margin="560,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Show" Click="butCallsShow_Click" />
-					<ui:Grid x:Name="gridCalls" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="Calls" />
-					<ui:Button x:Name="butCallOpen" Width="104" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Open contact" Click="butCallOpen_Click" />
-					<ui:Button x:Name="butCallPlay" Width="60" Height="24" Margin="120,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Play" Click="butCallPlay_Click" />
-					<ui:Button x:Name="butCallStop" Width="60" Height="24" Margin="188,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Stop" Click="butStop_Click" />
-					<ui:Button x:Name="butMoreCalls" Width="60" Height="24" Margin="256,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreCalls_Click" />
+					<ui:Button x:Name="butCallOpen" Width="104" Height="24" Margin="8,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Open contact" Click="butCallOpen_Click" />
+					<ui:Button x:Name="butCallPlay" Width="60" Height="24" Margin="120,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Play" Click="butCallPlay_Click" />
+					<ui:Button x:Name="butCallStop" Width="60" Height="24" Margin="188,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Stop" Click="butStop_Click" />
+					<ui:Grid x:Name="gridCalls" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,71,8,40" Title="Calls" />
+					<ui:Button x:Name="butMoreCalls" Width="60" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreCalls_Click" />
 				</Grid>
 			</ui:TabPage>
 			<ui:TabPage x:Name="tabVoicemail" Header="Voicemail">
@@ -105,11 +105,11 @@
 					<ui:Label x:Name="labelVmTo" Width="30" Height="23" Margin="202,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="To" HAlign="Right" VAlign="Center" />
 					<ui:TextVDate x:Name="textVmTo" Width="100" Height="23" Margin="238,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 					<ui:Button x:Name="butVmShow" Width="75" Height="23" Margin="346,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Show" Click="butVmShow_Click" />
-					<ui:Grid x:Name="gridVoicemail" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="Voicemail" />
-					<ui:Button x:Name="butVmOpen" Width="104" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Open contact" Click="butVmOpen_Click" />
-					<ui:Button x:Name="butVmPlay" Width="60" Height="24" Margin="120,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Play" Click="butVmPlay_Click" />
-					<ui:Button x:Name="butVmStop" Width="60" Height="24" Margin="188,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="Stop" Click="butStop_Click" />
-					<ui:Button x:Name="butMoreVm" Width="60" Height="24" Margin="256,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreVm_Click" />
+					<ui:Button x:Name="butVmOpen" Width="104" Height="24" Margin="8,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Open contact" Click="butVmOpen_Click" />
+					<ui:Button x:Name="butVmPlay" Width="60" Height="24" Margin="120,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Play" Click="butVmPlay_Click" />
+					<ui:Button x:Name="butVmStop" Width="60" Height="24" Margin="188,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Stop" Click="butStop_Click" />
+					<ui:Grid x:Name="gridVoicemail" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,71,8,40" Title="Voicemail" />
+					<ui:Button x:Name="butMoreVm" Width="60" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreVm_Click" />
 				</Grid>
 			</ui:TabPage>
 			<ui:TabPage x:Name="tabSync" Header="Sync">

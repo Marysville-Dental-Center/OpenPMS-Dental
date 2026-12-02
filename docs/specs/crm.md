@@ -1155,6 +1155,63 @@ The questions as asked:
 8. **The pin:** move the specification pin before CRM-1b (a package of its own) so How they heard of us is the practice's list from the
    start, or build CRM-1b at the current pin with the text box (this design) and move the pin after?
 
+### 12.16 The action strip at the top, and counts after every action (owner, 2026-12-02)
+
+The owner, 2026-12-02: "UI improvements in CRM: 1. action tool bar on the bottom too hard to find. Move to top 2. count for each category
+doesn't get refreshed after action". Package CRM-1c, on CRM-1b's module; port note [CRM-1c](../port-notes/CRM-1c.md). Status: **built**
+(2026-12-02); its gallery waits for the owner's review.
+
+**1. The action strip sits directly above its list,** under the filters (or the view row), the first thing over the rows, in every list
+that has one; the same buttons in the same order:
+
+| List | The strip, above the list | Under the list |
+|---|---|---|
+| Inbox, Needs attention | Lead, Patient, Spam, Business \| Open \| Mark handled, Not a fit | The box in place, with Previous, 1-5, Next at its right |
+| Inbox, Recently closed | Reopen, Open | Previous, 1-5, Next at the right |
+| Lead, Patient, Not going ahead, Spam, Business, All | Open | Previous, 1-5, Next |
+| Calls | Open contact, Play, Stop | More |
+| Voicemail | Open contact, Play, Stop | More |
+
+- **Paging stays under the list,** where the owner put it (12.15, answer 3: "Lists page with Previous and Next under the list, as the
+  website does"): the website pages under its rows, and the last row read is where staff look for the next page. Beside the strip at the
+  top it would also sit far from the rows it moves through.
+- **The boxes in place** (Mark handled, Add note for a call, Not a fit) open in the band under the list, where the strip was: that band is
+  kept whether a box is open or not, so opening one moves neither the list nor the strip's buttons (12.11). The box shares its row with the
+  paging at the right; where the module is too narrow for Not a fit's box beside the paging, the paging takes its own row above the box's,
+  decided by the width alone, so a box opening still moves nothing. The box's button at the top stays pushed while it is open, and the
+  keyboard goes into the box (12.3, item 5, unchanged).
+- **Not moved:** the contact window's History strip (Add note ... More, 12.5.2) sits right under its entries, beside the box it opens, in
+  a window a fraction of the module's height, so it is not hard to find there; the On a call now band's Open (beside the band); the Sync
+  tab's Refresh (a tab action, not a row action, at the bottom right beside its note).
+- **Keyboard:** the tab order follows the screen: the view row or the filters, the strip, the list, the box, the paging.
+
+**2. The counts refresh after every action.**
+
+- **Which counts:** the practice's CRM website shows one count, the Inbox's (its bar shows the number of contacts waiting; the status tabs
+  Lead to All and Needs attention and Recently closed show none). So the program keeps one count too, on the Inbox tab ("Inbox (4)") and
+  the main toolbar's **Inbox** badge, and no count is added to the other tabs (no API request is needed).
+- **When:** at the refresh's interval (11.5, unchanged), and now also **right after every action that succeeds**: a status button, Mark
+  handled, Add note, Not a fit and Reopen in the inbox; Add a number and Add and open; and anything done in a contact window or the
+  patient's Communication window (a status, Assigned, Follow up, details, a note that clears an inbox reason, Put in inbox, Add to Open
+  PMS, Unlink, Merge, Got their number?, a text sent), each of which raises the CRM's `ContactChanged` (CRM-1), and a call the softphone
+  reported.
+- **How:** the count is read again from the OpenPMS API (`countCommInbox`, the operation the badge already uses), never worked out
+  locally, on a background thread, the answer shown with `BeginInvoke` (11.5). Rapid actions are coalesced: while a read is on its way,
+  any number of actions add one read after it, no more. A read started earlier never overwrites one started later: each read takes a
+  ticket, and an answer is shown only when no later read's answer was shown already (a poll sent before an action and answered after the
+  action's read does not bring the old count back). A read after an action needs no activity gate (11.5): the user has just acted. It is
+  not sent while the CRM is unavailable or its session ended. A failure is logged once, like the poll's, and the badge keeps its count.
+- **The lists:** the list on screen is read again after an action as before (CRM-1's `ContactChanged`; the inbox's own actions read it
+  themselves).
+- **The logic, out of the windows:** `CrmCountRefresh` in `OpenPmsDentalBusiness/Api/Comm/` (the coalescing and the tickets, with the read
+  and the threads passed in), used by `CrmHost`; tested against the fake API (`CrmCountRefreshTests`): the count after each action the fake
+  models (Mark handled, Not a fit, Spam, Business, a call's note, Reopen, Put in inbox, a text sent, Add to Open PMS), coalescing, a stale
+  poll's answer dropped, a failure.
+
+**Gallery:** every module state whose layout changes (12.13's module states: `inbox` to `inbox-closed-empty`, `tab-lead` to
+`contacts-nomatch`, `calls`, `voicemail`, `sync-down`), before (CRM-1b) and after, at 100% and 150%, audited before the owner sees it; the
+layout audit (`CrmWindowGallery`) passes in every state. No approval is recorded before the owner's review.
+
 ## 13. CRM-3b: who is calling
 
 Package CRM-3b, on CRM-3a's seams (4.1.6), API-0's connection and CRM-1's adapters (11.6). The owner, 2026-11-30: the CRM's packages go

@@ -4,7 +4,8 @@
 // while on screen and the user is active), Needs attention and Recently closed with the order and CRM-1's Why and Assigned to filters, the wait's
 // colours from the OpenPMS API's practice setting, the action strip and the boxes in place. The contact tabs: one list with the website's filters,
 // columns and sort words, Previous and Next, and Add a number. Every call runs off the UI thread; the logic is in OpenPmsDentalBusiness.Api.Comm
-// (CrmFlow, CommFormat).
+// (CrmFlow, CommFormat). CRM-1c (crm.md 12.16; owner, 2026-12-02): each list's action strip sits directly above it, the boxes in place open in the
+// band under the list, and the paging stays under the list.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,7 +22,7 @@ using OpenPmsDentalBusiness.Api.Comm;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
-	///<summary>The box in place under the inbox's strip (12.3, item 5).</summary>
+	///<summary>The box in place in the band under the inbox's list (12.3, item 5; 12.16).</summary>
 	public enum CrmInboxBox {
 		None,
 		MarkHandled,
@@ -36,6 +37,9 @@ namespace OpenPmsDental {
 		private const double Pitch=27;
 		private const double LabelGap=6;
 		private const double ButtonHeight=24;
+		///<summary>A strip's toolbar height (the program's ToolBar), and the narrowest note of Not a fit's box.</summary>
+		private const double StripHeight=25;
+		private const double WidthNoteLeast=80;
 		private CrmUi? _crmUi;
 		private CommSoundPlayer? _commSoundPlayer;
 		private DispatcherTimer? _dispatcherTimerLive;
@@ -994,8 +998,9 @@ namespace OpenPmsDental {
 			LayOutContacts();
 		}
 
-		///<summary>The Inbox tab top to bottom (12.3): the band, the view row, the list, the strip with Previous and Next at its right, the box's band
-		///(kept under the strip whether a box is open or not, so opening one moves nothing).</summary>
+		///<summary>The Inbox tab top to bottom (12.3, 12.16): the band, the view row, the action strip, the list, then the box's band with Previous and Next
+		///at its right (the band kept under the list whether a box is open or not, so opening one moves nothing; the paging on a row of its own above it
+		///where the module is too narrow for both, decided by the width alone).</summary>
 		private void LayOutInbox() {
 			double width=gridInboxPanel.ActualWidth>0 ? gridInboxPanel.ActualWidth : (double.IsNaN(gridInboxPanel.Width) ? 0 : gridInboxPanel.Width);
 			double height=gridInboxPanel.ActualHeight>0 ? gridInboxPanel.ActualHeight : (double.IsNaN(gridInboxPanel.Height) ? 0 : gridInboxPanel.Height);
@@ -1036,24 +1041,37 @@ namespace OpenPmsDental {
 			double yAfter=LayOutFlow(listGroups,width-labelUpdated.Width-Pad,y);
 			Place(labelUpdated,width-Pad-labelUpdated.Width,y,labelUpdated.Width,FieldHeight);
 			y=yAfter+Pad-(Pitch-FieldHeight);
-			//From the bottom: the box's band (two rows: its fields, and a refusal's message), then the strip.
+			//The action strip directly above the list, the first thing over the rows (owner, 2026-12-02; 12.16).
+			Place(toolBarStrip,Pad,y,Math.Max(0,Math.Min(Math.Ceiling(ToolBarWidth(toolBarStrip)),width-Pad*2)),StripHeight);
+			y+=StripHeight+Pad;
+			//From the bottom: the box's band (two rows: its fields, and a refusal's message) with the paging at its right; where Not a fit's box at its
+			//narrowest and the paging do not fit side by side, the paging gets a row of its own above the box's.
+			double widthPaging=butInboxPrevious.Width+LabelGap+labelInboxPage.Width+LabelGap+butInboxNext.Width;
+			//Three paddings between the box's Done and Previous, so the two read as apart.
+			bool isPagingBeside=Pad+WidthBoxLeast()+Pad*3+widthPaging+Pad<=width;
 			double heightBox=Pitch+18;
 			double yBox=height-Pad-heightBox;
-			double yStrip=yBox-Pad-ButtonHeight;
-			double heightList=Math.Max(FieldHeight*3,yStrip-Pad-y);
+			double yPaging=isPagingBeside ? yBox-0.5 : yBox-Pad-ButtonHeight;
+			double yListBottom=isPagingBeside ? yBox : yPaging;
+			double heightList=Math.Max(FieldHeight*3,yListBottom-Pad-y);
 			foreach(FrameworkElement frameworkElement in new FrameworkElement[] { gridInbox,gridClosed }) {
 				Place(frameworkElement,Pad,y,width-Pad*2,heightList);
 			}
 			Place(labelInboxEmpty,Pad,y,width-Pad*2,FieldHeight);
 			Place(labelInboxEmptyDetail,Pad,y+Pitch,width-Pad*2,FieldHeight);
 			double xPaging=width-Pad-butInboxNext.Width;
-			Place(butInboxNext,xPaging,yStrip,butInboxNext.Width,ButtonHeight);
+			Place(butInboxNext,xPaging,yPaging,butInboxNext.Width,ButtonHeight);
 			xPaging-=labelInboxPage.Width+LabelGap;
-			Place(labelInboxPage,xPaging,yStrip,labelInboxPage.Width,ButtonHeight);
+			Place(labelInboxPage,xPaging,yPaging,labelInboxPage.Width,ButtonHeight);
 			xPaging-=butInboxPrevious.Width+LabelGap;
-			Place(butInboxPrevious,xPaging,yStrip,butInboxPrevious.Width,ButtonHeight);
-			Place(toolBarStrip,Pad,yStrip-0.5,Math.Max(0,Math.Min(Math.Ceiling(ToolBarWidth(toolBarStrip)),xPaging-Pad*2)),25);
-			LayOutBox(yBox,width);
+			Place(butInboxPrevious,xPaging,yPaging,butInboxPrevious.Width,ButtonHeight);
+			LayOutBox(yBox,width,isPagingBeside ? xPaging-Pad*3 : width-Pad);
+		}
+
+		///<summary>The narrowest box in place (Not a fit's: the reason, the note at its narrowest and Save), for whether the paging fits beside it.
+		///</summary>
+		private double WidthBoxLeast() {
+			return labelBox.Width+LabelGap+comboBoxWhy.Width+Pad+labelBoxNote.Width+LabelGap+WidthNoteLeast+Pad+butBoxDone.Width;
 		}
 
 		///<summary>The toolbar's width for its buttons shown.</summary>
@@ -1080,8 +1098,9 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The box in place: its label right-aligned before its field, Done, and a refusal's message on the row under them.</summary>
-		private void LayOutBox(double y,double width) {
+		///<summary>The box in place: its label right-aligned before its field, Done (all left of xRight, where the paging starts), and a refusal's message on
+		///the row under them.</summary>
+		private void LayOutBox(double y,double width,double xRight) {
 			bool isOpen=_crmInboxBox!=CrmInboxBox.None;
 			bool isNotAFit=_crmInboxBox==CrmInboxBox.NotAFit;
 			labelBox.Visible=isOpen;
@@ -1094,13 +1113,13 @@ namespace OpenPmsDental {
 			double x=Pad;
 			Place(labelBox,x,y,labelBox.Width,FieldHeight);
 			x+=labelBox.Width+LabelGap;
-			double widthRest=width-x-Pad-butBoxDone.Width-Pad;
+			double widthRest=xRight-x-Pad-butBoxDone.Width;
 			if(isNotAFit) {
 				Place(comboBoxWhy,x,y,comboBoxWhy.Width,FieldHeight);
 				x+=comboBoxWhy.Width+Pad;
 				Place(labelBoxNote,x,y,labelBoxNote.Width,FieldHeight);
 				x+=labelBoxNote.Width+LabelGap;
-				double widthNote=Math.Max(80,Math.Min(400,width-x-Pad-butBoxDone.Width-Pad));
+				double widthNote=Math.Max(WidthNoteLeast,Math.Min(400,xRight-x-Pad-butBoxDone.Width));
 				Place(textBoxNote,x,y,widthNote,FieldHeight);
 				x+=widthNote+Pad;
 			}
@@ -1113,7 +1132,7 @@ namespace OpenPmsDental {
 			Place(labelBoxProblem,labelBox.Margin.Left+labelBox.Width+LabelGap,y+Pitch,Math.Max(0,width-labelBox.Width-LabelGap-Pad*2),18);
 		}
 
-		///<summary>The contact tabs (12.4): the two filter rows (wrapping where too narrow), the list, Open and Previous and Next.</summary>
+		///<summary>The contact tabs (12.4, 12.16): the two filter rows (wrapping where too narrow), Open, the list, Previous and Next.</summary>
 		private void LayOutContacts() {
 			double width=gridContactsPanel.ActualWidth>0 ? gridContactsPanel.ActualWidth : (double.IsNaN(gridContactsPanel.Width) ? 0 : gridContactsPanel.Width);
 			double height=gridContactsPanel.ActualHeight>0 ? gridContactsPanel.ActualHeight
@@ -1142,6 +1161,9 @@ namespace OpenPmsDental {
 				frameworkElement.Margin=new Thickness(frameworkElement.Margin.Left,frameworkElement.Margin.Top-0.5,0,0);
 			}
 			y+=Pad-(Pitch-FieldHeight);
+			//The strip (Open) directly above the list, under the filters (owner, 2026-12-02; 12.16); the paging stays under the list (12.15, answer 3).
+			Place(butOpen,Pad,y,butOpen.Width,ButtonHeight);
+			y+=ButtonHeight+Pad;
 			double yBottom=height-Pad-ButtonHeight;
 			Place(gridContacts,Pad,y,width-Pad*2,Math.Max(FieldHeight*3,yBottom-Pad-y));
 			Place(labelContactsEmpty,Pad,y,width-Pad*2,FieldHeight);
@@ -1150,8 +1172,6 @@ namespace OpenPmsDental {
 			Place(butSearchAll,Pad,yEmptyButtons,butSearchAll.Width,ButtonHeight);
 			Place(butAddFound,butSearchAll.Visible ? Pad*2+butSearchAll.Width : Pad,yEmptyButtons,butAddFound.Width,ButtonHeight);
 			double x=Pad;
-			Place(butOpen,x,yBottom,butOpen.Width,ButtonHeight);
-			x+=butOpen.Width+Pad;
 			Place(butContactsPrevious,x,yBottom,butContactsPrevious.Width,ButtonHeight);
 			x+=butContactsPrevious.Width+LabelGap;
 			Place(labelContactsPage,x,yBottom,labelContactsPage.Width,ButtonHeight);
@@ -1423,7 +1443,7 @@ namespace OpenPmsDental {
 			frmCrmAddContact.ShowDialog();
 			if(frmCrmAddContact.IsDialogOK) {
 				_crmUi!.OpenContact(frmCrmAddContact.ContactNumResult);
-				RefreshShown();
+				_crmUi.RaiseContactChanged();//the list on screen and the inbox count are read again (12.16)
 			}
 		}
 

@@ -3,6 +3,8 @@
 // Inbox, the Family and Chart modules' Communication button). While it is there it refreshes the inbox count and the status banner at the CRM's
 // interval, only while the user is active (an idle computer lets its session end), on a background thread, never overlapping. A sign-in generation
 // keeps sign-ins apart: a result of an earlier sign-in is dropped. At log off it stops before the API session ends. One per main window; no static.
+// CRM-1c (crm.md 12.16; owner, 2026-12-02): the count is also read again right after every action that changed a contact (the CRM's ContactChanged),
+// coalesced, never overwritten by an older read (CrmCountRefresh).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -72,6 +74,8 @@ namespace OpenPmsDental {
 		private CrmRefreshValues _crmRefreshValues=CrmRefreshValues.Default;
 		///<summary>Whether the last read of the settings failed: a failure is logged once until a read succeeds.</summary>
 		private bool _isSettingsReadFailing;
+		///<summary>CRM-1c: the count read again after every action, for the sign-in's CRM (null while it is not there).</summary>
+		private CrmCountRefresh? _crmCountRefresh;
 
 		///<summary>The sign-in's CRM, or null while it is not there.</summary>
 		public CrmSession? Session { get; private set; }
@@ -150,10 +154,15 @@ namespace OpenPmsDental {
 			Session=crmSession;
 			ReadRefreshValues();
 			if(crmSession.State==CrmState.Available) {
+				if(Ui!=null) {
+					Ui.ContactChanged-=Ui_ContactChanged;
+				}
 				Ui=CreateUi(crmSession);
+				Ui.ContactChanged+=Ui_ContactChanged;
 				_controlCrm.CtrlCrm.Initialize(Ui);
 				_actionSetAvailable(true);
 				_crmRefreshState=new CrmRefreshState();
+				_crmCountRefresh=CreateCountRefresh(crmSession,_generation);
 			}
 			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable) {
 				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));
@@ -194,6 +203,46 @@ namespace OpenPmsDental {
 			return crmUi;
 		}
 
+		///<summary>CRM-1c (crm.md 12.16): reads the count on a background thread and shows it on the UI thread, dropped after a log off or another sign-in.
+		///</summary>
+		private CrmCountRefresh CreateCountRefresh(CrmSession crmSession,int generation) {
+			return new CrmCountRefresh(() => crmSession.Client.CountInbox(),
+				action => System.Threading.Tasks.Task.Run(action),
+				action => ApplyOnUiThread(generation,action),
+				ShowCount,
+				apiException => {
+					if(_crmRefreshState.Fail()) {
+						ApiLog.Write("The CRM's count after an action could not be read: "+apiException.GetType().Name+" "+apiException.Status);
+					}
+				});
+		}
+
+		///<summary>CRM-1c: a contact changed through the CRM's windows (an action succeeded): the count is read again now, coalesced (crm.md 12.16).
+		///</summary>
+		private void Ui_ContactChanged(object? sender,EventArgs e) {
+			if(_controlInvoke.InvokeRequired) {
+				ApplyOnUiThread(_generation,() => Ui_ContactChanged(sender,e));
+				return;
+			}
+			if(Session==null || Session.State!=CrmState.Available || _crmCountRefresh==null) {
+				return;
+			}
+			_crmCountRefresh.RequestAfterAction();
+		}
+
+		///<summary>Shows a count read (the poll's or an action's): the toolbar's badge with when it was read, and the Inbox tab.</summary>
+		private void ShowCount(CountCommInboxResponse countCommInboxResponse) {
+			_crmRefreshState.Apply(countCommInboxResponse,DateTimeOffset.Now);
+			ShowBadge();
+		}
+
+		private void ShowBadge() {
+			string tip=_crmRefreshState.DateTimeRead==null ? "The follow-up inbox."
+				: "The follow-up inbox; read at "+_crmRefreshState.DateTimeRead.Value.LocalDateTime.ToShortTimeString()+".";
+			_actionSetBadge(_crmRefreshState.GetBadgeText(),tip);
+			_controlCrm.CtrlCrm.SetInboxCount(_crmRefreshState.GetBadgeText());
+		}
+
 		private bool IsUserActive() {
 			return CrmRefreshSetting.IsUserActive(Security.DateTimeLastActivity,DateTime.Now,_crmRefreshValues.ActiveMinutes);
 		}
@@ -227,6 +276,8 @@ namespace OpenPmsDental {
 			int generation=_generation;
 			bool isUnavailable=crmSession.State==CrmState.Unavailable;
 			bool canSeeStatus=crmSession.Permissions.CanSeeStatus;
+			//CRM-1c: the poll's count takes a ticket too, so an answer older than an action's read is not shown over it (crm.md 12.16).
+			long ticket=_crmCountRefresh?.BeginRead()??0;
 			System.Threading.Tasks.Task.Run(() => {
 				if(isUnavailable) {
 					bool isChanged=crmSession.Recheck(true,IsAuthorizedQuietly,ApiConnection.GetSession,ApiLog.Write);
@@ -250,22 +301,21 @@ namespace OpenPmsDental {
 				catch(ApiException ex) {
 					apiException=ex;
 				}
-				ApplyOnUiThread(generation,() => ApplyRefresh(crmSession,countCommInboxResponse,banner,apiException));
+				ApplyOnUiThread(generation,() => ApplyRefresh(crmSession,countCommInboxResponse,banner,apiException,ticket));
 			});
 		}
 
-		private void ApplyRefresh(CrmSession crmSession,CountCommInboxResponse? countCommInboxResponse,string banner,ApiException? apiException) {
+		private void ApplyRefresh(CrmSession crmSession,CountCommInboxResponse? countCommInboxResponse,string banner,ApiException? apiException,long ticket) {
 			_isPolling=false;
 			bool isAnswering=countCommInboxResponse!=null;
 			crmSession.ApplyRefresh(isAnswering,apiException);
 			if(apiException!=null && _crmRefreshState.Fail()) {
 				ApiLog.Write("The CRM's refresh failed: "+apiException.GetType().Name+" "+apiException.Status);
 			}
-			if(countCommInboxResponse!=null) {
+			//CRM-1c: an action's read that started after this poll and was shown already keeps its newer count (crm.md 12.16).
+			if(countCommInboxResponse!=null && (_crmCountRefresh==null || _crmCountRefresh.IsNewest(ticket))) {
 				_crmRefreshState.Apply(countCommInboxResponse,DateTimeOffset.Now);
 			}
-			string tip=_crmRefreshState.DateTimeRead==null ? "The follow-up inbox."
-				: "The follow-up inbox; read at "+_crmRefreshState.DateTimeRead.Value.LocalDateTime.ToShortTimeString()+".";
 			//CRM-1b: a source behind or down says so with Sync status, which opens the Sync tab (crm.md 12.4.2).
 			bool isSyncProblem=banner!="";
 			if(crmSession.State==CrmState.Ended) {
@@ -277,8 +327,7 @@ namespace OpenPmsDental {
 				banner="The OpenPMS API is not answering; the CRM's lists may be out of date and changes cannot be saved until it is back.";
 				isSyncProblem=false;
 			}
-			_actionSetBadge(_crmRefreshState.GetBadgeText(),tip);
-			_controlCrm.CtrlCrm.SetInboxCount(_crmRefreshState.GetBadgeText());
+			ShowBadge();
 			_controlCrm.CtrlCrm.ShowBanner(banner,isSyncProblem);
 			_controlCrm.CtrlCrm.SetWriteEnabled();
 			if(Ui!=null) {
@@ -303,6 +352,10 @@ namespace OpenPmsDental {
 			Ui?.CloseAll();
 			_controlCrm.CtrlCrm.Clear();
 			bool wasAvailable=IsAvailable;
+			if(Ui!=null) {
+				Ui.ContactChanged-=Ui_ContactChanged;
+			}
+			_crmCountRefresh=null;
 			Ui=null;
 			Session=null;
 			if(wasAvailable) {
