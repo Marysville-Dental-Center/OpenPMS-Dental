@@ -271,7 +271,7 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 Owner, 2026-11-29 (the Architecture decisions log): "Open PMS Windows app would also show what workflow is on and settings associated with
 them." The API's workflow part runs the practice's automation (appointment reminders, recalls, follow-up sequences, staff lists, the call
 report, the missed-call follow-up); after the cut-over this window is where the practice turns it on, so it is on the critical path for
-reminders. **Workflow** (Manage menu), through the API's `workflow` operations, with Workflow Setup (changing a job's acting user needs
+reminders. **Workflow** (Setup > Manage > Workflow), through the API's `workflow` operations, with Workflow Setup (changing a job's acting user needs
 Security Admin, as the API requires):
 
 - **Jobs:** every job with its type (`/workflow/jobtypes`), on or off, and its settings: templates, timing (for example reminders 72, 24 and
@@ -341,8 +341,9 @@ and alerts open ones first, as the API returns them. Problem details become the 
 (`Settings.Steps[1].TemplateNum`) names each field by its title in the form. Nothing of the API's answers is written to the database or the
 security log: the API logs its own changes (3.6).
 
-**Served, shown, allowed.** With no API address the program shows nothing of this. With one, the Manage menu's **Workflow** item and the
-toolbar count appear once the capabilities (read on the alert check, below) list `listWorkflowAlerts` in an enabled part (`ApiRouting.IsServed`);
+**Served, shown, allowed.** With no API address the program shows nothing of this. With one, **Setup > Manage > Workflow** is always
+there (API-2b, below), and the toolbar count appears once the capabilities (read on the alert check, below) list `listWorkflowAlerts` in an
+enabled part (`ApiRouting.IsServed`);
 each tab appears when the server serves all of its read operations (the table above) and the user holds one of its permissions
 (`Security.IsAuthorized(..., suppressMessage: true)`; an `x-permission` name is mapped to `EnumPermType` by its exact name, and an operation
 naming one this build does not have is treated as not allowed), and its buttons that change something only with the change's permission (a
@@ -407,8 +408,27 @@ tablets) is a question for the API's session. The window refreshes a tab when it
 at the same interval while they are open. When the transport gets a stream reader (3.6's end state), the window and the count listen to
 the `workflow.*` events instead.
 
+**API-2b: Setup > Manage > Workflow whenever an API address is set (owner, 2026-12-02).** The owner looked for the Workflow window and did
+not find it: "could there be a reason that the workflow button doesn't show up in manage module?". The menu item and the toolbar button
+were hidden until the alert poll succeeded, and the poll never ran with the alert check off (`AlertCheckFrequencySeconds` 0), so staff could
+not find the window. The owner said "yes" to the menu item shown whenever an API address is set; a button in the Manage module was offered
+too and then held back (owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all modules
+defeat the purpose. should have an organization strategy"): where Workflow finally lives follows a navigation design the owner reviews
+first, and no other entry point is added. So: (1) **Setup > Manage > Workflow** is shown whenever this computer has an OpenPMS API address,
+whatever the poll found, and set again at each sign-in. (2) Opening it before the capabilities were read (the alert check off, or its first
+poll not back) reads them then, on a background thread (the monitor's own poll). When the API cannot serve workflow, the window opens and
+says why where its tabs would be, as a settings part not offered says it: "The OpenPMS API does not offer workflow: its workflow part is off
+or not there on the server." in the secondary colour; the API's own message (not answering, not signed in) or "the session has ended" in
+the danger colour; Refresh does nothing there, and opening it again from the menu looks again. Without Workflow Setup the Alerts and Settings
+tabs still show, read only, as before. (3) The toolbar button keeps its rule (shown while the count is known, failed or the session ended)
+and stays hidden while the alert check is off; the poll's first run is at once when the poll's thread starts at sign-in (the thread runs
+its first poll before waiting), and the user counts as active from the sign-in, so that first poll is not skipped for the idle time before a
+log on. The rules are logic with no window (`WorkflowEntry`, `WorkflowUnavailable` in `OpenPmsDentalBusiness/Api/Workflow/`; tested in
+`WorkflowEntryTests`); the window's two new states (`unavailable-not-offered`, `unavailable-not-answering`) are in the layout audit and
+the gallery.
+
 **The toolbar count.** A **Workflow alerts (n)** button at the end of the main toolbar (after Popups and the program links), while workflow
-is served; a click opens the Workflow window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the
+is served and the alert check is on; a click opens the Workflow window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the
 text and the state live in the main window's fields (the monitor below) and are applied on each rebuild. It is not folded into the program's
 **Alerts (n)** menu: those are the program's own alerts (rows of its database, per user and their subscriptions, marked read by each user),
 these are the API's, the same for everyone and closed only by someone with Workflow Setup; the owner asked for the count on the toolbar

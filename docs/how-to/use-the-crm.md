@@ -16,14 +16,15 @@ practice's OpenPMS API, not in the program's database.
 
 ## Follow up on what came in
 
-1. Click **Inbox** on the main toolbar (its number is how many contacts are waiting), or the **CRM** module: it opens on **Inbox**.
+1. Click **Inbox** on the main toolbar (its number is how many contacts are waiting, read again after everything you do in the CRM), or
+   the **CRM** module: it opens on **Inbox**.
 2. **On a call now** lists the calls going on (it shows only while there is one): **Open** the caller, or **Add and open** a new number.
 3. **Needs attention** lists each contact with something to do; **Why** says what. A row turns amber, then red ("Overdue"), as it waits
    longer than the practice's two limits. Choose **Newest first** or **Waiting longest**, and narrow it by **Why** or **Assigned to**.
-4. Select a row and use the strip under the list:
+4. Select a row and use the strip above the list:
    - **Lead**, **Patient**, **Spam** or **Business** sorts the contact at once.
    - **Open** (or Enter, or a double-click) opens the contact.
-   - **Mark handled** opens a line under the strip: write what was done ("left VM") and press **Done** (Enter). For a call that is only
+   - **Mark handled** opens a line under the list: write what was done ("left VM") and press **Done** (Enter). For a call that is only
      waiting for its note the button reads **Add note**. If a call or text came in after you looked, Open PMS says so; look again and press
      Done once more.
    - **Not a fit**: pick **Why...**, add a note if you like, and **Save**.
@@ -37,7 +38,8 @@ practice's OpenPMS API, not in the program's database.
 1. Click **Lead**, **Patient**, **Not going ahead**, **Spam**, **Business** or **All** (All has a **Status** filter).
 2. Search by name or at least three digits of the number; narrow by **Assigned**, **Reached**, **Booked**, **How they heard of us** or
    **Follow-up due**; choose **Sort by**; press **Filter** (or Enter). **Clear** shows the whole tab again.
-3. **Previous** and **Next** page through the list. Nothing found on a tab: **Search all contacts**; a whole number: **Add** it.
+3. Select a row and click **Open** above the list (or Enter, or a double-click). **Previous** and **Next** under the list page through it.
+   Nothing found on a tab: **Search all contacts**; a whole number: **Add** it.
 4. A new number: **Add a number** (the name is optional). A number that already has a contact opens it.
 
 ## Work a contact

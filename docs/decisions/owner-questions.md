@@ -1576,3 +1576,18 @@ Scribing:
   with a notes line (Recommended)" ([specs/ui-organization.md](../specs/ui-organization.md)).
 - **No backwards compatibility for 0.2's places, 2026-12-02:** "staff haven't really used 2.0 yet. no backwards compatibities needed"
   (0.2): the program's own UI elements move to fit [specs/ui-organization.md](../specs/ui-organization.md) without a transition.
+
+## The CRM's strips and counts, and where Workflow is found (2026-12-02)
+
+- **The CRM's action strip and counts, 2026-12-02:** "UI improvements in CRM: 1. action tool bar on the bottom too hard to find. Move to
+  top 2. count for each category doesn't get refreshed after action". Built as CRM-1c ([specs/crm.md](../specs/crm.md), 12.16;
+  [port note](../port-notes/CRM-1c.md)): every CRM list's action strip sits directly above its rows, the boxes in place open under the list,
+  the paging stays under the list; the practice's CRM website counts only its Inbox, so the program's one count (the Inbox tab and the
+  toolbar's Inbox) is read again from the API right after every action. Its gallery waits for the owner's review.
+- **Where the Workflow window is found, 2026-12-02:** "could there be a reason that the workflow button doesn't show up in manage module?",
+  and "yes" to Setup > Manage > Workflow shown whenever an OpenPMS API address is set, plus a button in the Manage module.
+- **No new entry points before a navigation design, 2026-12-02:** "we want the UI to be more consistent. Just having everything show up
+  everywhere in all modules defeat the purpose. should have an organization strategy". So the Manage module button was not added and no
+  other entry point is: only Setup > Manage > Workflow is shown whenever an API address is set (the window says why when the API cannot
+  serve workflow), and the alert poll's first run is prompt after sign-in (API-2b, [specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
+  3.7.1). Where Workflow finally lives follows a navigation design the owner reviews first.

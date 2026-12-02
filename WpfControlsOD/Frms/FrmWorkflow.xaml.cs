@@ -60,8 +60,26 @@ namespace OpenPmsDental {
 		}
 
 		#region Load and show
+		///<summary>Why the window shows no workflow (the API cannot serve it), or "".</summary>
+		public string UnavailableText {
+			get {
+				return _workflowWindowContext.UnavailableText;
+			}
+		}
+
 		private void FrmWorkflow_Load(object? sender,EventArgs e) {
 			Lang.F(this);
+			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why where its
+			//tabs would be, as a settings part not offered says it (the secondary colour), or a failure (the danger colour).
+			labelUnavailable.Visible=_workflowWindowContext.UnavailableText!="";
+			if(_workflowWindowContext.UnavailableText!="") {
+				tabControl.Visibility=Visibility.Collapsed;
+				labelUnavailable.Text=_workflowWindowContext.UnavailableText;
+				labelUnavailable.IsWrap=true;
+				labelUnavailable.ColorText=UiTheme.GetColorWpf(_workflowWindowContext.IsUnavailableProblem ? EnumUiColor.Danger : EnumUiColor.TextSecondary);
+				butRefresh.IsEnabled=false;
+				return;
+			}
 			WorkflowAccess workflowAccess=_workflowWindowContext.Access;
 			tabJobs.Visibility=ToVisibility(workflowAccess.IsJobsShown);
 			tabTemplates.Visibility=ToVisibility(workflowAccess.IsTemplatesShown);
@@ -403,6 +421,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object? sender,EventArgs e) {
+			if(_workflowWindowContext.UnavailableText!="") {
+				return;//nothing to read: Setup > Manage > Workflow looks again
+			}
 			RefreshSelected();
 		}
 

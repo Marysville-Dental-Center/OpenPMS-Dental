@@ -295,9 +295,12 @@ namespace OpenPmsDental{
 			menuItemManage.Add("Messaging",menuItemMessaging_Click);
 			menuItemManage.Add("Messaging Buttons",menuItemMessagingButs_Click);
 			menuItemManage.Add("Time Cards",menuItemTimeCards_Click);
-			//API-2: shown while the OpenPMS API serves workflow (docs/specs/openpms-api-mode.md, 3.7.1).
+			//API-2b: shown whenever this computer has an OpenPMS API address; the window says why when the API cannot serve workflow
+			//(docs/specs/openpms-api-mode.md, 3.7.1; owner, 2026-12-02). Set again at each sign-in (BeginWorkflowAlertsThread).
 			_menuItemWorkflow=new MenuItemOD("Workflow",menuItemWorkflow_Click);
-			_menuItemWorkflow.Available=_workflowAlertStatus.IsShown;
+			bool hasApiAddress=false;
+			ODException.SwallowAnyException(() => hasApiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			_menuItemWorkflow.Available=OpenPmsDentalBusiness.Api.Workflow.WorkflowEntry.IsMenuShown(hasApiAddress);
 			menuItemManage.Add(_menuItemWorkflow);
 		}
 

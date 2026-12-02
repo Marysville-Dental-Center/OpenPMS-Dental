@@ -587,7 +587,8 @@ API-0 has no event stream (`GET /api/v1/events` is designed for later, the API m
   polling at once. The session's own refresh then stays lazy, as API-0 designed it. Owner question: whether a CRM shown all day may keep its
   session alive instead (it would need an exception recorded in API mode 3.5).
 - **The inbox count** (`countCommInbox`) for the toolbar's **Inbox** badge (the number of contacts; nothing shown at 0), on a background
-  thread every interval while the CRM is available and the user active. The module's Inbox tab, while it is on screen, reads its first
+  thread every interval while the CRM is available and the user active, and right after every action that succeeds (CRM-1c, 12.16),
+  coalesced. The module's Inbox tab, while it is on screen, reads its first
   page again at every interval (keeping the selection): `NewestItemNum` ignores new numbers, calls waiting for a note and items staff put
   in (review finding 17), so a changed count alone would miss them. The status banner is read at the same time (`getCommStatus`).
   Clicking the toolbar's **Inbox** opens the CRM module on its Inbox tab.
@@ -800,11 +801,13 @@ Top to bottom:
 
    A row's background shows its wait: none under the first threshold, the theme's `WarningSubtle` until the second, `DangerSubtle` after it
    (two settings in Setup > CRM, 12.7).
-4. **The action strip** under the list, for the selected row, always all there in this order so nothing moves under the pointer: **Lead**,
+4. **The action strip** directly above the list, under the view row (CRM-1c, 12.16; CRM-1b had it under the list), for the selected row,
+   always all there in this order so nothing moves under the pointer: **Lead**,
    **Patient**, **Spam**, **Business** (toggle buttons, the row's current status pushed; `classifyCommContact`; pressing the pushed one again
    closes what was reopened since, as the API does), **Open**, **Mark handled** (it reads **Add note** for a row waiting only for a call's note),
    **Not a fit** (not for the contact for callers with no caller ID). Buttons of operations the server does not serve are hidden (11.1).
-5. **The box in place**, a band that opens under the strip (one at a time; its button stays pushed while it is open), replacing CRM-1's
+5. **The box in place**, a band that opens under the list, beside Previous and Next (one at a time; its button in the strip stays pushed while
+   it is open; 12.16), replacing CRM-1's
    Handled... and Not a fit... dialogs:
    - Mark handled: one line, "What was done, e.g. left VM" (required, 500 characters), and **Done** (`handleCommInboxContact` with the items
      and the `SeenAt` the row was read with, 11.2).
@@ -856,8 +859,8 @@ waits in the inbox and shows under All, as on the website. Choosing a tab shows 
 | Last heard from | Their latest call or text in, never the practice's own; a dash when never |
 | In the inbox | CRM-1's Open items: the open reasons (the website has no such column; last, so the website's order stands) |
 
-Under the list: **Open** and **More** (the next page, as CRM-1; the website pages with Previous and Next; question 3). Enter or a double-click
-opens the contact.
+Above the list, under the filters: **Open** (CRM-1c, 12.16). Under the list: **Previous** and **Next** (12.15, answer 3). Enter or a
+double-click opens the contact.
 
 **Empty:** All with no filter: "No contacts yet." and "Calls and texts from new numbers will show up here."; a status tab with no filter:
 "Nobody here yet."; filtered: "No contacts match.", with **Search all contacts** on a status tab (the same search on All) and **Add
@@ -1172,9 +1175,9 @@ that has one; the same buttons in the same order:
 | Calls | Open contact, Play, Stop | More |
 | Voicemail | Open contact, Play, Stop | More |
 
-- **Paging stays under the list,** where the owner put it (12.15, answer 3: "Lists page with Previous and Next under the list, as the
-  website does"): the website pages under its rows, and the last row read is where staff look for the next page. Beside the strip at the
-  top it would also sit far from the rows it moves through.
+- **Paging stays under the list,** as the owner's answer put it (12.15, answer 3: Previous and Next under the list, as the website
+  does): the website pages under its rows, and the last row read is where staff look for the next page. Beside the strip at the top it
+  would also sit far from the rows it moves through.
 - **The boxes in place** (Mark handled, Add note for a call, Not a fit) open in the band under the list, where the strip was: that band is
   kept whether a box is open or not, so opening one moves neither the list nor the strip's buttons (12.11). The box shares its row with the
   paging at the right; where the module is too narrow for Not a fit's box beside the paging, the paging takes its own row above the box's,
@@ -1193,8 +1196,8 @@ that has one; the same buttons in the same order:
 - **When:** at the refresh's interval (11.5, unchanged), and now also **right after every action that succeeds**: a status button, Mark
   handled, Add note, Not a fit and Reopen in the inbox; Add a number and Add and open; and anything done in a contact window or the
   patient's Communication window (a status, Assigned, Follow up, details, a note that clears an inbox reason, Put in inbox, Add to Open
-  PMS, Unlink, Merge, Got their number?, a text sent), each of which raises the CRM's `ContactChanged` (CRM-1), and a call the softphone
-  reported.
+  PMS, Unlink, Merge, Got their number?, a text sent), each of which raises the CRM's `ContactChanged` (CRM-1), and Add and open in the
+  softphone's caller band (CRM-3b).
 - **How:** the count is read again from the OpenPMS API (`countCommInbox`, the operation the badge already uses), never worked out
   locally, on a background thread, the answer shown with `BeginInvoke` (11.5). Rapid actions are coalesced: while a read is on its way,
   any number of actions add one read after it, no more. A read started earlier never overwrites one started later: each read takes a

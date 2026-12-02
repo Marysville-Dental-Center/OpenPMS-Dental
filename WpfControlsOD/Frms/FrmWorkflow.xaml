@@ -70,6 +70,7 @@
 				</ui:Panel>
 			</ui:TabPage>
 		</ui:TabControl>
+		<ui:Label x:Name="labelUnavailable" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="46" Margin="8,8,8,0" Text="" Visibility="Collapsed" />
 		<ui:Label x:Name="labelStatus" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="8,0,174,8" Text="" VAlign="Center" />
 		<ui:Button x:Name="butRefresh" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Refresh" Click="butRefresh_Click" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />

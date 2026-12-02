@@ -39,6 +39,11 @@ namespace OpenPmsDental {
 		public TimeSpan RefreshInterval { get; set; }
 		///<summary>Whether the user has been inactive too long for a timed refresh (it would keep the API session alive, 3.7.1).</summary>
 		public Func<bool> FuncIsInactive { get; set; }=() => false;
+		///<summary>API-2b (3.7.1; owner, 2026-12-02): why the API cannot serve workflow (WorkflowEntry), "" when it can. The window then shows this line
+		///where its tabs would be, and loads nothing.</summary>
+		public string UnavailableText { get; set; }="";
+		///<summary>Whether UnavailableText is a failure (the danger colour) rather than a plain fact (not offered).</summary>
+		public bool IsUnavailableProblem { get; set; }
 		///<summary>The templates and jobs as pick lists for a Reference field (set by the window as it loads them).</summary>
 		public List<KeyValuePair<long,string>> ListTemplates { get; } =new List<KeyValuePair<long,string>>();
 		public List<KeyValuePair<long,string>> ListJobs { get; } =new List<KeyValuePair<long,string>>();

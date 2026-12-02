@@ -40,7 +40,9 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
   CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
   approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done**, its gallery approved by the owner on 2026-11-30 (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
-  call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)).
+  call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)); **CRM-1c, the action strips at the top
+  and the inbox count after every action** (owner, 2026-12-02): built, its gallery waiting for the owner's review (section 12.16;
+  [port note](port-notes/CRM-1c.md)).
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
   shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,

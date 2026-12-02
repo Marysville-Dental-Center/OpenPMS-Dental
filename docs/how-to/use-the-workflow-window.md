@@ -1,8 +1,10 @@
 # See and set up the practice's workflow
 
 See which automated jobs the practice's OpenPMS API runs (appointment reminders, recalls, follow-ups, staff lists), turn them on or off,
-change their settings, preview what they would send, and see what they did and what failed. The window appears only on a computer set up
-for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)) whose server offers workflow.
+change their settings, preview what they would send, and see what they did and what failed. Open it from **Setup** > **Manage** >
+**Workflow**, there on every computer set up for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)). When the API
+cannot show workflow (its server does not offer it, it is not answering, or your session ended), the window opens and says why instead;
+open it again from the menu once that is fixed.
 
 ![Setup > Manage > Workflow, the Jobs tab](../screenshots/howto-workflow-jobs.png)
 
@@ -10,7 +12,8 @@ for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)) whose 
 
 - Everyone sees the **Alerts** and **Settings** tabs. Jobs, templates and runs need the **Workflow Setup** permission; a patient's history
   needs Workflow Setup or **Family Module**. Changing a job's acting user needs **Security Admin**.
-- The **Workflow alerts (n)** button at the end of the main toolbar counts the open alerts; click it to open the Alerts tab.
+- The **Workflow alerts (n)** button at the end of the main toolbar counts the open alerts; click it to open the Alerts tab. It shows
+  only while the program checks for alerts (Setup > Preferences > Main Window, "Check alerts every", above 0); the menu item works either way.
 
 ## Turn a job on or off, or change it
 

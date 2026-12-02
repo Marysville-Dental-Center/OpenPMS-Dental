@@ -93,6 +93,20 @@ $env:OPMS_UI_DOC_SCREENSHOTS = "docs\screenshots"            # howto-workflow-jo
 vstest.console.exe tests\OpenPmsApiTests\bin\Debug\OpenPmsApiTests.dll /Platform:x64 /TestCaseFilter:"FullyQualifiedName~WorkflowWindowGallery"
 ```
 
+## API-2b: Setup > Manage > Workflow whenever an API address is set (2026-12-02)
+
+The owner could not find the Workflow window ("could there be a reason that the workflow button doesn't show up in manage module?"): the
+menu item and the toolbar button were hidden until the alert poll succeeded, and with the alert check off the poll never ran. Now
+([openpms-api-mode.md](../specs/openpms-api-mode.md) 3.7.1, API-2b): the menu item is shown whenever this computer has an API address and
+set at each sign-in; opening it before the capabilities were read reads them then (the monitor's poll, on a background thread); when the API
+cannot serve workflow the window opens and says why where its tabs would be (`labelUnavailable`; not offered in the secondary colour, the
+API's message or the ended session in the danger colour). The toolbar button keeps its rule and stays hidden while the alert check is off;
+the poll's thread runs its first poll at once, and the user counts as active from the sign-in, so that poll is not skipped. A button in the
+Manage module was not added (owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all
+modules defeat the purpose. should have an organization strategy"): where Workflow lives follows a navigation design. Logic:
+`WorkflowEntry` and `WorkflowUnavailable` (`OpenPmsDentalBusiness/Api/Workflow/WorkflowEntry.cs`), tested in `WorkflowEntryTests` (5);
+the window's states `unavailable-not-offered` and `unavailable-not-answering` are in `WorkflowWindowGallery`'s layout audit and gallery.
+
 ## Questions
 
 - For the API's session: a background poll should not count as activity on a `Client` session (as the `frontdesk` part's
