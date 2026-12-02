@@ -4,7 +4,7 @@ See which automated jobs the practice's OpenPMS API runs (appointment reminders,
 change their settings, preview what they would send, and see what they did and what failed. The window appears only on a computer set up
 for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)) whose server offers workflow.
 
-![Manage > Workflow, the Jobs tab](../screenshots/howto-workflow-jobs.png)
+![Setup > Manage > Workflow, the Jobs tab](../screenshots/howto-workflow-jobs.png)
 
 ## Before you start
 
@@ -14,7 +14,7 @@ for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)) whose 
 
 ## Turn a job on or off, or change it
 
-1. Open **Manage** > **Workflow**. The **Jobs** tab lists each job with its kind, whether it is on, its state and its last and next run.
+1. Open **Setup** > **Manage** > **Workflow**. The **Jobs** tab lists each job with its kind, whether it is on, its state and its last and next run.
 2. To add one, click **Add** and pick its kind. A new job is saved **off**.
 3. Select a job and click **Edit**. The form shows the job's name, when it starts acting, its trigger (a schedule in the practice's time
    zone, or events) and its **Settings**, drawn from what the API says that kind of job takes. A setting this version does not know is

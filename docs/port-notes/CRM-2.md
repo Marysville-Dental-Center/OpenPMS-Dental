@@ -64,7 +64,7 @@ contact](../how-to/use-the-crm.md#text-a-contact).
    variables (the API fills variables from a chart only, 14.12 gap 3, and its sample values never go into a real text); a template is put
    in an empty box, or under what is typed.
 7. **A line with no `MaxPictureBytes`** takes no pictures (Picture... disabled with the reason); the lines not served hide Picture....
-8. **The send switch's line** names Workflow Setup and Manage > Workflow > Settings, where the program edits it (API-2).
+8. **The send switch's line** names Workflow Setup and Setup > Manage > Workflow > Settings, where the program edits it (API-2).
 9. **The old window stays where the CRM's texting is not set up** (a CallFire office without the OpenPMS API): there is nothing to open in
    its place. `FormConfirmList`'s batch confirmation texts, which never open the window, are unchanged.
 10. **Ctrl+Enter** is the band's own key handling (a control, not a Frm), so UiRefreshTests' reviewed list of Frms that look at Enter does

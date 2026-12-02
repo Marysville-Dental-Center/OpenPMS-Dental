@@ -31,7 +31,7 @@ section 9).
   with NLS, where Windows knows only its own zone names, so the IANA names of North America and a few others are mapped to Windows zones,
   and an unknown zone means UTC, marked, with times of day read-only), `WorkflowView` (who sees which tab and button, the grids' rows, the
   messages), `WorkflowLoader`, and `WorkflowAlertMonitor` (the toolbar's poll).
-- **The windows** (WpfControlsOD): `FrmWorkflow` (Manage > Workflow: Jobs, Templates, Settings, Runs, History, Alerts; an ordinary window,
+- **The windows** (WpfControlsOD): `FrmWorkflow` (Setup > Manage > Workflow: Jobs, Templates, Settings, Runs, History, Alerts; an ordinary window,
   one per program, every call on a background thread), `FrmWorkflowForm` (a generated form: a job, a template, a row, a note; OK saves
   through the API and stays open with its message when refused), `FrmWorkflowRows` (a list of objects: Add, Edit, Delete, Move up, Move
   down), `FrmWorkflowGrid` (a preview, a run's items, the job types to add from; Show more), `WorkflowFormPanel` (draws a form on the layout

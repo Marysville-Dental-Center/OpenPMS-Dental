@@ -231,7 +231,7 @@ Released on 2026-11-30; what each one changes is in [release-notes/v0.2.md](rele
   shown once. The specification's pin moved to its main at `2ef99f91` ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.8,
   [API-1](port-notes/API-1.md), [how-to](how-to/manage-front-desk-devices.md)).
 
-- **The Workflow window (API-2)**: Manage > Workflow over the OpenPMS API's workflow part: jobs on or off with settings generated from each
+- **The Workflow window (API-2)**: Setup > Manage > Workflow over the OpenPMS API's workflow part: jobs on or off with settings generated from each
   job type's schema, preview and run now, templates, the alert task, quiet hours and the sending switch, runs, a patient's history (also
   from the Family module) and the alerts, with the Workflow alerts (n) count on the main toolbar, polled at the program's alert interval
   ([specs/openpms-api-mode.md](specs/openpms-api-mode.md) section 3.7.1, [API-2](port-notes/API-2.md),
