@@ -1597,3 +1597,9 @@ Scribing:
   slot, and the main window lays out again, for any module button.
 - **CRM-1c gallery approved, 2026-12-02:** "approve" (the action strip above each CRM list, the boxes in the strip's row, the left bar's
   signal lights under the CRM button, the Workflow window's empty state); rows `G-CRM-1c` in `approved.tsv`.
+- **Staff requests may replace Open Dental's behaviour, 2026-12-02** (as cards, on five requests from staff): "Obey what staff wants.
+  change my earlier rule. You can replace OD" (this changes the rule of the same day that kept Open Dental's own elements untouched:
+  they stay as they are unless staff ask); "Design now, build after (Recommended)"; first: "all of them". The requests: blockouts dragged
+  and edited by double-click on the schedule; images unmounted to single images and grouped into a mount; modules open side by side;
+  chart notes edited in place in the Chart module, the edit window on the right-click menu; Edit Claim's payment and write-off per
+  procedure in place, and Edit Claim not blocking the program (package FB-2).
