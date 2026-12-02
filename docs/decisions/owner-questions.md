@@ -1595,3 +1595,5 @@ Scribing:
   The CRM button takes its slot when the CRM becomes available, after the main window's first layout, and the lights were not laid out
   again. Fixed in CRM-1c ([port note](../port-notes/CRM-1c.md)): the module bar raises `SlotsChanged` when a button takes or gives up its
   slot, and the main window lays out again, for any module button.
+- **CRM-1c gallery approved, 2026-12-02:** "approve" (the action strip above each CRM list, the boxes in the strip's row, the left bar's
+  signal lights under the CRM button, the Workflow window's empty state); rows `G-CRM-1c` in `approved.tsv`.

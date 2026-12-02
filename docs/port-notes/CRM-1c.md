@@ -53,8 +53,8 @@ appears and back under seven after it goes, nothing is raised when no slot chang
 Every module state whose layout changes, before (main) and after, at 100% and 150%: `crm-<state>-<100|150>.png` for `inbox`,
 `inbox-live`, `inbox-live-stale`, `inbox-box-handled`, `inbox-box-callnote`, `inbox-box-notafit`, `inbox-empty`, `inbox-closed`,
 `inbox-closed-empty`, the six contact tabs' states, `contacts-empty`, `contacts-nomatch`, `calls`, `voicemail` and `sync-down`. The how-to
-pictures `howto-crm-inbox.png` and `howto-crm-leads.png` and the project site's `crm-inbox.png` are redrawn. No approval was added to
-`approved.tsv`: the owner reviews the gallery first.
+pictures `howto-crm-inbox.png` and `howto-crm-leads.png` and the project site's `crm-inbox.png` are redrawn. The owner approved the
+gallery on 2026-12-02: rows `G-CRM-1c` in `approved.tsv`.
 
 ```powershell
 $env:OPMS_CRM1_GALLERY = "$env:TEMP\crm-gallery"   # crm-<state>-100.png and -150.png
