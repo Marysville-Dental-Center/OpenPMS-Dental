@@ -15,7 +15,7 @@ is kept for 0.2's places ("no backwards compatibities needed"). Open Dental's ow
 | 8 | Workflow history (Family right-click) | shown while workflow was served and the user could see history | shown with an API address; opens the daily window on History |
 | 10 | Inbox (n) | after Popups, before the program links' buttons | after the program links' buttons, with Workflow alerts |
 | 3, 13 | The CRM's Communication settings | Setup > OpenPMS API > Practice settings | **Setup > CRM**, under the refresh settings; one Save sends each value to its owner (the refresh settings to `forksetting`, the Communication settings to the API with their `ETag`, the API first so a refusal keeps the window open) |
-| 3 | Setup > OpenPMS API > Practice settings | the Communication section | kept for the API's other parts (API-SET); until then it says so and points to Setup > CRM |
+| 3 | Setup > OpenPMS API > Practice settings | the Communication section | kept for the API's other parts (API-SET); hidden, with Setup > OpenPMS API (its only item), until API-SET adds its first section (owner, 2026-12-02: "Hide until API-SET (Recommended)"; `ApiPracticeSettings.CountSections`, `IsMenuShown`) |
 | 20, 21 | Inventory tracking's setup, default materials | Supply Inventory's Inventory menu only | also **Setup > Manage > Inventory** (Inventory Setup, with a new **Default Materials...** button); Supply Inventory's entries stay as the shortcut |
 | 23 | Supply usage report | Supply Inventory's Inventory > Usage Report only | also **Reports > Standard**, Lists, **Supply Usage**, in its alphabetical place |
 | 31 | Camera settings | the camera session's Camera settings... only | also **Setup > Imaging > Camera**: an ordinary window (Camera Setup) with a camera session for the settings alone (no patient, nothing saved; a press or R says so), which opens Camera settings once the camera is open; the Imaging module's session ends first (one program at a time uses the camera) |
@@ -23,13 +23,14 @@ is kept for 0.2's places ("no backwards compatibities needed"). Open Dental's ow
 ## What is now shown instead of hidden (U8; answer 4)
 
 Decided at sign-in from the API address alone, never after a background check: the **CRM** module, **Inbox**, **Communication** (Family
-and Chart), **Setup > CRM**, Workflow's entries, **Setup > Front Desk Devices** and **Setup > OpenPMS API**. When they cannot work:
+and Chart), **Setup > CRM**, Workflow's entries and **Setup > Front Desk Devices**. Setup > OpenPMS API is the one exception, by the owner's
+answer: hidden while it has nothing to edit. When they cannot work:
 
 - The CRM module shows an empty state in its body (`CrmEntry.GetUnavailableText`: asking, not answering, not served), as the Workflow
   window's does; its **Refresh** asks again (`CrmHost.Recheck`); the host's timer still rechecks an unanswered API and now also shows "not
   served" when the answer changes. **Communication** says the same in a message.
 - A missing permission does not hide anything: the module click and Inbox say "Not authorized for Communication Contacts", Front Desk
-  Devices for Security Admin, Practice settings for Setup (`Security.IsAuthorized`'s message). No API session is opened for a user without
+  Devices for Security Admin (`Security.IsAuthorized`'s message). No API session is opened for a user without
   Communication Contacts, as before.
 - A Workflow window whose part has no tab for the user says so (`WorkflowUnavailable.TextNoTabDaily`, `TextNoTabSetup`).
 
@@ -44,7 +45,7 @@ and Chart), **Setup > CRM**, Workflow's entries, **Setup > Front Desk Devices** 
   `FormOpenDentalSetupEntries.cs` (Setup > Manage > Inventory, Setup > Imaging > Camera), `FormOpenDentalMenus.cs`, `FormOpenDental.cs`
   (`LayoutToolBar`, `RefreshMenuFrontDesk`, the CRM module case), `ControlManage` (`butWorkflow`, `ActionOpenWorkflow`,
   `SetWorkflowShown`), `CrmHost` (`IsChecking`, `GetUnavailableText`, `Recheck`), `CtrlCrm` (`ShowUnavailable`), `FrmWorkflow` (the part's
-  tabs and title), `FrmCrmSettings` (the Communication settings), `FrmApiPracticeSettings` (no section yet), `FormInventorySetup`,
+  tabs and title), `FrmCrmSettings` (the Communication settings), `FrmApiPracticeSettings` (kept for API-SET, its note removed), `ApiPracticeSettings.IsMenuShown`, `FormInventorySetup`,
   `FormReportsMore`, `ControlCameraSession` (`StartSetup`), `ControlImages` (`EndCameraSession`).
 
 ## Tests
@@ -68,7 +69,8 @@ Before (main 22c24d349) and after, at 100% and 150%, in `%TEMP%\uiorg1-gallery\b
   menu and its Manage, Imaging and OpenPMS API submenus drawn open (for a user with Setup, without Security Admin, before the CRM check), the
   main toolbar, the Manage module's Daily group, Inventory Setup and Reports > Standard.
 - WPF (the Workflow windows of each part, Setup > CRM, Practice settings, the CRM module's empty state): **not drawn in this session**: the
-  build machine's session was disconnected and WPF draws nothing there (the galleries skip themselves). Their layout audit passes. Draw them
+  build machine's session was disconnected and WPF draws nothing there (the galleries skip themselves; checked again after the owner's
+  answer on Practice settings, still disconnected). Their layout audit passes. Draw them
   on a connected desktop: `OPMS_API2_GALLERY` (`Gallery_Workflow_At100And150`) and `OPMS_CRM1_GALLERY` with `OPMS_CRM1_STATE` set to
   `settings`, `settings-api-down`, `practice-settings`, `module-unavailable-checking`, `module-unavailable-not-answering`,
   `module-unavailable-not-served` (`Gallery_Crm_At100And150`), from this build for after and from main's build for before.

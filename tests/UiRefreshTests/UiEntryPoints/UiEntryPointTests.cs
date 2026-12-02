@@ -44,7 +44,9 @@ namespace UiRefreshTests.UiEntryPoints {
 		private const string FILE_MODULE_BAR=@"OpenPmsDental\UI\ModuleBar.cs";
 		private const string FILE_MANAGE_DESIGNER=@"OpenPmsDental\Main Modules\ControlManage.designer.cs";
 		private static readonly string[] _arrayKindsPlaces={ "menu-item","module","module-button","toolbar-button" };
-		private static readonly string[] _arrayVisibilities={ "always","api-address","api-address+alert-check","softphone-on" };
+		///<summary>Local facts only (U8). api-address+api-set-section: Setup > OpenPMS API and its Practice settings, hidden while the window has no section
+		///to edit (owner, 2026-12-02, "Hide until API-SET").</summary>
+		private static readonly string[] _arrayVisibilities={ "always","api-address","api-address+alert-check","api-address+api-set-section","softphone-on" };
 
 		public static List<EntryPoint> ReadEntryPoints() {
 			List<EntryPoint> list=new List<EntryPoint>();

@@ -84,7 +84,8 @@ namespace UiRefreshTests.UiEntryPoints {
 		///UI-ORG-1, Setup > CRM waited for the check and Front Desk Devices for Security Admin; after, both are shown.</summary>
 		private static bool IsShown(string path,bool isAfter) {
 			if(isAfter) {
-				return true;
+				//Owner, 2026-12-02 ("Hide until API-SET"): Setup > OpenPMS API is hidden while Practice settings, its only item, has no section.
+				return path!="Setup > OpenPMS API" && !path.StartsWith("Setup > OpenPMS API > ",StringComparison.Ordinal);
 			}
 			return path!="Setup > CRM" && path!="Setup > Front Desk Devices";
 		}
@@ -93,7 +94,7 @@ namespace UiRefreshTests.UiEntryPoints {
 		private static Bitmap DrawMenu(List<string> listMenu,string menu,bool isAfter,float scale) {
 			List<string> listChildren=listMenu.Where(x => x.StartsWith(menu+" > ",StringComparison.Ordinal) && x.Substring(menu.Length+3).IndexOf(" > ",StringComparison.Ordinal)<0)
 				.ToList();
-			if(listChildren.Count==0) {
+			if(listChildren.Count==0 || !IsShown(menu,isAfter)) {
 				return null;
 			}
 			using Font font=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size*scale);

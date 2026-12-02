@@ -704,8 +704,9 @@ serves (capabilities), each read and saved with its `ETag` (a change saved first
 2026-11-29 that put all the API's settings here):** a feature's setup lives in the feature's Setup entry and is saved to its owner (U9), so
 the **Communication** section below moved to **Setup > CRM** (`FrmCrmSettings`, [crm.md](crm.md) 11.2), still read and saved through the
 API with its `ETag`. **Setup > OpenPMS API > Practice settings** keeps the sections of what the API serves to its other front ends (the table
-above, and later the area switches of 3.1); it is shown on every computer with an API address (a click without Setup or Security Admin says
-so, U8) and, until API-SET adds its first section, says that no section is edited yet and that the communication settings are in Setup > CRM.
+above, and later the area switches of 3.1): with a section, it is shown on every computer with an API address (a click without Setup or
+Security Admin says so, U8). **Until API-SET adds its first section it is hidden, and Setup > OpenPMS API with it** (its only item; owner,
+2026-12-02: "Hide until API-SET (Recommended)"; `ApiPracticeSettings.CountSections`, `IsMenuShown`); the window class stays for API-SET.
 
 **Built so far** (CRM-1b, as API-SET's first section; [crm.md](crm.md) 12.15, answer 5; [port note](../port-notes/CRM-1b.md)): the window
 (`FrmApiPracticeSettings`, Setup or Security Admin on a computer with an API address; the save is checked by the API's own permission,

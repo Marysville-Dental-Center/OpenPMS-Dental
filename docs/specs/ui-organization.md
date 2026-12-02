@@ -183,7 +183,7 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 |---|---|---|---|---|
 | 1 | API address and certificate | Outside the program: the setup's connection page and the connection settings tool (`OpenPmsDentalDbSettings.exe`), beside the database connection | Yes (owner, 2026-11-29; [API mode](openpms-api-mode.md) 3.9) | - |
 | 2 | What the server serves | Help > About, read only | Yes (diagnostics in Help) | - |
-| 3 | **Setup > OpenPMS API > Practice settings** (its Communication section: the CRM inbox's wait colours, closed days, lead sources, excluded users) | Setup flat list, a submenu; hidden without an API address, or without Setup or Security Admin | **No**: the CRM's setup is split between this and Setup > CRM (U1); named for the technology (U7); hidden by permission (U8) | The Communication section moves to **Setup > CRM** (#13). The submenu stays for settings of what the API serves to its other front ends (forms, online scheduling, patient self-service; later the area switches of [API mode](openpms-api-mode.md) 3.1). Shown with an API address; a click without the permission says so. Question 3. |
+| 3 | **Setup > OpenPMS API > Practice settings** (its Communication section: the CRM inbox's wait colours, closed days, lead sources, excluded users) | Setup flat list, a submenu; hidden without an API address, or without Setup or Security Admin | **No**: the CRM's setup is split between this and Setup > CRM (U1); named for the technology (U7); hidden by permission (U8) | The Communication section moves to **Setup > CRM** (#13). The submenu stays for settings of what the API serves to its other front ends (forms, online scheduling, patient self-service; later the area switches of [API mode](openpms-api-mode.md) 3.1). Shown with an API address; a click without the permission says so. Question 3. **Owner, 2026-12-02 (question 8):** hidden until API-SET adds its first section, and Setup > OpenPMS API with it while Practice settings is its only item. |
 | 4 | **Setup > Front Desk Devices** (shared devices, PINs, sessions, their settings) | Setup flat list; hidden without an API address or without Security Admin | Place yes; visibility **no** (U8) | Shown with an API address; a click without Security Admin says so. |
 | 5 | **File > Get a new PIN for the shared devices** | File, after User Settings; hidden without an API address | Yes (the user's own, 2.1) | - |
 
@@ -263,7 +263,7 @@ Setup > OpenPMS API (#3).
 points the rows left open were settled in the build: Supply Usage is an entry of Reports > Standard's **Lists** made in code (Open Dental's
 reports are rows of its `displayreport` table, which the program never adds to), in its alphabetical place; and with the Communication
 section moved, **Setup > OpenPMS API > Practice settings** holds no section until API-SET adds the first (forms, online scheduling,
-patient self-service), so its window says so and points to Setup > CRM.
+patient self-service); the owner then chose to hide it until API-SET adds one (question 8), and Setup > OpenPMS API with it, its only item.
 
 After the owner's answers, one package brings #3, #4, #6 to #10, #13, #20, #21, #23 and #31 into line (not #12: question 5): a before/after gallery at 100%
 and 150% (the Manage module's Daily group gains a button, so it is checked on the layout grid again), the
@@ -280,7 +280,8 @@ used 0.2.
 modules, an exception to U5. (6) Phone in the menu bar was not asked; it stays as it is (the recommendation). (7) The move staff of 0.2
 would notice (Workflow's daily tabs to the Manage module): "Yes, with a notes line (Recommended)"; and then: "staff haven't really used
 2.0 yet. no backwards compatibities needed" (0.2): the program's own elements move freely to fit the rules, with no transition kept for
-0.2's places.
+0.2's places. (8, asked after UI-ORG-1 was built) Setup > OpenPMS API > Practice settings with no section left: "Hide until API-SET
+(Recommended)": hidden until API-SET adds its first section, and Setup > OpenPMS API with it while that is its only item.
 
 The questions as asked:
 
@@ -304,6 +305,8 @@ The questions as asked:
 7. **Moves staff of 0.2 would notice:** the Workflow window's daily tabs moving to the Manage module (#6) and the Chart module's
    Communication button going (#12). The other changes only add a place or show what was hidden. *Recommended:* make them in UI-ORG-1 with
    a release-notes line.
+8. **Practice settings with no section** (after the build): with the Communication section in Setup > CRM, the window has nothing to edit
+   until API-SET. *Recommended:* hide it (and Setup > OpenPMS API, its only item) until API-SET adds its first section.
 
 ## 6. How it is enforced
 

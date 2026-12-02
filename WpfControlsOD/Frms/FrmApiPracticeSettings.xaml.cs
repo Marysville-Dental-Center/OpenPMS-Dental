@@ -2,8 +2,9 @@
 // answer 5): the settings the OpenPMS API keeps for the practice, one section per part the server serves.
 // UI-ORG-1 (docs/specs/ui-organization.md #3; owner, 2026-12-02, answer 3: "Move to Setup > CRM"): its first section, Communication, moved to Setup >
 // CRM (FrmCrmSettings), the CRM's setup home, which saves those values to the API as this window did. This window keeps the sections of the API's
-// other front ends (forms, online scheduling, patient self-service; API-SET adds them, 3.10) and until then says where the communication settings
-// are. ApiPracticeSettingsWindowData, the API's reads and saves for the window that edits them, stays here and serves Setup > CRM.
+// other front ends (forms, online scheduling, patient self-service; API-SET adds them, 3.10); until then its menu item is hidden (owner,
+// 2026-12-02: "Hide until API-SET (Recommended)"). ApiPracticeSettingsWindowData, the API's reads and saves for the window that edits them, stays
+// here and serves Setup > CRM.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -41,12 +42,8 @@ namespace OpenPmsDental {
 		}
 	}
 
+	///<summary>The window API-SET fills with its sections; not reachable while it has none (ApiPracticeSettings.CountSections).</summary>
 	public partial class FrmApiPracticeSettings:FrmODBase {
-		///<summary>What the window says while no section of the API's other parts is built (UI-ORG-1).</summary>
-		public const string TextNoSection="This version of Open PMS edits none of the OpenPMS API's other parts' settings yet (forms, online scheduling, "
-			+"patient self-service); they come here as each is added. The CRM's communication settings (the inbox's colours, lead sources, the users left "
-			+"out) are in Setup > CRM.";
-
 		public FrmApiPracticeSettings() {
 			InitializeComponent();
 			Load+=FrmApiPracticeSettings_Load;
@@ -56,7 +53,6 @@ namespace OpenPmsDental {
 		private void FrmApiPracticeSettings_Load(object? sender,EventArgs e) {
 			Lang.F(this);
 			labelIntro.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
-			labelMessage.Text=TextNoSection;
 		}
 
 		private void FrmApiPracticeSettings_PreviewKeyDown(object sender,KeyEventArgs e) {

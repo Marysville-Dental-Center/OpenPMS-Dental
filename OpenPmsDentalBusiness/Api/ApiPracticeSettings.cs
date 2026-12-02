@@ -20,6 +20,16 @@ namespace OpenPmsDentalBusiness.Api {
 	}
 
 	public static class ApiPracticeSettings {
+		///<summary>UI-ORG-1 (owner, 2026-12-02: "Hide until API-SET (Recommended)"): how many sections Setup > OpenPMS API > Practice settings edits. None
+		///until API-SET adds its first (forms, online scheduling, patient self-service); while none, the menu item, and Setup > OpenPMS API with it (its
+		///only item), is hidden.</summary>
+		public const int CountSections=0;
+
+		///<summary>Whether Setup > OpenPMS API > Practice settings is shown: an API address on this computer and a section to edit.</summary>
+		public static bool IsMenuShown(bool hasAddress,int countSections) {
+			return hasAddress && countSections>0;
+		}
+
 		///<summary>The Communication section's operations: the server must list both.</summary>
 		public static IReadOnlyList<string> CommOperationIds { get; }=Array.AsReadOnly(new[] {
 			ApiOperations.GetCommSettings.OperationId,ApiOperations.UpdateCommSettings.OperationId });

@@ -4839,15 +4839,17 @@ namespace OpenPmsDental{
 
 		///<summary>API-1: the OpenPMS API's menu items, set both ways at every sign-in and user switch (docs/specs/openpms-api-mode.md, 3.8): each needs an
 		///OpenPMS API address on this computer. UI-ORG-1 (docs/specs/ui-organization.md #3 and #4, U8; owner, 2026-12-02, answer 4): a missing permission
-		///no longer hides Front Desk Devices or Practice settings; the click says which permission is needed. Reads no network: sign-in never waits for
-		///the API.</summary>
+		///no longer hides Front Desk Devices or Practice settings; the click says which permission is needed. Setup > OpenPMS API stays hidden while
+		///Practice settings has no section (owner, 2026-12-02). Reads no network: sign-in never waits for the API.</summary>
 		private void RefreshMenuFrontDesk() {
 			bool hasApi=false;
 			ODException.SwallowAnyException(() => hasApi=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
-			_menuItemOpenPmsApi.Available=hasApi && isSignedIn;
+			//UI-ORG-1 (owner, 2026-12-02, "Hide until API-SET"): Setup > OpenPMS API holds only Practice settings, which has no section until API-SET.
+			_menuItemOpenPmsApi.Available=isSignedIn
+				&& OpenPmsDentalBusiness.Api.ApiPracticeSettings.IsMenuShown(hasApi,OpenPmsDentalBusiness.Api.ApiPracticeSettings.CountSections);
 		}
 
 		///<summary>CRM-1b: Setup > OpenPMS API > Practice settings (openpms-api-mode.md 3.10): the settings the OpenPMS API keeps for the practice's other

@@ -1576,6 +1576,9 @@ Scribing:
   with a notes line (Recommended)" ([specs/ui-organization.md](../specs/ui-organization.md)).
 - **No backwards compatibility for 0.2's places, 2026-12-02:** "staff haven't really used 2.0 yet. no backwards compatibities needed"
   (0.2): the program's own UI elements move to fit [specs/ui-organization.md](../specs/ui-organization.md) without a transition.
+- **Practice settings with no section, 2026-12-02 (card, after UI-ORG-1 was built):** "Hide until API-SET (Recommended)": Setup > OpenPMS
+  API > Practice settings is hidden until API-SET adds its first section, and Setup > OpenPMS API with it while that is its only item
+  ([specs/ui-organization.md](../specs/ui-organization.md), question 8).
 
 ## The CRM's strips and counts, and where Workflow is found (2026-12-02)
 

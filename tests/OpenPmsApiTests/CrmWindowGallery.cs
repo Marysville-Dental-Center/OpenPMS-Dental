@@ -571,7 +571,7 @@ namespace OpenPmsApi.Tests {
 						return frmCrmSettings;
 					}
 					if(state=="practice-settings") {
-						//UI-ORG-1: Setup > OpenPMS API > Practice settings keeps the API's other parts' sections, none built yet.
+						//UI-ORG-1: the window kept for API-SET's sections; its menu item is hidden until it has one (owner, 2026-12-02).
 						FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings();
 						RaiseLoad(frmApiPracticeSettings);
 						return frmApiPracticeSettings;

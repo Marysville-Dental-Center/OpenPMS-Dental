@@ -214,7 +214,7 @@ namespace OpenPmsDental{
 			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
 			//CRM-1b: the settings the OpenPMS API keeps for the practice's other front ends (docs/specs/openpms-api-mode.md 3.10); the CRM's moved to
-			//Setup > CRM (UI-ORG-1, docs/specs/ui-organization.md #3).
+			//Setup > CRM (UI-ORG-1, docs/specs/ui-organization.md #3). Hidden until API-SET adds a section (owner, 2026-12-02; RefreshMenuFrontDesk).
 			_menuItemOpenPmsApi=new MenuItemOD("OpenPMS API") { Available=false };
 			_menuItemOpenPmsApi.Add("Practice settings",menuItemApiPracticeSettings_Click);
 			menuItemSetup.Add(_menuItemOpenPmsApi);

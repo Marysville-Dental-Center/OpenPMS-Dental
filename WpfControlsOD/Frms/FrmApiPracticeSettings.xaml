@@ -10,7 +10,6 @@
              Text="Practice Settings" MinMaxBoxes="False">
 	<Grid>
 		<ui:Label x:Name="labelIntro" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="23" Margin="8,8,8,0" Text="Settings the OpenPMS API keeps for the whole practice; every workstation and the practice's other clients use them." VAlign="Center" />
-		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="90" Margin="8,39,8,0" Text="" IsWrap="True" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
 	</Grid>
 </local:FrmODBase>

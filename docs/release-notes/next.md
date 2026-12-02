@@ -28,8 +28,8 @@ nothing of Open Dental's moved.
 - **The toolbar's Inbox** now sits beside **Workflow alerts**, after the program links' buttons.
 - **The CRM's communication settings** (the inbox's colours, lead sources, the users left out) moved from Setup > OpenPMS API > Practice
   settings to **Setup > CRM**, under the refresh settings.
-- **Shown, not hidden:** on a computer with an OpenPMS API address the CRM module, Inbox, Communication, Setup > CRM, Workflow, Front Desk
-  Devices and Practice settings are there from sign-in. When the OpenPMS API does not answer or does not offer that part, the module or
+- **Shown, not hidden:** on a computer with an OpenPMS API address the CRM module, Inbox, Communication, Setup > CRM, Workflow and Front Desk
+  Devices are there from sign-in. Setup > OpenPMS API (Practice settings) is hidden until it has settings of its own again. When the OpenPMS API does not answer or does not offer that part, the module or
   window says why; without the permission, a click says which one is needed.
 - **New Setup places:** **Setup > Manage > Inventory** (inventory tracking's setup, with the default materials of procedure codes),
   **Setup > Imaging > Camera** (this computer's camera settings, with the live picture), and the inventory **Supply Usage** report in
