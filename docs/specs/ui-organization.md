@@ -2,12 +2,13 @@
 
 > **Status (2026-12-02): approved; the owner answered section 5 the same day; built by UI-ORG-1** ([port note](../port-notes/UI-ORG-1.md);
 > the owner approved the WinForms half of its gallery on 2026-12-02; the WPF half awaits review). The rules (section 3) hold for every UI element the program adds from now on and for the
-> program's own additions so far; Open Dental's own elements never move (U11). Section 4 lists what UI-ORG-1 changed; section 6.2's test
+> program's own additions so far; Open Dental's own elements stay as they are unless staff ask for a change (U11). Section 4 lists what UI-ORG-1 changed; section 6.2's test
 > is built.
 
 The owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all modules defeat the purpose.
 should have an organization strategy", then "have a design yes. but don't change OD's existing stuff b/c we want to keep staff
-familariarty. This design the rule for future UI elements", and "future UI element and stuff we have added from OD".
+familariarty. This design the rule for future UI elements", and "future UI element and stuff we have added from OD". Later the same day,
+on five requests from staff: "Obey what staff wants. change my earlier rule. You can replace OD" ([owner-questions.md](../decisions/owner-questions.md)).
 
 The trigger: the Workflow window was hard to find. It is under Setup > Manage > Workflow and stays hidden until a background poll of the
 OpenPMS API has answered; staff looked for it in the Manage module. Adding a Manage module button as well would have put one window in two
@@ -28,9 +29,11 @@ The rules cover **every UI element the program adds on top of Open Dental**: tho
 An element is a menu item, a module, a module button, a toolbar button (main or module), a right-click item, a setup page, a window and
 whatever opens a window.
 
-**Open Dental's own elements stay where they are and as they are**, for staff familiarity: its menus and their items, the modules, the main
-toolbar's buttons, the module toolbars, the Manage module's buttons, right-click menus and windows. The rules never move, rename, hide or
-reorder them. They are the model the rules follow (section 2).
+**Open Dental's own elements stay where they are and as they are unless staff ask for a change**, for staff familiarity: its menus and their
+items, the modules, the main toolbar's buttons, the module toolbars, the Manage module's buttons, right-click menus and windows. The rules
+never move, rename, hide or reorder them on their own; a staff request may change or replace Open Dental's behaviour, with a design and the
+owner's approval (owner, 2026-12-02: "Obey what staff wants. change my earlier rule. You can replace OD"). They are the model the rules
+follow (section 2).
 
 Two kinds of element count as Open Dental's, not the program's:
 
@@ -166,9 +169,10 @@ Workflow** (jobs, templates, settings).
 opens on its own only for an event that needs the user now and in that flow. *Examples:* the incoming-call notice; **Materials used** when a
 procedure is completed.
 
-**U11. Open Dental's elements are left alone.** A fork element may be added to an Open Dental menu, toolbar or window where U1 to U10 put it;
-no Open Dental element is moved, renamed, hidden or reordered to make room. Re-implemented Open Dental features and vendor-direct rebuilds
-take Open Dental's place (section 1).
+**U11. Open Dental's elements stay unless staff ask.** A fork element may be added to an Open Dental menu, toolbar or window where U1 to U10 put
+it; no Open Dental element is moved, renamed, hidden or reordered to make room. A staff request may change or replace Open Dental's own
+menus, modules, windows and behaviour, with a design and the owner's approval (owner, 2026-12-02). Re-implemented Open Dental features and
+vendor-direct rebuilds take Open Dental's place (section 1).
 
 ## 4. What the program has added so far
 
