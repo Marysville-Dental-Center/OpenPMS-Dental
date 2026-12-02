@@ -1603,3 +1603,9 @@ Scribing:
   and edited by double-click on the schedule; images unmounted to single images and grouped into a mount; modules open side by side;
   chart notes edited in place in the Chart module, the edit window on the right-click menu; Edit Claim's payment and write-off per
   procedure in place, and Edit Claim not blocking the program (package FB-2).
+- **FB-2's designs, 2026-12-02** (as cards): chart notes in a pane under the grid; the right-click menu with Edit, Auto Note, Add and
+  Delete; double-click edits in the pane with an office-wide setting for the old window; save on leaving ([specs/fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md)).
+  Blockouts: double-click on the top band edits, lower books; "Move blockout?" asked; dropping over appointments allowed after a warning;
+  an emptied mount deleted unless it has a note or drawings ([specs/fb2-blockouts-and-mounts.md](../specs/fb2-blockouts-and-mounts.md)).
+  Modules: "Own window (Recommended)", opened by "Right-click or Shift+click", reopened at sign-in, always the current patient
+  ([specs/fb2-modules-side-by-side.md](../specs/fb2-modules-side-by-side.md)).
