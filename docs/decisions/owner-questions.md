@@ -1630,3 +1630,5 @@ Scribing:
 - **IMG-DISP gallery approved, 2026-12-02:** "approve IMG" (Capture settings with the display image and the originals category, Test
   capture, the capture session, Image Info's link, the new-category prompt and the delete question); rows `G-IMG-DISP` in `approved.tsv`.
 - **Release 0.2.1, 2026-12-02:** "do 0.2.1 release now": a tag `v0.2.1` on `main`, built from the tag (no release branch).
+- **Release 0.2.1 published without the elevated install test, 2026-12-02:** "Publish now". The setup was built from the tag `v0.2.1` on
+  GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.
