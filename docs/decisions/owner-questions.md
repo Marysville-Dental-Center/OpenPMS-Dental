@@ -1623,3 +1623,5 @@ Scribing:
 - **Signing happens on the tablet, 2026-12-02:** on the FB-2a mock: "the signature window is not useful b/c patient can't sign direclty
   on the openpms computer. They sign on the tablet. We should think about OpenPMS program and tablet, but not in this session today". The
   note pane's signature box is not settled; the program and the tablet are to be designed together later ([specs/fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), section 11).
+- **No signature box in the chart note pane for now, 2026-12-02:** "remove the signature box for now" (FB-2a design and mock updated; a note
+  that needs signing is signed in Edit Procedure as today).

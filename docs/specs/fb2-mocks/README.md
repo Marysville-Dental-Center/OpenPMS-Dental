@@ -10,7 +10,7 @@ The designs: [chart notes and claim payments (FB-2a)](../fb2-chart-notes-and-cla
 
 | Design | Mock | Files | What it shows |
 |---|---|---|---|
-| FB-2a | Chart notes typed in a pane under Progress Notes | `fb2a-chart-note-pane-before.png`, `fb2a-chart-note-pane-after.png` | The selected procedure's note, its signature box and the Auto Note buttons in a pane under the grid; saved on leaving the row, with Ctrl+Enter or Save. |
+| FB-2a | Chart notes typed in a pane under Progress Notes | `fb2a-chart-note-pane-before.png`, `fb2a-chart-note-pane-after.png` | The selected procedure's note and the Auto Note buttons in a pane under the grid (no signature box for now: patients sign on the tablet); saved on leaving the row, with Ctrl+Enter or Save. |
 | FB-2a | Progress notes right-click menu | `fb2a-progress-note-menu-before.png`, `fb2a-progress-note-menu-after.png` | Edit Procedure..., Auto Note... and Add Procedure... added above Open Dental's items; Delete stays the way to remove. |
 | FB-2a | Claim payments typed into Edit Claim | `fb2a-edit-claim-columns-before.png`, `fb2a-edit-claim-columns-after.png` | Deduct, Allowed, Ins Pay, Write-off, Pay Tracking and Remarks typed in the procedure grid; staged rows, live totals and Save Payment. |
 | FB-2a | Edit Claim in its own window | `fb2a-edit-claim-window-before.png`, `fb2a-edit-claim-window-after.png` | Opened from the Account module (and three reports), Edit Claim is an ordinary window beside the main window instead of a modal one. |

@@ -19,7 +19,7 @@ Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't
 mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
 numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
 
-**Mock 1. Chart notes typed in a pane under Progress Notes.** Mock: not built. The selected procedure's note, its signature box and the Auto Note buttons in a pane under the grid; saved on leaving the row, with Ctrl+Enter or Save.
+**Mock 1. Chart notes typed in a pane under Progress Notes.** Mock: not built. The selected procedure's note and the Auto Note buttons in a pane under the grid (no signature box for now); saved on leaving the row, with Ctrl+Enter or Save.
 
 Today:
 
@@ -77,7 +77,7 @@ Mock: not built:
 ## 1. In short
 
 - **Chart notes.** The Chart module gets a **note pane** under the Progress Notes grid. Selecting one procedure row shows its note there,
-  ready to type in, with its signature box and the Auto Note buttons. The note saves when the user leaves it (another row, another patient,
+  ready to type in, with the Auto Note buttons (no signature box for now: owner, 2026-12-02). The note saves when the user leaves it (another row, another patient,
   another module), presses Ctrl+Enter or clicks **Save**; Esc puts back the saved text. Clicking the tooth chart and back keeps the draft.
   Every rule of Procedure Info still applies: permissions, locked procedures, signatures cleared by an edit, the Procedure Note Merge
   window when someone else saved first, the note history in `procnote`. Double-clicking a procedure puts the cursor in the pane instead
@@ -149,7 +149,9 @@ A pane docked under the Progress Notes grid, inside the grid's panel, with a spl
 
 - a heading: the procedure (date, code, tooth, status) and "Signed by ..." or "Not signed";
 - the note box (multi-line, the theme's note font, spell check as in Procedure Info);
-- a compact signature box (`SignatureBoxWrapper`, Topaz included) with **Change User**, as in Procedure Info;
+- **no signature box for now** (owner, 2026-12-02: "remove the signature box for now"; patients sign on the tablet, and how the program and
+  the tablet share signing is designed later). A note that needs signing is signed in Procedure Info (right-click, **Edit Procedure...**), as
+  today; the pane's heading still says "Signed by ..." or "Not signed", and an edit in the pane still clears a signature as Procedure Info does;
 - **Auto Note**, **Edit Auto Note** (only while the note has prompts), **Save**, **Revert**, and for a locked procedure **Append...**;
 - a one-line message when the note cannot be edited, saying why (the permission, "locked", "audit mode", "several rows selected").
 
@@ -438,10 +440,10 @@ Each step builds, runs its targeted suites and commits; the gate at the end of e
 
 ## 11. Questions for the owner
 
-**Open, from the owner's look at the mocks (2026-12-02):** "the signature window is not useful b/c patient can't sign direclty on the
+**From the owner's look at the mocks (2026-12-02):** "the signature window is not useful b/c patient can't sign direclty on the
 openpms computer. They sign on the tablet. We should think about OpenPMS program and tablet, but not in this session today". The note
-pane's signature box (mock 1, callout 2) is therefore not settled: how signing works between the program and the practice's tablet is
-to be designed separately, before FB-2a is built.
+pane has no signature box for now (owner: "remove the signature box for now"; mock 1, callout 2 says so); how signing works between the
+program and the practice's tablet is to be designed separately.
 
 
 **Answered (owner, 2026-12-02, as cards):** the note is edited in a pane under the grid ("A pane under the grid (Recommended)"); the
