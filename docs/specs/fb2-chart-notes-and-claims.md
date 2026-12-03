@@ -3,7 +3,7 @@
 Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** design, the owner answered section 11 on 2026-12-02; nothing is
 built. **Round 2 (staff's look at the mocks, 2026-12-02):** the note is typed in the Progress Notes list itself, not in a pane under it (3.2);
 the doctor signs from the right-click menu, **Sign Note...** (3.4); Group Note's second signature box is hidden by an office setting (3.5).
-Approved by the owner: the right-click menu, claim payments typed into Edit Claim, Edit Claim in its own window. The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open
+Approved by the owner: every mock of this design, round 2 included ("all approve", 2026-12-02). The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open
 Dental's behaviour, with a design and approval ("Obey what staff wants. change my earlier rule. You can replace OD"); "Design now, build after".
 
 Staff asked:
@@ -21,7 +21,7 @@ Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't
 mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
 numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
 
-**Mock 1. Chart notes typed in the Progress Notes list (round 2).** Mock: not built. The selected procedure's note opens for typing in its
+**Mock 1. Chart notes typed in the Progress Notes list (round 2).** Approved by the owner (2026-12-02). The selected procedure's note opens for typing in its
 own row of the list (titled by the chart view in use, for example "Default View"); the row grows to fit the note; Auto Note in the row;
 saved on leaving the row or with Ctrl+Enter; the Signed column says "Not signed" until the doctor signs.
 
@@ -65,12 +65,12 @@ Mock: not built:
 
 ![Edit Claim in its own window, mock: not built](fb2-mocks/fb2a-edit-claim-window-after.png)
 
-**Mock 5. Sign Note... on the right-click menu (round 2).** Mock: not built. The approved menu with one more item for the doctor, shown
+**Mock 5. Sign Note... on the right-click menu (round 2).** Approved by the owner (2026-12-02). The approved menu with one more item for the doctor, shown
 only to users who may sign notes; several notes may be selected.
 
 ![Sign Note on the Progress Notes menu, mock: not built](fb2-mocks/fb2a-progress-note-menu-sign-after.png)
 
-**Mock 6. The Sign Note window (round 2).** Mock: not built. One signature, the doctor's; the notes to be signed listed, with the reason
+**Mock 6. The Sign Note window (round 2).** Approved by the owner (2026-12-02). One signature, the doctor's; the notes to be signed listed, with the reason
 for any that cannot be; mouse or signature pad.
 
 ![The Sign Note window, mock: not built](fb2-mocks/fb2a-sign-note-window-after.png)
@@ -497,7 +497,7 @@ directly in the Default View area" (3.2, mock 1); "only one signature is needed 
 sign any notes. patient only signs consents and other forms through the tablet. we can design openpms and tablet app intergration in the
 future"; as cards: the doctor signs with "Right-click > Sign (Recommended)" (3.4, mocks 5 and 6), Group Note's second box "Hide it by a
 setting (Recommended)" (3.5). Approved: "Progress notes right-click menu - approved", "Claim payments typed into Edit Claim - approved",
-"Edit Claim in its own window - approved". This replaces question 1's answer below (the pane).
+"Edit Claim in its own window - approved"; round 2's mocks: "all approve". This replaces question 1's answer below (the pane).
 
 **From the owner's look at the mocks (2026-12-02):** "the signature window is not useful b/c patient can't sign direclty on the
 openpms computer. They sign on the tablet. We should think about OpenPMS program and tablet, but not in this session today". The note

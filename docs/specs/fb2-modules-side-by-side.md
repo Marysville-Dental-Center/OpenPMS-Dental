@@ -54,7 +54,7 @@ Mock: not built:
 
 ![Family and Account side by side, mock: not built](fb2-mocks/fb2c-family-and-account-after.png)
 
-**Mock 4. A second module on the right side of the main window (round 2).** Mock: not built. On a wide screen, Family at its natural
+**Mock 4. A second module on the right side of the main window (round 2).** Approved by the owner (2026-12-02). On a wide screen, Family at its natural
 width on the left and Account on the right, with "Beside Family:" choosing the right side's module.
 
 ![A second module on the right side of the main window, mock: not built](fb2-mocks/fb2c-right-side-after.png)
@@ -443,7 +443,7 @@ At 100% and 150%, before and after, audited and fixed before the owner sees them
 **Round 2 (owner, 2026-12-02, as cards):** the right side of the main window as well as the own window ("Both"); the right side's module
 chosen per left module and remembered per user ("Per left module (Recommended)"). Section 5.11. Approved: "Open a module in its own
 window - approved" (mock 1), "A module that is in its own window approved" (mock 2), "Family and Account side by side approved"
-(mock 3).
+(mock 3); round 2's mock 4: "all approve".
 
 **Answered (owner, 2026-12-02, as cards):** option A, a module in its own window ("Own window (Recommended)"); opened by right-click on
 the module bar or Shift+click ("Right-click or Shift+click"); the windows reopen where they were at the next sign-in ("Yes, same place

@@ -12,10 +12,10 @@ program (FB-2d)](../fb2d-windows-beside-the-program.md).
 | Design | Mock | Files | State (2026-12-02) | What it shows |
 |---|---|---|---|---|
 | FB-2a | Chart notes typed in a pane under Progress Notes (round 1) | `fb2a-chart-note-pane-before.png`, `fb2a-chart-note-pane-after.png` | Replaced: staff found the pane too small | The selected procedure's note and the Auto Note buttons in a pane under the grid. |
-| FB-2a | Chart notes typed in the Progress Notes list (round 2) | `fb2a-chart-note-inline-after.png` (today: `fb2a-chart-note-pane-before.png`) | For review | The note typed in its own row of the list (titled by the chart view, "Default View"); the row grows to fit; Auto Note in the row; Not signed until the doctor signs. |
+| FB-2a | Chart notes typed in the Progress Notes list (round 2) | `fb2a-chart-note-inline-after.png` (today: `fb2a-chart-note-pane-before.png`) | Approved | The note typed in its own row of the list (titled by the chart view, "Default View"); the row grows to fit; Auto Note in the row; Not signed until the doctor signs. |
 | FB-2a | Progress notes right-click menu | `fb2a-progress-note-menu-before.png`, `fb2a-progress-note-menu-after.png` | Approved | Edit Procedure..., Auto Note... and Add Procedure... added above Open Dental's items; Delete stays the way to remove. |
-| FB-2a | Sign Note... on the menu (round 2) | `fb2a-progress-note-menu-sign-after.png` | For review | The approved menu with Sign Note... for the doctor. |
-| FB-2a | The Sign Note window (round 2) | `fb2a-sign-note-window-after.png` | For review | One signature, the doctor's; the notes to sign, with the reason for any refused; mouse or signature pad. |
+| FB-2a | Sign Note... on the menu (round 2) | `fb2a-progress-note-menu-sign-after.png` | Approved | The approved menu with Sign Note... for the doctor. |
+| FB-2a | The Sign Note window (round 2) | `fb2a-sign-note-window-after.png` | Approved | One signature, the doctor's; the notes to sign, with the reason for any refused; mouse or signature pad. |
 | FB-2a | Claim payments typed into Edit Claim | `fb2a-edit-claim-columns-before.png`, `fb2a-edit-claim-columns-after.png` | Approved | Deduct, Allowed, Ins Pay, Write-off, Pay Tracking and Remarks typed in the procedure grid; staged rows, live totals and Save Payment. |
 | FB-2a | Edit Claim in its own window | `fb2a-edit-claim-window-before.png`, `fb2a-edit-claim-window-after.png` | Approved | Opened from the Account module (and three reports), Edit Claim is an ordinary window beside the main window instead of a modal one. |
 | FB-2b | A blockout dragged on the schedule | `fb2b-blockout-drag-before.png`, `fb2b-blockout-drag-after.png` | Approved | A half-transparent copy follows the pointer, snapped to the increment, with the new time shown; the original stays outlined until the drop. |
@@ -27,7 +27,7 @@ program (FB-2d)](../fb2d-windows-beside-the-program.md).
 | FB-2c | Open a module in its own window | `fb2c-module-bar-menu-before.png`, `fb2c-module-bar-menu-after.png` | Approved | The module bar's right-click: Open in its own window, with Shift+Click shown beside it. |
 | FB-2c | A module that is in its own window | `fb2c-module-bar-in-window-after.png` | Approved | The button's outline look and window mark; its right-click offers Show its window and Put back in the main window. |
 | FB-2c | Family and Account side by side | `fb2c-family-and-account-before.png`, `fb2c-family-and-account-after.png` | Approved | Family in the main window, Account in its own window on the second monitor, both on the same fictional patient. |
-| FB-2c | A second module on the right side (round 2) | `fb2c-right-side-after.png` | For review | On a wide screen, Family on the left and Account on the right of the main window; "Beside Family:" chooses the right side's module, remembered per left module. |
+| FB-2c | A second module on the right side (round 2) | `fb2c-right-side-after.png` | Approved | On a wide screen, Family on the left and Account on the right of the main window; "Beside Family:" chooses the right side's module, remembered per left module. |
 
 Round 2's pictures were drawn the same way, from the round 1 pictures and the program's screenshots, with Pillow 13. FB-2d (windows
 beside the program) has no mock of its own: the approved Edit Claim mock shows how such a window looks.
