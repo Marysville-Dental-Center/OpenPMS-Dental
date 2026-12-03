@@ -438,6 +438,12 @@ Each step builds, runs its targeted suites and commits; the gate at the end of e
 
 ## 11. Questions for the owner
 
+**Open, from the owner's look at the mocks (2026-12-02):** "the signature window is not useful b/c patient can't sign direclty on the
+openpms computer. They sign on the tablet. We should think about OpenPMS program and tablet, but not in this session today". The note
+pane's signature box (mock 1, callout 2) is therefore not settled: how signing works between the program and the practice's tablet is
+to be designed separately, before FB-2a is built.
+
+
 **Answered (owner, 2026-12-02, as cards):** the note is edited in a pane under the grid ("A pane under the grid (Recommended)"); the
 right-click menu offers Edit Procedure..., Auto Note..., Add Procedure... and Delete ("Edit, Auto Note, Add, Delete (Recommended)");
 double-click edits in the pane, with an office-wide setting for the old window ("Edit in the pane, a setting (Recommended)"); a note saves

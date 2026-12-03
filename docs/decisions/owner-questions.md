@@ -1620,3 +1620,6 @@ Scribing:
   display image is paired anyway, shown as the source made it ("Pair it anyway (Recommended)"); deleting either image deletes both
   ("Always delete both"); the two device settings are shared in the database ("Shared in the database (Recommended)")
   ([specs/xray-display-rendering.md](../specs/xray-display-rendering.md)). Design only; not built until the owner says so.
+- **Signing happens on the tablet, 2026-12-02:** on the FB-2a mock: "the signature window is not useful b/c patient can't sign direclty
+  on the openpms computer. They sign on the tablet. We should think about OpenPMS program and tablet, but not in this session today". The
+  note pane's signature box is not settled; the program and the tablet are to be designed together later ([specs/fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), section 11).
