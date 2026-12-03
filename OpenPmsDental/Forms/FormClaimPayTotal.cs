@@ -265,16 +265,8 @@ namespace OpenPmsDental {
 				//Get the GridRow object which will be needed to manipulate cell text along with getting the Tag object.
 				GridRow gridRowSelected=gridMain.SelectedGridRows.First();
 				ClaimProc claimProc=(ClaimProc)gridRowSelected.Tag;
-				Procedure procedure=Procedures.GetProcFromList(_listProcedures,claimProc.ProcNum);
-				double procFee=procedure.ProcFeeTotal;
-				if(claimProc.Status==ClaimProcStatus.Supplemental) {
-					procFee=0;
-				}
-				//Read in the values from the cells on the grid that are editable.
-				double insPayAmt=PIn.Double(gridRowSelected.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Ins Pay"))].Text);
-				double writeOff=PIn.Double(gridRowSelected.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Write-off"))].Text);
-				//Calculate the new Pat Resp value and update the text in the corresponding cell.
-				double patResp=procFee-insPayAmt-writeOff;
+				//FB-2a.4: Pat Resp from ClaimPayEntry, as Edit Claim's in-place entry computes it.
+				double patResp=ClaimPayEntry.GetPatResp(claimProc,GetRow(gridMain.ListGridRows.IndexOf(gridRowSelected)),_listProcedures);
 				gridRowSelected.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Pat Resp"))].Text=patResp.ToStringNetFx("F");
 				gridMain.Invalidate();//Redraw the grid so that the user can see the new value.
 			}
@@ -284,104 +276,63 @@ namespace OpenPmsDental {
 
 		///<Summary>Fails silently if text is in invalid format.</Summary>
 		private void FillTotals(){
-			double claimFee=0;
-			double labFees=0;
-			double dedApplied=0;
-			double insPayAmtAllowed=0;
-			double insPayAmt=0;
-			double writeOff=0;
-			double procFeeTotal=0;
-			for(int i=0;i<gridMain.ListGridRows.Count;i++){
-				claimFee+=ClaimProcArray[i].FeeBilled;//5
-				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-					labFees+=PIn.Double(gridMain.ListGridRows[i].Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Labs"))].Text);
-				}
-				dedApplied+=PIn.Double(gridMain.ListGridRows[i].Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Deduct"))].Text);
-				insPayAmtAllowed+=PIn.Double(gridMain.ListGridRows[i].Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Allowed"))].Text);
-				double insPayAmtCur=PIn.Double(gridMain.ListGridRows[i].Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Ins Pay"))].Text);
-				insPayAmt+=insPayAmtCur;
-				double writeOffCur=PIn.Double(gridMain.ListGridRows[i].Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Write-off"))].Text);
-				writeOff+=writeOffCur;
-				if(_doShowPatResp) {
-					double procFeeCur=Procedures.GetProcFromList(_listProcedures,ClaimProcArray[i].ProcNum).ProcFeeTotal;
-					if(ClaimProcArray[i].Status==ClaimProcStatus.Supplemental) {
-						procFeeCur=0;
-					}
-					procFeeTotal+=procFeeCur;
-				}
+			//FB-2a.4: the totals from ClaimPayEntry.
+			Func<int,double> funcLabFees=null;
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
+				int idxLabs=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Labs"));
+				funcLabFees=i => PIn.Double(gridMain.ListGridRows[i].Cells[idxLabs].Text);
 			}
-			textClaimFee.Text=claimFee.ToStringNetFx("F");
-			textLabFees.Text=labFees.ToStringNetFx("F");
-			textDedApplied.Text=dedApplied.ToStringNetFx("F");
-			textInsPayAllowed.Text=insPayAmtAllowed.ToStringNetFx("F");
-			textInsPayAmt.Text=insPayAmt.ToStringNetFx("F");
-			textWriteOff.Text=writeOff.ToStringNetFx("F");
+			ClaimPayEntryTotals totals=ClaimPayEntry.GetTotals(ClaimProcArray,GetRows(),_listProcedures,funcLabFees);
+			textClaimFee.Text=totals.ClaimFee.ToStringNetFx("F");
+			textLabFees.Text=totals.LabFees.ToStringNetFx("F");
+			textDedApplied.Text=totals.DedApplied.ToStringNetFx("F");
+			textInsPayAllowed.Text=totals.Allowed.ToStringNetFx("F");
+			textInsPayAmt.Text=totals.InsPayAmt.ToStringNetFx("F");
+			textWriteOff.Text=totals.WriteOff.ToStringNetFx("F");
 			if(_doShowPatResp) {
-				textPatResp.Text=(procFeeTotal-writeOff-insPayAmt).ToStringNetFx("F");
+				textPatResp.Text=totals.PatResp.ToStringNetFx("F");
 			}
 		}
 
-		private bool SaveGridChanges(bool skipChecks=false){
-			//validate all grid cells
-			double dbl=0;
-			int idxDeduct=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Deduct"));
-			int idxAllowed=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Allowed"));
-			int idxInsPay=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Ins Pay"));
-			int idxWriteOff=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Write-off"));
-			int idxStatus=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Status"));
-			for(int i=0;i<gridMain.ListGridRows.Count;i++){
-				bool isValid=true;
-				if(gridMain.ListGridRows[i].Cells[idxDeduct].Text != "") {
-					isValid=Double.TryParse(gridMain.ListGridRows[i].Cells[idxDeduct].Text,out double result);//we don't care about the result
-				}
-				if(gridMain.ListGridRows[i].Cells[idxAllowed].Text != "") {
-					isValid &= Double.TryParse(gridMain.ListGridRows[i].Cells[idxAllowed].Text,out double result);	
-				}
-				if(gridMain.ListGridRows[i].Cells[idxInsPay].Text != "") {
-					isValid &= Double.TryParse(gridMain.ListGridRows[i].Cells[idxInsPay].Text,out double result);	
-				}
-				if(gridMain.ListGridRows[i].Cells[idxWriteOff].Text != "") {
-					isValid &= Double.TryParse(gridMain.ListGridRows[i].Cells[idxWriteOff].Text,out double result);	
-				}
-				if(!isValid) {
-					MsgBox.Show(this,"Invalid number.  It needs to be in 0.00 form.");
-					return false;
-				}
-				if(gridMain.ListGridRows[i].Cells[idxWriteOff].Text != "") {
-					dbl=Convert.ToDouble(gridMain.ListGridRows[i].Cells[idxWriteOff].Text);
-					if(dbl<0 && gridMain.ListGridRows[i].Cells[idxStatus].Text!="Supp") {
-						MsgBox.Show(this,"Only supplemental payments can have a negative write-off.");
-						return false;
-					}
-					double claimWriteOffTotal=ClaimProcs.GetClaimWriteOffTotal(ClaimProcArray[0].ClaimNum,ClaimProcArray[i].ProcNum,ClaimProcArray.ToList());
-					if(claimWriteOffTotal+dbl<0) {
-						MsgBox.Show(this,"The current write-off value for supplemental payment "+(i+1).ToString()+" will cause the procedure's total write-off to be negative.  Please change it to be at least "+(dbl-(claimWriteOffTotal+dbl)).ToStringNetFx()+" to continue.");
-						return false;
-					}	
+		///<summary>FB-2a.4: one row of the grid as typed.</summary>
+		private ClaimPayEntryRow GetRow(int i) {
+			GridRow gridRow=gridMain.ListGridRows[i];
+			ClaimPayEntryRow row=new ClaimPayEntryRow();
+			row.Deduct=gridRow.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Deduct"))].Text;
+			row.Allowed=gridRow.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Allowed"))].Text;
+			row.InsPay=gridRow.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Ins Pay"))].Text;
+			row.WriteOff=gridRow.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Write-off"))].Text;
+			row.Remarks=gridRow.Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Remarks"))].Text;
+			if(PrefC.GetBool(PrefName.ClaimEditShowPayTracking)) {
+				int idxCol=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Pay Tracking"));
+				if(idxCol>-1 && idxCol<gridRow.Cells.Count) {
+					int idx=gridRow.Cells[idxCol].ComboSelectedIndex;
+					row.PayTrackingDefNum=idx==0 ? 0 : _listDefs[idx-1].DefNum;
 				}
 			}
-			if(!skipChecks && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+			return row;
+		}
+
+		private List<ClaimPayEntryRow> GetRows() {
+			List<ClaimPayEntryRow> listRows=new List<ClaimPayEntryRow>();
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				listRows.Add(GetRow(i));
+			}
+			return listRows;
+		}
+
+		private bool SaveGridChanges(bool skipChecks=false){
+			//FB-2a.4: By Procedure's checks and the values applied, from ClaimPayEntry.
+			List<ClaimPayEntryRow> listRows=GetRows();
+			string error=ClaimPayEntry.GetRowsError(ClaimProcArray,listRows,i => ClaimPayEntry.GetOtherWriteOffTotal(ClaimProcArray,i));
+			if(error!="") {
+				MessageBox.Show(this,error);
 				return false;
 			}
-			for(int i=0;i<ClaimProcArray.Length;i++) {
-				ClaimProcArray[i].DedApplied=PIn.Double(gridMain.ListGridRows[i].Cells[idxDeduct].Text);
-				if(gridMain.ListGridRows[i].Cells[idxAllowed].Text=="") {
-					ClaimProcArray[i].AllowedOverride=-1;
-				}
-				else {
-					ClaimProcArray[i].AllowedOverride=PIn.Double(gridMain.ListGridRows[i].Cells[idxAllowed].Text);
-				}
-				ClaimProcArray[i].InsPayAmt=PIn.Double(gridMain.ListGridRows[i].Cells[idxInsPay].Text);
-				ClaimProcArray[i].WriteOff=PIn.Double(gridMain.ListGridRows[i].Cells[idxWriteOff].Text);
-				if(PrefC.GetBool(PrefName.ClaimEditShowPayTracking)) {
-					int idxCol=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Pay Tracking"));
-					if(idxCol>-1 && idxCol<gridMain.ListGridRows[i].Cells.Count) {
-						int idx=gridMain.ListGridRows[i].Cells[idxCol].ComboSelectedIndex;
-						ClaimProcArray[i].ClaimPaymentTracking=idx==0 ? 0 : _listDefs[idx-1].DefNum;
-					}
-				}
-				ClaimProcArray[i].Remarks=gridMain.ListGridRows[i].Cells[gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Remarks"))].Text;
+			if(!skipChecks && ClaimL.AreCreditsGreaterThanProcFee(ClaimPayEntry.GetHypothetical(ClaimProcArray,listRows))) {
+				return false;
 			}
+			ClaimPayEntry.ApplyRows(ClaimProcArray,listRows);
 			return true;
 		}
 
@@ -393,20 +344,6 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>Translates the grid into claimprocs, with edits applied.</summary>
-		private List<ClaimProc> GetListClaimProcHypothetical() {
-			List<ClaimProc> listClaimProcsHypothetical=new List<ClaimProc>();
-			for(int i=0;i<ClaimProcArray.Length;i++) {
-				ClaimProc claimProc=ClaimProcArray[i].Copy();
-				int idxInsPay=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Ins Pay"));
-				int idxWriteOff=gridMain.Columns.GetIndex(Lan.g("TableClaimProc","Write-off"));
-				claimProc.InsPayAmt=PIn.Double(gridMain.ListGridRows[i].Cells[idxInsPay].Text);
-				claimProc.WriteOff=PIn.Double(gridMain.ListGridRows[i].Cells[idxWriteOff].Text); 
-				listClaimProcsHypothetical.Add(claimProc);
-			}
-			return listClaimProcsHypothetical;
-    }
-
 		private void butDeductible_Click(object sender,EventArgs e) {
 			if(gridMain.SelectedCell.X==-1){
 				MsgBox.Show(this,"Please select one procedure.  Then click this button to assign the deductible to that procedure.");
@@ -415,24 +352,10 @@ namespace OpenPmsDental {
 			if(!SaveGridChanges()) {
 				return;
 			}
-			double dedAmt=0;
-			//remove the existing deductible from each procedure and move it to dedAmt.
-			for(int i=0;i<ClaimProcArray.Length;i++){
-				if(ClaimProcArray[i].DedApplied > 0){
-					dedAmt+=ClaimProcArray[i].DedApplied;
-					ClaimProcArray[i].InsPayEst+=ClaimProcArray[i].DedApplied;//dedAmt might be more
-					ClaimProcArray[i].InsPayAmt+=ClaimProcArray[i].DedApplied;
-					ClaimProcArray[i].DedApplied=0;
-				}
-			}
-			if(dedAmt==0){
+			if(!ClaimPayEntry.MoveDeductible(ClaimProcArray,gridMain.SelectedCell.Y)) {//FB-2a.4
 				MsgBox.Show(this,"There does not seem to be a deductible to apply.  You can still apply a deductible manually by double clicking on a procedure.");
 				return;
 			}
-			//then move dedAmt to the selected proc
-			ClaimProcArray[gridMain.SelectedCell.Y].DedApplied=dedAmt;
-			ClaimProcArray[gridMain.SelectedCell.Y].InsPayEst-=dedAmt;
-			ClaimProcArray[gridMain.SelectedCell.Y].InsPayAmt-=dedAmt;
 			FillGrid();
 		}
 
@@ -475,69 +398,13 @@ namespace OpenPmsDental {
 			}
 			if(isCanadian && dialogResult==DialogResult.Yes) {//Canadian lab fees should be written off.
 				Claim claim=Claims.GetClaim(ClaimProcArray[0].ClaimNum);//There should be at least one, since a claim can only be created with one or more procedures.
-				ClaimProc claimProcTotalLabs=new ClaimProc();
-				claimProcTotalLabs.ClaimNum=claim.ClaimNum;
-				claimProcTotalLabs.PatNum=claim.PatNum;
-				claimProcTotalLabs.ProvNum=claim.ProvTreat;
-				claimProcTotalLabs.Status=ClaimProcStatus.Received;
-				claimProcTotalLabs.PlanNum=claim.PlanNum;
-				claimProcTotalLabs.InsSubNum=claim.InsSubNum;
-				claimProcTotalLabs.DateCP=DateTime.Today;
-				claimProcTotalLabs.ProcDate=claim.DateService;
-				claimProcTotalLabs.DateEntry=DateTime.Now;
-				claimProcTotalLabs.ClinicNum=claim.ClinicNum;
-				claimProcTotalLabs.WriteOff=0;
-				claimProcTotalLabs.InsPayAmt=0;
-				for(int i=0;i<ClaimProcArray.Length;i++) {
-					ClaimProc claimProc=ClaimProcArray[i];
-					double claimProcOverpayment=0;
-					if(claimProc.InsPayAmt>claimProc.FeeBilled) {
-						claimProcOverpayment=claimProc.InsPayAmt-claimProc.FeeBilled;//The amount of exceess greater than the fee billed.
-						claimProc.InsPayAmt=claimProc.FeeBilled;
-					}
-					//Get a list of all of the lab procedures for this claimproc.
-					List<Procedure> listProceduresLabsCur=listProceduresLabs.FindAll(x => x.ProcNumLab==claimProc.ProcNum);
-					double procLabTotal=0;
-					double procLabInsPaidAmt=0;
-					//Loop through all labs that are associated to the claimproc to figure out how much they are worth and how much insurance has already paid on them.
-					for(int j=0;j<listProceduresLabsCur.Count;j++) {
-						//Go get the claimproc that is associated to this lab procedure.
-						ClaimProc claimProcLab=ClaimProcArray.First(x => x.ProcNum==listProceduresLabsCur[j].ProcNum);
-						procLabInsPaidAmt+=claimProcLab.InsPayAmt;
-						procLabTotal+=listProceduresLabs[j].ProcFeeTotal;
-					}
-					if(claimProcOverpayment>procLabTotal) {//Could happen if the user enters a payment amount greater than the fee billed and lab fees added together.
-						//The claimproc overpayment is the total lab procedure fees(production) minus the total insurance payment on the lab procedures(income).
-						claimProcOverpayment=(procLabTotal - procLabInsPaidAmt);
-					}
-					claimProcTotalLabs.InsPayAmt+=claimProcOverpayment;
-					claimProcTotalLabs.WriteOff+=(procLabTotal - (claimProcOverpayment + procLabInsPaidAmt));
-				}
-				//Never make a pay as total claimproc with a negative pay amount or write-off.
-				claimProcTotalLabs.InsPayAmt=Math.Max(0,claimProcTotalLabs.InsPayAmt);
-				claimProcTotalLabs.WriteOff=Math.Max(0,claimProcTotalLabs.WriteOff);
-				if(claimProcTotalLabs.InsPayAmt>0 || claimProcTotalLabs.WriteOff>0) {//These amounts will both be zero if there are no lab fees on any of the procedures.  These amounts should never be negative.
+				ClaimProc claimProcTotalLabs=ClaimPayEntry.GetLabsTotalPayment(ClaimProcArray,claim,listProceduresLabs,DateTime.Now);//FB-2a.4
+				if(claimProcTotalLabs!=null) {
 					ClaimProcs.Insert(claimProcTotalLabs);
 				}
 			}
 			//fix later: does not take into account other payments.
-			double unpaidAmt=0;
-			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
-			for(int i=0;i<ClaimProcArray.Length;i++){
-				if(isCanadian && listProceduresLabs.Any(x => x.ProcNum==ClaimProcArray[i].ProcNum)) {
-					//Canada - Don't calculate the write-offs for any of the claimprocs associated to a procedure lab. The write-offs were calculated/created above.
-					continue;
-				}
-				//ClaimProcsToEdit guaranteed to only contain claimprocs for procedures before this form loads, payments are not in the list
-				unpaidAmt=Procedures.GetProcFromList(listProcedures,ClaimProcArray[i].ProcNum).ProcFeeTotal
-					//((Procedure)Procedures.HList[ClaimProcsToEdit[i].ProcNum]).ProcFee
-					-ClaimProcArray[i].DedApplied
-					-ClaimProcArray[i].InsPayAmt;
-				if(unpaidAmt <= 0) { // clear out the writeoff if determined to be negative or 0
-					ClaimProcArray[i].WriteOff = 0;
-				}
-				ClaimProcArray[i].WriteOff=unpaidAmt;
-			}
+			ClaimPayEntry.WriteOffUnpaid(ClaimProcArray,Procedures.Refresh(_patient.PatNum),listProceduresLabs);//FB-2a.4
 			FillGrid();
 		}
 
@@ -549,24 +416,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"One or more column totals exceed the maximum allowed value, please fix data entry errors.");
 				return;
 			}
-			//Only update allowed fee schedules when not using blue book.
-			if(!_blueBookEstimateData.IsValidForEstimate(ClaimProcArray[0],false)) {
-				//Out of Network fee schedule is not used if Blue Book feature is used for this insurance plan.
-				FeeL.SaveAllowedFeesFromClaimPayment(ClaimProcArray.ToList(),_listInsPlans);
-			}
-			if(PrefC.GetBool(PrefName.ClaimSnapshotEnabled)) {
-				Claim claim=Claims.GetClaim(_listClaimProcsOld[0].ClaimNum);
-				if(claim.ClaimType!="PreAuth") {
-					ClaimSnapshots.CreateClaimSnapshot(_listClaimProcsOld,ClaimSnapshotTrigger.InsPayment,claim.ClaimType);
-				}
-			}
-			ClaimTrackings.InsertClaimProcReceived(ClaimProcArray[0].ClaimNum,Security.CurUser.UserNum);
-			//Make audit trail entries if writeoff or inspayamt's were changed. The claimprocs are updated outside of this form,
-			//but all of the information we need for audit trail logging lives inside the form so we do it here.
-			for(int i=0;i<ClaimProcArray.Length;i++) {
-				ClaimProc claimProcOld=_listClaimProcsOld.FirstOrDefault(x => x.ProcNum==ClaimProcArray[i].ProcNum);
-				ClaimProcs.CreateAuditTrailEntryForClaimProcPayment(ClaimProcArray[i],claimProcOld,IsCalledFromClaimEdit);
-			}
+			//FB-2a.4: allowed fees (not with Blue Book), snapshot, claim tracking and audit entries, from ClaimPayEntry.
+			ClaimPayEntry.SaveSideEffects(ClaimProcArray,_listClaimProcsOld,_blueBookEstimateData,
+				listClaimProcs => FeeL.SaveAllowedFeesFromClaimPayment(listClaimProcs,_listInsPlans),IsCalledFromClaimEdit,Security.CurUser.UserNum);
 			DialogResult=DialogResult.OK;
 		}
 
