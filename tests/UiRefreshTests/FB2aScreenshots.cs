@@ -234,9 +234,11 @@ namespace UiRefreshTests {
 		///opened on a procedure row and moved to the group note's row, which the build does not do yet), its Signed cell "Not signed", and a
 		///"MOCK: NOT BUILT" band. Also the same Chart with nothing open (the before picture).</summary>
 		private static void DrawGroupNoteMock(string folder,List<string> listSaved,List<string> listFailed,long patNum,long procNumOpen,long procNumGroup) {
-			foreach(bool isMock in new[] { false,true }) {
+			foreach(int mode in new[] { 0,1,2 }) {
+				bool isMock=mode>0;
 				try {
-					DocScreenshots.Save(folder,isMock ? "fb2a-group-note-in-row-mock" : "fb2a-group-note-today",listSaved,listFailed,() => {
+					string name=mode==0 ? "fb2a-group-note-today" : mode==1 ? "fb2a-group-note-in-row-mock" : "fb2a-group-note-in-row-long-mock";
+					DocScreenshots.Save(folder,name,listSaved,listFailed,() => {
 						Bitmap bitmap=DocScreenshots.DrawModule(EnumModuleType.Chart,new ControlChart(),control => {
 							ControlChart controlChart=(ControlChart)control;
 							controlChart.Pd=new PatientData();
@@ -256,7 +258,10 @@ namespace UiRefreshTests {
 							object noteInRow=typeof(ControlChart).GetField("_noteInRow",FLAGS).GetValue(controlChart);
 							noteInRow.GetType().GetField("ProcNum").SetValue(noteInRow,procNumGroup);
 							Control textNoteRow=(Control)typeof(ControlChart).GetField("_textNoteRow",FLAGS).GetValue(controlChart);
-							textNoteRow.Text="Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months.";
+							textNoteRow.Text=mode==1 ? "Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months."
+								: string.Join("\r\n",new[] { "Recall visit. Exam and adult prophy.","BP 118/76, pulse 72. No changes to medical history.",
+									"Light plaque lower anteriors; no calculus. Gingiva pink and firm.","Bitewings not due. Fluoride varnish declined.",
+									"OHI: floss nightly, soft brush. Patient asked about whitening; info given.","Next recall in 6 months with bitewings." });
 							typeof(ControlChart).GetMethod("NoteRow_Layout",FLAGS).Invoke(controlChart,null);
 							OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)gridProg;
 							int idxSigned=grid.Columns.GetIndex("Signed");

@@ -87,6 +87,10 @@ Mock: not built:
 
 ![A group note typed in its row, mock: not built](fb2-mocks/fb2a-group-note-in-row-after.png)
 
+A longer group note: the row grows with each line typed, up to half the list's height, then the box scrolls (as 3.2):
+
+![A long group note typed in its row, mock: not built](fb2-mocks/fb2a-group-note-in-row-long-after.png)
+
 ## Contents
 
 - [Mocks](#mocks)
