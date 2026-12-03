@@ -61,6 +61,11 @@ namespace ImagingDeviceManager.Capture {
 		public string SourceSettings { get; set; }="";
 		///<summary>"" or why a `Source.*` value set in capture.ini cannot be sent (TwainSourceSettings.Build); the session then does not enable.</summary>
 		public string SourceSettingsError { get; set; }="";
+		///<summary>[Device.N] DisplayItem (hex, 0x8000-0xFFFF, the custom range): the extended image information item that carries the source's
+		///display image of a 16-bit X-ray (IMG-DISP, docs/specs/xray-display-rendering.md 4.1). Null: off. A standard TWEI_ number or anything that
+		///is not a number in the custom range is a warning and off. The capture session's launcher turns it off on its copy when the device's
+		///category for 16-bit originals is not set (IMG-DISP-2).</summary>
+		public ushort? DisplayItem { get; set; }
 
 		///<summary>[Twain] Allow16Bit, default 1 (owner decision 2026-11-01): more than 8 bits (14 or 16) are allowed on this computer. The key keeps
 		///its name for compatibility; 0 is the computer's kill switch and forces 8 bits everywhere, and so does a value that is not 0 or 1 (a
@@ -120,6 +125,7 @@ namespace ImagingDeviceManager.Capture {
 				options.DeviceEvents=config.GetBool(section,"DeviceEvents",false);
 				options.SettingsCap=ReadCapability(config,section,"SettingsCap",options.ListWarnings);
 				options.SettingsSchemaCap=ReadCapability(config,section,"SettingsSchemaCap",options.ListWarnings);
+				options.DisplayItem=ReadDisplayItem(config,section,options.ListWarnings);
 				string sourceSettingsError;
 				options.SourceSettings=TwainSourceSettings.Build(config,section,options.ListWarnings,out sourceSettingsError);
 				options.SourceSettingsError=sourceSettingsError;
@@ -167,6 +173,40 @@ namespace ImagingDeviceManager.Capture {
 				return null;
 			}
 			return (ushort)number.Value;
+		}
+
+		///<summary>The smallest number of the custom extended image information range (TWEI_CUSTOM); a display item must be in 0x8000-0xFFFF.</summary>
+		public const int DisplayItemMin=0x8000;
+
+		///<summary>A [Device.N] DisplayItem value: hex ("0x8001" or "8001"), in 0x8000-0xFFFF. Null with a reason for anything else; "" is off with no
+		///reason.</summary>
+		public static ushort? ParseDisplayItem(string value,out string reason) {
+			reason="";
+			string text=(value??"").Trim();
+			if(text=="") {
+				return null;
+			}
+			string digits=text.StartsWith("0x",StringComparison.OrdinalIgnoreCase) ? text.Substring(2) : text;
+			int number;
+			if(digits=="" || digits.Length>4 || !int.TryParse(digits,NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out number)) {
+				reason="is not a hexadecimal item number (for example 0x8001)";
+				return null;
+			}
+			if(number<DisplayItemMin || number>ushort.MaxValue) {
+				reason="is not in the custom range 0x8000-0xFFFF (a standard TWEI_ item cannot carry the display image)";
+				return null;
+			}
+			return (ushort)number;
+		}
+
+		private static ushort? ReadDisplayItem(LocalCaptureConfig config,string section,List<string> listWarnings) {
+			string value=config.GetString(section,"DisplayItem","").Trim();
+			string reason;
+			ushort? item=ParseDisplayItem(value,out reason);
+			if(reason!="") {
+				listWarnings.Add("["+section+"] DisplayItem="+value+" "+reason+"; the display image is not asked for.");
+			}
+			return item;
 		}
 
 		public TwainCaptureOptions Clone() {
@@ -223,6 +263,7 @@ namespace ImagingDeviceManager.Capture {
 				new SidecarField(device+"SettingsCap",hex(SettingsCap)),
 				new SidecarField(device+"SettingsSchemaCap",hex(SettingsSchemaCap)),
 				new SidecarField(device+"SourceSettings",SourceSettings??""),
+				new SidecarField(device+"DisplayItem",hex(DisplayItem)),
 				new SidecarField("Twain.Allow16Bit",Allow16Bit ? "1" : "0"),
 				new SidecarField("Twain.RestrictSources",RestrictSources ? "1" : "0"),
 				new SidecarField("Twain.AllowedSources",string.Join("|",AllowedSources)),

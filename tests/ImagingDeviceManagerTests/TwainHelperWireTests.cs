@@ -179,11 +179,11 @@ namespace ImagingDeviceManager.Tests {
 		public void Events_AndSources_InOrder() {
 			List<TwainHelperEvent> listEvents=new List<TwainHelperEvent> {
 				new TwainHelperEvent { Kind=TwainHelperEventKind.Status,Status=Fill(new TwainCaptureStatus()) },
-				new TwainHelperEvent { Kind=TwainHelperEventKind.ImageAcquired,Image=Fill(new AcquiredImage(),"Dib","Gray16"),PayloadId="p1",PayloadLength=12,
-					IsPayloadGray16=true },
+				new TwainHelperEvent { Kind=TwainHelperEventKind.ImageAcquired,Image=Fill(new AcquiredImage(),"Dib","Gray16","DisplayDib"),PayloadId="p1",PayloadLength=12,
+					IsPayloadGray16=true,DisplayPayloadId="d1",DisplayPayloadLength=1064 },
 				new TwainHelperEvent { Kind=TwainHelperEventKind.Logged,Line="a line" },
 				new TwainHelperEvent { Kind=TwainHelperEventKind.Ended,Ended=Fill(new TwainCaptureEnded()) },
-				new TwainHelperEvent { Kind=TwainHelperEventKind.ImageQuarantined,Image=Fill(new AcquiredImage(),"Dib","Gray16") },
+				new TwainHelperEvent { Kind=TwainHelperEventKind.ImageQuarantined,Image=Fill(new AcquiredImage(),"Dib","Gray16","DisplayDib") },
 			};
 			List<TwainHelperEvent> listRead=RoundTrip(listEvents,TwainHelperWire.WriteEvents,TwainHelperWire.ReadEvents);
 			AssertSame(listEvents,listRead,"events");

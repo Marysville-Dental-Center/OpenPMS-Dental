@@ -211,6 +211,38 @@ namespace ImagingDeviceManager.Tests {
 		///when MSG_ENDXFER reports none left. The helper keeps running, so a safe disable is then refused with CodeDisableClosing, and the image
 		///is offered with MSG_XFERREADY when the helper ends. Used once.</summary>
 		public FakePage LateExposure;
+		///<summary>IMG-DISP (docs/specs/xray-display-rendering.md 3, 6.1): the custom extended image information item that carries the source's
+		///8-bit display image of a 16-bit image (the example contract's number is 0x8001), or null: the build has none. Listed in
+		///ICAP_SUPPORTEDEXTIMAGEINFO when ListsDisplayItem; the metadata then always has display (an object at 16 bits, null at 8 bits).</summary>
+		public ushort? DisplayItem;
+		public bool ListsDisplayItem=true;
+		///<summary>Not contract behaviour, for refusal tests: the item's ReturnCode (TWRC_SUCCESS: the display image at 16 bits, and
+		///TWRC_DATANOTAVAILABLE at 8 bits as the contract says).</summary>
+		public ushort DisplayReturnCode=Tw.TWRC_SUCCESS;
+		public ushort DisplayItemType=Tw.TWTY_HANDLE;
+		public ushort DisplayNumItems=1;
+		///<summary>Not contract behaviour: a non-success item that still carries a handle in Item (the host must never read or free it). The
+		///handle is kept in ListDisplayHandlesNotHandedOver; the test frees it.</summary>
+		public bool DisplayHandleInNonSuccessItem;
+		///<summary>Non-zero: a DAT_EXTIMAGEINFO call that asks for the display item fails as a whole with this condition code (TWCC_SEQERROR,
+		///TWCC_BADVALUE).</summary>
+		public ushort DisplayFailCondition;
+		///<summary>Not contract behaviour: the handle's block is this many bytes shorter than the DIB it holds.</summary>
+		public int DisplayBlockShortBy;
+		///<summary>The source's adjust settings (section 3, neutral by default): the display image is rotated clockwise by this many degrees and then
+		///mirrored ("none", "h", "v", "both"), and the metadata's display.adjustments says so.</summary>
+		public int DisplayRotate;
+		public string DisplayFlip="none";
+		///<summary>display.rendering in the metadata.</summary>
+		public string DisplayRendering="vendor8-hd";
+		///<summary>Not contract behaviour: the display image to hand over instead of the one made from the page (a crafted DIB), or null.</summary>
+		public Func<FakePage,byte[]> FuncDisplayDib;
+		///<summary>Not contract behaviour: the metadata's display member as JSON text instead of the one made (for example "null" or "7"), or null.</summary>
+		public string DisplayMemberJson;
+		///<summary>DAT_EXTIMAGEINFO calls that asked for the display item, and the handles the source handed over with it.</summary>
+		public int CountDisplayCalls;
+		public readonly List<IntPtr> ListDisplayHandles=new List<IntPtr>();
+		public readonly List<IntPtr> ListDisplayHandlesNotHandedOver=new List<IntPtr>();
 		#endregion Script and installation settings
 
 		#region Observations
@@ -523,6 +555,9 @@ namespace ImagingDeviceManager.Tests {
 			List<int> listItems=new List<int> { TweiDocumentNumber,TweiPageNumber,TweiCamera,TweiFrameNumber,TweiFrame,TweiPixelFlavor };
 			if(ListsTwainDirectMetadata) {
 				listItems.Add(TweiTwainDirectMetadata);
+			}
+			if(DisplayItem!=null && ListsDisplayItem) {
+				listItems.Add(DisplayItem.Value);
 			}
 			return listItems;
 		}
@@ -1219,7 +1254,69 @@ namespace ImagingDeviceManager.Tests {
 				+"\"byteOrder\":"+(is16 ? "\"LE\"" : "null")+",\"photometric\":\"MONOCHROME2\","
 				+"\"window\":"+(is16 ? "{\"low\":100,\"high\":4000}" : "null")+",\"rendering\":\""+(is16 ? "original" : "vendor8")+"\","
 				+"\"detectorType\":null,\"configuredExposure\":null,\"redelivered\":"+(_isRedeliverySession ? "true" : "false")+","
-				+"\"dsVersion\":\"Fake 1.1 \u00e9\",\"vendor\":{}}";
+				+"\"dsVersion\":\"Fake 1.1 \u00e9\","+GetDisplayMemberJson(page,is16)+"\"vendor\":{}}";
+		}
+
+		///<summary>IMG-DISP: the metadata's display member and a comma, or "" when the build has no display item.</summary>
+		private string GetDisplayMemberJson(FakePage page,bool is16) {
+			if(DisplayMemberJson!=null) {
+				return "\"display\":"+DisplayMemberJson+",";
+			}
+			if(DisplayItem==null) {
+				return "";
+			}
+			if(!is16) {
+				return "\"display\":null,";
+			}
+			FakePage page16=Delivered(page);
+			bool isExchanged=DisplayRotate==90 || DisplayRotate==270;
+			string adjustments=DisplayRotate==0 && DisplayFlip=="none" ? ""
+				: ",\"adjustments\":{\"rotate\":"+DisplayRotate+",\"flip\":\""+DisplayFlip+"\",\"sharpen\":2}";
+			return "\"display\":{\"item\":"+DisplayItem.Value+",\"rendering\":\""+DisplayRendering+"\",\"width\":"+(isExchanged ? page16.Height : page16.Width)
+				+",\"height\":"+(isExchanged ? page16.Width : page16.Height)+adjustments+"},";
+		}
+
+		///<summary>The display image of page: its 8-bit rendering's DIB, rotated and mirrored as DisplayRotate and DisplayFlip say, with the
+		///resolution the 16-bit image has.</summary>
+		public byte[] MakeDisplayDib(FakePage page) {
+			if(FuncDisplayDib!=null) {
+				return FuncDisplayDib(page);
+			}
+			FakePage page16=Delivered(page);
+			return MakeGrayDib(page16.Width,page16.Height,page16.Dpi,DisplayRotate,DisplayFlip,(x,y) => page.TwainRows==null || page.BitsPerPixel!=8
+				? (byte)(x+y) : page.TwainRows[y%page.Height][x%page.Width]);
+		}
+
+		///<summary>A bottom-up 8-bit DIB with the ascending grey palette of an image width x height, rotated clockwise by rotate and then mirrored.</summary>
+		public static byte[] MakeGrayDib(int width,int height,double dpi,int rotate,string flip,Func<int,int,byte> sampleAt) {
+			bool isExchanged=rotate==90 || rotate==270;
+			int widthOut=isExchanged ? height : width;
+			int heightOut=isExchanged ? width : height;
+			int stride=Imaging.DibImage.GetStride(widthOut,8);
+			byte[] pixels=new byte[stride*heightOut];
+			for(int y=0;y<heightOut;y++) {
+				for(int x=0;x<widthOut;x++) {
+					int xs=x;
+					int ys=y;
+					if(flip=="h" || flip=="both") {
+						xs=widthOut-1-xs;
+					}
+					if(flip=="v" || flip=="both") {
+						ys=heightOut-1-ys;
+					}
+					int xSource;
+					int ySource;
+					switch(rotate) {
+						case 90: xSource=ys; ySource=height-1-xs; break;
+						case 180: xSource=width-1-xs; ySource=height-1-ys; break;
+						case 270: xSource=width-1-ys; ySource=xs; break;
+						default: xSource=xs; ySource=ys; break;
+					}
+					pixels[(heightOut-1-y)*stride+x]=sampleAt(xSource,ySource);
+				}
+			}
+			int ppm=Imaging.DibImage.DpiToPelsPerMeter(dpi);
+			return Imaging.DibImage.Create(widthOut,heightOut,8,Imaging.DibImage.CreateGrayPalette(256,false),pixels,ppm,ppm).Data;
 		}
 
 		///<summary>Section 6.3: answers in state 7 only, after TWRC_XFERDONE and before MSG_ENDXFER, with ICAP_EXTIMAGEINFO TRUE; otherwise
@@ -1232,8 +1329,19 @@ namespace ImagingDeviceManager.Tests {
 			if(State!=7 || !_isCurrentTransferred || page==null || DictCaps[IcapExtImageInfo]!=1) {
 				return Fail(Tw.TWCC_SEQERROR);
 			}
-			CountExtImageInfo++;
 			int numInfos=Marshal.ReadInt32(data,0);
+			bool isDisplayAsked=false;
+			for(int i=0;i<numInfos;i++) {
+				TW_INFO infoAsked=(TW_INFO)Marshal.PtrToStructure(new IntPtr(data.ToInt64()+TwExtImageInfo.GetInfoOffset(i)),typeof(TW_INFO));
+				isDisplayAsked|=DisplayItem!=null && infoAsked.InfoID==DisplayItem.Value;
+			}
+			if(isDisplayAsked) {
+				CountDisplayCalls++;
+				if(DisplayFailCondition!=0) {
+					return Fail(DisplayFailCondition);
+				}
+			}
+			CountExtImageInfo++;
 			for(int i=0;i<numInfos;i++) {
 				IntPtr pInfo=new IntPtr(data.ToInt64()+TwExtImageInfo.GetInfoOffset(i));
 				TW_INFO info=(TW_INFO)Marshal.PtrToStructure(pInfo,typeof(TW_INFO));
@@ -1241,6 +1349,11 @@ namespace ImagingDeviceManager.Tests {
 				info.NumItems=1;
 				int sequence;
 				_dictSequences.TryGetValue(page,out sequence);
+				if(DisplayItem!=null && info.InfoID==DisplayItem.Value) {
+					AnswerDisplayItem(page,ref info);
+					Marshal.StructureToPtr(info,pInfo,false);
+					continue;
+				}
 				switch(info.InfoID) {
 					case TweiDocumentNumber:
 					case TweiPageNumber:
@@ -1289,6 +1402,42 @@ namespace ImagingDeviceManager.Tests {
 				Marshal.StructureToPtr(info,pInfo,false);
 			}
 			return Tw.TWRC_SUCCESS;
+		}
+
+		///<summary>IMG-DISP, section 3: at 16 bits the display image in a new handle on every call (DSM_MemAllocate when the DSM supplied its entry
+		///points, else GlobalAlloc(GHND): SourceAllocate); TWRC_DATANOTAVAILABLE at 8 bits; the script's other answers for the refusal tests.</summary>
+		private void AnswerDisplayItem(FakePage page,ref TW_INFO info) {
+			bool is16=Delivered(page).BitsPerPixel==16;
+			ushort returnCode=!is16 && DisplayReturnCode==Tw.TWRC_SUCCESS ? Tw.TWRC_DATANOTAVAILABLE : DisplayReturnCode;
+			if(returnCode!=Tw.TWRC_SUCCESS) {
+				info.ReturnCode=returnCode;
+				info.ItemType=0;
+				info.NumItems=0;
+				info.Item=IntPtr.Zero;
+				if(DisplayHandleInNonSuccessItem) {
+					IntPtr handleStray=_dsm.SourceAllocate(64);
+					ListDisplayHandlesNotHandedOver.Add(handleStray);
+					info.Item=handleStray;
+				}
+				return;
+			}
+			info.ItemType=DisplayItemType;
+			info.NumItems=DisplayNumItems;
+			if(DisplayItemType!=Tw.TWTY_HANDLE) {
+				info.Item=new IntPtr(1);
+				if(TwExtImageInfo.IsItemHandle(DisplayItemType,DisplayNumItems)) {
+					info.Item=_dsm.SourceAllocate(64);
+					ListDisplayHandles.Add(info.Item);
+				}
+				return;
+			}
+			byte[] dib=MakeDisplayDib(page);
+			IntPtr handle=_dsm.SourceAllocate(Math.Max(1,dib.Length-DisplayBlockShortBy));
+			IntPtr p=NativeMethods.GlobalLock(handle);
+			Marshal.Copy(dib,0,p,Math.Max(1,dib.Length-DisplayBlockShortBy));
+			NativeMethods.GlobalUnlock(handle);
+			ListDisplayHandles.Add(handle);
+			info.Item=handle;
 		}
 
 		private ushort ImageInfo(IntPtr data) {

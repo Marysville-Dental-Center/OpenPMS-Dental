@@ -42,7 +42,7 @@ namespace ImagingCapture.Metadata {
 			if(captureMetadata==null) {
 				return null;
 			}
-			return new CaptureMetadataKeys { CaptureId=captureMetadata.CaptureId,Sequence=captureMetadata.Sequence };
+			return new CaptureMetadataKeys { CaptureId=captureMetadata.CaptureId,Sequence=captureMetadata.Sequence,Display=captureMetadata.Display };
 		}
 
 		///<summary>The first object, in document order (pre-order), whose "schema" member is the string SchemaV1. Null when there is none.
@@ -117,7 +117,95 @@ namespace ImagingCapture.Metadata {
 			}
 			ReadExposure(jsonObject,captureMetadata);
 			captureMetadata.DsVersion=ReadText(jsonObject,"dsVersion",captureMetadata);
+			captureMetadata.Display=ReadDisplay(jsonObject);
 			return captureMetadata;
+		}
+
+		///<summary>The display member (IMG-DISP, docs/specs/xray-display-rendering.md 3; an additive member of capture-metadata/1): its presence and
+		///values as sent. Whether they are acceptable is DisplayDibCheck's to decide, so nothing here refuses or warns.</summary>
+		internal static CaptureDisplayMember ReadDisplay(JsonValue jsonObject) {
+			CaptureDisplayMember display=new CaptureDisplayMember();
+			JsonValue jsonValue=jsonObject.Get("display");
+			if(jsonValue==null) {
+				display.Presence=CaptureDisplayPresence.Absent;
+				return display;
+			}
+			if(jsonValue.Kind==JsonKind.Null) {
+				display.Presence=CaptureDisplayPresence.Null;
+				return display;
+			}
+			if(jsonValue.Kind!=JsonKind.Object) {
+				display.Presence=CaptureDisplayPresence.NotAnObject;
+				return display;
+			}
+			display.Presence=CaptureDisplayPresence.Object;
+			display.Item=ReadWholeNumber(jsonValue.Get("item"));
+			display.Width=ReadWholeNumber(jsonValue.Get("width"));
+			display.Height=ReadWholeNumber(jsonValue.Get("height"));
+			JsonValue jsonValueRendering=jsonValue.Get("rendering");
+			display.Rendering=jsonValueRendering!=null && jsonValueRendering.Kind==JsonKind.String ? jsonValueRendering.Text : null;
+			JsonValue jsonValueAdjustments=jsonValue.Get("adjustments");
+			if(jsonValueAdjustments==null || jsonValueAdjustments.Kind==JsonKind.Null) {
+				return display;
+			}
+			display.HasAdjustments=true;
+			if(jsonValueAdjustments.Kind!=JsonKind.Object) {
+				display.IsAdjustmentsReadable=false;
+				return display;
+			}
+			foreach(KeyValuePair<string,JsonValue> pair in jsonValueAdjustments.ListMembers) {
+				display.ListAdjustments.Add(new KeyValuePair<string,string>(pair.Key,FormatValue(pair.Value,0)));
+			}
+			JsonValue jsonValueRotate=jsonValueAdjustments.Get("rotate");
+			if(jsonValueRotate!=null && jsonValueRotate.Kind!=JsonKind.Null) {
+				int rotate;
+				if(jsonValueRotate.TryGetInt(out rotate)) {
+					display.Rotate=rotate;
+				}
+				else {
+					display.IsRotateReadable=false;
+				}
+			}
+			JsonValue jsonValueFlip=jsonValueAdjustments.Get("flip");
+			if(jsonValueFlip!=null && jsonValueFlip.Kind!=JsonKind.Null) {
+				if(jsonValueFlip.Kind==JsonKind.String) {
+					display.Flip=jsonValueFlip.Text.Trim().ToLowerInvariant();
+				}
+				else {
+					display.IsFlipReadable=false;
+				}
+			}
+			return display;
+		}
+
+		private static int? ReadWholeNumber(JsonValue jsonValue) {
+			int value;
+			return jsonValue!=null && jsonValue.TryGetInt(out value) ? value : (int?)null;
+		}
+
+		///<summary>A value as the adjustments text records it: a number as written, true or false, null, a string's text, an array as [a,b]; an
+		///object as {}. Bounded in depth.</summary>
+		private static string FormatValue(JsonValue jsonValue,int depth) {
+			if(jsonValue==null) {
+				return "";
+			}
+			switch(jsonValue.Kind) {
+				case JsonKind.Null: return "null";
+				case JsonKind.Bool: return jsonValue.Bool ? "true" : "false";
+				case JsonKind.Number:
+				case JsonKind.String: return jsonValue.Text??"";
+				case JsonKind.Array:
+					if(depth>2) {
+						return "[...]";
+					}
+					List<string> listItems=new List<string>();
+					foreach(JsonValue jsonValueItem in jsonValue.ListItems) {
+						listItems.Add(FormatValue(jsonValueItem,depth+1));
+					}
+					return "["+string.Join(",",listItems)+"]";
+				default:
+					return "{}";
+			}
 		}
 
 		private static void ReadAcquiredAt(JsonValue jsonObject,CaptureMetadata captureMetadata) {

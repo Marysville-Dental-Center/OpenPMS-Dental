@@ -68,6 +68,9 @@ namespace ImagingCapture.Metadata {
 		public CaptureMetadataExposure ConfiguredExposure { get; set; }
 		///<summary>dsVersion: the source's version text.</summary>
 		public string DsVersion { get; set; }
+		///<summary>display (IMG-DISP, an additive member): the source's display image of a 16-bit image, as sent. Never null: Presence Absent when
+		///the metadata has none.</summary>
+		public ImagingDeviceManager.Capture.CaptureDisplayMember Display { get; set; }=new ImagingDeviceManager.Capture.CaptureDisplayMember();
 		///<summary>Sentences about values that break the schema, for the capture log. They never make the metadata absent.</summary>
 		public List<string> ListWarnings { get; set; }=new List<string>();
 

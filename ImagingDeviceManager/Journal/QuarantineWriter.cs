@@ -82,7 +82,7 @@ namespace ImagingDeviceManager.Journal {
 				string errorWrite;
 				string pathImage=CaptureFiles.WritePair(folder,record.ReceivedAt,file.Bytes,
 					baseName => BuildSessionSidecar(record,sessionGuid,patNum,patientName,slot,reason,baseName+file.Extension,file,sha256),out errorWrite,
-					"",file.Extension);
+					"",file.Extension,file.DisplayBmpBytes);
 				if(pathImage==null) {
 					error=errorWrite;
 					return null;
@@ -196,7 +196,7 @@ namespace ImagingDeviceManager.Journal {
 					return 0;
 				}
 				List<FileInfo> listFiles=new DirectoryInfo(folder).GetFiles("*",SearchOption.AllDirectories)
-					.Where(x => _arrayImageExtensions.Contains(x.Extension.ToLowerInvariant()) && !IsResolved(x))
+					.Where(x => _arrayImageExtensions.Contains(x.Extension.ToLowerInvariant()) && !CaptureFiles.IsDisplayFile(x.Name) && !IsResolved(x))
 					.ToList();
 				if(listFiles.Count>0) {
 					oldest=listFiles.Min(x => x.LastWriteTime);

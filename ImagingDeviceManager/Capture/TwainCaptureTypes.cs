@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 
 namespace ImagingDeviceManager.Capture {
 	///<summary>[Device.N] SessionMode (design 7.4).</summary>
@@ -381,5 +382,106 @@ namespace ImagingDeviceManager.Capture {
 	public sealed class CaptureMetadataKeys {
 		public string CaptureId { get; set; }
 		public int? Sequence { get; set; }
+		///<summary>The capture metadata's display member (IMG-DISP, docs/specs/xray-display-rendering.md 3, 4.3), or null when the parser gave
+		///none (then it counts as absent).</summary>
+		public CaptureDisplayMember Display { get; set; }
+	}
+
+	///<summary>What happened to the source's display image of one image (IMG-DISP, docs/specs/xray-display-rendering.md 4.5).</summary>
+	public enum DisplayRenderingStatus {
+		///<summary>Not asked: the device has no display item, or the image is not a 14- or 16-bit grey image of a memory transfer.</summary>
+		None,
+		///<summary>The source does not list the display item in ICAP_SUPPORTEDEXTIMAGEINFO (or extended image information is off).</summary>
+		NotListed,
+		///<summary>The source has none for this image (TWRC_DATANOTAVAILABLE), or the call failed.</summary>
+		NotAvailable,
+		///<summary>The source does not offer the item after all (TWRC_INFONOTSUPPORTED).</summary>
+		NotSupported,
+		///<summary>An answer that breaks a rule of DisplayDibCheck: refused as a whole, DisplayRenderingReason says why.</summary>
+		Refused,
+		///<summary>A display image that passed every rule: AcquiredImage.DisplayDib.</summary>
+		Received,
+	}
+
+	///<summary>Whether the capture metadata has a display member, and of what kind.</summary>
+	public enum CaptureDisplayPresence {
+		///<summary>No display member, or no capture metadata at all.</summary>
+		Absent,
+		///<summary>display: null (no rendering for this image).</summary>
+		Null,
+		Object,
+		///<summary>display is present but neither an object nor null.</summary>
+		NotAnObject,
+	}
+
+	///<summary>The capture metadata's display member as the caller's parser read it (capture-metadata/1, an additive member): the item number the
+	///display image came under, its size, the rendering's name and the adjustments the source applied to it. Values are as sent; the library's
+	///DisplayDibCheck decides what is acceptable. Nothing here is interpreted by the parser.</summary>
+	public sealed class CaptureDisplayMember {
+		///<summary>The longest adjustments text recorded (documentpair.Adjustments); a longer one is cut and ends with "...".</summary>
+		public const int AdjustmentsTextMax=1000;
+		public CaptureDisplayPresence Presence { get; set; }
+		///<summary>display.item, or null when missing or not a whole number.</summary>
+		public int? Item { get; set; }
+		public int? Width { get; set; }
+		public int? Height { get; set; }
+		///<summary>display.rendering as sent, or null when missing or not a string.</summary>
+		public string Rendering { get; set; }
+		///<summary>display.adjustments is present and not null.</summary>
+		public bool HasAdjustments { get; set; }
+		///<summary>False when display.adjustments is present but not an object: the orientation cannot be read.</summary>
+		public bool IsAdjustmentsReadable { get; set; }=true;
+		///<summary>adjustments.rotate, or null when missing or null.</summary>
+		public int? Rotate { get; set; }
+		///<summary>False when adjustments.rotate is present but not a whole number (for example "90" as a string).</summary>
+		public bool IsRotateReadable { get; set; }=true;
+		///<summary>adjustments.flip lowercased, or null when missing or null.</summary>
+		public string Flip { get; set; }
+		///<summary>False when adjustments.flip is present but not a string.</summary>
+		public bool IsFlipReadable { get; set; }=true;
+		///<summary>Every member of adjustments in the order received, with its value as text (a number as written, true/false, a string's text, an
+		///array as [a,b]).</summary>
+		public List<KeyValuePair<string,string>> ListAdjustments { get; set; }=new List<KeyValuePair<string,string>>();
+
+		///<summary>The adjustments as documentpair.Adjustments records them (docs/specs/xray-display-rendering.md 4.7): name=value pairs in the order
+		///received, separated by ';', control characters removed (and ';' in a value written as ','), at most AdjustmentsTextMax characters (a longer
+		///text is cut and ends with "..."); "" when there are none.</summary>
+		public string AdjustmentsText => FormatAdjustments(ListAdjustments);
+
+		public static string FormatAdjustments(IEnumerable<KeyValuePair<string,string>> listPairs) {
+			if(listPairs==null) {
+				return "";
+			}
+			StringBuilder stringBuilder=new StringBuilder();
+			foreach(KeyValuePair<string,string> pair in listPairs) {
+				string name=Clean(pair.Key).Replace("=","");
+				if(name=="") {
+					continue;
+				}
+				if(stringBuilder.Length>0) {
+					stringBuilder.Append(';');
+				}
+				stringBuilder.Append(name).Append('=').Append(Clean(pair.Value));
+				if(stringBuilder.Length>AdjustmentsTextMax) {
+					break;
+				}
+			}
+			string text=stringBuilder.ToString();
+			if(text.Length>AdjustmentsTextMax) {
+				text=text.Substring(0,AdjustmentsTextMax-3)+"...";
+			}
+			return text;
+		}
+
+		private static string Clean(string value) {
+			StringBuilder stringBuilder=new StringBuilder();
+			foreach(char c in value??"") {
+				if(char.IsControl(c)) {
+					continue;
+				}
+				stringBuilder.Append(c==';' ? ',' : c);
+			}
+			return stringBuilder.ToString().Trim();
+		}
 	}
 }

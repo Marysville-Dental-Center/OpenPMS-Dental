@@ -2,6 +2,7 @@
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using ImagingDeviceManager.Capture;
@@ -17,6 +18,9 @@ namespace ImagingDeviceManager.TwainProtocol {
 		public bool WantExtImageInfo=true;
 		///<summary>CAP_XFERCOUNT: 1 in both session modes (design 7.4).</summary>
 		public int XferCount=1;
+		///<summary>The extended image information item that carries the source's display image (IMG-DISP, [Device.N] DisplayItem), or null.
+		///It is asked for only when ICAP_SUPPORTEDEXTIMAGEINFO lists it.</summary>
+		public ushort? DisplayItem;
 	}
 
 	///<summary>What the source accepted.</summary>
@@ -30,6 +34,8 @@ namespace ImagingDeviceManager.TwainProtocol {
 		public bool IsExtImageInfoSet;
 		///<summary>ICAP_SUPPORTEDEXTIMAGEINFO lists TWEI_TWAINDIRECTMETADATA, so it is read for each image.</summary>
 		public bool IsMetadataListed;
+		///<summary>A display item was asked for and ICAP_SUPPORTEDEXTIMAGEINFO lists it, so it is read for each 14- or 16-bit grey image.</summary>
+		public bool IsDisplayItemListed;
 		public int PixelFlavor=Tw.TWPF_CHOCOLATE;
 		///<summary>Why the enable must not run, or null: an 8-bit enable after a 16-bit one could not bring ICAP_BITDEPTH back to 8, so it
 		///would ask for a 16-bit native DIB (RGB555/565 by definition, TWAIN 2.4 p.12-7) or 16-bit samples in an 8-bit enable.</summary>
@@ -57,6 +63,14 @@ namespace ImagingDeviceManager.TwainProtocol {
 		private ushort? _transferConditionCode;
 		///<summary>Why the last TransferCaptureImage could not read an image of a 14- or 16-bit enable, or null.</summary>
 		private string _layoutUnusableText;
+		///<summary>The display item the enable asked for (TwainCaptureNegotiation.DisplayItem), or null.</summary>
+		private ushort? _displayItemAsked;
+		///<summary>_displayItemAsked is listed in ICAP_SUPPORTEDEXTIMAGEINFO (and ICAP_EXTIMAGEINFO is TRUE): it is read in state 7.</summary>
+		private bool _isDisplayItemListed;
+		///<summary>The display items whose "not listed" line was logged since the source was opened (once per open).</summary>
+		private readonly HashSet<ushort> _hashSetDisplayNotListedLogged=new HashSet<ushort>();
+		///<summary>Larger than any display image DisplayDibCheck accepts: the most a read of the handle looks at.</summary>
+		private const long MaxDisplayReadBytes=DisplayDibCheck.MaxBytes+DisplayDibCheck.HeaderSize+DisplayDibCheck.PaletteSize;
 
 		private void ResetCaptureTransferState() {
 			_isBitDepthAbove8Set=false;
@@ -64,6 +78,9 @@ namespace ImagingDeviceManager.TwainProtocol {
 			_isCaptureBigEndian=false;
 			_listExtInfoIds=null;
 			_layoutUnusableText=null;
+			_displayItemAsked=null;
+			_isDisplayItemListed=false;
+			_hashSetDisplayNotListedLogged.Clear();
 		}
 
 		///<summary>The bit depth the last NegotiateCapture left in effect: 16, 14 or 8.</summary>
@@ -88,7 +105,7 @@ namespace ImagingDeviceManager.TwainProtocol {
 			if(result.RefusalText!=null) {
 				return result;
 			}
-			NegotiateExtImageInfo(negotiation.WantExtImageInfo,result);
+			NegotiateExtImageInfo(negotiation.WantExtImageInfo,negotiation.DisplayItem,result);
 			int pixelFlavor;
 			_isVanilla=TryGetCapabilityCurrent(Tw.ICAP_PIXELFLAVOR,out pixelFlavor) && pixelFlavor==Tw.TWPF_VANILLA;
 			result.PixelFlavor=_isVanilla ? Tw.TWPF_VANILLA : Tw.TWPF_CHOCOLATE;
@@ -204,8 +221,10 @@ namespace ImagingDeviceManager.TwainProtocol {
 		///<summary>ICAP_EXTIMAGEINFO=TRUE in state 4 when MSG_QUERYSUPPORT allows it (FALSE by default, TWAIN 2.4 p.10-145). DAT_EXTIMAGEINFO then
 		///asks for TWEI_PIXELFLAVOR, and for TWEI_TWAINDIRECTMETADATA only when ICAP_SUPPORTEDEXTIMAGEINFO lists it. A source that supports
 		///neither (twain-contract 1.0: TWCC_CAPUNSUPPORTED) gives no metadata.</summary>
-		private void NegotiateExtImageInfo(bool isWanted,TwainCaptureNegotiationResult result) {
+		private void NegotiateExtImageInfo(bool isWanted,ushort? displayItem,TwainCaptureNegotiationResult result) {
 			_listExtInfoIds=null;
+			_displayItemAsked=displayItem;
+			_isDisplayItemListed=false;
 			if(!isWanted) {
 				return;
 			}
@@ -227,12 +246,24 @@ namespace ImagingDeviceManager.TwainProtocol {
 			result.IsExtImageInfoSet=true;
 			_listExtInfoIds=new List<ushort> { Tw.TWEI_PIXELFLAVOR };
 			TwainCapabilityValues listed;
-			if(TryGetCapabilityValues(Tw.ICAP_SUPPORTEDEXTIMAGEINFO,Tw.MSG_GET,out listed) && listed.Contains(Tw.TWEI_TWAINDIRECTMETADATA)) {
+			bool isListRead=TryGetCapabilityValues(Tw.ICAP_SUPPORTEDEXTIMAGEINFO,Tw.MSG_GET,out listed);
+			if(isListRead && listed.Contains(Tw.TWEI_TWAINDIRECTMETADATA)) {
 				_listExtInfoIds.Add(Tw.TWEI_TWAINDIRECTMETADATA);
 				result.IsMetadataListed=true;
 			}
 			else {
 				Log("\""+SourceName+"\" does not list TWEI_TWAINDIRECTMETADATA in ICAP_SUPPORTEDEXTIMAGEINFO: its images have no capture metadata.");
+			}
+			if(displayItem==null) {
+				return;
+			}
+			//IMG-DISP 4.2 step 2: support is detected only by the listing, never by the source's version text.
+			if(isListRead && listed.Contains(displayItem.Value)) {
+				_isDisplayItemListed=true;
+				result.IsDisplayItemListed=true;
+			}
+			else if(_hashSetDisplayNotListedLogged.Add(displayItem.Value)) {
+				Log("\""+SourceName+"\" does not list the display item "+ToHex(displayItem.Value)+": X-rays are stored as today.");
 			}
 		}
 
@@ -415,8 +446,22 @@ namespace ImagingDeviceManager.TwainProtocol {
 			DateTime receivedAt=GetReceivedTime();
 			string metadataJson=null;
 			ushort? pixelFlavorImage=null;
+			byte[] displayDib=null;
+			DisplayRenderingStatus displayStatus=DisplayRenderingStatus.None;
+			string displayReason=null;
 			if(outcome==TransferOutcome.Done && State==7) {
 				ReadExtImageInfo(out metadataJson,out pixelFlavorImage);
+				//IMG-DISP 4.2: a second call with only the display item, after the metadata's, still in state 7 and before MSG_ENDXFER, for a 14- or
+				//16-bit grey image of a memory enable above 8 bits.
+				if(_displayItemAsked!=null && gray16!=null && xferMech==Tw.TWSX_MEMORY && _captureBits>8) {
+					if(_isDisplayItemListed) {
+						ReadDisplayItem(_displayItemAsked.Value,out displayDib,out displayStatus,out displayReason);
+					}
+					else {
+						displayStatus=DisplayRenderingStatus.NotListed;
+						displayReason="the source does not list the display item "+ToHex(_displayItemAsked.Value);
+					}
+				}
 			}
 			EndTransfer();
 			if(outcome==TransferOutcome.Cancelled) {
@@ -436,6 +481,10 @@ namespace ImagingDeviceManager.TwainProtocol {
 				BitDepthInEffect=_captureBits,
 				ByteOrder16=_isCaptureBigEndian ? TwainByteOrder.BE : TwainByteOrder.LE,
 				TransferMechanism=xferMech==Tw.TWSX_MEMORY ? TwainTransferMechanism.Memory : TwainTransferMechanism.Native,
+				//Checked against the original and the metadata by the capture session before the image is raised (TwainCaptureSession.CheckDisplay).
+				DisplayDib=displayDib,
+				DisplayRenderingStatus=displayStatus,
+				DisplayRenderingReason=displayReason,
 			};
 			if(dib!=null && dib.BitCount==16 && hasImageInfo && imageInfo.PixelType==Tw.TWPT_GRAY) {
 				Log("Warning: \""+SourceName+"\" sent a 16-bit native DIB, which is never asked for (a 16bpp DIB is RGB555/565 by definition, TWAIN"
@@ -614,6 +663,104 @@ namespace ImagingDeviceManager.TwainProtocol {
 			}
 			finally {
 				Marshal.FreeHGlobal(pExtImageInfo);
+			}
+		}
+
+		///<summary>IMG-DISP 4.2 to 4.4: one DAT_EXTIMAGEINFO / MSG_GET with only the display item, in state 7. A TWRC_SUCCESS item of type
+		///TWTY_HANDLE with one item and a non-null handle is read through DisplayDibCheck.CopyBounded while the handle is locked; the lock is released
+		///before the free. Every handle a successful item carries (TwExtImageInfo.IsItemHandle) is freed exactly once, in the finally, with
+		///DSM_MemFree or GlobalFree (ITwainMemory), whether it was read, refused or the read threw. A non-success item's Item is never read or freed:
+		///TWAIN leaves it undefined. dib is the bounded copy, still to be checked against the original and the metadata (status Received), or null
+		///with the status and reason. Never throws.</summary>
+		private void ReadDisplayItem(ushort item,out byte[] dib,out DisplayRenderingStatus status,out string reason) {
+			dib=null;
+			status=DisplayRenderingStatus.NotAvailable;
+			reason="";
+			IntPtr pExtImageInfo=Marshal.AllocHGlobal(TwExtImageInfo.GetSize(1));
+			try {
+				Marshal.WriteInt32(pExtImageInfo,0,1);
+				Marshal.StructureToPtr(new TW_INFO { InfoID=item },OffsetPointer(pExtImageInfo,TwExtImageInfo.GetInfoOffset(0)),false);
+				ushort rc=SourceEntry(Tw.DG_IMAGE,Tw.DAT_EXTIMAGEINFO,Tw.MSG_GET,pExtImageInfo);
+				if(rc!=Tw.TWRC_SUCCESS) {
+					reason="the display item call failed ("+DescribeRc(rc)+")";
+					Log("Contract deviation: \""+SourceName+"\" did not answer DAT_EXTIMAGEINFO for the display item "+ToHex(item)+" ("+DescribeRc(rc)
+						+"): no display image for this X-ray.");
+					return;
+				}
+				TW_INFO info=(TW_INFO)Marshal.PtrToStructure(OffsetPointer(pExtImageInfo,TwExtImageInfo.GetInfoOffset(0)),typeof(TW_INFO));
+				if(info.ReturnCode==Tw.TWRC_DATANOTAVAILABLE) {
+					reason="the source has no display image for this X-ray (not available)";
+					Log("\""+SourceName+"\": display item "+ToHex(item)+" not available for this X-ray.");
+					return;
+				}
+				if(info.ReturnCode==Tw.TWRC_INFONOTSUPPORTED) {
+					status=DisplayRenderingStatus.NotSupported;
+					reason="the source does not offer the display item "+ToHex(item)+" (not supported)";
+					Log("\""+SourceName+"\": display item "+ToHex(item)+" not supported.");
+					return;
+				}
+				if(info.ReturnCode!=Tw.TWRC_SUCCESS) {
+					reason="the display item answered with return code "+info.ReturnCode.ToString(CultureInfo.InvariantCulture);
+					Log("Contract deviation: \""+SourceName+"\" answered the display item "+ToHex(item)+" with return code "+info.ReturnCode+".");
+					return;
+				}
+				bool isHandle=TwExtImageInfo.IsItemHandle(info.ItemType,info.NumItems);
+				try {
+					status=DisplayRenderingStatus.Refused;
+					if(info.ItemType!=Tw.TWTY_HANDLE) {
+						reason="the display item is of type "+info.ItemType.ToString(CultureInfo.InvariantCulture)+", not a handle";
+						return;
+					}
+					if(info.NumItems!=1) {
+						reason="the display item has "+info.NumItems.ToString(CultureInfo.InvariantCulture)+" items, not 1";
+						return;
+					}
+					if(info.Item==IntPtr.Zero) {
+						reason="the display item's handle is null";
+						return;
+					}
+					dib=CopyDisplayHandle(info.Item,out reason);
+					status=dib==null ? DisplayRenderingStatus.Refused : DisplayRenderingStatus.Received;
+				}
+				finally {
+					if(isHandle && info.Item!=IntPtr.Zero) {
+						_memory.Free(info.Item);
+					}
+				}
+			}
+			catch(Exception ex) {
+				dib=null;
+				status=DisplayRenderingStatus.Refused;
+				reason="the display image could not be read ("+ex.Message+")";
+			}
+			finally {
+				Marshal.FreeHGlobal(pExtImageInfo);
+				if(status==DisplayRenderingStatus.Refused) {
+					Log("Display image of \""+SourceName+"\" refused: "+reason+".");
+				}
+			}
+		}
+
+		///<summary>The packed DIB in handle, copied by DisplayDibCheck.CopyBounded while the handle is locked: readable only as far as the allocator's
+		///block size when it knows it, the committed readable memory (VirtualQuery) and MaxDisplayReadBytes. Null with reason when refused. The
+		///caller frees the handle.</summary>
+		private byte[] CopyDisplayHandle(IntPtr handle,out string reason) {
+			long sizeBlock=_memory.GetSize(handle);
+			IntPtr p=_memory.Lock(handle);
+			if(p==IntPtr.Zero) {
+				reason="the display item's handle could not be locked";
+				return null;
+			}
+			try {
+				long limit=MaxDisplayReadBytes;
+				if(sizeBlock>0) {
+					limit=Math.Min(limit,sizeBlock);
+				}
+				limit=Math.Min(limit,NativeMethods.GetReadableBytes(p,limit));
+				return DisplayDibCheck.CopyBounded(p,limit,out reason);
+			}
+			finally {
+				_memory.Unlock(handle);
 			}
 		}
 

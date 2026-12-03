@@ -31,7 +31,42 @@ namespace ImagingDeviceManager.Journal {
 		///<summary>The image extensions journal rotation counts: a DIB copy, and a 16-bit copy (Gray16Tiff).</summary>
 		public static readonly string[] ArrayImageExtensions={ ImageExtension,Imaging.Gray16Tiff.Extension };
 		public const string SidecarExtension=".txt";
+		///<summary>IMG-DISP 4.5: the source's display image of a 16-bit copy is written beside it as &lt;base name&gt;.display.bmp. It belongs to
+		///the copy: it is never listed, counted or filed on its own, and it moves, is renamed and is removed with the copy.</summary>
+		public const string DisplaySuffix=".display";
+		public const string DisplayFileEnding=DisplaySuffix+ImageExtension;
 		private const int BitmapFileHeaderSize=14;
+
+		///<summary>The display image beside the image file at pathImage: the same folder and base name, ending ".display.bmp".</summary>
+		public static string GetDisplayPath(string pathImage) {
+			if(string.IsNullOrEmpty(pathImage)) {
+				return null;
+			}
+			return Path.Combine(Path.GetDirectoryName(pathImage)??"",Path.GetFileNameWithoutExtension(pathImage)+DisplayFileEnding);
+		}
+
+		///<summary>True for a display image beside a copy (its name ends ".display.bmp", ignoring case): never an image of its own.</summary>
+		public static bool IsDisplayFile(string path) {
+			return path!=null && path.EndsWith(DisplayFileEnding,StringComparison.OrdinalIgnoreCase);
+		}
+
+		///<summary>Moves the display image beside pathImageFrom to beside pathImageTo, when there is one. False with error when it is there and could
+		///not be moved; true when there is none.</summary>
+		public static bool MoveDisplayFile(string pathImageFrom,string pathImageTo,out string error) {
+			error="";
+			string pathFrom=GetDisplayPath(pathImageFrom);
+			try {
+				if(pathFrom==null || !File.Exists(pathFrom)) {
+					return true;
+				}
+				File.Move(pathFrom,GetDisplayPath(pathImageTo));
+				return true;
+			}
+			catch(Exception ex) {
+				error="The display image "+Path.GetFileName(pathFrom)+" could not follow its copy: "+ex.Message;
+				return false;
+			}
+		}
 		private static int _sequence;
 		private static readonly Regex _regexBaseName=new Regex(@"^\d{8}-\d{6}-\d{3}-\d{6}-[0-9a-f]{4}$",RegexOptions.CultureInvariant);
 
@@ -130,9 +165,10 @@ namespace ImagingDeviceManager.Journal {
 		///"-only"); funcSidecar gets the base name and returns the sidecar's text. The image is written to a temporary file and then moved
 		///to its name, so a crash never leaves half an image under a capture name; an existing file is never replaced. Returns the image's
 		///path, or null with error when the image could not be written. When only the sidecar fails, the image is kept (it may be the only
-		///copy), the path is returned and error says so.</summary>
+		///copy), the path is returned and error says so. bytesDisplay, when not null, is the display image written beside the image (DisplaySuffix)
+		///in the same way, before the sidecar; when only it fails, the image is kept and error says so.</summary>
 		public static string WritePair(string folder,DateTime receivedAt,byte[] bytesImage,Func<string,string> funcSidecar,out string error,
-			string baseNameSuffix="",string imageExtension=ImageExtension)
+			string baseNameSuffix="",string imageExtension=ImageExtension,byte[] bytesDisplay=null)
 		{
 			error="";
 			string pathImage=null;
@@ -160,11 +196,27 @@ namespace ImagingDeviceManager.Journal {
 				error="The image could not be written to "+folder+": "+(exceptionLast?.Message??"unknown error");
 				return null;
 			}
+			if(bytesDisplay!=null) {
+				string pathDisplay=Path.Combine(folder,baseName+DisplayFileEnding);
+				string pathDisplayTemp=Path.Combine(folder,baseName+DisplaySuffix+".tmp");
+				try {
+					File.WriteAllBytes(pathDisplayTemp,bytesDisplay);
+					File.Move(pathDisplayTemp,pathDisplay);
+				}
+				catch(Exception ex) {
+					try {
+						File.Delete(pathDisplayTemp);
+					}
+					catch {
+					}
+					error="The image was written to "+pathImage+", but its display image could not be: "+ex.Message;
+				}
+			}
 			try {
 				File.WriteAllText(Path.Combine(folder,baseName+SidecarExtension),funcSidecar(baseName),new UTF8Encoding(false));
 			}
 			catch(Exception ex) {
-				error="The image was written to "+pathImage+", but its sidecar could not be: "+ex.Message;
+				error=(error=="" ? "" : error+" ")+"The image was written to "+pathImage+", but its sidecar could not be: "+ex.Message;
 			}
 			return pathImage;
 		}

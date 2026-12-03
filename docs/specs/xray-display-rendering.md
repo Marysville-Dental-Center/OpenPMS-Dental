@@ -1,7 +1,7 @@
 # The sensor software's display image beside the 16-bit original
 
-Packages **IMG-DISP-1** (receive and check the display image) and **IMG-DISP-2** (store and link the pair). A design: nothing here is
-built yet.
+Packages **IMG-DISP-1** (receive and check the display image) and **IMG-DISP-2** (store and link the pair). IMG-DISP-1 is built
+([port note](../port-notes/IMG-DISP-1.md)); IMG-DISP-2 is not yet.
 
 > **Status (2026-12-02): design, for review.** The owner asked for this on 2026-12-02 and answered its questions the same day (section 9:
 > the rendering is the working image, a rotated or mirrored rendering is paired anyway, deleting either image deletes both, the settings are

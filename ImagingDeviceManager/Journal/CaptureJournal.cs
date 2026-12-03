@@ -75,7 +75,7 @@ namespace ImagingDeviceManager.Journal {
 				string errorWrite;
 				string pathImage=CaptureFiles.WritePair(folder,record.ReceivedAt,bytes,
 					baseName => BuildSidecar(record,delivered,detail,baseName+file.Extension,file,sha256),out errorWrite,
-					delivered==DeliveredNone ? OnlyCopySuffix : "",file.Extension);
+					delivered==DeliveredNone ? OnlyCopySuffix : "",file.Extension,file.DisplayBmpBytes);
 				if(pathImage==null) {
 					log("No journal copy: "+errorWrite);
 					return null;
@@ -128,6 +128,10 @@ namespace ImagingDeviceManager.Journal {
 					catch(Exception ex) {
 						log("The journal copy "+Path.GetFileName(pathImage)+" is the only one, but it could not be renamed so that rotation keeps it: "
 							+ex.Message);
+					}
+					string errorDisplay;
+					if(pathImageNow==pathCandidate && !CaptureFiles.MoveDisplayFile(pathImage,pathCandidate,out errorDisplay)) {
+						log(errorDisplay);
 					}
 					if(pathImageNow==pathCandidate) {
 						try {
@@ -217,7 +221,8 @@ namespace ImagingDeviceManager.Journal {
 			listFields.AddRange(record.ListSettings);
 			return CaptureFiles.BuildSidecar(new[] {
 				"Capture journal copy: a recovery copy, not the record. The image file is the DIB the program received, unchanged, as a .bmp file,",
-				"or for a 16-bit capture the samples it received, unchanged, as a 16-bit grayscale .tif file.",
+				"or for a 16-bit capture the samples it received, unchanged, as a 16-bit grayscale .tif file. DisplayRendering=received: the",
+				"source's 8-bit display image of it is beside it as <name>"+CaptureFiles.DisplayFileEnding+".",
 				"PatNum is empty when the caller did not pass one (the Mount/Acquire loop passes none). Delivered=Caller: the program received",
 				"the image and may have stored it; Quarantine: it went to the capture quarantine instead; None: this copy is the only one,",
 				"its name ends in "+OnlyCopySuffix+", and rotation never removes it.",
@@ -253,6 +258,15 @@ namespace ImagingDeviceManager.Journal {
 					catch(Exception ex) {
 						listErrors.Add(baseName+": "+ex.Message);
 						continue;//Keep the sidecar of an image that stays.
+					}
+					try {
+						string pathDisplay=Path.Combine(folder,baseName+CaptureFiles.DisplayFileEnding);
+						if(File.Exists(pathDisplay)) {
+							File.Delete(pathDisplay);
+						}
+					}
+					catch(Exception ex) {
+						listErrors.Add(baseName+CaptureFiles.DisplayFileEnding+": "+ex.Message);
 					}
 					try {
 						File.Delete(Path.Combine(folder,baseName+CaptureFiles.SidecarExtension));

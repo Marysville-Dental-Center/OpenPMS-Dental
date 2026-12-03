@@ -61,6 +61,16 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>"1": the image was taken by Test capture (TestCaptureModel adds it through TwainEnableRequest.SidecarFields), a phantom or a ramp
 		///taken without any of the session's conditions for more than 8 bits: never filed to a patient.</summary>
 		public const string TestCapture="TestCapture";
+		///<summary>IMG-DISP 4.5, written by the library when the device names a display item: what happened to the source's display image
+		///(none, not-listed, not-available, not-supported, refused, received; TwainCaptureSession.GetDisplaySidecarValue) and why. When received, the
+		///image is beside the copy as &lt;name&gt;.display.bmp, with its rendering name, the rotate and flip the check accepted, and the adjustments
+		///the source reported.</summary>
+		public const string DisplayRendering="DisplayRendering";
+		public const string DisplayRenderingReason="DisplayRenderingReason";
+		public const string DisplayRenderingName="DisplayRenderingName";
+		public const string DisplayRotate="DisplayRotate";
+		public const string DisplayFlip="DisplayFlip";
+		public const string DisplayAdjustments="DisplayAdjustments";
 		///<summary>Written when a quarantine file or journal copy is filed or discarded (CaptureFileStore.Resolve): what happened to it.</summary>
 		public const string Disposition="Disposition";
 		public const string DispositionAt="DispositionAt";
@@ -248,6 +258,15 @@ namespace ImagingDeviceManager.Capture {
 			return isGray16 && (requestedBits??"").Trim()=="16" && string.Equals((transferMechanism??"").Trim(),TwainTransferMechanism.Memory.ToString(),
 				StringComparison.OrdinalIgnoreCase) ? TwainBitDepth.Bits16 : TwainBitDepth.Bits8;
 		}
+		///<summary>IMG-DISP: what the sidecar records about the source's display image (CaptureSidecarKeys.DisplayRendering).</summary>
+		public DisplayRenderingStatus DisplayRenderingStatus => TwainCaptureSession.ParseDisplaySidecarValue(Get(CaptureSidecarKeys.DisplayRendering));
+		///<summary>The display image beside the copy (&lt;name&gt;.display.bmp), or null when there is none.</summary>
+		public string DisplayImagePath {
+			get {
+				string path=CaptureFiles.GetDisplayPath(ImagePath);
+				return path!=null && File.Exists(path) ? path : null;
+			}
+		}
 		///<summary>The file was filed or discarded before (CaptureFileStore.Resolve wrote its Disposition): a journal copy then stays in the
 		///journal until rotation removes it, and is not offered again.</summary>
 		public bool IsResolved => Get(CaptureSidecarKeys.Disposition)!="";
@@ -337,8 +356,8 @@ namespace ImagingDeviceManager.Capture {
 					return listEntries;//never created to list
 				}
 				foreach(FileInfo fileInfo in new DirectoryInfo(folder).GetFiles("*",searchOption)) {
-					if(!_arrayExtensions.Contains(fileInfo.Extension.ToLowerInvariant())) {
-						continue;
+					if(!_arrayExtensions.Contains(fileInfo.Extension.ToLowerInvariant()) || CaptureFiles.IsDisplayFile(fileInfo.Name)) {
+						continue;//a display image belongs to the copy beside it (IMG-DISP 4.5)
 					}
 					CaptureFileEntry entry=ReadEntry(kind,fileInfo);
 					if(entry!=null) {
@@ -405,6 +424,7 @@ namespace ImagingDeviceManager.Capture {
 						return null;
 				}
 				ApplySidecar(entry,image);
+				ReadDisplay(entry,image);
 				return image;
 			}
 			catch(Exception ex) {
@@ -486,6 +506,46 @@ namespace ImagingDeviceManager.Capture {
 				image.YDpi=bitmapRead.VerticalResolution;
 			}
 			return true;
+		}
+
+		///<summary>IMG-DISP 4.6 "Recovery": the display image beside a 16-bit copy whose sidecar says it was received, with what the sidecar says
+		///about it, as the session raised it. The file is read back unchecked (the folder is writable by every user, so it is untrusted again): the
+		///recovery filer checks it again with DisplayDibCheck before it pairs anything. Any other copy, or a display file that is missing, not a
+		///bitmap or larger than DisplayDibCheck accepts, gives the status the sidecar records with no DisplayDib.</summary>
+		private static void ReadDisplay(CaptureFileEntry entry,AcquiredImage image) {
+			image.DisplayRenderingStatus=entry.DisplayRenderingStatus;
+			image.DisplayRenderingReason=entry.Get(CaptureSidecarKeys.DisplayRenderingReason)=="" ? null : entry.Get(CaptureSidecarKeys.DisplayRenderingReason);
+			if(!image.IsGray16 || image.DisplayRenderingStatus!=DisplayRenderingStatus.Received) {
+				return;
+			}
+			string pathDisplay=entry.DisplayImagePath;
+			try {
+				FileInfo fileInfo=pathDisplay==null ? null : new FileInfo(pathDisplay);
+				if(fileInfo==null || fileInfo.Length<14+DisplayDibCheck.HeaderSize || fileInfo.Length>14+DisplayDibCheck.MaxBytes) {
+					image.DisplayRenderingStatus=DisplayRenderingStatus.Refused;
+					image.DisplayRenderingReason="the display image beside the copy is missing or not of an accepted size";
+					return;
+				}
+				byte[] bytes=File.ReadAllBytes(pathDisplay);
+				if(bytes[0]!='B' || bytes[1]!='M') {
+					image.DisplayRenderingStatus=DisplayRenderingStatus.Refused;
+					image.DisplayRenderingReason="the display image beside the copy is not a bitmap";
+					return;
+				}
+				byte[] dib=new byte[bytes.Length-14];
+				Buffer.BlockCopy(bytes,14,dib,0,dib.Length);
+				image.DisplayDib=dib;
+				int rotate;
+				image.DisplayRotate=int.TryParse(entry.Get(CaptureSidecarKeys.DisplayRotate),NumberStyles.Integer,CultureInfo.InvariantCulture,out rotate) ? rotate : 0;
+				image.DisplayFlip=entry.Get(CaptureSidecarKeys.DisplayFlip)=="" ? DisplayDibCheck.FlipNone : entry.Get(CaptureSidecarKeys.DisplayFlip);
+				image.DisplayRendering=entry.Get(CaptureSidecarKeys.DisplayRenderingName);
+				image.DisplayAdjustments=entry.Get(CaptureSidecarKeys.DisplayAdjustments);
+			}
+			catch(Exception ex) {
+				image.DisplayDib=null;
+				image.DisplayRenderingStatus=DisplayRenderingStatus.Refused;
+				image.DisplayRenderingReason="the display image beside the copy could not be read ("+ex.Message+")";
+			}
 		}
 
 		///<summary>What the sidecar says about the image (CaptureRecord and TwainCaptureSession.BuildRecord wrote it).</summary>
@@ -613,6 +673,11 @@ namespace ImagingDeviceManager.Capture {
 					string textSidecar=entry.SidecarPath!=null && File.Exists(entry.SidecarPath) ? File.ReadAllText(entry.SidecarPath,Encoding.UTF8) : "";
 					File.WriteAllText(pathSidecarKept,textSidecar,new UTF8Encoding(false));
 				}
+				string pathDisplay=entry.DisplayImagePath;
+				string pathDisplayKept=CaptureFiles.GetDisplayPath(pathImageKept);
+				if(pathDisplay!=null && !File.Exists(pathDisplayKept)) {
+					File.Copy(pathDisplay,pathDisplayKept);//the display image is kept with its copy (IMG-DISP 4.5)
+				}
 				pathKept=pathImageKept;
 				error=errorFolder;
 				return true;
@@ -675,6 +740,10 @@ namespace ImagingDeviceManager.Capture {
 			}
 			pathResolved=pathImageNew;
 			error=errorFolder;//a warning about the folder's rule, if any
+			string errorDisplay;
+			if(!CaptureFiles.MoveDisplayFile(entry.ImagePath,pathImageNew,out errorDisplay)) {
+				error=(error=="" ? "" : error+" ")+errorDisplay;
+			}
 			string pathSidecarNew=Path.Combine(folderResolved,Path.GetFileNameWithoutExtension(entry.FileName)+CaptureFiles.SidecarExtension);
 			try {
 				if(entry.SidecarPath!=null && File.Exists(entry.SidecarPath)) {
@@ -743,6 +812,10 @@ namespace ImagingDeviceManager.Capture {
 				return true;
 			}
 			pathResolved=pathImagePlain;
+			string errorDisplay;
+			if(!CaptureFiles.MoveDisplayFile(entry.ImagePath,pathImagePlain,out errorDisplay)) {
+				error=errorDisplay;
+			}
 			if(!TryDelete(pathSidecar)) {
 				error="The old sidecar "+Path.GetFileName(pathSidecar)+" of the journal copy could not be removed; it has no image any more.";
 			}

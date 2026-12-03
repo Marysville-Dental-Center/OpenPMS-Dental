@@ -20,6 +20,9 @@ namespace ImagingDeviceManager.Journal {
 		public int BitsPerPixel;
 		public double XDpi;
 		public double YDpi;
+		///<summary>IMG-DISP 4.5: the .bmp of the source's display image that passed DisplayDibCheck, written beside the copy as
+		///&lt;name&gt;.display.bmp (CaptureFiles.DisplaySuffix); null when the image has none.</summary>
+		public byte[] DisplayBmpBytes;
 
 		public static CaptureImageFile FromDib(DibImage dib) {
 			return new CaptureImageFile {
@@ -37,7 +40,12 @@ namespace ImagingDeviceManager.Journal {
 		///<summary>Throws when the image has neither samples nor a DIB.</summary>
 		public static CaptureImageFile FromAcquiredImage(AcquiredImage image) {
 			if(image.Gray16!=null) {
+				byte[] displayBmpBytes=null;
+				if(image.HasDisplayImage) {
+					displayBmpBytes=CaptureFiles.ToBmpBytes(DibImage.FromPackedDib(image.DisplayDib));
+				}
 				return new CaptureImageFile {
+					DisplayBmpBytes=displayBmpBytes,
 					Bytes=Gray16Tiff.Encode(image.Width,image.Height,image.Gray16,image.XDpi,image.YDpi,image.IsVanilla),
 					Extension=Gray16Tiff.Extension,
 					FormatDescription="TIFF: the 16-bit samples as received, unchanged (uncompressed, "

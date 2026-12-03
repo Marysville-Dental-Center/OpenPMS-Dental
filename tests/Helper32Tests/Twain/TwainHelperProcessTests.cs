@@ -191,7 +191,7 @@ namespace Helper32Tests.Twain {
 			TwainHelperChannel channel=new TwainHelperChannel(client);
 			byte[] dataReply;
 			string[] arrayHello=channel.Call(TwainHelperCommands.Hello,new string[0],null,out dataReply,TimeSpan.FromSeconds(60));
-			Assert.AreEqual("2",arrayHello[0],"The TWAIN module's version (2 since the open result carries IsSourceNotListed).");
+			Assert.AreEqual("3",arrayHello[0],"The TWAIN module's version (3 since an image carries the source's display image, IMG-DISP-1).");
 			Assert.AreEqual("32",arrayHello[1],"The helper is a 32-bit process.");
 			Assert.AreEqual("8",arrayHello[3],"TW_USERINTERFACE in the helper: 8 bytes (x86).");
 			Assert.AreEqual("38",arrayHello[4],"TW_IMAGEMEMXFER in the helper: 38 bytes (x86).");

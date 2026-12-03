@@ -8,6 +8,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using ImagingDeviceManager.Helper32;
+using ImagingDeviceManager.Imaging;
 using ImagingDeviceManager.Journal;
 using ImagingDeviceManager.TwainProtocol;
 using CodeBase;
@@ -861,6 +862,7 @@ namespace ImagingDeviceManager.Capture {
 				IsByteOrderBigEndian=byteOrder==TwainByteOrder.BE,
 				WantExtImageInfo=true,
 				XferCount=1,
+				DisplayItem=_options.DisplayItem,
 			});
 			context.BitDepthInEffect=negotiation.Bits;
 			context.ReasonFallback=negotiation.ReasonFallback;
@@ -1268,6 +1270,7 @@ namespace ImagingDeviceManager.Capture {
 				case AcquiredImageKind.Drained: context.CountDrained++; break;
 				default: context.CountNormal++; break;
 			}
+			CheckDisplay(image);
 			bool isClosingAtArrival=_isClosing;
 			TwainCaptureQuarantineContext quarantineContext=QuarantineContext;//Read once: the PatNum and the name of one patient.
 			//Design 7.12: the source of a redelivered image knows no patient, so it is "patient unknown" until the operator confirms it in the
@@ -1315,6 +1318,81 @@ namespace ImagingDeviceManager.Capture {
 				? "it could not be quarantined ("+error+")"+(image.JournalPath==null ? "" : "; its journal copy is the only one")
 				: "quarantined as "+Path.GetFileName(pathQuarantine))+".");
 			Raise(ImageQuarantined,image,"ImageQuarantined");
+		}
+
+		///<summary>IMG-DISP 4.3: the display image TwainSession copied in state 7 is checked against the original (its size and resolution) and the
+		///capture metadata's display member, before the journal copy and before the image is raised, so that what leaves the library is either a
+		///display image that passed every rule or none. A refusal clears DisplayDib and keeps the reason; every outcome is logged.</summary>
+		private void CheckDisplay(AcquiredImage image) {
+			if(image.DisplayRenderingStatus==DisplayRenderingStatus.None) {
+				return;
+			}
+			if(image.DisplayRenderingStatus==DisplayRenderingStatus.Received) {
+				CaptureMetadataKeys keys=ReadMetadataKeys(image.MetadataJson);
+				DisplayDibCheckResult result=image.DisplayDib==null
+					? DisplayDibCheckResult.Refuse("no display image was copied")
+					: DisplayDibCheck.Check(image.DisplayDib,image.Width,image.Height,image.XDpi,image.YDpi,_options.DisplayItem??0,keys?.Display);
+				if(result.IsAccepted) {
+					image.DisplayDib=result.Dib;
+					image.DisplayRenderingReason=null;
+					image.DisplayRotate=result.Rotate;
+					image.DisplayFlip=result.Flip;
+					image.DisplayRendering=result.Rendering;
+					image.DisplayAdjustments=result.Adjustments;
+					Log("Display image of \""+image.SourceName+"\" received: "+(result.IsReported ? (result.Rendering=="" ? "rendering not named" : result.Rendering)
+						: "not reported in the metadata")+", "+result.Width.ToString(CultureInfo.InvariantCulture)+" x "
+						+result.Height.ToString(CultureInfo.InvariantCulture)+(result.Rotate!=0 ? ", rotated "+result.Rotate.ToString(CultureInfo.InvariantCulture) : "")
+						+(result.Flip!=DisplayDibCheck.FlipNone ? ", flip "+result.Flip : "")+", checks passed.");
+					return;
+				}
+				image.DisplayDib=null;
+				image.DisplayRenderingStatus=DisplayRenderingStatus.Refused;
+				image.DisplayRenderingReason=result.Reason;
+				Log("Display image of \""+image.SourceName+"\" refused: "+result.Reason+".");
+				return;
+			}
+			image.DisplayDib=null;
+		}
+
+		///<summary>IMG-DISP 4.5: what the sidecar of a journal or quarantine copy records about the display image (CaptureSidecarKeys.Display*), only
+		///when one was asked for. The image itself is written beside the copy as &lt;name&gt;.display.bmp (CaptureFiles.DisplaySuffix).</summary>
+		internal static void AddDisplayFields(List<SidecarField> listFields,AcquiredImage image) {
+			if(image.DisplayRenderingStatus==DisplayRenderingStatus.None) {
+				return;
+			}
+			listFields.Add(new SidecarField(CaptureSidecarKeys.DisplayRendering,GetDisplaySidecarValue(image.DisplayRenderingStatus)));
+			if(!string.IsNullOrEmpty(image.DisplayRenderingReason)) {
+				listFields.Add(new SidecarField(CaptureSidecarKeys.DisplayRenderingReason,image.DisplayRenderingReason));
+			}
+			if(!image.HasDisplayImage) {
+				return;
+			}
+			listFields.Add(new SidecarField(CaptureSidecarKeys.DisplayRenderingName,image.DisplayRendering??""));
+			listFields.Add(new SidecarField(CaptureSidecarKeys.DisplayRotate,image.DisplayRotate.ToString(CultureInfo.InvariantCulture)));
+			listFields.Add(new SidecarField(CaptureSidecarKeys.DisplayFlip,image.DisplayFlip??DisplayDibCheck.FlipNone));
+			listFields.Add(new SidecarField(CaptureSidecarKeys.DisplayAdjustments,image.DisplayAdjustments??""));
+		}
+
+		///<summary>The sidecar value of a display rendering status: none, not-listed, not-available, not-supported, refused or received.</summary>
+		public static string GetDisplaySidecarValue(DisplayRenderingStatus status) {
+			switch(status) {
+				case DisplayRenderingStatus.NotListed: return "not-listed";
+				case DisplayRenderingStatus.NotAvailable: return "not-available";
+				case DisplayRenderingStatus.NotSupported: return "not-supported";
+				case DisplayRenderingStatus.Refused: return "refused";
+				case DisplayRenderingStatus.Received: return "received";
+				default: return "none";
+			}
+		}
+
+		///<summary>The status a sidecar value names (GetDisplaySidecarValue), None for anything else.</summary>
+		public static DisplayRenderingStatus ParseDisplaySidecarValue(string value) {
+			foreach(DisplayRenderingStatus status in Enum.GetValues(typeof(DisplayRenderingStatus))) {
+				if(string.Equals(GetDisplaySidecarValue(status),(value??"").Trim(),StringComparison.OrdinalIgnoreCase)) {
+					return status;
+				}
+			}
+			return DisplayRenderingStatus.None;
 		}
 
 		///<summary>The sidecar record of image, with patNum: the bound patient of the context the caller read once (and uses for the quarantine
@@ -1365,6 +1443,7 @@ namespace ImagingDeviceManager.Capture {
 				}
 			}
 			record.ListCaptureFields.Add(new SidecarField("Metadata",image.MetadataJson??""));
+			AddDisplayFields(record.ListCaptureFields,image);
 			record.ListSettings=_options.GetSidecarFields();
 			return record;
 		}

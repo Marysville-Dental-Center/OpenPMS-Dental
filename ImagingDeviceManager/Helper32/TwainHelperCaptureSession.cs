@@ -426,17 +426,31 @@ namespace ImagingDeviceManager.Helper32 {
 			Raise(ImageQuarantined,image,"ImageQuarantined");
 		}
 
-		///<summary>Reads the image's pixels from the helper in pieces of at most DATA_CHUNK_MAX.</summary>
+		///<summary>Reads the image's pixels from the helper in pieces of at most DATA_CHUNK_MAX, and its display image (IMG-DISP 4.5) when the
+		///event names one.</summary>
 		private void ReadPixels(TwainHelperEvent helperEvent) {
+			if(!string.IsNullOrEmpty(helperEvent.DisplayPayloadId)) {
+				helperEvent.Image.DisplayDib=ReadPayload(helperEvent.DisplayPayloadId,helperEvent.DisplayPayloadLength);
+			}
 			if(string.IsNullOrEmpty(helperEvent.PayloadId)) {
 				return;
 			}
-			byte[] arrayPixels=new byte[helperEvent.PayloadLength];
+			byte[] arrayPixels=ReadPayload(helperEvent.PayloadId,helperEvent.PayloadLength);
+			if(helperEvent.IsPayloadGray16) {
+				helperEvent.Image.Gray16=TwainHelperWire.BytesToGray16(arrayPixels);
+			}
+			else {
+				helperEvent.Image.Dib=arrayPixels;
+			}
+		}
+
+		private byte[] ReadPayload(string payloadId,long length) {
+			byte[] arrayPixels=new byte[length];
 			long offset=0;
 			while(offset<arrayPixels.Length) {
 				int count=(int)Math.Min(TwainHelperCommands.DATA_CHUNK_MAX,arrayPixels.Length-offset);
 				byte[] dataReply;
-				Call(TwainHelperCommands.ReadData,new[] { helperEvent.PayloadId,offset.ToString(CultureInfo.InvariantCulture),
+				Call(TwainHelperCommands.ReadData,new[] { payloadId,offset.ToString(CultureInfo.InvariantCulture),
 					count.ToString(CultureInfo.InvariantCulture) },null,out dataReply);
 				if(dataReply==null || dataReply.Length!=count) {
 					throw new TwainHelperException(TwainHelperFailure.Protocol,PREFIX_MESSAGE+" sent "+(dataReply==null ? 0 : dataReply.Length)+" bytes of an "
@@ -445,12 +459,7 @@ namespace ImagingDeviceManager.Helper32 {
 				Buffer.BlockCopy(dataReply,0,arrayPixels,(int)offset,count);
 				offset+=count;
 			}
-			if(helperEvent.IsPayloadGray16) {
-				helperEvent.Image.Gray16=TwainHelperWire.BytesToGray16(arrayPixels);
-			}
-			else {
-				helperEvent.Image.Dib=arrayPixels;
-			}
+			return arrayPixels;
 		}
 
 		///<summary>The session has ended: the helper's session closed (failure null; the helper forgets it), or the helper failed. A failure ends

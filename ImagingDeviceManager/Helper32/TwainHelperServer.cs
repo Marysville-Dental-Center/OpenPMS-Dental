@@ -381,6 +381,12 @@ namespace ImagingDeviceManager.Helper32 {
 						helperEvent.PayloadLength=arrayPixels.Length;
 						_dictPayloads[helperEvent.PayloadId]=arrayPixels;
 					}
+					if(image.DisplayDib!=null) {
+						//IMG-DISP 4.5: the display image, already checked by this session, is a second payload.
+						helperEvent.DisplayPayloadId=Guid.NewGuid().ToString("N");
+						helperEvent.DisplayPayloadLength=image.DisplayDib.Length;
+						_dictPayloads[helperEvent.DisplayPayloadId]=image.DisplayDib;
+					}
 					_listEvents.Add(helperEvent);
 				}
 				_eventQueued.Set();

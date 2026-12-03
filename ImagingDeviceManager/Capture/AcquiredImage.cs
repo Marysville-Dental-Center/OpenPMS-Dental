@@ -116,8 +116,27 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>The enable's TwainEnableRequest.SidecarFields, copied to the image's journal and quarantine sidecars. Set by the library
 		///when it raises the image; null when the request had none.</summary>
 		public List<KeyValuePair<string,string>> SidecarFields { get; set; }
+		///<summary>IMG-DISP (docs/specs/xray-display-rendering.md 4.5): the source's 8-bit display image of this 16-bit image, the packed DIB that
+		///passed DisplayDibCheck (DisplayRenderingStatus Received), else null. Read in state 7 with a second DAT_EXTIMAGEINFO call, only when the
+		///device names a display item ([Device.N] DisplayItem) that the source lists.</summary>
+		public byte[] DisplayDib { get; set; }
+		///<summary>What happened to the display image (None when it was not asked for).</summary>
+		public DisplayRenderingStatus DisplayRenderingStatus { get; set; }
+		///<summary>Why the display image was refused or is not there, for the log and the sidecar; null when Received or None.</summary>
+		public string DisplayRenderingReason { get; set; }
+		///<summary>The orientation the check accepted (display.adjustments): rotate 0, 90, 180 or 270 and flip none, h, v or both. The display
+		///image is stored as the source made it; these explain why it differs from the original.</summary>
+		public int DisplayRotate { get; set; }
+		public string DisplayFlip { get; set; }
+		///<summary>display.rendering (vendor8-hd, vendor8, window8, or another name as sent, bounded), "" when the metadata did not report it.</summary>
+		public string DisplayRendering { get; set; }
+		///<summary>display.adjustments as recorded (name=value;...), "" when none.</summary>
+		public string DisplayAdjustments { get; set; }
 
 		public bool IsGray16 => Gray16!=null;
+
+		///<summary>A display image passed every check and is here.</summary>
+		public bool HasDisplayImage => DisplayDib!=null && DisplayRenderingStatus==DisplayRenderingStatus.Received;
 
 		public bool IsVanilla => PixelFlavor==PixelFlavorVanilla;
 	}

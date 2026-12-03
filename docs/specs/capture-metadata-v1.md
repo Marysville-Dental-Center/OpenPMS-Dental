@@ -47,6 +47,7 @@ Every field is a member of the object. "Nullable" means the source may send `nul
 | `redelivered` | boolean | no | **Always present.** True when the image is delivered again by a redelivery (section 4), otherwise false. A reader treats a missing value as false and logs it. |
 | `configuredExposure` | object | yes | Exposure values typed into the sensor software, never measured. See section 3.3. Null when nothing is set. |
 | `dsVersion` | string | no | The source's version text (its TW_IDENTITY Version.Info). |
+| `display` | object | yes | Additive (section 7), from a source that offers its own 8-bit display image of a 16-bit image as an extended image information item (section 3.4). Missing in older sources. |
 | `vendor` | object | no | Free content for the source's maker. **The fork ignores it.** |
 
 A reader also accepts a number where a string is expected (a serial or version written as a number) and reads it as written.
@@ -84,6 +85,21 @@ The object is **neutral** when brightness and contrast are 50 (or missing) and r
 - **A value that is not set is left out, never null.** When nothing is set, the whole member is `null`. A reader treats an object with no value as null.
 - These are the values configured in the sensor or generator settings, not measurements. The fork writes them only into DICOM Image Comments (0020,4000), labelled "configured, not measured", and **never** into KVP (0018,0060), X-Ray Tube Current (0018,1151), Exposure Time (0018,1150) or any other dose tag.
 
+### 3.4 `display`
+
+The source's own 8-bit display image of a 16-bit image ([xray-display-rendering.md](xray-display-rendering.md), section 3). At 16 bits an
+object when the source made one, `null` when it made none; `null` at 8 bits.
+
+| Member | Type | Rules |
+|---|---|---|
+| `item` | integer | The extended image information item that carries the image (for example 32769, 0x8001). |
+| `rendering` | string | `vendor8-hd`, `vendor8` or `window8` (section 3.1). |
+| `width`, `height` | integer | The display image's size in pixels. |
+| `adjustments` | object | Present only when the source's adjust settings were applied to the display image: the members of section 3.2 and any the source adds (for example `sharpen`). `rotate` 90 or 270 exchanges width and height. |
+
+The fork reads the member as sent and checks the display image against it and against the 16-bit original (the design's section 4.3); a
+display image whose metadata says `display: null`, or whose item, width or height disagree, is refused.
+
 ## 4. Redelivery
 
 A source that can deliver undelivered images again (on the application's request, through a capability named in the source's contract) sends them with `redelivered: true`, the same `captureId` as the first delivery, and the original `sequence` and `acquiredAt`. The source knows no patient, so the fork places a redelivered image only after the operator confirms it, with its `acquiredAt` and `captureId` shown.
@@ -96,6 +112,7 @@ A source that can deliver undelivered images again (on the application's request
 | 16-bit DICOM header (design 7.8) | `manufacturer` → Manufacturer; `model` → Manufacturer's Model Name; `serial` → Device Serial Number and Detector ID; `acquiredAt` → Acquisition DateTime; `detectorType` → Detector Type; `effectiveBits` → the BitsStored rule; `pixelSpacingMm` → Imager Pixel Spacing when the image has no resolution; `configuredExposure` → Image Comments only |
 | 8-bit captures | `serial`, `model` and `captureId` in an extra security-log entry for the document |
 | Warnings | `adjustments` not orientation-neutral |
+| The display image of a 16-bit image (IMG-DISP) | `display`: checked against the image the item carried; its rendering and adjustments recorded in the journal and quarantine sidecars |
 | Redelivery confirmation | `redelivered`, `acquiredAt`, `captureId` |
 
 The fork never writes this metadata back to the source and never reads the source's own records.

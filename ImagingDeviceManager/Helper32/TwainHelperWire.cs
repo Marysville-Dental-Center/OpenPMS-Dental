@@ -29,6 +29,9 @@ namespace ImagingDeviceManager.Helper32 {
 		public long PayloadLength;
 		///<summary>The payload is Gray16 samples (little-endian), else a packed DIB.</summary>
 		public bool IsPayloadGray16;
+		///<summary>IMG-DISP 4.5: the display image, a packed DIB, as a second payload ReadData takes; "" when the image has none.</summary>
+		public string DisplayPayloadId="";
+		public long DisplayPayloadLength;
 		public string Line;
 	}
 
@@ -247,6 +250,7 @@ namespace ImagingDeviceManager.Helper32 {
 			writer.Write(options.RefusedDisableWait.Ticks);
 			writer.Write(options.TickMilliseconds);
 			writer.Write(options.IsSourceNameExact);
+			WriteNullableUShort(writer,options.DisplayItem);
 		}
 
 		public static TwainCaptureOptions ReadOptions(BinaryReader reader) {
@@ -279,6 +283,7 @@ namespace ImagingDeviceManager.Helper32 {
 			options.RefusedDisableWait=TimeSpan.FromTicks(reader.ReadInt64());
 			options.TickMilliseconds=reader.ReadInt32();
 			options.IsSourceNameExact=reader.ReadBoolean();
+			options.DisplayItem=ReadNullableUShort(reader);
 			return options;
 		}
 		#endregion TwainCaptureOptions
@@ -520,6 +525,19 @@ namespace ImagingDeviceManager.Helper32 {
 			WriteString(writer,image.JournalPath);
 			WriteString(writer,image.QuarantinePath);
 			WritePairs(writer,image.SidecarFields);
+			writer.Write((int)image.DisplayRenderingStatus);
+			WriteString(writer,image.DisplayRenderingReason);
+			writer.Write(image.DisplayRotate);
+			WriteString(writer,image.DisplayFlip);
+			WriteString(writer,image.DisplayRendering);
+			WriteString(writer,image.DisplayAdjustments);
+			//The display image (IMG-DISP 4.5) inline only with the pixels; an event names it as a second payload (DisplayPayloadId).
+			bool isDisplayInline=isPixelsInline && image.DisplayDib!=null;
+			writer.Write(isDisplayInline);
+			if(isDisplayInline) {
+				writer.Write((long)image.DisplayDib.Length);
+				writer.Write(image.DisplayDib);
+			}
 			if(!isPixelsInline) {
 				writer.Write(PIXELS_NONE);
 				return;
@@ -569,6 +587,23 @@ namespace ImagingDeviceManager.Helper32 {
 			image.JournalPath=ReadString(reader);
 			image.QuarantinePath=ReadString(reader);
 			image.SidecarFields=ReadPairs(reader);
+			int displayStatus=reader.ReadInt32();
+			if(!Enum.IsDefined(typeof(DisplayRenderingStatus),displayStatus)) {
+				throw new InvalidDataException("The TWAIN helper's image has display status "+displayStatus+".");
+			}
+			image.DisplayRenderingStatus=(DisplayRenderingStatus)displayStatus;
+			image.DisplayRenderingReason=ReadString(reader);
+			image.DisplayRotate=reader.ReadInt32();
+			image.DisplayFlip=ReadString(reader);
+			image.DisplayRendering=ReadString(reader);
+			image.DisplayAdjustments=ReadString(reader);
+			if(reader.ReadBoolean()) {
+				long lengthDisplay=reader.ReadInt64();
+				if(lengthDisplay<0 || lengthDisplay>Imaging.DisplayDibCheck.MaxBytes) {
+					throw new InvalidDataException("The TWAIN helper's display image has "+lengthDisplay+" bytes.");
+				}
+				image.DisplayDib=ReadBytes(reader,lengthDisplay);
+			}
 			byte pixels=reader.ReadByte();
 			switch(pixels) {
 				case PIXELS_NONE:
@@ -603,6 +638,8 @@ namespace ImagingDeviceManager.Helper32 {
 						WriteString(w,x.PayloadId);
 						w.Write(x.PayloadLength);
 						w.Write(x.IsPayloadGray16);
+						WriteString(w,x.DisplayPayloadId);
+						w.Write(x.DisplayPayloadLength);
 						break;
 					case TwainHelperEventKind.Logged:
 						WriteString(w,x.Line);
@@ -630,8 +667,13 @@ namespace ImagingDeviceManager.Helper32 {
 						helperEvent.PayloadId=ReadString(r)??"";
 						helperEvent.PayloadLength=r.ReadInt64();
 						helperEvent.IsPayloadGray16=r.ReadBoolean();
+						helperEvent.DisplayPayloadId=ReadString(r)??"";
+						helperEvent.DisplayPayloadLength=r.ReadInt64();
 						if(helperEvent.PayloadLength<0 || helperEvent.PayloadLength>ARRAY_MAX) {
 							throw new InvalidDataException("The TWAIN helper's image has "+helperEvent.PayloadLength+" bytes of pixels.");
+						}
+						if(helperEvent.DisplayPayloadLength<0 || helperEvent.DisplayPayloadLength>Imaging.DisplayDibCheck.MaxBytes) {
+							throw new InvalidDataException("The TWAIN helper's display image has "+helperEvent.DisplayPayloadLength+" bytes.");
 						}
 						break;
 					case TwainHelperEventKind.Logged:
