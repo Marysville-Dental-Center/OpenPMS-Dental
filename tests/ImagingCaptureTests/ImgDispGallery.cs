@@ -51,8 +51,8 @@ namespace ImagingCapture.Tests {
 					Render(ImageInfoWindow(isOriginal:false),Path.Combine(folder,"image-info-working-image"+suffix),scale,() => { });
 #if !IMGDISP_BEFORE
 					Render(ImageInfoWindow(isOriginal:true),Path.Combine(folder,"image-info-16-bit-original"+suffix),scale,() => { });
-					Render(new InputBox(Lang.g("FrmCaptureSettings","Name of the new image category for 16-bit originals"),
-						CaptureSettingsModel.TextNewCategoryDefault),Path.Combine(folder,"new-category-prompt"+suffix),scale,() => { });
+					Render(PrepareInputBox(new InputBox(Lang.g("FrmCaptureSettings","Name of the new image category for 16-bit originals"),
+						CaptureSettingsModel.TextNewCategoryDefault)),Path.Combine(folder,"new-category-prompt"+suffix),scale,() => { });
 #endif
 				}
 			});
@@ -119,67 +119,125 @@ namespace ImagingCapture.Tests {
 			image.DisplayRendering="vendor8-hd";
 			image.DisplayAdjustments="sharpen=2";
 #endif
+			//As an open source reports itself (its driver version, so a record could be written), then the test image.
+			model.OnOpening();
+			model.OnOpenResult(new TwainCaptureOpenResult { IsOpen=true,SourceInfo=new TwainCaptureSourceInfo { ProductName="Example Sensor DS",
+				Manufacturer="Example Imaging",VersionMajor=1,VersionMinor=5,VersionInfo="1.5.0",DriverIdentity=new TwainDriverIdentity("Example Sensor DS",1,5,"1.5.0") } });
 			model.OnImage(image);
 			FrmTestCapture frm=new FrmTestCapture(new ImagingDevice { ImagingDeviceNum=12,Description="Intraoral sensor",TwainName="Example Sensor DS" });
 			LayOut(frm);
 			typeof(FrmTestCapture).GetField("_testCaptureModel",FlagsMember).SetValue(frm,model);
 			typeof(FrmTestCapture).GetMethod("FillComboCategory",FlagsMember).Invoke(frm,null);
+			WpfControls.UI.ComboBox comboBits=(WpfControls.UI.ComboBox)frm.FindName("comboBits");
+			foreach(int bits in model.ListBitsChoices) {
+				comboBits.Items.Add(bits+" bits");
+			}
+			comboBits.SelectedIndex=Math.Max(0,model.ListBitsChoices.IndexOf(model.BitsToRequest));
 			((WpfControls.UI.TextBox)frm.FindName("textSettings")).Text=model.GetSettingsText();
 			typeof(FrmTestCapture).GetMethod("RefreshView",FlagsMember).Invoke(frm,null);
 			return frm;
 		}
 
-		///<summary>The capture session with two of four slots taken, its status line as the save of slot 2 left it: paired after the package, or after a
-		///refused display image (its notice); before it, the plain save.</summary>
+		///<summary>The capture session as the how-to draws it: a fictional patient and provider, two of four slots exposed with synthetic X-rays (the
+		///last one in the preview), waiting for slot 3; its status line as the save of slot 2 left it: paired after the package, or after a refused
+		///display image (its notice); before it, the plain save. The window's Load runs once it is in its window, as the program raises it.</summary>
 		private static void DrawSession(string path,float scale,bool isRefused) {
 			CaptureControllerHarness harness=new CaptureControllerHarness(countSlots:4);
 			harness.Setup.Patient=new Patient { PatNum=CaptureControllerHarness.PatNum,FName="Ava",LName="Example",PriProv=3,
 				Birthdate=new DateTime(1984,3,14),Gender=PatientGender.Female };
 			Providers.FillCacheFromTable(OpenPmsDentalBusiness.Crud.ProviderCrud.ListToTable(new List<Provider> {
-				new Provider { ProvNum=3,Abbr="DOC",FName="Robin",LName="Sample",ItemOrder=0 } }));
+				new Provider { ProvNum=3,Abbr="DOC",FName="Robin",LName="Sample",ItemOrder=0 },
+				new Provider { ProvNum=4,Abbr="HYG",FName="Casey",LName="Demo",ItemOrder=1,IsSecondary=true },
+			}));
 			harness.Setup.ProvNumDefault=3;
 			harness.Started();
+			HowToCaptureScreenshots.ExposeTooth(harness,0);
+			HowToCaptureScreenshots.ExposeTooth(harness,1);
 			harness.Status(TwainCaptureState.WaitingForImage);
 			CaptureSessionController controller=harness.Controller;
-			string text="Saved to slot 2";
+			string text=(string)typeof(CaptureSessionController).GetProperty("IndicatorText",FlagsMember)?.GetValue(controller)??"Saved to slot 2";
 #if !IMGDISP_BEFORE
 			if(isRefused) {
 				typeof(CaptureSessionController).GetProperty("NoticeText",FlagsMember).SetValue(controller,
 					CaptureSessionText.GetDisplayRefusedNotice("biBitCount 24, not 8"));
 			}
 			else {
-				text+=CaptureSessionText.SavedOriginalKept;
+				typeof(CaptureSessionController).GetMethod("SetIndicator",FlagsMember).Invoke(controller,new object[] { CaptureIndicatorState.Saved,
+					CaptureSessionText.GetSavedText("Slot 2")+CaptureSessionText.SavedOriginalKept });
 			}
 #endif
-			typeof(CaptureSessionController).GetMethod("SetIndicator",FlagsMember).Invoke(controller,new object[] { CaptureIndicatorState.Saved,text });
-			Render(new FrmCaptureSession(controller),path,scale,() => harness.Dispatcher.RunPending());
+			harness.Dispatcher.RunPending();
+			Render(new FrmCaptureSession(controller),path,scale,() => harness.Dispatcher.RunPending(),isLoadRaised:true);
+		}
+
+		///<summary>The fictional rows of the Image Info pictures, made once per run on the scratch database: Ava Sample, Dr. Avery Sample, the
+		///categories "X-Rays" and "X-ray originals", a bitewing mount.</summary>
+		private static Patient _patientGallery;
+		private static long _provNumGallery;
+		private static Def _categoryGallery;
+		private static Def _categoryRawGallery;
+		private static Mount _mountGallery;
+
+		private static void MakeGalleryRows() {
+			if(_patientGallery!=null) {
+				return;
+			}
+			_provNumGallery=CaptureDb.CreateProvider("gallery");
+			Provider provider=Providers.GetProv(_provNumGallery).Copy();
+			provider.FName="Avery";
+			provider.LName="Sample";
+			provider.Abbr="Dr. Sample";
+			Providers.Update(provider);
+			Providers.GetTableFromCache(true);
+			Patient patient=CaptureDb.CreatePatient("gallery",_provNumGallery);
+			Patient patientOld=patient.Copy();
+			patient.FName="Ava";
+			patient.LName="Sample";
+			patient.ImageFolder="";
+			Patients.Update(patient,patientOld);
+			_patientGallery=Patients.GetPat(patient.PatNum);
+			_categoryGallery=Rename(CaptureDb.CreateImageCategory("gallery"),"X-Rays");
+			_categoryRawGallery=Rename(CaptureDb.CreateImageCategory("gallery originals"),"X-ray originals");
+			MountDef mountDef=CaptureDb.CreateMountDefFromTemplate(StandardTemplateKind.FourBitewingsHorizontal,_categoryGallery.DefNum,"gallery");
+			_mountGallery=CaptureDb.CreateMountFromDef(mountDef,_patientGallery,_categoryGallery.DefNum);
+			_mountGallery.Description="Bitewings";
+			Mounts.Update(_mountGallery);
+		}
+
+		private static Def Rename(Def def,string name) {
+			def.ItemName=name;
+			Defs.Update(def);
+			Defs.RefreshCache();
+			return def;
 		}
 
 		///<summary>Image Info on the scratch database: after the package, a pair stored through the capture saver (the source rotated and mirrored its
-		///display image), and the window of its working image or its original; before it, a 16-bit X-ray stored as today.</summary>
+		///display image), and the window of its working image or its original; before it, a 16-bit X-ray stored as today. A synthetic 300 x 400 X-ray
+		///taken at 10:20 local time. The category list shows the program's own categories and the gallery's, not the other tests' rows of the
+		///shared scratch database.</summary>
 		private static FrmDocInfo ImageInfoWindow(bool isOriginal) {
-			long provNum=CaptureDb.CreateProvider("gallery");
-			Patient patient=CaptureDb.CreatePatient("Gallery",provNum);
-			Def category=CaptureDb.CreateImageCategory("X-rays gallery");
-			Def categoryRaw=CaptureDb.CreateImageCategory("X-ray originals gallery");
-			MountDef mountDef=CaptureDb.CreateMountDefFromTemplate(StandardTemplateKind.FourBitewingsHorizontal,category.DefNum,"gallery");
-			Mount mount=CaptureDb.CreateMountFromDef(mountDef,patient,category.DefNum);
-			MountItem slot=MountItems.GetItemsForMount(mount.MountNum).First(x => MountPlacement.IsSlot(x));
-			AcquiredImage image=TestImages.Image16(40,30,(x,y) => (ushort)(100+x*90+y*10),TestImages.Json16Bit12);
+			MakeGalleryRows();
+			Providers.GetTableFromCache(true);//the session's pictures fill the cache with their own fictional providers
+			MountItem slot=MountItems.GetItemsForMount(_mountGallery.MountNum).First(x => MountPlacement.IsSlot(x));
+			string acquiredAt=new DateTimeOffset(new DateTime(2026,10,31,10,20,0,DateTimeKind.Local)).ToString("yyyy-MM-ddTHH:mm:ss.fffzzz",
+				System.Globalization.CultureInfo.InvariantCulture);
+			string json=TestImages.Json16Bit12.Replace("2026-10-31T09:20:00.000+00:00",acquiredAt);
+			AcquiredImage image=TestImages.Image16(300,400,(x,y) => (ushort)(400+((x/20+y/20)%2)*2400+y*3),json);
 			RadiographSaveRequest request=new RadiographSaveRequest {
-				Image=image,Patient=patient,DocCategory=category.DefNum,ProvNum=provNum,Target=new RadiographTarget { Mount=mount,MountItem=slot },
-				Is16BitAllowed=true,SessionGuid=Guid.NewGuid(),DeviceDescription="Example sensor",ImagingDeviceNum=12,
+				Image=image,Patient=_patientGallery,DocCategory=_categoryGallery.DefNum,ProvNum=_provNumGallery,
+				Target=new RadiographTarget { Mount=_mountGallery,MountItem=slot },Is16BitAllowed=true,SessionGuid=Guid.NewGuid(),
+				DeviceDescription="Intraoral sensor",ImagingDeviceNum=12,
 			};
 #if !IMGDISP_BEFORE
-			image.DisplayDib=TestImages.Dib8Gray(30,40,(x,y) => (byte)(x*5+y));
+			image.DisplayDib=TestImages.Dib8Gray(400,300,(x,y) => (byte)(40+((x/20+y/20)%2)*150));
 			image.DisplayRenderingStatus=DisplayRenderingStatus.Received;
 			image.DisplayRendering="vendor8-hd";
 			image.DisplayRotate=90;
 			image.DisplayFlip="h";
 			image.DisplayAdjustments="rotate=90;flip=h;sharpen=2";
-			request.RawCategory=categoryRaw.DefNum;
+			request.RawCategory=_categoryRawGallery.DefNum;
 #endif
-			RadiographSaveResult result=new RadiographImport(new OdRadiographStore(),() => new DateTime(2026,12,2,10,0,0)).Save(request);
+			RadiographSaveResult result=new RadiographImport(new OdRadiographStore(),() => new DateTime(2026,10,31,10,20,5)).Save(request);
 			Assert.IsTrue(result.IsSaved,result.Error);
 			Document document=result.Document;
 #if !IMGDISP_BEFORE
@@ -187,16 +245,48 @@ namespace ImagingCapture.Tests {
 				document=result.DocumentOriginal;
 			}
 #endif
-			FrmDocInfo frm=new FrmDocInfo(patient,Documents.GetByNum(document.DocNum));
+			FrmDocInfo frm=new FrmDocInfo(_patientGallery,Documents.GetByNum(document.DocNum));
 			frm.IsMountItem=!isOriginal;
 #if !IMGDISP_BEFORE
 			frm.ActionOpenDocument=x => { };
 #endif
 			LayOut(frm);
 			RaiseLoad(frm);
-			//The file line shows a fictional path, not this run's scratch folder.
-			((WpfControls.UI.TextBox)frm.FindName("textFileName")).Text=@"C:\OpenPmsImages\E\ExampleGallery\"+Path.GetFileName(document.FileName);
+			((WpfControls.UI.Label)frm.FindName("labelDocNum")).Visible=false;//shown only in a Debug build
+			((WpfControls.UI.TextBox)frm.FindName("textFileName")).Text=@"C:\OpenPmsImages\S\SampleAva"+_patientGallery.PatNum+@"\"+document.FileName;
+			WpfControls.UI.ListBox listCategory=(WpfControls.UI.ListBox)frm.FindName("listCategory");
+			for(int i=listCategory.Items.Count-1;i>=0;i--) {
+				if(listCategory.Items.GetTextShowingAt(i).StartsWith("Capdb",StringComparison.Ordinal)) {
+					listCategory.Items.RemoveAt(i);
+				}
+			}
+			listCategory.ClearSelected();
+			for(int i=0;i<listCategory.Items.Count;i++) {
+				if(listCategory.Items.GetTextShowingAt(i)==(isOriginal ? "X-ray originals" : "X-Rays")) {
+					listCategory.SetSelected(i);
+				}
+			}
 			return frm;
+		}
+		///<summary>The prompt as InputBox's Load lays it out (its controls added and the window sized to them); the Load itself needs the WinForms
+		///frame a shown window has, so the same steps are taken here.</summary>
+		private static InputBox PrepareInputBox(InputBox inputBox) {
+			Lang.F(inputBox);
+			typeof(InputBox).GetMethod("AddInputControls",FlagsMember).Invoke(inputBox,null);
+			System.Windows.Controls.Grid grid=(System.Windows.Controls.Grid)inputBox.FindName("grid");
+			foreach(System.Windows.UIElement element in (System.Collections.IEnumerable)typeof(InputBox).GetField("_listLabels",FlagsMember).GetValue(inputBox)) {
+				grid.Children.Add(element);
+			}
+			foreach(System.Windows.UIElement element in inputBox.ListControls) {
+				grid.Children.Add(element);
+			}
+			System.Windows.Thickness thickness=(System.Windows.Thickness)typeof(InputBox).GetField("_thicknessMargins",FlagsMember).GetValue(inputBox);
+			float widthAll=(float)typeof(InputBox).GetField("_widthAllControls",FlagsMember).GetValue(inputBox);
+			float yPos=(float)typeof(InputBox).GetField("_yPos",FlagsMember).GetValue(inputBox);
+			inputBox.Width=thickness.Left+widthAll+thickness.Right;
+			inputBox.Height=yPos+thickness.Bottom;
+			((System.Windows.FrameworkElement)inputBox.FindName("butDelete")).Visibility=System.Windows.Visibility.Collapsed;
+			return inputBox;
 		}
 		#endregion Windows
 
@@ -261,7 +351,7 @@ namespace ImagingCapture.Tests {
 
 		///<summary>Draws a laid-out Frm without showing a window (a hidden HwndSource, RenderTargetBitmap at 96 DPI times scale). pump runs what a
 		///session posted, between layout passes.</summary>
-		private static void Render(System.Windows.FrameworkElement frm,string path,float scale,Action pump) {
+		private static void Render(System.Windows.FrameworkElement frm,string path,float scale,Action pump,bool isLoadRaised=false) {
 			double width=frm.Width;
 			double height=frm.Height;
 			System.Windows.Interop.HwndSourceParameters hwndSourceParameters=new System.Windows.Interop.HwndSourceParameters("GalleryFrm",
@@ -270,6 +360,9 @@ namespace ImagingCapture.Tests {
 			System.Windows.Interop.HwndSource hwndSource=new System.Windows.Interop.HwndSource(hwndSourceParameters);
 			try {
 				hwndSource.RootVisual=frm;
+				if(isLoadRaised) {
+					RaiseLoad(frm);//as FrmODBase's frame raises it when the window opens, once the Frm is in its window
+				}
 				for(int i=0;i<3;i++) {
 					pump();
 					LayOut(frm);
@@ -298,13 +391,13 @@ namespace ImagingCapture.Tests {
 		///<summary>Shows the system message box with question (OK and Cancel, as MsgBox.Show asks), prints it into path with PrintWindow once it is
 		///up, and closes it. Fails when it cannot be found.</summary>
 		private static void PrintMessageBox(string question,string path) {
-			string title="Open PMS - Dental gallery "+Guid.NewGuid().ToString("N").Substring(0,6);
+			string title="";//as MsgBox.Show asks: no title
 			Exception exception=null;
 			Thread thread=new Thread(() => {
 				IntPtr hwnd=IntPtr.Zero;
 				for(int i=0;i<100 && hwnd==IntPtr.Zero;i++) {
 					Thread.Sleep(50);
-					hwnd=FindWindow("#32770",title);
+					hwnd=FindDialogOfThisProcess();
 				}
 				if(hwnd==IntPtr.Zero) {
 					exception=new AssertFailedException("The message box did not show.");
@@ -349,8 +442,33 @@ namespace ImagingCapture.Tests {
 			public int Bottom;
 		}
 
+		///<summary>The visible dialog (class #32770) of this process: the message box just shown.</summary>
+		private static IntPtr FindDialogOfThisProcess() {
+			IntPtr hwndFound=IntPtr.Zero;
+			uint processId=(uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+			EnumWindows((hwnd,lParam) => {
+				uint processIdWindow;
+				GetWindowThreadProcessId(hwnd,out processIdWindow);
+				System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder(64);
+				GetClassName(hwnd,stringBuilder,stringBuilder.Capacity);
+				if(processIdWindow==processId && stringBuilder.ToString()=="#32770" && IsWindowVisible(hwnd)) {
+					hwndFound=hwnd;
+					return false;
+				}
+				return true;
+			},IntPtr.Zero);
+			return hwndFound;
+		}
+
+		private delegate bool EnumWindowsProc(IntPtr hWnd,IntPtr lParam);
+		[DllImport("user32.dll")]
+		private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc,IntPtr lParam);
+		[DllImport("user32.dll")]
+		private static extern uint GetWindowThreadProcessId(IntPtr hWnd,out uint lpdwProcessId);
 		[DllImport("user32.dll",CharSet=CharSet.Unicode)]
-		private static extern IntPtr FindWindow(string lpClassName,string lpWindowName);
+		private static extern int GetClassName(IntPtr hWnd,System.Text.StringBuilder lpClassName,int nMaxCount);
+		[DllImport("user32.dll")]
+		private static extern bool IsWindowVisible(IntPtr hWnd);
 		[DllImport("user32.dll")]
 		private static extern bool GetWindowRect(IntPtr hWnd,out RECT lpRect);
 		[DllImport("user32.dll")]

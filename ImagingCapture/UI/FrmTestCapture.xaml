@@ -29,12 +29,12 @@
 			<Image x:Name="imagePreview" Stretch="Uniform" />
 		</Border>
 		<ui:Label x:Name="labelHistogram" Width="230" Height="18" Margin="732,106,0,0" Text="Histogram" IsBold="True" />
-		<Border x:Name="borderHistogram" Width="230" Height="130" Margin="732,126,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="DarkGray" BorderThickness="1" >
+		<Border x:Name="borderHistogram" Width="230" Height="90" Margin="732,126,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="DarkGray" BorderThickness="1" >
 			<Image x:Name="imageHistogram" Stretch="Fill" />
 		</Border>
-		<ui:Label x:Name="labelHistogramNote" Width="230" Height="72" Margin="732,262,0,0" Text="" IsWrap="True" />
-		<ui:Label x:Name="labelDisplayPreview" Width="230" Height="18" Margin="732,338,0,0" Text="Display image" IsBold="True" />
-		<Border x:Name="borderDisplay" Width="230" Height="98" Margin="732,358,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="DarkGray" BorderThickness="1" Background="Black" >
+		<ui:Label x:Name="labelHistogramNote" Width="230" Height="54" Margin="732,220,0,0" Text="" IsWrap="True" />
+		<ui:Label x:Name="labelDisplayPreview" Width="230" Height="18" Margin="732,278,0,0" Text="Display image" IsBold="True" />
+		<Border x:Name="borderDisplay" Width="230" Height="158" Margin="732,298,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="DarkGray" BorderThickness="1" Background="Black" >
 			<Image x:Name="imageDisplay" Stretch="Uniform" />
 		</Border>
 		<ui:TextBox x:Name="textResults" Width="482" Height="96" Margin="480,464,0,0" IsMultiline="True" ReadOnly="True" ColorBack="#FFF0F0F0" />

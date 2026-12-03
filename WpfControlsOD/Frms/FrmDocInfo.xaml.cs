@@ -156,14 +156,17 @@ namespace OpenPmsDental {
 			Document documentOther=_documentPairLink.DocumentOther;
 			string text;
 			if(_documentPairLink.IsOriginal) {
-				text=Lang.g(this,"Display image in")+" "+GetPlaceText(documentOther);
+				text=Lang.g(this,"Display image in")+" "+GetPlaceText(documentOther)+".";
 			}
 			else {
 				text=Lang.g(this,"16-bit original")+": "+Defs.GetName(DefCat.ImageCats,documentOther.DocCategory)+", "
-					+documentOther.DateCreated.ToShortDateString()+". "+DocumentPairText.DescribeRendering(_documentPairLink.Pair)+".";
+					+documentOther.DateCreated.ToShortDateString()+". "+Lang.g(this,DocumentPairText.DescribeRenderingPlain(_documentPairLink.Pair.Rendering))+".";
 			}
 			string orientation=DocumentPairText.DescribeOrientationDifference(_documentPairLink.Pair);
-			labelPair.Text=text+(orientation=="" ? "" : " "+orientation);
+			labelPair.Text=text+(orientation=="" ? "" : " "+Lang.g(this,orientation));
+			//For support: the rendering's code name and every adjustment the source reported, as recorded with the pair.
+			labelPair.ToolTip=Lang.g(this,"Rendering")+": "+DocumentPairText.DescribeRendering(_documentPairLink.Pair)
+				+(string.IsNullOrEmpty(_documentPairLink.Pair.Adjustments) ? "" : " ("+_documentPairLink.Pair.Adjustments+")");
 			butPairOpen.Visible=ActionOpenDocument!=null;
 		}
 

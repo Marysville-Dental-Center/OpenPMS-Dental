@@ -19,6 +19,8 @@ as it arrives, so every X-ray goes into the right slot of the right patient.
    and keep the name **X-ray originals** (or pick a category without usage letters), then **Save**. The line under the rows says
    "16-bit originals are kept in ...". Run **Test capture** once more: until then X-rays are taken in 8 bits.
 
+   ![Capture settings with the display image on: the category for 16-bit originals selected, New... beside it](../screenshots/howto-capture-settings-display-image.png)
+
 The details for each step: [the clinic setup runbook](../admin/intraoral-capture-setup.md#6-set-up-the-imaging-device-in-open-pms---dental).
 
 ## Take a series
@@ -37,6 +39,8 @@ The details for each step: [the clinic setup runbook](../admin/intraoral-capture
 With step 5 set up, each 16-bit X-ray is kept twice: the sensor software's display image goes into the slot (the X-ray staff work with,
 adjust, draw on and attach), and the untouched 16-bit original goes into the category for originals. The session says "Saved to slot N
 (16-bit original kept)".
+
+![Image Info of an X-ray kept with its 16-bit original: the line about the original and Open](../screenshots/howto-image-info-16-bit-original.png)
 
 - **Info** on the X-ray shows "16-bit original: <category>, <date>" with the rendering's name; **Open** shows the original in a window of its
   own, also when its category is hidden. **Info** on the original says where its display image is.

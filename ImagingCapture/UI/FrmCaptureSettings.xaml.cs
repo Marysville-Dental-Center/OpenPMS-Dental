@@ -270,7 +270,9 @@ namespace ImagingCapture.UI {
 				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Def.DefaultText) : row.Def.DefaultText);
 				gridRow.Cells.Add(row.Def.IsGated ? "X" : "");
 				gridRow.Cells.Add(GetSharedText(row));
-				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.SavedText??"") : row.SavedText??"");
+				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.SavedText??"")
+					: (row.Def.Kind==CaptureSettingKind.ImageCategory && _model.GetCategoryName(row.SavedText??"")!="" ? _model.GetCategoryName(row.SavedText)
+					: row.SavedText??""));
 				gridRow.Cells.Add(GetNote(row));
 				if(row.Problem!="") {
 					gridRow.ColorText=_colorProblem;
@@ -406,7 +408,9 @@ namespace ImagingCapture.UI {
 			}
 			string text=Lang.g(this,"Default")+": "+(row.Def.DefaultText=="" ? Lang.g(this,"(none)") : row.Def.DefaultText);
 			if(row.SavedText!=null) {
-				text+="; "+Lang.g(this,"last saved")+": "+(row.SavedText=="" ? Lang.g(this,"(empty)") : row.SavedText);
+				string savedText=row.Def.Kind==CaptureSettingKind.ImageCategory && _model.GetCategoryName(row.SavedText)!=""
+					? _model.GetCategoryName(row.SavedText) : row.SavedText;//a category by its name
+				text+="; "+Lang.g(this,"last saved")+": "+(savedText=="" ? Lang.g(this,"(empty)") : savedText);
 			}
 			labelDefault.Text=text;
 		}

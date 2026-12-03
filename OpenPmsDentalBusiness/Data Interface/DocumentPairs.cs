@@ -344,8 +344,20 @@ namespace OpenPmsDentalBusiness {
 			return string.Join(", ",listOther)+(orientation=="" ? "" : ", "+orientation);
 		}
 
+		///<summary>The rendering in words staff read in Image Info: "Enhanced image from the sensor software (High Definition)" for vendor8-hd,
+		///"Enhanced image from the sensor software" for vendor8, "Plain 8-bit view of the 16-bit image, made by the sensor's TWAIN source" for window8,
+		///"Image from the sensor software" for another or no name. The code name goes in the tool tip (DescribeRendering).</summary>
+		public static string DescribeRenderingPlain(string rendering) {
+			switch((rendering??"").Trim()) {
+				case "vendor8-hd": return "Enhanced image from the sensor software (High Definition)";
+				case "vendor8": return "Enhanced image from the sensor software";
+				case "window8": return "Plain 8-bit view of the 16-bit image, made by the sensor's TWAIN source";
+				default: return "Image from the sensor software";
+			}
+		}
+
 		///<summary>The rendering and its adjustments, for example "vendor8-hd, rotated 90 degrees and mirrored left to right", or "rendering not
-		///reported".</summary>
+		///reported": for support (Image Info's tool tip, Test capture).</summary>
 		public static string DescribeRendering(DocumentPair documentPair) {
 			string rendering=string.IsNullOrWhiteSpace(documentPair?.Rendering) ? "rendering not reported" : documentPair.Rendering;
 			string adjustments=DescribeAdjustments(documentPair?.Adjustments);

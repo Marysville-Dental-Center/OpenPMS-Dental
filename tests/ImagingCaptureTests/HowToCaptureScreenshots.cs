@@ -108,7 +108,7 @@ namespace ImagingCapture.Tests {
 		}
 
 		///<summary>One exposure of a synthetic periapical-like picture: two bright teeth with roots on a dark background, slightly different per slot.</summary>
-		private static void ExposeTooth(CaptureControllerHarness harness,int seed) {
+		internal static void ExposeTooth(CaptureControllerHarness harness,int seed) {
 			harness.Status(TwainCaptureState.WaitingForImage);
 			int width=300;
 			int height=400;

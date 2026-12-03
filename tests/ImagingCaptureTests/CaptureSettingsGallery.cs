@@ -170,6 +170,13 @@ namespace ImagingCapture.Tests {
 			int idx=model.IndexOf("Device",state=="device-display-image" ? "RawCategory" : "Source.Sensor.UsbDevice");
 			Assert.IsTrue(idx>=0,"The row to select.");
 			frm.GetType().GetMethod("SelectRow",FlagsMember).Invoke(frm,new object[] { idx });
+			if(state=="device-display-image") {
+				//The selected row in view, with the rows above it, as after a click on it.
+				WpfControls.UI.Grid grid=(WpfControls.UI.Grid)frm.FindName("gridSettings");
+				LayOut(frm);
+				grid.SetSelected(idx);
+				grid.ScrollValue=Math.Max(0,grid.ListGridRows[idx].State.YPos-200);
+			}
 			//The file line shows the program's own path, not this run's temporary folder (which names the Windows user).
 			((WpfControls.UI.Label)frm.FindName("labelFile")).Text="capture.ini: "+Path.Combine(@"C:\ProgramData",LocalCaptureConfig.FolderRelative,
 				LocalCaptureConfig.FileName)+".";

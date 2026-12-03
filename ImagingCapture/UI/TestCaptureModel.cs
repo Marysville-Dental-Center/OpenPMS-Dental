@@ -742,10 +742,10 @@ namespace ImagingCapture.UI {
 			}
 			else {
 				listLines.Add("Test image "+ImageCount.ToString(CultureInfo.InvariantCulture)+":");
-				listLines.AddRange(Analysis.GetResultLines());
 				if(DisplayImageText!="") {
-					listLines.Add(DisplayImageText);//IMG-DISP-2 (design 6.3)
+					listLines.Add(DisplayImageText);//IMG-DISP-2 (design 6.3): first, where the box shows it without scrolling
 				}
+				listLines.AddRange(Analysis.GetResultLines());
 				if(SourceSettingsInEffect!=null) {
 					listLines.Add("Sensor driver settings in effect: "+SourceSettingsInEffect.Replace(";","; "));
 				}

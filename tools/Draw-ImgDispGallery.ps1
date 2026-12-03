@@ -55,7 +55,7 @@ function Invoke-Gallery([string]$dll,[string]$folder,[string]$filter,[string]$ho
 #2. Before.
 if(-not $SkipBefore) {
 	$dllBefore=Join-Path $BeforeRoot 'tests\ImagingCaptureTests\bin\Debug\ImagingCaptureTests.dll'
-	if(-not (Test-Path $dllBefore)) {
+	if(-not (Test-Path (Join-Path $BeforeRoot 'tests\ImagingCaptureTests\ImagingCaptureTests.csproj'))) {
 		if(Test-Path $BeforeRoot) { Remove-Item -Recurse -Force $BeforeRoot }
 		New-Item -ItemType Directory -Force $BeforeRoot | Out-Null
 		$tar=Join-Path $env:TEMP 'imgdisp-before.tar'
@@ -63,21 +63,27 @@ if(-not $SkipBefore) {
 		tar -xf $tar -C $BeforeRoot
 		Remove-Item $tar
 		foreach($sub in 'third-party\PDFsharp','third-party\WeCantSpell.Hunspell') {
-			Copy-Item -Recurse -Force (Join-Path $root $sub\*) (Join-Path $BeforeRoot $sub)
+			Copy-Item -Recurse -Force (Join-Path $root "$sub\*") (Join-Path $BeforeRoot $sub)
 		}
-		$text=[IO.File]::ReadAllText((Join-Path $root 'tests\ImagingCaptureTests\ImgDispGallery.cs'))
-		[IO.File]::WriteAllText((Join-Path $BeforeRoot 'tests\ImagingCaptureTests\ImgDispGallery.cs'),"#define IMGDISP_BEFORE`r`n"+$text,
-			(New-Object Text.UTF8Encoding($false)))
-		Push-Location $BeforeRoot
-		try {
-			. .\tools\Initialize-BuildEnvironment.ps1; Initialize-BuildEnvironment -RepoRoot $BeforeRoot | Out-Null
-			& $msbuild tests\ImagingCaptureTests\ImagingCaptureTests.csproj -restore -p:RestoreLockedMode=true -p:Configuration=Debug -p:Platform=x64 -m `
-				-nologo -v:m -p:RunAnalyzersDuringBuild=false
-			if($LASTEXITCODE -ne 0) { throw 'The copy of the earlier commit did not build.' }
-		}
-		finally {
-			Pop-Location
-		}
+	}
+	#The harness of this checkout, always fresh, under IMGDISP_BEFORE; the copy's own CaptureSettingsGallery stays as it was. The copy's build is
+	#incremental after the first.
+	$text=[IO.File]::ReadAllText((Join-Path $root 'tests\ImagingCaptureTests\ImgDispGallery.cs'))
+	[IO.File]::WriteAllText((Join-Path $BeforeRoot 'tests\ImagingCaptureTests\ImgDispGallery.cs'),"#define IMGDISP_BEFORE`r`n"+$text,
+		(New-Object Text.UTF8Encoding($false)))
+	foreach($helper in 'HowToCaptureScreenshots.cs') {
+		#ExposeTooth is internal here; the copy's file keeps it private, so the copy takes this checkout's.
+		Copy-Item -Force (Join-Path $root "tests\ImagingCaptureTests\$helper") (Join-Path $BeforeRoot "tests\ImagingCaptureTests\$helper")
+	}
+	Push-Location $BeforeRoot
+	try {
+		. .\tools\Initialize-BuildEnvironment.ps1; Initialize-BuildEnvironment -RepoRoot $BeforeRoot | Out-Null
+		& $msbuild tests\ImagingCaptureTests\ImagingCaptureTests.csproj -restore -p:RestoreLockedMode=true -p:Configuration=Debug -p:Platform=x64 -m `
+			-nologo -v:m -p:RunAnalyzersDuringBuild=false
+		if($LASTEXITCODE -ne 0) { throw 'The copy of the earlier commit did not build.' }
+	}
+	finally {
+		Pop-Location
 	}
 	Invoke-Gallery $dllBefore (Join-Path $Out 'before') 'FullyQualifiedName~Gallery_ImgDisp|FullyQualifiedName~Gallery_CaptureSettings' $null
 }
