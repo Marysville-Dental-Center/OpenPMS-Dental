@@ -1669,3 +1669,10 @@ want group notes to be edited in the progress notes, same as individual prcedure
 On the mock of a long group note, whose box scrolled past half the list's height, the owner: "i don't want a scrolling box. it shoud grow
 to it's full size. only the main Progress Notes should scroll". Built for every note typed in its row (procedure and group notes share
 the box): section 3.2 of [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md).
+
+Shown mock 7 (a group note typed in its row, growing to its full size), the owner: "ok, looks good". Then, to the open questions (a new
+group note in its row or in the Group Note window; the second signature only in the window; Edit Claim's staged payment shown by shaded rows,
+an italic Received status, or both; the Signed column's wording): "A new group note: open it for typing in its row. sign it only in the
+Group Note window. Edit Claim, both. Change to unsigned." So a new group note opens for typing in its row (Esc removes it, as the window's
+Cancel did); the second signature is signed only in the Group Note window; Edit Claim shades the staged rows and shows the claim status as
+an italic Received until Save Payment or Undo; the Signed column says "Unsigned" for a note nobody signed.

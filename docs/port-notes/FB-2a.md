@@ -22,8 +22,14 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
   log off and closing. Esc drops the draft. The save is `ProcNoteEditing.Save`, with Procedure Info's questions: another user's signature
   cleared (OK/Cancel, then the SignatureCleared alert for subscribed signers) and Procedure Note Merge with its audit entry.
 - A note that may not be edited shows the reason in a tooltip over the row.
-- The Signed column says "Not signed" for an unsigned procedure note and the signer's name for a signed one; group notes and other rows are as
-  before.
+- The Signed column says "Unsigned" for an unsigned note and the signer's name for a signed one; a group note with a second signature shows
+  both names. Other rows are as before.
+- Group notes (3.6) are typed in their row like a procedure's note, with the Group Note window's rules (`ProcNoteEditing`: the note
+  permission of its procedures at its date, Group Note Edit Signed for another user's signed note, both signatures cleared by an edit with
+  both signers asked about and alerted, the window's audit entry for a cleared second signature, its merge rule). Sign Note signs the first
+  signature with the group key and refuses the co-signer; the second signature is signed only in the Group Note window (Edit Procedure...).
+  A new group note (right-click, Group Note) opens for typing in its row: Esc removes it, as the window's Cancel did; saving or leaving it
+  keeps it, and with ProcGroupNoteDoesAggregate the notes copied into it leave their procedures.
 - `ControlChart.cs` only gains one-line hooks: the double-click (Open Dental's double-click moved into `OpenProgNotesRow`, which the menu's
   Edit Procedure... / Open... also uses), MouseDown, KeyDown, the menu popup, startup, `FillProgNotes`, `ModuleSelected`, `ModuleUnselected`
   and the Signed cell.
@@ -57,8 +63,9 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
   Unpaid. Split Claim and Pending Payment sit under it, and the window is 54 px taller (everything under the top area moved down by that).
 - Save Payment runs By Procedure's checks and save from `ClaimPayEntry` (corrections: their audit entry, no snapshot), then what Edit Claim
   does after By Procedure. Save (OK) saves typed payments first; closing asks to save, discard or go back.
-- Not as the design says yet: the claim status box does not turn to an italic Received while rows are staged (the shading shows it); when
-  another workstation changed a staged row, Save Payment reloads the claim and the payment is typed again (the owner chose, 2026-12-03, that only one
+- While rows are staged, the claim status box reads Received in italic (and the rows are shaded); Undo puts the status back (owner,
+  2026-12-03: both).
+- Not as the design says yet: when another workstation changed a staged row, Save Payment reloads the claim and the payment is typed again (the owner chose, 2026-12-03, that only one
   person edits a claim at a time; that hold comes with FB-2d-1);
   Pay Labs (Canada) stays in By Procedure. The forced close (log off, update) comes with Edit Claim's own window (FB-2d-1).
 

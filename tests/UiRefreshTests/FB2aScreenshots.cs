@@ -24,8 +24,6 @@ namespace UiRefreshTests {
 	[TestClass]
 	public class FB2aScreenshots {
 		public const string VARIABLE_FOLDER="OPMS_FB2A_SCREENSHOTS";
-		///<summary>OPMS_FB2A_MOCKS=1 also draws the mocks of designs not built yet (docs/specs/fb2-mocks), marked "MOCK: NOT BUILT".</summary>
-		public const string VARIABLE_MOCKS="OPMS_FB2A_MOCKS";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		[TestMethod]
@@ -73,14 +71,12 @@ namespace UiRefreshTests {
 							() => DocScreenshots.DrawDialog(new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),patient,family)));
 						if(typeof(FormClaimEdit).GetMethod("PayInPlace_StageReceiving",FLAGS)!=null) {
 							DocScreenshots.Save(folder,"fb2a-claim-typing",listSaved,listFailed,
-								() => DocScreenshots.DrawDialog(new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),patient,family),form => TypePayment(form,false)));
-							DocScreenshots.Save(folder,"fb2a-claim-typing-italic-status",listSaved,listFailed,
-								() => DocScreenshots.DrawDialog(new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),patient,family),form => TypePayment(form,true)));
+								() => DocScreenshots.DrawDialog(new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),patient,family),TypePayment));
 						}
-						//The mock of a group note typed in its row (design 3.6), drawn last: the group note it adds would show in the pictures above.
-						if(Environment.GetEnvironmentVariable(VARIABLE_MOCKS)=="1" && typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS)!=null) {
+						//A group note typed in its row (design 3.6), drawn last: the group note it adds would show in the pictures above.
+						if(typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS)!=null) {
 							long procNumGroup=InsertGroupNote(listProcedures.FindAll(x => x.ProcDate==new DateTime(2025,12,9)));
-							DrawGroupNoteMock(folder,listSaved,listFailed,patNum,listProceduresLastVisit[2].ProcNum,procNumGroup);
+							DrawGroupNote(folder,listSaved,listFailed,patNum,procNumGroup);
 						}
 					}
 					finally {
@@ -175,6 +171,7 @@ namespace UiRefreshTests {
 						eventInfoPage.AddEventHandler(gridProg,Delegate.CreateDelegate(eventInfoPage.EventHandlerType,typeof(FB2aScreenshots).GetMethod(nameof(OnPageChanged),BindingFlags.Static|BindingFlags.NonPublic)));
 					}
 					controlChart.ModuleSelected(patNum);
+					MatchScreenColumns(controlChart);
 					if(methodInfoOpen==null) {
 						return;
 					}
@@ -230,64 +227,60 @@ namespace UiRefreshTests {
 			return procedureGroup.ProcNum;
 		}
 
-		///<summary>Mock of design 3.6: the Chart with the group note open for typing in its row, as a procedure's note opens today (the box is
-		///opened on a procedure row and moved to the group note's row, which the build does not do yet), its Signed cell "Not signed", and a
-		///"MOCK: NOT BUILT" band. Also the same Chart with nothing open (the before picture).</summary>
-		private static void DrawGroupNoteMock(string folder,List<string> listSaved,List<string> listFailed,long patNum,long procNumOpen,long procNumGroup) {
+		///<summary>The Chart with the group note: as it is, then open for typing in its row (3.6) with a short and a long note (the row grows
+		///to the full note; the list scrolls).</summary>
+		private static void DrawGroupNote(string folder,List<string> listSaved,List<string> listFailed,long patNum,long procNumGroup) {
 			foreach(int mode in new[] { 0,1,2 }) {
-				bool isMock=mode>0;
 				try {
-					string name=mode==0 ? "fb2a-group-note-today" : mode==1 ? "fb2a-group-note-in-row-mock" : "fb2a-group-note-in-row-long-mock";
-					DocScreenshots.Save(folder,name,listSaved,listFailed,() => {
-						Bitmap bitmap=DocScreenshots.DrawModule(EnumModuleType.Chart,new ControlChart(),control => {
-							ControlChart controlChart=(ControlChart)control;
-							controlChart.Pd=new PatientData();
-							SetMainWindowStandIn();
-							controlChart.InitializeOnStartup();
-							object gridProg=typeof(ControlChart).GetField("gridProg",FLAGS).GetValue(controlChart);
-							EventInfo eventInfoPage=gridProg.GetType().GetEvent("PageChanged");
-							eventInfoPage?.AddEventHandler(gridProg,Delegate.CreateDelegate(eventInfoPage.EventHandlerType,
-								typeof(FB2aScreenshots).GetMethod(nameof(OnPageChanged),BindingFlags.Static|BindingFlags.NonPublic)));
-							controlChart.ModuleSelected(patNum);
-							if(!isMock) {
-								return;
-							}
-							MethodInfo methodInfoFind=typeof(ControlChart).GetMethod("NoteRow_FindRowIndex",FLAGS);
-							int rowIndex=(int)methodInfoFind.Invoke(controlChart,new object[] { procNumOpen });
-							typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS).Invoke(controlChart,new object[] { rowIndex });
-							object noteInRow=typeof(ControlChart).GetField("_noteInRow",FLAGS).GetValue(controlChart);
-							noteInRow.GetType().GetField("ProcNum").SetValue(noteInRow,procNumGroup);
-							Control textNoteRow=(Control)typeof(ControlChart).GetField("_textNoteRow",FLAGS).GetValue(controlChart);
-							textNoteRow.Text=mode==1 ? "Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months."
-								: string.Join("\r\n",new[] { "Recall visit. Exam and adult prophy.","BP 118/76, pulse 72. No changes to medical history.",
-									"Light plaque lower anteriors; no calculus. Gingiva pink and firm.","Bitewings not due. Fluoride varnish declined.",
-									"OHI: floss nightly, soft brush. Patient asked about whitening; info given.","Medications reviewed: none new. Allergies: none.",
-									"Perio: generalized 2-3 mm, bleeding on probing at #3 and #14 only.","Occlusion stable; no wear facets. TMJ: no clicking.",
-									"Oral cancer screening: negative.","Existing restorations intact; #30-O incipient lesion unchanged.",
-									"Discussed sealant on #31; patient will think about it.","Child Sam seen same visit; see his chart.",
-									"Next recall in 6 months with bitewings." });
-							typeof(ControlChart).GetMethod("NoteRow_Layout",FLAGS).Invoke(controlChart,null);
-							OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)gridProg;
-							int idxSigned=grid.Columns.GetIndex("Signed");
-							int rowGroup=(int)methodInfoFind.Invoke(controlChart,new object[] { procNumGroup });
-							if(idxSigned>-1 && rowGroup>-1) {
-								grid.ListGridRows[rowGroup].Cells[idxSigned].Text="Not signed";
-								grid.Invalidate();
-							}
-						});
-						if(isMock) {
-							using Graphics g=Graphics.FromImage(bitmap);
-							using Font font=new Font(UiTheme.FontFamilyName,14,FontStyle.Bold);
-							using SolidBrush brushBand=new SolidBrush(Color.FromArgb(230,192,0,0));
-							Rectangle rectangleBand=new Rectangle(bitmap.Width-260,bitmap.Height-44,250,34);
-							g.FillRectangle(brushBand,rectangleBand);
-							TextRenderer.DrawText(g,"MOCK: NOT BUILT",font,rectangleBand,Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+					string name=mode==0 ? "fb2a-group-note-today" : mode==1 ? "fb2a-group-note-in-row" : "fb2a-group-note-in-row-long";
+					DocScreenshots.Save(folder,name,listSaved,listFailed,() => DocScreenshots.DrawModule(EnumModuleType.Chart,new ControlChart(),control => {
+						ControlChart controlChart=(ControlChart)control;
+						controlChart.Pd=new PatientData();
+						SetMainWindowStandIn();
+						controlChart.InitializeOnStartup();
+						object gridProg=typeof(ControlChart).GetField("gridProg",FLAGS).GetValue(controlChart);
+						EventInfo eventInfoPage=gridProg.GetType().GetEvent("PageChanged");
+						eventInfoPage?.AddEventHandler(gridProg,Delegate.CreateDelegate(eventInfoPage.EventHandlerType,
+							typeof(FB2aScreenshots).GetMethod(nameof(OnPageChanged),BindingFlags.Static|BindingFlags.NonPublic)));
+						controlChart.ModuleSelected(patNum);
+						if(mode==0) {
+							MatchScreenColumns(controlChart);
+							return;
 						}
-						return bitmap;
-					});
+						int rowGroup=(int)typeof(ControlChart).GetMethod("NoteRow_FindRowIndex",FLAGS).Invoke(controlChart,new object[] { procNumGroup });
+						OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)gridProg;
+						grid.SetAll(false);
+						grid.SetSelected(rowGroup,true);
+						typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS).Invoke(controlChart,new object[] { rowGroup });
+						Control textNoteRow=(Control)typeof(ControlChart).GetField("_textNoteRow",FLAGS).GetValue(controlChart);
+						textNoteRow.Text=mode==1 ? "Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months."
+							: string.Join("\r\n",new[] { "Recall visit. Exam and adult prophy.","BP 118/76, pulse 72. No changes to medical history.",
+								"Light plaque lower anteriors; no calculus. Gingiva pink and firm.","Bitewings not due. Fluoride varnish declined.",
+								"OHI: floss nightly, soft brush. Patient asked about whitening; info given.","Medications reviewed: none new. Allergies: none.",
+								"Perio: generalized 2-3 mm, bleeding on probing at #3 and #14 only.","Occlusion stable; no wear facets. TMJ: no clicking.",
+								"Oral cancer screening: negative.","Existing restorations intact; #30-O incipient lesion unchanged.",
+								"Discussed sealant on #31; patient will think about it.","Next recall in 6 months with bitewings." });
+						typeof(ControlChart).GetMethod("NoteRow_Layout",FLAGS).Invoke(controlChart,null);
+						MatchScreenColumns(controlChart);
+					}));
 				}
 				finally {
 					ClearMainWindowStandIn();
+				}
+			}
+		}
+
+		///<summary>On screen the Progress Notes list is as wide as its columns plus its scroll bar (FillDownFitColumns), and the grid leaves the
+		///scroll bar's width out of its last column. In a window never shown the scroll bar reads as hidden (Control.Visible, as for the signal
+		///buttons), so the last column takes that width too and its text, centred, slips under the scroll bar. Description gives up that width
+		///here, so the last column's text sits where it does on screen.</summary>
+		private static void MatchScreenColumns(UserControl control) {
+			OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)typeof(ControlChart).GetField("gridProg",FLAGS).GetValue(control);
+			for(int i=0;i<grid.Columns.Count-1;i++) {
+				if(grid.Columns[i].Heading=="Description") {
+					grid.Columns[i].ColWidth-=17;//the scroll bar at 96 dpi
+					grid.Invalidate();
+					return;
 				}
 			}
 		}
@@ -306,8 +299,8 @@ namespace UiRefreshTests {
 
 		///<summary>A payment being typed: the first edit stages the rows By Procedure takes; the exam paid 9.60 after the deductible with an
 		///allowed fee of 60.00 and a 2.00 write-off, the bitewings as estimated, the cleaning 85.00, the remark on the bitewings.
-		///isItalicStatus: the design's other way of showing it, the status box reading "Received" in italic, drawn for the owner to compare.</summary>
-		private static void TypePayment(FormODBase form,bool isItalicStatus) {
+		///The rows are shaded and the status box reads Received in italic until Save Payment (owner, 2026-12-03: both).</summary>
+		private static void TypePayment(FormODBase form) {
 			typeof(FormClaimEdit).GetMethod("PayInPlace_StageReceiving",FLAGS).Invoke(form,null);
 			IDictionary dictStaged=(IDictionary)typeof(FormClaimEdit).GetField("_dictPayStaged",FLAGS).GetValue(form);
 			List<long> listClaimProcNums=((List<ClaimProc>)typeof(FormClaimEdit).GetField("_listClaimProcsForClaim",FLAGS).GetValue(form))
@@ -322,14 +315,6 @@ namespace UiRefreshTests {
 			ClaimPayEntry.ApplyCell(claimProcCleaning,ClaimPayCell.InsPay,"85.00");
 			typeof(FormClaimEdit).GetMethod("FillGrids",FLAGS,null,new[] { typeof(bool) },null).Invoke(form,new object[] { false });
 			typeof(FormClaimEdit).GetMethod("PayInPlace_RefreshRowTexts",FLAGS).Invoke(form,new object[] { -1,-1 });
-			if(isItalicStatus && typeof(FormClaimEdit).GetField("comboClaimStatus",FLAGS).GetValue(form) is Control comboClaimStatus) {
-				List<ClaimStatus> listStatuses=(List<ClaimStatus>)typeof(FormClaimEdit).GetField("_listClaimStatuses",FLAGS).GetValue(form);
-				comboClaimStatus.GetType().GetProperty("SelectedIndex").SetValue(comboClaimStatus,listStatuses.IndexOf(ClaimStatus.Received));
-				//The italic font lives as long as the window: disposed with it.
-				Font fontItalic=new Font(comboClaimStatus.Font,FontStyle.Italic);
-				form.Disposed+=(sender,e) => fontItalic.Dispose();
-				comboClaimStatus.Font=fontItalic;
-			}
 		}
 	}
 }

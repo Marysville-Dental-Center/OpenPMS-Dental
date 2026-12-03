@@ -144,5 +144,71 @@ namespace FB2Tests {
 			Assert.AreEqual(_userod.UserNum,procNoteA.UserNum);
 			Assert.AreEqual("Exam complete."+_userod.UserNum,keyDataSigned,"Procedure Info's key data: the note and the signer");
 		}
+
+		///<summary>3.6: a completed exam and prophy under one group note, its text "Group visit note.", with a second signature by another user.</summary>
+		private static Procedure NewGroupNoteCoSigned(long userNum2) {
+			long codeNumGroup=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode);
+			if(codeNumGroup==0) {
+				Assert.Inconclusive("The scratch database has no group note code.");
+			}
+			Procedure procedureA=NewProcedure(ProcStat.C,"");
+			Patient patient=Patients.GetPat(procedureA.PatNum);
+			Procedure procedureB=ProcedureT.CreateProcedure(patient,"D1110",ProcStat.C,"",60);
+			Procedure procedureGroup=new Procedure { PatNum=patient.PatNum,CodeNum=codeNumGroup,ProcStatus=ProcStat.EC,ProcDate=DateTime.Today,
+				DateTP=DateTime.Today,DateEntryC=DateTime.Today,ProvNum=procedureA.ProvNum,ToothNum="",Surf="",ToothRange="" };
+			procedureGroup.ProcNum=Procedures.Insert(procedureGroup);
+			ProcGroupItems.Insert(new ProcGroupItem { GroupNum=procedureGroup.ProcNum,ProcNum=procedureA.ProcNum });
+			ProcGroupItems.Insert(new ProcGroupItem { GroupNum=procedureGroup.ProcNum,ProcNum=procedureB.ProcNum });
+			Procedure procedureOld=procedureGroup.Copy();
+			procedureGroup.Note="Group visit note.";
+			procedureGroup.UserNum=Security.CurUser.UserNum;
+			procedureGroup.UserNum2=userNum2;
+			procedureGroup.Signature2="COSIGNED";
+			Procedures.Update(procedureGroup,procedureOld);
+			return ProcNoteEditing.LoadProcedure(procedureGroup.ProcNum)!;
+		}
+
+		[TestMethod]
+		public void GroupNote_SaveClearsTheSecondSignature() {
+			_userod=Fb2Db.LogInWith(EnumPermType.ProcCompleteNote,EnumPermType.ProcCompleteEdit,EnumPermType.ProcExistingEdit,
+				EnumPermType.GroupNoteEditSigned);
+			Procedure procedureGroup=NewGroupNoteCoSigned(_userod.UserNum+1000);
+			Assert.IsTrue(ProcNoteEditing.IsGroupNote(procedureGroup));
+			Assert.AreEqual(2,ProcNoteEditing.GetGroupProcStats(procedureGroup.ProcNum).Count);
+			CollectionAssert.Contains(ProcNoteEditing.GetOtherSignersCleared(procedureGroup,_userod.UserNum),_userod.UserNum+1000);
+			ProcNoteSaveResult result=ProcNoteEditing.Save(procedureGroup.ProcNum,ProcNotes.GetNewestForProc(procedureGroup.ProcNum),
+				"Group visit note.\r\nBoth teeth cleaned.",_userod.UserNum,false);
+			Assert.AreEqual(ProcNoteSaveStatus.Saved,result.Status,result.Reason);
+			ProcNote procNote=ProcNotes.GetNewestForProc(procedureGroup.ProcNum);
+			Assert.AreEqual("Group visit note.\r\nBoth teeth cleaned.",procNote.Note);
+			Assert.AreEqual("",procNote.Signature2??"","the co-signer's signature goes with the old text");
+			Assert.AreEqual(0,procNote.UserNum2);
+		}
+
+		[TestMethod]
+		public void GroupNote_SignsWithTheGroupKey_RefusesTheCoSigner() {
+			_userod=Fb2Db.LogInWith(EnumPermType.ProcCompleteNote,EnumPermType.ProcCompleteEdit,EnumPermType.ProcExistingEdit,
+				EnumPermType.GroupNoteEditSigned);
+			Procedure procedureCoSignedByMe=NewGroupNoteCoSigned(_userod.UserNum);
+			List<ProcNoteSignResult> listRefused=ProcNoteEditing.Sign(new List<long> { procedureCoSignedByMe.ProcNum },_userod,
+				keyData => ("SIGNED",false),procNum => false);
+			Assert.IsFalse(listRefused[0].IsSigned,"the co-signer may not sign the first signature too");
+			Procedure procedureGroup=NewGroupNoteCoSigned(0);
+			string keyExpected=GroupNotes.GetSignatureKey(procedureGroup,ProcGroupItems.GetForGroup(procedureGroup.ProcNum));
+			string keyDataSigned="";
+			List<ProcNoteSignResult> listResults=ProcNoteEditing.Sign(new List<long> { procedureGroup.ProcNum },_userod,
+				keyData => { keyDataSigned=keyData; return ("SIGNED",false); },procNum => false);
+			Assert.IsTrue(listResults[0].IsSigned,listResults[0].Reason);
+			Assert.AreEqual(keyExpected,keyDataSigned,"the Group Note window's key");
+		}
+
+		[TestMethod]
+		public void OtherSignersCleared_BothSignersButTheEditor() {
+			Procedure procedureOld=new Procedure { UserNum=7,Signature="sig1",UserNum2=8,Signature2="sig2" };
+			CollectionAssert.AreEquivalent(new List<long> { 7,8 },ProcNoteEditing.GetOtherSignersCleared(procedureOld,5));
+			CollectionAssert.AreEquivalent(new List<long> { 8 },ProcNoteEditing.GetOtherSignersCleared(procedureOld,7));
+			Procedure procedureUnsigned=new Procedure { UserNum=7,Signature="",UserNum2=0,Signature2="" };
+			Assert.AreEqual(0,ProcNoteEditing.GetOtherSignersCleared(procedureUnsigned,5).Count);
+		}
 	}
 }

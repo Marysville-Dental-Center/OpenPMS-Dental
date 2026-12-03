@@ -56,7 +56,19 @@ namespace OpenPmsDental {
 			public DateTime ProcDate;
 			public long CodeNum;
 			public ProcNoteEditCheck Check;
+			///<summary>3.6: a group note, with the Group Note window's rules (its second signature, its alerts and log).</summary>
+			public bool IsGroupNote;
+			public long UserNum2Loaded;
+			public string Signature2Loaded="";
+			public long ProvNum;
+			public long ClinicNum;
 		}
+
+		///<summary>3.6: a group note just made from the right-click menu, open in its row instead of the Group Note window (owner, 2026-12-03).
+		///Esc removes it, as the window's Cancel did; saving or leaving it keeps it, as OK did. 0 when none.</summary>
+		private long _procNumGroupNoteNew;
+		///<summary>The procedures of the new group note, with their notes (copied into it when ProcGroupNoteDoesAggregate is on).</summary>
+		private List<Procedure> _listProceduresGroupNoteNew;
 		#endregion Fields - note in row
 
 		#region Startup and menu
@@ -88,12 +100,11 @@ namespace OpenPmsDental {
 			bool hasPatient=!IsPatientNull();
 			int[] arraySelected=gridProg.SelectedIndices;
 			bool isOneRow=hasPatient && arraySelected.Length==1;
-			bool isOneProc=isOneRow && NoteRow_GetProcNum(arraySelected[0],isGroupNoteIncluded:true)!=0;
+			bool isOneProc=isOneRow && NoteRow_GetProcNum(arraySelected[0])!=0;
 			_menuItemNoteEditProc.Visible=isOneRow;
 			_menuItemNoteEditProc.Text=isOneProc ? Lan.g(this,"Edit Procedure...") : Lan.g(this,"Open...");
 			_menuItemNoteEditProc.Enabled=!(isOneProc && checkAudit.Checked);
-			bool isOneNoteProc=isOneRow && NoteRow_GetProcNum(arraySelected[0],isGroupNoteIncluded:false)!=0;
-			_menuItemNoteAutoNote.Visible=isOneNoteProc;
+			_menuItemNoteAutoNote.Visible=isOneProc;
 			_menuItemNoteAutoNote.Enabled=!checkAudit.Checked;
 			_menuItemNoteAddProc.Visible=hasPatient;
 			_menuItemNoteAddProc.Enabled=!checkAudit.Checked;
@@ -145,26 +156,23 @@ namespace OpenPmsDental {
 		#endregion Startup and menu
 
 		#region Rows
-		///<summary>The ProcNum of a procedure row (not deleted, not invalid), or 0. isGroupNoteIncluded: a group note row counts too.</summary>
-		private long NoteRow_GetProcNum(int rowIndex,bool isGroupNoteIncluded) {
+		///<summary>The ProcNum of a procedure row or a group note row (3.6), or 0 for the other rows.</summary>
+		private long NoteRow_GetProcNum(int rowIndex) {
 			if(rowIndex<0 || rowIndex>=gridProg.ListGridRows.Count || !(gridProg.ListGridRows[rowIndex].Tag is DataRow dataRow)) {
 				return 0;
 			}
 			if(ChartModules.GetRowType(dataRow,out long procNum)!=ProgNotesRowType.Proc) {
 				return 0;
 			}
-			if(!isGroupNoteIncluded && dataRow["ProcCode"].ToString()==ProcedureCodes.GroupProcCode) {
-				return 0;
-			}
 			return procNum;
 		}
 
-		///<summary>The ProcNums of the selected procedure rows, group notes excepted (Sign Note).</summary>
+		///<summary>The ProcNums of the selected procedure and group note rows (Sign Note).</summary>
 		private List<long> NoteRow_GetSelectedProcNums() {
 			List<long> listProcNums=new List<long>();
 			int[] arraySelected=gridProg.SelectedIndices;
 			for(int i=0;i<arraySelected.Length;i++) {
-				long procNum=NoteRow_GetProcNum(arraySelected[i],isGroupNoteIncluded:false);
+				long procNum=NoteRow_GetProcNum(arraySelected[i]);
 				if(procNum!=0) {
 					listProcNums.Add(procNum);
 				}
@@ -183,20 +191,24 @@ namespace OpenPmsDental {
 			return -1;
 		}
 
-		///<summary>The Signed column (3.2): for a procedure's note, "Not signed" or the signer's name; group notes and other rows as before.</summary>
+		///<summary>The Signed column's width (96 dpi, as the chart view sets it): at least what "Unsigned" needs in the grid's font, so the word
+		///the column shows for every note nobody signed is never cut (UI-12). The chart layout sizes the list to its columns (FillDownFitColumns).</summary>
+		private static int NoteRow_GetSignedColumnWidth(int widthSet) {
+			//The grid draws cells with GDI+ (Graphics.DrawString), so measured the same way, plus the cell's margins.
+			using Bitmap bitmap=new Bitmap(1,1);
+			using Graphics g=Graphics.FromImage(bitmap);
+			int widthNeeded=(int)Math.Ceiling(g.MeasureString(Lan.g("TableProg","Unsigned"),UiTheme.FontGrid).Width)+6;
+			return Math.Max(widthSet,widthNeeded);
+		}
+
+		///<summary>The Signed column (3.2, 3.6): for a procedure's or a group note's note, "Unsigned" or the signer's name (a group note's two
+		///signers both); other rows as before.</summary>
 		private string NoteRow_GetSignedText(DataRow dataRow) {
 			string signature=dataRow["signature"].ToString();
-			if(dataRow["ProcNum"].ToString()=="0" || dataRow["ProcCode"].ToString()==ProcedureCodes.GroupProcCode || dataRow["note"].ToString()=="") {
+			if(dataRow["ProcNum"].ToString()=="0" || dataRow["note"].ToString()=="") {
 				return signature;
 			}
-			if(signature=="") {
-				return Lan.g("TableProg","Not signed");
-			}
-			string user=dataRow["user"].ToString();
-			if(signature==Lans.g("ChartModule","Signed") && user!="") {
-				return user;
-			}
-			return signature;
+			return ProcNoteEditing.GetSignedColumnText(signature,dataRow["user"].ToString());
 		}
 		#endregion Rows
 
@@ -206,7 +218,7 @@ namespace OpenPmsDental {
 			if(!ChartNoteSettings.IsDoubleClickEditsNote() || checkAudit.Checked) {
 				return false;
 			}
-			if(NoteRow_GetProcNum(rowIndex,isGroupNoteIncluded:false)==0) {
+			if(NoteRow_GetProcNum(rowIndex)==0) {
 				return false;
 			}
 			NoteRow_Open(rowIndex);
@@ -228,7 +240,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			if(rowIndex<0 || NoteRow_GetProcNum(rowIndex,isGroupNoteIncluded:false)==0 || checkAudit.Checked) {
+			if(rowIndex<0 || NoteRow_GetProcNum(rowIndex)==0 || checkAudit.Checked) {
 				return;
 			}
 			Rectangle rectangleNote=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
@@ -243,7 +255,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			int[] arraySelected=gridProg.SelectedIndices;
-			if(arraySelected.Length!=1 || checkAudit.Checked || NoteRow_GetProcNum(arraySelected[0],isGroupNoteIncluded:false)==0) {
+			if(arraySelected.Length!=1 || checkAudit.Checked || NoteRow_GetProcNum(arraySelected[0])==0) {
 				return false;
 			}
 			NoteRow_Open(arraySelected[0]);
@@ -292,7 +304,7 @@ namespace OpenPmsDental {
 		///<summary>Opens the note of the procedure row for typing in the row (3.2): loaded fresh with its newest note; a draft held for it comes
 		///back. A note that cannot be edited shows why in a tooltip; a locked one opens read-only with Append.... True when the box is open.</summary>
 		private bool NoteRow_Open(int rowIndex) {
-			long procNum=NoteRow_GetProcNum(rowIndex,isGroupNoteIncluded:false);
+			long procNum=NoteRow_GetProcNum(rowIndex);
 			if(procNum==0 || IsPatientNull()) {
 				return false;
 			}
@@ -331,6 +343,11 @@ namespace OpenPmsDental {
 				ProcDate=procedure.ProcDate,
 				CodeNum=procedure.CodeNum,
 				Check=check,
+				IsGroupNote=ProcNoteEditing.IsGroupNote(procedure),
+				UserNum2Loaded=procedure.UserNum2,
+				Signature2Loaded=procedure.Signature2??"",
+				ProvNum=procedure.ProvNum,
+				ClinicNum=procedure.ClinicNum,
 			};
 			NoteRow_CreateControls();
 			string text=_noteInRow.NoteSaved;
@@ -529,7 +546,6 @@ namespace OpenPmsDental {
 			bool hadFocus=_textNoteRow.ContainsFocus;
 			_textNoteRow.Visible=false;
 			_panelNoteRow.Visible=false;
-			_panelNoteRow.MouseWheel+=NoteRow_MouseWheel;
 			gridProg.SetRowNoteEditing(null,0);
 			if(hadFocus && gridProg.CanFocus) {
 				gridProg.Focus();
@@ -583,8 +599,12 @@ namespace OpenPmsDental {
 			if(e.KeyCode==Keys.Escape) {
 				e.SuppressKeyPress=true;
 				e.Handled=true;
-				_dictNoteDrafts.Remove(_noteInRow.ProcNum);//Esc: the draft is dropped and the saved note shown
+				long procNum=_noteInRow.ProcNum;
+				_dictNoteDrafts.Remove(procNum);//Esc: the draft is dropped and the saved note shown
 				NoteRow_Close();
+				if(NoteRow_FinishNewGroupNote(procNum,isKept:false)) {//a new group note: Esc removes it, as the window's Cancel did (3.6)
+					FillProgNotes(retainToothSelection:true);
+				}
 			}
 		}
 
@@ -613,7 +633,7 @@ namespace OpenPmsDental {
 			if(frmAutoNoteCompose.IsDialogOK && _noteInRow!=null) {
 				_textNoteRow.Text=frmAutoNoteCompose.StrCompletedNote;
 				_textNoteRow.Select(_textNoteRow.TextLength,0);
-			NoteRow_KeepCaretVisible();
+				NoteRow_KeepCaretVisible();
 			}
 		}
 
@@ -668,7 +688,11 @@ namespace OpenPmsDental {
 				return true;
 			}
 			if(!_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum)) {
+				long procNum=_noteInRow.ProcNum;
 				NoteRow_Close();
+				if(NoteRow_FinishNewGroupNote(procNum,isKept:true)) {
+					FillProgNotes(retainToothSelection:true);
+				}
 				return true;
 			}
 			return NoteRow_Save();
@@ -685,22 +709,24 @@ namespace OpenPmsDental {
 			if(!noteInRow.Check.CanEdit || !ProcNoteEditing.IsSaveNeeded(noteInRow.NoteSaved,draft)) {
 				_dictNoteDrafts.Remove(noteInRow.ProcNum);
 				NoteRow_Close();
+				if(NoteRow_FinishNewGroupNote(noteInRow.ProcNum,isKept:true)) {
+					FillProgNotes(retainToothSelection:true);
+				}
 				return true;
 			}
 			long userNum=Security.CurUser.UserNum;
-			Procedure procedureLoaded=new Procedure { UserNum=noteInRow.UserNumLoaded,Signature=noteInRow.SignatureLoaded };
-			bool isOtherSignatureCleared=ProcNoteEditing.IsOtherUsersSignatureCleared(procedureLoaded,userNum);
-			if(isOtherSignatureCleared && !MsgBox.Show(this,MsgBoxButtons.OKCancel,
+			Procedure procedureLoaded=new Procedure { UserNum=noteInRow.UserNumLoaded,Signature=noteInRow.SignatureLoaded,
+				UserNum2=noteInRow.UserNum2Loaded,Signature2=noteInRow.Signature2Loaded };
+			//Every other signer whose signature the edit clears (a group note's co-signer too, 3.6): asked once, alerted after the save.
+			List<long> listSignersCleared=ProcNoteEditing.GetOtherSignersCleared(procedureLoaded,userNum);
+			if(listSignersCleared.Count>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,
 				"Saving this note removes another user's signature from it. Continue?"))
 			{
 				return false;
 			}
 			ProcNote procNoteAtLoad=noteInRow.ProcNoteAtLoad;
 			List<string> listLogTexts=new List<string>();
-			List<long> listUserNumsToAlert=new List<long>();
-			if(isOtherSignatureCleared) {
-				listUserNumsToAlert.Add(noteInRow.UserNumLoaded);
-			}
+			List<long> listUserNumsToAlert=new List<long>(listSignersCleared);
 			for(int attempt=0;attempt<2;attempt++) {
 				ProcNoteSaveResult result=ProcNoteEditing.Save(noteInRow.ProcNum,procNoteAtLoad,draft,userNum,checkAudit.Checked);
 				switch(result.Status) {
@@ -745,8 +771,15 @@ namespace OpenPmsDental {
 		{
 			isKeepTheirs=false;
 			bool isTheirsSigned=!string.IsNullOrEmpty(procNoteNow.Signature);
-			bool canEditTheirs=ProcNoteMerges.CanEditProcNote(Security.IsAuthorized(EnumPermType.ProcedureNoteFull,true),
-				Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true),Security.CurUser.UserNum,procNoteNow.UserNum,!isTheirsSigned);
+			bool canEditTheirs;
+			if(noteInRow.IsGroupNote) {//3.6: the Group Note window's rule for the newer note
+				canEditTheirs=GroupNoteSignatures.CanEditNoteText(Security.IsAuthorized(EnumPermType.GroupNoteEditSigned,true),Security.CurUser.UserNum,
+					procNoteNow.UserNum,!isTheirsSigned,procNoteNow.UserNum2,string.IsNullOrEmpty(procNoteNow.Signature2));
+			}
+			else {
+				canEditTheirs=ProcNoteMerges.CanEditProcNote(Security.IsAuthorized(EnumPermType.ProcedureNoteFull,true),
+					Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true),Security.CurUser.UserNum,procNoteNow.UserNum,!isTheirsSigned);
+			}
 			bool canChangeText=ProcNoteMerges.CanChangeText(true,canEditTheirs);
 			FrmProcNoteMerge frmProcNoteMerge=new FrmProcNoteMerge(procNoteNow.Note,Userods.GetName(procNoteNow.UserNum),procNoteNow.EntryDateTime,
 				isTheirsSigned,draft,ProcNoteMerges.GetMergedDefault(procNoteNow.Note,noteInRow.NoteSaved,draft),false,canChangeText);
@@ -775,9 +808,16 @@ namespace OpenPmsDental {
 				if(!AlertSubs.GetAllAlertTypesForUser(listUserNums[i]).Contains(AlertType.SignatureCleared)) {
 					continue;
 				}
+				string procCode=ProcedureCodes.GetStringProcCode(noteInRow.CodeNum,doThrowIfMissing:false);
 				string alertDescription="Procedure Note Changed for PatNum: "+noteInRow.PatNum.ToString()
 					+" Date: "+noteInRow.ProcDate.ToShortDateString()
-					+" Procedure Code: "+ProcedureCodes.GetStringProcCode(noteInRow.CodeNum,doThrowIfMissing:false);
+					+" Procedure Code: "+procCode;
+				if(noteInRow.IsGroupNote) {//3.6: the Group Note window's texts, the co-signer's its own
+					Procedure procedureOld=new Procedure { PatNum=noteInRow.PatNum,ProcDate=noteInRow.ProcDate,ProvNum=noteInRow.ProvNum,
+						CodeNum=noteInRow.CodeNum,UserNum=noteInRow.UserNumLoaded,UserNum2=noteInRow.UserNum2Loaded };
+					bool isSecondSigner=listUserNums[i]==noteInRow.UserNum2Loaded && listUserNums[i]!=noteInRow.UserNumLoaded;
+					alertDescription=GroupNoteSignatures.GetSignatureClearedAlertText(procedureOld,procCode,Providers.GetAbbr(noteInRow.ProvNum),isSecondSigner);
+				}
 				AlertItems.Insert(new AlertItem {
 					Actions=ActionType.MarkAsRead | ActionType.Delete,
 					Description=Lans.g("Procedures",alertDescription),
@@ -787,14 +827,67 @@ namespace OpenPmsDental {
 					ClinicNum=procedure?.ClinicNum??0,
 				});
 			}
-			EnumPermType permType=ProcNoteMerges.GetLogPermission(ProcNoteMerges.IsCompleteStatus(noteInRow.ProcStatus));
+			bool isComplete=noteInRow.IsGroupNote
+				? GroupNotes.IsTreatedAsComplete(ProcNoteEditing.GetGroupProcStats(noteInRow.ProcNum))
+				: ProcNoteMerges.IsCompleteStatus(noteInRow.ProcStatus);
+			EnumPermType permType=ProcNoteMerges.GetLogPermission(isComplete);
 			for(int i=0;i<listLogTexts.Count;i++) {
 				SecurityLogs.MakeLogEntry(permType,noteInRow.PatNum,listLogTexts[i],noteInRow.ProcNum,DateTime.MinValue);
 			}
 			_dictNoteDrafts.Remove(noteInRow.ProcNum);
 			NoteRow_Close();
+			NoteRow_FinishNewGroupNote(noteInRow.ProcNum,isKept:true);
 			FillProgNotes(retainToothSelection:true);
 		}
 		#endregion Saving
+
+		#region New group note
+		///<summary>3.6: the group note just made (ControlChart's Group Note item) opens for typing in its row. When it cannot open (a permission),
+		///it is kept as made, as the Group Note window's OK would.</summary>
+		private void NoteRow_StartNewGroupNote(long procNumGroup,List<Procedure> listProcedures) {
+			_procNumGroupNoteNew=procNumGroup;
+			_listProceduresGroupNoteNew=listProcedures;
+			ModuleSelected(Pd.PatNum);
+			NoteRow_ReselectAndOpen(procNumGroup);
+			if(_noteInRow==null || _noteInRow.ProcNum!=procNumGroup) {
+				if(NoteRow_FinishNewGroupNote(procNumGroup,isKept:true)) {
+					FillProgNotes(retainToothSelection:true);
+				}
+			}
+		}
+
+		///<summary>Ends the new group note's first opening: kept (saved or left), its procedures' notes copied into it are removed from them when
+		///ProcGroupNoteDoesAggregate is on (as after the window's OK: unsigned notes only); not kept (Esc), the group note and its links are
+		///deleted (as the window's Cancel). True when something changed that the list shows. Does nothing for another note.</summary>
+		private bool NoteRow_FinishNewGroupNote(long procNum,bool isKept) {
+			if(_procNumGroupNoteNew==0 || procNum!=_procNumGroupNoteNew) {
+				return false;
+			}
+			List<Procedure> listProcedures=_listProceduresGroupNoteNew??new List<Procedure>();
+			_procNumGroupNoteNew=0;
+			_listProceduresGroupNoteNew=null;
+			if(!isKept) {
+				Procedures.Delete(procNum);
+				List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(procNum);
+				for(int i=0;i<listProcGroupItems.Count;i++) {
+					ProcGroupItems.Delete(listProcGroupItems[i].ProcGroupItemNum);
+				}
+				return true;
+			}
+			if(!PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
+				return false;
+			}
+			List<long> listProcNumsAttached=ProcGroupItems.GetForGroup(procNum).Select(x => x.ProcNum).ToList();
+			List<Procedure> listProceduresToUpdate=listProcedures.Where(x => !string.IsNullOrWhiteSpace(x.Note) && string.IsNullOrWhiteSpace(x.Signature)
+				&& listProcNumsAttached.Contains(x.ProcNum)).ToList();
+			for(int i=0;i<listProceduresToUpdate.Count;i++) {
+				Procedure procedureOld=listProceduresToUpdate[i].Copy();
+				Procedure procedureChanged=listProceduresToUpdate[i].Copy();
+				procedureChanged.Note="";
+				Procedures.Update(procedureChanged,procedureOld);
+			}
+			return listProceduresToUpdate.Count>0;
+		}
+		#endregion New group note
 	}
 }

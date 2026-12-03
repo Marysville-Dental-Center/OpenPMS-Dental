@@ -5,6 +5,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using CodeBase;
 
@@ -41,6 +42,14 @@ namespace OpenPmsDentalBusiness {
 		///<summary>For C: ProcCompleteNote at the procedure's date. For EC and EO: the existing-procedure edit permission at its date. True for
 		///other statuses.</summary>
 		public bool HasCompletedNotePermission;
+		///<summary>Design 3.6: a group note (one note for several procedures). Its rules are the Group Note window's: the note permission of its
+		///procedures at its date (in HasCompletedNotePermission, GroupNotes.GetNotePermission), and a signed note edited only by its signer(s) or
+		///with Group Note Edit Signed (GroupNoteSignatures.CanEditNoteText); the procedure note permissions do not apply to it.</summary>
+		public bool IsGroupNote;
+		public bool HasGroupNoteEditSigned;
+		///<summary>A group note's second signer (co-signer), 0 for none.</summary>
+		public long UserNumNote2;
+		public bool IsSignature2Blank=true;
 	}
 
 	///<summary>The answer of ProcNoteEditing.CanEdit: the state and, when not editable, the reason shown in the row's tooltip.</summary>
@@ -105,6 +114,9 @@ namespace OpenPmsDentalBusiness {
 			if(!IsStatusTypedInPlace(rights.ProcStatus)) {
 				return Refuse(check,ProcNoteEditState.Status,"This procedure's note is not edited here.");
 			}
+			if(rights.IsGroupNote) {
+				return CanEditGroupNote(check,rights);
+			}
 			if(rights.IsLocked) {
 				check.CanAppend=hasNotePermission;
 				return Refuse(check,ProcNoteEditState.Locked,"Locked: use Append... to add to the note.");
@@ -117,6 +129,25 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(!rights.HasCompletedNotePermission) {
 				return Refuse(check,ProcNoteEditState.CompletedNoteDate,"You need the completed procedure note permission for this procedure's date.");
+			}
+			check.State=ProcNoteEditState.Editable;
+			return check;
+		}
+
+		///<summary>The Group Note window's rules (FormProcGroup's load): locked (read-only, Append), the note permission of its procedures at its
+		///date, then a signed note only by its signer(s) or with Group Note Edit Signed. Audit mode and the status are checked by the caller.</summary>
+		private static ProcNoteEditCheck CanEditGroupNote(ProcNoteEditCheck check,ProcNoteEditRights rights) {
+			bool canEditText=GroupNoteSignatures.CanEditNoteText(rights.HasGroupNoteEditSigned,rights.UserNumCur,rights.UserNumNote,
+				rights.IsSignatureBlank,rights.UserNumNote2,rights.IsSignature2Blank);
+			if(rights.IsLocked) {
+				check.CanAppend=rights.HasCompletedNotePermission && canEditText;
+				return Refuse(check,ProcNoteEditState.Locked,"Locked: use Append... to add to the note.");
+			}
+			if(!rights.HasCompletedNotePermission) {
+				return Refuse(check,ProcNoteEditState.CompletedNoteDate,"You need the note permission of this group note's procedures for its date.");
+			}
+			if(!canEditText) {
+				return Refuse(check,ProcNoteEditState.OtherUsersSignedNote,"Signed by another user: you need Group Note Edit Signed to edit it.");
 			}
 			check.State=ProcNoteEditState.Editable;
 			return check;
@@ -168,6 +199,41 @@ namespace OpenPmsDentalBusiness {
 			procedure.Signature="";
 			procedure.SigIsTopaz=false;
 			Procedures.SetNote(procedure,procedureOld,NormalizeLineBreaks(draft));
+			//A group note's second signature signs the same text: the Group Note window clears both when the text changes (26.1). A procedure
+			//never has one.
+			procedure.UserNum2=0;
+			procedure.Signature2="";
+			procedure.SigIsTopaz2=false;
+		}
+
+		///<summary>The users whose signature saving the edited note clears and who are not userNum: the signer, and a group note's second signer.
+		///The program asks first and alerts them (SignatureCleared), as Procedure Info and the Group Note window do.</summary>
+		public static List<long> GetOtherSignersCleared(Procedure procedureOld,long userNum) {
+			List<long> listUserNums=new List<long>();
+			if(IsOtherUsersSignatureCleared(procedureOld,userNum)) {
+				listUserNums.Add(procedureOld.UserNum);
+			}
+			if(!string.IsNullOrEmpty(procedureOld.Signature2) && procedureOld.UserNum2!=0 && procedureOld.UserNum2!=userNum) {
+				listUserNums.Add(procedureOld.UserNum2);
+			}
+			return listUserNums.Distinct().ToList();
+		}
+
+		///<summary>The Signed column for a note row (3.2, 3.6): "Unsigned" for a note nobody signed; the signer's name; for a group note with two
+		///signatures both names. signatureText is the column as ChartModules fills it ("", "Signed", or "Signed: A, B" for a group note's second
+		///signature); userName the note's user.</summary>
+		public static string GetSignedColumnText(string signatureText,string userName) {
+			if(string.IsNullOrEmpty(signatureText)) {
+				return Lans.g("TableProg","Unsigned");
+			}
+			string signed=Lans.g("ChartModule","Signed");
+			if(signatureText==signed) {
+				return string.IsNullOrEmpty(userName) ? signatureText : userName;
+			}
+			if(signatureText.StartsWith(signed+": ",StringComparison.Ordinal)) {
+				return signatureText.Substring(signed.Length+2);
+			}
+			return signatureText;
 		}
 
 		///<summary>True when saving clears another user's signature: Procedure Info then asks first and alerts that user (SignatureCleared).</summary>
@@ -213,7 +279,17 @@ namespace OpenPmsDentalBusiness {
 				UserNumNote=procedure.UserNum,
 				IsSignatureBlank=string.IsNullOrEmpty(procedure.Signature),
 				HasCompletedNotePermission=true,
+				UserNumNote2=procedure.UserNum2,
+				IsSignature2Blank=string.IsNullOrEmpty(procedure.Signature2),
 			};
+			if(IsGroupNote(procedure)) {
+				rights.IsGroupNote=true;
+				rights.HasGroupNoteEditSigned=Security.IsAuthorized(EnumPermType.GroupNoteEditSigned,true);
+				List<ProcStat> listProcStats=GetGroupProcStats(procedure.ProcNum);
+				rights.HasCompletedNotePermission=Security.IsAuthorized(GroupNotes.GetNotePermission(listProcStats),
+					GroupNotes.GetPermissionDate(procedure,listProcStats),true);
+				return rights;
+			}
 			if(procedure.ProcStatus.In(ProcStat.C,ProcStat.EC,ProcStat.EO)) {
 				DateTime dateForPerm=Procedures.GetDateForPermCheck(procedure);
 				EnumPermType permType=EnumPermType.ProcCompleteNote;
@@ -223,6 +299,20 @@ namespace OpenPmsDentalBusiness {
 				rights.HasCompletedNotePermission=Security.IsAuthorized(permType,dateForPerm,true,true);
 			}
 			return rights;
+		}
+
+		///<summary>True for a group note (the group note code).</summary>
+		public static bool IsGroupNote(Procedure procedure) {
+			return procedure.CodeNum!=0 && procedure.CodeNum==ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode);
+		}
+
+		///<summary>The statuses of the procedures a group note is attached to (its note permission depends on them, GroupNotes).</summary>
+		public static List<ProcStat> GetGroupProcStats(long procNumGroup) {
+			List<long> listProcNums=ProcGroupItems.GetForGroup(procNumGroup).Select(x => x.ProcNum).ToList();
+			if(listProcNums.Count==0) {
+				return new List<ProcStat>();
+			}
+			return Procedures.GetManyProc(listProcNums,false).Select(x => x.ProcStatus).ToList();
 		}
 
 		///<summary>The procedure as it is now in the database with its newest note row (ProcNotes.GetNewestForProc: the latest entry time, then the
@@ -290,6 +380,13 @@ namespace OpenPmsDentalBusiness {
 			Procedure procedure=procedureNow.Copy();
 			ApplyDraft(procedure,procedureOld,draft,userNum);
 			Procedures.Update(procedure,procedureOld);
+			if(IsGroupNote(procedureOld)) {//the Group Note window logs who cleared a second signature (26.1)
+				string logText=GroupNoteSignatures.AppendSecondSignatureLog("",
+					GroupNoteSignatures.GetSecondSignatureLogPart(procedureOld,procedure,x => Userods.GetName(x)),procedure.ProcDate);
+				if(logText!="") {
+					SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,procedure.PatNum,logText,procedure.ProcNum,procedureOld.DateTStamp);
+				}
+			}
 			result.Status=ProcNoteSaveStatus.Saved;
 			result.Procedure=procedure;
 			return result;
@@ -316,6 +413,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				string refusal=GetSignRefusal(CanEdit(procedureNow,isAuditMode:false),canUserSign,procedureNow.Note,
 					!string.IsNullOrEmpty(procedureNow.Signature),funcHasDraft(procedureNow.ProcNum),areSigsBlockedByPrompts);
+				if(refusal=="" && IsGroupNote(procedureNow)) {//the co-signer may not sign the first signature too (26.1)
+					refusal=Lans.g(_lanSource,GroupNoteSignatures.GetSignersError(signer.UserNum,false,procedureNow.UserNum2,
+						string.IsNullOrEmpty(procedureNow.Signature2))??"");
+				}
 				if(refusal!="") {
 					signResult.Reason=refusal;
 					continue;
@@ -323,7 +424,10 @@ namespace OpenPmsDentalBusiness {
 				Procedure procedureOld=procedureNow.Copy();
 				Procedure procedure=procedureNow.Copy();
 				procedure.UserNum=signer.UserNum;
-				(string signature,bool isTopaz)=funcSign(Procedures.GetSignatureKeyData(procedure));
+				string keyData=IsGroupNote(procedure)
+					? GroupNotes.GetSignatureKey(procedure,ProcGroupItems.GetForGroup(procedure.ProcNum))//3.6: the Group Note window's key
+					: Procedures.GetSignatureKeyData(procedure);
+				(string signature,bool isTopaz)=funcSign(keyData);
 				if(string.IsNullOrEmpty(signature)) {
 					signResult.Reason=Lans.g(_lanSource,"The signature could not be saved.");
 					continue;

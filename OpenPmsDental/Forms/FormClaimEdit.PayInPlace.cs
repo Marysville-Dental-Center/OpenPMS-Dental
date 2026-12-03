@@ -23,6 +23,11 @@ namespace OpenPmsDental {
 		private readonly HashSet<long> _hashSetPayReceiving=new HashSet<long>();
 		private List<Def> _listPayTrackingDefs=new List<Def>();
 		private ToolTip _toolTipPay;
+		///<summary>The claim status before a payment was typed (shown as an italic Received until Save Payment or Undo), -1 when none.</summary>
+		private int _indexClaimStatusBeforePay=-1;
+		///<summary>The status box's own font, put back when the italic is no longer shown (the theme's: never disposed here).</summary>
+		private Font _fontClaimStatusNormal;
+		private Font _fontClaimStatusItalic;
 		#endregion Fields - pay in place
 
 		#region Hooks
@@ -36,7 +41,10 @@ namespace OpenPmsDental {
 			gridProc.CellSelectionCommitted+=gridProc_PayCellSelectionCommitted;
 			gridProc.MouseDown+=gridProc_PayMouseDown;
 			_toolTipPay=new ToolTip();
-			Disposed+=(sender,e) => _toolTipPay.Dispose();
+			Disposed+=(sender,e) => {
+				_toolTipPay.Dispose();
+				_fontClaimStatusItalic?.Dispose();
+			};
 			PayInPlace_UpdateButtons();
 		}
 
@@ -358,6 +366,34 @@ namespace OpenPmsDental {
 			butUndoPayment.Enabled=hasStaged;
 			butWriteOffUnpaid.Enabled=hasStaged;
 			butDeductiblePayment.Enabled=hasStaged;
+			PayInPlace_ShowStatus();
+		}
+
+		///<summary>While a payment is typed on rows not received yet, the claim status box reads Received in italic, as it will be after Save
+		///Payment (design 4.2; owner, 2026-12-03: the shaded rows and the italic status both). Undo puts the status back.</summary>
+		private void PayInPlace_ShowStatus() {
+			if(_hashSetPayReceiving.Count>0) {
+				if(_indexClaimStatusBeforePay<0) {
+					_indexClaimStatusBeforePay=comboClaimStatus.SelectedIndex;
+				}
+				int indexReceived=_listClaimStatuses.IndexOf(ClaimStatus.Received);
+				if(indexReceived>-1 && comboClaimStatus.SelectedIndex!=indexReceived) {
+					comboClaimStatus.SelectedIndex=indexReceived;
+				}
+				if(_fontClaimStatusItalic==null) {
+					_fontClaimStatusNormal=comboClaimStatus.Font;
+					_fontClaimStatusItalic=new Font(_fontClaimStatusNormal,FontStyle.Italic);
+				}
+				comboClaimStatus.Font=_fontClaimStatusItalic;
+				return;
+			}
+			if(_indexClaimStatusBeforePay>=0) {
+				comboClaimStatus.SelectedIndex=_indexClaimStatusBeforePay;
+				_indexClaimStatusBeforePay=-1;
+			}
+			if(_fontClaimStatusItalic!=null && comboClaimStatus.Font==_fontClaimStatusItalic) {
+				comboClaimStatus.Font=_fontClaimStatusNormal;
+			}
 		}
 
 		private void PayInPlace_Discard() {
@@ -475,6 +511,7 @@ namespace OpenPmsDental {
 			_dictPayStaged.Clear();
 			_dictPayStagedOld.Clear();
 			_hashSetPayReceiving.Clear();
+			_indexClaimStatusBeforePay=-1;//saved: the status stays Received (set below), no longer italic
 			if(listReceiving.Count>0) {
 				_isPaymentEntered=true;
 				comboClaimStatus.SelectedIndex=_listClaimStatuses.IndexOf(ClaimStatus.Received);

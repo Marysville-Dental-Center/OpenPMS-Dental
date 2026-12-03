@@ -23,7 +23,7 @@ numbered callouts explained under the picture. Fictional data only. How they wer
 
 **Mock 1. Chart notes typed in the Progress Notes list (round 2).** Approved by the owner (2026-12-02). The selected procedure's note opens for typing in its
 own row of the list (titled by the chart view in use, for example "Default View"); the row grows to fit the note; Auto Note in the row;
-saved on leaving the row or with Ctrl+Enter; the Signed column says "Not signed" until the doctor signs.
+saved on leaving the row or with Ctrl+Enter; the Signed column says "Unsigned" until the doctor signs.
 
 Today:
 
@@ -76,7 +76,7 @@ for any that cannot be; mouse or signature pad.
 ![The Sign Note window, mock: not built](fb2-mocks/fb2a-sign-note-window-after.png)
 
 **Mock 7. Group notes typed in their row (round 3).** Not approved yet. A group note opens for typing in its own row, exactly as a
-procedure's note does: the same box, Auto Note, Ctrl+Enter and Esc, "Unsaved"; the Signed column says "Not signed" until the doctor signs
+procedure's note does: the same box, Auto Note, Ctrl+Enter and Esc, "Unsaved"; the Signed column says "Unsigned" until the doctor signs
 (section 3.6).
 
 Today (the group note's text under its row, edited only in the Group Note window):
@@ -192,7 +192,7 @@ the list titled by the chart view in use). The note is typed in the procedure's 
 - **In the row, under the text:** **Auto Note...**, **Edit Auto Note** (only while the note has prompts), for a locked procedure
   **Append...**, the hint "Ctrl+Enter saves, Esc reverts", and "Unsaved" while a draft is held. A note that cannot be edited stays
   read-only on the note line, and the row's tooltip says why (the permission, "locked", "audit mode").
-- **Signing:** no signature box in the row. The **Signed** column says "Not signed" or the signer's name; the doctor signs with
+- **Signing:** no signature box in the row. The **Signed** column says "Unsigned" or the signer's name; the doctor signs with
   right-click > **Sign Note...** (3.4). An edit in the row still clears a signature as Procedure Info does.
 
 **Which rows.** The note of a **procedure** row is typed in place (status TP, C, EC, EO, R, Cn; not D or an invalidated row). Group
@@ -299,7 +299,7 @@ own rules where Open Dental has them (Group Note window, `FormProcGroup`; `Group
 - **Signatures:** typing clears the signature, as the Group Note window does, and both signatures when a second one is there (the
   co-signer setting of 3.5), with the same confirmation and `SignatureCleared` alerts to each signer whose signature is cleared.
 - **The merge check:** the Procedure Note Merge window when someone saved a newer group note since the row opened, as for a procedure.
-- **Signed column:** "Not signed", or the signer's name; with a second signature, both names ("Dana Devlin, Riley Hughes").
+- **Signed column:** "Unsigned", or the signer's name; with a second signature, both names ("Dana Devlin, Riley Hughes").
 - **Sign Note... (3.4):** signs selected group notes too, in their first signature, with the group note's signature key
   (`GroupNotes.GetSignatureKey`, which covers its procedures). A second signature, when the office uses one, is still signed in the window.
 - **Making a group note:** right-click > Group Note makes it as today (the selected procedures, the defaults, the note or the procedures'
@@ -453,7 +453,7 @@ Following [ui-organization.md](ui-organization.md), section 6.1:
 
 | Window | Change | Gallery states (100% and 150%) |
 |---|---|---|
-| Chart module (`ControlChart`) | The note typed in its row of Progress Notes; five right-click items | A note open in its row (short and long, the row grown and scrolling), unsaved draft, Not signed and signed rows, locked with Append, read-only with its tooltip, several rows selected; the right-click menu for a procedure and for a commlog |
+| Chart module (`ControlChart`) | The note typed in its row of Progress Notes; five right-click items | A note open in its row (short and long, the row grown and scrolling), unsaved draft, Unsigned and signed rows, locked with Append, read-only with its tooltip, several rows selected; the right-click menu for a procedure and for a commlog |
 | Sign Note (`FormSignNotes`, new) | New window | One note, several notes with one refused and its reason, signed with Change User |
 | Procedure Note Merge (`FrmProcNoteMerge`) | Opened from the row and from Sign Note too; no layout change | Not re-shot |
 | Group Note (`FormProcGroup`) | The second signature box hidden by the setting | The window with the setting off and on |
@@ -585,3 +585,7 @@ The questions as asked:
     any other note; the window stays one right-click away for the date, provider and the procedures it covers.
 11. **The second signature: keep it in the Group Note window only?** Recommendation: **yes**; the row and Sign Note sign the first
     signature (the doctor's), and the co-signer setting stays off by default (3.5).
+
+**Answers (owner, 2026-12-03):** mock 7 approved ("ok, looks good"); 10: a new group note opens for typing in its row; 11: the second
+signature is signed only in the Group Note window. Edit Claim shows a staged payment both ways, the shaded rows and the italic Received
+status (4.2); the Signed column says "Unsigned" for a note nobody signed.

@@ -1073,29 +1073,9 @@ namespace OpenPmsDental {
 				ProcGroupItems.Insert(procGroupItem);
 				listProcGroupItems.Add(procGroupItem);
 			}
-			using FormProcGroup formProcGroup=new FormProcGroup();
-			formProcGroup.ProcedureGroup=procedureGroup;
-			formProcGroup.ListProcGroupItems=listProcGroupItems;
-			formProcGroup.ListProcedures=listProcedures;
-			formProcGroup.ShowDialog();
-			if(formProcGroup.DialogResult!=DialogResult.OK){
-				return;
-			}
-			if(PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
-				//Only the procedures whose notes were copied into the group note above, and that are still attached after the window closed
-				//(procedures can be removed in the window, and nothing stays attached when the group note was deleted there).
-				List<long> listProcNumsStillAttached=formProcGroup.ListProcedures.Select(x => x.ProcNum).ToList();
-				//remove the notes from all the attached procs where there          is a note           and           there is no signature
-				List<Procedure> listProceduresToUpdate=listProcedures.Where(x=>!string.IsNullOrWhiteSpace(x.Note) && string.IsNullOrWhiteSpace(x.Signature)
-					&& listProcNumsStillAttached.Contains(x.ProcNum)).ToList();
-				for(int i=0;i<listProceduresToUpdate.Count;i++) {
-					Procedure procedureOld=listProceduresToUpdate[i].Copy();
-					Procedure procedureChanged=listProceduresToUpdate[i].Copy();
-					procedureChanged.Note="";
-					Procedures.Update(procedureChanged,procedureOld);
-				}
-			}
-			ModuleSelected(Pd.PatNum);
+			//FB-2a, 3.6: the new group note opens for typing in its row (owner, 2026-12-03), not in the Group Note window: Esc there removes it, as
+			//the window's Cancel did; saving or leaving it keeps it, as OK did, and then the notes copied into it leave their procedures.
+			NoteRow_StartNewGroupNote(procedureGroup.ProcNum,listProcedures);
 		}
 
 		private void menuItemLabFee_Click(object sender,EventArgs e) {
@@ -3695,6 +3675,9 @@ namespace OpenPmsDental {
 				}
 				else {
 					col=new GridColumn(listDisplayFields[i].Description,listDisplayFields[i].ColumnWidth);
+				}
+				if(listDisplayFields[i].InternalName=="Signed") {
+					col.ColWidth=NoteRow_GetSignedColumnWidth(col.ColWidth);//FB-2a: "Unsigned" is never cut
 				}
 				if(listDisplayFields[i].InternalName=="Th") {
 					col.SortingStrategy=GridSortingStrategy.ToothNumberParse;
@@ -6835,7 +6818,7 @@ namespace OpenPmsDental {
 						row.Cells.Add(dataRow["user"].ToString());
 						break;
 					case "Signed":
-						row.Cells.Add(NoteRow_GetSignedText(dataRow));//FB-2a: "Not signed" or the signer
+						row.Cells.Add(NoteRow_GetSignedText(dataRow));//FB-2a: "Unsigned" or the signer(s)
 						break;
 					case "Priority":
 						row.Cells.Add(dataRow["priority"].ToString());
