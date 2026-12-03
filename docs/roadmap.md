@@ -272,6 +272,12 @@ Released on 2026-11-30; what each one changes is in [release-notes/v0.2.md](rele
   identifiers start unticked), with `Bits`, `ByteOrder16` and `Polarity` shared, saved once for every computer in the fork table
   `imagingdevicesetting` (SQL step 2026112901) and checked against the hash recorded in the security-log entry of their last save
   ([specs/sensor-settings-per-device.md](specs/sensor-settings-per-device.md), [DEVSET](port-notes/DEVSET.md)).
+- **The sensor software's display image beside the 16-bit original** (owner, 2026-12-02): a second `DAT_EXTIMAGEINFO` call reads the
+  source's 8-bit display image of a 16-bit X-ray, checked as untrusted input; with the device's `DisplayItem` and category for originals
+  set, the display image is the working image in the slot and the 16-bit DICOM is kept in its own category, linked in the fork table
+  `documentpair` (SQL step 2026120201); delete and Move to Patient take both
+  ([specs/xray-display-rendering.md](specs/xray-display-rendering.md), [IMG-DISP-1](port-notes/IMG-DISP-1.md),
+  [IMG-DISP-2](port-notes/IMG-DISP-2.md)).
 - **The program's own settings table** (owner, 2026-11-29): the fork table `forksetting` for the settings Open Dental does not have, and SQL
   step 2026112911 moving the CRM's refresh interval and idle minutes out of Open Dental's `preference` table into it; Setup > CRM looks the
   same and logs the values it changes ([specs/fork-settings-table.md](specs/fork-settings-table.md), [FORKSET](port-notes/FORKSET.md)).

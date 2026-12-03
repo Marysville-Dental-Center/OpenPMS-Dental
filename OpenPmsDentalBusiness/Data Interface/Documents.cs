@@ -236,6 +236,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			Crud.DocumentCrud.Delete(document.DocNum);
 			DocumentAdjusts.DeleteForDoc(document.DocNum);//the image's saved adjust filters
+			DocumentPairs.DeleteForDoc(document.DocNum);//IMG-DISP-2: no link to the 16-bit original or the working image outlives a document
 		}
 
 		///<summary>This is used by FormImageViewer to get a list of paths based on supplied list of DocNums. The reason is that later we will allow sharing of documents, so the paths may not be in the current patient folder.</summary>

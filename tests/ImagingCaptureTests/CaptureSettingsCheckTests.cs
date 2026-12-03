@@ -296,7 +296,7 @@ namespace ImagingCapture.Tests {
 			List<string> listHashed=GatedSettingsHash.ListSessionKeys.Select(x => "Session."+x)
 				.Concat(GatedSettingsHash.ListTwainKeys.Select(x => "Twain."+x))
 				.Concat(GatedSettingsHash.ListDeviceKeys.Select(x => "Device."+x))
-				.Concat(new[] { "Device."+GatedSettingsHash.KeySettingsCap }).ToList();
+				.Concat(GatedSettingsHash.ListDeviceKeysWhenSet.Select(x => "Device."+x)).ToList();//SettingsCap, then IMG-DISP-2's DisplayItem and RawCategory
 			CollectionAssert.AreEqual(listHashed,listGated,"Same keys, in hash order.");
 			foreach(CaptureSettingDef settingDef in CaptureSettingsCatalog.ListSettings) {
 				Assert.AreEqual(settingDef.IsGated,GatedSettingsHash.IsGatedKey(settingDef.GetSectionName(12),settingDef.Key),settingDef.Label);

@@ -172,6 +172,10 @@ namespace ImagingCapture.Tests.Db {
 			public void SendToPearlIfConfigured(Patient patient,Document document,byte[] pngBytes,MountItem mountItem) {
 				_store.SendToPearlIfConfigured(patient,document,pngBytes,mountItem);
 			}
+
+			public void InsertDocumentPair(DocumentPair documentPair) {
+				_store.InsertDocumentPair(documentPair);
+			}
 		}
 	}
 }

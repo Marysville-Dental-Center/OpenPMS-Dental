@@ -26,9 +26,30 @@ namespace ImagingCapture.Settings {
 		private static readonly Regex _regexShareableSourceKey=new Regex(@"^Source\.[A-Za-z][A-Za-z0-9]{0,31}\.[A-Za-z][A-Za-z0-9]{0,31}$",
 			RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 
+		///<summary>IMG-DISP-2 (docs/specs/xray-display-rendering.md 4.1, owner 2026-12-02 Q2): the display image keys. They decide how the practice
+		///files the device's X-rays, which must not depend on the computer, so they are shared like the image keys once the device is stored; unlike
+		///them, each is in the device hash only when it is set, so the hash of every device that does not use them stays what it was.</summary>
+		public static readonly ReadOnlyCollection<string> ListDisplayKeys=new ReadOnlyCollection<string>(new[] { KeyDisplayItem,KeyRawCategory });
+		///<summary>The extended image information item of the source's display image (hex, the custom range 0x8000-0xFFFF); empty: off.</summary>
+		public const string KeyDisplayItem="DisplayItem";
+		///<summary>The image category (DefNum of DefCat.ImageCats) the 16-bit originals go to.</summary>
+		public const string KeyRawCategory="RawCategory";
+		///<summary>Every key that is always shared once the device is stored (the "all computers" rows): the image keys, then the display keys.</summary>
+		public static readonly ReadOnlyCollection<string> ListFixedKeys=new ReadOnlyCollection<string>(ListImageKeys.Concat(ListDisplayKeys).ToList());
+
 		///<summary>Bits, ByteOrder16 or Polarity (ignoring case).</summary>
 		public static bool IsImageKey(string key) {
 			return ListImageKeys.Contains((key??"").Trim(),StringComparer.OrdinalIgnoreCase);
+		}
+
+		///<summary>DisplayItem or RawCategory (ignoring case).</summary>
+		public static bool IsDisplayKey(string key) {
+			return ListDisplayKeys.Contains((key??"").Trim(),StringComparer.OrdinalIgnoreCase);
+		}
+
+		///<summary>An image key or a display key: always shared once the device is stored, with no "Shared" tick.</summary>
+		public static bool IsFixedKey(string key) {
+			return IsImageKey(key) || IsDisplayKey(key);
 		}
 
 		///<summary>A `Source.*` key that can have a "Shared" tick: `Source.Section.Key` with SourceSettingsSchema's characters. A key a hand edit gave
@@ -159,7 +180,7 @@ namespace ImagingCapture.Settings {
 					}
 					continue;
 				}
-				if(DeviceSettingsKeys.IsImageKey(key)) {
+				if(DeviceSettingsKeys.IsFixedKey(key)) {
 					string problem=GetImageValueProblem(key,value);
 					if(problem!="") {
 						return problem;
@@ -191,10 +212,18 @@ namespace ImagingCapture.Settings {
 			return "";
 		}
 
-		///<summary>"" or why value is not a value of the image key (as TwainCaptureOptions reads them; "" is the key's default).</summary>
+		///<summary>"" or why value is not a value of the image or display key (as TwainCaptureOptions reads them; "" is the key's default).</summary>
 		internal static string GetImageValueProblem(string key,string value) {
 			if(value=="") {
 				return "";
+			}
+			if(key.Equals(DeviceSettingsKeys.KeyDisplayItem,StringComparison.OrdinalIgnoreCase)) {
+				string reason;
+				TwainCaptureOptions.ParseDisplayItem(value,out reason);
+				return reason=="" ? "" : key+"="+value+" "+reason;
+			}
+			if(key.Equals(DeviceSettingsKeys.KeyRawCategory,StringComparison.OrdinalIgnoreCase)) {
+				return ParseRawCategory(value)>0 ? "" : key+"="+value+" is not an image category number";
 			}
 			string[] arrayAllowed;
 			if(key.Equals("Bits",StringComparison.OrdinalIgnoreCase)) {
@@ -207,6 +236,18 @@ namespace ImagingCapture.Settings {
 				arrayAllowed=Enum.GetNames(typeof(TwainPolarity));
 			}
 			return arrayAllowed.Contains(value,StringComparer.OrdinalIgnoreCase) ? "" : key+"="+value+" is not one of "+string.Join(", ",arrayAllowed);
+		}
+
+		///<summary>A RawCategory value: a DefNum, digits only, above 0; 0 for anything else (off).</summary>
+		public static long ParseRawCategory(string value) {
+			string text=(value??"").Trim();
+			long defNum;
+			if(text=="" || text.Length>18 || !text.All(x => x>='0' && x<='9')
+				|| !long.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out defNum) || defNum<=0)
+			{
+				return 0;
+			}
+			return defNum;
 		}
 
 		private static bool HasControlChar(string text) {
@@ -250,6 +291,15 @@ namespace ImagingCapture.Settings {
 				string value;
 				dictValues.TryGetValue(key,out value);
 				stringBuilder.Append("Device.").Append(key).Append('=').Append(GatedSettingsHash.NormalizeValue(key,value??"")).Append('\n');
+			}
+			//IMG-DISP-2: the display keys only when set, so the hash of a device that does not use them is what it was (a test pins it).
+			foreach(string key in DeviceSettingsKeys.ListDisplayKeys) {
+				string value;
+				dictValues.TryGetValue(key,out value);
+				string valueNormalized=GatedSettingsHash.NormalizeValue(key,value??"");
+				if(valueNormalized!="") {
+					stringBuilder.Append("Device.").Append(key).Append('=').Append(valueNormalized).Append('\n');
+				}
 			}
 			foreach(string key in dictValues.Keys.Where(x => DeviceSettingsKeys.IsShareableSourceKey(x) && dictValues[x]!="")
 				.OrderBy(x => x,StringComparer.OrdinalIgnoreCase))

@@ -284,6 +284,15 @@ namespace ImagingCapture.Tests {
 			Call("SendToPearl");
 			CountPearl++;
 		}
+
+		///<summary>IMG-DISP-2: the link rows inserted.</summary>
+		public List<DocumentPair> ListPairs=new List<DocumentPair>();
+
+		public void InsertDocumentPair(DocumentPair documentPair) {
+			Call("InsertPair");
+			documentPair.DocumentPairNum=ListPairs.Count+1;
+			ListPairs.Add(documentPair);
+		}
 	}
 
 	///<summary>Stands in for the session window: records the controller and runs the test's script on it while "modal".</summary>

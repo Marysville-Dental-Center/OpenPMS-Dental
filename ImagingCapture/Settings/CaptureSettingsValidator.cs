@@ -166,6 +166,12 @@ namespace ImagingCapture.Settings {
 						return name+" has ';' or '=', which the driver's settings cannot carry.";
 					}
 					return "";
+				case CaptureSettingKind.DisplayItem:
+					string reasonItem;
+					TwainCaptureOptions.ParseDisplayItem(text,out reasonItem);
+					return reasonItem=="" ? "" : name+" "+reasonItem+".";
+				case CaptureSettingKind.ImageCategory:
+					return DeviceSettingsState.ParseRawCategory(text)>0 ? "" : name+" is not an image category.";
 				default:
 					return "";
 			}

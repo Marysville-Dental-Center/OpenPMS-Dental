@@ -50,6 +50,10 @@ namespace ImagingCapture.Recovery {
 		public bool Is16BitAllowed { get; internal set; }
 		internal TwainPolarity Polarity16 { get; set; }
 		internal bool IsInversionVerified16 { get; set; }
+		///<summary>IMG-DISP-2: the device's display item and category for 16-bit originals when its settings still turn the display image on, else
+		///null and 0: the capture is filed as today (design 4.6 "Recovery").</summary>
+		internal ushort? DisplayItem16 { get; set; }
+		internal long RawCategory16 { get; set; }
 
 		public bool IsIntoOriginalSlot => Mount!=null && Slot!=null;
 
@@ -308,6 +312,7 @@ namespace ImagingCapture.Recovery {
 					request.Is16BitAllowed=true;
 					request.Polarity=plan.Polarity16;
 					request.IsInversionVerified=plan.IsInversionVerified16;
+					request.RawCategory=CheckDisplayAgain(image,plan);
 				}
 				else {
 					//The file read back has more than 8 bits although its name did not say so when the filing was planned: never stored unplanned.
@@ -601,7 +606,61 @@ namespace ImagingCapture.Recovery {
 			plan.Is16BitAllowed=true;
 			plan.Polarity16=options.Polarity;
 			plan.IsInversionVerified16=choice.IsInversionVerified;
+			//IMG-DISP-2 (design 4.6 "Recovery"): a pair only when the device's settings still turn the display image on and its category exists.
+			if(options.DisplayItem!=null) {
+				long rawCategory=GetRawCategory(entry.ImagingDeviceNum);
+				if(rawCategory>0) {
+					plan.DisplayItem16=options.DisplayItem;
+					plan.RawCategory16=rawCategory;
+				}
+			}
 			return true;
+		}
+
+		///<summary>The device's category for 16-bit originals from its effective settings when it exists, else 0.</summary>
+		private long GetRawCategory(long imagingDeviceNum) {
+			if(imagingDeviceNum<=0) {
+				return 0;
+			}
+			try {
+				LocalCaptureConfig config=_services.FuncLoadConfig?.Invoke()??LocalCaptureConfig.Load((string)null);
+				List<SecurityLog> listSetupLogs=Store.GetSetupLogEntries(imagingDeviceNum);
+				DeviceSettingsView deviceView=DeviceSettingsView.Load(config,imagingDeviceNum,_services.DeviceSettingsStore,listSetupLogs);
+				long rawCategory=DeviceSettingsState.ParseRawCategory(deviceView.Effective.GetString(LocalCaptureConfig.GetDeviceSection(imagingDeviceNum),
+					DeviceSettingsKeys.KeyRawCategory,""));
+				return rawCategory>0 && Store.IsCategoryValid(rawCategory) ? rawCategory : 0;
+			}
+			catch(Exception ex) {
+				Log("The category for 16-bit originals could not be read: "+ex.Message);
+				return 0;
+			}
+		}
+
+		///<summary>IMG-DISP-2 (design 4.6 "Recovery"): the display image read back beside the copy is untrusted again (the folder is writable by every
+		///user), so it is checked again with the same rules against the original and the metadata. The category for originals when it passes and the
+		///plan turned the feature on; otherwise 0, and the display image is dropped (the capture is filed as today).</summary>
+		private long CheckDisplayAgain(AcquiredImage image,CaptureAssignPlan plan) {
+			if(plan.RawCategory16<=0 || plan.DisplayItem16==null || image.DisplayDib==null) {
+				image.DisplayDib=null;
+				return 0;
+			}
+			CaptureMetadataKeys keys=Metadata.CaptureMetadataParser.ReadKeys(image.MetadataJson);
+			ImagingDeviceManager.Imaging.DisplayDibCheckResult result=ImagingDeviceManager.Imaging.DisplayDibCheck.Check(image.DisplayDib,image.Width,
+				image.Height,image.XDpi,image.YDpi,plan.DisplayItem16.Value,keys?.Display);
+			if(!result.IsAccepted) {
+				Log("The display image beside the capture was refused again: "+result.Reason+". It is filed as a 16-bit original only.");
+				image.DisplayDib=null;
+				image.DisplayRenderingStatus=DisplayRenderingStatus.Refused;
+				image.DisplayRenderingReason=result.Reason;
+				return 0;
+			}
+			image.DisplayDib=result.Dib;
+			image.DisplayRenderingStatus=DisplayRenderingStatus.Received;
+			image.DisplayRendering=result.Rendering;
+			image.DisplayAdjustments=result.Adjustments;
+			image.DisplayRotate=result.Rotate;
+			image.DisplayFlip=result.Flip;
+			return plan.RawCategory16;
 		}
 
 		///<summary>Why the decision gave 8 bits, without the capture log's prefix ("8 bits: ", "8 bits (fallback): "), as a clause.</summary>

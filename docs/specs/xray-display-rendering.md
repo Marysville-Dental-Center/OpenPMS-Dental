@@ -1,9 +1,10 @@
 # The sensor software's display image beside the 16-bit original
 
-Packages **IMG-DISP-1** (receive and check the display image) and **IMG-DISP-2** (store and link the pair). IMG-DISP-1 is built
-([port note](../port-notes/IMG-DISP-1.md)); IMG-DISP-2 is not yet.
+Packages **IMG-DISP-1** (receive and check the display image) and **IMG-DISP-2** (store and link the pair). Both are built (port notes
+[IMG-DISP-1](../port-notes/IMG-DISP-1.md) and [IMG-DISP-2](../port-notes/IMG-DISP-2.md); the table is created by fork migration step 2026120201,
+`db/migrations/2026120201_document_pairs.sql`).
 
-> **Status (2026-12-02): design, for review.** The owner asked for this on 2026-12-02 and answered its questions the same day (section 9:
+> **Status (2026-12-02): built (IMG-DISP-1 and IMG-DISP-2), after the owner's approval of 2026-12-02 ("build it").** The owner asked for this on 2026-12-02 and answered its questions the same day (section 9:
 > the rendering is the working image, a rotated or mirrored rendering is paired anyway, deleting either image deletes both, the settings are
 > shared; the questions not asked take the design's recommendations). The example source's answers to the program's requests are folded
 > in (section 10).

@@ -17,6 +17,17 @@ This file collects the notes of the version after 0.2 until it is released; the 
 - **The CRM button is no longer covered by the signal lights.** When the CRM became available after signing in, its button on the left
   bar could sit under Op1, Op2 and the other lights until the window was resized; the lights now move down at once.
 
+## X-rays: the sensor software's display image beside the 16-bit original
+
+- **Work with the sensor software's own picture, keep the 16-bit original.** When the sensor's TWAIN source offers its own 8-bit display
+  image of a 16-bit X-ray, Capture settings can turn it on for the device (`DisplayItem`, and a category for the 16-bit originals made with
+  **New...**; both shared by every computer). Each X-ray is then stored twice: the display image in the slot, the X-ray staff work with, and
+  the untouched 16-bit DICOM in its own category. Image Info leads from either to the other (**Open**), and deleting or moving either always
+  takes both. Off by default: everything stays as before. Turning it on needs one Test capture
+  ([how-to](../how-to/take-x-rays.md#the-16-bit-original), [design](../specs/xray-display-rendering.md)).
+- The display image is checked before it is used (its layout, size, orientation, resolution and the source's metadata); one that does not
+  pass is not used, and the X-ray is stored as before, with the reason in the capture log.
+
 ## Where things are (staff who used 0.2)
 
 The program's own additions now each have one home, after Open Dental's own pattern ([where UI elements go](../specs/ui-organization.md));

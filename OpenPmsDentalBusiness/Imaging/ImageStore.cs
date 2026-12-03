@@ -1309,6 +1309,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>For each of the documents in the list, deletes row from db and image from AtoZ folder if needed.  Throws exception if the file cannot be deleted.  Surround in try/catch.</summary>
 		public static void DeleteDocuments(IList<Document> documents,string patFolder) {
+			documents=AddPairPartners(documents);
 			for(int i=0;i<documents.Count;i++) {
 				if(documents[i]==null) {
 					continue;
@@ -1349,6 +1350,34 @@ namespace OpenPmsDentalBusiness {
 				//24.4: deleting a signed image needs SignedImageEdit, so it is logged under that permission too.
 				ImageSignaturePermissions.LogSignedImageDeleted(documents[i]);
 			}//end documents
+		}
+
+		///<summary>IMG-DISP-2 (docs/specs/xray-display-rendering.md 4.9, owner 2026-12-02: deleting either image of a pair deletes both): the safety net
+		///under every delete of the program. The windows ask about both and check both first; whatever path calls DeleteDocuments, a document of a pair
+		///brings its partner of the same patient, so no path leaves half a pair. The partner goes after the documents asked for. A partner of another
+		///patient (a link broken by a tool outside the program) is left alone; Documents.Delete removes the link either way.</summary>
+		public static List<Document> AddPairPartners(IList<Document> documents) {
+			List<Document> listDocuments=(documents??new List<Document>()).ToList();
+			List<long> listDocNums=listDocuments.Where(x => x!=null).Select(x => x.DocNum).Where(x => x>0).ToList();
+			if(listDocNums.Count==0) {
+				return listDocuments;
+			}
+			foreach(DocumentPair documentPair in DocumentPairs.GetForDocs(listDocNums)) {
+				foreach(long docNumPartner in new[] { documentPair.DocNumOriginal,documentPair.DocNumDisplay }) {
+					if(listDocNums.Contains(docNumPartner)) {
+						continue;
+					}
+					long docNumAsked=DocumentPairs.GetPartnerDocNum(documentPair,docNumPartner);
+					Document documentAsked=listDocuments.FirstOrDefault(x => x!=null && x.DocNum==docNumAsked);
+					Document documentPartner=Documents.GetByNum(docNumPartner,doReturnNullIfNotFound:true);
+					if(documentPartner==null || documentAsked==null || documentPartner.PatNum!=documentAsked.PatNum) {
+						continue;
+					}
+					listDocuments.Add(documentPartner);
+					listDocNums.Add(docNumPartner);
+				}
+			}
+			return listDocuments;
 		}
 
 		///<summary>Also handles deletion of db object.</summary>

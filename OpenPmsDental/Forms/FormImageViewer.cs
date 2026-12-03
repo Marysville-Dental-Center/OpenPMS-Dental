@@ -22,6 +22,8 @@ namespace OpenPmsDental {
 		private ControlImageDisplay _controlImageDisplay;
 		///<summary>Index in the source's documents of the image showing; -1 for none.</summary>
 		private int _idxShowing=-1;
+		///<summary>SetImage showed an image that is not in the module: the window never reloads from a source.</summary>
+		private bool _isStandalone;
 		private bool _isPanning;
 		///<summary>True from SetSource until the next Activated, which then needs no second render of the image just loaded.</summary>
 		private bool _isJustLoaded;
@@ -100,6 +102,21 @@ namespace OpenPmsDental {
 			ShowIdx(idx);
 			//The Activated that follows (Show, or Activate on reuse) needs no second render; an active window gets no Activated.
 			_isJustLoaded=Form.ActiveForm!=this;
+		}
+
+		///<summary>IMG-DISP-2 (Image Info's Open, design 4.9): shows one image that is not in the module, such as the 16-bit original of an X-ray in a
+		///hidden category. The window owns bitmap from now on and disposes it; it has no source, so the module's keys (Enhance, teeth) do nothing.</summary>
+		public void SetImage(Bitmap bitmap,string text){
+			_isStandalone=true;
+			_bitmap?.Dispose();
+			_bitmap=bitmap;
+			_listIdxs=new List<int>();
+			_idxShowing=-1;
+			_zoom=1;
+			_pointFPan=PointF.Empty;
+			Text=Lan.g(this,"Image");
+			labelInfo.Text=text??"";
+			canvas.Invalidate();
 		}
 
 		///<summary>Places a window that is not showing yet: the last bounds used this run if they are still on a screen, otherwise about two thirds of the screen the Imaging module is on, centred on it.</summary>
@@ -186,6 +203,9 @@ namespace OpenPmsDental {
 
 		private void FormImageViewer_Activated(object sender,EventArgs e) {
 			//Picks up changes made in the module while this window was in the background, such as a rotation or brightness.
+			if(_isStandalone){
+				return;//SetImage: nothing in the module to follow
+			}
 			if(_isJustLoaded){
 				_isJustLoaded=false;
 				return;

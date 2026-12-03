@@ -29,6 +29,9 @@ namespace ImagingCapture.Session {
 		public ImagingDevice ImagingDevice { get; set; }
 		///<summary>The image category (Def of DefCat.ImageCats), already checked.</summary>
 		public long CategoryDefNum { get; set; }
+		///<summary>IMG-DISP-2: the device's category for 16-bit originals, already checked; 0 when the display image is off (Options.DisplayItem is
+		///then null too).</summary>
+		public long RawCategoryDefNum { get; set; }
 		///<summary>RadiographProvider.GetDefaultProvNum (design 10.8); editable before Start.</summary>
 		public long ProvNumDefault { get; set; }
 		///<summary>The effective settings when the session started (DEVSET, DeviceSettingsView.Effective): capture.ini as loaded, with the device's

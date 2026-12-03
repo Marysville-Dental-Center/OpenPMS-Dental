@@ -327,8 +327,9 @@ namespace ImagingCapture.Tests {
 			Assert.IsFalse(entry.ListChanges[2].IsGated);
 			Assert.AreEqual("Invert",entry.GetGatedValue("Device.Polarity"));
 			Assert.AreEqual("Example Sensor DS",entry.GetGatedValue("Twain.AllowedSources"));
-			Assert.AreEqual(GatedSettingsHash.ListSessionKeys.Count+GatedSettingsHash.ListTwainKeys.Count+GatedSettingsHash.ListDeviceKeys.Count+1,
-				entry.DictGatedValues.Count,"Every gated value, as saved (SettingsCap too; no driver description here).");
+			Assert.AreEqual(GatedSettingsHash.ListSessionKeys.Count+GatedSettingsHash.ListTwainKeys.Count+GatedSettingsHash.ListDeviceKeys.Count
+				+GatedSettingsHash.ListDeviceKeysWhenSet.Count,entry.DictGatedValues.Count,
+				"Every gated value, as saved (SettingsCap, DisplayItem and RawCategory too; no driver description here).");
 			Assert.AreEqual(CaptureSettingsStatus.Verified,model.SettingsCheck.Status,"The screen shows the file as saved.");
 			Assert.IsFalse(model.HasChanges);
 			Assert.AreEqual("1",Row(model,"Session","Enabled").SavedText);

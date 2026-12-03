@@ -217,7 +217,7 @@ namespace ImagingCapture.Settings {
 		///<summary>Effective for a stored device: the shared keys out of the file's copy, the database's values in.</summary>
 		private void BuildEffective() {
 			string section=LocalCaptureConfig.GetDeviceSection(ImagingDeviceNum);
-			foreach(string key in DeviceSettingsKeys.ListImageKeys) {
+			foreach(string key in DeviceSettingsKeys.ListFixedKeys) {
 				if(FileConfig.GetString(section,key,"").Trim()!="") {
 					ListLeftoverKeys.Add(key);
 				}
@@ -235,7 +235,7 @@ namespace ImagingCapture.Settings {
 			}
 			bool hasSettingsCap=FileConfig.GetString(section,GatedSettingsHash.KeySettingsCap,"").Trim()!="";
 			foreach(KeyValuePair<string,string> pair in State.DictValues.OrderBy(x => x.Key,StringComparer.OrdinalIgnoreCase)) {
-				if(DeviceSettingsKeys.IsImageKey(pair.Key)) {
+				if(DeviceSettingsKeys.IsFixedKey(pair.Key)) {
 					Effective.Set(section,pair.Key,pair.Value);
 					continue;
 				}
@@ -251,12 +251,12 @@ namespace ImagingCapture.Settings {
 		///the per-computer keys differ.</summary>
 		internal static List<string> GetChangedKeys(DeviceSettingsLogEntry entry,DeviceSettingsState state) {
 			List<string> listKeys=new List<string>();
-			IEnumerable<string> listAllKeys=DeviceSettingsKeys.ListImageKeys.Concat(state.DictValues.Keys)
+			IEnumerable<string> listAllKeys=DeviceSettingsKeys.ListFixedKeys.Concat(state.DictValues.Keys)
 				.Concat(entry==null ? Enumerable.Empty<string>() : entry.DictValues.Keys).Distinct(StringComparer.OrdinalIgnoreCase);
 			foreach(string key in listAllKeys) {
 				string valueEntry=entry==null ? null : entry.GetValue(key);
 				string valueState=state.GetValue(key);
-				bool isDifferent=entry==null ? valueState!="" : (DeviceSettingsKeys.IsImageKey(key)
+				bool isDifferent=entry==null ? valueState!="" : (DeviceSettingsKeys.IsFixedKey(key)
 					? GatedSettingsHash.NormalizeValue(key,valueEntry)!=GatedSettingsHash.NormalizeValue(key,valueState) : valueEntry!=valueState);
 				if(isDifferent) {
 					listKeys.Add(key);

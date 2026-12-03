@@ -82,6 +82,10 @@ namespace CLAIMDCMTests {
 			public void SendToPearlIfConfigured(Patient patient,Document document,byte[] pngBytes,MountItem mountItem) {
 				CountPearlSends++;
 			}
+
+			public void InsertDocumentPair(DocumentPair documentPair) {
+				DocumentPairs.Insert(documentPair);
+			}
 		}
 
 		[TestInitialize]

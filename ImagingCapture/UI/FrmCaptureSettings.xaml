@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:OpenPmsDental;assembly=WpfControlsOD"
              xmlns:ui="clr-namespace:WpfControls.UI;assembly=WpfControlsOD"
              mc:Ignorable="d"
-             Width="1000" Height="776"
+             Width="1000" Height="800"
              Text="Capture Settings" >
 	<Grid Background="#FFFCFDFE" >
 		<ui:Label x:Name="labelDevice" Width="970" Height="20" Margin="12,8,0,0" Text="Device" IsBold="True" />
@@ -14,15 +14,17 @@
 		<ui:Label x:Name="labelCheck" Width="970" Height="36" Margin="12,66,0,0" Text="" IsWrap="True" ColorText="#FFC00000" />
 		<ui:Label x:Name="labelDeviceSettings" Width="970" Height="52" Margin="12,106,0,0" Text="" IsWrap="True" />
 		<ui:Grid x:Name="gridSettings" Width="970" Height="330" Margin="12,162,0,0" Title="Capture settings in effect on this computer" TranslationName="TableCaptureSettings" />
-		<ui:Label x:Name="labelSelected" Width="600" Height="20" Margin="12,500,0,0" Text="" IsBold="True" />
-		<ui:CheckBox x:Name="checkShared" Width="370" Height="20" Margin="612,500,0,0" Text="Shared: every computer uses this value" Click="checkShared_Click" />
-		<ui:Label x:Name="labelHelp" Width="970" Height="36" Margin="12,522,0,0" Text="" IsWrap="True" />
-		<ui:Label x:Name="labelValue" Width="50" Height="18" Margin="12,564,0,0" Text="Value" VAlign="Bottom" />
-		<ui:TextBox x:Name="textValue" Width="420" Height="21" Margin="66,562,0,0" />
-		<ui:ComboBox x:Name="comboValue" Width="200" Height="21" Margin="66,562,0,0" />
-		<ui:Label x:Name="labelDefault" Width="480" Height="18" Margin="500,564,0,0" Text="" VAlign="Bottom" />
-		<ui:Label x:Name="labelProblems" Width="970" Height="72" Margin="12,592,0,0" Text="" IsWrap="True" ColorText="#FFC00000" />
-		<ui:Label x:Name="labelGated" Width="760" Height="36" Margin="12,668,0,0" Text="Gated settings change pixels, display or safety behaviour. They change only here, with the Setup permission, and every save writes a security-log entry with the old and new values and the new settings hash." IsWrap="True" />
+		<ui:Label x:Name="labelDisplayImage" Width="970" Height="20" Margin="12,496,0,0" Text="" />
+		<ui:Label x:Name="labelSelected" Width="600" Height="20" Margin="12,524,0,0" Text="" IsBold="True" />
+		<ui:CheckBox x:Name="checkShared" Width="370" Height="20" Margin="612,524,0,0" Text="Shared: every computer uses this value" Click="checkShared_Click" />
+		<ui:Label x:Name="labelHelp" Width="970" Height="36" Margin="12,546,0,0" Text="" IsWrap="True" />
+		<ui:Label x:Name="labelValue" Width="50" Height="18" Margin="12,588,0,0" Text="Value" VAlign="Bottom" />
+		<ui:TextBox x:Name="textValue" Width="420" Height="21" Margin="66,586,0,0" />
+		<ui:ComboBox x:Name="comboValue" Width="200" Height="21" Margin="66,586,0,0" />
+		<ui:Button x:Name="butNewCategory" Width="75" Height="24" Margin="274,584,0,0" Text="New..." Click="butNewCategory_Click" />
+		<ui:Label x:Name="labelDefault" Width="480" Height="18" Margin="500,588,0,0" Text="" VAlign="Bottom" />
+		<ui:Label x:Name="labelProblems" Width="970" Height="72" Margin="12,616,0,0" Text="" IsWrap="True" ColorText="#FFC00000" />
+		<ui:Label x:Name="labelGated" Width="760" Height="36" Margin="12,692,0,0" Text="Gated settings change pixels, display or safety behaviour. They change only here, with the Setup permission, and every save writes a security-log entry with the old and new values and the new settings hash." IsWrap="True" />
 		<ui:Button x:Name="butUndo" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="100" Height="24" Margin="0,0,174,12" Text="Undo changes" Click="butUndo_Click" />
 		<ui:Button x:Name="butSave" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="75" Height="24" Margin="0,0,93,12" Text="Save" Click="butSave_Click" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="75" Height="24" Margin="0,0,12,12" Text="Close" Click="butClose_Click" />

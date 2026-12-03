@@ -302,6 +302,39 @@ namespace ImagingCapture.UI {
 			Version++;
 		}
 
+		#region IMG-DISP-2: the display image
+		///<summary>Design 6.3: the line about the last test image's display image ("Display image: received, vendor8-hd, 1500 x 2000, checks passed",
+		///"none (...)" or "refused: ..."), or "" when the device has no display item.</summary>
+		public string DisplayImageText { get; private set; }="";
+		///<summary>The last test image's display image that passed every check, shown beside the 16-bit image; null otherwise.</summary>
+		public byte[] DisplayDibLast { get; private set; }
+		public DisplayRenderingStatus DisplayStatusLast { get; private set; }
+
+		internal string GetDisplayImageText(AcquiredImage image) {
+			if(Options.DisplayItem==null || image==null) {
+				return "";
+			}
+			switch(image.DisplayRenderingStatus) {
+				case DisplayRenderingStatus.Received:
+					int width=image.DisplayDib==null || image.DisplayDib.Length<12 ? 0 : BitConverter.ToInt32(image.DisplayDib,4);
+					int height=image.DisplayDib==null || image.DisplayDib.Length<12 ? 0 : BitConverter.ToInt32(image.DisplayDib,8);
+					return "Display image: received, "+(string.IsNullOrEmpty(image.DisplayRendering) ? "rendering not reported" : image.DisplayRendering)+", "
+						+width.ToString(CultureInfo.InvariantCulture)+" x "+height.ToString(CultureInfo.InvariantCulture)
+						+(string.IsNullOrEmpty(image.DisplayAdjustments) ? "" : ", "+OpenPmsDentalBusiness.DocumentPairText.DescribeAdjustments(image.DisplayAdjustments))+", checks passed.";
+				case DisplayRenderingStatus.Refused:
+					return "Display image: refused: "+(image.DisplayRenderingReason??"").TrimEnd('.')+".";
+				case DisplayRenderingStatus.None:
+					return "Display image: none (asked only for an image of more than 8 bits).";
+				default:
+					return "Display image: none ("+(image.DisplayRenderingReason??image.DisplayRenderingStatus.ToString()).TrimEnd('.')+").";
+			}
+		}
+
+		private static string TwainSessionHex(ushort value) {
+			return "0x"+value.ToString("X4",CultureInfo.InvariantCulture);
+		}
+		#endregion IMG-DISP-2: the display image
+
 		///<summary>A test image arrived: it is measured, and the operator's confirmations start over for it.</summary>
 		public void OnImage(AcquiredImage image) {
 			if(image==null || State==TestCaptureState.Closing) {
@@ -310,6 +343,9 @@ namespace ImagingCapture.UI {
 			ImageCount++;
 			SourceSettingsInEffect=image.SourceSettingsInEffect;
 			Analysis=TestCaptureAnalysis.Analyze(image,Options.Polarity);
+			DisplayStatusLast=image.DisplayRenderingStatus;
+			DisplayDibLast=image.HasDisplayImage ? image.DisplayDib : null;
+			DisplayImageText=GetDisplayImageText(image);
 			_isByteOrderConfirmed=false;
 			_isPolarityConfirmed=false;
 			Version++;
@@ -403,6 +439,11 @@ namespace ImagingCapture.UI {
 			record.Serial=Analysis.Metadata?.Serial??"";
 			record.Model=Analysis.Metadata?.Model??"";
 			record.DsVersion=Analysis.Metadata?.DsVersion??"";
+			if(Options.DisplayItem!=null) {
+				record.DisplayItem=TwainSessionHex(Options.DisplayItem.Value);
+				record.Display=DisplayStatusLast==DisplayRenderingStatus.Received ? "received"
+					: (DisplayStatusLast==DisplayRenderingStatus.Refused ? "refused" : "none");
+			}
 			return record;
 		}
 
@@ -702,6 +743,9 @@ namespace ImagingCapture.UI {
 			else {
 				listLines.Add("Test image "+ImageCount.ToString(CultureInfo.InvariantCulture)+":");
 				listLines.AddRange(Analysis.GetResultLines());
+				if(DisplayImageText!="") {
+					listLines.Add(DisplayImageText);//IMG-DISP-2 (design 6.3)
+				}
 				if(SourceSettingsInEffect!=null) {
 					listLines.Add("Sensor driver settings in effect: "+SourceSettingsInEffect.Replace(";","; "));
 				}

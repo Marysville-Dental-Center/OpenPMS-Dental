@@ -109,6 +109,10 @@ namespace ImagingCapture.Save {
 		///<summary>ImagingDevice.Description, for the security log.</summary>
 		public string DeviceDescription { get; set; }
 		public long ImagingDeviceNum { get; set; }
+		///<summary>IMG-DISP-2 (docs/specs/xray-display-rendering.md 4.6): the device's category for 16-bit originals, already checked, or 0 (off).
+		///With it, a 16-bit image that would be stored as DICOM and carries a checked display image (AcquiredImage.HasDisplayImage) is stored as a
+		///pair: the original in this category, the display image as the working image in the target.</summary>
+		public long RawCategory { get; set; }
 	}
 
 	///<summary>What RadiographSavePlanner decided for one image: the file and the document fields, with no database call made. RadiographImport
@@ -149,6 +153,19 @@ namespace ImagingCapture.Save {
 		public int CopyWindowLow { get; set; }
 		public int CopyWindowHigh { get; set; }
 		public int CopyBitDepth { get; set; }
+		///<summary>IMG-DISP-2: the pair plan (design 4.6). FileBytes and the fields above are the 16-bit original's (DICOM, in RawCategory, no mount
+		///item); the working image is DisplayFileBytes, a lossless 8-bit grey PNG of the source's display image, in the session's category and the
+		///target, window 0/0.</summary>
+		public bool IsPair { get; set; }
+		public long RawCategory { get; set; }
+		public byte[] DisplayFileBytes { get; set; }
+		///<summary>The original's Description: "16-bit original: &lt;slot label&gt;".</summary>
+		public string OriginalDescription { get; set; }
+		///<summary>display.rendering ("" when not reported) and display.adjustments as recorded, for the link row and the capture entry.</summary>
+		public string DisplayRendering { get; set; }="";
+		public string DisplayAdjustments { get; set; }="";
+		///<summary>The working image's capture entry, before " the 16-bit original DocNum N" is appended at save time.</summary>
+		public string DisplayCaptureLogText { get; set; }
 	}
 
 	///<summary>The decisions of the capture saver (design 7.8, 7.9, 7.10, 9.1, 10.8), as pure functions with no database: which format, the
@@ -201,9 +218,43 @@ namespace ImagingCapture.Save {
 			}
 			if(image.IsGray16) {
 				PlanDicom(request,metadata,plan);
+				if(plan.IsSavable && request.RawCategory>0 && image.HasDisplayImage) {
+					PlanPair(request,metadata,plan);
+				}
 				return;
 			}
 			PlanPng(request,metadata,plan);
+		}
+
+		///<summary>Words of the pair's texts.</summary>
+		public const string OriginalDescriptionPrefix="16-bit original: ";
+		public const string DisplayImageText="display image of the 16-bit original";
+
+		///<summary>IMG-DISP-2, design 4.6: the pair plan on top of today's DICOM plan, which stays the original's (exactly as today, into RawCategory with
+		///no mount item). The working image is the display image as the source delivered it, a lossless 8-bit grey PNG with its own resolution; its
+		///capture entry names the rendering and the adjustments. A display image that does not decode as grey leaves today's plan (the original in the
+		///slot) with a warning: the save never depends on the rendering.</summary>
+		private static void PlanPair(RadiographSaveRequest request,CaptureMetadata metadata,RadiographSavePlan plan) {
+			AcquiredImage image=request.Image;
+			string error;
+			DecodedImage decodedImage=DibDecoder.Decode(image.DisplayDib,out error);
+			if(decodedImage==null || !decodedImage.IsGray) {
+				plan.ListWarnings.Add("The sensor software's display image could not be used ("+(decodedImage==null ? error : "not grey")+"); the 16-bit "
+					+"original was stored in the slot.");
+				return;
+			}
+			//The display image's own resolution (DisplayDibCheck held it to the original's, axes exchanged under a rotation of 90 or 270).
+			double xDpi=BitConverter.ToInt32(image.DisplayDib,24)*0.0254;
+			double yDpi=BitConverter.ToInt32(image.DisplayDib,28)*0.0254;
+			plan.DisplayFileBytes=PngEncoder.Encode(decodedImage,xDpi,yDpi);
+			plan.IsPair=true;
+			plan.RawCategory=request.RawCategory;
+			plan.OriginalDescription=OriginalDescriptionPrefix+request.Target.GetLabel();
+			plan.DisplayRendering=image.DisplayRendering??"";
+			plan.DisplayAdjustments=image.DisplayAdjustments??"";
+			string textFirst=DisplayImageText+": rendering "+(plan.DisplayRendering=="" ? "not reported" : plan.DisplayRendering)
+				+(plan.DisplayAdjustments=="" ? "" : ", adjustments "+plan.DisplayAdjustments);
+			plan.DisplayCaptureLogText=BuildCaptureLogText(request,metadata,textFirst);
 		}
 
 		///<summary>The words the copy's audit entries and its capture log entry use.</summary>

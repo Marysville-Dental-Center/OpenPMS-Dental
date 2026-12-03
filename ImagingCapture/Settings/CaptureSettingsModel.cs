@@ -125,8 +125,8 @@ namespace ImagingCapture.Settings {
 			+"removes them.";
 		public const string TextSourceSettingsUnused="The device's shared driver settings are not used on this computer: its capture.ini has no "
 			+"SettingsCap (a driver before twain-contract 1.4).";
-		public const string TextStored="Bits, ByteOrder16, Polarity and the driver settings marked Shared are saved in the database for every "
-			+"computer; the others are this computer's.";
+		public const string TextStored="Bits, ByteOrder16, Polarity, the display image keys and the driver settings marked Shared are saved in the "
+			+"database for every computer; the others are this computer's.";
 		public const string TextNewTicks="Some driver settings on this computer have no Shared tick saved yet; saving moves the ones marked Shared "
 			+"to the database.";
 
@@ -233,7 +233,7 @@ namespace ImagingCapture.Settings {
 				return;
 			}
 			bool isStored=state.IsStored;
-			if(DeviceSettingsKeys.IsImageKey(row.Def.Key)) {
+			if(DeviceSettingsKeys.IsFixedKey(row.Def.Key)) {
 				row.ShareKind=CaptureSettingShareKind.Fixed;
 				row.IsShared=true;
 				if(isStored) {
@@ -378,6 +378,105 @@ namespace ImagingCapture.Settings {
 			return string.Join(" ",listTexts);
 		}
 
+		#region IMG-DISP-2: the display image
+		public const string TextDisplayOff="Off: X-rays are stored as 16-bit DICOM in their slot.";
+		public const string TextDisplayOnFormat="16-bit originals are kept in {0}; staff work with the sensor software's display image.";
+		public const string TextDisplayNeedsTest="Turning the display image on or changing it changes the device's settings hash: X-rays are taken at 8 bits "
+			+"until Test capture runs once, on any computer.";
+		public const string TextNewCategoryDefault="X-ray originals";
+
+		///<summary>The DisplayItem and RawCategory rows, or null when the screen has none.</summary>
+		public CaptureSettingRow RowDisplayItem => _listRows.FirstOrDefault(x => x.Def.Section==CaptureSettingsCatalog.SectionDevice
+			&& x.Def.Key.Equals(DeviceSettingsKeys.KeyDisplayItem,StringComparison.OrdinalIgnoreCase));
+		public CaptureSettingRow RowRawCategory => _listRows.FirstOrDefault(x => x.Def.Section==CaptureSettingsCatalog.SectionDevice
+			&& x.Def.Key.Equals(DeviceSettingsKeys.KeyRawCategory,StringComparison.OrdinalIgnoreCase));
+
+		///<summary>Design 4.1: the one line under the rows: on (both keys set and the category exists) or off, as the values being edited say.</summary>
+		public string GetDisplayImageText() {
+			CaptureSettingRow rowItem=RowDisplayItem;
+			CaptureSettingRow rowCategory=RowRawCategory;
+			if(rowItem==null || rowCategory==null || rowItem.Text=="" || rowItem.Problem!="" || rowCategory.Text=="" || rowCategory.Problem!="") {
+				return TextDisplayOff;
+			}
+			ImagingCapture.UI.ImageCategoryItem item=_services.CategoryRule?.Find(DeviceSettingsState.ParseRawCategory(rowCategory.Text));
+			return item==null ? TextDisplayOff : string.Format(CultureInfo.InvariantCulture,TextDisplayOnFormat,"\""+item.Name+"\"");
+		}
+
+		///<summary>The categories the RawCategory picker offers: those not hidden, plus the current one if it is hidden (ImageCategoryRule.GetPickList).</summary>
+		public List<ImagingCapture.UI.ImageCategoryItem> GetRawCategoryChoices() {
+			if(_services.CategoryRule==null) {
+				return new List<ImagingCapture.UI.ImageCategoryItem>();
+			}
+			CaptureSettingRow row=RowRawCategory;
+			return _services.CategoryRule.GetPickList(row==null ? 0 : DeviceSettingsState.ParseRawCategory(row.Text));
+		}
+
+		///<summary>The category's name for a RawCategory value, "" when unknown.</summary>
+		public string GetCategoryName(string text) {
+			ImagingCapture.UI.ImageCategoryItem item=_services.CategoryRule?.Find(DeviceSettingsState.ParseRawCategory(text));
+			return item==null ? "" : item.Name+(item.IsHidden ? " (hidden)" : "");
+		}
+
+		///<summary>The patient picture warning for the chosen category (design 4.1), or "".</summary>
+		public string GetRawCategoryWarning() {
+			CaptureSettingRow row=RowRawCategory;
+			if(row==null || _services.CategoryRule==null) {
+				return "";
+			}
+			return _services.CategoryRule.GetWarning(DeviceSettingsState.ParseRawCategory(row.Text),"16-bit original","16-bit originals");
+		}
+
+		///<summary>New... is offered: the screen can create a category.</summary>
+		public bool CanCreateCategory => _services.FuncCreateImageCategory!=null;
+
+		///<summary>Creates an image category named name (design 4.1, Q3: no usage letters, not hidden, at the end; Setup permission and its DefEdit
+		///entry) and selects it in the RawCategory row. "" when done, or why not.</summary>
+		public string CreateRawCategory(string name) {
+			string nameTrimmed=(name??"").Trim();
+			if(_services.FuncCreateImageCategory==null) {
+				return "A category cannot be created here.";
+			}
+			if(!_services.Store.IsAuthorized(EnumPermType.Setup)) {
+				return "Not authorized for Setup: no category was created.";
+			}
+			if(nameTrimmed=="" || nameTrimmed.Length>255 || nameTrimmed.Any(x => char.IsControl(x))) {
+				return "Type a name for the category (at most 255 characters).";
+			}
+			if(_services.CategoryRule!=null && _services.CategoryRule.GetCategories().Any(x => string.Equals(x.Name,nameTrimmed,StringComparison.OrdinalIgnoreCase))) {
+				return "An image category named \""+nameTrimmed+"\" already exists; choose it in the list.";
+			}
+			long defNum=_services.FuncCreateImageCategory(nameTrimmed);
+			int idx=_listRows.IndexOf(RowRawCategory);
+			if(idx>=0) {
+				SetText(idx,defNum.ToString(CultureInfo.InvariantCulture));
+			}
+			return "";
+		}
+
+		///<summary>The category rules of a RawCategory value the validator cannot know (design 4.1): it exists, and it is not a mount template's default
+		///category, so originals never land where staff file working images.</summary>
+		private string GetRawCategoryProblem(CaptureSettingRow row) {
+			if(row.Text=="" || row.Problem!="" || _services.CategoryRule==null) {
+				return row.Problem;
+			}
+			long defNum=DeviceSettingsState.ParseRawCategory(row.Text);
+			if(_services.CategoryRule.Find(defNum)==null) {
+				return row.DisplayName+"="+row.Text+" is not an image category that exists.";
+			}
+			ImagingCapture.UI.MountTemplateCategory mountTemplate=(_services.FuncGetMountTemplates?.Invoke()??new List<ImagingCapture.UI.MountTemplateCategory>())
+				.FirstOrDefault(x => x.DefaultCat==defNum);
+			if(mountTemplate!=null) {
+				return row.DisplayName+": \""+GetCategoryName(row.Text)+"\" is the default category of the mount template \""+mountTemplate.Description+"\"; the "
+					+"16-bit originals need a category of their own.";
+			}
+			return "";
+		}
+
+		///<summary>The display rows were edited: the save turns the feature on, off or changes it, which needs one Test capture (design 4.1, Q5).</summary>
+		public bool IsDisplayChanged => (RowDisplayItem!=null && RowDisplayItem.Text!=RowDisplayItem.BaselineText)
+			|| (RowRawCategory!=null && RowRawCategory.Text!=RowRawCategory.BaselineText);
+		#endregion IMG-DISP-2: the display image
+
 		///<summary>Unless the settings are Verified: the gated values that differ from the ones last saved (changed outside Open Dental), which a save
 		///accepts, each from its last saved value to the one loaded (design 9.3, 10.7). For this computer's keys that is the file and its check; for
 		///the shared keys of a stored device (DEVSET) the database and the device's latest entry. The confirmation before Save lists them, and so do
@@ -404,6 +503,9 @@ namespace ImagingCapture.Settings {
 			foreach(CaptureSettingRow row in _listRows) {
 				string problem;
 				row.Problem=dictProblems.TryGetValue(row.Def,out problem) ? problem : "";
+				if(row.Def.Kind==CaptureSettingKind.ImageCategory) {
+					row.Problem=GetRawCategoryProblem(row);
+				}
 			}
 		}
 		#endregion Methods - editing
@@ -442,6 +544,9 @@ namespace ImagingCapture.Settings {
 			}
 			//Taken before the save loads the checks again: the values changed outside Open Dental that this save accepts.
 			List<CaptureSettingChange> listChangesOutside=GetChangesOutside();
+			if(IsDisplayChanged) {
+				result.ListWarnings.Add(TextDisplayNeedsTest);//design 4.1, Q5: said on the save that changes either key
+			}
 			DateTime now=_services.FuncNow?.Invoke()??DateTime.Now;
 			//DEVSET: the database first. A save cut off after it leaves this computer's file with leftovers, which are ignored; the other order could
 			//lose values.
@@ -550,7 +655,7 @@ namespace ImagingCapture.Settings {
 			}
 			DeviceSettingsState stateOld=DeviceView.State;
 			List<string> listChangedKeys=new List<string>();
-			foreach(string key in DeviceSettingsKeys.ListImageKeys.Concat(dictValues.Keys).Concat(stateOld.DictValues.Keys).Distinct(StringComparer.OrdinalIgnoreCase)) {
+			foreach(string key in DeviceSettingsKeys.ListFixedKeys.Concat(dictValues.Keys).Concat(stateOld.DictValues.Keys).Distinct(StringComparer.OrdinalIgnoreCase)) {
 				string valueNew;
 				dictValues.TryGetValue(key,out valueNew);
 				if((valueNew??"")!=stateOld.GetValue(key) || (!stateOld.IsStored && (valueNew??"")!="")) {
@@ -590,7 +695,7 @@ namespace ImagingCapture.Settings {
 				ListPerComputerKeys=listPerComputerKeys,
 				DictValues=new Dictionary<string,string>(dictValues,StringComparer.OrdinalIgnoreCase),
 			};
-			List<ImagingDeviceSetting> listSettings=dictValues.OrderBy(x => DeviceSettingsKeys.IsImageKey(x.Key) ? 0 : 1).ThenBy(x => x.Key,StringComparer.OrdinalIgnoreCase)
+			List<ImagingDeviceSetting> listSettings=dictValues.OrderBy(x => DeviceSettingsKeys.IsFixedKey(x.Key) ? 0 : 1).ThenBy(x => x.Key,StringComparer.OrdinalIgnoreCase)
 				.Select(x => new ImagingDeviceSetting { ImagingDeviceNum=imagingDeviceNum,SettingKey=x.Key,SettingValue=x.Value }).ToList();
 			if(listPerComputerKeys.Count>0) {
 				listSettings.Add(new ImagingDeviceSetting { ImagingDeviceNum=imagingDeviceNum,SettingKey=ImagingDeviceSettings.KEY_PER_COMPUTER_KEYS,

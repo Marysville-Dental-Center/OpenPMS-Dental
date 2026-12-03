@@ -333,6 +333,7 @@ namespace ImagingCapture.Session {
 			foreach(string warning in options.ListWarnings) {
 				Log("capture.ini: "+warning);
 			}
+			long rawCategoryDefNum=GetRawCategory(deviceView.Effective,imagingDeviceNum,options);
 			MountSlots mountSlots=null;
 			if(request.Mount!=null) {
 				List<MountItem> listMountItems=_services.Store.GetMountItems(request.Mount.MountNum)??new List<MountItem>();
@@ -361,6 +362,7 @@ namespace ImagingCapture.Session {
 				RetakeMountItemNum=request.RetakeMountItemNum,
 				ImagingDevice=request.ImagingDevice,
 				CategoryDefNum=request.CategoryDefNum,
+				RawCategoryDefNum=rawCategoryDefNum,
 				ProvNumDefault=GetDefaultProvNum(request.Patient),
 				Config=deviceView.Effective,
 				Options=options,
@@ -376,6 +378,41 @@ namespace ImagingCapture.Session {
 			setup.UnassignedText=unassignedInfo.Text;
 			setup.IsUnassignedOverdue=unassignedInfo.IsOverdue;
 			return null;
+		}
+
+		///<summary>IMG-DISP-2, design 4.2 step 1: the display image is asked for only when the device's DisplayItem is set and valid and its
+		///RawCategory is an image category that exists. Otherwise options.DisplayItem is turned off on this session's copy, and the log says why
+		///once. Returns the category (0: off).</summary>
+		private long GetRawCategory(ImagingDeviceManager.Config.LocalCaptureConfig config,long imagingDeviceNum,TwainCaptureOptions options) {
+			string section=ImagingDeviceManager.Config.LocalCaptureConfig.GetDeviceSection(imagingDeviceNum);
+			string rawCategoryText=config==null ? "" : config.GetString(section,Settings.DeviceSettingsKeys.KeyRawCategory,"").Trim();
+			long rawCategoryDefNum=Settings.DeviceSettingsState.ParseRawCategory(rawCategoryText);
+			if(options.DisplayItem==null) {
+				return 0;
+			}
+			string reason="";
+			if(rawCategoryDefNum==0) {
+				reason="its category for 16-bit originals (RawCategory) is not set";
+			}
+			else {
+				bool isValid;
+				try {
+					isValid=_services.Store.IsCategoryValid(rawCategoryDefNum);
+				}
+				catch(Exception ex) {
+					isValid=false;
+					Log("The category for 16-bit originals could not be checked: "+ex.Message);
+				}
+				if(!isValid) {
+					reason="its category for 16-bit originals (DefNum "+rawCategoryDefNum+") does not exist";
+				}
+			}
+			if(reason!="") {
+				Log("Device "+imagingDeviceNum+": the display image is not asked for, because "+reason+"; X-rays are stored as 16-bit DICOM in their slot.");
+				options.DisplayItem=null;
+				return 0;
+			}
+			return rawCategoryDefNum;
 		}
 
 		private long GetDefaultProvNum(Patient patient) {

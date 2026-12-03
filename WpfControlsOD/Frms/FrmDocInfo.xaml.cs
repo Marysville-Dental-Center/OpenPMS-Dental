@@ -29,6 +29,11 @@ namespace OpenPmsDental {
 
 		///<summary>This hides the category selection</summary>
 		public bool IsMountItem;
+		///<summary>IMG-DISP-2 (docs/specs/xray-display-rendering.md 4.9): shows a document in the image viewer, its own window (the program's
+		///FormImageViewer), so the 16-bit original opens even when its category is hidden. Set by the caller; null hides Open.</summary>
+		public Action<Document> ActionOpenDocument;
+		///<summary>The link of this document to the other image of its pair, or null.</summary>
+		private DocumentPairLink _documentPairLink;
 
 		///<summary></summary>
 		public FrmDocInfo(Patient patient,Document document,bool isOkDisabled=false,bool isDocCreate=false){
@@ -124,6 +129,65 @@ namespace OpenPmsDental {
 				textToothNumbers.Visible=false;
 			}
 			checkPrintHeading.Checked=_document.PrintHeading;
+			FillPair();
+		}
+
+		///<summary>IMG-DISP-2 (design 4.9, 4.10): the line about the other image of the pair. On the working image "16-bit original: &lt;category&gt;,
+		///&lt;date&gt;", the rendering and the adjustments; on the original "Display image in &lt;mount&gt;, &lt;slot&gt;"; then why the two differ in
+		///orientation when the source rotated or mirrored. A broken link says so and opens nothing.</summary>
+		private void FillPair() {
+			labelPair.Visible=false;
+			butPairOpen.Visible=false;
+			try {
+				_documentPairLink=DocumentPairs.GetLink(_document);
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//no table yet (a database before the migration) or no connection: no line
+				_documentPairLink=null;
+			}
+			if(_documentPairLink==null) {
+				return;
+			}
+			labelPair.Visible=true;
+			if(_documentPairLink.IsBroken) {
+				labelPair.Text=Lang.g(this,DocumentPairs.TEXT_BROKEN);
+				return;
+			}
+			Document documentOther=_documentPairLink.DocumentOther;
+			string text;
+			if(_documentPairLink.IsOriginal) {
+				text=Lang.g(this,"Display image in")+" "+GetPlaceText(documentOther);
+			}
+			else {
+				text=Lang.g(this,"16-bit original")+": "+Defs.GetName(DefCat.ImageCats,documentOther.DocCategory)+", "
+					+documentOther.DateCreated.ToShortDateString()+". "+DocumentPairText.DescribeRendering(_documentPairLink.Pair)+".";
+			}
+			string orientation=DocumentPairText.DescribeOrientationDifference(_documentPairLink.Pair);
+			labelPair.Text=text+(orientation=="" ? "" : " "+orientation);
+			butPairOpen.Visible=ActionOpenDocument!=null;
+		}
+
+		///<summary>"&lt;mount&gt;, &lt;slot&gt;" for a document in a mount, else its category.</summary>
+		private static string GetPlaceText(Document document) {
+			Tuple<string,int> place=document.MountItemNum>0 ? DocumentPairs.GetMountPlace(document.MountItemNum) : null;
+			if(place!=null) {
+				return "\""+place.Item1+"\", "+(place.Item2>0 ? "slot "+place.Item2 : "unmounted");
+			}
+			return Defs.GetName(DefCat.ImageCats,document.DocCategory);
+		}
+
+		private void butPairOpen_Click(object sender,EventArgs e) {
+			if(_documentPairLink==null || _documentPairLink.IsBroken || _documentPairLink.DocumentOther==null) {
+				MsgBox.Show(Lang.g(this,DocumentPairs.TEXT_BROKEN));
+				return;
+			}
+			//Checked again on use: the other image may have been deleted or moved since the window opened.
+			DocumentPairLink linkNow=DocumentPairs.GetLink(_document);
+			if(linkNow==null || linkNow.IsBroken || linkNow.DocumentOther==null) {
+				MsgBox.Show(Lang.g(this,DocumentPairs.TEXT_BROKEN));
+				return;
+			}
+			ActionOpenDocument?.Invoke(linkNow.DocumentOther);
 		}
 
 		///<summary>Returns patient folder name when the ImageStore was able to find or create a patient folder for the selected patient.  Sets patFolder to the corresponding folder name.

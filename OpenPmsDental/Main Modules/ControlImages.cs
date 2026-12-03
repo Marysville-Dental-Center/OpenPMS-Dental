@@ -2454,6 +2454,24 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			//IMG-DISP-2 (owner, 2026-12-02): a pair is never split across patients: the other image of each X-ray moves with it, after its own checks.
+			List<Document> listDocumentsMoved=IsMountShowing() ? Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(GetMountShowing().MountNum))
+				.Where(x => x!=null).ToList() : new List<Document> { GetDocumentShowing(0) };
+			List<DocumentPair> listPairs=new List<DocumentPair>();
+			List<Document> listPartners=new List<Document>();
+			try {
+				listPairs=DocumentPairs.GetForDocs(listDocumentsMoved.Select(x => x.DocNum).ToList());
+				listPartners=DocumentPairs.GetPartners(listDocumentsMoved);
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//no pair table yet: nothing is paired
+			}
+			foreach(Document documentPartner in listPartners) {
+				if(!Security.IsAuthorized(EnumPermType.ImageDelete,documentPartner.DateCreated) || !ImageSignaturePermissions.IsAuthorizedToDelete(documentPartner)) {
+					return;
+				}
+			}
+			Patient patientOld=_patient;
 			FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogCancel){
@@ -2464,14 +2482,18 @@ namespace OpenPmsDental{
 			Mount mount=null;
 			NodeTypeAndKey nodeTypeAndKeyOriginal=null;
 			if(IsDocumentShowing()){
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Move selected item to the other patient?")){
+				string question=listPartners.Count==0 ? Lan.g(this,"Move selected item to the other patient?")
+					: Lan.g(this,"Move this X-ray and its other image (the 16-bit original or the display image) to the other patient?");
+				if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)){
 					return;
 				}
 				document=GetDocumentShowing(0).Copy();
 				nodeTypeAndKeyOriginal=new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum);
 			}
 			if(IsMountShowing()){
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Move the entire mount to the other patient?")){
+				string question=listPartners.Count==0 ? Lan.g(this,"Move the entire mount to the other patient?")
+					: Lan.g(this,"Move the entire mount, with the 16-bit originals of its X-rays")+" ("+listPartners.Count+"), "+Lan.g(this,"to the other patient?");
+				if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)){
 					return;
 				}
 				mount=GetMountShowing().Copy();
@@ -2497,9 +2519,20 @@ namespace OpenPmsDental{
 			controlImageDisplay=GetOrMakeControlImageDisplay();
 			controlImageDisplay.ToolBarPasteTypeAndKey(nodeTypeAndKeyOriginal,showDocInfo:false);
 			imageSelector.SetSelected(nodeTypeAndKeyOriginal.NodeType,nodeTypeAndKeyOriginal.PriKey);
+			if(listPairs.Count>0) {
+				try {
+					DocumentPairs.CopyPairsToPatient(listPairs,controlImageDisplay.DictDocNumsPasted,patientOld,Patients.GetPat(frmPatientSelect.PatNumSelected));
+				}
+				catch(Exception ex) {
+					//Nothing of the old patient is deleted: the copies stay with the new patient and the originals with the old one, for the user to sort.
+					MsgBox.Show(Lan.g(this,"The other images of the X-rays could not be moved, so the originals were not deleted:")+" "+ex.Message);
+					return;
+				}
+			}
 			//Delete Old=====================================================================================
 			if(document!=null){
 				try {
+					//The other image of a pair goes too (ImageStore.DeleteDocuments takes it): it was copied above.
 					ImageStore.DeleteDocuments(new List<Document> {document},patFolderOld);
 				}
 				catch(Exception ex) { 

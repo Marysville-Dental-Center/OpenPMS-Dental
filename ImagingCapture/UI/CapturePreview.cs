@@ -28,6 +28,14 @@ namespace ImagingCapture.UI {
 				return null;
 			}
 			try {
+				if(image.IsGray16 && image.HasDisplayImage) {
+					//IMG-DISP-2 (design 4.9): the working image staff will work with, the source's display image as it made it.
+					DecodedImage decodedDisplay=DibDecoder.Decode(image.DisplayDib,out error);
+					if(decodedDisplay!=null) {
+						return new CapturePreviewPixels { Width=decodedDisplay.Width,Height=decodedDisplay.Height,IsGray=decodedDisplay.IsGray,
+							Pixels=decodedDisplay.Pixels };
+					}
+				}
 				if(image.IsGray16) {
 					return FromGray16(image,isInverted,out error);
 				}

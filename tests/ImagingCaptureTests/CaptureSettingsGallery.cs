@@ -37,7 +37,7 @@ namespace ImagingCapture.Tests {
 			+"Source.Sensor.UsbDevice=USB\\VID_0000&PID_0001\\EXAMPLE0002\r\n";
 
 		///<summary>The states drawn: the file name part, and how the window is set up.</summary>
-		private static readonly string[] _arrayStates={ "device","device-stored-other-computer","device-changed-outside" };
+		private static readonly string[] _arrayStates={ "device","device-stored-other-computer","device-changed-outside","device-display-image" };
 
 		[TestMethod]
 		public void Gallery_CaptureSettings_At100And150() {
@@ -135,7 +135,8 @@ namespace ImagingCapture.Tests {
 			Directory.CreateDirectory(Path.Combine(folder,"B"));
 			string pathA=Path.Combine(folder,"A","capture.ini");
 			string pathB=Path.Combine(folder,"B","capture.ini");
-			File.WriteAllText(pathA,IniText);
+			//IMG-DISP-2: the display image turned on (its item and the category for 16-bit originals), with the category row selected.
+			File.WriteAllText(pathA,state=="device-display-image" ? IniText+"DisplayItem=0x8001\r\nRawCategory=31\r\n" : IniText);
 			File.WriteAllText(pathB,IniTextOther);
 			File.WriteAllText(Path.Combine(folder,"A",TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
 			File.WriteAllText(Path.Combine(folder,"B",TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
@@ -155,14 +156,19 @@ namespace ImagingCapture.Tests {
 			if(state=="device-changed-outside") {
 				deviceStore.SetRow(DeviceNum,"Source.Sensor.XRaySource","Handheld");
 			}
-			CaptureSettingsModel model=new CaptureSettingsModel(Device(),Services(store,deviceStore,path,computerName));
+			CaptureSettingsServices services=Services(store,deviceStore,path,computerName);
+			services.CategoryRule=new ImageCategoryRule(() => new List<ImageCategoryItem> { new ImageCategoryItem(20,"X-Rays","X",false),
+				new ImageCategoryItem(31,"X-ray originals","",false) });
+			services.FuncGetMountTemplates=() => new List<MountTemplateCategory>();
+			services.FuncCreateImageCategory=name => 41;
+			CaptureSettingsModel model=new CaptureSettingsModel(Device(),services);
 			FrmCaptureSettings frm=new FrmCaptureSettings(model);
 			//As in the program, the Frm is laid out at its size before its Load (FrmODBase raises Load after the Frm's Loaded): the grid's dynamic
 			//Note column takes the width left when Load fills the grid, and an unmeasured grid (ActualWidth 0) would leave it at its 20 px minimum.
 			LayOut(frm);
 			RaiseLoad(frm);
-			int idx=model.IndexOf("Device","Source.Sensor.UsbDevice");
-			Assert.IsTrue(idx>=0,"The driver's USB row.");
+			int idx=model.IndexOf("Device",state=="device-display-image" ? "RawCategory" : "Source.Sensor.UsbDevice");
+			Assert.IsTrue(idx>=0,"The row to select.");
 			frm.GetType().GetMethod("SelectRow",FlagsMember).Invoke(frm,new object[] { idx });
 			//The file line shows the program's own path, not this run's temporary folder (which names the Windows user).
 			((WpfControls.UI.Label)frm.FindName("labelFile")).Text="capture.ini: "+Path.Combine(@"C:\ProgramData",LocalCaptureConfig.FolderRelative,

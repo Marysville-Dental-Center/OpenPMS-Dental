@@ -52,6 +52,14 @@ namespace ImagingCapture.Settings {
 		///<summary>DEVSET: the device's shared capture settings in the database (OdDeviceSettingsStore). Null: none; the screen then edits capture.ini
 		///only, as before DEVSET.</summary>
 		public IDeviceSettingsStore DeviceSettingsStore { get; set; }
+		///<summary>IMG-DISP-2: the image categories, for the category picker of RawCategory. Null: the row is checked as a number only.</summary>
+		public ImagingCapture.UI.ImageCategoryRule CategoryRule { get; set; }
+		///<summary>IMG-DISP-2: the mount templates (description and default category), so that originals never go to a category staff file working
+		///images in. Null: none.</summary>
+		public Func<List<ImagingCapture.UI.MountTemplateCategory>> FuncGetMountTemplates { get; set; }
+		///<summary>IMG-DISP-2: creates an image category with this name, no usage letters, not hidden, at the end of the list, exactly as Setup >
+		///Definitions does (Defs.Insert and its DefEdit security-log entry), and returns its DefNum. Null: New... is not offered.</summary>
+		public Func<string,long> FuncCreateImageCategory { get; set; }
 
 		public static CaptureSettingsServices CreateDefault() {
 			return new CaptureSettingsServices {
@@ -60,7 +68,28 @@ namespace ImagingCapture.Settings {
 				FuncGetComputerName=() => ODEnvironment.MachineName,
 				FuncNow=() => DateTime.Now,
 				DeviceSettingsStore=new OdDeviceSettingsStore(),
+				CategoryRule=new ImagingCapture.UI.ImageCategoryRule(),
+				FuncGetMountTemplates=() => MountDefs.GetDeepCopy().Select(x => new ImagingCapture.UI.MountTemplateCategory { Description=x.Description,
+					DefaultCat=x.DefaultCat }).ToList(),
+				FuncCreateImageCategory=CreateImageCategory,
 			};
+		}
+
+		///<summary>An image category as Setup > Definitions creates one (FormDefEdit through DefL.Insert): the DefEdit security-log entry, Defs.Insert
+		///at the end of the category's list, then the Defs cache is refreshed here and signalled to the other workstations.</summary>
+		private static long CreateImageCategory(string name) {
+			Def def=new Def {
+				Category=DefCat.ImageCats,
+				ItemName=name,
+				ItemValue="",
+				IsHidden=false,
+				ItemOrder=Defs.GetDefsForCategory(DefCat.ImageCats).Count,
+			};
+			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,"Definition created: "+def.ItemName+" with category: "+def.Category.GetDescription());
+			long defNum=Defs.Insert(def);
+			Signalods.SetInvalid(InvalidType.Defs);
+			Defs.RefreshCache();
+			return defNum;
 		}
 	}
 }

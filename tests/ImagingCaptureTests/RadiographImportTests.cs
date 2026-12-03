@@ -617,6 +617,117 @@ namespace ImagingCapture.Tests {
 		}
 		#endregion Planner and helpers
 
+		#region Pair (IMG-DISP-2)
+		///<summary>A 16-bit image with a checked display image of the same size (or exchanged, for rotate 90), as the library raises it.</summary>
+		private static AcquiredImage Image16WithDisplay(int rotate=0,string flip="none",string adjustments="") {
+			AcquiredImage image=Image16();
+			bool isExchanged=rotate==90 || rotate==270;
+			image.DisplayDib=TestImages.Dib8Gray(isExchanged ? image.Height : image.Width,isExchanged ? image.Width : image.Height,(x,y) => (byte)(x*5+y));
+			image.DisplayRenderingStatus=DisplayRenderingStatus.Received;
+			image.DisplayRendering="vendor8-hd";
+			image.DisplayRotate=rotate;
+			image.DisplayFlip=flip;
+			image.DisplayAdjustments=adjustments;
+			return image;
+		}
+
+		private static RadiographSaveRequest PairRequest(AcquiredImage image,MountItem slot=null) {
+			RadiographSaveRequest request=Request(image,new RadiographTarget { Mount=Mount(flipOnAcquire:true),MountItem=slot??Slot(itemOrder:3,rotateOnAcquire:90) });
+			request.Is16BitAllowed=true;
+			request.RawCategory=31;
+			return request;
+		}
+
+		[TestMethod]
+		public void Pair_OriginalInRawCategory_WorkingImageInTheSlot_InTheOrderOfWrites() {
+			RadiographSaveResult result=_radiographImport.Save(PairRequest(Image16WithDisplay()));
+			Assert.IsTrue(result.IsSaved,result.Error);
+			Assert.IsTrue(result.IsPair);
+			CollectionAssert.AreEqual(new[] { "IsCategoryValid","IsCategoryValid","Import","UpdateDocument","Import","UpdateDocument","InsertPair",
+				"MakeLogEntry","UpdateMount","SendToPearl" },_store.ListCalls,"Original, working image, link, capture entry (design 4.6).");
+			Document original=result.DocumentOriginal;
+			Document working=result.Document;
+			Assert.AreEqual(31,original.DocCategory,"The original goes to RawCategory.");
+			Assert.AreEqual(0,original.MountItemNum,"Not in the mount.");
+			Assert.AreEqual("16-bit original: "+MountPlacement.GetSlotLabel(Slot(itemOrder:3,rotateOnAcquire:90)),original.Description);
+			Assert.AreEqual(90,original.DegreesRotated,"The slot's rotation, as today.");
+			Assert.IsTrue(original.IsFlipped);
+			Assert.AreEqual("8,9",original.ToothNumbers);
+			Assert.IsTrue(original.WindowingMax>0,"The percentile window, as today.");
+			Assert.AreEqual(".dcm",Path.GetExtension(original.FileName));
+			Assert.AreEqual(20,working.DocCategory,"The working image goes to the session's category.");
+			Assert.AreEqual(101,working.MountItemNum,"Into the slot.");
+			Assert.AreEqual(90,working.DegreesRotated);
+			Assert.IsTrue(working.IsFlipped);
+			Assert.AreEqual(0,working.WindowingMin);
+			Assert.AreEqual(0,working.WindowingMax);
+			Assert.AreEqual(".png",Path.GetExtension(working.FileName));
+			Assert.AreEqual("",working.Description);
+			Assert.AreSame(working,_store.DocumentPearl,"The working image is offered for analysis; the original never.");
+			Assert.AreEqual(original.DocNum,_store.PairInserted.DocNumOriginal);
+			Assert.AreEqual(working.DocNum,_store.PairInserted.DocNumDisplay);
+			Assert.AreEqual("c-16",_store.PairInserted.CaptureId);
+			Assert.AreEqual("vendor8-hd",_store.PairInserted.Rendering);
+			Assert.AreEqual(12,_store.PairInserted.ImagingDeviceNum);
+			StringAssert.Contains(_store.ListLogTexts.Single(),"display image of the 16-bit original DocNum "+original.DocNum);
+			Assert.AreEqual(working.DocNum,_store.LogFKey);
+		}
+
+		[TestMethod]
+		public void Pair_RotatedAndMirrored_SlotOrientationUnchanged_AdjustmentsRecorded() {
+			RadiographSaveResult result=_radiographImport.Save(PairRequest(Image16WithDisplay(90,"h","rotate=90;flip=h")));
+			Assert.IsTrue(result.IsSaved,result.Error);
+			Assert.AreEqual(90,result.Document.DegreesRotated,"The slot's rotation only: nothing undoes the source's (design 4.10).");
+			Assert.IsTrue(result.Document.IsFlipped,"The mount's flip only.");
+			Assert.AreEqual("rotate=90;flip=h",_store.PairInserted.Adjustments);
+			StringAssert.Contains(_store.ListLogTexts.Single(),"adjustments rotate=90;flip=h");
+			Assert.AreEqual("rotated 90 degrees and mirrored left to right",DocumentPairText.DescribeAdjustments("rotate=90;flip=h"));
+		}
+
+		[TestMethod]
+		public void Pair_FailureAtEachStep_UndoesWhatWasWritten_InReverseOrder() {
+			foreach(string step in new[] { "UpdateDocument","InsertPair" }) {
+				Init();
+				_store.ThrowOn=step;
+				RadiographSaveResult result=_radiographImport.Save(PairRequest(Image16WithDisplay()));
+				Assert.IsFalse(result.IsSaved,step);
+				Assert.IsTrue(result.IsRowDeleted,step+": "+result.Error);
+				CollectionAssert.AreEqual(_store.ListImported.Select(x => x.DocNum).Reverse().ToList(),_store.ListDocNumsDeleted,step+": reverse order.");
+			}
+			Init();
+			_store.ThrowOn="MakeLogEntry";
+			RadiographSaveResult resultLog=_radiographImport.Save(PairRequest(Image16WithDisplay()));
+			Assert.IsTrue(resultLog.IsSaved,"A failure of the capture entry is a warning.");
+			Assert.IsTrue(resultLog.ListWarnings.Any(x => x.Contains("security log")));
+		}
+
+		[TestMethod]
+		public void Pair_FallbackCases_TodayPlan() {
+			//No category: the feature is off.
+			RadiographSaveRequest request=PairRequest(Image16WithDisplay());
+			request.RawCategory=0;
+			RadiographSaveResult result=_radiographImport.Save(request);
+			Assert.IsTrue(result.IsSaved);
+			Assert.IsFalse(result.IsPair);
+			Assert.AreEqual(RadiographFormat.Dicom16,result.Plan.Format);
+			//A refused display image: today's DICOM in the slot.
+			Init();
+			AcquiredImage imageRefused=Image16WithDisplay();
+			imageRefused.DisplayRenderingStatus=DisplayRenderingStatus.Refused;
+			Assert.IsFalse(_radiographImport.Save(PairRequest(imageRefused)).IsPair);
+			//16 bits not allowed: not stored at all, as today (it goes to unassigned captures).
+			Init();
+			RadiographSaveRequest requestNot16=PairRequest(Image16WithDisplay());
+			requestNot16.Is16BitAllowed=false;
+			Assert.IsFalse(_radiographImport.Save(requestNot16).IsSaved);
+			//An 8-bit image never pairs.
+			Init();
+			RadiographSaveRequest request8=Request(Image8(),new RadiographTarget { Mount=Mount(),MountItem=Slot() });
+			request8.RawCategory=31;
+			Assert.IsFalse(_radiographImport.Save(request8).IsPair);
+		}
+		#endregion Pair (IMG-DISP-2)
+
 		///<summary>Records each call in order. ThrowOn names the calls that throw, separated by '|'.</summary>
 		private sealed class FakeRadiographStore:IRadiographStore {
 			public List<string> ListCalls=new List<string>();
@@ -664,6 +775,7 @@ namespace ImagingCapture.Tests {
 				//As ImageStore.Import(byte[]) leaves the row.
 				DocumentImported=new Document { DocNum=_docNumNext++,PatNum=patient.PatNum,DocCategory=docCategory,ImgType=imageType,
 					FileName="TestPat"+_docNumNext+fileExtension,DateCreated=new DateTime(2026,10,31,10,30,1),Description="" };
+				ListImported.Add(DocumentImported);
 				return DocumentImported;
 			}
 
@@ -682,6 +794,7 @@ namespace ImagingCapture.Tests {
 			public void DeleteDocument(Document document,Patient patient) {
 				Call("DeleteDocument");
 				DocumentDeleted=document;
+				ListDocNumsDeleted.Add(document.DocNum);
 			}
 
 			public void DeleteMountItem(MountItem mountItem) {
@@ -700,11 +813,26 @@ namespace ImagingCapture.Tests {
 				LogPatNum=patNum;
 				LogText=logText;
 				LogFKey=fKey;
+				ListLogTexts.Add(logText);
 			}
 
 			public void SendToPearlIfConfigured(Patient patient,Document document,byte[] pngBytes,MountItem mountItem) {
 				Call("SendToPearl");
 				MountItemPearl=mountItem;
+				DocumentPearl=document;
+			}
+
+			///<summary>IMG-DISP-2: every document imported and updated, and deleted, in order; the link row.</summary>
+			public List<Document> ListImported=new List<Document>();
+			public List<long> ListDocNumsDeleted=new List<long>();
+			public List<string> ListLogTexts=new List<string>();
+			public Document DocumentPearl;
+			public DocumentPair PairInserted;
+
+			public void InsertDocumentPair(DocumentPair documentPair) {
+				Call("InsertPair");
+				documentPair.DocumentPairNum=77;
+				PairInserted=documentPair;
 			}
 		}
 	}

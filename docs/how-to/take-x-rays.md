@@ -14,6 +14,10 @@ as it arrives, so every X-ray goes into the right slot of the right patient.
    ([share a sensor's settings](share-sensor-settings.md)).
 3. Run the device's **Test capture** once; until then images are taken in 8 bits.
 4. **Setup** > **Imaging** > **Mounts**: check each mount's slot order, sizes, rotation and tooth numbers.
+5. To keep the 16-bit originals apart and work with the sensor software's own display image (only when the TWAIN source's published contract
+   offers one): in **Capture settings**, set **DisplayItem** to the item number the contract names, select **RawCategory**, click **New...**
+   and keep the name **X-ray originals** (or pick a category without usage letters), then **Save**. The line under the rows says
+   "16-bit originals are kept in ...". Run **Test capture** once more: until then X-rays are taken in 8 bits.
 
 The details for each step: [the clinic setup runbook](../admin/intraoral-capture-setup.md#6-set-up-the-imaging-device-in-open-pms---dental).
 
@@ -27,6 +31,17 @@ The details for each step: [the clinic setup runbook](../admin/intraoral-capture
 
 **Never re-expose a patient until the images are checked.** If an image seems missing, see
 [what to check first](../admin/intraoral-capture-setup.md#1-rules-that-always-apply).
+
+## The 16-bit original
+
+With step 5 set up, each 16-bit X-ray is kept twice: the sensor software's display image goes into the slot (the X-ray staff work with,
+adjust, draw on and attach), and the untouched 16-bit original goes into the category for originals. The session says "Saved to slot N
+(16-bit original kept)".
+
+- **Info** on the X-ray shows "16-bit original: <category>, <date>" with the rendering's name; **Open** shows the original in a window of its
+  own, also when its category is hidden. **Info** on the original says where its display image is.
+- **Delete** and **Move to Patient** always take both images; the question names both.
+- When the sensor software rotated or mirrored the display image, Info says so: the two images then differ in orientation.
 
 ## More
 

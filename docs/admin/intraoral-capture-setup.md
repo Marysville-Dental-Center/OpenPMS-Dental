@@ -196,6 +196,15 @@ When the supplier releases a new version of the source:
 6. **Show Twain UI:** checked. The sensor software's window is where the operator sees the sensor's state.
 7. Click **Save**.
 
+**The sensor software's display image (optional, IMG-DISP, [design](../specs/xray-display-rendering.md)).** Only when the TWAIN source's
+published contract offers its own 8-bit display image of a 16-bit X-ray as an extended image information item: in Capture settings set
+`DisplayItem` to that item's number (hex, 0x8000-0xFFFF; a standard `TWEI_` number is refused) and `RawCategory` to a category for the
+16-bit originals (**New...** makes "X-ray originals" with no usage letters; a mount template's default category is refused). Both are shared
+by every computer. Then run Test capture once: its results show "Display image: received, ..., checks passed", or why not. Keep the sensor
+software's adjust settings neutral unless the practice wants the display image rotated or mirrored; Image Info then says so. A computer whose
+installed source does not list the item stores X-rays as before, and so does any image whose display image is refused (the capture log and
+the sidecar say why).
+
 **Scanning on capture computers:**
 
 - Never choose the sensor's source as the default scanner (Setup > Imaging > Scanning, Set Default Scanner), or in the Select Source window. The Scan buttons have none of the capture protections (no journal, no Capture window). On a computer where the sensor is allowed, the source gate cannot tell a scan from an X-ray.

@@ -348,7 +348,22 @@ namespace ImagingCapture.UI {
 			if(model.Analysis!=_analysisShown) {
 				_analysisShown=model.Analysis;
 				ShowAnalysis(model.Analysis);
+				ShowDisplayImage(model.DisplayDibLast);
 			}
+		}
+
+		///<summary>IMG-DISP-2 (design 6.3): the source's display image beside the 16-bit test image, as the source made it; empty when there is none.</summary>
+		private void ShowDisplayImage(byte[] dib) {
+			imageDisplay.Source=null;
+			if(dib==null) {
+				return;
+			}
+			string error;
+			ImagingCapture.Save.DecodedImage decodedImage=ImagingCapture.Save.DibDecoder.Decode(dib,out error);
+			if(decodedImage==null || !decodedImage.IsGray) {
+				return;
+			}
+			imageDisplay.Source=CreateGray8(decodedImage.Width,decodedImage.Height,decodedImage.Pixels);
 		}
 
 		///<summary>The preview (through the window's LUT for 16-bit samples) and the histogram with the window's ends marked.</summary>

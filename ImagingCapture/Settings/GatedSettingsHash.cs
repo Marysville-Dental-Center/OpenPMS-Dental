@@ -55,6 +55,10 @@ namespace ImagingCapture.Settings {
 		///value (SettingsCap first, then the Source.* keys in ordinal order ignoring case), so that a file without them hashes as before and no
 		///existing settings save or verification record changes.</summary>
 		public const string KeySettingsCap="SettingsCap";
+		///<summary>IMG-DISP-2: the display image keys (DeviceSettingsKeys.ListDisplayKeys), gated and in the text only when set, after SettingsCap, so a
+		///file without them hashes as before.</summary>
+		public static readonly ReadOnlyCollection<string> ListDeviceKeysWhenSet=new ReadOnlyCollection<string>(new[] { KeySettingsCap,
+			DeviceSettingsKeys.KeyDisplayItem,DeviceSettingsKeys.KeyRawCategory });
 		///<summary>Keys whose value is a list separated by '|'.</summary>
 		private static readonly string[] _arrayListKeys={ "AllowedSources","DisableIsSafeSources","RefusedDisableCodes" };
 		///<summary>Keys whose missing or empty value is hashed as its default (see the class summary): [Device.N] Bits, [Twain] Allow16Bit and
@@ -86,7 +90,7 @@ namespace ImagingCapture.Settings {
 				return ListTwainKeys.Contains(key,StringComparer.OrdinalIgnoreCase);
 			}
 			if(section.StartsWith(LocalCaptureConfig.SectionDevicePrefix,StringComparison.OrdinalIgnoreCase)) {
-				return ListDeviceKeys.Contains(key,StringComparer.OrdinalIgnoreCase) || key.Equals(KeySettingsCap,StringComparison.OrdinalIgnoreCase)
+				return ListDeviceKeys.Contains(key,StringComparer.OrdinalIgnoreCase) || ListDeviceKeysWhenSet.Contains(key,StringComparer.OrdinalIgnoreCase)
 					|| TwainSourceSettings.IsSourceKey(key);
 			}
 			return false;
@@ -148,7 +152,7 @@ namespace ImagingCapture.Settings {
 			AppendSection(stringBuilder,config,SectionSession,SectionSession,ListSessionKeys,isEmptyAsDefault);
 			AppendSection(stringBuilder,config,LocalCaptureConfig.SectionTwain,LocalCaptureConfig.SectionTwain,ListTwainKeys,isEmptyAsDefault);
 			AppendSection(stringBuilder,config,sectionDevice,"Device",ListDeviceKeys,isEmptyAsDefault);
-			foreach(string key in new[] { KeySettingsCap }.Concat(TwainSourceSettings.GetSetKeys(config,sectionDevice))) {
+			foreach(string key in ListDeviceKeysWhenSet.Concat(TwainSourceSettings.GetSetKeys(config,sectionDevice))) {
 				string value=NormalizeValue(key,config==null ? "" : config.GetString(sectionDevice,key,""),isEmptyAsDefault);
 				if(value!="") {
 					stringBuilder.Append("Device.").Append(key.Trim().ToLowerInvariant()).Append('=').Append(value).Append('\n');

@@ -844,6 +844,9 @@ person reads them all):
   `mountitemguide` (0 rows); step 4's row check printed them under "Fork tables:", empty;
 - this program's own table of imaging device settings (step 2026112901, a SQL step): `TableAdded` for `imagingdevicesetting` (0 rows); step 4's
   row check printed it under "Fork tables:", empty;
+- this program's own table of document pairs (step 2026120201, a SQL step, IMG-DISP-2): `TableAdded` for `documentpair` (0 rows: the link
+  between an X-ray's 16-bit original and the sensor software's display image is written only when the capture saver stores such a pair);
+  step 4's row check prints it under "Fork tables:", empty;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no
   preference row of the program's own to move into it); step 4's row check printed it under "Fork tables:", empty;
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under

@@ -11,7 +11,7 @@ no setting on each computer. What stays on each computer: the sensor's USB ID an
 1. On the computer where the sensor is set up, open **Setup** > **Imaging** > **Devices**, double-click the sensor, then
    **Capture settings** (needs the Setup permission). The line under the file name says "These settings are kept on this computer only.
    Saving moves the ones marked Shared to the database, for every computer."
-2. Check the **Shared** column. `Bits`, `ByteOrder16` and `Polarity` say **all computers**. Each driver setting (`Source.*`) has an **X**
+2. Check the **Shared** column. `Bits`, `ByteOrder16`, `Polarity` and the display image keys `DisplayItem` and `RawCategory` (the category for 16-bit originals, [take X-rays](take-x-rays.md#the-16-bit-original)) say **all computers**. Each driver setting (`Source.*`) has an **X**
    when it is shared; the sensor's USB ID and other hardware identifiers start without one. To change it, select the row and tick or untick
    **Shared: every computer uses this value** under the list (or click its Shared cell).
 3. Click **Save**. The confirmation lists what moves to the database; the save is recorded in the security log.
@@ -22,7 +22,7 @@ no setting on each computer. What stays on each computer: the sensor's USB ID an
    "capture.ini on this computer still has driver settings for this device, which are no longer used; Save removes them", click **Save**.
 2. Fill in this computer's own values (the rows without an X, such as the USB ID), and **Save**.
 
-If `Bits`, `ByteOrder16` or `Polarity` changed, run the device's **Test capture** once, on any computer.
+If `Bits`, `ByteOrder16`, `Polarity`, `DisplayItem` or `RawCategory` changed, run the device's **Test capture** once, on any computer.
 
 ## When the capture says the settings were changed outside
 

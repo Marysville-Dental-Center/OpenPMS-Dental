@@ -357,6 +357,7 @@ flowchart LR
 - **Extended image info.** In state 4, set `ICAP_EXTIMAGEINFO=TRUE` when MSG_QUERYSUPPORT allows it (TWAIN 2.4 p.10-145: FALSE by default). The fork reads 0x124B only when `ICAP_SUPPORTEDEXTIMAGEINFO` lists it. twain-contract 1.1 supports both, and its `ICAP_SUPPORTEDEXTIMAGEINFO` lists 0x123A-0x123F and 0x124B (its sections 4 and 6.3; W6, implemented in 1.1, fake-mode tests only, no hardware run). A DS that supports neither, as twain-contract 1.0 did (`ICAP_EXTIMAGEINFO` TWCC_CAPUNSUPPORTED, `DAT_EXTIMAGEINFO` TWCC_BADPROTOCOL), is treated as giving "no metadata".
   - Split `TransferOne` so that, after `TWRC_XFERDONE` and before `MSG_ENDXFER` (state 7), it calls `DAT_EXTIMAGEINFO` for `TWEI_TWAINDIRECTMETADATA` (0x124B, a UTF-8 JSON handle the app frees as in CAP-1's handle ownership rule) and `TWEI_PIXELFLAVOR` (0x123F). Both numbers are standard twain.h constants. twain-contract 1.1 answers only in state 7 and fails with TWCC_SEQERROR in any other state (its section 6.3).
   - Missing items are accepted (TWAIN 2.4 pp.8-24 to 8-26, 9-19).
+  - IMG-DISP-1 ([xray-display-rendering.md](xray-display-rendering.md) 4.2): a device with `[Device.N] DisplayItem` (a custom item, 0x8000-0xFFFF) gets a **second** `DAT_EXTIMAGEINFO` call with only that item, after the one for the metadata and still before `MSG_ENDXFER`, for a 14- or 16-bit grey image of a memory enable, and only when `ICAP_SUPPORTEDEXTIMAGEINFO` lists the item. The handle is a packed 8-bit DIB, read through `DisplayDibCheck` (bounded, one layout only, refused as a whole) and freed once by the same rule as every other handle; the journal and quarantine keep it beside the 16-bit copy as `<name>.display.bmp`.
   - The parser accepts the first JSON object anywhere in the 0x124B JSON whose `schema` is `"capture-metadata/1"`, at the top level or nested (W6). twain-contract 1.1 sends it at the top level (its section 6.3); a later TWAIN Direct wrapping would nest it (section 7.9). Any other JSON counts as absent.
 - **`MSG_GET` and `MSG_QUERYSUPPORT`** for the capabilities the session reads, and `MSG_SET` for custom capabilities named in the device profile (section 9.3).
   - Custom capabilities: MSG_QUERYSUPPORT first; set in state 4 before each MSG_ENABLEDS (they stay set until MSG_CLOSEDS, and setting them again is harmless); TWCC_CAPUNSUPPORTED is tolerated and logged, and the feature counts as absent. twain-contract 1.1 implements safe disable, redelivery and no-activate, and returns TWCC_CAPUNSUPPORTED for the continuous-mode number, which it only reserves (its section 10.1); twain-contract 1.3 implements it (its section 10.5, section 7.4 here). In twain-contract 1.0 every custom capability returned TWCC_CAPUNSUPPORTED.
@@ -515,6 +516,8 @@ The DS may hold exposed images that it has not delivered. twain-contract 1.1 off
 ### 7.8 16-bit master format and phasing
 
 **Format.** DICOM Digital Intra-Oral X-Ray Image Storage, For Presentation (SOP 1.2.840.10008.5.1.4.1.1.1.3), Explicit VR Little Endian (1.2.840.10008.1.2.1), uncompressed. The alternative, For Processing (1.2.840.10008.5.1.4.1.1.1.3.1), is a review flag and part of decision 8. For Presentation means the fork's window becomes the presentation step for the 16-bit image the DS delivers: the sensor software's stored original, not windowed or enhanced (twain-contract 1.1 section 6.2).
+
+**The pair (IMG-DISP-2, [xray-display-rendering.md](xray-display-rendering.md) 4.6).** When the device names a display item and a category for 16-bit originals, and the 16-bit image carries the source's display image that passed every check, the DICOM above is stored as the **16-bit original** in that category, with no mount item, and the display image is stored as a lossless 8-bit grey PNG, the **working image** staff use, in the slot and the session's category exactly as an 8-bit capture is; the fork-only table `documentpair` links the two (fork migration step 2026120201). Deleting or moving either takes both. Otherwise everything stays as described here.
 
 **Attributes.**
 
@@ -875,7 +878,7 @@ Only one program can hold the camera. Other camera software must be closed while
   computer's capture.ini. Hardware identifiers (a key whose last part names Usb, Device, Port, Serial, Instance, Path or Address, or a value
   that is a USB, PCI, network or drive path) start unticked and stay in the file. Every reader (the session, Test capture, the settings
   check, the bit-depth decision, the recovery filer) uses the effective settings: a pathless copy of capture.ini with the device's shared
-  keys from the database. The gated-settings hash above stays the file's alone; the database's values have their own hash
+  keys from the database (with `DisplayItem` and `RawCategory` of IMG-DISP-2, in the hashes only when set). The gated-settings hash above stays the file's alone; the database's values have their own hash
   (`capture-device-settings/1`), logged with the saved values in the Setup security log, and a value that differs from the device's latest
   entry stops the session ("The shared setting ... of this device was changed outside Open PMS - Dental; review it in Setup.", naming the settings) until a Setup
   save repairs it. A Test capture record of a stored device names that hash (`deviceSettingsHash=`). `SettingsCap`, `SettingsSchemaCap`, the
@@ -915,6 +918,8 @@ RedeliverCap=             ; gated. published contract (hex), empty = not used. R
 NoActivateCap=            ; gated
 DeviceEvents=0            ; not gated (text only). 1 = ask the DS for device events (twain-contract 1.3); a DS without them is left as it is
 SettingsCap=              ; gated, written only when set. The DS's host-settings capability (twain-contract 1.4, hex). IMG-SRCSET
+DisplayItem=              ; gated, written only when set; shared once stored (IMG-DISP-2). The DS's display-image item (hex, 0x8000-0xFFFF)
+RawCategory=              ; gated, written only when set; shared once stored. The image category (DefNum) of the 16-bit originals
 SettingsSchemaCap=        ; not gated. The DS's settings-description capability (twain-contract 1.4, hex): read at each open, the
                           ; description (source-settings-schema/1 JSON) is saved as source-settings-<N>.json beside capture.ini
 Source.<Section>.<Key>=   ; gated, written only when set. One row per setting the DS describes; this program names none itself.

@@ -1169,6 +1169,26 @@ namespace MiddleTierMockTests {
 					continue;
 				}
 				#endregion
+				#region DocumentPairs
+				if(insertMethod.DeclaringType.Name=="DocumentPairs") {//IMG-DISP-2: a pair links two different documents
+					DocumentPair documentPair=new DocumentPair { DocNumOriginal=8000000+rand.Next(1000000),CaptureId="mt" };
+					documentPair.DocNumDisplay=documentPair.DocNumOriginal+1;
+					try {
+						DocumentPairs.Insert(documentPair);
+					}
+					catch(Exception ex) {
+						AppendError(insertMethod,strBuilderErrors,countFailure,ex);
+						countFailure++;
+						continue;
+					}
+					if(documentPair.DocumentPairNum==0) {
+						AppendError(insertMethod,strBuilderErrors,countFailure);
+						countFailure++;
+					}
+					DocumentPairs.Delete(documentPair.DocumentPairNum);
+					continue;
+				}
+				#endregion
 				#region Payments
 				else if(insertMethod.DeclaringType==typeof(Payments)) {
 					//There are multiple Insert methods with different parameters. For simplicity, we will skip these methods.

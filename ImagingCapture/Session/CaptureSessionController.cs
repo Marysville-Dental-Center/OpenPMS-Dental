@@ -63,6 +63,8 @@ namespace ImagingCapture.Session {
 		private bool _isStarted;
 		private bool _isEndRequested;
 		private bool _isPausedBySaveFailure;
+		///<summary>IMG-DISP-2: the notice about a refused display image was shown in this session (once per session, design 4.3).</summary>
+		private bool _isDisplayRefusedNoticeShown;
 		///<summary>The library closed the source on its own while it may still hold images (or redelivery was offered): the open that Retry starts
 		///enables nothing by itself, so that those images can still be asked for again and the operator checks the sensor software first.</summary>
 		private bool _isReopenWithImagesHeld;
@@ -1350,7 +1352,14 @@ namespace ImagingCapture.Session {
 				SessionGuid=SessionGuid,
 				DeviceDescription=_setup.ImagingDevice.Description??"",
 				ImagingDeviceNum=_setup.ImagingDevice.ImagingDeviceNum,
+				RawCategory=_setup.RawCategoryDefNum,//IMG-DISP-2: 0 unless the launcher found the display image on and its category there
 			};
+			if(image.DisplayRenderingStatus==DisplayRenderingStatus.Refused && !_isDisplayRefusedNoticeShown) {
+				//Design 4.3: one notice per session, not per image; the reason of each is in the capture log and the image's sidecar.
+				_isDisplayRefusedNoticeShown=true;
+				NoticeText=CaptureSessionText.GetDisplayRefusedNotice(image.DisplayRenderingReason);
+				Log("Display image refused: "+image.DisplayRenderingReason);
+			}
 			RadiographSaveResult result=_radiographImport.Save(request);
 			if(!result.IsSaved) {
 				string error=string.IsNullOrWhiteSpace(result.Error) ? "the image was not saved." : result.Error.Trim();
@@ -1378,17 +1387,23 @@ namespace ImagingCapture.Session {
 			}
 			record.CountSaved++;
 			_listDocNums.Add(result.Document.DocNum);
+			if(result.IsPair) {
+				Log("Saved the pair: 16-bit original DocNum "+result.DocumentOriginal.DocNum+" in its category, display image DocNum "
+					+result.Document.DocNum+" in the target ("+(result.DocumentPair.Rendering==""
+					? "rendering not reported" : result.DocumentPair.Rendering)+").");
+			}
 			LastSavedImage=image;
 			LastSavedDocument=result.Document;
 			LastSavedMountItem=mountItemTarget;
+			string savedSuffix=result.IsPair ? CaptureSessionText.SavedOriginalKept : "";
 			if(IsSingleTarget) {
 				_listDocumentsSingle.Add(result.Document);
-				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedSingleText(toothNumbers));
+				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedSingleText(toothNumbers)+savedSuffix);
 			}
 			else {
 				_mountSlots.SetPlaced(idxTarget,result.Document);
 				AdvanceTarget();
-				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(MountPlacement.GetSlotLabel(mountItemTarget)));
+				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(MountPlacement.GetSlotLabel(mountItemTarget))+savedSuffix);
 				if(_mountSlots.IdxTarget!=-1 && IsOnlySkippedLeft() && _enableRunning==record && Phase==CaptureSessionPhase.Enabled
 					&& record.IsContinuous)
 				{

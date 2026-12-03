@@ -118,6 +118,31 @@ namespace ImagingCapture.UI {
 			RefreshView(isEditorKept:true);
 		}
 
+		///<summary>IMG-DISP-2: creates the category for 16-bit originals (design 4.1, Q3), named as typed ("X-ray originals" by default), and selects it.</summary>
+		private void butNewCategory_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
+			InputBox inputBox=new InputBox(Lang.g(this,"Name of the new image category for 16-bit originals"),
+				Lang.g(this,CaptureSettingsModel.TextNewCategoryDefault));
+			inputBox.ShowDialog();
+			if(inputBox.IsDialogCancel) {
+				return;
+			}
+			string error;
+			try {
+				error=_model.CreateRawCategory(inputBox.StringResult);
+			}
+			catch(Exception ex) {
+				error=Lang.g(this,"The category could not be created:")+" "+ex.Message;
+			}
+			if(error!="") {
+				MsgBox.Show(error);
+				return;
+			}
+			RefreshView();
+		}
+
 		private void butUndo_Click(object sender,EventArgs e) {
 			_model.UndoChanges();
 			RefreshView();
@@ -202,6 +227,7 @@ namespace ImagingCapture.UI {
 				labelCheck.Text=_model.SettingsCheck==null ? "" : _model.SettingsCheck.Text;
 				labelDeviceSettings.Text=_model.GetDeviceNoticeText();
 				labelDeviceSettings.ColorText=UiTheme.GetColorWpf(_model.DeviceView!=null && !_model.DeviceView.IsUsable ? EnumUiColor.Danger : EnumUiColor.Text);
+				labelDisplayImage.Text=Lang.g(this,"Display image")+": "+Lang.g(this,_model.GetDisplayImageText());
 				FillGrid();
 				if(_idxSelected>=0) {
 					gridSettings.SetSelected(_idxSelected);
@@ -240,7 +266,7 @@ namespace ImagingCapture.UI {
 				//A capability number shows its name from [CapabilityNames] instead of the hex number; an unnamed one keeps its number.
 				bool isCapability=row.Def.Kind==CaptureSettingKind.Capability;
 				gridRow.Cells.Add(row.DisplayName);
-				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Text) : row.Text);
+				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Text) : GetValueText(row));
 				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Def.DefaultText) : row.Def.DefaultText);
 				gridRow.Cells.Add(row.Def.IsGated ? "X" : "");
 				gridRow.Cells.Add(GetSharedText(row));
@@ -256,6 +282,15 @@ namespace ImagingCapture.UI {
 				gridSettings.ListGridRows.Add(gridRow);
 			}
 			gridSettings.EndUpdate();
+		}
+
+		///<summary>The Value cell: a category for 16-bit originals by its name and number, every other value as written.</summary>
+		private string GetValueText(CaptureSettingRow row) {
+			if(row.Def.Kind!=CaptureSettingKind.ImageCategory || row.Text=="") {
+				return row.Text;
+			}
+			string name=_model.GetCategoryName(row.Text);
+			return name=="" ? row.Text : name+" ("+row.Text+")";
 		}
 
 		///<summary>DEVSET: the Shared cell: "all computers" for Bits, ByteOrder16 and Polarity, the tick of a sensor driver setting, nothing for
@@ -301,10 +336,27 @@ namespace ImagingCapture.UI {
 			_isFilling=true;
 			try {
 				CaptureSettingRow row=_idxSelected>=0 && _idxSelected<_model.ListRows.Count ? _model.ListRows[_idxSelected] : null;
-				bool isList=row!=null && (row.Def.Kind==CaptureSettingKind.Switch || row.Def.Kind==CaptureSettingKind.Choice);
+				bool isCategory=row!=null && row.Def.Kind==CaptureSettingKind.ImageCategory;
+				bool isList=row!=null && (row.Def.Kind==CaptureSettingKind.Switch || row.Def.Kind==CaptureSettingKind.Choice || isCategory);
 				comboValue.Visible=isList;
 				textValue.Visible=row!=null && !isList;
-				if(row!=null && isList) {
+				butNewCategory.Visible=isCategory && _model.CanCreateCategory;
+				if(isCategory) {
+					//IMG-DISP-2: the category picker (design 4.1): the categories that are not hidden, plus the current one if it is hidden.
+					_listComboValues=new List<string> { "" };
+					comboValue.Items.Clear();
+					comboValue.Items.Add(Lang.g(this,"(none: off)"));
+					foreach(ImageCategoryItem item in _model.GetRawCategoryChoices()) {
+						_listComboValues.Add(item.DefNum.ToString(System.Globalization.CultureInfo.InvariantCulture));
+						comboValue.Items.Add(item.Name+(item.IsHidden ? " "+Lang.g(this,"(hidden)") : ""));
+					}
+					if(row.Text!="" && !_listComboValues.Contains(row.Text)) {
+						_listComboValues.Add(row.Text);//a category that no longer exists: shown as written, with the row's problem
+						comboValue.Items.Add(row.Text);
+					}
+					comboValue.SelectedIndex=_listComboValues.IndexOf(row.Text);
+				}
+				else if(row!=null && isList) {
 					_listComboValues=new List<string> { "" };
 					_listComboValues.AddRange(row.Def.Kind==CaptureSettingKind.Switch ? new List<string> { "0","1" } : row.Def.ArrayChoices.ToList());
 					if(row.Text!="" && !_listComboValues.Contains(row.Text)) {
@@ -339,6 +391,9 @@ namespace ImagingCapture.UI {
 			labelHelp.Text=row.Def.Help;
 			if(row.Def.Kind==CaptureSettingKind.Capability) {
 				labelHelp.Text+=" "+_model.CapabilityNames.GetHelp();
+			}
+			if(row.Def.Kind==CaptureSettingKind.ImageCategory && _model.GetRawCategoryWarning()!="") {
+				labelHelp.Text=_model.GetRawCategoryWarning();//the patient picture letter: the warning first, the help after it does not fit
 			}
 			//DEVSET: the tick of a sensor driver setting; the image keys are always shared, the others always this computer's.
 			checkShared.Visible=row.ShareKind==CaptureSettingShareKind.Tick;

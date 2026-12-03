@@ -100,6 +100,10 @@ namespace ImagingCapture.Settings {
 		public string Serial { get; set; }="";
 		public string Model { get; set; }="";
 		public string DsVersion { get; set; }="";
+		///<summary>IMG-DISP-2 (design 6.3): the device's display item in hex when it had one ("" otherwise), and what the test image's display image
+		///was: received, none or refused. The audit trail only.</summary>
+		public string DisplayItem { get; set; }="";
+		public string Display { get; set; }="";
 		public bool IsMetadataPresent { get; set; }
 
 		///<summary>16 or 14: the depth the record verifies, when the measured image came from an enable of more than 8 bits over memory transfer
@@ -280,6 +284,8 @@ namespace ImagingCapture.Settings {
 			recordRead.Model=Get(dictValues,"Model");
 			recordRead.DsVersion=Get(dictValues,"DsVersion");
 			recordRead.IsMetadataPresent=Get(dictValues,"Metadata")=="1";
+			recordRead.DisplayItem=Get(dictValues,"displayItem");
+			recordRead.Display=Get(dictValues,"display");
 			record=recordRead;
 			return true;
 		}
@@ -327,6 +333,11 @@ namespace ImagingCapture.Settings {
 			Add("Metadata",IsMetadataPresent ? "1" : "0");
 			if(!string.IsNullOrEmpty(DeviceSettingsHash)) {
 				Add("deviceSettingsHash",DeviceSettingsHash);//DEVSET: only for a stored device, so a record of a device that is not stored reads as before
+			}
+			if(!string.IsNullOrEmpty(DisplayItem)) {
+				//IMG-DISP-2 (design 6.3): for the audit trail only, never for the bit-depth decision; only with a display item, so other records read as before.
+				Add("displayItem",DisplayItem);
+				Add("display",Display);
 			}
 			return listPairs;
 		}

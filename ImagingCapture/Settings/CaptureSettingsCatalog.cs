@@ -32,6 +32,10 @@ namespace ImagingCapture.Settings {
 		Decimal,
 		///<summary>Free text without ';' or '=' (a sensor driver setting the driver checks itself).</summary>
 		Text,
+		///<summary>IMG-DISP-2: an extended image information item number in hex from the custom range 0x8000-0xFFFF; empty means off.</summary>
+		DisplayItem,
+		///<summary>IMG-DISP-2: an image category (DefNum of DefCat.ImageCats), picked from the list; empty means none.</summary>
+		ImageCategory,
 	}
 
 	///<summary>One key of capture.ini that the Capture settings screen edits.</summary>
@@ -215,6 +219,15 @@ namespace ImagingCapture.Settings {
 			Add(SectionDevice,"DeviceEvents",CaptureSettingKind.Switch,"0",false,"1: ask the source for device events (twain-contract 1.3 and "
 				+"later), so the session shows when the sensor is ready, when an exposure was captured, and when it went offline. A source without "
 				+"them is left as it is.");
+			//IMG-DISP-2 (docs/specs/xray-display-rendering.md 4.1): the source's display image of a 16-bit X-ray. Gated and shared with every computer
+			//(the "all computers" rows); both set: the 16-bit original is kept in RawCategory and staff work with the display image in the slot.
+			Add(SectionDevice,DeviceSettingsKeys.KeyDisplayItem,CaptureSettingKind.DisplayItem,"",true,"The extended image information item that carries "
+				+"the sensor software's display image of a 16-bit X-ray, in hex from the TWAIN source's published contract (custom range 0x8000-0xFFFF). "
+				+"Empty: off. With the category for 16-bit originals set too, the original is kept there and staff work with the display image in the "
+				+"slot. Changing it needs one Test capture before X-rays are taken at more than 8 bits again.");
+			Add(SectionDevice,DeviceSettingsKeys.KeyRawCategory,CaptureSettingKind.ImageCategory,"",true,"Category for 16-bit originals: the image "
+				+"category the 16-bit originals go to when the display image is used. Choose one without usage letters, or make one with New... "
+				+"Changing it needs one Test capture before X-rays are taken at more than 8 bits again.");
 			foreach(CaptureSessionKey key in Enum.GetValues(typeof(CaptureSessionKey))) {
 				string help=key==CaptureSessionKey.Confirm
 					? "Held about 1 s, starts or re-enables; empty means the on-screen button only. Never the same as a session key. "+HelpKey

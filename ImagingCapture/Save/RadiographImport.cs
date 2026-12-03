@@ -31,6 +31,8 @@ namespace ImagingCapture.Save {
 		///for automatic upload (Pearl.DoAutoUploadForImageCategory), then Pearl.SetupPearlForSendingSingle and SendOnThread. pngBytes is the
 		///saved 8-bit image.</summary>
 		void SendToPearlIfConfigured(Patient patient,Document document,byte[] pngBytes,MountItem mountItem);
+		///<summary>IMG-DISP-2: DocumentPairs.Insert. Throws on failure.</summary>
+		void InsertDocumentPair(DocumentPair documentPair);
 	}
 
 	///<summary>What RadiographImport.Save did.</summary>
@@ -51,6 +53,11 @@ namespace ImagingCapture.Save {
 		public bool IsRowDeleted { get; set; }
 		///<summary>Problems after the save that did not undo it (a security-log entry, the mount's provider, Pearl), and the plan's warnings.</summary>
 		public List<string> ListWarnings { get; set; }=new List<string>();
+		///<summary>IMG-DISP-2: a pair was stored: Document is the working image (in the target), DocumentOriginal the 16-bit original (in the category
+		///for originals), DocumentPair the link row.</summary>
+		public bool IsPair { get; set; }
+		public Document DocumentOriginal { get; set; }
+		public DocumentPair DocumentPair { get; set; }
 	}
 
 	///<summary>Stores one captured image for a patient through OpenPmsDentalBusiness public APIs only (design 7.8, 7.9, 7.10, 9.1, 10.8): an 8-bit
@@ -115,6 +122,9 @@ namespace ImagingCapture.Save {
 			if(!plan.IsSavable) {
 				result.Error=plan.Error;
 				return result;
+			}
+			if(plan.IsPair) {
+				return SavePair(request,plan,result);
 			}
 			Document document;
 			try {
@@ -216,6 +226,208 @@ namespace ImagingCapture.Save {
 			}
 		}
 
+		///<summary>IMG-DISP-2, design 4.6 "Order of writes" (MyISAM has no transactions): (2) the original into RawCategory with its fields and no mount
+		///item, (3) the working image into the session's category with its fields and placement, (4) the link row, (5) the capture entry. A failure in
+		///2 to 4 deletes what was written, in reverse order, and the caller quarantines the image with its rendering; an undo that fails names the
+		///DocNums to delete by hand. A failure in 5 is a warning.</summary>
+		private RadiographSaveResult SavePair(RadiographSaveRequest request,RadiographSavePlan plan,RadiographSaveResult result) {
+			RadiographTarget target=request.Target;
+			bool isRawCategoryValid;
+			try {
+				isRawCategoryValid=_radiographStore.IsCategoryValid(plan.RawCategory);
+			}
+			catch(Exception ex) {
+				result.Error="The category for 16-bit originals could not be checked: "+ex.Message;
+				return result;
+			}
+			if(!isRawCategoryValid) {
+				result.Error="The category for 16-bit originals no longer exists; choose one in Capture settings.";
+				return result;
+			}
+			//(2) The original: today's DICOM, its window and fields, the slot's tooth numbers and orientation, but no mount item.
+			Document documentOriginal;
+			try {
+				documentOriginal=_radiographStore.Import(plan.FileBytes,plan.RawCategory,plan.ImgType,request.Patient,plan.MimeType,plan.FileExtension);
+			}
+			catch(Exception ex) {
+				result.Error=ex.Message;
+				return result;
+			}
+			if(documentOriginal==null) {
+				result.Error="The 16-bit original was not saved.";
+				return result;
+			}
+			try {
+				Document documentOriginalOld=documentOriginal.Copy();
+				ApplyFields(documentOriginal,request,plan);
+				documentOriginal.Description=plan.OriginalDescription;
+				ApplyOrientation(documentOriginal,target);
+				documentOriginal.MountItemNum=0;
+				_radiographStore.UpdateDocument(documentOriginal,documentOriginalOld);
+			}
+			catch(Exception ex) {
+				result.Error=ex.Message;
+				UndoPair(null,null,null,documentOriginal,request.Patient,result);
+				return result;
+			}
+			//(3) The working image: the display image as the source made it, window 0/0, in the target exactly as today.
+			Document document;
+			try {
+				document=_radiographStore.Import(plan.DisplayFileBytes,request.DocCategory,plan.ImgType,request.Patient,RadiographSavePlanner.MimePng,
+					RadiographSavePlanner.ExtensionPng);
+			}
+			catch(Exception ex) {
+				result.Error=ex.Message;
+				UndoPair(null,null,null,documentOriginal,request.Patient,result);
+				return result;
+			}
+			if(document==null) {
+				result.Error="The working image was not saved.";
+				UndoPair(null,null,null,documentOriginal,request.Patient,result);
+				return result;
+			}
+			MountItem mountItem=null;
+			bool isMountItemCreated=false;
+			try {
+				Document documentOld=document.Copy();
+				ApplyFields(document,request,plan);
+				document.WindowingMin=0;
+				document.WindowingMax=0;
+				if(target.Mount!=null) {
+					mountItem=target.MountItem;
+					if(mountItem==null) {
+						mountItem=MountPlacement.CreateUnmountedItem(target.Mount.MountNum);
+						_radiographStore.InsertMountItem(mountItem);
+						isMountItemCreated=true;
+					}
+					MountPlacement.ApplyToDocument(document,mountItem,target.Mount.FlipOnAcquire);
+					if(isMountItemCreated && target.SlotRecovered!=null) {
+						document.ToothNumbers=target.SlotRecovered.ToothNumbers??"";
+						document.DegreesRotated=target.SlotRecovered.RotateOnAcquire;
+					}
+				}
+				else {
+					document.ToothNumbers=(target.ToothNumbers??"").Trim();
+				}
+				_radiographStore.UpdateDocument(document,documentOld);
+			}
+			catch(Exception ex) {
+				result.Error=ex.Message;
+				UndoPair(null,document,isMountItemCreated ? mountItem : null,documentOriginal,request.Patient,result);
+				return result;
+			}
+			//(4) The link.
+			DocumentPair documentPair=new DocumentPair {
+				DocNumOriginal=documentOriginal.DocNum,
+				DocNumDisplay=document.DocNum,
+				CaptureId=plan.Metadata?.CaptureId??"",
+				Rendering=plan.DisplayRendering??"",
+				Adjustments=plan.DisplayAdjustments??"",
+				ImagingDeviceNum=request.ImagingDeviceNum,
+				DateTCreated=_funcNow(),
+			};
+			try {
+				_radiographStore.InsertDocumentPair(documentPair);
+			}
+			catch(Exception ex) {
+				result.Error="The two images could not be linked: "+ex.Message;
+				UndoPair(null,document,isMountItemCreated ? mountItem : null,documentOriginal,request.Patient,result);
+				return result;
+			}
+			result.IsSaved=true;
+			result.IsPair=true;
+			result.Document=document;
+			result.DocumentOriginal=documentOriginal;
+			result.DocumentPair=documentPair;
+			result.MountItem=mountItem;
+			result.IsMountItemCreated=isMountItemCreated;
+			//(5) The capture entry of the working image (as for an 8-bit capture), naming the original; the DICOM keeps its own in its header.
+			try {
+				_radiographStore.MakeLogEntry(EnumPermType.ImageCreate,request.Patient.PatNum,plan.DisplayCaptureLogText.TrimEnd('.')+", "
+					+RadiographSavePlanner.DisplayImageText+" DocNum "+documentOriginal.DocNum+".",document.DocNum);
+			}
+			catch(Exception ex) {
+				result.ListWarnings.Add("The capture details could not be written to the security log: "+ex.Message);
+			}
+			Mount mount=target.Mount;
+			if(mount!=null && mount.ProvNum!=request.ProvNum) {
+				long provNumOld=mount.ProvNum;
+				try {
+					mount.ProvNum=request.ProvNum;
+					_radiographStore.UpdateMount(mount);
+				}
+				catch(Exception ex) {
+					mount.ProvNum=provNumOld;
+					result.ListWarnings.Add("The mount's provider could not be set: "+ex.Message);
+				}
+			}
+			//Design 4.9, Q7: the working image goes to the automatic image analysis under its category's rule, as an 8-bit capture; the original never.
+			try {
+				_radiographStore.SendToPearlIfConfigured(request.Patient,document,plan.DisplayFileBytes,mountItem);
+			}
+			catch(Exception ex) {
+				result.ListWarnings.Add("The image could not be sent for analysis: "+ex.Message);
+			}
+			return result;
+		}
+
+		///<summary>The slot's tooth numbers, rotation and flip on a document that is not in the mount (the pair's original, design 4.6): as
+		///MountPlacement.ApplyToDocument sets them for a slot, or the banner's teeth for a single image.</summary>
+		private static void ApplyOrientation(Document document,RadiographTarget target) {
+			if(target.Mount!=null && target.MountItem!=null) {
+				if(target.Mount.FlipOnAcquire) {
+					document.IsFlipped=true;
+				}
+				document.DegreesRotated=target.MountItem.RotateOnAcquire;
+				document.ToothNumbers=target.MountItem.ToothNumbers??"";
+				return;
+			}
+			if(target.Mount!=null && target.SlotRecovered!=null) {
+				document.DegreesRotated=target.SlotRecovered.RotateOnAcquire;
+				document.ToothNumbers=target.SlotRecovered.ToothNumbers??"";
+				return;
+			}
+			document.ToothNumbers=target.Mount==null ? (target.ToothNumbers??"").Trim() : "";
+		}
+
+		///<summary>Undoes a pair save in reverse order: the working image (row and file), a new unmounted item, then the original. The link row is
+		///never written when this runs. An undo that fails names the DocNums to delete by hand.</summary>
+		private void UndoPair(DocumentPair documentPair,Document document,MountItem mountItemCreated,Document documentOriginal,Patient patient,
+			RadiographSaveResult result)
+		{
+			List<long> listLeft=new List<long>();
+			if(document!=null) {
+				try {
+					_radiographStore.DeleteDocument(document,patient);
+				}
+				catch(Exception ex) {
+					listLeft.Add(document.DocNum);
+					result.Error+=" ("+ex.Message+")";
+				}
+			}
+			if(mountItemCreated!=null && document!=null && !listLeft.Contains(document.DocNum)) {
+				try {
+					_radiographStore.DeleteMountItem(mountItemCreated);
+				}
+				catch(Exception ex) {
+					result.ListWarnings.Add("An empty unmounted item was left in the mount: "+ex.Message);
+				}
+			}
+			if(documentOriginal!=null) {
+				try {
+					_radiographStore.DeleteDocument(documentOriginal,patient);
+				}
+				catch(Exception ex) {
+					listLeft.Add(documentOriginal.DocNum);
+					result.Error+=" ("+ex.Message+")";
+				}
+			}
+			result.IsRowDeleted=listLeft.Count==0;
+			if(listLeft.Count>0) {
+				result.Error+=" The new documents could not all be deleted again; delete DocNum "+string.Join(" and ",listLeft)+" by hand.";
+			}
+		}
+
 		///<summary>Deletes what a failed save left: the document (row and file), then a new unmounted item. A delete that fails is reported in
 		///Error, because the row then still exists.</summary>
 		private void Undo(Document document,MountItem mountItemCreated,Patient patient,RadiographSaveResult result) {
@@ -287,6 +499,10 @@ namespace ImagingCapture.Save {
 				OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(patient,document,bitmap,mountItem:mountItem);
 				pearl?.SendOnThread();
 			}
+		}
+
+		public void InsertDocumentPair(DocumentPair documentPair) {
+			DocumentPairs.Insert(documentPair);
 		}
 	}
 }

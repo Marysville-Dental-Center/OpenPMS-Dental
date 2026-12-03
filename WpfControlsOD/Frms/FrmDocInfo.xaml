@@ -34,5 +34,7 @@
 		<ui:CheckBox x:Name="checkPrintHeading" Width="114" Height="19" Margin="144,266,0,0" Text="Print Heading" CheckAlign="MiddleRight" />
 		<ui:Label x:Name="labelMountItem_Copy" Width="393" Height="18" Margin="260,267,0,0" Text="(radiographs and tooth charts will have this set by default)" />
 		<ui:Label x:Name="labelDocNum" Width="125" Height="18" Margin="680,7,0,0" Text="DocNum:" />
+		<ui:Label x:Name="labelPair" Width="270" Height="86" Margin="560,99,0,0" Text="" IsWrap="True" />
+		<ui:Button x:Name="butPairOpen" Width="75" Height="24" Margin="560,189,0,0" Text="Open" Click="butPairOpen_Click" />
 	</Grid>
 </local:FrmODBase>

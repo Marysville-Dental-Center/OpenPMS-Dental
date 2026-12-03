@@ -185,6 +185,14 @@ namespace ImagingCapture.Session {
 			return "Saved to "+label;
 		}
 
+		///<summary>IMG-DISP-2 (design 4.9): added to the saved text when a pair was stored.</summary>
+		public const string SavedOriginalKept=" (16-bit original kept)";
+		///<summary>IMG-DISP-2 (design 4.3): the session's one notice when the source's display image was refused.</summary>
+		public static string GetDisplayRefusedNotice(string reason) {
+			return "The sensor software's display image could not be used ("+(reason??"").Trim().TrimEnd('.')+"). X-rays of this session are stored as "
+				+"16-bit only; see the capture log.";
+		}
+
 		public static string GetSavedSingleText(string toothNumbers) {
 			string teeth=(toothNumbers??"").Trim();
 			return teeth=="" ? "Saved as a single image" : "Saved as a single image (teeth "+teeth+")";

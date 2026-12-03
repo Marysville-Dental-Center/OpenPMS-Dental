@@ -58,7 +58,7 @@ namespace ImagingCapture.Settings {
 			Add("Note",Note);
 			Add("Changed",string.Join("|",ListChangedKeys));
 			Add("PerComputerKeys",string.Join("|",ListPerComputerKeys));
-			foreach(KeyValuePair<string,string> pair in DictValues.OrderBy(x => DeviceSettingsKeys.IsImageKey(x.Key) ? 0 : 1)
+			foreach(KeyValuePair<string,string> pair in DictValues.OrderBy(x => DeviceSettingsKeys.IsFixedKey(x.Key) ? 0 : 1)
 				.ThenBy(x => x.Key,StringComparer.OrdinalIgnoreCase))
 			{
 				Add(PrefixValue+pair.Key,pair.Value);

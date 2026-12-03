@@ -296,6 +296,63 @@ Here is the desired behavior:
 		#endregion Properties
 
 		#region Methods - Public
+		///<summary>IMG-DISP-2: the documents the last ToolBarPasteTypeAndKey copied, old DocNum to new DocNum, so Move to Patient can take the other
+		///image of a pair along and link the copies (DocumentPairs.CopyPairsToPatient). Empty before the first paste.</summary>
+		public Dictionary<long,long> DictDocNumsPasted { get; private set; }=new Dictionary<long,long>();
+
+		///<summary>IMG-DISP-2: Image Info's Open (design 4.9): the other image of a pair in the image viewer, its own window, rendered as Claim
+		///attachments render a document (a DICOM through its stored window), so it opens even when its category is hidden.</summary>
+		public void OpenDocumentInViewer(Document document) {
+			if(document==null) {
+				return;
+			}
+			Bitmap bitmap=ClaimAttachDicomL.GetBitmapForDocument(this,document,ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),
+				doIncludeDrawings:true);
+			if(bitmap==null) {
+				return;
+			}
+			FormImageViewer formImageViewer=new FormImageViewer();
+			formImageViewer.SetStartBounds(this);
+			formImageViewer.SetImage(bitmap,Defs.GetName(DefCat.ImageCats,document.DocCategory)+", "+document.DateCreated.ToShortDateString()
+				+(string.IsNullOrEmpty(document.Description) ? "" : ", "+document.Description));
+			formImageViewer.Show();
+		}
+
+		///<summary>IMG-DISP-2 (design 4.9, owner 2026-12-02 Q4): the other images of the pairs of listDocuments, which a delete takes along, after
+		///the same checks a delete of them would make (ImageDelete for each one's date, signed images, task and lab attachments). Null when one may not
+		///be deleted: the message says which and why, and nothing is deleted.</summary>
+		private List<Document> GetPartnersToDelete(List<Document> listDocuments) {
+			List<Document> listPartners;
+			try {
+				listPartners=DocumentPairs.GetPartners(listDocuments);
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//no pair table yet: no partners
+				return new List<Document>();
+			}
+			foreach(Document documentPartner in listPartners) {
+				string what=Lan.g(this,"The other image of this X-ray")+" ("+Defs.GetName(DefCat.ImageCats,documentPartner.DocCategory)+", "
+					+documentPartner.DateCreated.ToShortDateString()+")";
+				if(!Security.IsAuthorized(EnumPermType.ImageDelete,documentPartner.DateCreated,suppressMessage:true)) {
+					MessageBox.Show(what+" "+Lan.g(this,"may not be deleted by you (Image Delete for its date), so neither image was deleted."));
+					return null;
+				}
+				if(!ImageSignaturePermissions.IsAuthorizedToDelete(documentPartner)) {
+					return null;
+				}
+				TaskAttachment taskAttachment=TaskAttachments.GetOneByDocNum(documentPartner.DocNum);
+				if(taskAttachment!=null) {
+					MessageBox.Show(what+" "+Lan.g(this,"is attached to task")+" "+taskAttachment.TaskNum+". "+Lan.g(this,"Detach it first; neither image was deleted."));
+					return null;
+				}
+				if(EhrLabImages.GetFirstLabForDocNum(documentPartner.DocNum)!=null) {
+					MessageBox.Show(what+" "+Lan.g(this,"is attached to a lab order. Detach it first; neither image was deleted."));
+					return null;
+				}
+			}
+			return listPartners;
+		}
+
 		///<summary>Deletes the specified document from the database and refreshes the tree view. Set securityCheck false when creating a new document that might get cancelled.  Document is passed in because it might not be in the tree if the image folder it belongs to is now hidden.</summary>
 		public void DeleteDocument(bool isVerbose,bool doSecurityCheck,Document document) {
 			if(doSecurityCheck) {
@@ -317,7 +374,23 @@ Here is the desired behavior:
 				return;
 			}
 			//EnableAllToolBarButtons(false);
-			if(isVerbose) {
+			List<Document> listPartners=new List<Document>();
+			if(doSecurityCheck) {
+				listPartners=GetPartnersToDelete(new List<Document> { document });
+				if(listPartners==null) {
+					return;
+				}
+			}
+			if(isVerbose && listPartners.Count>0) {
+				//IMG-DISP-2: deleting either image of a pair always deletes both (owner, 2026-12-02); the one question names both.
+				bool isOriginal=DocumentPairs.GetForDoc(document.DocNum)?.DocNumOriginal==document.DocNum;
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,isOriginal ? "Delete this 16-bit original and its display image, the X-ray staff work with?"
+					: "Delete this X-ray and its 16-bit original?"))
+				{
+					return;
+				}
+			}
+			else if(isVerbose) {
 				if(IsMountItemSelected()){
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete item from within the mount?")) {
 						return;
@@ -339,7 +412,10 @@ Here is the desired behavior:
 				_controlVideoPlayer.StopAndRelease();//the video being shown is open in the player: let go of it, after the checks and the question
 			}
 			//SelectTreeNode(null);//Release access to current image so it may be properly deleted.
-			Document[] documentArray=new Document[1] { document };	
+			foreach(Document documentPartner in listPartners) {
+				Statements.DetachDocFromStatements(documentPartner.DocNum);
+			}
+			Document[] documentArray=new[] { document }.Concat(listPartners).ToArray();
 			try {
 				ImageStore.DeleteDocuments(documentArray,PatFolder);
 			}
@@ -2225,7 +2301,14 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedForSigned(_documentArrayShowing)) {
 					return;
 				}
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete the entire mount and all images?")){
+				//IMG-DISP-2: the 16-bit originals of the mount's X-rays go with them (owner, 2026-12-02), after their own checks.
+				List<Document> listPartners=GetPartnersToDelete(_documentArrayShowing.Where(x => x!=null).ToList());
+				if(listPartners==null) {
+					return;
+				}
+				string question=listPartners.Count==0 ? Lan.g(this,"Delete the entire mount and all images?")
+					: Lan.g(this,"Delete the entire mount and all images, with the 16-bit originals of its X-rays")+" ("+listPartners.Count+")?";
+				if(!MsgBox.Show(MsgBoxButtons.YesNo,question)){
 					return;
 				}
 				for(int i=0;i<_documentArrayShowing.Length;i++){
@@ -2233,8 +2316,11 @@ Here is the desired behavior:
 						Statements.DetachDocFromStatements(_documentArrayShowing[i].DocNum);//overkill
 					}
 				}
+				foreach(Document documentPartner in listPartners) {
+					Statements.DetachDocFromStatements(documentPartner.DocNum);
+				}
 				try {
-					ImageStore.DeleteDocuments(_documentArrayShowing,PatFolder);
+					ImageStore.DeleteDocuments(_documentArrayShowing.Concat(listPartners).ToArray(),PatFolder);
 				}
 				catch(Exception ex) {  //Image could not be deleted, in use.
 					MessageBox.Show(this,ex.Message);
@@ -2495,6 +2581,7 @@ Here is the desired behavior:
 				}
 				FrmDocInfo frmDocInfo=new FrmDocInfo(PatientCur,_documentArrayShowing[_idxSelectedInMount]);
 				frmDocInfo.IsMountItem=true;
+				frmDocInfo.ActionOpenDocument=OpenDocumentInViewer;//IMG-DISP-2: the other image of a pair
 				frmDocInfo.ShowDialog();
 				LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
 				panelMain.Invalidate();
@@ -2513,6 +2600,7 @@ Here is the desired behavior:
 			}
 			if(IsDocumentShowing()) {
 				FrmDocInfo frmDocInfo=new FrmDocInfo(PatientCur,GetDocumentShowing(0));
+				frmDocInfo.ActionOpenDocument=OpenDocumentInViewer;//IMG-DISP-2: the other image of a pair
 				frmDocInfo.ShowDialog();
 				if(frmDocInfo.IsDialogCancel) {
 					return;
@@ -2746,6 +2834,7 @@ Here is the desired behavior:
 		///<summary>This is used when pasting and a previous OD image was copied to the pinboard.</summary>
 		public void ToolBarPasteTypeAndKey(NodeTypeAndKey nodeTypeAndKey,bool showDocInfo){
 			//Always single item, not series.
+			DictDocNumsPasted=new Dictionary<long,long>();
 			Document document=null;
 			if(nodeTypeAndKey.NodeType==EnumImageNodeType.Document){//pasting from document
 				if(IsMountShowing()){//into mount
@@ -2791,6 +2880,7 @@ Here is the desired behavior:
 					document.MountItemNum=_listMountItems[_idxSelectedInMount].MountItemNum;
 				}
 				Documents.Update(document);
+				DictDocNumsPasted[documentOriginal.DocNum]=document.DocNum;
 				if(IsMountShowing()){//into mount
 					EventSelectTreeNode?.Invoke(this,new NodeTypeAndKey(EnumImageNodeType.Mount,_mountShowing.MountNum));
 				}
@@ -2856,6 +2946,7 @@ Here is the desired behavior:
 					document.WindowingMax=documentOriginal.WindowingMax;
 					document.MountItemNum=mountItem.MountItemNum;
 					Documents.Update(document);
+					DictDocNumsPasted[documentOriginal.DocNum]=document.DocNum;
 				}
 				EventFillTree?.Invoke(this,false);
 				EventSelectTreeNode?.Invoke(this,new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));
