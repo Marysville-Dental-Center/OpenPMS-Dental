@@ -1639,7 +1639,7 @@ Scribing:
   on "Move blockout?", "no i don't need another thing to click. just drag and drop is fine". Approved: "Progress notes right-click menu",
   "Claim payments typed into Edit Claim", "Edit Claim in its own window", "A blockout dragged on the schedule", "Double-click zones on a
   blockout", "Images out of a mount", "Several images selected, Group into Mount...", "The Group into Mount window", "Open a module in its
-  own window" (each "- approved"), "A module that is in its own window approved" ([FB-2a](../specs/fb2-chart-notes-and-claims.md), [FB-2b](../specs/fb2-blockouts-and-mounts.md),
+  own window" (each "- approved"), "A module that is in its own window approved", "Family and Account side by side approved" ([FB-2a](../specs/fb2-chart-notes-and-claims.md), [FB-2b](../specs/fb2-blockouts-and-mounts.md),
   [FB-2c](../specs/fb2-modules-side-by-side.md)). Design only; nothing built.
 - **Windows beside the program (FB-2d), 2026-12-02:** "can you apply what you did here 'Edit Claim in its own window' to other windows
   that open. such as perio chart."; as cards, all nine windows offered (Perio Chart, Lab Case, Anesthetic Record, Commlog, Insurance

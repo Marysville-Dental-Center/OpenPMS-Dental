@@ -26,7 +26,7 @@ program (FB-2d)](../fb2d-windows-beside-the-program.md).
 | FB-2b | The Group into Mount window | `fb2b-group-into-mount-window-after.png` | Approved | Layout (a simple grid or a mount layout), order, preview, category, description and date; an ordinary standalone window. |
 | FB-2c | Open a module in its own window | `fb2c-module-bar-menu-before.png`, `fb2c-module-bar-menu-after.png` | Approved | The module bar's right-click: Open in its own window, with Shift+Click shown beside it. |
 | FB-2c | A module that is in its own window | `fb2c-module-bar-in-window-after.png` | Approved | The button's outline look and window mark; its right-click offers Show its window and Put back in the main window. |
-| FB-2c | Family and Account side by side | `fb2c-family-and-account-before.png`, `fb2c-family-and-account-after.png` | For review | Family in the main window, Account in its own window on the second monitor, both on the same fictional patient. |
+| FB-2c | Family and Account side by side | `fb2c-family-and-account-before.png`, `fb2c-family-and-account-after.png` | Approved | Family in the main window, Account in its own window on the second monitor, both on the same fictional patient. |
 | FB-2c | A second module on the right side (round 2) | `fb2c-right-side-after.png` | For review | On a wide screen, Family on the left and Account on the right of the main window; "Beside Family:" chooses the right side's module, remembered per left module. |
 
 Round 2's pictures were drawn the same way, from the round 1 pictures and the program's screenshots, with Pillow 13. FB-2d (windows
