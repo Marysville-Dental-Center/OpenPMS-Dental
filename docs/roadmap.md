@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-11-30.
+Status on 2026-12-02.
 
 ## Planned
 
@@ -41,8 +41,8 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
   CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
   approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done**, its gallery approved by the owner on 2026-11-30 (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
   call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)); **CRM-1c, the action strips at the top
-  and the inbox count after every action** (owner, 2026-12-02): built, its gallery approved by the owner on 2026-12-02 (section 12.16;
-  [port note](port-notes/CRM-1c.md)).
+  and the inbox count after every action** (owner, 2026-12-02): done, its gallery approved by the owner on 2026-12-02, released in 0.2.1
+  (section 12.16; [port note](port-notes/CRM-1c.md)).
 - **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
   enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
   shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,
@@ -114,8 +114,9 @@ password in every request and checks no permissions on the server, so it is neit
   in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
   settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
   the shared devices' in Front Desk Devices), package API-SET after Workflow ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
-  **Status:** the window and its first section, Communication (the inbox's wait colours, the lead sources, the users left out), are built
-  with CRM-1b ([port note](port-notes/CRM-1b.md)); forms, online scheduling and patient self-service follow in API-SET, the next package
+  **Status:** the window was built with CRM-1b with a first section, Communication (the inbox's wait colours, the lead sources, the users
+  left out) ([port note](port-notes/CRM-1b.md)); since 0.2.1 those settings are in Setup > CRM and the window is hidden until API-SET adds
+  a section (UI-ORG-1, owner, 2026-12-02); forms, online scheduling and patient self-service follow in API-SET, the next package
   (owner, 2026-11-30; a practice's OpenPMS API starts with its own values for them).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
@@ -182,8 +183,8 @@ computes or checks them.
 
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
-  package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **built**, its gallery
-  approved (2026-12-02) ([specs/ui-organization.md](specs/ui-organization.md); [port note](port-notes/UI-ORG-1.md)).
+  package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **done**, its gallery
+  approved (2026-12-02), released in 0.2.1 ([specs/ui-organization.md](specs/ui-organization.md); [port note](port-notes/UI-ORG-1.md)).
 - **The program's own other rows in Open Dental's tables** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). Every setting
   of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
   the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
@@ -201,12 +202,29 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.2 (tagged on 2026-11-30); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.2.1 (tagged on 2026-12-02); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+
+## Released in 0.2.1
+
+Released on 2026-12-02; what each one changes is in [release-notes/v0.2.1.md](release-notes/v0.2.1.md).
 
 - **UI-ORG-1, where the program's additions go** ([port note](port-notes/UI-ORG-1.md)): Workflow split into the Manage module's daily
   window and Setup > Manage > Workflow; the program's toolbar counts together after the program links; the CRM's communication settings in
-  Setup > CRM; the API's entries shown from sign-in with an address, saying why when they cannot work; Setup > Manage > Inventory, Setup >
-  Imaging > Camera and Supply Usage in Reports > Standard; the entry points checked against the menus and toolbars (`UiEntryPointTests`).
+  Setup > CRM; the API's entries shown from sign-in with an address, saying why when they cannot work; Setup > OpenPMS API hidden until
+  API-SET adds a section; Setup > Manage > Inventory, Setup > Imaging > Camera and Supply Usage in Reports > Standard; the entry points
+  checked against the menus and toolbars (`UiEntryPointTests`).
+- **The CRM's action strips at the top and the inbox count after every action (CRM-1c)**: each list's buttons directly above it, the
+  boxes in place in the strip's own row, the Inbox count read again after every action, and the left bar's signal lights moved down when
+  the CRM button appears ([specs/crm.md](specs/crm.md) section 12.16, [CRM-1c](port-notes/CRM-1c.md), [how-to](how-to/use-the-crm.md)).
+- **The Workflow window whenever an API address is set (API-2b)**: shown before the capabilities are read, saying why when the API cannot
+  serve workflow, with Refresh; the toolbar's first alert check after sign-in at once ([specs/openpms-api-mode.md](specs/openpms-api-mode.md)
+  section 3.7.1, [API-2](port-notes/API-2.md), [how-to](how-to/use-the-workflow-window.md)).
+- **The sensor software's display image beside the 16-bit original** (owner, 2026-12-02): a second `DAT_EXTIMAGEINFO` call reads the
+  source's 8-bit display image of a 16-bit X-ray, checked as untrusted input; with the device's `DisplayItem` and category for originals
+  set, the display image is the working image in the slot and the 16-bit DICOM is kept in its own category, linked in the fork table
+  `documentpair` (SQL step 2026120201); delete and Move to Patient take both
+  ([specs/xray-display-rendering.md](specs/xray-display-rendering.md), [IMG-DISP-1](port-notes/IMG-DISP-1.md),
+  [IMG-DISP-2](port-notes/IMG-DISP-2.md)); its gallery approved by the owner on 2026-12-02.
 
 ## Released in 0.2
 
@@ -272,12 +290,6 @@ Released on 2026-11-30; what each one changes is in [release-notes/v0.2.md](rele
   identifiers start unticked), with `Bits`, `ByteOrder16` and `Polarity` shared, saved once for every computer in the fork table
   `imagingdevicesetting` (SQL step 2026112901) and checked against the hash recorded in the security-log entry of their last save
   ([specs/sensor-settings-per-device.md](specs/sensor-settings-per-device.md), [DEVSET](port-notes/DEVSET.md)).
-- **The sensor software's display image beside the 16-bit original** (owner, 2026-12-02): a second `DAT_EXTIMAGEINFO` call reads the
-  source's 8-bit display image of a 16-bit X-ray, checked as untrusted input; with the device's `DisplayItem` and category for originals
-  set, the display image is the working image in the slot and the 16-bit DICOM is kept in its own category, linked in the fork table
-  `documentpair` (SQL step 2026120201); delete and Move to Patient take both
-  ([specs/xray-display-rendering.md](specs/xray-display-rendering.md), [IMG-DISP-1](port-notes/IMG-DISP-1.md),
-  [IMG-DISP-2](port-notes/IMG-DISP-2.md)); its gallery approved by the owner on 2026-12-02.
 - **The program's own settings table** (owner, 2026-11-29): the fork table `forksetting` for the settings Open Dental does not have, and SQL
   step 2026112911 moving the CRM's refresh interval and idle minutes out of Open Dental's `preference` table into it; Setup > CRM looks the
   same and logs the values it changes ([specs/fork-settings-table.md](specs/fork-settings-table.md), [FORKSET](port-notes/FORKSET.md)).

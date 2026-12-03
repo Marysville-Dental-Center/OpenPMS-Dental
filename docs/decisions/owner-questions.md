@@ -1629,3 +1629,4 @@ Scribing:
   ([IMG-DISP-1](../port-notes/IMG-DISP-1.md), [IMG-DISP-2](../port-notes/IMG-DISP-2.md)).
 - **IMG-DISP gallery approved, 2026-12-02:** "approve IMG" (Capture settings with the display image and the originals category, Test
   capture, the capture session, Image Info's link, the new-category prompt and the delete question); rows `G-IMG-DISP` in `approved.tsv`.
+- **Release 0.2.1, 2026-12-02:** "do 0.2.1 release now": a tag `v0.2.1` on `main`, built from the tag (no release branch).
