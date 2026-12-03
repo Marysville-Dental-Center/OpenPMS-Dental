@@ -457,6 +457,15 @@ using OpenPmsDental.UI;
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Func<int,int,bool> FuncCellIsEditable { get; set; }=null;
 
+		///<summary>FB-2a: off by default. On, with GridSelectionMode.MultiExtended, a plain click (no Ctrl or Shift) on a cell of an editable or
+		///combo column selects that row alone and opens the cell's text box or combo box, as OneCell does; Ctrl and Shift clicks still select
+		///several rows and open no editor. Lets a grid keep its multi-row selection and still be typed into (Edit Claim). Every other grid is
+		///unchanged.</summary>
+		[Category("OD")]
+		[Description("With MultiExtended selection, a plain click on an editable cell opens its editor. Off by default.")]
+		[DefaultValue(false)]
+		public bool EditableInMultiSelect { get; set; }=false;
+
 		///<summary></summary>
 		[Category("OD")]
 		[Description("js Not allowed to be used in OD proper. Set to true to show an add button on the right side of the title bar.")]
@@ -2536,6 +2545,9 @@ using OpenPmsDental.UI;
 					else {//ctrl or shift not down
 						_listSelectedIndices.Clear();
 						_listSelectedIndices.Add(_mouseDownRow);
+						if(OpenEditorInMultiSelect(_mouseDownCol,_mouseDownRow)) {
+							OnClick(e);//as OneCell: the editor takes the focus, so the click event would not fire
+						}
 					}
 					break;
 			}
@@ -2816,6 +2828,7 @@ using OpenPmsDental.UI;
 			}
 			//Set the cell of the current editBox so that the value of that cell is saved when it loses focus (used for mouse click).
 			_selectedCellOld=new Point(_selectedCell.X,_selectedCell.Y);
+			SelectEditorRowInMultiSelect();
 			textEdit.Focus();
 		}
 
@@ -2929,6 +2942,46 @@ using OpenPmsDental.UI;
 					}
 				}
 			}
+		}
+
+		///<summary>FB-2a, EditableInMultiSelect: opens the text box or combo box of the cell (col,row) when the property is on, the grid is
+		///MultiExtended and the cell can be edited. Returns true when an editor opened. The row is already the only selected row.</summary>
+		private bool OpenEditorInMultiSelect(int col,int row) {
+			if(!EditableInMultiSelect || _selectionMode!=GridSelectionMode.MultiExtended) {
+				return false;
+			}
+			if(row<0 || row>=ListGridRows.Count || col<0 || col>=ListGridRows[row].Cells.Count) {
+				return false;
+			}
+			bool isEditBox=IsCellEditBox(col,row);
+			if(!isEditBox && !IsCellComboBox(col,row)) {
+				return false;
+			}
+			textEdit?.Dispose();
+			textEdit=null;
+			comboBox.Visible=false;
+			_selectedCell=new Point(col,row);
+			if(isEditBox) {
+				CreateEditBox();
+			}
+			else {
+				CreateComboBox();
+			}
+			return true;
+		}
+
+		///<summary>EditableInMultiSelect: the editor moved to another row (Enter, Tab, the arrows), so the selection follows it.</summary>
+		private void SelectEditorRowInMultiSelect() {
+			if(!EditableInMultiSelect || _selectionMode!=GridSelectionMode.MultiExtended || _selectedCell.Y<0) {
+				return;
+			}
+			if(_listSelectedIndices.Count==1 && _listSelectedIndices[0]==_selectedCell.Y) {
+				return;
+			}
+			_listSelectedIndices.Clear();
+			_listSelectedIndices.Add(_selectedCell.Y);
+			_indexRowFocused=_selectedCell.Y;
+			Invalidate();
 		}
 
 		///<summary>True when the cell gets a text box when selected: its column is editable and FuncCellIsEditable, if set, allows it.</summary>
@@ -4746,6 +4799,7 @@ using OpenPmsDental.UI;
 			}
 			comboBox.Focus();
 			_selectedCellOld=new Point(_selectedCell.X,_selectedCell.Y);
+			SelectEditorRowInMultiSelect();
 		}
 
 		private void DropDownRowClick(int mouseDownRow,int mouseDownY) {

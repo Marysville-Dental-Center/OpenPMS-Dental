@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for package FB-2 (docs/specs/fb2-chart-notes-and-claims.md, fb2-blockouts-and-mounts.md, fb2-modules-side-by-side.md,
+       fb2d-windows-beside-the-program.md): the grid's editable cells with multi-row selection, chart note editing, claim payment entry and
+       the windows beside the program. The rule and control tests need no database; the database tests use scratch MariaDB databases on
+       127.0.0.1 whose names start with fb2_, synthetic rows only, dropped afterwards. Every .cs file under this folder is compiled. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The database tests' synthetic patients, procedures, user groups and users. -->
+    <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+  </ItemGroup>
+</Project>
