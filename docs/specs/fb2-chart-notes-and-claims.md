@@ -75,6 +75,18 @@ for any that cannot be; mouse or signature pad.
 
 ![The Sign Note window, mock: not built](fb2-mocks/fb2a-sign-note-window-after.png)
 
+**Mock 7. Group notes typed in their row (round 3).** Not approved yet. A group note opens for typing in its own row, exactly as a
+procedure's note does: the same box, Auto Note, Ctrl+Enter and Esc, "Unsaved"; the Signed column says "Not signed" until the doctor signs
+(section 3.6).
+
+Today (the group note's text under its row, edited only in the Group Note window):
+
+![A group note in Progress Notes, today](fb2-mocks/fb2a-group-note-in-row-before.png)
+
+Mock: not built:
+
+![A group note typed in its row, mock: not built](fb2-mocks/fb2a-group-note-in-row-after.png)
+
 ## Contents
 
 - [Mocks](#mocks)
@@ -178,7 +190,7 @@ the list titled by the chart view in use). The note is typed in the procedure's 
   right-click > **Sign Note...** (3.4). An edit in the row still clears a signature as Procedure Info does.
 
 **Which rows.** The note of a **procedure** row is typed in place (status TP, C, EC, EO, R, Cn; not D or an invalidated row). Group
-notes, commlogs and the other row types keep their window on double-click (question 2 proposes commlogs as a second step). With several
+notes are typed in their row too (round 3, section 3.6); commlogs and the other row types keep their window on double-click (question 2 proposes commlogs as a second step). With several
 rows selected nothing opens for typing (Edit All covers several procedures).
 
 **Editing and saving.**
@@ -265,6 +277,29 @@ office-wide setting, off by default** ("Group notes: show a second signature box
 program's settings table). Hidden, the window shows one signature box; a note already carrying a second signature keeps it, and the Signed
 column still names both signers. Nothing is removed from the program: an office that wants co-signing turns the setting on.
 
+### 3.6 Group notes typed in their row (round 3)
+
+The owner, 2026-12-03: "i want group notes to be edited in the progress notes, same as individual prcedures". A group note (one note for
+several procedures, Open Dental's Group Note) behaves in Progress Notes as a procedure's note does in 3.2 to 3.4, with the group note's
+own rules where Open Dental has them (Group Note window, `FormProcGroup`; `GroupNoteSignatures`).
+
+- **Opening, typing, saving:** the same as 3.2: click the group note row's note line, double-click it (under the 3.3 setting), or Enter or
+  F2; the same box, Auto Note..., Edit Auto Note, Append... for a locked group note, the hint, "Unsaved", Ctrl+Enter, Esc, and save on
+  leaving the row, patient or module. Saving writes the group note's `procedure` row and a new `procnote` row, nothing else, through the
+  same business method as a procedure's note (section 8) with the group note's checks below.
+- **Who may edit:** Group Note's own rule (`GroupNoteSignatures.CanEditNoteText`): a signed group note is edited only by its signer(s) or a
+  user with Group Note Edit Signed; plus the procedure rules of 3.2 (locked, audit mode, permissions by date). A refused row is read-only
+  with the reason in its tooltip.
+- **Signatures:** typing clears the signature, as the Group Note window does, and both signatures when a second one is there (the
+  co-signer setting of 3.5), with the same confirmation and `SignatureCleared` alerts to each signer whose signature is cleared.
+- **The merge check:** the Procedure Note Merge window when someone saved a newer group note since the row opened, as for a procedure.
+- **Signed column:** "Not signed", or the signer's name; with a second signature, both names ("Dana Devlin, Riley Hughes").
+- **Sign Note... (3.4):** signs selected group notes too, in their first signature, with the group note's signature key
+  (`GroupNotes.GetSignatureKey`, which covers its procedures). A second signature, when the office uses one, is still signed in the window.
+- **Making a group note:** right-click > Group Note makes it as today (the selected procedures, the defaults, the note or the procedures'
+  notes when `ProcGroupNoteDoesAggregate` is on) and then opens it **in its row** instead of the Group Note window (question 10).
+- **Still in the Group Note window,** opened by right-click > Edit Procedure... on the group note row (3.3): its date, provider and
+  clinic, the procedures it covers (Add, Remove), Lock, Invalidate, Delete, and the second signature.
 ## 4. Claim payments entered in Edit Claim, and Edit Claim not blocking the program
 
 ### 4.1 Today
@@ -537,3 +572,10 @@ The questions as asked:
 9. **Edit Claim's in-place entry on a claim not yet received: stage every not-received row on the first edit (as By Procedure with
    nothing highlighted), or only the rows typed in?** Recommendation: **every not-received row**, so the result is the same as By Procedure
    and "mark all received" is rarely needed; By Procedure stays for paying only highlighted rows.
+
+**Round 3 (owner, 2026-12-03):** group notes typed in their row (3.6, mock 7). Asked:
+
+10. **A new group note: open it in its row, or in the Group Note window as today?** Recommendation: **in its row**, the same as typing
+    any other note; the window stays one right-click away for the date, provider and the procedures it covers.
+11. **The second signature: keep it in the Group Note window only?** Recommendation: **yes**; the row and Sign Note sign the first
+    signature (the doctor's), and the co-signer setting stays off by default (3.5).

@@ -24,6 +24,8 @@ namespace UiRefreshTests {
 	[TestClass]
 	public class FB2aScreenshots {
 		public const string VARIABLE_FOLDER="OPMS_FB2A_SCREENSHOTS";
+		///<summary>OPMS_FB2A_MOCKS=1 also draws the mocks of designs not built yet (docs/specs/fb2-mocks), marked "MOCK: NOT BUILT".</summary>
+		public const string VARIABLE_MOCKS="OPMS_FB2A_MOCKS";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		[TestMethod]
@@ -74,6 +76,11 @@ namespace UiRefreshTests {
 								() => DocScreenshots.DrawDialog(new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),patient,family),form => TypePayment(form,false)));
 							DocScreenshots.Save(folder,"fb2a-claim-typing-italic-status",listSaved,listFailed,
 								() => DocScreenshots.DrawDialog(new FormClaimEdit(Claims.GetClaim(claim.ClaimNum),patient,family),form => TypePayment(form,true)));
+						}
+						//The mock of a group note typed in its row (design 3.6), drawn last: the group note it adds would show in the pictures above.
+						if(Environment.GetEnvironmentVariable(VARIABLE_MOCKS)=="1" && typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS)!=null) {
+							long procNumGroup=InsertGroupNote(listProcedures.FindAll(x => x.ProcDate==new DateTime(2025,12,9)));
+							DrawGroupNoteMock(folder,listSaved,listFailed,patNum,listProceduresLastVisit[2].ProcNum,procNumGroup);
 						}
 					}
 					finally {
@@ -201,6 +208,79 @@ namespace UiRefreshTests {
 
 		private static void ClearMainWindowStandIn() {
 			typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).SetValue(null,null);
+		}
+
+		///<summary>A group note over the procedures, as the Chart's Group Note item makes it (EC, the group code, one item per procedure), with a
+		///note an assistant typed. Returns its ProcNum.</summary>
+		private static long InsertGroupNote(List<Procedure> listProcedures) {
+			Procedure procedureGroup=new Procedure {
+				PatNum=listProcedures[0].PatNum,
+				ProcStatus=ProcStat.EC,
+				DateEntryC=listProcedures[0].ProcDate,
+				ProcDate=listProcedures[0].ProcDate,
+				ProvNum=listProcedures[0].ProvNum,
+				CodeNum=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode),
+			};
+			Procedures.Insert(procedureGroup);
+			foreach(Procedure procedure in listProcedures) {
+				ProcGroupItems.Insert(new ProcGroupItem { ProcNum=procedure.ProcNum,GroupNum=procedureGroup.ProcNum });
+			}
+			ProcNotes.Insert(new ProcNote { PatNum=procedureGroup.PatNum,ProcNum=procedureGroup.ProcNum,UserNum=Security.CurUser.UserNum,
+				Note="Recall visit. Exam and adult prophy.",EntryDateTime=new DateTime(2025,12,9,11,0,0) });
+			return procedureGroup.ProcNum;
+		}
+
+		///<summary>Mock of design 3.6: the Chart with the group note open for typing in its row, as a procedure's note opens today (the box is
+		///opened on a procedure row and moved to the group note's row, which the build does not do yet), its Signed cell "Not signed", and a
+		///"MOCK: NOT BUILT" band. Also the same Chart with nothing open (the before picture).</summary>
+		private static void DrawGroupNoteMock(string folder,List<string> listSaved,List<string> listFailed,long patNum,long procNumOpen,long procNumGroup) {
+			foreach(bool isMock in new[] { false,true }) {
+				try {
+					DocScreenshots.Save(folder,isMock ? "fb2a-group-note-in-row-mock" : "fb2a-group-note-today",listSaved,listFailed,() => {
+						Bitmap bitmap=DocScreenshots.DrawModule(EnumModuleType.Chart,new ControlChart(),control => {
+							ControlChart controlChart=(ControlChart)control;
+							controlChart.Pd=new PatientData();
+							SetMainWindowStandIn();
+							controlChart.InitializeOnStartup();
+							object gridProg=typeof(ControlChart).GetField("gridProg",FLAGS).GetValue(controlChart);
+							EventInfo eventInfoPage=gridProg.GetType().GetEvent("PageChanged");
+							eventInfoPage?.AddEventHandler(gridProg,Delegate.CreateDelegate(eventInfoPage.EventHandlerType,
+								typeof(FB2aScreenshots).GetMethod(nameof(OnPageChanged),BindingFlags.Static|BindingFlags.NonPublic)));
+							controlChart.ModuleSelected(patNum);
+							if(!isMock) {
+								return;
+							}
+							MethodInfo methodInfoFind=typeof(ControlChart).GetMethod("NoteRow_FindRowIndex",FLAGS);
+							int rowIndex=(int)methodInfoFind.Invoke(controlChart,new object[] { procNumOpen });
+							typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS).Invoke(controlChart,new object[] { rowIndex });
+							object noteInRow=typeof(ControlChart).GetField("_noteInRow",FLAGS).GetValue(controlChart);
+							noteInRow.GetType().GetField("ProcNum").SetValue(noteInRow,procNumGroup);
+							Control textNoteRow=(Control)typeof(ControlChart).GetField("_textNoteRow",FLAGS).GetValue(controlChart);
+							textNoteRow.Text="Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months.";
+							typeof(ControlChart).GetMethod("NoteRow_Layout",FLAGS).Invoke(controlChart,null);
+							OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)gridProg;
+							int idxSigned=grid.Columns.GetIndex("Signed");
+							int rowGroup=(int)methodInfoFind.Invoke(controlChart,new object[] { procNumGroup });
+							if(idxSigned>-1 && rowGroup>-1) {
+								grid.ListGridRows[rowGroup].Cells[idxSigned].Text="Not signed";
+								grid.Invalidate();
+							}
+						});
+						if(isMock) {
+							using Graphics g=Graphics.FromImage(bitmap);
+							using Font font=new Font(UiTheme.FontFamilyName,14,FontStyle.Bold);
+							using SolidBrush brushBand=new SolidBrush(Color.FromArgb(230,192,0,0));
+							Rectangle rectangleBand=new Rectangle(bitmap.Width-260,bitmap.Height-44,250,34);
+							g.FillRectangle(brushBand,rectangleBand);
+							TextRenderer.DrawText(g,"MOCK: NOT BUILT",font,rectangleBand,Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+						}
+						return bitmap;
+					});
+				}
+				finally {
+					ClearMainWindowStandIn();
+				}
+			}
 		}
 
 		private static void DrawSignNote(string folder,List<string> listSaved,List<string> listFailed,List<long> listProcNums) {

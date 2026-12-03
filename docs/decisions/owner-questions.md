@@ -1661,3 +1661,7 @@ Scribing:
 Asked what Save Payment should do when another workstation changed a claim's procedures while someone was typing a payment into Edit Claim
 (FB-2a.5), the owner answered: "do not allow another person to edit claim, while someone is already editing claim." A claim open for editing is by that user until the window closes; the design of that hold comes with Edit Claim's own window (FB-2d-1,
 [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md)) and goes to the owner before it is built.
+
+Asked whether a group note can be edited in Progress Notes (it could only be edited in the Group Note window), the owner answered: "yes, i
+want group notes to be edited in the progress notes, same as individual prcedures". Designed as section 3.6 of
+[fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), with mock 7, for the owner's approval before it is built.
