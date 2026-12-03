@@ -61,7 +61,44 @@ What each window needs beyond section 4, from its own code:
 
 - **Perio Chart.** One window per patient. It has no OK or Cancel: it saves the current exam when another exam is chosen and when it
   closes (`FormPerio_Closing`, "It just always saves"), so a patient change closes it with a save and no question. The voice and keyboard
-  entry keep working in the window. Closing refreshes the Chart module (the perio status on the tooth chart).
+  entry keep working in the window. Closing refreshes the Chart module (the perio status on the tooth chart). It also opens full screen
+  with a larger chart (section 3.1).
+
+### 3.1 Perio Chart: full screen, larger text
+
+The owner, 2026-12-02: "the periochart window is too small, hard to see. make the text bigger and the window full screen."
+
+**Today.** `FormPerio` is 1239 x 747 at 100%; its chart (`ContrPerio`) is a fixed 608 x 685, set in the designer: 11-pixel site cells
+(`_widthTooth` 33 for three sites), 15-pixel probing rows, 12-pixel short rows (`ContrPerio.OnResize`), labels in Microsoft Sans Serif 8.25
+point and the probing numbers in a 7-point font. Maximising the window does not make the chart larger. The program's Zoom setting enlarges
+every window on the computer, not this one alone.
+
+**The change.**
+
+- **Full screen.** Perio Chart opens maximised on the monitor of the main window, every time. Restoring it gives back today's size and
+  place; maximise is the default, not a lock.
+- **The chart fills the height.** `ContrPerio` gets one factor, the chart's fit: the space left for it (the window's client height less
+  the margins, and its width between the left and right panels), divided by its size at today's scale, the smaller of the two, never below
+  1. Its cell sizes in `OnResize` and its fonts are multiplied by that factor, so the numbers and labels grow with the cells: about 1.4
+  times on a 1920 x 1080 screen (8.25 point becomes about 11.5), more on a larger one. The chart is centred in its space. Resizing or
+  moving the window to another monitor recomputes the factor.
+- **Everything else stays:** the exam list, notes and buttons on the left and the number pad, colours and settings on the right keep
+  their size and place. Clicking a cell, the keyboard, the number pad and voice entry work on the larger cells, as the hit test uses the
+  same position arrays (`FillPosArrays`) that are computed from the scaled sizes.
+- **Printing and Save to Images are unchanged:** the printout keeps its page size (`butPrint_Click` sets the chart's size and font for
+  the page and puts them back); Save to Images keeps today's picture size, drawn at factor 1, which the step checks against today's output.
+- **No setting.** The window always fits the chart to the screen; nothing for an office to tune.
+
+**Tests and gallery.** The fit factor is a small function (`PerioChartFit`, no window): a 1920 x 1080 and a 2560 x 1440 screen at 100%
+and 150%, a window smaller than today's (factor 1), and the margins. `ContrPerio`'s hit test at factor 1.4 lands on the same site as at 1.
+The gallery shows the window maximised at 100% and 150%, and restored. The existing perio suites and the print path test
+(`PerioChart_Print`) run unchanged.
+
+**Mock.** A wireframe (the window cannot be pictured off screen without running the program), at 1920 x 1080, with fictional exams:
+
+![Perio Chart today](fb2-mocks/fb2d-perio-chart-before.png)
+
+![Perio Chart full screen with a larger chart, mock: not built](fb2-mocks/fb2d-perio-chart-full-screen-after.png)
 - **Lab Case.** One window per lab case; a new lab case gets its own. Saving refreshes the Chart and Treatment Plan modules.
 - **Anesthetic Record.** One window per record; saving refreshes the Chart.
 - **Commlog.** One window per commlog; several new commlogs may be open. Saving refreshes the module that shows commlogs (Account, Chart,
@@ -152,8 +189,8 @@ asked (CLAUDE.md, UI, 2026-12-02). No setting: this is how the windows behave, n
 Each step: its port note in [docs/port-notes/](../port-notes/) linking this design, its tests, a full build and the suites passing, a
 how-to guide update where staff see a difference.
 
-1. **FB-2d-1:** `PatientWindows`, the main window's patient-change question; Perio Chart, Lab Case and Anesthetic Record; Edit Claim and
-   the Ortho Chart moved onto `PatientWindows`.
+1. **FB-2d-1:** `PatientWindows`, the main window's patient-change question; Perio Chart (with 3.1, full screen and the larger chart),
+   Lab Case and Anesthetic Record; Edit Claim and the Ortho Chart moved onto `PatientWindows`.
 2. **FB-2d-2:** Commlog, Insurance Plan, Edit Patient.
 3. **FB-2d-3:** Edit Procedure, Edit Appointment, Payment, with the save-time checks.
 

@@ -29,8 +29,11 @@ program (FB-2d)](../fb2d-windows-beside-the-program.md).
 | FB-2c | Family and Account side by side | `fb2c-family-and-account-before.png`, `fb2c-family-and-account-after.png` | Approved | Family in the main window, Account in its own window on the second monitor, both on the same fictional patient. |
 | FB-2c | A second module on the right side (round 2) | `fb2c-right-side-after.png` | Approved | On a wide screen, Family on the left and Account on the right of the main window; "Beside Family:" chooses the right side's module, remembered per left module. |
 
+| FB-2d | Perio Chart full screen, larger text | `fb2d-perio-chart-before.png`, `fb2d-perio-chart-full-screen-after.png` | For review | Wireframes: today's 1239 x 747 window with its fixed chart; the window maximised with the chart grown to fill the height, the side panels unchanged. |
+
 Round 2's pictures were drawn the same way, from the round 1 pictures and the program's screenshots, with Pillow 13. FB-2d (windows
-beside the program) has no mock of its own: the approved Edit Claim mock shows how such a window looks.
+beside the program) has one mock, the Perio Chart full screen: wireframes, as the window cannot be drawn off screen without running the
+program. The approved Edit Claim mock shows how a window beside the program looks.
 
 ## How they were made
 
