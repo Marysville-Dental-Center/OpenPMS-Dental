@@ -14,7 +14,8 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
 ## FB-2a.3: the note in its row
 
 - `OpenPmsDental/Main Modules/ControlChart.NoteInRow.cs` (new partial of the Chart module). A procedure's note opens for typing over its row's note
-  line (`GridOld.SetRowNoteEditing` grows the row; `GridOld.GetRowNoteBounds` places the box): on a double-click when the setting is on, a click
+  line (`GridOld.SetRowNoteEditing` grows the row to the whole note, with no limit: the box never scrolls, the list does and keeps
+  the typed line in view; `GridOld.GetRowNoteBounds` places the box, `VertScrollChanged` moves it with the list, `GetRowsArea` clips it): on a double-click when the setting is on, a click
   on the note line, Enter or F2, or the menu's Auto Note.... Under the box a strip with Auto Note..., Edit Auto Note (when the note holds
   `[[prompts]]`), Append... (a locked note, read-only), the hint "Ctrl+Enter saves, Esc reverts" and "Unsaved".
 - Drafts are kept per procedure while the list refills, and saved on Ctrl+Enter, on a click in another row, another patient, leaving the module,

@@ -87,7 +87,7 @@ Mock: not built:
 
 ![A group note typed in its row, mock: not built](fb2-mocks/fb2a-group-note-in-row-after.png)
 
-A longer group note: the row grows with each line typed, up to half the list's height, then the box scrolls (as 3.2):
+A long group note: the row grows with each line typed to the whole note, and only the Progress Notes list scrolls (as 3.2):
 
 ![A long group note typed in its row, mock: not built](fb2-mocks/fb2a-group-note-in-row-long-after.png)
 
@@ -185,7 +185,9 @@ the list titled by the chart view in use). The note is typed in the procedure's 
 
 - **The editor.** The grid's note line is drawn, not a control, so the Chart lays a multi-line note box over the row's note span (from
   the Description column to the list's right edge; the theme's note font, spell check as in Procedure Info) and gives that row the height
-  of the whole note while it is edited, up to half the list's height, then the box scrolls. The rows below move down; leaving the row
+  of the whole note while it is edited, however long: the box never scrolls, only the Progress Notes list does (owner, 2026-12-03: "i
+  don't want a scrolling box. it shoud grow to it's full size. only the main Progress Notes should scroll"); the list keeps the line being
+  typed in view, and the wheel over the box scrolls the list. The rows below move down; leaving the row
   gives it back its normal height. The grid's multi-row selection and paging are unchanged: only one row at a time is edited.
 - **In the row, under the text:** **Auto Note...**, **Edit Auto Note** (only while the note has prompts), for a locked procedure
   **Append...**, the hint "Ctrl+Enter saves, Esc reverts", and "Unsaved" while a draft is held. A note that cannot be edited stays

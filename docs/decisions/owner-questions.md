@@ -1665,3 +1665,7 @@ Asked what Save Payment should do when another workstation changed a claim's pro
 Asked whether a group note can be edited in Progress Notes (it could only be edited in the Group Note window), the owner answered: "yes, i
 want group notes to be edited in the progress notes, same as individual prcedures". Designed as section 3.6 of
 [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), with mock 7, for the owner's approval before it is built.
+
+On the mock of a long group note, whose box scrolled past half the list's height, the owner: "i don't want a scrolling box. it shoud grow
+to it's full size. only the main Progress Notes should scroll". Built for every note typed in its row (procedure and group notes share
+the box): section 3.2 of [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md).

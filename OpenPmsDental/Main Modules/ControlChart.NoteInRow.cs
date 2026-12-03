@@ -351,6 +351,7 @@ namespace OpenPmsDental {
 			_panelNoteRow.Visible=true;
 			_textNoteRow.Focus();
 			_textNoteRow.Select(_textNoteRow.TextLength,0);
+			NoteRow_KeepCaretVisible();
 			if(check.CanEdit && PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
 				NoteRow_PromptForAutoNotes();//the user put the cursor in the note, so the prompts come now (3.2, Auto Notes)
 			}
@@ -375,15 +376,19 @@ namespace OpenPmsDental {
 			_textNoteRow=new ODtextBox();
 			_textNoteRow.Multiline=true;
 			_textNoteRow.BorderStyle=BorderStyle.FixedSingle;
-			_textNoteRow.ScrollBars=RichTextBoxScrollBars.Vertical;
+			//The box is always as tall as the whole note; only the Progress Notes list scrolls (owner, 2026-12-03).
+			_textNoteRow.ScrollBars=RichTextBoxScrollBars.None;
 			_textNoteRow.Font=_fontNoteRow;
 			_textNoteRow.ForeColor=UiTheme.Text;
 			_textNoteRow.Visible=false;
 			_textNoteRow.TextChanged+=textNoteRow_TextChanged;
 			_textNoteRow.KeyDown+=textNoteRow_KeyDown;
+			_textNoteRow.SelectionChanged+=(sender,e) => NoteRow_KeepCaretVisible();
+			_textNoteRow.MouseWheel+=NoteRow_MouseWheel;
 			_panelNoteRow=new Panel();
 			_panelNoteRow.BackColor=UiTheme.SurfaceSubtle;
 			_panelNoteRow.Visible=false;
+			_panelNoteRow.MouseWheel+=NoteRow_MouseWheel;
 			_butNoteAutoNote=new UI.Button { Text=Lan.g(this,"Auto Note...") };
 			_butNoteAutoNote.Click+=(sender,e) => NoteRow_InsertAutoNote();
 			_butNoteEditAutoNote=new UI.Button { Text=Lan.g(this,"Edit Auto Note") };
@@ -401,10 +406,11 @@ namespace OpenPmsDental {
 			gridProg.Controls.Add(_textNoteRow);
 			gridProg.Controls.Add(_panelNoteRow);
 			gridProg.Resize+=(sender,e) => NoteRow_Layout();
+			gridProg.VertScrollChanged+=(sender,e) => NoteRow_PlaceControls();
 		}
 
-		///<summary>Gives the row the height of the whole note plus the strip, up to half the list's height (then the box scrolls), and lays the
-		///box and the strip over the row's note span.</summary>
+		///<summary>Gives the row the height of the whole note plus the strip, however long the note (the box never scrolls; the list does), and lays
+		///the box and the strip over the row's note span.</summary>
 		private void NoteRow_Layout() {
 			if(_noteInRow==null || _textNoteRow==null) {
 				return;
@@ -419,8 +425,21 @@ namespace OpenPmsDental {
 			int widthText=Math.Max(LayoutManager.Scale(100),rectangleWidth.Width-LayoutManager.Scale(20));
 			Size sizeText=TextRenderer.MeasureText(_textNoteRow.Text+"\r\n ",_fontNoteRow,new Size(widthText,int.MaxValue),TextFormatFlags.WordBreak);
 			int heightWanted=sizeText.Height+LayoutManager.Scale(8)+heightStrip;
-			int heightMax=Math.Max(heightStrip*3,gridProg.Height/2);
-			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],Math.Min(heightWanted,heightMax));
+			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],heightWanted);
+			NoteRow_PlaceControls();
+		}
+
+		///<summary>Lays the box and the strip over the row's note span where the row is now (after a scroll too), clipped to the list's rows area so
+		///they never cover the title, the headers or the scroll bars.</summary>
+		private void NoteRow_PlaceControls() {
+			if(_noteInRow==null || _textNoteRow==null) {
+				return;
+			}
+			int rowIndex=NoteRow_FindRowIndex(_noteInRow.ProcNum);
+			if(rowIndex<0) {
+				return;
+			}
+			int heightStrip=LayoutManager.Scale(26);
 			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
 			//Inside the list's visible width: the note span runs past it when the columns are wider than the list.
 			int rightVisible=gridProg.ClientSize.Width-SystemInformation.VerticalScrollBarWidth;
@@ -442,6 +461,45 @@ namespace OpenPmsDental {
 			int widthUnsaved=TextRenderer.MeasureText(_labelNoteUnsaved.Text,_fontNoteRow).Width+LayoutManager.Scale(8);
 			_labelNoteUnsaved.Bounds=new Rectangle(_panelNoteRow.Width-widthUnsaved-margin,0,widthUnsaved,heightStrip);
 			_labelNoteHint.Bounds=new Rectangle(x+margin,0,Math.Max(0,_labelNoteUnsaved.Left-x-2*margin),heightStrip);
+			Rectangle rectangleRows=gridProg.GetRowsArea();
+			NoteRow_ClipTo(_textNoteRow,rectangleRows);
+			NoteRow_ClipTo(_panelNoteRow,rectangleRows);
+		}
+
+		///<summary>Shows only the part of control inside the list's rows area (its Region; the old one is disposed).</summary>
+		private static void NoteRow_ClipTo(Control control,Rectangle rectangleRows) {
+			Rectangle rectangleVisible=Rectangle.Intersect(control.Bounds,rectangleRows);
+			rectangleVisible.Offset(-control.Left,-control.Top);
+			Region regionOld=control.Region;
+			control.Region=new Region(rectangleVisible.Width>0 && rectangleVisible.Height>0 ? rectangleVisible : Rectangle.Empty);
+			regionOld?.Dispose();
+		}
+
+		///<summary>Scrolls the Progress Notes list so the line with the cursor is in view (on the last line, the strip under it too).</summary>
+		private void NoteRow_KeepCaretVisible() {
+			if(_noteInRow==null || _textNoteRow==null || !_textNoteRow.Visible) {
+				return;
+			}
+			int indexChar=Math.Min(_textNoteRow.SelectionStart,Math.Max(0,_textNoteRow.TextLength-1));
+			int topCaret=_textNoteRow.Top+_textNoteRow.GetPositionFromCharIndex(indexChar).Y;
+			int bottomCaret=topCaret+_fontNoteRow.Height;
+			if(_textNoteRow.GetLineFromCharIndex(_textNoteRow.SelectionStart)>=_textNoteRow.GetLineFromCharIndex(_textNoteRow.TextLength)) {
+				bottomCaret=_panelNoteRow.Bottom;//the last line: the strip under it in view too
+			}
+			Rectangle rectangleRows=gridProg.GetRowsArea();
+			int margin=LayoutManager.Scale(4);
+			if(bottomCaret+margin>rectangleRows.Bottom) {
+				gridProg.ScrollValue+=bottomCaret+margin-rectangleRows.Bottom;
+			}
+			else if(topCaret-margin<rectangleRows.Top) {
+				gridProg.ScrollValue-=rectangleRows.Top-(topCaret-margin);
+			}
+		}
+
+		///<summary>The wheel over the box or the strip scrolls the list, as over its rows (the box has no scroll of its own).</summary>
+		private void NoteRow_MouseWheel(object sender,MouseEventArgs e) {
+			int linesPerNotch=Math.Max(1,SystemInformation.MouseWheelScrollLines);
+			gridProg.ScrollValue-=e.Delta*linesPerNotch*_fontNoteRow.Height/120;
 		}
 
 		private void NoteRow_ShowButton(UI.Button button,bool isShown) {
@@ -471,6 +529,7 @@ namespace OpenPmsDental {
 			bool hadFocus=_textNoteRow.ContainsFocus;
 			_textNoteRow.Visible=false;
 			_panelNoteRow.Visible=false;
+			_panelNoteRow.MouseWheel+=NoteRow_MouseWheel;
 			gridProg.SetRowNoteEditing(null,0);
 			if(hadFocus && gridProg.CanFocus) {
 				gridProg.Focus();
@@ -490,6 +549,8 @@ namespace OpenPmsDental {
 		private void NoteRow_DisposeControls() {
 			_toolTipNoteRow?.Dispose();
 			_fontNoteRow?.Dispose();
+			_textNoteRow?.Region?.Dispose();//the clip regions of NoteRow_ClipTo
+			_panelNoteRow?.Region?.Dispose();
 		}
 		#endregion Open, layout, close
 
@@ -506,6 +567,7 @@ namespace OpenPmsDental {
 			}
 			NoteRow_UpdateState();
 			NoteRow_Layout();
+			NoteRow_KeepCaretVisible();
 		}
 
 		private void textNoteRow_KeyDown(object sender,KeyEventArgs e) {
@@ -551,6 +613,7 @@ namespace OpenPmsDental {
 			if(frmAutoNoteCompose.IsDialogOK && _noteInRow!=null) {
 				_textNoteRow.Text=frmAutoNoteCompose.StrCompletedNote;
 				_textNoteRow.Select(_textNoteRow.TextLength,0);
+			NoteRow_KeepCaretVisible();
 			}
 		}
 

@@ -261,7 +261,11 @@ namespace UiRefreshTests {
 							textNoteRow.Text=mode==1 ? "Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months."
 								: string.Join("\r\n",new[] { "Recall visit. Exam and adult prophy.","BP 118/76, pulse 72. No changes to medical history.",
 									"Light plaque lower anteriors; no calculus. Gingiva pink and firm.","Bitewings not due. Fluoride varnish declined.",
-									"OHI: floss nightly, soft brush. Patient asked about whitening; info given.","Next recall in 6 months with bitewings." });
+									"OHI: floss nightly, soft brush. Patient asked about whitening; info given.","Medications reviewed: none new. Allergies: none.",
+									"Perio: generalized 2-3 mm, bleeding on probing at #3 and #14 only.","Occlusion stable; no wear facets. TMJ: no clicking.",
+									"Oral cancer screening: negative.","Existing restorations intact; #30-O incipient lesion unchanged.",
+									"Discussed sealant on #31; patient will think about it.","Child Sam seen same visit; see his chart.",
+									"Next recall in 6 months with bitewings." });
 							typeof(ControlChart).GetMethod("NoteRow_Layout",FLAGS).Invoke(controlChart,null);
 							OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)gridProg;
 							int idxSigned=grid.Columns.GetIndex("Signed");

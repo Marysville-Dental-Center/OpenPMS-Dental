@@ -185,6 +185,7 @@ namespace OpenPmsDental.UI {
 			InitializeComponent();// Required for Windows.Forms Class Composition Designer support
 			vScroll=new VScrollBar();
 			vScroll.Scroll+=new ScrollEventHandler(vScroll_Scroll);
+			vScroll.ValueChanged+=(sender,e) => VertScrollChanged?.Invoke(this,EventArgs.Empty);//FB-2a
 			hScroll=new HScrollBar();
 			hScroll.Scroll+=new ScrollEventHandler(hScroll_Scroll);
 			this.Controls.Add(vScroll);
@@ -279,6 +280,10 @@ namespace OpenPmsDental.UI {
 		[Category("OD")]
 		[Description("Event used when cells are editable.  The TextChanged event is passed up from the textbox where the editing is taking place.")]
 		public event EventHandler CellTextChanged=null;
+
+		///<summary>FB-2a: the vertical scroll position changed (the bar, the wheel, the keys or code), so a control laid over a row (the Chart's note
+		///typed in its row) can follow it.</summary>
+		public event EventHandler VertScrollChanged=null;
 
 		///<summary></summary>
 		protected void OnCellLeave(int col,int row) {
@@ -3399,6 +3404,21 @@ namespace OpenPmsDental.UI {
 			}
 			LayoutScrollsAndFonts();
 			Invalidate();
+		}
+
+		///<summary>FB-2a: the area the rows are drawn in, in client coordinates: under the title and headers, left of the vertical scroll bar, above
+		///the horizontal one. A control laid over a row is clipped to it.</summary>
+		public Rectangle GetRowsArea() {
+			int right=Width-1;
+			if(vScroll.Visible) {
+				right-=vScroll.Width;
+			}
+			int bottom=Height-1;
+			if(hScroll.Visible) {
+				bottom-=hScroll.Height;
+			}
+			int top=OriginY()+1;
+			return new Rectangle(1,top,Math.Max(0,right-1),Math.Max(0,bottom-top));
 		}
 
 		///<summary>FB-2a: the note area of the row at rowIndex in client coordinates, from the left of column colStart to the right edge of the
