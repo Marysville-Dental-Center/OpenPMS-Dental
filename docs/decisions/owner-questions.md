@@ -1649,7 +1649,9 @@ Scribing:
   which replaces Edit Claim's first answer (kept its patient) and Open Dental 25.3's Ortho Chart behaviour; more windows are added "When
   staff ask (Recommended)", with the owner's approval each time.
 - **Perio Chart full screen, 2026-12-02:** "the periochart window is too small, hard to see. make the text bigger and the window full
-  screen" (FB-2d, section 3.1: opens maximised, the chart and its text grow to fill the height; design and mock only).
+  screen" (FB-2d, section 3.1: opens maximised, the chart and its text grow to fill the height; design and mock only). Then: "I want
+  the the squares where numbers are entered in the perio chart to be winder and the font bigger" (the squares fill the width, about twice
+  as wide; the typed numbers about 13 point instead of 7).
 - **Release 0.2.1, 2026-12-02:** "do 0.2.1 release now": a tag `v0.2.1` on `main`, built from the tag (no release branch).
 - **Release 0.2.1 published without the elevated install test, 2026-12-02:** "Publish now". The setup was built from the tag `v0.2.1` on
   GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.

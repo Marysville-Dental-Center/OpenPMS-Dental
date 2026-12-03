@@ -77,11 +77,15 @@ every window on the computer, not this one alone.
 
 - **Full screen.** Perio Chart opens maximised on the monitor of the main window, every time. Restoring it gives back today's size and
   place; maximise is the default, not a lock.
-- **The chart fills the height.** `ContrPerio` gets one factor, the chart's fit: the space left for it (the window's client height less
-  the margins, and its width between the left and right panels), divided by its size at today's scale, the smaller of the two, never below
-  1. Its cell sizes in `OnResize` and its fonts are multiplied by that factor, so the numbers and labels grow with the cells: about 1.4
-  times on a 1920 x 1080 screen (8.25 point becomes about 11.5), more on a larger one. The chart is centred in its space. Resizing or
-  moving the window to another monitor recomputes the factor.
+- **The chart fills the window, wider squares and bigger numbers** (owner, 2026-12-02: "I want the the squares where numbers are entered
+  in the perio chart to be winder and the font bigger"). `ContrPerio` gets two fit factors, never below 1:
+  - **height:** the window's client height less the margins, over the chart's height at today's scale. Row heights (`_heightProb`,
+    `_heightShort`, `_heightTooth`) and the label column grow by it: about 1.4 on a 1920 x 1080 screen;
+  - **width:** the room between the left and right panels, less the label column, over the 48 sites. The site width (`_widthTooth`,
+    three sites per tooth) grows by it: about 2.1 on a 1920 x 1080 screen, each square about 23 pixels wide instead of 11.
+  - **Fonts:** the row labels and tooth numbers grow with the height factor (8.25 point becomes about 11.5). The numbers typed in the
+    squares are sized to the taller row, about three quarters of its height: about 13 point instead of 7.
+  Resizing the window or moving it to another monitor recomputes both factors; more room gives larger squares and type.
 - **Everything else stays:** the exam list, notes and buttons on the left and the number pad, colours and settings on the right keep
   their size and place. Clicking a cell, the keyboard, the number pad and voice entry work on the larger cells, as the hit test uses the
   same position arrays (`FillPosArrays`) that are computed from the scaled sizes.
@@ -89,8 +93,9 @@ every window on the computer, not this one alone.
   the page and puts them back); Save to Images keeps today's picture size, drawn at factor 1, which the step checks against today's output.
 - **No setting.** The window always fits the chart to the screen; nothing for an office to tune.
 
-**Tests and gallery.** The fit factor is a small function (`PerioChartFit`, no window): a 1920 x 1080 and a 2560 x 1440 screen at 100%
-and 150%, a window smaller than today's (factor 1), and the margins. `ContrPerio`'s hit test at factor 1.4 lands on the same site as at 1.
+**Tests and gallery.** The fit factors are a small function (`PerioChartFit`, no window): a 1920 x 1080 and a 2560 x 1440 screen at
+100% and 150%, a window smaller than today's (factors 1), the margins, and the number font against the row height. `ContrPerio`'s hit
+test at factors 1.4 by 2.1 lands on the same site as at 1.
 The gallery shows the window maximised at 100% and 150%, and restored. The existing perio suites and the print path test
 (`PerioChart_Print`) run unchanged.
 
