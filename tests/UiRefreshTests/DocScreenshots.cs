@@ -146,7 +146,7 @@ namespace UiRefreshTests {
 		///below it. The menu bar and the title bar are the window's own and are not drawn. UI-COLS-2: with the light signal grid (the message
 		///buttons, FormOpenDental.lightSignalGrid1) under the module bar's buttons, as the main window shows it when the computer has signal
 		///button definitions (the scratch database's: Op 1, Op 2, Op 3 and the others of db/init/new-database.sql).</summary>
-		private static Bitmap DrawModule(EnumModuleType moduleType,UserControl controlModule,Action<UserControl> actionSelect) {
+		internal static Bitmap DrawModule(EnumModuleType moduleType,UserControl controlModule,Action<UserControl> actionSelect) {
 			using(HostFormOD hostFormOD=new HostFormOD(SizeMain)) {
 				LayoutManagerForms layoutManager=hostFormOD.GetLayoutManager();
 				if(hostFormOD.PanelClient==null || hostFormOD.PanelBorders==null) {

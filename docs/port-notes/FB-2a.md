@@ -57,7 +57,8 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
 - Save Payment runs By Procedure's checks and save from `ClaimPayEntry` (corrections: their audit entry, no snapshot), then what Edit Claim
   does after By Procedure. Save (OK) saves typed payments first; closing asks to save, discard or go back.
 - Not as the design says yet: the claim status box does not turn to an italic Received while rows are staged (the shading shows it); when
-  another workstation changed a staged row, Save Payment reloads the claim and the payment is typed again instead of being kept for review;
+  another workstation changed a staged row, Save Payment reloads the claim and the payment is typed again (the owner chose, 2026-12-03, that only one
+  person edits a claim at a time; that hold comes with FB-2d-1);
   Pay Labs (Canada) stays in By Procedure. The forced close (log off, update) comes with Edit Claim's own window (FB-2d-1).
 
 ## Tests

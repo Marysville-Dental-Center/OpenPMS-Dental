@@ -31,6 +31,9 @@ namespace OpenPmsDental {
 		private Label _labelNoteUnsaved;
 		private Font _fontNoteRow;
 		private ToolTip _toolTipNoteRow;
+		///<summary>Which of the strip's buttons are shown. Kept here because a button's Visible reads false while the strip itself is hidden (on
+		///the first open the layout runs before the strip shows), which laid the hint over the buttons.</summary>
+		private readonly Dictionary<UI.Button,bool> _dictNoteButtonShown=new Dictionary<UI.Button,bool>();
 		///<summary>True while the note box's text is set by code, so TextChanged does not take it for typing.</summary>
 		private bool _isNoteRowSetting;
 		private ToolStripSeparator _menuItemNoteSeparator;
@@ -339,8 +342,8 @@ namespace OpenPmsDental {
 			_isNoteRowSetting=false;
 			_textNoteRow.ReadOnly=!check.CanEdit;
 			_textNoteRow.BackColor=check.CanEdit ? UiTheme.Surface : UiTheme.SurfaceSubtle;
-			_butNoteAutoNote.Visible=check.CanEdit;
-			_butNoteAppend.Visible=check.State==ProcNoteEditState.Locked;
+			NoteRow_ShowButton(_butNoteAutoNote,check.CanEdit);
+			NoteRow_ShowButton(_butNoteAppend,check.State==ProcNoteEditState.Locked);
 			_labelNoteHint.Text=check.CanEdit ? Lan.g(this,"Ctrl+Enter saves, Esc reverts") : check.Reason;
 			NoteRow_UpdateState();
 			NoteRow_Layout();
@@ -419,12 +422,17 @@ namespace OpenPmsDental {
 			int heightMax=Math.Max(heightStrip*3,gridProg.Height/2);
 			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],Math.Min(heightWanted,heightMax));
 			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			//Inside the list's visible width: the note span runs past it when the columns are wider than the list.
+			int rightVisible=gridProg.ClientSize.Width-SystemInformation.VerticalScrollBarWidth;
+			if(rectangle.Right>rightVisible) {
+				rectangle.Width=Math.Max(LayoutManager.Scale(100),rightVisible-rectangle.Left);
+			}
 			_textNoteRow.Bounds=new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,Math.Max(heightStrip,rectangle.Height-heightStrip));
 			_panelNoteRow.Bounds=new Rectangle(rectangle.Left,_textNoteRow.Bottom,rectangle.Width,heightStrip);
 			int margin=LayoutManager.Scale(2);
 			int x=margin;
 			foreach(UI.Button button in new[] { _butNoteAutoNote,_butNoteEditAutoNote,_butNoteAppend }) {
-				if(!button.Visible) {
+				if(!_dictNoteButtonShown.TryGetValue(button,out bool isShown) || !isShown) {
 					continue;
 				}
 				int widthButton=TextRenderer.MeasureText(button.Text,_fontNoteRow).Width+LayoutManager.Scale(16);
@@ -436,6 +444,11 @@ namespace OpenPmsDental {
 			_labelNoteHint.Bounds=new Rectangle(x+margin,0,Math.Max(0,_labelNoteUnsaved.Left-x-2*margin),heightStrip);
 		}
 
+		private void NoteRow_ShowButton(UI.Button button,bool isShown) {
+			button.Visible=isShown;
+			_dictNoteButtonShown[button]=isShown;
+		}
+
 		///<summary>Shows Unsaved and Edit Auto Note as the draft says.</summary>
 		private void NoteRow_UpdateState() {
 			if(_noteInRow==null) {
@@ -443,8 +456,8 @@ namespace OpenPmsDental {
 			}
 			_labelNoteUnsaved.Visible=_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum);
 			bool isEditAutoNoteVisible=_noteInRow.Check.CanEdit && ProcNoteEditing.HasAutoNotePrompts(_textNoteRow.Text);
-			if(_butNoteEditAutoNote.Visible!=isEditAutoNoteVisible) {
-				_butNoteEditAutoNote.Visible=isEditAutoNoteVisible;
+			if(!_dictNoteButtonShown.TryGetValue(_butNoteEditAutoNote,out bool isShown) || isShown!=isEditAutoNoteVisible) {
+				NoteRow_ShowButton(_butNoteEditAutoNote,isEditAutoNoteVisible);
 				NoteRow_Layout();
 			}
 		}

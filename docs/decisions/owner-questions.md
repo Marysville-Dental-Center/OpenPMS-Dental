@@ -1655,3 +1655,9 @@ Scribing:
 - **Release 0.2.1, 2026-12-02:** "do 0.2.1 release now": a tag `v0.2.1` on `main`, built from the tag (no release branch).
 - **Release 0.2.1 published without the elevated install test, 2026-12-02:** "Publish now". The setup was built from the tag `v0.2.1` on
   GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.
+
+## Edit Claim: one person at a time (2026-12-03)
+
+Asked what Save Payment should do when another workstation changed a claim's procedures while someone was typing a payment into Edit Claim
+(FB-2a.5), the owner answered: "do not allow another person to edit claim, while someone is already editing claim." A claim open for editing is by that user until the window closes; the design of that hold comes with Edit Claim's own window (FB-2d-1,
+[fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md)) and goes to the owner before it is built.

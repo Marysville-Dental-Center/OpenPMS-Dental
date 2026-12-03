@@ -76,6 +76,8 @@ $env:OPMS_UI_DOC_SCREENSHOTS = "$env:TEMP\doc-screenshots"; $env:OPMS_SOFTPHONE_
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Targeted -Include SoftphoneTests -Platform x64
 ```
 
+**FB2aScreenshots** (`tests/UiRefreshTests/FB2aScreenshots.cs`, `OPMS_FB2A_SCREENSHOTS` names the folder) draws FB-2a's features in use on' practice: the Chart module's Progress Notes with a note open in its row, Sign Note, and Edit Claim with a payment being typed. reaches FB-2a's parts by name, so the same file built on an older commit draws the before pictures of a gallery.
+
 Every new feature's how-to guide gets its pictures from one of these tests: add the window there, with fictional data, rather than a
 screen capture of a real office.
 
