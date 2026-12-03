@@ -1689,3 +1689,12 @@ this lock, which guards Edit Claim's own direct writes.
 
 Shown where FB-2 stood (FB-2a built; FB-2d-1 part A built; FB-2d-1 parts B and C, FB-2d-2, FB-2d-3, FB-2b and FB-2c approved and not
 built), the owner answered: "build all". Every approved FB-2 design is built, step by step as each design's steps say.
+
+## Rx Setup: importing prescription templates (2026-12-03)
+
+The owner asked for a way to load a list of about a hundred prescription templates at once, rather than typing each into Rx Setup. Asked
+where the import should be, the owner chose "Import in Rx Setup (Recommended)": an **Import...** button in the program's Rx Setup window
+that reads a file and adds the templates. Asked how it should write them, since Rx templates are not yet an area routed to the OpenPMS
+API, the owner chose "Same as Add, direct (Recommended)": the import adds each template as Rx Setup's Add New does, so `rxdef` keeps one
+writer, and it moves to the API with the Rx area. This is an exception to "new features take the API path" (2026-11-30) for this feature.
+Design: [rx-setup-import.md](../specs/rx-setup-import.md).
