@@ -313,6 +313,11 @@
 			this.butPaySupp = new OpenPmsDental.UI.Button();
 			this.butPayTotal = new OpenPmsDental.UI.Button();
 			this.butPayProc = new OpenPmsDental.UI.Button();
+			this.butSavePayment = new OpenPmsDental.UI.Button();
+			this.butUndoPayment = new OpenPmsDental.UI.Button();
+			this.butWriteOffUnpaid = new OpenPmsDental.UI.Button();
+			this.butDeductiblePayment = new OpenPmsDental.UI.Button();
+			this.textAllowedTotal = new OpenPmsDental.ValidDouble();
 			this.label20 = new System.Windows.Forms.Label();
 			this.butSend = new OpenPmsDental.UI.Button();
 			this.gridProc = new OpenPmsDental.UI.GridOD();
@@ -495,7 +500,7 @@
 			// butViewEob
 			// 
 			this.butViewEob.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butViewEob.Location = new System.Drawing.Point(108, 390);
+			this.butViewEob.Location = new System.Drawing.Point(108, 444);
 			this.butViewEob.Name = "butViewEob";
 			this.butViewEob.Size = new System.Drawing.Size(94, 23);
 			this.butViewEob.TabIndex = 266;
@@ -507,7 +512,7 @@
 			this.groupFinalizePayment.Controls.Add(this.butBatch);
 			this.groupFinalizePayment.Controls.Add(this.butThisClaimOnly);
 			this.groupFinalizePayment.Controls.Add(this.labelBatch);
-			this.groupFinalizePayment.Location = new System.Drawing.Point(585, 421);
+			this.groupFinalizePayment.Location = new System.Drawing.Point(585, 475);
 			this.groupFinalizePayment.Name = "groupFinalizePayment";
 			this.groupFinalizePayment.Size = new System.Drawing.Size(184, 121);
 			this.groupFinalizePayment.TabIndex = 265;
@@ -556,7 +561,7 @@
 			this.tabControlMain.Controls.Add(this.tabUB04);
 			this.tabControlMain.Controls.Add(this.tabCanadian);
 			this.tabControlMain.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F);
-			this.tabControlMain.Location = new System.Drawing.Point(8, 550);
+			this.tabControlMain.Location = new System.Drawing.Point(8, 604);
 			this.tabControlMain.Name = "tabControlMain";
 			this.tabControlMain.Size = new System.Drawing.Size(1152, 362);
 			this.tabControlMain.TabIndex = 133;
@@ -3075,7 +3080,7 @@
 			// 
 			// butViewEra
 			// 
-			this.butViewEra.Location = new System.Drawing.Point(8, 390);
+			this.butViewEra.Location = new System.Drawing.Point(8, 444);
 			this.butViewEra.Name = "butViewEra";
 			this.butViewEra.Size = new System.Drawing.Size(94, 23);
 			this.butViewEra.TabIndex = 263;
@@ -3170,7 +3175,7 @@
 			// 
 			this.butHistory.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butHistory.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butHistory.Location = new System.Drawing.Point(492, 924);
+			this.butHistory.Location = new System.Drawing.Point(492, 978);
 			this.butHistory.Name = "butHistory";
 			this.butHistory.Size = new System.Drawing.Size(86, 24);
 			this.butHistory.TabIndex = 136;
@@ -3181,7 +3186,7 @@
 			// 
 			this.textReasonUnder.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-			this.textReasonUnder.Location = new System.Drawing.Point(777, 440);
+			this.textReasonUnder.Location = new System.Drawing.Point(777, 494);
 			this.textReasonUnder.MaxLength = 255;
 			this.textReasonUnder.Multiline = true;
 			this.textReasonUnder.Name = "textReasonUnder";
@@ -3190,7 +3195,7 @@
 			// 
 			// label4
 			// 
-			this.label4.Location = new System.Drawing.Point(777, 421);
+			this.label4.Location = new System.Drawing.Point(777, 475);
 			this.label4.Name = "label4";
 			this.label4.Size = new System.Drawing.Size(383, 17);
 			this.label4.TabIndex = 131;
@@ -3199,7 +3204,7 @@
 			// 
 			// gridPay
 			// 
-			this.gridPay.Location = new System.Drawing.Point(8, 421);
+			this.gridPay.Location = new System.Drawing.Point(8, 475);
 			this.gridPay.Name = "gridPay";
 			this.gridPay.Size = new System.Drawing.Size(569, 121);
 			this.gridPay.TabIndex = 135;
@@ -3210,12 +3215,16 @@
 			// 
 			// groupEnterPayment
 			// 
+			this.groupEnterPayment.Controls.Add(this.butSavePayment);
+			this.groupEnterPayment.Controls.Add(this.butUndoPayment);
+			this.groupEnterPayment.Controls.Add(this.butWriteOffUnpaid);
+			this.groupEnterPayment.Controls.Add(this.butDeductiblePayment);
 			this.groupEnterPayment.Controls.Add(this.butPaySupp);
 			this.groupEnterPayment.Controls.Add(this.butPayTotal);
 			this.groupEnterPayment.Controls.Add(this.butPayProc);
 			this.groupEnterPayment.Location = new System.Drawing.Point(892, 8);
 			this.groupEnterPayment.Name = "groupEnterPayment";
-			this.groupEnterPayment.Size = new System.Drawing.Size(130, 108);
+			this.groupEnterPayment.Size = new System.Drawing.Size(268, 135);
 			this.groupEnterPayment.TabIndex = 132;
 			this.groupEnterPayment.Text = "Enter Payment";
 			// 
@@ -3237,6 +3246,54 @@
 			this.butPayTotal.Text = "As &Total";
 			this.butPayTotal.Click += new System.EventHandler(this.butPayTotal_Click);
 			// 
+			// butSavePayment
+			// 
+			this.butSavePayment.Location = new System.Drawing.Point(146, 23);
+			this.butSavePayment.Name = "butSavePayment";
+			this.butSavePayment.Size = new System.Drawing.Size(114, 23);
+			this.butSavePayment.TabIndex = 103;
+			this.butSavePayment.Text = "Save Payment";
+			this.butSavePayment.Click += new System.EventHandler(this.butSavePayment_Click);
+			// 
+			// butUndoPayment
+			// 
+			this.butUndoPayment.Location = new System.Drawing.Point(146, 50);
+			this.butUndoPayment.Name = "butUndoPayment";
+			this.butUndoPayment.Size = new System.Drawing.Size(114, 23);
+			this.butUndoPayment.TabIndex = 104;
+			this.butUndoPayment.Text = "Undo";
+			this.butUndoPayment.Click += new System.EventHandler(this.butUndoPayment_Click);
+			// 
+			// butWriteOffUnpaid
+			// 
+			this.butWriteOffUnpaid.Location = new System.Drawing.Point(146, 77);
+			this.butWriteOffUnpaid.Name = "butWriteOffUnpaid";
+			this.butWriteOffUnpaid.Size = new System.Drawing.Size(114, 23);
+			this.butWriteOffUnpaid.TabIndex = 105;
+			this.butWriteOffUnpaid.Text = "Write Off Unpaid";
+			this.butWriteOffUnpaid.Click += new System.EventHandler(this.butWriteOffUnpaid_Click);
+			// 
+			// butDeductiblePayment
+			// 
+			this.butDeductiblePayment.Location = new System.Drawing.Point(8, 104);
+			this.butDeductiblePayment.Name = "butDeductiblePayment";
+			this.butDeductiblePayment.Size = new System.Drawing.Size(114, 23);
+			this.butDeductiblePayment.TabIndex = 106;
+			this.butDeductiblePayment.Text = "Deductible";
+			this.butDeductiblePayment.Click += new System.EventHandler(this.butDeductiblePayment_Click);
+			// 
+			// textAllowedTotal
+			// 
+			this.textAllowedTotal.Location = new System.Drawing.Point(566, 444);
+			this.textAllowedTotal.MaxVal = 100000000D;
+			this.textAllowedTotal.MinVal = -100000000D;
+			this.textAllowedTotal.Name = "textAllowedTotal";
+			this.textAllowedTotal.ReadOnly = true;
+			this.textAllowedTotal.Size = new System.Drawing.Size(63, 23);
+			this.textAllowedTotal.TabIndex = 4;
+			this.textAllowedTotal.TabStop = false;
+			this.textAllowedTotal.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
+			// 
 			// butPayProc
 			// 
 			this.butPayProc.Location = new System.Drawing.Point(8, 50);
@@ -3249,7 +3306,7 @@
 			// label20
 			// 
 			this.label20.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.label20.Location = new System.Drawing.Point(909, 914);
+			this.label20.Location = new System.Drawing.Point(909, 968);
 			this.label20.Name = "label20";
 			this.label20.Size = new System.Drawing.Size(168, 34);
 			this.label20.TabIndex = 92;
@@ -3261,7 +3318,7 @@
 			this.butSend.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butSend.Icon = OpenPmsDental.UI.EnumIcons.Send;
 			this.butSend.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butSend.Location = new System.Drawing.Point(400, 924);
+			this.butSend.Location = new System.Drawing.Point(400, 978);
 			this.butSend.Name = "butSend";
 			this.butSend.Size = new System.Drawing.Size(86, 24);
 			this.butSend.TabIndex = 130;
@@ -3272,7 +3329,7 @@
 			// 
 			this.gridProc.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-			this.gridProc.Location = new System.Drawing.Point(8, 186);
+			this.gridProc.Location = new System.Drawing.Point(8, 240);
 			this.gridProc.MinimumSize = new System.Drawing.Size(1149, 200);
 			this.gridProc.Name = "gridProc";
 			this.gridProc.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
@@ -3285,7 +3342,7 @@
 			// 
 			// butSplit
 			// 
-			this.butSplit.Location = new System.Drawing.Point(900, 124);
+			this.butSplit.Location = new System.Drawing.Point(900, 151);
 			this.butSplit.Name = "butSplit";
 			this.butSplit.Size = new System.Drawing.Size(114, 23);
 			this.butSplit.TabIndex = 127;
@@ -3297,7 +3354,7 @@
 			this.butLabel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butLabel.Image = OpenPmsDental.UI.IconLibrary.GetBitmap(OpenPmsDental.UI.EnumIcons.Label,18,16);
 			this.butLabel.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butLabel.Location = new System.Drawing.Point(123, 924);
+			this.butLabel.Location = new System.Drawing.Point(123, 978);
 			this.butLabel.Name = "butLabel";
 			this.butLabel.Size = new System.Drawing.Size(81, 24);
 			this.butLabel.TabIndex = 126;
@@ -3326,7 +3383,7 @@
 			// textWriteOff
 			// 
 			this.textWriteOff.AutoSize = false;
-			this.textWriteOff.Location = new System.Drawing.Point(690, 390);
+			this.textWriteOff.Location = new System.Drawing.Point(752, 444);
 			this.textWriteOff.MaxVal = 100000000D;
 			this.textWriteOff.MinVal = -100000000D;
 			this.textWriteOff.Name = "textWriteOff";
@@ -3339,7 +3396,7 @@
 			// textInsPayEst
 			// 
 			this.textInsPayEst.AutoSize = false;
-			this.textInsPayEst.Location = new System.Drawing.Point(566, 390);
+			this.textInsPayEst.Location = new System.Drawing.Point(628, 444);
 			this.textInsPayEst.Name = "textInsPayEst";
 			this.textInsPayEst.ReadOnly = true;
 			this.textInsPayEst.Size = new System.Drawing.Size(63, 23);
@@ -3350,7 +3407,7 @@
 			// textInsPayAmt
 			// 
 			this.textInsPayAmt.AutoSize = false;
-			this.textInsPayAmt.Location = new System.Drawing.Point(628, 390);
+			this.textInsPayAmt.Location = new System.Drawing.Point(690, 444);
 			this.textInsPayAmt.MaxVal = 100000000D;
 			this.textInsPayAmt.MinVal = -100000000D;
 			this.textInsPayAmt.Name = "textInsPayAmt";
@@ -3362,7 +3419,7 @@
 			// 
 			// textClaimFee
 			// 
-			this.textClaimFee.Location = new System.Drawing.Point(442, 390);
+			this.textClaimFee.Location = new System.Drawing.Point(442, 444);
 			this.textClaimFee.Name = "textClaimFee";
 			this.textClaimFee.ReadOnly = true;
 			this.textClaimFee.Size = new System.Drawing.Size(63, 23);
@@ -3372,7 +3429,7 @@
 			// 
 			// textDedApplied
 			// 
-			this.textDedApplied.Location = new System.Drawing.Point(504, 390);
+			this.textDedApplied.Location = new System.Drawing.Point(504, 444);
 			this.textDedApplied.MaxVal = 100000000D;
 			this.textDedApplied.MinVal = -100000000D;
 			this.textDedApplied.Name = "textDedApplied";
@@ -3411,7 +3468,7 @@
 			this.butPreview.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butPreview.Image = OpenPmsDental.UI.IconLibrary.GetBitmap(OpenPmsDental.UI.EnumIcons.Preview,17,16);
 			this.butPreview.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butPreview.Location = new System.Drawing.Point(210, 924);
+			this.butPreview.Location = new System.Drawing.Point(210, 978);
 			this.butPreview.Name = "butPreview";
 			this.butPreview.Size = new System.Drawing.Size(92, 24);
 			this.butPreview.TabIndex = 115;
@@ -3423,7 +3480,7 @@
 			this.butPrint.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butPrint.Image = OpenPmsDental.UI.IconLibrary.GetBitmap(OpenPmsDental.UI.EnumIcons.Print,16,16);
 			this.butPrint.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butPrint.Location = new System.Drawing.Point(308, 924);
+			this.butPrint.Location = new System.Drawing.Point(308, 978);
 			this.butPrint.Name = "butPrint";
 			this.butPrint.Size = new System.Drawing.Size(86, 24);
 			this.butPrint.TabIndex = 114;
@@ -3432,7 +3489,7 @@
 			// 
 			// butRecalc
 			// 
-			this.butRecalc.Location = new System.Drawing.Point(831, 390);
+			this.butRecalc.Location = new System.Drawing.Point(893, 444);
 			this.butRecalc.Name = "butRecalc";
 			this.butRecalc.Size = new System.Drawing.Size(148, 23);
 			this.butRecalc.TabIndex = 112;
@@ -3444,7 +3501,7 @@
 			this.butDelete.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butDelete.Icon = OpenPmsDental.UI.EnumIcons.DeleteX;
 			this.butDelete.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butDelete.Location = new System.Drawing.Point(8, 924);
+			this.butDelete.Location = new System.Drawing.Point(8, 978);
 			this.butDelete.Name = "butDelete";
 			this.butDelete.Size = new System.Drawing.Size(91, 24);
 			this.butDelete.TabIndex = 106;
@@ -3454,7 +3511,7 @@
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(1085, 924);
+			this.butSave.Location = new System.Drawing.Point(1085, 978);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 14;
@@ -3622,7 +3679,7 @@
 			// label1
 			// 
 			this.label1.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.label1.Location = new System.Drawing.Point(392, 390);
+			this.label1.Location = new System.Drawing.Point(392, 444);
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(44, 23);
 			this.label1.TabIndex = 50;
@@ -3662,7 +3719,7 @@
 			// textPatResp
 			// 
 			this.textPatResp.AutoSize = false;
-			this.textPatResp.Location = new System.Drawing.Point(752, 390);
+			this.textPatResp.Location = new System.Drawing.Point(814, 444);
 			this.textPatResp.MaxVal = 100000000D;
 			this.textPatResp.MinVal = -100000000D;
 			this.textPatResp.Name = "textPatResp";
@@ -3676,9 +3733,9 @@
 			// 
 			this.groupBoxPendingPayment.Controls.Add(this.butInsuranceOverpaid);
 			this.groupBoxPendingPayment.Controls.Add(this.butInsuranceUnderpaid);
-			this.groupBoxPendingPayment.Location = new System.Drawing.Point(1030, 8);
+			this.groupBoxPendingPayment.Location = new System.Drawing.Point(1030, 151);
 			this.groupBoxPendingPayment.Name = "groupBoxPendingPayment";
-			this.groupBoxPendingPayment.Size = new System.Drawing.Size(130, 108);
+			this.groupBoxPendingPayment.Size = new System.Drawing.Size(130, 81);
 			this.groupBoxPendingPayment.TabIndex = 133;
 			this.groupBoxPendingPayment.Text = "Pending Payment";
 			// 
@@ -3703,7 +3760,7 @@
 			// FormClaimEdit
 			// 
 			this.AutoScroll = true;
-			this.ClientSize = new System.Drawing.Size(1168, 956);
+			this.ClientSize = new System.Drawing.Size(1168, 1010);
 			this.Controls.Add(this.groupBoxPendingPayment);
 			this.Controls.Add(this.textPatResp);
 			this.Controls.Add(this.comboClaimStatus);
@@ -3737,6 +3794,7 @@
 			this.Controls.Add(this.textInsPayEst);
 			this.Controls.Add(this.textInsPayAmt);
 			this.Controls.Add(this.textClaimFee);
+			this.Controls.Add(this.textAllowedTotal);
 			this.Controls.Add(this.textDedApplied);
 			this.Controls.Add(this.textPredeterm);
 			this.Controls.Add(this.textDateSentOrig);
@@ -3984,6 +4042,11 @@
 		private OpenPmsDental.UI.Button butPaySupp;
 		private OpenPmsDental.UI.Button butPayTotal;
 		private OpenPmsDental.UI.Button butPayProc;
+		private UI.Button butSavePayment;
+		private UI.Button butUndoPayment;
+		private UI.Button butWriteOffUnpaid;
+		private UI.Button butDeductiblePayment;
+		private ValidDouble textAllowedTotal;
 		private OpenPmsDental.UI.Button butReferralSelect;
 		private OpenPmsDental.UI.Button butReferralNone;
 		private OpenPmsDental.UI.Button butReferralEdit;

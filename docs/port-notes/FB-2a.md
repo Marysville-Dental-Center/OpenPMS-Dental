@@ -9,7 +9,7 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
 | FB-2a.2 | `ProcNoteEditing`: Procedure Info's note rules, the save with the merge check, Sign Note | Built |
 | FB-2a.3 | The note typed in its row, the right-click items, Sign Note, the two Chart - Procedures settings | Built |
 | FB-2a.4 | `ClaimPayEntry` out of the claim payment window | Built |
-| FB-2a.5 | Edit Claim's in-place payment entry | Not built |
+| FB-2a.5 | Edit Claim's in-place payment entry | Built |
 
 ## FB-2a.3: the note in its row
 
@@ -44,14 +44,30 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
 - `FormClaimPayTotal` calls it; what it does is unchanged. One difference: the negative write-off check reads the row's status instead of
   comparing the Status cell with the English `Supp`, so a translated program no longer refuses a negative write-off on a supplemental row.
 
+## FB-2a.5: payments typed into Edit Claim
+
+- `OpenPmsDental/Forms/FormClaimEdit.PayInPlace.cs` (new partial): Deduct, the new **Allowed** column, Ins Pay, Write-off, Remarks and Pay
+  Tracking are typed into the procedure grid (`GridOD.EditableInMultiSelect`, so the multi-row selection stays). Which cells take typing is
+  `ClaimPayEntry.GetCellRefusal` (the table of design section 4.2); a click on a refused cell shows the reason in a tooltip.
+- The first edit of a not-received row stages the rows By Procedure takes with nothing highlighted, with its starting values and payment
+  plan; a received row is staged alone (a correction). Staged rows are shaded; totals (with the new Allowed total) and Pat Resp follow each
+  keystroke; a row whose credits exceed its fee and a total over its range show in the warning colour.
+- Enter Payment has two columns, as in the approved mock: As Total, By Procedure, Supplemental, Deductible; Save Payment, Undo, Write Off
+  Unpaid. Split Claim and Pending Payment sit under it, and the window is 54 px taller (everything under the top area moved down by that).
+- Save Payment runs By Procedure's checks and save from `ClaimPayEntry` (corrections: their audit entry, no snapshot), then what Edit Claim
+  does after By Procedure. Save (OK) saves typed payments first; closing asks to save, discard or go back.
+- Not as the design says yet: the claim status box does not turn to an italic Received while rows are staged (the shading shows it); when
+  another workstation changed a staged row, Save Payment reloads the claim and the payment is typed again instead of being kept for review;
+  Pay Labs (Canada) stays in By Procedure. The forced close (log off, update) comes with Edit Claim's own window (FB-2d-1).
+
 ## Tests
 
 - `tests/FB2Tests` (new assembly, `DoNotParallelize`): the grid editor with multi-row selection, the note rules, the save and Sign against a
-  scratch database (`fb2_` prefix); `ClaimPayEntryTests`, By Procedure's results for the same input.
+  scratch database (`fb2_` prefix); `ClaimPayEntryTests`, By Procedure's results for the same input; `ClaimPayCellTests`, the editability table and staging.
 - Run with GroupNoteTests, M2NOTESTests, UiRefreshTests and WindowChecksTests (step 3) and BCLAIMTests, InsuranceTests, M2CLAIMRCVTests and
-  P262ClaimsTests (step 4); all pass.
+  P262ClaimsTests (steps 4 and 5); all pass.
 
 ## Still to do in FB-2a
 
-Step 5; the before/after gallery at 100% and 150%; the how-to guides with screenshots (editing a chart note in the list, signing
+The before/after gallery at 100% and 150%; the how-to guides with screenshots (editing a chart note in the list, signing
 notes) and the release notes.

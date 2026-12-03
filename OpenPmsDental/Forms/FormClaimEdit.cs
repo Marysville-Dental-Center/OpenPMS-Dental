@@ -152,6 +152,7 @@ namespace OpenPmsDental{
 		}
 		
 		private void FormClaimEdit_Load(object sender, System.EventArgs e) {
+			PayInPlace_Init();//FB-2a.5: payments typed into the procedure grid
 			DoCalculateClientArea=true;
 			if(Height!=_heightCalculated) {
 				Height=_heightCalculated;
@@ -1070,6 +1071,7 @@ namespace OpenPmsDental{
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Fee"),62,HorizontalAlignment.Right));
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Billed to Ins"),75,HorizontalAlignment.Right));
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Deduct"),62,HorizontalAlignment.Right));
+			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Allowed"),62,HorizontalAlignment.Right));//FB-2a.5
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Ins Est"),62,HorizontalAlignment.Right));
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Ins Pay"),62,HorizontalAlignment.Right));
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Write-off"),62,HorizontalAlignment.Right));
@@ -1082,6 +1084,7 @@ namespace OpenPmsDental{
 				gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Pay Tracking"),90,HorizontalAlignment.Center));
 			}
 			gridProc.Columns.Add(new GridColumn(Lan.g("TableClaimProc","Remarks"),60){ IsWidthDynamic=true });
+			PayInPlace_SetupColumns();//FB-2a.5: the typed columns
 			gridProc.ListGridRows.Clear();
 			GridRow row;
 			SetListClaimProcsForClaim(ClaimProcs.RefreshForClaim(_claim.ClaimNum,_listProcedures,_listClaimProcs));//Excludes labs.
@@ -1106,7 +1109,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listClaimProcsForClaim.Count;i++){
 				row=new GridRow();
 				listClaimProcsIntermingled.Add(_listClaimProcsForClaim[i]);
-				ClaimProcRowHelper(row,_listClaimProcsForClaim[i]);
+				ClaimProcRowHelper(row,PayInPlace_GetShown(_listClaimProcsForClaim[i]));//FB-2a.5: a staged row shows its typed values
 				gridProc.ListGridRows.Add(row);
 				Procedure procedure=Procedures.GetProcFromList(_listProcedures,_listClaimProcsForClaim[i].ProcNum);
 				List<ClaimProc> listClaimProcsForLab=GetListClaimProcsForProcNumLabsParent(procedure.ProcNum);
@@ -1126,13 +1129,14 @@ namespace OpenPmsDental{
 						}
 						GridRow labRow=new GridRow();
 						listClaimProcsIntermingled.Add(listClaimProcsForLab[j]);
-						ClaimProcRowHelper(labRow,listClaimProcsForLab[j]);
+						ClaimProcRowHelper(labRow,PayInPlace_GetShown(listClaimProcsForLab[j]));
 						labRow.Tag=listClaimProcsForLab[j];
 						gridProc.ListGridRows.Add(labRow);
 					}
 				}
 				row.Tag=_listClaimProcsForClaim[i];
 			}
+			PayInPlace_AfterRows();//FB-2a.5: staged shading and Pay Tracking choices
 			gridProc.EndUpdate();
 			if(_listClaimProcsForClaim.Any(x => x.Status.In(ClaimProcStatus.Estimate
 				,ClaimProcStatus.CapComplete,ClaimProcStatus.CapEstimate,ClaimProcStatus.Adjustment,ClaimProcStatus.InsHist)))
@@ -1147,6 +1151,7 @@ namespace OpenPmsDental{
 			}
 			textClaimFee.Text=_claim.ClaimFee.ToStringNetFx("F");
 			textDedApplied.Text=_claim.DedApplied.ToStringNetFx("F");
+			textAllowedTotal.Text=PayInPlace_GetAllowedTotal().ToStringNetFx("F");//FB-2a.5
 			textInsPayEst.Text=_claim.InsPayEst.ToStringNetFx("F");
 			textInsPayAmt.Text=_claim.InsPayAmt.ToStringNetFx("F");
 			textWriteOff.Text=_claim.WriteOff.ToStringNetFx("F");
@@ -1299,6 +1304,7 @@ namespace OpenPmsDental{
 			row.Cells.Add(procedureFeeTotal.ToStringNetFx("F"));
 			row.Cells.Add(claimProc.FeeBilled.ToStringNetFx("F"));
 			row.Cells.Add(claimProc.DedApplied.ToStringNetFx("F"));
+			row.Cells.Add(claimProc.AllowedOverride==-1 ? "" : claimProc.AllowedOverride.ToStringNetFx("F"));//FB-2a.5: Allowed
 			row.Cells.Add(claimProc.InsPayEst.ToStringNetFx("F"));
 			row.Cells.Add(claimProc.InsPayAmt.ToStringNetFx("F"));
 			row.Cells.Add(claimProc.WriteOff.ToStringNetFx("F"));
@@ -3971,6 +3977,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!PayInPlace_SaveBeforeClaim()) {//FB-2a.5: typed payments are saved first
+				return;
+			}
 			if(!ClaimIsValid()){
 				return;
 			}
@@ -4178,6 +4187,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(_claim==null) {
+				return;
+			}
+			if(!PayInPlace_CanClose()) {//FB-2a.5: typed payments not saved: save, discard or go back
+				e.Cancel=true;
 				return;
 			}
 			DateTime dateTimeClaimSecEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.

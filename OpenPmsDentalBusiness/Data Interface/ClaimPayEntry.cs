@@ -32,6 +32,34 @@ namespace OpenPmsDentalBusiness {
 		}
 	}
 
+	///<summary>Edit Claim's typed cells (FB-2a.5).</summary>
+	public enum ClaimPayCell {
+		Deduct,
+		Allowed,
+		InsPay,
+		WriteOff,
+		PayTracking,
+		Remarks,
+	}
+
+	///<summary>What GetCellRefusal needs to know about the claim and the user; the window fills it from Security.</summary>
+	public class ClaimPayCellRights {
+		public string ClaimType="";
+		public string ClaimStatus="";
+		///<summary>ClaimSentEdit at the date sent, for a sent or received claim; true otherwise.</summary>
+		public bool CanEditSentClaim=true;
+		///<summary>InsPayCreate.</summary>
+		public bool CanCreatePayment;
+		///<summary>InsWriteOffEdit at the earliest completion date of the claim's procedures.</summary>
+		public bool CanEditWriteOff;
+		///<summary>ClaimProcReceivedEdit at the row's DateEntry.</summary>
+		public Func<ClaimProc,bool> FuncCanEditReceived=x => false;
+		///<summary>InsPayEdit at the row's DateCP.</summary>
+		public Func<ClaimProc,bool> FuncCanEditPayment=x => false;
+		///<summary>An ortho auto procedure with consolidated ortho payments.</summary>
+		public Func<ClaimProc,bool> FuncIsOrthoAutoConsolidated=x => false;
+	}
+
 	///<summary>The totals under a claim payment grid.</summary>
 	public class ClaimPayEntryTotals {
 		public double ClaimFee;
@@ -223,6 +251,109 @@ namespace OpenPmsDentalBusiness {
 			}
 			return null;
 		}
+		#region Edit Claim in place (FB-2a.5, section 4.2)
+		///<summary>Edit Claim's typed cells: which of a row's cells may be typed into, and why not. "" when it may.</summary>
+		public static string GetCellRefusal(ClaimProc claimProc,ClaimPayCell cell,ClaimPayCellRights rights) {
+			if(rights.ClaimType=="PreAuth") {
+				return Lans.g(_lanSource,"Preauthorization estimates are entered with By Procedure.");
+			}
+			if(rights.ClaimType=="Cap") {
+				return Lans.g(_lanSource,"Capitation claims are paid with As Total.");
+			}
+			if(rights.ClaimStatus=="I") {
+				return Lans.g(_lanSource,"Cannot receive a claim with a status of 'Hold for In Process'.");
+			}
+			if(!rights.CanEditSentClaim) {
+				return Lans.g(_lanSource,"Editing a sent claim needs the Claim Sent Edit permission.");
+			}
+			if(claimProc.ProcNum==0) {
+				return Lans.g(_lanSource,"A total payment is changed by double-clicking its row.");
+			}
+			if(rights.FuncIsOrthoAutoConsolidated(claimProc)) {
+				return Lans.g(_lanSource,"Payments for this ortho procedure are made on the claim with the original banding procedure.");
+			}
+			if(claimProc.ClaimPaymentNum!=0) {
+				if(cell!=ClaimPayCell.Remarks && cell!=ClaimPayCell.PayTracking) {
+					return Lans.g(_lanSource,"This payment is on an insurance check: double-click the row to change it.");
+				}
+				if(!rights.FuncCanEditPayment(claimProc)) {
+					return Lans.g(_lanSource,"Changing an entered payment needs the Insurance Payment Edit permission for its date.");
+				}
+				return "";
+			}
+			if(claimProc.Status==ClaimProcStatus.NotReceived) {
+				if(!rights.CanCreatePayment) {
+					return Lans.g(_lanSource,"Entering a payment needs the Insurance Payment Create permission.");
+				}
+			}
+			else if(claimProc.Status==ClaimProcStatus.Received || claimProc.Status==ClaimProcStatus.Supplemental) {
+				if(!rights.FuncCanEditReceived(claimProc) || !rights.FuncCanEditPayment(claimProc)) {
+					return Lans.g(_lanSource,"Changing a received payment needs the Claim Procedure Received Edit and Insurance Payment Edit permissions for its dates.");
+				}
+			}
+			else {
+				return Lans.g(_lanSource,"This row cannot take a payment.");
+			}
+			if(cell==ClaimPayCell.WriteOff && !rights.CanEditWriteOff) {
+				return Lans.g(_lanSource,"Changing a write-off needs the Insurance Write-off Edit permission.");
+			}
+			return "";
+		}
+
+		///<summary>The rows By Procedure takes with nothing highlighted: the claim's not-received procedure rows, pending supplementals and ortho auto
+		///rows with consolidated payments excepted.</summary>
+		public static bool IsStagedWithFirstEdit(ClaimProc claimProc,Func<ClaimProc,bool> funcIsOrthoAutoConsolidated) {
+			return claimProc.Status==ClaimProcStatus.NotReceived && claimProc.ProcNum>0 && !claimProc.IsOverpay && claimProc.ClaimPaymentNum==0
+				&& !funcIsOrthoAutoConsolidated(claimProc);
+		}
+
+		///<summary>By Procedure's starting values for a row it receives: Received, entered now, paid today, Ins Pay the estimate, no payment plan yet.
+		///</summary>
+		public static void SetStartingValues(ClaimProc claimProc,DateTime dateTimeNow) {
+			claimProc.Status=ClaimProcStatus.Received;
+			claimProc.DateEntry=dateTimeNow;
+			claimProc.InsPayAmt=claimProc.InsPayEst;
+			claimProc.PayPlanNum=0;
+			claimProc.DateCP=dateTimeNow.Date;
+		}
+
+		///<summary>Writes one typed cell into a staged claim procedure. Invalid number text is kept out (the row keeps its value) and reported by
+		///GetRowsError at Save.</summary>
+		public static void ApplyCell(ClaimProc claimProc,ClaimPayCell cell,string text,long payTrackingDefNum=0) {
+			switch(cell) {
+				case ClaimPayCell.Deduct:
+					claimProc.DedApplied=PIn.Double(text);
+					break;
+				case ClaimPayCell.Allowed:
+					claimProc.AllowedOverride=text=="" ? -1 : PIn.Double(text);
+					break;
+				case ClaimPayCell.InsPay:
+					claimProc.InsPayAmt=PIn.Double(text);
+					break;
+				case ClaimPayCell.WriteOff:
+					claimProc.WriteOff=PIn.Double(text);
+					break;
+				case ClaimPayCell.PayTracking:
+					claimProc.ClaimPaymentTracking=payTrackingDefNum;
+					break;
+				case ClaimPayCell.Remarks:
+					claimProc.Remarks=text;
+					break;
+			}
+		}
+
+		///<summary>The claim procedures whose payment fields differ from what was loaded (the corrections and the staged rows to write).</summary>
+		public static bool IsPaymentChanged(ClaimProc claimProc,ClaimProc claimProcOld) {
+			return claimProc.Status!=claimProcOld.Status
+				|| claimProc.DedApplied!=claimProcOld.DedApplied
+				|| claimProc.AllowedOverride!=claimProcOld.AllowedOverride
+				|| claimProc.InsPayAmt!=claimProcOld.InsPayAmt
+				|| claimProc.WriteOff!=claimProcOld.WriteOff
+				|| claimProc.ClaimPaymentTracking!=claimProcOld.ClaimPaymentTracking
+				|| (claimProc.Remarks??"")!=(claimProcOld.Remarks??"");
+		}
+		#endregion Edit Claim in place
+
 		#endregion Rules (no database)
 
 		#region With the database

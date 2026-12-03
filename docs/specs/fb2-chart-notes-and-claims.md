@@ -1,6 +1,6 @@
 # Chart notes in place and claim payments in Edit Claim
 
-Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; being built, steps 1 to 4 of section 10 done (2026-12-03,
+Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; built, steps 1 to 5 of section 10 (2026-12-03; galleries and how-to guides to come,
 [port note FB-2a](../port-notes/FB-2a.md)). **Round 2 (staff's look at the mocks, 2026-12-02):** the note is typed in the Progress Notes list itself, not in a pane under it (3.2);
 the doctor signs from the right-click menu, **Sign Note...** (3.4); Group Note's second signature box is hidden by an office setting (3.5).
 Approved by the owner: every mock of this design, round 2 included ("all approve", 2026-12-02). The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open

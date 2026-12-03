@@ -24,7 +24,7 @@ OpenPmsDental.SheetEditMobilePreviewPanel	own control	1	0	keeps		(outside covera
 OpenPmsDental.TableTimeBar	own control	3	0	yes	TableTimeBar.PaintModern (UI-13)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a framed column of 5-minute cells, filled cells Accent/AccentSubtle, cells, letters and slider steps at the window's scale (owner row 'Time pattern on the left looks odd')
 OpenPmsDental.TextBoxWiki	own control	1	0	yes	UiInputFrame (UI-12); UiScrollLook (UI-13)	CodeBase/UI/UiInputFrame	a rich text box: framed; scroll bars in the Fluent look
 OpenPmsDental.ToothChartTextBelowStrip	own control	1	0	yes	ToothChartTextBelowStrip (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
-OpenPmsDental.UI.Button	own control	2899	14	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
+OpenPmsDental.UI.Button	own control	2903	14	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
 OpenPmsDental.UI.CheckBox	own control	1254	3	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
 OpenPmsDental.UI.ComboBox	own control	556	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
 OpenPmsDental.UI.ComboBoxClinicPicker	own control	84	0	yes	ComboBoxClinicPicker (UI-4b)	OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	
@@ -63,7 +63,7 @@ OpenPmsDental.UserControlSecurityUserGroup	own control	2	0	n/a		(outside coverag
 OpenPmsDental.UserControlTasks	own control	1	1	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	draws nothing of its own: a user control whose children are rows of this list
 OpenPmsDental.User_Controls.UserControlReportSetup	own control	2	0	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	draws nothing of its own: a user control whose children are rows of this list
 OpenPmsDental.ValidDate	own control	214	0	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	a text box: framed like the combo box
-OpenPmsDental.ValidDouble	own control	213	0	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	a text box: framed like the combo box
+OpenPmsDental.ValidDouble	own control	214	0	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	a text box: framed like the combo box
 OpenPmsDental.ValidNum	own control	244	1	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	a text box: framed like the combo box
 OpenPmsDental.ValidPhone	own control	29	0	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	a text box: framed like the combo box
 OpenPmsDental.ValidTime	own control	6	0	yes	UiInputFrame (UI-12)	CodeBase/UI/UiInputFrame	a text box: framed like the combo box
@@ -99,7 +99,7 @@ System.Windows.Forms.LinkLabel	stock	2	4	yes	UiLooks.SetLinkLabelLook (UI-13)	Co
 System.Windows.Forms.ListBox	stock	11	1	yes	UiScrollLook (UI-13) scroll bars; UiBorderLook-free (Windows' flat list border)	CodeBase/UI/UiScrollLook	its scroll bars in the Fluent look; the items keep Windows' list (the program's own list is UI.ListBox)
 System.Windows.Forms.ListView	stock	5	0	yes	UiLooks.AttachExplorerTheme and UiScrollLook (UI-13)	CodeBase/UI/UiLooks	Windows 11's Explorer theme; scroll bars in the Fluent look
 System.Windows.Forms.MenuStrip	stock	2	0	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	the token renderer
-System.Windows.Forms.MessageBox	stock	0	1897	keeps		OpenPmsDental/UI/MessageBox	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
+System.Windows.Forms.MessageBox	stock	0	1900	keeps		OpenPmsDental/UI/MessageBox	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.NumericUpDown	stock	11	0	yes	UiInputFrame and UiUpDownLook (UI-12)	CodeBase/UI/UiUpDownLook	framed; its arrows as the combo box's chevrons
 System.Windows.Forms.OpenFileDialog	stock	4	41	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.PageSetupDialog	stock	1	0	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
@@ -119,7 +119,7 @@ System.Windows.Forms.TableLayoutPanel	stock	4	0	n/a		(outside coverage.tsv: it l
 System.Windows.Forms.TextBox	stock	1995	24	yes	UiInputFrame (UI-12) frame; UiScrollLook (UI-13) scroll bars	CodeBase/UI/UiInputFrame	single- and multi-line boxes framed like the combo box; their scroll bars in the Fluent look
 System.Windows.Forms.ToolStripMenuItem	stock	242	156	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu item: the token renderer draws it
 System.Windows.Forms.ToolStripSeparator	stock	6	27	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu separator: the token renderer draws it
-System.Windows.Forms.ToolTip	stock	0	19	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a component, not a control: Windows 11 draws its themed tooltip (rounded, flat); the program's own is ToolTipOD (UI-4a)
+System.Windows.Forms.ToolTip	stock	0	20	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a component, not a control: Windows 11 draws its themed tooltip (rounded, flat); the program's own is ToolTipOD (UI-4a)
 System.Windows.Forms.TrackBar	stock	1	1	yes	UiTrackBarLook (UI-13)	CodeBase/UI/UiTrackBarLook	the Fluent slider: thin Stroke track, Accent fill, round thumb, StrokeStrong ticks
 System.Windows.Forms.TreeView	stock	6	0	yes	UiLooks.AttachExplorerTheme and UiScrollLook (UI-13)	CodeBase/UI/UiLooks	Windows 11's Explorer theme (its flat hover and selection, the theme's expand glyph), no dotted lines (ShowLines off); scroll bars in the Fluent look
 System.Windows.Forms.VScrollBar	stock	2	5	yes	UiScrollLook (UI-13)	CodeBase/UI/UiScrollLook	flat Surface track, StrokeStrong pill thumb, Fluent chevrons
