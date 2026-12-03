@@ -1645,7 +1645,9 @@ Scribing:
   that open. such as perio chart."; as cards, all nine windows offered (Perio Chart, Lab Case, Anesthetic Record, Commlog, Insurance
   Plan, Edit Patient, Edit Procedure, Edit Appointment, Payment); on a patient change in the main window such a window "Closes, asks to
   save"; found from the taskbar ("Taskbar only (Recommended)") ([specs/fb2d-windows-beside-the-program.md](../specs/fb2d-windows-beside-the-program.md)).
-  Design only.
+  Design only. Also as cards: Edit Claim and the Ortho Chart follow the same rule on a patient change ("Yes, same rule (Recommended)"),
+  which replaces Edit Claim's first answer (kept its patient) and Open Dental 25.3's Ortho Chart behaviour; more windows are added "When
+  staff ask (Recommended)", with the owner's approval each time.
 - **Release 0.2.1, 2026-12-02:** "do 0.2.1 release now": a tag `v0.2.1` on `main`, built from the tag (no release branch).
 - **Release 0.2.1 published without the elevated install test, 2026-12-02:** "Publish now". The setup was built from the tag `v0.2.1` on
   GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.

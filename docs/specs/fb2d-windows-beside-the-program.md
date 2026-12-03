@@ -30,7 +30,8 @@ all nine windows offered, a window closed (asking to save) when the main window 
   Ortho Chart and as the approved Edit Claim design does.
 - **One window per record:** opening a record that already has a window brings that window forward.
 - **A change of patient in the main window closes the other patient's windows,** asking first to save unsaved edits (owner, 2026-12-02:
-  "Closes, asks to save"). So a window open beside the program always belongs to the patient on screen.
+  "Closes, asks to save"). So a window open beside the program always belongs to the patient on screen. Edit Claim and the Ortho Chart
+  follow the same rule (section 10).
 - Short pick, confirm and print dialogs stay as they are. Windows opened from inside another blocking window stay blocking.
 - No data changes: the windows read and write exactly as today.
 
@@ -164,9 +165,10 @@ A how-to guide, "Work in a window beside the program", in [how-to](../how-to/REA
 Edit Patient", "Edit Procedure, Edit Appt, Payment"); a window closes when the main window changes patient, asking to save ("Closes, asks
 to save"); found from the taskbar ("Taskbar only (Recommended)").
 
-Open:
+**Also answered (owner, 2026-12-02, as cards):**
 
-1. **Edit Claim and the Ortho Chart on a patient change.** The approved Edit Claim design and Open Dental's Ortho Chart keep their
-   patient when the main window changes patient. *Recommended:* the same rule as the nine (close, asking to save), so every window beside
-   the program behaves alike.
-2. **More windows later.** *Recommended:* add a window when staff ask, by the rule of section 5, with the owner's approval each time.
+1. **Edit Claim and the Ortho Chart on a patient change** follow the same rule as the nine: they close, asking to save ("Yes, same rule
+   (Recommended)"). This changes the approved Edit Claim design (FB-2a, 4.3) and Open Dental's 25.3 Ortho Chart, which kept their patient;
+   it is a change to Open Dental's behaviour under the owner's rule of 2026-12-02.
+2. **More windows later:** a window is added when staff ask, by the rule of section 5, with the owner's approval each time ("When staff
+   ask (Recommended)").

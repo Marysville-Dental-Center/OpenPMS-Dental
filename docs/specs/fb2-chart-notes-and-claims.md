@@ -357,8 +357,9 @@ beside it or on another monitor ([visuals-in-own-windows.md](visuals-in-own-wind
 (patient, date of service, carrier) so staff can tell windows apart. Windows Edit Claim opens itself (By Procedure, FormClaimProc, the
 payment check, attachments) stay modal to Edit Claim, as today.
 
-**The main window's patient changes.** Nothing changes in Edit Claim: it already works on its own patient and family. Its window keeps its
-title; going to that patient from it is not added (question 8).
+**The main window's patient changes.** Edit Claim closes, asking first to save unsaved payment entries, as every window beside the program
+does (owner, 2026-12-02: "Yes, same rule"; [fb2d-windows-beside-the-program.md](fb2d-windows-beside-the-program.md), section 4, rule 5).
+This replaces the first answer, which kept Edit Claim on its own patient. Going to the claim's patient from it is not added (question 8).
 
 **Refresh.** When Edit Claim writes (Save Payment, OK, a payment window, delete) it raises one event with the patient and claim numbers.
 The main window refreshes the current module if it shows that patient's family (the Account module above all; the Chart and Treatment Plan
