@@ -120,6 +120,15 @@ namespace OpenPmsDental
 		private int _widthShowing;
 		///<summary>33. Width of one tooth.  Each measurement is 10 (scalable), and each border is 1 (scalable).</summary> 
 		private int _widthTooth;
+		///<summary>FB-2d (3.1): true when the chart grows to fill its size (Perio Chart full screen). False for every other chart (the claim
+		///attachment, printing, Save to Images), which keeps today's sizes.</summary>
+		private bool _fitToSize;
+		///<summary>FB-2d (3.1): the factors the chart is drawn at; 1 and 1 unless _fitToSize gives it more room.</summary>
+		private PerioChartFit _perioChartFit=PerioChartFit.None;
+		///<summary>FB-2d (3.1): the label and tooth number font grown by the height factor; null at factor 1 (Font is used).</summary>
+		private Font _fontFit;
+		///<summary>FB-2d (3.1): the font of the typed numbers when the chart is grown, about three quarters of a row; null at factor 1.</summary>
+		private Font _fontNumberFit;
 		#endregion Fields - private
 
 		#region Constructor
@@ -217,6 +226,33 @@ namespace OpenPmsDental
 		protected override Size DefaultSize{
 			get{
 				return new Size(590,665);
+			}
+		}
+
+		///<summary>FB-2d (docs/specs/fb2d-windows-beside-the-program.md, 3.1): true when the chart grows to fill its size: wider site columns,
+		///taller rows and larger text. Perio Chart sets it; printing and Save to Images turn it off while they draw, so they keep today's sizes.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public bool FitToSize{
+			get{
+				return _fitToSize;
+			}
+			set{
+				if(_fitToSize==value){
+					return;
+				}
+				_fitToSize=value;
+				ComputeSizes();
+				Invalidate();
+			}
+		}
+
+		///<summary>FB-2d (3.1): the factors the chart is drawn at now (1 and 1 unless FitToSize gives it more room).</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public PerioChartFit PerioChartFitCur{
+			get{
+				return _perioChartFit;
 			}
 		}
 
@@ -1754,6 +1790,7 @@ namespace OpenPmsDental
 				{
 					components.Dispose();
 				}
+				DisposeFitFonts();
 			}
 			base.Dispose( disposing );
 		}
@@ -2089,7 +2126,14 @@ namespace OpenPmsDental
 		}
 
 		protected override void OnResize(EventArgs e){
+			ComputeSizes();//before base.OnResize, so a Resize handler sees the new factors (FB-2d, 3.1)
 			base.OnResize(e);
+			Invalidate();
+		}
+
+		///<summary>Sets the column widths and row heights from the scale, and with FitToSize grows them to fill the control (FB-2d, 3.1), then
+		///fills the position arrays that drawing and the hit test share.</summary>
+		private void ComputeSizes(){
 			//_widthMeas=LayoutManager.Scale(10);
 			_widthTooth=LayoutManager.Scale(33);//3*(10+1)
 			_widthLeft=LayoutManager.Scale(72);	//increased from 65 to hold non English-US short dates (dd-mmm-yyyy)
@@ -2097,7 +2141,42 @@ namespace OpenPmsDental
 			_heightShort=LayoutManager.Scale(12);
 			_heightTooth=LayoutManager.Scale(16);
 			FillPosArrays();
-			Invalidate();
+			_perioChartFit=PerioChartFit.None;
+			if(_fitToSize){
+				_perioChartFit=PerioChartFit.Compute(ClientSize.Width,ClientSize.Height,_widthLeft,_widthTooth,_heightShowing+1);
+			}
+			if(_perioChartFit.IsGrown){
+				float heightFactor=_perioChartFit.HeightFactor;
+				_widthLeft=PerioChartFit.GrowLength(_widthLeft,heightFactor);
+				_heightProb=PerioChartFit.GrowLength(_heightProb,heightFactor);
+				_heightShort=PerioChartFit.GrowLength(_heightShort,heightFactor);
+				_heightTooth=PerioChartFit.GrowLength(_heightTooth,heightFactor);
+				_widthTooth=PerioChartFit.GrowToothWidth(_widthTooth,_perioChartFit.WidthFactor);
+				FillPosArrays();
+			}
+			UpdateFitFonts();
+		}
+
+		///<summary>FB-2d (3.1): the grown label font and the typed numbers' font, or none at factor 1.</summary>
+		private void UpdateFitFonts(){
+			DisposeFitFonts();
+			if(!_perioChartFit.IsGrown){
+				return;
+			}
+			_fontFit=new Font(Font.FontFamily,Font.Size*_perioChartFit.HeightFactor,Font.Style,Font.Unit);
+			_fontNumberFit=new Font(Font.FontFamily,PerioChartFit.NumberPixels(_heightProb),FontStyle.Regular,GraphicsUnit.Pixel);
+		}
+
+		private void DisposeFitFonts(){
+			_fontFit?.Dispose();
+			_fontFit=null;
+			_fontNumberFit?.Dispose();
+			_fontNumberFit=null;
+		}
+
+		protected override void OnFontChanged(EventArgs e){
+			base.OnFontChanged(e);
+			UpdateFitFonts();
 		}
 		#endregion Methods - Event Handlers protected
 
@@ -2231,7 +2310,7 @@ namespace OpenPmsDental
 			int cellValue=0;
 			for(int i=0;i<_perioCellArray.GetLength(0);i++){//loop through all columns in the row
 				rectangleF=GetBounds(i,rowIndex);
-				font=(Font)Font.Clone();
+				font=(Font)(_fontFit??Font).Clone();//FB-2d (3.1): grown with the chart
 				//font=new Font("Arial",8,FontStyle.Regular);
 				colorText=Color.Black;
 				//test for clip later
@@ -2239,14 +2318,14 @@ namespace OpenPmsDental
 					float x=rectangleF.Right-g.MeasureString(_perioCellArray[i,rowIndex].Text,font).Width-1;
 					float y=rectangleF.Top-1;
 					if(GetSection(rowIndex)!=-1 && _perioSequenceTypeArray[GetSection(rowIndex)][GetSectionRow(rowIndex)]==PerioSequenceType.Probing){//date
-						y+=LayoutManager.ScaleF(3);
+						y+=LayoutManager.ScaleF(3)*_perioChartFit.HeightFactor;
 					}
 					e.Graphics.DrawString(_perioCellArray[i,rowIndex].Text,font,new SolidBrush(colorText),x,y);
 					continue;
 				}
 				else if(GetSection(rowIndex)==-1){//tooth row
 					//Debug.WriteLine("row:"+row+" col:"+i);
-					font=new Font(Font,FontStyle.Bold);
+					font=new Font(_fontFit??Font,FontStyle.Bold);
 					stringFormat.Alignment=StringAlignment.Center;
 					rectangleF=new RectangleF(rectangleF.X,rectangleF.Y+2,rectangleF.Width,rectangleF.Height);
 					e.Graphics.DrawString(_perioCellArray[i,rowIndex].Text,font,
@@ -2257,18 +2336,18 @@ namespace OpenPmsDental
 				stringFormat.Alignment=StringAlignment.Center;//center left/right
 				if(_perioSequenceTypeArray[GetSection(rowIndex)][GetSectionRow(rowIndex)]==PerioSequenceType.Probing){
 					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Plaque) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorPlaque),rectangleF.X+0,rectangleF.Y,LayoutManager.ScaleF(2.5f),LayoutManager.ScaleF(3.5f));
+						e.Graphics.FillRectangle(new SolidBrush(_colorPlaque),rectangleF.X+0,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
 					}
 					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Calculus) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorCalc),rectangleF.X+LayoutManager.ScaleF(2.5f),rectangleF.Y,LayoutManager.ScaleF(2.5f),LayoutManager.ScaleF(3.5f));
+						e.Graphics.FillRectangle(new SolidBrush(_colorCalc),rectangleF.X+LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
 					}
 					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Blood) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorBlood),rectangleF.X+LayoutManager.ScaleF(5f),rectangleF.Y,LayoutManager.ScaleF(2.5f),LayoutManager.ScaleF(3.5f));
+						e.Graphics.FillRectangle(new SolidBrush(_colorBlood),rectangleF.X+LayoutManager.ScaleF(5f)*_perioChartFit.WidthFactor,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
 					}
 					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Suppuration) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorSuppuration),rectangleF.X+LayoutManager.ScaleF(7.5f),rectangleF.Y,LayoutManager.ScaleF(2.5f),LayoutManager.ScaleF(3.5f));
+						e.Graphics.FillRectangle(new SolidBrush(_colorSuppuration),rectangleF.X+LayoutManager.ScaleF(7.5f)*_perioChartFit.WidthFactor,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
 					}
-					rectangleF=new RectangleF(rectangleF.X,rectangleF.Y+4,rectangleF.Width,rectangleF.Height);
+					rectangleF=new RectangleF(rectangleF.X,rectangleF.Y+4*_perioChartFit.HeightFactor,rectangleF.Width,rectangleF.Height-4*_perioChartFit.HeightFactor);
 				}
 				if((_perioCellArray[i,rowIndex].Text==null || _perioCellArray[i,rowIndex].Text=="")
 						&& (_perioCellArray[i,rowIndex].OldText==null || _perioCellArray[i,rowIndex].OldText=="")){
@@ -2331,7 +2410,11 @@ namespace OpenPmsDental
 							colorText=_colorOldTextRed;
 						}
 					}
-					font=new Font(Font,FontStyle.Bold);
+					font=new Font(_fontNumberFit??Font,FontStyle.Bold);
+				}
+				if(_perioChartFit.IsGrown){//FB-2d (3.1): the number in the grown font, centred in the part of the cell below the dots
+					DrawNumberFit(e.Graphics,cellValue,_perioSequenceTypeArray[GetSection(rowIndex)][GetSectionRow(rowIndex)],font,colorText,rectangleF);
+					continue;
 				}
 				//if number is two digits:
 				if(cellValue>9){
@@ -2353,6 +2436,28 @@ namespace OpenPmsDental
 			}//i col
 		}
 
+		///<summary>FB-2d (3.1): draws a typed number in a grown chart, in the numbers' font (bold when it is red), centred in its cell and made
+		///smaller only when it would not fit the cell's width (two digits, a sign).</summary>
+		private void DrawNumberFit(Graphics g,int cellValue,PerioSequenceType perioSequenceType,Font fontCell,Color colorText,RectangleF rectangleF){
+			string text=cellValue.ToString();
+			if(perioSequenceType==PerioSequenceType.GingMargin){
+				text=text.Replace('-','+');//gingival margin hyperplasia
+			}
+			FontStyle fontStyle=fontCell.Bold ? FontStyle.Bold : FontStyle.Regular;
+			float sizePixels=_fontNumberFit.Size;
+			using StringFormat stringFormat=new StringFormat(StringFormat.GenericTypographic);
+			stringFormat.Alignment=StringAlignment.Center;
+			stringFormat.LineAlignment=StringAlignment.Center;
+			stringFormat.FormatFlags|=StringFormatFlags.NoWrap|StringFormatFlags.NoClip;
+			using Font fontMeasure=new Font(_fontNumberFit.FontFamily,sizePixels,fontStyle,GraphicsUnit.Pixel);
+			float widthText=g.MeasureString(text,fontMeasure,PointF.Empty,stringFormat).Width;
+			if(widthText>rectangleF.Width-1 && widthText>0){
+				sizePixels=Math.Max(1f,sizePixels*(rectangleF.Width-1)/widthText);
+			}
+			using Font font=new Font(_fontNumberFit.FontFamily,sizePixels,fontStyle,GraphicsUnit.Pixel);
+			using SolidBrush brush=new SolidBrush(colorText);
+			g.DrawString(text,font,brush,rectangleF,stringFormat);
+		}
 		///<summary>Draws the highlighted background for selected teeth(not used very often unless user has been clicking on tooth numbers in preparation for setting skipped teeth. Then, highlighting goes away.</summary>
 		private void DrawSelectedTeeth(System.Windows.Forms.PaintEventArgs e){
 			if(selectedTeeth==null || selectedTeeth.Count==0)

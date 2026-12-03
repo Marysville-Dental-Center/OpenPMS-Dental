@@ -34,6 +34,10 @@ namespace OpenPmsDental{
 		private PerioCell _perioCellPrevLocation;
 		private PerioExam _perioExam;
 		private VoiceController _voiceController;
+		///<summary>FB-2d (3.1): the F and L labels beside the chart's four sections.</summary>
+		private System.Windows.Forms.Label[] _labelsSection;
+		///<summary>FB-2d (3.1): each section label's middle below the chart's top at factor 1, set in Load.</summary>
+		private List<int> _listSectionLabelOffsets;
 		#endregion Fields - private
 
 		#region Constructor
@@ -44,6 +48,7 @@ namespace OpenPmsDental{
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			SetUpFullScreen();
 			InitializeLayoutManager();
 			LayoutMenu();
 			_patient=patient;
@@ -633,6 +638,16 @@ namespace OpenPmsDental{
 				contrPerio.EnumAdvanceSequence_=EnumAdvanceSequence.FacialsFirst;
 			}
 			FillGrid();
+			//FB-2d (3.1): full screen, the chart grown to fill the window. Restoring gives back today's size, the smallest it gets.
+			MinimumSize=Size;
+			_listSectionLabelOffsets=new List<int>();
+			for(int i=0;i<_labelsSection.Length;i++){
+				_listSectionLabelOffsets.Add(_labelsSection[i].Top+_labelsSection[i].Height/2-contrPerio.Top);
+			}
+			contrPerio.Resize+=contrPerio_ResizeFit;
+			contrPerio.FitToSize=true;
+			contrPerio_ResizeFit(this,EventArgs.Empty);
+			WindowState=FormWindowState.Maximized;
 			Plugins.HookAddCode(this,"FormPerio.Load_end");
 		}
 
@@ -1190,13 +1205,43 @@ namespace OpenPmsDental{
 			contrPerio.LayoutManager.Is96dpi=false;
 			contrPerio.Font=fontOriginal;
 			LayoutManager.MoveSize(contrPerio,sizeContrOriginal);
+			contrPerio.FitToSize=true;//FB-2d (3.1): SetUpForPrint drew it at today's size
 			contrPerio.Focus();
+		}
+
+		///<summary>FB-2d (docs/specs/fb2d-windows-beside-the-program.md, 3.1): before the LayoutManager records the controls, makes the window
+		///sizable and anchors it so a larger window gives its room to the chart: the chart fills the middle, the panel right of it stays at the
+		///right edge, the exam list and notes stay at the left. Both panels keep their sizes.</summary>
+		private void SetUpFullScreen() {
+			FormBorderStyle=FormBorderStyle.Sizable;
+			MaximizeBox=true;
+			contrPerio.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+			foreach(Control control in Controls) {
+				if(control!=contrPerio && control.Left>=contrPerio.Right) {
+					control.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+				}
+			}
+			//Top to bottom: upper facial, upper lingual, lower lingual, lower facial.
+			_labelsSection=new System.Windows.Forms.Label[] { label2,label5,label4,label3 };
+		}
+
+		///<summary>FB-2d (3.1): keeps the F and L letters beside their sections as the chart's rows grow.</summary>
+		private void contrPerio_ResizeFit(object sender,EventArgs e) {
+			if(_listSectionLabelOffsets==null) {
+				return;
+			}
+			float heightFactor=contrPerio.PerioChartFitCur.HeightFactor;
+			for(int i=0;i<_labelsSection.Length;i++) {
+				int middle=contrPerio.Top+(int)(_listSectionLabelOffsets[i]*heightFactor);
+				LayoutManager.MoveLocation(_labelsSection[i],new Point(_labelsSection[i].Left,middle-_labelsSection[i].Height/2));
+			}
 		}
 
 		///<summary>Sets the chart up for DrawPrintPage: 96 dpi, Microsoft Sans Serif 8.25 and the printed size, moved by layoutManager (the
 		///LayoutManager of the window the chart is on). A printout (UI refresh, plan section 5.2): the font stays, whatever the screen fonts become.
 		///butPrint_Click puts the font, the size and Is96dpi back after printing.</summary>
 		public static void SetUpForPrint(ContrPerio contrPerio,LayoutManagerForms layoutManager) {
+			contrPerio.FitToSize=false;//FB-2d (3.1): the printout keeps today's sizes
 			contrPerio.LayoutManager.Is96dpi=true;//Tells the layoutManager not to scale the size and font again when the ContrPerio.OnResize event is called.
 			contrPerio.Font=new Font("Microsoft Sans Serif", 8.25f);
 			layoutManager.MoveSize(contrPerio,new Size(602, 642+3*13));//Revert to default drawn grid size for printing (plus the 3 auto Att Ging rows of 24.4), be sure to adjust this if the default size is changed on ContrPerio.cs, this will then trigger the ContrPerio.OnResize Event adjusting all of the formatting necessary for printing.
@@ -1271,9 +1316,17 @@ namespace OpenPmsDental{
 			g.DrawString(time,font,Brushes.Black,new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
 			y+=sizeF.Height;
 			//Now draw the grid
+			//FB-2d (3.1): the saved picture keeps today's size, the chart drawn at factor 1
+			bool isFitToSize=contrPerio.FitToSize;
+			contrPerio.FitToSize=false;
 			Rectangle rectangle=contrPerio.GetRectangleBoundsShowing();
 			using Bitmap bitmapGrid=new Bitmap(rectangle.Width,rectangle.Height);
-			contrPerio.DrawToBitmap(bitmapGrid,rectangle);
+			try {
+				contrPerio.DrawToBitmap(bitmapGrid,rectangle);
+			}
+			finally {
+				contrPerio.FitToSize=isFitToSize;
+			}
 			g.DrawImageUnscaled(bitmapGrid,(int)((bitmapPerioPrintImage.Width-bitmapGrid.Width)/2f),(int)y);
 			long defNumCategory=Defs.GetImageCat(ImageCategorySpecial.T);
 			if(defNumCategory==0) {

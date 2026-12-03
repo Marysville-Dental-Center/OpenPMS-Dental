@@ -196,6 +196,93 @@ namespace BPERIOTests {
 				Assert.AreEqual(testCase.IsFacial,perioCell.IsFacial,name);
 			}
 		}
+
+		///<summary>FB-2d (docs/specs/fb2d-windows-beside-the-program.md, 3.1): Perio Chart full screen. With FitToSize the chart grows to fill a
+		///maximised window's room (here the room on a 1920 x 1080 screen at 96 dpi): taller rows, wider squares; a click in the middle of a site
+		///lands on that site, as on today's chart; turning FitToSize off (printing, Save to Images) gives back today's sizes.</summary>
+		[TestMethod]
+		public void Layout_FitToSize_GrowsAndHitsTheSameSite() {
+			InsertExam(DateTime.Today);
+			ContrPerio contrPerio=LoadChart(sizeControl:new Size(1289,947));
+			Rectangle rectangleToday=contrPerio.GetRectangleBoundsShowing();
+			Assert.IsFalse(contrPerio.PerioChartFitCur.IsGrown,"Without FitToSize the chart keeps today's sizes in any room.");
+			MethodInfo methodGetBounds=typeof(ContrPerio).GetMethod("GetBounds",BindingFlags.NonPublic|BindingFlags.Instance);
+			MethodInfo methodGetCell=typeof(ContrPerio).GetMethod("GetCellFromPixel",BindingFlags.NonPublic|BindingFlags.Instance);
+			List<(int col,int row)> listSites=new List<(int col,int row)>();
+			foreach(int intTooth in new[] { 1,8,9,16,17,24,25,32 }) {
+				foreach(PerioSurf perioSurf in new[] { PerioSurf.MB,PerioSurf.B,PerioSurf.DB }) {
+					int row=contrPerio.GetTableRowForSection(contrPerio.GetSection(intTooth,isFacial:true),PerioSequenceType.Probing);
+					listSites.Add((Col(intTooth,perioSurf),row));
+				}
+			}
+			contrPerio.FitToSize=true;
+			PerioChartFit perioChartFit=contrPerio.PerioChartFitCur;
+			Assert.IsTrue(perioChartFit.HeightFactor>1.3f,"Rows grow: "+perioChartFit.HeightFactor);
+			Assert.IsTrue(perioChartFit.WidthFactor>1.8f,"Squares grow: "+perioChartFit.WidthFactor);
+			Rectangle rectangleGrown=contrPerio.GetRectangleBoundsShowing();
+			Assert.IsTrue(rectangleGrown.Width<=1289 && rectangleGrown.Height<=947,"The grown chart fits its room: "+rectangleGrown.Size);
+			Assert.IsTrue(rectangleGrown.Width>rectangleToday.Width*1.8 && rectangleGrown.Height>rectangleToday.Height*1.3,"It fills the room: "
+				+rectangleGrown.Size);
+			foreach((int col,int row) in listSites) {
+				RectangleF rectangleF=(RectangleF)methodGetBounds.Invoke(contrPerio,new object[] { col,row });
+				Assert.IsTrue(rectangleF.Width>=2*10,"Each square about twice as wide as today's: "+rectangleF.Width);
+				object colRow=methodGetCell.Invoke(contrPerio,new object[] { (int)(rectangleF.X+rectangleF.Width/2),(int)(rectangleF.Y+rectangleF.Height/2) });
+				Assert.AreEqual(col,((ColRow)colRow).Col,"Column of the site at "+col+","+row);
+				Assert.AreEqual(row,((ColRow)colRow).Row,"Row of the site at "+col+","+row);
+			}
+			//Drawing the grown chart does not throw (the grown fonts, the dots, the centred numbers).
+			InsertMeasure(contrPerio.ListPerioExams[contrPerio.ListPerioExams.Count-1].PerioExamNum,PerioSequenceType.Probing,3,mb:12,b:4,db:5);
+			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(PAT_NUM);
+			contrPerio.LoadData();
+			using(Bitmap bitmap=new Bitmap(rectangleGrown.Width,rectangleGrown.Height)) {
+				contrPerio.DrawToBitmap(bitmap,rectangleGrown);
+			}
+			contrPerio.FitToSize=false;
+			Assert.AreEqual(rectangleToday,contrPerio.GetRectangleBoundsShowing(),"Printing and Save to Images draw today's chart.");
+			contrPerio.Dispose();
+		}
+
+		///<summary>FB-2d (3.1): the gallery of the chart, today's and full screen, at 100% and 150%, with a synthetic exam. Saved only when
+		///OPMS_PERIO_GALLERY names a folder (docs/specs/fb2-mocks/README.md says how the pictures were made).</summary>
+		[TestMethod]
+		public void Gallery_FitToSize_TodayAndFullScreen() {
+			string folder=Environment.GetEnvironmentVariable("OPMS_PERIO_GALLERY");
+			if(string.IsNullOrEmpty(folder)) {
+				return;
+			}
+			long perioExamNum=InsertExam(DateTime.Today);
+			int[] arrayDepths={ 2,3,2,3,4,3,5,6,4,3,2,3 };
+			for(int intTooth=1;intTooth<=32;intTooth++) {
+				if(intTooth==1 || intTooth==16 || intTooth==17 || intTooth==32) {
+					continue;//third molars: not charted
+				}
+				int depth=arrayDepths[intTooth%arrayDepths.Length];
+				InsertMeasure(perioExamNum,PerioSequenceType.Probing,intTooth,mb:depth,b:2,db:depth==6 ? 11 : 3,ml:3,l:2,dl:depth);
+				InsertMeasure(perioExamNum,PerioSequenceType.GingMargin,intTooth,mb:1,b:0,db:1,ml:0,l:1,dl:0);
+			}
+			foreach((float scale,string suffix) in new[] { (1f,"100"),(1.5f,"150") }) {
+				foreach(bool isFit in new[] { false,true }) {
+					Size sizeRoom=isFit ? new Size((int)(1289*scale),(int)(947*scale)) : new Size((int)(608*scale),(int)(685*scale));
+					FormOpenDental.PatNumCur=PAT_NUM;
+					using ContrPerio contrPerio=new ContrPerio();
+					contrPerio.LayoutManager.Is96dpi=scale==1f;
+					contrPerio.LayoutManager.ZoomTest=scale==1f ? 0 : (int)Math.Round((scale-1f)*100);
+					contrPerio.Font=new Font("Microsoft Sans Serif",8.25f*scale);
+					contrPerio.Size=sizeRoom;
+					contrPerio.ListPerioExams=PerioExams.Refresh(PAT_NUM);
+					contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(PAT_NUM);
+					contrPerio.IdxExamSelected=contrPerio.ListPerioExams.Count-1;
+					contrPerio.SetShowCurrentExamOnly(true);
+					contrPerio.LoadData();
+					contrPerio.FitToSize=isFit;
+					using Bitmap bitmap=new Bitmap(sizeRoom.Width,sizeRoom.Height);
+					contrPerio.DrawToBitmap(bitmap,new Rectangle(Point.Empty,sizeRoom));
+					System.IO.Directory.CreateDirectory(folder);
+					bitmap.Save(System.IO.Path.Combine(folder,"fb2d-perio-chart-"+(isFit ? "full-screen" : "today")+"-"+suffix+".png"),
+						System.Drawing.Imaging.ImageFormat.Png);
+				}
+			}
+		}
 		#endregion Layout
 
 		#region Attached gingiva (v24_4-chart-perio-attached-gingiva)

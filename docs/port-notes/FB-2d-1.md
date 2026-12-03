@@ -8,7 +8,7 @@ its own commit on `main`:
 | Part | What | State |
 |---|---|---|
 | A | `PatientWindows`, the main window's question before a patient change, log off and close; Perio Chart and Lab Case beside the program; the Ortho Chart under the same rule | Built |
-| B | Perio Chart full screen with the larger chart (3.1) | To do |
+| B | Perio Chart full screen with the larger chart (3.1) | Built |
 | C | Edit Claim beside the program, with the one-person lock (3.2) | To do |
 
 ## Part A
@@ -41,3 +41,28 @@ its own commit on `main`:
   already covers "windows beside the program" and avoids a new project): `PatientWindowsTests` (stand-in windows: one per record; Yes, No,
   Cancel; a refused save; a change made elsewhere; log off; the question's text) and `PatientWindowsWiringTests` (the callers, from the
   source).
+
+## Part B
+
+- `OpenPmsDental/Logic/PerioChartFit.cs` (new): the two fit factors (3.1), never below 1 and 1 under `FactorMin` (1.05, a few spare
+  pixels give no larger type): the height factor from the room's height over the chart's drawn height, the width factor from the width
+  left after the label column (grown with the height) over the 16 teeth; `GrowLength` for rows and the label column, `GrowToothWidth`
+  (a multiple of 3, so the three sites share the width), `NumberPixels` (three quarters of a probing row).
+- `ContrPerio`: `FitToSize` (off by default, so the claim attachment's chart, printing and Save to Images keep today's sizes);
+  `ComputeSizes` sets today's sizes, then with `FitToSize` grows them and fills the position arrays that drawing and the hit test share.
+  The labels and tooth numbers grow with the height factor; a typed number is drawn in the numbers' font, centred below the dots and made
+  smaller only when it would not fit its square; the bleeding, plaque, calculus and suppuration dots grow with the square.
+- `FormPerio`: sizable, opens maximised (`PatientWindowOfForm.Show` centres it on the main window first, so it maximises on that
+  monitor); the right panel anchored right, the chart anchored on four sides, the exam list and notes where they were; the smallest
+  size is today's; the F and L letters follow their sections. Printing turns `FitToSize` off before `SetUpForPrint` and back on after;
+  Save to Images draws the chart at factor 1.
+- **Tests:** `PerioChartFitTests` (FB2Tests, no window): today's room gives factors 1; a smaller room never shrinks the chart; a maximised
+  window on 1920 x 1080 grows rows about 1.4 to 1.5 and squares about twice; 150% gives about the same factors; the grown chart fits its
+  room on five screens; tooth widths stay multiples of 3; the numbers are about 12 to 13 point. `ContrPerioTests` (BPERIOTests, the
+  scratch database): `Layout_FitToSize_GrowsAndHitsTheSameSite` (the grown chart fills a 1920 x 1080 room, a click in the middle of
+  24 sites lands on each, the grown chart draws, `FitToSize` off gives back today's size) and `Gallery_FitToSize_TodayAndFullScreen`
+  (the gallery, written only when `OPMS_PERIO_GALLERY` names a folder). BPERIOTests, PrintGuardTests (the printed page at today's size)
+  and FB2Tests pass.
+- **Gallery** (`OPMS_PERIO_GALLERY`): the chart today and full screen, at 100% and 150%: `fb2d-perio-chart-today-100.png`,
+  `fb2d-perio-chart-full-screen-100.png` and the two at 150%. The whole window is not pictured: it needs the database and a screen
+  (FitGallery draws windows without data); the in-process window checks (`InProcChecks.I`, I6) open it in the running program.

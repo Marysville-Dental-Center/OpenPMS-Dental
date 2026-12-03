@@ -1684,3 +1684,8 @@ closing the claim frees its lock after 5 minutes without checking in, a setting 
 Admin may release a lock by hand, logged ("Security Admin (Recommended)"); the lock is kept in the program's database, for every office,
 not through the OpenPMS API ("Program's database (Recommended)"). The last answer is an exception to "new features take the API path" for
 this lock, which guards Edit Claim's own direct writes.
+
+## FB-2: build the rest (2026-12-03)
+
+Shown where FB-2 stood (FB-2a built; FB-2d-1 part A built; FB-2d-1 parts B and C, FB-2d-2, FB-2d-3, FB-2b and FB-2c approved and not
+built), the owner answered: "build all". Every approved FB-2 design is built, step by step as each design's steps say.

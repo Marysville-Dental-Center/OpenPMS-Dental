@@ -99,7 +99,8 @@ test at factors 1.4 by 2.1 lands on the same site as at 1.
 The gallery shows the window maximised at 100% and 150%, and restored. The existing perio suites and the print path test
 (`PerioChart_Print`) run unchanged.
 
-**Approved by the owner, 2026-12-02:** "approve perio chart design". The side panels keep their normal size.
+**Approved by the owner, 2026-12-02:** "approve perio chart design". The side panels keep their normal size. **Built** in FB-2d-1 part B
+([port note](../port-notes/FB-2d-1.md#part-b)); a few spare pixels (factor under 1.05) leave the chart at today's size.
 
 **Mock.** A wireframe (the window cannot be pictured off screen without running the program), at 1920 x 1080, with fictional exams:
 
