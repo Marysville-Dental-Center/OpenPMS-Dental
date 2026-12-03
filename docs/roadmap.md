@@ -88,8 +88,8 @@ password in every request and checks no permissions on the server, so it is neit
   Windows app would also show what workflow is on and settings associated with them"): a Workflow window over the API's workflow part:
   its jobs (appointment reminders, recalls, follow-ups, staff lists, the call report, the missed-call follow-up) on or off with their
   settings, a preview of what a job would send, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and
-  history, and its alerts (seen by everyone with a toolbar count, acknowledged with Workflow Setup). Package API-2, on the critical path
-  for reminders after the cut-over ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.7). **Status:** done
+  history, and its alerts (seen by everyone with a toolbar count, acknowledged with Workflow Setup). Package API-2: the program's window on the
+  reminders the OpenPMS API sends ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.7). **Status:** done
   ([API-2](port-notes/API-2.md), [how-to](how-to/use-the-workflow-window.md)); the event stream waits for a stream reader in the transport.
 - **The API's permissions** (owner, 2026-11-29: "Add fork-only permissions for each (contacts, recordings, workflow setup, analytics
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
