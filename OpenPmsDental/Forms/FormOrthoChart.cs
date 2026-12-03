@@ -1463,6 +1463,36 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>FB-2d: the open windows as PatientWindows sees them, so a patient change in the main window closes them too, asking first
+		///(owner, 2026-12-02: "Yes, same rule"). Yes saves (PromptSave), No and a window without unsaved edits release the lock (PromptDiscard),
+		///as the log off prompt does.</summary>
+		public static List<IPatientWindow> GetOpenAsPatientWindows() {
+			List<IPatientWindow> listPatientWindows=new List<IPatientWindow>();
+			List<FormOrthoChart> listFormOrthoCharts=GetOpenWindows();
+			for(int i=0;i<listFormOrthoCharts.Count;i++) {
+				FormOrthoChart formOrthoChart=listFormOrthoCharts[i];
+				listPatientWindows.Add(new PatientWindowOfForm(formOrthoChart,formOrthoChart._patient.PatNum,"Ortho Chart",formOrthoChart._patient.PatNum,
+					Lan.g(formOrthoChart,"the ortho chart"),formOrthoChart._patient.GetNameFL(),
+					() => OrthoChartWindowRules.NeedsClosePrompt(formOrthoChart._isLockedByMe,formOrthoChart._isReadOnly,
+						formOrthoChart._hasChanged || formOrthoChart.signatureBoxWrapper.SigChanged),
+					() => formOrthoChart.CloseAs(OrthoChartCloseKind.PromptSave),
+					() => formOrthoChart.CloseAs(OrthoChartCloseKind.PromptDiscard)));
+			}
+			return listPatientWindows;
+		}
+
+		///<summary>Closes the window as the given kind (PromptSave or PromptDiscard). False when it is still open; a later close is a user close.</summary>
+		private bool CloseAs(OrthoChartCloseKind orthoChartCloseKind) {
+			ActiveControl=null;//Ends an edit in progress so it counts (gridMain_CellLeave).
+			_orthoChartCloseKind=orthoChartCloseKind;
+			Close();
+			if(!IsDisposedOrClosed(this)) {
+				_orthoChartCloseKind=OrthoChartCloseKind.UserCancel;
+				return false;
+			}
+			return true;
+		}
+
 		///<summary>A copy of the open windows, safe to use from any thread.</summary>
 		private static List<FormOrthoChart> GetOpenWindows() {
 			lock(_lockDictFormsOpen) {

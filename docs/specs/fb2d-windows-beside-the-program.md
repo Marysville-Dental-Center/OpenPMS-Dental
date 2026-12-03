@@ -1,6 +1,6 @@
 # Windows beside the program (FB-2d)
 
-Package **FB-2d**, part of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** design; nothing is built. The owner's
+Package **FB-2d**, part of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; FB-2d-1 being built ([port note](../port-notes/FB-2d-1.md)). The owner's
 decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open Dental's behaviour,
 with a design and approval.
 
@@ -107,7 +107,8 @@ The gallery shows the window maximised at 100% and 150%, and restored. The exist
 
 ![Perio Chart full screen with a larger chart, mock: not built](fb2-mocks/fb2d-perio-chart-full-screen-after.png)
 - **Lab Case.** One window per lab case; a new lab case gets its own. Saving refreshes the Chart and Treatment Plan modules.
-- **Anesthetic Record.** One window per record; saving refreshes the Chart.
+- **Anesthetic Record.** Found while building FB-2d-1: the program has no such window. Open Dental's Chart handler for it is a
+  commented-out stub and no toolbar button calls it, so there is nothing to open beside the program ([port note](../port-notes/FB-2d-1.md)).
 - **Commlog.** One window per commlog; several new commlogs may be open. Saving refreshes the module that shows commlogs (Account, Chart,
   Family). The commlog's own timer and signature box work as today.
 - **Insurance Plan.** One window per patient plan (`PatPlan`) or plan. Saving refreshes Family and Account (the estimates change). A
@@ -124,6 +125,63 @@ The gallery shows the window maximised at 100% and 150%, and restored. The exist
 - **Payment.** One window per payment. Only the Account module's Payment button and the payment's double-click open it beside the program;
   saving refreshes the Account module. Edit Claim, claim payments, income transfers and the online payment tools act on the result, so they
   keep it blocking (section 5).
+
+### 3.2 Edit Claim: one person at a time
+
+The owner, 2026-12-03: "do not allow another person to edit claim, while someone is already editing claim." Edit Claim moves onto
+`PatientWindows` in FB-2d-1 and stays open longer than before, so two people (or one person at two computers) could change the same claim.
+Today nothing stops it: the last save wins. **Status: approved by the owner, 2026-12-03** (the four answers below).
+
+**The lock.**
+
+- Opening Edit Claim, from any caller (beside the program or blocking), takes the claim's **edit lock**: who (the user), where (the
+  computer's name) and since when. Closing the window by any path (OK, Cancel, the close box, a patient change, log off, closing the
+  program) gives it back.
+- **Anyone else** who opens the claim meanwhile, including the same user at another computer, gets Edit Claim **read-only**: every field,
+  the procedure list and the payment buttons are disabled, and a band across the top says *"Being edited by Dana Devlin on FRONT-2 since
+  10:42. You can look; editing waits until it is closed."* They can read, print and preview; nothing that writes.
+- **When the lock is given back,** the read-only window's band changes to *"Dana Devlin closed the claim."* with **Edit now**, which
+  reloads the claim and takes the lock. It never takes it by itself (two waiting people would race).
+- **One computer** holds at most one lock per claim: the registry already brings an open claim's window forward (4.3, "one window per
+  claim").
+
+**A computer that stops without closing the window** (power loss, crash, the program killed) cannot give the lock back. While Edit Claim is
+open its computer marks the lock "still here" every minute; a lock not marked for **5 minutes** counts as free. The 5 minutes is a setting
+(Setup > Preferences, Account > Claim Receive), as the common rules ask for behaviour values.
+The times are the database server's clock, so the workstations' clocks do not matter.
+
+**Releasing by hand.** A user with **Security Admin** sees **Release** on the read-only band: it frees the lock at once (the security log
+records who released whose lock). The holder's window learns it at its next minute and turns read-only, with its typed but unsaved
+payments kept on screen to copy, not saved.
+
+**What the lock does not cover.** Other places that write a claim without Edit Claim (the claim payment batch, the 835 windows, Send
+Claims' status changes, the claim's procedures changed in the Chart or Account) are not blocked by it. Edit Claim's save-time check of
+4.3 ("Another workstation": the claim's and its procedures' `SecDateTEdit`) still catches those.
+
+**Data.** A fork-only table, **`forkrecordlock`** (ForkRecordLockNum, RecordType, RecordNum, UserNum, ComputerName, DateTimeTaken,
+DateTimeSeen), one row per locked record, a unique key on (RecordType, RecordNum) so taking a lock is one insert that either succeeds or
+finds the holder. RecordType is `Claim` for now, so the same table serves a later lock without a schema change. A fork migration step
+(`.sql`) adds it; `db/init/new-database.sql` is regenerated. No Open Dental table changes.
+
+**The API path.** The lock is new data, and CLAUDE.md asks new features to read and write through the OpenPMS API. Edit Claim itself
+reads and writes the database directly (section 5 of [fb2-chart-notes-and-claims.md](fb2-chart-notes-and-claims.md)), and the API is
+optional for an office, while a lock that only works with the API would protect only some offices. The design keeps the lock beside Edit
+Claim on the database (question 4 below).
+
+**Tests.** `ClaimEditLocks` (business layer): taking, refusing with the holder, giving back, the stale lock after the setting's minutes,
+the release by hand and its log entry, against the scratch database with two simulated computers. The read-only window: every writing
+control disabled (a test walks the controls). Gallery: Edit Claim read-only with the band, and with **Edit now**, at 100% and 150%.
+
+**Questions for the owner (3.2).**
+
+1. **The second person:** Edit Claim read-only with the band (recommended), or refused with a message and not opened?
+2. **A stopped computer's lock:** free after 5 minutes without its "still here" (recommended, a setting), or only released by hand?
+3. **Release by hand:** users with Security Admin (recommended, logged), or nobody?
+4. **Where the lock is kept:** the program's database, beside Edit Claim (recommended), or the OpenPMS API (only offices running it)?
+
+**Answered (owner, 2026-12-03, as cards):** read-only with the band ("Read-only (Recommended)"); free after 5 minutes, a setting ("Free
+after 5 min (Recommended)"); Security Admin releases, logged ("Security Admin (Recommended)"); kept in the program's database
+("Program's database (Recommended)").
 
 ## 4. How a window beside the program behaves
 

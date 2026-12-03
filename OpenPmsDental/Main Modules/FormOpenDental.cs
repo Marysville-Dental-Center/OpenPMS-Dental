@@ -222,6 +222,7 @@ namespace OpenPmsDental{
 			controlChart.EventImageClick += ControlChart_ImageClick;
 			controlChart.Pd=_pd;
 			LayoutManager.Add(controlChart,splitContainer.Panel1);
+			PatientWindows_Start();//FB-2d: windows beside the program
 			//contrImages
 			//Moved down to Load because it needs a pref to decide which one to load.
 			//contrManage
@@ -978,6 +979,9 @@ namespace OpenPmsDental{
 			Patient patient=Patients.GetPat(patNum);
 			if (patient==null || patient.PatNum==0) { //if not valid
 				return false;
+			}
+			if(!PatientWindows_TryLeave(patNum)) {//FB-2d: Cancel in a window's question keeps this patient.
+				return true;
 			}
 			// if we found a valid patnum/patient, set all the variables up and load it as normal
 			PatNumCur=patNum;
@@ -2247,7 +2251,11 @@ namespace OpenPmsDental{
 
 		private void menuPatient_Click(object sender,System.EventArgs e) {
 			Family family=Patients.GetFamily(PatNumCur);
-			PatNumCur=PatientL.ButtonSelect(menuPatient,sender,family);
+			long patNumNew=PatientL.ButtonSelect(menuPatient,sender,family);
+			if(!PatientWindows_TryLeave(patNumNew)) {//FB-2d: Cancel in a window's question keeps this patient.
+				return;
+			}
+			PatNumCur=patNumNew;
 			//new family now
 			Patient patient=Patients.GetPat(PatNumCur);
 			RefreshCurrentModule();
@@ -6800,6 +6808,9 @@ namespace OpenPmsDental{
 		///closing of the forms.</summary>
 		public bool CloseOpenForms(bool isForceClose,int forceCloseTimeoutMS=15000,bool isSnip=false) {
 			if(!SaveWork(isForceClose)) {
+				return false;
+			}
+			if(!isForceClose && !PatientWindows_TryCloseAll()) {//FB-2d: the windows beside the program, the ortho charts with them.
 				return false;
 			}
 			if(!isForceClose && !FormOrthoChart.PromptCloseAllForLogOff()) {//25.3: ortho charts can be open in the background with unsaved edits.

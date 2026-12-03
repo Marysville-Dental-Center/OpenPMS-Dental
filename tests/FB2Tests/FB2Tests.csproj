@@ -5,6 +5,7 @@
        127.0.0.1 whose names start with fb2_, synthetic rows only, dropped afterwards. Every .cs file under this folder is compiled. -->
   <PropertyGroup>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
@@ -12,5 +13,7 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <!-- The database tests' synthetic patients, procedures, user groups and users. -->
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+    <!-- FB-2d: PatientWindows, the windows beside the program (OpenPmsDental/Logic). No window is ever shown. -->
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
   </ItemGroup>
 </Project>

@@ -38,7 +38,7 @@ namespace FB2Tests {
 			public TextBox? EditBox => Controls.OfType<TextBox>().FirstOrDefault(x => !x.IsDisposed);
 
 			///<summary>The grid adds its combo box when it first shows it (Visible reads false while the form is not shown).</summary>
-			public bool IsComboShown => Controls.OfType<ComboBox>().Any();
+			public bool IsComboShown => Controls.OfType<System.Windows.Forms.ComboBox>().Any();
 		}
 
 		///<summary>Builds a grid of four rows: Code (read-only), Fee (editable), Status (a combo column), in a hidden form, and runs the test.</summary>

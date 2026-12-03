@@ -1,0 +1,91 @@
+// FB-2d (docs/specs/fb2d-windows-beside-the-program.md, section 4): an existing window shown beside the program. The window keeps its own
+// code; this adapter gives PatientWindows what it asks (unsaved edits, save and close, close) through delegates the caller supplies, and
+// shows the window as an ordinary one: its title with the patient, in the taskbar, not owned by the main window, centred on it.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace OpenPmsDental {
+	///<summary>A window shown beside the program, as PatientWindows sees it.</summary>
+	public sealed class PatientWindowOfForm:IPatientWindow {
+		private readonly Form _form;
+		private readonly Func<bool> _funcHasUnsavedChanges;
+		private readonly Func<bool> _funcSaveAndClose;
+		private readonly Action _actionCloseWithoutSaving;
+
+		public long PatNum { get; }
+		public string WindowKind { get; }
+		public long RecordNum { get; }
+		public string WindowName { get; }
+		public string PatientName { get; }
+
+		///<summary>funcHasUnsavedChanges: whether closing now loses edits. funcSaveAndClose: the window's own Save (every check), then close;
+		///false when refused. actionCloseWithoutSaving: the window's own Cancel or close.</summary>
+		public PatientWindowOfForm(Form form,long patNum,string windowKind,long recordNum,string windowName,string patientName,
+			Func<bool> funcHasUnsavedChanges,Func<bool> funcSaveAndClose,Action actionCloseWithoutSaving)
+		{
+			_form=form;
+			PatNum=patNum;
+			WindowKind=windowKind;
+			RecordNum=recordNum;
+			WindowName=windowName;
+			PatientName=patientName;
+			_funcHasUnsavedChanges=funcHasUnsavedChanges;
+			_funcSaveAndClose=funcSaveAndClose;
+			_actionCloseWithoutSaving=actionCloseWithoutSaving;
+		}
+
+		public bool HasUnsavedChanges => !IsClosed && _funcHasUnsavedChanges();
+
+		public bool IsClosed => _form.IsDisposed || _form.Disposing;
+
+		public bool SaveAndClose() {
+			if(IsClosed) {
+				return true;
+			}
+			return _funcSaveAndClose() || IsClosed;
+		}
+
+		public void CloseWithoutSaving() {
+			if(!IsClosed) {
+				_actionCloseWithoutSaving();
+			}
+		}
+
+		public void BringForward() {
+			if(IsClosed) {
+				return;
+			}
+			if(_form.WindowState==FormWindowState.Minimized) {
+				_form.WindowState=FormWindowState.Normal;
+			}
+			_form.BringToFront();
+			_form.Activate();
+		}
+
+		///<summary>Rules 1 and 2: shows form beside the program, titled "<its title> - <patient>", in the taskbar, not owned by formMain (an
+		///owned window would stay above it), centred on formMain's screen area. Registers it with patientWindows and drops it when it closes.
+		///When the record already has a window, brings that forward instead, disposes form and returns false.</summary>
+		public static bool Show(PatientWindows patientWindows,Form? formMain,PatientWindowOfForm patientWindow) {
+			Form form=patientWindow._form;
+			if(patientWindows.TryBringForward(patientWindow.WindowKind,patientWindow.RecordNum)) {
+				form.Dispose();
+				return false;
+			}
+			//After the window's own Load (which may translate its title): the patient's name never goes through translation.
+			form.Load+=(sender,e) => form.Text=form.Text+" - "+patientWindow.PatientName;
+			form.ShowInTaskbar=true;
+			if(formMain!=null && !formMain.IsDisposed) {
+				form.StartPosition=FormStartPosition.Manual;
+				Rectangle rectangleMain=formMain.WindowState==FormWindowState.Minimized ? Screen.FromControl(formMain).WorkingArea : formMain.Bounds;
+				form.Location=new Point(rectangleMain.Left+Math.Max(0,(rectangleMain.Width-form.Width)/2),
+					rectangleMain.Top+Math.Max(0,(rectangleMain.Height-form.Height)/2));
+			}
+			patientWindows.Add(patientWindow);
+			form.Show();
+			return true;
+		}
+	}
+}

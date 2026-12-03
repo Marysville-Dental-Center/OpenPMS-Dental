@@ -1589,6 +1589,15 @@ namespace OpenPmsDental{
 				List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);//get list of procedures from list of procedureNums
 				listCodeNums=listProcedures.Select(x => x.CodeNum).ToList();
 			}
+			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program; the module refreshes when it closes, if it still shows the patient.
+				long patNum=PatientCur.PatNum;
+				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => {
+					if(!IsDisposed && PatientCur!=null && PatientCur.PatNum==patNum) {
+						ModuleSelected(patNum);
+					}
+				},listCodeNums);
+				return;
+			}
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 			formLabCaseEdit.LabCaseCur=labCase;
 			formLabCaseEdit.ListProcCodeNums=listCodeNums;//set list of procedure CodeNums in FormLabCaseEdit
@@ -1597,6 +1606,9 @@ namespace OpenPmsDental{
 			//needs to always refresh due to complex ok/cancel
 			ModuleSelected(PatientCur.PatNum);
 		}
+
+		///<summary>FB-2d: the windows open beside the program, set by the main window; null in a test without it (the windows then block).</summary>
+		public PatientWindows PatientWindowsOpen { get; set; }
 
 		private void PrepImageForPrinting(){
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)){

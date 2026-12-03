@@ -2259,6 +2259,9 @@ namespace OpenPmsDental {
 					if(labCase==null) {
 						MsgBox.Show(this,"This LabCase has been deleted by another user.");
 					}
+					else if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program
+						BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,false,() => RefreshIfShowing(labCase.PatNum));
+					}
 					else {
 						using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 						formLabCaseEdit.LabCaseCur=labCase;
@@ -8105,6 +8108,10 @@ namespace OpenPmsDental {
 			labCase.DateTimeCreated=MiscData.GetNowDateTime();
 			LabCases.Insert(labCase);//it will be deleted inside the form if user clicks cancel.
 			//We need the primary key in order to attach lab slip.
+			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program
+				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => RefreshIfShowing(labCase.PatNum));
+				return;
+			}
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 			formLabCaseEdit.LabCaseCur=labCase;
 			formLabCaseEdit.IsNew=true;
@@ -8148,8 +8155,24 @@ namespace OpenPmsDental {
 				procedureTemp.CodeNum=PIn.Long(table.Rows[i]["CodeNum"].ToString());
 				listProcedures.Add(procedureTemp);
 			}
+			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program; closing refreshes the perio status on the tooth chart
+				long patNum=Pd.PatNum;
+				BesideProgramWindows.ShowPerio(PatientWindowsOpen,FindForm(),Pd.Patient,listProcedures,() => RefreshIfShowing(patNum));
+				return;
+			}
 			using FormPerio formPerio1=new FormPerio(Pd.Patient,listProcedures);
 			formPerio1.ShowDialog();
+		}
+
+		///<summary>FB-2d: the windows open beside the program, set by the main window; null in a test without it (the windows then block).</summary>
+		public PatientWindows PatientWindowsOpen { get; set; }
+
+		///<summary>After a window beside the program closed: the module refreshes when it still shows that patient; otherwise the next module
+		///switch does.</summary>
+		private void RefreshIfShowing(long patNum) {
+			if(!IsDisposed && Visible && !IsPatientNull() && Pd.PatNum==patNum) {
+				ModuleSelected(patNum);
+			}
 		}
 
 		private void Tool_Ortho_Click() {

@@ -1676,3 +1676,11 @@ an italic Received status, or both; the Signed column's wording): "A new group n
 Group Note window. Edit Claim, both. Change to unsigned." So a new group note opens for typing in its row (Esc removes it, as the window's
 Cancel did); the second signature is signed only in the Group Note window; Edit Claim shades the staged rows and shows the claim status as
 an italic Received until Save Payment or Undo; the Signed column says "Unsigned" for a note nobody signed.
+
+Asked as cards how Edit Claim's one-person-at-a-time lock should work (design section 3.2 of
+[fb2d-windows-beside-the-program.md](../specs/fb2d-windows-beside-the-program.md)), the owner chose: the second person gets the claim
+read-only with a band naming who has it, and **Edit now** once it is closed ("Read-only (Recommended)"); a computer that stops without
+closing the claim frees its lock after 5 minutes without checking in, a setting ("Free after 5 min (Recommended)"); users with Security
+Admin may release a lock by hand, logged ("Security Admin (Recommended)"); the lock is kept in the program's database, for every office,
+not through the OpenPMS API ("Program's database (Recommended)"). The last answer is an exception to "new features take the API path" for
+this lock, which guards Edit Claim's own direct writes.

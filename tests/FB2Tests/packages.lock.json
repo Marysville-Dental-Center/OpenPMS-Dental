@@ -34,10 +34,62 @@
           "MSTest.Analyzers": "4.5.3"
         }
       },
+      "CommunityToolkit.Common": {
+        "type": "Transitive",
+        "resolved": "8.3.2",
+        "contentHash": "DFk1MUDzCUZHWFGl33HQkD1XtHHKmgfnjJ6sD2JICDc6et4DaCxf6GBPCzAZ7jcgyy/BdUDk0DUztu1K+61Q6w=="
+      },
+      "CommunityToolkit.Diagnostics": {
+        "type": "Transitive",
+        "resolved": "8.3.2",
+        "contentHash": "YyMsBE9lT0pJg2bEDzlfEWdlk6xHExW6jr1dxC7+YUqqVmOGL5nZROpxbXQRTe5TrfIs7BvkVsGULv/hq6tGIA=="
+      },
+      "CommunityToolkit.Mvvm": {
+        "type": "Transitive",
+        "resolved": "8.3.2",
+        "contentHash": "m8EolE1A0Updj68WTsZSGI6VWb6mUqHPh7QFo0kt7+JPhYMNXRS1ch8TS/oITAdcxTLrwMOp3ku1KjeG1/Zdpg=="
+      },
+      "HelixToolkit": {
+        "type": "Transitive",
+        "resolved": "3.1.2",
+        "contentHash": "SicJqlyFmG7ub5o7cxUbYK3wb0EJCe7v+MIuQS4f9nKyc3EZ0VK92ptCHzVI1AJOPGWIod7pfZoA3F99Nu1M/g==",
+        "dependencies": {
+          "CommunityToolkit.Common": "8.3.2",
+          "CommunityToolkit.Diagnostics": "8.3.2",
+          "CommunityToolkit.Mvvm": "8.3.2",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.2"
+        }
+      },
+      "HelixToolkit.Geometry": {
+        "type": "Transitive",
+        "resolved": "3.1.2",
+        "contentHash": "NHDQfiMuwlGqLEEzXj4Z4qi9s81x2wc0J7c9dfDWwjqTBKzBFKYeBNV+KSQ+i6L+fytWBBp6dL9G1Pg8B+yzBQ==",
+        "dependencies": {
+          "CommunityToolkit.Common": "8.3.2",
+          "CommunityToolkit.Diagnostics": "8.3.2",
+          "CommunityToolkit.Mvvm": "8.3.2",
+          "HelixToolkit": "3.1.2",
+          "HelixToolkit.Maths": "3.1.2",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.2"
+        }
+      },
+      "HelixToolkit.Maths": {
+        "type": "Transitive",
+        "resolved": "3.1.2",
+        "contentHash": "sKVK+nSjR3dTFEQ1T3P0xDxbdDI/oJCQAe0v7NCqSDAd3mddUwGSyE6+3T9oFBCQY6AYPCCTQpkzVqVVxnnN9Q==",
+        "dependencies": {
+          "HelixToolkit": "3.1.2"
+        }
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",
         "contentHash": "nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=="
+      },
+      "Microsoft.CodeAnalysis.Analyzers": {
+        "type": "Transitive",
+        "resolved": "5.9.0",
+        "contentHash": "jMNOo+uoBGiWbZ6Wx0dqU93r5WD4P5WnIRZdoz67RP5N09OUetHgAbo4L7hihOH1NHdD2TgW5/l+SP4gQukwww=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -213,8 +265,80 @@
           "MySqlConnector": "[2.6.2, )"
         }
       },
+      "ImagingCapture": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "ImagingDeviceManager": "[1.0.0, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "WpfControlsOD": "[1.0.0, )"
+        }
+      },
+      "ImagingDeviceManager": {
+        "type": "Project",
+        "dependencies": {
+          "PdfSharp-gdi": "[1.0.0, )"
+        }
+      },
+      "migradoc.documentobjectmodel": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
+          "PdfSharp.Shared": "[1.0.0, )",
+          "PdfSharp.System": "[1.0.0, )"
+        }
+      },
+      "migradoc.rendering-gdi": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
+          "MigraDoc.DocumentObjectModel": "[1.0.0, )",
+          "PdfSharp-gdi": "[1.0.0, )",
+          "PdfSharp.Charting-gdi": "[1.0.0, )",
+          "PdfSharp.Shared": "[1.0.0, )",
+          "PdfSharp.System": "[1.0.0, )"
+        }
+      },
       "ODCrypt": {
         "type": "Project"
+      },
+      "ODR": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "MySqlConnector": "[2.6.2, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )"
+        }
+      },
+      "openpmsdental": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "ImagingCapture": "[1.0.0, )",
+          "ImagingDeviceManager": "[1.0.0, )",
+          "Microsoft.Web.WebView2": "[1.0.4314.35, )",
+          "MigraDoc.DocumentObjectModel": "[1.0.0, )",
+          "MigraDoc.Rendering-gdi": "[1.0.0, )",
+          "MySqlConnector": "[2.6.2, )",
+          "NAudio.Wasapi": "[3.3.0, )",
+          "Newtonsoft.Json": "[13.0.4, )",
+          "ODCrypt": "[1.0.0, )",
+          "ODR": "[1.0.0, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "OpenPmsDentalDbSettings": "[1.0.0, )",
+          "OpenPmsDentalGraph": "[1.0.0, )",
+          "OpenPmsDentalStorage": "[1.0.0, )",
+          "PdfSharp-gdi": "[1.0.0, )",
+          "PdfSharp.Charting-gdi": "[1.0.0, )",
+          "RdlEngine": "[1.0.0, )",
+          "RdlViewer": "[1.0.0, )",
+          "ServiceManager": "[1.0.0, )",
+          "SparksToothChart": "[1.0.0, )",
+          "System.Speech": "[10.0.15, )",
+          "WpfControlsOD": "[1.0.0, )"
+        }
       },
       "openpmsdentalbusiness": {
         "type": "Project",
@@ -245,6 +369,26 @@
           "Whisper.net": "[1.9.1, )"
         }
       },
+      "openpmsdentaldbsettings": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "MySqlConnector": "[2.6.2, )"
+        }
+      },
+      "openpmsdentalgraph": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "MySqlConnector": "[2.6.2, )",
+          "Newtonsoft.Json": "[13.0.4, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "PdfSharp-gdi": "[1.0.0, )",
+          "WinForms.DataVisualization": "[1.10.2, )"
+        }
+      },
       "openpmsdentalstorage": {
         "type": "Project",
         "dependencies": {
@@ -266,6 +410,14 @@
           "PdfSharp.System": "[1.0.0, )"
         }
       },
+      "pdfsharp.charting-gdi": {
+        "type": "Project",
+        "dependencies": {
+          "PdfSharp-gdi": "[1.0.0, )",
+          "PdfSharp.Shared": "[1.0.0, )",
+          "PdfSharp.System": "[1.0.0, )"
+        }
+      },
       "pdfsharp.shared": {
         "type": "Project",
         "dependencies": {
@@ -279,6 +431,36 @@
           "PdfSharp.Shared": "[1.0.0, )"
         }
       },
+      "rdlengine": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.VisualBasic": "[5.12.0, )"
+        }
+      },
+      "rdlviewer": {
+        "type": "Project",
+        "dependencies": {
+          "RdlEngine": "[1.0.0, )"
+        }
+      },
+      "servicemanager": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "System.ServiceProcess.ServiceController": "[10.0.15, )"
+        }
+      },
+      "sparkstoothchart": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "HelixToolkit.Wpf": "[3.1.2, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )"
+        }
+      },
       "unittestscore": {
         "type": "Project",
         "dependencies": {
@@ -287,6 +469,22 @@
           "MSTest.TestFramework": "[4.5.3, )",
           "Newtonsoft.Json": "[13.0.4, )",
           "OpenPmsDentalBusiness": "[1.0.0, )"
+        }
+      },
+      "wecantspell.hunspell": {
+        "type": "Project"
+      },
+      "wpfcontrolsod": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "Microsoft.Web.WebView2": "[1.0.4314.35, )",
+          "Newtonsoft.Json": "[13.0.4, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "PdfSharp-gdi": "[1.0.0, )",
+          "SparksToothChart": "[1.0.0, )",
+          "WeCantSpell.Hunspell": "[1.0.0, )"
         }
       },
       "BouncyCastle.Cryptography": {
@@ -334,6 +532,19 @@
           "Google.Apis.Auth": "1.77.0"
         }
       },
+      "HelixToolkit.Wpf": {
+        "type": "CentralTransitive",
+        "requested": "[3.1.2, )",
+        "resolved": "3.1.2",
+        "contentHash": "l6YwepSX/dPhehxC19lcvwQyEzKTV9Jt5MG5QrzDzxUh30+YsypIhVB8KKbudFR9/M17ujJgmP9KhWIiTxpMXg==",
+        "dependencies": {
+          "CommunityToolkit.Common": "8.3.2",
+          "CommunityToolkit.Diagnostics": "8.3.2",
+          "CommunityToolkit.Mvvm": "8.3.2",
+          "HelixToolkit": "3.1.2",
+          "HelixToolkit.Geometry": "3.1.2"
+        }
+      },
       "MailKit": {
         "type": "CentralTransitive",
         "requested": "[4.18.2, )",
@@ -341,6 +552,25 @@
         "contentHash": "ofqddpSbdrD00NqTD0ZyVfKvrl/ZZ70VFFEQ+DuR8r8CdbY3U02/sdb0CSQBNUqJifsXfVHIwRe1ToR2MvJJkw==",
         "dependencies": {
           "MimeKit": "4.18.2"
+        }
+      },
+      "Microsoft.CodeAnalysis.Common": {
+        "type": "CentralTransitive",
+        "requested": "[5.12.0, )",
+        "resolved": "5.12.0",
+        "contentHash": "0C7o9ys497xp0kZ64sL7C6nY/5WPQlxia28VlezdonBmjxbC6mIovAYs8mBoh/QooxBBZQCo/wMuZnV1kNk9GA==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0"
+        }
+      },
+      "Microsoft.CodeAnalysis.VisualBasic": {
+        "type": "CentralTransitive",
+        "requested": "[5.12.0, )",
+        "resolved": "5.12.0",
+        "contentHash": "iwd4NiGd/Sb4rEKdjR+Sub+aZmtw/MbrT53rhygYpH5co5AXMQ39qlIfhz93dPFBt/EqyWhYbfCOKRWVEsFekQ==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.9.0",
+          "Microsoft.CodeAnalysis.Common": "[5.12.0]"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
@@ -404,6 +634,24 @@
           "Microsoft.Extensions.Logging.Abstractions": "8.0.2"
         }
       },
+      "NAudio.Core": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.0, )",
+        "resolved": "3.3.0",
+        "contentHash": "xU3f1/5jBTfdjauhcPbjo0O1Ow+PVTPnjMo0KbV7twkWRcoY3GnVmA3mbUXxAePtJ2eUbWgteHWfFjOAvGovLg==",
+        "dependencies": {
+          "System.Numerics.Tensors": "9.0.0"
+        }
+      },
+      "NAudio.Wasapi": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.0, )",
+        "resolved": "3.3.0",
+        "contentHash": "wUFqmyrTHde79yzt68g/akvtVG9KDnOVFJ0Aawr07zlbwcGOQo/IWO/NTw9YJTuESl9WGgncZitx/Q7JWQaaBA==",
+        "dependencies": {
+          "NAudio.Core": "3.3.0"
+        }
+      },
       "Newtonsoft.Json": {
         "type": "CentralTransitive",
         "requested": "[13.0.4, )",
@@ -450,11 +698,23 @@
         "resolved": "10.0.15",
         "contentHash": "U21LynVbH2ayLFLTqlLnd3hx52Fe/acpCXO4BAUIqfWs8CwFWT0zxlg8WR2+LZ7zcLgi/d08eq7rp4iLMMt+4w=="
       },
+      "System.Numerics.Tensors": {
+        "type": "CentralTransitive",
+        "requested": "[9.0.0, )",
+        "resolved": "9.0.0",
+        "contentHash": "hyJB4UlpAi19Xr9AXzu2NuagKC4lPfHObNMEAA0HmqFz2rX7wKgzeYzO/jM/eBHDhnUGFFEjk5cOoJaxqg5J4A=="
+      },
       "System.ServiceProcess.ServiceController": {
         "type": "CentralTransitive",
         "requested": "[10.0.15, )",
         "resolved": "10.0.15",
         "contentHash": "F76lv6rSZM/tooJREAFeq9RUPEyW48ubG4co8oPN1RBG/h/Ob7dUjQfLRhaApCWqwhAeIPxzAHIPrUkE2eatzg=="
+      },
+      "System.Speech": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "upAierkdVBnMc8/nu/z78gUm3JhP7dEosZH354yChqGtIY8paQS8orpJt6gS4VUnxSkl3r6aThP/eaR8IAw3DA=="
       },
       "Whisper.net": {
         "type": "CentralTransitive",
@@ -464,6 +724,12 @@
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.2.0"
         }
+      },
+      "WinForms.DataVisualization": {
+        "type": "CentralTransitive",
+        "requested": "[1.10.2, )",
+        "resolved": "1.10.2",
+        "contentHash": "zdnPgnY1nggdYhzldvwCLpSA5FI2pNsoAUtwNzCm6Dbxt6Und4a6FuZUFjoWgTlOYN0iPrlOqwaQuj54Owq9Mg=="
       }
     },
     "net10.0-windows7.0/win-x64": {
@@ -588,6 +854,12 @@
         "requested": "[10.0.15, )",
         "resolved": "10.0.15",
         "contentHash": "F76lv6rSZM/tooJREAFeq9RUPEyW48ubG4co8oPN1RBG/h/Ob7dUjQfLRhaApCWqwhAeIPxzAHIPrUkE2eatzg=="
+      },
+      "System.Speech": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "upAierkdVBnMc8/nu/z78gUm3JhP7dEosZH354yChqGtIY8paQS8orpJt6gS4VUnxSkl3r6aThP/eaR8IAw3DA=="
       }
     }
   }

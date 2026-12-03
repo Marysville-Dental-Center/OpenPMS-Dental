@@ -50,6 +50,9 @@ namespace OpenPmsDental{
 			if(LabCaseCur==null) {
 				MsgBox.Show(this,"Lab case no longer exists.");
 				DialogResult=DialogResult.Abort;//Results in form closing logic
+				if(!Modal) {
+					BeginInvoke((System.Action)Close);//FB-2d: beside the program, still loading
+				}
 				return;
 			}
 			Patient patient=Patients.GetPat(LabCaseCur.PatNum);
@@ -118,8 +121,42 @@ namespace OpenPmsDental{
 			}
 			textInvoiceNumber.Text=LabCaseCur.InvoiceNum;
 			LoadGlidewell(patient);
+			_snapshotAtLoad=GetSnapshot();
 			Plugins.HookAddCode(this,"FormLabCaseEdit.Load_end",LabCaseCur,IsNew);
 		}
+
+		#region FB-2d: beside the program
+		///<summary>FB-2d: the fields as loaded, to tell whether closing now would lose edits.</summary>
+		private string _snapshotAtLoad="";
+
+		///<summary>The fields Save writes, as one string.</summary>
+		private string GetSnapshot() {
+			return string.Join("\u001f",listLab.SelectedIndex.ToString(),comboProv.SelectedIndex.ToString(),textDateCreated.Text,textDateSent.Text,
+				textDateRecd.Text,textDateChecked.Text,textDateDue.Text,textInstructions.Text,textLabFee.Text,textInvoiceNumber.Text);
+		}
+
+		///<summary>FB-2d: true when a field differs from what was loaded (a patient change or log off asks first).</summary>
+		public bool HasUnsavedChanges() {
+			return DialogResult!=DialogResult.OK && GetSnapshot()!=_snapshotAtLoad;
+		}
+
+		///<summary>FB-2d: Save with every check, then close. False when a check refused: the window stays open.</summary>
+		public bool SaveAndClose() {
+			if(!SaveToDb()) {
+				return false;
+			}
+			DialogResult=DialogResult.OK;
+			CloseIfBesideProgram();
+			return true;
+		}
+
+		///<summary>A window shown beside the program (Show, not ShowDialog) does not close when DialogResult is set.</summary>
+		private void CloseIfBesideProgram() {
+			if(!Modal) {
+				Close();
+			}
+		}
+		#endregion FB-2d: beside the program
 
 		private void textDateDue_TextChanged(object sender,EventArgs e) {
 			try{
@@ -251,6 +288,7 @@ namespace OpenPmsDental{
 			try{
 				LabCases.Delete(LabCaseCur.LabCaseNum);
 				DialogResult=DialogResult.OK;
+				CloseIfBesideProgram();
 			}
 			catch(Exception ex){
 				MessageBox.Show(ex.Message);
@@ -375,6 +413,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			DialogResult=DialogResult.OK;
+			CloseIfBesideProgram();
 		}
 
 		private void FormLabCaseEdit_FormClosing(object sender,FormClosingEventArgs e) {
