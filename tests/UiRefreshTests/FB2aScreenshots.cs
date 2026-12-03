@@ -98,6 +98,15 @@ namespace UiRefreshTests {
 			}
 			File.WriteAllLines(Path.Combine(folder,"fb2a-screenshots-failed.txt"),listFailed);
 			Assert.IsTrue(listSaved.Count>0,"No picture made: "+string.Join("; ",listFailed));
+			//The how-to guides' pictures (docs/how-to: type notes in Progress Notes, enter a claim payment), under docs/screenshots' names.
+			foreach((string from,string to) in new[] { ("fb2a-chart-note-in-row","howto-note-in-row"),("fb2a-group-note-in-row","howto-group-note-in-row"),
+				("fb2a-sign-note","howto-sign-notes"),("fb2a-claim-typing","howto-claim-payment") })
+			{
+				string pathFrom=Path.Combine(folder,from+".png");
+				if(File.Exists(pathFrom)) {
+					File.Copy(pathFrom,Path.Combine(folder,to+".png"),overwrite:true);
+				}
+			}
 		}
 
 		private static void InsertNote(Procedure procedure,string note) {

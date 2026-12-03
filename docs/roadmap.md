@@ -202,7 +202,11 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.2.1 (tagged on 2026-12-02); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.2.1 (tagged on 2026-12-02); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **Staff feedback FB-2a:** notes typed in the Chart's Progress Notes (procedure and group notes, Sign Note for several at once) and
+  insurance payments typed into Edit Claim ([specs/fb2-chart-notes-and-claims.md](specs/fb2-chart-notes-and-claims.md);
+  [port note](port-notes/FB-2a.md); how-to: [notes](how-to/type-notes-in-progress-notes.md), [claim payments](how-to/enter-a-claim-payment.md)).
 
 ## Released in 0.2.1
 
