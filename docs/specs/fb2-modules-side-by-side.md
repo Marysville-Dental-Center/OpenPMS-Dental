@@ -40,7 +40,7 @@ Mock: not built:
 
 ![Open a module in its own window, mock: not built](fb2-mocks/fb2c-module-bar-menu-after.png)
 
-**Mock 2. A module that is in its own window.** Mock: not built. The button's outline look and window mark; its right-click offers Show its window and Put back in the main window.
+**Mock 2. A module that is in its own window.** Approved by the owner (2026-12-02). The button's outline look and window mark; its right-click offers Show its window and Put back in the main window.
 
 ![A module that is in its own window, mock: not built](fb2-mocks/fb2c-module-bar-in-window-after.png)
 
@@ -442,7 +442,7 @@ At 100% and 150%, before and after, audited and fixed before the owner sees them
 
 **Round 2 (owner, 2026-12-02, as cards):** the right side of the main window as well as the own window ("Both"); the right side's module
 chosen per left module and remembered per user ("Per left module (Recommended)"). Section 5.11. Approved: "Open a module in its own
-window - approved" (mock 1).
+window - approved" (mock 1), "A module that is in its own window approved" (mock 2).
 
 **Answered (owner, 2026-12-02, as cards):** option A, a module in its own window ("Own window (Recommended)"); opened by right-click on
 the module bar or Shift+click ("Right-click or Shift+click"); the windows reopen where they were at the next sign-in ("Yes, same place
