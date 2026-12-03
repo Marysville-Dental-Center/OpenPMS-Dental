@@ -87,6 +87,7 @@ checks the display image.
 
 WPF draws nothing in the session this package was built in (its desktop session is disconnected; `RendersWpf` is false), so the before and
 after pictures and the how-to screenshot could not be drawn. The layout audit, which needs no desktop, passes for every state of Capture
-settings. On a connected desktop: `OPMS_DEVSET_GALLERY=<folder>` with `ImagingCaptureTests` `Gallery_CaptureSettings_At100And150` draws
-Capture settings at 100% and 150%, the state `device-display-image` included. Test capture, the capture session and Image Info have no
-gallery harness of their own yet; their changes are listed above.
+settings. On a connected desktop, one command draws everything at 100% and 150%, before (a clean copy of the commit given, its own windows) and after,
+with the how-to screenshots, and stops if WPF draws nothing: `tools\Draw-ImgDispGallery.ps1 -BeforeCommit <commit before IMG-DISP>`. Its
+harnesses are `ImgDispGallery` (Test capture with the display picture and its line, the session's status paired and after a refused display
+image, Image Info of a working image and of its original, the new-category prompt, the delete questions) and `CaptureSettingsGallery`.

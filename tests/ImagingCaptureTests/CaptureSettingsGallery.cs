@@ -130,7 +130,7 @@ namespace ImagingCapture.Tests {
 		///device: not stored yet, this computer's file has the driver's settings (the move notice);
 		///device-stored-other-computer: stored by another computer, seen on one with older values and no SettingsCap (leftovers);
 		///device-changed-outside: stored, then a value changed in the database by hand (the repair).</summary>
-		private static FrmCaptureSettings CreateWindow(string state,string folder) {
+		internal static FrmCaptureSettings CreateWindow(string state,string folder) {
 			Directory.CreateDirectory(Path.Combine(folder,"A"));
 			Directory.CreateDirectory(Path.Combine(folder,"B"));
 			string pathA=Path.Combine(folder,"A","capture.ini");
