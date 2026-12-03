@@ -819,6 +819,14 @@ OpenPmsDental/Forms/FormShutdown.designer.cs	label1	8,8	510,18
 OpenPmsDental/Forms/FormShutdown.designer.cs	butCloseSessions	530,408	110,24	
 OpenPmsDental/Forms/FormShutdown.designer.cs	butShutdown	530,436	110,24	
 OpenPmsDental/Forms/FormShutdown.designer.cs	.			648,468
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	labelSignAs	8,8	420,24	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	butChangeUser	476,8	100,24	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	gridNotes	8,40	568,160	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	labelSignature	8,208	92,24	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	signatureBoxWrapper	106,208	386,81	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	butSign	418,301	75,24	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	butCancel	501,301	75,24	
+OpenPmsDental/Forms/FormSignNotes.Designer.cs	.			584,333
 OpenPmsDental/Forms/FormSpellCheck.designer.cs	label4	348,32	179,23	
 OpenPmsDental/Forms/FormSpellCheck.designer.cs	textCustom	348,57	179,23	
 OpenPmsDental/Forms/FormSpellCheck.designer.cs	checkBox1	8,8	132,20	

@@ -71,6 +71,9 @@ namespace OpenPmsDental {
 			comboProcFeeUpdatePrompt.SelectedIndex=PrefC.GetInt(PrefName.ProcFeeUpdatePrompt);
 			checkProcProvChangesCp.Checked=PrefC.GetBool(PrefName.ProcProvChangesClaimProcWithClaim);
 			checkProcNoteSigsBlocked.Checked=PrefC.GetBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete);
+			//FB-2a: the program's own settings (forksetting).
+			checkDoubleClickEditsNote.Checked=ChartNoteSettings.IsDoubleClickEditsNote();
+			checkGroupNoteSecondSignature.Checked=ChartNoteSettings.IsGroupNoteSecondSignatureShown();
 		}
 
 		public bool SaveChartProcedures() {
@@ -86,6 +89,7 @@ namespace OpenPmsDental {
 			Changed|=Prefs.UpdateLong(PrefName.ProcFeeUpdatePrompt,comboProcFeeUpdatePrompt.SelectedIndex);
 			Changed|=Prefs.UpdateBool(PrefName.ProcProvChangesClaimProcWithClaim,checkProcProvChangesCp.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete,checkProcNoteSigsBlocked.Checked);
+			Changed|=ChartNoteSettings.Save(checkDoubleClickEditsNote.Checked,checkGroupNoteSecondSignature.Checked);//FB-2a
 			return true;
 		}
 		#endregion Methods - Public

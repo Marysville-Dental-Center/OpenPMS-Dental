@@ -138,6 +138,9 @@ namespace OpenPmsDental.UI {
 		///<summary>The row the arrow keys or the last click moved to: it gets the 1 px Accent outline while the grid has focus and Windows shows
 		///keyboard cues (UI-5, section 3.6). -1 for none; reset when the rows are refilled without keeping the selection.</summary>
 		private int _indexRowFocused=-1;
+		///<summary>FB-2a: the row whose note is being typed in (SetRowNoteEditing), held at least _heightNoteEditing tall; null for none.</summary>
+		private GridRow _gridRowNoteEditing;
+		private int _heightNoteEditing;
 		///<summary>Starts out 15, but code can push it higher to fit multiline text. If header is not visible, this will be set to 0.</summary>
 		private int _heightHeader=GridScreenLook.GetHeightHeader96();
 		///<summary>_heightHeader for printouts and sheets: the same rule, with the multiline headers measured in the print header font (UI-2a-3).
@@ -3379,6 +3382,42 @@ namespace OpenPmsDental.UI {
 			Invalidate();
 		}
 
+		///<summary>FB-2a, the chart note typed in its row: gridRow's note area is held at least heightNote pixels tall (current screen pixels) until
+		///another row is set or null is passed; the rows below move down. Recomputes the row heights and keeps the selection, scroll and page. Only
+		///the Chart module's Progress Notes call it; no other grid is affected.</summary>
+		public void SetRowNoteEditing(GridRow gridRow,int heightNote) {
+			if(_gridRowNoteEditing!=null && _gridRowNoteEditing!=gridRow) {
+				_gridRowNoteEditing.State.HeightNote=0;//recomputed from its note below, or 0 when it has none
+			}
+			_gridRowNoteEditing=gridRow;
+			_heightNoteEditing=Math.Max(0,heightNote);
+			if(_isUpdating || IsDisposed) {
+				return;
+			}
+			using(Graphics g=this.CreateGraphics()) {
+				ComputeRows(g);
+			}
+			LayoutScrollsAndFonts();
+			Invalidate();
+		}
+
+		///<summary>FB-2a: the note area of the row at rowIndex in client coordinates, from the left of column colStart to the right edge of the
+		///visible rows (left of the vertical scroll bar), under the row's cells. Empty when the row is not on this page.</summary>
+		public Rectangle GetRowNoteBounds(int rowIndex,int colStart) {
+			if(rowIndex<0 || rowIndex>=ListGridRows.Count || Columns.Count==0) {
+				return Rectangle.Empty;
+			}
+			colStart=Math.Max(0,Math.Min(colStart,Columns.Count-1));
+			GridRow gridRow=ListGridRows[rowIndex];
+			int left=-hScroll.Value+1+Columns[colStart].State.XPos;
+			int right=Width-1;
+			if(vScroll.Visible) {
+				right-=vScroll.Width;
+			}
+			int top=-vScroll.Value+1+OriginY()+gridRow.State.YPos+gridRow.State.HeightMain;
+			return new Rectangle(left,top,Math.Max(0,right-left),gridRow.State.HeightNote);
+		}
+
 		///<summary>Exports the grid to a text or Excel file. The user will have the opportunity to choose the location of the export file.</summary>
 		public void Export(string fileName) {
 			string selectedFilePath=ODFileUtils.CombinePaths(Path.GetTempPath(),fileName);
@@ -4157,6 +4196,9 @@ namespace OpenPmsDental.UI {
 					float heightNote=g.MeasureString(strToMeasure,fontNormal,widthNote,_stringFormat).Height;//Notes cannot be bold.  Always normal font.
 					heightNote=ScaleMS(heightNote);
 					ListGridRows[i].State.HeightNote=(int)heightNote;
+				}
+				if(_gridRowNoteEditing!=null && ListGridRows[i]==_gridRowNoteEditing && _heightNoteEditing>ListGridRows[i].State.HeightNote) {
+					ListGridRows[i].State.HeightNote=_heightNoteEditing;//FB-2a: the note typed in its row (SetRowNoteEditing)
 				}
 				if(ListGridRows[i].Cells.Any(x => x.IsButton)){
 					ListGridRows[i].State.HeightMain+=4;

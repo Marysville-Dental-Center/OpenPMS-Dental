@@ -582,6 +582,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridProg_MouseDown(object sender,MouseEventArgs e) {
+			NoteRow_GridMouseDown(e);//FB-2a: leaving the row saves its note; a click on a note line opens it
 			if(e.Button==MouseButtons.Right) {
 				//This hook was here before we changed this method to be MouseDown instead of MouseUp
 				Plugins.HookAddCode(this,"ContrChart.gridProg_MouseUp_end",menuProgRight,gridProg,Pd.Patient);
@@ -1571,6 +1572,7 @@ namespace OpenPmsDental {
 			ShowMenuItemHelper(menuItemGroupMultiVisit,x => CanGroupMultiVisit(x.DataRow,isCheckDb:false,isSilent:true));
 			ShowMenuItemHelper(menuItemViewMultiVisitGroup,x => CanUngroupMultiVisit(x.DataRow,isCheckDb:false,isSilent:true));
 			ChartLetters_MenuPopup();
+			NoteRow_MenuPopup();//FB-2a
 		}
 
 		private void menuToothChart_Popup(object sender,CancelEventArgs e) {
@@ -2186,8 +2188,16 @@ namespace OpenPmsDental {
 		}
 
 		private void gridProg_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(NoteRow_DoubleClick(e.Row)) {//FB-2a: a procedure's note opens for typing in its row (setting, Chart - Procedures)
+				return;
+			}
+			OpenProgNotesRow(e.Row);
+		}
+
+		///<summary>Opens the row's window: what the double-click did before FB-2a, and Edit Procedure... or Open... on the right-click menu.</summary>
+		private void OpenProgNotesRow(int rowIndex) {
 			_chartScrollValue=gridProg.ScrollValue;
-			DataRow row=(DataRow)gridProg.ListGridRows[e.Row].Tag;
+			DataRow row=(DataRow)gridProg.ListGridRows[rowIndex].Tag;
 			switch(ChartModules.GetRowType(row,out long rowPk)){
 				case ProgNotesRowType.Proc:
 					if(checkAudit.Checked){
@@ -2355,6 +2365,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridProg_KeyDown(object sender,KeyEventArgs e) {
+			if(NoteRow_GridKeyDown(e)) {//FB-2a: Enter or F2 opens a procedure's note in its row
+				return;
+			}
 			if(e.KeyCode==Keys.Delete || e.KeyCode==Keys.Back) {
 				DeleteRows();
 			}
@@ -3572,9 +3585,11 @@ namespace OpenPmsDental {
 		public void FillProgNotes(bool retainToothSelection=false,bool isRefreshData=true,bool isSearch=false,bool isForceFirstPage=false,
 			bool hasPageNav=true)
 		{
+			NoteRow_BeforeFill();//FB-2a: an open note closes with its draft kept
 			_isFillingProgNotes=true;
 			FillProgNotesInternal(retainToothSelection,isRefreshData,isSearch,isForceFirstPage,hasPageNav);
 			_isFillingProgNotes=false;
+			NoteRow_AfterFill();//FB-2a: and opens again on its row
 		}
 
 		///<summary>Do not call this method. Call FillProgNotes instead.</summary>
@@ -4590,6 +4605,7 @@ namespace OpenPmsDental {
 			},true);
 			Lan.C(this,menuProgRight,menuErx,menuToothChart);
 			ChartLetters_InitializeOnStartup();
+			NoteRow_InitializeOnStartup();//FB-2a
 			LayoutToolBar();
 			//Passed-in controls will maintain their location and be shown but are not part of the dynamic layout fields.
 			_sheetLayoutController=new SheetLayoutController(LayoutManager,this,ToolBarMain,tabControlImages,panelImages);
@@ -4745,6 +4761,7 @@ namespace OpenPmsDental {
 
 		///<summary>Only use this overload when isFullRefresh is set to false.  This is ONLY in a few places and only for eCW at this point.  Speeds things up by refreshing less data.</summary>
 		public void ModuleSelected(long patNum,bool isFullRefresh,bool isClinicRefresh) {
+			NoteRow_BeforePatientOrModuleChange(patNum);//FB-2a: another patient saves the open note first
 			long patNumPrevious=_patNumPrevious;
 			_isModuleSelected=true;
 			EasyHideClinicalData();
@@ -4791,6 +4808,7 @@ namespace OpenPmsDental {
 
 		///<summary></summary>
 		public void ModuleUnselected(bool isLoggingOff=false) {
+			NoteRow_BeforePatientOrModuleChange(0);//FB-2a: leaving the module, log off or closing saves the open note first
 			//toothChart.Dispose();?
 			UpdateTreatmentNote();
 			if(!isLoggingOff) {
@@ -6817,7 +6835,7 @@ namespace OpenPmsDental {
 						row.Cells.Add(dataRow["user"].ToString());
 						break;
 					case "Signed":
-						row.Cells.Add(dataRow["signature"].ToString());
+						row.Cells.Add(NoteRow_GetSignedText(dataRow));//FB-2a: "Not signed" or the signer
 						break;
 					case "Priority":
 						row.Cells.Add(dataRow["priority"].ToString());

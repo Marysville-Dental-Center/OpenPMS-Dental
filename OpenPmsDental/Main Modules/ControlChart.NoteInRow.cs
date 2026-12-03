@@ -1,0 +1,724 @@
+// FB-2a (docs/specs/fb2-chart-notes-and-claims.md, sections 3.2 to 3.4): a procedure's note typed in its own row of the Progress Notes list,
+// the new right-click items (Edit Procedure..., Open..., Auto Note..., Add Procedure..., Sign Note...) and the Signed column's text. The rules are
+// ProcNoteEditing's (OpenPmsDentalBusiness); this file holds the window part only. ControlChart.cs calls in with one-line hooks.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+
+namespace OpenPmsDental {
+	public partial class ControlChart {
+		#region Fields - note in row
+		///<summary>The procedure whose note is open for typing in its row; null when none.</summary>
+		private NoteInRowState _noteInRow;
+		///<summary>Unsaved drafts by ProcNum: kept while the module reloads, so a draft stays with its procedure (3.2). Owned by this module.</summary>
+		private readonly Dictionary<long,string> _dictNoteDrafts=new Dictionary<long,string>();
+		///<summary>The procedure to open again after the Progress Notes refill (FillProgNotes), 0 for none.</summary>
+		private long _procNumNoteReopen;
+		private ODtextBox _textNoteRow;
+		private Panel _panelNoteRow;
+		private UI.Button _butNoteAutoNote;
+		private UI.Button _butNoteEditAutoNote;
+		private UI.Button _butNoteAppend;
+		private Label _labelNoteHint;
+		private Label _labelNoteUnsaved;
+		private Font _fontNoteRow;
+		private ToolTip _toolTipNoteRow;
+		///<summary>True while the note box's text is set by code, so TextChanged does not take it for typing.</summary>
+		private bool _isNoteRowSetting;
+		private ToolStripSeparator _menuItemNoteSeparator;
+		private ToolStripMenuItem _menuItemNoteEditProc;
+		private ToolStripMenuItem _menuItemNoteAutoNote;
+		private ToolStripMenuItem _menuItemNoteAddProc;
+		private ToolStripMenuItem _menuItemNoteSign;
+
+		///<summary>The note open in its row.</summary>
+		private class NoteInRowState {
+			public long ProcNum;
+			public long PatNum;
+			///<summary>The newest procnote row when the row opened (Procedure Note Merge compares it at save).</summary>
+			public ProcNote ProcNoteAtLoad;
+			///<summary>The note as saved when the row opened.</summary>
+			public string NoteSaved="";
+			public long UserNumLoaded;
+			public string SignatureLoaded="";
+			public ProcStat ProcStatus;
+			public DateTime ProcDate;
+			public long CodeNum;
+			public ProcNoteEditCheck Check;
+		}
+		#endregion Fields - note in row
+
+		#region Startup and menu
+		///<summary>Adds the FB-2a items at the top of the Progress Notes right-click menu, above Open Dental's. Called once at startup.</summary>
+		private void NoteRow_InitializeOnStartup() {
+			if(_menuItemNoteEditProc!=null) {
+				return;
+			}
+			_menuItemNoteEditProc=new ToolStripMenuItem(Lan.g(this,"Edit Procedure..."),null,menuItemNoteEditProc_Click);
+			_menuItemNoteAutoNote=new ToolStripMenuItem(Lan.g(this,"Auto Note..."),null,menuItemNoteAutoNote_Click);
+			_menuItemNoteAddProc=new ToolStripMenuItem(Lan.g(this,"Add Procedure..."),null,menuItemNoteAddProc_Click);
+			_menuItemNoteSign=new ToolStripMenuItem(Lan.g(this,"Sign Note..."),null,menuItemNoteSign_Click);
+			_menuItemNoteSeparator=new ToolStripSeparator();
+			menuProgRight.Items.Insert(0,_menuItemNoteSeparator);
+			menuProgRight.Items.Insert(0,_menuItemNoteSign);
+			menuProgRight.Items.Insert(0,_menuItemNoteAddProc);
+			menuProgRight.Items.Insert(0,_menuItemNoteAutoNote);
+			menuProgRight.Items.Insert(0,_menuItemNoteEditProc);
+			Disposed+=(sender,e) => NoteRow_DisposeControls();
+		}
+
+		///<summary>Shows the FB-2a items that apply to the selection (3.3). Edit Procedure... (Open... for other row types) for one row; Auto Note...
+		///for one procedure row whose note may be edited; Add Procedure... with a patient; Sign Note... for users who may sign notes, enabled when the
+		///selection holds a procedure note.</summary>
+		private void NoteRow_MenuPopup() {
+			if(_menuItemNoteEditProc==null) {
+				return;
+			}
+			bool hasPatient=!IsPatientNull();
+			int[] arraySelected=gridProg.SelectedIndices;
+			bool isOneRow=hasPatient && arraySelected.Length==1;
+			bool isOneProc=isOneRow && NoteRow_GetProcNum(arraySelected[0],isGroupNoteIncluded:true)!=0;
+			_menuItemNoteEditProc.Visible=isOneRow;
+			_menuItemNoteEditProc.Text=isOneProc ? Lan.g(this,"Edit Procedure...") : Lan.g(this,"Open...");
+			_menuItemNoteEditProc.Enabled=!(isOneProc && checkAudit.Checked);
+			bool isOneNoteProc=isOneRow && NoteRow_GetProcNum(arraySelected[0],isGroupNoteIncluded:false)!=0;
+			_menuItemNoteAutoNote.Visible=isOneNoteProc;
+			_menuItemNoteAutoNote.Enabled=!checkAudit.Checked;
+			_menuItemNoteAddProc.Visible=hasPatient;
+			_menuItemNoteAddProc.Enabled=!checkAudit.Checked;
+			_menuItemNoteSign.Visible=hasPatient && Userods.CanUserSignNote();
+			_menuItemNoteSign.Enabled=!checkAudit.Checked && NoteRow_GetSelectedProcNums().Count>0;
+			_menuItemNoteSeparator.Visible=hasPatient;
+		}
+
+		private void menuItemNoteEditProc_Click(object sender,EventArgs e) {
+			int[] arraySelected=gridProg.SelectedIndices;
+			if(arraySelected.Length!=1) {
+				return;
+			}
+			if(!NoteRow_TryCommit()) {
+				return;
+			}
+			OpenProgNotesRow(arraySelected[0]);
+		}
+
+		private void menuItemNoteAutoNote_Click(object sender,EventArgs e) {
+			int[] arraySelected=gridProg.SelectedIndices;
+			if(arraySelected.Length!=1 || !NoteRow_Open(arraySelected[0])) {
+				return;
+			}
+			NoteRow_InsertAutoNote();
+		}
+
+		private void menuItemNoteAddProc_Click(object sender,EventArgs e) {
+			if(!NoteRow_TryCommit()) {
+				return;
+			}
+			butAddProc_Click(this,EventArgs.Empty);//Enter Treatment's procedure list: the Chart's entry status, date, provider and selected teeth.
+		}
+
+		private void menuItemNoteSign_Click(object sender,EventArgs e) {
+			List<long> listProcNums=NoteRow_GetSelectedProcNums();
+			if(listProcNums.Count==0) {
+				return;
+			}
+			if(!NoteRow_TryCommit()) {
+				return;
+			}
+			using FormSignNotes formSignNotes=new FormSignNotes(listProcNums,procNum => _dictNoteDrafts.ContainsKey(procNum));
+			formSignNotes.ShowDialog();
+			if(formSignNotes.CountSigned>0) {
+				FillProgNotes(retainToothSelection:true);
+			}
+		}
+		#endregion Startup and menu
+
+		#region Rows
+		///<summary>The ProcNum of a procedure row (not deleted, not invalid), or 0. isGroupNoteIncluded: a group note row counts too.</summary>
+		private long NoteRow_GetProcNum(int rowIndex,bool isGroupNoteIncluded) {
+			if(rowIndex<0 || rowIndex>=gridProg.ListGridRows.Count || !(gridProg.ListGridRows[rowIndex].Tag is DataRow dataRow)) {
+				return 0;
+			}
+			if(ChartModules.GetRowType(dataRow,out long procNum)!=ProgNotesRowType.Proc) {
+				return 0;
+			}
+			if(!isGroupNoteIncluded && dataRow["ProcCode"].ToString()==ProcedureCodes.GroupProcCode) {
+				return 0;
+			}
+			return procNum;
+		}
+
+		///<summary>The ProcNums of the selected procedure rows, group notes excepted (Sign Note).</summary>
+		private List<long> NoteRow_GetSelectedProcNums() {
+			List<long> listProcNums=new List<long>();
+			int[] arraySelected=gridProg.SelectedIndices;
+			for(int i=0;i<arraySelected.Length;i++) {
+				long procNum=NoteRow_GetProcNum(arraySelected[i],isGroupNoteIncluded:false);
+				if(procNum!=0) {
+					listProcNums.Add(procNum);
+				}
+			}
+			return listProcNums;
+		}
+
+		private int NoteRow_FindRowIndex(long procNum) {
+			for(int i=0;i<gridProg.ListGridRows.Count;i++) {
+				if(gridProg.ListGridRows[i].Tag is DataRow dataRow && ChartModules.GetRowType(dataRow,out long rowPk)==ProgNotesRowType.Proc
+					&& rowPk==procNum)
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		///<summary>The Signed column (3.2): for a procedure's note, "Not signed" or the signer's name; group notes and other rows as before.</summary>
+		private string NoteRow_GetSignedText(DataRow dataRow) {
+			string signature=dataRow["signature"].ToString();
+			if(dataRow["ProcNum"].ToString()=="0" || dataRow["ProcCode"].ToString()==ProcedureCodes.GroupProcCode || dataRow["note"].ToString()=="") {
+				return signature;
+			}
+			if(signature=="") {
+				return Lan.g("TableProg","Not signed");
+			}
+			string user=dataRow["user"].ToString();
+			if(signature==Lans.g("ChartModule","Signed") && user!="") {
+				return user;
+			}
+			return signature;
+		}
+		#endregion Rows
+
+		#region Hooks from ControlChart.cs
+		///<summary>The double-click on a procedure row opens its note in the row when the setting says so (3.3). True when handled.</summary>
+		private bool NoteRow_DoubleClick(int rowIndex) {
+			if(!ChartNoteSettings.IsDoubleClickEditsNote() || checkAudit.Checked) {
+				return false;
+			}
+			if(NoteRow_GetProcNum(rowIndex,isGroupNoteIncluded:false)==0) {
+				return false;
+			}
+			NoteRow_Open(rowIndex);
+			return true;
+		}
+
+		///<summary>A click in another row first saves the open note (3.2); a click on a procedure row's note line opens its note. Called from
+		///gridProg_MouseDown, before the grid selects the row.</summary>
+		private void NoteRow_GridMouseDown(MouseEventArgs e) {
+			if(e.Button!=MouseButtons.Left) {
+				return;
+			}
+			int rowIndex=gridProg.PointToRow(e.Y);
+			if(_noteInRow!=null && NoteRow_FindRowIndex(_noteInRow.ProcNum)!=rowIndex) {
+				long procNumOld=_noteInRow.ProcNum;
+				if(!NoteRow_TryCommit()) {
+					//Cancel in a question: back to the previous row with its draft, after the grid finished its own click.
+					BeginInvoke((Action)(() => NoteRow_ReselectAndOpen(procNumOld)));
+					return;
+				}
+			}
+			if(rowIndex<0 || NoteRow_GetProcNum(rowIndex,isGroupNoteIncluded:false)==0 || checkAudit.Checked) {
+				return;
+			}
+			Rectangle rectangleNote=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			if(rectangleNote.Height>0 && rectangleNote.Contains(e.Location)) {
+				BeginInvoke((Action)(() => NoteRow_Open(rowIndex)));
+			}
+		}
+
+		///<summary>Enter or F2 on one selected procedure row opens its note. True when handled.</summary>
+		private bool NoteRow_GridKeyDown(KeyEventArgs e) {
+			if(e.KeyCode!=Keys.Enter && e.KeyCode!=Keys.F2) {
+				return false;
+			}
+			int[] arraySelected=gridProg.SelectedIndices;
+			if(arraySelected.Length!=1 || checkAudit.Checked || NoteRow_GetProcNum(arraySelected[0],isGroupNoteIncluded:false)==0) {
+				return false;
+			}
+			NoteRow_Open(arraySelected[0]);
+			return true;
+		}
+
+		///<summary>Before the Progress Notes refill: the open note closes, its draft kept, to open again after the fill (NoteRow_AfterFill).</summary>
+		private void NoteRow_BeforeFill() {
+			if(_noteInRow==null) {
+				return;
+			}
+			_procNumNoteReopen=_noteInRow.ProcNum;
+			NoteRow_Close();
+		}
+
+		///<summary>After the Progress Notes refill: opens the note again when its row is still there and selected alone.</summary>
+		private void NoteRow_AfterFill() {
+			long procNum=_procNumNoteReopen;
+			_procNumNoteReopen=0;
+			if(procNum==0 || !_dictNoteDrafts.ContainsKey(procNum)) {
+				return;
+			}
+			int rowIndex=NoteRow_FindRowIndex(procNum);
+			int[] arraySelected=gridProg.SelectedIndices;
+			if(rowIndex<0 || arraySelected.Length!=1 || arraySelected[0]!=rowIndex) {
+				return;
+			}
+			BeginInvoke((Action)(() => NoteRow_Open(rowIndex)));
+		}
+
+		///<summary>Another patient, the module left, log off or closing: the draft is saved first (3.2). Called first in ModuleSelected and
+		///ModuleUnselected.</summary>
+		private void NoteRow_BeforePatientOrModuleChange(long patNumNew) {
+			if(_noteInRow==null) {
+				return;
+			}
+			if(patNumNew!=0 && patNumNew==_noteInRow.PatNum) {
+				return;//a refresh of the same patient: the draft stays with its procedure (NoteRow_BeforeFill)
+			}
+			NoteRow_TryCommit();//a Cancel keeps the draft in memory: it opens again with the patient
+			NoteRow_Close();
+		}
+		#endregion Hooks from ControlChart.cs
+
+		#region Open, layout, close
+		///<summary>Opens the note of the procedure row for typing in the row (3.2): loaded fresh with its newest note; a draft held for it comes
+		///back. A note that cannot be edited shows why in a tooltip; a locked one opens read-only with Append.... True when the box is open.</summary>
+		private bool NoteRow_Open(int rowIndex) {
+			long procNum=NoteRow_GetProcNum(rowIndex,isGroupNoteIncluded:false);
+			if(procNum==0 || IsPatientNull()) {
+				return false;
+			}
+			if(_noteInRow!=null) {
+				if(_noteInRow.ProcNum==procNum) {
+					_textNoteRow.Focus();
+					return true;
+				}
+				if(!NoteRow_TryCommit()) {
+					return false;
+				}
+				rowIndex=NoteRow_FindRowIndex(procNum);
+				if(rowIndex<0) {
+					return false;
+				}
+			}
+			Procedure procedure=ProcNoteEditing.LoadProcedure(procNum);
+			if(procedure==null) {
+				MsgBox.Show(this,"This procedure has been deleted by another user.");
+				FillProgNotes(retainToothSelection:true);
+				return false;
+			}
+			ProcNoteEditCheck check=ProcNoteEditing.CanEdit(procedure,checkAudit.Checked);
+			if(!check.CanEdit && !(check.State==ProcNoteEditState.Locked && check.CanAppend)) {
+				NoteRow_ShowRefusal(rowIndex,check.Reason);
+				return false;
+			}
+			_noteInRow=new NoteInRowState {
+				ProcNum=procNum,
+				PatNum=procedure.PatNum,
+				ProcNoteAtLoad=ProcNotes.GetNewestForProc(procNum),
+				NoteSaved=procedure.Note??"",
+				UserNumLoaded=procedure.UserNum,
+				SignatureLoaded=procedure.Signature??"",
+				ProcStatus=procedure.ProcStatus,
+				ProcDate=procedure.ProcDate,
+				CodeNum=procedure.CodeNum,
+				Check=check,
+			};
+			NoteRow_CreateControls();
+			string text=_noteInRow.NoteSaved;
+			if(check.CanEdit && _dictNoteDrafts.TryGetValue(procNum,out string draft)) {
+				text=draft;
+			}
+			_isNoteRowSetting=true;
+			_textNoteRow.Text=text;
+			_isNoteRowSetting=false;
+			_textNoteRow.ReadOnly=!check.CanEdit;
+			_textNoteRow.BackColor=check.CanEdit ? UiTheme.Surface : UiTheme.SurfaceSubtle;
+			_butNoteAutoNote.Visible=check.CanEdit;
+			_butNoteAppend.Visible=check.State==ProcNoteEditState.Locked;
+			_labelNoteHint.Text=check.CanEdit ? Lan.g(this,"Ctrl+Enter saves, Esc reverts") : check.Reason;
+			NoteRow_UpdateState();
+			NoteRow_Layout();
+			_textNoteRow.Visible=true;
+			_panelNoteRow.Visible=true;
+			_textNoteRow.Focus();
+			_textNoteRow.Select(_textNoteRow.TextLength,0);
+			if(check.CanEdit && PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
+				NoteRow_PromptForAutoNotes();//the user put the cursor in the note, so the prompts come now (3.2, Auto Notes)
+			}
+			return true;
+		}
+
+		private void NoteRow_ShowRefusal(int rowIndex,string reason) {
+			if(_toolTipNoteRow==null) {
+				_toolTipNoteRow=new ToolTip();
+			}
+			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			Point point=rectangle.Height>0 ? new Point(rectangle.Left,rectangle.Top) : gridProg.PointToClient(Cursor.Position);
+			_toolTipNoteRow.Show(reason,gridProg,point,LayoutManager.Scale(4000));
+		}
+
+		///<summary>Creates the note box and its strip once, as children of the grid, in the theme's font and colours.</summary>
+		private void NoteRow_CreateControls() {
+			if(_textNoteRow!=null) {
+				return;
+			}
+			_fontNoteRow=new Font(UiTheme.FontGrid.FontFamily,LayoutManager.ScaleFontODZoom(UiTheme.FontGrid.SizeInPoints),UiTheme.FontGrid.Style);
+			_textNoteRow=new ODtextBox();
+			_textNoteRow.Multiline=true;
+			_textNoteRow.BorderStyle=BorderStyle.FixedSingle;
+			_textNoteRow.ScrollBars=RichTextBoxScrollBars.Vertical;
+			_textNoteRow.Font=_fontNoteRow;
+			_textNoteRow.ForeColor=UiTheme.Text;
+			_textNoteRow.Visible=false;
+			_textNoteRow.TextChanged+=textNoteRow_TextChanged;
+			_textNoteRow.KeyDown+=textNoteRow_KeyDown;
+			_panelNoteRow=new Panel();
+			_panelNoteRow.BackColor=UiTheme.SurfaceSubtle;
+			_panelNoteRow.Visible=false;
+			_butNoteAutoNote=new UI.Button { Text=Lan.g(this,"Auto Note...") };
+			_butNoteAutoNote.Click+=(sender,e) => NoteRow_InsertAutoNote();
+			_butNoteEditAutoNote=new UI.Button { Text=Lan.g(this,"Edit Auto Note") };
+			_butNoteEditAutoNote.Click+=(sender,e) => NoteRow_EditAutoNote();
+			_butNoteAppend=new UI.Button { Text=Lan.g(this,"Append...") };
+			_butNoteAppend.Click+=(sender,e) => NoteRow_Append();
+			_labelNoteHint=new Label { AutoSize=false,TextAlign=ContentAlignment.MiddleLeft,ForeColor=UiTheme.TextSecondary,Font=_fontNoteRow };
+			_labelNoteUnsaved=new Label { AutoSize=false,TextAlign=ContentAlignment.MiddleRight,ForeColor=UiTheme.Warning,Font=_fontNoteRow,
+				Text=Lan.g(this,"Unsaved") };
+			_panelNoteRow.Controls.Add(_butNoteAutoNote);
+			_panelNoteRow.Controls.Add(_butNoteEditAutoNote);
+			_panelNoteRow.Controls.Add(_butNoteAppend);
+			_panelNoteRow.Controls.Add(_labelNoteHint);
+			_panelNoteRow.Controls.Add(_labelNoteUnsaved);
+			gridProg.Controls.Add(_textNoteRow);
+			gridProg.Controls.Add(_panelNoteRow);
+			gridProg.Resize+=(sender,e) => NoteRow_Layout();
+		}
+
+		///<summary>Gives the row the height of the whole note plus the strip, up to half the list's height (then the box scrolls), and lays the
+		///box and the strip over the row's note span.</summary>
+		private void NoteRow_Layout() {
+			if(_noteInRow==null || _textNoteRow==null) {
+				return;
+			}
+			int rowIndex=NoteRow_FindRowIndex(_noteInRow.ProcNum);
+			if(rowIndex<0) {
+				NoteRow_Close();
+				return;
+			}
+			int heightStrip=LayoutManager.Scale(26);
+			Rectangle rectangleWidth=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			int widthText=Math.Max(LayoutManager.Scale(100),rectangleWidth.Width-LayoutManager.Scale(20));
+			Size sizeText=TextRenderer.MeasureText(_textNoteRow.Text+"\r\n ",_fontNoteRow,new Size(widthText,int.MaxValue),TextFormatFlags.WordBreak);
+			int heightWanted=sizeText.Height+LayoutManager.Scale(8)+heightStrip;
+			int heightMax=Math.Max(heightStrip*3,gridProg.Height/2);
+			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],Math.Min(heightWanted,heightMax));
+			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			_textNoteRow.Bounds=new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,Math.Max(heightStrip,rectangle.Height-heightStrip));
+			_panelNoteRow.Bounds=new Rectangle(rectangle.Left,_textNoteRow.Bottom,rectangle.Width,heightStrip);
+			int margin=LayoutManager.Scale(2);
+			int x=margin;
+			foreach(UI.Button button in new[] { _butNoteAutoNote,_butNoteEditAutoNote,_butNoteAppend }) {
+				if(!button.Visible) {
+					continue;
+				}
+				int widthButton=TextRenderer.MeasureText(button.Text,_fontNoteRow).Width+LayoutManager.Scale(16);
+				button.Bounds=new Rectangle(x,margin,widthButton,heightStrip-2*margin);
+				x+=widthButton+margin;
+			}
+			int widthUnsaved=TextRenderer.MeasureText(_labelNoteUnsaved.Text,_fontNoteRow).Width+LayoutManager.Scale(8);
+			_labelNoteUnsaved.Bounds=new Rectangle(_panelNoteRow.Width-widthUnsaved-margin,0,widthUnsaved,heightStrip);
+			_labelNoteHint.Bounds=new Rectangle(x+margin,0,Math.Max(0,_labelNoteUnsaved.Left-x-2*margin),heightStrip);
+		}
+
+		///<summary>Shows Unsaved and Edit Auto Note as the draft says.</summary>
+		private void NoteRow_UpdateState() {
+			if(_noteInRow==null) {
+				return;
+			}
+			_labelNoteUnsaved.Visible=_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum);
+			bool isEditAutoNoteVisible=_noteInRow.Check.CanEdit && ProcNoteEditing.HasAutoNotePrompts(_textNoteRow.Text);
+			if(_butNoteEditAutoNote.Visible!=isEditAutoNoteVisible) {
+				_butNoteEditAutoNote.Visible=isEditAutoNoteVisible;
+				NoteRow_Layout();
+			}
+		}
+
+		///<summary>Closes the box without saving; the draft, if any, stays in memory with its procedure.</summary>
+		private void NoteRow_Close() {
+			if(_noteInRow==null) {
+				return;
+			}
+			_noteInRow=null;
+			bool hadFocus=_textNoteRow.ContainsFocus;
+			_textNoteRow.Visible=false;
+			_panelNoteRow.Visible=false;
+			gridProg.SetRowNoteEditing(null,0);
+			if(hadFocus && gridProg.CanFocus) {
+				gridProg.Focus();
+			}
+		}
+
+		private void NoteRow_ReselectAndOpen(long procNum) {
+			int rowIndex=NoteRow_FindRowIndex(procNum);
+			if(rowIndex<0) {
+				return;
+			}
+			gridProg.SetAll(false);
+			gridProg.SetSelected(rowIndex,true);
+			NoteRow_Open(rowIndex);
+		}
+
+		private void NoteRow_DisposeControls() {
+			_toolTipNoteRow?.Dispose();
+			_fontNoteRow?.Dispose();
+		}
+		#endregion Open, layout, close
+
+		#region Typing
+		private void textNoteRow_TextChanged(object sender,EventArgs e) {
+			if(_isNoteRowSetting || _noteInRow==null || !_noteInRow.Check.CanEdit) {
+				return;
+			}
+			if(ProcNoteEditing.IsSaveNeeded(_noteInRow.NoteSaved,_textNoteRow.Text)) {
+				_dictNoteDrafts[_noteInRow.ProcNum]=_textNoteRow.Text;
+			}
+			else {
+				_dictNoteDrafts.Remove(_noteInRow.ProcNum);
+			}
+			NoteRow_UpdateState();
+			NoteRow_Layout();
+		}
+
+		private void textNoteRow_KeyDown(object sender,KeyEventArgs e) {
+			if(_noteInRow==null) {
+				return;
+			}
+			if(e.KeyCode==Keys.Enter && e.Control) {
+				e.SuppressKeyPress=true;
+				e.Handled=true;
+				NoteRow_Save();
+				return;
+			}
+			if(e.KeyCode==Keys.Escape) {
+				e.SuppressKeyPress=true;
+				e.Handled=true;
+				_dictNoteDrafts.Remove(_noteInRow.ProcNum);//Esc: the draft is dropped and the saved note shown
+				NoteRow_Close();
+			}
+		}
+
+		///<summary>Auto Note...: the composer, as Procedure Info's button; the composed text goes in at the cursor.</summary>
+		private void NoteRow_InsertAutoNote() {
+			if(_noteInRow==null || !_noteInRow.Check.CanEdit) {
+				return;
+			}
+			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.ShowDialog();
+			if(!frmAutoNoteCompose.IsDialogOK || _noteInRow==null) {
+				return;
+			}
+			_textNoteRow.SelectedText=frmAutoNoteCompose.StrCompletedNote;
+			_textNoteRow.Focus();
+		}
+
+		///<summary>Edit Auto Note: completes the prompts, as Procedure Info's button.</summary>
+		private void NoteRow_EditAutoNote() {
+			if(_noteInRow==null || !_noteInRow.Check.CanEdit || !ProcNoteEditing.HasAutoNotePrompts(_textNoteRow.Text)) {
+				return;
+			}
+			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.StrMainTextNote=_textNoteRow.Text;
+			frmAutoNoteCompose.ShowDialog();
+			if(frmAutoNoteCompose.IsDialogOK && _noteInRow!=null) {
+				_textNoteRow.Text=frmAutoNoteCompose.StrCompletedNote;
+				_textNoteRow.Select(_textNoteRow.TextLength,0);
+			}
+		}
+
+		///<summary>ProcPromptForAutoNote: each [[auto note]] in the note is composed in turn, as Procedure Info's PromptForAutoNotes.</summary>
+		private void NoteRow_PromptForAutoNotes() {
+			List<Match> listMatches=Regex.Matches(_textNoteRow.Text,@"\[\[.+?\]\]").OfType<Match>().ToList();
+			listMatches.RemoveAll(x => AutoNotes.GetByTitle(x.Value.TrimStart('[').TrimEnd(']'))=="");
+			int location=0;
+			for(int i=0;i<listMatches.Count;i++) {
+				string note=AutoNotes.GetByTitle(listMatches[i].Value.TrimStart('[').TrimEnd(']'));
+				int matchLocation=_textNoteRow.Text.IndexOf(listMatches[i].Value,location,StringComparison.Ordinal);
+				if(matchLocation<0) {
+					continue;
+				}
+				FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+				frmAutoNoteCompose.StrMainTextNote=note;
+				frmAutoNoteCompose.ShowDialog();
+				if(!frmAutoNoteCompose.IsDialogOK || _noteInRow==null) {
+					location=matchLocation+listMatches[i].Value.Length;
+					continue;
+				}
+				location=matchLocation+frmAutoNoteCompose.StrCompletedNote.Replace("\r\n","\n").Length;
+				string text=_textNoteRow.Text;
+				_textNoteRow.Text=text.Substring(0,matchLocation)+frmAutoNoteCompose.StrCompletedNote+text.Substring(matchLocation+listMatches[i].Value.Length);
+			}
+		}
+
+		///<summary>Append... on a locked procedure: Open Dental's append window, a new procnote row.</summary>
+		private void NoteRow_Append() {
+			if(_noteInRow==null) {
+				return;
+			}
+			Procedure procedure=ProcNoteEditing.LoadProcedure(_noteInRow.ProcNum);
+			if(procedure==null) {
+				return;
+			}
+			using FormProcNoteAppend formProcNoteAppend=new FormProcNoteAppend();
+			formProcNoteAppend.ProcedureCur=procedure;
+			formProcNoteAppend.ShowDialog();
+			if(formProcNoteAppend.DialogResult==DialogResult.OK) {
+				NoteRow_Close();
+				FillProgNotes(retainToothSelection:true);
+			}
+		}
+		#endregion Typing
+
+		#region Saving
+		///<summary>Saves the open note's draft, if any, and closes the box. False when the user cancelled a question or the save was refused: the
+		///box stays open with its draft.</summary>
+		private bool NoteRow_TryCommit() {
+			if(_noteInRow==null) {
+				return true;
+			}
+			if(!_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum)) {
+				NoteRow_Close();
+				return true;
+			}
+			return NoteRow_Save();
+		}
+
+		///<summary>Ctrl+Enter, or leaving the row: saves through ProcNoteEditing.Save, with Procedure Info's questions (a cleared signature of another
+		///user, Procedure Note Merge) and its alerts and audit entries. Then the row is refreshed in place (FillProgNotes, same patient).</summary>
+		private bool NoteRow_Save() {
+			if(_noteInRow==null) {
+				return true;
+			}
+			NoteInRowState noteInRow=_noteInRow;
+			string draft=_textNoteRow.Text;
+			if(!noteInRow.Check.CanEdit || !ProcNoteEditing.IsSaveNeeded(noteInRow.NoteSaved,draft)) {
+				_dictNoteDrafts.Remove(noteInRow.ProcNum);
+				NoteRow_Close();
+				return true;
+			}
+			long userNum=Security.CurUser.UserNum;
+			Procedure procedureLoaded=new Procedure { UserNum=noteInRow.UserNumLoaded,Signature=noteInRow.SignatureLoaded };
+			bool isOtherSignatureCleared=ProcNoteEditing.IsOtherUsersSignatureCleared(procedureLoaded,userNum);
+			if(isOtherSignatureCleared && !MsgBox.Show(this,MsgBoxButtons.OKCancel,
+				"Saving this note removes another user's signature from it. Continue?"))
+			{
+				return false;
+			}
+			ProcNote procNoteAtLoad=noteInRow.ProcNoteAtLoad;
+			List<string> listLogTexts=new List<string>();
+			List<long> listUserNumsToAlert=new List<long>();
+			if(isOtherSignatureCleared) {
+				listUserNumsToAlert.Add(noteInRow.UserNumLoaded);
+			}
+			for(int attempt=0;attempt<2;attempt++) {
+				ProcNoteSaveResult result=ProcNoteEditing.Save(noteInRow.ProcNum,procNoteAtLoad,draft,userNum,checkAudit.Checked);
+				switch(result.Status) {
+					case ProcNoteSaveStatus.Saved:
+					case ProcNoteSaveStatus.NothingToSave:
+						NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
+						return true;
+					case ProcNoteSaveStatus.Deleted:
+						MessageBox.Show(this,result.Reason);
+						_dictNoteDrafts.Remove(noteInRow.ProcNum);
+						NoteRow_Close();
+						FillProgNotes(retainToothSelection:true);
+						return true;
+					case ProcNoteSaveStatus.Refused:
+					case ProcNoteSaveStatus.Invalid:
+						MessageBox.Show(this,result.Reason);
+						return false;
+					case ProcNoteSaveStatus.MergeNeeded:
+						if(attempt>0) {
+							MsgBox.Show(this,"Another user saved this note again. Please review it and save again.");
+							return false;
+						}
+						if(!NoteRow_Merge(noteInRow,result.ProcNoteNewer,ref draft,listLogTexts,listUserNumsToAlert,out bool isKeepTheirs)) {
+							return false;
+						}
+						if(isKeepTheirs) {
+							_dictNoteDrafts.Remove(noteInRow.ProcNum);
+							NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
+							return true;
+						}
+						procNoteAtLoad=result.ProcNoteNewer;
+						break;
+				}
+			}
+			return false;
+		}
+
+		///<summary>Procedure Note Merge, as Procedure Info's NoteMerge_TryResolve: Keep Mine, Keep Theirs, Save Merged or Cancel. False for Cancel.
+		///draft becomes the text to save.</summary>
+		private bool NoteRow_Merge(NoteInRowState noteInRow,ProcNote procNoteNow,ref string draft,List<string> listLogTexts,
+			List<long> listUserNumsToAlert,out bool isKeepTheirs)
+		{
+			isKeepTheirs=false;
+			bool isTheirsSigned=!string.IsNullOrEmpty(procNoteNow.Signature);
+			bool canEditTheirs=ProcNoteMerges.CanEditProcNote(Security.IsAuthorized(EnumPermType.ProcedureNoteFull,true),
+				Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true),Security.CurUser.UserNum,procNoteNow.UserNum,!isTheirsSigned);
+			bool canChangeText=ProcNoteMerges.CanChangeText(true,canEditTheirs);
+			FrmProcNoteMerge frmProcNoteMerge=new FrmProcNoteMerge(procNoteNow.Note,Userods.GetName(procNoteNow.UserNum),procNoteNow.EntryDateTime,
+				isTheirsSigned,draft,ProcNoteMerges.GetMergedDefault(procNoteNow.Note,noteInRow.NoteSaved,draft),false,canChangeText);
+			frmProcNoteMerge.ShowDialog();
+			ProcNoteMergeChoice choice=frmProcNoteMerge.MergeChoice;
+			if(choice==ProcNoteMergeChoice.Cancel || !ProcNoteMerges.IsChoiceAllowed(choice,canChangeText)) {
+				return false;
+			}
+			listLogTexts.Add(ProcNoteMerges.GetLogText(choice,
+				ProcedureCodes.GetStringProcCode(noteInRow.CodeNum,doThrowIfMissing:false)+" "+noteInRow.ProcDate.ToShortDateString(),
+				Userods.GetName(procNoteNow.UserNum)));
+			listUserNumsToAlert.AddRange(ProcNoteMerges.GetTheirSignersToAlert(choice,procNoteNow,new List<long> { Security.CurUser.UserNum }));
+			if(choice==ProcNoteMergeChoice.KeepTheirs) {
+				isKeepTheirs=true;
+				return true;
+			}
+			draft=ProcNoteMerges.GetResultText(choice,procNoteNow.Note,draft,frmProcNoteMerge.NoteMerged);
+			return true;
+		}
+
+		///<summary>After a save: the signature-cleared alerts (when the signer subscribes) and the merge audit entries, as Procedure Info writes them;
+		///the draft dropped, the box closed and the row refreshed.</summary>
+		private void NoteRow_AfterSave(NoteInRowState noteInRow,Procedure procedure,List<string> listLogTexts,List<long> listUserNumsToAlert) {
+			List<long> listUserNums=listUserNumsToAlert.Distinct().Where(x => x!=0 && x!=Security.CurUser.UserNum).ToList();
+			for(int i=0;i<listUserNums.Count;i++) {
+				if(!AlertSubs.GetAllAlertTypesForUser(listUserNums[i]).Contains(AlertType.SignatureCleared)) {
+					continue;
+				}
+				string alertDescription="Procedure Note Changed for PatNum: "+noteInRow.PatNum.ToString()
+					+" Date: "+noteInRow.ProcDate.ToShortDateString()
+					+" Procedure Code: "+ProcedureCodes.GetStringProcCode(noteInRow.CodeNum,doThrowIfMissing:false);
+				AlertItems.Insert(new AlertItem {
+					Actions=ActionType.MarkAsRead | ActionType.Delete,
+					Description=Lans.g("Procedures",alertDescription),
+					Severity=SeverityType.Low,
+					Type=AlertType.SignatureCleared,
+					UserNum=listUserNums[i],
+					ClinicNum=procedure?.ClinicNum??0,
+				});
+			}
+			EnumPermType permType=ProcNoteMerges.GetLogPermission(ProcNoteMerges.IsCompleteStatus(noteInRow.ProcStatus));
+			for(int i=0;i<listLogTexts.Count;i++) {
+				SecurityLogs.MakeLogEntry(permType,noteInRow.PatNum,listLogTexts[i],noteInRow.ProcNum,DateTime.MinValue);
+			}
+			_dictNoteDrafts.Remove(noteInRow.ProcNum);
+			NoteRow_Close();
+			FillProgNotes(retainToothSelection:true);
+		}
+		#endregion Saving
+	}
+}

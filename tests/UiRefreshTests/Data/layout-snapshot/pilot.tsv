@@ -2366,6 +2366,9 @@ OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	c
 OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	checkProcGroupNoteDoesAggregate	8,71	335,20	
 OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	checkNotesProviderSigOnly	8,119	232,20	
 OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	checkProcNoteConcurrencyMerge	8,95	372,20	
+OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	groupChartNotes	8,369	478,75	
+OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	checkDoubleClickEditsNote	8,23	462,20	
+OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	checkGroupNoteSecondSignature	8,47	462,20	
 OpenPmsDental/User Controls/Preferences/UserControlChartProcedures.Designer.cs	.		494,660	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAccount.Designer.cs	checkAgingCalculateOnBatchClaimReceipt	8,8	309,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAccount.Designer.cs	label13	24,434	226,32	

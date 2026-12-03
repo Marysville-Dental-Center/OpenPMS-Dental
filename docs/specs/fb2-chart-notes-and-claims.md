@@ -1,7 +1,7 @@
 # Chart notes in place and claim payments in Edit Claim
 
-Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** design, the owner answered section 11 on 2026-12-02; nothing is
-built. **Round 2 (staff's look at the mocks, 2026-12-02):** the note is typed in the Progress Notes list itself, not in a pane under it (3.2);
+Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; being built, steps 1 to 3 of section 9 done (2026-12-03,
+[port note FB-2a](../port-notes/FB-2a.md)). **Round 2 (staff's look at the mocks, 2026-12-02):** the note is typed in the Progress Notes list itself, not in a pane under it (3.2);
 the doctor signs from the right-click menu, **Sign Note...** (3.4); Group Note's second signature box is hidden by an office setting (3.5).
 Approved by the owner: every mock of this design, round 2 included ("all approve", 2026-12-02). The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open
 Dental's behaviour, with a design and approval ("Obey what staff wants. change my earlier rule. You can replace OD"); "Design now, build after".

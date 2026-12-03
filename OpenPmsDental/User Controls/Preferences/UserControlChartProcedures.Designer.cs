@@ -39,8 +39,12 @@ namespace OpenPmsDental {
 			this.checkProcGroupNoteDoesAggregate = new OpenPmsDental.UI.CheckBox();
 			this.checkNotesProviderSigOnly = new OpenPmsDental.UI.CheckBox();
 			this.checkProcNoteConcurrencyMerge = new OpenPmsDental.UI.CheckBox();
+			this.groupChartNotes = new OpenPmsDental.UI.GroupBox();
+			this.checkDoubleClickEditsNote = new OpenPmsDental.UI.CheckBox();
+			this.checkGroupNoteSecondSignature = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxProcedures.SuspendLayout();
 			this.groupProcNotes.SuspendLayout();
+			this.groupChartNotes.SuspendLayout();
 			this.SuspendLayout();
 			// 
 			// groupBoxProcedures
@@ -204,15 +208,45 @@ namespace OpenPmsDental {
 			this.checkProcNoteConcurrencyMerge.TabIndex = 236;
 			this.checkProcNoteConcurrencyMerge.Text = "Procedure notes merge together when concurrency issues occur";
 			// 
+			// groupChartNotes
+			// 
+			this.groupChartNotes.Controls.Add(this.checkDoubleClickEditsNote);
+			this.groupChartNotes.Controls.Add(this.checkGroupNoteSecondSignature);
+			this.groupChartNotes.Location = new System.Drawing.Point(8, 369);
+			this.groupChartNotes.Name = "groupChartNotes";
+			this.groupChartNotes.Size = new System.Drawing.Size(478, 75);
+			this.groupChartNotes.TabIndex = 241;
+			this.groupChartNotes.Text = "Chart Notes";
+			// 
+			// checkDoubleClickEditsNote
+			// 
+			this.checkDoubleClickEditsNote.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.checkDoubleClickEditsNote.Location = new System.Drawing.Point(8, 23);
+			this.checkDoubleClickEditsNote.Name = "checkDoubleClickEditsNote";
+			this.checkDoubleClickEditsNote.Size = new System.Drawing.Size(462, 20);
+			this.checkDoubleClickEditsNote.TabIndex = 0;
+			this.checkDoubleClickEditsNote.Text = "Double-click a procedure to edit its note in Progress Notes";
+			// 
+			// checkGroupNoteSecondSignature
+			// 
+			this.checkGroupNoteSecondSignature.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.checkGroupNoteSecondSignature.Location = new System.Drawing.Point(8, 47);
+			this.checkGroupNoteSecondSignature.Name = "checkGroupNoteSecondSignature";
+			this.checkGroupNoteSecondSignature.Size = new System.Drawing.Size(462, 20);
+			this.checkGroupNoteSecondSignature.TabIndex = 1;
+			this.checkGroupNoteSecondSignature.Text = "Group notes: show a second signature box (co-signer)";
+			// 
 			// UserControlChartProcedures
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.Controls.Add(this.groupBoxProcedures);
 			this.Controls.Add(this.groupProcNotes);
+			this.Controls.Add(this.groupChartNotes);
 			this.Name = "UserControlChartProcedures";
 			this.Size = new System.Drawing.Size(494, 660);
 			this.groupBoxProcedures.ResumeLayout(false);
 			this.groupProcNotes.ResumeLayout(false);
+			this.groupChartNotes.ResumeLayout(false);
 			this.ResumeLayout(false);
 
 		}
@@ -234,5 +268,8 @@ namespace OpenPmsDental {
 		private UI.GroupBox groupBoxProcedures;
 		private OpenPmsDental.UI.CheckBox checkProcProvChangesCp;
 		private OpenPmsDental.UI.CheckBox checkProcNoteSigsBlocked;
+		private UI.GroupBox groupChartNotes;
+		private OpenPmsDental.UI.CheckBox checkDoubleClickEditsNote;
+		private OpenPmsDental.UI.CheckBox checkGroupNoteSecondSignature;
 	}
 }
