@@ -94,4 +94,5 @@ words ("Enhanced image from the sensor software (High Definition)"; the code nam
 the original's place, Test capture's display picture made taller (the histogram 90 px, its note 54 px) and its line first in the results, and
 Capture settings showing the category's name as its last saved value. Found and not changed: Image Info's note for a mount item ("This
 information is only for one individual mount item. The mount has a separate information window.") is cut after "information" at 100% and
-150%, in Open Dental's own layout of that window, before this package too.
+150%, in Open Dental's own layout of that window, before this package too. The owner approved the gallery on 2026-12-02 ("approve IMG"):
+rows `G-IMG-DISP` in `tests/WindowChecksTests/UiApproved/approved.tsv`.

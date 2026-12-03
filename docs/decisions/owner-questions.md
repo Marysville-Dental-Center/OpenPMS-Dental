@@ -1627,3 +1627,5 @@ Scribing:
   that needs signing is signed in Edit Procedure as today).
   On 2026-12-02 the owner approved building it: "build it". Built as IMG-DISP-1 and IMG-DISP-2
   ([IMG-DISP-1](../port-notes/IMG-DISP-1.md), [IMG-DISP-2](../port-notes/IMG-DISP-2.md)).
+- **IMG-DISP gallery approved, 2026-12-02:** "approve IMG" (Capture settings with the display image and the originals category, Test
+  capture, the capture session, Image Info's link, the new-category prompt and the delete question); rows `G-IMG-DISP` in `approved.tsv`.
