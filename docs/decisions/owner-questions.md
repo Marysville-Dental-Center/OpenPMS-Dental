@@ -1629,6 +1629,23 @@ Scribing:
   ([IMG-DISP-1](../port-notes/IMG-DISP-1.md), [IMG-DISP-2](../port-notes/IMG-DISP-2.md)).
 - **IMG-DISP gallery approved, 2026-12-02:** "approve IMG" (Capture settings with the display image and the originals category, Test
   capture, the capture session, Image Info's link, the new-category prompt and the delete question); rows `G-IMG-DISP` in `approved.tsv`.
+- **FB-2, round 2: staff's look at the mocks, 2026-12-02.** Chart notes: "the area to edit notes is too small"; "the notes are editable
+  directly in the Default View area" (typed in the Progress Notes list itself, not a pane). Signing: "only one signature is needed and it's
+  the doctors signature"; "patients don't need to sign any notes. patient only signs consents and other forms through the tablet. we can
+  design openpms and tablet app intergration in the future"; as cards, the doctor signs with "Right-click > Sign (Recommended)", and Group
+  Note's second signature box "Hide it by a setting (Recommended)". Main window: "most modules are only taking up half screen on the left,
+  while the right side is empty space. I want the right side of the screen to show any of the other modules. Make it customizable"; as
+  cards, the right side and the own window both ("Both (Recommended)"), the right side's module "Per left module (Recommended)". Blockouts:
+  on "Move blockout?", "no i don't need another thing to click. just drag and drop is fine". Approved: "Progress notes right-click menu",
+  "Claim payments typed into Edit Claim", "Edit Claim in its own window", "A blockout dragged on the schedule", "Double-click zones on a
+  blockout", "Images out of a mount", "Several images selected, Group into Mount...", "The Group into Mount window", "Open a module in its
+  own window" (each "- approved") ([FB-2a](../specs/fb2-chart-notes-and-claims.md), [FB-2b](../specs/fb2-blockouts-and-mounts.md),
+  [FB-2c](../specs/fb2-modules-side-by-side.md)). Design only; nothing built.
+- **Windows beside the program (FB-2d), 2026-12-02:** "can you apply what you did here 'Edit Claim in its own window' to other windows
+  that open. such as perio chart."; as cards, all nine windows offered (Perio Chart, Lab Case, Anesthetic Record, Commlog, Insurance
+  Plan, Edit Patient, Edit Procedure, Edit Appointment, Payment); on a patient change in the main window such a window "Closes, asks to
+  save"; found from the taskbar ("Taskbar only (Recommended)") ([specs/fb2d-windows-beside-the-program.md](../specs/fb2d-windows-beside-the-program.md)).
+  Design only.
 - **Release 0.2.1, 2026-12-02:** "do 0.2.1 release now": a tag `v0.2.1` on `main`, built from the tag (no release branch).
 - **Release 0.2.1 published without the elevated install test, 2026-12-02:** "Publish now". The setup was built from the tag `v0.2.1` on
   GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.

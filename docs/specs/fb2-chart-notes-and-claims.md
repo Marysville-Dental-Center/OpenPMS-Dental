@@ -1,7 +1,9 @@
 # Chart notes in place and claim payments in Edit Claim
 
 Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** design, the owner answered section 11 on 2026-12-02; nothing is
-built. The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open
+built. **Round 2 (staff's look at the mocks, 2026-12-02):** the note is typed in the Progress Notes list itself, not in a pane under it (3.2);
+the doctor signs from the right-click menu, **Sign Note...** (3.4); Group Note's second signature box is hidden by an office setting (3.5).
+Approved by the owner: the right-click menu, claim payments typed into Edit Claim, Edit Claim in its own window. The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open
 Dental's behaviour, with a design and approval ("Obey what staff wants. change my earlier rule. You can replace OD"); "Design now, build after".
 
 Staff asked:
@@ -19,17 +21,21 @@ Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't
 mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
 numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
 
-**Mock 1. Chart notes typed in a pane under Progress Notes.** Mock: not built. The selected procedure's note and the Auto Note buttons in a pane under the grid (no signature box for now); saved on leaving the row, with Ctrl+Enter or Save.
+**Mock 1. Chart notes typed in the Progress Notes list (round 2).** Mock: not built. The selected procedure's note opens for typing in its
+own row of the list (titled by the chart view in use, for example "Default View"); the row grows to fit the note; Auto Note in the row;
+saved on leaving the row or with Ctrl+Enter; the Signed column says "Not signed" until the doctor signs.
 
 Today:
 
-![Chart notes typed in a pane under Progress Notes, today](fb2-mocks/fb2a-chart-note-pane-before.png)
+![Chart notes typed in the Progress Notes list, today](fb2-mocks/fb2a-chart-note-pane-before.png)
 
 Mock: not built:
 
-![Chart notes typed in a pane under Progress Notes, mock: not built](fb2-mocks/fb2a-chart-note-pane-after.png)
+![Chart notes typed in the Progress Notes list, mock: not built](fb2-mocks/fb2a-chart-note-inline-after.png)
 
-**Mock 2. Progress notes right-click menu.** Mock: not built. Edit Procedure..., Auto Note... and Add Procedure... added above Open Dental's items; Delete stays the way to remove.
+Round 1's pane under the list, replaced because staff found it too small: [fb2a-chart-note-pane-after.png](fb2-mocks/fb2a-chart-note-pane-after.png).
+
+**Mock 2. Progress notes right-click menu.** Approved by the owner (2026-12-02). Edit Procedure..., Auto Note... and Add Procedure... added above Open Dental's items; Delete stays the way to remove.
 
 Today:
 
@@ -39,7 +45,7 @@ Mock: not built:
 
 ![Progress notes right-click menu, mock: not built](fb2-mocks/fb2a-progress-note-menu-after.png)
 
-**Mock 3. Claim payments typed into Edit Claim.** Mock: not built. Deduct, Allowed, Ins Pay, Write-off, Pay Tracking and Remarks typed in the procedure grid; staged rows, live totals and Save Payment.
+**Mock 3. Claim payments typed into Edit Claim.** Approved by the owner (2026-12-02). Deduct, Allowed, Ins Pay, Write-off, Pay Tracking and Remarks typed in the procedure grid; staged rows, live totals and Save Payment.
 
 Today:
 
@@ -49,7 +55,7 @@ Mock: not built:
 
 ![Claim payments typed into Edit Claim, mock: not built](fb2-mocks/fb2a-edit-claim-columns-after.png)
 
-**Mock 4. Edit Claim in its own window.** Mock: not built. Opened from the Account module (and three reports), Edit Claim is an ordinary window beside the main window instead of a modal one.
+**Mock 4. Edit Claim in its own window.** Approved by the owner (2026-12-02). Opened from the Account module (and three reports), Edit Claim is an ordinary window beside the main window instead of a modal one.
 
 Today:
 
@@ -58,6 +64,16 @@ Today:
 Mock: not built:
 
 ![Edit Claim in its own window, mock: not built](fb2-mocks/fb2a-edit-claim-window-after.png)
+
+**Mock 5. Sign Note... on the right-click menu (round 2).** Mock: not built. The approved menu with one more item for the doctor, shown
+only to users who may sign notes; several notes may be selected.
+
+![Sign Note on the Progress Notes menu, mock: not built](fb2-mocks/fb2a-progress-note-menu-sign-after.png)
+
+**Mock 6. The Sign Note window (round 2).** Mock: not built. One signature, the doctor's; the notes to be signed listed, with the reason
+for any that cannot be; mouse or signature pad.
+
+![The Sign Note window, mock: not built](fb2-mocks/fb2a-sign-note-window-after.png)
 
 ## Contents
 
@@ -76,13 +92,16 @@ Mock: not built:
 
 ## 1. In short
 
-- **Chart notes.** The Chart module gets a **note pane** under the Progress Notes grid. Selecting one procedure row shows its note there,
-  ready to type in, with the Auto Note buttons (no signature box for now: owner, 2026-12-02). The note saves when the user leaves it (another row, another patient,
-  another module), presses Ctrl+Enter or clicks **Save**; Esc puts back the saved text. Clicking the tooth chart and back keeps the draft.
+- **Chart notes.** A procedure's note is **typed in its own row of the Progress Notes list** (round 2: staff found a pane under the list
+  too small). Clicking the row's note line, double-clicking the procedure, or F2 or Enter opens the note for typing in place; the row
+  grows to fit the whole note, with Auto Note in the row. The note saves when the user leaves it (another row, another patient, another
+  module) or presses Ctrl+Enter; Esc puts back the saved text. Clicking the tooth chart and back keeps the draft.
   Every rule of Procedure Info still applies: permissions, locked procedures, signatures cleared by an edit, the Procedure Note Merge
-  window when someone else saved first, the note history in `procnote`. Double-clicking a procedure puts the cursor in the pane instead
-  of opening Procedure Info; Procedure Info moves to the right-click menu (**Edit Procedure...**), with **Auto Note...** and **Add
-  Procedure...** beside it.
+  window when someone else saved first, the note history in `procnote`. Procedure Info moves to the right-click menu (**Edit
+  Procedure...**), with **Auto Note...** and **Add Procedure...** beside it.
+- **Signing.** Only one signature is needed, the doctor's (owner, 2026-12-02). The doctor signs one or several notes with right-click >
+  **Sign Note...** (3.4). Patients never sign notes; their consents and forms are signed on the tablet, designed separately later. Group
+  Note's second signature box (26.1) is hidden by an office-wide setting, off by default (3.5).
 - **Claims.** Edit Claim's procedure grid takes the payment directly: **Deduct**, **Allowed**, **Ins Pay**, **Write-off**, **Pay
   Tracking** and **Remarks** are typed into the row, as in the By Procedure window. The first edit on a claim not yet received stages the same
   rows By Procedure would take, with the same starting values; totals follow each keystroke; **Save Payment** writes them with every
@@ -143,41 +162,42 @@ might later ship differently in its schema: no table or column changes (section 
     so the note keeps its full history. Before writing, the Procedure Note Merge window (25.4, `FormProcEdit.NoteMerge.cs`) shows when
     someone else saved a newer note since the window opened, unless the office uses the older automatic merge (`ProcNoteConcurrencyMerge`).
 
-### 3.2 The note pane
+### 3.2 The note typed in the list
 
-A pane docked under the Progress Notes grid, inside the grid's panel, with a splitter above it (its height kept for the session). It is shown whenever a patient is selected; it holds:
+Round 2 (staff, 2026-12-02: the pane under the list "is too small"; owner: "the notes are editable directly in the Default View area",
+the list titled by the chart view in use). The note is typed in the procedure's own row of the Progress Notes list; there is no pane.
 
-- a heading: the procedure (date, code, tooth, status) and "Signed by ..." or "Not signed";
-- the note box (multi-line, the theme's note font, spell check as in Procedure Info);
-- **no signature box for now** (owner, 2026-12-02: "remove the signature box for now"; patients sign on the tablet, and how the program and
-  the tablet share signing is designed later). A note that needs signing is signed in Procedure Info (right-click, **Edit Procedure...**), as
-  today; the pane's heading still says "Signed by ..." or "Not signed", and an edit in the pane still clears a signature as Procedure Info does;
-- **Auto Note**, **Edit Auto Note** (only while the note has prompts), **Save**, **Revert**, and for a locked procedure **Append...**;
-- a one-line message when the note cannot be edited, saying why (the permission, "locked", "audit mode", "several rows selected").
+- **The editor.** The grid's note line is drawn, not a control, so the Chart lays a multi-line note box over the row's note span (from
+  the Description column to the list's right edge; the theme's note font, spell check as in Procedure Info) and gives that row the height
+  of the whole note while it is edited, up to half the list's height, then the box scrolls. The rows below move down; leaving the row
+  gives it back its normal height. The grid's multi-row selection and paging are unchanged: only one row at a time is edited.
+- **In the row, under the text:** **Auto Note...**, **Edit Auto Note** (only while the note has prompts), for a locked procedure
+  **Append...**, the hint "Ctrl+Enter saves, Esc reverts", and "Unsaved" while a draft is held. A note that cannot be edited stays
+  read-only on the note line, and the row's tooltip says why (the permission, "locked", "audit mode").
+- **Signing:** no signature box in the row. The **Signed** column says "Not signed" or the signer's name; the doctor signs with
+  right-click > **Sign Note...** (3.4). An edit in the row still clears a signature as Procedure Info does.
 
-**Which rows.** The pane edits the note of a **procedure** row (status TP, C, EC, EO, R, Cn; not D or an invalidated row). Group notes,
-commlogs and the other row types show their note read-only with "Double-click to open" (question 2 proposes commlogs as a second step).
-Selecting several rows shows "n rows selected" and nothing to edit (Edit All covers several procedures). The note is edited in the pane,
-not on the grid's note line: the grid's note line is drawn, not a control, it shows only part of a long note, and the grid needs
-multi-row selection for its menu (question 1 gives the alternative).
+**Which rows.** The note of a **procedure** row is typed in place (status TP, C, EC, EO, R, Cn; not D or an invalidated row). Group
+notes, commlogs and the other row types keep their window on double-click (question 2 proposes commlogs as a second step). With several
+rows selected nothing opens for typing (Edit All covers several procedures).
 
 **Editing and saving.**
 
 | Action | What happens |
 |---|---|
-| Click a procedure row | The pane loads that procedure fresh from the database and remembers its newest `procnote` (as Procedure Info's load does). Nothing is focused, so arrow keys still move through the grid. |
-| Double-click a procedure row, or Enter or F2 on it | The cursor goes into the note box, at the end. |
-| Type | The draft is held in the pane, marked "Unsaved". The first change clears a drawn signature, exactly as Procedure Info does. The grid's note line shows the draft in italics. |
+| Click a procedure row's cells | The row is selected, as today. Nothing opens, so arrow keys still move through the grid. |
+| Click the row's note line, double-click the procedure, or Enter or F2 on it | The procedure is loaded fresh from the database with its newest `procnote` (as Procedure Info's load does); the note opens for typing in the row, the cursor at the end. |
+| Type | The draft is held in the row, marked "Unsaved". The first change clears a signature, exactly as Procedure Info does. |
 | Click the tooth chart, Enter Treatment, the toolbar, the Images panel | Nothing is saved; the draft stays. If the module reloads (a procedure added from the tooth chart), the draft stays with its procedure. |
-| Ctrl+Enter, or **Save** | Saved (below). |
-| Esc, or **Revert** | The draft is dropped and the saved note shown. |
+| Ctrl+Enter | Saved (below). |
+| Esc | The draft is dropped and the saved note shown. |
 | Select another row, another patient or another module; close or log off | The draft is saved first. If the save needs a question (a merge, a signature to confirm) the question is asked; Cancel there keeps the previous row selected with its draft. |
 
 **Saving** goes through one business-layer method (section 8), never through Procedure Info's window code, and does what Procedure
 Info does for the note and nothing else:
 
 1. The permission checks again, against the procedure as it is now in the database (another workstation may have completed or locked it).
-2. The Procedure Note Merge check: when a newer note was saved since the pane loaded it, the existing Procedure Note Merge window opens
+2. The Procedure Note Merge check: when a newer note was saved since the row loaded it, the existing Procedure Note Merge window opens
    (Keep Mine, Keep Theirs, Save Merged, Cancel), with its alerts and audit entries; with `ProcNoteConcurrencyMerge` on, the older
    automatic merge, as today.
 3. A cleared signature of another user: the same confirmation and `SignatureCleared` alert as Procedure Info.
@@ -189,8 +209,8 @@ Info does for the note and nothing else:
 
 The procedure's other fields, Set Complete, default notes on completion, codes and teeth stay in Procedure Info.
 
-**Auto Notes.** **Auto Note** in the pane and **Auto Note...** in the right-click menu open the Auto Note composer, as Procedure Info's
-button does; the composed text goes into the pane's draft (at the cursor, or at the end). **Edit Auto Note** completes the prompts. The
+**Auto Notes.** **Auto Note...** in the row and in the right-click menu open the Auto Note composer, as Procedure Info's
+button does; the composed text goes into the row's draft (at the cursor, or at the end). **Edit Auto Note** completes the prompts. The
 preference `ProcPromptForAutoNote` prompts when the user first puts the cursor in a note that has prompts, never just because a row was
 clicked, so moving through the grid never opens a window.
 
@@ -201,11 +221,11 @@ Each refusal says which permission or state stops it (rule U8 of [ui-organizatio
 
 **Audit trail.** Unchanged in kind: each saved change is a new `procnote` row with user, time and signature (the note's history, shown
 in audit mode), as when Procedure Info saves a note; the merge and change-user log entries and the signature-cleared alert are Procedure
-Info's. The pane adds no other log entry, and none it writes carries note text or names.
+Info's. Typing in the row adds no other log entry, and none it writes carries note text or names.
 
 ### 3.3 Double-click and the right-click menu
 
-- **Double-click on a procedure row** puts the cursor in the note pane. Double-click on every other row type opens its window, as today.
+- **Double-click on a procedure row** opens its note for typing in the row. Double-click on every other row type opens its window, as today.
   A setting in **Setup > Preferences**, on its Chart - Procedures page (where Open Dental keeps its other procedure entry settings), kept in the program's own settings table
   ([fork-settings-table.md](fork-settings-table.md)), chooses "Double-click a procedure: edit its note here (default) / open Procedure
   Info", for offices or staff who want Open Dental's behaviour (question 4).
@@ -213,11 +233,37 @@ Info's. The pane adds no other log entry, and none it writes carries note text o
   - **Edit Procedure...**: Procedure Info, exactly what the double-click did (the same code moved into one method that both call, with the
     same refresh and allocator run afterwards). Shown for one procedure row; for a group note it opens the group note window; for other row
     types the item reads **Open...** and opens that row's window.
-  - **Auto Note...**: for one procedure row whose note may be edited; puts the composed note into the pane.
+  - **Auto Note...**: for one procedure row whose note may be edited; opens the note in the row and puts the composed note into it.
   - **Add Procedure...**: the procedure code list (as Enter Treatment's procedure list), adding the chosen code with the Chart's current
     entry status, date and provider and the teeth selected in the tooth chart. "Remove" is the existing **Delete**, which keeps every rule
     it has (question 3 checks this reading of "add/remove procedures").
-- Open Dental's other items keep their order and rules.
+  - **Sign Note...** (round 2): see 3.4.
+- Open Dental's other items keep their order and rules. The owner approved this menu on 2026-12-02.
+
+### 3.4 Sign Note (round 2)
+
+Only one signature is needed on a note: the doctor's (owner, 2026-12-02). Patients never sign notes; they sign consents and other forms
+on the tablet, and how the program and the tablet work together is designed later.
+
+- **Where:** right-click in the Progress Notes list > **Sign Note...**, under Add Procedure.... Shown only to users who may sign notes
+  (`Userods.CanUserSignNote`); enabled when the selection holds at least one procedure note.
+- **The window** (`FormSignNotes`, new, an ordinary small window, opened for the selection): "Sign n notes as: *user*" with **Change
+  User...** (as in Procedure Info, including the domain login of `DomainLoginForSigBoxes`); the notes to be signed (date, code, the start of
+  the note); a note that cannot be signed is listed with the reason and skipped (no permission for it, locked, open `[[prompts]]` under
+  `ProcNoteSigsBlockedAutoNoteIncomplete`, an unsaved draft in the row); the signature box (mouse or the office's signature pad, as
+  Procedure Info's); **Clear**, **Sign**, **Cancel**.
+- **Sign** signs each note with the same key data as Procedure Info (`Procedures.GetSignatureKeyData`) and saves it the same way: a new
+  `procnote` row with the signer and signature, nothing else of the procedure changed, the merge check when the note changed since it was
+  shown. The Signed column then shows the signer's name.
+- Signing in Procedure Info stays as it is.
+
+### 3.5 Group Note's second signature, hidden by a setting (round 2)
+
+Open Dental 26.1 added a second signature box to the Group Note window, for a co-signer (a hygienist signs, then the dentist co-signs;
+[port note M2-NOTES](../port-notes/M2-NOTES.md)). The owner: only the doctor's signature is needed, so the box is **hidden by an
+office-wide setting, off by default** ("Group notes: show a second signature box", Setup > Preferences, Chart - Procedures page, in the
+program's settings table). Hidden, the window shows one signature box; a note already carrying a second signature keeps it, and the Signed
+column still names both signers. Nothing is removed from the program: an office that wants co-signing turns the setting on.
 
 ## 4. Claim payments entered in Edit Claim, and Edit Claim not blocking the program
 
@@ -341,19 +387,21 @@ new features with data of their own:
 - When the procedures or claims area moves to the API, these edits move with it, because they call the same business methods the area's
   adapters route.
 
-The one new value, the double-click setting, is the program's own setting in its settings table, edited in the program's Setup (CLAUDE.md,
+The two new values, the double-click setting and the Group Note second signature setting (3.5), are the program's own settings in its settings table, edited in the program's Setup (CLAUDE.md,
 "Behaviour values are settings").
 
 ## 6. Where it lives
 
 Following [ui-organization.md](ui-organization.md), section 6.1:
 
-- **Daily part:** the note pane in the Chart module, under its Progress Notes grid (U3: a patient's record work in its module); the
-  right-click items in the Progress Notes menu (U3, an action on one row). Edit Claim's in-place entry in Edit Claim's grid and Enter
+- **Daily part:** the note typed in its row of the Chart module's Progress Notes list (U3: a patient's record work in its module); the
+  right-click items in the Progress Notes menu, Sign Note... among them (U3, an action on the selected rows). Edit Claim's in-place entry in Edit Claim's grid and Enter
   Payment group, beside By Procedure (U3).
-- **Setup part:** the double-click setting in Setup > Preferences, Chart - Procedures page (U2), stored in the program's settings table (U9).
+- **Setup part:** the double-click setting and the Group Note second signature setting in Setup > Preferences, Chart - Procedures page
+  (U2), stored in the program's settings table (U9).
 - **Attention count:** none (U4). **Shortcut:** none beyond the right-click items (U5). **New module:** none (U6).
-- **Names** (U7): "Edit Procedure...", "Open...", "Auto Note...", "Add Procedure...", "Save Payment", "Undo", "Write Off Unpaid".
+- **Names** (U7): "Edit Procedure...", "Open...", "Auto Note...", "Add Procedure...", "Sign Note...", "Save Payment", "Undo",
+  "Write Off Unpaid".
 - **Visibility** (U8): always shown; a missing permission disables with the reason, never hides.
 - **Windows** (U10): no window opens by itself. Edit Claim becomes a standalone window from the callers in 4.3.
 - **Open Dental's elements** (U11): the double-click on a procedure and Edit Claim's modality change because staff asked (CLAUDE.md, UI,
@@ -363,9 +411,11 @@ Following [ui-organization.md](ui-organization.md), section 6.1:
 
 | Window | Change | Gallery states (100% and 150%) |
 |---|---|---|
-| Chart module (`ControlChart`) | Note pane with splitter under Progress Notes; four right-click items | Pane empty (no row), procedure note editable, unsaved draft, signed note, locked with Append, read-only without permission, several rows selected, commlog read-only; the right-click menu for a procedure and for a commlog |
-| Procedure Note Merge (`FrmProcNoteMerge`) | Opened from the pane too; no layout change | Not re-shot |
-| Setup > Preferences | One setting on the Chart - Procedures page | The page |
+| Chart module (`ControlChart`) | The note typed in its row of Progress Notes; five right-click items | A note open in its row (short and long, the row grown and scrolling), unsaved draft, Not signed and signed rows, locked with Append, read-only with its tooltip, several rows selected; the right-click menu for a procedure and for a commlog |
+| Sign Note (`FormSignNotes`, new) | New window | One note, several notes with one refused and its reason, signed with Change User |
+| Procedure Note Merge (`FrmProcNoteMerge`) | Opened from the row and from Sign Note too; no layout change | Not re-shot |
+| Group Note (`FormProcGroup`) | The second signature box hidden by the setting | The window with the setting off and on |
+| Setup > Preferences | Two settings on the Chart - Procedures page | The page |
 | Edit Claim (`FormClaimEdit`) | Editable cells; the Allowed column; Save Payment, Undo, Deductible, Write Off Unpaid (and Pay Labs, Canada) in Enter Payment; non-modal, its title | Sent claim before editing; staged rows with live totals; a refused cell with its tooltip; a row on a check; an overpayment warning; received claim after Save Payment; Edit Claim beside the main window |
 
 The Enter Payment group grows by the new buttons; the procedure grid keeps its width and takes the Allowed column within it (`GridColumnFit`
@@ -381,7 +431,8 @@ Logic out of the windows, so it is tested without a window or a database where i
 - **`ProcNoteEditing`** (`OpenPmsDentalBusiness`, new file, `#nullable enable`): `CanEdit(procedure, user permissions, date rules, isAudit)`
   with the reason; `IsSaveNeeded`; `Save(procedure as loaded, note, user, signature)` (re-read, permission recheck, the merge decision
   through `ProcNoteMerges`, `Procedures.Update` with the note fields only, the log entry). The window part (merge window, confirmation,
-  alert) stays in a thin `ControlChart` partial file (`ControlChart.NotePane.cs`) and a user control for the pane.
+  alert) stays in a thin `ControlChart` partial file (`ControlChart.NoteInRow.cs`) with the note box laid over the row. Signing several
+  notes is `ProcNoteEditing.Sign(notes, signer, signature)`, which returns each refused note with its reason; `FormSignNotes` only shows it.
 - **`ClaimPayEntry`** (`OpenPmsDentalBusiness`, new file): the rows By Procedure takes, their starting values, which cells are editable
   and why, the staged values, Pat Resp and totals, the number and write-off checks, Deductible, Write Off Unpaid, Pay Labs, and the save
   sequence. `FormClaimPayTotal` and Edit Claim both call it; By Procedure's behaviour is unchanged, which its existing tests and new
@@ -403,13 +454,13 @@ Logic out of the windows, so it is tested without a window or a database where i
   against By Procedure prevent it. Staging writes nothing until Save Payment, and Save Payment writes in By Procedure's order, so a refused
   check leaves the database as it was.
 - **Insurance estimates.** Saving a received payment changes what later estimates and secondary claims see (26.1's recalculation after a
-  claim is received). The save path is By Procedure's and Edit Claim's OK path, unchanged, so the effects are the same; the note pane
-  never changes a procedure's status or fee, so it never recomputes estimates.
+  claim is received). The save path is By Procedure's and Edit Claim's OK path, unchanged, so the effects are the same; typing a note in
+  its row never changes a procedure's status or fee, so it never recomputes estimates.
 - **A longer-open Edit Claim** meets other workstations' edits; the `SecDateTEdit` comparison refuses to overwrite. A claim deleted by
   another workstation is handled as today.
 - **Audit.** Every note save is a new `procnote` row; every payment change gets By Procedure's audit entry; the security log entries
   carry IDs and codes only, never note text or names.
-- **Signatures.** An edit in the pane clears a signature as in Procedure Info; the confirmation and the alert to the signer stay, so a
+- **Signatures.** An edit in the row clears a signature as in Procedure Info; the confirmation and the alert to the signer stay, so a
   signed note cannot be changed silently. Auto-saving on leaving the row could create more `procnote` rows than today; that is the note's
   history working as designed (question 5).
 - **The grid control.** Edit Claim needs editable cells with multi-row selection kept (By Procedure, Supplemental and Split Claim use the
@@ -419,7 +470,7 @@ Logic out of the windows, so it is tested without a window or a database where i
 - **Habits.** Staff used to Open Dental's double-click lose nothing: Procedure Info is one right-click away, and the setting restores
   the double-click.
 
-No schema change: no table, column, key or row of Open Dental's tables; the one setting is in the program's own settings table
+No schema change: no table, column, key or row of Open Dental's tables; the two settings are in the program's own settings table
 (`SchemaVerifier` unaffected).
 
 ## 10. Steps
@@ -428,8 +479,9 @@ Each step builds, runs its targeted suites and commits; the gate at the end of e
 
 1. **FB-2a.1 Grid.** `GridOD` editable cells in `MultiExtended` mode (opt-in), with tests.
 2. **FB-2a.2 Note logic.** `ProcNoteEditing` and its tests.
-3. **FB-2a.3 Note pane.** The pane, the save triggers, the draft kept across refreshes, the row refresh; the double-click change and
-   its setting; the right-click items (Edit Procedure... from one shared method, Auto Note..., Add Procedure..., Open...).
+3. **FB-2a.3 Note in the row.** The note box over the row and the row's height, the save triggers, the draft kept across refreshes, the
+   row refresh; the double-click change and its setting; the right-click items (Edit Procedure... from one shared method, Auto Note...,
+   Add Procedure..., Open..., Sign Note...); `FormSignNotes`; the Group Note second signature setting.
 4. **FB-2a.4 Claim payment logic.** `ClaimPayEntry` taken out of `FormClaimPayTotal`, By Procedure moved onto it with parity tests.
 5. **FB-2a.5 Edit Claim in place.** Editable cells, staging, live totals, Save Payment and the buttons, close handling, concurrency checks.
 6. **FB-2a.6 Edit Claim non-modal.** `ClaimEditWindows`, the five callers of 4.3, the refresh event, log-off handling.
@@ -439,6 +491,13 @@ Each step builds, runs its targeted suites and commits; the gate at the end of e
    project site's feature page if it lists these modules.
 
 ## 11. Questions for the owner
+
+**Round 2, staff's look at the mocks (owner, 2026-12-02):** "Chart Notes: the area to edit notes is too small"; "the notes are editable
+directly in the Default View area" (3.2, mock 1); "only one signature is needed and it's the doctors signature"; "patients don't need to
+sign any notes. patient only signs consents and other forms through the tablet. we can design openpms and tablet app intergration in the
+future"; as cards: the doctor signs with "Right-click > Sign (Recommended)" (3.4, mocks 5 and 6), Group Note's second box "Hide it by a
+setting (Recommended)" (3.5). Approved: "Progress notes right-click menu - approved", "Claim payments typed into Edit Claim - approved",
+"Edit Claim in its own window - approved". This replaces question 1's answer below (the pane).
 
 **From the owner's look at the mocks (2026-12-02):** "the signature window is not useful b/c patient can't sign direclty on the
 openpms computer. They sign on the tablet. We should think about OpenPMS program and tablet, but not in this session today". The note

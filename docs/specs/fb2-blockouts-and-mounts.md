@@ -2,6 +2,8 @@
 
 > **Status (2026-12-02): designed, not built.** The owner answered section 10 on 2026-12-02; the build follows
 > in two packages (section 9). No schema change, no new permission, no new preference.
+> **Round 2 (owner, 2026-12-02):** approved mocks 1, 3, 4, 5 and 6; **no "Move blockout?" question**: "no i don't need another thing to
+> click. just drag and drop is fine". A drop moves the blockout at once (3.1).
 
 Two staff requests, quoted exactly:
 
@@ -21,7 +23,7 @@ Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't
 mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
 numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
 
-**Mock 1. A blockout dragged on the schedule.** Mock: not built. A half-transparent copy follows the pointer, snapped to the increment, with the new time shown; the original stays outlined until the drop.
+**Mock 1. A blockout dragged on the schedule.** Approved by the owner (2026-12-02). A half-transparent copy follows the pointer, snapped to the increment, with the new time shown; the original stays outlined until the drop.
 
 Today:
 
@@ -31,11 +33,12 @@ Mock: not built:
 
 ![A blockout dragged on the schedule, mock: not built](fb2-mocks/fb2b-blockout-drag-after.png)
 
-**Mock 2. "Move blockout?" on the drop.** Mock: not built. The question asked on the drop, as for appointments; refusals give their reason and write nothing.
+**Mock 2. "Move blockout?" on the drop.** Dropped by the owner (2026-12-02): no question; the drop moves the blockout. Refusals still
+give their reason and write nothing. The picture is kept for the record.
 
 !["Move blockout?" on the drop, mock: not built](fb2-mocks/fb2b-blockout-move-prompt-after.png)
 
-**Mock 3. Double-click zones on a blockout.** Mock: not built. The top band edits (Edit Blockout); lower in an ordinary blockout a double-click still books; a blocking blockout edits anywhere.
+**Mock 3. Double-click zones on a blockout.** Approved by the owner (2026-12-02). The top band edits (Edit Blockout); lower in an ordinary blockout a double-click still books; a blocking blockout edits anywhere.
 
 Today:
 
@@ -45,7 +48,7 @@ Mock: not built:
 
 ![Double-click zones on a blockout, mock: not built](fb2-mocks/fb2b-blockout-double-click-after.png)
 
-**Mock 4. Images out of a mount.** Mock: not built. Save as Single Image on a mount slot's right-click, Split into Single Images on a mount; nothing is copied or deleted.
+**Mock 4. Images out of a mount.** Approved by the owner (2026-12-02). Save as Single Image on a mount slot's right-click, Split into Single Images on a mount; nothing is copied or deleted.
 
 Today:
 
@@ -55,7 +58,7 @@ Mock: not built:
 
 ![Images out of a mount, mock: not built](fb2-mocks/fb2b-mount-single-image-after.png)
 
-**Mock 5. Several images selected, Group into Mount....** Mock: not built. Ctrl+click and Shift+click select several images in the image list; Group into Mount... on its right-click.
+**Mock 5. Several images selected, Group into Mount....** Approved by the owner (2026-12-02). Ctrl+click and Shift+click select several images in the image list; Group into Mount... on its right-click.
 
 Today:
 
@@ -65,7 +68,7 @@ Mock: not built:
 
 ![Several images selected, Group into Mount..., mock: not built](fb2-mocks/fb2b-group-into-mount-after.png)
 
-**Mock 6. The Group into Mount window.** Mock: not built. Layout (a simple grid or a mount layout), order, preview, category, description and date; an ordinary standalone window.
+**Mock 6. The Group into Mount window.** Approved by the owner (2026-12-02). Layout (a simple grid or a mount layout), order, preview, category, description and date; an ordinary standalone window.
 
 ![The Group into Mount window, mock: not built](fb2-mocks/fb2b-group-into-mount-window-after.png)
 
@@ -159,7 +162,8 @@ over several blockout types (26.2). So both parts of the request are new behavio
   1. Nothing happens if the time, operatory and day are unchanged.
   2. Permission: Blockout Edit for an unflagged type, Blockouts Flagged for an NS or DC type (`BlockoutPerms.GetPermType(Edit, type)`);
      without it, the usual "not authorized" message and the ghost snaps back.
-  3. "Move blockout?" (Yes/No), as appointments ask (question 2).
+  3. No question: the drop moves the blockout (owner, 2026-12-02: "just drag and drop is fine"; this replaces the "Move blockout?" of
+     question 2). Only the rare cases below still ask or refuse.
   4. Refused, with the reason, when it would start before midnight or end after it ("This Blockout would go past midnight", as Paste says).
   5. **Fresh data:** the row is read again (`ScheduleNum`); if it is gone or its `DateTStamp`, times, type or operatories differ from what was
      drawn, "This blockout was changed on another computer." and the schedule refreshes. Nothing is written.
@@ -200,8 +204,8 @@ both (question 1):
 
 ### 3.4 Undo, audit, signals and concurrency
 
-- **Undo:** none, as for appointments; the question before a move, a drag back, or Edit Blockout reverse it, and the audit entry records
-  where it was (question 2).
+- **Undo:** none, as for appointments; a drag back or Edit Blockout reverses a move, and the audit entry records where it was. With no
+  question before a move (owner, 2026-12-02), the ghost's time label is what shows where it will land.
 - **Audit:** one entry per move or resize, under the permission that covered it (Blockout Edit or Blockouts Flagged), with the existing
   `BlockoutAction.Edit`, its text naming both places: "Blockout of type Lunch moved from 2027-01-04 12:00-13:00, operatory OP 2, to
   2027-01-05 12:30-13:30, operatory OP 3" (resize: "resized"). A replacement also writes the delete entries Paste writes today.
@@ -412,7 +416,7 @@ Logic stays out of the windows, so it is tested without a window or a database w
   Edit allows it, with the question of 3.1 step 7; Block Scheduling appointments left outside their blockout are named in that question.
 - **A habit broken by double-click.** Booking by double-click inside an ordinary blockout keeps working outside its label band (3.3,
   question 1).
-- **Accidental drags.** The 3-pixel threshold and the move question (question 2), as for appointments; the audit records every move.
+- **Accidental drags.** The 3-pixel threshold, as for appointments, and the ghost's time label; no question on the drop (owner, 2026-12-02); the audit records every move.
 - **Two workstations at once.** The fresh-data checks (3.1 step 5, 5.4) refuse a stale change as a whole; schedule signals refresh the others.
 - **Multi-select confusion** with toolbar actions: they act on the one item shown, as today, and the shown item is the last clicked.
 
@@ -431,6 +435,11 @@ Docs in each: [docs/README.md](../README.md) and the how-to index. The project s
 needs no change unless the owner wants these listed.
 
 ## 10. Questions for the owner
+
+**Round 2 (owner, 2026-12-02):** "A blockout dragged on the schedule - approved", "Double-click zones on a blockout - approved", "Images
+out of a mount - approved", "Several images selected, Group into Mount... - approved", "The Group into Mount window - approved"; on mock 2:
+"no i don't need another thing to click. just drag and drop is fine", which replaces the answer to question 2 below (no question on a
+move).
 
 **Answered (owner, 2026-12-02, as cards):** double-click on a blockout's top band edits it, lower still books ("Top band edits, rest
 books (Recommended)"); a drag asks "Move blockout?" ("Ask 'Move blockout?' (Recommended)"); a blockout that blocks scheduling may be

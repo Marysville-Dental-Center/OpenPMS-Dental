@@ -6,6 +6,12 @@ The window always shows the program's current patient, and changes with it.
 
 **Date.** 2026-12-02. **Status.** Design; the owner answered section 9 on 2026-12-02. Nothing is built.
 
+**Round 2 (staff's look at the mocks, 2026-12-02).** Staff: "Right now, Open PMS window is not wide enough, most modules are only taking up
+half screen on the left, while the right side is empty space. I want the right side of the screen to show any of the other modules. Make
+it customizable." The owner chose **both** (as cards): the main window's right side shows a second module (section 5.11, mock 4), chosen
+per left module and remembered per user ("Per left module (Recommended)"), and a module can still open in its own window for a second
+monitor (sections 5.1 to 5.10).
+
 **The request.** Staff asked, 2026-12-02 (quoted exactly): "The modules on the left side (account, family, tx plan, etc) allow them to be
 opened at the same time. I want to be able to see both Family and Account at the same time, etc. Without having to click back and forth."
 
@@ -24,7 +30,7 @@ Pictures for staff to review before anything is built (owner, 2026-12-02: "Don't
 mocks. I'll have staff review first."). Each shows the program at 100%, today's window first where there is one, then the change with
 numbered callouts explained under the picture. Fictional data only. How they were made: [fb2-mocks/README.md](fb2-mocks/README.md).
 
-**Mock 1. Open a module in its own window.** Mock: not built. The module bar's right-click: Open in its own window, with Shift+Click shown beside it.
+**Mock 1. Open a module in its own window.** Approved by the owner (2026-12-02). The module bar's right-click: Open in its own window, with Shift+Click shown beside it.
 
 Today:
 
@@ -47,6 +53,11 @@ Today:
 Mock: not built:
 
 ![Family and Account side by side, mock: not built](fb2-mocks/fb2c-family-and-account-after.png)
+
+**Mock 4. A second module on the right side of the main window (round 2).** Mock: not built. On a wide screen, Family at its natural
+width on the left and Account on the right, with "Beside Family:" choosing the right side's module.
+
+![A second module on the right side of the main window, mock: not built](fb2-mocks/fb2c-right-side-after.png)
 
 ## 1. Summary
 
@@ -325,6 +336,34 @@ narrow layout for every module and still breaks the layout grid; C answers one p
 - **A module hidden while in its window** (Show Features or HL7 changed through a signal) is put back and its window closed.
 - The crash report notes "Module window: Account opened / put back" (FB-1).
 
+### 5.11 The right side of the main window (round 2)
+
+Section 4 set option B (a split main window) aside because modules cut at half width. Staff's round 2 answers that: most modules lay
+out at a fixed natural width (the Account module uses about 990 of 1440 pixels at 100%, Family's insurance column is fixed), so on a wide
+screen the right part of the main window is empty, and a second module fits there without cutting the first. The owner chose this
+together with option A.
+
+- **The right side.** The module area (`splitContainer.Panel1`) gets a second place for a module, right of the shown one, with a splitter
+  between them. The Patient Dashboard and the task list keep their places at the window's edge.
+- **Choosing it.** A drop-down at the right end of the right module's toolbar row, "Beside *left module*:", lists None and every module
+  the user may open except the one on the left, and "Open *module* in its own window". The module bar's right-click menu gets **Show on
+  the right side** beside Open in its own window.
+- **Customizable** (owner, 2026-12-02: "Per left module"): the choice is remembered per user for each left module (Family > Account,
+  Chart > Imaging, Appts > None, ...). Clicking a module on the module bar shows it on the left and its own remembered choice on the right.
+  The default for every module is None, so nothing changes until a user chooses. Kept with the window layout of 5.8 (the local file, one
+  line per user and left module), not in the database.
+- **Width.** The left module keeps its natural width (its minimum on the layout grid, or wider if the user moves the splitter); the right
+  one takes the rest. When the window is too narrow for both minimums (a small screen, or 150% on a 1920-pixel monitor), the right side
+  is not shown: the drop-down says "Not enough room beside *module*" and offers its own window instead. Nothing is ever cut.
+- **The module bar** marks the module on the right with the outline look of 5.1 and a small right-half mark. A click on it shows it on
+  the left, as any click does.
+- **One instance.** A module is in one place at a time: the left, the right or its own window. Choosing a module that is in its own window
+  for the right side puts it back first. All of 5.3 to 5.7 hold for the right side as for a window: it stays visible, so it follows the
+  patient, the signals and `RefreshCurrentModule`; `ModuleRefreshed` keeps the two current after an edit; its notes are saved on leaving
+  it (the main window's `Deactivate` and the module's `Leave`).
+- **Galleries:** the main window with Family and Account, with Chart and Imaging, at 1920 pixels at 100%; at 150% the narrow case with
+  its message.
+
 ## 6. New feature or Open Dental's own windows
 
 This is **a change to Open Dental's own windows on Open Dental's own data**, made at staff request under the owner's rule of 2026-12-02,
@@ -400,6 +439,10 @@ At 100% and 150%, before and after, audited and fixed before the owner sees them
 - [docs/README.md](../README.md) (this document), the port notes, the project site if it lists the program's features.
 
 ## 9. Questions for the owner
+
+**Round 2 (owner, 2026-12-02, as cards):** the right side of the main window as well as the own window ("Both"); the right side's module
+chosen per left module and remembered per user ("Per left module (Recommended)"). Section 5.11. Approved: "Open a module in its own
+window - approved" (mock 1).
 
 **Answered (owner, 2026-12-02, as cards):** option A, a module in its own window ("Own window (Recommended)"); opened by right-click on
 the module bar or Shift+click ("Right-click or Shift+click"); the windows reopen where they were at the next sign-in ("Yes, same place
