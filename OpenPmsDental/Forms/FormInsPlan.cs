@@ -157,6 +157,7 @@ namespace OpenPmsDental {
 		private void FormInsPlan_Load(object sender,System.EventArgs e) {
 			Cursor=Cursors.WaitCursor;
 			_insPlanOriginal=_insPlan.Copy();
+			BesideProgram_KeepPlanStamp();//FB-2d-2: the save-time check of a plan changed elsewhere
 			_listInsFilingCodes=InsFilingCodes.GetDeepCopy();
 			if(_insSub!=null) {
 				_insSubOld=_insSub.Copy();
@@ -982,6 +983,7 @@ namespace OpenPmsDental {
 			}
 			//benefitListOld=new List<Benefit>(benefitList);//this was not the proper way to make a shallow copy.
 			_insPlanOriginal=_insPlan.Copy();
+			BesideProgram_KeepPlanStamp();//FB-2d-2: the picked plan's stamp
 			FillOtherSubscribers();
 			FillOrtho();
 			//PlanNumOriginal is NOT reset here.
@@ -2993,6 +2995,9 @@ namespace OpenPmsDental {
 			if(_insSub!=null && InsPlans.GetPlan(_insSub.PlanNum,new List<InsPlan>())==null) {
 				MsgBox.Show(this,"The subscriber's insurance plan was merged by another user and no longer exists.  Open insurance plan again to edit.");
 				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(!BesideProgram_IsPlanUnchangedElsewhere()) {//FB-2d-2: changed in another window or on another computer since this one opened
 				return;
 			}
 			if(DoShowBluebookDeletionMsgBox()) {

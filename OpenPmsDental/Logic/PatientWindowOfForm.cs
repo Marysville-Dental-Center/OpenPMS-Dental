@@ -67,8 +67,10 @@ namespace OpenPmsDental {
 
 		///<summary>Rules 1 and 2: shows form beside the program, titled "<its title> - <patient>", in the taskbar, not owned by formMain (an
 		///owned window would stay above it), centred on formMain's screen area. Registers it with patientWindows and drops it when it closes.
-		///When the record already has a window, brings that forward instead, disposes form and returns false.</summary>
-		public static bool Show(PatientWindows patientWindows,Form? formMain,PatientWindowOfForm patientWindow) {
+		///When the record already has a window, brings that forward instead, disposes form and returns false. isClosedOnDialogResult (FB-2d-2): the
+		///window was written to be blocking and ends by setting DialogResult, which closes only a blocking window; it is closed once it set one
+		///and is no longer busy (no window of its own open over it).</summary>
+		public static bool Show(PatientWindows patientWindows,Form? formMain,PatientWindowOfForm patientWindow,bool isClosedOnDialogResult=false) {
 			Form form=patientWindow._form;
 			if(patientWindows.TryBringForward(patientWindow.WindowKind,patientWindow.RecordNum)) {
 				form.Dispose();
@@ -83,9 +85,27 @@ namespace OpenPmsDental {
 				form.Location=new Point(rectangleMain.Left+Math.Max(0,(rectangleMain.Width-form.Width)/2),
 					rectangleMain.Top+Math.Max(0,(rectangleMain.Height-form.Height)/2));
 			}
+			if(isClosedOnDialogResult) {
+				CloseOnDialogResult(form);
+			}
 			patientWindows.Add(patientWindow);
 			form.Show();
 			return true;
+		}
+
+		///<summary>Closes form after it set DialogResult (its OK, Save, Cancel or Delete), at the first idle moment while it is enabled: a message
+		///or window it opened disables it, and its own handler runs to the end before the program is idle.</summary>
+		private static void CloseOnDialogResult(Form form) {
+			EventHandler eventHandlerIdle=(sender,e) => {
+				if(!form.IsDisposed && !form.Disposing && form.Visible && form.Enabled && form.DialogResult!=DialogResult.None) {
+					form.Close();
+					if(!form.IsDisposed && form.Visible) {
+						form.DialogResult=DialogResult.None;//its closing was cancelled: it stays open, as a blocking window would
+					}
+				}
+			};
+			Application.Idle+=eventHandlerIdle;
+			form.Disposed+=(sender,e) => Application.Idle-=eventHandlerIdle;
 		}
 	}
 }

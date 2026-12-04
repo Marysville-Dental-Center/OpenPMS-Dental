@@ -45,6 +45,15 @@ namespace OpenPmsDental {
 		private readonly List<IPatientWindow> _listWindows=new List<IPatientWindow>();
 		///<summary>True while questions are being asked: a second patient change meanwhile is not asked about again.</summary>
 		private bool _isAsking;
+		///<summary>The last number given to a new record, which has no key yet (FB-2d-2: several new commlogs may be open).</summary>
+		private long _recordNumNewLast;
+
+		///<summary>A record number for a window of a record that has no key yet: negative, never the same twice, so each new record gets its own
+		///window (one window per record still holds for saved ones).</summary>
+		public long GetRecordNumForNew() {
+			_recordNumNewLast--;
+			return _recordNumNewLast;
+		}
 
 		///<summary>The open windows, oldest first, closed ones dropped.</summary>
 		public List<IPatientWindow> GetOpen() {

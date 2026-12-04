@@ -708,6 +708,11 @@ namespace OpenPmsDental {
 					ModuleSelected(_patient.PatNum);
 					return;
 				}
+				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the module refreshes when it closes
+					long patNumShown=_patient.PatNum;
+					BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown));
+					return;
+				}
 				FrmCommItem frmCommItem=new FrmCommItem(commlog);
 				frmCommItem.ShowDialog();
 				if(frmCommItem.IsDialogOK) {
@@ -767,6 +772,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
+				return;
+			}
+			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
+				long patNumShown=_patient.PatNum;
+				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),_patient,_family,
+					isSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown)));
 				return;
 			}
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();

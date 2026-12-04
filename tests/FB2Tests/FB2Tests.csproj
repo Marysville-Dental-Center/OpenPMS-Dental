@@ -13,7 +13,9 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <!-- The database tests' synthetic patients, procedures, user groups and users. -->
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
-    <!-- FB-2d: PatientWindows, the windows beside the program (OpenPmsDental/Logic). No window is ever shown. -->
+    <!-- FB-2d: PatientWindows, the windows beside the program (OpenPmsDental/Logic), shown invisibly or briefly on the scratch database. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <!-- FB-2d-2: Commlog (FrmCommItem) is one of the program's WPF windows. -->
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
 </Project>

@@ -110,14 +110,7 @@ namespace OpenPmsDental{
 				if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 					return;
 				}
-				using FormPatientEdit formPatientEdit=new FormPatientEdit();
-				formPatientEdit.Patient=_patient;
-				formPatientEdit.Family=_family;
-				formPatientEdit.IsNew=false;
-				formPatientEdit.ShowDialog();
-				if(formPatientEdit.DialogResult==DialogResult.OK) {
-					GlobalFormOpenDental.PatientSelected(_patient,false);
-				}
+				ShowPatientEditBeside();//FB-2d-2
 			}
 			//Check tags and perform corresponding action for said tag type.
 			else if(gridPat.ListGridRows[e.Row].Tag.ToString()=="Referral") {
@@ -286,15 +279,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 				return;
 			}
-			using FormPatientEdit formPatientEdit=new FormPatientEdit();
-			formPatientEdit.Patient=_patient;
-			formPatientEdit.Family=_family;
-			formPatientEdit.IsNew=false;
-			formPatientEdit.ShowDialog();
-			if(formPatientEdit.DialogResult==DialogResult.OK) {
-				GlobalFormOpenDental.PatientSelected(_patient,false);
-			}
-			ModuleSelected(_patient.PatNum);
+			ShowPatientEditBeside();//FB-2d-2
 		}
 		#endregion Methods - Event Handlers - GridFamily
 
@@ -387,10 +372,23 @@ namespace OpenPmsDental{
 			string insHistPref=(string)((GridOD)sender).ListGridRows[e.Row].Tag;
 			if(string.IsNullOrEmpty(insHistPref)) {
 				Cursor=Cursors.Default;
+				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the ordinals are fixed and the module refreshes when it closes
+					long patNumShown=_patient.PatNum;
+					BesideProgramWindows.ShowInsPlan(PatientWindowsOpen,FindForm(),insPlan,patPlan,insSub,_patient,isSaved => {
+						if(isSaved) {
+							List<PatPlan> listPatPlans=PatPlans.Refresh(patPlan.PatNum);
+							if(listPatPlans.Count(x => x.Ordinal==patPlan.Ordinal)>1) {
+								UpdateConflictingOrdinals(patPlan,listPatPlans);
+							}
+						}
+						RefreshIfShowing(patNumShown);
+					});
+					return;
+				}
 				using FormInsPlan formInsPlan=new FormInsPlan(insPlan,patPlan,insSub);
 				if(formInsPlan.ShowDialog()==DialogResult.OK) {
 					if(_listPatPlans.Count(x => x.Ordinal==patPlan.Ordinal)>1) {
-						UpdateConflictingOrdinals(patPlan);
+						UpdateConflictingOrdinals(patPlan,_listPatPlans);
 					}
 				}
 			}
@@ -3324,12 +3322,13 @@ namespace OpenPmsDental{
 
 		#region Methods - Helpers - GridIns
 		//Helper method that updates all patplan ordinals for the patient that are in ordinal-conflict with the most recently closed PatPlan
-		private void UpdateConflictingOrdinals(PatPlan patPlan) {
+		///<summary>listPatPlans: the patient's plans (FB-2d-2: read again when the window beside the program closes).</summary>
+		private void UpdateConflictingOrdinals(PatPlan patPlan,List<PatPlan> listPatPlans) {
 			byte byteNonConflictingOrdinalNum=1;
-			List<PatPlan> listPatPlansConflictingOrdinal=_listPatPlans.Where(x => x.Ordinal==patPlan.Ordinal && x.PatPlanNum!=patPlan.PatPlanNum).ToList();
+			List<PatPlan> listPatPlansConflictingOrdinal=listPatPlans.Where(x => x.Ordinal==patPlan.Ordinal && x.PatPlanNum!=patPlan.PatPlanNum).ToList();
 			for(int i=0;i<listPatPlansConflictingOrdinal.Count();i++) {
 				//Incrementing until we reach the first unused Ordinal
-				while(byteNonConflictingOrdinalNum<=Byte.MaxValue && _listPatPlans.Count(x => x.Ordinal==byteNonConflictingOrdinalNum)>0) {
+				while(byteNonConflictingOrdinalNum<=Byte.MaxValue && listPatPlans.Count(x => x.Ordinal==byteNonConflictingOrdinalNum)>0) {
 					byteNonConflictingOrdinalNum++;
 					if(byteNonConflictingOrdinalNum==Byte.MaxValue) {
 						break; //This should never happen, but I know that if I don't put this here someone will hit it eventually
@@ -3340,5 +3339,37 @@ namespace OpenPmsDental{
 			}
 		}
 		#endregion Methods - Helpers - GridIns
+
+		#region FB-2d-2 - Windows beside the program
+		///<summary>The windows open beside the program (FB-2d), given by the main window. Null in a test: the windows then block, as before.</summary>
+		public PatientWindows PatientWindowsOpen { get; set; }
+
+		///<summary>Edit Patient for the module's patient: beside the program (one window per patient), else blocking as before. On save the main
+		///window's title and patient button refresh, and the module when it still shows the patient.</summary>
+		private void ShowPatientEditBeside() {
+			if(PatientWindowsOpen==null) {
+				using FormPatientEdit formPatientEdit=new FormPatientEdit();
+				formPatientEdit.Patient=_patient;
+				formPatientEdit.Family=_family;
+				formPatientEdit.IsNew=false;
+				formPatientEdit.ShowDialog();
+				if(formPatientEdit.DialogResult==DialogResult.OK) {
+					GlobalFormOpenDental.PatientSelected(_patient,false);
+				}
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
+			long patNumShown=_patient.PatNum;
+			BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),_patient,_family,isSaved => {
+				BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown));
+			});
+		}
+
+		private void RefreshIfShowing(long patNum) {
+			if(!IsDisposed && Visible && _patient!=null && _patient.PatNum==patNum) {
+				ModuleSelected(patNum);
+			}
+		}
+		#endregion FB-2d-2 - Windows beside the program
 	}
 }

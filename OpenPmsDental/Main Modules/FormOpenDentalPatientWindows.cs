@@ -20,6 +20,7 @@ namespace OpenPmsDental {
 			controlChart.PatientWindowsOpen=_patientWindows;
 			controlTreat.PatientWindowsOpen=_patientWindows;
 			controlAccount.PatientWindowsOpen=_patientWindows;//FB-2d-1 part C: Edit Claim
+			controlFamily.PatientWindowsOpen=_patientWindows;//FB-2d-2: Edit Patient, Insurance Plan
 			ODEvent.Fired+=PatientWindows_ODEventFired;
 		}
 

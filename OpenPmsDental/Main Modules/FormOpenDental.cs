@@ -2372,12 +2372,13 @@ namespace OpenPmsDental{
 			if(Plugins.HookMethod(this,"FormOpenDental.OnCommlog_Click",PatNumCur)) {
 				return;
 			}
-			FrmCommItem frmCommItem=new FrmCommItem(GetNewCommlog());
-			frmCommItem.DoOmitDefaults=PrefC.GetBool(PrefName.EnterpriseCommlogOmitDefaults);
-			frmCommItem.ShowDialog();
-			if(frmCommItem.IsDialogOK) {
-				RefreshCurrentModule();
-			}
+			//FB-2d-2: beside the program; several new commlogs may be open. The module refreshes when it closes, if it still shows the patient.
+			long patNumCommlog=PatNumCur;
+			BesideProgramWindows.ShowCommlog(_patientWindows,GetNewCommlog(),isSaved => {
+				if(isSaved && !IsDisposed && PatNumCur==patNumCommlog) {
+					RefreshCurrentModule();
+				}
+			},doOmitDefaults:PrefC.GetBool(PrefName.EnterpriseCommlogOmitDefaults));
 		}
 
 		///<summary>This is a helper method to get a new commlog object for the commlog tool bar buttons.</summary>

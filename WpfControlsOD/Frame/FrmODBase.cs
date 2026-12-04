@@ -335,7 +335,23 @@ How to:
 			set{
 				_text=value;
 				if(_formFrame!=null){//usually null, so see UIManager Ctor
-					_formFrame.Text=_text;
+					_formFrame.Text=_text+_textSuffix;
+				}
+			}
+		}
+
+		private string _textSuffix="";
+		[Browsable(false)]
+		///<summary>FB-2d-2: added after the title in the title bar, whatever the window sets its title to (a window beside the program shows its
+		///patient's name here). Empty by default.</summary>
+		public string TextSuffix{
+			get{
+				return _textSuffix;
+			}
+			set{
+				_textSuffix=value??"";
+				if(_formFrame!=null){
+					_formFrame.Text=_text+_textSuffix;
 				}
 			}
 		}
@@ -365,6 +381,18 @@ How to:
 		#region Methods - public
 		///<summary>Activates the form and gives it focus.</summary>
 		public void Activate() {
+			_formFrame.Activate();
+		}
+
+		///<summary>FB-2d-2: restores the window when minimised and brings it to the front (a window shown with Show, beside the program).</summary>
+		public void BringForward() {
+			if(_formFrame==null || _formFrame.IsDisposed){
+				return;
+			}
+			if(_formFrame.WindowState==System.Windows.Forms.FormWindowState.Minimized){
+				_formFrame.WindowState=System.Windows.Forms.FormWindowState.Normal;
+			}
+			_formFrame.BringToFront();
 			_formFrame.Activate();
 		}
 

@@ -37,7 +37,7 @@ namespace FB2Tests {
 			StringAssert.Contains(GetMethod(source,"private void Tool_Perio_Click()"),"BesideProgramWindows.ShowPerio(");
 			StringAssert.Contains(GetMethod(source,"private void Tool_LabCase_Click()"),"BesideProgramWindows.ShowLabCase(");
 			StringAssert.Contains(source,"case ProgNotesRowType.LabCase:");
-			Assert.AreEqual(3,CountOf(source,"BesideProgramWindows.Show"),"Perio, a new lab case, a lab case's row");
+			Assert.AreEqual(6,CountOf(source,"BesideProgramWindows.Show"),"Perio, a new lab case, a lab case's row; FB-2d-2: Edit Patient, two commlogs");
 		}
 
 		[TestMethod]

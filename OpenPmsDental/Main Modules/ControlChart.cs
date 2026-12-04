@@ -601,6 +601,12 @@ namespace OpenPmsDental {
 				if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 					return;
 				}
+				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
+					long patNumShown=Pd.PatNum;
+					BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),Pd.Patient,Pd.Family,
+						isSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown)));
+					return;
+				}
 				using FormPatientEdit formPatientEdit=new FormPatientEdit();
 				formPatientEdit.Patient=Pd.Patient;
 				formPatientEdit.Family=Pd.Family;
@@ -2228,6 +2234,11 @@ namespace OpenPmsDental {
 					Commlog commlog=Commlogs.GetOne(rowPk);
 					if(commlog==null) {
 						MsgBox.Show(this,"This commlog has been deleted by another user.");
+					}
+					else if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the module refreshes when it closes
+						long patNumShown=commlog.PatNum;
+						BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown));
+						return;
 					}
 					else {
 						FrmCommItem frmCommItem=new FrmCommItem(commlog);
@@ -7602,6 +7613,11 @@ namespace OpenPmsDental {
 			commlog.SentOrReceived=CommSentOrReceived.Received;
 			commlog.UserNum=Security.CurUser.UserNum;
 			commlog.IsNew=true;
+			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the module refreshes when it closes
+				long patNumShown=Pd.PatNum;
+				BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown));
+				return;
+			}
 			FrmCommItem frmCommItem=new FrmCommItem(commlog);
 			frmCommItem.ShowDialog();
 			if(frmCommItem.IsDialogOK) {

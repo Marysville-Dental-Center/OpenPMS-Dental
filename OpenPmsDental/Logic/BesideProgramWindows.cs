@@ -1,5 +1,6 @@
-// FB-2d-1 (docs/specs/fb2d-windows-beside-the-program.md, sections 3 and 5): Perio Chart, Lab Case and Edit Claim opened beside the program from the
-// modules, one window per record, through PatientWindows. Callers inside another blocking window keep ShowDialog.
+// FB-2d-1 and FB-2d-2 (docs/specs/fb2d-windows-beside-the-program.md, sections 3 and 5): Perio Chart, Lab Case, Edit Claim, Commlog, Insurance
+// Plan and Edit Patient opened beside the program from the modules, one window per record, through PatientWindows. Callers inside another
+// blocking window, and callers that use the window's result to go on, keep ShowDialog.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -13,6 +14,67 @@ namespace OpenPmsDental {
 		public const string KIND_PERIO="Perio Chart";
 		public const string KIND_LAB_CASE="Lab Case";
 		public const string KIND_CLAIM="Edit Claim";
+		public const string KIND_COMMLOG="Commlog";
+		public const string KIND_INS_PLAN="Insurance Plan";
+		public const string KIND_PATIENT="Edit Patient";
+
+		///<summary>FB-2d-2: the commlog beside the program (one window per commlog; each new commlog gets its own). Its timer and signature box work
+		///as today. actionClosed runs after it closed, with whether it was saved or deleted (the module that shows commlogs refreshes).</summary>
+		public static void ShowCommlog(PatientWindows patientWindows,Commlog commlog,Action<bool> actionClosed,bool doOmitDefaults=false) {
+			long recordNum=commlog.IsNew ? patientWindows.GetRecordNumForNew() : commlog.CommlogNum;
+			if(patientWindows.TryBringForward(KIND_COMMLOG,recordNum)) {
+				return;
+			}
+			FrmCommItem frmCommItem=new FrmCommItem(commlog);
+			frmCommItem.DoOmitDefaults=doOmitDefaults;
+			frmCommItem.FormClosed+=(sender,e) => actionClosed(frmCommItem.IsDialogOK);
+			PatientWindowOfFrm.Show(patientWindows,new PatientWindowOfFrm(frmCommItem,commlog.PatNum,KIND_COMMLOG,recordNum,
+				Lan.g(nameof(FrmCommItem),"the commlog"),Patients.GetLim(commlog.PatNum)?.GetNameLF()??"",
+				frmCommItem.HasUnsavedChanges,
+				frmCommItem.SaveAndClose,
+				frmCommItem.CloseWithoutSaving));
+		}
+
+		///<summary>FB-2d-2: the patient's plan beside the program (one window per patient plan). A plan changed elsewhere since the window opened is
+		///refused on save (FormInsPlan, InsPlanEditCheck). actionClosed runs after it closed, with whether it was saved (Family and Account
+		///refresh: the estimates change).</summary>
+		public static void ShowInsPlan(PatientWindows patientWindows,Form? formMain,InsPlan insPlan,PatPlan patPlan,InsSub insSub,Patient patient,
+			Action<bool> actionClosed)
+		{
+			if(patientWindows.TryBringForward(KIND_INS_PLAN,patPlan.PatPlanNum)) {
+				return;
+			}
+			FormInsPlan formInsPlan=new FormInsPlan(insPlan,patPlan,insSub);
+			formInsPlan.Shown+=(sender,e) => formInsPlan.WatchUnsavedEdits();
+			formInsPlan.FormClosed+=(sender,e) => actionClosed(formInsPlan.DialogResult==DialogResult.OK);
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formInsPlan,patPlan.PatNum,KIND_INS_PLAN,patPlan.PatPlanNum,
+				Lan.g(nameof(FormInsPlan),"the insurance plan"),patient.GetNameLF(),
+				formInsPlan.HasUnsavedChanges,
+				formInsPlan.SaveAndClose,
+				formInsPlan.Close),
+				isClosedOnDialogResult:true);
+		}
+
+		///<summary>FB-2d-2: the patient in Edit Patient beside the program (one window per patient). Only for a patient already saved: adding a
+		///patient keeps the blocking window, its caller goes on with the result. actionClosed runs after it closed, with whether it was saved (the
+		///main window's title and patient button, and the module showing the patient, refresh).</summary>
+		public static void ShowPatientEdit(PatientWindows patientWindows,Form? formMain,Patient patient,Family family,Action<bool> actionClosed) {
+			if(patientWindows.TryBringForward(KIND_PATIENT,patient.PatNum)) {
+				return;
+			}
+			FormPatientEdit formPatientEdit=new FormPatientEdit();
+			formPatientEdit.Patient=patient;
+			formPatientEdit.Family=family;
+			formPatientEdit.IsNew=false;
+			formPatientEdit.Shown+=(sender,e) => formPatientEdit.WatchUnsavedEdits();
+			formPatientEdit.FormClosed+=(sender,e) => actionClosed(formPatientEdit.DialogResult==DialogResult.OK);
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPatientEdit,patient.PatNum,KIND_PATIENT,patient.PatNum,
+				Lan.g(nameof(FormPatientEdit),"the patient"),patient.GetNameLF(),
+				formPatientEdit.HasUnsavedChanges,
+				formPatientEdit.SaveAndClose,
+				formPatientEdit.Close),
+				isClosedOnDialogResult:true);
+		}
 
 		///<summary>The patient's Perio Chart beside the program (one per patient). It saves on every close, so it never asks: a patient change
 		///closes it with a save. actionClosed runs after it closed (the Chart refreshes the perio status).</summary>
@@ -45,6 +107,27 @@ namespace OpenPmsDental {
 				formClaimEdit.HasUnsavedChanges,
 				formClaimEdit.SaveAndClose,
 				formClaimEdit.CloseWithoutSaving));
+		}
+
+		///<summary>FB-2d-2: after Edit Patient beside the program closed. A save refreshes the main window's title and patient button, but only while
+		///the main window is still on that patient (a Yes to "Save changes ... before switching patients?" saves it on the way to another
+		///patient); then actionRefresh refreshes the module. Run after the closing finished, so the patient change it may be part of is done.</summary>
+		public static void AfterPatientEdit(Control control,long patNum,bool isSaved,Action actionRefresh) {
+			if(control.IsDisposed || !control.IsHandleCreated) {
+				return;
+			}
+			control.BeginInvoke(() => {
+				if(control.IsDisposed || FormOpenDental.PatNumCur!=patNum) {
+					return;
+				}
+				if(isSaved) {
+					Patient? patient=Patients.GetPat(patNum);
+					if(patient!=null) {
+						GlobalFormOpenDental.PatientSelected(patient,false);
+					}
+				}
+				actionRefresh();
+			});
 		}
 
 		///<summary>The main window's registry, for a window that has no module to give it one (the reports). Null without the main window (a

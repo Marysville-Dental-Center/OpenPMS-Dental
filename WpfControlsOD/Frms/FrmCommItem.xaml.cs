@@ -46,7 +46,9 @@ namespace OpenPmsDental {
 			Lang.F(this);
 			_commlog=commlog;
 			_commlogOld=commlog.Copy();
+			_isNewAtOpen=commlog.IsNew;//FB-2d-2
 			Load+=FrmCommItem_Load;
+			Load+=BesideProgram_Load;//FB-2d-2: after the window's own Load
 			textNote.TextChanged+=ClearSignature_Handler;
 			listSentOrReceived.SelectedIndexChanged+=ClearSignature_Handler;
 			listMode.SelectedIndexChanged+=ClearSignature_Handler;
