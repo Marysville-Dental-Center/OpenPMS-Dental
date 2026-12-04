@@ -2086,8 +2086,8 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <PrefName>VideoImageCategoryDefault</PrefName>
     <Category>ImagingGeneral</Category>
     <ControlName>label41</ControlName>
-    <ControlText>Default Image Category for video capture</ControlText>
-    <Details>unless a mount is showing</Details>
+    <ControlText>Camera photo category</ControlText>
+    <Details>Every camera photo and video, quick or in a photo mount, goes to this category. When it is empty, the next Camera click asks for one.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>

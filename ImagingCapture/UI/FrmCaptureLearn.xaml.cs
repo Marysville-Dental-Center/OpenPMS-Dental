@@ -42,7 +42,7 @@ namespace ImagingCapture.UI {
 		private LearnSampler _learnSampler;
 		private DispatcherTimer _dispatcherTimer;
 		private bool _isClosed;
-		///<summary>The category of each comboCategory item; 0 is the category selected in Imaging.</summary>
+		///<summary>The category of each comboCategory item; 0 is not set (the next Camera click asks).</summary>
 		private List<long> _listCategoryDefNums=new List<long>();
 		private List<KeyCandidate> _listKeyCandidates=new List<KeyCandidate>();
 		///<summary>The candidate of each comboLevel item after the first ("None").</summary>
@@ -294,7 +294,7 @@ namespace ImagingCapture.UI {
 		private void FillComboCategory() {
 			comboCategory.Items.Clear();
 			_listCategoryDefNums=new List<long>();
-			comboCategory.Items.Add(Lang.g(this,"(Category selected in Imaging)"));
+			comboCategory.Items.Add(Lang.g(this,"(Not set: ask at the next Camera click)"));
 			_listCategoryDefNums.Add(0);
 			long defNumCurrent=_captureLearnModel.CategoryDefNumOriginal;
 			List<ImageCategoryItem> listItems=_imageCategoryRule.GetPickList(defNumCurrent);

@@ -28,7 +28,8 @@ freeze, retake, teeth, the shot strip, F11, flash and sound, the idle timeout an
      slot, the flip (mirror slot, or the mount's flip on acquire), the slot's rotation and its teeth.
    - No message box ever stands between the photo and its slot, which fixes design 8.4's known limitation.
    - A new photo mount is made with `Mounts.CreateMountFromDef` in the definition's category, or the selected category when it has none,
-     and gets the module's "Mount Created" ImageCreate entry. Its photos go into the mount's category.
+     and gets the module's "Mount Created" ImageCreate entry. Its photos go into the mount's category (since 2026-12-03, the
+     camera photo category: [IMG-CAMCAT](IMG-CAMCAT.md)).
    - Quick photos go into the Video category preference when it is set, else the selected category, as the Video window did.
    - Radiograph slots are never filled. A mount with no photo slot does not start a session.
 4. **Ends.**

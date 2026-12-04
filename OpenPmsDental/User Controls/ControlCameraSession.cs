@@ -733,9 +733,9 @@ namespace OpenPmsDental {
 				try {
 					Prefs.UpdateLong(PrefName.VideoImageCategoryDefault,formCameraSettings.CategoryDefNum);
 					DataValid.SetInvalid(InvalidType.Prefs);
-					string categoryName=formCameraSettings.CategoryDefNum==0 ? "the selected category"
+					string categoryName=formCameraSettings.CategoryDefNum==0 ? "not set"
 						: Defs.GetName(DefCat.ImageCats,formCameraSettings.CategoryDefNum);
-					listChanges.Add("Quick photos and videos category: "+categoryName);
+					listChanges.Add("Camera photo category: "+categoryName);
 					if(_mount==null && formCameraSettings.CategoryDefNum>0) {
 						_categoryDefNum=formCameraSettings.CategoryDefNum;//this quick-photo session saves there from now on
 					}

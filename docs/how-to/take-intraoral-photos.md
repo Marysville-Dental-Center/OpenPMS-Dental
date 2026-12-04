@@ -14,6 +14,9 @@ soon as it is taken.
    moves to the next one. Click an empty slot to take it next; right-click a photo to retake, rotate or delete it (**Ctrl+Z** retakes the last).
 4. Click **End** (**Esc**) when you are done. Changing the patient closes the session.
 
+Every camera photo, quick or in a photo mount, goes to the **Camera photo category** in **Setup > Imaging**. If it is not set, the first
+**Camera** click asks for it; with the Setup permission your choice is kept for every computer, otherwise it is used until the program closes.
+
 ## Set up (once per computer)
 
 Connect the camera, start a session, click **Camera settings...**, set its picture with **Picture settings...**, and teach the program the

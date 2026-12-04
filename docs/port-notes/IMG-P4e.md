@@ -22,7 +22,8 @@ per-computer setting) and C5 (a 2-minute video). This finishes the camera and vi
    - **Video:** the longest video, 10-600 seconds. Videos are recorded without sound: the design's sound setting (C6) needs audio
      capture, which the recorder does not have yet.
    - **Categories (all computers):** the category quick photos and videos go to. This is the existing office-wide preference
-     VideoImageCategoryDefault, which the Video window already used. Photo mounts keep saving into their mount's category.
+     VideoImageCategoryDefault, which the Video window already used. Photo mounts keep saving into their mount's category. (Since 2026-12-03
+     every camera photo goes to this category, named Camera photo category: [IMG-CAMCAT](IMG-CAMCAT.md).)
 2. **Where the settings are kept:**
    - The camera's own settings stay in capture.ini [Camera], through VideoCaptureSession.SaveSettings.
    - The session's settings go to capture.ini [Photo] FreezeFirst, ClickSound and IdleMinutes, and [Video] LimitSeconds

@@ -279,12 +279,35 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void Categories_AsTheVideoWindowAndMountAcquire() {
-			Assert.AreEqual(9,PhotoSaver.GetQuickPhotoCategory(prefVideoCategory:9,categoryDefNumCurrent:4));
-			Assert.AreEqual(4,PhotoSaver.GetQuickPhotoCategory(0,4));
-			Assert.AreEqual(12,PhotoSaver.GetMountCategory(new MountDef { DefaultCat=12 },4));
-			Assert.AreEqual(4,PhotoSaver.GetMountCategory(new MountDef { DefaultCat=0 },4));
-			Assert.AreEqual(4,PhotoSaver.GetMountCategory(null,4));
+		public void CameraCategory_TheSettingOnly_NeverTheSelectedOne() {
+			//Owner, 2026-12-03: every camera photo goes to the camera photo category; not set, deleted or hidden means ask (0).
+			ImagingCapture.UI.ImageCategoryRule imageCategoryRule=new ImagingCapture.UI.ImageCategoryRule(() => new List<ImagingCapture.UI.ImageCategoryItem> {
+				new ImagingCapture.UI.ImageCategoryItem(4,"Adults","",false),
+				new ImagingCapture.UI.ImageCategoryItem(9,"Photos","",false),
+				new ImagingCapture.UI.ImageCategoryItem(12,"Old photos","",true) });
+			Assert.AreEqual(9,PhotoSaver.GetCameraCategory(9,imageCategoryRule),"The setting.");
+			Assert.AreEqual(0,PhotoSaver.GetCameraCategory(0,imageCategoryRule),"Not set: ask.");
+			Assert.AreEqual(0,PhotoSaver.GetCameraCategory(12,imageCategoryRule),"A hidden category counts as not set.");
+			Assert.AreEqual(0,PhotoSaver.GetCameraCategory(77,imageCategoryRule),"A deleted category counts as not set.");
+			Assert.AreEqual(0,PhotoSaver.GetCameraCategory(9,null));
+		}
+
+		[TestMethod]
+		public void CameraCategory_ControlImagesNeverUsesTheSelectedCategoryForCameraPhotos() {
+			string pathRoot=AppDomain.CurrentDomain.BaseDirectory;
+			while(pathRoot!=null && !System.IO.File.Exists(System.IO.Path.Combine(pathRoot,"OpenDental.Local.slnf"))) {
+				pathRoot=System.IO.Path.GetDirectoryName(pathRoot);
+			}
+			Assert.IsNotNull(pathRoot,"The repository root.");
+			string source=System.IO.File.ReadAllText(System.IO.Path.Combine(pathRoot,"OpenPmsDental","Main Modules","ControlImages.cs"));
+			foreach(string method in new[] { "private void StartCameraSession(","private void formVideo_BitmapCaptured(","private void ToolBarVideo_Click(" }) {
+				int idx=source.IndexOf(method,StringComparison.Ordinal);
+				Assert.IsTrue(idx>=0,method);
+				int idxEnd=source.IndexOf("\n\t\t}",idx,StringComparison.Ordinal);
+				string body=source.Substring(idx,idxEnd-idx);
+				Assert.IsFalse(body.Contains("GetCurrentCategory()"),method+" must not use the category selected in the image list.");
+				Assert.IsTrue(body.Contains("GetCameraCategory"),method+" uses the camera photo category.");
+			}
 		}
 	}
 }

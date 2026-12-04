@@ -1715,9 +1715,12 @@ namespace OpenPmsDental{
 			Document document=new Document();
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
 			//create doc
-			long defNumCategory=GetCurrentCategory();
-			if(PrefC.GetLong(PrefName.VideoImageCategoryDefault)>0) {
-				defNumCategory=PrefC.GetLong(PrefName.VideoImageCategoryDefault);
+			long defNumCategory=GetCameraCategory();//asked for when the Video window opened (ToolBarVideo_Click)
+			if(defNumCategory==0) {
+				defNumCategory=GetCameraCategoryOrAsk();//the setting was cleared, or its category hidden, while the window was open
+				if(defNumCategory==0) {
+					return;
+				}
 			}
 			try {//Create corresponding image file.
 				document=ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient);
@@ -3181,14 +3184,17 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)){
 				return;
 			}
+			//Every camera photo goes to the camera photo category, asked for once when it is not set (owner, 2026-12-03).
+			long defNumCategory=GetCameraCategoryOrAsk();
+			if(defNumCategory==0){
+				return;
+			}
 			if(mountDef==null){
 				_mountDefNumCameraLast=0;
-				long defNumCategoryQuick=ImagingCapture.Photo.PhotoSaver.GetQuickPhotoCategory(PrefC.GetLong(PrefName.VideoImageCategoryDefault),GetCurrentCategory());
-				StartCameraSessionCore(null,defNumCategoryQuick);
+				StartCameraSessionCore(null,defNumCategory);
 				return;
 			}
 			_mountDefNumCameraLast=mountDef.MountDefNum;
-			long defNumCategory=ImagingCapture.Photo.PhotoSaver.GetMountCategory(mountDef,GetCurrentCategory());
 			Mount mount;
 			try{
 				mount=new ImagingCapture.Photo.OdPhotoStore().CreateMount(mountDef,_patient.PatNum,defNumCategory);
@@ -3304,6 +3310,9 @@ namespace OpenPmsDental{
 		private void ToolBarVideo_Click(object sender,EventArgs e){
 			//If no patient selected, then this button is disabled
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {
+				return;
+			}
+			if(GetCameraCategoryOrAsk()==0){//the Video window's photos go to the camera photo category too
 				return;
 			}
 			if(_formLauncherVideo is null){

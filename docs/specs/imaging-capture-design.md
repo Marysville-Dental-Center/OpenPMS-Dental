@@ -763,7 +763,7 @@ Learn is the only source of trigger and level values. It has no import step.
 
 FormVideo's settings also offer the resolution choice (section 8.8) and, with Setup, the camera's picture settings (section 8.7). They do not open the driver's property pages (decision 13).
 
-Every page after the first offers "Video image category". It warns when that category carries the 'P' (patient picture) letter (Documents.cs:278-303). FrmTestCapture shows the same warning for the X-ray category.
+Every page after the first offers "Video image category" (since 2026-12-03 named "Camera photo category", where every camera photo goes: [imaging-camera-photo-category.md](imaging-camera-photo-category.md)). It warns when that category carries the 'P' (patient picture) letter (Documents.cs:278-303). FrmTestCapture shows the same warning for the X-ray category.
 
 ### 8.6 Level inputs and auto-preview
 

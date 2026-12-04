@@ -177,6 +177,7 @@ namespace UiRefreshTests {
 							AuditTrailGallery.Prepare(root,window);//SECLOGHASH: the Audit Trail's entries, only when its gallery asks for them
 							RxImportGallery.Prepare(root,window);//RX-IMPORT: the import preview's rows, only when its gallery asks for them
 							ClaimLockGallery.Prepare(root,window);//FB-2d-1 part C: Edit Claim's read-only band, only when its gallery asks for it
+							CameraCategoryGallery.Prepare(root,window);//the camera photo category: the texts before, only when its gallery asks for them
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks

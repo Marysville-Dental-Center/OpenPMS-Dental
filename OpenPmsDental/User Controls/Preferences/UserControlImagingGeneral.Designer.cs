@@ -196,7 +196,7 @@ namespace OpenPmsDental {
 			this.label41.Name = "label41";
 			this.label41.Size = new System.Drawing.Size(218, 32);
 			this.label41.TabIndex = 313;
-			this.label41.Text = "Default Image Category for video capture";
+			this.label41.Text = "Camera photo category";
 			this.label41.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelDefaultImageCategory

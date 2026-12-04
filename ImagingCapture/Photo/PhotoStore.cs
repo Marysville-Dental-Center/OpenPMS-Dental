@@ -102,14 +102,16 @@ namespace ImagingCapture.Photo {
 			}
 		}
 
-		///<summary>The category of a quick photo: the Video category preference when set, else categoryDefNumCurrent (as the Video window).</summary>
-		public static long GetQuickPhotoCategory(long prefVideoCategory,long categoryDefNumCurrent) {
-			return prefVideoCategory>0 ? prefVideoCategory : categoryDefNumCurrent;
-		}
-
-		///<summary>The category of a new photo mount: the definition's default category, else categoryDefNumCurrent (as Mount / Acquire).</summary>
-		public static long GetMountCategory(MountDef mountDef,long categoryDefNumCurrent) {
-			return mountDef!=null && mountDef.DefaultCat!=0 ? mountDef.DefaultCat : categoryDefNumCurrent;
+		///<summary>The category every camera photo goes to (quick photos, photo mounts started from Camera, the Video window; owner,
+		///2026-12-03, docs/specs/imaging-camera-photo-category.md): the camera photo category preference (VideoImageCategoryDefault) when it
+		///names a category that exists and is not hidden. 0 when it is not set, or names a deleted or hidden category: then the Camera click asks
+		///for it. Neither the category selected in the image list nor a photo mount definition's default category is used.</summary>
+		public static long GetCameraCategory(long prefCameraCategory,ImagingCapture.UI.ImageCategoryRule imageCategoryRule) {
+			if(prefCameraCategory<=0 || imageCategoryRule==null) {
+				return 0;
+			}
+			ImagingCapture.UI.ImageCategoryItem item=imageCategoryRule.Find(prefCameraCategory);
+			return item==null || item.IsHidden ? 0 : item.DefNum;
 		}
 	}
 

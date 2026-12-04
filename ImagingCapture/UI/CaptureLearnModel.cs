@@ -106,7 +106,7 @@ namespace ImagingCapture.UI {
 
 		#region Constructor
 		///<summary>cameraConfigCurrent is what capture.ini holds now: Learn keeps its [Camera] values and PollMs, and the button test
-		///shows its triggers. categoryDefNum is the video image category now (0: the category selected in Imaging), and
+		///shows its triggers. categoryDefNum is the camera photo category now (0: not set), and
 		///isCategoryEditable whether the user may change it. hasStillPin and isStillPinConnected describe the opened camera.</summary>
 		public CaptureLearnModel(CaptureLearnMode mode,CameraConfig cameraConfigCurrent,ImageCategoryRule imageCategoryRule,long categoryDefNum,
 			bool isCategoryEditable,bool hasStillPin,bool isStillPinConnected)
@@ -865,7 +865,7 @@ namespace ImagingCapture.UI {
 		#endregion Live test
 
 		#region Video image category
-		///<summary>The video image category chosen in the window. 0 means the category selected in Imaging.</summary>
+		///<summary>The camera photo category chosen in the window. 0 means not set (the next Camera click asks).</summary>
 		public long CategoryDefNum { get; private set; }
 		///<summary>The video image category when the window opened.</summary>
 		public long CategoryDefNumOriginal { get; }

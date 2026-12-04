@@ -55,7 +55,7 @@ namespace OpenPmsDental {
 		public CameraPhotoSource PhotoSource { get; private set; }
 		public bool IsMainWindowSpace { get; private set; }
 		public PhotoSessionConfig PhotoSessionConfigNew { get; private set; }
-		///<summary>The quick photo and video category (PrefName.VideoImageCategoryDefault; 0: the category selected in the module).</summary>
+		///<summary>The camera photo category (PrefName.VideoImageCategoryDefault; 0: not set, the next Camera click asks).</summary>
 		public long CategoryDefNum { get; private set; }
 
 		///<param name="listDevices">The cameras found. deviceCurrent: the one open, or null.</param>
@@ -177,11 +177,11 @@ namespace OpenPmsDental {
 			y+=UiGrid.CHECK_HEIGHT+UiGrid.SECTION_GAP;
 			AddHeading("labelHeadingCategories","Categories (all computers)",y);
 			y+=heightHeading+UiGrid.ROW_GAP;
-			AddLabel("labelCategory","Quick photos and videos",y);
+			AddLabel("labelCategory","Camera photos and videos",y);
 			comboCategory=new UI.ComboBox { Name="comboCategory",Location=new Point(xField,y),Size=new Size(widthField,UiGrid.FIELD_HEIGHT),TabIndex=12 };
 			Controls.Add(comboCategory);
 			y+=pitch;
-			Label labelCategoryNote=new Label { Name="labelCategoryNote",Text="Photo mounts save into their mount's category.",Location=new Point(xField,y),
+			Label labelCategoryNote=new Label { Name="labelCategoryNote",Text="Quick photos and photo mounts both go here.",Location=new Point(xField,y),
 				Size=new Size(widthField,UiGrid.CHECK_HEIGHT),ForeColor=UiTheme.TextSecondary,TextAlign=ContentAlignment.MiddleLeft };
 			Controls.Add(labelCategoryNote);
 			y+=UiGrid.CHECK_HEIGHT+UiGrid.SECTION_GAP;
@@ -241,7 +241,7 @@ namespace OpenPmsDental {
 			checkClick.Checked=PhotoSessionConfigNew.IsClickOn;
 			textIdleMinutes.Value=PhotoSessionConfigNew.MinutesIdle;
 			textLimitSeconds.Value=PhotoSessionConfigNew.VideoLimitSeconds;
-			comboCategory.Items.Add(Lan.g(this,"(the category selected in the module)"));
+			comboCategory.Items.Add(Lan.g(this,"(not set: ask at the next Camera click)"));
 			_listCategoryDefNums.Add(0);
 			List<Def> listDefs=new List<Def>();
 			try {
