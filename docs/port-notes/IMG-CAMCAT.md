@@ -34,4 +34,5 @@ ImagingCaptureTests `PhotoSessionModelTests`: `CameraCategory_TheSettingOnly_Nev
 
 FitGallery draws Camera Settings and Setup > Imaging at 100% and 150% (`OPMS_UI_FIT_GALLERY_WINDOWS`, `OPMS_UI_FIT_GALLERY_SCALE`); with
 `OPMS_CAMCAT_GALLERY_BEFORE=1`, `CameraCategoryGallery` puts the old texts back for the before pictures. Audited: the renamed label fits on
-one line, the combo's empty choice and the note read fully at both scales.
+one line, the combo's empty choice and the note read fully at both scales. **Approved by the owner on 2026-12-03** (the four after pictures, gallery G-IMG-CAMCAT in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
