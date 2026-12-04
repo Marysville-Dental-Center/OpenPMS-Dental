@@ -33,14 +33,22 @@ namespace OpenPmsDental {
 			moduleBar.ButtonMenuRequested+=ModuleWindows_MenuRequested;
 			controlFamily.ModuleRefreshed+=(sender,patNum) => ModuleWindows_ModuleRefreshed(EnumModuleType.Family,patNum);
 			controlAccount.ModuleRefreshed+=(sender,patNum) => ModuleWindows_ModuleRefreshed(EnumModuleType.Account,patNum);
+			controlTreat.ModuleRefreshed+=(sender,patNum) => ModuleWindows_ModuleRefreshed(EnumModuleType.TreatPlan,patNum);
+			controlChart.ModuleRefreshed+=(sender,patNum) => ModuleWindows_ModuleRefreshed(EnumModuleType.Chart,patNum);
+			controlAppt.ModuleRefreshed+=(sender,patNum) => ModuleWindows_ModuleRefreshed(EnumModuleType.Appointments,patNum);
 			ODEvent.Fired+=ModuleWindows_ODEventFired;
 		}
 
 		#region Where the modules are
 		private Control? ModuleWindows_GetControl(EnumModuleType moduleType) {
 			switch(moduleType) {
+				case EnumModuleType.Appointments: return controlAppt;
 				case EnumModuleType.Family: return controlFamily;
 				case EnumModuleType.Account: return controlAccount;
+				case EnumModuleType.TreatPlan: return controlTreat;
+				case EnumModuleType.Chart: return controlChart;
+				case EnumModuleType.Imaging: return controlImages;
+				case EnumModuleType.Manage: return controlManage;
 				default: return null;
 			}
 		}
@@ -52,6 +60,18 @@ namespace OpenPmsDental {
 
 		private bool ModuleWindows_IsInWindow(Control control) {
 			return _dictModuleWindows.Keys.Any(x => ModuleWindows_GetControl(x)==control);
+		}
+
+		///<summary>Whether the module is shown in the main window (visible and not in its own window).</summary>
+		private bool ModuleWindows_IsShownInMain(Control? control) {
+			return control!=null && control.Visible && !ModuleWindows_IsInWindow(control);
+		}
+
+		///<summary>Hides a module of the main window; a module in its own window stays shown there.</summary>
+		private void ModuleWindows_HideInMain(Control control) {
+			if(!ModuleWindows_IsInWindow(control)) {
+				control.Visible=false;
+			}
 		}
 
 		///<summary>Whether the user may open the module, without a message.</summary>
@@ -148,7 +168,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool wasShownInMain=moduleBar.SelectedModule==moduleType && control.Visible;
+			if(moduleType==EnumModuleType.Chart) {
+				ChartLetterL.WatchProgramClosing(this);//only the first window counts: it must be the main window (7.2, FB-2c-3)
+			}
 			using(_moduleRefreshGuard.EnterMain()) {
+				ModuleWindows_Initialize(moduleType);//once, while the module is still in the main window
 				if(wasShownInMain) {
 					UnselectActive();
 					AllNeutral();
@@ -168,6 +192,7 @@ namespace OpenPmsDental {
 				formModuleWindow.EventMinimizedChanged+=(sender,isMinimized) => ModuleWindows_MinimizedChanged(moduleType,isMinimized);
 				formModuleWindow.EventLeft+=(sender,e) => ModuleWindows_SaveNotes(moduleType);
 				formModuleWindow.EventLayoutNeeded+=(sender,e) => ModuleWindows_Layout(moduleType);
+				formModuleWindow.KeyDown+=(sender,e) => ModuleWindows_KeyDown(moduleType,e);
 				formModuleWindow.Show();//not owned: an owned window would stay above the main window (5.2)
 				if(isMaximized) {
 					formModuleWindow.WindowState=FormWindowState.Maximized;
@@ -262,14 +287,28 @@ namespace OpenPmsDental {
 		#region The module in its window
 		private void ModuleWindows_Select(EnumModuleType moduleType) {
 			using(_moduleRefreshGuard.EnterMain()) {
+				ModuleWindows_Initialize(moduleType);
 				switch(moduleType) {
+					case EnumModuleType.Appointments:
+						controlAppt.ModuleSelected(PatNumCur);
+						break;
 					case EnumModuleType.Family:
-						controlFamily.InitializeOnStartup();
 						controlFamily.ModuleSelected(PatNumCur);
 						break;
 					case EnumModuleType.Account:
-						controlAccount.InitializeOnStartup();
 						controlAccount.ModuleSelected(PatNumCur);
+						break;
+					case EnumModuleType.TreatPlan:
+						controlTreat.ModuleSelected(PatNumCur,true);
+						break;
+					case EnumModuleType.Chart:
+						controlChart.ModuleSelected(PatNumCur,true);
+						break;
+					case EnumModuleType.Imaging:
+						controlImages?.ModuleSelected(PatNumCur);
+						break;
+					case EnumModuleType.Manage:
+						controlManage.ModuleSelected(PatNumCur);
 						break;
 				}
 			}
@@ -277,14 +316,44 @@ namespace OpenPmsDental {
 			ModuleWindows_UpdateTitle(moduleType);
 		}
 
+		///<summary>The module's one-time start, as SetModuleSelected does it (each module runs it once).</summary>
+		private void ModuleWindows_Initialize(EnumModuleType moduleType) {
+			switch(moduleType) {
+				case EnumModuleType.Appointments: controlAppt.InitializeOnStartup(); break;
+				case EnumModuleType.Family: controlFamily.InitializeOnStartup(); break;
+				case EnumModuleType.Account: controlAccount.InitializeOnStartup(); break;
+				case EnumModuleType.TreatPlan: controlTreat.InitializeOnStartup(); break;
+				case EnumModuleType.Chart: controlChart.InitializeOnStartup(); break;
+				case EnumModuleType.Imaging: controlImages?.InitializeOnStartup(); break;
+			}
+		}
+
 		private void ModuleWindows_Unselect(EnumModuleType moduleType) {
 			switch(moduleType) {
-				case EnumModuleType.Family:
-					controlFamily.ModuleUnselected();
-					break;
-				case EnumModuleType.Account:
-					controlAccount.ModuleUnselected();
-					break;
+				case EnumModuleType.Appointments: controlAppt.ModuleUnselected(); break;
+				case EnumModuleType.Family: controlFamily.ModuleUnselected(); break;
+				case EnumModuleType.Account: controlAccount.ModuleUnselected(); break;
+				case EnumModuleType.TreatPlan: controlTreat.ModuleUnselected(); break;
+				case EnumModuleType.Chart: controlChart.ModuleUnselected(false); break;
+				case EnumModuleType.Imaging: controlImages?.ModuleUnselected(); break;
+			}
+		}
+
+		///<summary>The module's keys in its window: the function keys of Appointments and Chart, Imaging's capture key (as the main window's KeyDown).
+		///</summary>
+		private void ModuleWindows_KeyDown(EnumModuleType moduleType,KeyEventArgs e) {
+			if(e.KeyCode==Keys.F10) {
+				e.SuppressKeyPress=true;
+			}
+			bool isFunctionKey=e.KeyCode>=Keys.F1 && e.KeyCode<=Keys.F12;
+			if(moduleType==EnumModuleType.Appointments && isFunctionKey && controlAppt.Visible) {
+				controlAppt.FunctionKeyPress(e.KeyCode);
+			}
+			else if(moduleType==EnumModuleType.Chart && isFunctionKey && controlChart.Visible) {
+				controlChart.FunctionKeyPressContrChart(e.KeyCode);
+			}
+			else if(moduleType==EnumModuleType.Imaging && controlImages!=null && controlImages.Visible) {
+				controlImages.ControlImages_KeyDown(e.KeyCode);
 			}
 		}
 
@@ -296,25 +365,34 @@ namespace OpenPmsDental {
 				formModuleWindow.GetLayoutManager().LayoutControlBoundsAndFonts(formModuleWindow.PanelClient);
 			}
 			switch(moduleType) {
-				case EnumModuleType.Family:
-					controlFamily.Update();
-					break;
-				case EnumModuleType.Account:
-					controlAccount.LayoutPanelsAndRefreshMainGrids();
-					break;
+				case EnumModuleType.Appointments: controlAppt.LayoutControls(); break;
+				case EnumModuleType.Family: controlFamily.Update(); break;
+				case EnumModuleType.Account: controlAccount.LayoutPanelsAndRefreshMainGrids(); break;
+				case EnumModuleType.TreatPlan: controlTreat.Update(); break;
+				case EnumModuleType.Chart: controlChart.LayoutControls(); break;
+				case EnumModuleType.Imaging: controlImages?.LayoutControls(); break;
+				case EnumModuleType.Manage: controlManage.Update(); break;
 			}
 		}
 
 		///<summary>Notes are saved when the user leaves the window, as the main window saves them on Deactivate (5.7).</summary>
 		private void ModuleWindows_SaveNotes(EnumModuleType moduleType) {
-			if(moduleType!=EnumModuleType.Account || Security.CurUser==null) {
+			if(Security.CurUser==null) {
 				return;
 			}
-			if(controlAccount.canUpdateUrgFinNote()) {
-				controlAccount.UpdateUrgFinNote();
+			if(moduleType==EnumModuleType.Account) {
+				if(controlAccount.canUpdateUrgFinNote()) {
+					controlAccount.UpdateUrgFinNote();
+				}
+				if(controlAccount.canUpdateFinNote()) {
+					controlAccount.UpdateFinNote();
+				}
 			}
-			if(controlAccount.canUpdateFinNote()) {
-				controlAccount.UpdateFinNote();
+			else if(moduleType==EnumModuleType.Chart && controlChart.IsTreatmentNoteChanged) {
+				controlChart.UpdateTreatmentNote();
+			}
+			else if(moduleType==EnumModuleType.TreatPlan && controlTreat.HasNoteChanged) {
+				controlTreat.UpdateTPNoteIfNeeded();
 			}
 		}
 
@@ -338,7 +416,7 @@ namespace OpenPmsDental {
 		}
 
 		private string ModuleWindows_GetTitle(EnumModuleType moduleType) {
-			string name=moduleType==EnumModuleType.Family ? Lan.g(this,"Family") : Lan.g(this,"Account");
+			string name=Lan.g(this,ModuleWindowRules.GetModuleName(moduleType));
 			if(PatNumCur==0) {
 				return name;
 			}
@@ -354,7 +432,7 @@ namespace OpenPmsDental {
 
 		///<summary>The module's minimum in its window at 96 dpi: its natural width on the layout grid, so nothing is cut (5.2).</summary>
 		private static Size ModuleWindows_GetMinimumSize96(EnumModuleType moduleType) {
-			return moduleType==EnumModuleType.Account ? new Size(990,600) : new Size(940,600);
+			return ModuleWindowRules.GetMinimumSize96(moduleType);
 		}
 		#endregion The module in its window
 

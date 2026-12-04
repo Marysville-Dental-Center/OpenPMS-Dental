@@ -39,8 +39,8 @@
 
 ## Not in this slice
 
-Treatment Plan, Appointments, Chart, Imaging, Manage and the CRM (slices FB-2c-2 to FB-2c-4), and the main window's right side (5.11): the
-menu says "This module cannot be opened in its own window yet." for them. The extra `open` field of the layout line is recorded in the design.
+Treatment Plan, Appointments, Chart, Imaging and Manage came next ([port note FB-2c-2](FB-2c-2.md)); the CRM stays in the main window; the
+main window's right side (5.11) is separate. The extra `open` field of the layout line is recorded in the design.
 
 ## Tests
 

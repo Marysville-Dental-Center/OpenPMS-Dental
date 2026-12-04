@@ -4772,6 +4772,10 @@ namespace OpenPmsDental {
 		///<summary>CRM-1: opens the patient's Communication window (the main window sets it).</summary>
 		public Action<long> ActionOpenCrmCommunication { get; set; }
 
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.6): raised at the end of every refresh of the module, with the patient it now shows,
+		///so the main window can refresh the other modules on screen after this one changed data.</summary>
+		public event EventHandler<long> ModuleRefreshed;
+
 		/// <summary></summary>
 		public void ModuleSelected(long patNum) {
 			ModuleSelected(patNum,true,false);
@@ -4821,6 +4825,7 @@ namespace OpenPmsDental {
 			}
 			ChartLetters_CheckOrphanedEdits();
 			Plugins.HookAddCode(this,"ContrChart.ModuleSelected_end",patNum);
+			ModuleRefreshed?.Invoke(this,Pd==null ? 0 : Pd.PatNum);//FB-2c
 		}
 
 		///<summary>This function does not follow our usual pattern. This function is just like ModuleSelected() but also syncs any eRx data which needs to be checked frequently.  Only called from FormOpenDental when the Chart module button is clicked or a new patient is selected while inside the Chart.</summary>

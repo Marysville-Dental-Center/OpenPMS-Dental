@@ -879,28 +879,29 @@ namespace OpenPmsDental{
 			//Using "Update" isn't really the solution because that's a MS layout rather than a LayoutManager or manual layout.
 			//This all works right now, but it's a little rough.
 			LayoutControls();//for dpi change when dragging
-			if(controlAppt.Visible){
+			//FB-2c: a module window lays out its own module
+			if(ModuleWindows_IsShownInMain(controlAppt)){
 				controlAppt.LayoutControls();
 			}
-			if(controlFamily.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Family)){//FB-2c: a window lays out its own module
+			if(ModuleWindows_IsShownInMain(controlFamily)){
 				controlFamily.Update();
 			}
 			if(controlFamilyEcw.Visible) {
 				controlFamilyEcw.Update();
 			}
-			if(controlAccount.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Account)){
+			if(ModuleWindows_IsShownInMain(controlAccount)){
 				controlAccount.LayoutPanelsAndRefreshMainGrids();
 			}
-			if(controlTreat.Visible){
+			if(ModuleWindows_IsShownInMain(controlTreat)){
 				controlTreat.Update();
 			}
-			if(controlChart.Visible){
+			if(ModuleWindows_IsShownInMain(controlChart)){
 				controlChart.LayoutControls();
 			}
-			if(controlImages!=null && controlImages.Visible){
+			if(controlImages!=null && ModuleWindows_IsShownInMain(controlImages)){
 				controlImages.LayoutControls();
 			}
-			if(controlManage.Visible){
+			if(ModuleWindows_IsShownInMain(controlManage)){
 				controlManage.Update();
 			}
 		}
@@ -911,11 +912,12 @@ namespace OpenPmsDental{
 			if(e.KeyCode==Keys.F10) {
 				e.SuppressKeyPress=true;
 			}
-			if(controlAppt.Visible && e.KeyCode>=Keys.F1 && e.KeyCode<=Keys.F12){
+			//FB-2c: a module in its own window gets its keys from its window (ModuleWindows_KeyDown)
+			if(ModuleWindows_IsShownInMain(controlAppt) && e.KeyCode>=Keys.F1 && e.KeyCode<=Keys.F12){
 				controlAppt.FunctionKeyPress(e.KeyCode);
 				return;
 			}
-			if(controlChart.Visible && e.KeyCode>=Keys.F1 && e.KeyCode<=Keys.F12) {
+			if(ModuleWindows_IsShownInMain(controlChart) && e.KeyCode>=Keys.F1 && e.KeyCode<=Keys.F12) {
 				controlChart.FunctionKeyPressContrChart(e.KeyCode);
 				return;
 			}
@@ -930,7 +932,7 @@ namespace OpenPmsDental{
 				frmReferralsPatient.ShowDialog();
 			}
 			if(controlImages!=null) {//ensure field is present and not null before triggering key down
-				if(controlImages.Visible) {
+				if(ModuleWindows_IsShownInMain(controlImages)) {
 					controlImages.ControlImages_KeyDown(e.KeyCode);//for video capture trigger
 				}
 			}
@@ -3797,10 +3799,19 @@ namespace OpenPmsDental{
 			}
 			//FB-2c (5.3): a module in its own window is shown there ("go to the claim in Account" opens Account's window on that claim)
 			EnumModuleType moduleTarget=e.ClaimNum>0 ? EnumModuleType.Account : e.ModuleType;
-			if(e.ListPinApptNums.Count==0 && e.SelectedAptNum==0 && e.DocNum==0 && ModuleWindows_IsInWindow(moduleTarget)) {
+			if(ModuleWindows_IsInWindow(moduleTarget)) {
 				using(_moduleRefreshGuard.EnterMain()) {
 					if(e.ClaimNum>0) {
 						controlAccount.ModuleSelected(PatNumCur,e.ClaimNum);
+					}
+					else if(moduleTarget==EnumModuleType.Appointments && e.ListPinApptNums.Count!=0) {
+						controlAppt.ModuleSelectedWithPinboard(PatNumCur,e.ListPinApptNums,e.DateSelected,e.DoShowSearch);
+					}
+					else if(moduleTarget==EnumModuleType.Appointments && e.SelectedAptNum!=0) {
+						controlAppt.ModuleSelectedGoToAppt(e.SelectedAptNum,e.DateSelected);
+					}
+					else if(moduleTarget==EnumModuleType.Imaging && e.DocNum>0) {
+						controlImages.ModuleSelected(PatNumCur,e.DocNum);
 					}
 					else {
 						ModuleWindows_RefreshOne(moduleTarget);
@@ -4068,45 +4079,43 @@ namespace OpenPmsDental{
 		}
 
 		private void AllNeutral(){
-			controlAppt.Visible=false;
-			if(!ModuleWindows_IsInWindow(EnumModuleType.Family)) {//FB-2c: a module in its own window stays shown there
-				controlFamily.Visible=false;
-			}
+			//FB-2c: a module in its own window stays shown there (ModuleWindows_HideInMain)
+			ModuleWindows_HideInMain(controlAppt);
+			ModuleWindows_HideInMain(controlFamily);
 			controlFamilyEcw.Visible=false;
-			if(!ModuleWindows_IsInWindow(EnumModuleType.Account)) {
-				controlAccount.Visible=false;
-			}
-			controlTreat.Visible=false;
-			controlChart.Visible=false;
+			ModuleWindows_HideInMain(controlAccount);
+			ModuleWindows_HideInMain(controlTreat);
+			ModuleWindows_HideInMain(controlChart);
 			if(controlImages!=null){//can be null on startup
-				controlImages.Visible=false;
+				ModuleWindows_HideInMain(controlImages);
 			}
-			controlManage.Visible=false;
+			ModuleWindows_HideInMain(controlManage);
 			if(controlCrm!=null) {
 				controlCrm.Visible=false;
 			}
 		}
 
 		private void UnselectActive(bool isLoggingOff=false){
-			if(controlAppt.Visible){
+			//FB-2c: only the module shown in the main window, never one in its own window (ModuleWindows_IsShownInMain)
+			if(ModuleWindows_IsShownInMain(controlAppt)){
 				controlAppt.ModuleUnselected();
 			}
-			if(controlFamily.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Family)){//FB-2c: not a module in its own window
+			if(ModuleWindows_IsShownInMain(controlFamily)){
 				controlFamily.ModuleUnselected();
 			}
 			if(controlFamilyEcw.Visible) {
 				//ContrFamily2Ecw.ModuleUnselected();
 			}
-			if(controlAccount.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Account)){
+			if(ModuleWindows_IsShownInMain(controlAccount)){
 				controlAccount.ModuleUnselected();
 			}
-			if(controlTreat.Visible){
+			if(ModuleWindows_IsShownInMain(controlTreat)){
 				controlTreat.ModuleUnselected();
 			}
-			if(controlChart.Visible){
+			if(ModuleWindows_IsShownInMain(controlChart)){
 				controlChart.ModuleUnselected(isLoggingOff);
 			}
-			if(controlImages.Visible){
+			if(ModuleWindows_IsShownInMain(controlImages)){
 				controlImages.ModuleUnselected();
 			}
 		}
@@ -7191,10 +7200,11 @@ namespace OpenPmsDental{
 		private void FormOpenDental_Deactivate(object sender,EventArgs e) {
 			//There is a chance that the user has gone to a non-modal form (e.g. task) and can change the patient from that form.
 			//We need to save the Treatment Note in the chart module because the "on leave" event might not get fired for the text box.
-			if(controlChart.IsTreatmentNoteChanged) {
+			//FB-2c (5.7): a module window saves its own module's notes (ModuleWindows_SaveNotes)
+			if(!ModuleWindows_IsInWindow(EnumModuleType.Chart) && controlChart.IsTreatmentNoteChanged) {
 				controlChart.UpdateTreatmentNote();
 			}
-			if(!ModuleWindows_IsInWindow(EnumModuleType.Account)) {//FB-2c (5.7): a module window saves its own module's notes
+			if(!ModuleWindows_IsInWindow(EnumModuleType.Account)) {
 				if(controlAccount.canUpdateUrgFinNote()) {
 					controlAccount.UpdateUrgFinNote();
 				}
@@ -7202,7 +7212,7 @@ namespace OpenPmsDental{
 					controlAccount.UpdateFinNote();
 				}
 			}
-			if(controlTreat.HasNoteChanged) {
+			if(!ModuleWindows_IsInWindow(EnumModuleType.TreatPlan) && controlTreat.HasNoteChanged) {
 				controlTreat.UpdateTPNoteIfNeeded();
 			}
 		}

@@ -20,7 +20,10 @@ namespace BSHELLTests {
 		public void Refusal_OfferedModulesOnly_HiddenEcwPermissionAndLastModule() {
 			Assert.AreEqual("",ModuleWindowRules.GetOpenRefusal(EnumModuleType.Account,false,false,true,true));
 			Assert.AreEqual("",ModuleWindowRules.GetOpenRefusal(EnumModuleType.Family,false,false,true,true));
-			StringAssert.Contains(ModuleWindowRules.GetOpenRefusal(EnumModuleType.Chart,false,false,true,true),"yet");
+			foreach(EnumModuleType moduleType in new[] { EnumModuleType.Appointments,EnumModuleType.TreatPlan,EnumModuleType.Chart,EnumModuleType.Imaging,EnumModuleType.Manage }) {
+				Assert.AreEqual("",ModuleWindowRules.GetOpenRefusal(moduleType,false,false,true,true),moduleType.ToString());
+			}
+			StringAssert.Contains(ModuleWindowRules.GetOpenRefusal(EnumModuleType.Crm,false,false,true,true),"cannot be opened");
 			StringAssert.Contains(ModuleWindowRules.GetOpenRefusal(EnumModuleType.Account,true,false,true,true),"hidden");
 			StringAssert.Contains(ModuleWindowRules.GetOpenRefusal(EnumModuleType.Family,false,true,true,true),"eClinicalWorks");
 			Assert.AreEqual("",ModuleWindowRules.GetOpenRefusal(EnumModuleType.Account,false,true,true,true),"eCW changes only Family");
@@ -114,12 +117,21 @@ namespace BSHELLTests {
 		[TestMethod]
 		public void MainWindow_SkipsModulesInWindows_SavesNotes_PutsBackOnLogOffAndExit() {
 			string source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs");
-			foreach(string signature in new[] { "private void AllNeutral(","private void UnselectActive(","protected override void OnResizeEnd(" }) {
-				string body=TestPaths.GetMethodBody(source,signature);
-				StringAssert.Contains(body,"ModuleWindows_IsInWindow(EnumModuleType.Family)",signature);
-				StringAssert.Contains(body,"ModuleWindows_IsInWindow(EnumModuleType.Account)",signature);
+			string allNeutral=TestPaths.GetMethodBody(source,"private void AllNeutral(");
+			foreach(string control in new[] { "controlAppt","controlFamily","controlAccount","controlTreat","controlChart","controlImages","controlManage" }) {
+				StringAssert.Contains(allNeutral,"ModuleWindows_HideInMain("+control+");",control);
+				Assert.IsFalse(allNeutral.Contains(control+".Visible=false"),control+" is hidden only when in the main window");
+				foreach(string signature in new[] { "private void UnselectActive(","protected override void OnResizeEnd(" }) {
+					string body=TestPaths.GetMethodBody(source,signature);
+					if(body.Contains(control+".")) {
+						Assert.IsFalse(body.Contains("if("+control+".Visible)"),signature+" "+control);
+					}
+				}
 			}
-			StringAssert.Contains(TestPaths.GetMethodBody(source,"private void FormOpenDental_Deactivate("),"ModuleWindows_IsInWindow(EnumModuleType.Account)");
+			string deactivate=TestPaths.GetMethodBody(source,"private void FormOpenDental_Deactivate(");
+			foreach(EnumModuleType moduleType in new[] { EnumModuleType.Account,EnumModuleType.Chart,EnumModuleType.TreatPlan }) {
+				StringAssert.Contains(deactivate,"ModuleWindows_IsInWindow(EnumModuleType."+moduleType+")");
+			}
 			string logOff=TestPaths.GetMethodBody(source,"private void FinishLogOff(");
 			Assert.IsTrue(logOff.IndexOf("ModuleWindows_PutBackAll();",StringComparison.Ordinal)<logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal),
 				"log off puts the modules back first");
@@ -133,14 +145,21 @@ namespace BSHELLTests {
 			string saveNotes=TestPaths.GetMethodBody(sourceWindows,"private void ModuleWindows_SaveNotes(");
 			StringAssert.Contains(saveNotes,"UpdateUrgFinNote");
 			StringAssert.Contains(saveNotes,"UpdateFinNote");
+			StringAssert.Contains(saveNotes,"UpdateTreatmentNote");
+			StringAssert.Contains(saveNotes,"UpdateTPNoteIfNeeded");
+			StringAssert.Contains(TestPaths.GetMethodBody(sourceWindows,"private void ModuleWindows_Open("),"ChartLetterL.WatchProgramClosing(this)");
+			string goTo=TestPaths.GetMethodBody(source,"private void GotoModule_ModuleSelected(ModuleEventArgs e)");
+			StringAssert.Contains(goTo,"controlAppt.ModuleSelectedWithPinboard(");
+			StringAssert.Contains(goTo,"controlAppt.ModuleSelectedGoToAppt(");
+			StringAssert.Contains(goTo,"controlImages.ModuleSelected(PatNumCur,e.DocNum)");
 		}
 
 		[TestMethod]
 		public void Modules_RaiseModuleRefreshed_AtTheEndOfTheirRefresh() {
-			foreach(string file in new[] { "ControlFamily.cs","ControlAccount.cs" }) {
+			foreach(string file in new[] { "ControlFamily.cs","ControlAccount.cs","ControlTreat.cs","ControlChart.cs","ControlAppt.cs" }) {
 				string source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules",file);
 				StringAssert.Contains(source,"public event EventHandler<long> ModuleRefreshed;",file);
-				StringAssert.Contains(source,"ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c",file);
+				StringAssert.Contains(source,"ModuleRefreshed?.Invoke(this,",file);
 			}
 		}
 	}

@@ -4,8 +4,9 @@
 window, so two modules are on screen at once: Family in the main window and Account beside it, on the same monitor or on a second one.
 The window always shows the program's current patient, and changes with it.
 
-**Date.** 2026-12-02. **Status.** The owner answered section 9 on 2026-12-02. Slice FB-2c-1 (Family and Account in their own windows) is built
-([port note FB-2c-1](../port-notes/FB-2c-1.md)); the other slices and the right side of the main window (5.11) are not yet.
+**Date.** 2026-12-02. **Status.** The owner answered section 9 on 2026-12-02. Every module but the CRM opens in its own window: slice FB-2c-1
+([port note FB-2c-1](../port-notes/FB-2c-1.md)) and slices FB-2c-2 to FB-2c-4 ([port note FB-2c-2](../port-notes/FB-2c-2.md)). The CRM stays in
+the main window (its web view is not moved). The right side of the main window (5.11) is not built yet.
 
 **Round 2 (staff's look at the mocks, 2026-12-02).** Staff: "Right now, Open PMS window is not wide enough, most modules are only taking up
 half screen on the left, while the right side is empty space. I want the right side of the screen to show any of the other modules. Make

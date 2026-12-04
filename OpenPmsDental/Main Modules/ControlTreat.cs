@@ -197,6 +197,10 @@ namespace OpenPmsDental{
 			UpdateToolbarButtons();
 		}
 
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.6): raised at the end of every refresh of the module, with the patient it now shows,
+		///so the main window can refresh the other modules on screen after this one changed data.</summary>
+		public event EventHandler<long> ModuleRefreshed;
+
 		///<summary></summary>
 		public void ModuleSelected(long patNum,bool hasDefaultDate=false) {
 			if(hasDefaultDate) {
@@ -216,6 +220,7 @@ namespace OpenPmsDental{
 			RefreshModuleScreen(false);
 			ODEvent.Fire(ODEventType.ModuleSelected,_tpModuleData);
 			Plugins.HookAddCode(this,"ContrTreat.ModuleSelected_end",patNum);
+			ModuleRefreshed?.Invoke(this,PatientCur?.PatNum??0);//FB-2c
 		}
 
 		///<summary></summary>

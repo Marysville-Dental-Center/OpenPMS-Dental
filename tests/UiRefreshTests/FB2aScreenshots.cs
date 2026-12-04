@@ -201,7 +201,7 @@ namespace UiRefreshTests {
 
 		///<summary>A FormOpenDental never constructed, with only the split container the dashboard check reads (its dashboard side collapsed),
 		///set as the main window's singleton for the Chart module's picture; ClearMainWindowStandIn puts the singleton back.</summary>
-		private static void SetMainWindowStandIn() {
+		internal static void SetMainWindowStandIn() {//internal: ModuleWindowsGallery (FB-2c) draws the Chart too
 			FormOpenDental formOpenDental=(FormOpenDental)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(FormOpenDental));
 			OpenPmsDental.UI.SplitContainer splitContainer=new OpenPmsDental.UI.SplitContainer();
 			splitContainer.Panel2Collapsed=true;
@@ -209,10 +209,10 @@ namespace UiRefreshTests {
 			typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).SetValue(null,formOpenDental);
 		}
 
-		private static void OnPageChanged(object sender,OpenPmsDental.UI.ODGridPageEventArgs e) {
+		internal static void OnPageChanged(object sender,OpenPmsDental.UI.ODGridPageEventArgs e) {
 		}
 
-		private static void ClearMainWindowStandIn() {
+		internal static void ClearMainWindowStandIn() {
 			typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).SetValue(null,null);
 		}
 

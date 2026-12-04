@@ -2838,6 +2838,10 @@ namespace OpenPmsDental {
 			UpdateToolbarButtons();
 		}
 
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.6): raised at the end of every refresh of the module, with the patient it now shows,
+		///so the main window can refresh the other modules on screen after this one changed data.</summary>
+		public event EventHandler<long> ModuleRefreshed;
+
 		///<summary>Refreshes the module for the passed in patient.  A patNum of 0 is acceptable.  Any ApptNums within listPinApptNums will get forcefully added to the main DataSet for the appointment module.</summary>
 		public void ModuleSelected(long patNum,List<long> listPinApptNums=null,List<long> listOpNums=null,List<long> listProvNums=null){
 			LayoutControls();
@@ -2876,6 +2880,7 @@ namespace OpenPmsDental {
 			//There is no "LoadData" in this Module, so at least pass _patCur.
 			ODEvent.Fire(ODEventType.ModuleSelected,_patient);
 			Plugins.HookAddCode(this,"ContrAppt.ModuleSelected_end",patNum);
+			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
 		}
 
 		///<summary>Jumping here from another module and selecting an appointment. Refreshes the module for the patient associated with the appointment.</summary>

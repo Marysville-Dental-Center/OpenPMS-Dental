@@ -22,8 +22,33 @@ namespace OpenPmsDental {
 
 	///<summary>The rules of FB-2c, without windows.</summary>
 	public static class ModuleWindowRules {
-		///<summary>The modules offered in their own window so far: FB-2c-1, Family and Account. Later slices add the others.</summary>
-		public static readonly IReadOnlyList<EnumModuleType> ListModulesOffered=new[] { EnumModuleType.Family,EnumModuleType.Account };
+		///<summary>The modules offered in their own window: Family and Account (FB-2c-1), Treatment Plan and Appointments (FB-2c-2), Chart (FB-2c-3),
+		///Imaging and Manage (FB-2c-4). The CRM stays in the main window (its web view is not moved between windows).</summary>
+		public static readonly IReadOnlyList<EnumModuleType> ListModulesOffered=new[] { EnumModuleType.Appointments,EnumModuleType.Family,
+			EnumModuleType.Account,EnumModuleType.TreatPlan,EnumModuleType.Chart,EnumModuleType.Imaging,EnumModuleType.Manage };
+
+		///<summary>The module's name in its window's title.</summary>
+		public static string GetModuleName(EnumModuleType moduleType) {
+			switch(moduleType) {
+				case EnumModuleType.Appointments: return "Appointments";
+				case EnumModuleType.TreatPlan: return "Treatment Plan";
+				default: return moduleType.ToString();
+			}
+		}
+
+		///<summary>The module's minimum in its own window at 96 dpi (5.2): its natural size on the layout grid, so nothing is cut at 100% or 150%.
+		///</summary>
+		public static Size GetMinimumSize96(EnumModuleType moduleType) {
+			switch(moduleType) {
+				case EnumModuleType.Appointments: return new Size(1000,800);
+				case EnumModuleType.Account: return new Size(990,600);
+				case EnumModuleType.TreatPlan: return new Size(1000,780);
+				case EnumModuleType.Chart: return new Size(1240,700);
+				case EnumModuleType.Imaging: return new Size(900,600);
+				case EnumModuleType.Manage: return new Size(1120,600);
+				default: return new Size(940,600);
+			}
+		}
 
 		///<summary>The module bar's order, for the main window's fallback.</summary>
 		public static readonly IReadOnlyList<EnumModuleType> ListModuleOrder=new[] { EnumModuleType.Appointments,EnumModuleType.Family,
@@ -34,7 +59,7 @@ namespace OpenPmsDental {
 		///user may open stays in the main window.</summary>
 		public static string GetOpenRefusal(EnumModuleType moduleType,bool isHidden,bool isEcwFamily,bool mayOpen,bool isAnotherLeftInMain) {
 			if(!ListModulesOffered.Contains(moduleType)) {
-				return "This module cannot be opened in its own window yet.";
+				return "This module cannot be opened in its own window.";
 			}
 			if(isHidden) {
 				return "This module is hidden.";

@@ -81,6 +81,43 @@ namespace UiRefreshTests {
 										((GridOD)GridColumnFitTests.GetField(control,"gridAccount")).ScrollToTop();
 									},isMinimum ? new Size(990,600) : sizeClient96,scale));
 							}
+							//FB-2c-2 to FB-2c-4: the other modules in their window at their minimum (ModuleWindowRules.GetMinimumSize96), where nothing may be cut.
+							DocScreenshots.Save(folder,"fb2c-window-appointments-minimum"+suffix,listSaved,listFailed,() => DrawWindow(EnumModuleType.Appointments,new ControlAppt(),
+								control => {
+									ControlAppt controlAppt=(ControlAppt)control;
+									controlAppt.InitializeOnStartup();
+									controlAppt.ModuleSelected(docSampleData.PatNumSelected);
+									controlAppt.ModuleSelected(docSampleData.DateAppointments);
+								},ModuleWindowRules.GetMinimumSize96(EnumModuleType.Appointments),scale));
+							DocScreenshots.Save(folder,"fb2c-window-treatplan-minimum"+suffix,listSaved,listFailed,() => DrawWindow(EnumModuleType.TreatPlan,new ControlTreat(),
+								control => {
+									((ControlTreat)control).InitializeOnStartup();
+									((ControlTreat)control).ModuleSelected(docSampleData.PatNumSelected);
+								},ModuleWindowRules.GetMinimumSize96(EnumModuleType.TreatPlan),scale));
+							DocScreenshots.Save(folder,"fb2c-window-manage-minimum"+suffix,listSaved,listFailed,() => DrawWindow(EnumModuleType.Manage,new ControlManage(),
+								control => {
+									((ControlManage)control).InitializeOnStartup();
+									((ControlManage)control).ModuleSelected(docSampleData.PatNumSelected);
+								},ModuleWindowRules.GetMinimumSize96(EnumModuleType.Manage),scale));
+							try {
+								DocScreenshots.Save(folder,"fb2c-window-chart-minimum"+suffix,listSaved,listFailed,() => DrawWindow(EnumModuleType.Chart,new ControlChart(),
+									control => {
+										ControlChart controlChart=(ControlChart)control;
+										controlChart.Pd=new PatientData();//the main window gives the module its patient data
+										FB2aScreenshots.SetMainWindowStandIn();
+										controlChart.InitializeOnStartup();
+										object gridProg=GridColumnFitTests.GetField(controlChart,"gridProg");
+										System.Reflection.EventInfo eventInfoPage=gridProg.GetType().GetEvent("PageChanged");
+										if(eventInfoPage!=null) {
+											eventInfoPage.AddEventHandler(gridProg,Delegate.CreateDelegate(eventInfoPage.EventHandlerType,
+												typeof(FB2aScreenshots).GetMethod(nameof(FB2aScreenshots.OnPageChanged),System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)));
+										}
+										controlChart.ModuleSelected(docSampleData.PatNumSelected);
+									},ModuleWindowRules.GetMinimumSize96(EnumModuleType.Chart),scale));
+							}
+							finally {
+								FB2aScreenshots.ClearMainWindowStandIn();
+							}
 						}
 					}
 					finally {
