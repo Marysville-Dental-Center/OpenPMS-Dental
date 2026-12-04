@@ -1697,4 +1697,4 @@ where the import should be, the owner chose "Import in Rx Setup (Recommended)": 
 that reads a file and adds the templates. Asked how it should write them, since Rx templates are not yet an area routed to the OpenPMS
 API, the owner chose "Same as Add, direct (Recommended)": the import adds each template as Rx Setup's Add New does, so `rxdef` keeps one
 writer, and it moves to the API with the Rx area. This is an exception to "new features take the API path" (2026-11-30) for this feature.
-Design: [rx-setup-import.md](../specs/rx-setup-import.md).
+Design: [rx-setup-import.md](../specs/rx-setup-import.md). Shown the design, the owner answered "Approved" (2026-12-03): build it as designed.

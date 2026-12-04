@@ -1,6 +1,6 @@
 # Rx Setup: import prescription templates from a file
 
-**Status:** design, for review (2026-12-03). Package **RX-IMPORT**. Not built.
+**Status:** design approved (owner, 2026-12-03: "Approved"). Package **RX-IMPORT**. Not built yet.
 
 An office that starts from a published dental drug reference, or moves its templates from another computer, has to type each
 prescription template into **Setup > Prescriptions** one at a time: Add New, then Drug, Sig, Disp, Refills, Notes and Controlled, for
