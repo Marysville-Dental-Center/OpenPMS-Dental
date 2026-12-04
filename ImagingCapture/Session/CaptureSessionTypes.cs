@@ -173,6 +173,8 @@ namespace ImagingCapture.Session {
 		public int CountImages { get; set; }
 		///<summary>Retakes (CAP-4 implementer A2 counts them).</summary>
 		public int CountRetakes { get; set; }
+		///<summary>Extra X-rays saved into the unmounted bar once every slot had an image (included in CountImages).</summary>
+		public int CountExtras { get; set; }
 		///<summary>Images moved to the quarantine (unassigned captures).</summary>
 		public int CountQuarantined { get; set; }
 		public List<long> ListDocNums { get; set; }=new List<long>();
@@ -192,7 +194,8 @@ namespace ImagingCapture.Session {
 		///<summary>"5 images, 1 retake, 0 quarantined. Patient: Pat Test. Provider: DOC1.", with the sentence about the quarantine when it is not 0:
 		///the window's indicator at the finish.</summary>
 		public string GetCountsText() {
-			string text=Count(CountImages,"image","images")+", "+Count(CountRetakes,"retake","retakes")+", "+CountQuarantined.ToString(CultureInfo.InvariantCulture)
+			string text=Count(CountImages,"image","images")+", "+Count(CountRetakes,"retake","retakes")+", "
+				+(CountExtras>0 ? Count(CountExtras,"extra","extras")+" in the unmounted bar, " : "")+CountQuarantined.ToString(CultureInfo.InvariantCulture)
 				+" quarantined. Patient: "+PatientName+". Provider: "+(ProviderAbbr=="" ? "none" : ProviderAbbr)+".";
 			if(CountQuarantined>0) {
 				text+=" The quarantined images are in unassigned captures on this computer.";

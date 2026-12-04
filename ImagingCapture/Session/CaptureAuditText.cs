@@ -22,7 +22,8 @@ namespace ImagingCapture.Session {
 			}
 			string provider=summary.ProvNum==0 ? "none" : (summary.ProviderAbbr=="" ? "" : summary.ProviderAbbr+" ")+"(ProvNum "+ToText(summary.ProvNum)+")";
 			return "Capture session summary: device "+GetDeviceText(summary.DeviceDescription,summary.ImagingDeviceNum)+"; "
-				+Count(summary.CountImages,"image","images")+", "+Count(summary.CountRetakes,"retake","retakes")+", "+ToText(summary.CountQuarantined)
+				+Count(summary.CountImages,"image","images")+", "+Count(summary.CountRetakes,"retake","retakes")+", "
+				+(summary.CountExtras>0 ? Count(summary.CountExtras,"extra","extras")+" in the unmounted bar, " : "")+ToText(summary.CountQuarantined)
 				+" quarantined; provider "+provider+"; "+(summary.MountNum==0 ? "single images, no mount" : "mount "+ToText(summary.MountNum))
 				+"; ended: "+summary.EndReason+"; in effect: "+(summary.EffectiveSettings??new CaptureEffectiveSettings()).GetText(isWithReasons:true)
 				+". Session: "+summary.SessionGuid+".";

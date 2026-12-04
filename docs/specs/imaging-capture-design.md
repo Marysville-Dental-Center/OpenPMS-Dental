@@ -457,7 +457,7 @@ if(TryAcquireWithCaptureSession(imagingDevice,mountDef)) {
    - Next and Previous target slot, or tap any empty slot;
    - Rotate (90-degree display steps).
    After a correction, "Always rotate this slot" updates `MountItemDef.RotateOnAcquire` (Setup permission). It is offered only when `mountDef` is not null, and finds the MountItemDef by MountDefNum and ItemOrder.
-6. **Finish.** When the mount is full, or on End, the session disables in the safe order and closes. It then shows a summary: N images, R retakes, patient, provider, and any images quarantined. The partial refreshes the module:
+6. **Finish.** On End, the session disables in the safe order and closes (since 2026-12-03 a full mount no longer finishes it: further images are extras in the mount's unmounted bar until End, [imaging-extra-xrays-in-layout.md](imaging-extra-xrays-in-layout.md)). It then shows a summary: N images, R retakes, patient, provider, and any images quarantined. The partial refreshes the module:
    - `_isAcquiring=false`, `SetUnmountedBarVisibility()`, `LayoutControls()`;
    - `FillImageSelector(false)`, `SelectTreeNode1` on the mount, `ThumbnailRefresh()`;
    - `AdjModeAfterSeries`.

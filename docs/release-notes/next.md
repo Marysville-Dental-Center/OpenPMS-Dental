@@ -28,6 +28,9 @@ What this version brings since 0.2.1:
 - **Camera photos go to one category** (staff request): every camera photo and video, quick or in a photo mount, goes to the **Camera
   photo category** in Setup > Imaging, never to the category selected in the image list. When it is not set, the first Camera click asks
   for it. [How-to](../how-to/take-intraoral-photos.md).
+- **Extra X-rays in a layout** (staff request): once every slot of a layout has an X-ray, the sensor stays ready and further X-rays go to
+  the layout's unmounted bar as Extra 1, Extra 2, ... until End, instead of finishing the session or going to unassigned captures.
+  [How-to](../how-to/take-x-rays.md).
 - **Windows beside the program** (FB-2d): Perio Chart, Lab Case, Edit Claim, Commlog, Insurance Plan, Edit Patient, Edit Procedure,
   Edit Appointment and Payment open in their own window beside the program from the modules, so the modules stay usable (several new commlogs can be open at once); changing patient, logging off or closing asks about unsaved changes. Perio Chart opens full screen with a larger
   chart. **Edit Claim is one person at a time:** anyone else gets the claim read-only, with a band naming who has it and Edit now once it

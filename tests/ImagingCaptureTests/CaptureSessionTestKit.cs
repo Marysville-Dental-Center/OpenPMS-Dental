@@ -482,6 +482,18 @@ namespace ImagingCapture.Tests {
 
 		public CaptureEnableRecord LastRecord => (CaptureEnableRecord)Twain.LastRequest.Tag;
 
+		///<summary>End while an enable runs, as the operator ends a session once every slot has an image (the sensor stays ready for extras since
+		///2026-12-03): End, pressed again when the warning asks (no safe disable), then the enable's end.</summary>
+		public void EndWhileEnabled() {
+			Execute(CaptureSessionAction.End);
+			if(Controller.Phase==CaptureSessionPhase.Enabled) {
+				Execute(CaptureSessionAction.End);//without safe disable the first press shows the warning
+			}
+			if(Controller.Phase==CaptureSessionPhase.Stopping) {
+				Ended(TwainCaptureEndReason.Stopped,ended => ended.StopReason=TwainCaptureStopReason.End);
+			}
+		}
+
 		public bool Execute(CaptureSessionAction action) {
 			bool isDone=Controller.Execute(action);
 			Dispatcher.RunPending();

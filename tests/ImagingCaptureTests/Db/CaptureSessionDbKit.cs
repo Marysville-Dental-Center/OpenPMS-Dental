@@ -148,6 +148,18 @@ namespace ImagingCapture.Tests.Db {
 			Dispatcher.RunPending();
 			return isDone;
 		}
+
+		///<summary>End while an enable runs, as the operator ends a session once every slot has an image (the sensor stays ready for extras since
+		///2026-12-03): End, pressed again when the warning asks (no safe disable), then the enable's end.</summary>
+		public void EndWhileEnabled(CaptureSessionController controller) {
+			Execute(controller,CaptureSessionAction.End);
+			if(controller.Phase==CaptureSessionPhase.Enabled) {
+				Execute(controller,CaptureSessionAction.End);
+			}
+			if(controller.Phase==CaptureSessionPhase.Stopping) {
+				Ended(TwainCaptureEndReason.Stopped);
+			}
+		}
 		#endregion Driving the controller inside the window
 
 		public void Dispose() {

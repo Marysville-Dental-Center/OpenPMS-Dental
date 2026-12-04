@@ -71,7 +71,8 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(1002,DocumentInSlot(1).DocNum,"The retake is in the slot.");
 			Assert.AreEqual(103,_harness.LastRecord.MountItemTarget.MountItemNum);
 			_harness.Expose();
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,Controller.Summary.EndReason);
+			_harness.EndWhileEnabled();//every slot has an image: the sensor stays ready for extras until End
+			Assert.AreEqual(CaptureSessionEndReason.Ended,Controller.Summary.EndReason);
 			StringAssert.StartsWith(Controller.Summary.GetText(),"4 images, 1 retake, 0 quarantined. Patient: Pat Test. Provider: DOC4. In effect: ");
 			CollectionAssert.Contains(Controller.Summary.ListDocNums,1000L,"The rejected exposure is kept, never deleted.");
 		}
@@ -116,7 +117,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(1001,Controller.MountSlots.ListDocuments.Last().DocNum,"The rejected image is unmounted.");
 			_harness.Image();
 			Assert.AreEqual(1003,DocumentInSlot(3).DocNum);
-			CollectionAssert.AreEqual(new[] { TwainCaptureStopReason.End },_harness.Twain.ListDisables,"The full mount ends it, safe disable in effect.");
+			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"The full mount keeps it running for extras (owner, 2026-12-03).");
 			Assert.AreEqual(1,_harness.Twain.ListEnables.Count);
 		}
 

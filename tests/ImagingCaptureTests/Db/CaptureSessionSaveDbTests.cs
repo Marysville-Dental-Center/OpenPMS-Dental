@@ -58,17 +58,19 @@ namespace ImagingCapture.Tests.Db {
 				foreach(byte grey in new byte[] { 40,80,120,160 }) {
 					listImages.Add(_kit.Expose(grey));
 				}
-				Assert.AreEqual(CaptureSessionPhase.Finished,controller.Phase,"The mount is full: the session finishes by itself.");
+				Assert.AreEqual(CaptureSessionPhase.Enabled,controller.Phase,"The mount is full: the sensor stays ready for extras (owner, 2026-12-03).");
+				_kit.EndWhileEnabled(controller);
+				Assert.AreEqual(CaptureSessionPhase.Finished,controller.Phase);
 			};
 			CaptureHookOutcome outcome=_kit.RunHook(mount,_kit.MountDef4Bw);
 			Assert.AreEqual(CaptureSessionLaunchKind.Completed,outcome.Result.Kind,outcome.Result.Reason);
 			Assert.AreEqual("",outcome.Result.Reason);
 			Assert.IsFalse(outcome.Result.IsEmptyMountToDelete);
 			Assert.IsFalse(outcome.IsMountDeleted);
-			Assert.AreEqual(4,_kit.Twain.ListEnables.Count,"One enable per slot.");
+			Assert.AreEqual(5,_kit.Twain.ListEnables.Count,"One enable per slot, then one for an extra until End.");
 			Assert.AreEqual(0,_kit.Twain.ListQuarantined.Count,"Nothing went to the quarantine.");
 			CaptureSessionSummary summary=outcome.Result.Summary;
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,summary.EndReason);
+			Assert.AreEqual(CaptureSessionEndReason.Ended,summary.EndReason);
 			Assert.AreEqual(4,summary.CountImages);
 			Assert.AreEqual(mount.MountNum,summary.MountNum);
 			//The documents: the bound patient, one per slot in ItemOrder, the slot's teeth and rotation, the category and the provider.
@@ -118,6 +120,37 @@ namespace ImagingCapture.Tests.Db {
 		}
 
 		[TestMethod]
+		public void FourBw_ExtrasAfterTheLastSlot_GoToNewUnmountedItemsOfTheMount_Extra1AndExtra2() {
+			//Owner, 2026-12-03 (docs/specs/imaging-extra-xrays-in-layout.md): once every slot has an image, further exposures are extras.
+			_kit=new CaptureSessionDbKit("saveextra");
+			Mount mount=_kit.CreateMount4Bw();
+			_kit.WindowRunner.ActionWhileShown=controller => {
+				_kit.Start(controller);
+				foreach(byte grey in new byte[] { 40,80,120,160,200,240 }) {
+					_kit.Expose(grey);
+				}
+				Assert.AreEqual(CaptureSessionPhase.Enabled,controller.Phase);
+				Assert.AreEqual(2,controller.CountExtras);
+				_kit.EndWhileEnabled(controller);
+			};
+			CaptureHookOutcome outcome=_kit.RunHook(mount,_kit.MountDef4Bw);
+			Assert.AreEqual(CaptureSessionLaunchKind.Completed,outcome.Result.Kind,outcome.Result.Reason);
+			Assert.AreEqual("",outcome.Result.Reason,"The window's script ran to its end.");
+			Assert.AreEqual(0,_kit.Twain.ListQuarantined.Count,"Never unassigned captures.");
+			Assert.AreEqual(6,outcome.Result.Summary.CountImages);
+			Assert.AreEqual(2,outcome.Result.Summary.CountExtras);
+			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
+			List<MountItem> listUnmounted=listMountItems.Where(x => x.ItemOrder==MountPlacement.ItemOrderUnmounted).ToList();
+			Assert.AreEqual(2,listUnmounted.Count,string.Join(", ",listMountItems.Select(x => x.MountItemNum+":"+x.ItemOrder)));
+			Document[] arrayExtras=Documents.GetDocumentsForMountItems(listUnmounted);
+			CollectionAssert.AreEquivalent(new[] { "Extra 1","Extra 2" },arrayExtras.Select(x => x.Description).ToList());
+			CollectionAssert.AreEquivalent(new[] { 200,240 },arrayExtras.Select(x => GetGrey(x)).ToList());
+			Assert.IsTrue(arrayExtras.All(x => x.PatNum==_kit.Patient.PatNum && x.DocCategory==_kit.Category.DefNum && x.ProvNum==_kit.ProvNum));
+			StringAssert.Contains(CaptureDb.GetLogsForPatient(EnumPermType.ImageCreate,_kit.Patient.PatNum).Select(x => x.LogText)
+				.Single(x => x.StartsWith("Capture session summary: ")),"6 images, 0 retakes, 2 extras in the unmounted bar, 0 quarantined");
+		}
+
+		[TestMethod]
 		public void FourBw_RotateAlwaysRotateThisSlotAndRetake_TheirRowsAndEntries() {
 			_kit=new CaptureSessionDbKit("saveretake");
 			Mount mount=_kit.CreateMount4Bw();
@@ -136,6 +169,7 @@ namespace ImagingCapture.Tests.Db {
 				_kit.Expose(120);
 				_kit.Expose(160);
 				_kit.Expose(200);
+				_kit.EndWhileEnabled(controller);
 				Assert.AreEqual(CaptureSessionPhase.Finished,controller.Phase);
 			};
 			CaptureHookOutcome outcome=_kit.RunHook(mount,_kit.MountDef4Bw);
@@ -202,12 +236,13 @@ namespace ImagingCapture.Tests.Db {
 				_kit.Start(controller);
 				_kit.Expose(120);
 				_kit.Expose(160);
+				_kit.EndWhileEnabled(controller);
 				Assert.AreEqual(CaptureSessionPhase.Finished,controller.Phase);
 			};
 			outcome=_kit.RunHook(Mounts.GetByNum(mount.MountNum),null);
 			Assert.AreEqual(CaptureSessionLaunchKind.Completed,outcome.Result.Kind,outcome.Result.Reason);
 			Assert.AreEqual("",outcome.Result.Reason,"The window's script ran to its end.");
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,outcome.Result.Summary.EndReason);
+			Assert.AreEqual(CaptureSessionEndReason.Ended,outcome.Result.Summary.EndReason);
 			Assert.AreEqual(2,outcome.Result.Summary.CountImages);
 			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
 			Assert.AreEqual(4,listMountItems.Count,"No unmounted item: no slot was filled twice.");

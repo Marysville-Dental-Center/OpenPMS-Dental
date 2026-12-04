@@ -326,7 +326,7 @@ namespace ImagingCapture.Tests {
 
 		#region Targets and receive
 		[TestMethod]
-		public void PerSlot_AdvancesToAFullMount_ThenFinishes() {
+		public void PerSlot_AFullMount_StaysReady_ExtrasGoToTheUnmountedBar_UntilEnd() {
 			CaptureSessionSummary summaryRaised=null;
 			Controller.SessionFinished+=summary => summaryRaised=summary;
 			_harness.Started();
@@ -347,32 +347,55 @@ namespace ImagingCapture.Tests {
 			_harness.Expose();
 			Assert.AreEqual(3,_harness.Twain.ListEnables.Count);
 			_harness.Expose();
+			//Owner, 2026-12-03: the full mount does not finish the session; the sensor stays ready and further images are extras.
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
+			Assert.AreEqual(4,_harness.Twain.ListEnables.Count,"Enabled again, for the first extra.");
+			Assert.IsNull(_harness.LastRecord.MountItemTarget);
+			Assert.AreEqual(-1,_harness.LastRecord.IdxTarget);
+			Assert.AreEqual(CaptureSessionText.MountFullExtras,Controller.NoticeText);
+			Assert.AreEqual("Extra 1 (unmounted bar)",Controller.TargetText);
+			Assert.IsTrue(Controller.AreSessionKeysActive);
+			int countItemsFull=Controller.MountSlots.ListMountItems.Count;
+			_harness.Expose();
+			_harness.Expose();
+			Assert.AreEqual(6,_harness.Twain.ListEnables.Count);
+			Assert.AreEqual(0,_harness.Twain.ListQuarantined.Count,"Never unassigned captures.");
+			List<MountItem> listInserted=_harness.RadiographStore.ListMountItemsInserted;
+			Assert.AreEqual(2,listInserted.Count);
+			Assert.IsTrue(listInserted.All(x => x.ItemOrder==ImagingCapture.Save.MountPlacement.ItemOrderUnmounted && x.MountNum==7));
+			List<Document> listExtras=_harness.RadiographStore.ListDocumentsUpdated.Skip(3).ToList();
+			CollectionAssert.AreEqual(new[] { "Extra 1","Extra 2" },listExtras.Select(x => x.Description).ToList());
+			CollectionAssert.AreEqual(listInserted.Select(x => x.MountItemNum).ToList(),listExtras.Select(x => x.MountItemNum).ToList());
+			Assert.AreEqual(2,Controller.CountExtras);
+			Assert.AreEqual(countItemsFull+2,Controller.MountSlots.ListMountItems.Count,"The extras are in the mount's unmounted bar.");
+			//End.
+			_harness.EndWhileEnabled();
 			Assert.AreEqual(CaptureSessionPhase.Finished,Controller.Phase);
-			Assert.AreEqual(3,_harness.Twain.ListEnables.Count,"No enable once the mount is full.");
 			Assert.AreEqual(1,_harness.Twain.CountBeginClose,"The source closes.");
-			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"No disable of the fork's own: each enable ended by itself.");
 			Assert.IsFalse(Controller.AreSessionKeysActive);
 			//The documents: the bound patient, the category, the provider, one per slot in ItemOrder.
-			List<Document> listDocuments=_harness.RadiographStore.ListDocumentsUpdated;
+			List<Document> listDocuments=_harness.RadiographStore.ListDocumentsUpdated.Take(3).ToList();
 			CollectionAssert.AreEqual(new long[] { 101,102,103 },listDocuments.Select(x => x.MountItemNum).ToList());
 			CollectionAssert.AreEqual(new[] { "1,2,3","4,5","6" },listDocuments.Select(x => x.ToothNumbers).ToList());
 			Assert.IsTrue(listDocuments.All(x => x.ProvNum==4 && x.PatNum==55));
 			Assert.IsTrue(_harness.RadiographStore.ListPatientsImported.All(x => x.PatNum==55));
 			Assert.IsTrue(_harness.RadiographStore.ListCategoriesImported.All(x => x==20));
 			Assert.AreEqual(4,_harness.RadiographStore.ListMountsUpdated.Last().ProvNum,"Mount.ProvNum (design 10.8).");
-			Assert.AreEqual(3,_harness.ListSounds.Count(x => x==CaptureSound.Saved));
+			Assert.AreEqual(5,_harness.ListSounds.Count(x => x==CaptureSound.Saved));
 			//The summary.
 			Assert.AreSame(Controller.Summary,summaryRaised);
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,summaryRaised.EndReason);
-			Assert.AreEqual(3,summaryRaised.CountImages);
+			Assert.AreEqual(CaptureSessionEndReason.Ended,summaryRaised.EndReason);
+			Assert.AreEqual(5,summaryRaised.CountImages);
+			Assert.AreEqual(2,summaryRaised.CountExtras);
+			StringAssert.Contains(summaryRaised.GetCountsText(),"2 extras in the unmounted bar");
 			Assert.AreEqual(0,summaryRaised.CountQuarantined);
 			Assert.AreEqual(55,summaryRaised.PatNum);
 			Assert.AreEqual(7,summaryRaised.MountNum);
 			Assert.AreEqual(4,summaryRaised.ProvNum);
-			Assert.AreEqual("3 images, 0 retakes, 0 quarantined. Patient: Pat Test. Provider: DOC4. In effect: PerSlot, 8-bit (fallback: no Test capture "
+			Assert.AreEqual("5 images, 0 retakes, 2 extras in the unmounted bar, 0 quarantined. Patient: Pat Test. Provider: DOC4. In effect: PerSlot, 8-bit (fallback: no Test capture "
 				+"record for this sensor's driver version and image settings), safe disable not in effect, polarity AsDelivered, headless off.",
 				summaryRaised.GetText(),"Design 9.3: the effective values in the summary, with the depth actually used.");
-			Assert.AreEqual(3,summaryRaised.EffectiveSettings.CountEnables);
+			Assert.AreEqual(6,summaryRaised.EffectiveSettings.CountEnables);
 			Assert.IsFalse(Controller.IsMountEmpty);
 		}
 
@@ -450,7 +473,7 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void Skip_SkippedSlotsComeLast_ThenTakeTheSkippedSlots() {
+		public void Skip_SkippedSlotsComeLast_ThenExtras_ATappedSkippedSlotIsTaken() {
 			_harness.BeginArmed();
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Skip));//skip slot 1
 			_harness.Start();
@@ -458,14 +481,22 @@ namespace ImagingCapture.Tests {
 			_harness.Expose();
 			Assert.AreEqual(103,_harness.LastRecord.MountItemTarget.MountItemNum,"Slot 3 next, not the skipped slot 1.");
 			_harness.Expose();
-			Assert.AreEqual(CaptureSessionPhase.Ready,Controller.Phase,"Only skipped slots are left: no automatic enable.");
-			Assert.AreEqual(CaptureStartKind.TakeSkipped,Controller.StartKind);
-			Assert.AreEqual(1,Controller.MountSlots.Target.ItemOrder);
-			_harness.Arm();
-			_harness.Start();
-			Assert.AreEqual(101,_harness.LastRecord.MountItemTarget.MountItemNum);
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase,"Only skipped slots are left: the sensor stays ready for extras.");
+			Assert.IsNull(_harness.LastRecord.MountItemTarget,"The enable is for an extra, never the skipped slot.");
+			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftExtras,Controller.NoticeText);
 			_harness.Expose();
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,Controller.Summary.EndReason);
+			Assert.AreEqual("Extra 1",_harness.RadiographStore.ListDocumentsUpdated.Last().Description);
+			Assert.IsNull(Controller.MountSlots.ListDocuments[Controller.MountSlots.IndexOf(Controller.MountSlots.ListMountItems.First(x => x.MountItemNum==101))]);
+			int idxSlot1=Controller.GetSlotViews().Single(x => x.MountItem.MountItemNum==101).Idx;
+			Assert.IsTrue(Controller.SelectSlot(idxSlot1),"The operator taps the skipped slot 1.");
+			StringAssert.StartsWith(Controller.NextTargetText,"Next image: Extra 2 (unmounted bar), then 1 of 3:");
+			_harness.Expose();//the running enable's image is the extra it was started for
+			Assert.AreEqual("Extra 2",_harness.RadiographStore.ListDocumentsUpdated.Last().Description);
+			Assert.AreEqual(101,_harness.LastRecord.MountItemTarget.MountItemNum,"Then enabled for the tapped slot.");
+			_harness.Expose();
+			Assert.AreEqual(101,_harness.RadiographStore.ListDocumentsUpdated.Last().MountItemNum);
+			Assert.AreEqual(CaptureSessionText.MountFullExtras,Controller.NoticeText);
+			Assert.IsNull(_harness.LastRecord.MountItemTarget);
 		}
 
 		[TestMethod]
@@ -506,7 +537,7 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void Continuous_ImagesFillTheCurrentTarget_FullMountEndsTheEnable_WithSafeDisable() {
+		public void Continuous_ImagesFillTheCurrentTarget_FullMountKeepsTheEnable_WithSafeDisable_ExtrasToTheUnmountedBar() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.Started();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
@@ -514,11 +545,20 @@ namespace ImagingCapture.Tests {
 			_harness.Image();
 			_harness.Image();
 			CollectionAssert.AreEqual(new long[] { 101,102,103 },_harness.RadiographStore.ListDocumentsUpdated.Select(x => x.MountItemNum).ToList());
-			CollectionAssert.AreEqual(new[] { TwainCaptureStopReason.End },_harness.Twain.ListDisables,"The full mount disables the continuous enable.");
-			Assert.AreEqual(CaptureSessionPhase.Stopping,Controller.Phase);
+			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"The full mount no longer ends the enable (owner, 2026-12-03).");
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
+			Assert.AreEqual(CaptureSessionText.MountFullExtras,Controller.NoticeText);
+			_harness.Image();
+			_harness.Image();
+			CollectionAssert.AreEqual(new[] { "Extra 1","Extra 2" },_harness.RadiographStore.ListDocumentsUpdated.Skip(3).Select(x => x.Description).ToList());
+			Assert.AreEqual(2,_harness.RadiographStore.ListMountItemsInserted.Count);
+			Assert.AreEqual(0,_harness.Twain.ListQuarantined.Count);
+			Assert.AreEqual(1,_harness.Twain.ListEnables.Count);
+			Assert.IsTrue(_harness.Execute(CaptureSessionAction.End));
+			CollectionAssert.AreEqual(new[] { TwainCaptureStopReason.End },_harness.Twain.ListDisables);
 			_harness.Ended(TwainCaptureEndReason.Stopped,ended => ended.StopReason=TwainCaptureStopReason.End);
 			Assert.AreEqual(CaptureSessionPhase.Finished,Controller.Phase);
-			Assert.AreEqual(1,_harness.Twain.ListEnables.Count);
+			Assert.AreEqual(2,Controller.Summary.CountExtras);
 		}
 
 		[TestMethod]
@@ -532,9 +572,10 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(3,_harness.RadiographStore.ListDocumentsUpdated.Count);
 			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"Design 7.6, 10.6: no disable of the fork's own without safe disable.");
 			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
-			Assert.AreEqual(CaptureSessionText.MountFullContinuous,Controller.NoticeText);
+			Assert.AreEqual(CaptureSessionText.MountFullExtras,Controller.NoticeText);
 			_harness.Image();
-			Assert.AreEqual("Every slot of the mount already holds an image.",_harness.Twain.ListQuarantined.Single().Reason);
+			Assert.AreEqual(0,_harness.Twain.ListQuarantined.Count,"An extra, never unassigned captures.");
+			Assert.AreEqual("Extra 1",_harness.RadiographStore.ListDocumentsUpdated.Last().Description);
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.End));
 			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"End warns first.");
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.End));
@@ -645,7 +686,7 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void Continuous_OnlySkippedSlotsLeft_WithSafeDisable_NoImageGoesIntoASkippedSlot_TakeTheSkippedSlotsOffered() {
+		public void Continuous_OnlySkippedSlotsLeft_WithSafeDisable_NoImageGoesIntoASkippedSlot_ExtrasInstead() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.Started();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
@@ -653,15 +694,14 @@ namespace ImagingCapture.Tests {
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Skip),"Slot 2 is skipped; slot 3 is the target.");
 			_harness.Image();
 			CollectionAssert.AreEqual(new long[] { 101,103 },_harness.RadiographStore.ListDocumentsUpdated.Select(x => x.MountItemNum).ToList());
-			CollectionAssert.AreEqual(new[] { TwainCaptureStopReason.TargetChanged },_harness.Twain.ListDisables,
-				"Only the skipped slot is left: the continuous enable is disabled in the safe order.");
-			_harness.Image(AcquiredImageKind.Drained,TwainCaptureStopReason.TargetChanged);
-			Assert.AreEqual(2,_harness.RadiographStore.ListDocumentsUpdated.Count,"Not saved into the skipped slot 2.");
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftReason,_harness.Twain.ListQuarantined.Single().Reason);
-			_harness.Ended(TwainCaptureEndReason.Stopped,ended => ended.StopReason=TwainCaptureStopReason.TargetChanged);
-			Assert.AreEqual(CaptureSessionPhase.Ready,Controller.Phase);
-			Assert.AreEqual(CaptureStartKind.TakeSkipped,Controller.StartKind,"As in PerSlot (design 7.3).");
-			Assert.AreEqual(1,_harness.Twain.ListEnables.Count,"No automatic enable for a skipped slot.");
+			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"The enable keeps running for extras.");
+			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftExtras,Controller.NoticeText);
+			_harness.Image();
+			Assert.AreEqual(3,_harness.RadiographStore.ListDocumentsUpdated.Count);
+			Assert.AreNotEqual(102L,_harness.RadiographStore.ListDocumentsUpdated.Last().MountItemNum,"Not saved into the skipped slot 2.");
+			Assert.AreEqual("Extra 1",_harness.RadiographStore.ListDocumentsUpdated.Last().Description);
+			Assert.AreEqual(0,_harness.Twain.ListQuarantined.Count);
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
 		}
 
 		[TestMethod]
@@ -673,15 +713,16 @@ namespace ImagingCapture.Tests {
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Skip));
 			_harness.Image();
 			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"Design 7.6, 10.6: no disable of the fork's own without safe disable.");
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftContinuous,Controller.NoticeText);
+			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftExtras,Controller.NoticeText);
 			_harness.Image();
-			Assert.AreEqual(2,_harness.RadiographStore.ListDocumentsUpdated.Count);
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftReason,_harness.Twain.ListQuarantined.Single().Reason);
+			Assert.AreEqual(3,_harness.RadiographStore.ListDocumentsUpdated.Count);
+			Assert.AreEqual("Extra 1",_harness.RadiographStore.ListDocumentsUpdated.Last().Description,"An extra, not the skipped slot.");
+			Assert.AreEqual(0,_harness.Twain.ListQuarantined.Count);
 			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
 		}
 
 		[TestMethod]
-		public void Continuous_OnlySkippedSlotsLeft_WithoutSafeDisable_TheIndicatorAndTheMiniMapNeverInviteAnExposureForTheSkippedSlot() {
+		public void Continuous_OnlySkippedSlotsLeft_WithoutSafeDisable_TheIndicatorNamesTheExtra_NeverTheSkippedSlot() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.Started();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
@@ -690,23 +731,21 @@ namespace ImagingCapture.Tests {
 			_harness.Image();
 			Assert.AreEqual(103,_harness.RadiographStore.ListDocumentsUpdated.Last().MountItemNum);
 			Assert.AreEqual(102,Controller.MountSlots.Target.MountItemNum,"The target stays on the skipped slot.");
-			//The library's status after the transfer: the continuous enable still runs.
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
-			Assert.AreNotEqual(CaptureIndicatorState.WaitingForExposure,Controller.IndicatorState);
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftContinuous,Controller.IndicatorText);
+			Assert.AreEqual(CaptureIndicatorState.WaitingForExposure,Controller.IndicatorState);
+			StringAssert.EndsWith(Controller.IndicatorText,": Extra 1 (unmounted bar)");
 			StringAssert.DoesNotMatch(Controller.IndicatorText,new System.Text.RegularExpressions.Regex("2 of 3"),"Never names the skipped slot.");
 			Assert.IsFalse(Controller.GetSlotViews().Any(x => x.IsEnableTarget),"No slot shows \"its image goes here\".");
-			_harness.Status(TwainCaptureState.Transferring,isSafeDisableInEffect:false);
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftContinuous,Controller.IndicatorText,"Not \"Receiving\" an image that will not be placed.");
+			Assert.IsFalse(Controller.GetSlotViews().Any(x => x.IsTarget),"Nor the target's highlight: the next image is an extra.");
 			_harness.Image();
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftReason,_harness.Twain.ListQuarantined.Single().Reason,"Where the indicator said it goes.");
+			Assert.AreEqual("Extra 1",_harness.RadiographStore.ListDocumentsUpdated.Last().Description,"Where the indicator said it goes.");
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
-			Assert.AreEqual(CaptureIndicatorState.Error,Controller.IndicatorState);
+			StringAssert.EndsWith(Controller.IndicatorText,": Extra 2 (unmounted bar)");
 			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
 		}
 
 		[TestMethod]
-		public void Continuous_FullMountWithoutSafeDisable_TheIndicatorSaysFurtherImagesGoToUnassignedCaptures() {
+		public void Continuous_FullMountWithoutSafeDisable_TheIndicatorNamesTheNextExtra() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.Started();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
@@ -714,45 +753,38 @@ namespace ImagingCapture.Tests {
 			_harness.Image();
 			_harness.Image();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
-			Assert.AreEqual(CaptureIndicatorState.Error,Controller.IndicatorState,"Not \"waiting for exposure: every slot has an image\".");
-			Assert.AreEqual(CaptureSessionText.MountFullContinuous,Controller.IndicatorText);
+			Assert.AreEqual(CaptureIndicatorState.WaitingForExposure,Controller.IndicatorState);
+			StringAssert.EndsWith(Controller.IndicatorText,": Extra 1 (unmounted bar)");
 			Assert.IsFalse(Controller.GetSlotViews().Any(x => x.IsEnableTarget));
 		}
 
 		[TestMethod]
-		public void Continuous_OnlySkippedSlotsLeft_WithSafeDisable_TheStatusQueuedBehindTheImage_NoInvitationWhileStopping() {
+		public void Continuous_OnlySkippedSlotsLeft_WithSafeDisable_NoStop_TheIndicatorNamesTheExtra() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.Started();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
 			_harness.Image();
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Skip));
 			_harness.Image();
-			Assert.AreEqual(CaptureSessionPhase.Stopping,Controller.Phase,"Only the skipped slot is left: the enable is being disabled.");
-			Assert.AreEqual(CaptureIndicatorState.Saved,Controller.IndicatorState);
-			string textSaved=Controller.IndicatorText;
-			//The library raises WaitingForImage after every continuous transfer, queued behind the image, before it takes the stop.
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase,"No stop: further images are extras.");
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
-			Assert.AreEqual(CaptureIndicatorState.Saved,Controller.IndicatorState,"The indicator does not invite an exposure while stopping.");
-			Assert.AreEqual(textSaved,Controller.IndicatorText);
+			Assert.AreEqual(CaptureIndicatorState.WaitingForExposure,Controller.IndicatorState);
+			StringAssert.EndsWith(Controller.IndicatorText,": Extra 1 (unmounted bar)");
 			Assert.IsFalse(Controller.GetSlotViews().Any(x => x.IsEnableTarget));
-			_harness.Status(TwainCaptureState.Stopping,isSafeDisableInEffect:true);
-			Assert.AreEqual(textSaved,Controller.IndicatorText,"Saved stays while the source stops.");
-			_harness.Ended(TwainCaptureEndReason.Stopped,ended => ended.StopReason=TwainCaptureStopReason.TargetChanged);
-			Assert.AreEqual(CaptureStartKind.TakeSkipped,Controller.StartKind);
 		}
 
 		[TestMethod]
-		public void Continuous_FullMountWithSafeDisable_TheStatusQueuedBehindTheLastImage_NoInvitationWhileStopping() {
+		public void Continuous_FullMountWithSafeDisable_NoStop_TheIndicatorNamesTheExtra() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.Started();
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
 			_harness.Image();
 			_harness.Image();
 			_harness.Image();
-			Assert.AreEqual(CaptureSessionPhase.Stopping,Controller.Phase);
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase);
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
-			Assert.AreEqual(CaptureIndicatorState.Saved,Controller.IndicatorState);
-			StringAssert.StartsWith(Controller.IndicatorText,"Saved to slot 3");
+			Assert.AreEqual(CaptureIndicatorState.WaitingForExposure,Controller.IndicatorState);
+			StringAssert.EndsWith(Controller.IndicatorText,": Extra 1 (unmounted bar)");
 		}
 
 		[TestMethod]
@@ -767,7 +799,8 @@ namespace ImagingCapture.Tests {
 			_harness.Image();
 			Assert.AreEqual(104,_harness.RadiographStore.ListDocumentsUpdated.Last().MountItemNum);
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
-			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftContinuous,Controller.IndicatorText);
+			StringAssert.EndsWith(Controller.IndicatorText,": Extra 1 (unmounted bar)");
+			Assert.AreEqual(CaptureSessionText.OnlySkippedLeftExtras,Controller.NoticeText);
 			Assert.AreEqual(102,Controller.MountSlots.Target.MountItemNum);
 			int idxSlot3=Controller.GetSlotViews().Single(x => x.MountItem.MountItemNum==103).Idx;
 			Assert.IsTrue(Controller.SelectSlot(idxSlot3),"The operator taps the skipped slot 3: it is no longer skipped.");
@@ -829,7 +862,7 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void ContinuousConfigured_ButTheEnableRunsPerSlot_TheFullMountIsNoContinuousOne() {
+		public void ContinuousConfigured_ButTheEnableRunsPerSlot_TheFullMountEnablesAgainForAnExtra() {
 			_harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			_harness.ActionOnNewSession=session => session.IsContinuousCapAccepted=false;
 			_harness.Started();
@@ -838,10 +871,10 @@ namespace ImagingCapture.Tests {
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
 			_harness.Image();
 			Assert.AreEqual(3,_harness.RadiographStore.ListDocumentsUpdated.Count);
-			Assert.AreNotEqual(CaptureSessionText.MountFullContinuous,Controller.NoticeText,"A per-slot enable ends by itself after its image.");
 			_harness.Ended(TwainCaptureEndReason.Completed);
-			Assert.AreEqual(CaptureSessionPhase.Finished,Controller.Phase);
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,Controller.Summary.EndReason);
+			Assert.AreEqual(CaptureSessionPhase.Enabled,Controller.Phase,"A per-slot enable ended by itself; the next one is for an extra.");
+			Assert.AreEqual(4,_harness.Twain.ListEnables.Count);
+			Assert.IsNull(_harness.LastRecord.MountItemTarget);
 		}
 
 		[TestMethod]
@@ -1266,7 +1299,8 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(1,Controller.CountImages,string.Join("\r\n",_harness.ListLogFile));
 			Assert.AreEqual(".dcm",_harness.RadiographStore.ListExtensions.Single(),"14-bit data in a 16-bit DICOM file.");
 			_harness.Ended(TwainCaptureEndReason.Completed);
-			Assert.IsNotNull(Controller.Summary,"The one slot is filled.");
+			_harness.EndWhileEnabled();//the one slot is filled; the sensor stays ready for extras until End
+			Assert.IsNotNull(Controller.Summary);
 			StringAssert.Contains(Controller.Summary.GetEffectiveText(),"In effect: PerSlot, 14-bit in a 16-bit file,");
 		}
 

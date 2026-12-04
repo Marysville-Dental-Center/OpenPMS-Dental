@@ -149,7 +149,10 @@ namespace ImagingCapture.Session {
 					return CaptureTargetText.GetSingleText(_toothNumbersSingle);
 				}
 				MountItem mountItemTarget=_mountSlots.Target;
-				return mountItemTarget==null ? "Every slot has an image" : CaptureTargetText.GetSlotText(_mountSlots.ListMountItems,mountItemTarget);
+				if(IsExtraTargetNow()) {
+					return CaptureSessionText.GetExtraTargetText(CountExtras+1);
+				}
+				return CaptureTargetText.GetSlotText(_mountSlots.ListMountItems,mountItemTarget);
 			}
 		}
 		///<summary>Design 7.11, while an enable runs for a target other than the one chosen: "Next image: 4 of 18: ..., then 7 of 18: ...". "" otherwise.</summary>
@@ -214,6 +217,9 @@ namespace ImagingCapture.Session {
 		public int CountImages => _listDocNums.Count;
 		///<summary>Retakes; CAP-4 implementer A2 counts them.</summary>
 		public int CountRetakes { get; private set; }
+		///<summary>Extra X-rays: images taken once every slot (or every slot that was not skipped) had one, saved into new unmounted items of
+		///the mount as "Extra 1", "Extra 2", ... (owner, 2026-12-03; docs/specs/imaging-extra-xrays-in-layout.md).</summary>
+		public int CountExtras { get; private set; }
 		///<summary>Images moved to the quarantine in this session.</summary>
 		public int CountQuarantined => _listQuarantinePaths.Count;
 		///<summary>Images the session tried to move to the quarantine, including those whose move failed: such an image's only copy is then its
@@ -497,9 +503,9 @@ namespace ImagingCapture.Session {
 					MountItem=mountItem,
 					Label=MountPlacement.GetSlotLabel(mountItem),
 					Document=_mountSlots.ListDocuments[i],
-					IsTarget=i==_mountSlots.IdxTarget,
-					//"Its image goes here" never marks a slot the running enable's next image does not go to (GetNoSlotLeftText).
-					IsEnableTarget=_enableRunning!=null && GetNextImageIdx(_enableRunning)==i && GetNoSlotLeftText(_enableRunning)==null,
+					IsTarget=i==_mountSlots.IdxTarget && !IsExtraTargetNow(),//a skipped slot left as the target is not where the next image goes
+					//"Its image goes here" never marks a slot the running enable's next image does not go to (an extra goes to the unmounted bar).
+					IsEnableTarget=_enableRunning!=null && GetNextImageIdx(_enableRunning)==i,
 					IsSkipped=_hashSetSkipped.Contains(i),
 				});
 			}
@@ -686,10 +692,6 @@ namespace ImagingCapture.Session {
 				Finish(CaptureSessionEndReason.Ended);
 				return false;
 			}
-			if(!IsSingleTarget && _mountSlots.IdxTarget==-1) {
-				Finish(CaptureSessionEndReason.MountFull);
-				return false;
-			}
 			if(!CheckPatient(isRedelivery ? "request the undelivered images" : "enable")) {
 				return false;
 			}
@@ -711,6 +713,11 @@ namespace ImagingCapture.Session {
 			if(IsSingleTarget) {
 				record.IdxTarget=-1;
 				record.ToothNumbers=_toothNumbersSingle;
+			}
+			else if(IsExtraTargetNow()) {
+				//Every slot (that was not skipped) has an image: the sensor stays ready and this enable's image is an extra, for the unmounted bar.
+				record.IdxTarget=-1;
+				record.MountItemTarget=null;
 			}
 			else {
 				record.IdxTarget=_mountSlots.IdxTarget;
@@ -828,10 +835,12 @@ namespace ImagingCapture.Session {
 		///its next images go to the target as it is now (ReceiveImage), so only the target changes.</summary>
 		private bool ChangeTarget(int idx,bool isSkip,bool isRetake=false) {
 			int idxBefore=_mountSlots.IdxTarget;
-			if(idx==idxBefore) {
+			if(idx==idxBefore && !_hashSetSkipped.Contains(idx)) {
 				return false;
 			}
-			if(!_mountSlots.SetTarget(idx)) {
+			//A skipped slot that is the target already (only skipped slots are left, and images go to the unmounted bar as extras): tapping it
+			//takes it, so it is no longer skipped and the next image goes there.
+			if(idx!=idxBefore && !_mountSlots.SetTarget(idx)) {
 				return false;
 			}
 			if(isSkip && idxBefore!=-1) {
@@ -849,14 +858,12 @@ namespace ImagingCapture.Session {
 			if(_setup.Options.SessionMode==TwainSessionMode.Continuous && _enableRunning.CountReceived>0) {
 				_idxTargetChosen=null;//design 7.11: in continuous mode only the target changes; nothing is disabled
 				NextTargetText="";
-				bool isNoSlotLeftShowing=IndicatorState==CaptureIndicatorState.Error
-					&& (_indicatorText==CaptureSessionText.OnlySkippedLeftContinuous || _indicatorText==CaptureSessionText.MountFullContinuous);
-				if(IndicatorState==CaptureIndicatorState.WaitingForExposure || isNoSlotLeftShowing) {
+				if(IndicatorState==CaptureIndicatorState.WaitingForExposure) {
 					//The next image goes to the new target (ReceiveImage): the indicator says so at once (design 7.3 step 3). A skipped slot tapped
-					//while only skipped slots were left is no longer skipped, so the next image has a slot again.
+					//while only skipped slots were left is no longer skipped, so the next image goes there instead of the unmounted bar.
 					ShowWaitingForExposure(_enableRunning);
 				}
-				if(NoticeText==CaptureSessionText.OnlySkippedLeftContinuous && GetNoSlotLeftText(_enableRunning)==null) {
+				if(NoticeText==CaptureSessionText.OnlySkippedLeftExtras && !IsExtraTargetNow()) {
 					NoticeText="";
 				}
 				return true;
@@ -874,7 +881,8 @@ namespace ImagingCapture.Session {
 		///<summary>NextTargetText while the running enable is for another slot than the chosen target (design 7.11): "Next image: &lt;slot N+1&gt;,
 		///then &lt;slot&gt;", or "then retake &lt;slot N&gt;" for a Retake.</summary>
 		private void SetNextTargetText(bool isRetake) {
-			string enableTargetText=CaptureTargetText.GetSlotText(_mountSlots.ListMountItems,_enableRunning.MountItemTarget);
+			string enableTargetText=_enableRunning.MountItemTarget==null ? CaptureSessionText.GetExtraTargetText(CountExtras+1)//an enable for an extra
+				: CaptureTargetText.GetSlotText(_mountSlots.ListMountItems,_enableRunning.MountItemTarget);
 			NextTargetText=isRetake ? CaptureSessionText.GetNextImageRetakeText(enableTargetText,TargetText)
 				: CaptureSessionText.GetNextImageText(enableTargetText,TargetText);
 		}
@@ -910,6 +918,15 @@ namespace ImagingCapture.Session {
 		private bool IsOnlySkippedLeft() {
 			List<int> listIdxEmpty=GetEmptyIdxs();
 			return listIdxEmpty.Count>0 && listIdxEmpty.All(x => _hashSetSkipped.Contains(x));
+		}
+
+		///<summary>A mount whose every slot, or every slot that was not skipped, has an image: the next image is an extra for the unmounted bar
+		///(docs/specs/imaging-extra-xrays-in-layout.md). Tapping a skipped slot makes it the target again.</summary>
+		private bool IsExtraTargetNow() {
+			if(IsSingleTarget) {
+				return false;
+			}
+			return _mountSlots.IdxTarget==-1 || IsOnlySkippedLeft();
 		}
 		#endregion Methods - targets
 
@@ -1025,6 +1042,7 @@ namespace ImagingCapture.Session {
 				MountNum=_setup.Mount?.MountNum??0,
 				CountImages=CountImages,
 				CountRetakes=CountRetakes,
+				CountExtras=CountExtras,
 				CountQuarantined=CountQuarantined,
 				ListDocNums=new List<long>(_listDocNums),
 				ListQuarantinePaths=new List<string>(_listQuarantinePaths),
@@ -1135,8 +1153,7 @@ namespace ImagingCapture.Session {
 						//Saved or Stopping and never invites an exposure while the source is stopping.
 						break;
 					}
-					if(status.State==TwainCaptureState.WaitingForImage || GetNoSlotLeftText(record)!=null) {
-						//With no slot left for a continuous enable's next image, also a transfer keeps saying that it goes to unassigned captures.
+					if(status.State==TwainCaptureState.WaitingForImage) {
 						ShowWaitingForExposure(record);
 					}
 					else {
@@ -1166,7 +1183,7 @@ namespace ImagingCapture.Session {
 			}
 			int idx=GetNextImageIdx(record);
 			if(idx==-1) {
-				return CaptureSessionText.EverySlotFilled;
+				return CaptureSessionText.GetExtraTargetText(CountExtras+1);
 			}
 			return CaptureTargetText.GetSlotText(_mountSlots.ListMountItems,_mountSlots.ListMountItems[idx]);
 		}
@@ -1177,21 +1194,10 @@ namespace ImagingCapture.Session {
 			if(record==null || IsSingleTarget) {
 				return -1;
 			}
-			return record.IsContinuous && record.CountReceived>0 ? _mountSlots.IdxTarget : record.IdxTarget;
-		}
-
-		///<summary>A continuous enable that delivered an image and has no slot left for its next one, which ReceiveImage quarantines: every slot
-		///has an image (MountFullContinuous), or only skipped slots are left and the target stays on one (OnlySkippedLeftContinuous). It still
-		///runs when safe disable is not in effect (SaveImage). Null when its next image has a slot.</summary>
-		private string GetNoSlotLeftText(CaptureEnableRecord record) {
-			if(record==null || IsSingleTarget || !record.IsContinuous || record.CountReceived==0) {
-				return null;
+			if(record.IsContinuous && record.CountReceived>0) {
+				return IsExtraTargetNow() ? -1 : _mountSlots.IdxTarget;//-1: an extra, for the unmounted bar
 			}
-			int idx=GetNextImageIdx(record);
-			if(idx==-1) {
-				return CaptureSessionText.MountFullContinuous;
-			}
-			return _hashSetSkipped.Contains(idx) ? CaptureSessionText.OnlySkippedLeftContinuous : null;
+			return record.IdxTarget;
 		}
 
 		///<summary>A device event of the running enable ([Device.N] DeviceEvents=1, twain-contract 1.3 section 10.6). Offline and removed show
@@ -1219,22 +1225,15 @@ namespace ImagingCapture.Session {
 			}
 			if(code==TwainDeviceEvent.ImageCaptured) {
 				record.IsSensorReady=false;
-				if(GetNoSlotLeftText(record)==null) {//with no slot left, the error that the image goes to unassigned captures stays
-					SetIndicator(CaptureIndicatorState.Receiving,CaptureSessionText.ExposureCaptured);
-				}
+				SetIndicator(CaptureIndicatorState.Receiving,CaptureSessionText.ExposureCaptured);
 			}
 		}
 
-		///<summary>The indicator while record's enable waits for an exposure (design 7.3 step 3): where its next image goes, or, when it has no
-		///slot left for it (GetNoSlotLeftText), that its images go to unassigned captures, in a state that never invites an exposure.</summary>
+		///<summary>The indicator while record's enable waits for an exposure (design 7.3 step 3): where its next image goes, a slot or, once every
+		///slot has an image, the next extra in the unmounted bar.</summary>
 		private void ShowWaitingForExposure(CaptureEnableRecord record) {
 			if(record?.LayoutUnusableText!=null) {
 				SetIndicator(CaptureIndicatorState.Error,CaptureSessionText.GetLayoutUnusableContinuousText(record.LayoutUnusableText));
-				return;
-			}
-			string textNoSlotLeft=GetNoSlotLeftText(record);
-			if(textNoSlotLeft!=null) {
-				SetIndicator(CaptureIndicatorState.Error,textNoSlotLeft);
 				return;
 			}
 			SetIndicator(CaptureIndicatorState.WaitingForExposure,(record?.IsSensorReady==true ? CaptureSessionText.SensorReady : CaptureSessionText.WaitingForExposure)
@@ -1309,20 +1308,14 @@ namespace ImagingCapture.Session {
 				//exposed for the target as it is now: the target moved on after each save, so the slot its enable started for is never its own.
 				//Otherwise the target its enable was started for, also for a Drained image of a per-slot enable (design 7.11).
 				bool isContinuousNext=image.IsContinuousEnable && image.IndexInEnable>1;
-				idxTarget=isContinuousNext ? _mountSlots.IdxTarget : record.IdxTarget;
-				mountItemTarget=idxTarget==-1 ? null : _mountSlots.ListMountItems[idxTarget];
+				idxTarget=isContinuousNext ? GetNextImageIdx(record) : record.IdxTarget;
 				if(idxTarget==-1) {
-					QuarantineImage(session,image,record,"Every slot of the mount already holds an image.",false);
+					//Every slot (that was not skipped) has an image, or the enable was started for an extra: the image goes to the mount's unmounted
+					//bar as the next extra (owner, 2026-12-03), never to unassigned captures.
+					SaveImage(image,record,-1,null);
 					return;
 				}
-				if(isContinuousNext && _hashSetSkipped.Contains(idxTarget)) {
-					//Only skipped slots are left (AdvanceTarget keeps the target on one): a skipped slot is taken only after the deliberate "Take the
-					//skipped slots", as in PerSlot (design 7.3).
-					QuarantineImage(session,image,record,CaptureSessionText.OnlySkippedLeftReason,false);
-					NoticeText=CaptureSessionText.OnlySkippedLeftContinuous;
-					PlaySound(CaptureSound.NotReceived);
-					return;
-				}
+				mountItemTarget=_mountSlots.ListMountItems[idxTarget];
 				if(_mountSlots.ListDocuments[idxTarget]!=null) {
 					SetImageTarget(image,mountItemTarget,record.ToothNumbers);
 					QuarantineImage(session,image,record,"Its slot ("+MountPlacement.GetSlotLabel(mountItemTarget)+") already holds an image.",false);
@@ -1333,9 +1326,12 @@ namespace ImagingCapture.Session {
 		}
 
 		///<summary>Saves image into mountItemTarget (idxTarget), or in single-target mode as a document with toothNumbersSingle, by default the
-		///banner's teeth when its enable started (record.ToothNumbers). True when it was saved; otherwise it went to the quarantine.</summary>
+		///banner's teeth when its enable started (record.ToothNumbers). With a mount and idxTarget -1, the image is an extra: a new unmounted item
+		///of the mount, described "Extra N". True when it was saved; otherwise it went to the quarantine.</summary>
 		private bool SaveImage(AcquiredImage image,CaptureEnableRecord record,int idxTarget,MountItem mountItemTarget,string toothNumbersSingle=null) {
 			string toothNumbers=toothNumbersSingle??record.ToothNumbers;
+			bool isExtra=!IsSingleTarget && idxTarget==-1;
+			string labelExtra=isExtra ? CaptureSessionText.GetExtraLabel(CountExtras+1) : null;
 			RadiographTarget target=GetRadiographTarget(mountItemTarget,toothNumbers);
 			//The target this image is saved into, also in its sidecar: a failed save quarantines it for this target (design 7.12).
 			SetImageTarget(image,mountItemTarget,toothNumbers);
@@ -1353,6 +1349,7 @@ namespace ImagingCapture.Session {
 				DeviceDescription=_setup.ImagingDevice.Description??"",
 				ImagingDeviceNum=_setup.ImagingDevice.ImagingDeviceNum,
 				RawCategory=_setup.RawCategoryDefNum,//IMG-DISP-2: 0 unless the launcher found the display image on and its category there
+				Description=labelExtra,//null for a slot or a single image
 			};
 			if(image.DisplayRenderingStatus==DisplayRenderingStatus.Refused && !_isDisplayRefusedNoticeShown) {
 				//Design 4.3: one notice per session, not per image; the reason of each is in the capture log and the image's sidecar.
@@ -1394,9 +1391,14 @@ namespace ImagingCapture.Session {
 			}
 			LastSavedImage=image;
 			LastSavedDocument=result.Document;
-			LastSavedMountItem=mountItemTarget;
+			LastSavedMountItem=isExtra ? result.MountItem : mountItemTarget;//an extra's unmounted item is not a slot: Retake does not apply to it
 			string savedSuffix=result.IsPair ? CaptureSessionText.SavedOriginalKept : "";
-			if(IsSingleTarget) {
+			if(isExtra) {
+				CountExtras++;
+				_mountSlots.AddUnmounted(result.MountItem,result.Document);
+				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(labelExtra)+savedSuffix);
+			}
+			else if(IsSingleTarget) {
 				_listDocumentsSingle.Add(result.Document);
 				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedSingleText(toothNumbers)+savedSuffix);
 			}
@@ -1404,36 +1406,13 @@ namespace ImagingCapture.Session {
 				_mountSlots.SetPlaced(idxTarget,result.Document);
 				AdvanceTarget();
 				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(MountPlacement.GetSlotLabel(mountItemTarget))+savedSuffix);
-				if(_mountSlots.IdxTarget!=-1 && IsOnlySkippedLeft() && _enableRunning==record && Phase==CaptureSessionPhase.Enabled
-					&& record.IsContinuous)
-				{
-					//Only skipped slots are left: they are taken after the deliberate "Take the skipped slots" (design 7.3), never by the running
-					//continuous enable. With safe disable in effect it is disabled, and its end offers that start; otherwise it stays enabled
-					//and its images go to unassigned captures (ReceiveImage).
-					if(record.IsSafeDisableInEffect) {
-						StopEnableSafely(record,TwainCaptureStopReason.TargetChanged);
-						SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(MountPlacement.GetSlotLabel(mountItemTarget)));
-						Log("Only skipped slots are left; the continuous enable is being disabled.");
-					}
-					else {
-						NoticeText=CaptureSessionText.OnlySkippedLeftContinuous;
-						Log("Only skipped slots are left; the continuous enable stays enabled until the operator ends or disables it (safe disable is not "
-							+"in effect).");
-					}
-				}
-				if(_mountSlots.IdxTarget==-1 && _enableRunning==record && Phase==CaptureSessionPhase.Enabled && record.IsContinuous) {
-					//A continuous enable stays in state 5 after Count=0 (design 7.4). The full mount ends it in the safe order, but only with safe
-					//disable in effect: otherwise the fork starts no disable of its own (design 7.6, 10.6), and the operator ends it.
-					if(record.IsSafeDisableInEffect) {
-						_isEndRequested=true;
-						StopEnableSafely(record,TwainCaptureStopReason.End);
-						SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(MountPlacement.GetSlotLabel(mountItemTarget)));
-						Log("The mount is full; the continuous enable is being disabled.");
-					}
-					else {
-						NoticeText=CaptureSessionText.MountFullContinuous;
-						Log("The mount is full; the continuous enable stays enabled until the operator ends it (safe disable is not in effect).");
-					}
+				if(IsExtraTargetNow()) {
+					//Every slot (that was not skipped) has an image: the sensor stays ready, and further images go to the unmounted bar as extras
+					//until End (owner, 2026-12-03). A continuous enable keeps running; PerSlot enables again (ContinueAfterEnable).
+					bool isOnlySkipped=_mountSlots.IdxTarget!=-1;
+					NoticeText=isOnlySkipped ? CaptureSessionText.OnlySkippedLeftExtras : CaptureSessionText.MountFullExtras;
+					Log((isOnlySkipped ? "Every slot that was not skipped has an image" : "The mount is full")
+						+"; further images go to the unmounted bar until the operator ends the session.");
 				}
 			}
 			if(result.ListWarnings.Count>0) {
@@ -1626,15 +1605,8 @@ namespace ImagingCapture.Session {
 				}
 				return;
 			}
-			if(_mountSlots.IdxTarget==-1) {
-				Finish(CaptureSessionEndReason.MountFull);
-				return;
-			}
-			if(IsOnlySkippedLeft()) {
-				ShowReady(CaptureStartKind.TakeSkipped,CaptureIndicatorState.Ready,CaptureSessionText.ReadyTakeSkipped);
-				return;
-			}
-			//Design 7.3 step 4: PerSlot enables again for the next empty slot. A Completed enable ran per slot (it was disabled after Count=0),
+			//Design 7.3 step 4: PerSlot enables again for the next empty slot, or, once every slot (that was not skipped) has an image, for the
+			//next extra in the unmounted bar, until End (owner, 2026-12-03). A Completed enable ran per slot (it was disabled after Count=0),
 			//also when SessionMode=Continuous was configured and the source did not accept ContinuousCap.
 			EnableNext();
 		}

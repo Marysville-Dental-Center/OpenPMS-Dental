@@ -29,7 +29,9 @@ The details for each step: [the clinic setup runbook](../admin/intraoral-capture
 2. **Mount / Acquire**: pick the mount and the sensor, then **Create Mount and Acquire**. The capture session opens (above).
 3. Check the patient's name and the target slot in the green bar, then expose. The image appears in its slot and in **Last image**, and the
    session moves to the next empty slot.
-4. To retake, click the slot (or **Retake slot N**); to skip one, **Skip**. Click **End** when the series is done.
+4. To retake, click the slot (or **Retake slot N**); to skip one, **Skip**. Once every slot has an X-ray the sensor stays ready: further
+   X-rays go to the layout's unmounted bar as **Extra 1**, **Extra 2**, ... (a skipped slot is taken when you click it). Click **End** when
+   the series is done.
 
 **Never re-expose a patient until the images are checked.** If an image seems missing, see
 [what to check first](../admin/intraoral-capture-setup.md#1-rules-that-always-apply).

@@ -110,17 +110,22 @@ namespace ImagingCapture.Session {
 			return "Redelivered image "+(why??"").Trim()+"; patient unknown (acquired "+acquiredAtText+", capture ID "+captureId+").";
 		}
 
-		///<summary>The indicator's target once every slot has an image.</summary>
-		public const string EverySlotFilled="every slot has an image";
-		///<summary>A continuous enable whose next target would be a skipped slot (design 7.3: skipped slots need the deliberate start), safe disable
-		///not in effect: the notice, and the indicator while the enable still runs, instead of an invitation to expose.</summary>
-		public const string OnlySkippedLeftContinuous="Every slot that was not skipped has an image. Press End, or Disable and then Take the skipped "
-			+"slots; further images go to unassigned captures.";
-		///<summary>The quarantine reason of a later image of a continuous enable while only skipped slots are left.</summary>
-		public const string OnlySkippedLeftReason="Only skipped slots were left; a skipped slot is taken only after Take the skipped slots.";
-		///<summary>Continuous mode, the mount full and safe disable not in effect: the fork does not disable on its own (design 7.6, 10.6). The
-		///notice, and the indicator while the enable still runs, instead of an invitation to expose.</summary>
-		public const string MountFullContinuous="Every slot has an image. Press End to stop the sensor software; further images go to unassigned captures.";
+		///<summary>The notice once every slot has an image: the sensor stays ready and further X-rays are extras in the unmounted bar (owner,
+		///2026-12-03, docs/specs/imaging-extra-xrays-in-layout.md).</summary>
+		public const string MountFullExtras="Every slot has an image. Further X-rays go to the unmounted bar; press End when done.";
+		///<summary>The notice once every slot that was not skipped has an image.</summary>
+		public const string OnlySkippedLeftExtras="Every slot that was not skipped has an image. Further X-rays go to the unmounted bar; tap a skipped "
+			+"slot to take it, or press End when done.";
+
+		///<summary>An extra X-ray's label and Document.Description: "Extra 1", "Extra 2", ... in the order taken.</summary>
+		public static string GetExtraLabel(int number) {
+			return "Extra "+number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+		}
+
+		///<summary>The indicator's target for the next extra: "Extra 2 (unmounted bar)".</summary>
+		public static string GetExtraTargetText(int number) {
+			return GetExtraLabel(number)+" (unmounted bar)";
+		}
 
 		///<summary>Design 7.6: before a disable that is not safe (Cancel, End, Disable while the source is enabled without DisableIsSafe in
 		///effect). The second press of the same command goes ahead.</summary>

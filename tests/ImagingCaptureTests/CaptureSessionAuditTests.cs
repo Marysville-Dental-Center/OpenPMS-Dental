@@ -45,10 +45,11 @@ namespace ImagingCapture.Tests {
 			_harness.Image();
 			_harness.Image(AcquiredImageKind.Extra);
 			_harness.Ended(TwainCaptureEndReason.Completed,ended => ended.ExtraImageCount=1);
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,Controller.Summary.EndReason);
+			_harness.EndWhileEnabled();//every slot has an image: the sensor stays ready for extras until End
+			Assert.AreEqual(CaptureSessionEndReason.Ended,Controller.Summary.EndReason);
 			List<string> listSummaries=_harness.Store.GetLogs(EnumPermType.ImageCreate).Where(x => x.Contains("Capture session summary")).ToList();
 			Assert.AreEqual("55|0|Capture session summary: device Intraoral sensor (ImagingDeviceNum 12); 4 images, 1 retake, 1 quarantined; provider "
-				+"DOC4 (ProvNum 4); mount 7; ended: MountFull; in effect: PerSlot, 8-bit (fallback: no Test capture record for this sensor's driver version and image settings), safe disable not in effect, "
+				+"DOC4 (ProvNum 4); mount 7; ended: Ended; in effect: PerSlot, 8-bit (fallback: no Test capture record for this sensor's driver version and image settings), safe disable not in effect, "
 				+"polarity AsDelivered, headless off. Session: "+SessionGuidText+".",listSummaries.Single(),"Design 9.3: the effective values too.");
 			string tailSlot3=" Device: Intraoral sensor (ImagingDeviceNum 12). Target: Slot 3 (teeth 6). Session: "+SessionGuidText+".";
 			CollectionAssert.AreEqual(new[] {

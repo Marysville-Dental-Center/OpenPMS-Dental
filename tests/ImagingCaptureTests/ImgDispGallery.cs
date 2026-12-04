@@ -292,7 +292,7 @@ namespace ImagingCapture.Tests {
 
 		#region Drawing
 		///<summary>Fails loudly when WPF draws nothing in this session (a disconnected or locked desktop): a filled square must show.</summary>
-		private static void AssertRendersWpf() {
+		internal static void AssertRendersWpf() {
 			if(Environment.GetEnvironmentVariable("OPMS_IMGDISP_GALLERY_DRYRUN")=="1") {
 				return;//the windows are built and drawn, blank where WPF draws nothing: for checking the harness itself
 			}
@@ -310,7 +310,7 @@ namespace ImagingCapture.Tests {
 			}
 		}
 
-		private static void RunSta(Action action) {
+		internal static void RunSta(Action action) {
 			Exception exception=null;
 			Thread thread=new Thread(() => {
 				try {
@@ -351,7 +351,7 @@ namespace ImagingCapture.Tests {
 
 		///<summary>Draws a laid-out Frm without showing a window (a hidden HwndSource, RenderTargetBitmap at 96 DPI times scale). pump runs what a
 		///session posted, between layout passes.</summary>
-		private static void Render(System.Windows.FrameworkElement frm,string path,float scale,Action pump,bool isLoadRaised=false) {
+		internal static void Render(System.Windows.FrameworkElement frm,string path,float scale,Action pump,bool isLoadRaised=false) {
 			double width=frm.Width;
 			double height=frm.Height;
 			System.Windows.Interop.HwndSourceParameters hwndSourceParameters=new System.Windows.Interop.HwndSourceParameters("GalleryFrm",

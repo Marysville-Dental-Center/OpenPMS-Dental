@@ -572,11 +572,13 @@ namespace ImagingCapture.Tests {
 
 		#region Summary and closing
 		[TestMethod]
-		public void Summary_MountFull_ShowsThenClosesAfterTenSeconds() {
+		public void Summary_EndAfterAFullMount_ShowsThenClosesAfterTenSeconds() {
 			_harness=new CaptureControllerHarness(1);
 			ViewModel();
 			Started();
 			_harness.Expose();
+			Assert.AreEqual(CaptureSessionPhase.Enabled,_viewModel.Phase,"Every slot has an image: the sensor stays ready for extras (owner, 2026-12-03).");
+			_harness.EndWhileEnabled();
 			Assert.AreEqual(CaptureSessionPhase.Finished,_viewModel.Phase);
 			Assert.IsTrue(_viewModel.IsSummaryVisible);
 			Assert.AreEqual("",_viewModel.TargetText);
@@ -585,7 +587,7 @@ namespace ImagingCapture.Tests {
 			StringAssert.StartsWith(_viewModel.EffectiveSettingsText,"In effect: PerSlot, 8-bit (fallback: no Test capture record",
 				"Design 9.3, on a line of its own, with the depth actually used.");
 			Assert.AreEqual(10,_viewModel.SecondsToClose);
-			Assert.AreEqual("Every slot of the mount has an image. This window closes in 10 s.",_viewModel.SummaryText);
+			Assert.AreEqual("The session was ended. This window closes in 10 s.",_viewModel.SummaryText);
 			Assert.IsFalse(_viewModel.IsCloseDue);
 			foreach(CaptureSessionAction action in Enum.GetValues(typeof(CaptureSessionAction))) {
 				Assert.IsFalse(_viewModel.IsCommandVisible(action),"No commands after the finish: "+action);
@@ -597,11 +599,11 @@ namespace ImagingCapture.Tests {
 			_harness.Clock.Advance(5500);
 			_viewModel.OnTick();
 			Assert.AreEqual(0,_viewModel.SecondsToClose);
-			Assert.AreEqual("Every slot of the mount has an image.",_viewModel.SummaryText);
+			Assert.AreEqual("The session was ended.",_viewModel.SummaryText);
 			Assert.IsTrue(_viewModel.IsCloseDue);
 			_viewModel.OnClosing();
 			Assert.IsFalse(_viewModel.IsCloseDue);
-			Assert.AreEqual(CaptureSessionEndReason.MountFull,_harness.Controller.Summary.EndReason,"A finished session is not closed again.");
+			Assert.AreEqual(CaptureSessionEndReason.Ended,_harness.Controller.Summary.EndReason,"A finished session is not closed again.");
 		}
 
 		[TestMethod]

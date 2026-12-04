@@ -49,20 +49,19 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void Continuous_FullMountStop_ADrainedImage_QuarantinedWithNoSlotOfItsOwn_AssignFilesItWithoutTheEnablesSlotTeethOrRotation() {
+		public void Continuous_FullMount_PatientChanged_ALaterImage_QuarantinedWithNoSlotOfItsOwn_AssignFilesItWithoutTheEnablesSlotTeethOrRotation() {
 			CaptureControllerHarness harness=new CaptureControllerHarness(3);
 			harness.Setup.Options.SessionMode=TwainSessionMode.Continuous;
 			harness.Started();
-			harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
+			harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
 			harness.Image();
 			harness.Image();
 			harness.Image();
-			CollectionAssert.AreEqual(new[] { TwainCaptureStopReason.End },harness.Twain.ListDisables,"The full mount disables the continuous enable.");
-			//An exposure taken after the last slot, transferred during that safe stop.
-			AcquiredImage image=harness.Image(AcquiredImageKind.Drained,TwainCaptureStopReason.End);
+			//Every slot has an image (later images would be extras, 2026-12-03); the main window changes patient, so placement stops.
+			harness.ChangePatient(77);
+			AcquiredImage image=harness.Image();
 			Assert.AreEqual(3,harness.RadiographStore.ListDocumentsUpdated.Count);
 			FakeQuarantineCall call=harness.Twain.ListQuarantined.Single();
-			Assert.AreEqual("Every slot of the mount already holds an image.",call.Reason);
 			Dictionary<string,string> dictImage=ToDictionary(call.Image.SidecarFields);
 			Assert.IsFalse(dictImage.ContainsKey(CaptureSidecarKeys.SlotOfImage),"The session names no slot as this image's own.");
 			Assert.AreEqual("101",dictImage[CaptureSidecarKeys.MountItemNum],"Only its enable's slot, which is not the image's.");

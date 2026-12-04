@@ -1,6 +1,6 @@
 # Extra X-rays in a layout go to the unmounted bar
 
-Status (2026-12-03): approved by the owner, not built. Staff request and owner decision:
+Status (2026-12-03): built ([port note IMG-EXTRAS](../port-notes/IMG-EXTRAS.md)). Staff request and owner decision:
 [owner-questions.md](../decisions/owner-questions.md), "Camera photos' category and extra X-rays in a layout (2026-12-03)".
 It changes step 6 of section 7.3 and the full-mount cases of section 7.4 in [imaging-capture-design.md](imaging-capture-design.md).
 
@@ -22,14 +22,17 @@ An extra X-ray today needs **Retake** first, which moves a slot's image out of t
 2. **Each further image goes to the mount's unmounted bar**: a new unmounted item (`MountPlacement.CreateUnmountedItem`, ItemOrder -1) in
    the same mount, the document saved as any captured image (section 7.8), labelled **Extra 1**, **Extra 2**, ... in the order taken. It is
    for the same patient, provider and mount, never unassigned captures.
-3. **The indicator** says *Every slot has an image. Further X-rays go to the unmounted bar; press End when done.* in the waiting colour
-   (not the error colour it uses today), and the mini-map shows the unmounted bar as the target.
-4. **Only skipped slots left:** the same. Further exposures go to the unmounted bar; **Take the skipped slots** still fills the skipped
-   slots on purpose.
-5. **Retake** works on an extra too: it is moved out as today's retakes are; tapping an empty slot still makes it the target.
-6. **Audit and summary:** each extra makes the usual ImageCreate entry, naming "unmounted (Extra N)"; the session summary counts extras
-   beside images and retakes.
-7. **Unassigned captures** keep every other case (an image after End, from another enable, after a patient change, a failed save).
+3. **The window** says *Every slot has an image. Further X-rays go to the unmounted bar; press End when done.* as a notice; the indicator
+   and the Target line name the next extra, *Extra 3 (unmounted bar)*, in the waiting colour (not the error colour it used), and no slot is
+   highlighted as the target.
+4. **Only skipped slots left:** the same. Further exposures go to the unmounted bar; tapping a skipped slot takes it (the next image goes
+   there). The **Take the skipped slots** start is no longer offered: the sensor stays ready instead.
+5. **Retake** stays a slot's: an extra is already in the unmounted bar, so take another instead.
+6. **Audit and summary:** each extra makes the usual ImageCreate entries (target "Unmounted", the document described "Extra N"); the
+   session summary and its audit entry count them: *6 images, 0 retakes, 2 extras in the unmounted bar, 0 quarantined*.
+7. **Unassigned captures** keep every other case (an image after End, from another enable, after a patient change, a failed save). A
+   session waiting for a deliberate start after recovered or redelivered images filled the last slot still finishes, as before: the sensor
+   was not enabled then.
 
 Single images (no mount) are unchanged: **Take another** already continues until End.
 
@@ -39,6 +42,6 @@ Single images (no mount) are unchanged: **Take another** already continues until
   receive path places the image in a new unmounted item instead of quarantining it; `AdvanceTarget` keeps the unmounted bar as target.
 - `CaptureSessionText`: the new indicator text, `GetExtraLabel(n)`; `MountFullContinuous` and the full-mount quarantine reason go.
 - `CaptureAuditText`, the summary: extras.
-- Tests (fake TWAIN source, no hardware): per slot and continuous, with and without safe disable, the mount filled then three more
-  exposures land as Extra 1 to 3 in the unmounted bar; only skipped slots left; a retake of an extra; End after extras; a failed save of an
-  extra pauses as any failed save does. Gallery: the session window with the mount full and two extras, at 100% and 150%.
+- Tests (fake TWAIN source, no hardware): per slot and continuous, with and without safe disable, the mount filled then extras land as
+  Extra 1, Extra 2 in the unmounted bar; only skipped slots left, and a tapped skipped slot taken; End after extras; the scratch database
+  with two extras. Gallery: the session window with the mount full and two extras, and with a skipped slot left, at 100% and 150%.
