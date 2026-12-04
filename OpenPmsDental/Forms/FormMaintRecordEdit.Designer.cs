@@ -36,6 +36,12 @@ namespace OpenPmsDental {
 			this.labelNote = new System.Windows.Forms.Label();
 			this.textNote = new OpenPmsDental.ODtextBox();
 			this.butSave = new OpenPmsDental.UI.Button();
+			this.pictureStep = new System.Windows.Forms.PictureBox();
+			this.labelPictureNone = new System.Windows.Forms.Label();
+			this.butViewPicture = new OpenPmsDental.UI.Button();
+			this.labelCorrective = new System.Windows.Forms.Label();
+			this.textCorrective = new OpenPmsDental.ODtextBox();
+			((System.ComponentModel.ISupportInitialize)(this.pictureStep)).BeginInit();
 			this.SuspendLayout();
 			//
 			// labelItem
@@ -95,7 +101,7 @@ namespace OpenPmsDental {
 			//
 			this.gridSteps.Location = new System.Drawing.Point(8, 121);
 			this.gridSteps.Name = "gridSteps";
-			this.gridSteps.Size = new System.Drawing.Size(744, 165);
+			this.gridSteps.Size = new System.Drawing.Size(498, 165);
 			this.gridSteps.TabIndex = 6;
 			this.gridSteps.Title = "Checklist (click a step to tick it)";
 			this.gridSteps.TranslationName = "TableMaintRecordSteps";
@@ -133,7 +139,7 @@ namespace OpenPmsDental {
 			//
 			this.labelNote.Location = new System.Drawing.Point(8, 523);
 			this.labelNote.Name = "labelNote";
-			this.labelNote.Size = new System.Drawing.Size(40, 23);
+			this.labelNote.Size = new System.Drawing.Size(100, 23);
 			this.labelNote.TabIndex = 10;
 			this.labelNote.Text = "Note";
 			this.labelNote.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -144,17 +150,67 @@ namespace OpenPmsDental {
 			this.textNote.BackColor = System.Drawing.SystemColors.Window;
 			this.textNote.DetectLinksEnabled = false;
 			this.textNote.DetectUrls = false;
-			this.textNote.Location = new System.Drawing.Point(54, 523);
+			this.textNote.Location = new System.Drawing.Point(114, 523);
 			this.textNote.Name = "textNote";
 			this.textNote.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.Equipment;
 			this.textNote.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-			this.textNote.Size = new System.Drawing.Size(698, 50);
+			this.textNote.Size = new System.Drawing.Size(638, 50);
 			this.textNote.TabIndex = 11;
 			this.textNote.Text = "";
 			//
+			// pictureStep
+			//
+			this.pictureStep.Location = new System.Drawing.Point(512, 121);
+			this.pictureStep.Name = "pictureStep";
+			this.pictureStep.Size = new System.Drawing.Size(240, 165);
+			this.pictureStep.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
+			this.pictureStep.TabIndex = 13;
+			this.pictureStep.TabStop = false;
+			this.pictureStep.DoubleClick += new System.EventHandler(this.pictureStep_DoubleClick);
+			//
+			// labelPictureNone
+			//
+			this.labelPictureNone.Location = new System.Drawing.Point(512, 121);
+			this.labelPictureNone.Name = "labelPictureNone";
+			this.labelPictureNone.Size = new System.Drawing.Size(240, 165);
+			this.labelPictureNone.TabIndex = 14;
+			this.labelPictureNone.Text = "Select a step to see its picture";
+			this.labelPictureNone.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+			//
+			// butViewPicture
+			//
+			this.butViewPicture.Location = new System.Drawing.Point(512, 290);
+			this.butViewPicture.Name = "butViewPicture";
+			this.butViewPicture.Size = new System.Drawing.Size(100, 24);
+			this.butViewPicture.TabIndex = 15;
+			this.butViewPicture.Text = "View Picture";
+			this.butViewPicture.Click += new System.EventHandler(this.butViewPicture_Click);
+			//
+			// labelCorrective
+			//
+			this.labelCorrective.Location = new System.Drawing.Point(8, 579);
+			this.labelCorrective.Name = "labelCorrective";
+			this.labelCorrective.Size = new System.Drawing.Size(100, 36);
+			this.labelCorrective.TabIndex = 16;
+			this.labelCorrective.Text = "Corrective actions";
+			this.labelCorrective.TextAlign = System.Drawing.ContentAlignment.TopRight;
+			//
+			// textCorrective
+			//
+			this.textCorrective.AcceptsTab = true;
+			this.textCorrective.DetectLinksEnabled = false;
+			this.textCorrective.DetectUrls = false;
+			this.textCorrective.Location = new System.Drawing.Point(114, 579);
+			this.textCorrective.Name = "textCorrective";
+			this.textCorrective.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.Equipment;
+			this.textCorrective.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
+			this.textCorrective.Size = new System.Drawing.Size(638, 50);
+			this.textCorrective.TabIndex = 17;
+			this.textCorrective.Text = "";
+			//
 			// butSave
 			//
-			this.butSave.Location = new System.Drawing.Point(677, 588);
+			this.butSave.Location = new System.Drawing.Point(677, 641);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 12;
@@ -163,7 +219,12 @@ namespace OpenPmsDental {
 			//
 			// FormMaintRecordEdit
 			//
-			this.ClientSize = new System.Drawing.Size(760, 620);
+			this.ClientSize = new System.Drawing.Size(760, 673);
+			this.Controls.Add(this.textCorrective);
+			this.Controls.Add(this.labelCorrective);
+			this.Controls.Add(this.butViewPicture);
+			this.Controls.Add(this.labelPictureNone);
+			this.Controls.Add(this.pictureStep);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.textNote);
 			this.Controls.Add(this.labelNote);
@@ -180,6 +241,8 @@ namespace OpenPmsDental {
 			this.Name = "FormMaintRecordEdit";
 			this.Text = "Record Maintenance";
 			this.Load += new System.EventHandler(this.FormMaintRecordEdit_Load);
+			this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.FormMaintRecordEdit_FormClosed);
+			((System.ComponentModel.ISupportInitialize)(this.pictureStep)).EndInit();
 			this.ResumeLayout(false);
 			this.PerformLayout();
 
@@ -200,5 +263,10 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelNote;
 		private OpenPmsDental.ODtextBox textNote;
 		private OpenPmsDental.UI.Button butSave;
+		private System.Windows.Forms.PictureBox pictureStep;
+		private System.Windows.Forms.Label labelPictureNone;
+		private OpenPmsDental.UI.Button butViewPicture;
+		private System.Windows.Forms.Label labelCorrective;
+		private OpenPmsDental.ODtextBox textCorrective;
 	}
 }

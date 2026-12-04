@@ -1,6 +1,6 @@
 # Routine maintenance, round 2: step pictures, Yes/No results, corrective actions, work days (MAINT-2)
 
-**Date.** 2026-12-04. **Status.** Design, waiting for the owner's approval; nothing built. It extends [routine maintenance](routine-maintenance.md)
+**Date.** 2026-12-04. **Status.** Approved by the owner on 2026-12-04 ([decision](../decisions/owner-questions.md)); built ([port note MAINT-2](../port-notes/MAINT-2.md)). It extends [routine maintenance](routine-maintenance.md)
 (the "original design" below); everything there holds unless this document changes it.
 
 **The request (owner, 2026-12-04):** "In the manage module, for maintenance, in the checklist, allow to include photos. Some maintenance
@@ -62,8 +62,9 @@ per completion, required when a check fails ("One box, required (Recommended)");
 - **Correcting a completion:** the box shows the recorded text and can be corrected; when the corrected completion is flagged, the box must
   not be empty. A correction that removes every failure clears the box's requirement; the text already recorded is kept unless the user
   empties it.
-- **Kept in** `maintrecord.CorrectiveActions` (text). The history gets a **Corrective Actions** column after Note (wrapped like Results), so a
-  printout or an export shows it; the column is blank for completions without a failure.
+- **Kept in** `maintrecord.CorrectiveActions` (text). The history shows it at the end of the **Results** column ("...; Corrective actions:
+  <text>"), so a printout or an export shows it, and as its own line in the detail grid under the results. It is not a column of its own:
+  the history's columns already fill a printed landscape page, and Results keeps its width (MaintHistoryGrid).
 
 ## 4. Due dates on work days
 
@@ -106,8 +107,8 @@ per completion, required when a check fails ("One box, required (Recommended)");
 `db/migrations/2026120401_maintenance_round_2.sql` (a SQL step; 2026120402 to 2026120409 kept for this package), on the program's own tables
 only:
 
-- `maintstep`: `ImageFileName varchar(255) NOT NULL DEFAULT ''` after `Description`.
-- `maintfield`: `FailingAnswer tinyint(4) NOT NULL DEFAULT 0` after `IsRequired` (`EnumMaintFailingAnswer`: 0 No, 1 Yes, 2 None; read only
+- `maintstep`: `ImageFileName varchar(255) NOT NULL` after `Description`.
+- `maintfield`: `FailingAnswer tinyint(4) NOT NULL` after `IsRequired` (`EnumMaintFailingAnswer`: 0 No, 1 Yes, 2 None; read only
   for Yes/No fields).
 - `maintrecord`: `CorrectiveActions text NOT NULL` after `Note`, existing rows empty.
 - No row is written: the Work days setting is not stored until it is changed (its default is Monday to Friday).
@@ -121,13 +122,14 @@ No Open Dental table changes.
 - **Item setup (FormMaintItemEdit):** the checklist grid gets a Picture column (a mark) and **Picture...** / **Remove Picture** under it;
   the field window (FormMaintFieldEdit) offers Yes/No and, for it, **Failing answer**; the "Next due" line shows a moved date.
 - **Recording and correcting (FormMaintRecordEdit):** the checklist grid narrows and a picture pane (about 240 x 165 at 100%) sits to its
-  right with **View Picture** under it; Yes/No values are chosen like Pass/Fail; **Corrective actions** (a box as tall as the note) appears
-  under the results when a check fails. The window grows by the box's height while it is shown, on the layout grid, nothing cut at 100% or
-  150%.
+  right with **View Picture** under it (a first click on another step shows its picture, a click on the shown step or on its Done box ticks
+  it); Yes/No values are chosen like Pass/Fail; **Corrective actions** (a box as tall as the note) is shown under the note while a check
+  fails. The window has one fixed layout (760 x 673 at 100%) with the box's place always kept, so it never changes size; on the layout
+  grid, nothing cut at 100% or 150%.
 - **Board (FormMaintBoard):** **Work Days...** (Maintenance Setup) opens a small window with the seven weekday boxes and the line "Due dates
   move to the last work day before them. A work day is a day someone is scheduled and not a holiday; after the last scheduled day, these
   weekdays."
-- **History (FormMaintHistory):** the Corrective Actions column; the detail grid shows Yes/No values.
+- **History (FormMaintHistory):** the corrective actions at the end of Results and as a line of the detail grid (section 3); Yes/No values.
 - Every place follows [ui-organization.md](ui-organization.md) (the maintenance windows are the program's own) and the layout grid; the
   galleries are in section 9.
 
@@ -155,10 +157,10 @@ This is an exception to "new features take the API path" (2026-11-30), as for th
   trip of the new columns; `MaintWorkCalendar` from schedule rows (provider, employee, holiday, a clinic's holiday).
 - **Galleries at 100% and 150%, before and after:** item setup with a step picture, the field window with Yes/No, the recording window with a
   picture shown, a failed Yes/No and Corrective actions, the history with the new column, and the Work Days window. Fictional data and a
-  synthetic gradient picture.
+  synthetic gradient picture: gallery G-MAINT2 (`tests/UiRefreshTests/Maint2Gallery.cs`).
 - A how-to update: [routine maintenance how-to](../how-to/track-routine-maintenance.md) gets the three new tasks with screenshots.
 
-## 10. Questions for the owner
+## 10. Decisions taken (owner, 2026-12-04)
 
-1. **The OpenPMS API exception (section 8):** build it directly in the maintenance windows, as round 1, and move it with the area?
-2. **Mocks first, or build with the galleries?** Round 1 was built from its design and shown as galleries; FB-2 had mocks for staff first.
+1. **The OpenPMS API exception (section 8):** "Direct, move later (Recommended)": built in the maintenance windows, moved with the area.
+2. **Mocks:** "Build, then galleries (Recommended)": no mocks; the galleries of section 9 are shown for approval.

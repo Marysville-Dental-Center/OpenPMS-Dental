@@ -775,9 +775,11 @@ OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	textMin	125,89	100,20
 OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	checkMax	42,117	77,20	
 OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	textMax	125,116	100,20	
 OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	labelLimits	231,89	150,48	
-OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	checkRequired	125,143	200,20	
-OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	butSave	310,200	75,24	
-OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	.			393,232
+OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	labelFailing	8,143	111,23	
+OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	comboFailing	125,143	152,23	
+OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	checkRequired	125,170	200,20	
+OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	butSave	310,202	75,24	
+OpenPmsDental/Forms/FormMaintFieldEdit.Designer.cs	.			393,234
 OpenPmsDental/Forms/FormMedicationEdit.designer.cs	butSave	538,449	75,25	
 OpenPmsDental/Forms/FormMedicationEdit.designer.cs	label1	97,62	84,23	
 OpenPmsDental/Forms/FormMedicationEdit.designer.cs	textGenericName	187,62	212,23	

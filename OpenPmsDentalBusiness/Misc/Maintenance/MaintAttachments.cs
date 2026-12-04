@@ -69,5 +69,98 @@ namespace OpenPmsDentalBusiness {
 			}
 			return dateTime.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+"_"+name;
 		}
+
+		#region Step pictures (MAINT-2)
+		///<summary>The folder of an item's step pictures, under the item's folder.</summary>
+		public const string FOLDER_STEPS="Steps";
+		///<summary>The largest step picture accepted, in bytes (20 MB).</summary>
+		public const long PICTURE_BYTES_MAX=20L*1024*1024;
+		///<summary>The picture types accepted, by extension (lower case).</summary>
+		public static readonly string[] ArrayPictureExtensions={ ".jpg",".jpeg",".png",".bmp",".gif" };
+
+		///<summary>The item's step picture folder in the images folder: Maintenance\&lt;MaintItemNum&gt;\Steps. Null when attachments are not
+		///available.</summary>
+		public static string GetStepPictureFolder(long maintItemNum) {
+			string folder=GetFolder(maintItemNum);
+			if(folder==null) {
+				return null;
+			}
+			return FileAtoZ.CombinePaths(folder,FOLDER_STEPS);
+		}
+
+		///<summary>The full path of a step's picture. Null when attachments are not available, the step has no picture, or the stored name is not
+		///one this class makes (IsPictureFileNameSafe), so a path never leaves the item's folder.</summary>
+		public static string GetStepPicturePath(long maintItemNum,string fileName) {
+			if(!IsPictureFileNameSafe(fileName)) {
+				return null;
+			}
+			string folder=GetStepPictureFolder(maintItemNum);
+			if(folder==null) {
+				return null;
+			}
+			return FileAtoZ.CombinePaths(folder,fileName);
+		}
+
+		///<summary>True when a character may be in a step picture's stored name: a letter, a digit, a space, '-', '_' or '.'.</summary>
+		private static bool IsPictureNameChar(char c) {
+			return char.IsLetterOrDigit(c) || c==' ' || c=='-' || c=='_' || c=='.';
+		}
+
+		///<summary>True when the stored name of a step picture is safe to put in a path: not empty, at most 255 characters, only letters, digits,
+		///spaces, '-', '_' and '.', not "." or "..", and an accepted picture extension.</summary>
+		public static bool IsPictureFileNameSafe(string fileName) {
+			if(string.IsNullOrWhiteSpace(fileName) || fileName.Length>255 || fileName.Trim('.')=="" || !fileName.All(IsPictureNameChar)) {
+				return false;
+			}
+			return ArrayPictureExtensions.Contains(Path.GetExtension(fileName).ToLowerInvariant());
+		}
+
+		///<summary>The stored name of a step picture picked at dateTime: yyyyMMdd-HHmmss_ and the original name reduced to letters, digits, spaces,
+		///'-', '_' and '.' (other characters become '_'), shortened to 150 characters keeping the extension.</summary>
+		public static string MakeStepPictureFileName(string pathOriginal,DateTime dateTime) {
+			string fileName=MakeFileName(pathOriginal,dateTime);
+			return new string(fileName.Select(x => IsPictureNameChar(x) ? x : '_').ToArray());
+		}
+
+		///<summary>Why a file cannot be a step picture, by its name and size, or null: an accepted type (.jpg, .jpeg, .png, .bmp, .gif) and at most
+		///20 MB, not empty. GetPictureContentError checks that it opens as a picture.</summary>
+		public static string GetPictureFileError(string pathOriginal,long length) {
+			string extension=Path.GetExtension(pathOriginal??"").ToLowerInvariant();
+			if(!ArrayPictureExtensions.Contains(extension)) {
+				return Lans.g("MaintAttachments","Please choose a picture: a .jpg, .jpeg, .png, .bmp or .gif file.");
+			}
+			if(length<=0) {
+				return Lans.g("MaintAttachments","The file is empty.");
+			}
+			if(length>PICTURE_BYTES_MAX) {
+				return Lans.g("MaintAttachments","The picture is larger than 20 MB. Please choose a smaller one.");
+			}
+			return null;
+		}
+
+		///<summary>Why the bytes are not a picture, or null when they open as one (decoded once, with the image data checked).</summary>
+		public static string GetPictureContentError(byte[] arrayBytes) {
+			if(arrayBytes==null || arrayBytes.Length==0) {
+				return Lans.g("MaintAttachments","The file is empty.");
+			}
+			try {
+				using MemoryStream memoryStream=new MemoryStream(arrayBytes,writable:false);
+				using System.Drawing.Image image=System.Drawing.Image.FromStream(memoryStream,useEmbeddedColorManagement:false,validateImageData:true);
+				if(image.Width<1 || image.Height<1) {
+					return Lans.g("MaintAttachments","The file does not open as a picture.");
+				}
+			}
+			catch(ArgumentException) {
+				return Lans.g("MaintAttachments","The file does not open as a picture.");
+			}
+			catch(System.Runtime.InteropServices.ExternalException) {
+				return Lans.g("MaintAttachments","The file does not open as a picture.");
+			}
+			catch(OutOfMemoryException) {
+				return Lans.g("MaintAttachments","The file does not open as a picture.");
+			}
+			return null;
+		}
+		#endregion Step pictures (MAINT-2)
 	}
 }

@@ -1,4 +1,5 @@
-// Routine maintenance (docs/specs/routine-maintenance.md, "Item setup"): one result field of a maintenance item.
+// Routine maintenance (docs/specs/routine-maintenance.md, "Item setup"; Yes/No fields: routine-maintenance-2.md, section 2): one result field
+// of a maintenance item.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -36,6 +37,11 @@ namespace OpenPmsDental {
 				textMax.Text=MaintValues.FormatNumber(_maintField.ValueMax);
 			}
 			checkRequired.Checked=_maintField.IsRequired;
+			comboFailing.Items.Clear();
+			comboFailing.Items.Add(Lan.g(this,"No"),EnumMaintFailingAnswer.No);
+			comboFailing.Items.Add(Lan.g(this,"Yes"),EnumMaintFailingAnswer.Yes);
+			comboFailing.Items.Add(Lan.g(this,"None (records the answer only)"),EnumMaintFailingAnswer.None);
+			comboFailing.SelectedIndex=Math.Max(0,comboFailing.Items.GetAll<EnumMaintFailingAnswer>().IndexOf(_maintField.FailingAnswer));
 			SetNumberControls();
 		}
 
@@ -43,7 +49,7 @@ namespace OpenPmsDental {
 			return comboType.SelectedIndex<0 ? EnumMaintFieldType.PassFail : comboType.GetSelected<EnumMaintFieldType>();
 		}
 
-		///<summary>The unit and the limits apply to numbers only.</summary>
+		///<summary>The unit and the limits apply to numbers only, the failing answer to Yes/No fields only (MAINT-2).</summary>
 		private void SetNumberControls() {
 			bool isNumber=GetFieldType()==EnumMaintFieldType.Number;
 			labelUnit.Enabled=isNumber;
@@ -52,6 +58,9 @@ namespace OpenPmsDental {
 			checkMax.Enabled=isNumber;
 			textMin.Enabled=isNumber && checkMin.Checked;
 			textMax.Enabled=isNumber && checkMax.Checked;
+			bool isYesNo=GetFieldType()==EnumMaintFieldType.YesNo;
+			labelFailing.Enabled=isYesNo;
+			comboFailing.Enabled=isYesNo;
 		}
 
 		private void comboType_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -83,6 +92,7 @@ namespace OpenPmsDental {
 			maintField.HasMax=checkMax.Checked;
 			maintField.ValueMax=valueMax;
 			maintField.IsRequired=checkRequired.Checked;
+			maintField.FailingAnswer=comboFailing.SelectedIndex<0 ? EnumMaintFailingAnswer.No : comboFailing.GetSelected<EnumMaintFailingAnswer>();
 			MaintValues.ClearUnusedSettings(maintField);
 			string error=MaintValues.GetFieldError(maintField);
 			if(error!=null) {
@@ -97,6 +107,7 @@ namespace OpenPmsDental {
 			_maintField.HasMax=maintField.HasMax;
 			_maintField.ValueMax=maintField.ValueMax;
 			_maintField.IsRequired=maintField.IsRequired;
+			_maintField.FailingAnswer=maintField.FailingAnswer;
 			DialogResult=DialogResult.OK;
 		}
 	}

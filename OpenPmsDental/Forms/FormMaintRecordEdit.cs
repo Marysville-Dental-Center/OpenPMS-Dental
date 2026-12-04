@@ -1,5 +1,5 @@
 // Routine maintenance (docs/specs/routine-maintenance.md, "Recording a completion" and "Correcting a completion"): the checklist and results of
-// one completion.
+// one completion. Step pictures, Yes/No results and corrective actions: routine-maintenance-2.md, sections 1 to 3.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -41,6 +41,10 @@ namespace OpenPmsDental {
 		private List<MaintRecordValue> _listValuesFieldsStored=new List<MaintRecordValue>();
 		///<summary>Correcting: the item's current fields, which the corrected values are checked and flagged against.</summary>
 		private List<MaintField> _listMaintFieldsCurrent=new List<MaintField>();
+		///<summary>The picture of the selected step, shown in the picture pane; null when it has none. Disposed when another step is selected.</summary>
+		private Bitmap _bitmapStep;
+		///<summary>The step whose picture is shown, -1 for none.</summary>
+		private int _indexStepPicture=-1;
 
 		///<summary>Records a new completion of the item, closing dateDue.</summary>
 		public FormMaintRecordEdit(MaintItem maintItem,DateTime dateDue,DateTime dateToday) {
@@ -82,8 +86,22 @@ namespace OpenPmsDental {
 				_listMaintFields=MaintFields.GetForItem(_maintItem.MaintItemNum);
 				_listFieldValues=_listMaintFields.Select(x => "").ToList();
 			}
+			pictureStep.BackColor=UiTheme.SurfaceSubtle;
+			labelPictureNone.BackColor=UiTheme.SurfaceSubtle;
+			labelPictureNone.ForeColor=UiTheme.TextSecondary;
 			FillGridSteps();
 			FillGridFields();
+			if(_listMaintSteps.Count>0) {
+				gridSteps.SetSelected(0,true);
+			}
+			ShowStepPicture(_listMaintSteps.Count>0 ? 0 : -1);
+			SetCorrectiveControls();
+		}
+
+		private void FormMaintRecordEdit_FormClosed(object sender,FormClosedEventArgs e) {
+			pictureStep.Image=null;
+			_bitmapStep?.Dispose();
+			_bitmapStep=null;
 		}
 
 		///<summary>Fills the window with the recorded completion: its own lines, as recorded.</summary>
@@ -94,11 +112,16 @@ namespace OpenPmsDental {
 			textDateDone.ReadOnly=true;
 			labelDoneBy.Text=Lan.g(this,"Done and recorded by")+" "+Userods.GetName(_maintRecordCorrect.UserNum);
 			textNote.Text=_maintRecordCorrect.Note;
+			textCorrective.Text=_maintRecordCorrect.CorrectiveActions??"";
 			_listMaintFieldsCurrent=MaintFields.GetForItem(_maintItem.MaintItemNum);
+			//A step's picture is its instruction, not part of the completion: the step's current picture, when the step still exists.
+			List<MaintStep> listMaintStepsCurrent=MaintSteps.GetForItem(_maintItem.MaintItemNum);
 			foreach(MaintRecordValue maintRecordValue in MaintRecordValues.GetForRecord(_maintRecordCorrect.MaintRecordNum)) {
 				if(maintRecordValue.FieldType==EnumMaintFieldType.ChecklistStep) {
 					_listValuesStepsStored.Add(maintRecordValue);
-					_listMaintSteps.Add(new MaintStep { MaintStepNum=maintRecordValue.MaintStepNum,Description=maintRecordValue.Label });
+					MaintStep maintStepCurrent=listMaintStepsCurrent.FirstOrDefault(x => x.MaintStepNum==maintRecordValue.MaintStepNum && x.MaintStepNum!=0);
+					_listMaintSteps.Add(new MaintStep { MaintStepNum=maintRecordValue.MaintStepNum,Description=maintRecordValue.Label,
+						ImageFileName=maintStepCurrent?.ImageFileName??"" });
 					_listStepsDone.Add(maintRecordValue.ValueText==MaintValues.VALUE_TRUE);
 					continue;
 				}
@@ -121,11 +144,13 @@ namespace OpenPmsDental {
 			gridSteps.Columns.Clear();
 			gridSteps.Columns.Add(new GridColumn(Lan.g(gridSteps.TranslationName,"Done"),45,HorizontalAlignment.Center));
 			gridSteps.Columns.Add(new GridColumn(Lan.g(gridSteps.TranslationName,"Step"),100){ IsWidthDynamic=true });
+			gridSteps.Columns.Add(new GridColumn(Lan.g(gridSteps.TranslationName,"Picture"),55,HorizontalAlignment.Center));
 			gridSteps.ListGridRows.Clear();
 			for(int i=0;i<_listMaintSteps.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add(_listStepsDone[i] ? "X" : "");
 				row.Cells.Add((i+1)+". "+_listMaintSteps[i].Description);
+				row.Cells.Add(string.IsNullOrEmpty(_listMaintSteps[i].ImageFileName) ? "" : "X");
 				gridSteps.ListGridRows.Add(row);
 			}
 			gridSteps.EndUpdate();
@@ -135,9 +160,82 @@ namespace OpenPmsDental {
 			if(e.Row<0 || e.Row>=_listStepsDone.Count) {
 				return;
 			}
-			_listStepsDone[e.Row]=!_listStepsDone[e.Row];
-			FillGridSteps();
-			gridSteps.SetSelected(e.Row,true);
+			if(e.Col==0 || _indexStepPicture==e.Row) {
+				//A click on the Done column, or on the step already shown, ticks it; the first click on another step shows its picture.
+				_listStepsDone[e.Row]=!_listStepsDone[e.Row];
+				FillGridSteps();
+				gridSteps.SetSelected(e.Row,true);
+			}
+			ShowStepPicture(e.Row);
+		}
+
+		///<summary>Shows the picture of step index in the pane (MAINT-2, section 1), or a line saying it has none or it cannot be shown. The file is
+		///read from the images folder and checked as when it was picked (size, that it opens as a picture).</summary>
+		private void ShowStepPicture(int index) {
+			_indexStepPicture=index;
+			pictureStep.Image=null;
+			_bitmapStep?.Dispose();
+			_bitmapStep=null;
+			string message;
+			if(index<0 || index>=_listMaintSteps.Count) {
+				message=Lan.g(this,"Select a step to see its picture");
+			}
+			else if(string.IsNullOrEmpty(_listMaintSteps[index].ImageFileName)) {
+				message=Lan.g(this,"No picture for this step");
+			}
+			else {
+				_bitmapStep=LoadStepPicture(_listMaintSteps[index].ImageFileName);
+				message=_bitmapStep==null ? Lan.g(this,"Picture not found") : "";
+			}
+			pictureStep.Image=_bitmapStep;
+			pictureStep.Visible=_bitmapStep!=null;
+			labelPictureNone.Visible=_bitmapStep==null;
+			labelPictureNone.Text=message;
+			butViewPicture.Enabled=_bitmapStep!=null;
+		}
+
+		///<summary>The step picture from the item's Steps folder, or null when it is missing, too large or does not open as a picture (logged).</summary>
+		private Bitmap LoadStepPicture(string fileName) {
+			string path=MaintAttachments.GetStepPicturePath(_maintItem.MaintItemNum,fileName);
+			if(path==null) {
+				return null;
+			}
+			try {
+				if(!OpenPmsDentalBusiness.FileIO.FileAtoZ.Exists(path)) {
+					return null;
+				}
+				byte[] arrayBytes=OpenPmsDentalBusiness.FileIO.FileAtoZ.ReadAllBytes(path);
+				if(MaintAttachments.GetPictureFileError(fileName,arrayBytes.LongLength)!=null || MaintAttachments.GetPictureContentError(arrayBytes)!=null) {
+					Logger.WriteLine("Maintenance step picture refused for item "+_maintItem.MaintItemNum+": not a picture of an accepted size.","MaintStepPicture");
+					return null;
+				}
+				using MemoryStream memoryStream=new MemoryStream(arrayBytes);
+				using Image image=Image.FromStream(memoryStream);
+				return new Bitmap(image);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is ODException) {
+				Logger.WriteLine("Maintenance step picture of item "+_maintItem.MaintItemNum+" could not be read: "+ex.GetType().Name,"MaintStepPicture");
+				return null;
+			}
+		}
+
+		private void butViewPicture_Click(object sender,EventArgs e) {
+			ViewPicture();
+		}
+
+		private void pictureStep_DoubleClick(object sender,EventArgs e) {
+			ViewPicture();
+		}
+
+		///<summary>Opens the shown step picture full size in the image viewer, an ordinary window.</summary>
+		private void ViewPicture() {
+			if(_bitmapStep==null || _indexStepPicture<0) {
+				return;
+			}
+			FormImageViewer formImageViewer=new FormImageViewer();
+			formImageViewer.SetStartBounds(this);
+			formImageViewer.SetImage(new Bitmap(_bitmapStep),(_indexStepPicture+1)+". "+_listMaintSteps[_indexStepPicture].Description);
+			formImageViewer.Show(this);
 		}
 
 		private void butCheckAll_Click(object sender,EventArgs e) {
@@ -149,6 +247,23 @@ namespace OpenPmsDental {
 		#endregion Checklist
 
 		#region Results
+		///<summary>True when any result line is flagged, so the corrective actions are needed (MAINT-2, section 3).</summary>
+		private bool IsAnyFieldFlagged() {
+			for(int i=0;i<_listMaintFields.Count;i++) {
+				if(IsFieldFlagged(i)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		///<summary>Shows the corrective actions box while a check fails. When correcting, a box that already holds text stays shown.</summary>
+		private void SetCorrectiveControls() {
+			bool isShown=IsAnyFieldFlagged() || (IsCorrection && !string.IsNullOrWhiteSpace(textCorrective.Text));
+			labelCorrective.Visible=isShown;
+			textCorrective.Visible=isShown;
+		}
+
 		///<summary>True when the value of field line index is flagged: a Fail or a number outside the field's limits. When correcting, a line whose
 		///value did not change keeps its recorded flag (MaintCorrections.GetFlag).</summary>
 		private bool IsFieldFlagged(int index) {
@@ -175,11 +290,20 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Cells.Add(maintField.FieldName);
 				row.Cells.Add(MaintValues.GetDisplayText(maintField.FieldType,valueText,maintField.Unit));
-				row.Cells.Add(MaintValues.GetLimitsText(maintField));
+				row.Cells.Add(maintField.FieldType==EnumMaintFieldType.YesNo ? MaintValues.GetFailingAnswerText(maintField.FailingAnswer)
+					: MaintValues.GetLimitsText(maintField));
 				row.Cells.Add(maintField.IsRequired ? "X" : "");
 				string flag="";
 				if(IsFieldFlagged(i)) {
-					flag=maintField.FieldType==EnumMaintFieldType.PassFail ? Lan.g(this,"Fail") : Lan.g(this,"Out of range");
+					if(maintField.FieldType==EnumMaintFieldType.PassFail) {
+						flag=Lan.g(this,"Fail");
+					}
+					else if(maintField.FieldType==EnumMaintFieldType.YesNo) {
+						flag=Lan.g(this,"Failing answer");
+					}
+					else {
+						flag=Lan.g(this,"Out of range");
+					}
 					row.ColorBackG=Color.FromArgb(255,215,215);
 				}
 				row.Cells.Add(flag);
@@ -217,6 +341,20 @@ namespace OpenPmsDental {
 						return;
 					}
 					valueText=inputBox.SelectedIndex==0 ? MaintValues.VALUE_TRUE : MaintValues.VALUE_FALSE;
+					break;
+				}
+				case EnumMaintFieldType.YesNo: {
+					int indexSelected=valueText==MaintValues.VALUE_TRUE ? 0 : (valueText==MaintValues.VALUE_FALSE ? 1 : -1);
+					List<string> listChoices=new List<string> { Lan.g(this,"Yes"),Lan.g(this,"No") };
+					if(!maintField.IsRequired) {
+						listChoices.Add(Lan.g(this,"(blank)"));
+					}
+					InputBox inputBox=new InputBox(maintField.FieldName,listChoices,indexSelected);
+					inputBox.ShowDialog();
+					if(inputBox.IsDialogCancel) {
+						return;
+					}
+					valueText=inputBox.SelectedIndex==0 ? MaintValues.VALUE_TRUE : (inputBox.SelectedIndex==1 ? MaintValues.VALUE_FALSE : "");
 					break;
 				}
 				case EnumMaintFieldType.Number: {
@@ -297,6 +435,7 @@ namespace OpenPmsDental {
 			_listFieldValues[index]=valueText;
 			FillGridFields();
 			gridFields.SetSelected(index,true);
+			SetCorrectiveControls();
 		}
 		#endregion Results
 
@@ -332,6 +471,12 @@ namespace OpenPmsDental {
 					listFlagged.Add(_listMaintFields[i].FieldName+": "+MaintValues.GetDisplayText(_listMaintFields[i].FieldType,_listFieldValues[i],_listMaintFields[i].Unit));
 				}
 			}
+			string errorCorrective=MaintValues.GetCorrectiveActionsError(listFlagged.Count>0,textCorrective.Text);
+			if(errorCorrective!=null) {
+				MessageBox.Show(errorCorrective);
+				textCorrective.Focus();
+				return;
+			}
 			if(listFlagged.Count>0 && !MsgBox.Show(MsgBoxButtons.OKCancel,Lan.g(this,"These results failed or are outside their limits:")+"\r\n"
 				+string.Join("\r\n",listFlagged)+"\r\n"+Lan.g(this,"Record the completion anyway? It will be flagged.")))
 			{
@@ -356,7 +501,14 @@ namespace OpenPmsDental {
 			maintRecord.DateDone=dateDone;
 			maintRecord.DateDue=_dateDue.Year>1880 ? _dateDue : DateTime.MinValue;
 			maintRecord.Note=textNote.Text;
-			MaintRecords.Insert(maintRecord,listMaintRecordValues);
+			maintRecord.CorrectiveActions=MaintValues.GetCorrectiveActionsToSave(listFlagged.Count>0,textCorrective.Text);
+			try {
+				MaintRecords.Insert(maintRecord,listMaintRecordValues);
+			}
+			catch(ApplicationException ex) {
+				MessageBox.Show(ex.Message);
+				return;
+			}
 			MaintAudit.LogRecorded(_maintItem,maintRecord);
 			DialogResult=DialogResult.OK;
 		}
@@ -384,7 +536,14 @@ namespace OpenPmsDental {
 			if(note==noteStored.Replace("\r\n","\n")) {
 				note=noteStored;
 			}
-			MaintCorrections.CorrectionPlan correctionPlan=MaintCorrections.GetPlan(_maintRecordCorrect,listValuesStored,note,listValuesNew,_listMaintFieldsCurrent);
+			//The box gives its lines with "\n" only, as the note does.
+			string correctiveStored=_maintRecordCorrect.CorrectiveActions??"";
+			string corrective=textCorrective.Text;
+			if(corrective==correctiveStored.Replace("\r\n","\n")) {
+				corrective=correctiveStored;
+			}
+			MaintCorrections.CorrectionPlan correctionPlan=MaintCorrections.GetPlan(_maintRecordCorrect,listValuesStored,note,corrective,listValuesNew,
+				_listMaintFieldsCurrent);
 			if(correctionPlan.Error!=null) {
 				MessageBox.Show(correctionPlan.Error);
 				return;
@@ -404,7 +563,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				MaintRecords.Correct(_maintRecordCorrect.MaintRecordNum,note,listValuesNew);
+				MaintRecords.Correct(_maintRecordCorrect.MaintRecordNum,note,listValuesNew,corrective);
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);

@@ -47,16 +47,17 @@ namespace OpenPmsDentalBusiness.Crud{
 			MaintRecord maintRecord;
 			foreach(DataRow row in table.Rows) {
 				maintRecord=new MaintRecord();
-				maintRecord.MaintRecordNum  = PIn.Long  (row["MaintRecordNum"].ToString());
-				maintRecord.MaintItemNum    = PIn.Long  (row["MaintItemNum"].ToString());
-				maintRecord.DateDone        = PIn.Date  (row["DateDone"].ToString());
-				maintRecord.DateDue         = PIn.Date  (row["DateDue"].ToString());
-				maintRecord.UserNum         = PIn.Long  (row["UserNum"].ToString());
-				maintRecord.Note            = PIn.String(row["Note"].ToString());
-				maintRecord.IsFlagged       = PIn.Bool  (row["IsFlagged"].ToString());
-				maintRecord.SecDateTEntry   = PIn.DateT (row["SecDateTEntry"].ToString());
-				maintRecord.UserNumCorrected= PIn.Long  (row["UserNumCorrected"].ToString());
-				maintRecord.DateTCorrected  = PIn.DateT (row["DateTCorrected"].ToString());
+				maintRecord.MaintRecordNum   = PIn.Long  (row["MaintRecordNum"].ToString());
+				maintRecord.MaintItemNum     = PIn.Long  (row["MaintItemNum"].ToString());
+				maintRecord.DateDone         = PIn.Date  (row["DateDone"].ToString());
+				maintRecord.DateDue          = PIn.Date  (row["DateDue"].ToString());
+				maintRecord.UserNum          = PIn.Long  (row["UserNum"].ToString());
+				maintRecord.Note             = PIn.String(row["Note"].ToString());
+				maintRecord.CorrectiveActions= PIn.String(row["CorrectiveActions"].ToString());
+				maintRecord.IsFlagged        = PIn.Bool  (row["IsFlagged"].ToString());
+				maintRecord.SecDateTEntry    = PIn.DateT (row["SecDateTEntry"].ToString());
+				maintRecord.UserNumCorrected = PIn.Long  (row["UserNumCorrected"].ToString());
+				maintRecord.DateTCorrected   = PIn.DateT (row["DateTCorrected"].ToString());
 				retVal.Add(maintRecord);
 			}
 			return retVal;
@@ -74,6 +75,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			table.Columns.Add("DateDue");
 			table.Columns.Add("UserNum");
 			table.Columns.Add("Note");
+			table.Columns.Add("CorrectiveActions");
 			table.Columns.Add("IsFlagged");
 			table.Columns.Add("SecDateTEntry");
 			table.Columns.Add("UserNumCorrected");
@@ -86,6 +88,7 @@ namespace OpenPmsDentalBusiness.Crud{
 					POut.DateT (maintRecord.DateDue,false),
 					POut.Long  (maintRecord.UserNum),
 					            maintRecord.Note,
+					            maintRecord.CorrectiveActions,
 					POut.Bool  (maintRecord.IsFlagged),
 					POut.DateT (maintRecord.SecDateTEntry,false),
 					POut.Long  (maintRecord.UserNumCorrected),
@@ -109,7 +112,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(useExistingPK || PrefC.RandomKeys) {
 				command+="MaintRecordNum,";
 			}
-			command+="MaintItemNum,DateDone,DateDue,UserNum,Note,IsFlagged,SecDateTEntry,UserNumCorrected,DateTCorrected) VALUES(";
+			command+="MaintItemNum,DateDone,DateDue,UserNum,Note,CorrectiveActions,IsFlagged,SecDateTEntry,UserNumCorrected,DateTCorrected) VALUES(";
 			if(useExistingPK || PrefC.RandomKeys) {
 				command+=POut.Long(maintRecord.MaintRecordNum)+",";
 			}
@@ -119,6 +122,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				+    POut.Date  (maintRecord.DateDue)+","
 				+    POut.Long  (maintRecord.UserNum)+","
 				+    DbHelper.ParamChar+"paramNote,"
+				+    DbHelper.ParamChar+"paramCorrectiveActions,"
 				+    POut.Bool  (maintRecord.IsFlagged)+","
 				+    DbHelper.Now()+","
 				+    POut.Long  (maintRecord.UserNumCorrected)+","
@@ -127,11 +131,15 @@ namespace OpenPmsDentalBusiness.Crud{
 				maintRecord.Note="";
 			}
 			OdSqlParameter paramNote=new OdSqlParameter("paramNote",OdDbType.Text,POut.StringNote(maintRecord.Note));
+			if(maintRecord.CorrectiveActions==null) {
+				maintRecord.CorrectiveActions="";
+			}
+			OdSqlParameter paramCorrectiveActions=new OdSqlParameter("paramCorrectiveActions",OdDbType.Text,POut.StringNote(maintRecord.CorrectiveActions));
 			if(useExistingPK || PrefC.RandomKeys) {
-				Db.NonQ(command,paramNote);
+				Db.NonQ(command,paramNote,paramCorrectiveActions);
 			}
 			else {
-				maintRecord.MaintRecordNum=Db.NonQ(command,true,"MaintRecordNum","maintRecord",paramNote);
+				maintRecord.MaintRecordNum=Db.NonQ(command,true,"MaintRecordNum","maintRecord",paramNote,paramCorrectiveActions);
 			}
 			return maintRecord.MaintRecordNum;
 		}
@@ -151,7 +159,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(isRandomKeys || useExistingPK) {
 				command+="MaintRecordNum,";
 			}
-			command+="MaintItemNum,DateDone,DateDue,UserNum,Note,IsFlagged,SecDateTEntry,UserNumCorrected,DateTCorrected) VALUES(";
+			command+="MaintItemNum,DateDone,DateDue,UserNum,Note,CorrectiveActions,IsFlagged,SecDateTEntry,UserNumCorrected,DateTCorrected) VALUES(";
 			if(isRandomKeys || useExistingPK) {
 				command+=POut.Long(maintRecord.MaintRecordNum)+",";
 			}
@@ -161,6 +169,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				+    POut.Date  (maintRecord.DateDue)+","
 				+    POut.Long  (maintRecord.UserNum)+","
 				+    DbHelper.ParamChar+"paramNote,"
+				+    DbHelper.ParamChar+"paramCorrectiveActions,"
 				+    POut.Bool  (maintRecord.IsFlagged)+","
 				+    DbHelper.Now()+","
 				+    POut.Long  (maintRecord.UserNumCorrected)+","
@@ -169,11 +178,15 @@ namespace OpenPmsDentalBusiness.Crud{
 				maintRecord.Note="";
 			}
 			OdSqlParameter paramNote=new OdSqlParameter("paramNote",OdDbType.Text,POut.StringNote(maintRecord.Note));
+			if(maintRecord.CorrectiveActions==null) {
+				maintRecord.CorrectiveActions="";
+			}
+			OdSqlParameter paramCorrectiveActions=new OdSqlParameter("paramCorrectiveActions",OdDbType.Text,POut.StringNote(maintRecord.CorrectiveActions));
 			if(useExistingPK || isRandomKeys) {
-				Db.NonQ(command,paramNote);
+				Db.NonQ(command,paramNote,paramCorrectiveActions);
 			}
 			else {
-				maintRecord.MaintRecordNum=Db.NonQ(command,true,"MaintRecordNum","maintRecord",paramNote);
+				maintRecord.MaintRecordNum=Db.NonQ(command,true,"MaintRecordNum","maintRecord",paramNote,paramCorrectiveActions);
 			}
 			return maintRecord.MaintRecordNum;
 		}
@@ -181,21 +194,26 @@ namespace OpenPmsDentalBusiness.Crud{
 		///<summary>Updates one MaintRecord in the database.</summary>
 		public static void Update(MaintRecord maintRecord) {
 			string command="UPDATE maintrecord SET "
-				+"MaintItemNum    =  "+POut.Long  (maintRecord.MaintItemNum)+", "
-				+"DateDone        =  "+POut.Date  (maintRecord.DateDone)+", "
-				+"DateDue         =  "+POut.Date  (maintRecord.DateDue)+", "
-				+"UserNum         =  "+POut.Long  (maintRecord.UserNum)+", "
-				+"Note            =  "+DbHelper.ParamChar+"paramNote, "
-				+"IsFlagged       =  "+POut.Bool  (maintRecord.IsFlagged)+", "
+				+"MaintItemNum     =  "+POut.Long  (maintRecord.MaintItemNum)+", "
+				+"DateDone         =  "+POut.Date  (maintRecord.DateDone)+", "
+				+"DateDue          =  "+POut.Date  (maintRecord.DateDue)+", "
+				+"UserNum          =  "+POut.Long  (maintRecord.UserNum)+", "
+				+"Note             =  "+DbHelper.ParamChar+"paramNote, "
+				+"CorrectiveActions=  "+DbHelper.ParamChar+"paramCorrectiveActions, "
+				+"IsFlagged        =  "+POut.Bool  (maintRecord.IsFlagged)+", "
 				//SecDateTEntry not allowed to change
-				+"UserNumCorrected=  "+POut.Long  (maintRecord.UserNumCorrected)+", "
-				+"DateTCorrected  =  "+POut.DateT (maintRecord.DateTCorrected)+" "
+				+"UserNumCorrected =  "+POut.Long  (maintRecord.UserNumCorrected)+", "
+				+"DateTCorrected   =  "+POut.DateT (maintRecord.DateTCorrected)+" "
 				+"WHERE MaintRecordNum = "+POut.Long(maintRecord.MaintRecordNum);
 			if(maintRecord.Note==null) {
 				maintRecord.Note="";
 			}
 			OdSqlParameter paramNote=new OdSqlParameter("paramNote",OdDbType.Text,POut.StringNote(maintRecord.Note));
-			Db.NonQ(command,paramNote);
+			if(maintRecord.CorrectiveActions==null) {
+				maintRecord.CorrectiveActions="";
+			}
+			OdSqlParameter paramCorrectiveActions=new OdSqlParameter("paramCorrectiveActions",OdDbType.Text,POut.StringNote(maintRecord.CorrectiveActions));
+			Db.NonQ(command,paramNote,paramCorrectiveActions);
 		}
 
 		///<summary>Updates one MaintRecord in the database.  Uses an old object to compare to, and only alters changed fields.  This prevents collisions and concurrency problems in heavily used tables.  Returns true if an update occurred.</summary>
@@ -221,6 +239,10 @@ namespace OpenPmsDentalBusiness.Crud{
 				if(command!="") { command+=",";}
 				command+="Note = "+DbHelper.ParamChar+"paramNote";
 			}
+			if(maintRecord.CorrectiveActions != oldMaintRecord.CorrectiveActions) {
+				if(command!="") { command+=",";}
+				command+="CorrectiveActions = "+DbHelper.ParamChar+"paramCorrectiveActions";
+			}
 			if(maintRecord.IsFlagged != oldMaintRecord.IsFlagged) {
 				if(command!="") { command+=",";}
 				command+="IsFlagged = "+POut.Bool(maintRecord.IsFlagged)+"";
@@ -241,9 +263,13 @@ namespace OpenPmsDentalBusiness.Crud{
 				maintRecord.Note="";
 			}
 			OdSqlParameter paramNote=new OdSqlParameter("paramNote",OdDbType.Text,POut.StringNote(maintRecord.Note));
+			if(maintRecord.CorrectiveActions==null) {
+				maintRecord.CorrectiveActions="";
+			}
+			OdSqlParameter paramCorrectiveActions=new OdSqlParameter("paramCorrectiveActions",OdDbType.Text,POut.StringNote(maintRecord.CorrectiveActions));
 			command="UPDATE maintrecord SET "+command
 				+" WHERE MaintRecordNum = "+POut.Long(maintRecord.MaintRecordNum);
-			Db.NonQ(command,paramNote);
+			Db.NonQ(command,paramNote,paramCorrectiveActions);
 			return true;
 		}
 
@@ -263,6 +289,9 @@ namespace OpenPmsDentalBusiness.Crud{
 				return true;
 			}
 			if(maintRecord.Note != oldMaintRecord.Note) {
+				return true;
+			}
+			if(maintRecord.CorrectiveActions != oldMaintRecord.CorrectiveActions) {
 				return true;
 			}
 			if(maintRecord.IsFlagged != oldMaintRecord.IsFlagged) {

@@ -51,7 +51,9 @@ namespace OpenPmsDentalBusiness {
 
 		#region Modification Methods
 		///<summary>Records a completion with its checklist ticks and results. The user who did and recorded it is the logged-on user (UserNum is set
-		///here, never by the caller) and the time is the server's. IsFlagged is set when any value is flagged. Returns the new MaintRecordNum.</summary>
+		///here, never by the caller) and the time is the server's. IsFlagged is set when any value is flagged. When it is, CorrectiveActions must not be
+		///blank (MAINT-2, section 3; checked here so the rule holds through the middle tier: an ApplicationException, saving nothing); when it is
+		///not, CorrectiveActions is saved empty. Returns the new MaintRecordNum.</summary>
 		public static long Insert(MaintRecord maintRecord,List<MaintRecordValue> listMaintRecordValues) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				maintRecord.MaintRecordNum=Meth.GetLong(MethodBase.GetCurrentMethod(),maintRecord,listMaintRecordValues);
@@ -61,6 +63,11 @@ namespace OpenPmsDentalBusiness {
 			maintRecord.UserNum=Security.CurUser?.UserNum??0;
 			listMaintRecordValues=listMaintRecordValues??new List<MaintRecordValue>();
 			maintRecord.IsFlagged=listMaintRecordValues.Any(x => x.IsFlagged);
+			string errorCorrective=MaintValues.GetCorrectiveActionsError(maintRecord.IsFlagged,maintRecord.CorrectiveActions);
+			if(errorCorrective!=null) {
+				throw new ApplicationException(errorCorrective);
+			}
+			maintRecord.CorrectiveActions=MaintValues.GetCorrectiveActionsToSave(maintRecord.IsFlagged,maintRecord.CorrectiveActions);
 			Crud.MaintRecordCrud.Insert(maintRecord);
 			for(int i=0;i<listMaintRecordValues.Count;i++) {
 				listMaintRecordValues[i].MaintRecordNum=maintRecord.MaintRecordNum;
@@ -77,10 +84,11 @@ namespace OpenPmsDentalBusiness {
 		///the audit trail entry (MaintAudit.GetTextCorrected, under MaintenanceRecord, FKey the MaintItemNum) and returns its text, or "" when nothing
 		///changed (then nothing is saved or logged). Throws an ApplicationException, saving nothing, when the completion does not exist, the
 		///logged-on user may not correct it (CanCorrect; checked here, so the rule holds through the middle tier), or a line or value is not valid.
-		///</summary>
-		public static string Correct(long maintRecordNum,string note,List<MaintRecordValue> listMaintRecordValues) {
+		///correctiveActions is the corrected corrective actions, null to keep the stored ones; a corrected completion that is flagged needs them
+		///(MAINT-2, section 3).</summary>
+		public static string Correct(long maintRecordNum,string note,List<MaintRecordValue> listMaintRecordValues,string correctiveActions=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetString(MethodBase.GetCurrentMethod(),maintRecordNum,note,listMaintRecordValues);
+				return Meth.GetString(MethodBase.GetCurrentMethod(),maintRecordNum,note,listMaintRecordValues,correctiveActions);
 			}
 			MaintRecord maintRecordOld=GetOne(maintRecordNum);
 			if(maintRecordOld==null) {
@@ -92,7 +100,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<MaintRecordValue> listValuesOld=MaintRecordValues.GetForRecord(maintRecordNum);
 			List<MaintField> listMaintFields=MaintFields.GetForItem(maintRecordOld.MaintItemNum);
-			MaintCorrections.CorrectionPlan correctionPlan=MaintCorrections.GetPlan(maintRecordOld,listValuesOld,note,listMaintRecordValues,listMaintFields);
+			MaintCorrections.CorrectionPlan correctionPlan=MaintCorrections.GetPlan(maintRecordOld,listValuesOld,note,correctiveActions??maintRecordOld.CorrectiveActions,listMaintRecordValues,listMaintFields);
 			if(correctionPlan.Error!=null) {
 				throw new ApplicationException(correctionPlan.Error);
 			}

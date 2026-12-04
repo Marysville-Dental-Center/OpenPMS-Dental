@@ -35,6 +35,8 @@ namespace OpenPmsDental {
 			this.textMax = new System.Windows.Forms.TextBox();
 			this.labelLimits = new System.Windows.Forms.Label();
 			this.checkRequired = new OpenPmsDental.UI.CheckBox();
+			this.labelFailing = new System.Windows.Forms.Label();
+			this.comboFailing = new OpenPmsDental.UI.ComboBox();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			//
@@ -129,9 +131,25 @@ namespace OpenPmsDental {
 			this.labelLimits.TabIndex = 10;
 			this.labelLimits.Text = "Limits are inclusive. A value outside them is flagged.";
 			//
+			// labelFailing
+			//
+			this.labelFailing.Location = new System.Drawing.Point(8, 143);
+			this.labelFailing.Name = "labelFailing";
+			this.labelFailing.Size = new System.Drawing.Size(111, 23);
+			this.labelFailing.TabIndex = 13;
+			this.labelFailing.Text = "Failing answer";
+			this.labelFailing.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			//
+			// comboFailing
+			//
+			this.comboFailing.Location = new System.Drawing.Point(125, 143);
+			this.comboFailing.Name = "comboFailing";
+			this.comboFailing.Size = new System.Drawing.Size(152, 23);
+			this.comboFailing.TabIndex = 14;
+			//
 			// checkRequired
 			//
-			this.checkRequired.Location = new System.Drawing.Point(125, 143);
+			this.checkRequired.Location = new System.Drawing.Point(125, 170);
 			this.checkRequired.Name = "checkRequired";
 			this.checkRequired.Size = new System.Drawing.Size(200, 20);
 			this.checkRequired.TabIndex = 11;
@@ -139,7 +157,7 @@ namespace OpenPmsDental {
 			//
 			// butSave
 			//
-			this.butSave.Location = new System.Drawing.Point(310, 200);
+			this.butSave.Location = new System.Drawing.Point(310, 202);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 12;
@@ -148,9 +166,11 @@ namespace OpenPmsDental {
 			//
 			// FormMaintFieldEdit
 			//
-			this.ClientSize = new System.Drawing.Size(393, 232);
+			this.ClientSize = new System.Drawing.Size(393, 234);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.checkRequired);
+			this.Controls.Add(this.comboFailing);
+			this.Controls.Add(this.labelFailing);
 			this.Controls.Add(this.labelLimits);
 			this.Controls.Add(this.textMax);
 			this.Controls.Add(this.checkMax);
@@ -184,6 +204,8 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.TextBox textMax;
 		private System.Windows.Forms.Label labelLimits;
 		private OpenPmsDental.UI.CheckBox checkRequired;
+		private System.Windows.Forms.Label labelFailing;
+		private OpenPmsDental.UI.ComboBox comboFailing;
 		private OpenPmsDental.UI.Button butSave;
 	}
 }

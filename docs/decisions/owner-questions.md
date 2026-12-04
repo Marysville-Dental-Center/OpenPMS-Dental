@@ -1759,3 +1759,24 @@ Asked, as cards:
   (Recommended)";
 - the label of an extra X-ray in the unmounted bar, the owner chose "Extra 1, Extra 2 (Recommended)";
 - whether both designs are approved to build, the owner chose "Approve both (Recommended)".
+
+
+## Maintenance: step pictures, Yes/No results, corrective actions, work days (2026-12-04)
+
+The request, quoted exactly: "In the manage module, for maintenance, in the checklist, allow to include photos. Some maintenance instructions
+are visual, such as a color gradient, and I want the checklist to show a picture of what we're looking for. Also, in the results field, add a
+Yes/No option, and a Fill in Field for "Corrective actions" if some maintenance check fails. In the Repeats section, nothing should ever fall
+on the weekend. The next due date should always be a weekday, specifically a work day, based on the work schedule."
+
+Asked, as cards:
+- what a work day is, the owner chose "Schedule + holidays (Recommended)": a day someone (provider or employee) is scheduled and not a
+  practice holiday; past the last scheduled day, a working-weekdays setting (Monday to Friday by default) minus holidays;
+- which way a due date on another day moves, the owner chose "Earlier work day (Recommended)";
+- how Corrective actions works, the owner chose "One box, required (Recommended)": one box per completion, shown and required when any check
+  fails;
+- how many pictures per checklist step, the owner chose "One per step (Recommended)".
+
+**The design (2026-12-04).** Shown [routine-maintenance-2.md](../specs/routine-maintenance-2.md), the owner chose "Approve (Recommended)";
+for the OpenPMS API, "Direct, move later (Recommended)": the changes extend the maintenance windows, which write the database directly, and
+move with the maintenance area to the API. This is an exception to "new features take the API path" (2026-11-30) for this feature. For
+mocks, "Build, then galleries (Recommended)".

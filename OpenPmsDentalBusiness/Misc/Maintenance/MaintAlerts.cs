@@ -158,12 +158,15 @@ namespace OpenPmsDentalBusiness {
 				.ToList();
 		}
 
-		///<summary>The due date of each item, from its completions.</summary>
-		public static Dictionary<long,DateTime> GetDueDates(List<MaintItem> listMaintItems,List<MaintRecord> listMaintRecords) {
+		///<summary>The due date of each item, from its completions, on a work day of the calendar (MAINT-2; null: as the schedule gives it).</summary>
+		public static Dictionary<long,DateTime> GetDueDates(List<MaintItem> listMaintItems,List<MaintRecord> listMaintRecords,
+			MaintWorkCalendar maintWorkCalendar=null)
+		{
 			Meth.NoCheckMiddleTierRole();
 			Dictionary<long,DateTime> dictDueDates=new Dictionary<long,DateTime>();
 			foreach(MaintItem maintItem in listMaintItems) {
-				dictDueDates[maintItem.MaintItemNum]=MaintSchedules.GetDueDate(maintItem,listMaintRecords.FindAll(x => x.MaintItemNum==maintItem.MaintItemNum));
+				dictDueDates[maintItem.MaintItemNum]=MaintSchedules.GetDueDate(maintItem,listMaintRecords.FindAll(x => x.MaintItemNum==maintItem.MaintItemNum),
+					maintWorkCalendar);
 			}
 			return dictDueDates;
 		}
@@ -172,9 +175,15 @@ namespace OpenPmsDentalBusiness {
 		///changed. Deleting an alert also deletes its read marks.</summary>
 		public static SyncPlan Sync(DateTime dateToday) {
 			Meth.NoCheckMiddleTierRole();
+			return Sync(dateToday,MaintWorkDays.GetCalendar(dateToday));
+		}
+
+		///<summary>See Sync; the due dates fall on the calendar's work days (MAINT-2).</summary>
+		public static SyncPlan Sync(DateTime dateToday,MaintWorkCalendar maintWorkCalendar) {
+			Meth.NoCheckMiddleTierRole();
 			List<MaintItem> listMaintItems=MaintItems.GetAll(includeHidden:false);
 			List<MaintRecord> listMaintRecords=MaintRecords.GetForItems(listMaintItems.Select(x => x.MaintItemNum).ToList());
-			Dictionary<long,DateTime> dictDueDates=GetDueDates(listMaintItems,listMaintRecords);
+			Dictionary<long,DateTime> dictDueDates=GetDueDates(listMaintItems,listMaintRecords,maintWorkCalendar);
 			List<AlertItem> listAlertItemsWanted=GetWantedAlerts(listMaintItems,dictDueDates,dateToday,GetRecipientUserNums);
 			List<AlertItem> listAlertItemsExisting=new List<AlertItem>();
 			foreach(AlertType alertType in ArrayAlertTypes) {

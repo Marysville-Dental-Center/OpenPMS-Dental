@@ -38,6 +38,7 @@ namespace OpenPmsDental {
 			this.butPrint = new OpenPmsDental.UI.Button();
 			this.butExport = new OpenPmsDental.UI.Button();
 			this.butClose = new OpenPmsDental.UI.Button();
+			this.butWorkDays = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			//
 			// labelAssignee
@@ -180,6 +181,16 @@ namespace OpenPmsDental {
 			this.butExport.Text = "Export";
 			this.butExport.Click += new System.EventHandler(this.butExport_Click);
 			//
+			// butWorkDays
+			//
+			this.butWorkDays.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butWorkDays.Location = new System.Drawing.Point(703, 604);
+			this.butWorkDays.Name = "butWorkDays";
+			this.butWorkDays.Size = new System.Drawing.Size(95, 24);
+			this.butWorkDays.TabIndex = 15;
+			this.butWorkDays.Text = "Work Days...";
+			this.butWorkDays.Click += new System.EventHandler(this.butWorkDays_Click);
+			//
 			// butClose
 			//
 			this.butClose.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
@@ -193,6 +204,7 @@ namespace OpenPmsDental {
 			// FormMaintBoard
 			//
 			this.ClientSize = new System.Drawing.Size(1100, 636);
+			this.Controls.Add(this.butWorkDays);
 			this.Controls.Add(this.butClose);
 			this.Controls.Add(this.butExport);
 			this.Controls.Add(this.butPrint);
@@ -232,5 +244,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.Button butPrint;
 		private OpenPmsDental.UI.Button butExport;
 		private OpenPmsDental.UI.Button butClose;
+		private OpenPmsDental.UI.Button butWorkDays;
 	}
 }

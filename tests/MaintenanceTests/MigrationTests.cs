@@ -257,6 +257,8 @@ namespace MaintenanceTests {
 					+"VALUES (3,'2026-10-30','2026-11-01',2,'Done early',1,'2026-10-30 09:15:00')");
 				int countBefore=context.ListChanges.Count;
 				new MaintRecordCorrectionColumnsStep().Apply(context);
+				//The first build's table also lacks MAINT-2's CorrectiveActions, which step 2026120401 adds (Maint2DbTests); it logs no change line.
+				ForkMigrationRunner.GetSteps().Single(x => x.Level==2026120401).Apply(new ForkMigrationContext(dbName));
 				Assert.AreEqual(countBefore+3,context.ListChanges.Count,"Two columns and the key: "+string.Join("\r\n",context.ListChanges));
 				SchemaVerifyResult result=ForkTables.VerifyDatabase(dbName);
 				Assert.AreEqual(0,GetMaintenanceDifferences(result).Count,result.GetReport());

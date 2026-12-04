@@ -47,10 +47,11 @@ namespace OpenPmsDentalBusiness.Crud{
 			MaintStep maintStep;
 			foreach(DataRow row in table.Rows) {
 				maintStep=new MaintStep();
-				maintStep.MaintStepNum= PIn.Long  (row["MaintStepNum"].ToString());
-				maintStep.MaintItemNum= PIn.Long  (row["MaintItemNum"].ToString());
-				maintStep.ItemOrder   = PIn.Int   (row["ItemOrder"].ToString());
-				maintStep.Description = PIn.String(row["Description"].ToString());
+				maintStep.MaintStepNum = PIn.Long  (row["MaintStepNum"].ToString());
+				maintStep.MaintItemNum = PIn.Long  (row["MaintItemNum"].ToString());
+				maintStep.ItemOrder    = PIn.Int   (row["ItemOrder"].ToString());
+				maintStep.Description  = PIn.String(row["Description"].ToString());
+				maintStep.ImageFileName= PIn.String(row["ImageFileName"].ToString());
 				retVal.Add(maintStep);
 			}
 			return retVal;
@@ -66,12 +67,14 @@ namespace OpenPmsDentalBusiness.Crud{
 			table.Columns.Add("MaintItemNum");
 			table.Columns.Add("ItemOrder");
 			table.Columns.Add("Description");
+			table.Columns.Add("ImageFileName");
 			foreach(MaintStep maintStep in listMaintSteps) {
 				table.Rows.Add(new object[] {
 					POut.Long  (maintStep.MaintStepNum),
 					POut.Long  (maintStep.MaintItemNum),
 					POut.Int   (maintStep.ItemOrder),
 					            maintStep.Description,
+					            maintStep.ImageFileName,
 				});
 			}
 			return table;
@@ -91,14 +94,15 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(useExistingPK || PrefC.RandomKeys) {
 				command+="MaintStepNum,";
 			}
-			command+="MaintItemNum,ItemOrder,Description) VALUES(";
+			command+="MaintItemNum,ItemOrder,Description,ImageFileName) VALUES(";
 			if(useExistingPK || PrefC.RandomKeys) {
 				command+=POut.Long(maintStep.MaintStepNum)+",";
 			}
 			command+=
 				     POut.Long  (maintStep.MaintItemNum)+","
 				+    POut.Int   (maintStep.ItemOrder)+","
-				+"'"+POut.String(maintStep.Description)+"')";
+				+"'"+POut.String(maintStep.Description)+"',"
+				+"'"+POut.String(maintStep.ImageFileName)+"')";
 			if(useExistingPK || PrefC.RandomKeys) {
 				Db.NonQ(command);
 			}
@@ -123,14 +127,15 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(isRandomKeys || useExistingPK) {
 				command+="MaintStepNum,";
 			}
-			command+="MaintItemNum,ItemOrder,Description) VALUES(";
+			command+="MaintItemNum,ItemOrder,Description,ImageFileName) VALUES(";
 			if(isRandomKeys || useExistingPK) {
 				command+=POut.Long(maintStep.MaintStepNum)+",";
 			}
 			command+=
 				     POut.Long  (maintStep.MaintItemNum)+","
 				+    POut.Int   (maintStep.ItemOrder)+","
-				+"'"+POut.String(maintStep.Description)+"')";
+				+"'"+POut.String(maintStep.Description)+"',"
+				+"'"+POut.String(maintStep.ImageFileName)+"')";
 			if(useExistingPK || isRandomKeys) {
 				Db.NonQ(command);
 			}
@@ -143,9 +148,10 @@ namespace OpenPmsDentalBusiness.Crud{
 		///<summary>Updates one MaintStep in the database.</summary>
 		public static void Update(MaintStep maintStep) {
 			string command="UPDATE maintstep SET "
-				+"MaintItemNum=  "+POut.Long  (maintStep.MaintItemNum)+", "
-				+"ItemOrder   =  "+POut.Int   (maintStep.ItemOrder)+", "
-				+"Description = '"+POut.String(maintStep.Description)+"' "
+				+"MaintItemNum =  "+POut.Long  (maintStep.MaintItemNum)+", "
+				+"ItemOrder    =  "+POut.Int   (maintStep.ItemOrder)+", "
+				+"Description  = '"+POut.String(maintStep.Description)+"', "
+				+"ImageFileName= '"+POut.String(maintStep.ImageFileName)+"' "
 				+"WHERE MaintStepNum = "+POut.Long(maintStep.MaintStepNum);
 			Db.NonQ(command);
 		}
@@ -164,6 +170,10 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(maintStep.Description != oldMaintStep.Description) {
 				if(command!="") { command+=",";}
 				command+="Description = '"+POut.String(maintStep.Description)+"'";
+			}
+			if(maintStep.ImageFileName != oldMaintStep.ImageFileName) {
+				if(command!="") { command+=",";}
+				command+="ImageFileName = '"+POut.String(maintStep.ImageFileName)+"'";
 			}
 			if(command=="") {
 				return false;
@@ -184,6 +194,9 @@ namespace OpenPmsDentalBusiness.Crud{
 				return true;
 			}
 			if(maintStep.Description != oldMaintStep.Description) {
+				return true;
+			}
+			if(maintStep.ImageFileName != oldMaintStep.ImageFileName) {
 				return true;
 			}
 			return false;

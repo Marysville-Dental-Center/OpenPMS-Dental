@@ -84,8 +84,8 @@ namespace OpenPmsDental {
 				List<MaintRecordValue> listValuesRecord=_listMaintRecordValues.FindAll(x => x.MaintRecordNum==maintRecord.MaintRecordNum);
 				//The checklist outcome is in the main grid, so the printout and the export show a completion with skipped steps as such.
 				row.Cells.Add(MaintValues.GetChecklistText(listValuesRecord));
-				List<MaintRecordValue> listValues=listValuesRecord.FindAll(x => x.FieldType!=EnumMaintFieldType.ChecklistStep && x.ValueText!="");
-				row.Cells.Add(string.Join("; ",listValues.Select(x => x.Label+": "+MaintValues.GetDisplayText(x))));
+				//The corrective actions follow the results they answer (MAINT-2), so the printout and the export show them.
+				row.Cells.Add(MaintValues.GetResultsText(listValuesRecord,maintRecord.CorrectiveActions));
 				row.Cells.Add(maintRecord.Note);
 				row.Cells.Add(MaintHistoryGrid.GetRecordedText(maintRecord.SecDateTEntry));
 				//A corrected completion says so in the grid, so the printout and the export show it too.
@@ -131,6 +131,13 @@ namespace OpenPmsDental {
 					}
 					row.Tag=maintRecordValue;
 					gridValues.ListGridRows.Add(row);
+				}
+				if(!string.IsNullOrWhiteSpace(maintRecord.CorrectiveActions)) {
+					GridRow rowCorrective=new GridRow();
+					rowCorrective.Cells.Add(Lan.g(this,"Corrective actions"));
+					rowCorrective.Cells.Add(maintRecord.CorrectiveActions);
+					rowCorrective.Cells.Add("");
+					gridValues.ListGridRows.Add(rowCorrective);
 				}
 			}
 			gridValues.EndUpdate();

@@ -23,7 +23,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Free text.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText | CrudSpecialColType.CleanText)]
 		public string Note;
-		///<summary>A result was Fail or a number was outside its limits.</summary>
+		///<summary>What was done about a failed check (MAINT-2, docs/specs/routine-maintenance-2.md, section 3). Required when the completion is
+		///flagged, empty otherwise.</summary>
+		[CrudColumn(SpecialType=CrudSpecialColType.IsText | CrudSpecialColType.CleanText)]
+		public string CorrectiveActions;
+		///<summary>A result was Fail, a Yes/No field had its failing answer, or a number was outside its limits.</summary>
 		public bool IsFlagged;
 		///<summary>When it was recorded. Set by the server.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateTEntry)]

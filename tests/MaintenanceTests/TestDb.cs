@@ -50,7 +50,7 @@ namespace MaintenanceTests {
 
 		///<summary>The tables the tests write. Emptied before every database test.</summary>
 		private static readonly string[] _arrayTablesWritten=new string[] { "alertitem","alertread","equipment","grouppermission","maintfield","maintitem",
-			"maintrecord","maintrecordvalue","maintstep","preference","securitylog","securityloghash","usergroup","usergroupattach","userod" };
+			"maintrecord","maintrecordvalue","maintstep","preference","schedule","securitylog","securityloghash","usergroup","usergroupattach","userod" };
 
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {

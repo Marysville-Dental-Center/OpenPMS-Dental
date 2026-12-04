@@ -559,14 +559,29 @@ OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelDue	8,92	250,20
 OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelDateDone	294,90	68,23	
 OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	textDateDone	368,90	100,20	
 OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelDoneBy	474,92	278,20	
-OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	gridSteps	8,121	744,165	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	gridSteps	8,121	498,165	
 OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	butCheckAll	8,290	90,24	
 OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	gridFields	8,322	744,165	
 OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	butEnterValue	8,491	90,24	
-OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelNote	8,523	40,23	
-OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	textNote	54,523	698,50	
-OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	butSave	677,588	75,24	
-OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	.			760,620
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelNote	8,523	100,23	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	textNote	114,523	638,50	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	pictureStep	512,121	240,165	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelPictureNone	512,121	240,165	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	butViewPicture	512,290	100,24	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	labelCorrective	8,579	100,36	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	textCorrective	114,579	638,50	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	butSave	677,641	75,24	
+OpenPmsDental/Forms/FormMaintRecordEdit.Designer.cs	.			760,673
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	labelExplain	8,8	404,48	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkSun	8,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkMon	64,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkTue	120,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkWed	176,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkThu	232,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkFri	288,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	checkSat	344,62	50,20	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	butSave	337,118	75,24	
+OpenPmsDental/Forms/FormMaintWorkDays.Designer.cs	.			420,150
 OpenPmsDental/Forms/FormMarkupTableEdit.designer.cs	groupBox1	861,40	89,139	
 OpenPmsDental/Forms/FormMarkupTableEdit.designer.cs	butColumnDelete	8,107	73,24	
 OpenPmsDental/Forms/FormMarkupTableEdit.designer.cs	butHeaders	8,51	73,24	

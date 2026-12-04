@@ -13,13 +13,18 @@ namespace OpenPmsDentalBusiness {
 		public EnumMaintStatus Status;
 		///<summary>The latest completion (by date done, then by entry), or null.</summary>
 		public MaintRecord MaintRecordLast;
+		///<summary>No work day was found for the due date (MAINT-2): the board's Schedule column says so.</summary>
+		public bool IsNoWorkDay;
 	}
 
 	///<summary>Works out the board: each item's due date and status, in the board's order.</summary>
 	public static class MaintBoard {
 		///<summary>A row per item, sorted: overdue (oldest due date first), due soon, upcoming, each by due date and then name; items without a
-		///schedule, then hidden items, last. listMaintRecords may hold the completions of every item.</summary>
-		public static List<MaintBoardRow> GetRows(List<MaintItem> listMaintItems,List<MaintRecord> listMaintRecords,DateTime dateToday) {
+		///schedule, then hidden items, last. listMaintRecords may hold the completions of every item. Due dates fall on the calendar's work days
+		///(MAINT-2; null: as the schedule gives them).</summary>
+		public static List<MaintBoardRow> GetRows(List<MaintItem> listMaintItems,List<MaintRecord> listMaintRecords,DateTime dateToday,
+			MaintWorkCalendar maintWorkCalendar=null)
+		{
 			List<MaintBoardRow> listRows=new List<MaintBoardRow>();
 			Dictionary<long,List<MaintRecord>> dictRecords=(listMaintRecords??new List<MaintRecord>()).GroupBy(x => x.MaintItemNum)
 				.ToDictionary(x => x.Key,x => x.ToList());
@@ -29,7 +34,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				MaintBoardRow row=new MaintBoardRow();
 				row.MaintItem=maintItem;
-				row.DateDue=MaintSchedules.GetDueDate(maintItem,listRecordsItem);
+				row.DateDue=MaintSchedules.GetDueDate(maintItem,listRecordsItem,maintWorkCalendar);
+				row.IsNoWorkDay=maintWorkCalendar!=null && row.DateDue.Year>1880 && !maintItem.IsHidden && !maintWorkCalendar.IsWorkDay(row.DateDue);
 				row.Status=MaintSchedules.GetStatus(maintItem,row.DateDue,dateToday);
 				row.MaintRecordLast=listRecordsItem.OrderByDescending(x => x.DateDone).ThenByDescending(x => x.MaintRecordNum).FirstOrDefault();
 				listRows.Add(row);

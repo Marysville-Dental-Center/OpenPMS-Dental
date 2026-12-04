@@ -1,7 +1,9 @@
 // Routine maintenance (docs/specs/routine-maintenance.md, "Item setup"): one maintenance item with its schedule, checklist and result fields.
+// Step pictures and work-day due dates: routine-maintenance-2.md, sections 1 and 4.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
@@ -25,6 +27,11 @@ namespace OpenPmsDental {
 		private DateTime _dateToday;
 		private List<UI.CheckBox> _listCheckWeekdays;
 		private const string ASSIGNEE_NONE="none";
+		///<summary>The work days the "Next due" line moves due dates to (MAINT-2).</summary>
+		private MaintWorkCalendar _maintWorkCalendar;
+		///<summary>Step pictures picked but not yet written, by step: the checked bytes of the file. Written into the item's Steps folder on Save,
+		///under the step's ImageFileName.</summary>
+		private Dictionary<MaintStep,byte[]> _dictPictureBytes=new Dictionary<MaintStep,byte[]>();
 
 		public FormMaintItemEdit(MaintItem maintItem,bool isNew) {
 			InitializeComponent();
@@ -37,6 +44,7 @@ namespace OpenPmsDental {
 
 		private void FormMaintItemEdit_Load(object sender,EventArgs e) {
 			_dateToday=MaintAlerts.GetToday();
+			_maintWorkCalendar=MaintWorkDays.GetCalendar(_dateToday);
 			_listCheckWeekdays=new List<UI.CheckBox> { checkSun,checkMon,checkTue,checkWed,checkThu,checkFri,checkSat };
 			string[] arrayDayNames=System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
 			for(int i=0;i<7;i++) {
@@ -216,7 +224,7 @@ namespace OpenPmsDental {
 				labelNextDue.Text=error;
 				return;
 			}
-			DateTime dateDue=MaintSchedules.GetDueDate(maintItem,_listMaintRecords);
+			DateTime dateDue=MaintSchedules.GetDueDate(maintItem,_listMaintRecords,_maintWorkCalendar);
 			if(dateDue.Year<1880) {
 				labelNextDue.Text="";
 				return;
@@ -224,6 +232,8 @@ namespace OpenPmsDental {
 			maintItem.IsHidden=false;
 			labelNextDue.Text=Lan.g(this,"Next due")+": "+dateDue.ToShortDateString()+" ("
 				+MaintSchedules.GetStatusText(MaintSchedules.GetStatus(maintItem,dateDue,_dateToday))+", "+MaintSchedules.GetDaysText(dateDue,_dateToday)+")";
+			labelNextDue.Text+=" "+MaintSchedules.GetMovedText(maintItem,_listMaintRecords,dateDue,_maintWorkCalendar);
+			labelNextDue.Text=labelNextDue.Text.TrimEnd();
 		}
 
 		private void comboScheduleType_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -244,11 +254,13 @@ namespace OpenPmsDental {
 			gridSteps.Columns.Clear();
 			gridSteps.Columns.Add(new GridColumn("#",30));
 			gridSteps.Columns.Add(new GridColumn(Lan.g(gridSteps.TranslationName,"Step"),100){ IsWidthDynamic=true });
+			gridSteps.Columns.Add(new GridColumn(Lan.g(gridSteps.TranslationName,"Picture"),55,HorizontalAlignment.Center));
 			gridSteps.ListGridRows.Clear();
 			for(int i=0;i<_listMaintSteps.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add((i+1).ToString());
 				row.Cells.Add(_listMaintSteps[i].Description);
+				row.Cells.Add(string.IsNullOrEmpty(_listMaintSteps[i].ImageFileName) ? "" : "X");
 				row.Tag=_listMaintSteps[i];
 				gridSteps.ListGridRows.Add(row);
 			}
@@ -274,7 +286,7 @@ namespace OpenPmsDental {
 			if(text==null) {
 				return;
 			}
-			_listMaintSteps.Add(new MaintStep { Description=text });
+			_listMaintSteps.Add(new MaintStep { Description=text,ImageFileName="" });
 			FillGridSteps();
 			gridSteps.SetSelected(_listMaintSteps.Count-1,true);
 		}
@@ -334,6 +346,103 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Picks a reference picture for the selected step (MAINT-2, section 1). The file is checked as untrusted input (type, size, that it
+		///opens as a picture) and kept in memory; Save writes it into the item's Steps folder. A replaced picture's file stays in the folder.</summary>
+		private void butStepPicture_Click(object sender,EventArgs e) {
+			int index=gridSteps.GetSelectedIndex();
+			if(index<0) {
+				MsgBox.Show(this,"Please select a step first.");
+				return;
+			}
+			if(!MaintAttachments.IsAvailable() || string.IsNullOrEmpty(OpenPmsDentalBusiness.FileIO.FileAtoZ.GetPreferredAtoZpath())) {
+				MsgBox.Show(this,"Pictures are kept in the images folder. This office stores images in the database, so pictures cannot be added.");
+				return;
+			}
+			using OpenFileDialog openFileDialog=new OpenFileDialog();
+			openFileDialog.Title=Lan.g(this,"Picture for step")+" "+(index+1);
+			openFileDialog.Filter=Lan.g(this,"Pictures")+"|*.jpg;*.jpeg;*.png;*.bmp;*.gif";
+			if(openFileDialog.ShowDialog()!=DialogResult.OK) {
+				return;
+			}
+			byte[] arrayBytes;
+			try {
+				FileInfo fileInfo=new FileInfo(openFileDialog.FileName);
+				string errorFile=MaintAttachments.GetPictureFileError(openFileDialog.FileName,fileInfo.Length);
+				if(errorFile!=null) {
+					MessageBox.Show(errorFile);
+					return;
+				}
+				arrayBytes=File.ReadAllBytes(openFileDialog.FileName);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				MessageBox.Show(Lan.g(this,"The file could not be read:")+" "+ex.Message);
+				return;
+			}
+			string error=MaintAttachments.GetPictureFileError(openFileDialog.FileName,arrayBytes.LongLength)
+				??MaintAttachments.GetPictureContentError(arrayBytes);
+			if(error!=null) {
+				MessageBox.Show(error);
+				return;
+			}
+			MaintStep maintStep=_listMaintSteps[index];
+			maintStep.ImageFileName=MaintAttachments.MakeStepPictureFileName(openFileDialog.FileName,DateTime.Now);
+			_dictPictureBytes[maintStep]=arrayBytes;
+			FillGridSteps();
+			gridSteps.SetSelected(index,true);
+		}
+
+		private void butStepPictureRemove_Click(object sender,EventArgs e) {
+			int index=gridSteps.GetSelectedIndex();
+			if(index<0) {
+				MsgBox.Show(this,"Please select a step first.");
+				return;
+			}
+			MaintStep maintStep=_listMaintSteps[index];
+			if(string.IsNullOrEmpty(maintStep.ImageFileName)) {
+				MsgBox.Show(this,"This step has no picture.");
+				return;
+			}
+			maintStep.ImageFileName="";
+			_dictPictureBytes.Remove(maintStep);
+			FillGridSteps();
+			gridSteps.SetSelected(index,true);
+		}
+
+		///<summary>Writes the picked step pictures into the item's Steps folder. A picture that cannot be written is taken off its step, with a
+		///message, so no step refers to a file that is not there. Returns false when one could not be written.</summary>
+		private bool WriteStepPictures(long maintItemNum) {
+			List<MaintStep> listStepsWithBytes=_listMaintSteps.Where(x => _dictPictureBytes.ContainsKey(x) && !string.IsNullOrEmpty(x.ImageFileName)).ToList();
+			if(listStepsWithBytes.Count==0) {
+				return true;
+			}
+			string folder=MaintAttachments.GetStepPictureFolder(maintItemNum);
+			try {
+				if(folder==null) {
+					throw new IOException(Lan.g(this,"There is no images folder."));
+				}
+				OpenPmsDentalBusiness.FileIO.FileAtoZ.CreateDirectory(folder);
+				foreach(MaintStep maintStep in listStepsWithBytes) {
+					string path=MaintAttachments.GetStepPicturePath(maintItemNum,maintStep.ImageFileName);
+					if(path==null) {
+						throw new IOException(Lan.g(this,"The picture's name is not valid."));
+					}
+					OpenPmsDentalBusiness.FileIO.FileAtoZ.WriteAllBytes(path,_dictPictureBytes[maintStep]);
+				}
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ODException) {
+				foreach(MaintStep maintStep in listStepsWithBytes) {
+					string path=folder==null ? null : MaintAttachments.GetStepPicturePath(maintItemNum,maintStep.ImageFileName);
+					if(path==null || !OpenPmsDentalBusiness.FileIO.FileAtoZ.Exists(path)) {
+						maintStep.ImageFileName="";
+					}
+				}
+				MessageBox.Show(Lan.g(this,"A step picture could not be copied into the images folder, so it was left off its step:")+" "+ex.Message);
+				return false;
+			}
+			_dictPictureBytes.Clear();
+			return true;
+		}
+
 		///<summary>Moves the selected entry of the list up (-1) or down (1) one place. Does nothing at either end.</summary>
 		private static void MoveInList<T>(List<T> list,GridOD grid,int offset) {
 			int index=grid.GetSelectedIndex();
@@ -364,6 +473,9 @@ namespace OpenPmsDental {
 				string limits=MaintValues.GetLimitsText(maintField);
 				if(limits=="" && maintField.FieldType==EnumMaintFieldType.Number && !string.IsNullOrWhiteSpace(maintField.Unit)) {
 					limits=maintField.Unit;
+				}
+				if(maintField.FieldType==EnumMaintFieldType.YesNo) {
+					limits=MaintValues.GetFailingAnswerText(maintField.FailingAnswer);
 				}
 				row.Cells.Add(limits);
 				row.Cells.Add(maintField.IsRequired ? "X" : "");
@@ -441,14 +553,15 @@ namespace OpenPmsDental {
 		#endregion Result fields
 
 		#region Save and delete
-		///<summary>True when the steps differ from the saved ones in count, order or text.</summary>
+		///<summary>True when the steps differ from the saved ones in count, order, text or picture.</summary>
 		private bool AreStepsChanged() {
-			return !_listMaintSteps.Select(x => x.MaintStepNum+"|"+x.Description).SequenceEqual(_listMaintStepsOld.Select(x => x.MaintStepNum+"|"+x.Description));
+			return !_listMaintSteps.Select(x => x.MaintStepNum+"|"+x.Description+"|"+x.ImageFileName)
+				.SequenceEqual(_listMaintStepsOld.Select(x => x.MaintStepNum+"|"+x.Description+"|"+x.ImageFileName));
 		}
 
 		private static string DescribeField(MaintField maintField) {
 			return maintField.MaintFieldNum+"|"+maintField.FieldName+"|"+maintField.FieldType+"|"+maintField.Unit+"|"+maintField.HasMin+"|"+maintField.ValueMin.ToStringNetFx()
-				+"|"+maintField.HasMax+"|"+maintField.ValueMax.ToStringNetFx()+"|"+maintField.IsRequired;
+				+"|"+maintField.HasMax+"|"+maintField.ValueMax.ToStringNetFx()+"|"+maintField.IsRequired+"|"+maintField.FailingAnswer;
 		}
 
 		private bool AreFieldsChanged() {
@@ -476,6 +589,7 @@ namespace OpenPmsDental {
 			//An item without an assignee sends its reminders to every user with Maintenance Setup (labelUnassigned says so).
 			if(_isNew) {
 				MaintItems.Insert(maintItem);
+				WriteStepPictures(maintItem.MaintItemNum);
 				MaintSteps.Sync(maintItem.MaintItemNum,_listMaintSteps);
 				MaintFields.Sync(maintItem.MaintItemNum,_listMaintFields);
 				MaintAudit.LogSetup(maintItem,MaintAudit.GetTextAdded(maintItem));
@@ -493,8 +607,14 @@ namespace OpenPmsDental {
 			if(changes!="") {
 				listChanges.Add(changes);
 			}
-			if(AreStepsChanged()) {
+			WriteStepPictures(maintItem.MaintItemNum);
+			List<string> listPictureChanges=MaintAudit.GetStepPictureChanges(_listMaintStepsOld,_listMaintSteps);
+			if(_listMaintSteps.Select(x => x.MaintStepNum+"|"+x.Description).SequenceEqual(_listMaintStepsOld.Select(x => x.MaintStepNum+"|"+x.Description))) {
+				listChanges.AddRange(listPictureChanges);//Only pictures changed.
+			}
+			else if(AreStepsChanged()) {
 				listChanges.Add(Lan.g(this,"checklist"));
+				listChanges.AddRange(listPictureChanges);
 			}
 			if(AreFieldsChanged()) {
 				listChanges.Add(Lan.g(this,"result fields"));

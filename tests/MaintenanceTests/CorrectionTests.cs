@@ -52,7 +52,7 @@ namespace MaintenanceTests {
 
 		private static MaintRecord StoredRecord() {
 			return new MaintRecord { MaintRecordNum=7,MaintItemNum=3,DateDone=_dateToday,DateDue=_dateToday.AddDays(-1),UserNum=TestDb.USER_ASSISTANT_A,
-				Note="",IsFlagged=true };
+				Note="",IsFlagged=true,CorrectiveActions="Ran the cycle again" };
 		}
 
 		private static List<MaintRecordValue> WithValue(List<MaintRecordValue> listValues,long maintRecordValueNum,string valueText) {
@@ -237,7 +237,8 @@ namespace MaintenanceTests {
 			MaintStep maintStep=MaintSteps.GetForItem(maintItem.MaintItemNum).Single();
 			List<MaintField> listFields=MaintFields.GetForItem(maintItem.MaintItemNum);
 			Security.CurUser=Userods.GetUser(TestDb.USER_ASSISTANT_A);
-			MaintRecord maintRecord=new MaintRecord { MaintItemNum=maintItem.MaintItemNum,DateDone=_dateToday,DateDue=_dateToday.AddDays(-1),Note="First note" };
+			MaintRecord maintRecord=new MaintRecord { MaintItemNum=maintItem.MaintItemNum,DateDone=_dateToday,DateDue=_dateToday.AddDays(-1),Note="First note",
+				CorrectiveActions="Ran the cycle again" };
 			MaintRecords.Insert(maintRecord,new List<MaintRecordValue> {
 				MaintValues.CreateStepValue(maintStep,false),
 				MaintValues.CreateFieldValue(listFields[0],"119.5"),

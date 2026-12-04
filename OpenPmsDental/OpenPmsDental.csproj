@@ -1517,6 +1517,9 @@
     <Compile Update="Forms\FormMaintRecordEdit.Designer.cs">
       <DependentUpon>FormMaintRecordEdit.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormMaintWorkDays.Designer.cs">
+      <DependentUpon>FormMaintWorkDays.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormMarkupTableEdit.designer.cs">
       <DependentUpon>FormMarkupTableEdit.cs</DependentUpon>
     </Compile>

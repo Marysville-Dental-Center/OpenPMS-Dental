@@ -60,6 +60,8 @@ namespace OpenPmsDental {
 			this.butStepDelete = new OpenPmsDental.UI.Button();
 			this.butStepUp = new OpenPmsDental.UI.Button();
 			this.butStepDown = new OpenPmsDental.UI.Button();
+			this.butStepPicture = new OpenPmsDental.UI.Button();
+			this.butStepPictureRemove = new OpenPmsDental.UI.Button();
 			this.gridFields = new OpenPmsDental.UI.GridOD();
 			this.butFieldAdd = new OpenPmsDental.UI.Button();
 			this.butFieldEdit = new OpenPmsDental.UI.Button();
@@ -373,7 +375,7 @@ namespace OpenPmsDental {
 			//
 			this.gridSteps.Location = new System.Drawing.Point(478, 8);
 			this.gridSteps.Name = "gridSteps";
-			this.gridSteps.Size = new System.Drawing.Size(414, 248);
+			this.gridSteps.Size = new System.Drawing.Size(414, 218);
 			this.gridSteps.TabIndex = 10;
 			this.gridSteps.Title = "Checklist";
 			this.gridSteps.TranslationName = "TableMaintSteps";
@@ -382,7 +384,7 @@ namespace OpenPmsDental {
 			// butStepAdd
 			//
 			this.butStepAdd.Icon = OpenPmsDental.UI.EnumIcons.Add;
-			this.butStepAdd.Location = new System.Drawing.Point(478, 260);
+			this.butStepAdd.Location = new System.Drawing.Point(478, 230);
 			this.butStepAdd.Name = "butStepAdd";
 			this.butStepAdd.Size = new System.Drawing.Size(75, 24);
 			this.butStepAdd.TabIndex = 11;
@@ -391,7 +393,7 @@ namespace OpenPmsDental {
 			//
 			// butStepEdit
 			//
-			this.butStepEdit.Location = new System.Drawing.Point(559, 260);
+			this.butStepEdit.Location = new System.Drawing.Point(559, 230);
 			this.butStepEdit.Name = "butStepEdit";
 			this.butStepEdit.Size = new System.Drawing.Size(75, 24);
 			this.butStepEdit.TabIndex = 12;
@@ -400,7 +402,7 @@ namespace OpenPmsDental {
 			//
 			// butStepDelete
 			//
-			this.butStepDelete.Location = new System.Drawing.Point(640, 260);
+			this.butStepDelete.Location = new System.Drawing.Point(640, 230);
 			this.butStepDelete.Name = "butStepDelete";
 			this.butStepDelete.Size = new System.Drawing.Size(75, 24);
 			this.butStepDelete.TabIndex = 13;
@@ -409,7 +411,7 @@ namespace OpenPmsDental {
 			//
 			// butStepUp
 			//
-			this.butStepUp.Location = new System.Drawing.Point(736, 260);
+			this.butStepUp.Location = new System.Drawing.Point(736, 230);
 			this.butStepUp.Name = "butStepUp";
 			this.butStepUp.Size = new System.Drawing.Size(75, 24);
 			this.butStepUp.TabIndex = 14;
@@ -418,12 +420,30 @@ namespace OpenPmsDental {
 			//
 			// butStepDown
 			//
-			this.butStepDown.Location = new System.Drawing.Point(817, 260);
+			this.butStepDown.Location = new System.Drawing.Point(817, 230);
 			this.butStepDown.Name = "butStepDown";
 			this.butStepDown.Size = new System.Drawing.Size(75, 24);
 			this.butStepDown.TabIndex = 15;
 			this.butStepDown.Text = "Down";
 			this.butStepDown.Click += new System.EventHandler(this.butStepDown_Click);
+			//
+			// butStepPicture
+			//
+			this.butStepPicture.Location = new System.Drawing.Point(478, 260);
+			this.butStepPicture.Name = "butStepPicture";
+			this.butStepPicture.Size = new System.Drawing.Size(90, 24);
+			this.butStepPicture.TabIndex = 40;
+			this.butStepPicture.Text = "Picture...";
+			this.butStepPicture.Click += new System.EventHandler(this.butStepPicture_Click);
+			//
+			// butStepPictureRemove
+			//
+			this.butStepPictureRemove.Location = new System.Drawing.Point(574, 260);
+			this.butStepPictureRemove.Name = "butStepPictureRemove";
+			this.butStepPictureRemove.Size = new System.Drawing.Size(110, 24);
+			this.butStepPictureRemove.TabIndex = 41;
+			this.butStepPictureRemove.Text = "Remove Picture";
+			this.butStepPictureRemove.Click += new System.EventHandler(this.butStepPictureRemove_Click);
 			//
 			// gridFields
 			//
@@ -511,6 +531,8 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.butFieldEdit);
 			this.Controls.Add(this.butFieldAdd);
 			this.Controls.Add(this.gridFields);
+			this.Controls.Add(this.butStepPictureRemove);
+			this.Controls.Add(this.butStepPicture);
 			this.Controls.Add(this.butStepDown);
 			this.Controls.Add(this.butStepUp);
 			this.Controls.Add(this.butStepDelete);
@@ -577,6 +599,8 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.Button butStepDelete;
 		private OpenPmsDental.UI.Button butStepUp;
 		private OpenPmsDental.UI.Button butStepDown;
+		private OpenPmsDental.UI.Button butStepPicture;
+		private OpenPmsDental.UI.Button butStepPictureRemove;
 		private OpenPmsDental.UI.GridOD gridFields;
 		private OpenPmsDental.UI.Button butFieldAdd;
 		private OpenPmsDental.UI.Button butFieldEdit;

@@ -27,6 +27,8 @@ namespace OpenPmsDentalBusiness {
 			///<summary>The stored lines of ListValuesChanged as they are, in the same order.</summary>
 			public List<MaintRecordValue> ListValuesOld=new List<MaintRecordValue>();
 			public bool IsNoteChanged;
+			///<summary>The corrective actions change (MAINT-2).</summary>
+			public bool IsCorrectiveActionsChanged;
 			///<summary>Each change as the audit trail writes it, in the completion's order of lines and then the note, for example
 			///"Temperature: '119.5 C' to '121.5 C'" or "Photo: attachment added 20261102-101500_door.jpg".</summary>
 			public List<string> ListChanges=new List<string>();
@@ -35,7 +37,7 @@ namespace OpenPmsDentalBusiness {
 
 			///<summary>True when the correction changes anything. A correction that changes nothing is neither saved nor logged.</summary>
 			public bool IsChanging {
-				get { return ListValuesChanged.Count>0 || IsNoteChanged; }
+				get { return ListValuesChanged.Count>0 || IsNoteChanged || IsCorrectiveActionsChanged; }
 			}
 
 			///<summary>True when the completion's flag changes with the correction.</summary>
@@ -100,6 +102,9 @@ namespace OpenPmsDentalBusiness {
 			switch(maintRecordValueOld.FieldType) {
 				case EnumMaintFieldType.PassFail:
 					return valueTextNew==MaintValues.VALUE_FALSE;
+				case EnumMaintFieldType.YesNo:
+					//As a number: a Yes/No whose field was deleted since is not flagged, because its failing answer is no longer known.
+					return maintFieldCurrent!=null && MaintValues.IsFlagged(maintFieldCurrent,valueTextNew);
 				case EnumMaintFieldType.Number:
 					return maintFieldCurrent!=null && MaintValues.IsFlagged(maintFieldCurrent,valueTextNew);
 				default:
@@ -121,6 +126,8 @@ namespace OpenPmsDentalBusiness {
 					return valueText==MaintValues.VALUE_TRUE ? "done" : "not done";
 				case EnumMaintFieldType.PassFail:
 					return valueText==MaintValues.VALUE_TRUE ? "pass" : "fail";
+				case EnumMaintFieldType.YesNo:
+					return valueText==MaintValues.VALUE_TRUE ? "yes" : "no";
 				case EnumMaintFieldType.Number:
 					if(MaintValues.TryNumberFromDb(valueText,out double value)) {
 						return value.ToStringNetFx("0.######",CultureInfo.InvariantCulture)+(string.IsNullOrWhiteSpace(unit) ? "" : " "+unit.Trim());
@@ -160,6 +167,11 @@ namespace OpenPmsDentalBusiness {
 			return "note: '"+(string.IsNullOrEmpty(noteOld) ? LOG_BLANK : noteOld)+"' to '"+(string.IsNullOrEmpty(noteNew) ? LOG_BLANK : noteNew)+"'";
 		}
 
+		///<summary>The change of the corrective actions as the audit trail writes it: "corrective actions: 'old' to 'new'".</summary>
+		public static string DescribeCorrectiveActionsChange(string old,string textNew) {
+			return "corrective actions: '"+(string.IsNullOrEmpty(old) ? LOG_BLANK : old)+"' to '"+(string.IsNullOrEmpty(textNew) ? LOG_BLANK : textNew)+"'";
+		}
+
 		///<summary>The history's Corrected column: "" when the completion was never corrected, otherwise the date of the last correction and who
 		///made it, in the user's culture, for example "11/3/2026 by Admin". The time is left out so that the column stays narrow enough for Results
 		///(MaintHistoryGrid); the audit trail entry has it. userName is the name of maintRecord.UserNumCorrected.</summary>
@@ -187,6 +199,14 @@ namespace OpenPmsDentalBusiness {
 		///item's current fields. Error is set when a line of listValuesNew is not a line of the completion, or a changed value is not valid; a
 		///line whose value does not change is not checked again, so a field made required since never blocks correcting another line.</summary>
 		public static CorrectionPlan GetPlan(MaintRecord maintRecordOld,List<MaintRecordValue> listValuesOld,string noteNew,
+			List<MaintRecordValue> listValuesNew,List<MaintField> listMaintFields)
+		{
+			return GetPlan(maintRecordOld,listValuesOld,noteNew,maintRecordOld?.CorrectiveActions,listValuesNew,listMaintFields);
+		}
+
+		///<summary>See the other GetPlan; correctiveActionsNew is the corrected corrective actions (MAINT-2, section 3). When the corrected
+		///completion is flagged they must not be blank; the text is kept as typed (trimmed) whether or not the completion is still flagged.</summary>
+		public static CorrectionPlan GetPlan(MaintRecord maintRecordOld,List<MaintRecordValue> listValuesOld,string noteNew,string correctiveActionsNew,
 			List<MaintRecordValue> listValuesNew,List<MaintField> listMaintFields)
 		{
 			CorrectionPlan plan=new CorrectionPlan();
@@ -228,6 +248,11 @@ namespace OpenPmsDentalBusiness {
 				plan.ListValuesOld.Add(maintRecordValueOld.Copy());
 				plan.ListChanges.Add(change);
 			}
+			correctiveActionsNew=(correctiveActionsNew??"").Trim();
+			string errorCorrective=MaintValues.GetCorrectiveActionsError(isFlagged,correctiveActionsNew);
+			if(errorCorrective!=null) {
+				listErrors.Add(errorCorrective);
+			}
 			if(listErrors.Count>0) {
 				return new CorrectionPlan { Error=string.Join("\r\n",listErrors) };
 			}
@@ -236,8 +261,13 @@ namespace OpenPmsDentalBusiness {
 			if(plan.IsNoteChanged) {
 				plan.ListChanges.Add(DescribeNoteChange(maintRecordOld.Note,noteNew));
 			}
+			plan.IsCorrectiveActionsChanged=correctiveActionsNew!=(maintRecordOld.CorrectiveActions??"");
+			if(plan.IsCorrectiveActionsChanged) {
+				plan.ListChanges.Add(DescribeCorrectiveActionsChange(maintRecordOld.CorrectiveActions,correctiveActionsNew));
+			}
 			plan.MaintRecord=maintRecordOld.Copy();
 			plan.MaintRecord.Note=noteNew;
+			plan.MaintRecord.CorrectiveActions=correctiveActionsNew;
 			plan.MaintRecord.IsFlagged=isFlagged;
 			return plan;
 		}

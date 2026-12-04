@@ -11,6 +11,8 @@ namespace MaintenanceTests {
 	[TestClass]
 	public class AlertDbTests {
 		private static readonly DateTime _dateToday=new DateTime(2026,11,2);
+		///<summary>Every day is a work day, so these round-1 tests keep their due dates (MAINT-2's work days are tested in WorkDayTests).</summary>
+		private static readonly MaintWorkCalendar _calendarEveryDay=MaintWorkCalendar.FromWeekdays(MaintSchedules.WEEKDAYS_ALL);
 
 		[TestInitialize]
 		public void TestInitialize() {
@@ -35,7 +37,7 @@ namespace MaintenanceTests {
 			MaintItem maintItemHiddenOld=maintItemHidden.Copy();
 			maintItemHidden.IsHidden=true;
 			MaintItems.Update(maintItemHidden,maintItemHiddenOld);
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(3,syncPlan.ListInserts.Count);
 			List<AlertItem> listAlerts=MaintenanceAlerts();
 			Assert.AreEqual(3,listAlerts.Count,Describe(listAlerts));
@@ -49,7 +51,7 @@ namespace MaintenanceTests {
 				listAlerts.Where(x => x.FKey==maintItemGroup.MaintItemNum).Select(x => x.UserNum).ToList(),"Every visible member of the group; not the hidden user.");
 			Assert.IsTrue(listAlerts.Where(x => x.FKey==maintItemGroup.MaintItemNum).All(x => x.Type==AlertType.MaintenanceDueSoon));
 			//The next run (this or another workstation) changes nothing.
-			MaintAlerts.SyncPlan syncPlanAgain=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlanAgain=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.IsFalse(syncPlanAgain.IsChanging);
 			CollectionAssert.AreEqual(listAlerts.Select(x => x.AlertItemNum).ToList(),MaintenanceAlerts().Select(x => x.AlertItemNum).ToList());
 		}
@@ -57,13 +59,13 @@ namespace MaintenanceTests {
 		[TestMethod]
 		public void Sync_DeletesTheExtraCopyWhenTwoWorkstationsSyncedAtOnce() {
 			MaintItem maintItem=CrudDbTests.InsertItem("Overdue",_dateToday.AddDays(-1),userNum:TestDb.USER_ASSISTANT_A);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			AlertItem alertItem=MaintenanceAlerts().Single();
 			AlertItem alertCopy=alertItem.Copy();
 			alertCopy.AlertItemNum=0;
 			AlertItems.Insert(alertCopy);
 			Assert.AreEqual(2,MaintenanceAlerts().Count);
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			CollectionAssert.AreEqual(new[] { alertCopy.AlertItemNum },syncPlan.ListAlertItemNumsDeleted,"The newer copy goes; the older one is kept.");
 			Assert.AreEqual(alertItem.AlertItemNum,MaintenanceAlerts().Single().AlertItemNum);
 		}
@@ -72,14 +74,14 @@ namespace MaintenanceTests {
 		public void Sync_RecordingTheItemRemovesItsAlerts_AndTheReadMarkGoesWithThem() {
 			MaintItem maintItem=CrudDbTests.InsertItem("Overdue",_dateToday.AddDays(-1),userGroupNum:TestDb.GROUP_STERILIZATION);
 			MaintItem maintItemOther=CrudDbTests.InsertItem("Other",_dateToday.AddDays(-1),userNum:TestDb.USER_FRONT);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			List<AlertItem> listAlerts=MaintenanceAlerts();
 			Assert.AreEqual(3,listAlerts.Count);
 			AlertItem alertRead=listAlerts.First(x => x.FKey==maintItem.MaintItemNum);
 			AlertReads.Insert(new AlertRead(alertRead.AlertItemNum,alertRead.UserNum));
 			MaintRecords.Insert(new MaintRecord { MaintItemNum=maintItem.MaintItemNum,DateDone=_dateToday,DateDue=_dateToday.AddDays(-1),Note="" },
 				new List<MaintRecordValue>());
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(2,syncPlan.ListAlertItemNumsDeleted.Count);
 			Assert.AreEqual(0,syncPlan.ListInserts.Count,"Monthly: next due a month later, upcoming.");
 			List<AlertItem> listAfter=MaintenanceAlerts();
@@ -90,10 +92,10 @@ namespace MaintenanceTests {
 		[TestMethod]
 		public void Sync_KeepsAnUnchangedAlertAndItsReadMark() {
 			MaintItem maintItem=CrudDbTests.InsertItem("Due soon",_dateToday.AddDays(3),userNum:TestDb.USER_ASSISTANT_A);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			AlertItem alertItem=MaintenanceAlerts().Single();
 			AlertReads.Insert(new AlertRead(alertItem.AlertItemNum,TestDb.USER_ASSISTANT_A));
-			MaintAlerts.Sync(_dateToday.AddDays(1));//A day later, still due soon.
+			MaintAlerts.Sync(_dateToday.AddDays(1),_calendarEveryDay);//A day later, still due soon.
 			Assert.AreEqual(alertItem.AlertItemNum,MaintenanceAlerts().Single().AlertItemNum);
 			Assert.AreEqual(1,TestDb.GetLong("SELECT COUNT(*) FROM alertread WHERE AlertItemNum="+alertItem.AlertItemNum),"Read stays read.");
 		}
@@ -113,7 +115,7 @@ namespace MaintenanceTests {
 			DateTime dateDue=_dateToday.AddDays(2);
 			MaintItem maintItem=CrudDbTests.InsertItem("Spore test",dateDue,userNum:TestDb.USER_ASSISTANT_A,leadDays:7,
 				intervalUnit:EnumMaintIntervalUnit.Weeks);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			AlertItem alertFirst=MaintenanceAlerts().Single();
 			Assert.AreEqual(AlertType.MaintenanceDueSoon,alertFirst.Type);
 			Assert.AreEqual("2026-11-04",alertFirst.ItemValue,"The due date, culture-independent.");
@@ -122,7 +124,7 @@ namespace MaintenanceTests {
 			Assert.AreEqual(0,UnreadCount(TestDb.USER_ASSISTANT_A),"Read.");
 			//Done on time, on the due date: next due 11/11, already within the lead time.
 			MaintRecords.Insert(new MaintRecord { MaintItemNum=maintItem.MaintItemNum,DateDone=dateDue,DateDue=dateDue,Note="" },new List<MaintRecordValue>());
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(dateDue);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(dateDue,_calendarEveryDay);
 			Assert.AreEqual(1,syncPlan.ListInserts.Count);
 			Assert.AreEqual(0,syncPlan.ListUpdates.Count,"Not the old row with a new text.");
 			CollectionAssert.AreEqual(new[] { alertFirst.AlertItemNum },syncPlan.ListAlertItemNumsDeleted);
@@ -136,20 +138,20 @@ namespace MaintenanceTests {
 			Assert.AreEqual(1,UnreadCount(TestDb.USER_ASSISTANT_A),"The Alerts menu shows the new reminder as unread.");
 			//Later the same week, still the same occurrence: the alert and its read mark are kept.
 			AlertReads.Insert(new AlertRead(alertNext.AlertItemNum,TestDb.USER_ASSISTANT_A));
-			Assert.IsFalse(MaintAlerts.Sync(dateDue.AddDays(3)).IsChanging);
+			Assert.IsFalse(MaintAlerts.Sync(dateDue.AddDays(3),_calendarEveryDay).IsChanging);
 			Assert.AreEqual(0,UnreadCount(TestDb.USER_ASSISTANT_A));
 		}
 
 		[TestMethod]
 		public void Sync_RenamingTheItemKeepsTheAlertAndItsReadMark() {
 			MaintItem maintItem=CrudDbTests.InsertItem("Spore tset",_dateToday.AddDays(3),userNum:TestDb.USER_ASSISTANT_A);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			AlertItem alertItem=MaintenanceAlerts().Single();
 			AlertReads.Insert(new AlertRead(alertItem.AlertItemNum,TestDb.USER_ASSISTANT_A));
 			MaintItem maintItemOld=maintItem.Copy();
 			maintItem.ItemName="Spore test";
 			MaintItems.Update(maintItem,maintItemOld);
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(1,syncPlan.ListUpdates.Count);
 			Assert.AreEqual(0,syncPlan.ListInserts.Count+syncPlan.ListAlertItemNumsDeleted.Count);
 			AlertItem alertAfter=MaintenanceAlerts().Single();
@@ -162,13 +164,13 @@ namespace MaintenanceTests {
 		public void Sync_DueSoonBecomesOverdue_WhenTheDueDatePasses() {
 			MaintItem maintItem=CrudDbTests.InsertItem("Due in two days",_dateToday.AddDays(2),userNum:TestDb.USER_ASSISTANT_A,leadDays:7);
 			//Before the lead time: nothing.
-			Assert.IsFalse(MaintAlerts.Sync(_dateToday.AddDays(-10)).IsChanging);
+			Assert.IsFalse(MaintAlerts.Sync(_dateToday.AddDays(-10),_calendarEveryDay).IsChanging);
 			Assert.AreEqual(0,MaintenanceAlerts().Count);
 			//It enters the lead time: due soon.
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(AlertType.MaintenanceDueSoon,MaintenanceAlerts().Single().Type);
 			//The due date passes: overdue, and the due-soon alert is gone.
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday.AddDays(3));
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday.AddDays(3),_calendarEveryDay);
 			Assert.AreEqual(1,syncPlan.ListInserts.Count);
 			Assert.AreEqual(1,syncPlan.ListAlertItemNumsDeleted.Count);
 			AlertItem alertItem=MaintenanceAlerts().Single();
@@ -179,23 +181,23 @@ namespace MaintenanceTests {
 		[TestMethod]
 		public void Sync_ReassigningMovesTheAlert_AndHidingRemovesIt() {
 			MaintItem maintItem=CrudDbTests.InsertItem("Overdue",_dateToday.AddDays(-1),userNum:TestDb.USER_ASSISTANT_A);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			MaintItem maintItemOld=maintItem.Copy();
 			maintItem.UserNumAssigned=TestDb.USER_FRONT;
 			MaintItems.Update(maintItem,maintItemOld);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(TestDb.USER_FRONT,MaintenanceAlerts().Single().UserNum);
 			maintItemOld=maintItem.Copy();
 			maintItem.IsHidden=true;
 			MaintItems.Update(maintItem,maintItemOld);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(0,MaintenanceAlerts().Count);
 		}
 
 		[TestMethod]
 		public void Alerts_ReachOnlyTheAssignee() {
 			CrudDbTests.InsertItem("Overdue for A",_dateToday.AddDays(-1),userNum:TestDb.USER_ASSISTANT_A);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			AlertCategoryLinks.GetTableFromCache(doRefreshCache:true);
 			List<AlertItem> listForA=AlertItems.GetAlertsItemsForUser(TestDb.USER_ASSISTANT_A,0);
 			Assert.AreEqual(1,listForA.Count(x => x.Type==AlertType.MaintenanceOverdue),"No alert subscription needed: the alert carries the user.");
@@ -224,7 +226,7 @@ namespace MaintenanceTests {
 			MaintItem maintItemDueSoon=CrudDbTests.InsertItem("Due soon, nobody assigned",_dateToday.AddDays(2));
 			CrudDbTests.InsertItem("Upcoming, nobody assigned",_dateToday.AddDays(30));
 			MaintItem maintItemAssigned=CrudDbTests.InsertItem("Overdue for Admin",_dateToday.AddDays(-1),userNum:TestDb.USER_ADMIN);
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			List<AlertItem> listAlerts=MaintenanceAlerts();
 			Assert.AreEqual(7,listAlerts.Count,Describe(listAlerts));
 			Assert.AreEqual(7,syncPlan.ListInserts.Count);
@@ -238,7 +240,7 @@ namespace MaintenanceTests {
 				"An assigned item still goes to its assignee only.");
 			Assert.AreEqual(0,listAlerts.Count(x => x.UserNum==TestDb.USER_HIDDEN));
 			//The next run (this or another workstation) changes nothing: no duplicates.
-			Assert.IsFalse(MaintAlerts.Sync(_dateToday).IsChanging);
+			Assert.IsFalse(MaintAlerts.Sync(_dateToday,_calendarEveryDay).IsChanging);
 			CollectionAssert.AreEqual(listAlerts.Select(x => x.AlertItemNum).ToList(),MaintenanceAlerts().Select(x => x.AlertItemNum).ToList());
 			//Each of them sees it in their own Alerts menu.
 			AlertCategoryLinks.GetTableFromCache(doRefreshCache:true);
@@ -249,7 +251,7 @@ namespace MaintenanceTests {
 		public void Unassigned_TheAlertsStopWhenTheItemGetsAnAssignee() {
 			GrantSetup();
 			MaintItem maintItem=CrudDbTests.InsertItem("Overdue, nobody assigned",_dateToday.AddDays(-3));
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			List<AlertItem> listBefore=MaintenanceAlerts();
 			Assert.AreEqual(3,listBefore.Count,Describe(listBefore));
 			AlertItem alertRead=listBefore.First(x => x.UserNum==TestDb.USER_FRONT);
@@ -258,7 +260,7 @@ namespace MaintenanceTests {
 			MaintItem maintItemOld=maintItem.Copy();
 			maintItem.UserNumAssigned=TestDb.USER_ADMIN;
 			MaintItems.Update(maintItem,maintItemOld);
-			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday);
+			MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(3,syncPlan.ListAlertItemNumsDeleted.Count);
 			Assert.AreEqual(1,syncPlan.ListInserts.Count);
 			AlertItem alertAssigned=MaintenanceAlerts().Single();
@@ -269,13 +271,13 @@ namespace MaintenanceTests {
 			maintItem.UserNumAssigned=0;
 			maintItem.UserGroupNumAssigned=30;
 			MaintItems.Update(maintItem,maintItemOld);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(TestDb.USER_ADMIN,MaintenanceAlerts().Single().UserNum);
 			//Nobody again: back to the Maintenance Setup users.
 			maintItemOld=maintItem.Copy();
 			maintItem.UserGroupNumAssigned=0;
 			MaintItems.Update(maintItem,maintItemOld);
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			CollectionAssert.AreEquivalent(new[] { TestDb.USER_ASSISTANT_A,TestDb.USER_ASSISTANT_B,TestDb.USER_FRONT },
 				MaintenanceAlerts().Select(x => x.UserNum).ToList());
 		}
@@ -284,14 +286,14 @@ namespace MaintenanceTests {
 		public void Unassigned_NobodyWithMaintenanceSetup_NoAlert() {
 			CrudDbTests.InsertItem("Overdue, nobody assigned",_dateToday.AddDays(-3));
 			Assert.AreEqual(0,MaintAlerts.GetSetupUserNums().Count);
-			Assert.IsFalse(MaintAlerts.Sync(_dateToday).IsChanging,"The board still shows the item.");
+			Assert.IsFalse(MaintAlerts.Sync(_dateToday,_calendarEveryDay).IsChanging,"The board still shows the item.");
 			Assert.AreEqual(0,MaintenanceAlerts().Count);
 		}
 
 		[TestMethod]
 		public void Sync_SkipsOtherAlertTypes() {
 			AlertItems.CreateGenericAlert("A generic alert","synthetic");
-			MaintAlerts.Sync(_dateToday);
+			MaintAlerts.Sync(_dateToday,_calendarEveryDay);
 			Assert.AreEqual(1,TestDb.GetLong("SELECT COUNT(*) FROM alertitem WHERE Type="+(int)AlertType.Generic),"Other alerts are never touched.");
 		}
 

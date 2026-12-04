@@ -33,6 +33,9 @@ namespace OpenPmsDentalBusiness {
 		public double ValueMax;
 		///<summary>A completion cannot be recorded without a value for this field.</summary>
 		public bool IsRequired;
+		///<summary>Enum:EnumMaintFailingAnswer Yes/No fields: the answer that fails the check and is flagged. Not used by other types (stored as 0).
+		///</summary>
+		public EnumMaintFailingAnswer FailingAnswer;
 
 		///<summary></summary>
 		public MaintField Copy() {
@@ -60,5 +63,21 @@ namespace OpenPmsDentalBusiness {
 		///<summary>5 - Only in maintrecordvalue: a checklist step, ticked or not. Never a field type.</summary>
 		[Description("Checklist Step")]
 		ChecklistStep,
+		///<summary>6 - Yes or No (MAINT-2). The field's FailingAnswer is flagged.</summary>
+		[Description("Yes/No")]
+		YesNo,
+	}
+
+	///<summary>Which answer of a Yes/No field fails the check (maintfield.FailingAnswer).</summary>
+	public enum EnumMaintFailingAnswer {
+		///<summary>0 - No fails the check (the default).</summary>
+		[Description("No")]
+		No,
+		///<summary>1 - Yes fails the check.</summary>
+		[Description("Yes")]
+		Yes,
+		///<summary>2 - Neither answer fails; the field only records the answer.</summary>
+		[Description("None")]
+		None,
 	}
 }

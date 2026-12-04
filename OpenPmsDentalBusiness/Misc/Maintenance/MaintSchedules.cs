@@ -165,6 +165,82 @@ namespace OpenPmsDentalBusiness {
 			}
 			return GetFirstOccurrenceAfter(maintItem,dateCovered);
 		}
+
+		///<summary>The most occurrences GetDueDate looks through for one whose work day is not covered yet.</summary>
+		private const int MAX_OCCURRENCES_TRIED=1000;
+
+		///<summary>The item's due date on a work day (MAINT-2, docs/specs/routine-maintenance-2.md, section 4). Without a calendar, the date of the
+		///other GetDueDate. With one:
+		///- Interval: each occurrence moves to the last work day on or before it (MaintWorkCalendar.GetWorkDayOnOrBefore); the first occurrence whose
+		///  moved date is after the day the completions cover is due. Occurrences are still counted from the anchor, so a move never shifts the next.
+		///- Weekdays: the first checked day after the covered day that is a work day; checked days that are not work days are skipped.
+		///- AfterCompletion: the latest date done plus the interval, moved to the last work day on or before it; when that is not after the date done,
+		///  the first work day after it. With no completion, the anchor, moved.
+		///When no work day is found within the search bounds, the date of the other GetDueDate (not a work day; the board says so).</summary>
+		public static DateTime GetDueDate(MaintItem maintItem,List<MaintRecord> listMaintRecords,MaintWorkCalendar maintWorkCalendar) {
+			DateTime dateDue=GetDueDate(maintItem,listMaintRecords);
+			if(maintWorkCalendar==null || dateDue==DateTime.MinValue) {
+				return dateDue;
+			}
+			if(maintItem.ScheduleType==EnumMaintScheduleType.AfterCompletion) {
+				DateTime dateLastDone=GetLastDone(listMaintRecords);
+				DateTime dateMoved=maintWorkCalendar.GetWorkDayOnOrBefore(dateDue);
+				if(dateMoved!=DateTime.MinValue && (dateLastDone==DateTime.MinValue || dateMoved>dateLastDone)) {
+					return dateMoved;
+				}
+				DateTime dateAfter=maintWorkCalendar.GetWorkDayAfter(dateDue);
+				return dateAfter==DateTime.MinValue ? dateDue : dateAfter;
+			}
+			DateTime dateCovered=GetCoveredThrough(listMaintRecords);
+			if(maintItem.ScheduleType==EnumMaintScheduleType.Weekdays) {
+				DateTime dateOccurrenceWeekday=dateDue;
+				DateTime dateLimit=dateDue.AddDays(Math.Min(MaintWorkCalendar.DAYS_AHEAD_MAX,(DateTime.MaxValue.Date-dateDue.Date).Days));
+				while(dateOccurrenceWeekday!=DateTime.MinValue && dateOccurrenceWeekday<=dateLimit) {
+					if(maintWorkCalendar.IsWorkDay(dateOccurrenceWeekday)) {
+						return dateOccurrenceWeekday;
+					}
+					dateOccurrenceWeekday=GetFirstOccurrenceAfter(maintItem,dateOccurrenceWeekday);
+				}
+				return dateDue;
+			}
+			DateTime dateOccurrence=dateDue;
+			for(int i=0;i<MAX_OCCURRENCES_TRIED && dateOccurrence!=DateTime.MinValue;i++) {
+				DateTime dateMoved=maintWorkCalendar.GetWorkDayOnOrBefore(dateOccurrence);
+				if(dateMoved==DateTime.MinValue) {
+					return i==0 ? dateDue : dateOccurrence;//No work day found: the date as the schedule gives it.
+				}
+				if(dateCovered==DateTime.MinValue || dateMoved>dateCovered) {
+					return dateMoved;
+				}
+				dateOccurrence=GetFirstOccurrenceAfter(maintItem,dateOccurrence);
+			}
+			return dateDue;
+		}
+
+		///<summary>Why a due date is not the one the schedule gives, for the setup window's "Next due" line (MAINT-2): "(moved from Sat 12/12/2026)"
+		///when it moved to a work day, "(no work day found)" when the calendar has none for it, "" otherwise or without a calendar.</summary>
+		public static string GetMovedText(MaintItem maintItem,List<MaintRecord> listMaintRecords,DateTime dateDue,MaintWorkCalendar maintWorkCalendar) {
+			if(maintWorkCalendar==null || dateDue.Year<1880) {
+				return "";
+			}
+			if(!maintWorkCalendar.IsWorkDay(dateDue)) {
+				return "("+Lans.g("MaintSchedules","no work day found")+")";
+			}
+			DateTime dateUnmoved=GetDueDate(maintItem,listMaintRecords);
+			if(dateUnmoved.Year<1880 || dateUnmoved==dateDue.Date) {
+				return "";
+			}
+			//Only a date the schedule gives for this same occurrence (moved back a few days, or forward after the last completion); an occurrence
+			//skipped because its work day was already covered is not a move of the date shown.
+			double daysMoved=(dateUnmoved-dateDue.Date).TotalDays;
+			bool isMovedBack=daysMoved>0 && daysMoved<=MaintWorkCalendar.DAYS_BACK_MAX;
+			bool isMovedForward=daysMoved<0 && -daysMoved<=MaintWorkCalendar.DAYS_AHEAD_MAX && maintItem.ScheduleType==EnumMaintScheduleType.AfterCompletion;
+			if(!isMovedBack && !isMovedForward) {
+				return "";
+			}
+			return "("+Lans.g("MaintSchedules","moved from")+" "+CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(dateUnmoved.DayOfWeek)+" "
+				+dateUnmoved.ToShortDateString()+")";
+		}
 		#endregion Due date
 
 		#region Status

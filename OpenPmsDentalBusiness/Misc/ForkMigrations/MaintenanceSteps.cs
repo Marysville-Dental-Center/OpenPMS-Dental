@@ -47,6 +47,7 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
   `MaintItemNum` bigint(20) NOT NULL,
   `ItemOrder` int(11) NOT NULL,
   `Description` varchar(255) NOT NULL,
+  `ImageFileName` varchar(255) NOT NULL,
   PRIMARY KEY (`MaintStepNum`),
   KEY `MaintItemNum` (`MaintItemNum`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci";
@@ -63,6 +64,7 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
   `HasMax` tinyint(4) NOT NULL,
   `ValueMax` double NOT NULL,
   `IsRequired` tinyint(4) NOT NULL,
+  `FailingAnswer` tinyint(4) NOT NULL,
   PRIMARY KEY (`MaintFieldNum`),
   KEY `MaintItemNum` (`MaintItemNum`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci";
@@ -74,6 +76,7 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
   `DateDue` date NOT NULL DEFAULT '0001-01-01',
   `UserNum` bigint(20) NOT NULL,
   `Note` text NOT NULL,
+  `CorrectiveActions` text NOT NULL,
   `IsFlagged` tinyint(4) NOT NULL,
   `SecDateTEntry` datetime NOT NULL DEFAULT '0001-01-01 00:00:00',
   `UserNumCorrected` bigint(20) NOT NULL,

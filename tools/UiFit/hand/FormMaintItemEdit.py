@@ -3,7 +3,7 @@ button rows at two x). Main's arrangement on the grid's numbers, one field colum
 Description, Equipment; the Schedule group (Repeats; Every with its unit and the after note; On with the seven day boxes; First due date;
 Remind with its note; the next due line, set by the code, under them); Assigned to, Hidden and the unassigned note (shown by the code)
 under it. The right column 16 px after the group to the right edge: the checklist grid and the result field grid one height, each with Add,
-Edit and Delete under it at its left and Up and Down at its right edge. Delete and Save on the bottom bar."""
+Edit and Delete under it at its left and Up and Down at its right edge; the checklist's Picture... and Remove Picture a row below (MAINT-2). Delete and Save on the bottom bar."""
 
 PAD = 8
 GAP = 8
@@ -91,8 +91,10 @@ def layout(h):
     yg = PAD
     for grid, left, right in (("gridSteps", ("butStepAdd", "butStepEdit", "butStepDelete"), ("butStepUp", "butStepDown")),
                               ("gridFields", ("butFieldAdd", "butFieldEdit", "butFieldDelete"), ("butFieldUp", "butFieldDown"))):
-        h.set(grid, rx, yg, rw, gh2)
-        yb = yg + gh2 + 4
+        # MAINT-2: the checklist grid gives a row (24 + 6) to Picture... and Remove Picture under its buttons.
+        gh = gh2 - 30 if grid == "gridSteps" else gh2
+        h.set(grid, rx, yg, rw, gh)
+        yb = yg + gh + 4
         x = rx
         for b in left:
             h.set(b, x, yb, 75, 24)
@@ -102,6 +104,10 @@ def layout(h):
             x -= 75
             h.set(b, x, yb, 75, 24)
             x -= 6
+        if grid == "gridSteps":
+            yb += 30
+            h.set("butStepPicture", rx, yb, 90, 24)
+            h.set("butStepPictureRemove", rx + 96, yb, 110, 24)
         yg = yb + 24 + GAP
     h.set("butDelete", PAD, by, 80, 24)
     h.set("butSave", R - 75, by, 75, 24)

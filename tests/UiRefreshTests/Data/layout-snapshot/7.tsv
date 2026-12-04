@@ -794,6 +794,7 @@ OpenPmsDental/Forms/FormMaintBoard.Designer.cs	butHistory	320,604	80,24
 OpenPmsDental/Forms/FormMaintBoard.Designer.cs	butHistoryAll	406,604	85,24	
 OpenPmsDental/Forms/FormMaintBoard.Designer.cs	butPrint	519,604	75,24	
 OpenPmsDental/Forms/FormMaintBoard.Designer.cs	butExport	600,604	75,24	
+OpenPmsDental/Forms/FormMaintBoard.Designer.cs	butWorkDays	703,604	95,24	
 OpenPmsDental/Forms/FormMaintBoard.Designer.cs	butClose	1017,604	75,24	
 OpenPmsDental/Forms/FormMaintBoard.Designer.cs	.			1100,636
 OpenPmsDental/Forms/FormMaterialsUsed.Designer.cs	labelInstructions	8,8	744,34	

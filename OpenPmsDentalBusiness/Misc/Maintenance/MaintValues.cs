@@ -17,7 +17,7 @@ namespace OpenPmsDentalBusiness {
 		#region Field setup
 		///<summary>The field types offered in setup, in order (ChecklistStep is never a field type).</summary>
 		public static List<EnumMaintFieldType> GetFieldTypesForSetup() {
-			return new List<EnumMaintFieldType> { EnumMaintFieldType.PassFail,EnumMaintFieldType.Number,EnumMaintFieldType.Text,EnumMaintFieldType.Date,
+			return new List<EnumMaintFieldType> { EnumMaintFieldType.PassFail,EnumMaintFieldType.YesNo,EnumMaintFieldType.Number,EnumMaintFieldType.Text,EnumMaintFieldType.Date,
 				EnumMaintFieldType.Attachment };
 		}
 
@@ -33,11 +33,17 @@ namespace OpenPmsDentalBusiness {
 			if(maintField.FieldType==EnumMaintFieldType.Number && maintField.HasMin && maintField.HasMax && maintField.ValueMin>maintField.ValueMax) {
 				return Lans.g("MaintValues","The minimum must not be greater than the maximum.");
 			}
+			if(maintField.FieldType==EnumMaintFieldType.YesNo && !Enum.IsDefined(typeof(EnumMaintFailingAnswer),maintField.FailingAnswer)) {
+				return Lans.g("MaintValues","Please choose the failing answer.");
+			}
 			return null;
 		}
 
 		///<summary>Clears the unit and limits of a field that is not a number, so they are not stored for nothing.</summary>
 		public static void ClearUnusedSettings(MaintField maintField) {
+			if(maintField.FieldType!=EnumMaintFieldType.YesNo) {
+				maintField.FailingAnswer=EnumMaintFailingAnswer.No;
+			}
 			if(maintField.FieldType==EnumMaintFieldType.Number) {
 				return;
 			}
@@ -128,6 +134,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			switch(fieldType) {
 				case EnumMaintFieldType.PassFail:
+				case EnumMaintFieldType.YesNo:
 				case EnumMaintFieldType.ChecklistStep:
 					return valueText==VALUE_TRUE || valueText==VALUE_FALSE;
 				case EnumMaintFieldType.Number:
@@ -154,7 +161,7 @@ namespace OpenPmsDentalBusiness {
 			return null;
 		}
 
-		///<summary>True when the value is a Fail or a number outside the field's limits.</summary>
+		///<summary>True when the value is a Fail, a Yes/No field's failing answer, or a number outside the field's limits.</summary>
 		public static bool IsFlagged(MaintField maintField,string valueText) {
 			if(string.IsNullOrEmpty(valueText)) {
 				return false;
@@ -162,10 +169,52 @@ namespace OpenPmsDentalBusiness {
 			if(maintField.FieldType==EnumMaintFieldType.PassFail) {
 				return valueText==VALUE_FALSE;
 			}
+			if(maintField.FieldType==EnumMaintFieldType.YesNo) {
+				return IsFailingAnswer(maintField.FailingAnswer,valueText);
+			}
 			if(maintField.FieldType==EnumMaintFieldType.Number && TryNumberFromDb(valueText,out double value)) {
 				return IsOutOfRange(maintField,value);
 			}
 			return false;
+		}
+
+		///<summary>True when the stored Yes/No answer ("1" Yes, "0" No) is the failing answer. Blank is never failing.</summary>
+		public static bool IsFailingAnswer(EnumMaintFailingAnswer failingAnswer,string valueText) {
+			switch(failingAnswer) {
+				case EnumMaintFailingAnswer.No:
+					return valueText==VALUE_FALSE;
+				case EnumMaintFailingAnswer.Yes:
+					return valueText==VALUE_TRUE;
+				default:
+					return false;
+			}
+		}
+
+		///<summary>Why the completion cannot be saved for its corrective actions, or null (MAINT-2, section 3): when any check failed (isFlagged),
+		///the corrective actions must be filled in. Without a failure they are not required.</summary>
+		public static string GetCorrectiveActionsError(bool isFlagged,string correctiveActions) {
+			if(isFlagged && string.IsNullOrWhiteSpace(correctiveActions)) {
+				return Lans.g("MaintValues","A check failed. Please describe the corrective actions.");
+			}
+			return null;
+		}
+
+		///<summary>The corrective actions as saved: the text when a check failed, "" when none did (an entry typed while a check had failed is not
+		///kept once no check fails).</summary>
+		public static string GetCorrectiveActionsToSave(bool isFlagged,string correctiveActions) {
+			return isFlagged ? (correctiveActions??"").Trim() : "";
+		}
+
+		///<summary>The failing answer of a Yes/No field in words, for setup lists: "fails on No", "fails on Yes", "records only".</summary>
+		public static string GetFailingAnswerText(EnumMaintFailingAnswer failingAnswer) {
+			switch(failingAnswer) {
+				case EnumMaintFailingAnswer.Yes:
+					return Lans.g("MaintValues","fails on Yes");
+				case EnumMaintFailingAnswer.None:
+					return Lans.g("MaintValues","records only");
+				default:
+					return Lans.g("MaintValues","fails on No");
+			}
 		}
 
 		///<summary>The recorded value of a result field, with copies of its name and unit, flagged when it is a Fail or out of range.</summary>
@@ -202,6 +251,8 @@ namespace OpenPmsDentalBusiness {
 					return valueText==VALUE_TRUE ? Lans.g("MaintValues","Done") : Lans.g("MaintValues","Not done");
 				case EnumMaintFieldType.PassFail:
 					return valueText==VALUE_TRUE ? Lans.g("MaintValues","Pass") : Lans.g("MaintValues","Fail");
+				case EnumMaintFieldType.YesNo:
+					return valueText==VALUE_TRUE ? Lans.g("MaintValues","Yes") : Lans.g("MaintValues","No");
 				case EnumMaintFieldType.Number:
 					if(TryNumberFromDb(valueText,out double value)) {
 						return FormatNumber(value)+(string.IsNullOrWhiteSpace(unit) ? "" : " "+unit.Trim());
@@ -234,6 +285,19 @@ namespace OpenPmsDentalBusiness {
 				text+=", "+Lans.g("MaintValues","not done")+": "+string.Join(", ",listStepsNotDone.Select(x => x.Label));
 			}
 			return text;
+		}
+
+		///<summary>The history's Results column: each filled result as "name: value", separated by "; ", then "Corrective actions: text" when the
+		///completion has them (MAINT-2: they follow the results they answer, in the column that wraps, since the grid has no room for one more on
+		///a printed page). listMaintRecordValues holds the completion's values; checklist steps and blank results are left out.</summary>
+		public static string GetResultsText(List<MaintRecordValue> listMaintRecordValues,string correctiveActions) {
+			List<string> listParts=(listMaintRecordValues??new List<MaintRecordValue>())
+				.FindAll(x => x.FieldType!=EnumMaintFieldType.ChecklistStep && !string.IsNullOrEmpty(x.ValueText))
+				.Select(x => x.Label+": "+GetDisplayText(x)).ToList();
+			if(!string.IsNullOrWhiteSpace(correctiveActions)) {
+				listParts.Add(Lans.g("MaintValues","Corrective actions")+": "+correctiveActions.Trim());
+			}
+			return string.Join("; ",listParts);
 		}
 
 		///<summary>True when the completion had a checklist step that was not ticked. Such a completion is not flagged (an unticked step is not a

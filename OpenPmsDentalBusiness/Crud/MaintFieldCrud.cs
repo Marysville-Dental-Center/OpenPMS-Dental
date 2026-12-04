@@ -58,6 +58,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				maintField.HasMax       = PIn.Bool  (row["HasMax"].ToString());
 				maintField.ValueMax     = PIn.Double(row["ValueMax"].ToString());
 				maintField.IsRequired   = PIn.Bool  (row["IsRequired"].ToString());
+				maintField.FailingAnswer= (OpenPmsDentalBusiness.EnumMaintFailingAnswer)PIn.Int(row["FailingAnswer"].ToString());
 				retVal.Add(maintField);
 			}
 			return retVal;
@@ -80,6 +81,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			table.Columns.Add("HasMax");
 			table.Columns.Add("ValueMax");
 			table.Columns.Add("IsRequired");
+			table.Columns.Add("FailingAnswer");
 			foreach(MaintField maintField in listMaintFields) {
 				table.Rows.Add(new object[] {
 					POut.Long  (maintField.MaintFieldNum),
@@ -93,6 +95,7 @@ namespace OpenPmsDentalBusiness.Crud{
 					POut.Bool  (maintField.HasMax),
 					POut.Double(maintField.ValueMax, decimalPlaces:6),
 					POut.Bool  (maintField.IsRequired),
+					POut.Int   ((int)maintField.FailingAnswer),
 				});
 			}
 			return table;
@@ -112,7 +115,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(useExistingPK || PrefC.RandomKeys) {
 				command+="MaintFieldNum,";
 			}
-			command+="MaintItemNum,ItemOrder,FieldName,FieldType,Unit,HasMin,ValueMin,HasMax,ValueMax,IsRequired) VALUES(";
+			command+="MaintItemNum,ItemOrder,FieldName,FieldType,Unit,HasMin,ValueMin,HasMax,ValueMax,IsRequired,FailingAnswer) VALUES(";
 			if(useExistingPK || PrefC.RandomKeys) {
 				command+=POut.Long(maintField.MaintFieldNum)+",";
 			}
@@ -126,7 +129,8 @@ namespace OpenPmsDentalBusiness.Crud{
 				+		 POut.Double(maintField.ValueMin, decimalPlaces:6)+","
 				+    POut.Bool  (maintField.HasMax)+","
 				+		 POut.Double(maintField.ValueMax, decimalPlaces:6)+","
-				+    POut.Bool  (maintField.IsRequired)+")";
+				+    POut.Bool  (maintField.IsRequired)+","
+				+    POut.Int   ((int)maintField.FailingAnswer)+")";
 			if(useExistingPK || PrefC.RandomKeys) {
 				Db.NonQ(command);
 			}
@@ -151,7 +155,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(isRandomKeys || useExistingPK) {
 				command+="MaintFieldNum,";
 			}
-			command+="MaintItemNum,ItemOrder,FieldName,FieldType,Unit,HasMin,ValueMin,HasMax,ValueMax,IsRequired) VALUES(";
+			command+="MaintItemNum,ItemOrder,FieldName,FieldType,Unit,HasMin,ValueMin,HasMax,ValueMax,IsRequired,FailingAnswer) VALUES(";
 			if(isRandomKeys || useExistingPK) {
 				command+=POut.Long(maintField.MaintFieldNum)+",";
 			}
@@ -165,7 +169,8 @@ namespace OpenPmsDentalBusiness.Crud{
 				+	   POut.Double(maintField.ValueMin, decimalPlaces:6)+","
 				+    POut.Bool  (maintField.HasMax)+","
 				+	   POut.Double(maintField.ValueMax, decimalPlaces:6)+","
-				+    POut.Bool  (maintField.IsRequired)+")";
+				+    POut.Bool  (maintField.IsRequired)+","
+				+    POut.Int   ((int)maintField.FailingAnswer)+")";
 			if(useExistingPK || isRandomKeys) {
 				Db.NonQ(command);
 			}
@@ -187,7 +192,8 @@ namespace OpenPmsDentalBusiness.Crud{
 				+"ValueMin     =  "+POut.Double(maintField.ValueMin, decimalPlaces:6)+", "
 				+"HasMax       =  "+POut.Bool  (maintField.HasMax)+", "
 				+"ValueMax     =  "+POut.Double(maintField.ValueMax, decimalPlaces:6)+", "
-				+"IsRequired   =  "+POut.Bool  (maintField.IsRequired)+" "
+				+"IsRequired   =  "+POut.Bool  (maintField.IsRequired)+", "
+				+"FailingAnswer=  "+POut.Int   ((int)maintField.FailingAnswer)+" "
 				+"WHERE MaintFieldNum = "+POut.Long(maintField.MaintFieldNum);
 			Db.NonQ(command);
 		}
@@ -235,6 +241,10 @@ namespace OpenPmsDentalBusiness.Crud{
 				if(command!="") { command+=",";}
 				command+="IsRequired = "+POut.Bool(maintField.IsRequired)+"";
 			}
+			if(maintField.FailingAnswer != oldMaintField.FailingAnswer) {
+				if(command!="") { command+=",";}
+				command+="FailingAnswer = "+POut.Int   ((int)maintField.FailingAnswer)+"";
+			}
 			if(command=="") {
 				return false;
 			}
@@ -275,6 +285,9 @@ namespace OpenPmsDentalBusiness.Crud{
 				return true;
 			}
 			if(maintField.IsRequired != oldMaintField.IsRequired) {
+				return true;
+			}
+			if(maintField.FailingAnswer != oldMaintField.FailingAnswer) {
 				return true;
 			}
 			return false;

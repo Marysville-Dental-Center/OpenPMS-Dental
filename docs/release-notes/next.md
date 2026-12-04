@@ -38,6 +38,11 @@ What this version brings since 0.2.1:
 - **Camera photos go to one category** (staff request): every camera photo and video, quick or in a photo mount, goes to the **Camera
   photo category** in Setup > Imaging, never to the category selected in the image list. When it is not set, the first Camera click asks
   for it. [How-to](../how-to/take-intraoral-photos.md).
+- **Routine maintenance, round 2** (MAINT-2): a checklist step can carry a picture of what it looks for (a colour gradient, a reference
+  pattern), shown beside the checklist while recording; a result can be **Yes/No** with its failing answer; when a check fails,
+  **Corrective actions** must be filled in, and the history shows them; due dates fall on work days only (a day someone is scheduled and not
+  a practice holiday; the weekdays of **Work Days...** past the schedule), moved to the work day before. A schema step adds three columns to
+  the program's own maintenance tables. [How-to](../how-to/track-routine-maintenance.md).
 - **Extra X-rays in a layout** (staff request): once every slot of a layout has an X-ray, the sensor stays ready and further X-rays go to
   the layout's unmounted bar as Extra 1, Extra 2, ... until End, instead of finishing the session or going to unassigned captures.
   [How-to](../how-to/take-x-rays.md).
@@ -58,5 +63,7 @@ What this version brings since 0.2.1:
   plan from 1 March 2020: a procedure on 1 February 2023 counted in the year from 1 March 2023), so its annual maximum and frequency
   limits could be missed or wrongly applied. It now counts in the year from 1 March 2022.
 
-Database step: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); no Open Dental table changes. The settings
+Database steps: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); 2026120401 adds a step picture, a Yes/No
+failing answer and the corrective actions to the program's own maintenance tables (`maintstep`, `maintfield`, `maintrecord`); no Open Dental
+table changes. The settings
 are rows of the program's own settings table.

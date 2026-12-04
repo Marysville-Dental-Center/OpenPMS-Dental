@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness {
 		public int ItemOrder;
 		///<summary>The step, for example "Drain and refill the reservoir".</summary>
 		public string Description;
+		///<summary>The step's reference picture (MAINT-2, docs/specs/routine-maintenance-2.md, section 1): the file name in the item's Steps folder
+		///of the images folder (MaintAttachments.GetStepPictureFolder), "" when the step has none.</summary>
+		public string ImageFileName;
 
 		///<summary></summary>
 		public MaintStep Copy() {

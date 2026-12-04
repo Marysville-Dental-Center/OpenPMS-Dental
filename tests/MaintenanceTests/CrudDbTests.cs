@@ -178,7 +178,7 @@ namespace MaintenanceTests {
 				MaintValues.CreateFieldValue(maintFieldResult,MaintValues.VALUE_TRUE),
 			};
 			MaintRecord maintRecord=new MaintRecord { MaintItemNum=maintItem.MaintItemNum,DateDone=new DateTime(2026,11,2),DateDue=new DateTime(2026,11,1),
-				Note=TEXT_ODD,UserNum=TestDb.USER_FRONT };
+				Note=TEXT_ODD,UserNum=TestDb.USER_FRONT,CorrectiveActions="Ran the cycle again: "+TEXT_ODD };
 			Security.CurUser=Userods.GetUser(TestDb.USER_ASSISTANT_A);
 			long maintRecordNum=MaintRecords.Insert(maintRecord,listValues);
 			MaintRecord maintRecordDb=MaintRecords.GetOne(maintRecordNum);
@@ -187,6 +187,7 @@ namespace MaintenanceTests {
 			Assert.AreEqual(new DateTime(2026,11,2),maintRecordDb.DateDone);
 			Assert.AreEqual(new DateTime(2026,11,1),maintRecordDb.DateDue);
 			Assert.AreEqual(TEXT_ODD,maintRecordDb.Note);
+			Assert.AreEqual("Ran the cycle again: "+TEXT_ODD,maintRecordDb.CorrectiveActions,"MAINT-2: kept as typed.");
 			Assert.IsTrue(maintRecordDb.SecDateTEntry.Year>2000,"The time is the server's.");
 			List<MaintRecordValue> listDb=MaintRecordValues.GetForRecord(maintRecordNum);
 			CollectionAssert.AreEqual(new[] { "Load the test vial","Temperature","Spore test" },listDb.Select(x => x.Label).ToList());

@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 		private List<Equipment> _listEquipments=new List<Equipment>();
 		///<summary>The server's date, read when the window opens and on Refresh.</summary>
 		private DateTime _dateToday;
+		///<summary>The work days due dates move to (MAINT-2), read with the items.</summary>
+		private MaintWorkCalendar _maintWorkCalendar;
 		private int _pagesPrinted;
 		private bool _isHeadingPrinted;
 		private int _heightHeading;
@@ -40,6 +42,7 @@ namespace OpenPmsDental {
 
 		private void RefreshData() {
 			_dateToday=MaintAlerts.GetToday();
+			_maintWorkCalendar=MaintWorkDays.GetCalendar(_dateToday);
 			_listMaintItems=MaintItems.GetAll(includeHidden:true);
 			_listMaintRecords=MaintRecords.GetForItems(_listMaintItems.Select(x => x.MaintItemNum).ToList());
 			_listEquipments=Equipments.GetList(DateTime.MinValue.AddDays(1),DateTime.MaxValue,EnumEquipmentDisplayMode.All,"");
@@ -86,7 +89,7 @@ namespace OpenPmsDental {
 
 		private void FillGrid() {
 			long maintItemNumSelected=gridMain.SelectedTag<MaintBoardRow>()?.MaintItem.MaintItemNum??0;
-			_listMaintBoardRows=MaintBoard.GetRows(_listMaintItems.FindAll(x => IsShown(x)),_listMaintRecords,_dateToday);
+			_listMaintBoardRows=MaintBoard.GetRows(_listMaintItems.FindAll(x => IsShown(x)),_listMaintRecords,_dateToday,_maintWorkCalendar);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Status"),80));
@@ -107,7 +110,11 @@ namespace OpenPmsDental {
 				row.Cells.Add(maintBoardRow.MaintItem.IsHidden ? "" : MaintSchedules.GetDaysText(maintBoardRow.DateDue,_dateToday));
 				row.Cells.Add(maintBoardRow.MaintItem.ItemName);
 				row.Cells.Add(MaintItems.GetAssigneeText(maintBoardRow.MaintItem));
-				row.Cells.Add(MaintSchedules.GetScheduleText(maintBoardRow.MaintItem));
+				string schedule=MaintSchedules.GetScheduleText(maintBoardRow.MaintItem);
+				if(maintBoardRow.IsNoWorkDay) {
+					schedule+=" ("+Lan.g(this,"no work day found")+")";
+				}
+				row.Cells.Add(schedule);
 				string lastDone="";
 				if(maintBoardRow.MaintRecordLast!=null) {
 					lastDone=maintBoardRow.MaintRecordLast.DateDone.ToShortDateString()+" "+Userods.GetName(maintBoardRow.MaintRecordLast.UserNum);
@@ -202,6 +209,19 @@ namespace OpenPmsDental {
 			}
 			using FormMaintRecordEdit formMaintRecordEdit=new FormMaintRecordEdit(maintBoardRow.MaintItem,maintBoardRow.DateDue,_dateToday);
 			if(formMaintRecordEdit.ShowDialog()!=DialogResult.OK) {
+				return;
+			}
+			SyncAlerts();
+			RefreshAll();
+		}
+
+		///<summary>The Work days setting (MAINT-2): the weekdays that are work days past the last scheduled day.</summary>
+		private void butWorkDays_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.MaintenanceSetup)) {
+				return;
+			}
+			using FormMaintWorkDays formMaintWorkDays=new FormMaintWorkDays();
+			if(formMaintWorkDays.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
 			SyncAlerts();
