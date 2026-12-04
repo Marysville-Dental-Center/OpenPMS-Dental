@@ -41,4 +41,4 @@ module"), built on [FB-2c-1](FB-2c-1.md) and [FB-2c-2](FB-2c-2.md).
   runs on), and its scale is set after the modules are added, as the main window's is.
 - Suites: BSHELLTests, M2SHELLTests, UiRefreshTests, WindowChecksTests, NoHqTests.
 
-**Manual check still to do** in the program: dragging the splitter, and maximising and restoring the main window with a module on the right.
+**Manual check still to do** ([check list](../develop/manual-checks-modules-side-by-side.md)) in the program: dragging the splitter, and maximising and restoring the main window with a module on the right.

@@ -52,5 +52,5 @@ main window's right side (5.11) is separate. The extra `open` field of the layou
 - `FormModuleWindow` is in `sweep-known.tsv`: it has no controls of its own.
 - Suites: BSHELLTests, M2SHELLTests, UiRefreshTests, WindowChecksTests, NoHqTests.
 
-**Manual check still to do** on a computer with two monitors at different scales (7.4): change the patient from each place, add insurance in
+**Manual check still to do** ([check list](../develop/manual-checks-modules-side-by-side.md)) on a computer with two monitors at different scales (7.4): change the patient from each place, add insurance in
 Family and see Account change, type a financial note and click into Family, minimise and restore, log off and on, exit.

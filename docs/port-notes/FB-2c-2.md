@@ -34,5 +34,5 @@
   150%. Imaging is not pictured: its WPF image area is drawn only on screen.
 - Suites: BSHELLTests, M2SHELLTests, UiRefreshTests, WindowChecksTests, NoHqTests.
 
-**Manual check still to do** with two monitors: the Appointments pinboard dragged to the main window, the Chart's tooth chart after a move
+**Manual check still to do** ([check list](../develop/manual-checks-modules-side-by-side.md)) with two monitors: the Appointments pinboard dragged to the main window, the Chart's tooth chart after a move
 to a 150% monitor, Imaging's camera session from its window.

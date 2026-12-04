@@ -32,6 +32,7 @@ Also here: the [roadmap](roadmap.md) and [how Open PMS - Dental differs from Ope
 |---|---|
 | [building.md](develop/building.md) | Prerequisites, the build, the solution layout, a development copy |
 | [testing.md](develop/testing.md) | What the tests cover and how to run them |
+| [manual-checks-modules-side-by-side.md](develop/manual-checks-modules-side-by-side.md) | Checks by hand for modules side by side (FB-2c): windows on two monitors, the right side |
 | [release-process.md](develop/release-process.md) | Versions, the release build, the setup, the version guard |
 | [repository-layout.md](develop/repository-layout.md) | What each folder holds, the branches |
 | [third-party-source-builds.md](develop/third-party-source-builds.md) | The libraries built here from their source |
