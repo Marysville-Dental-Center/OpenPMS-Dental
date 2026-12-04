@@ -68,4 +68,5 @@ overflow unmounted and an AI drawing moved in and back out; a stale image refuse
 teeth, one unmounted, both notes), `fb2b-img-list-selected-<before|after>` (one item selected before; three by Ctrl+click after) and
 `fb2b-img-unmounted-bar-<before|after>` (Single Image after Close). Group into Mount is new and has no before. The right-click menus gain
 text items at their ends and are not drawn. Audited: the Columns field moved onto the window's one field column; the layout list shows
-realistic names.
+realistic names. **Approved by the owner on 2026-12-04** (gallery G-FB2B-MOUNTS in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
