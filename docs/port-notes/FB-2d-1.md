@@ -66,6 +66,10 @@ its own commit on `main`:
 - **Gallery** (`OPMS_PERIO_GALLERY`): the chart today and full screen, at 100% and 150%: `fb2d-perio-chart-today-100.png`,
   `fb2d-perio-chart-full-screen-100.png` and the two at 150%. The whole window is not pictured: it needs the database and a screen
   (FitGallery draws windows without data); the in-process window checks (`InProcChecks.I`, I6) open it in the running program.
+- **The whole window** (`PerioWindowGallery` in FB2Tests, `OPMS_PERIO_WINDOW_GALLERY`): shown invisibly on the scratch database so its own
+  Load runs, then drawn at a maximised size on a 1920x1080 and a 1366x768 screen: `fb2d-perio-window-1920x1040.png`,
+  `fb2d-perio-window-1366x728.png`. **Approved by the owner on 2026-12-03** with the chart pictures (gallery G-FB2D-PERIO in
+  `tests/WindowChecksTests/UiApproved/approved.tsv`).
 
 ## Part C
 

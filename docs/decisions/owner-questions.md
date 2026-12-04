@@ -1690,6 +1690,11 @@ this lock, which guards Edit Claim's own direct writes.
 Shown where FB-2 stood (FB-2a built; FB-2d-1 part A built; FB-2d-1 parts B and C, FB-2d-2, FB-2d-3, FB-2b and FB-2c approved and not
 built), the owner answered: "build all". Every approved FB-2 design is built, step by step as each design's steps say.
 
+**Perio Chart full screen (FB-2d-1 part B), gallery approved (2026-12-03).** Shown the chart at today's size and full screen at 100% and
+150%, and the whole window opened full screen on a 1920x1080 and a 1366x768 screen (on the smaller screen the window, already larger than
+the screen before this change, is cut at the bottom), the owner answered: "loks good". The pictures' hashes are in
+`tests/WindowChecksTests/UiApproved/approved.tsv` (gallery G-FB2D-PERIO).
+
 ## Rx Setup: importing prescription templates (2026-12-03)
 
 The owner asked for a way to load a list of about a hundred prescription templates at once, rather than typing each into Rx Setup. Asked
