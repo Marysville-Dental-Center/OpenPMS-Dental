@@ -2,7 +2,8 @@
 
 **Design:** [modules side by side (FB-2c)](../specs/fb2-modules-side-by-side.md), section 5.11 (round 2; owner, 2026-12-02: "Both", "Per left
 module"), built on [FB-2c-1](FB-2c-1.md) and [FB-2c-2](FB-2c-2.md).
-**How-to:** [see two modules at once](../how-to/see-two-modules-at-once.md). **Waiting for the owner's approval** (gallery G-FB2C-5).
+**How-to:** [see two modules at once](../how-to/see-two-modules-at-once.md). **Approved by the owner on 2026-12-04** (gallery G-FB2C-5 in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)), with the chooser as a row above the right module.
 
 ## What was built
 

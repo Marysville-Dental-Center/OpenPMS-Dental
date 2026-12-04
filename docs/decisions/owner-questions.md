@@ -1709,6 +1709,11 @@ pictures' hashes are in `approved.tsv` (gallery G-FB2D-CLAIMLOCK).
 - what to build next, the owner chose "FB-2b, then FB-2c (Recommended)": blockouts and mounts, then modules side by side, then the how-to,
   the full build and the full test run.
 
+**FB-2c-5, the right side of the main window, as built (2026-12-04).** Shown the gallery (Family and Account side by side at 100% and 150%,
+Appointments and the Chart, the narrow case and the module bar), with the "Beside *module*:" chooser as a row above the right module
+instead of in its toolbar row as mock 4 showed (at that width the toolbar row has no free end), the owner chose "Approve (Recommended)".
+The pictures' hashes are in `approved.tsv` (gallery G-FB2C-5); [port note FB-2c-5](../port-notes/FB-2c-5.md).
+
 ## Rx Setup: importing prescription templates (2026-12-03)
 
 The owner asked for a way to load a list of about a hundred prescription templates at once, rather than typing each into Rx Setup. Asked
