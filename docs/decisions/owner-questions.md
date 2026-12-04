@@ -1699,6 +1699,16 @@ the screen before this change, is cut at the bottom), the owner answered: "loks 
 claim, the band in the bottom row naming them, and the band offering Edit now, at 100% and 150%, the owner answered: "approve". The
 pictures' hashes are in `approved.tsv` (gallery G-FB2D-CLAIMLOCK).
 
+**FB-2d-2 and FB-2d-3 as built (2026-12-03).** Asked, after FB-2d-2 and FB-2d-3 were built:
+- whether Insurance Plan and Edit Patient beside the program should keep counting any edit or button use as an unsaved change (switching
+  patients may then ask about a window where nothing really changed) or compare every field, the owner chose "Keep as built (Recommended)";
+- whether Commlog beside the program should open centred on the main window rather than on the screen, the owner chose "Leave it centred
+  (Recommended)";
+- whether Payment should stay beside the program only for a plain payment (the Payment button and a payment's double-click), with
+  prepayments, income transfers and Transworld payments still blocking, the owner chose "Yes, keep the split (Recommended)";
+- what to build next, the owner chose "FB-2b, then FB-2c (Recommended)": blockouts and mounts, then modules side by side, then the how-to,
+  the full build and the full test run.
+
 ## Rx Setup: importing prescription templates (2026-12-03)
 
 The owner asked for a way to load a list of about a hundred prescription templates at once, rather than typing each into Rx Setup. Asked
