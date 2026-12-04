@@ -1738,3 +1738,11 @@ Asked, as cards:
 - whether, once every slot of a layout has an X-ray, further exposures should go into that mount's unmounted bar with the sensor staying
   ready until End (today they go to unassigned captures), the owner chose "Yes, to unmounted bar (Recommended)";
 - when to build them, the owner chose "Right after blockouts (Recommended)": after FB-2b-1, before FB-2b-2, each with a short design first.
+
+**The two designs (2026-12-03).** Asked, as cards, on [imaging-camera-photo-category.md](../specs/imaging-camera-photo-category.md) and
+[imaging-extra-xrays-in-layout.md](../specs/imaging-extra-xrays-in-layout.md):
+- who may keep the category chosen at the first Camera click, the owner chose "Setup permission (Recommended)";
+- whether photo mounts started from Camera ignore the mount definition's default category, the owner chose "Yes, one category
+  (Recommended)";
+- the label of an extra X-ray in the unmounted bar, the owner chose "Extra 1, Extra 2 (Recommended)";
+- whether both designs are approved to build, the owner chose "Approve both (Recommended)".
