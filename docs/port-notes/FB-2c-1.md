@@ -1,7 +1,8 @@
 # FB-2c-1: Family and Account in their own windows
 
 **Design:** [modules side by side (FB-2c)](../specs/fb2-modules-side-by-side.md), sections 5.1 to 5.10 and slice FB-2c-1 of 7.2.
-**How-to:** [see two modules at once](../how-to/see-two-modules-at-once.md).
+**How-to:** [see two modules at once](../how-to/see-two-modules-at-once.md). **Approved by the owner on 2026-12-04** (gallery G-FB2C-1 in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
 
 ## What was built
 
