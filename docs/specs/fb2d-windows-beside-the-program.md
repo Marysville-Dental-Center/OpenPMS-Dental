@@ -262,7 +262,8 @@ how-to guide update where staff see a difference.
 2. **FB-2d-2:** Commlog, Insurance Plan, Edit Patient. Built ([port note](../port-notes/FB-2d-2.md)).
 3. **FB-2d-3:** Edit Procedure, Edit Appointment, Payment, with the save-time checks. Built ([port note](../port-notes/FB-2d-3.md)).
 
-A how-to guide, "Work in a window beside the program", in [how-to](../how-to/README.md), with screenshots on synthetic data.
+A how-to guide, "Work in a window beside the program", in [how-to](../how-to/README.md), with screenshots on synthetic data: written,
+[work in a window beside the program](../how-to/work-in-a-window-beside-the-program.md).
 
 ## 10. Questions for the owner
 
