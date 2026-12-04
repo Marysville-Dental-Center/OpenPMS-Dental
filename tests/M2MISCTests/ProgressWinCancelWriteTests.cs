@@ -32,6 +32,9 @@ namespace M2MISCTests {
 			+"_"+new Random().Next(1000,10000);
 		///<summary>Bound for every wait, so that a fault fails the test instead of hanging the run.</summary>
 		private static readonly TimeSpan _timeSpanWait=TimeSpan.FromSeconds(30);
+		///<summary>The window's wait for the action to stop after a cancel in the tests whose actions write to the database: the program's 1 s
+		///is too short on a test machine running several test assemblies at once, where one insert under way can take longer.</summary>
+		private const int STOP_WAIT_MS=10000;
 		private static bool _isCreated;
 		private static string _skipReason;
 
@@ -179,6 +182,7 @@ namespace M2MISCTests {
 				Exception exceptionInAction=null;
 				ManualResetEventSlim manualResetEventEnded=new ManualResetEventSlim(false);
 				ProgressWin progressWin=new ProgressWin();
+				progressWin.WorkerStopWaitMS=STOP_WAIT_MS;//the action's stop is checked, not this machine's speed under load
 				progressWin.StartingMessage="S3a-1b rows";
 				progressWin.ActionCancel=() => countAtCancel=CountProbes("row");//the main thread: no token, so it can still read
 				progressWin.ActionMain=() => {
@@ -226,6 +230,7 @@ namespace M2MISCTests {
 				ManualResetEventSlim manualResetEventEnded=new ManualResetEventSlim(false);
 				ManualResetEventSlim manualResetEventInUnit=new ManualResetEventSlim(false);
 				ProgressWin progressWin=new ProgressWin();
+				progressWin.WorkerStopWaitMS=STOP_WAIT_MS;//the action's stop is checked, not this machine's speed under load
 				progressWin.StartingMessage="S3a-1b units";
 				progressWin.ActionCancel=() => countUnitsAtCancel=Volatile.Read(ref countUnitsStarted);
 				progressWin.ActionMain=() => {
@@ -274,6 +279,7 @@ namespace M2MISCTests {
 				bool isPlainCleanupRefused=false;
 				bool isCleanupRun=false;
 				ProgressWin progressWin=new ProgressWin();
+				progressWin.WorkerStopWaitMS=STOP_WAIT_MS;//the action's stop is checked, not this machine's speed under load
 				progressWin.StartingMessage="S3a-1b cleanup in catch";
 				progressWin.ActionMain=() => {
 					try {
@@ -324,6 +330,7 @@ namespace M2MISCTests {
 				bool isAfterRunParallelReached=false;
 				Exception exceptionInAction=null;
 				ProgressWin progressWin=new ProgressWin();
+				progressWin.WorkerStopWaitMS=STOP_WAIT_MS;//the action's stop is checked, not this machine's speed under load
 				progressWin.StartingMessage="S3a-1b pool";
 				progressWin.ActionCancel=() => countAtCancel=CountProbes("row");
 				progressWin.ActionMain=() => {

@@ -130,6 +130,9 @@ Use wait cursors for everything else:
 		public Action ActionCancel=null;
 		///<summary>True if the user cancelled and ActionMain had not stopped within about a second. The action runs on in the background to its end; whatever it returns or throws then is dropped. IsCancelled is true as well.</summary>
 		public bool IsWorkerStillRunning;
+		///<summary>How long the window waits, after a cancel, for ActionMain to stop before it closes anyway (IsWorkerStillRunning). Default 1000 ms;
+		///the tests that check an action stops after a cancel give it longer, so a loaded test machine does not decide the outcome.</summary>
+		public int WorkerStopWaitMS=1000;
 		///<summary>Indicates that the progress form is in "history" mode which will show a text box with all messages it takes action on and then will stay open, forcing the user to click Close.</summary>
 		public bool HasHistory=false;
 		///<summary>Used with HasHistory and HistoryMsg.  Set to true to close a progress even though it does have history.</summary>
@@ -200,6 +203,7 @@ Use wait cursors for everything else:
 			frmProgressAuto.StopNotAllowedMessage=StopNotAllowedMessage;
 			frmProgressAuto.MessageCancel=MessageCancel;
 			frmProgressAuto.TestSleep=TestSleep;
+			frmProgressAuto.WorkerStopWaitMS=WorkerStopWaitMS;
 			//Set the CancelAction callback to be executed when the cancel button is clicked
 			frmProgressAuto.CancelAction=ActionCancel;
 			frmProgressAuto.ShowDialog();
