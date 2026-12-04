@@ -1722,3 +1722,19 @@ Design: [rx-setup-import.md](../specs/rx-setup-import.md). Shown the design, the
 **Gallery approved (2026-12-03).** Shown Rx Setup before and after (the Import... button) and the import preview with a synthetic file, at
 100% and 150%, the owner answered: "rx import approved". The pictures' hashes are in
 `tests/WindowChecksTests/UiApproved/approved.tsv` (gallery G-RX-IMPORT).
+
+## Camera photos' category and extra X-rays in a layout (2026-12-03)
+
+Two requests from staff, quoted exactly: "When clicking on Camera (in Imaging), the photos should automatically be taken in the photo folder
+(not the first available folder alphabetically)" and "When taking xrays in a layout, allow extra xrays to be taken without clicking
+“retake”. Just keep taking xrays and extra xrays to go into the unmounted bar on the bottom. Right now, in a layout, you're only limited to
+the slots."
+
+Asked, as cards:
+- which category camera photos go to (today: a photo mount's default category, else the quick photo category in Setup > Imaging, else the
+  category selected in the image list, which with nothing selected is the first in the list), the owner chose "Photo setting, ask once
+  (Recommended)": every camera photo, quick photos and photo mounts, goes to one camera photo category set in Setup > Imaging; when it is
+  not set, the first Camera click asks for it and keeps it; the selected category is never used;
+- whether, once every slot of a layout has an X-ray, further exposures should go into that mount's unmounted bar with the sensor staying
+  ready until End (today they go to unassigned captures), the owner chose "Yes, to unmounted bar (Recommended)";
+- when to build them, the owner chose "Right after blockouts (Recommended)": after FB-2b-1, before FB-2b-2, each with a short design first.
