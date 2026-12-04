@@ -146,7 +146,11 @@ namespace UiRefreshTests {
 		///below it. The menu bar and the title bar are the window's own and are not drawn. UI-COLS-2: with the light signal grid (the message
 		///buttons, FormOpenDental.lightSignalGrid1) under the module bar's buttons, as the main window shows it when the computer has signal
 		///button definitions (the scratch database's: Op 1, Op 2, Op 3 and the others of db/init/new-database.sql).</summary>
-		internal static Bitmap DrawModule(EnumModuleType moduleType,UserControl controlModule,Action<UserControl> actionSelect) {
+		///FB-2b-1: scale draws the window at that scale (LayoutManager's, as FitGallery's 150% pictures), and actionBeforeCapture runs after the
+		///module is filled, before the picture.
+		internal static Bitmap DrawModule(EnumModuleType moduleType,UserControl controlModule,Action<UserControl> actionSelect,float scale=1f,
+			Action<UserControl> actionBeforeCapture=null)
+		{
 			using(HostFormOD hostFormOD=new HostFormOD(SizeMain)) {
 				LayoutManagerForms layoutManager=hostFormOD.GetLayoutManager();
 				if(hostFormOD.PanelClient==null || hostFormOD.PanelBorders==null) {
@@ -168,8 +172,19 @@ namespace UiRefreshTests {
 				layoutManager.Add(toolBarMain,hostFormOD.PanelClient);
 				controlModule.Bounds=new Rectangle(51,25,sizeClient.Width-51,sizeClient.Height-25);
 				layoutManager.Add(controlModule,hostFormOD.PanelClient);
+				Size sizeClientScaled=new Size((int)Math.Round(sizeClient.Width*scale),(int)Math.Round(sizeClient.Height*scale));
+				if(scale!=1f) {
+					layoutManager.SetScaleMS(scale);
+					hostFormOD.ClientSize=sizeClientScaled;
+					hostFormOD.PanelClient.Size=sizeClientScaled;
+				}
 				layoutManager.LayoutControlBoundsAndFonts(hostFormOD.PanelClient);
 				DesignSheetWindows.CreateHandles(hostFormOD);
+				if(scale!=1f && hostFormOD.PanelClient.Size!=sizeClientScaled) {
+					//Windows keeps a window within the screen's track size; the picture draws the client panel at its whole size (WindowBuilder.LayOutAt).
+					hostFormOD.PanelClient.Size=sizeClientScaled;
+					layoutManager.LayoutControlBoundsAndFonts(hostFormOD.PanelClient);
+				}
 				moduleBar.RefreshButtons();
 				moduleBar.SelectedModule=moduleType;
 				bool isSignalGridShown=LayOutSignalGrid(layoutManager,moduleBar,lightSignalGrid,hostFormOD.PanelClient);
@@ -177,6 +192,11 @@ namespace UiRefreshTests {
 				actionSelect(controlModule);
 				Settle();
 				ThrowIfCallbackFailed();
+				if(actionBeforeCapture!=null) {
+					actionBeforeCapture(controlModule);
+					Settle();
+					ThrowIfCallbackFailed();
+				}
 				Bitmap bitmap=DesignSheetWindows.Capture(hostFormOD.PanelClient,Rectangle.Empty);
 				if(isSignalGridShown) {
 					DrawSignalGridShown(bitmap,lightSignalGrid);

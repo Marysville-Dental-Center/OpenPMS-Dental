@@ -20,6 +20,11 @@ What this version brings since 0.2.1:
   typing in the claim's procedure list, with By Procedure's starting values and checks; the typed rows are shaded and Claim Status reads
   Received in italic until Save Payment. New buttons: Save Payment, Undo, Deductible, Write Off Unpaid. By Procedure and the other payment
   windows stay. [How-to](../how-to/enter-a-claim-payment.md).
+- **Blockouts dragged on the schedule** (staff feedback package FB-2b): in the Appointments module a blockout is moved by dragging it to
+  another time, operatory or day (week view), resized from its bottom edge, and opened in Edit Blockout by a double-click on its top band
+  (anywhere on one that blocks scheduling); elsewhere in an ordinary blockout a double-click still books. A drop that would be refused shows
+  the not-allowed pointer; a blockout changed on another computer is not moved; each move is audited with both places.
+  [How-to](../how-to/move-resize-and-edit-blockouts.md).
 - **Windows beside the program** (FB-2d): Perio Chart, Lab Case, Edit Claim, Commlog, Insurance Plan, Edit Patient, Edit Procedure,
   Edit Appointment and Payment open in their own window beside the program from the modules, so the modules stay usable (several new commlogs can be open at once); changing patient, logging off or closing asks about unsaved changes. Perio Chart opens full screen with a larger
   chart. **Edit Claim is one person at a time:** anyone else gets the claim read-only, with a band naming who has it and Edit now once it

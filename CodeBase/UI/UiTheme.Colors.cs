@@ -180,6 +180,12 @@ namespace CodeBase {
 			return _arrayColorsLight[(int)uiColor];
 		}
 
+		///<summary>FB-2b-1: a colour that comes from the data (a blockout type's, a provider's), made see-through for a preview drawn over the
+		///schedule: the same colour with alpha 0 (clear) to 255 (solid). Not a new colour: a new colour is a token.</summary>
+		public static Color Translucent(Color color,int alpha) {
+			return Color.FromArgb(Math.Max(0,Math.Min(255,alpha)),color);
+		}
+
 		///<summary>The SystemColors partner of the token in a high-contrast theme (section 3.2).</summary>
 		public static KnownColor GetKnownColorHighContrast(EnumUiColor uiColor) {
 			return _arrayKnownColorsHighContrast[(int)uiColor];

@@ -32,6 +32,7 @@ reference when you need more. The screenshots show fictional data only.
 |---|---|
 | [Type notes in Progress Notes](type-notes-in-progress-notes.md) | Procedure and group notes typed in their row of the Chart, and several notes signed at once |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |
+| [Move, resize and edit blockouts](move-resize-and-edit-blockouts.md) | Blockouts dragged to another time, operatory or day, resized, and opened with a double-click |
 | [Track inventory](track-inventory.md) | Stock that goes down as procedures are completed, with scanning, lots, counts and alerts |
 | [Track routine maintenance](track-routine-maintenance.md) | A board of the office's maintenance routines, what is due, and a record of each time one is done |
 | [Turn on the softphone](turn-on-the-softphone.md) | The office's calls placed and answered at the workstation, every workstation ringing on an incoming call |

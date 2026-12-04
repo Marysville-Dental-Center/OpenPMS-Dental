@@ -858,6 +858,9 @@ namespace OpenPmsDental.UI{
 			}
 			//not on apt, so trying to schedule an appointment---------------------------------------------------------------------
 			else {
+				if(TryBlockoutDoubleClick()) {//FB-2b-1: a blockout's label band, or a blockout that blocks scheduling, opens Edit Blockout.
+					return;
+				}
 				if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 					return;
 				}
@@ -1046,6 +1049,9 @@ namespace OpenPmsDental.UI{
 				if(e.Button==MouseButtons.Right){
 					OnApptMainAreaRightClicked(dateTimeClicked,_opNumClicked,e.Location);
 				}
+				else if(e.Button==MouseButtons.Left){
+					BlockoutGrab(e.Location);//FB-2b-1: a drag on a blockout moves or resizes it
+				}
 			}
 		}
 
@@ -1076,6 +1082,9 @@ namespace OpenPmsDental.UI{
 				if(!isMirror && HitTestApptBottom(e.Location,idxAppt)) {
 					Cursor=Cursors.SizeNS;
 				}
+				else if(idxAppt==-1) {
+					Cursor=GetBlockoutCursor(e.Location);//FB-2b-1
+				}
 				else {
 					Cursor=Cursors.Default;
 				}
@@ -1087,6 +1096,12 @@ namespace OpenPmsDental.UI{
 				return;
 			}
 			//from here down, left mouse button is down
+			if(_scheduleBlockoutGrabbed!=null) {//FB-2b-1: dragging a blockout
+				if(this.Focused) {
+					BlockoutDragMove(e.Location);
+				}
+				return;
+			}
 			if(SelectedAptNum<0) {
 				return;
 			}
@@ -1130,6 +1145,10 @@ namespace OpenPmsDental.UI{
 				if(!_isLeftMouseDown) {
 					//This is important to prevent a bug where another window is open, user clicks a button that closes that window,
 					//and then the mouse up fires here. That kind of mouse up must be ignored.
+					return;
+				}
+				if(_scheduleBlockoutGrabbed!=null) {//FB-2b-1
+					BlockoutDrop();
 					return;
 				}
 				//int thisIndex=GetIndex(ContrApptSingle.SelectedAptNum);
@@ -1322,6 +1341,7 @@ namespace OpenPmsDental.UI{
 				_isLeftMouseDown=false;
 				_isResizingAppt=false;
 				HideDraggableTempApptSingle();//sets mouseup
+				BlockoutDragEnd();
 			}
 		}
 		#endregion Methods - Event Handlers Mouse
@@ -1412,6 +1432,7 @@ namespace OpenPmsDental.UI{
 			graphics.DrawLine(_penVertPrimary,vScrollBar1.Left,vScrollBar1.Bottom,vScrollBar1.Right,vScrollBar1.Bottom);//to the top of vScroll
 			//red line--------------------------------------------------------------------------------------------------------
 			//DrawRedTimeLine(graphics);//uses math to stay within bounds 
+			DrawBlockoutGhost(graphics);//FB-2b-1, only while a blockout is dragged
 			//Bubble----------------------------------------------------------------------------------------------------------
 			if(_isBubbleVisible && _bitmapBubble!=null){
 				rectangleOnControl=_rectangleBubble;
@@ -2671,33 +2692,13 @@ namespace OpenPmsDental.UI{
 				using Pen penOutline=new Pen(Defs.GetColor(DefCat.BlockoutTypes,listSchedulesForType[i].BlockoutType),2);
 				blockText=Defs.GetName(DefCat.BlockoutTypes,listSchedulesForType[i].BlockoutType)+"\r\n"+listSchedulesForType[i].Note;
 				for(int o=0;o<listSchedulesForType[i].Ops.Count;o++) {
-					if(IsWeeklyView) {
-						if(GetIndexOp(listSchedulesForType[i].Ops[o])==-1) {
-							continue;//don't display if op not visible
-						}
-						int dayofweek=_listDayOfWeeks.IndexOf(listSchedulesForType[i].SchedDate.DayOfWeek);
-						rect=new RectangleF(
-							(dayofweek)*_widthWeekDay
-							+_widthWeekAppt*(GetIndexOp(listSchedulesForType[i].Ops[o],ListOpsVisible))
-							,listSchedulesForType[i].StartTime.Hours*_heightLine*_rowsPerHr
-							+listSchedulesForType[i].StartTime.Minutes*_heightLine/_minPerRow
-							,_widthWeekAppt-1
-							,(listSchedulesForType[i].StopTime-listSchedulesForType[i].StartTime).Hours*_heightLine*_rowsPerHr
-							+(listSchedulesForType[i].StopTime-listSchedulesForType[i].StartTime).Minutes*_heightLine/_minPerRow);
+					//FB-2b-1: the rectangle comes from GetBlockoutRectMain, which the blockout hit test uses too (week view: by day and operatory;
+					//day view: inside the provider bars).
+					RectangleF? rectNullable=GetBlockoutRectMain(listSchedulesForType[i],listSchedulesForType[i].Ops[o]);
+					if(rectNullable==null) {
+						continue;//don't display if op not visible
 					}
-					else {
-						if(GetIndexOp(listSchedulesForType[i].Ops[o])==-1) {
-							continue;//don't display if op not visible
-						}
-						rect=new RectangleF(
-							_widthOpCol*(GetIndexOp(listSchedulesForType[i].Ops[o],ListOpsVisible))
-							+WidthProvOnAppt*2//so they don't overlap prov bars
-							,listSchedulesForType[i].StartTime.Hours*_heightLine*_rowsPerHr
-							+listSchedulesForType[i].StartTime.Minutes*_heightLine/_minPerRow
-							,_widthOpCol-1-WidthProvOnAppt*2
-							,(listSchedulesForType[i].StopTime-listSchedulesForType[i].StartTime).Hours*_heightLine*_rowsPerHr
-							+(listSchedulesForType[i].StopTime-listSchedulesForType[i].StartTime).Minutes*_heightLine/_minPerRow);
-					}
+					rect=rectNullable.Value;
 					//paint either solid block or outline
 					if(PrefC.GetBool(PrefName.SolidBlockouts)) {
 						if(_isPrinting && PrintColorBehavior==ApptPrintColorBehavior.LessColor) {

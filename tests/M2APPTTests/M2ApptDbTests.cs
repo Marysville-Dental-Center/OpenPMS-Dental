@@ -15,7 +15,7 @@ using OpenPmsDentalBusiness;
 
 namespace M2APPTTests {
 	[TestClass]
-	public class M2ApptDbTests {
+	public partial class M2ApptDbTests {
 		private static readonly string DB_NAME=ScratchDb.NewName();
 		private static string _skipReason;
 		//A date far from anything in the seed dump, so these rows are the only blockouts on it.
