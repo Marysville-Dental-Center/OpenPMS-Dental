@@ -150,8 +150,17 @@ namespace S3aM1Tests {
 					ToolStripMenuItem menuItemRetake=(ToolStripMenuItem)Priv.Get(controlImageDisplay,"_menuItemRetake");
 					Assert.AreEqual(contextMenuStrip.Items.IndexOf(menuItemTeeth)+1,contextMenuStrip.Items.IndexOf(menuItemRetake),"Retake follows Teeth.");
 					Assert.AreEqual("Retake X-ray...",menuItemRetake.Text);
+					//FB-2b-2: Save as Single Image and Split into Single Images are added in code at the end, the same way.
+					ToolStripMenuItem menuItemSaveSingle=(ToolStripMenuItem)Priv.Get(controlImageDisplay,"_menuItemSaveSingle");
+					ToolStripMenuItem menuItemSplit=(ToolStripMenuItem)Priv.Get(controlImageDisplay,"_menuItemSplit");
+					Assert.AreEqual(contextMenuStrip.Items.Count-2,contextMenuStrip.Items.IndexOf(menuItemSaveSingle),"Save as Single Image is second last.");
+					Assert.AreEqual(contextMenuStrip.Items.Count-1,contextMenuStrip.Items.IndexOf(menuItemSplit),"Split into Single Images is last.");
+					Assert.AreEqual("Save as Single Image",menuItemSaveSingle.Text);
+					Assert.AreEqual("Split into Single Images",menuItemSplit.Text);
 					contextMenuStrip.Items.Remove(menuItemTeeth);
 					contextMenuStrip.Items.Remove(menuItemRetake);
+					contextMenuStrip.Items.Remove(menuItemSaveSingle);
+					contextMenuStrip.Items.Remove(menuItemSplit);
 					AssertDesignerMenus(controlImageDisplay,@"User Controls\ControlImageDisplay.Designer.cs","menuPanelMain_OpeningRetake");
 					Control panelMain=(Control)Priv.Get(controlImageDisplay,"panelMain");
 					Assert.AreSame(Priv.Get(controlImageDisplay,"menuPanelMain"),panelMain.ContextMenuStrip);

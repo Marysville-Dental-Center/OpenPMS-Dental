@@ -55,7 +55,7 @@ namespace OpenPmsDentalBusiness {
 				return timeSpan;
 			}
 			double increments=Math.Round(timeSpan.TotalMinutes/minPerIncr);
-			return TimeSpan.FromMinutes(increments*minPerIncr);
+			return ODTimeSpan.FromMinutes(increments*minPerIncr);
 		}
 
 		///<summary>The blockout after the drop. scheduleDrawn is the row the schedule drew; opNumGrabbed the operatory it was grabbed in. For a
@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness {
 			TimeSpan length=scheduleDrawn.StopTime-scheduleDrawn.StartTime;
 			if(kind==BlockoutDragKind.Resize) {
 				TimeSpan stop=Snap(timeNew,minPerIncr);
-				TimeSpan stopMin=scheduleDrawn.StartTime+TimeSpan.FromMinutes(Math.Max(minPerIncr,5));
+				TimeSpan stopMin=scheduleDrawn.StartTime+ODTimeSpan.FromMinutes(Math.Max(minPerIncr,5));
 				if(stop<stopMin) {
 					stop=stopMin;//never shorter than one increment
 				}
