@@ -9,7 +9,7 @@ its own commit on `main`:
 |---|---|---|
 | A | `PatientWindows`, the main window's question before a patient change, log off and close; Perio Chart and Lab Case beside the program; the Ortho Chart under the same rule | Built |
 | B | Perio Chart full screen with the larger chart (3.1) | Built |
-| C | Edit Claim beside the program, with the one-person lock (3.2) | Built (gallery awaiting approval) |
+| C | Edit Claim beside the program, with the one-person lock (3.2) | Built |
 
 ## Part A
 
@@ -101,4 +101,5 @@ its own commit on `main`:
   the lock by itself. Alone, the window is editable, holds the lock at this computer, and closing it gives the lock back.
 - **Gallery:** the band read-only and with Edit now, at 100% and 150%, drawn by FitGallery (`OPMS_UI_CLAIMLOCK_GALLERY=held` or `edit-now`,
   `ClaimLockGallery`: a fictional holder, Dana Devlin on FRONT-2), and the same two at 100% with a claim's data
-  (`OPMS_CLAIM_LOCK_GALLERY`, `ClaimEditReadOnlyTests`). Awaiting the owner's approval.
+  (`OPMS_CLAIM_LOCK_GALLERY`, `ClaimEditReadOnlyTests`). **Approved by the owner on 2026-12-03** (gallery G-FB2D-CLAIMLOCK in
+  `tests/WindowChecksTests/UiApproved/approved.tsv`).

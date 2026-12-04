@@ -1695,6 +1695,10 @@ built), the owner answered: "build all". Every approved FB-2 design is built, st
 the screen before this change, is cut at the bottom), the owner answered: "loks good". The pictures' hashes are in
 `tests/WindowChecksTests/UiApproved/approved.tsv` (gallery G-FB2D-PERIO).
 
+**Edit Claim's read-only band (FB-2d-1 part C), gallery approved (2026-12-03).** Shown Edit Claim read-only while another user has the
+claim, the band in the bottom row naming them, and the band offering Edit now, at 100% and 150%, the owner answered: "approve". The
+pictures' hashes are in `approved.tsv` (gallery G-FB2D-CLAIMLOCK).
+
 ## Rx Setup: importing prescription templates (2026-12-03)
 
 The owner asked for a way to load a list of about a hundred prescription templates at once, rather than typing each into Rx Setup. Asked
