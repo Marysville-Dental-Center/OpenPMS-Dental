@@ -1,6 +1,6 @@
 # Blockouts moved on the schedule; images out of and into mounts (FB-2b)
 
-> **Status (2026-12-03): FB-2b-1 (blockouts) built** ([port note](../port-notes/FB-2b-1.md)); FB-2b-2 (mounts) not built. The owner answered
+> **Status (2026-12-03): built.** FB-2b-1, blockouts ([port note](../port-notes/FB-2b-1.md)); FB-2b-2, mounts ([port note](../port-notes/FB-2b-2.md)). The owner answered
 > section 10 on 2026-12-02; the build follows in two packages (section 9). No schema change, no new permission, no new preference.
 > **Round 2 (owner, 2026-12-02):** approved mocks 1, 3, 4, 5 and 6; **no "Move blockout?" question**: "no i don't need another thing to
 > click. just drag and drop is fine". A drop moves the blockout at once (3.1).

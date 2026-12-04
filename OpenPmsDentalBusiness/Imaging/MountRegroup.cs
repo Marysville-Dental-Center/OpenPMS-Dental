@@ -1,0 +1,560 @@
+// FB-2b-2 (docs/specs/fb2-blockouts-and-mounts.md, section 5): images out of a mount and into one, without copying or deleting an image.
+// "Save as Single Image" takes one image out of its mount, "Split into Single Images" takes them all, and "Group into Mount..." puts single
+// images into a new mount. Every image keeps its document row, DocNum and file; only MountItemNum, DocCategory and, where empty, Description
+// and ToothNumbers change, and its AI drawings move between the mount's coordinates and its own. The plans are pure; Apply re-reads what the
+// window saw, refuses a stale change as a whole, and writes in an order that never leaves an image in neither place.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>FB-2b-2: the plans and writes of Save as Single Image, Split into Single Images and Group into Mount.</summary>
+	public static class MountRegroup {
+		///<summary>The description of a mount made as a simple grid.</summary>
+		public const string GridDescription="Images";
+		///<summary>The longest side of a grid slot, in mount coordinates.</summary>
+		public const int GridSlotMax=2000;
+		///<summary>The files that can go into a mount: images and DICOM. PDFs, videos and other files cannot.</summary>
+		public static readonly IReadOnlyList<string> ListImageExtensions=new[] { ".jpg",".jpeg",".png",".bmp",".gif",".tif",".tiff",".dcm" };
+		public const string TextChangedElsewhere="An image was changed on another computer. The list has been refreshed; nothing was changed.";
+
+		#region Eligibility and labels
+		///<summary>Why this document cannot go into a new mount, or "" when it can: a single image (Radiograph, Photo or Document) whose file
+		///is an image or DICOM.</summary>
+		public static string GetGroupRefusal(Document document) {
+			if(document.MountItemNum!=0) {
+				return "is already in a mount";
+			}
+			if(document.ImgType!=ImageType.Radiograph && document.ImgType!=ImageType.Photo && document.ImgType!=ImageType.Document) {
+				return "is not an image";
+			}
+			string extension=Path.GetExtension(document.FileName??"").ToLowerInvariant();
+			if(!ListImageExtensions.Contains(extension,StringComparer.Ordinal)) {
+				return "is not an image file (a PDF, video or other file cannot go into a mount)";
+			}
+			return "";
+		}
+
+		///<summary>The slot's name for a single image's description: its photo guide label, else its teeth as displayed, else "slot N" (an
+		///unmounted item has no number: "unmounted").</summary>
+		public static string GetSlotLabel(string? guideLabel,string? teethDisplay,int itemOrder) {
+			if(!string.IsNullOrWhiteSpace(guideLabel)) {
+				return guideLabel!.Trim();
+			}
+			if(!string.IsNullOrWhiteSpace(teethDisplay)) {
+				return "#"+teethDisplay!.Trim();
+			}
+			if(itemOrder<0) {
+				return "unmounted";
+			}
+			return "slot "+itemOrder.ToString(CultureInfo.InvariantCulture);
+		}
+
+		///<summary>A taken-out image's description when it has none: the mount's description and the slot's label, "FMX, #3-5".</summary>
+		public static string GetSingleDescription(string? mountDescription,string slotLabel) {
+			if(string.IsNullOrWhiteSpace(mountDescription)) {
+				return slotLabel;
+			}
+			return mountDescription!.Trim()+", "+slotLabel;
+		}
+		#endregion Eligibility and labels
+
+		#region Drawings
+		///<summary>A point of the image's own pixels as it shows in the mount item: scaled to fit and centred, as Pearl places it
+		///(ImageDraws.CalcBitmapScaleToFitMountItem and CalcBitmapPaddingToFitMountItem).</summary>
+		public static PointF ImageToMount(PointF pointF,MountItem mountItem,Size sizeBitmap) {
+			float scale=ImageDraws.CalcBitmapScaleToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height);
+			Point pointPadding=ImageDraws.CalcBitmapPaddingToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height,scale);
+			return new PointF(pointF.X*scale+mountItem.Xpos+pointPadding.X,pointF.Y*scale+mountItem.Ypos+pointPadding.Y);
+		}
+
+		///<summary>The inverse of ImageToMount: a point in the mount back in the image's own pixels.</summary>
+		public static PointF MountToImage(PointF pointF,MountItem mountItem,Size sizeBitmap) {
+			float scale=ImageDraws.CalcBitmapScaleToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height);
+			Point pointPadding=ImageDraws.CalcBitmapPaddingToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height,scale);
+			if(scale<=0) {
+				scale=1;
+			}
+			return new PointF((pointF.X-mountItem.Xpos-pointPadding.X)/scale,(pointF.Y-mountItem.Ypos-pointPadding.Y)/scale);
+		}
+
+		///<summary>Moves a drawing's points (or a text's location) through the function, in place. Text at a negative place goes to 0, as
+		///Remount does.</summary>
+		public static void TranslateDrawing(ImageDraw imageDraw,Func<PointF,PointF> funcPoint) {
+			if(imageDraw.DrawType==ImageDrawType.Text) {
+				PointF pointF=funcPoint(imageDraw.GetTextPoint());
+				imageDraw.SetLoc(new Point((int)Math.Round(Math.Max(0,pointF.X)),(int)Math.Round(Math.Max(0,pointF.Y))));
+				return;
+			}
+			if(imageDraw.DrawType==ImageDrawType.ScaleValue) {
+				return;//not a place
+			}
+			List<PointF> listPointFs=imageDraw.GetPoints();
+			if(listPointFs.Count==0) {
+				return;
+			}
+			imageDraw.SetDrawingSegment(listPointFs.Select(funcPoint).ToList());
+		}
+
+		///<summary>True for a drawing of this image that lives in the mount's coordinates (an AI vendor's, with both DocNum and MountNum). The
+		///image's own drawings (DocNum only) stay as they are; the mount's own (MountNum only) stay on the mount.</summary>
+		public static bool IsImageDrawInMount(ImageDraw imageDraw,long docNum,long mountNum) {
+			return imageDraw.DocNum==docNum && imageDraw.DocNum!=0 && imageDraw.MountNum==mountNum && mountNum!=0;
+		}
+		#endregion Drawings
+
+		#region Plans
+		///<summary>What Save as Single Image writes for one image.</summary>
+		public class SinglePlan {
+			///<summary>The document as it will be: MountItemNum 0, the mount's category, a description and teeth when it had none.</summary>
+			public Document Document=new Document();
+			///<summary>The unmounted item to delete (the image's own item when it was unmounted), or null: a slot stays, empty.</summary>
+			public MountItem? MountItemToDelete;
+			///<summary>The AI drawings moved to the image's own coordinates, MountNum 0.</summary>
+			public List<ImageDraw> ListImageDraws=new List<ImageDraw>();
+			public string AuditText="";
+		}
+
+		///<summary>Save as Single Image for one image of a mount. listImageDraws: the drawings of the document (RefreshForDoc); sizeBitmap: the
+		///image's size in pixels as the mount shows it, used only when it has drawings in the mount.</summary>
+		public static SinglePlan PlanSingle(Mount mount,MountItem mountItem,Document document,string slotLabel,List<ImageDraw> listImageDraws,
+			Size sizeBitmap)
+		{
+			SinglePlan singlePlan=new SinglePlan();
+			Document documentNew=document.Copy();
+			documentNew.MountItemNum=0;
+			documentNew.DocCategory=mount.DocCategory;
+			if(string.IsNullOrWhiteSpace(documentNew.Description)) {
+				documentNew.Description=GetSingleDescription(mount.Description,slotLabel);
+			}
+			if(string.IsNullOrWhiteSpace(documentNew.ToothNumbers) && !string.IsNullOrWhiteSpace(mountItem.ToothNumbers)) {
+				documentNew.ToothNumbers=mountItem.ToothNumbers;
+			}
+			singlePlan.Document=documentNew;
+			if(mountItem.ItemOrder<0) {
+				singlePlan.MountItemToDelete=mountItem;
+			}
+			foreach(ImageDraw imageDraw in listImageDraws.Where(x => IsImageDrawInMount(x,document.DocNum,mount.MountNum))) {
+				ImageDraw imageDrawNew=imageDraw.Copy();
+				TranslateDrawing(imageDrawNew,x => MountToImage(x,mountItem,sizeBitmap));
+				imageDrawNew.MountNum=0;
+				singlePlan.ListImageDraws.Add(imageDrawNew);
+			}
+			string where=mountItem.ItemOrder<0 ? "its unmounted area" : "slot "+mountItem.ItemOrder.ToString(CultureInfo.InvariantCulture);
+			singlePlan.AuditText="Image taken out of mount "+mount.Description+" (MountNum "+mount.MountNum.ToString(CultureInfo.InvariantCulture)+"), "
+				+where+", saved as a single image";
+			return singlePlan;
+		}
+
+		///<summary>True when a mount emptied by Split is deleted: it has no note and no drawings of its own but a scale value. Otherwise it is
+		///kept, empty.</summary>
+		public static bool IsEmptiedMountDeleted(Mount mount,List<ImageDraw> listImageDrawsOfMount) {
+			if(!string.IsNullOrWhiteSpace(mount.Note)) {
+				return false;
+			}
+			return listImageDrawsOfMount.All(x => x.DocNum!=0 || x.DrawType==ImageDrawType.ScaleValue);
+		}
+
+		///<summary>The simple grid's columns for this many images: the smallest square grid, 2 images 2 x 1, 4 images 2 x 2, 6 images 3 x 2.
+		///</summary>
+		public static int GetGridColumnsDefault(int countImages) {
+			if(countImages<=1) {
+				return 1;
+			}
+			return (int)Math.Ceiling(Math.Sqrt(countImages));
+		}
+
+		///<summary>The slots of a simple grid: each the size of the largest image (after its rotation), its longest side at most GridSlotMax,
+		///in rows of the given columns, ItemOrder 1 to N. sizeMount is the mount's size.</summary>
+		public static List<MountItem> PlanGridItems(List<Size> listSizesImage,int columns,out Size sizeMount) {
+			int count=Math.Max(1,listSizesImage.Count);
+			columns=Math.Max(1,Math.Min(columns,count));
+			int rows=(count+columns-1)/columns;
+			int width=Math.Max(1,listSizesImage.Count==0 ? 1 : listSizesImage.Max(x => x.Width));
+			int height=Math.Max(1,listSizesImage.Count==0 ? 1 : listSizesImage.Max(x => x.Height));
+			int longest=Math.Max(width,height);
+			if(longest>GridSlotMax) {
+				width=Math.Max(1,(int)Math.Round((double)width*GridSlotMax/longest));
+				height=Math.Max(1,(int)Math.Round((double)height*GridSlotMax/longest));
+			}
+			List<MountItem> listMountItems=new List<MountItem>();
+			for(int i=0;i<count;i++) {
+				MountItem mountItem=new MountItem();
+				mountItem.ItemOrder=i+1;
+				mountItem.Xpos=(i%columns)*width;
+				mountItem.Ypos=(i/columns)*height;
+				mountItem.Width=width;
+				mountItem.Height=height;
+				mountItem.ToothNumbers="";
+				mountItem.TextShowing="";
+				listMountItems.Add(mountItem);
+			}
+			sizeMount=new Size(columns*width,rows*height);
+			return listMountItems;
+		}
+
+		///<summary>The size an image takes after its rotation: width and height swapped at 90 and 270 degrees.</summary>
+		public static Size GetRotatedSize(Size size,float degreesRotated) {
+			int degrees=((int)Math.Round(degreesRotated)%360+360)%360;
+			if(degrees==90 || degrees==270) {
+				return new Size(size.Height,size.Width);
+			}
+			return size;
+		}
+
+		///<summary>The teeth of a tooth list ("2,3,30,31", ranges "3-5" expanded), in order, without duplicates.</summary>
+		public static List<string> GetTeeth(string? toothNumbers) {
+			List<string> listTeeth=new List<string>();
+			if(string.IsNullOrWhiteSpace(toothNumbers)) {
+				return listTeeth;
+			}
+			foreach(string part in toothNumbers!.Split(',')) {
+				string tooth=part.Trim();
+				if(tooth=="") {
+					continue;
+				}
+				string[] arrayRange=tooth.Split('-');
+				if(arrayRange.Length==2 && int.TryParse(arrayRange[0],NumberStyles.None,CultureInfo.InvariantCulture,out int from)
+					&& int.TryParse(arrayRange[1],NumberStyles.None,CultureInfo.InvariantCulture,out int to) && from<=to && to-from<=32)
+				{
+					for(int t=from;t<=to;t++) {
+						string toothRange=t.ToString(CultureInfo.InvariantCulture);
+						if(!listTeeth.Contains(toothRange)) {
+							listTeeth.Add(toothRange);
+						}
+					}
+					continue;
+				}
+				if(!listTeeth.Contains(tooth)) {
+					listTeeth.Add(tooth);
+				}
+			}
+			return listTeeth;
+		}
+
+		///<summary>The default order of the images for a layout: when slots and images have teeth, each image goes to the first empty slot whose
+		///teeth include its first tooth (an FMX filled from single X-rays); the rest fill the remaining slots by the date taken, then in the
+		///order selected. Returns, per slot (in ItemOrder), the index of its image in listDocuments or -1; images beyond the slots are in
+		///listIdxOverflow, for the unmounted area.</summary>
+		public static int[] PlanOrder(List<Document> listDocuments,List<MountItem> listSlots,bool isByTeeth,out List<int> listIdxOverflow) {
+			List<MountItem> listSlotsOrdered=listSlots.Where(x => x.ItemOrder>0).OrderBy(x => x.ItemOrder).ToList();
+			int[] arrayIdx=Enumerable.Repeat(-1,listSlotsOrdered.Count).ToArray();
+			List<int> listIdxLeft=Enumerable.Range(0,listDocuments.Count).ToList();
+			if(isByTeeth) {
+				foreach(int idxDoc in listIdxLeft.ToList()) {
+					List<string> listTeeth=GetTeeth(listDocuments[idxDoc].ToothNumbers);
+					if(listTeeth.Count==0) {
+						continue;
+					}
+					for(int s=0;s<listSlotsOrdered.Count;s++) {
+						if(arrayIdx[s]==-1 && GetTeeth(listSlotsOrdered[s].ToothNumbers).Contains(listTeeth[0])) {
+							arrayIdx[s]=idxDoc;
+							listIdxLeft.Remove(idxDoc);
+							break;
+						}
+					}
+				}
+			}
+			listIdxLeft=listIdxLeft.OrderBy(x => listDocuments[x].DateCreated).ThenBy(x => x).ToList();
+			for(int s=0;s<arrayIdx.Length && listIdxLeft.Count>0;s++) {
+				if(arrayIdx[s]==-1) {
+					arrayIdx[s]=listIdxLeft[0];
+					listIdxLeft.RemoveAt(0);
+				}
+			}
+			listIdxOverflow=listIdxLeft;
+			return arrayIdx;
+		}
+
+		///<summary>The images per slot of a layout (null for a slot left empty), then the images beyond the slots, for the window's order list.
+		///</summary>
+		public static List<Document?> GetOrderBySlot(List<Document> listDocuments,List<MountItem> listSlots,bool isByTeeth) {
+			int[] arrayIdx=PlanOrder(listDocuments,listSlots,isByTeeth,out List<int> listIdxOverflow);
+			List<Document?> listBySlot=arrayIdx.Select(x => x==-1 ? null : listDocuments[x]).ToList();
+			listBySlot.AddRange(listIdxOverflow.Select(x => (Document?)listDocuments[x]));
+			return listBySlot;
+		}
+
+		///<summary>True when the order by teeth applies: the layout's slots have teeth and so does at least one image.</summary>
+		public static bool IsByTeethDefault(List<Document> listDocuments,List<MountItem> listSlots) {
+			return listSlots.Any(x => x.ItemOrder>0 && GetTeeth(x.ToothNumbers).Count>0) && listDocuments.Any(x => GetTeeth(x.ToothNumbers).Count>0);
+		}
+
+		///<summary>The new mount's category: the images' own when they share one, else the layout's default, else the first image category.
+		///</summary>
+		public static long GetGroupCategory(List<Document> listDocuments,long defNumLayoutDefault,long defNumFirst) {
+			List<long> listDefNums=listDocuments.Select(x => x.DocCategory).Distinct().ToList();
+			if(listDefNums.Count==1 && listDefNums[0]!=0) {
+				return listDefNums[0];
+			}
+			if(defNumLayoutDefault!=0) {
+				return defNumLayoutDefault;
+			}
+			return defNumFirst;
+		}
+
+		///<summary>The new mount's date: the earliest date taken of the images, so the mount sorts with them.</summary>
+		public static DateTime GetGroupDate(List<Document> listDocuments) {
+			if(listDocuments.Count==0) {
+				return DateTime.Now;
+			}
+			return listDocuments.Min(x => x.DateCreated);
+		}
+
+		///<summary>The image as it goes into a slot: MountItemNum, the mount's category, the slot's teeth when it has none. Its own rotation
+		///and flip are kept (a definition's rotate-on-acquire is for new X-rays).</summary>
+		public static Document PlanGroupDocument(Document document,MountItem mountItem,long docCategory) {
+			Document documentNew=document.Copy();
+			documentNew.MountItemNum=mountItem.MountItemNum;
+			documentNew.DocCategory=docCategory;
+			if(string.IsNullOrWhiteSpace(documentNew.ToothNumbers) && !string.IsNullOrWhiteSpace(mountItem.ToothNumbers)) {
+				documentNew.ToothNumbers=mountItem.ToothNumbers;
+			}
+			return documentNew;
+		}
+		#endregion Plans
+
+		#region Apply
+		///<summary>True when the document as read now is the one the window saw: same row stamp and same mount item.</summary>
+		public static bool IsUnchanged(Document? documentNow,Document documentSeen) {
+			return documentNow!=null && documentNow.MountItemNum==documentSeen.MountItemNum && documentNow.DateTStamp==documentSeen.DateTStamp;
+		}
+
+		///<summary>Save as Single Image: re-reads the document and its mount item and refuses ("" on success, else the reason) when either
+		///changed. funcSizeBitmap gives the image's pixel size, asked only when it has AI drawings in the mount.</summary>
+		public static string ApplySingle(Document documentSeen,string slotLabel,Func<Document,Size> funcSizeBitmap) {
+			Document? documentNow=Documents.GetByNum(documentSeen.DocNum,doReturnNullIfNotFound:true);
+			if(!IsUnchanged(documentNow,documentSeen) || documentNow!.MountItemNum==0) {
+				return TextChangedElsewhere;
+			}
+			MountItem? mountItem=Crud.MountItemCrud.SelectOne(documentNow.MountItemNum);
+			if(mountItem==null) {
+				return TextChangedElsewhere;
+			}
+			Mount mount=Mounts.GetByNum(mountItem.MountNum);
+			if(mount.MountNum==0) {
+				return TextChangedElsewhere;
+			}
+			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(documentNow.DocNum);
+			Size sizeBitmap=listImageDraws.Any(x => IsImageDrawInMount(x,documentNow.DocNum,mount.MountNum)) ? funcSizeBitmap(documentNow) : Size.Empty;
+			SinglePlan singlePlan=PlanSingle(mount,mountItem,documentNow,slotLabel,listImageDraws,sizeBitmap);
+			WriteSingle(singlePlan,documentNow,mount.PatNum);
+			return "";
+		}
+
+		///<summary>The writes of one taken-out image: the document first (it is single from then on), then its drawings, then its unmounted
+		///item; then the audit entry.</summary>
+		private static void WriteSingle(SinglePlan singlePlan,Document documentOld,long patNum) {
+			Documents.Update(singlePlan.Document,documentOld);
+			foreach(ImageDraw imageDraw in singlePlan.ListImageDraws) {
+				ImageDraws.Update(imageDraw);
+			}
+			if(singlePlan.MountItemToDelete!=null) {
+				MountItems.Delete(singlePlan.MountItemToDelete);
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,patNum,singlePlan.AuditText,singlePlan.Document.DocNum,documentOld.DateTStamp);
+		}
+
+		///<summary>The result of Split into Single Images.</summary>
+		public class SplitResult {
+			public string Error="";
+			public List<long> ListDocNums=new List<long>();
+			public bool IsMountDeleted;
+			///<summary>Why the emptied mount was kept, or "".</summary>
+			public string KeptReason="";
+		}
+
+		///<summary>Split into Single Images: every image of the mount, unmounted ones included, in slot order, then the emptied mount deleted
+		///when it holds no note and no drawings of its own (a scale value excepted). listDocumentsSeen: the mount's documents as the window saw
+		///them; any difference refuses before anything is written. funcSlotLabel names a slot.</summary>
+		public static SplitResult ApplySplit(Mount mountSeen,List<Document> listDocumentsSeen,Func<MountItem,string> funcSlotLabel,
+			Func<Document,Size> funcSizeBitmap)
+		{
+			SplitResult splitResult=new SplitResult();
+			Mount mount=Mounts.GetByNum(mountSeen.MountNum);
+			if(mount.MountNum==0) {
+				splitResult.Error=TextChangedElsewhere;
+				return splitResult;
+			}
+			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
+			Document?[] arrayDocuments=Documents.GetDocumentsForMountItems(listMountItems);
+			List<Document> listDocumentsNow=arrayDocuments.Where(x => x!=null).Select(x => x!).ToList();
+			if(listDocumentsNow.Count!=listDocumentsSeen.Count
+				|| listDocumentsSeen.Any(x => !IsUnchanged(listDocumentsNow.Find(y => y.DocNum==x.DocNum),x)))
+			{
+				splitResult.Error=TextChangedElsewhere;
+				return splitResult;
+			}
+			List<(MountItem mountItem,Document document)> listPairs=new List<(MountItem,Document)>();
+			for(int i=0;i<listMountItems.Count;i++) {
+				if(arrayDocuments[i]!=null) {
+					listPairs.Add((listMountItems[i],arrayDocuments[i]!));
+				}
+			}
+			listPairs=listPairs.OrderBy(x => x.mountItem.ItemOrder<0 ? int.MaxValue : x.mountItem.ItemOrder).ThenBy(x => x.mountItem.MountItemNum).ToList();
+			foreach((MountItem mountItem,Document document) in listPairs) {
+				List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+				Size sizeBitmap=listImageDraws.Any(x => IsImageDrawInMount(x,document.DocNum,mount.MountNum)) ? funcSizeBitmap(document) : Size.Empty;
+				SinglePlan singlePlan=PlanSingle(mount,mountItem,document,funcSlotLabel(mountItem),listImageDraws,sizeBitmap);
+				WriteSingle(singlePlan,document,mount.PatNum);
+				splitResult.ListDocNums.Add(document.DocNum);
+			}
+			List<ImageDraw> listImageDrawsMount=ImageDraws.RefreshForMount(mount.MountNum);
+			if(IsEmptiedMountDeleted(mount,listImageDrawsMount)) {
+				foreach(ImageDraw imageDraw in listImageDrawsMount.Where(x => x.DocNum==0)) {
+					ImageDraws.Delete(imageDraw.ImageDrawNum);//its scale value
+				}
+				Mounts.Delete(mount);
+				SecurityLogs.MakeLogEntry(EnumPermType.ImageDelete,mount.PatNum,"Mount Deleted: "+mount.Description+", emptied by Split into Single Images",
+					mount.MountNum,DateTime.MinValue);
+				splitResult.IsMountDeleted=true;
+			}
+			else {
+				splitResult.KeptReason=string.IsNullOrWhiteSpace(mount.Note) ? "The empty mount was kept because it has drawings of its own."
+					: "The empty mount was kept because it has a note.";
+			}
+			return splitResult;
+		}
+
+		///<summary>What Group into Mount writes: the layout (a definition or a grid), the images in slot order, the overflow.</summary>
+		public class GroupRequest {
+			public long PatNum;
+			///<summary>The definition to copy, or null for a simple grid.</summary>
+			public MountDef? MountDef;
+			public int GridColumns;
+			public long DocCategory;
+			public string Description="";
+			public DateTime DateCreated;
+			///<summary>The images as the window saw them, per slot in ItemOrder (null for an empty slot).</summary>
+			public List<Document?> ListDocumentsBySlot=new List<Document?>();
+			///<summary>The images beyond the slots, for the unmounted area.</summary>
+			public List<Document> ListDocumentsOverflow=new List<Document>();
+			///<summary>Each image's pixel size (after rotation), for a grid's slots and the drawings.</summary>
+			public Func<Document,Size> FuncSizeBitmap=x => new Size(1,1);
+		}
+
+		public class GroupResult {
+			public string Error="";
+			public long MountNum;
+		}
+
+		///<summary>Group into Mount: re-reads every image and refuses as a whole when one is gone, now in a mount, or changed; then makes the
+		///mount and its items, then puts each image in its slot (and the overflow in unmounted items), its AI drawings in the mount's
+		///coordinates. When an image's write fails, the mount is deleted if no image went into it.</summary>
+		public static GroupResult ApplyGroup(GroupRequest groupRequest) {
+			GroupResult groupResult=new GroupResult();
+			List<Document> listDocumentsSeen=groupRequest.ListDocumentsBySlot.Where(x => x!=null).Select(x => x!).Concat(groupRequest.ListDocumentsOverflow).ToList();
+			if(listDocumentsSeen.Count==0) {
+				groupResult.Error="Select one or more single images first.";
+				return groupResult;
+			}
+			Dictionary<long,Document> dictDocumentsNow=new Dictionary<long,Document>();
+			foreach(Document documentSeen in listDocumentsSeen) {
+				Document? documentNow=Documents.GetByNum(documentSeen.DocNum,doReturnNullIfNotFound:true);
+				if(!IsUnchanged(documentNow,documentSeen) || documentNow!.MountItemNum!=0 || documentNow.PatNum!=groupRequest.PatNum) {
+					groupResult.Error=TextChangedElsewhere;
+					return groupResult;
+				}
+				dictDocumentsNow[documentNow.DocNum]=documentNow;
+			}
+			Mount mount;
+			List<MountItem> listSlots;
+			if(groupRequest.MountDef!=null) {
+				mount=Mounts.CreateMountFromDef(groupRequest.MountDef,groupRequest.PatNum,groupRequest.DocCategory);
+				listSlots=MountItems.GetItemsForMount(mount.MountNum).Where(x => x.ItemOrder>0).OrderBy(x => x.ItemOrder).ToList();
+				mount.DateCreated=groupRequest.DateCreated;
+				mount.Description=string.IsNullOrWhiteSpace(groupRequest.Description) ? mount.Description : groupRequest.Description;
+				Mounts.Update(mount);
+			}
+			else {
+				List<Size> listSizes=groupRequest.ListDocumentsBySlot.Select(x => x==null ? new Size(1,1) : groupRequest.FuncSizeBitmap(x)).ToList();
+				listSlots=PlanGridItems(listSizes,groupRequest.GridColumns,out Size sizeMount);
+				mount=new Mount();
+				mount.PatNum=groupRequest.PatNum;
+				mount.DocCategory=groupRequest.DocCategory;
+				mount.DateCreated=groupRequest.DateCreated;
+				mount.Description=string.IsNullOrWhiteSpace(groupRequest.Description) ? GridDescription : groupRequest.Description;
+				mount.Note="";
+				mount.Width=sizeMount.Width;
+				mount.Height=sizeMount.Height;
+				mount.ColorBack=Color.Black;
+				mount.ColorFore=Color.White;
+				mount.ColorTextBack=Color.Black;
+				mount.MountNum=Mounts.Insert(mount);
+				foreach(MountItem mountItem in listSlots) {
+					mountItem.MountNum=mount.MountNum;
+					mountItem.MountItemNum=MountItems.Insert(mountItem);
+				}
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,groupRequest.PatNum,"Mount created by Group into Mount: "+mount.Description
+				+" (MountNum "+mount.MountNum.ToString(CultureInfo.InvariantCulture)+")",mount.MountNum,DateTime.MinValue);
+			List<(MountItem mountItem,Document document)> listPairs=new List<(MountItem,Document)>();
+			List<Document> listOverflow=new List<Document>(groupRequest.ListDocumentsOverflow);
+			for(int i=0;i<groupRequest.ListDocumentsBySlot.Count;i++) {
+				Document? document=groupRequest.ListDocumentsBySlot[i];
+				if(document==null) {
+					continue;
+				}
+				if(i<listSlots.Count) {
+					listPairs.Add((listSlots[i],dictDocumentsNow[document.DocNum]));
+				}
+				else {
+					listOverflow.Add(document);
+				}
+			}
+			int countPlaced=0;
+			try {
+				foreach(Document documentOverflow in listOverflow) {
+					MountItem mountItemUnmounted=new MountItem();
+					mountItemUnmounted.MountNum=mount.MountNum;
+					mountItemUnmounted.ItemOrder=-1;
+					Size size=groupRequest.FuncSizeBitmap(documentOverflow);
+					MountItem mountItemFirst=listSlots.FirstOrDefault()??new MountItem { Width=size.Width,Height=size.Height };
+					mountItemUnmounted.Width=Math.Max(1,mountItemFirst.Width);
+					mountItemUnmounted.Height=Math.Max(1,mountItemFirst.Height);
+					mountItemUnmounted.ToothNumbers="";
+					mountItemUnmounted.TextShowing="";
+					mountItemUnmounted.MountItemNum=MountItems.Insert(mountItemUnmounted);
+					listPairs.Add((mountItemUnmounted,dictDocumentsNow[documentOverflow.DocNum]));
+				}
+				foreach((MountItem mountItem,Document documentNow) in listPairs) {
+					Document documentNew=PlanGroupDocument(documentNow,mountItem,mount.DocCategory);
+					Documents.Update(documentNew,documentNow);
+					countPlaced++;
+					List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(documentNow.DocNum).Where(x => x.MountNum==0 && IsAiDrawing(x)).ToList();
+					if(listImageDraws.Count>0) {
+						Size sizeBitmap=groupRequest.FuncSizeBitmap(documentNow);
+						foreach(ImageDraw imageDraw in listImageDraws) {
+							TranslateDrawing(imageDraw,x => ImageToMount(x,mountItem,sizeBitmap));
+							imageDraw.MountNum=mount.MountNum;
+							ImageDraws.Update(imageDraw);
+						}
+					}
+					string where=mountItem.ItemOrder<0 ? "its unmounted area" : "slot "+mountItem.ItemOrder.ToString(CultureInfo.InvariantCulture);
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,groupRequest.PatNum,"Image placed in mount "+mount.Description+" (MountNum "
+						+mount.MountNum.ToString(CultureInfo.InvariantCulture)+"), "+where,documentNow.DocNum,documentNow.DateTStamp);
+				}
+			}
+			catch(Exception) {
+				if(countPlaced==0) {
+					Mounts.Delete(mount);//holds nothing
+				}
+				throw;
+			}
+			groupResult.MountNum=mount.MountNum;
+			return groupResult;
+		}
+
+		///<summary>An AI vendor's drawing (Pearl, Better Diagnostics), which follows the image into and out of a mount; a person's own drawings
+		///on a single image stay on the image.</summary>
+		public static bool IsAiDrawing(ImageDraw imageDraw) {
+			return imageDraw.ImageAnnotVendor!=EnumImageAnnotVendor.OpenDental;
+		}
+		#endregion Apply
+	}
+}

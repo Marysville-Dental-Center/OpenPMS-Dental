@@ -25,6 +25,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set up the intraoral camera](set-up-the-intraoral-camera.md) | The camera's picture settings, and what each button on the handpiece does |
 | [Take intraoral photos](take-intraoral-photos.md) | Photos from the intraoral camera into a photo mount or as quick photos |
 | [Show images on a second monitor](show-images-on-a-second-monitor.md) | An image, mount, X-ray or the camera in a window of its own, on any monitor |
+| [Take images out of a mount and group images into one](take-images-out-of-and-into-mounts.md) | Images saved as single images out of their mount, and selected images grouped into a new mount |
 
 ## Running the practice
 

@@ -66,6 +66,11 @@ Jordan is the only one allowed to edit this file.
 		[Category("OD")]
 		[Description("Occurs when user clicks the Retake button.")]
 		public event EventHandler EventRetake;
+
+		///<summary>FB-2b-2: occurs when the user clicks Single Image, with the unmounted image to save as a single image.</summary>
+		[Category("OD")]
+		[Description("Occurs when user clicks the Single Image button.")]
+		public event EventHandler<UnmountedObj> EventSingleImage;
 		#endregion Events - Raise
 
 		#region Properties
@@ -185,6 +190,21 @@ Jordan is the only one allowed to edit this file.
 
 		private void butRetake_Click(object sender, EventArgs e){
 			EventRetake?.Invoke(this,new EventArgs());
+		}
+
+		private void butSingleImage_Click(object sender, EventArgs e){
+			if(_listUnmountedObjects.Count==0){
+				OpenPmsDental.MsgBox.Show(this,"No unmounted images to save as a single image.");
+				return;
+			}
+			if(_selectedIndex==-1){
+				if(_listUnmountedObjects.Count>1){
+					OpenPmsDental.MsgBox.Show(this,"Please select an image below to save as a single image.");
+					return;
+				}
+				SetSelectedIndex(0);
+			}
+			EventSingleImage?.Invoke(this,_listUnmountedObjects[_selectedIndex]);
 		}
 
 		private void StackPanel_MouseLeftButtonDown(object sender,MouseButtonEventArgs e) {

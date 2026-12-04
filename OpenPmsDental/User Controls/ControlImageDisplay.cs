@@ -171,6 +171,10 @@ Here is the desired behavior:
 		private ToolStripMenuItem _menuItemTeeth;
 		///<summary>FB-1: "Retake X-ray..." on a mount slot that holds an image: ControlImages starts the capture session for that slot.</summary>
 		private ToolStripMenuItem _menuItemRetake;
+		///<summary>FB-2b-2: "Save as Single Image" on a mount slot that holds an image, and "Split into Single Images" on a mount with no slot
+		///selected (docs/specs/fb2-blockouts-and-mounts.md, 5.1). Disabled with the reason where they do not apply.</summary>
+		private ToolStripMenuItem _menuItemSaveSingle;
+		private ToolStripMenuItem _menuItemSplit;
 		///<summary>The browser that prints PDFs (PrintPDF), in no window. Disposed with this control. Null until the first print.</summary>
 		private ODWebView2 _odWebView2Print=null;
 		///<summary>The location of the file that <see cref="_odWebView2" /> has navigated to.</summary>
@@ -203,6 +207,15 @@ Here is the desired behavior:
 			_menuItemRetake.Click+=menuPanelMain_Click;
 			menuPanelMain.Items.Insert(menuPanelMain.Items.IndexOf(_menuItemTeeth)+1,_menuItemRetake);
 			menuPanelMain.Opening+=menuPanelMain_OpeningRetake;
+			_menuItemSaveSingle=new ToolStripMenuItem("Save as Single Image");
+			_menuItemSaveSingle.Name="menuItemSaveSingle";
+			_menuItemSaveSingle.Click+=menuPanelMain_Click;
+			menuPanelMain.Items.Add(_menuItemSaveSingle);
+			_menuItemSplit=new ToolStripMenuItem("Split into Single Images");
+			_menuItemSplit.Name="menuItemSplit";
+			_menuItemSplit.Click+=menuPanelMain_Click;
+			menuPanelMain.Items.Add(_menuItemSplit);
+			menuPanelMain.ShowItemToolTips=true;//the reason a disabled item does not apply
 			_odWebView2=new ODWebView2();//Include a WebView2 object for loading .pdf files.
 			_odWebView2.Visible=false;
 			_odWebView2.Dock=DockStyle.Fill;
@@ -245,6 +258,10 @@ Here is the desired behavior:
 		public event EventHandler<int> EventViewerRequested;
 		///<summary>FB-1: "Retake X-ray..." on the mount slot at this index (its image is taken again with the capture session).</summary>
 		public event EventHandler<int> EventRetakeRequested;
+		///<summary>FB-2b-2: "Save as Single Image" on the mount slot at this index.</summary>
+		public event EventHandler<int> EventSaveAsSingleRequested;
+		///<summary>FB-2b-2: "Split into Single Images" on the mount showing.</summary>
+		public event EventHandler EventSplitRequested;
 		///<summary>The A key, here or in the image viewer window, asks for the Enhance window on the image at this index (IMG-P3b).</summary>
 		public event EventHandler<int> EventEnhanceRequested;
 		///<summary>An image's brightness/contrast or filters were saved (IMG-P3b): the image viewer window shows them.</summary>
@@ -3237,6 +3254,31 @@ Here is the desired behavior:
 			_menuItemRetake.Visible=!DidLaunchFromChartModule && IsMountShowing() && _idxSelectedInMount>-1
 				&& _idxSelectedInMount<_listMountItems.Count && _listMountItems[_idxSelectedInMount].ItemOrder>0
 				&& _documentArrayShowing[_idxSelectedInMount]!=null;
+			//FB-2b-2: shown always, disabled with the reason when it does not apply.
+			string reasonSingle="";
+			string reasonSplit="";
+			if(DidLaunchFromChartModule){
+				reasonSingle=reasonSplit="Use the Imaging module to change a mount.";
+			}
+			else if(!IsMountShowing()){
+				reasonSingle=reasonSplit="Only for an image in a mount.";
+			}
+			else{
+				bool isSlotWithImage=_idxSelectedInMount>-1 && _idxSelectedInMount<_listMountItems.Count && _documentArrayShowing[_idxSelectedInMount]!=null;
+				if(!isSlotWithImage){
+					reasonSingle="Select an image in the mount first.";
+				}
+				if(_idxSelectedInMount>-1){
+					reasonSplit="Click outside the slots first: Split takes every image out of the mount.";
+				}
+				else if(_documentArrayShowing==null || _documentArrayShowing.All(x => x==null)){
+					reasonSplit="The mount holds no image.";
+				}
+			}
+			_menuItemSaveSingle.Enabled=reasonSingle=="";
+			_menuItemSaveSingle.ToolTipText=reasonSingle;
+			_menuItemSplit.Enabled=reasonSplit=="";
+			_menuItemSplit.ToolTipText=reasonSplit;
 		}
 
 		private void menuPanelMain_Click(object sender,System.EventArgs e) {
@@ -3283,6 +3325,17 @@ Here is the desired behavior:
 			}
 			else if(menuItem==menuItemTasks) {
 				ToolBarTasks_Click(this,new EventArgs());
+			}
+			else if(menuItem==_menuItemSaveSingle) {
+				if(IsMountShowing() && _idxSelectedInMount>-1) {
+					int idxSingle=_idxSelectedInMount;
+					BeginInvoke(new Action(() => EventSaveAsSingleRequested?.Invoke(this,idxSingle)));//after the menu has closed
+				}
+			}
+			else if(menuItem==_menuItemSplit) {
+				if(IsMountShowing()) {
+					BeginInvoke(new Action(() => EventSplitRequested?.Invoke(this,EventArgs.Empty)));
+				}
 			}
 		}
 

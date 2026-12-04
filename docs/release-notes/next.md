@@ -20,6 +20,10 @@ What this version brings since 0.2.1:
   typing in the claim's procedure list, with By Procedure's starting values and checks; the typed rows are shaded and Claim Status reads
   Received in italic until Save Payment. New buttons: Save Payment, Undo, Deductible, Write Off Unpaid. By Procedure and the other payment
   windows stay. [How-to](../how-to/enter-a-claim-payment.md).
+- **Images out of a mount and into one** (staff feedback package FB-2b): in Imaging, **Save as Single Image** (right-click a mount's
+  image, or **Single Image** in the unmounted bar) and **Split into Single Images** take images out of a mount; several images selected with
+  Ctrl+click or Shift+click go into a new mount with **Group into Mount...** (a mount layout filled by teeth, or a simple grid). Nothing is
+  copied or deleted. [How-to](../how-to/take-images-out-of-and-into-mounts.md).
 - **Blockouts dragged on the schedule** (staff feedback package FB-2b): in the Appointments module a blockout is moved by dragging it to
   another time, operatory or day (week view), resized from its bottom edge, and opened in Edit Blockout by a double-click on its top band
   (anywhere on one that blocks scheduling); elsewhere in an ordinary blockout a double-click still books. A drop that would be refused shows

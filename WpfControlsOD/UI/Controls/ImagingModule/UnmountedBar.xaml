@@ -22,6 +22,8 @@
 		<local:Button Width="60" Height="20" Text="Delete" Margin="260,0,0,0" Click="butDelete_Click"/>
 		<local:Button Width="60" Height="20" Text="Retake" Margin="320,0,0,0" Click="butRetake_Click"/>
 		<local:Button Width="60" Height="20" Text="Close" Margin="380,0,0,0" Click="butClose_Click"/>
+		<!--FB-2b-2: the selected unmounted image saved as a single image, out of the mount (docs/specs/fb2-blockouts-and-mounts.md, 5.1).-->
+		<local:Button Width="80" Height="20" Text="Single Image" Margin="440,0,0,0" Click="butSingleImage_Click"/>
 		<ScrollViewer Name="scrollViewer" x:FieldModifier="internal" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto" VerticalAlignment="Top" Margin="0,20,0,0" Height="180">
 			<StackPanel Name="stackPanel" x:FieldModifier="internal" Orientation="Horizontal"/>
 		</ScrollViewer>

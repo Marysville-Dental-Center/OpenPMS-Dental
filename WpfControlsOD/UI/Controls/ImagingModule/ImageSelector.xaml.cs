@@ -57,6 +57,11 @@ Only used once in Imaging module.
 		private List<NodeObjTag> _listNodeObjTags=new List<NodeObjTag>();
 		///<summary>Do not compare equivalency.  Only compare type and primary key. Null indicates no selection.  It's a full copy of the original object.</summary>
 		private NodeObjTag _nodeObjTagSelected;
+		///<summary>FB-2b-2: the other selected items of a multi-selection (Ctrl+click, Shift+click), besides _nodeObjTagSelected, which is the
+		///one shown. Empty for a plain selection.</summary>
+		private List<NodeObjTag> _listNodeObjTagsMulti=new List<NodeObjTag>();
+		///<summary>FB-2b-2: where a Shift+click range starts: the last item clicked without Shift.</summary>
+		private NodeObjTag _nodeObjTagAnchor;
 		private Patient _patient=null;
 		private string _patFolder;
 		private ToolTip _toolTip;
@@ -85,6 +90,16 @@ Only used once in Imaging module.
 			contextMenu.Items.Add(menuItem);
 			menuItem=new MenuItem("Find Tasks",menuItem_Click);
 			menuItem.Name="Tasks";
+			contextMenu.Items.Add(menuItem);
+			//FB-2b-2 (docs/specs/fb2-blockouts-and-mounts.md, 5.1 and 5.3): at the end, after Open Dental's items. Disabled with the reason when
+			//they do not apply.
+			menuItem=new MenuItem("Split into Single Images",menuItem_Click);
+			menuItem.Name="SplitMount";
+			ToolTipService.SetShowOnDisabled(menuItem,true);
+			contextMenu.Items.Add(menuItem);
+			menuItem=new MenuItem("Group into Mount...",menuItem_Click);
+			menuItem.Name="GroupIntoMount";
+			ToolTipService.SetShowOnDisabled(menuItem,true);
 			contextMenu.Items.Add(menuItem);
 			_cursorDrag=new Cursor(new MemoryStream(Properties.Resources.CursorDrag));
 			_toolTip=new ToolTip();
@@ -124,6 +139,9 @@ Only used once in Imaging module.
 		[Category("OD")]
 		[Description("Occurs when user selects item. Fires even if index does not change.  This allows a refresh action by clicking.  Also fires when a collapse causes deselection.")]
 		public event EventHandler SelectionChangeCommitted;
+		///<summary>FB-2b-2: why the selected documents cannot be grouped into a mount, or "" when they can. Set by ControlImages, which knows the
+		///files; null leaves Group into Mount enabled for any single images.</summary>
+		public Func<List<long>,string> FuncGroupRefusal;
 		#endregion Events
 
 		#region Enums
@@ -369,9 +387,13 @@ Only used once in Imaging module.
 				//Make sure selection exists. Works with null.
 				//Category might have changed from within info window. This pulls updated version. Null ok.
 				_nodeObjTagSelected=_listNodeObjTags.FirstOrDefault(x=>x.IsMatching(_nodeObjTagSelected));
+				_listNodeObjTagsMulti=_listNodeObjTagsMulti.Select(x => _listNodeObjTags.FirstOrDefault(y => y.IsMatching(x))).Where(x => x!=null).ToList();
 			}
 			else{
 				_nodeObjTagSelected=null;
+			}
+			if(!keepSelection || _nodeObjTagSelected is null){
+				_listNodeObjTagsMulti.Clear();
 			}
 			ComputeRows();
 			scrollViewer.ScrollToVerticalOffset(0);
@@ -389,6 +411,9 @@ Only used once in Imaging module.
 		}
 
 		public void SetSelected(EnumImageNodeType nodeType,long primaryKey){
+			if(_nodeObjTagSelected is null || _nodeObjTagSelected.NodeType!=nodeType || _nodeObjTagSelected.GetPriKey()!=primaryKey){
+				_listNodeObjTagsMulti.Clear();//another item: a plain selection again (the same one keeps a multi-selection: the module reselects it)
+			}
 			NodeObjTag nodeObjTag=null;
 			if(nodeType==EnumImageNodeType.Category){
 				nodeObjTag=_listNodeObjTags.FirstOrDefault(x=>x.NodeType==nodeType && x.Def.DefNum==primaryKey);
@@ -877,7 +902,7 @@ Only used once in Imaging module.
 				if(stackPanel.Children[i] is Border border){
 					int idx=IndexFromBorder(border);
 					NodeObjTag nodeObjTag=(NodeObjTag)border.Tag;
-					SetRowLook(border,isSelected:nodeObjTag.IsMatching(_nodeObjTagSelected),isHover:_hoverIndex==idx,
+					SetRowLook(border,isSelected:IsSelectedLook(nodeObjTag),isHover:_hoverIndex==idx,
 						isCategory:nodeObjTag.NodeType==EnumImageNodeType.Category);
 				}
 				if(stackPanel.Children[i] is WrapPanel wrapPanel){
@@ -885,7 +910,7 @@ Only used once in Imaging module.
 						Border borderW=(Border)wrapPanel.Children[w];
 						int idx=IndexFromBorder(borderW);
 						NodeObjTag nodeObjTag=(NodeObjTag)borderW.Tag;
-						SetRowLook(borderW,isSelected:nodeObjTag.IsMatching(_nodeObjTagSelected),isHover:_hoverIndex==idx,
+						SetRowLook(borderW,isSelected:IsSelectedLook(nodeObjTag),isHover:_hoverIndex==idx,
 							isCategory:nodeObjTag.NodeType==EnumImageNodeType.Category);
 					}
 				}
@@ -1113,6 +1138,18 @@ Only used once in Imaging module.
 					return;//without having selected anything.
 				}
 			}
+			//Ctrl+click and Shift+click (FB-2b-2): several documents and mounts; the one clicked is shown. No drag from here.
+			bool isCtrl=(Keyboard.Modifiers & ModifierKeys.Control)!=0;
+			bool isShift=(Keyboard.Modifiers & ModifierKeys.Shift)!=0;
+			if((isCtrl || isShift) && _nodeObjTagSelected!=null && _nodeObjTagSelected.NodeType!=EnumImageNodeType.Category){
+				SelectWithModifier(idx,isShift);
+				return;
+			}
+			_nodeObjTagAnchor=_listNodeObjTags[idx];
+			if(_listNodeObjTagsMulti.Count>0){
+				_listNodeObjTagsMulti.Clear();
+				SetColors();
+			}
 			//Select row================================================================================================
 			if(_listNodeObjTags[idx].IsMatching(_nodeObjTagSelected)){//On node already selected
 				//We refresh on the same node so that user can reset zoom/pan.
@@ -1296,7 +1333,11 @@ Only used once in Imaging module.
 			if(_listNodeObjTags[idx].IsMatching(_nodeObjTagSelected)){//On node already selected
 				//Do nothing because a large image will cause a pause before menu comes up
 			}
+			else if(_listNodeObjTagsMulti.Any(x => x.IsMatching(_listNodeObjTags[idx]))){
+				//FB-2b-2: a right-click inside a multi-selection keeps it, for Group into Mount
+			}
 			else{
+				_listNodeObjTagsMulti.Clear();
 				_nodeObjTagSelected=_listNodeObjTags[idx].Copy();
 				SetColors();
 				SelectionChangeCommitted?.Invoke(this,new EventArgs());
@@ -1317,6 +1358,11 @@ Only used once in Imaging module.
 						bool enableTasksMenuItem=_nodeObjTagSelected!=null && _nodeObjTagSelected.MountNum==0;
 						//Mounts cannot be attached to tasks so we need to disable the 'Tasks' menu option since it doesn't do anything when a mount is selected.
 						menuItem.IsEnabled=enableTasksMenuItem;
+					}
+					else if(menuItem.Name=="SplitMount" || menuItem.Name=="GroupIntoMount") {
+						string reason=menuItem.Name=="SplitMount" ? GetSplitRefusal() : GetGroupRefusal();
+						menuItem.IsEnabled=reason=="";
+						menuItem.ToolTip=reason=="" ? null : reason;
 					}
 				}
 			}
@@ -1342,6 +1388,84 @@ Only used once in Imaging module.
 
 		private void menuItem_Click(object sender, EventArgs e){
 			MenuClick?.Invoke(sender,e);
+		}
+
+		///<summary>FB-2b-2: why Split into Single Images does not apply, or "": it needs one mount selected.</summary>
+		private string GetSplitRefusal(){
+			if(_nodeObjTagSelected is null || _nodeObjTagSelected.NodeType!=EnumImageNodeType.Mount || _listNodeObjTagsMulti.Count>0){
+				return "Select one mount to split it into single images.";
+			}
+			return "";
+		}
+
+		///<summary>FB-2b-2: why Group into Mount... does not apply, or "": it needs one or more single images selected.</summary>
+		private string GetGroupRefusal(){
+			List<NodeTypeAndKey> listNodeTypeAndKeys=GetSelectedMulti();
+			if(listNodeTypeAndKeys.Count==0 || listNodeTypeAndKeys.Any(x => x.NodeType!=EnumImageNodeType.Document)){
+				return "Select one or more single images (not mounts) to group them into a mount.";
+			}
+			return FuncGroupRefusal?.Invoke(listNodeTypeAndKeys.Select(x => x.PriKey).ToList())??"";
+		}
+
+		///<summary>FB-2b-2: every selected item, documents and mounts, in the list's order (the shown one included). One item for a plain
+		///selection; none when nothing or a category is selected.</summary>
+		public List<NodeTypeAndKey> GetSelectedMulti(){
+			List<NodeTypeAndKey> listNodeTypeAndKeys=new List<NodeTypeAndKey>();
+			if(_nodeObjTagSelected is null || _nodeObjTagSelected.NodeType==EnumImageNodeType.Category){
+				return listNodeTypeAndKeys;
+			}
+			for(int i=0;i<_listNodeObjTags.Count;i++){
+				if(_listNodeObjTags[i].NodeType!=EnumImageNodeType.Category && IsSelectedLook(_listNodeObjTags[i])){
+					listNodeTypeAndKeys.Add(new NodeTypeAndKey(_listNodeObjTags[i].NodeType,_listNodeObjTags[i].GetPriKey()));
+				}
+			}
+			return listNodeTypeAndKeys;
+		}
+
+		///<summary>FB-2b-2: true for the shown item and the others of a multi-selection.</summary>
+		private bool IsSelectedLook(NodeObjTag nodeObjTag){
+			return nodeObjTag.IsMatching(_nodeObjTagSelected) || _listNodeObjTagsMulti.Any(x => x.IsMatching(nodeObjTag));
+		}
+
+		///<summary>FB-2b-2: Ctrl+click adds or removes the item; Shift+click selects the range from the anchor, in the list's order, among the
+		///items shown (in expanded categories). The item clicked (or, after a removal, the last left) is shown.</summary>
+		private void SelectWithModifier(int idx,bool isShift){
+			NodeObjTag nodeObjTag=_listNodeObjTags[idx];
+			if(nodeObjTag.NodeType==EnumImageNodeType.Category){
+				return;
+			}
+			if(isShift){
+				int idxAnchor=_listNodeObjTags.FindIndex(x => x.IsMatching(_nodeObjTagAnchor??_nodeObjTagSelected));
+				if(idxAnchor==-1){
+					idxAnchor=idx;
+				}
+				_listNodeObjTagsMulti.Clear();
+				for(int i=Math.Min(idx,idxAnchor);i<=Math.Max(idx,idxAnchor);i++){
+					if(i!=idx && _listNodeObjTags[i].NodeType!=EnumImageNodeType.Category && _listDefNumsExpanded.Contains(_listNodeObjTags[i].DocCategory)){
+						_listNodeObjTagsMulti.Add(_listNodeObjTags[i]);
+					}
+				}
+			}
+			else if(IsSelectedLook(nodeObjTag)){
+				if(_listNodeObjTagsMulti.Count==0){
+					return;//the last selected item stays
+				}
+				if(nodeObjTag.IsMatching(_nodeObjTagSelected)){
+					nodeObjTag=_listNodeObjTagsMulti[_listNodeObjTagsMulti.Count-1];
+				}
+				_listNodeObjTagsMulti.RemoveAll(x => x.IsMatching(nodeObjTag) || x.IsMatching(_listNodeObjTags[idx]));
+				if(!_listNodeObjTags[idx].IsMatching(_nodeObjTagSelected)){
+					SetColors();
+					return;//removed one that was not shown
+				}
+			}
+			else{
+				_listNodeObjTagsMulti.Add(_nodeObjTagSelected);
+				_nodeObjTagAnchor=nodeObjTag;
+			}
+			_nodeObjTagSelected=nodeObjTag.Copy();
+			SetColors();
+			SelectionChangeCommitted?.Invoke(this,new EventArgs());
 		}
 		#endregion Methods private EventHandlers
 

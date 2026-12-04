@@ -159,6 +159,7 @@ namespace OpenPmsDental{
 			unmountedBar.EventRefreshParent+=unmountedBar_RefreshParent;
 			unmountedBar.EventRemount+=unmountedBar_Remount;
 			unmountedBar.EventRetake+=unmountedBar_Retake;
+			InitRegroup();//FB-2b-2
 			windowingSlider=new WpfControls.UI.WindowingSlider();
 			elementHostWindowingSlider.Child=windowingSlider;
 			windowingSlider.Width=154;
@@ -1799,6 +1800,9 @@ namespace OpenPmsDental{
 				return;
 			}
 
+			if(HandleRegroupMenu(((WpfControls.UI.MenuItem)sender).Name)){
+				return;//FB-2b-2: Split into Single Images, Group into Mount...
+			}
 			switch(((WpfControls.UI.MenuItem)sender).Name) {
 				case "Print":
 					ToolBarPrint_Click(this,new EventArgs());
@@ -3386,6 +3390,7 @@ namespace OpenPmsDental{
 			controlImageDisplay.EventEnhanceRequested+=(sender,idx)=>BeginInvoke(new Action(() => ShowEnhance((ControlImageDisplay)sender)));
 			controlImageDisplay.EventViewerRequested+=(sender,idx)=>BeginInvoke(new Action(() => ShowImageViewer((ControlImageDisplay)sender,idx)));
 			controlImageDisplay.EventRetakeRequested+=(sender,idx)=>RetakeInMount((ControlImageDisplay)sender,idx);//FB-1
+			InitRegroupDisplay(controlImageDisplay);//FB-2b-2
 			//controlImageDisplay.IsImageFloatDockedChanged+=FormImageFloat_IsImageFloatDockedChanged;
 			return controlImageDisplay;
 		}
