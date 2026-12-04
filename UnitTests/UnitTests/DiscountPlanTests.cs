@@ -254,19 +254,22 @@ namespace UnitTests.DiscountPlanTests {
 			DiscountPlanSub discountPlanSub=DiscountPlanSubT.CreateDiscountPlanSub(pat.PatNum,discountPlan.DiscountPlanNum);
 			ProcedureCode procCode1=ProcedureCodeT.CreateProcCode("DPTPC1");
 			long feeNum1=FeeT.CreateFee(feeSchedNum,procCode1.CodeNum,amount:95);
-			Procedure proc1=ProcedureT.CreateProcedure(pat,procCode1.ProcCode,ProcStat.TP,"",100,procDate:DateTime.Now.AddYears(6));
+			//Mid-year, so a procedure a month after another stays in the same calendar year (the plan's frequency years). With today's date, the
+			//test failed every December.
+			DateTime dateMidYear=new DateTime(DateTime.Now.Year,6,1);
+			Procedure proc1=ProcedureT.CreateProcedure(pat,procCode1.ProcCode,ProcStat.TP,"",100,procDate:dateMidYear.AddYears(6));
 			ProcedureCode procCode2=ProcedureCodeT.CreateProcCode("DPTPC2");
 			long feeNum2=FeeT.CreateFee(feeSchedNum,procCode2.CodeNum,amount:95);
-			Procedure proc2=ProcedureT.CreateProcedure(pat,procCode2.ProcCode,ProcStat.TP,"",100,procDate:DateTime.Now.AddYears(6).AddMonths(1));
+			Procedure proc2=ProcedureT.CreateProcedure(pat,procCode2.ProcCode,ProcStat.TP,"",100,procDate:dateMidYear.AddYears(6).AddMonths(1));
 			ProcedureCode procCode3=ProcedureCodeT.CreateProcCode("DPTPC3");
 			long feeNum3=FeeT.CreateFee(feeSchedNum,procCode3.CodeNum,amount:95);
-			Procedure proc3=ProcedureT.CreateProcedure(pat,procCode3.ProcCode,ProcStat.TP,"",100,procDate:DateTime.Now.AddYears(3));
+			Procedure proc3=ProcedureT.CreateProcedure(pat,procCode3.ProcCode,ProcStat.TP,"",100,procDate:dateMidYear.AddYears(3));
 			ProcedureCode procCode4=ProcedureCodeT.CreateProcCode("DPTPC4");
 			long feeNum4=FeeT.CreateFee(feeSchedNum,procCode4.CodeNum,amount:95);
-			Procedure proc4=ProcedureT.CreateProcedure(pat,procCode4.ProcCode,ProcStat.TP,"",100,procDate:DateTime.Now.AddYears(3).AddMonths(1));
+			Procedure proc4=ProcedureT.CreateProcedure(pat,procCode4.ProcCode,ProcStat.TP,"",100,procDate:dateMidYear.AddYears(3).AddMonths(1));
 			ProcedureCode procCode5=ProcedureCodeT.CreateProcCode("DPTPC5");
 			long feeNum5=FeeT.CreateFee(feeSchedNum,procCode5.CodeNum,amount:95);
-			Procedure proc5=ProcedureT.CreateProcedure(pat,procCode5.ProcCode,ProcStat.TP,"",100,procDate:DateTime.Now.AddYears(1));
+			Procedure proc5=ProcedureT.CreateProcedure(pat,procCode5.ProcCode,ProcStat.TP,"",100,procDate:dateMidYear.AddYears(1));
 			PrefT.UpdateString(PrefName.DiscountPlanXrayCodes,procCode1.ProcCode+","+procCode2.ProcCode+","+procCode3.ProcCode+","+procCode4.ProcCode+","+procCode5.ProcCode);
 			List<Procedure> procHist=new List<Procedure>();
 			procHist.Add(proc1);
