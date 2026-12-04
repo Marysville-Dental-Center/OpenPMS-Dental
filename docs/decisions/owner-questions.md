@@ -1707,3 +1707,8 @@ that reads a file and adds the templates. Asked how it should write them, since 
 API, the owner chose "Same as Add, direct (Recommended)": the import adds each template as Rx Setup's Add New does, so `rxdef` keeps one
 writer, and it moves to the API with the Rx area. This is an exception to "new features take the API path" (2026-11-30) for this feature.
 Design: [rx-setup-import.md](../specs/rx-setup-import.md). Shown the design, the owner answered "Approved" (2026-12-03): build it as designed.
+
+
+**Gallery approved (2026-12-03).** Shown Rx Setup before and after (the Import... button) and the import preview with a synthetic file, at
+100% and 150%, the owner answered: "rx import approved". The pictures' hashes are in
+`tests/WindowChecksTests/UiApproved/approved.tsv` (gallery G-RX-IMPORT).

@@ -37,8 +37,8 @@ rows exactly as Rx Setup's Add New does. Synthetic data only.
 Drawn by FitGallery at 100% and 150% (`OPMS_UI_FIT_GALLERY_WINDOWS=OpenPmsDental.FormRxSetup,OpenPmsDental.FormRxImportPreview`,
 `OPMS_UI_FIT_GALLERY_FONT=program`): Rx Setup before (from the previous designer file) and after, and the preview with the rows of a
 synthetic file (`OPMS_UI_RXIMPORT_GALLERY=1`, `RxImportGallery`, one row already there). At 150% the preview's rows are filled after the
-gallery's font pass, so their text is drawn at the 100% size in rows laid out for 150%: a gallery limit, not the window's. Awaiting the
-owner's approval; its rows then go to `tests/WindowChecksTests/UiApproved/approved.tsv`.
+gallery's font pass, so their text is drawn at the 100% size in rows laid out for 150%: a gallery limit, not the window's. **Approved by
+the owner on 2026-12-03** (gallery G-RX-IMPORT in `tests/WindowChecksTests/UiApproved/approved.tsv`).
 
 ## Docs
 
