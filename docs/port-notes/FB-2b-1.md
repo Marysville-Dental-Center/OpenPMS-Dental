@@ -50,7 +50,7 @@ operatories saved, the audit entry under Blockout Edit and Blockouts Flagged, a 
 the overlap read from the database, appointments under a blocking blockout) and `BlockoutDragWiringTests` (the panel's hooks, the module's
 order of checks, no move question).
 
-## Gallery (G-FB-2b-1)
+## Gallery (G-FB2B-BLOCKOUTS)
 
 `BlockoutGallery` in UiRefreshTests (`OPMS_FB2B_BLOCKOUT_GALLERY` names a folder) draws the Appointments module on DocScreenshots'
 fictional practice with two blockout types (Lunch in three operatories, a Staff meeting that blocks scheduling), at 100% and 150%, before
@@ -59,6 +59,7 @@ and after: `fb2b-appt-<state>-<before|after>-<100|150>.png` with the states `day
 drawn on the picture. A "before" picture is the same moment today: the schedule at rest with the arrow, as a press on a blockout today only
 clears the appointment selection. At 150% the panel's point sizes are scaled as a 150% screen draws them (its text and line height).
 Audited before the owner saw it: the pointer's place, the 150% size, a refused drop now shown while dragging, the copy's label readable over
-the original's. The message boxes are the program's usual ones, with the texts above; they are not drawn.
+the original's. **Approved by the owner on 2026-12-03** (the nine "after" pictures at 100% and 150%, gallery G-FB2B-BLOCKOUTS in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)). The message boxes are the program's usual ones, with the texts above; they are not drawn.
 
 How-to: [Move, resize and edit blockouts](../how-to/move-resize-and-edit-blockouts.md).
