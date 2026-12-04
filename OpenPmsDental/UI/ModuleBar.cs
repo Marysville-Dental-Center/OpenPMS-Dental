@@ -34,6 +34,10 @@ namespace OpenPmsDental {
 		private int _selectedIndex=-1;
 		///<summary>Used when click event is cancelled.</summary>
 		private int _selectedIndexPrevious;
+		///<summary>FB-2c: the modules shown elsewhere than the main window's module area (in their own window), drawn with the outline look.</summary>
+		private readonly Dictionary<EnumModuleType,OpenPmsDental.EnumModulePlace> _dictPlaces=new Dictionary<EnumModuleType,OpenPmsDental.EnumModulePlace>();
+		///<summary>FB-2c: the side of the small window mark of a module in its own window, at 96 dpi.</summary>
+		private const int SIZE_WINDOW_MARK=9;
 		///<summary>Class level variable, to avoid allocating and disposing memory repeatedly every frame.</summary>
 		private StringFormat _stringFormat;
 		///<summary>This is needed to fix artifacts from Direct2D.</summary>
@@ -102,6 +106,10 @@ namespace OpenPmsDental {
 		[Category("OD")]
 		[Description("Occurs when a module button takes or gives up its slot.")]
 		public event EventHandler SlotsChanged = null;
+
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.1): a right-click on a module's button, or a Shift+click, asks for the module's
+		///window menu or its window. The selection does not change.</summary>
+		public event EventHandler<ModuleBarMenuEventArgs> ButtonMenuRequested = null;
 		///<summary></summary>
 		protected void OnButtonClicked(ModuleBarButton myButton,bool myCancel){
 			if(ButtonClicked != null){
@@ -223,6 +231,27 @@ namespace OpenPmsDental {
 		}
 
 		///<summary></summary>
+		///<summary>FB-2c: where a module is shown; a module in its own window gets the outline look and the window mark.</summary>
+		public void SetPlace(EnumModuleType moduleType,OpenPmsDental.EnumModulePlace modulePlace){
+			if(modulePlace==OpenPmsDental.EnumModulePlace.Main){
+				_dictPlaces.Remove(moduleType);
+			}
+			else{
+				_dictPlaces[moduleType]=modulePlace;
+			}
+			Invalidate();
+		}
+
+		///<summary>FB-2c: whether the module's button is shown (Show Features, HL7 and the CRM hide some).</summary>
+		public bool IsModuleVisible(EnumModuleType moduleType){
+			ModuleBarButton button=_listButtons.FirstOrDefault(x => x.ModuleType==moduleType);
+			return button!=null && button.Visible;
+		}
+
+		public OpenPmsDental.EnumModulePlace GetPlace(EnumModuleType moduleType){
+			return _dictPlaces.TryGetValue(moduleType,out OpenPmsDental.EnumModulePlace modulePlace) ? modulePlace : OpenPmsDental.EnumModulePlace.Main;
+		}
+
 		public void SetVisible(EnumModuleType moduleType,bool isVisible){
 			ModuleBarButton moduleBarButton=_listButtons.FirstOrDefault(x=>x.ModuleType==moduleType);
 			if(moduleBarButton==null){
@@ -293,6 +322,15 @@ namespace OpenPmsDental {
 			else if(isHot) {
 				UiToolStripRenderer.FillRounded(g,EnumUiColor.SubtleHover,rectangleShape,radius);
 			}
+			if(!isSelected && GetPlace(button.ModuleType)==OpenPmsDental.EnumModulePlace.OwnWindow) {
+				//FB-2c (5.1): the module is in its own window: the selected look's outline only, and a small window in the top right corner.
+				UiToolStripRenderer.OutlineRounded(g,EnumUiColor.Accent,rectangleShape,radius,UiTheme.GetLineWidth(scale));
+				int sizeMark=LayoutManager.Scale(SIZE_WINDOW_MARK);
+				int widthLine=UiTheme.GetLineWidth(scale);
+				Rectangle rectangleMark=new Rectangle(rectangleShape.Right-sizeMark-LayoutManager.Scale(4),rectangleShape.Y+LayoutManager.Scale(4),sizeMark,sizeMark);
+				UiToolStripRenderer.OutlineRounded(g,EnumUiColor.Accent,rectangleMark,0,widthLine);
+				g.FillRectangle(UiTheme.GetBrush(EnumUiColor.Accent),rectangleMark.X,rectangleMark.Y,rectangleMark.Width,Math.Max(widthLine*2,LayoutManager.Scale(2)));
+			}
 			//Image: the Fluent icon drawn transparently over the shape (no box behind it); the Chart module draws UI-8's tooth (Chart32G the Tooth,
 			//selected Chart32W the ToothFilled in Accent; the medical layout the ChartMedical).
 			Rectangle imgRect=new Rectangle((Width-LayoutManager.Scale(32))/2,button.Bounds.Y+4,LayoutManager.Scale(32),LayoutManager.Scale(32));
@@ -350,6 +388,14 @@ namespace OpenPmsDental {
 		//<summary></summary>
 		protected override void OnMouseUp(System.Windows.Forms.MouseEventArgs e){
 			base.OnMouseUp(e);
+			if(e.Button==MouseButtons.Right){
+				//FB-2c (5.1): the module's window menu
+				int idxRight=GetButtonI(new Point(e.X,e.Y));
+				if(idxRight!=-1 && _listButtons[idxRight].Visible){
+					ButtonMenuRequested?.Invoke(this,new ModuleBarMenuEventArgs(_listButtons[idxRight].ModuleType,PointToScreen(e.Location),isShiftClick:false));
+				}
+				return;
+			}
 			if(e.Button != MouseButtons.Left){
 				return;
 			}
@@ -359,6 +405,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!_listButtons[selectedBut].Visible){
+				return;
+			}
+			if((Control.ModifierKeys & Keys.Shift)==Keys.Shift && ButtonMenuRequested!=null){
+				//FB-2c (owner, 2026-12-02, question 2): Shift+click opens the module in its own window
+				Invalidate();
+				ButtonMenuRequested(this,new ModuleBarMenuEventArgs(_listButtons[selectedBut].ModuleType,PointToScreen(e.Location),isShiftClick:true));
 				return;
 			}
 			//int oldSelected=SelectedIndex;
@@ -545,6 +597,20 @@ namespace OpenPmsDental {
 
 	#region EventArgs
 	///<summary></summary>
+	///<summary>FB-2c: a module button's window menu (a right-click) or a Shift+click.</summary>
+	public class ModuleBarMenuEventArgs:EventArgs{
+		public EnumModuleType ModuleType{ get; }
+		///<summary>Where the menu opens, in screen coordinates.</summary>
+		public Point PointScreen{ get; }
+		public bool IsShiftClick{ get; }
+
+		public ModuleBarMenuEventArgs(EnumModuleType moduleType,Point pointScreen,bool isShiftClick){
+			ModuleType=moduleType;
+			PointScreen=pointScreen;
+			IsShiftClick=isShiftClick;
+		}
+	}
+
 	public class ButtonClicked_EventArgs{
 		private ModuleBarButton outlookButton;
 		private bool cancel;

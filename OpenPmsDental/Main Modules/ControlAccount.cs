@@ -2376,6 +2376,10 @@ namespace OpenPmsDental {
 			UpdateToolbarButtons();
 		}
 
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.6): raised at the end of every refresh of the module, with the patient it now shows,
+		///so the main window can refresh the other modules on screen after this one changed data.</summary>
+		public event EventHandler<long> ModuleRefreshed;
+
 		///<summary></summary>
 		public void ModuleSelected(long patNum) {
 			ModuleSelected(patNum,false);
@@ -2441,6 +2445,7 @@ namespace OpenPmsDental {
 			Logger.LogAction("RefreshModuleScreen",LogPath.AccountModule,() => RefreshModuleScreen(isSelectingFamily));
 			ODEvent.Fire(ODEventType.ModuleSelected,_loadData);
 			Plugins.HookAddCode(this,"ContrAccount.ModuleSelected_end",patNum,isSelectingFamily);
+			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
 		}
 
 		private void ToggleUseSuperFamCheckboxEnabled(bool prefEnabled) {

@@ -223,6 +223,7 @@ namespace OpenPmsDental{
 			controlChart.Pd=_pd;
 			LayoutManager.Add(controlChart,splitContainer.Panel1);
 			PatientWindows_Start();//FB-2d: windows beside the program
+			ModuleWindows_Start();//FB-2c: modules in their own windows
 			//contrImages
 			//Moved down to Load because it needs a pref to decide which one to load.
 			//contrManage
@@ -842,6 +843,7 @@ namespace OpenPmsDental{
 			Signalods.DateTApptSignalLastRefreshed=Signalods.DateTRegularPrioritySignalLastRefreshed;
 			SetTimersAndThreads(true);//Safe to start timers since this method call is on the main thread.
 			StartCrm();//CRM-1: whether the CRM is there for this user, decided on a background thread (sign-in never waits for the API)
+			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again
 			Logger.LogToPath("MainBorderColors",LogPath.Startup,LogPhase.Unspecified);
 			List<Def> listDefsMisColors=Defs.GetDefsForCategory(DefCat.MiscColors);
 			SetBorderColor(DefCatMiscColors.MainBorder,listDefsMisColors[(int)DefCatMiscColors.MainBorder].ItemColor);
@@ -880,13 +882,13 @@ namespace OpenPmsDental{
 			if(controlAppt.Visible){
 				controlAppt.LayoutControls();
 			}
-			if(controlFamily.Visible){
+			if(controlFamily.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Family)){//FB-2c: a window lays out its own module
 				controlFamily.Update();
 			}
 			if(controlFamilyEcw.Visible) {
 				controlFamilyEcw.Update();
 			}
-			if(controlAccount.Visible){
+			if(controlAccount.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Account)){
 				controlAccount.LayoutPanelsAndRefreshMainGrids();
 			}
 			if(controlTreat.Visible){
@@ -1100,6 +1102,7 @@ namespace OpenPmsDental{
 				{
 					//Use the username and passhash that was passed in to determine which user to log in
 					//log out------------------------------------
+					ModuleWindows_PutBackAll();//FB-2c (5.10)
 					_moduleTypeLast=moduleBar.SelectedModule;
 					moduleBar.SelectedModule=EnumModuleType.None;
 					moduleBar.Invalidate();
@@ -1691,6 +1694,7 @@ namespace OpenPmsDental{
 					moduleBar.SetVisible(EnumModuleType.Account,true);
 				}
 				moduleBar.Invalidate();
+				ModuleWindows_PutBackHidden();//FB-2c (5.10): a module hidden while in its window goes back
 			}
 			#endregion
 			#region InvalidType.ToolButsAndMounts
@@ -3791,6 +3795,26 @@ namespace OpenPmsDental{
 				Patient patient=Patients.GetPat(PatNumCur);
 				FillPatientButton(patient);
 			}
+			//FB-2c (5.3): a module in its own window is shown there ("go to the claim in Account" opens Account's window on that claim)
+			EnumModuleType moduleTarget=e.ClaimNum>0 ? EnumModuleType.Account : e.ModuleType;
+			if(e.ListPinApptNums.Count==0 && e.SelectedAptNum==0 && e.DocNum==0 && ModuleWindows_IsInWindow(moduleTarget)) {
+				using(_moduleRefreshGuard.EnterMain()) {
+					if(e.ClaimNum>0) {
+						controlAccount.ModuleSelected(PatNumCur,e.ClaimNum);
+					}
+					else {
+						ModuleWindows_RefreshOne(moduleTarget);
+					}
+				}
+				ModuleWindows_Show(moduleTarget);
+				return;
+			}
+			using(_moduleRefreshGuard.EnterMain()) {
+				GotoModule_ModuleSelectedCore(e);
+			}
+		}
+
+		private void GotoModule_ModuleSelectedCore(ModuleEventArgs e){
 			UnselectActive();
 			AllNeutral();
 			if(e.ClaimNum>0){
@@ -3826,12 +3850,13 @@ namespace OpenPmsDental{
 			moduleBar.Invalidate();
 		}
 
-		private void moduleBar_ButtonClicked(object sender, OpenPmsDental.ButtonClicked_EventArgs e){
-			switch(moduleBar.SelectedModule){
+		///<summary>Whether the user may open the module, with the permission's message when not. One method for the module bar's click and for opening a
+		///module in its own window (FB-2c, 5.1).</summary>
+		private bool IsModuleAuthorized(EnumModuleType moduleType){
+			switch(moduleType){
 				case EnumModuleType.Appointments:
 					if(!Security.IsAuthorized(EnumPermType.AppointmentsModule)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.Family:
@@ -3843,46 +3868,66 @@ namespace OpenPmsDental{
 					//Whether or not they were authorized by the special situation above,
 					//they can get into the Family module with the ordinary permissions.
 					if(!Security.IsAuthorized(EnumPermType.FamilyModule)) {
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.Account:
 					if(!Security.IsAuthorized(EnumPermType.AccountModule)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.TreatPlan:
 					if(!Security.IsAuthorized(EnumPermType.TPModule)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.Chart:
 					if(!Security.IsAuthorized(EnumPermType.ChartModule)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.Imaging:
 					if(!Security.IsAuthorized(EnumPermType.ImagingModule)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.Manage:
 					if(!Security.IsAuthorized(EnumPermType.ManageModule)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
 				case EnumModuleType.Crm:
 					if(!Security.IsAuthorized(EnumPermType.CommContacts)){
-						e.Cancel=true;
-						return;
+						return false;
 					}
 					break;
+			}
+			return true;
+		}
+
+		///<summary>The permission that opens the module (FB-2c).</summary>
+		private static EnumPermType GetModulePermission(EnumModuleType moduleType){
+			switch(moduleType){
+				case EnumModuleType.Appointments: return EnumPermType.AppointmentsModule;
+				case EnumModuleType.Family: return EnumPermType.FamilyModule;
+				case EnumModuleType.Account: return EnumPermType.AccountModule;
+				case EnumModuleType.TreatPlan: return EnumPermType.TPModule;
+				case EnumModuleType.Chart: return EnumPermType.ChartModule;
+				case EnumModuleType.Imaging: return EnumPermType.ImagingModule;
+				case EnumModuleType.Manage: return EnumPermType.ManageModule;
+				case EnumModuleType.Crm: return EnumPermType.CommContacts;
+				default: return EnumPermType.None;
+			}
+		}
+
+		private void moduleBar_ButtonClicked(object sender, OpenPmsDental.ButtonClicked_EventArgs e){
+			if(ModuleWindows_TryShowInsteadOfSwitch(moduleBar.SelectedModule)) {//FB-2c (5.1): the module is in its own window
+				e.Cancel=true;
+				return;
+			}
+			if(!IsModuleAuthorized(moduleBar.SelectedModule)) {
+				e.Cancel=true;
+				return;
 			}
 			UnselectActive();
 			AllNeutral();
@@ -3908,6 +3953,24 @@ namespace OpenPmsDental{
 
 		///<summary>Sets the currently selected module based on the selectedIndex of the outlook bar. If selectedIndex is -1, which might happen if user does not have permission to any module, then this does nothing. The menuBarClicked variable should be set to true when a module button is clicked, and should be false when called for refresh purposes.</summary>
 		private void SetModuleSelected(bool menuBarClicked){
+			if(moduleBar.SelectedModule!=_moduleShownInMain) {//FB-2c: the main window's previous module, its fallback
+				_modulePreviousInMain=_moduleShownInMain;
+				_moduleShownInMain=moduleBar.SelectedModule;
+			}
+			if(ModuleWindows_IsInWindow(moduleBar.SelectedModule)) {//FB-2c: never shown twice; the main window keeps another module
+				ModuleWindows_Show(moduleBar.SelectedModule);
+				moduleBar.SelectedModule=ModuleWindowRules.GetFallback(moduleBar.SelectedModule,_modulePreviousInMain,_dictModuleWindows.Keys,ModuleWindows_MayOpen);
+				_moduleShownInMain=moduleBar.SelectedModule;
+				if(moduleBar.SelectedModule==EnumModuleType.None) {
+					return;
+				}
+			}
+			using(_moduleRefreshGuard.EnterMain()) {
+				SetModuleSelectedCore(menuBarClicked);
+			}
+		}
+
+		private void SetModuleSelectedCore(bool menuBarClicked){
 			CrashReport.Note("Module: "+moduleBar.SelectedModule+(menuBarClicked ? " (clicked)" : ""));//FB-1: for a crash report
 			switch(moduleBar.SelectedModule){
 				case EnumModuleType.Appointments:
@@ -4006,9 +4069,13 @@ namespace OpenPmsDental{
 
 		private void AllNeutral(){
 			controlAppt.Visible=false;
-			controlFamily.Visible=false;
+			if(!ModuleWindows_IsInWindow(EnumModuleType.Family)) {//FB-2c: a module in its own window stays shown there
+				controlFamily.Visible=false;
+			}
 			controlFamilyEcw.Visible=false;
-			controlAccount.Visible=false;
+			if(!ModuleWindows_IsInWindow(EnumModuleType.Account)) {
+				controlAccount.Visible=false;
+			}
 			controlTreat.Visible=false;
 			controlChart.Visible=false;
 			if(controlImages!=null){//can be null on startup
@@ -4024,13 +4091,13 @@ namespace OpenPmsDental{
 			if(controlAppt.Visible){
 				controlAppt.ModuleUnselected();
 			}
-			if(controlFamily.Visible){
+			if(controlFamily.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Family)){//FB-2c: not a module in its own window
 				controlFamily.ModuleUnselected();
 			}
 			if(controlFamilyEcw.Visible) {
 				//ContrFamily2Ecw.ModuleUnselected();
 			}
-			if(controlAccount.Visible){
+			if(controlAccount.Visible && !ModuleWindows_IsInWindow(EnumModuleType.Account)){
 				controlAccount.ModuleUnselected();
 			}
 			if(controlTreat.Visible){
@@ -4046,6 +4113,12 @@ namespace OpenPmsDental{
 
 		///<Summary>This also passes CurPatNum down to the currently selected module (except the Manage module).  If calling from ContrAppt and RefreshModuleDataPatient was called before calling this method, set isApptRefreshDataPat=false so the get pat query isn't run twice.</Summary>
 		private void RefreshCurrentModule(bool hasForceRefresh=false,bool isApptRefreshDataPat=true,bool isClinicRefresh=true,long docNum=0){
+			using(_moduleRefreshGuard.EnterMain()) {//FB-2c (5.6): the main window refreshes every live module itself
+				RefreshCurrentModuleCore(hasForceRefresh,isApptRefreshDataPat,isClinicRefresh,docNum);
+			}
+		}
+
+		private void RefreshCurrentModuleCore(bool hasForceRefresh,bool isApptRefreshDataPat,bool isClinicRefresh,long docNum){
 			if(controlAppt.Visible){
 				if(hasForceRefresh) {
 					controlAppt.ModuleSelected(PatNumCur);
@@ -6758,6 +6831,9 @@ namespace OpenPmsDental{
 				if(formOpen.Name=="FormLogOn") {
 					continue;
 				}
+				if(formOpen is FormModuleWindow) {//FB-2c: a module's own window is the main window's; it puts the module back itself (5.10)
+					continue;
+				}
 				listFormsOpen.Add(Application.OpenForms[f]);
 			}
 			return listFormsOpen;
@@ -6940,6 +7016,7 @@ namespace OpenPmsDental{
 			}
 			Plugins.HookAddCode(this,"FormOpenDental.FinishLogOff_start",isForced);//perform logoff 
 			NullUserCheck("FinishLogOff");
+			ModuleWindows_PutBackAll();//FB-2c (5.10): every module back, remembered for the next sign-in
 			_moduleTypeLast=moduleBar.SelectedModule;
 			moduleBar.SelectedModule=EnumModuleType.None;
 			moduleBar.Invalidate();
@@ -7022,6 +7099,7 @@ namespace OpenPmsDental{
 			BeginODDashboardStarterThread();
 			SetTimersAndThreads(true);//Safe to start timers since this method was invoked on the main thread if required.
 			StartCrm();//CRM-1: the next user's CRM, decided on a background thread
+			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again
 			//User logged back in so log on form is no longer the active window.
 			_isFormLogOnLastActive=false;
 			Security.DateTimeLastActivity=DateTime.Now;
@@ -7116,11 +7194,13 @@ namespace OpenPmsDental{
 			if(controlChart.IsTreatmentNoteChanged) {
 				controlChart.UpdateTreatmentNote();
 			}
-			if(controlAccount.canUpdateUrgFinNote()) {
-				controlAccount.UpdateUrgFinNote();
-			}
-			if(controlAccount.canUpdateFinNote()) {
-				controlAccount.UpdateFinNote();
+			if(!ModuleWindows_IsInWindow(EnumModuleType.Account)) {//FB-2c (5.7): a module window saves its own module's notes
+				if(controlAccount.canUpdateUrgFinNote()) {
+					controlAccount.UpdateUrgFinNote();
+				}
+				if(controlAccount.canUpdateFinNote()) {
+					controlAccount.UpdateFinNote();
+				}
 			}
 			if(controlTreat.HasNoteChanged) {
 				controlTreat.UpdateTPNoteIfNeeded();
@@ -7179,6 +7259,7 @@ namespace OpenPmsDental{
 			}
 			//Put any meaningful code below this point. The hadMultipleFormsOpen check above can lead to this method being invoked twice.
 			//The first invoke only exists to invoke the second invoke.
+			ODException.SwallowAnyException(ModuleWindows_PutBackAll);//FB-2c (5.10): notes saved, layout kept, windows closed
 			try {
 				Programs.ScrubExportedPatientData();//Required for EHR module d.7.
 			}

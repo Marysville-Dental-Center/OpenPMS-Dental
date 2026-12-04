@@ -654,6 +654,41 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 			return Scale(_heightTitleBar96);
 		}
 
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.3 and 5.9): moves a control and its children from this window's layout manager to
+		///another window's, into parentNew, keeping their 96-dpi records (they do not depend on the window), so the control is laid out at the other
+		///window's scale from then on. The control fills parentNew. Used to move a module into its own window and back.</summary>
+		public void TransferTo(LayoutManagerForms layoutManagerTarget,Control control,Control parentNew){
+			if(parentNew is FormODBase formODBase && formODBase.PanelClient!=null){
+				parentNew=formODBase.PanelClient;
+			}
+			List<Control> listControls=new List<Control>();
+			void Walk(Control controlWalk){
+				listControls.Add(controlWalk);
+				for(int i=0;i<controlWalk.Controls.Count;i++){
+					Walk(controlWalk.Controls[i]);
+				}
+			}
+			Walk(control);
+			HashSet<Control> hashSetControls=new HashSet<Control>(listControls);
+			List<Control96Info> listMoved=_listControl96Infos.FindAll(x => x.ControlRef!=null && hashSetControls.Contains(x.ControlRef));
+			_listControl96Infos.RemoveAll(x => x.ControlRef!=null && hashSetControls.Contains(x.ControlRef));
+			layoutManagerTarget._listControl96Infos.RemoveAll(x => x.ControlRef!=null && hashSetControls.Contains(x.ControlRef));
+			layoutManagerTarget._listControl96Infos.AddRange(listMoved);
+			for(int i=0;i<listControls.Count;i++){
+				layoutManagerTarget.PassLayoutManager(listControls[i]);
+			}
+			control.Parent?.Controls.Remove(control);
+			control.Location=new Point(0,0);
+			control.Size=parentNew.ClientSize;
+			Control96Info control96InfoTop=listMoved.Find(x => x.ControlRef==control);
+			if(control96InfoTop!=null){
+				control96InfoTop.Dock=DockStyle.Fill;
+				control96InfoTop.BoundsLast=control.Bounds;
+			}
+			parentNew.Controls.Add(control);
+			layoutManagerTarget.LayoutControlBoundsAndFonts(parentNew);
+		}
+
 		///<summary>Removes Control96Info control reference to prepare for garbage collection.</summary>
 		public void Remove(Control control){
 			Control96Info control96Info=_listControl96Infos.Find(x => x.ControlRef==control);

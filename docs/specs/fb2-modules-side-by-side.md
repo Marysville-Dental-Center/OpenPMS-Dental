@@ -4,7 +4,8 @@
 window, so two modules are on screen at once: Family in the main window and Account beside it, on the same monitor or on a second one.
 The window always shows the program's current patient, and changes with it.
 
-**Date.** 2026-12-02. **Status.** Design; the owner answered section 9 on 2026-12-02. Nothing is built.
+**Date.** 2026-12-02. **Status.** The owner answered section 9 on 2026-12-02. Slice FB-2c-1 (Family and Account in their own windows) is built
+([port note FB-2c-1](../port-notes/FB-2c-1.md)); the other slices and the right side of the main window (5.11) are not yet.
 
 **Round 2 (staff's look at the mocks, 2026-12-02).** Staff: "Right now, Open PMS window is not wide enough, most modules are only taking up
 half screen on the left, while the right side is empty space. I want the right side of the screen to show any of the other modules. Make
@@ -315,7 +316,8 @@ narrow layout for every module and still breaks the layout grid; C answers one p
   and opens them again at the user's next sign-in on that computer. Window positions belong to the computer's monitors, so they are kept on
   the computer, as the Waiting Room window's bounds are (`WaitingRoomWindowBounds`, `OpenPmsDental/Forms/FormWaitingRoom.cs`): a text file
   in the user's local application data (`ModuleWindows.txt`), one line per Open PMS user and module: user number, module name, x, y, width,
-  height, maximised, written and parsed invariantly. No patient data, nothing in the database.
+  height, maximised, and whether it was open (FB-2c-1: so a closed window still opens where it was the next time), written and parsed
+  invariantly. No patient data, nothing in the database.
 - A saved position that is on no screen now is ignored (the window opens as in 5.1); a module the user may no longer open is skipped; a bad
   line is ignored with a line in the log.
 - No setting is needed: this is the user's arrangement, not a value that shapes how the practice runs.

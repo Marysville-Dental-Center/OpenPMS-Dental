@@ -24,6 +24,10 @@ What this version brings since 0.2.1:
   image, or **Single Image** in the unmounted bar) and **Split into Single Images** take images out of a mount; several images selected with
   Ctrl+click or Shift+click go into a new mount with **Group into Mount...** (a mount layout filled by teeth, or a simple grid). Nothing is
   copied or deleted. [How-to](../how-to/take-images-out-of-and-into-mounts.md).
+- **Two modules at once** (staff feedback package FB-2c): Family or Account opens in its own window (right-click its button on the module
+  bar, or Shift+click), beside the main window or on a second monitor. It always shows the current patient, refreshes after a change in the
+  other module, saves Account's notes when you leave it, and opens again where it was at your next sign-in.
+  [How-to](../how-to/see-two-modules-at-once.md).
 - **Blockouts dragged on the schedule** (staff feedback package FB-2b): in the Appointments module a blockout is moved by dragging it to
   another time, operatory or day (week view), resized from its bottom edge, and opened in Edit Blockout by a double-click on its top band
   (anywhere on one that blocks scheduling); elsewhere in an ordinary blockout a double-click still books. A drop that would be refused shows

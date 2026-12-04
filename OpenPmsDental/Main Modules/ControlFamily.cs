@@ -629,6 +629,10 @@ namespace OpenPmsDental{
 		///<summary>CRM-1: opens the patient's Communication window (the main window sets it).</summary>
 		public Action<long> ActionOpenCrmCommunication { get; set; }
 
+		///<summary>FB-2c (docs/specs/fb2-modules-side-by-side.md, 5.6): raised at the end of every refresh of the module, with the patient it now shows,
+		///so the main window can refresh the other modules on screen after this one changed data.</summary>
+		public event EventHandler<long> ModuleRefreshed;
+
 		///<summary></summary>
 		public void ModuleSelected(long patNum) {
 			RefreshModuleData(patNum);
@@ -645,6 +649,7 @@ namespace OpenPmsDental{
 			RefreshModuleScreen();
 			ODEvent.Fire(ODEventType.ModuleSelected,_loadData);
 			Plugins.HookAddCode(this,"ContrFamily.ModuleSelected_end",patNum);
+			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
 		}
 
 		///<summary></summary>
