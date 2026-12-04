@@ -44,8 +44,8 @@ constructor and sends no value; `MaintWorkDays` sets `Value` by name. No other c
 
 G-MAINT2 (`tests/UiRefreshTests/Maint2Gallery.cs`, `OPMS_UI_MAINT2_GALLERY`): the board, item setup, the field window, recording and the
 history drawn by FitGallery at 100% and 150%, before (the commit before) and after, and the Work Days window; then the states with a
-fictional foil test and a synthetic gradient picture (`after\states-100`, `after\states-150`). Shown to the owner on 2026-12-04; its
-`approved.tsv` rows are added when the owner approves it.
+fictional foil test and a synthetic gradient picture (`after\states-100`, `after\states-150`). **Approved by the owner on
+2026-12-04** (gallery G-MAINT2 in `tests/WindowChecksTests/UiApproved/approved.tsv`).
 
 ## Docs
 

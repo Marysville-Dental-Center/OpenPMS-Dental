@@ -1780,3 +1780,6 @@ Asked, as cards:
 for the OpenPMS API, "Direct, move later (Recommended)": the changes extend the maintenance windows, which write the database directly, and
 move with the maintenance area to the API. This is an exception to "new features take the API path" (2026-11-30) for this feature. For
 mocks, "Build, then galleries (Recommended)".
+
+**The gallery (2026-12-04).** Shown gallery G-MAINT2 (the maintenance windows at 100% and 150%, before and after, and the new states),
+the owner chose "Approve (Recommended)"; its 24 pictures are in `tests/WindowChecksTests/UiApproved/approved.tsv`.
