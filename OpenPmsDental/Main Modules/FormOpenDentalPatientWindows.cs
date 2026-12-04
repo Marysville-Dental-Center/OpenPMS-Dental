@@ -21,6 +21,7 @@ namespace OpenPmsDental {
 			controlTreat.PatientWindowsOpen=_patientWindows;
 			controlAccount.PatientWindowsOpen=_patientWindows;//FB-2d-1 part C: Edit Claim
 			controlFamily.PatientWindowsOpen=_patientWindows;//FB-2d-2: Edit Patient, Insurance Plan
+			controlAppt.PatientWindowsOpen=_patientWindows;//FB-2d-3: Edit Appointment
 			ODEvent.Fired+=PatientWindows_ODEventFired;
 		}
 

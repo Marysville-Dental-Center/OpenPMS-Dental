@@ -1193,6 +1193,17 @@ namespace OpenPmsDental{
 					}
 					listClaimProcHistsLoops.AddRange(ClaimProcs.GetHistForProc(_listClaimProcs,_listProceduresTP[i],_listProceduresTP[i].CodeNum));
 				}
+				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the plan and the row are selected again when it closes
+					long patNumShown=PatientCur.PatNum;
+					long treatPlanNumShown=treatPlan.TreatPlanNum;
+					long procNumShown=procedure.ProcNum;
+					List<ClaimProcHist> listClaimProcHists=_listClaimProcHists;
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,PatientCur,_family,formProcEditPrepare => {
+						formProcEditPrepare.ListClaimProcHistsLoop=listClaimProcHistsLoops;
+						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
+					},isSaved => RefreshAfterProcEdit(patNumShown,treatPlanNumShown,procNumShown),listToothInitials:_listToothInitials);
+					return;
+				}
 				using FormProcEdit formProcEdit=new FormProcEdit(procedure,PatientCur,_family,listToothInitials:_listToothInitials);
 				formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoops;
 				formProcEdit.ListClaimProcHists=_listClaimProcHists;
@@ -1609,6 +1620,26 @@ namespace OpenPmsDental{
 
 		///<summary>FB-2d: the windows open beside the program, set by the main window; null in a test without it (the windows then block).</summary>
 		public PatientWindows PatientWindowsOpen { get; set; }
+
+		///<summary>FB-2d-3: after Edit Procedure beside the program closed, while the module still shows the patient: refreshes it and selects the
+		///plan and the procedure's row again, as after the blocking window.</summary>
+		private void RefreshAfterProcEdit(long patNum,long treatPlanNum,long procNum) {
+			if(IsDisposed || !Visible || PatientCur==null || PatientCur.PatNum!=patNum) {
+				return;
+			}
+			ModuleSelected(patNum);
+			int indexPlan=_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanNum));
+			if(indexPlan<0) {
+				return;
+			}
+			gridPlans.SetSelected(indexPlan,true);
+			FillMain();
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				if(gridMain.ListGridRows[i].Tag!=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig==procNum) {
+					gridMain.SetSelected(i,true);
+				}
+			}
+		}
 
 		private void PrepImageForPrinting(){
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)){

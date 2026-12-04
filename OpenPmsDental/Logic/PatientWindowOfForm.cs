@@ -69,15 +69,20 @@ namespace OpenPmsDental {
 		///owned window would stay above it), centred on formMain's screen area. Registers it with patientWindows and drops it when it closes.
 		///When the record already has a window, brings that forward instead, disposes form and returns false. isClosedOnDialogResult (FB-2d-2): the
 		///window was written to be blocking and ends by setting DialogResult, which closes only a blocking window; it is closed once it set one
-		///and is no longer busy (no window of its own open over it).</summary>
-		public static bool Show(PatientWindows patientWindows,Form? formMain,PatientWindowOfForm patientWindow,bool isClosedOnDialogResult=false) {
+		///and is no longer busy (no window of its own open over it).
+		///isPatientInTitle: the window's own title already names the patient (Edit Appointment), so it is not added again.</summary>
+		public static bool Show(PatientWindows patientWindows,Form? formMain,PatientWindowOfForm patientWindow,bool isClosedOnDialogResult=false,
+			bool isPatientInTitle=false)
+		{
 			Form form=patientWindow._form;
 			if(patientWindows.TryBringForward(patientWindow.WindowKind,patientWindow.RecordNum)) {
 				form.Dispose();
 				return false;
 			}
 			//After the window's own Load (which may translate its title): the patient's name never goes through translation.
-			form.Load+=(sender,e) => form.Text=form.Text+" - "+patientWindow.PatientName;
+			if(!isPatientInTitle) {
+				form.Load+=(sender,e) => form.Text=form.Text+" - "+patientWindow.PatientName;
+			}
 			form.ShowInTaskbar=true;
 			if(formMain!=null && !formMain.IsDisposed) {
 				form.StartPosition=FormStartPosition.Manual;

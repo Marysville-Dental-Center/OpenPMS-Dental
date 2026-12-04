@@ -20,13 +20,15 @@ What this version brings since 0.2.1:
   typing in the claim's procedure list, with By Procedure's starting values and checks; the typed rows are shaded and Claim Status reads
   Received in italic until Save Payment. New buttons: Save Payment, Undo, Deductible, Write Off Unpaid. By Procedure and the other payment
   windows stay. [How-to](../how-to/enter-a-claim-payment.md).
-- **Windows beside the program** (FB-2d): Perio Chart, Lab Case, Edit Claim, Commlog, Insurance Plan and Edit Patient open in their own
-  window beside the program from the modules, so the modules stay usable (several new commlogs can be open at once); changing patient, logging off or closing asks about unsaved changes. Perio Chart opens full screen with a larger
+- **Windows beside the program** (FB-2d): Perio Chart, Lab Case, Edit Claim, Commlog, Insurance Plan, Edit Patient, Edit Procedure,
+  Edit Appointment and Payment open in their own window beside the program from the modules, so the modules stay usable (several new commlogs can be open at once); changing patient, logging off or closing asks about unsaved changes. Perio Chart opens full screen with a larger
   chart. **Edit Claim is one person at a time:** anyone else gets the claim read-only, with a band naming who has it and Edit now once it
   is closed; Security Admin can release a hold (logged). A stopped computer's hold is freed after 5 minutes, a setting in Setup >
   Preferences > Account - Claim Receive.
   **An insurance plan changed elsewhere** (another window or computer) since its window opened is not saved over: Save says so and asks to
   open the plan again.
+  **An appointment moved elsewhere** (dragged on the schedule, broken, or changed on another computer) since its window opened is not saved
+  over: Save says so and offers to open it again with its current time, operatory and status.
 - **Prescription templates imported from a file** (RX-IMPORT): Setup > Prescriptions has **Import...**, which reads a CSV file of
   templates, refuses a file with any mistake (listing each by row and column), previews the rest and adds the new ones; rows already there
   are skipped. [How-to](../how-to/import-prescription-templates.md).

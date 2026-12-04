@@ -1,5 +1,5 @@
-// FB-2d-1 and FB-2d-2 (docs/specs/fb2d-windows-beside-the-program.md, sections 3 and 5): Perio Chart, Lab Case, Edit Claim, Commlog, Insurance
-// Plan and Edit Patient opened beside the program from the modules, one window per record, through PatientWindows. Callers inside another
+// FB-2d-1, FB-2d-2 and FB-2d-3 (docs/specs/fb2d-windows-beside-the-program.md, sections 3 and 5): Perio Chart, Lab Case, Edit Claim, Commlog,
+// Insurance Plan, Edit Patient, Edit Procedure, Edit Appointment and Payment opened beside the program from the modules, one window per record, through PatientWindows. Callers inside another
 // blocking window, and callers that use the window's result to go on, keep ShowDialog.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
@@ -17,6 +17,83 @@ namespace OpenPmsDental {
 		public const string KIND_COMMLOG="Commlog";
 		public const string KIND_INS_PLAN="Insurance Plan";
 		public const string KIND_PATIENT="Edit Patient";
+		public const string KIND_PROCEDURE="Edit Procedure";
+		public const string KIND_APPOINTMENT="Edit Appointment";
+		public const string KIND_PAYMENT="Payment";
+
+		///<summary>FB-2d-3: the procedure beside the program (one window per procedure). actionPrepare sets what the caller set before showing it
+		///(the claim histories). actionClosed runs after it closed, with whether it was saved (Chart, Treatment Plan and Account refresh).</summary>
+		public static void ShowProcEdit(PatientWindows patientWindows,Form? formMain,Procedure procedure,Patient patient,Family family,
+			Action<FormProcEdit>? actionPrepare,Action<bool> actionClosed,List<ToothInitial>? listToothInitials=null)
+		{
+			if(patientWindows.TryBringForward(KIND_PROCEDURE,procedure.ProcNum)) {
+				return;
+			}
+			FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family,listToothInitials:listToothInitials);
+			actionPrepare?.Invoke(formProcEdit);
+			if(formProcEdit.IsDisposed) {
+				return;//a plug-in hook took it over
+			}
+			formProcEdit.Shown+=(sender,e) => formProcEdit.WatchUnsavedEdits();
+			formProcEdit.FormClosed+=(sender,e) => actionClosed(formProcEdit.DialogResult==DialogResult.OK);
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formProcEdit,procedure.PatNum,KIND_PROCEDURE,procedure.ProcNum,
+				Lan.g(nameof(FormProcEdit),"the procedure"),patient.GetNameLF(),
+				formProcEdit.HasUnsavedChanges,
+				formProcEdit.SaveAndCloseBeside,
+				formProcEdit.Close),
+				isClosedOnDialogResult:true);
+		}
+
+		///<summary>FB-2d-3: the appointment beside the program (one window per appointment). Only for an appointment already made: making one keeps
+		///the blocking window. On save, an appointment moved elsewhere since the window opened is refused (ApptEditCheck), the window offering to
+		///open it again. actionClosed runs after it closed, with whether it was saved (the Appointments module and the pinboard refresh).</summary>
+		public static void ShowApptEdit(PatientWindows patientWindows,Form? formMain,long aptNum,Action<bool> actionClosed,
+			Action<FormApptEdit>? actionPrepare=null)
+		{
+			if(patientWindows.TryBringForward(KIND_APPOINTMENT,aptNum)) {
+				return;
+			}
+			Appointment? appointment=Appointments.GetOneApt(aptNum);
+			if(appointment==null) {
+				MsgBox.Show(nameof(FormApptEdit),"The appointment has been deleted.");
+				actionClosed(false);
+				return;
+			}
+			Patient? patient=Patients.GetLim(appointment.PatNum);
+			FormApptEdit formApptEdit=new FormApptEdit(aptNum);
+			actionPrepare?.Invoke(formApptEdit);
+			formApptEdit.ActionReopen=aptNumAgain => ShowApptEdit(patientWindows,formMain,aptNumAgain,actionClosed,actionPrepare);
+			formApptEdit.Shown+=(sender,e) => formApptEdit.WatchUnsavedEdits();
+			formApptEdit.FormClosed+=(sender,e) => actionClosed(formApptEdit.DialogResult==DialogResult.OK);
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formApptEdit,appointment.PatNum,KIND_APPOINTMENT,aptNum,
+				Lan.g(nameof(FormApptEdit),"the appointment"),patient?.GetNameLF()??"",
+				formApptEdit.HasUnsavedChanges,
+				formApptEdit.SaveAndCloseBeside,
+				formApptEdit.Close),
+				isClosedOnDialogResult:true,isPatientInTitle:true);//its title names the patient, the date and the operatory
+		}
+
+		///<summary>FB-2d-3: the payment beside the program (one window per payment). Only from the Account module's Payment button and a payment's
+		///double-click; a new payment is inserted by the caller first, as before, and deleted when closed without saving. actionClosed runs after it
+		///closed, with whether it was saved (the Account module refreshes).</summary>
+		public static void ShowPayment(PatientWindows patientWindows,Form? formMain,Patient patient,Family family,Payment payment,bool isNew,
+			Action<bool> actionClosed,Action<FormPayment>? actionPrepare=null,bool preferCurrentPat=false)
+		{
+			if(patientWindows.TryBringForward(KIND_PAYMENT,payment.PayNum)) {
+				return;
+			}
+			FormPayment formPayment=new FormPayment(patient,family,payment,preferCurrentPat);
+			formPayment.IsNew=isNew;
+			actionPrepare?.Invoke(formPayment);
+			formPayment.Shown+=(sender,e) => formPayment.WatchUnsavedEdits();
+			formPayment.FormClosed+=(sender,e) => actionClosed(formPayment.DialogResult==DialogResult.OK);
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPayment,patient.PatNum,KIND_PAYMENT,payment.PayNum,
+				Lan.g(nameof(FormPayment),"the payment"),patient.GetNameLF(),
+				formPayment.HasUnsavedChanges,
+				formPayment.SaveAndCloseBeside,
+				formPayment.Close),
+				isClosedOnDialogResult:true);
+		}
 
 		///<summary>FB-2d-2: the commlog beside the program (one window per commlog; each new commlog gets its own). Its timer and signature box work
 		///as today. actionClosed runs after it closed, with whether it was saved or deleted (the module that shows commlogs refreshes).</summary>

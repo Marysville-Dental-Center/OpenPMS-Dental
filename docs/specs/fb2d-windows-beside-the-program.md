@@ -1,6 +1,6 @@
 # Windows beside the program (FB-2d)
 
-Package **FB-2d**, part of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; FB-2d-1 and FB-2d-2 built ([port note FB-2d-1](../port-notes/FB-2d-1.md), [port note FB-2d-2](../port-notes/FB-2d-2.md)). The owner's
+Package **FB-2d**, part of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; built ([port note FB-2d-1](../port-notes/FB-2d-1.md), [port note FB-2d-2](../port-notes/FB-2d-2.md), [port note FB-2d-3](../port-notes/FB-2d-3.md)). The owner's
 decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open Dental's behaviour,
 with a design and approval.
 
@@ -260,7 +260,7 @@ how-to guide update where staff see a difference.
 1. **FB-2d-1:** `PatientWindows`, the main window's patient-change question; Perio Chart (with 3.1, full screen and the larger chart),
    Lab Case and Anesthetic Record; Edit Claim and the Ortho Chart moved onto `PatientWindows`.
 2. **FB-2d-2:** Commlog, Insurance Plan, Edit Patient. Built ([port note](../port-notes/FB-2d-2.md)).
-3. **FB-2d-3:** Edit Procedure, Edit Appointment, Payment, with the save-time checks.
+3. **FB-2d-3:** Edit Procedure, Edit Appointment, Payment, with the save-time checks. Built ([port note](../port-notes/FB-2d-3.md)).
 
 A how-to guide, "Work in a window beside the program", in [how-to](../how-to/README.md), with screenshots on synthetic data.
 

@@ -2217,6 +2217,21 @@ namespace OpenPmsDental {
 							}
 							listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(listClaimProc,listProcedures[i],listProcedures[i].CodeNum));
 						}
+						if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the plug-in hooks run before it opens and after it closes
+							long patNumShown=Pd.PatNum;
+							List<ClaimProcHist> listClaimProcHists=Pd.ListClaimProcHists;
+							FormProcEdit formProcEditBeside=null;
+							BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,Pd.Patient,Pd.Family,formProcEditPrepare => {
+								formProcEditBeside=formProcEditPrepare;
+								formProcEditPrepare.ListClaimProcHistsLoop=listClaimProcHistsLoop;
+								formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
+								Plugins.HookAddCode(this, "ContrChart.gridProg_CellDoubleClick_proc", procedure, formProcEditPrepare);
+							},isSaved => {
+								Plugins.HookAddCode(this, "ContrChart.gridProg_CellDoubleClick_proc2", procedure, formProcEditBeside);
+								RefreshIfShowing(patNumShown);
+							},listToothInitials:Pd.ListToothInitials);
+							return;
+						}
 						using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient,Pd.Family,listToothInitials:Pd.ListToothInitials);
 						formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 						formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
@@ -2291,6 +2306,12 @@ namespace OpenPmsDental {
 					}
 					break;
 				case ProgNotesRowType.Apt:
+					if(PatientWindowsOpen!=null && !Programs.UsingEcwTightOrFullMode()) {//FB-2d-3: beside the program (eCW's Complete closes the program: blocking)
+						long patNumShown=Pd.PatNum;
+						BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),rowPk,isSaved => RefreshIfShowing(patNumShown),
+							formApptEditPrepare => formApptEditPrepare.IsInChartModule=true);
+						return;
+					}
 					FormApptEdit formApptEdit=new FormApptEdit(rowPk);//Disposed below because of variable.
 					//PinIsVisible=false
 					formApptEdit.IsInChartModule=true;
@@ -2979,6 +3000,11 @@ namespace OpenPmsDental {
 
 		private void gridPlanned_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			long aptNum=(long)gridPlanned.ListGridRows[e.Row].Tag;
+			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
+				long patNumShown=Pd.PatNum;
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown));
+				return;
+			}
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
 			formApptEdit.ShowDialog();
 			if(_isModuleSelected) {

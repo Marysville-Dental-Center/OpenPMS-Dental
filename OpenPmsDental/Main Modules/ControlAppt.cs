@@ -105,6 +105,11 @@ namespace OpenPmsDental {
 		private void contrApptPanel_ApptDoubleClicked(object sender,UI.ApptEventArgs e) {
 			//security handled inside the form
 			long patnum=e.Appt.PatNum;
+			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the schedule and the pinboard refresh when it closes
+				long aptNumBeside=contrApptPanel.SelectedAptNum;
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNumBeside,isSaved => AfterApptEditBeside(aptNumBeside,isSaved));
+				return;
+			}
 			using FormApptEdit formApptEdit=new FormApptEdit(contrApptPanel.SelectedAptNum);
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult==DialogResult.OK) {//appt already saved or deleted inside that window
@@ -135,6 +140,42 @@ namespace OpenPmsDental {
 				Signalods.SetInvalidAppt(formApptEdit.GetAppointmentOld());//use old here because they cancelled.  Only calling this because there is no S-Class call.
 			}
 		}
+
+		#region FB-2d-3 - Windows beside the program
+		///<summary>The windows open beside the program (FB-2d), given by the main window. Null in a test: Edit Appointment then blocks, as before.</summary>
+		public PatientWindows PatientWindowsOpen { get; set; }
+
+		///<summary>After Edit Appointment beside the program closed: a saved appointment gets the checks the blocking window's caller made (a
+		///blockout of the wrong type sends it to the pinboard; one too long is shortened), then the schedule and the pinboard refresh.</summary>
+		private void AfterApptEditBeside(long aptNum,bool isSaved) {
+			if(IsDisposed) {
+				return;
+			}
+			if(isSaved) {
+				Appointment appointment=Appointments.GetOneApt(aptNum);
+				if(appointment!=null) {
+					Appointment appointmentOld=appointment.Copy();
+					if(!CanScheduleAppointmentTypeOnBlockoutType(appointment)) {
+						MsgBox.Show(this,"Appointment type cannot be scheduled on this blockout.  Moving appointment to pinboard.");
+						SendToPinBoardAptNums(new List<long> { appointment.AptNum });
+						UpdateAppointmentToUnscheduled(appointment,appointmentOld);
+					}
+					else if(TryAdjustAppointmentPattern(appointment,contrApptPanel.ListOpsVisible)) {
+						MsgBox.Show(this,"Appointment is too long and would overlap another appointment or blockout.  Automatically shortened to fit.");
+						try {
+							Appointments.Update(appointment,appointmentOld);//Appointments S-Class handles Signalods
+						}
+						catch(ApplicationException ex) {
+							MessageBox.Show(ex.Message);
+						}
+					}
+				}
+			}
+			if(Visible) {
+				ModuleSelected(FormOpenDental.PatNumCur);
+			}
+		}
+		#endregion FB-2d-3 - Windows beside the program
 
 		private void contrApptPanel_ApptMainAreaDoubleClicked(object sender,UI.ApptMainClickEventArgs e) {
 			if(Operatories.GetOperatory(e.OpNum) is null) {//Prevents user from making an appointment by clicking into the rectangles along the operatory header and the bottom scroll bar

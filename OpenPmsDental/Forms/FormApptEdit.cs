@@ -168,6 +168,7 @@ namespace OpenPmsDental{
 				}
 			}
 			_appointmentOld=_appointment.Copy();
+			BesideProgram_KeepPlace();//FB-2d-3: the save-time check of an appointment moved elsewhere
 			if(IsNew) {
 				if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) { //Should have been checked before appointment was inserted into DB and this form was loaded.  Left here just in case.
 					DialogResult=DialogResult.Cancel;
@@ -2682,6 +2683,7 @@ namespace OpenPmsDental{
 				_listAppointmentsOld.FirstOrDefault(x => x.AptNum==0).AptNum=_appointment.AptNum;
 			}
 			_isInsertRequired=false;//Now that we have inserted the new appointment, let typical appointment logic handle from here on.
+			BesideProgram_KeepPlace();//FB-2d-3: the window's own save is where it now knows the appointment
 			#endregion Save changes to DB
 			#region Update gridProc tags
 			//update tags with changes made so that anyone accessing it later has an updated copy.
@@ -2739,6 +2741,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!BesideProgram_IsPlaceUnchangedElsewhere()) {//FB-2d-3: moved on the schedule or another computer since this window opened
+				return;
+			}
 			DateTime datePrevious=_appointment.DateTStamp;
 			if(comboStatus.GetSelected<ApptStatus>()==ApptStatus.UnschedList && _appointmentOld.AptStatus!=ApptStatus.UnschedList) {
 				if(!Security.IsAuthorized(EnumPermType.AppointmentMove)) {

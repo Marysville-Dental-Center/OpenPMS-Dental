@@ -587,6 +587,15 @@ namespace OpenPmsDental {
 			if(table.Rows[e.Row]["ProcNum"].ToString()!="0") {
 				Procedure procedure=Procedures.GetOneProc(PIn.Long(table.Rows[e.Row]["ProcNum"].ToString()),true);
 				Patient patient=_family.GetPatient(procedure.PatNum);
+				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
+					long patNumShown=_patient.PatNum;
+					List<ClaimProcHist> listClaimProcHists=_loadData.HistList;
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,_family,formProcEditPrepare => {
+						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
+						formProcEditPrepare.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+					},isSaved => RefreshIfShowing(patNumShown));
+					return;
+				}
 				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,_family);
 				formProcEdit.ListClaimProcHists=_loadData.HistList;
 				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
@@ -606,6 +615,10 @@ namespace OpenPmsDental {
 				Payment payment=Payments.GetPayment(PIn.Long(table.Rows[e.Row]["PayNum"].ToString()));
 				if(payment==null) {
 					MessageBox.Show(Lans.g(this,"No payment exists.  Please run database maintenance method")+" "+nameof(DatabaseMaintenances.PaySplitWithInvalidPayNum));
+					return;
+				}
+				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
+					ShowPaymentBeside(payment);
 					return;
 				}
 				using FormPayment formPayment=new FormPayment(_patient,_family,payment,false);
@@ -844,6 +857,10 @@ namespace OpenPmsDental {
 			Payment payment=Payments.GetPayment(paySplit.PayNum);
 			if(payment==null) {
 				MsgBox.Show(this,"Payment does not exist.");
+				return;
+			}
+			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
+				ShowPaymentBeside(payment);
 				return;
 			}
 			using FormPayment formPayment=new FormPayment(_patient,_family,payment,false);
@@ -2614,6 +2631,14 @@ namespace OpenPmsDental {
 			}
 			payment.PayAmt=payAmt;
 			Payments.Insert(payment);
+			//FB-2d-3: a plain payment opens beside the program; a prepayment, an income transfer and a Transworld payment use the result to go on.
+			if(PatientWindowsOpen!=null && !isPrePay && !isIncomeTransfer && !isTsiPayment) {
+				long patNumShown=_patient.PatNum;
+				List<AccountEntry> listAccountEntriesPayFirst=listAccountEntries;
+				BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:true,isSaved => RefreshIfShowing(patNumShown),
+					formPaymentPrepare => formPaymentPrepare.ListAccountEntriesPayFirst=listAccountEntriesPayFirst,preferCurrentPat);
+				return;
+			}
 			formPayment.ShowDialog();
 			//If this is a payment received from Transworld, we don't want to send any new update messages to Transworld for any splits on this payment.
 			//To prevent new msgs from being sent, we will insert TsiTransLogs linked to all splits with TsiTransType.None.  The ODService will update the
@@ -4700,6 +4725,12 @@ namespace OpenPmsDental {
 
 		///<summary>After a window beside the program closed: the module refreshes when it still shows that patient; otherwise the next module
 		///switch does.</summary>
+		///<summary>FB-2d-3: an existing payment beside the program; the module refreshes when it closes.</summary>
+		private void ShowPaymentBeside(Payment payment) {
+			long patNumShown=_patient.PatNum;
+			BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:false,isSaved => RefreshIfShowing(patNumShown));
+		}
+
 		private void RefreshIfShowing(long patNum) {
 			if(!IsDisposed && Visible && _patient!=null && _patient.PatNum==patNum) {
 				ModuleSelected(patNum,IsFamilySelected());

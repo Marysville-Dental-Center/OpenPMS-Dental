@@ -297,6 +297,15 @@ namespace OpenPmsDental {
 					return;
 				}
 				Patient patient=_family.GetPatient(procedure.PatNum)??_patient;
+				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
+					long patNumShown=_patient.PatNum;
+					List<ClaimProcHist> listClaimProcHists=_loadData.HistList;
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,_family,formProcEditPrepare => {
+						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
+						formProcEditPrepare.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+					},isSaved => RefreshIfShowing(patNumShown));
+					return;
+				}
 				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,_family);
 				formProcEdit.ListClaimProcHists=_loadData.HistList;
 				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
@@ -315,6 +324,10 @@ namespace OpenPmsDental {
 				Payment payment=Payments.GetPayment(row.ParentNum);
 				if(payment==null) {
 					MsgBox.Show(this,"The payment has been deleted.");
+					return;
+				}
+				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
+					ShowPaymentBeside(payment);
 					return;
 				}
 				using FormPayment formPayment=new FormPayment(_patient,_family,payment,false);
