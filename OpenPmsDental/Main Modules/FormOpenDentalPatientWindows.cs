@@ -19,6 +19,7 @@ namespace OpenPmsDental {
 		private void PatientWindows_Start() {
 			controlChart.PatientWindowsOpen=_patientWindows;
 			controlTreat.PatientWindowsOpen=_patientWindows;
+			controlAccount.PatientWindowsOpen=_patientWindows;//FB-2d-1 part C: Edit Claim
 			ODEvent.Fired+=PatientWindows_ODEventFired;
 		}
 

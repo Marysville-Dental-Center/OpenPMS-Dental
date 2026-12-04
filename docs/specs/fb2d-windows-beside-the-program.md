@@ -131,7 +131,8 @@ The gallery shows the window maximised at 100% and 150%, and restored. The exist
 
 The owner, 2026-12-03: "do not allow another person to edit claim, while someone is already editing claim." Edit Claim moves onto
 `PatientWindows` in FB-2d-1 and stays open longer than before, so two people (or one person at two computers) could change the same claim.
-Today nothing stops it: the last save wins. **Status: approved by the owner, 2026-12-03** (the four answers below).
+Today nothing stops it: the last save wins. **Status: approved by the owner, 2026-12-03** (the four answers below); built in FB-2d-1
+part C ([port note](../port-notes/FB-2d-1.md)), with the band in the bottom row.
 
 **The lock.**
 
@@ -162,7 +163,8 @@ Claims' status changes, the claim's procedures changed in the Chart or Account) 
 **Data.** A fork-only table, **`forkrecordlock`** (ForkRecordLockNum, RecordType, RecordNum, UserNum, ComputerName, DateTimeTaken,
 DateTimeSeen), one row per locked record, a unique key on (RecordType, RecordNum) so taking a lock is one insert that either succeeds or
 finds the holder. RecordType is `Claim` for now, so the same table serves a later lock without a schema change. A fork migration step
-(`.sql`) adds it; `db/init/new-database.sql` is regenerated. No Open Dental table changes.
+(`.sql`) adds it, level 2026120301 (`db/migrations/2026120301_record_locks.sql`); `db/init/new-database.sql` is regenerated. No Open
+Dental table changes.
 
 **The API path.** The lock is new data, and CLAUDE.md asks new features to read and write through the OpenPMS API. Edit Claim itself
 reads and writes the database directly (section 5 of [fb2-chart-notes-and-claims.md](fb2-chart-notes-and-claims.md)), and the API is

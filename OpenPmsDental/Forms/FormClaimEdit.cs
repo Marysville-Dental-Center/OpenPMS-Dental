@@ -68,6 +68,8 @@ namespace OpenPmsDental{
 		///<summary>Used to adjust the height of the window so that we show as much of the Form as possible with larger screens. In some cases, such as with zoom, the window will have it's height shortened in order to fit into the screen more efficiently. We needed a variable so that we could do these calculations within the constructor and then change the height within the load method.</summary>
 		private int _heightCalculated=0;
 		private FormClaimAttachment _formClaimAttachment;
+		///<summary>True when the claim's clinic is hidden from the user: the window is read-only (FB-2d-1 part C takes no lock then).</summary>
+		private bool _isClinicHidden;
 
 		private List<SubstitutionLink> ListSubstitutionLinks {
 			get {
@@ -128,6 +130,7 @@ namespace OpenPmsDental{
 				//Remove the claim procs for this claim since that is how we determine if a procedure is attached to a claim.
 				ClaimProcs.DeleteMany(_listClaimProcsForClaim.FindAll(x => x.ProcNum.In(listProceduresIncomplete.Select(x => x.ProcNum).ToArray())));
 				DialogResult=DialogResult.OK;//Prevent the warning message in the FormClosing event from showing.
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				this.Close();
 				return;
 			}
@@ -263,6 +266,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(Lans.g(this,"Invalid insurance plan associated with claim. Please run database maintenance method")+" "+nameof(DatabaseMaintenances.InsSubNumMismatchPlanNum)
 					+" "+Lans.g(this,"found in the old tab and")+" "+nameof(DatabaseMaintenances.PatientPriProvMissing)+" "+Lan.g(this,"in the checks tab."));
 				this.DialogResult=DialogResult.Cancel;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				this.Close();
 				return;
 			}
@@ -352,6 +356,7 @@ namespace OpenPmsDental{
 				//Similar to how we handle clicking Payment As Total button when claim no longer exists in the database.
 				MsgBox.Show(this,"Claim has been deleted by another user.");
 				DialogResult=DialogResult.Cancel;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
 			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArray[0].ClearinghouseNum);
@@ -389,10 +394,12 @@ namespace OpenPmsDental{
 			{
 				SetFormReadOnly(this.PanelClient);
 				this.Text+=" - "+Lan.g(this,"CLAIM CLINIC IS HIDDEN");
+				_isClinicHidden=true;
 			}
 			if(!PrefC.GetBool(PrefName.AllowProcAdjFromClaim)) {
 				contextAdjust.Items.Remove(menuItemAddAdj);
 			}
+			Lock_Init(isReadOnlyAlready:_isNotAuthorized || _isClinicHidden);//FB-2d-1 part C: one person at a time
 		}
 
 		private void SetBounds(){
@@ -588,6 +595,7 @@ namespace OpenPmsDental{
 			if(_claim==null) {
 				MsgBox.Show(this, "This Claim has been deleted by another user.");
 				DialogResult=DialogResult.Cancel;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				this.Close();
 				return;
 			}
@@ -1529,6 +1537,7 @@ namespace OpenPmsDental{
 			formClaimProc.ShowDialog();
 			if(formClaimProc.DialogResult==DialogResult.Abort) {//Claim was deleted. Close claim edit window.
 				DialogResult=DialogResult.Abort;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return false;
 			}
 			else if(formClaimProc.DialogResult!=DialogResult.OK) {
@@ -1814,6 +1823,7 @@ namespace OpenPmsDental{
 			if(formClaimProc.DialogResult==DialogResult.Abort) {//Claim was deleted. Close claim edit window.
 				ClaimProcs.Delete(claimProc);
 				DialogResult=DialogResult.Abort;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return false;
 			}
 			else if(formClaimProc.DialogResult!=DialogResult.OK){
@@ -2769,6 +2779,7 @@ namespace OpenPmsDental{
 				//if claim has been deleted, close out of current form.
 				MsgBox.Show(this,"Claim has been deleted by another user.");
 				DialogResult=DialogResult.Cancel;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
@@ -3787,6 +3798,7 @@ namespace OpenPmsDental{
 		private void butDelete_Click(object sender, System.EventArgs e) {
 			if(IsNew){
 				DialogResult=DialogResult.Cancel;//jump straight to Closing, where the claimprocs will be changed
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
 			if(!ClaimIsValid()){
@@ -4134,6 +4146,7 @@ namespace OpenPmsDental{
 			if(_isDeleting) {
 				InsBlueBooks.DeleteByClaimNums(_claim.ClaimNum);
 				DialogResult=DialogResult.OK;
+				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
 			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
@@ -4180,6 +4193,7 @@ namespace OpenPmsDental{
 				}
 			}
 			DialogResult=DialogResult.OK;
+			CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 		}
 
 		private void FormClaimEdit_FormClosing(object sender, CancelEventArgs e) {
@@ -4189,12 +4203,13 @@ namespace OpenPmsDental{
 			if(_claim==null) {
 				return;
 			}
-			if(!PayInPlace_CanClose()) {//FB-2a.5: typed payments not saved: save, discard or go back
+			bool isAsking=!_isClosingWithoutQuestion && !_isLockReadOnly;//FB-2d-1 part C: answered already, or read-only (nothing to lose)
+			if(isAsking && !PayInPlace_CanClose()) {//FB-2a.5: typed payments not saved: save, discard or go back
 				e.Cancel=true;
 				return;
 			}
 			DateTime dateTimeClaimSecEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Changes will be lost.  Continue anyway?")) {
+			if(isAsking && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Changes will be lost.  Continue anyway?")) {
 				e.Cancel=true;
 				return;
 			}

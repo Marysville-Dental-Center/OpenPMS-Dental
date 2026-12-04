@@ -2143,6 +2143,9 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	checkShowClaimPayTracking	8,119	392,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	checkInsEstRecalcReceived	8,95	303,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	checkClaimTrackingExcludeNone	8,23	323,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	groupBoxClaimEditLock	8,607	478,51	
+OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	labelClaimEditLockMinutes	24,23	206,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	textClaimEditLockMinutes	236,23	72,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimReceive.Designer.cs	.		494,660	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	textInsWriteoffDescript	256,441	230,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	label17	24,437	207,32	

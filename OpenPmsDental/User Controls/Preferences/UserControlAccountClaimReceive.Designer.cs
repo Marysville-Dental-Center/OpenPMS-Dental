@@ -1,4 +1,4 @@
-﻿
+
 namespace OpenPmsDental {
 	partial class UserControlAccountClaimReceive {
 		/// <summary> 
@@ -25,6 +25,9 @@ namespace OpenPmsDental {
 		/// </summary>
 		private void InitializeComponent() {
 			this.groupBoxClaimsSecondary = new OpenPmsDental.UI.GroupBox();
+			this.groupBoxClaimEditLock = new OpenPmsDental.UI.GroupBox();
+			this.labelClaimEditLockMinutes = new System.Windows.Forms.Label();
+			this.textClaimEditLockMinutes = new OpenPmsDental.ValidNum();
 			this.checkClaimUpdateFeeForSecondary = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxClaimsMedical = new OpenPmsDental.UI.GroupBox();
 			this.checkClaimMedReceivedPromptForPrimaryClaim = new OpenPmsDental.UI.CheckBox();
@@ -49,6 +52,7 @@ namespace OpenPmsDental {
 			this.checkInsEstRecalcReceived = new OpenPmsDental.UI.CheckBox();
 			this.checkClaimTrackingExcludeNone = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxClaimsSecondary.SuspendLayout();
+			this.groupBoxClaimEditLock.SuspendLayout();
 			this.groupBoxClaimsMedical.SuspendLayout();
 			this.groupBoxClaimsPayments.SuspendLayout();
 			this.groupBoxOD2.SuspendLayout();
@@ -287,16 +291,47 @@ namespace OpenPmsDental {
 			this.checkClaimTrackingExcludeNone.TabIndex = 0;
 			this.checkClaimTrackingExcludeNone.Text = "Exclude \'None\' as an option on Custom Tracking Status";
 			// 
+			// groupBoxClaimEditLock
+			// 
+			this.groupBoxClaimEditLock.Controls.Add(this.labelClaimEditLockMinutes);
+			this.groupBoxClaimEditLock.Controls.Add(this.textClaimEditLockMinutes);
+			this.groupBoxClaimEditLock.Location = new System.Drawing.Point(8, 607);
+			this.groupBoxClaimEditLock.Name = "groupBoxClaimEditLock";
+			this.groupBoxClaimEditLock.Size = new System.Drawing.Size(478, 51);
+			this.groupBoxClaimEditLock.TabIndex = 6;
+			this.groupBoxClaimEditLock.Text = "Edit Claim";
+			// 
+			// labelClaimEditLockMinutes
+			// 
+			this.labelClaimEditLockMinutes.Location = new System.Drawing.Point(24, 23);
+			this.labelClaimEditLockMinutes.Name = "labelClaimEditLockMinutes";
+			this.labelClaimEditLockMinutes.Size = new System.Drawing.Size(206, 23);
+			this.labelClaimEditLockMinutes.TabIndex = 0;
+			this.labelClaimEditLockMinutes.Text = "Free a stopped computer's hold (min)";
+			this.labelClaimEditLockMinutes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// textClaimEditLockMinutes
+			// 
+			this.textClaimEditLockMinutes.Location = new System.Drawing.Point(236, 23);
+			this.textClaimEditLockMinutes.MaxVal = 60;
+			this.textClaimEditLockMinutes.MinVal = 1;
+			this.textClaimEditLockMinutes.Name = "textClaimEditLockMinutes";
+			this.textClaimEditLockMinutes.ShowZero = false;
+			this.textClaimEditLockMinutes.Size = new System.Drawing.Size(72, 23);
+			this.textClaimEditLockMinutes.TabIndex = 1;			// 
 			// UserControlAccountClaimReceive
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.Controls.Add(this.groupBoxClaimsSecondary);
+			this.Controls.Add(this.groupBoxClaimEditLock);
 			this.Controls.Add(this.groupBoxClaimsMedical);
 			this.Controls.Add(this.groupBoxClaimsPayments);
 			this.Controls.Add(this.groupBoxOD2);
 			this.Name = "UserControlAccountClaimReceive";
 			this.Size = new System.Drawing.Size(494, 660);
 			this.groupBoxClaimsSecondary.ResumeLayout(false);
+			this.groupBoxClaimEditLock.ResumeLayout(false);
+			this.groupBoxClaimEditLock.PerformLayout();
 			this.groupBoxClaimsMedical.ResumeLayout(false);
 			this.groupBoxClaimsPayments.ResumeLayout(false);
 			this.groupBoxOD2.ResumeLayout(false);
@@ -328,6 +363,9 @@ namespace OpenPmsDental {
 		private UI.CheckBox checkClaimMedReceivedForcePrimaryStatus;
 		private UI.CheckBox checkClaimMedReceivedPromptForMedicalEob;
 		private UI.GroupBox groupBoxClaimsSecondary;
+		private UI.GroupBox groupBoxClaimEditLock;
+		private System.Windows.Forms.Label labelClaimEditLockMinutes;
+		private ValidNum textClaimEditLockMinutes;
 		private UI.CheckBox checkClaimUpdateFeeForSecondary;
 	}
 

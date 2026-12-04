@@ -847,6 +847,8 @@ person reads them all):
 - this program's own table of document pairs (step 2026120201, a SQL step, IMG-DISP-2): `TableAdded` for `documentpair` (0 rows: the link
   between an X-ray's 16-bit original and the sensor software's display image is written only when the capture saver stores such a pair);
   step 4's row check prints it under "Fork tables:", empty;
+- this program's own table of record locks (step 2026120301, a SQL step, FB-2d-1 part C): `TableAdded` for `forkrecordlock` (0 rows: Edit
+  Claim writes a claim's hold while the window is open); step 4's row check prints it under "Fork tables:", empty;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no
   preference row of the program's own to move into it); step 4's row check printed it under "Fork tables:", empty;
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under

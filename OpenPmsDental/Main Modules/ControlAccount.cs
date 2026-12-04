@@ -622,9 +622,15 @@ namespace OpenPmsDental {
 				}
 				else {
 					Patient patient=_family.GetPatient(claim.PatNum);
-					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,_family);
-					formClaimEdit.IsNew=false;
-					formClaimEdit.ShowDialog();
+					if(PatientWindowsOpen!=null) {//FB-2d-1 part C: Edit Claim beside the program; the module refreshes when it closes
+						long patNumShown=_patient.PatNum;
+						BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,patient,_family,() => RefreshIfShowing(patNumShown));
+					}
+					else {
+						using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,_family);
+						formClaimEdit.IsNew=false;
+						formClaimEdit.ShowDialog();
+					}
 				}
 			}
 			else if(table.Rows[e.Row]["StatementNum"].ToString()!="0") {
@@ -4677,6 +4683,17 @@ namespace OpenPmsDental {
 		//private void gridProg_MouseUp(object sender,MouseEventArgs e) {
 		//}
 		#endregion Methods - Inactive
+
+		///<summary>FB-2d: the windows open beside the program, set by the main window; null in a test without it (the windows then block).</summary>
+		public PatientWindows PatientWindowsOpen { get; set; }
+
+		///<summary>After a window beside the program closed: the module refreshes when it still shows that patient; otherwise the next module
+		///switch does.</summary>
+		private void RefreshIfShowing(long patNum) {
+			if(!IsDisposed && Visible && _patient!=null && _patient.PatNum==patNum) {
+				ModuleSelected(patNum,IsFamilySelected());
+			}
+		}
 	}
 
 }

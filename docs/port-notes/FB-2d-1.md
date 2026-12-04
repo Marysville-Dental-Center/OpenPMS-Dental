@@ -9,7 +9,7 @@ its own commit on `main`:
 |---|---|---|
 | A | `PatientWindows`, the main window's question before a patient change, log off and close; Perio Chart and Lab Case beside the program; the Ortho Chart under the same rule | Built |
 | B | Perio Chart full screen with the larger chart (3.1) | Built |
-| C | Edit Claim beside the program, with the one-person lock (3.2) | To do |
+| C | Edit Claim beside the program, with the one-person lock (3.2) | Built (the read-only window test and gallery to come) |
 
 ## Part A
 
@@ -66,3 +66,30 @@ its own commit on `main`:
 - **Gallery** (`OPMS_PERIO_GALLERY`): the chart today and full screen, at 100% and 150%: `fb2d-perio-chart-today-100.png`,
   `fb2d-perio-chart-full-screen-100.png` and the two at 150%. The whole window is not pictured: it needs the database and a screen
   (FitGallery draws windows without data); the in-process window checks (`InProcChecks.I`, I6) open it in the running program.
+
+## Part C
+
+- **Data:** fork migration step 2026120301 (`db/migrations/2026120301_record_locks.sql`) creates `forkrecordlock`, declared in
+  `OpenPmsDentalBusiness/Misc/ForkMigrations/RecordLockTables.cs` (a `ForkTableSet`); `db/init/new-database.sql` regenerated; the
+  adoption check allows the new empty table.
+- `OpenPmsDentalBusiness/Data Interface/RecordLocks.cs` (new): `RecordLocks` (`TryTake`, `KeepAlive`, `Release`, `ReleaseAny`,
+  `GetHolder`), each one parameterised statement on the server's clock; a lock not marked for the setting's minutes is free. A re-take by
+  the same user at the same computer keeps the lock (the program stopped there, or Edit now). `ClaimEditLocks`: the setting
+  `ClaimEditLockFreeMinutes` (5 by default, 1 to 60, in the program's settings table) and the band and log texts.
+- `OpenPmsDental/Forms/FormClaimEdit.BesideProgram.cs` (new partial): the lock taken at the end of Load (not when the window is
+  read-only already: no permission, or the claim's clinic hidden), marked every minute, given back on every close. Held by someone else:
+  the window is read-only (Preview and Print stay) and a band names who has it; when given back, **Edit now** takes the lock and opens the
+  claim afresh. Security Admin sees **Release** (logged). A window whose lock was released by hand turns read-only at its next minute, its
+  typed payments kept on screen. Without the table (a database not yet migrated) Edit Claim works as before, and the log says so.
+- **The band is in the bottom row,** between History and Save, where the payment note was, not across the top as the design drew it:
+  the top of Edit Claim has no free row, and a new row would move every field (the layout grid).
+- Edit Claim beside the program (`BesideProgramWindows.ShowClaimEdit`, one window per claim) from the Account module (a claim row, and the
+  Service Date view) and the Outstanding Insurance Claims, Unfinalized Insurance Payments and Pending Supplementals reports, which refresh
+  when it closes. Rule 5 asks only for payments typed but not saved. Every other caller still blocks, and takes the lock the same way.
+- Setup > Preferences > Account - Claim Receive: group **Edit Claim**, the minutes after which a stopped computer's hold is freed.
+- **Tests:** `RecordLockStepTests` (ForkMigrationTests: the step is the declaration, the table on a scratch database, one lock per claim)
+  and `ClaimEditLocksTests` (FB2Tests: two simulated computers taking, refusing, giving back, the minute's mark, a stale lock, the
+  release by hand, the setting). FB2Tests, ForkMigrationTests, UiRefreshTests (layout snapshot of the Preferences page) and
+  WindowChecksTests pass.
+- **To come:** the test that walks the read-only window's controls and the gallery of the band (read-only, and with Edit now) at 100% and
+  150%, for the owner's approval.

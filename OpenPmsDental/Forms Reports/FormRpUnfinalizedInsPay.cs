@@ -223,6 +223,16 @@ namespace OpenPmsDental {
 			}
 			else {
 				Family famCur=Patients.GetFamily(unfinalPay.PatientCur.PatNum);
+				PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
+				if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes
+					BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,unfinalPay.ClaimCur,unfinalPay.PatientCur,famCur,() => {
+						if(!IsDisposed) {
+							LoadData();
+							FillGrid();
+						}
+					});
+					return;
+				}
 				using FormClaimEdit FormCE=new FormClaimEdit(unfinalPay.ClaimCur,unfinalPay.PatientCur,famCur);
 				FormCE.ShowDialog();
 			}

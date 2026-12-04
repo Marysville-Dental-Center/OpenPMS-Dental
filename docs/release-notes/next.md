@@ -20,5 +20,11 @@ What this version brings since 0.2.1:
   typing in the claim's procedure list, with By Procedure's starting values and checks; the typed rows are shaded and Claim Status reads
   Received in italic until Save Payment. New buttons: Save Payment, Undo, Deductible, Write Off Unpaid. By Procedure and the other payment
   windows stay. [How-to](../how-to/enter-a-claim-payment.md).
+- **Windows beside the program** (FB-2d): Perio Chart, Lab Case and Edit Claim open in their own window beside the program, so the
+  modules stay usable; changing patient, logging off or closing asks about unsaved changes. Perio Chart opens full screen with a larger
+  chart. **Edit Claim is one person at a time:** anyone else gets the claim read-only, with a band naming who has it and Edit now once it
+  is closed; Security Admin can release a hold (logged). A stopped computer's hold is freed after 5 minutes, a setting in Setup >
+  Preferences > Account - Claim Receive.
 
-No database step so far: the two settings are rows of the program's own settings table.
+Database step: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); no Open Dental table changes. The settings
+are rows of the program's own settings table.

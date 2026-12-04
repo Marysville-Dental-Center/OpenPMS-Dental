@@ -330,6 +330,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"The claim has been deleted.");
 					return;
 				}
+				if(PatientWindowsOpen!=null) {//FB-2d-1 part C: Edit Claim beside the program; the module refreshes when it closes
+					long patNumShown=_patient.PatNum;
+					BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,_family.GetPatient(claim.PatNum)??_patient,_family,
+						() => RefreshIfShowing(patNumShown));
+					return;
+				}
 				using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_family.GetPatient(claim.PatNum)??_patient,_family);
 				formClaimEdit.IsNew=false;
 				formClaimEdit.ShowDialog();

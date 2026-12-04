@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -75,9 +75,15 @@ namespace OpenPmsDental {
 			checkClaimMedReceivedPromptForMedicalEob.Checked=ClaimAttaches.IsMedicalEobPromptEnabled();
 			//ODOPTS: Open Dental's ClaimUpdateFeeForSecondary, read by name (off when the row is missing).
 			checkClaimUpdateFeeForSecondary.Checked=ClaimFeeForSecondary.IsEnabled();
+			//FB-2d-1 part C: the program's own setting (forksetting), 5 minutes by default.
+			textClaimEditLockMinutes.Value=ClaimEditLocks.GetFreeMinutes();
 		}
 
 		public bool SaveAccountClaimReceive() {
+			if(!textClaimEditLockMinutes.IsValid()) {
+				MsgBox.Show(this,"Edit Claim: the minutes must be a whole number from 1 to 60.");
+				return false;
+			}
 			Changed|=Prefs.UpdateBool(PrefName.ProviderIncomeTransferShows,checkProviderIncomeShows.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.AllowProcAdjFromClaim,checkAllowProcAdjFromClaim.Checked);
 			Changed|=Prefs.UpdateInt(PrefName.ClaimProcAllowCreditsGreaterThanProcFee,comboClaimCredit.SelectedIndex);
@@ -103,6 +109,7 @@ namespace OpenPmsDental {
 				OdOptions.LogChange(EnumPermType.Setup,ClaimFeeForSecondary.LABEL,ClaimFeeForSecondary.PREF_NAME,OdOptions.GetOnOff(isUpdateFeeForSecondaryOld),
 					OdOptions.GetOnOff(checkClaimUpdateFeeForSecondary.Checked));
 			}
+			Changed|=ClaimEditLocks.SaveFreeMinutes(textClaimEditLockMinutes.Value);//FB-2d-1 part C; ForkSettings.Save logs it
 			return true;
 		}
 		#endregion Methods - Public
