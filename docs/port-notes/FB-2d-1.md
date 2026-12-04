@@ -9,7 +9,7 @@ its own commit on `main`:
 |---|---|---|
 | A | `PatientWindows`, the main window's question before a patient change, log off and close; Perio Chart and Lab Case beside the program; the Ortho Chart under the same rule | Built |
 | B | Perio Chart full screen with the larger chart (3.1) | Built |
-| C | Edit Claim beside the program, with the one-person lock (3.2) | Built (the read-only window test and gallery to come) |
+| C | Edit Claim beside the program, with the one-person lock (3.2) | Built (gallery awaiting approval) |
 
 ## Part A
 
@@ -95,5 +95,10 @@ its own commit on `main`:
   and `ClaimEditLocksTests` (FB2Tests: two simulated computers taking, refusing, giving back, the minute's mark, a stale lock, the
   release by hand, the setting). FB2Tests, ForkMigrationTests, UiRefreshTests (layout snapshot of the Preferences page) and
   WindowChecksTests pass.
-- **To come:** the test that walks the read-only window's controls and the gallery of the band (read-only, and with Edit now) at 100% and
-  150%, for the owner's approval.
+- **The read-only window** (`ClaimEditReadOnlyTests`, FB2Tests): Edit Claim shown invisibly on the scratch database while another user at
+  another computer has the claim. A walk of every control finds only the tabs, Preview, Print and the band usable; the band names the
+  holder and the computer; Release only for Security Admin; when the holder gives the claim back the band offers Edit now and nothing takes
+  the lock by itself. Alone, the window is editable, holds the lock at this computer, and closing it gives the lock back.
+- **Gallery:** the band read-only and with Edit now, at 100% and 150%, drawn by FitGallery (`OPMS_UI_CLAIMLOCK_GALLERY=held` or `edit-now`,
+  `ClaimLockGallery`: a fictional holder, Dana Devlin on FRONT-2), and the same two at 100% with a claim's data
+  (`OPMS_CLAIM_LOCK_GALLERY`, `ClaimEditReadOnlyTests`). Awaiting the owner's approval.
