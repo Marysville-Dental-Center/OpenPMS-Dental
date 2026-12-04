@@ -36,4 +36,5 @@ scratch database (two unmounted items, "Extra 1" and "Extra 2", the summary entr
 
 `XrayExtrasGallery` (`OPMS_XRAY_EXTRAS_GALLERY`): the session window with the four slots filled and two extras, and with slot 1 skipped,
 waiting for the next extra, at 100% and 150%. There is no "before" picture of the same moment: before, the session had finished.
-Audited: the skipped slot no longer shows the target's highlight while extras are taken (fixed); the notice fits at both scales.
+Audited: the skipped slot no longer shows the target's highlight while extras are taken (fixed); the notice fits at both scales. **Approved by the owner on 2026-12-03** (gallery G-IMG-EXTRAS in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
