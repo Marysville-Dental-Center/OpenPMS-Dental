@@ -23,6 +23,26 @@ the main window: Family in the main window and Account beside it, on the same mo
   window.
 - A minimised module window is brought up to date when you restore it.
 
+## Show a second module on the right side
+
+On a wide screen, the main window can show a second module beside the one you work in: Family on the left and Account on the right.
+
+![Family on the left and Account on the right of the main window](../screenshots/howto-module-right-side.png)
+
+1. Right-click a module's button on the module bar and choose **Show on the right side**.
+2. To change it, choose another module in **Beside *module*:** above the right side; choose **None**, or click **x**, to close it. Choose
+   **Open *module* in its own window** to move it into its own window.
+3. Drag the line between the two modules to move the border. Neither module gets narrower than it needs, so nothing is cut.
+
+The choice is remembered for you for each module on the left: Family with Account, the Chart with nothing. Click a module on the module bar,
+and its own choice opens on the right. The module on the right has an outline and a mark whose right half is filled; clicking it shows it on
+the left.
+
+![The module bar: Account on the right side and the menu of a right-click on it](../screenshots/howto-module-right-side-menu.png)
+
+When the screen is too narrow for both (a 1920-pixel screen at 150%, for example), the right side is not shown and the menu says so: open the
+module in its own window instead.
+
 ## Put the module back
 
 Close its window, or right-click its button and choose **Put back in the main window**. When you log off or close the program, the windows

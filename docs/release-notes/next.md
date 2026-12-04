@@ -26,7 +26,9 @@ What this version brings since 0.2.1:
   copied or deleted. [How-to](../how-to/take-images-out-of-and-into-mounts.md).
 - **Two modules at once** (staff feedback package FB-2c): any module but the CRM opens in its own window (right-click its button on the module
   bar, or Shift+click), beside the main window or on a second monitor. It always shows the current patient, refreshes after a change in the
-  other module, saves its notes when you leave it, and opens again where it was at your next sign-in.
+  other module, saves its notes when you leave it, and opens again where it was at your next sign-in. On a wide screen, a second module can
+  also show on the right side of the main window (right-click a button, **Show on the right side**); the choice is remembered for each
+  module on the left.
   [How-to](../how-to/see-two-modules-at-once.md).
 - **Blockouts dragged on the schedule** (staff feedback package FB-2b): in the Appointments module a blockout is moved by dragging it to
   another time, operatory or day (week view), resized from its bottom edge, and opened in Edit Blockout by a double-click on its top band

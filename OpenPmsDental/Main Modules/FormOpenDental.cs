@@ -904,6 +904,7 @@ namespace OpenPmsDental{
 			if(ModuleWindows_IsShownInMain(controlManage)){
 				controlManage.Update();
 			}
+			ModuleRight_Apply();//5.11: the right side shown, resized or hidden for the new width
 		}
 
 		/// <summary>Sends function key presses to the appointment module and chart module</summary>
@@ -3799,7 +3800,7 @@ namespace OpenPmsDental{
 			}
 			//FB-2c (5.3): a module in its own window is shown there ("go to the claim in Account" opens Account's window on that claim)
 			EnumModuleType moduleTarget=e.ClaimNum>0 ? EnumModuleType.Account : e.ModuleType;
-			if(ModuleWindows_IsInWindow(moduleTarget)) {
+			if(ModuleWindows_IsInWindow(moduleTarget) || (moduleTarget!=EnumModuleType.None && moduleTarget==_moduleRight)) {//or on the right side (5.11)
 				using(_moduleRefreshGuard.EnterMain()) {
 					if(e.ClaimNum>0) {
 						controlAccount.ModuleSelected(PatNumCur,e.ClaimNum);
@@ -3823,6 +3824,7 @@ namespace OpenPmsDental{
 			using(_moduleRefreshGuard.EnterMain()) {
 				GotoModule_ModuleSelectedCore(e);
 			}
+			ModuleRight_Apply();//5.11
 		}
 
 		private void GotoModule_ModuleSelectedCore(ModuleEventArgs e){
@@ -3976,9 +3978,13 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			if(moduleBar.SelectedModule==_moduleRight) {//5.11: a click on the right side's module shows it on the left
+				ModuleRight_Release();
+			}
 			using(_moduleRefreshGuard.EnterMain()) {
 				SetModuleSelectedCore(menuBarClicked);
 			}
+			ModuleRight_Apply();//5.11: the new left module's own choice on the right
 		}
 
 		private void SetModuleSelectedCore(bool menuBarClicked){

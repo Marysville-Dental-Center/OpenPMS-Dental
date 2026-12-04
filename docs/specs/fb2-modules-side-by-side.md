@@ -6,7 +6,8 @@ The window always shows the program's current patient, and changes with it.
 
 **Date.** 2026-12-02. **Status.** The owner answered section 9 on 2026-12-02. Every module but the CRM opens in its own window: slice FB-2c-1
 ([port note FB-2c-1](../port-notes/FB-2c-1.md)) and slices FB-2c-2 to FB-2c-4 ([port note FB-2c-2](../port-notes/FB-2c-2.md)). The CRM stays in
-the main window (its web view is not moved). The right side of the main window (5.11) is not built yet.
+the main window (its web view is not moved). The right side of the main window (5.11) is built ([port note FB-2c-5](../port-notes/FB-2c-5.md)):
+its chooser is a row above the right module rather than in its toolbar row (the gallery audit: at that width the toolbar row has no free end).
 
 **Round 2 (staff's look at the mocks, 2026-12-02).** Staff: "Right now, Open PMS window is not wide enough, most modules are only taking up
 half screen on the left, while the right side is empty space. I want the right side of the screen to show any of the other modules. Make
@@ -390,6 +391,7 @@ Room's bounds. When a module itself later moves to the OpenPMS API, it moves wit
 | **FB-2c-1** | **Family and Account** | `ModuleWindows`, `FormModuleWindow`, the module bar's menu and look, the moves in `FormOpenDental`, `ModuleRefreshed` on both, Account's notes on deactivate, the layout file, the how-to guide, the gallery |
 | FB-2c-2 | Treatment Plan, Appointments | Its note on deactivate; Appointments' waiting room, pinboard drag and `RefreshPeriod` in a window (the manual's "the appointment schedule while managing accounts") |
 | FB-2c-3 | Chart | `Pd`, eRx (`ModuleSelectedErx`), the treatment note, the tooth chart's drawing surface moved between windows, `ChartLetterL.WatchProgramClosing` (only the first window counts: it must be the main window) |
+| FB-2c-5 | The right side of the main window (5.11) | `ModuleSideHost`, the chooser, Show on the right side, the right-half mark, `ModuleRightSide.txt` |
 | FB-2c-4 | Imaging, Manage, CRM | Imaging's floating windows (closed on patient change today), the camera and capture sessions and `LockODForMountAcquire` (disables every non-modal window, so the module window too), `AddUnscaled`; the CRM's host |
 
 Each slice: a port note in [port-notes](../port-notes/), its tests, a full build and the main suites; `-Mode Full` for slice 1 (it changes

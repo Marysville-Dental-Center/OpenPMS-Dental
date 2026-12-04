@@ -100,6 +100,55 @@ namespace BSHELLTests {
 		}
 
 		[TestMethod]
+		public void RightSide_Widths_LeftNatural_SplitterKept_NothingCut() {
+			//Family 900 and Account 960 beside it in a module area of 1869 (a 1920 screen at 100%, less the module bar): both fit.
+			Assert.IsTrue(ModuleWindowRules.TryGetSideWidths(1869,EnumModuleType.Family,EnumModuleType.Account,0,out int widthLeft,out int widthRight));
+			Assert.AreEqual(900,widthLeft);
+			Assert.AreEqual(1869-ModuleSideHostWidth()-900,widthRight);
+			Assert.IsTrue(ModuleWindowRules.TryGetSideWidths(1869,EnumModuleType.Family,EnumModuleType.Account,902,out widthLeft,out widthRight),"the splitter's place");
+			Assert.AreEqual(902,widthLeft);
+			Assert.IsTrue(ModuleWindowRules.TryGetSideWidths(1869,EnumModuleType.Family,EnumModuleType.Account,1500,out widthLeft,out widthRight));
+			Assert.AreEqual(960,widthRight,"the right module never narrower than its natural width");
+			Assert.IsFalse(ModuleWindowRules.TryGetSideWidths(1229,EnumModuleType.Family,EnumModuleType.Account,0,out _,out widthRight),"150% on 1920: no room");
+			Assert.AreEqual(0,widthRight);
+			CollectionAssert.DoesNotContain(ModuleWindowRules.GetRightChoices(EnumModuleType.Family),EnumModuleType.Family);
+			CollectionAssert.DoesNotContain(ModuleWindowRules.GetRightChoices(EnumModuleType.Family),EnumModuleType.Crm);
+		}
+
+		private static int ModuleSideHostWidth() => OpenPmsDental.UI.ModuleSideHost.WIDTH_SPLITTER;
+
+		[TestMethod]
+		public void RightSideFile_PerUserAndLeftModule_DefaultNone_BadLinesSkipped() {
+			List<ModuleRightChoice> listChoices=ModuleRightSideFile.Put(new List<ModuleRightChoice>(),7,EnumModuleType.Family,EnumModuleType.Account);
+			listChoices=ModuleRightSideFile.Put(listChoices,7,EnumModuleType.Chart,EnumModuleType.Imaging);
+			listChoices=ModuleRightSideFile.Put(listChoices,9,EnumModuleType.Family,EnumModuleType.None);
+			string text=ModuleRightSideFile.Format(listChoices);
+			Assert.AreEqual("7,Family,Account\r\n7,Chart,Imaging\r\n9,Family,None\r\n",text);
+			List<string> listProblems=new List<string>();
+			List<ModuleRightChoice> listRead=ModuleRightSideFile.Parse(text+"7,Family,Family\r\n7,Nope,Account\r\nx,Family,Account\r\n7,Family\r\n",listProblems);
+			Assert.AreEqual(3,listRead.Count);
+			Assert.AreEqual(4,listProblems.Count);
+			Assert.AreEqual(EnumModuleType.Account,ModuleRightSideFile.Get(listRead,7,EnumModuleType.Family));
+			Assert.AreEqual(EnumModuleType.None,ModuleRightSideFile.Get(listRead,9,EnumModuleType.Family));
+			Assert.AreEqual(EnumModuleType.None,ModuleRightSideFile.Get(listRead,7,EnumModuleType.Appointments),"the default: alone");
+		}
+
+		[TestMethod]
+		public void RightSide_Wiring_ModuleSwitchAppliesTheChoice_ClickShowsItOnTheLeft() {
+			string source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs");
+			string setModule=TestPaths.GetMethodBody(source,"private void SetModuleSelected(bool menuBarClicked)");
+			Assert.IsTrue(setModule.IndexOf("ModuleRight_Release();",StringComparison.Ordinal)<setModule.IndexOf("SetModuleSelectedCore(",StringComparison.Ordinal));
+			Assert.IsTrue(setModule.IndexOf("ModuleRight_Apply();",StringComparison.Ordinal)>setModule.IndexOf("SetModuleSelectedCore(",StringComparison.Ordinal));
+			StringAssert.Contains(TestPaths.GetMethodBody(source,"protected override void OnResizeEnd("),"ModuleRight_Apply();");
+			string sourceWindows=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDentalModuleWindows.cs");
+			StringAssert.Contains(TestPaths.GetMethodBody(sourceWindows,"private bool ModuleWindows_IsElsewhere("),"_moduleSideHost.ControlRight==control");
+			StringAssert.Contains(TestPaths.GetMethodBody(sourceWindows,"private void ModuleWindows_PutBackAll("),"ModuleRight_Release();");
+			StringAssert.Contains(sourceWindows,"\"Show on the right side\"");
+			string sourceHost=TestPaths.ReadRepoFile("OpenPmsDental","UI","ModuleSideHost.cs");
+			StringAssert.Contains(TestPaths.GetMethodBody(sourceHost,"public void KeepPanelsLast("),"_controlHost.Controls.Count-1");
+		}
+
+		[TestMethod]
 		public void Window_IsOrdinary_InTaskbar_NotOwned_PutsBackOnClose() {
 			using FormModuleWindow formModuleWindow=new FormModuleWindow(EnumModuleType.Account,"Account",new Size(990,600));
 			Assert.AreEqual(System.Windows.Forms.FormBorderStyle.Sizable,formModuleWindow.FormBorderStyle);

@@ -256,7 +256,7 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 | 34 | The program's own permissions (Communication Contacts, Workflow Setup, Maintenance Setup, Inventory Adjust and the others) | Setup > Security | Yes | - |
 | 35 | The settings table (`forksetting`) | No window of its own; each value is edited in its feature's setup ([settings table](fork-settings-table.md)) | Yes (U9) | - |
 | 36 | Vendor-direct rebuilds (Microsoft 365 email, Gmail API, PostcardMania, CareCredit and the others) | Setup > Program Links, Setup > Manage > E-mail, Tools > Advertising | Yes (U11) | - |
-| 37 | **Open in its own window**, Show its window, Put back in the main window (a right-click or Shift+click on a module's button; FB-2c) | Module bar | Yes (U11: a staff-requested change to an Open Dental element, approved with its design, [modules side by side](fb2-modules-side-by-side.md); owner, 2026-12-02) | - |
+| 37 | **Open in its own window**, Show its window, Put back in the main window (a right-click or Shift+click on a module's button; FB-2c); **Show on the right side**, Remove from the right side, and the right side's "Beside *module*:" row (FB-2c-5) | Module bar | Yes (U11: a staff-requested change to an Open Dental element, approved with its design, [modules side by side](fb2-modules-side-by-side.md); owner, 2026-12-02) | - |
 
 **Designed, not built** (the rules apply when each is built): [scribing](scribing.md)'s Dictate buttons beside the fields (actions on a
 value), My dictations' count on the main toolbar (the third program count, U4), Setup > Dictation (flat list); the API's area switches under

@@ -62,14 +62,19 @@ namespace OpenPmsDental {
 			return _dictModuleWindows.Keys.Any(x => ModuleWindows_GetControl(x)==control);
 		}
 
-		///<summary>Whether the module is shown in the main window (visible and not in its own window).</summary>
-		private bool ModuleWindows_IsShownInMain(Control? control) {
-			return control!=null && control.Visible && !ModuleWindows_IsInWindow(control);
+		///<summary>Whether the module is in its own window or on the right side (5.11): not the main window's module.</summary>
+		private bool ModuleWindows_IsElsewhere(Control control) {
+			return ModuleWindows_IsInWindow(control) || (_moduleSideHost!=null && _moduleSideHost.ControlRight==control);
 		}
 
-		///<summary>Hides a module of the main window; a module in its own window stays shown there.</summary>
+		///<summary>Whether the module is the one shown in the main window (visible, not in its own window and not on the right side).</summary>
+		private bool ModuleWindows_IsShownInMain(Control? control) {
+			return control!=null && control.Visible && !ModuleWindows_IsElsewhere(control);
+		}
+
+		///<summary>Hides a module of the main window; a module in its own window or on the right side stays shown there.</summary>
 		private void ModuleWindows_HideInMain(Control control) {
-			if(!ModuleWindows_IsInWindow(control)) {
+			if(!ModuleWindows_IsElsewhere(control)) {
 				control.Visible=false;
 			}
 		}
@@ -95,6 +100,9 @@ namespace OpenPmsDental {
 			List<EnumModuleType> listLive=new List<EnumModuleType>();
 			if(moduleBar.SelectedModule!=EnumModuleType.None) {
 				listLive.Add(moduleBar.SelectedModule);
+			}
+			if(_moduleRight!=EnumModuleType.None) {
+				listLive.Add(_moduleRight);
 			}
 			listLive.AddRange(_dictModuleWindows.Where(x => x.Value.WindowState!=FormWindowState.Minimized).Select(x => x.Key));
 			return listLive;
@@ -133,6 +141,19 @@ namespace OpenPmsDental {
 				}
 				_contextMenuStripModuleBar.Items.Add(menuItemOpen);
 			}
+			//5.11: the right side of the main window, beside the module shown there
+			if(moduleType==_moduleRight) {
+				_contextMenuStripModuleBar.Items.Add(new ToolStripMenuItem(Lan.g(this,"Remove from the right side"),null,(s,a) => ModuleRight_Choose(EnumModuleType.None)) { Name="RemoveModuleRight" });
+			}
+			else if(moduleType!=moduleBar.SelectedModule && ModuleWindowRules.ListModulesOffered.Contains(moduleType)) {
+				ToolStripMenuItem menuItemRight=new ToolStripMenuItem(Lan.g(this,"Show on the right side"),null,(s,a) => ModuleRight_Choose(moduleType)) { Name="ShowModuleRight" };
+				string refusalRight=ModuleRight_GetRefusal(moduleType);
+				_contextMenuStripModuleBar.Items.Add(menuItemRight);
+				if(refusalRight!="") {//why not, said where staff read it, with its own window offered above
+					menuItemRight.Enabled=false;
+					_contextMenuStripModuleBar.Items.Add(new ToolStripMenuItem(refusalRight) { Name="ModuleRightRefusal",Enabled=false });
+				}
+			}
 			_contextMenuStripModuleBar.Show(e.PointScreen);
 		}
 
@@ -166,6 +187,9 @@ namespace OpenPmsDental {
 			Control? control=ModuleWindows_GetControl(moduleType);
 			if(control==null) {
 				return;
+			}
+			if(moduleType==_moduleRight) {
+				ModuleRight_Release();//one place at a time; the choice is kept for when the module is back
 			}
 			bool wasShownInMain=moduleBar.SelectedModule==moduleType && control.Visible;
 			if(moduleType==EnumModuleType.Chart) {
@@ -251,10 +275,14 @@ namespace OpenPmsDental {
 				formModuleWindow.Dispose();
 			}
 			CrashReport.Note("Module window: "+moduleType+" put back");//FB-1
+			if(!isKeptOpen) {
+				BeginInvoke((Action)ModuleRight_Apply);//5.11: it may be the right side's choice
+			}
 		}
 
 		///<summary>Log off and exit (5.10): every module back, each remembered as open for the user's next sign-in.</summary>
 		private void ModuleWindows_PutBackAll() {
+			ModuleRight_Release();//5.11: the right side's module too; the choices are kept
 			foreach(EnumModuleType moduleType in _dictModuleWindows.Keys.ToList()) {
 				ModuleWindows_PutBack(moduleType,isKeptOpen:true);
 			}
@@ -264,6 +292,9 @@ namespace OpenPmsDental {
 		private void ModuleWindows_PutBackHidden() {
 			foreach(EnumModuleType moduleType in _dictModuleWindows.Keys.Where(x => !moduleBar.IsModuleVisible(x)).ToList()) {
 				ModuleWindows_PutBack(moduleType,isKeptOpen:false);
+			}
+			if(_moduleRight!=EnumModuleType.None && !moduleBar.IsModuleVisible(_moduleRight)) {
+				ModuleRight_Release();
 			}
 		}
 
@@ -281,6 +312,7 @@ namespace OpenPmsDental {
 					Logger.WriteLine("FB-2c: the "+line.ModuleType+" window did not open again: "+ex.GetType().Name+" "+ex.Message,"ModuleWindows");
 				}
 			}
+			ModuleRight_Apply();//5.11: the user's right side beside the module shown
 		}
 		#endregion Open, show, put back
 
@@ -364,6 +396,11 @@ namespace OpenPmsDental {
 			if(formModuleWindow.PanelClient!=null) {
 				formModuleWindow.GetLayoutManager().LayoutControlBoundsAndFonts(formModuleWindow.PanelClient);
 			}
+			ModuleWindows_LayOutModule(moduleType);
+		}
+
+		///<summary>The module's own layout after its size changed, wherever it is.</summary>
+		private void ModuleWindows_LayOutModule(EnumModuleType moduleType) {
 			switch(moduleType) {
 				case EnumModuleType.Appointments: controlAppt.LayoutControls(); break;
 				case EnumModuleType.Family: controlFamily.Update(); break;

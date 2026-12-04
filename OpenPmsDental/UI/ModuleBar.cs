@@ -331,6 +331,15 @@ namespace OpenPmsDental {
 				UiToolStripRenderer.OutlineRounded(g,EnumUiColor.Accent,rectangleMark,0,widthLine);
 				g.FillRectangle(UiTheme.GetBrush(EnumUiColor.Accent),rectangleMark.X,rectangleMark.Y,rectangleMark.Width,Math.Max(widthLine*2,LayoutManager.Scale(2)));
 			}
+			else if(!isSelected && GetPlace(button.ModuleType)==OpenPmsDental.EnumModulePlace.RightSide) {
+				//FB-2c (5.11): the module is on the right side of the main window: the same outline, and a mark whose right half is filled.
+				UiToolStripRenderer.OutlineRounded(g,EnumUiColor.Accent,rectangleShape,radius,UiTheme.GetLineWidth(scale));
+				int sizeMark=LayoutManager.Scale(SIZE_WINDOW_MARK);
+				int widthLine=UiTheme.GetLineWidth(scale);
+				Rectangle rectangleMark=new Rectangle(rectangleShape.Right-sizeMark-LayoutManager.Scale(4),rectangleShape.Y+LayoutManager.Scale(4),sizeMark,sizeMark);
+				UiToolStripRenderer.OutlineRounded(g,EnumUiColor.Accent,rectangleMark,0,widthLine);
+				g.FillRectangle(UiTheme.GetBrush(EnumUiColor.Accent),rectangleMark.X+rectangleMark.Width/2,rectangleMark.Y,rectangleMark.Width-rectangleMark.Width/2,rectangleMark.Height);
+			}
 			//Image: the Fluent icon drawn transparently over the shape (no box behind it); the Chart module draws UI-8's tooth (Chart32G the Tooth,
 			//selected Chart32W the ToothFilled in Accent; the medical layout the ChartMedical).
 			Rectangle imgRect=new Rectangle((Width-LayoutManager.Scale(32))/2,button.Bounds.Y+4,LayoutManager.Scale(32),LayoutManager.Scale(32));

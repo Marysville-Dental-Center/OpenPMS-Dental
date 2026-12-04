@@ -140,3 +140,4 @@ WpfControlsOD/UI/Dialogs/MsgBox	no-drawing	the Windows message box
 WpfControlsOD/UI/ToothChart/ToothChartRelay	no-drawing	the tooth chart's relay
 WpfControlsOD/UI/ToothChart/ToothChartDashboardWait	no-drawing	a wait helper
 WpfControlsOD/UI/Controls/TestContr	no-drawing	a test control
+OpenPmsDental/UI/ModuleSideHost	no-drawing	holds the module on the right side of the main window (FB-2c); its colours are UiTheme tokens

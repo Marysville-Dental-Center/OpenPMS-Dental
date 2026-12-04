@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		Main,
 		///<summary>In its own window.</summary>
 		OwnWindow,
+		///<summary>On the right side of the main window's module area (5.11).</summary>
+		RightSide,
 	}
 
 	///<summary>The rules of FB-2c, without windows.</summary>
@@ -106,6 +108,49 @@ namespace OpenPmsDental {
 			isMaximized=false;
 			int widthHalf=rectangleWorkingMain.Width/2;
 			return new Rectangle(rectangleWorkingMain.X+rectangleWorkingMain.Width-widthHalf,rectangleWorkingMain.Y,widthHalf,rectangleWorkingMain.Height);
+		}
+
+		///<summary>The module's natural width beside another one at 96 dpi (5.11): the width its own layout fills (the Family module's insurance
+		///column, the Account module's notes), so on the right side of the main window nothing is cut.</summary>
+		public static int GetSideMinimumWidth96(EnumModuleType moduleType) {
+			switch(moduleType) {
+				case EnumModuleType.Appointments: return 900;
+				case EnumModuleType.Family: return 900;//narrower, the Recall grid's Notes column is cut (gallery audit)
+				case EnumModuleType.Account: return 960;
+				case EnumModuleType.TreatPlan: return 995;
+				case EnumModuleType.Chart: return 1240;
+				case EnumModuleType.Imaging: return 700;
+				case EnumModuleType.Manage: return 915;
+				default: return 900;
+			}
+		}
+
+		///<summary>The modules the right side may show beside the left one: every module offered but the left one and the CRM, in the module bar's
+		///order.</summary>
+		public static List<EnumModuleType> GetRightChoices(EnumModuleType moduleLeft) {
+			return ListModulesOffered.Where(x => x!=moduleLeft).ToList();
+		}
+
+		///<summary>The widths at 96 dpi of the left module and the right side in a module area widthArea96 wide, or false when the two do not fit
+		///(5.11: nothing is ever cut). The left module keeps widthLeftWanted96 (the splitter's place, 0 for its natural width) when the right one
+		///still fits, else the right one gets its natural width and the left the rest.</summary>
+		public static bool TryGetSideWidths(int widthArea96,EnumModuleType moduleLeft,EnumModuleType moduleRight,int widthLeftWanted96,
+			out int widthLeft96,out int widthRight96)
+		{
+			int widthLeftMin=GetSideMinimumWidth96(moduleLeft);
+			int widthRightMin=GetSideMinimumWidth96(moduleRight);
+			int widthFree=widthArea96-OpenPmsDental.UI.ModuleSideHost.WIDTH_SPLITTER;
+			if(widthFree<widthLeftMin+widthRightMin) {
+				widthLeft96=widthArea96;
+				widthRight96=0;
+				return false;
+			}
+			widthLeft96=Math.Max(widthLeftMin,widthLeftWanted96);
+			if(widthFree-widthLeft96<widthRightMin) {
+				widthLeft96=widthFree-widthRightMin;
+			}
+			widthRight96=widthFree-widthLeft96;
+			return true;
 		}
 
 		///<summary>A saved position is used only when it is on a screen now (5.8).</summary>
@@ -204,6 +249,70 @@ namespace OpenPmsDental {
 		public static List<ModuleWindowLine> Put(IEnumerable<ModuleWindowLine> listLines,ModuleWindowLine lineNew) {
 			List<ModuleWindowLine> listResult=listLines.Where(x => !(x.UserNum==lineNew.UserNum && x.ModuleType==lineNew.ModuleType)).ToList();
 			listResult.Add(lineNew);
+			return listResult;
+		}
+	}
+
+	///<summary>The right side's choice of a user for one left module (5.11).</summary>
+	public class ModuleRightChoice {
+		public long UserNum;
+		public EnumModuleType ModuleLeft;
+		///<summary>None: the left module alone.</summary>
+		public EnumModuleType ModuleRight;
+	}
+
+	///<summary>The right side's choices, ModuleRightSide.txt beside ModuleWindows.txt (5.11): one line per user and left module,
+	///"userNum,leftModule,rightModule" (rightModule None for alone), written and read invariantly. A bad line is skipped and reported by its
+	///number.</summary>
+	public static class ModuleRightSideFile {
+		public const string FILE_NAME="ModuleRightSide.txt";
+
+		public static List<ModuleRightChoice> Parse(string? text,List<string> listProblems) {
+			List<ModuleRightChoice> listChoices=new List<ModuleRightChoice>();
+			if(string.IsNullOrEmpty(text)) {
+				return listChoices;
+			}
+			string[] arrayRows=text!.Split(new[] { "\r\n","\n" },StringSplitOptions.None);
+			for(int i=0;i<arrayRows.Length;i++) {
+				string row=arrayRows[i].Trim();
+				if(row=="") {
+					continue;
+				}
+				string[] arrayParts=row.Split(',');
+				EnumModuleType moduleLeft=arrayParts.Length==3 ? ParseModule(arrayParts[1]) : EnumModuleType.None;
+				EnumModuleType moduleRight=arrayParts.Length==3 ? (arrayParts[2]=="None" ? EnumModuleType.None : ParseModule(arrayParts[2])) : EnumModuleType.None;
+				if(arrayParts.Length!=3 || !long.TryParse(arrayParts[0],NumberStyles.None,CultureInfo.InvariantCulture,out long userNum) || userNum<=0
+					|| moduleLeft==EnumModuleType.None || (moduleRight==EnumModuleType.None && arrayParts[2]!="None") || moduleRight==moduleLeft)
+				{
+					listProblems.Add("line "+(i+1).ToString(CultureInfo.InvariantCulture)+" is not a right side choice");
+					continue;
+				}
+				listChoices.RemoveAll(x => x.UserNum==userNum && x.ModuleLeft==moduleLeft);
+				listChoices.Add(new ModuleRightChoice { UserNum=userNum,ModuleLeft=moduleLeft,ModuleRight=moduleRight });
+			}
+			return listChoices;
+		}
+
+		private static EnumModuleType ParseModule(string text) {
+			return ModuleWindowRules.ListModuleOrder.FirstOrDefault(x => string.Equals(x.ToString(),text,StringComparison.Ordinal));
+		}
+
+		public static string Format(IEnumerable<ModuleRightChoice> listChoices) {
+			StringBuilder stringBuilder=new StringBuilder();
+			foreach(ModuleRightChoice choice in listChoices.OrderBy(x => x.UserNum).ThenBy(x => x.ModuleLeft)) {
+				stringBuilder.Append(choice.UserNum.ToString(CultureInfo.InvariantCulture)+","+choice.ModuleLeft+","+choice.ModuleRight+"\r\n");
+			}
+			return stringBuilder.ToString();
+		}
+
+		///<summary>The choice for a user's left module: None when none is kept (the default: nothing changes until a user chooses).</summary>
+		public static EnumModuleType Get(IEnumerable<ModuleRightChoice> listChoices,long userNum,EnumModuleType moduleLeft) {
+			return listChoices.FirstOrDefault(x => x.UserNum==userNum && x.ModuleLeft==moduleLeft)?.ModuleRight??EnumModuleType.None;
+		}
+
+		public static List<ModuleRightChoice> Put(IEnumerable<ModuleRightChoice> listChoices,long userNum,EnumModuleType moduleLeft,EnumModuleType moduleRight) {
+			List<ModuleRightChoice> listResult=listChoices.Where(x => !(x.UserNum==userNum && x.ModuleLeft==moduleLeft)).ToList();
+			listResult.Add(new ModuleRightChoice { UserNum=userNum,ModuleLeft=moduleLeft,ModuleRight=moduleRight });
 			return listResult;
 		}
 	}
