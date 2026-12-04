@@ -25,6 +25,9 @@ What this version brings since 0.2.1:
   chart. **Edit Claim is one person at a time:** anyone else gets the claim read-only, with a band naming who has it and Edit now once it
   is closed; Security Admin can release a hold (logged). A stopped computer's hold is freed after 5 minutes, a setting in Setup >
   Preferences > Account - Claim Receive.
+- **Prescription templates imported from a file** (RX-IMPORT): Setup > Prescriptions has **Import...**, which reads a CSV file of
+  templates, refuses a file with any mistake (listing each by row and column), previews the rest and adds the new ones; rows already there
+  are skipped. [How-to](../how-to/import-prescription-templates.md).
 
 Database step: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); no Open Dental table changes. The settings
 are rows of the program's own settings table.

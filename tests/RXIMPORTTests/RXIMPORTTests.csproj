@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for the package RX-IMPORT (docs/port-notes/RX-IMPORT.md): Rx Setup's Import of prescription templates from a CSV file. The file
+       rules run without a database or window; the database tests use a scratch MariaDB database on 127.0.0.1 whose name starts with rximp_,
+       synthetic rows only, and drop it afterwards; they are skipped (inconclusive) when the server does not answer, or when
+       RXIMPORT_TEST_DB=skip. Every .cs file under this folder is compiled. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- Its own [AssemblyInitialize] registers the code pages (tests\Shared\TestCodePages.cs). -->
+    <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+  </ItemGroup>
+</Project>

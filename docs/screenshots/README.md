@@ -30,6 +30,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-softphone-settings.png`, `howto-softphone.png`, `howto-softphone-incoming.png` | Softphone Settings with a fictional phone system (and the dial prefix of CRM-3c), the softphone during a call, an incoming call | SoftphoneWindowTests |
 | `howto-softphone-caller.png`, `howto-softphone-caller-call.png`, `howto-softphone-got-their-number.png` | An incoming call naming a patient and the CRM contact, the softphone during that call, Got their number? for a caller with a hidden number (CRM-3b) | SoftphoneWindowTests |
 | `howto-click-to-call-field.png`, `howto-click-to-call-menu.png` | Edit Patient's phone fields with the call button, a recall list row's menu with its Call items (fictional numbers) | ClickToCallGallery (`OPMS_CLICKTOCALL_GALLERY`, the ready state at 100%, cropped) |
+| `howto-rx-import-preview.png` | Rx Setup's import preview with a synthetic file of four templates, one already there | FitGallery (`FormRxImportPreview`, `OPMS_UI_RXIMPORT_GALLERY=1`, RxImportGallery) |
 | `howto-workflow-jobs.png`, `howto-workflow-job-form.png` | Workflow Setup's Jobs tab (UI-ORG-1: the setup part's three tabs) and a reminder's form (API-2) | WorkflowWindowGallery (`HowToScreenshots_Workflow`) |
 
 The project site shows the module and window pictures above (`site/screenshots/`, the same files) and three of the new features that have
