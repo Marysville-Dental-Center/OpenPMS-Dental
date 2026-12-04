@@ -697,5 +697,26 @@ namespace UnitTests.DiscountPlanSubsTests {
 			Assert.AreEqual(procHist.Count, procHist.Count(x=>x.DiscountPlanAmt==0));
 			DiscountPlanT.ClearDiscountPlanPrefs();
 		}
+
+		[TestMethod]
+		///<Summary>Fork fix (owner, 2026-12-04): a date earlier in its year than the anniversary is in the plan year that began the year before.
+		///The year-by-year loop put it one year too late.</Summary>
+		public void DiscountPlanSubs_GetAnnualDateRangeSegmentForGivenDate_BeforeTheAnniversary_IsInThePreviousPlanYear() {
+			//*****************************************************************
+			//DP Effective: 03/01/2020, Term: none
+			//Reference 02/01/2023: plan year 03/01/2022 - 02/28/2023
+			//*****************************************************************
+			DateTime dateEffective=new DateTime(2020,3,1);
+			DateTime dateTerm=DateTime.MaxValue;
+			Assert.AreEqual(new DateTime(2022,3,1),DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(new DateTime(2023,2,1),dateEffective,dateTerm));
+			Assert.AreEqual(new DateTime(2023,2,28),DiscountPlanSubs.GetDateTermForAnnualDateRangeSegment(new DateTime(2023,2,1),dateEffective,dateTerm));
+			//On and after the anniversary: the plan year that begins then.
+			Assert.AreEqual(new DateTime(2023,3,1),DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(new DateTime(2023,3,1),dateEffective,dateTerm));
+			Assert.AreEqual(new DateTime(2023,3,1),DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(new DateTime(2023,12,31),dateEffective,dateTerm));
+			//The first year, and the day before its first anniversary.
+			Assert.AreEqual(dateEffective,DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(new DateTime(2021,2,28),dateEffective,dateTerm));
+			//A term date inside the plan year ends it.
+			Assert.AreEqual(new DateTime(2022,9,30),DiscountPlanSubs.GetDateTermForAnnualDateRangeSegment(new DateTime(2022,7,1),dateEffective,new DateTime(2022,9,30)));
+		}
 	}
 }

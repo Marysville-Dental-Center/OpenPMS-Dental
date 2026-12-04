@@ -1714,6 +1714,14 @@ Appointments and the Chart, the narrow case and the module bar), with the "Besid
 instead of in its toolbar row as mock 4 showed (at that width the toolbar row has no free end), the owner chose "Approve (Recommended)".
 The pictures' hashes are in `approved.tsv` (gallery G-FB2C-5); [port note FB-2c-5](../port-notes/FB-2c-5.md).
 
+## Discount plan years (2026-12-04)
+
+Found while fixing a legacy test that failed in December: `DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment` and
+`GetDateTermForAnnualDateRangeSegment` put a procedure dated earlier in its year than the subscription's anniversary in the plan year one
+year too late (effective 1 Mar 2020, 1 Feb 2023 in the year from 1 Mar 2023). Asked whether to design a fix first, fix it directly or
+leave it, the owner chose "Fix it directly": the plan year is the latest anniversary on or before the date, still stepped a year at a
+time so Open Dental's leap-year behaviour (a 29 February start becomes 28 February) is kept.
+
 ## Rx Setup: importing prescription templates (2026-12-03)
 
 The owner asked for a way to load a list of about a hundred prescription templates at once, rather than typing each into Rx Setup. Asked

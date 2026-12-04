@@ -65,17 +65,19 @@ namespace OpenPmsDentalBusiness {
 			if(dateRefPoint<dateEffective || dateRefPoint>dateTerm) {//Outside of date range
 				return dateEffective;
 			}
-			if(dateEffective.AddYears(1)<=dateRefPoint) {
-				int numYearsLimit=dateRefPoint.Year-dateEffective.Year;
-				for(int numYears=0;numYears<numYearsLimit;numYears++) {
-					if(dateEffective>dateRefPoint) {
-						dateEffective=dateEffective.AddYears(-1);
-						break;
-					}
-					dateEffective=dateEffective.AddYears(1);
-				}
+			return GetAnnualSegmentStart(dateRefPoint,dateEffective);
+		}
+
+		///<summary>The start of the plan year that holds dateRefPoint: the latest anniversary of dateEffective on or before it. Fork fix (owner,
+		///2026-12-04): the year-by-year loop this replaces went one year too far for a reference point earlier in its year than the anniversary
+		///(effective 1 Mar 2020, 1 Feb 2023 was put in the year from 1 Mar 2023 instead of 1 Mar 2022). It still steps a year at a time, as
+		///before, so a 29 February start becomes 28 February from the next year on (Open Dental's leap-year tests).</summary>
+		private static DateTime GetAnnualSegmentStart(DateTime dateRefPoint,DateTime dateEffective) {
+			DateTime dateStart=dateEffective;
+			while(dateStart.AddYears(1)<=dateRefPoint) {
+				dateStart=dateStart.AddYears(1);
 			}
-			return dateEffective;
+			return dateStart;
 		}
 
 		///<summary>Returns a DateTime. If the reference point is within the provided date range, it will set dateTerm.Year to the closest year of the reference point.</summary>
@@ -84,16 +86,7 @@ namespace OpenPmsDentalBusiness {
 			if(dateRefPoint<dateEffective || dateRefPoint>dateTerm) {//Outside of date range
 				return dateTerm;
 			}
-			if(dateEffective.AddYears(1)<=dateRefPoint) {
-				int numYearsLimit=dateRefPoint.Year-dateEffective.Year;
-				for(int numYears=0;numYears<numYearsLimit;numYears++) {
-					if(dateEffective>dateRefPoint) {
-						dateEffective=dateEffective.AddYears(-1);
-						break;
-					}
-					dateEffective=dateEffective.AddYears(1);
-				}
-			}
+			dateEffective=GetAnnualSegmentStart(dateRefPoint,dateEffective);
 			if(dateTerm>dateEffective.AddYears(1)) {
 				dateTerm=dateEffective.AddYears(1).AddDays(-1);
 			}

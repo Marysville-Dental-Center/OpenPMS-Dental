@@ -53,6 +53,10 @@ What this version brings since 0.2.1:
 - **Prescription templates imported from a file** (RX-IMPORT): Setup > Prescriptions has **Import...**, which reads a CSV file of
   templates, refuses a file with any mistake (listing each by row and column), previews the rest and adds the new ones; rows already there
   are skipped. [How-to](../how-to/import-prescription-templates.md).
+- **Fixed: discount plan years** (found in testing; Open Dental's own rule): when a discount plan subscription starts on a day other than
+  January 1, a procedure dated earlier in its year than the start's anniversary was counted in the wrong plan year, one year too late (a
+  plan from 1 March 2020: a procedure on 1 February 2023 counted in the year from 1 March 2023), so its annual maximum and frequency
+  limits could be missed or wrongly applied. It now counts in the year from 1 March 2022.
 
 Database step: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); no Open Dental table changes. The settings
 are rows of the program's own settings table.
