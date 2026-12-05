@@ -1,6 +1,6 @@
 # Routine maintenance on the OpenPMS API (MAINT-API)
 
-**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)); nothing built. It moves [routine maintenance](routine-maintenance.md) and its
+**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is in progress: [port note](../port-notes/MAINT-API-1.md). It moves [routine maintenance](routine-maintenance.md) and its
 [round 2](routine-maintenance-2.md) onto the OpenPMS API, following [the program's API mode](openpms-api-mode.md) (the "API mode design"
 below), whose rules hold unless this document says otherwise.
 
@@ -158,7 +158,7 @@ describe but left to the first area:
 
 | Package | What | Needs |
 |---|---|---|
-| (API's repository) | The specification's additions of section 3 and the reference implementation's maintenance part | the owner's answers below |
+| (API's repository) | The specification's additions of section 3 and the reference implementation's maintenance part, requested in [OpenPMS-Dental-API issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1) (2026-12-04) | the owner's answers below |
 | MAINT-API-1 | The first-area machinery (section 5) with Setup > OpenPMS API areas, `ApiMaintenance` with its mapping, routing lines, `MaintItems.SaveSetup`, the fake API's maintenance operations, the tests, the docs | the specification's additions, at a pinned commit |
 
 MAINT-API-1 can start on the program's half (section 5, `SaveSetup` in direct mode, the mapping against the specification's draft) while

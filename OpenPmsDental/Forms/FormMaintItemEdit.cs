@@ -553,21 +553,6 @@ namespace OpenPmsDental {
 		#endregion Result fields
 
 		#region Save and delete
-		///<summary>True when the steps differ from the saved ones in count, order, text or picture.</summary>
-		private bool AreStepsChanged() {
-			return !_listMaintSteps.Select(x => x.MaintStepNum+"|"+x.Description+"|"+x.ImageFileName)
-				.SequenceEqual(_listMaintStepsOld.Select(x => x.MaintStepNum+"|"+x.Description+"|"+x.ImageFileName));
-		}
-
-		private static string DescribeField(MaintField maintField) {
-			return maintField.MaintFieldNum+"|"+maintField.FieldName+"|"+maintField.FieldType+"|"+maintField.Unit+"|"+maintField.HasMin+"|"+maintField.ValueMin.ToStringNetFx()
-				+"|"+maintField.HasMax+"|"+maintField.ValueMax.ToStringNetFx()+"|"+maintField.IsRequired+"|"+maintField.FailingAnswer;
-		}
-
-		private bool AreFieldsChanged() {
-			return !_listMaintFields.Select(DescribeField).SequenceEqual(_listMaintFieldsOld.Select(DescribeField));
-		}
-
 		private void butSave_Click(object sender,EventArgs e) {
 			if(!textCount.IsValid() || !textLead.IsValid() || !textAnchor.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
@@ -587,50 +572,18 @@ namespace OpenPmsDental {
 				}
 			}
 			//An item without an assignee sends its reminders to every user with Maintenance Setup (labelUnassigned says so).
-			if(_isNew) {
-				MaintItems.Insert(maintItem);
+			//The pictures are copied first, so a picture that could not be copied is taken off its step before the steps are saved and logged. A new
+			//item has its folder only once it is saved: its steps are saved again without such a picture (its "added" entry names no picture).
+			if(!_isNew) {
 				WriteStepPictures(maintItem.MaintItemNum);
-				MaintSteps.Sync(maintItem.MaintItemNum,_listMaintSteps);
-				MaintFields.Sync(maintItem.MaintItemNum,_listMaintFields);
-				MaintAudit.LogSetup(maintItem,MaintAudit.GetTextAdded(maintItem));
-				if(maintItem.IsHidden) {
-					MaintAudit.LogSetup(maintItem,MaintAudit.GetTextHidden(maintItem,true));
-				}
-				_maintItem=maintItem;
-				DialogResult=DialogResult.OK;
-				return;
 			}
-			MaintItem maintItemCompare=maintItem.Copy();
-			maintItemCompare.IsHidden=_maintItemOld.IsHidden;//Hiding is logged on its own.
-			List<string> listChanges=new List<string>();
-			string changes=MaintItems.DescribeChanges(maintItemCompare,_maintItemOld);
-			if(changes!="") {
-				listChanges.Add(changes);
-			}
-			WriteStepPictures(maintItem.MaintItemNum);
-			List<string> listPictureChanges=MaintAudit.GetStepPictureChanges(_listMaintStepsOld,_listMaintSteps);
-			if(_listMaintSteps.Select(x => x.MaintStepNum+"|"+x.Description).SequenceEqual(_listMaintStepsOld.Select(x => x.MaintStepNum+"|"+x.Description))) {
-				listChanges.AddRange(listPictureChanges);//Only pictures changed.
-			}
-			else if(AreStepsChanged()) {
-				listChanges.Add(Lan.g(this,"checklist"));
-				listChanges.AddRange(listPictureChanges);
-			}
-			if(AreFieldsChanged()) {
-				listChanges.Add(Lan.g(this,"result fields"));
-			}
-			MaintItems.Update(maintItem,_maintItemOld);
-			if(AreStepsChanged()) {
-				MaintSteps.Sync(maintItem.MaintItemNum,_listMaintSteps);
-			}
-			if(AreFieldsChanged()) {
-				MaintFields.Sync(maintItem.MaintItemNum,_listMaintFields);
-			}
-			if(listChanges.Count>0) {
-				MaintAudit.LogSetup(maintItem,MaintAudit.GetTextEdited(maintItem,string.Join(", ",listChanges)));
-			}
-			if(maintItem.IsHidden!=_maintItemOld.IsHidden) {
-				MaintAudit.LogSetup(maintItem,MaintAudit.GetTextHidden(maintItem,maintItem.IsHidden));
+			//One save with its audit entries (MaintSetup, MaintItems.SaveSetup): the API's one request when maintenance is routed.
+			MaintSetupPlan maintSetupPlan=MaintSetup.GetPlan(maintItem,_isNew ? null : _maintItemOld,_listMaintSteps,_listMaintStepsOld,_listMaintFields,
+				_listMaintFieldsOld);
+			MaintItems.SaveSetup(maintSetupPlan);
+			if(_isNew && !WriteStepPictures(maintItem.MaintItemNum)) {
+				MaintItems.SaveSetup(maintItem,maintItem.Copy(),_listMaintSteps,_listMaintFields,isStepsChanged:true,isFieldsChanged:false,
+					listLogTexts:new List<string>());
 			}
 			_maintItem=maintItem;
 			DialogResult=DialogResult.OK;

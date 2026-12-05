@@ -77,6 +77,43 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ("DELETE FROM maintfield WHERE MaintItemNum="+POut.Long(maintItemNum));
 			Crud.MaintItemCrud.Delete(maintItemNum);
 		}
+
+		///<summary>Saves one Save of the item window (MaintSetup.GetPlan): the item (inserted when new), its checklist and field list when they
+		///changed (always for a new item), then the plan's audit entries under MaintenanceSetup. Returns the item's MaintItemNum. The one save the
+		///API's saveMaintItemSetup replaces when maintenance is routed (docs/specs/maintenance-api.md, section 4). The tables are MyISAM: as before,
+		///a failure part-way is not rolled back.</summary>
+		public static long SaveSetup(MaintItem maintItem,MaintItem maintItemOld,List<MaintStep> listMaintSteps,List<MaintField> listMaintFields,
+			bool isStepsChanged,bool isFieldsChanged,List<string> listLogTexts)
+		{
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				maintItem.MaintItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),maintItem,maintItemOld,listMaintSteps,listMaintFields,isStepsChanged,
+					isFieldsChanged,listLogTexts);
+				return maintItem.MaintItemNum;
+			}
+			if(maintItemOld==null) {
+				Insert(maintItem);
+			}
+			else {
+				Update(maintItem,maintItemOld);
+			}
+			if(maintItemOld==null || isStepsChanged) {
+				MaintSteps.Sync(maintItem.MaintItemNum,listMaintSteps);
+			}
+			if(maintItemOld==null || isFieldsChanged) {
+				MaintFields.Sync(maintItem.MaintItemNum,listMaintFields);
+			}
+			foreach(string logText in listLogTexts) {
+				MaintAudit.LogSetup(maintItem,logText);
+			}
+			return maintItem.MaintItemNum;
+		}
+
+		///<summary>Saves the plan (MaintSetup.GetPlan) through SaveSetup.</summary>
+		public static long SaveSetup(MaintSetupPlan maintSetupPlan) {
+			Meth.NoCheckMiddleTierRole();
+			return SaveSetup(maintSetupPlan.MaintItem,maintSetupPlan.MaintItemOld,maintSetupPlan.ListMaintSteps,maintSetupPlan.ListMaintFields,
+				maintSetupPlan.IsStepsChanged,maintSetupPlan.IsFieldsChanged,maintSetupPlan.ListLogTexts);
+		}
 		#endregion Modification Methods
 
 		#region Misc Methods
