@@ -37,7 +37,9 @@ tests updated for the first area.
 
 ## Still to do
 
-Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API's side, OpenPMS-Dental-API issue 1, lands.
+Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API serves maintenance. The specification has it since
+OpenPMS-Dental-API commit 69f9d67 (26 operations; `ApiRouting`'s list matches); the API's implementation builds it next. Then this package
+moves the pin and builds the adapters.
 
 Setup > OpenPMS API areas with its gallery (it warns to turn an area on only once every workstation runs this release), the coverage test
 and the write guard (design, section 5), `ApiMaintenance` and its mapping, the routing lines, the fake API's maintenance operations, the

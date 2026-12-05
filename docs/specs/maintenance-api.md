@@ -53,35 +53,37 @@ Their reads: `MaintItems.GetAll`, `GetOne`, `HasRecords`; `MaintSteps.GetForItem
 `GetWeekdays` (the settings cache). Outside the tables: step pictures and attachments are files in the images folder (`MaintAttachments`),
 and `MaintAlerts.Sync` writes the board's alerts to `alertitem`.
 
-## 3. What the API specification must add
+## 3. What the API specification adds
 
-The specification (pinned in `tools/api-client/spec-pin.txt`; its `main` is the same) already has an **Equipment Maintenance** part with 21
-operations matching round 1: items, steps and fields (list, get, create, update, delete), completions (list, get, create,
-`correctMaintRecord`) and their values (list, get), with the same permissions as the program (`MaintenanceSetup` for setup,
-`MaintenanceRecord` to record, the recorder or `MaintenanceSetup` to correct; reads need only a session). It lacks round 2 and two things
-the program needs to keep its behaviour. These are changes to the specification's repository, made by the API's own work, which this
-package waits for:
+The specification had an **Equipment Maintenance** part with 21 operations matching round 1: items, steps and fields (list, get, create,
+update, delete), completions (list, get, create, `correctMaintRecord`) and their values (list, get), with the same permissions as the
+program (`MaintenanceSetup` for setup, `MaintenanceRecord` to record, the recorder or `MaintenanceSetup` to correct; reads need only a
+session). Round 2 and the two operations the program needs to keep its behaviour were added on 2026-12-04 (OpenPMS-Dental-API commit
+69f9d67, closing its issue 1; owner: "write API spec into the API repo"), so the part has 26 operations, all at `x-since` 1.0 (the
+specification is still a draft):
 
 1. **Round 2's columns:** `MaintStep.ImageFileName`; `MaintField.FailingAnswer` (`EnumMaintFailingAnswer`: `No`, `Yes`, `None`);
-   `EnumMaintFieldType.YesNo` (6); `MaintRecord.CorrectiveActions`; `CorrectiveActions` in `createMaintRecord`'s request and in
-   `correctMaintRecord`'s (absent keeps the stored text).
+   `EnumMaintFieldType.YesNo`; `MaintRecord.CorrectiveActions`, in `createMaintRecord`'s request and in `correctMaintRecord`'s (absent
+   keeps the stored text). A step picture's file name is checked by the program's rule; the file stays in the file store.
 2. **Round 2's rules, enforced by the API:** a Yes/No value is flagged when it is the field's failing answer; a completion with a flagged
    value needs corrective actions (`422`, code `corrective_actions_required`) and one without keeps none; the same on a correction against
    the item's current fields. The program checks first, so the user sees its message; the API's check is the one that counts.
-3. **The item saved as a whole** (question 1): `PUT /maintitems/{MaintItemNum}/setup` (`saveMaintItemSetup`, `MaintenanceSetup`,
-   `If-Match` of the item): the item with its whole checklist and field list in one request, applied together or not at all, and one
-   security log entry naming every change, as the item window writes it today. Without it, a save is up to dozens of calls, a failure in
-   their middle leaves a half-saved item, and the audit trail gets one entry per call. Its create form (`POST /maintitems/setup`, with
-   `Idempotency-Key`) does the same for a new item.
-4. **The work days** (question 2): `GET /maintworkdays?DateFrom&DateTo` (`getMaintWorkDays`, any session): the days with an open provider or
-   employee schedule and the practice holidays (clinic 0) in the range, as dates only, and the Work days setting; `PUT /maintworkdays/settings`
-   (`MaintenanceSetup`, `If-Match`) saves the setting with its audit entry. The API's `listSchedules` would not do: it needs
-   `AppointmentsModule`, which a user who only records maintenance may not have, and it returns every schedule block of three years.
-5. **The audit texts:** the API's entries for these operations use the program's texts (`MaintAudit`), so the trail reads the same in both
-   modes; the specification names them in each operation's description.
+3. **The item saved as a whole** (question 1): `createMaintItemSetup` (`POST /maintitems/Setup`) and `saveMaintItemSetup`
+   (`POST /maintitems/{MaintItemNum}/Setup`, `If-Match` of the item), `MaintenanceSetup`: the item with its whole checklist and field list
+   in one request, applied together or not at all, and one security log entry naming every change, as the item window writes it today.
+   Without it, a save is up to dozens of calls, a failure in their middle leaves a half-saved item, and the audit trail gets one entry per
+   call.
+4. **The work days** (question 2): `getMaintWorkDays` (`GET /maintitems/WorkDays?DateFrom&DateTo`, any session, at most 1200 days): the
+   days with an open provider or employee schedule, the practice holidays (clinic 0) and the Work days setting, from which the program
+   builds its `MaintWorkCalendar` (question 3). The setting has its own `getMaintWorkDaySettings` and `updateMaintWorkDaySettings`
+   (`MaintenanceSetup`, `If-Match`), which writes its audit entry and signals the workstations' settings caches. The API's `listSchedules`
+   would not do: it needs `AppointmentsModule`, which a user who only records maintenance may not have, and it returns every schedule
+   block.
+5. **The audit texts:** the API's entries for these operations are the program's texts (`MaintAudit`, `MaintSetup`), quoted in each
+   operation's description, so the trail reads the same in both modes.
 
-Each addition has `x-since` of the specification's next version. The program's API mode needs every one of them to treat the area as served
-(section 5).
+The program's API mode needs all 26 listed in `GET /capabilities` to treat the area as served (section 5). The API's implementation has a
+design of its own for building them, kept with the implementation.
 
 ## 4. The program's side: the Maintenance area
 
@@ -159,7 +161,7 @@ describe but left to the first area:
 
 | Package | What | Needs |
 |---|---|---|
-| (API's repository) | The specification's additions of section 3 and the reference implementation's maintenance part, requested in [OpenPMS-Dental-API issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1) (2026-12-04) | the owner's answers below |
+| (the API) | The specification's additions of section 3: done 2026-12-04 (OpenPMS-Dental-API 69f9d67, [issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1)). The implementation's maintenance part, built from its own design by the implementation's session | the owner's answers below |
 | MAINT-API-1 | The first-area machinery (section 5) with Setup > OpenPMS API areas, `ApiMaintenance` with its mapping, routing lines, `MaintItems.SaveSetup`, the fake API's maintenance operations, the tests, the docs | the specification's additions, at a pinned commit |
 
 MAINT-API-1 can start on the program's half (section 5, `SaveSetup` in direct mode, the mapping against the specification's draft) while
@@ -172,5 +174,6 @@ the API's work is under way; the routing lines and the pin wait for the specific
 2. **Work days through the API** (section 3, item 4): "Maintenance operation (Recommended)": a maintenance work-days operation any
    signed-in user may read.
 3. **Due dates** (section 4): "The program (Recommended)": the program keeps computing due dates, moves and statuses from the API's data.
-4. **The specification's changes** (section 3): "API's own work (Recommended)": made in the API's own repository by its own work; MAINT-API-1
-   builds the program's half meanwhile and waits for the specification's pin.
+4. **The specification's changes** (section 3): "API's own work (Recommended)": made in the API's own repository by its own work, while
+   MAINT-API-1 builds the program's half. Superseded the same day: "write API spec into the API repo and add doc API service repo for new
+   features": the specification was written from here, with a design in the implementation's repository, which its own session builds.

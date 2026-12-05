@@ -20,6 +20,9 @@ Rules for every session in this repository. They override defaults. Owner decisi
   git submodules of their GitHub repositories. No third-party source is committed.
 - **New features take the API path** (owner, 2026-11-30): a new feature reads and writes through the OpenPMS API, never the database
   directly, so the program becomes a thin client over time.
+- **A new feature's API part is written from here** (owner, 2026-12-04): its operations go into the specification repository
+  (OpenPMS-Dental-API, by its own rules), and a design for building them into the API's implementation repository; that repository's own
+  session builds it (no Rust toolchain here).
 - **Native UI.** A visual opens in an ordinary standalone window (minimise, maximise, close); no special modes or flows unless the owner asks.
 
 ## Database schema

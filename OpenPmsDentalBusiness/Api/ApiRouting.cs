@@ -22,15 +22,15 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The areas this build has, in their order.</summary>
 		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance };
 
-		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, and the four it is asked to add
-		///(docs/specs/maintenance-api.md, section 3; OpenPMS-Dental-API issue 1). Until the server lists all of them, maintenance is not served.</summary>
+		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, all 26 (docs/specs/maintenance-api.md,
+		///section 3; OpenPMS-Dental-API 69f9d67). Until the server lists all of them, maintenance is not served.</summary>
 		private static readonly string[] _arrayOperationsMaintenance=new[] {
 			"listMaintFields","createMaintField","getMaintField","updateMaintField","deleteMaintField",
 			"listMaintItems","createMaintItem","getMaintItem","updateMaintItem","deleteMaintItem",
 			"listMaintRecords","createMaintRecord","getMaintRecord","correctMaintRecord",
 			"listMaintRecordValues","getMaintRecordValue",
 			"listMaintSteps","createMaintStep","getMaintStep","updateMaintStep","deleteMaintStep",
-			"saveMaintItemSetup","createMaintItemSetup","getMaintWorkDays","updateMaintWorkDaysSettings",
+			"createMaintItemSetup","saveMaintItemSetup","getMaintWorkDays","getMaintWorkDaySettings","updateMaintWorkDaySettings",
 		};
 
 		///<summary>Whether the business methods of the area go to the API on this workstation: false when the office has not turned it on (as read

@@ -1796,3 +1796,9 @@ questions, answered as cards:
 - who works out due dates, "The program (Recommended)": the program, from the API's data;
 - where the specification's changes are made, "API's own work (Recommended)": in the API's own repository; the program's half is built
   meanwhile and waits for the specification's pin.
+
+**The API's part written from here (2026-12-04).** The owner superseded "API's own work (Recommended)" the same day: "write API spec
+into the API repo and add doc API service repo for new features", and, as the work started, "You don't have rust tool chain. Just write
+docs. other session will build it". The specification's maintenance additions went into OpenPMS-Dental-API (commit 69f9d67) and a design
+for building them into the API's implementation repository, whose own session builds it. Standing rule from it: a new feature's API part
+is written into the specification, with a design document in the implementation's repository; the implementation's session builds it.
