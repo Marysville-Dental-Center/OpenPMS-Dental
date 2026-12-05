@@ -21,7 +21,13 @@ A new step that plain SQL can express is a SQL file instead of a class ([cross-p
 4. Each statement runs as `SET STATEMENT sql_mode='', time_zone='+00:00' FOR <statement>`, so the server's defaults do not matter.
 5. What the step logs: a comment line `-- log: <text>` gives the log line of the statement after it, with `{rows}` replaced by the rows the statement changed, and is logged only when it changed at least one (so a step whose statements all change nothing "found nothing to change", as a C# step that changes nothing). A statement without one is logged as itself with its row count. For `sql_steps.py` it is an ordinary comment.
 6. Make each statement safe to run again (`CREATE TABLE IF NOT EXISTS`, `INSERT ... SELECT ... WHERE NOT EXISTS`): MyISAM rolls nothing back, and a step cut short is run again after the restore. An applied SQL step never runs again, not even on a `RunAll` rerun, so a row an administrator changed since is left alone.
-7. The schema rule is the same: new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure.
+7. The schema rule is the same: new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure. The one exception
+   (owner, 2026-12-05) is the patient portal column `patient._portal_active_email` and its unique key, exactly as `SchemaVerifier` defines
+   them ([unique-patient-email.md](../../../docs/specs/unique-patient-email.md)).
+9. The OpenPMS API applies these files too (owner, 2026-12-05): at deploy it runs the steps of a pinned commit of this repository with a
+   plain client and records them exactly as `ForkMigrationRunner` does (`ForkMigrationsApplied`, `ForkSchemaLevel`), so whichever runs
+   first, the other finds the step applied. That is why rules 3 and 6 matter outside the program. The program's runner stays the fallback
+   until every area goes through the API; a build and its steps ship together, since an older build refuses a newer database.
 8. Regenerate `db/init/new-database.sql` (`tools/New-InitSql.ps1` on Windows, or `python3 -I tools/initsql.py build` anywhere) and commit it with the step.
 
 ## Steps and order

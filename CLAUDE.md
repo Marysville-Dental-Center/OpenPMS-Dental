@@ -34,6 +34,11 @@ Rules for every session in this repository. They override defaults. Owner decisi
   Open Dental's reference schema (`SchemaVerifier`).
 - Every schema change is a fork migration step ([README](OpenPmsDentalBusiness/Misc/ForkMigrations/README.md)); regenerate
   `db/init/new-database.sql` with it.
+- **The OpenPMS API applies the schema steps at deploy** (owner, 2026-12-05), from a pinned commit, recording them as the runner does;
+  the program's runner stays the fallback until every area is routed. Every SQL step runs in a plain client and is safe to run twice.
+- **One exception to Open Dental's tables** (owner, 2026-12-05): `patient._portal_active_email` and its unique key
+  `portal_active_email_uniq` (no two patients share an e-mail address), set by a fork step
+  ([unique-patient-email.md](docs/specs/unique-patient-email.md)).
 
 ## Git
 

@@ -1,21 +1,118 @@
-# A setting: each active patient has a different e-mail address
+# Each patient has a different e-mail address (UNIQUE-EMAIL)
 
-Owner decision of 2026-11-25 (roadmap, "A setting 'each active patient has a different e-mail address'"; owner question 12 in
-[decisions/owner-questions.md](../decisions/owner-questions.md)). Package **UNIQUE-EMAIL**.
+Package **UNIQUE-EMAIL**. Owner decisions of 2026-11-25 (owner question 12 in [decisions/owner-questions.md](../decisions/owner-questions.md)),
+2026-11-26 (deferred) and **2026-12-05** (this design; [decision](../decisions/owner-questions.md#schema-steps-applied-by-the-openpms-api-the-patient-e-mail-index-2026-12-05)).
 
-> **Status: deferred (owner, 2026-11-26).** Not implemented. The design below needs the program to add and drop a column and a key of
-> Open Dental's `patient` table, which the schema rule forbids, and it must be coordinated with the patient portal that uses the column.
-> The likely direction is to move the portal's column out of Open Dental's tables (a fork-only table). The design and the review's
-> findings are kept here for that work; see "Review findings (2026-11-26)" at the end.
+> **Status: design for review (2026-12-05).** Not implemented. It replaces the 2026-11-26 design's on/off setting, which is kept below under
+> "The earlier design (2026-11-25, superseded)" with its review findings.
 
-## Why
+## The owner's answers (2026-12-05)
 
-A patient portal that signs patients in by e-mail address needs one active patient per address. Some Open Dental databases enforce it
-with a generated column and a unique key on `patient` (`_portal_active_email`, `portal_active_email_uniq`). Adoption keeps them
-([port-notes/ADOPT-PORTAL-EMAIL.md](../port-notes/ADOPT-PORTAL-EMAIL.md)), but the program does not know about them: a save that
-breaks the rule fails with MariaDB's "Duplicate entry" error. This package makes the rule a setting of the program, with clear messages.
+- **Keep the index, as a schema step** ("A: keep the index"; "Build it"): the one recorded exception to "never change Open Dental's tables"
+  ([CLAUDE.md](../../CLAUDE.md)).
+- **For every patient, not just active ones** ("Unique for all"): no two patients share a non-empty e-mail address, whatever their status.
+- **A save that hits it gets the program's own message** ("Own message").
+- **"Same for family" and Add Family copy phones only**, never the e-mail.
+- **Before the upgrade, the patients who share an address are listed and corrected** ("prompt which patients share. correct it before
+  upgrade"): the upgrade does not run until there are none.
 
-## The setting
+## 1. The rule and the schema
+
+- The rule: two patients never have the same e-mail address. The comparison is the key's: the column's collation (`utf8mb3_general_ci`,
+  `PAD SPACE`), so case and trailing spaces are ignored. An empty address is no address and never conflicts.
+- The column keeps its name, `patient._portal_active_email` (a patient portal signs in by it), with a new expression, and its unique key
+  `portal_active_email_uniq` stays:
+  ``varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL``,
+  ``UNIQUE KEY `portal_active_email_uniq` (`_portal_active_email`)``.
+  The name now says less than the rule (it holds for inactive patients too); renaming it would break the portal's sign-in, so it stays.
+- `SchemaVerifier.PortalActiveEmailColumnDefinition` becomes the new expression. The verifier also accepts the old one (`PatStatus` = 0) only
+  below the step's level, so an adopted database that has the old column still matches until the step runs. Open Dental's next schema still
+  applies on top: it never touches the column. An Open Dental conversion that rebuilds `patient` would have to keep it (review finding 1);
+  the verifier reports any other definition.
+
+## 2. The schema step
+
+`db/migrations/<level>_patient_email_unique.sql`, plain SQL (runs in the program's runner and in the OpenPMS API's `db apply`), safe to run
+twice:
+
+```sql
+ALTER TABLE `patient` ADD COLUMN IF NOT EXISTS `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL;
+ALTER TABLE `patient` MODIFY COLUMN `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL;
+ALTER TABLE `patient` ADD UNIQUE KEY IF NOT EXISTS `portal_active_email_uniq` (`_portal_active_email`);
+```
+
+A database where the column is there with the active-only expression gets the new one (`MODIFY`); where it is already new, nothing changes.
+Each `ALTER` either completes or leaves the table as it was. With any two patients sharing an address, the `MODIFY` or the key fails (1062)
+and the step stops; section 3 keeps that from happening. `db/init/new-database.sql` gets the column and key.
+
+## 3. Before the upgrade: patients who share an address
+
+- **The check:** one read, `PatientEmailDuplicates.Find()`: every non-empty `Email` that two or more patients have, compared as the key
+  compares (grouped by the column's expression), with each patient's name, PatNum, status and birthdate. Parameterless SQL, no patient
+  data in any log (counts and PatNums only).
+- **In the program:** when the start-up check finds this step pending (`ForkVersionGuard`, before the backup and the runner), it runs the
+  check. With any found, it does not upgrade: a window **Patients sharing an e-mail address** lists them, grouped by address, with Print
+  and Export, and says to give each a different address (or none) in the current version, then start this version again. The program then
+  exits without changing the database, so the workstations keep running the current version meanwhile. With none, the upgrade runs.
+- **Before installing:** the same list in the current release (a report under Reports > Lists, added with this package's predecessor
+  release) so an office can clean up ahead of time. (Open point 1.)
+- **The OpenPMS API's `db apply`:** runs the same check (the query is in the step's comment, `-- check:`) before this step and refuses with
+  the count and the PatNums only; its design is the API implementation's (coordinated, section 8).
+
+## 4. Saves
+
+- **The message**, one text: "This e-mail address is already on another patient's chart: <LName, FName> (PatNum <n>). Each patient must
+  have a different e-mail address, or none."
+- **Before saving**, `Patients.GetOtherWithEmail(email,patNumExclude)` (parameterized, comparing on the column's expression so it agrees
+  with the key): Edit Patient (OK), Add Family (also among its own new members, before the first insert), sheet and eForm import, the
+  Patient Status tool. Each shows the message and saves nothing.
+- **Every other save** (HL7, X834, bridges, the API paths, the Middle Tier) goes through `Patients.Insert`/`Update`: a `MySqlException`
+  1062 naming `portal_active_email_uniq` becomes an `ODException` with the message, on the server side of the Middle Tier (review finding
+  5). No other duplicate-key error changes.
+- **"Same for family"** (`checkEmailPhoneSame`, `Patients.UpdateEmailPhoneForFam`) copies the phones and text permission only; its label
+  becomes "Phones same for entire family", and a note under the e-mail box says each patient has their own. **Add Family** no longer fills
+  members 2 to 5's e-mail from member 1's.
+- **Merging patients:** the patient merged from keeps its record (made inactive), so its e-mail would now clash with the one it was merged
+  into. The merge clears the from-patient's e-mail, copying it to the target first when the target has none (logged). (Open point 2.)
+
+## 5. Adoption and the checks
+
+- Adoption keeps an existing column and key as today (`Adoption.KeepPortalActiveEmail`); the step then gives every database the new
+  definition. A database without them gets them from the step.
+- `migration-preview`, the rehearsal (V5) and `HeadlessAdoption` accept the old or new definition before the step, only the new after.
+- The tools' allowed differences and `AdoptionValidation` stay as they are (they already allow the column and key).
+
+## 6. Tests
+
+- Unit: the message; `IsPortalEmailDuplicateKeyError` (1062 on that key only); the step file passes `sql_steps.py`'s rules.
+- Database (`UniqueEmailTests`, scratch `test_uniqueemail_*`): the step on a database without the column, with the old one, with the new
+  one, twice; refused with duplicates (and the database unchanged); the check finds duplicates ignoring case and trailing spaces, across
+  statuses, and not empty addresses; `Patients.Update` with a duplicate throws the message; "same for family" leaves e-mail alone; merge;
+  `SchemaVerifier` matches after the step; `new-database.sql` has the column and key.
+- UI: the duplicates window and the changed Edit Patient label on the layout grid, a before/after gallery at 100% and 150%.
+
+## 7. Documents
+
+Port note `docs/port-notes/UNIQUE-EMAIL.md`; a how-to, "Each patient has a different e-mail address" (what staff see, fixing the list before
+an upgrade); ADOPT-PORTAL-EMAIL and the adoption runbook (the new definition); release notes (the upgrade may stop and list patients).
+
+## 8. Outside this repository
+
+- **The OpenPMS API** applies the step at deploy (section 3, its check); its patient writes get the same 1062 and should answer with the same
+  rule.
+- **A patient portal** that signs in by `_portal_active_email` now finds inactive patients' addresses too: it must check the patient's status
+  itself if only active patients may sign in.
+
+## 9. Open points
+
+1. The report in the release before (section 3): a small separate package, so offices can clean up before installing. Recommended.
+2. Merge: clear the from-patient's e-mail (copying it to the target when the target has none). Recommended.
+3. Patients with no address are unaffected; offices that keep one family address on every member's chart lose that habit: the address
+   stays on one member (the guarantor, by the office's choice during cleanup).
+
+## The earlier design (2026-11-25, superseded)
+
+### The setting
 
 - Preference row `ForkPatientEmailUnique` (fork name, like the other `Fork*` rows): `1` on, missing or `0` off. Off by default.
 - The setting is **on exactly when the column and key exist** with the expected definitions (`SchemaVerifier.PortalActiveEmail*`). The
@@ -26,7 +123,7 @@ breaks the rule fails with MariaDB's "Duplicate entry" error. This package makes
   owner's decision, and the verifier already allows exactly this column and key against every reference, so a database with them still
   matches Open Dental's reference schema and Open Dental's next schema still applies on top (it never touches the column).
 
-## Where it is set
+### Where it is set
 
 Setup, Preferences, Family, General: a row "Each active patient has a different e-mail address" with its state ("On" / "Off") and a
 button **Change...**, which opens the window **Patient e-mail addresses** (a native standalone window, Setup and Security Admin
@@ -41,7 +138,7 @@ permissions):
   key and the column, writes the preference and the log entry.
 - A failure (a duplicate added in the meantime, a lock timeout) leaves the schema as it was and shows the reason; the list refreshes.
 
-## Where it is checked
+### Where it is checked
 
 When on, a save that would give an active patient an address another active patient has is stopped with one message:
 
@@ -58,7 +155,7 @@ When on, a save that would give an active patient an address another active pati
   patient), so the caller's usual error handling shows or logs it. No other duplicate-key error is changed.
 - Merging patients (FormPatientMerge) is not affected: the patient merged from becomes inactive.
 
-## Tests
+### Tests
 
 - Unit: the message text; `IsPortalEmailDuplicateKeyError` recognizes 1062 on that key only.
 - Database (new suite `UniqueEmailTests`, scratch databases `test_uniqueemail_*`): turning on with duplicates is refused and lists them;
@@ -67,16 +164,16 @@ When on, a save that would give an active patient an address another active pati
   message; turning off drops both; the preference follows the schema when they disagree; adoption of a database with the key writes `1`.
 - UI: the Family General row and the new window on the layout grid at 100% and 150% (`GridRulesTests`), a before/after gallery.
 
-## Documents
+### Documents
 
 Port note `docs/port-notes/UNIQUE-EMAIL.md`; a how-to guide with screenshots, "Require a different e-mail address for each patient"
 ([how-to/](../how-to/README.md)); ADOPT-PORTAL-EMAIL and the runbook say adoption turns the setting on; the roadmap entry moves to "Done".
 
-## Open points
+### Open points
 
 - The window's permission: Setup, plus Security Admin because turning off can break a portal's sign-in. Recommended as written.
 
-## Review findings (2026-11-26)
+### Review findings (2026-11-26)
 
 A separate review agent checked this design before implementation. Its findings, to settle when the work resumes:
 

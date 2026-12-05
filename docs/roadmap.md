@@ -189,11 +189,11 @@ computes or checks them.
   of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
   the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
   program's own permission numbers in `grouppermission` and the release's `documentmisc` rows.
-- **A setting "each active patient has a different e-mail address"** (owner, 2026-11-25; **deferred**, owner, 2026-11-26). Off by
-  default; when on, checked before saving, with a clear message, wherever a patient's e-mail or status changes. It must be coordinated with
-  the patient portal that uses `patient._portal_active_email`, and will likely move that column out of Open Dental's tables. The design and
-  its review's findings: [specs/unique-patient-email.md](specs/unique-patient-email.md). Until then adoption keeps such a column and key,
-  and a duplicate shows MariaDB's error ([ADOPT-PORTAL-EMAIL](port-notes/ADOPT-PORTAL-EMAIL.md)).
+- **Each patient has a different e-mail address** (UNIQUE-EMAIL; owner, 2026-11-25, deferred 2026-11-26, decided 2026-12-05): no two
+  patients share an address, whatever their status, enforced by the patient portal column's unique key, which a schema step sets (the one
+  exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade
+  first lists patients who share an address for staff to correct. Design for review: [specs/unique-patient-email.md](specs/unique-patient-email.md).
+  Until it is built, adoption keeps an existing column and key, and a duplicate shows MariaDB's error ([ADOPT-PORTAL-EMAIL](port-notes/ADOPT-PORTAL-EMAIL.md)).
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file

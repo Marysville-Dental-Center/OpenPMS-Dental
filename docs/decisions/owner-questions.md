@@ -1808,3 +1808,23 @@ whole on the program's side (port note [MAINT-API-1](../port-notes/MAINT-API-1.m
 
 **Setup > OpenPMS API > Areas approved (2026-12-05).** Shown its gallery (four states at 100% and 150%), the owner answered "Approve
 (Recommended)"; its pictures are in `approved.tsv` as G-MAINT-API-1.
+
+## Schema steps applied by the OpenPMS API; the patient e-mail index (2026-12-05)
+
+Made in the organization's architecture record and confirmed here with cards on 2026-12-05.
+
+**The API applies the schema steps.** The owner's card there: "API applies them". Confirmed here: "Record it (Recommended)". The OpenPMS
+API runs this repository's SQL schema steps at deploy, from a pinned commit, and records them as `ForkMigrationRunner` does; the program's
+runner stays the fallback until every area goes through the API. Every SQL step must run in a plain client and be safe to run twice
+(already the SQL-step rules). Recorded in [CLAUDE.md](../../CLAUDE.md), the [fork migrations README](../../OpenPmsDentalBusiness/Misc/ForkMigrations/README.md)
+and the [release process](../develop/release-process.md).
+
+**The patient e-mail index stays, as a schema step.** The owner's card there: "A: keep the index". Confirmed here: "Build it
+(Recommended)", and for a save that hits it, "Own message (Recommended)". `patient._portal_active_email` and its unique key
+`portal_active_email_uniq` become a fork schema step, the one recorded exception to "never change Open Dental's tables". It supersedes the
+deferral of UNIQUE-EMAIL of 2026-11-26 and its design's on/off setting ([unique-patient-email.md](../specs/unique-patient-email.md)).
+
+Asked next about the consequences (cards, 2026-12-05): for "same for family" and Add Family, "Copy phones only. expand to all patients,
+not just active", clarified as "Unique for all" (no two patients share an address, whatever their status); for a database where patients
+already share an address, "prompt which patients share. correct it before upgrade". The design: [unique-patient-email.md](../specs/unique-patient-email.md).
+
