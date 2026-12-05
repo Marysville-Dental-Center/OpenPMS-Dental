@@ -945,6 +945,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
+| MAINT-API-1 | Routine maintenance, the first area of existing tables routed, ahead of the order above (owner, 2026-12-04): the first-area machinery (the area switch in Setup > OpenPMS API areas, the start-up check, fail-fast, the coverage test, the write guard) and the maintenance adapters; design [maintenance-api.md](maintenance-api.md) | API-0; the specification's maintenance additions (its section 3) |
 
 Order: new features first, then the table moves (owner, 2026-11-29, section 1). Each package gets its design section first, as every package does.
 

@@ -1783,3 +1783,16 @@ mocks, "Build, then galleries (Recommended)".
 
 **The gallery (2026-12-04).** Shown gallery G-MAINT2 (the maintenance windows at 100% and 150%, before and after, and the new states),
 the owner chose "Approve (Recommended)"; its 24 pictures are in `tests/WindowChecksTests/UiApproved/approved.tsv`.
+
+## Maintenance on the OpenPMS API (MAINT-API, 2026-12-04)
+
+After MAINT-2, asked what next, the owner chose "Maintenance to the API (Recommended)": maintenance becomes the first area routed to the
+OpenPMS API, ahead of the API mode design's order of table moves. Design: [maintenance-api.md](../specs/maintenance-api.md). The four
+questions, answered as cards:
+
+- saving an item through the API, the owner chose "One request (Recommended)": one new API operation saves the item with its checklist and
+  fields, all or nothing, with one audit entry;
+- reading the work days, "Maintenance operation (Recommended)": a maintenance work-days operation any signed-in user may read;
+- who works out due dates, "The program (Recommended)": the program, from the API's data;
+- where the specification's changes are made, "API's own work (Recommended)": in the API's own repository; the program's half is built
+  meanwhile and waits for the specification's pin.
