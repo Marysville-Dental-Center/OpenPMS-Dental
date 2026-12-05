@@ -108,14 +108,15 @@ Each addition has `x-since` of the specification's next version. The program's A
 API-0 built the plumbing with no area routed. Maintenance, the first area, completes what section 3.1 and 3.3 of the API mode design
 describe but left to the first area:
 
-- **The switch:** a fork setting per area, `ApiAreaRouted.Maintenance` (off), set in **Setup > OpenPMS API areas** (the window 3.9 of the
-  API mode design adds with the first area) by a Security Admin, only while
-  the server serves the area (every operation of section 4 listed in `GET /capabilities` at an `x-since` this build supports). Read once
+- **The switch:** a setting per area in the program's settings table, `ApiAreaRoutedMaintenance` (`1` on; off without a row; settings keys
+  are letters and digits only), set in **Setup > OpenPMS API areas** (the window 3.9 of the API mode design adds with the first area) by a
+  Security Admin, only while the server serves the area (every operation of section 4 listed in `GET /capabilities` at an `x-since` this build supports). Read once
   when the workstation connects; a change takes effect when each workstation restarts.
-- **The start-up check:** a build without the Maintenance area on a database where it is routed refuses to start, naming the area and
-  asking for the current release.
-- **Served, after sign-in:** the capabilities are read again; an area routed but not served (or the API not answering) is unavailable with
-  the API mode design's message, never written directly.
+- **The start-up check:** a build without an area on a database where it is routed refuses to start (exit code 144), naming the area and
+  asking for the current release. Builds before MAINT-API-1 have no such check, so Setup > OpenPMS API areas says to turn an area on only once
+  every workstation runs this release or later (the update server's published release keeps them current).
+- **Served, after sign-in:** the capabilities are read when the session opens; an area routed but not served (or the API not answering, or a
+  specification of another major version) is unavailable with a message naming why, never written directly.
 - **Fail fast after an outage:** after a call fails to connect, the area's calls fail at once for 30 seconds instead of each waiting for the
   connect time-out; the board says maintenance is unavailable and offers **Retry**.
 - **The coverage test:** every method that writes one of the area's five tables (found by scanning the business library for their CRUD

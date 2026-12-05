@@ -65,7 +65,7 @@ them: for example *appointments* (`appointment`, `apptfield`, `histappointment`,
 An area is **routed** on a database when both hold, read once when the workstation connects:
 
 1. this build has its adapters (section 3.2);
-2. the office turned the area on: a fork-only preference per area (`ApiAreaRouted.<Area>`, off by default), set in Setup by a user with
+2. the office turned the area on: a fork-only preference per area (`ApiAreaRouted<Area>` in the program's settings table, off by default), set in Setup by a user with
    Security Admin (owner, 2026-11-29: "Office-wide switch").
 
 The server's capabilities never make a routed area direct again. **Served** means: the server's `GET /api/v1/capabilities` lists, in a part

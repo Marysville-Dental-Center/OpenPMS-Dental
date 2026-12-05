@@ -14,13 +14,29 @@ Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's a
 - The field comparison now formats the limits invariantly (the window's copy used the current culture; harmless there, as both sides
   were formatted alike).
 
+- **The Maintenance area** (design, section 5): `ApiArea.Maintenance`, this build's first area, with its operations (the specification's
+  21 and the 4 it is asked to add; until the server lists all of them, maintenance is not served). `ApiAreaSwitches` (new,
+  `OpenPmsDentalBusiness/Api/ApiAreas.cs`) reads the office's switches, `ApiAreaRoutedMaintenance` in the program's settings table, once
+  at start-up (`ApiConnection.ReadAreaSwitches`, from `PrefL.CheckApiAreaSwitches`), kept until the program restarts; a switch for an area
+  this build does not have stops the program at start-up (exit code 144). `ApiRouting.IsRouted` is false for an area that is off and
+  never asks the server; for one that is on it opens the session and is true only when the server serves every operation, else throws
+  `ApiAreaUnavailableException` (not served, or not answering), never falling back to the database. `ApiFailFast` makes the calls fail at
+  once for 30 seconds after the API did not answer. No routing line calls it yet, and nothing turns the switch on: both come with the
+  adapters and Setup > OpenPMS API areas.
+- Help > About's OpenPMS API box now says "Areas of this version that use the API: none served." when the server serves none.
+
 ## Tests
 
 `tests/MaintenanceTests/MaintSetupTests.cs`: the plan for a new, unchanged, edited and picture-only save; every field setting counted as a
 change, the same text in another culture; and on a scratch database, a new item then an edit, saved with one audit entry each and the
 unchanged fields not rewritten.
+`tests/OpenPmsApiTests/ApiAreaTests.cs`: the switches (only `1` is on, keys without case, unknown areas and the start-up message); an area
+that is off never asks; on and served, else unavailable (not served, capabilities unreadable, another major version, its part turned off);
+the API down, then failing fast for 30 seconds and trying again; a refusal or a missing address does not fail fast. API-0's routing and About
+tests updated for the first area.
 
 ## Still to do
 
-The first-area machinery (design, section 5), `ApiMaintenance` and its mapping, the routing lines, the fake API's maintenance operations,
-Setup > OpenPMS API areas with its gallery, and the docs; the routing lines and the specification pin wait for the API's additions.
+Setup > OpenPMS API areas with its gallery (it warns to turn an area on only once every workstation runs this release), the coverage test
+and the write guard (design, section 5), `ApiMaintenance` and its mapping, the routing lines, the fake API's maintenance operations, the
+board's unavailable line with Retry, and the docs; the routing lines and the specification pin wait for the API's additions.

@@ -80,11 +80,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Routing_NoAreaInThisBuild_IsRoutedFalse() {
-			Assert.AreEqual(0,Enum.GetValues(typeof(ApiArea)).Length,"API-0 has no area.");
-			Assert.AreEqual(0,ApiRouting.AreasInThisBuild.Count);
-			Assert.IsFalse(ApiRouting.IsRouted((ApiArea)0));
-			Assert.IsFalse(ApiRouting.IsRouted((ApiArea)1));
+		public void Routing_MaintenanceTheOnlyArea_OffUntilTurnedOn_NotServedByTheFake() {
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance },Enum.GetValues(typeof(ApiArea)),"MAINT-API-1: the first area.");
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance },ApiRouting.AreasInThisBuild.ToList());
+			Assert.IsFalse(ApiRouting.IsRouted(ApiArea.Maintenance),"Off: a test process never read the switches.");
 			Assert.AreEqual(0,ApiRouting.GetAreasServed(FakeApiServer.MakeCapabilities()).Count);
 			Assert.IsTrue(ApiRouting.IsApiVersionSupported("1.0"));
 			Assert.IsTrue(ApiRouting.IsApiVersionSupported("1.3"));
@@ -163,7 +162,7 @@ namespace OpenPmsApi.Tests {
 				TimeZone="America/Los_Angeles\r\nX" };
 			List<string> listLines=ApiAboutSummary.GetLines(systemCapabilities);
 			CollectionAssert.AreEqual(new[] { "Server: Example API 1.0.0-draft","Specification version: 1.0","Practice time zone: America/Los_AngelesX",
-				ApiAboutSummary.LineNoAreas },listLines);
+				"Areas of this version that use the API: none served." },listLines);
 			systemCapabilities.Implementation=new string('x',500);
 			Assert.AreEqual("Server: ".Length+100+" 1.0.0-draft".Length,ApiAboutSummary.GetLines(systemCapabilities)[0].Length,"Bounded.");
 		}

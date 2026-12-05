@@ -1336,6 +1336,9 @@ namespace OpenPmsDental{
 			if(!PrefL.CheckProgramVersion(this,isSilentUpdate,chooseDatabaseInfo,CommandLineArgs_)) {
 				return false;
 			}
+			if(!PrefL.CheckApiAreaSwitches(isSilentUpdate)) {
+				return false;
+			}
 			if(dbVersionOld!=PrefC.GetString(PrefName.DataBaseVersion) && !isSilentUpdate) {
 				MsgBox.Show("Database update successful");
 			}

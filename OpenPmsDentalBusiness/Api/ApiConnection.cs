@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Xml;
 using CodeBase;
@@ -29,6 +30,51 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The ETags read in this sign-in's session; cleared when it ends.</summary>
 		public static ApiETags ETags { get; }=new ApiETags();
+		///<summary>Fail fast after the API did not answer (MAINT-API-1), for every routed area of this workstation.</summary>
+		public static ApiFailFast FailFast { get; }=new ApiFailFast(TimeProvider.System);
+		///<summary>The areas the office turned on, read once at start-up (ReadAreaSwitches); every area off until then.</summary>
+		private static ApiAreaSwitches _apiAreaSwitches=ApiAreaSwitches.AllOff;
+
+		///<summary>Reads the areas' switches from the program's settings (the cache, filled at start-up with the preferences) and keeps them until
+		///the program restarts (3.1). Called once at start-up, after the database is up to date; the caller refuses to start when the result's
+		///GetStartupProblem is not "". Throws what reading the settings throws.</summary>
+		public static ApiAreaSwitches ReadAreaSwitches() {
+			DataTable table=ForkSettings.GetTableFromCache(false);
+			List<KeyValuePair<string,string>> listSettings=new List<KeyValuePair<string,string>>();
+			foreach(DataRow dataRow in table.Rows) {
+				listSettings.Add(new KeyValuePair<string,string>(dataRow["SettingKey"].ToString()??"",dataRow["SettingValue"].ToString()??""));
+			}
+			ApiAreaSwitches apiAreaSwitches=ApiAreaSwitches.FromSettings(listSettings);
+			lock(_lock) {
+				_apiAreaSwitches=apiAreaSwitches;
+			}
+			return apiAreaSwitches;
+		}
+
+		///<summary>The switches read at start-up.</summary>
+		public static ApiAreaSwitches GetAreaSwitches() {
+			lock(_lock) {
+				return _apiAreaSwitches;
+			}
+		}
+
+		///<summary>For ApiRouting.IsRouted: opens this sign-in's session when it is not open (GetSession's exceptions), then what the server serves.
+		///</summary>
+		public static SystemCapabilities? GetCapabilitiesOpening() {
+			GetSession();
+			return GetCapabilities();
+		}
+
+		///<summary>The configured address for a message, or "" when none is set or it cannot be read.</summary>
+		public static string GetAddressText() {
+			try {
+				return GetAddress()?.ToString()??"";
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("The OpenPMS API address could not be read for a message: "+ex.GetType().Name);
+				return "";
+			}
+		}
 
 		///<summary>The configured address, or null when the API is off (no element, an empty one, or one that is not an address, which is logged).</summary>
 		public static ApiAddress? GetAddress() {

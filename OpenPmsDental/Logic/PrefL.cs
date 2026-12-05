@@ -89,6 +89,22 @@ namespace OpenPmsDental {
 				MsgBox.Show("Prefs","The database was adopted. Start the program again to use it.");
 			}
 		}
+
+		///<summary>MAINT-API-1 (docs/specs/maintenance-api.md, section 5): reads the office's switches of the areas routed to the OpenPMS API, kept
+		///until the program restarts, and refuses to start (exit code 144) when one is on that this build does not have: it would write those tables
+		///straight to the database while the other workstations write them through the API. Returns false if the program must exit.</summary>
+		public static bool CheckApiAreaSwitches(bool isSilent) {
+			OpenPmsDentalBusiness.Api.ApiAreaSwitches apiAreaSwitches=OpenPmsDentalBusiness.Api.ApiConnection.ReadAreaSwitches();
+			string problem=apiAreaSwitches.GetStartupProblem();
+			if(problem=="") {
+				return true;
+			}
+			FormOpenDental.ExitCode=144;//An area routed to the OpenPMS API that this build does not have
+			if(!isSilent) {
+				MessageBox.Show(problem);
+			}
+			return false;
+		}
 		#endregion Version guard
 
 		#region Conversion

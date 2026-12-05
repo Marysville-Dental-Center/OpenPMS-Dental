@@ -1,5 +1,6 @@
 // The areas of the program that can move to the OpenPMS API, whether one is routed, and what a server's capabilities serve. Package API-0
-// (docs/specs/openpms-api-mode.md, sections 3.1 and 3.11): no area yet.
+// (docs/specs/openpms-api-mode.md, sections 3.1 and 3.11); the first area, routine maintenance, and its switch, start-up check and fail-fast:
+// MAINT-API-1 (docs/specs/maintenance-api.md, section 5).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -7,29 +8,91 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace OpenPmsDentalBusiness.Api {
-	///<summary>The areas this build has adapters for, one value per area (3.1). None yet: the package that routes the first area adds its value, its
-	///operations to ApiRouting.GetOperationIds and its office-wide preference.</summary>
+	///<summary>The areas this build has adapters for, one value per area (3.1), each with its operations (ApiRouting.GetOperationIds) and its
+	///office-wide switch (ApiAreaSwitches). A value's name is part of its switch's key: never rename one.</summary>
 	public enum ApiArea {
+		///<summary>Routine maintenance: maintitem, maintstep, maintfield, maintrecord, maintrecordvalue (docs/specs/maintenance-api.md).</summary>
+		Maintenance,
 	}
 
-	///<summary>Whether a business method's area goes to the API (3.1): this build has the area's adapters, the server lists every operation they use, and
-	///the office turned the area on. In API-0 no area exists, so IsRouted is false for every value and every business method runs as before.</summary>
+	///<summary>Whether a business method's area goes to the API (3.1): the office turned the area on (ApiAreaSwitches, read when the workstation
+	///started), and then the server must serve every operation the area's adapters use. An area turned on but not served, or with the API down,
+	///is unavailable (ApiAreaUnavailableException): it is never written directly instead, so each table keeps one writer.</summary>
 	public static class ApiRouting {
-		///<summary>The areas this build has, in their order. Empty in API-0.</summary>
-		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=Array.Empty<ApiArea>();
+		///<summary>The areas this build has, in their order.</summary>
+		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance };
 
-		///<summary>False: no area is routed in this build (3.11).</summary>
+		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, and the four it is asked to add
+		///(docs/specs/maintenance-api.md, section 3; OpenPMS-Dental-API issue 1). Until the server lists all of them, maintenance is not served.</summary>
+		private static readonly string[] _arrayOperationsMaintenance=new[] {
+			"listMaintFields","createMaintField","getMaintField","updateMaintField","deleteMaintField",
+			"listMaintItems","createMaintItem","getMaintItem","updateMaintItem","deleteMaintItem",
+			"listMaintRecords","createMaintRecord","getMaintRecord","correctMaintRecord",
+			"listMaintRecordValues","getMaintRecordValue",
+			"listMaintSteps","createMaintStep","getMaintStep","updateMaintStep","deleteMaintStep",
+			"saveMaintItemSetup","createMaintItemSetup","getMaintWorkDays","updateMaintWorkDaysSettings",
+		};
+
+		///<summary>Whether the business methods of the area go to the API on this workstation: false when the office has not turned it on (as read
+		///at start-up); true when it is on and this sign-in's server serves it. Throws ApiAreaUnavailableException when it is on but cannot be used
+		///(not served, the API down, or down a moment ago: ApiFailFast), and ApiConfigurationException when this computer has no address or no
+		///user is signed in. Never false for an area that is on.</summary>
 		public static bool IsRouted(ApiArea apiArea) {
-			return false;
+			return IsRouted(apiArea,ApiConnection.GetAreaSwitches(),ApiConnection.GetCapabilitiesOpening,ApiConnection.FailFast,
+				ApiConnection.GetAddressText());
+		}
+
+		///<summary>IsRouted with its inputs, for the tests: funcGetCapabilities opens the session when needed and returns what the server serves
+		///(null when they could not be read); it throws ApiException when the API cannot be reached.</summary>
+		public static bool IsRouted(ApiArea apiArea,ApiAreaSwitches apiAreaSwitches,Func<SystemCapabilities?> funcGetCapabilities,ApiFailFast apiFailFast,
+			string addressText)
+		{
+			if(!apiAreaSwitches.IsOn(apiArea)) {
+				return false;
+			}
+			if(apiFailFast.IsFailing()) {
+				throw ApiAreaUnavailableException.MakeNotAnswering(apiArea,addressText);
+			}
+			SystemCapabilities? systemCapabilities;
+			try {
+				systemCapabilities=funcGetCapabilities();
+			}
+			catch(ApiConfigurationException) {
+				throw;
+			}
+			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out") {//No answer came.
+				apiFailFast.NoteFailure();
+				throw ApiAreaUnavailableException.MakeNotAnswering(apiArea,addressText,ex);
+			}
+			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !IsServed(systemCapabilities,GetOperationIds(apiArea))) {
+				throw ApiAreaUnavailableException.MakeNotServed(apiArea);
+			}
+			apiFailFast.NoteSuccess();
+			return true;
+		}
+
+		///<summary>How staff read the area's name in a sentence.</summary>
+		public static string GetAreaText(ApiArea apiArea) {
+			switch(apiArea) {
+				case ApiArea.Maintenance:
+					return "maintenance";
+				default:
+					return apiArea.ToString();
+			}
 		}
 
 		///<summary>The operationIds the area's adapters use; the server must list them all for the area to be served. Empty for an area this build does
 		///not have.</summary>
 		public static IReadOnlyList<string> GetOperationIds(ApiArea apiArea) {
-			return Array.Empty<string>();
+			switch(apiArea) {
+				case ApiArea.Maintenance:
+					return _arrayOperationsMaintenance;
+				default:
+					return Array.Empty<string>();
+			}
 		}
 
-		///<summary>The areas of this build whose every operation the capabilities list in an enabled part. Empty in API-0.</summary>
+		///<summary>The areas of this build whose every operation the capabilities list in an enabled part.</summary>
 		public static List<ApiArea> GetAreasServed(SystemCapabilities systemCapabilities) {
 			return AreasInThisBuild.Where(x => IsServed(systemCapabilities,GetOperationIds(x))).ToList();
 		}
