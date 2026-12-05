@@ -25,6 +25,10 @@ Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's a
   adapters and Setup > OpenPMS API areas.
 - Help > About's OpenPMS API box now says "Areas of this version that use the API: none served." when the server serves none.
 
+- **The specification pinned** at OpenPMS-Dental-API 69f9d67 (`tools/api-client/spec-pin.txt`), with the 26 maintenance operations in
+  `operations.txt` and their types generated (`ApiModels.g.cs`: `MaintItemSetupRequest`, `MaintItemSetup`, `MaintWorkDays`,
+  `MaintWorkDaySettings` and the tables' own).
+
 ## Tests
 
 `tests/MaintenanceTests/MaintSetupTests.cs`: the plan for a new, unchanged, edited and picture-only save; every field setting counted as a
@@ -37,9 +41,9 @@ tests updated for the first area.
 
 ## Still to do
 
-Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API serves maintenance. The specification has it since
-OpenPMS-Dental-API commit 69f9d67 (26 operations; `ApiRouting`'s list matches); the API's implementation builds it next. Then this package
-moves the pin and builds the adapters.
+Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API serves maintenance; the owner then asked to build the program's half
+now ("now you've written the API spec. you can build OpenPMS now?"), tested against the fake API. The API's implementation builds its
+side from its own design.
 
 Setup > OpenPMS API areas with its gallery (it warns to turn an area on only once every workstation runs this release), the coverage test
 and the write guard (design, section 5), `ApiMaintenance` and its mapping, the routing lines, the fake API's maintenance operations, the

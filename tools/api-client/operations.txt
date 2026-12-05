@@ -106,3 +106,31 @@ matchCommPhoneNumber
 createCommPlacedCall
 updateCommPlacedCall
 getCommPlacedCall
+# MAINT-API-1 (docs/specs/maintenance-api.md, section 4): routine maintenance, the first area routed to the API; all 26 operations, which
+# the server must list for the area to be served (ApiRouting.GetOperationIds).
+listMaintItems
+getMaintItem
+createMaintItem
+updateMaintItem
+deleteMaintItem
+createMaintItemSetup
+saveMaintItemSetup
+listMaintSteps
+getMaintStep
+createMaintStep
+updateMaintStep
+deleteMaintStep
+listMaintFields
+getMaintField
+createMaintField
+updateMaintField
+deleteMaintField
+listMaintRecords
+getMaintRecord
+createMaintRecord
+correctMaintRecord
+listMaintRecordValues
+getMaintRecordValue
+getMaintWorkDays
+getMaintWorkDaySettings
+updateMaintWorkDaySettings
