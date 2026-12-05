@@ -25,9 +25,19 @@ Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's a
   adapters and Setup > OpenPMS API areas.
 - Help > About's OpenPMS API box now says "Areas of this version that use the API: none served." when the server serves none.
 
-- **The specification pinned** at OpenPMS-Dental-API 69f9d67 (`tools/api-client/spec-pin.txt`), with the 26 maintenance operations in
-  `operations.txt` and their types generated (`ApiModels.g.cs`: `MaintItemSetupRequest`, `MaintItemSetup`, `MaintWorkDays`,
-  `MaintWorkDaySettings` and the tables' own).
+- **The specification pinned** at OpenPMS-Dental-API c12aa9a (`tools/api-client/spec-pin.txt`; 69f9d67 added the operations, a0f921b
+  made the setup's steps and fields their own types, c12aa9a corrected the Pass/Fail values to "1" and "0" and says a setup save's `Item`
+  is the whole item), with the 26 maintenance operations in `operations.txt` and their types generated (`ApiModels.g.cs`).
+- **The adapter** `OpenPmsDentalBusiness/Api/ApiMaintenance.cs`: one method per business method, the mapping both ways (the API's null to
+  the schema's sentinels, dates without time, enum names checked: an unknown one is refused, never guessed), lists read page by page, the
+  item's and the work-day setting's ETags kept in the session's `ApiETags` for `If-Match`, a 409 on delete as the program's message, the
+  corrective-actions rule checked before a completion is sent, and a correction worked out with the direct mode's plan and sent whole.
+- **The routing lines** in every business method of the five tables and the work days (`MaintItems`, `MaintSteps`, `MaintFields`,
+  `MaintRecords`, `MaintRecordValues`, `MaintWorkDays`), after the Middle Tier check. In routed mode the API writes every audit entry;
+  so each mode writes it once, recording's and deleting's entries moved from the windows into `MaintRecords.Insert` and
+  `MaintItems.Delete`.
+- **The windows** (board, history, item, completion, work days) show an `ApiException`'s message when the API cannot be used, refuses a
+  change (422) or the item changed on another computer (412); the board offers Retry. The alert thread already logs and keeps going.
 
 ## Tests
 
@@ -39,12 +49,19 @@ that is off never asks; on and served, else unavailable (not served, capabilitie
 the API down, then failing fast for 30 seconds and trying again; a refusal or a missing address does not fail fast. API-0's routing and About
 tests updated for the first area.
 
+`tests/OpenPmsApiTests/MaintenanceApiTests.cs` with `FakeMaintenanceApi.cs`: the business methods routed, with no database (the write
+guard): setup create and save in one request each with the numbers set back and the API's audit entries; 412 on a stale item; an update
+sending only the changes and null to clear; recording refused before sending without corrective actions, then recorded and read back;
+a correction by the recorder, refused for another user, nothing sent when nothing changed; delete refused with the program's message
+after a completion; 130 items read in two pages; the work-day setting with its ETag and 412, and the calendar's range; the mapping's
+sentinels and an unknown enum name. `tests/MaintenanceTests/ApiRoutingCoverageTests.cs`: every method of the program that reads or
+writes the five tables routes first. `MaintSetupDbTests.Insert_And_Delete_WriteTheirOwnAuditEntries`: the moved entries.
+
 ## Still to do
 
 Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API serves maintenance; the owner then asked to build the program's half
 now ("now you've written the API spec. you can build OpenPMS now?"), tested against the fake API. The API's implementation builds its
 side from its own design.
 
-Setup > OpenPMS API areas with its gallery (it warns to turn an area on only once every workstation runs this release), the coverage test
-and the write guard (design, section 5), `ApiMaintenance` and its mapping, the routing lines, the fake API's maintenance operations, the
-board's unavailable line with Retry, and the docs; the routing lines and the specification pin wait for the API's additions.
+Setup > OpenPMS API areas with its gallery (it warns to turn an area on only once every workstation runs this release), the how-to
+section and the release notes. The office turns the area on only once the API serves all 26 operations.

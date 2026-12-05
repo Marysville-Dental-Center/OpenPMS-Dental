@@ -43,6 +43,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMaintItemEdit_Load(object sender,EventArgs e) {
+			try {
+				LoadItem();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API, which cannot be used now.
+				MessageBox.Show(this,ex.Message);
+				BeginInvoke(new Action(Close));
+			}
+		}
+
+		private void LoadItem() {
 			_dateToday=MaintAlerts.GetToday();
 			_maintWorkCalendar=MaintWorkDays.GetCalendar(_dateToday);
 			_listCheckWeekdays=new List<UI.CheckBox> { checkSun,checkMon,checkTue,checkWed,checkThu,checkFri,checkSat };
@@ -580,10 +590,16 @@ namespace OpenPmsDental {
 			//One save with its audit entries (MaintSetup, MaintItems.SaveSetup): the API's one request when maintenance is routed.
 			MaintSetupPlan maintSetupPlan=MaintSetup.GetPlan(maintItem,_isNew ? null : _maintItemOld,_listMaintSteps,_listMaintStepsOld,_listMaintFields,
 				_listMaintFieldsOld);
-			MaintItems.SaveSetup(maintSetupPlan);
-			if(_isNew && !WriteStepPictures(maintItem.MaintItemNum)) {
-				MaintItems.SaveSetup(maintItem,maintItem.Copy(),_listMaintSteps,_listMaintFields,isStepsChanged:true,isFieldsChanged:false,
-					listLogTexts:new List<string>());
+			try {
+				MaintItems.SaveSetup(maintSetupPlan);
+				if(_isNew && !WriteStepPictures(maintItem.MaintItemNum)) {
+					MaintItems.SaveSetup(maintItem,maintItem.Copy(),_listMaintSteps,_listMaintFields,isStepsChanged:true,isFieldsChanged:false,
+						listLogTexts:new List<string>());
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API: unavailable, or the item changed on another computer (412).
+				MessageBox.Show(this,ex.Message);
+				return;
 			}
 			_maintItem=maintItem;
 			DialogResult=DialogResult.OK;
@@ -594,7 +610,15 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			if(MaintItems.HasRecords(_maintItem.MaintItemNum)) {
+			bool hasRecords;
+			try {
+				hasRecords=MaintItems.HasRecords(_maintItem.MaintItemNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(hasRecords) {
 				MsgBox.Show(this,"This item has recorded completions, so it cannot be deleted. Check Hidden instead: the item leaves the board and its history is kept.");
 				return;
 			}
@@ -604,12 +628,11 @@ namespace OpenPmsDental {
 			try {
 				MaintItems.Delete(_maintItem.MaintItemNum);
 			}
-			catch(ApplicationException ex) {
+			catch(Exception ex) when(ex is ApplicationException || ex is OpenPmsDentalBusiness.Api.ApiException) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			MaintAudit.LogSetup(_maintItemOld,MaintAudit.GetTextDeleted(_maintItemOld));
-			DialogResult=DialogResult.OK;
+			DialogResult=DialogResult.OK;//MaintItems.Delete wrote the audit entry.
 		}
 		#endregion Save and delete
 	}

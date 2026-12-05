@@ -24,6 +24,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The Work days setting, from the cache; the default (Monday to Friday) when it was never changed.</summary>
 		public static int GetWeekdays() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetWeekdays();
+			}
 			return MaintWorkCalendar.ParseWeekdays(ForkSettings.GetCachedOrDefault(KEY_WEEKDAYS,null));
 		}
 
@@ -34,6 +37,10 @@ namespace OpenPmsDentalBusiness {
 			if((weekdays & MaintSchedules.WEEKDAYS_ALL)==0 || (weekdays & ~MaintSchedules.WEEKDAYS_ALL)!=0) {
 				throw new ApplicationException(Lans.g("MaintWorkDays","Please check at least one work day."));
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				Api.ApiMaintenance.SaveWeekdays(weekdays);//The API writes the audit entry and signals the workstations.
+				return;
+			}
 			int weekdaysOld=GetWeekdays();
 			ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_WEEKDAYS,SettingValue=MaintWorkCalendar.FormatWeekdays(weekdays) } },
 				EnumPermType.MaintenanceSetup,MaintAudit.GetTextWorkDaysChanged(weekdaysOld,weekdays));
@@ -43,6 +50,9 @@ namespace OpenPmsDentalBusiness {
 		///after, and the Work days setting. One query.</summary>
 		public static MaintWorkCalendar GetCalendar(DateTime dateToday) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetCalendar(dateToday.Date.AddDays(-DAYS_READ_BACK),dateToday.Date.AddDays(DAYS_READ_AHEAD));
+			}
 			DataTable table=GetScheduleDays(dateToday.Date.AddDays(-DAYS_READ_BACK),dateToday.Date.AddDays(DAYS_READ_AHEAD));
 			List<DateTime> listScheduled=new List<DateTime>();
 			List<DateTime> listHolidays=new List<DateTime>();

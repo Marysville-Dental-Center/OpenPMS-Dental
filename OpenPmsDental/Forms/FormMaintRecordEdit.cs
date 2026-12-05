@@ -72,6 +72,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMaintRecordEdit_Load(object sender,EventArgs e) {
+			try {
+				LoadRecord();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API, which cannot be used now.
+				MessageBox.Show(this,ex.Message);
+				BeginInvoke(new Action(Close));
+			}
+		}
+
+		private void LoadRecord() {
 			labelItem.Text=_maintItem.ItemName;
 			textDescription.Text=_maintItem.Description;
 			if(IsCorrection) {
@@ -505,12 +515,11 @@ namespace OpenPmsDental {
 			try {
 				MaintRecords.Insert(maintRecord,listMaintRecordValues);
 			}
-			catch(ApplicationException ex) {
+			catch(Exception ex) when(ex is ApplicationException || ex is OpenPmsDentalBusiness.Api.ApiException) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			MaintAudit.LogRecorded(_maintItem,maintRecord);
-			DialogResult=DialogResult.OK;
+			DialogResult=DialogResult.OK;//MaintRecords.Insert wrote the audit entry.
 		}
 
 		///<summary>Saves the corrections of the recorded completion: checks them as MaintRecords.Correct will (MaintCorrections.GetPlan), shows what
@@ -565,7 +574,7 @@ namespace OpenPmsDental {
 			try {
 				MaintRecords.Correct(_maintRecordCorrect.MaintRecordNum,note,listValuesNew,corrective);
 			}
-			catch(ApplicationException ex) {
+			catch(Exception ex) when(ex is ApplicationException || ex is OpenPmsDentalBusiness.Api.ApiException) {
 				MessageBox.Show(ex.Message);
 				return;
 			}

@@ -245,6 +245,8 @@ namespace MaintenanceTests {
 				MaintValues.CreateFieldValue(listFields[1],""),
 			});
 			Security.CurUser=Userods.GetUser(TestDb.USER_ADMIN);
+			//Recording writes its own entry (MaintSetupDbTests.Insert_And_Delete_WriteTheirOwnAuditEntries); these tests count the correction's entries only.
+			DataCore.NonQ("DELETE FROM securitylog");
 			return MaintRecords.GetOne(maintRecord.MaintRecordNum);
 		}
 

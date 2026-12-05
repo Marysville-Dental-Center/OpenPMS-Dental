@@ -13,6 +13,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MaintStep>>(MethodBase.GetCurrentMethod(),maintItemNum);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetSteps(maintItemNum);
+			}
 			string command="SELECT * FROM maintstep WHERE MaintItemNum="+POut.Long(maintItemNum)+" ORDER BY ItemOrder,MaintStepNum";
 			return Crud.MaintStepCrud.SelectMany(command);
 		}
@@ -22,6 +25,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Sync(long maintItemNum,List<MaintStep> listMaintSteps) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),maintItemNum,listMaintSteps);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				Api.ApiMaintenance.SyncSteps(maintItemNum,listMaintSteps);
 				return;
 			}
 			List<MaintStep> listMaintStepsDb=GetForItem(maintItemNum);

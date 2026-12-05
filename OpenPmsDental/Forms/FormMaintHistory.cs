@@ -31,7 +31,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMaintHistory_Load(object sender,EventArgs e) {
-			_listMaintItems=MaintItems.GetAll(includeHidden:true);
+			try {
+				_listMaintItems=MaintItems.GetAll(includeHidden:true);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API, which cannot be used now.
+				MessageBox.Show(this,ex.Message);
+				BeginInvoke(new Action(Close));
+				return;
+			}
 			DateTime dateToday=MaintAlerts.GetToday();
 			textDateFrom.Text=dateToday.AddYears(-1).ToShortDateString();
 			textDateTo.Text=dateToday.ToShortDateString();
@@ -56,8 +63,15 @@ namespace OpenPmsDental {
 			}
 			DateTime dateFrom=textDateFrom.Text=="" ? new DateTime(1880,1,1) : PIn.Date(textDateFrom.Text);
 			DateTime dateTo=textDateTo.Text=="" ? new DateTime(9999,12,31) : PIn.Date(textDateTo.Text);
-			_listMaintRecords=MaintRecords.GetForDateRange(dateFrom,dateTo,_maintItemNum);
-			_listMaintRecordValues=MaintRecordValues.GetForRecords(_listMaintRecords.Select(x => x.MaintRecordNum).ToList());
+			try {
+				List<MaintRecord> listMaintRecords=MaintRecords.GetForDateRange(dateFrom,dateTo,_maintItemNum);
+				_listMaintRecordValues=MaintRecordValues.GetForRecords(listMaintRecords.Select(x => x.MaintRecordNum).ToList());
+				_listMaintRecords=listMaintRecords;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			long maintRecordNumSelected=gridMain.SelectedTag<MaintRecord>()?.MaintRecordNum??0;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -185,7 +199,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a completion first.");
 				return;
 			}
-			MaintRecord maintRecord=MaintRecords.GetOne(maintRecordSelected.MaintRecordNum);
+			MaintRecord maintRecord;
+			MaintItem maintItemRead;
+			try {
+				maintRecord=MaintRecords.GetOne(maintRecordSelected.MaintRecordNum);
+				maintItemRead=maintRecord==null ? null : MaintItems.GetOne(maintRecord.MaintItemNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			if(maintRecord==null) {
 				MsgBox.Show(this,"This completion was not found.");
 				FillGrid();
@@ -195,7 +218,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Only the user who recorded this completion or a user with Maintenance Setup can correct it.");
 				return;
 			}
-			MaintItem maintItem=MaintItems.GetOne(maintRecord.MaintItemNum)??_listMaintItems.FirstOrDefault(x => x.MaintItemNum==maintRecord.MaintItemNum);
+			MaintItem maintItem=maintItemRead??_listMaintItems.FirstOrDefault(x => x.MaintItemNum==maintRecord.MaintItemNum);
 			if(maintItem==null) {
 				MsgBox.Show(this,"The item of this completion was not found.");
 				return;

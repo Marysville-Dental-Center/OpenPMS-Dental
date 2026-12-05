@@ -123,7 +123,8 @@ describe but left to the first area:
   connect time-out; the board says maintenance is unavailable and offers **Retry**.
 - **The coverage test:** every method that writes one of the area's five tables (found by scanning the business library for their CRUD
   classes and SQL) has the routing line; a new writer without it fails the test.
-- **The write guard:** in the tests, a database connection that refuses writes to a routed area's tables, so a missed route fails loudly.
+- **The write guard:** the routed-mode tests (`MaintenanceApiTests`) run the program's own business methods with the area routed and no
+  database at all, so a method that reaches a table instead of the API fails loudly.
 
 ## 6. Edits saved first elsewhere, the API down, the audit trail
 
@@ -131,8 +132,10 @@ describe but left to the first area:
   A correction reads the completion alone the same way. On `412`: "This maintenance item was changed on another computer. Close it and open
   it again to see the change." (or "This completion ..."). Recording a new completion needs no `ETag`; its `Idempotency-Key` makes a retry
   after a lost answer safe.
-- **The API down:** "The OpenPMS API at <address> is not answering; maintenance cannot be used until it is back." on the board, which stays
-  open with Retry; nothing else in the program changes.
+- **The API down:** "The OpenPMS API at <address> is not answering; maintenance cannot be used until it is back." when the board opens or
+  refreshes, with **Retry** and **Cancel** (Cancel closes a board that has not opened yet, else keeps what it showed); the other maintenance
+  windows say the same and stay as they were; nothing else in the program changes. (Built as a message rather than a line on the board,
+  MAINT-API-1: a native message, no new board layout.)
 - **The audit trail:** in routed mode the API writes the four entries of section 2 under the signed-in user, with the same texts; the
   program writes none of them (no entry twice). The program keeps writing what happens only on the workstation: none today.
 
@@ -148,12 +151,13 @@ describe but left to the first area:
 
 ## 8. Tests, gallery and docs
 
-- **Fake API server** (`tests/OpenPmsApiTests/FakeApiServer.cs`, API-0's Kestrel server) with the maintenance operations (`FakeMaintenanceApi`), backed by a scratch database through the same
-  business rules, so the same suites run in both modes: `MaintenanceTests` gain a routed run of the CRUD, recording, correction and
-  calendar tests.
+- **Fake API server** (`tests/OpenPmsApiTests/FakeApiServer.cs`, API-0's Kestrel server) with the maintenance operations
+  (`FakeMaintenanceApi`), in memory, using the program's own rules and audit texts (`MaintSetup.GetPlan`, `MaintAudit`); the routed-mode
+  tests (`MaintenanceApiTests`) run the business methods against it: setup create and save, recording, correction, delete, paging, the
+  work days.
 - **Mapping tests** for every field both ways; **the coverage test** and **the write guard** (section 5); `412`, `422`
   (`corrective_actions_required`), `409` (an item with completions deleted), the API down and the fail-fast window.
-- **Visual changes:** the board's unavailable line with Retry, and the new Setup > OpenPMS API areas window: a gallery at 100% and 150%.
+- **Visual changes:** the new Setup > OpenPMS API areas window: a gallery at 100% and 150%.
 - **Docs:** a how-to section, "Maintenance with the OpenPMS API" in the [maintenance how-to](../how-to/track-routine-maintenance.md) and the
   API setup guide; the API mode design's section 8 gains this package; release notes.
 

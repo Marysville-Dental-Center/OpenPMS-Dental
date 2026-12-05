@@ -96,6 +96,8 @@ namespace OpenPmsApi.Tests {
 		}
 		///<summary>API-2: the workflow part (FakeWorkflowApi).</summary>
 		public FakeWorkflowApi Workflow { get; }=new FakeWorkflowApi();
+		///<summary>MAINT-API-1: the Equipment Maintenance part (FakeMaintenanceApi; served when a test adds FakeMaintenanceApi.MakePart).</summary>
+		public FakeMaintenanceApi Maintenance { get; }=new FakeMaintenanceApi();
 		///<summary>API-2: parts added to the capabilities (the workflow part, FakeWorkflowApi.MakePart).</summary>
 		public List<SystemPart> ListPartsExtra { get; }=new List<SystemPart>();
 
@@ -261,6 +263,11 @@ namespace OpenPmsApi.Tests {
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
 				FakeAnswer fakeAnswer=Workflow.Answer(method,path,query,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
+				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
+			}
+			if(path.StartsWith("/maint",StringComparison.Ordinal)) {
+				string queryMaint=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
+				FakeAnswer fakeAnswer=Maintenance.Answer(method,path,queryMaint,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
 				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
 			}
 			if(path.StartsWith("/frontdesk/",StringComparison.Ordinal)) {

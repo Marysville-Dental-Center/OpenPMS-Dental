@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MaintRecord>>(MethodBase.GetCurrentMethod(),listMaintItemNums);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetRecordsForItems(listMaintItemNums);
+			}
 			string command="SELECT * FROM maintrecord ";
 			if(listMaintItemNums!=null) {
 				if(listMaintItemNums.Count==0) {
@@ -32,6 +35,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MaintRecord>>(MethodBase.GetCurrentMethod(),dateFrom,dateTo,maintItemNum);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetRecordsForDateRange(dateFrom,dateTo,maintItemNum);
+			}
 			string command="SELECT * FROM maintrecord WHERE DateDone BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" ";
 			if(maintItemNum!=0) {
 				command+="AND MaintItemNum="+POut.Long(maintItemNum)+" ";
@@ -45,6 +51,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<MaintRecord>(MethodBase.GetCurrentMethod(),maintRecordNum);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetOneRecord(maintRecordNum);
+			}
 			return Crud.MaintRecordCrud.SelectOne(maintRecordNum);
 		}
 		#endregion Get Methods
@@ -53,11 +62,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Records a completion with its checklist ticks and results. The user who did and recorded it is the logged-on user (UserNum is set
 		///here, never by the caller) and the time is the server's. IsFlagged is set when any value is flagged. When it is, CorrectiveActions must not be
 		///blank (MAINT-2, section 3; checked here so the rule holds through the middle tier: an ApplicationException, saving nothing); when it is
-		///not, CorrectiveActions is saved empty. Returns the new MaintRecordNum.</summary>
+		///not, CorrectiveActions is saved empty. Writes the audit entry (MaintAudit.GetTextRecorded, under MaintenanceRecord). Returns the new
+		///MaintRecordNum.</summary>
 		public static long Insert(MaintRecord maintRecord,List<MaintRecordValue> listMaintRecordValues) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				maintRecord.MaintRecordNum=Meth.GetLong(MethodBase.GetCurrentMethod(),maintRecord,listMaintRecordValues);
 				return maintRecord.MaintRecordNum;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.InsertRecord(maintRecord,listMaintRecordValues??new List<MaintRecordValue>());//The API writes the audit entry.
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			maintRecord.UserNum=Security.CurUser?.UserNum??0;
@@ -74,6 +87,10 @@ namespace OpenPmsDentalBusiness {
 				listMaintRecordValues[i].ItemOrder=i;
 				Crud.MaintRecordValueCrud.Insert(listMaintRecordValues[i]);
 			}
+			MaintItem maintItem=MaintItems.GetOne(maintRecord.MaintItemNum);
+			if(maintItem!=null) {
+				MaintAudit.LogRecorded(maintItem,maintRecord);
+			}
 			return maintRecord.MaintRecordNum;
 		}
 
@@ -89,6 +106,11 @@ namespace OpenPmsDentalBusiness {
 		public static string Correct(long maintRecordNum,string note,List<MaintRecordValue> listMaintRecordValues,string correctiveActions=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),maintRecordNum,note,listMaintRecordValues,correctiveActions);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
+				return Api.ApiMaintenance.CorrectRecord(maintRecordNum,note,listMaintRecordValues,correctiveActions,Security.CurUser,
+					Security.CurUser!=null && GroupPermissions.HasPermission(Security.CurUser,EnumPermType.MaintenanceSetup,0));
 			}
 			MaintRecord maintRecordOld=GetOne(maintRecordNum);
 			if(maintRecordOld==null) {

@@ -38,9 +38,17 @@ namespace OpenPmsDentalBusiness.Api {
 		///(not served, the API down, or down a moment ago: ApiFailFast), and ApiConfigurationException when this computer has no address or no
 		///user is signed in. Never false for an area that is on.</summary>
 		public static bool IsRouted(ApiArea apiArea) {
+			if(FuncIsRoutedOverride!=null) {
+				return FuncIsRoutedOverride(apiArea);
+			}
 			return IsRouted(apiArea,ApiConnection.GetAreaSwitches(),ApiConnection.GetCapabilitiesOpening,ApiConnection.FailFast,
 				ApiConnection.GetAddressText());
 		}
+
+		///<summary>Tests only: decides IsRouted instead of the switches and the server, so a test runs the business methods against the fake API
+		///without a database (any direct database access then fails, which is the write guard of docs/specs/maintenance-api.md, section 5). Null in
+		///the program.</summary>
+		public static Func<ApiArea,bool>? FuncIsRoutedOverride { get; set; }
 
 		///<summary>IsRouted with its inputs, for the tests: funcGetCapabilities opens the session when needed and returns what the server serves
 		///(null when they could not be read); it throws ApiException when the API cannot be reached.</summary>

@@ -142,5 +142,24 @@ namespace MaintenanceTests {
 			Assert.AreEqual("Maintenance item added: Ultrasonic foil test",table.Rows[0]["LogText"].ToString());
 			Assert.AreEqual("Maintenance item edited: Ultrasonic foil test (checklist)",table.Rows[1]["LogText"].ToString());
 		}
+
+		///<summary>MAINT-API-1: recording and deleting write their own entries in the business methods (the windows used to), so the API mode,
+		///where the API writes them, never writes one twice.</summary>
+		[TestMethod]
+		public void Insert_And_Delete_WriteTheirOwnAuditEntries() {
+			MaintItem maintItem=CrudDbTests.InsertItem("Eyewash station",new DateTime(2026,11,2));
+			MaintRecords.Insert(new MaintRecord { MaintItemNum=maintItem.MaintItemNum,DateDone=new DateTime(2026,11,3),DateDue=new DateTime(2026,11,2),Note="" },
+				new List<MaintRecordValue>());
+			MaintItem maintItemSpare=CrudDbTests.InsertItem("Spare eyewash",new DateTime(2026,11,2));
+			DataCore.NonQ("DELETE FROM securitylog WHERE LogText NOT LIKE 'Maintenance recorded%'");
+			MaintItems.Delete(maintItemSpare.MaintItemNum);
+			DataTable table=GetLog();
+			Assert.AreEqual(2,table.Rows.Count);
+			Assert.AreEqual(((int)EnumPermType.MaintenanceRecord).ToString(),table.Rows[0]["PermType"].ToString());
+			Assert.AreEqual("Maintenance recorded: Eyewash station, done 2026-11-03, due 2026-11-02",table.Rows[0]["LogText"].ToString());
+			Assert.AreEqual(((int)EnumPermType.MaintenanceSetup).ToString(),table.Rows[1]["PermType"].ToString());
+			Assert.AreEqual(maintItemSpare.MaintItemNum.ToString(),table.Rows[1]["FKey"].ToString());
+			Assert.AreEqual("Maintenance item deleted: Spare eyewash",table.Rows[1]["LogText"].ToString());
+		}
 	}
 }

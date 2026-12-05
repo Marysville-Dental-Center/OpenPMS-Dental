@@ -19,6 +19,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMaintWorkDays_Load(object sender,EventArgs e) {
+			try {
+				LoadWorkDays();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API, which cannot be used now.
+				MessageBox.Show(this,ex.Message);
+				BeginInvoke(new Action(Close));
+			}
+		}
+
+		private void LoadWorkDays() {
 			_listCheckWeekdays=new List<OpenPmsDental.UI.CheckBox> { checkSun,checkMon,checkTue,checkWed,checkThu,checkFri,checkSat };
 			string[] arrayDayNames=System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
 			int weekdays=MaintWorkDays.GetWeekdays();
@@ -42,7 +52,7 @@ namespace OpenPmsDental {
 			try {
 				MaintWorkDays.SaveWeekdays(weekdays);
 			}
-			catch(ApplicationException ex) {
+			catch(Exception ex) when(ex is ApplicationException || ex is OpenPmsDentalBusiness.Api.ApiException) {
 				MessageBox.Show(ex.Message);
 				return;
 			}

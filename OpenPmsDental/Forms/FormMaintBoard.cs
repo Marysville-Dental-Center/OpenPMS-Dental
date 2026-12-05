@@ -35,17 +35,36 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMaintBoard_Load(object sender,EventArgs e) {
-			RefreshData();
+			if(!RefreshData()) {
+				BeginInvoke(new Action(Close));
+				return;
+			}
 			FillComboAssignee();
 			FillGrid();
 		}
 
-		private void RefreshData() {
-			_dateToday=MaintAlerts.GetToday();
-			_maintWorkCalendar=MaintWorkDays.GetCalendar(_dateToday);
-			_listMaintItems=MaintItems.GetAll(includeHidden:true);
-			_listMaintRecords=MaintRecords.GetForItems(_listMaintItems.Select(x => x.MaintItemNum).ToList());
-			_listEquipments=Equipments.GetList(DateTime.MinValue.AddDays(1),DateTime.MaxValue,EnumEquipmentDisplayMode.All,"");
+		///<summary>Reads the board's data. When maintenance goes through the OpenPMS API and it cannot be used (not answering, not served), says why
+		///and offers Retry; false when the user cancels, and the data stays as it was.</summary>
+		private bool RefreshData() {
+			while(true) {
+				try {
+					DateTime dateToday=MaintAlerts.GetToday();
+					MaintWorkCalendar maintWorkCalendar=MaintWorkDays.GetCalendar(dateToday);
+					List<MaintItem> listMaintItems=MaintItems.GetAll(includeHidden:true);
+					List<MaintRecord> listMaintRecords=MaintRecords.GetForItems(listMaintItems.Select(x => x.MaintItemNum).ToList());
+					_dateToday=dateToday;
+					_maintWorkCalendar=maintWorkCalendar;
+					_listMaintItems=listMaintItems;
+					_listMaintRecords=listMaintRecords;
+					_listEquipments=Equipments.GetList(DateTime.MinValue.AddDays(1),DateTime.MaxValue,EnumEquipmentDisplayMode.All,"");
+					return true;
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					if(MessageBox.Show(this,ex.Message,Lan.g(this,"Maintenance"),MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning)!=DialogResult.Retry) {
+						return false;
+					}
+				}
+			}
 		}
 
 		///<summary>All, Unassigned, then every user and user group that some item is assigned to. Keeps the selection when it still exists.</summary>
@@ -166,7 +185,9 @@ namespace OpenPmsDental {
 		}
 
 		private void RefreshAll() {
-			RefreshData();
+			if(!RefreshData()) {
+				return;
+			}
 			FillComboAssignee();
 			FillGrid();
 		}
@@ -250,7 +271,14 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.MaintenanceSetup)) {
 				return;
 			}
-			MaintItem maintItem=MaintItems.GetOne(maintBoardRow.MaintItem.MaintItemNum);
+			MaintItem maintItem;
+			try {
+				maintItem=MaintItems.GetOne(maintBoardRow.MaintItem.MaintItemNum);//API mode: keeps the item's ETag for its save.
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			if(maintItem==null) {
 				MsgBox.Show(this,"This item was deleted by another user.");
 				RefreshAll();

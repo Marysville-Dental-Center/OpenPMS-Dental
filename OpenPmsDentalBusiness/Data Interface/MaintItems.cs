@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MaintItem>>(MethodBase.GetCurrentMethod(),includeHidden);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetAllItems(includeHidden);
+			}
 			string command="SELECT * FROM maintitem ";
 			if(!includeHidden) {
 				command+="WHERE IsHidden=0 ";
@@ -30,6 +33,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<MaintItem>(MethodBase.GetCurrentMethod(),maintItemNum);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetOneItem(maintItemNum);
+			}
 			return Crud.MaintItemCrud.SelectOne(maintItemNum);
 		}
 
@@ -37,6 +43,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool HasRecords(long maintItemNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),maintItemNum);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.HasRecords(maintItemNum);
 			}
 			string command="SELECT COUNT(*) FROM maintrecord WHERE MaintItemNum="+POut.Long(maintItemNum);
 			return Db.GetCount(command)!="0";
@@ -50,6 +59,9 @@ namespace OpenPmsDentalBusiness {
 				maintItem.MaintItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),maintItem);
 				return maintItem.MaintItemNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.InsertItem(maintItem);
+			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			maintItem.SecUserNumEntry=Security.CurUser?.UserNum??0;
 			return Crud.MaintItemCrud.Insert(maintItem);
@@ -60,22 +72,34 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),maintItem,maintItemOld);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.UpdateItem(maintItem,maintItemOld);
+			}
 			return Crud.MaintItemCrud.Update(maintItem,maintItemOld);
 		}
 
-		///<summary>Deletes an item that has no recorded completion, with its checklist steps and result fields. Throws if a completion is recorded:
-		///such an item can only be hidden, so its history is kept.</summary>
+		///<summary>Deletes an item that has no recorded completion, with its checklist steps and result fields, and writes the audit entry
+		///(MaintAudit.GetTextDeleted, under MaintenanceSetup). Throws if a completion is recorded: such an item can only be hidden, so its history is
+		///kept.</summary>
 		public static void Delete(long maintItemNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),maintItemNum);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				Api.ApiMaintenance.DeleteItem(maintItemNum);//The API writes the audit entry.
+				return;
+			}
 			if(HasRecords(maintItemNum)) {
 				throw new ApplicationException(Lans.g("MaintItems","This item has recorded completions. Hide it instead, so its history is kept."));
 			}
+			MaintItem maintItem=GetOne(maintItemNum);
 			Db.NonQ("DELETE FROM maintstep WHERE MaintItemNum="+POut.Long(maintItemNum));
 			Db.NonQ("DELETE FROM maintfield WHERE MaintItemNum="+POut.Long(maintItemNum));
 			Crud.MaintItemCrud.Delete(maintItemNum);
+			if(maintItem!=null) {
+				MaintAudit.LogSetup(maintItem,MaintAudit.GetTextDeleted(maintItem));
+			}
 		}
 
 		///<summary>Saves one Save of the item window (MaintSetup.GetPlan): the item (inserted when new), its checklist and field list when they
@@ -89,6 +113,9 @@ namespace OpenPmsDentalBusiness {
 				maintItem.MaintItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),maintItem,maintItemOld,listMaintSteps,listMaintFields,isStepsChanged,
 					isFieldsChanged,listLogTexts);
 				return maintItem.MaintItemNum;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.SaveSetup(maintItem,maintItemOld,listMaintSteps,listMaintFields);//The API writes the audit entries.
 			}
 			if(maintItemOld==null) {
 				Insert(maintItem);

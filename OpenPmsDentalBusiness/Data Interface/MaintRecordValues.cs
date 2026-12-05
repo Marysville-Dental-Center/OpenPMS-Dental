@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MaintRecordValue>>(MethodBase.GetCurrentMethod(),maintRecordNum);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetValuesForRecord(maintRecordNum);
+			}
 			string command="SELECT * FROM maintrecordvalue WHERE MaintRecordNum="+POut.Long(maintRecordNum)+" ORDER BY ItemOrder,MaintRecordValueNum";
 			return Crud.MaintRecordValueCrud.SelectMany(command);
 		}
@@ -23,6 +26,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<MaintRecordValue> GetForRecords(List<long> listMaintRecordNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MaintRecordValue>>(MethodBase.GetCurrentMethod(),listMaintRecordNums);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetValuesForRecords(listMaintRecordNums??new List<long>());
 			}
 			if(listMaintRecordNums.IsNullOrEmpty()) {
 				return new List<MaintRecordValue>();
