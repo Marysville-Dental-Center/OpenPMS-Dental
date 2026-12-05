@@ -412,7 +412,7 @@ namespace OpenPmsDentalBusiness.Api {
 			try {
 				SendIfMatch<ApiEmpty>(new ApiCall(ApiOperations.DeleteMaintItem) { PathValues=Path("MaintItemNum",maintItemNum),IfMatch=eTag },"maintenance item");
 			}
-			catch(ApiException ex) when(ex.Status==409) {
+			catch(ApiException ex) when(ex.Status==409 && ex.Code=="has_completions") {//409 item_busy: another save held the item; its message says so.
 				throw new ApplicationException(Lans.g("MaintItems","This item has recorded completions. Hide it instead, so its history is kept."));
 			}
 			ApiConnection.ETags.Forget(GetItemResource(maintItemNum));

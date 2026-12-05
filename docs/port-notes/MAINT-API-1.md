@@ -1,4 +1,4 @@
-# MAINT-API-1: routine maintenance on the OpenPMS API (in progress)
+# MAINT-API-1: routine maintenance on the OpenPMS API (built; gallery for review)
 
 Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's additions it waits for are requested in
 [OpenPMS-Dental-API issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1).
@@ -22,7 +22,7 @@ Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's a
   never asks the server; for one that is on it opens the session and is true only when the server serves every operation, else throws
   `ApiAreaUnavailableException` (not served, or not answering), never falling back to the database. `ApiFailFast` makes the calls fail at
   once for 30 seconds after the API did not answer. No routing line calls it yet, and nothing turns the switch on: both come with the
-  adapters and Setup > OpenPMS API areas.
+  adapters and Setup > OpenPMS API > Areas.
 - Help > About's OpenPMS API box now says "Areas of this version that use the API: none served." when the server serves none.
 
 - **The specification pinned** at OpenPMS-Dental-API c12aa9a (`tools/api-client/spec-pin.txt`; 69f9d67 added the operations, a0f921b
@@ -38,6 +38,15 @@ Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's a
   `MaintItems.Delete`.
 - **The windows** (board, history, item, completion, work days) show an `ApiException`'s message when the API cannot be used, refuses a
   change (422) or the item changed on another computer (412); the board offers Retry. The alert thread already logs and keeps going.
+
+- **Setup > OpenPMS API > Areas** (`WpfControlsOD/Frms/FrmApiAreas.xaml`, its rules in `OpenPmsDentalBusiness/Api/ApiAreaSetup.cs`): one
+  row per area of this build with whether the API serves it (read from its capabilities on a background thread; "Unknown" when it does
+  not answer) and whether it is on ("here after a restart" while this workstation still runs with the old switch). **Turn on** only while
+  the API serves the area, after a question that says every workstation must run this release or later; **Turn off** at any time. Saved
+  through `ForkSettings.Save` under Security Admin (the permission checked there, the log entry, the signal). Setup > OpenPMS API is now
+  shown with an API address (Practice settings stays hidden until API-SET; ui-organization.md #3). Gallery at 100% and 150% in four states
+  (`ApiAreasWindowTests`, `OPMS_MAINT_API_GALLERY`), audited; how-to section in
+  [set-up-the-openpms-api.md](../how-to/set-up-the-openpms-api.md#send-an-area-through-the-api).
 
 ## Tests
 
@@ -55,13 +64,16 @@ sending only the changes and null to clear; recording refused before sending wit
 a correction by the recorder, refused for another user, nothing sent when nothing changed; delete refused with the program's message
 after a completion; 130 items read in two pages; the work-day setting with its ETag and 412, and the calendar's range; the mapping's
 sentinels and an unknown enum name. `tests/MaintenanceTests/ApiRoutingCoverageTests.cs`: every method of the program that reads or
-writes the five tables routes first. `MaintSetupDbTests.Insert_And_Delete_WriteTheirOwnAuditEntries`: the moved entries.
+writes the five tables routes first. `tests/OpenPmsApiTests/ApiAreasWindowTests.cs`: the Areas window's rows and texts, turning on
+only while served, the questions, and its layout audit in every state. `MaintSetupDbTests.Insert_And_Delete_WriteTheirOwnAuditEntries`: the moved entries.
 
 ## Still to do
 
 Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API serves maintenance; the owner then asked to build the program's half
-now ("now you've written the API spec. you can build OpenPMS now?"), tested against the fake API. The API's implementation builds its
-side from its own design.
+now ("now you've written the API spec. you can build OpenPMS now?"), and every step of it ("Go build everything on OpenPMS for all
+steps"), tested against the fake API. The API's implementation builds its side from its own design.
 
-Setup > OpenPMS API areas with its gallery (it warns to turn an area on only once every workstation runs this release), the how-to
-section and the release notes. The office turns the area on only once the API serves all 26 operations.
+The owner's review of the Areas window's gallery (then its rows in `approved.tsv`). The API's implementation serves all 26 operations
+(2026-12-04, at the specification's c12aa9a); a 409 `item_busy` (another save held the item) shows its own message, only
+`has_completions` becomes the program's delete message. An office turns the area on once its API runs that release, with the database
+permissions its release notes list.

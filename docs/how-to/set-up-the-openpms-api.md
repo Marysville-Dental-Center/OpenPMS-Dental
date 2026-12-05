@@ -41,4 +41,19 @@ Without the window (a script): `OpenPmsDentalDbSettings.exe /silent /apiaddress=
 
 Once a user has signed in and the program has an API session, **Help** > **About** shows what the server serves, read-only.
 
+## Send an area through the API
+
+Some parts of the program (now: routine maintenance) can read and write their data through the OpenPMS API instead of the database.
+
+1. Update every workstation to this release or later first: an older release does not know the switch and would keep writing the area
+   straight to the database.
+2. As a Security Admin, open **Setup** > **OpenPMS API** > **Areas**. It lists each area, whether the API serves it, and whether it is on.
+3. Select the area and click **Turn on** (only while the API serves it). The change is logged.
+4. Restart the program on each workstation; until then a workstation keeps what it had. **Turn off** goes back the same way.
+
+![Setup > OpenPMS API > Areas: maintenance served by the API, still off](../screenshots/howto-openpms-api-areas.png)
+
+While the API is not answering, an area that is on cannot be used; its windows say so and offer **Retry** where it helps. Nothing is
+written to the database instead.
+
 Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4 and 3.9.

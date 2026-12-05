@@ -4947,9 +4947,25 @@ namespace OpenPmsDental{
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
-			//UI-ORG-1 (owner, 2026-12-02, "Hide until API-SET"): Setup > OpenPMS API holds only Practice settings, which has no section until API-SET.
-			_menuItemOpenPmsApi.Available=isSignedIn
+			//MAINT-API-1: Setup > OpenPMS API holds Areas, so it is shown with an address. Practice settings stays hidden until API-SET adds a
+			//section (UI-ORG-1; owner, 2026-12-02, "Hide until API-SET").
+			_menuItemOpenPmsApi.Available=hasApi && isSignedIn;
+			_menuItemApiPracticeSettings.Available=isSignedIn
 				&& OpenPmsDentalBusiness.Api.ApiPracticeSettings.IsMenuShown(hasApi,OpenPmsDentalBusiness.Api.ApiPracticeSettings.CountSections);
+		}
+
+		///<summary>MAINT-API-1: Setup > OpenPMS API > Areas (docs/specs/maintenance-api.md, section 5): the office's switch for each area that can go
+		///through the OpenPMS API. Security Admin.</summary>
+		private void menuItemApiAreas_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
+				RefreshMenuFrontDesk();
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
+				return;
+			}
+			FrmApiAreas frmApiAreas=new FrmApiAreas(ApiAreasWindowData.ForThisComputer());
+			frmApiAreas.ShowDialog();
 		}
 
 		///<summary>CRM-1b: Setup > OpenPMS API > Practice settings (openpms-api-mode.md 3.10): the settings the OpenPMS API keeps for the practice's other

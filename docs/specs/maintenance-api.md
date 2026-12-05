@@ -1,6 +1,6 @@
 # Routine maintenance on the OpenPMS API (MAINT-API)
 
-**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is in progress: [port note](../port-notes/MAINT-API-1.md). It moves [routine maintenance](routine-maintenance.md) and its
+**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is built on the program's side and the API's implementation serves the area's 26 operations (2026-12-04); the owner's review of the Areas window's gallery is open: [port note](../port-notes/MAINT-API-1.md). It moves [routine maintenance](routine-maintenance.md) and its
 [round 2](routine-maintenance-2.md) onto the OpenPMS API, following [the program's API mode](openpms-api-mode.md) (the "API mode design"
 below), whose rules hold unless this document says otherwise.
 
@@ -27,7 +27,7 @@ below), whose rules hold unless this document says otherwise.
   completion saved first on another computer is refused with a message instead of overwritten, and maintenance waits while the API is down.
 - **One writer per table.** `maintitem`, `maintstep`, `maintfield`, `maintrecord` and `maintrecordvalue` are written only by the API once the
   area is routed, and only by the program before. Nothing falls back to writing the database.
-- **Office-wide switch**, off by default (API mode design, 3.1 and 3.9): **Setup > OpenPMS API areas** turns Maintenance on, only while the
+- **Office-wide switch**, off by default (API mode design, 3.1 and 3.9): **Setup > OpenPMS API > Areas** turns Maintenance on, only while the
   API serves every operation the area uses.
 - **The direct mode stays** for an office without an API server; both modes share every rule (`MaintValues`, `MaintSchedules`,
   `MaintWorkCalendar`, `MaintCorrections`), which already have no database access.
@@ -111,11 +111,11 @@ API-0 built the plumbing with no area routed. Maintenance, the first area, compl
 describe but left to the first area:
 
 - **The switch:** a setting per area in the program's settings table, `ApiAreaRoutedMaintenance` (`1` on; off without a row; settings keys
-  are letters and digits only), set in **Setup > OpenPMS API areas** (the window 3.9 of the API mode design adds with the first area) by a
+  are letters and digits only), set in **Setup > OpenPMS API > Areas** (the window 3.9 of the API mode design adds with the first area) by a
   Security Admin, only while the server serves the area (every operation of section 4 listed in `GET /capabilities` at an `x-since` this build supports). Read once
   when the workstation connects; a change takes effect when each workstation restarts.
 - **The start-up check:** a build without an area on a database where it is routed refuses to start (exit code 144), naming the area and
-  asking for the current release. Builds before MAINT-API-1 have no such check, so Setup > OpenPMS API areas says to turn an area on only once
+  asking for the current release. Builds before MAINT-API-1 have no such check, so Setup > OpenPMS API > Areas says to turn an area on only once
   every workstation runs this release or later (the update server's published release keeps them current).
 - **Served, after sign-in:** the capabilities are read when the session opens; an area routed but not served (or the API not answering, or a
   specification of another major version) is unavailable with a message naming why, never written directly.
@@ -157,7 +157,7 @@ describe but left to the first area:
   work days.
 - **Mapping tests** for every field both ways; **the coverage test** and **the write guard** (section 5); `412`, `422`
   (`corrective_actions_required`), `409` (an item with completions deleted), the API down and the fail-fast window.
-- **Visual changes:** the new Setup > OpenPMS API areas window: a gallery at 100% and 150%.
+- **Visual changes:** the new Setup > OpenPMS API > Areas window: a gallery at 100% and 150%.
 - **Docs:** a how-to section, "Maintenance with the OpenPMS API" in the [maintenance how-to](../how-to/track-routine-maintenance.md) and the
   API setup guide; the API mode design's section 8 gains this package; release notes.
 
@@ -166,7 +166,7 @@ describe but left to the first area:
 | Package | What | Needs |
 |---|---|---|
 | (the API) | The specification's additions of section 3: done 2026-12-04 (OpenPMS-Dental-API 69f9d67, [issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1)). The implementation's maintenance part, built from its own design by the implementation's session | the owner's answers below |
-| MAINT-API-1 | The first-area machinery (section 5) with Setup > OpenPMS API areas, `ApiMaintenance` with its mapping, routing lines, `MaintItems.SaveSetup`, the fake API's maintenance operations, the tests, the docs | the specification's additions, at a pinned commit |
+| MAINT-API-1 | The first-area machinery (section 5) with Setup > OpenPMS API > Areas, `ApiMaintenance` with its mapping, routing lines, `MaintItems.SaveSetup`, the fake API's maintenance operations, the tests, the docs | the specification's additions, at a pinned commit |
 
 MAINT-API-1 can start on the program's half (section 5, `SaveSetup` in direct mode, the mapping against the specification's draft) while
 the API's work is under way; the routing lines and the pin wait for the specification.

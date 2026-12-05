@@ -1,0 +1,20 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmApiAreas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="680" Height="340"
+             Text="OpenPMS API Areas" MinMaxBoxes="False">
+	<Grid>
+		<ui:Label x:Name="labelIntro" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="40" Margin="8,8,8,0" IsWrap="True" Text="Parts of the program that can read and write their data through the OpenPMS API instead of the database. A change takes effect on each workstation when the program restarts there." />
+		<ui:Label x:Name="labelWarning" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="40" Margin="8,52,8,0" IsWrap="True" Text="Turn an area on only when every workstation runs this release or later: an older release does not know the switch and would keep writing that area's data straight to the database." />
+		<ui:Grid x:Name="gridAreas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,98,91,40" Title="Areas" />
+		<ui:Button x:Name="butTurnOn" HorizontalAlignment="Right" Width="75" VerticalAlignment="Top" Height="24" Margin="0,98,8,0" Text="Turn o_n" Click="butTurnOn_Click" />
+		<ui:Button x:Name="butTurnOff" HorizontalAlignment="Right" Width="75" VerticalAlignment="Top" Height="24" Margin="0,128,8,0" Text="Turn o_ff" Click="butTurnOff_Click" />
+		<ui:Label x:Name="labelStatus" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="8,0,91,8" Text="" VAlign="Center" />
+		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
+	</Grid>
+</local:FrmODBase>

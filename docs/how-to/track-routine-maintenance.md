@@ -48,6 +48,12 @@ the board count (Monday to Friday until changed; needs Maintenance Setup). The i
 - **History** and **All History** list every completion, with its results and corrective actions, and **Print** and **Export** for an inspection. A completion is never deleted;
   its recorder can **Correct** it, and the correction is logged.
 
+## With the OpenPMS API
+
+An office can send maintenance through the OpenPMS API: [Send an area through the API](set-up-the-openpms-api.md#send-an-area-through-the-api).
+The windows work the same; the API keeps the items, completions and audit entries. When it is not answering, the board says so and
+offers **Retry**.
+
 ## More
 
 The full design: [routine-maintenance.md](../specs/routine-maintenance.md) and round 2, step pictures, Yes/No results, corrective actions and

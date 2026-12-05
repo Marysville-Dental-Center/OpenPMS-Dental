@@ -55,6 +55,11 @@ What this version brings since 0.2.1:
   open the plan again.
   **An appointment moved elsewhere** (dragged on the schedule, broken, or changed on another computer) since its window opened is not saved
   over: Save says so and offers to open it again with its current time, operatory and status.
+- **Maintenance through the OpenPMS API** (MAINT-API-1): routine maintenance can read and write its data through the OpenPMS API
+  instead of the database, once the API serves it and a Security Admin turns it on in the new **Setup > OpenPMS API > Areas** (every
+  workstation on this release first; each uses the API once restarted). While the API is not answering, maintenance says so and offers
+  Retry; nothing is written to the database instead. Recording a completion and deleting an item now write their audit entries in the
+  business layer, whichever window does it. [How-to](../how-to/set-up-the-openpms-api.md#send-an-area-through-the-api).
 - **Prescription templates imported from a file** (RX-IMPORT): Setup > Prescriptions has **Import...**, which reads a CSV file of
   templates, refuses a file with any mistake (listing each by row and column), previews the rest and adds the new ones; rows already there
   are skipped. [How-to](../how-to/import-prescription-templates.md).

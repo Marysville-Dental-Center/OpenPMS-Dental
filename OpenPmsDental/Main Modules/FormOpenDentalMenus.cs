@@ -37,9 +37,10 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemFrontDeskDevices;
 		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemFrontDeskPin;
-		///<summary>CRM-1b (API-SET's first section): Setup > OpenPMS API > Practice settings, on a computer with an OpenPMS API address
-		///(RefreshMenuFrontDesk); the click needs Setup or Security Admin.</summary>
+		///<summary>Setup > OpenPMS API, on a computer with an OpenPMS API address (RefreshMenuFrontDesk): Areas (MAINT-API-1, Security Admin) and
+		///Practice settings (CRM-1b, hidden until API-SET adds a section; Setup or Security Admin).</summary>
 		private MenuItemOD _menuItemOpenPmsApi;
+		private MenuItemOD _menuItemApiPracticeSettings;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemFinanceCharges;
 		private MenuItemOD _menuItemHL7;
@@ -213,11 +214,14 @@ namespace OpenPmsDental{
 			_menuItemFrontDeskDevices.Available=false;
 			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
+			//MAINT-API-1: the areas' switches (docs/specs/maintenance-api.md, section 5; ui-organization.md #3: "later the area switches").
 			//CRM-1b: the settings the OpenPMS API keeps for the practice's other front ends (docs/specs/openpms-api-mode.md 3.10); the CRM's moved to
 			//Setup > CRM (UI-ORG-1, docs/specs/ui-organization.md #3). Hidden until API-SET adds a section (owner, 2026-12-02; RefreshMenuFrontDesk).
 			_menuItemOpenPmsApi=new MenuItemOD("OpenPMS API") { Available=false };
-			_menuItemOpenPmsApi.Add("Practice settings",menuItemApiPracticeSettings_Click);
 			menuItemSetup.Add(_menuItemOpenPmsApi);
+			_menuItemOpenPmsApi.Add("Areas",menuItemApiAreas_Click);
+			_menuItemApiPracticeSettings=new MenuItemOD("Practice settings",menuItemApiPracticeSettings_Click) { Available=false };
+			_menuItemOpenPmsApi.Add(_menuItemApiPracticeSettings);
 			menuItemSetup.Add("Practice",menuItemPractice_Click);
 			menuItemSetup.Add("Program Links",menuItemLinks_Click);
 			menuItemSetup.Add("Quick Paste Notes",menuItemQuickPasteNotes_Click);
