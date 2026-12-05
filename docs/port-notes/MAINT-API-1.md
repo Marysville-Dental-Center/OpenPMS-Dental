@@ -1,4 +1,4 @@
-# MAINT-API-1: routine maintenance on the OpenPMS API (built; gallery for review)
+# MAINT-API-1: routine maintenance on the OpenPMS API (built)
 
 Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's additions it waits for are requested in
 [OpenPMS-Dental-API issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1).
@@ -73,7 +73,7 @@ Paused on 2026-12-04 at the owner's choice ("Pause MAINT-API") until the API ser
 now ("now you've written the API spec. you can build OpenPMS now?"), and every step of it ("Go build everything on OpenPMS for all
 steps"), tested against the fake API. The API's implementation builds its side from its own design.
 
-The owner's review of the Areas window's gallery (then its rows in `approved.tsv`). The API's implementation serves all 26 operations
+The owner approved the Areas window's gallery on 2026-12-05 (`approved.tsv`, G-MAINT-API-1). The API's implementation serves all 26 operations
 (2026-12-04, at the specification's c12aa9a); a 409 `item_busy` (another save held the item) shows its own message, only
 `has_completions` becomes the program's delete message. An office turns the area on once its API runs that release, with the database
 permissions its release notes list.

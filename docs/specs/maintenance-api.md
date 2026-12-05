@@ -1,6 +1,6 @@
 # Routine maintenance on the OpenPMS API (MAINT-API)
 
-**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is built on the program's side and the API's implementation serves the area's 26 operations (2026-12-04); the owner's review of the Areas window's gallery is open: [port note](../port-notes/MAINT-API-1.md). It moves [routine maintenance](routine-maintenance.md) and its
+**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is built on the program's side and the API's implementation serves the area's 26 operations (2026-12-04); the owner approved the Areas window on 2026-12-05: [port note](../port-notes/MAINT-API-1.md). It moves [routine maintenance](routine-maintenance.md) and its
 [round 2](routine-maintenance-2.md) onto the OpenPMS API, following [the program's API mode](openpms-api-mode.md) (the "API mode design"
 below), whose rules hold unless this document says otherwise.
 

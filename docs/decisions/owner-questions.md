@@ -1802,3 +1802,9 @@ into the API repo and add doc API service repo for new features", and, as the wo
 docs. other session will build it". The specification's maintenance additions went into OpenPMS-Dental-API (commit 69f9d67) and a design
 for building them into the API's implementation repository, whose own session builds it. Standing rule from it: a new feature's API part
 is written into the specification, with a design document in the implementation's repository; the implementation's session builds it.
+
+**Build every step (2026-12-04).** "Go build everything on OpenPMS for all steps. You don't need my go ahead": MAINT-API-1 was built
+whole on the program's side (port note [MAINT-API-1](../port-notes/MAINT-API-1.md)).
+
+**Setup > OpenPMS API > Areas approved (2026-12-05).** Shown its gallery (four states at 100% and 150%), the owner answered "Approve
+(Recommended)"; its pictures are in `approved.tsv` as G-MAINT-API-1.
