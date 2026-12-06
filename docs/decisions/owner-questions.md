@@ -1884,3 +1884,10 @@ the test for the ortho placement date override was inverted in Open Dental's cod
 merged chart's, or cleared when that chart had none, and a kept chart without one never received the merged chart's. Asked whether to fix
 it so that the kept chart's date stays and only a missing one is filled, the owner answered: "Fix it (Recommended)". The OpenPMS API's
 MergeDuplicateCharts job, which copies the program's merge, follows the same rule.
+
+## Release 0.3 (2026-12-05)
+
+The owner said: "cut the release and send the tag to the API. how much changes since the last one? should it be a minor release?"
+Since 0.2.1: 79 commits, 3,009 files changed, the new features of FB-2a to FB-2d, MAINT-2, MAINT-API, RX-IMPORT and UNIQUE-EMAIL, the
+AGPL licence, five database steps and the OpenPMS API updated first: a minor release, 0.3 (not 0.2.2), released from the tag `v0.3`
+built on GitHub Actions, unsigned, as 0.2.1. The OpenPMS API's session gets the tag to repin its database steps to.

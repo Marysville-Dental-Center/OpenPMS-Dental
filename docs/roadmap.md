@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-02.
+Status on 2026-12-05.
 
 ## Planned
 
@@ -96,7 +96,7 @@ password in every request and checks no permissions on the server, so it is neit
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
   groups holding the permissions that stood in for them ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
   Since 2026-12-05 (owner) step 2026120520 gives Listen to Call Recordings to the Admin group (every group with Security Admin) by default;
-  done in the next version.
+  released in 0.3.
   **Status:** done (package API-PERMS, [port-notes/API-PERMS.md](port-notes/API-PERMS.md)): built and through the gate on Windows on
   2026-11-29, with `new-database.sql` regenerated; released in 0.2.
 - **Front Desk Devices** (owner, 2026-11-29: "This should be in openPMS windows app"): a window in the program for the API's
@@ -194,7 +194,7 @@ computes or checks them.
 - **Each patient has a different e-mail address** (UNIQUE-EMAIL; owner, 2026-11-25, deferred 2026-11-26, decided 2026-12-05): no two
   patients share an address (Non-patient, Archived and Deleted charts exempt), enforced by the patient portal column's unique key, which a schema step sets (the one
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade
-  first lists patients who share an address for staff to correct. **Built** ([port note](port-notes/UNIQUE-EMAIL.md), design
+  first lists patients who share an address for staff to correct. **Done**, released in 0.3 ([port note](port-notes/UNIQUE-EMAIL.md), design
   [specs/unique-patient-email.md](specs/unique-patient-email.md)); the OpenPMS API keeps the same rule (2026-12-05, specification OpenPMS-Dental-API e150d38 and 9e26920): `createPatient` and `updatePatient` answer `409 email_taken`, the patient registration never sets an address another chart holds, and the new-patient intake reuses the same person's prospective chart or answers `EmailInUse`.
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
@@ -204,13 +204,36 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.2.1 (tagged on 2026-12-02); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.3 (tagged on 2026-12-05); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+
+## Released in 0.3
+
+Released on 2026-12-05; what each one changes is in [release-notes/v0.3.md](release-notes/v0.3.md).
 
 - **The fork's own code under the GNU AGPL v3 or later** (owner, 2026-12-05); Open Dental's code keeps the GNU GPL v2 or later
   ([NOTICE](../NOTICE); [owner-questions.md](decisions/owner-questions.md), "AGPL for the fork's code and the API specification").
 - **Staff feedback FB-2a:** notes typed in the Chart's Progress Notes (procedure and group notes, Sign Note for several at once) and
   insurance payments typed into Edit Claim ([specs/fb2-chart-notes-and-claims.md](specs/fb2-chart-notes-and-claims.md);
   [port note](port-notes/FB-2a.md); how-to: [notes](how-to/type-notes-in-progress-notes.md), [claim payments](how-to/enter-a-claim-payment.md)).
+- **Staff feedback FB-2b:** images out of a mount and into one, and blockouts dragged, resized and opened on the schedule
+  ([FB-2b-1](port-notes/FB-2b-1.md), [FB-2b-2](port-notes/FB-2b-2.md); how-to: [mounts](how-to/take-images-out-of-and-into-mounts.md),
+  [blockouts](how-to/move-resize-and-edit-blockouts.md)).
+- **Staff feedback FB-2c:** two modules at once, in their own window or on the right side of the main window
+  ([FB-2c-1](port-notes/FB-2c-1.md), [FB-2c-2](port-notes/FB-2c-2.md), [FB-2c-5](port-notes/FB-2c-5.md);
+  [how-to](how-to/see-two-modules-at-once.md)).
+- **Staff feedback FB-2d:** the main editing windows beside the program, Edit Claim one person at a time, and an insurance plan or an
+  appointment changed elsewhere never saved over ([FB-2d-1](port-notes/FB-2d-1.md), [FB-2d-2](port-notes/FB-2d-2.md),
+  [FB-2d-3](port-notes/FB-2d-3.md)).
+- **Camera photos to one category and extra X-rays in a layout** (staff requests; [IMG-CAMCAT](port-notes/IMG-CAMCAT.md),
+  [IMG-EXTRAS](port-notes/IMG-EXTRAS.md)).
+- **Routine maintenance round 2** (step pictures, Yes/No results, corrective actions, work days; [MAINT-2](port-notes/MAINT-2.md)) and
+  **through the OpenPMS API on every computer** ([MAINT-API-1](port-notes/MAINT-API-1.md), [MAINT-API-2](port-notes/MAINT-API-2.md)).
+- **Prescription templates imported from a file** ([RX-IMPORT](port-notes/RX-IMPORT.md),
+  [how-to](how-to/import-prescription-templates.md)).
+- **Each patient has a different e-mail address** ([UNIQUE-EMAIL](port-notes/UNIQUE-EMAIL.md),
+  [how-to](how-to/give-each-patient-their-own-email-address.md)).
+- **Fixes:** discount plan years, the main menu's widths, Listen to Call Recordings for the Admin group
+  ([API-PERMS](port-notes/API-PERMS.md)), and Merge Patients' ortho placement date.
 
 ## Released in 0.2.1
 
