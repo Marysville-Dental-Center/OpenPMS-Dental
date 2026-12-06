@@ -344,7 +344,7 @@ namespace DbConnectionSecurityTests {
 			DbSettingsResult dbSettingsResultNoCa=DbSettingsRunner.Apply(new DbSettingsRequest() { Server=TestHelpers.NETWORK_HOST,
 				Auth=DbSettingsAuth.Password,DbPassword="x" },config,caCopy);
 			Assert.AreEqual(DbSettingsRunner.EXIT_REFUSED,dbSettingsResultNoCa.ExitCode);
-			StringAssert.Contains(dbSettingsResultNoCa.Message,"office CA certificate");
+			StringAssert.Contains(dbSettingsResultNoCa.Message,"needs the office CA");
 			DbSettingsResult dbSettingsResultNoPassword=DbSettingsRunner.Apply(new DbSettingsRequest() { Server=TestHelpers.NETWORK_HOST,
 				CaFile=TestHelpers.WriteCaPem(_folder),Auth=DbSettingsAuth.Password,User="other" },config,caCopy);
 			Assert.AreEqual(DbSettingsRunner.EXIT_REFUSED,dbSettingsResultNoPassword.ExitCode);

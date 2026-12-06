@@ -114,7 +114,7 @@ namespace DbConnectionSecurityTests {
 		public void Tool_TestConnection_Network_IsRefusedBeforeConnecting() {
 			DbSettingsResult dbSettingsResult=DbSettingsRunner.TestConnection(TestHelpers.NETWORK_ADDRESS,_dbName,"opmsd",TestHelpers.SECRET,"","");
 			Assert.AreEqual(DbSettingsRunner.EXIT_REFUSED,dbSettingsResult.ExitCode,dbSettingsResult.Message);
-			StringAssert.Contains(dbSettingsResult.Message,"the office CA certificate file (SslCa)");
+			StringAssert.Contains(dbSettingsResult.Message,"the office CA (a CA file, SslCa, or a root certificate from Group Policy)");
 			Assert.IsFalse(dbSettingsResult.Message.Contains(TestHelpers.SECRET));
 		}
 	}

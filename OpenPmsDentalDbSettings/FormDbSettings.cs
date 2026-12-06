@@ -1,6 +1,7 @@
 // The window of the connection settings tool.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Security.Cryptography.X509Certificates;
@@ -27,6 +28,10 @@ namespace OpenPmsDentalDbSettings {
 		private TextBox _textUser;
 		private TextBox _textCaFile;
 		private Label _labelCaCurrent;
+		///<summary>CA-GPO: Use Group Policy, enabled when a CA file is set and Group Policy gives this computer a root certificate.</summary>
+		private Button _butCaGroupPolicy;
+		///<summary>CA-GPO: Use Group Policy was clicked: the save removes SslCa. Browse clears it.</summary>
+		private bool _isCaGroupPolicyPending;
 		private RadioButton _radioCertificate;
 		private RadioButton _radioPassword;
 		private Label _labelCertificateCurrent;
@@ -80,8 +85,13 @@ namespace OpenPmsDentalDbSettings {
 			Controls.Add(new Label() { Text="Office &CA certificate:",Location=new Point(UiGrid.PAD,yCa),Size=new Size(WIDTH_LABEL,UiGrid.FIELD_HEIGHT),
 				TextAlign=ContentAlignment.MiddleRight });
 			Button butBrowseCa=new Button() { Text="Browse...",Location=new Point(ClientSize.Width-UiGrid.PAD-76,yCa),Size=new Size(76,UiGrid.FIELD_HEIGHT) };
-			_textCaFile=new TextBox() { Location=new Point(X_FIELD,yCa),Size=new Size(butBrowseCa.Left-UiGrid.ITEM_GAP-X_FIELD,UiGrid.FIELD_HEIGHT) };
+			//CA-GPO: Use Group Policy before Browse, so the file field keeps the rest of the row.
+			_butCaGroupPolicy=new Button() { Text="Use &Group Policy",Location=new Point(butBrowseCa.Left-UiGrid.ITEM_GAP-120,yCa),
+				Size=new Size(120,UiGrid.FIELD_HEIGHT) };
+			_textCaFile=new TextBox() { Location=new Point(X_FIELD,yCa),Size=new Size(_butCaGroupPolicy.Left-UiGrid.ITEM_GAP-X_FIELD,UiGrid.FIELD_HEIGHT) };
 			Controls.Add(_textCaFile);
+			_butCaGroupPolicy.Click+=butCaGroupPolicy_Click;
+			Controls.Add(_butCaGroupPolicy);
 			butBrowseCa.Click+=butBrowseCa_Click;
 			Controls.Add(butBrowseCa);
 			_labelCaCurrent=new Label() { Location=new Point(X_FIELD,_textCaFile.Bottom+UiGrid.ROW_GAP),Size=new Size(ClientSize.Width-UiGrid.PAD-X_FIELD,34),
@@ -183,8 +193,8 @@ namespace OpenPmsDentalDbSettings {
 			_textDatabase.Text=_dbSettingsRequestStart.Database??_dbConnectionConfigCurrent.Database;
 			_textUser.Text=_dbSettingsRequestStart.User??_dbConnectionConfigCurrent.User;
 			_textCaFile.Text=_dbSettingsRequestStart.CaFile??"";
-			_labelCaCurrent.Text=_dbConnectionConfigCurrent.SslCa=="" ? "Now: none." : "Now: "+_dbConnectionConfigCurrent.SslCa
-				+(File.Exists(_dbConnectionConfigCurrent.SslCa) ? "" : " (the file does not exist)")+". A file chosen here is copied there.";
+			_isCaGroupPolicyPending=_dbSettingsRequestStart.IsCaGroupPolicy && _dbSettingsRequestStart.CaFile==null;
+			ShowCaSource();
 			if(_dbSettingsRequestStart.PfxFile!=null) {
 				_pfxPathPending=_dbSettingsRequestStart.PfxFile;
 				_pfxPasswordPending=_dbSettingsRequestStart.PfxPassword;
@@ -297,6 +307,41 @@ namespace OpenPmsDentalDbSettings {
 			ShowApiCertificate();
 		}
 
+		///<summary>CA-GPO: the line under the CA file says where the office CA comes from now (or on saving, after Use Group Policy), and Use Group
+		///Policy is enabled when a file is set and Group Policy gives this computer a root certificate.</summary>
+		private void ShowCaSource() {
+			List<X509Certificate2> listRoots=OfficeCaGroupPolicy.ReadRoots(out string problem);
+			try {
+				string groupPolicy=OfficeCaGroupPolicy.Describe(listRoots);
+				string sslCa=_dbConnectionConfigCurrent.SslCa;
+				if(_isCaGroupPolicyPending) {
+					_labelCaCurrent.Text="On saving: from Group Policy: "+groupPolicy+". The file is no longer used.";
+				}
+				else if(sslCa!="") {
+					_labelCaCurrent.Text="Now: the file "+sslCa+(File.Exists(sslCa) ? "" : " (the file does not exist)")+". A file chosen here replaces it.";
+				}
+				else if(groupPolicy!="") {
+					_labelCaCurrent.Text="Now: from Group Policy: "+groupPolicy+".";
+				}
+				else {
+					_labelCaCurrent.Text="Now: none. Choose the office CA file, or have Group Policy add it to this computer's trusted roots."
+						+(problem=="" ? "" : " ("+problem+")");
+				}
+				_butCaGroupPolicy.Enabled=sslCa!="" && groupPolicy!="" && !_isCaGroupPolicyPending;
+			}
+			finally {
+				foreach(X509Certificate2 x509Certificate2 in listRoots) {
+					x509Certificate2.Dispose();
+				}
+			}
+		}
+
+		private void butCaGroupPolicy_Click(object sender,EventArgs e) {
+			_isCaGroupPolicyPending=true;
+			_textCaFile.Text="";
+			ShowCaSource();
+		}
+
 		private void butBrowseCa_Click(object sender,EventArgs e) {
 			using(OpenFileDialog openFileDialog=new OpenFileDialog()) {
 				openFileDialog.Title="The office CA certificate";
@@ -308,6 +353,10 @@ namespace OpenPmsDentalDbSettings {
 					_labelStatus.ForeColor=SystemColors.ControlText;
 					_labelStatus.Text="CA: "+OfficeCaFile.Describe(OfficeCaFile.Load(openFileDialog.FileName));
 					_textCaFile.Text=openFileDialog.FileName;
+					if(_isCaGroupPolicyPending) {
+						_isCaGroupPolicyPending=false;
+						ShowCaSource();
+					}
 				}
 				catch(DbSettingsException ex) {
 					MessageBox.Show(ex.Message,TITLE);
@@ -351,6 +400,7 @@ namespace OpenPmsDentalDbSettings {
 			dbSettingsRequest.Database=_textDatabase.Text.Trim();
 			dbSettingsRequest.User=_textUser.Text.Trim();
 			dbSettingsRequest.CaFile=_textCaFile.Text.Trim()=="" ? null : _textCaFile.Text.Trim();
+			dbSettingsRequest.IsCaGroupPolicy=_isCaGroupPolicyPending && dbSettingsRequest.CaFile==null;
 			if(_radioCertificate.Checked) {
 				dbSettingsRequest.Auth=DbSettingsAuth.Certificate;
 				dbSettingsRequest.PfxFile=_pfxPathPending;
@@ -372,7 +422,7 @@ namespace OpenPmsDentalDbSettings {
 				MessageBox.Show("The client certificate is imported when you save. Save first, then test.",TITLE);
 				return;
 			}
-			string sslCa=dbSettingsRequest.CaFile??_dbConnectionConfigCurrent.SslCa;
+			string sslCa=dbSettingsRequest.CaFile??(dbSettingsRequest.IsCaGroupPolicy ? "" : _dbConnectionConfigCurrent.SslCa);
 			string thumbprint="";
 			string password="";
 			if(dbSettingsRequest.Auth==DbSettingsAuth.Certificate) {
@@ -409,7 +459,7 @@ namespace OpenPmsDentalDbSettings {
 			}
 			string address=_textApiAddress.Text.Trim();
 			string thumbprint=_radioCertificate.Checked ? (_dbSettingsRequestStart.Thumbprint??_dbConnectionConfigCurrent.ClientCertThumbprint) : "";
-			string officeCaPath=_textCaFile.Text.Trim()=="" ? _dbConnectionConfigCurrent.SslCa : _textCaFile.Text.Trim();
+			string officeCaPath=_textCaFile.Text.Trim()!="" ? _textCaFile.Text.Trim() : (_isCaGroupPolicyPending ? "" : _dbConnectionConfigCurrent.SslCa);
 			_butTestApi.Enabled=false;
 			UseWaitCursor=true;
 			_labelStatus.ForeColor=UiTheme.Text;

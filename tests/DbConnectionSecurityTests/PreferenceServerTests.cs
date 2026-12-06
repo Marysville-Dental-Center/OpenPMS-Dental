@@ -108,7 +108,7 @@ namespace DbConnectionSecurityTests {
 			Assert.AreEqual(MySqlSslMode.VerifyFull,new MySqlConnectionStringBuilder(connectionStringMain).SslMode);
 			Assert.IsFalse(DbConnectionSecurity.IsPreferenceServerConnection(connectionStringMain));
 			DbConnectionRefusedException ex=RuleTests.AssertRefused(() => DbConnectionSecurity.NewMySqlConnection(connectionStringMain));
-			StringAssert.Contains(ex.Message,"the office CA certificate file (SslCa)");
+			StringAssert.Contains(ex.Message,"the office CA (a CA file, SslCa, or a root certificate from Group Policy)");
 			//A string that only looks like the preference's: written by hand, changed, or with options added. Each is checked by the rule.
 			foreach(string connectionString in new[] {
 				"Server="+TestHelpers.NETWORK_HOST+";Port=3306;Database=opendental;User ID=opmsd;Password=x;SslMode=none",

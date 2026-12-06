@@ -7,6 +7,11 @@ This file collects the notes of the version after 0.3 until it is released; the 
 
 ## So far
 
+- **The office CA from Group Policy, no file needed.** A computer with no office CA file set now uses the root certificates that
+  Group Policy puts in its Trusted Root Certification Authorities, and only those, for the database server and the OpenPMS API. In a
+  Windows domain the installer's CA field and the tool's `/ca=` can stay blank; a CA file, where one is set, is used as before. The
+  connection settings tool says where the office CA comes from and has **Use Group Policy** (`/ca=grouppolicy`)
+  ([design](../specs/office-ca-from-group-policy.md)).
 - **Eligibility (271) import reads frequency limits counted in years and months.** A limit such as "1 every 5 years" was imported as one a
   year. It is now imported as Every 5 Years, and every limit as one of the four frequency forms (Every # Years, # Per Benefit Year, Every #
   Months, # in Last 12 Months), as a person enters it. A limit the program cannot store, such as 2 every 3 years or 1 per lifetime, is

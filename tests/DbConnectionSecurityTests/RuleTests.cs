@@ -155,7 +155,7 @@ namespace DbConnectionSecurityTests {
 				StringAssert.Contains(listMissing[0],"SslMode=VerifyFull",sslMode);
 			}
 			List<string> listNoCa=DbConnectionSecurity.GetMissing(server+"SslMode=VerifyFull;Password=x");
-			CollectionAssert.AreEqual(new[] { "the office CA certificate file (SslCa)" },listNoCa);
+			CollectionAssert.AreEqual(new[] { "the office CA (a CA file, SslCa, or a root certificate from Group Policy)" },listNoCa);
 			string caMissing=Path.Combine(_folder,"missing-ca.pem");
 			List<string> listCaMissing=DbConnectionSecurity.GetMissing(server+"SslMode=VerifyFull;SslCa="+caMissing+";Password=x");
 			CollectionAssert.AreEqual(new[] { "the office CA certificate file "+caMissing+" (the file does not exist)" },listCaMissing);
@@ -173,7 +173,7 @@ namespace DbConnectionSecurityTests {
 			List<string> listMissing=DbConnectionSecurity.GetMissing("Server="+TestHelpers.NETWORK_ADDRESS+";SslMode=None");
 			Assert.AreEqual(3,listMissing.Count,string.Join(" | ",listMissing));
 			StringAssert.StartsWith(listMissing[0],"server verification (SslMode=VerifyFull, now None)");
-			Assert.AreEqual("the office CA certificate file (SslCa)",listMissing[1]);
+			Assert.AreEqual("the office CA (a CA file, SslCa, or a root certificate from Group Policy)",listMissing[1]);
 			StringAssert.StartsWith(listMissing[2],"a client certificate");
 		}
 
@@ -272,7 +272,7 @@ namespace DbConnectionSecurityTests {
 			Assert.IsInstanceOfType(ex,typeof(ApplicationException),"Shown to the user as it is.");
 			StringAssert.Contains(ex.Message,"database server "+TestHelpers.NETWORK_HOST+":");
 			StringAssert.Contains(ex.Message,"must be encrypted and the server verified");
-			StringAssert.Contains(ex.Message,"server verification (SslMode=VerifyFull, now None); the office CA certificate file (SslCa)");
+			StringAssert.Contains(ex.Message,"server verification (SslMode=VerifyFull, now None); the office CA (a CA file, SslCa, or a root certificate from Group Policy)");
 			StringAssert.Contains(ex.Message,"Run "+ProgramNames.DbSettingsExeFileName+" in the program folder as an administrator");
 			Assert.IsFalse(ex.Message.Contains(TestHelpers.SECRET),"No password in the message.");
 			Assert.AreEqual(TestHelpers.NETWORK_HOST,ex.Server);

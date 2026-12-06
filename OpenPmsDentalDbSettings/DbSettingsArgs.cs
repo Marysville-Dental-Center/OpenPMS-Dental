@@ -31,6 +31,9 @@ namespace OpenPmsDentalDbSettings {
 		public string User;
 		///<summary>The office CA certificate file to copy in.</summary>
 		public string CaFile;
+		///<summary>CA-GPO: /ca=grouppolicy, use the root certificates Group Policy gives this computer instead of a CA file (removes SslCa).
+		///</summary>
+		public bool IsCaGroupPolicy;
 		///<summary>A client certificate (.pfx) to import.</summary>
 		public string PfxFile;
 		///<summary>A client certificate already in LocalMachine\My, normalized (upper-case hex).</summary>
@@ -57,9 +60,13 @@ namespace OpenPmsDentalDbSettings {
 		private static readonly string[] _arraySecretSwitches={ "password","pass","pwd","dbpassword","dbpass","pfxpassword","pfxpass","secret" };
 
 		///<summary>True when any switch that changes the settings was given.</summary>
+		///<summary>CA-GPO: the value of /ca= that means the root certificates Group Policy gives this computer, not a file.</summary>
+		public const string CA_GROUP_POLICY="grouppolicy";
+
 		public bool HasChanges {
 			get {
-				return Server!=null || Database!=null || User!=null || CaFile!=null || PfxFile!=null || Thumbprint!=null || Auth!=DbSettingsAuth.Unchanged;
+				return Server!=null || Database!=null || User!=null || CaFile!=null || IsCaGroupPolicy || PfxFile!=null || Thumbprint!=null
+					|| Auth!=DbSettingsAuth.Unchanged;
 			}
 		}
 
@@ -68,7 +75,7 @@ namespace OpenPmsDentalDbSettings {
 			return "OpenPmsDentalDbSettings.exe [switches]\r\n"
 				+"Without /silent the window opens, filled from FreeDentalConfig.xml and the switches.\r\n\r\n"
 				+"/server=<host[:port]>  /database=<name>  /user=<name>\r\n"
-				+"/ca=<office CA certificate file>\r\n"
+				+"/ca=<office CA certificate file>  or  /ca=grouppolicy (the root certificates Group Policy gives this computer)\r\n"
 				+"/pfx=<client certificate .pfx to import>  or  /thumbprint=<certificate in LocalMachine\\My>\r\n"
 				+"/auth=certificate|password\r\n"
 				+"/secretsfile=<file with PfxPassword=... and DbPassword=... lines; the caller deletes it>\r\n"
@@ -171,7 +178,14 @@ namespace OpenPmsDentalDbSettings {
 					dbSettingsArgs.User=value;
 					break;
 				case "ca":
-					dbSettingsArgs.CaFile=value;
+					if(string.Equals(value?.Trim(),CA_GROUP_POLICY,StringComparison.OrdinalIgnoreCase)) {
+						dbSettingsArgs.IsCaGroupPolicy=true;
+						dbSettingsArgs.CaFile=null;
+					}
+					else {
+						dbSettingsArgs.CaFile=value;
+						dbSettingsArgs.IsCaGroupPolicy=false;
+					}
 					break;
 				case "pfx":
 					dbSettingsArgs.PfxFile=value;

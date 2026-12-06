@@ -215,12 +215,13 @@ namespace DataConnectionBase {
 		///Never contains a secret.</summary>
 		public static List<string> GetMissing(string server,MySqlConnectionProtocol protocol,MySqlSslMode sslMode,string sslCa,
 			MySqlCertificateStoreLocation certificateStoreLocation,string certificateThumbprint,bool hasPassword,
-			MySqlServerRedirectionMode serverRedirectionMode=MySqlServerRedirectionMode.Disabled,string officeCaPath="")
+			MySqlServerRedirectionMode serverRedirectionMode=MySqlServerRedirectionMode.Disabled,string officeCaPath="",Func<bool> hasGroupPolicyRoots=null)
 		{
 			List<string> listMissing=new List<string>();
 			if(IsLoopbackConnectorServer(server)) {
 				return listMissing;
 			}
+			hasGroupPolicyRoots=hasGroupPolicyRoots??OfficeCaGroupPolicy.HasRoots;
 			if(protocol!=MySqlConnectionProtocol.Sockets) {
 				listMissing.Add("a TCP connection (Protocol=Socket; "+protocol+" is allowed only on this computer)");
 			}
@@ -228,7 +229,14 @@ namespace DataConnectionBase {
 				listMissing.Add("server verification (SslMode=VerifyFull, now "+sslMode+")");
 			}
 			if(string.IsNullOrWhiteSpace(sslCa)) {
-				listMissing.Add("the office CA certificate file (SslCa)");
+				if(!string.IsNullOrWhiteSpace(officeCaPath)) {
+					//This computer has a CA file: a string without it never falls back to Group Policy (Q5: the computer's office CA wins).
+					listMissing.Add("this computer's office CA certificate file (SslCa="+officeCaPath+", now none)");
+				}
+				else if(!hasGroupPolicyRoots()) {
+					//CA-GPO: no CA file means the root certificates Group Policy gives this computer; without them there is no office CA.
+					listMissing.Add("the office CA (a CA file, SslCa, or a root certificate from Group Policy)");
+				}
 			}
 			else if(!string.IsNullOrWhiteSpace(officeCaPath) && !IsSamePath(sslCa,officeCaPath)) {
 				//A CA named anywhere else (a connection string, a caller's own CA) must never become what the program's own account trusts (Q5).
@@ -334,6 +342,9 @@ namespace DataConnectionBase {
 		///server itself (CaPath "" otherwise).</summary>
 		private class DriverConnection {
 			public string DriverString;
+			///<summary>Whether the program checks the server's certificate itself (OfficeCaServerVerifier), with CaPath, or with the Group Policy
+			///roots when CaPath is "" (CA-GPO).</summary>
+			public bool IsChecked;
 			public string CaPath="";
 			public string Server="";
 			public bool IsHostNameChecked;
@@ -370,7 +381,7 @@ namespace DataConnectionBase {
 				}
 			}
 			verifier=null;
-			if(driverConnection.CaPath!="") {
+			if(driverConnection.IsChecked) {
 				verifier=new OfficeCaServerVerifier(driverConnection.CaPath,driverConnection.Server,driverConnection.IsHostNameChecked);
 			}
 			return driverConnection.DriverString;
@@ -380,13 +391,18 @@ namespace DataConnectionBase {
 			DriverConnection driverConnection=new DriverConnection();
 			driverConnection.DriverString=connectionString;
 			MySqlConnectionStringBuilder builder=new MySqlConnectionStringBuilder(connectionString);
+			//CA-GPO: VerifyFull without SslCa is the program's own account with the office CA from Group Policy; it is checked by the program as
+			//one with a file is, never by the driver's own Windows-trust check (every Windows root, and a refusal for a certificate without a
+			//revocation list). VerifyCA without SslCa (never written by the program) goes to the driver as it is, as before.
+			bool isGroupPolicy=string.IsNullOrWhiteSpace(builder.SslCa) && builder.SslMode==MySqlSslMode.VerifyFull;
 			if(IsLoopbackConnectorServer(builder.Server)
-				|| string.IsNullOrWhiteSpace(builder.SslCa)
+				|| (string.IsNullOrWhiteSpace(builder.SslCa) && !isGroupPolicy)
 				|| (builder.SslMode!=MySqlSslMode.VerifyCA && builder.SslMode!=MySqlSslMode.VerifyFull))
 			{
 				return driverConnection;
 			}
-			driverConnection.CaPath=builder.SslCa;
+			driverConnection.IsChecked=true;
+			driverConnection.CaPath=isGroupPolicy ? "" : builder.SslCa;
 			driverConnection.Server=builder.Server;
 			driverConnection.IsHostNameChecked=builder.SslMode==MySqlSslMode.VerifyFull;
 			builder.Remove("SslCa");
@@ -395,7 +411,8 @@ namespace DataConnectionBase {
 			if(!string.IsNullOrEmpty(builder.SslCa) || builder.SkipCertificateRevocationCheck) {
 				throw new ArgumentException("The connection string's CA could not be taken off for the driver.");
 			}
-			string check=(driverConnection.IsHostNameChecked ? "VerifyFull|" : "VerifyCA|")+GetFullPathQuietly(driverConnection.CaPath).ToLowerInvariant();
+			string check=(driverConnection.IsHostNameChecked ? "VerifyFull|" : "VerifyCA|")
+				+(isGroupPolicy ? "grouppolicy" : GetFullPathQuietly(driverConnection.CaPath).ToLowerInvariant());
 			string driverString=builder.ConnectionString;
 			lock(_lockDriverConnections) {
 				string checkPool;

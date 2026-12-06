@@ -243,7 +243,8 @@ namespace DbConnectionSecurityTests {
 			string pathText=Path.Combine(_folder,"not-a-certificate.pem");
 			File.WriteAllText(pathText,"not a certificate");
 			AssertRefused(NewVerifier(caPath:pathText),certificate,"is not a certificate file");
-			AssertRefused(new OfficeCaServerVerifier("",HOST,true),certificate,"no office CA certificate file");
+			//CA-GPO: no file means the Group Policy roots, and the tests give none.
+			AssertRefused(new OfficeCaServerVerifier("",HOST,true),certificate,"This computer has no office CA");
 			//One DER certificate is read as the driver read SslCa.
 			string pathDer=Path.Combine(_folder,"office-ca.cer");
 			File.WriteAllBytes(pathDer,_caOffice.Certificate.RawData);

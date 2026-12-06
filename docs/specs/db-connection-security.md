@@ -77,9 +77,12 @@ value it writes, so the two notations always agree on the string that is used. A
 A connection string for any other server must have all of:
 
 1. `SslMode=VerifyFull`.
-2. `SslCa`: the office CA certificate file, and the file must exist. Once this computer has an office CA (`DataConnection.OfficeCaPath`,
-   set from `FreeDentalConfig.xml` `SslCa` when the program connects), `SslCa` must be that file: a CA named anywhere else (a connection
-   string, a caller's own CA) is never trusted for the program's own account.
+2. The office CA. `SslCa`: the office CA certificate file, and the file must exist. Once this computer has an office CA file
+   (`DataConnection.OfficeCaPath`, set from `FreeDentalConfig.xml` `SslCa` when the program connects), `SslCa` must be that file: a CA
+   named anywhere else (a connection string, a caller's own CA) is never trusted for the program's own account. Without a file on this
+   computer and in the string, the office CA is the root certificates Group Policy put in the computer's Trusted Root Certification
+   Authorities, and only those (CA-GPO, [office-ca-from-group-policy.md](office-ca-from-group-policy.md)); the string then passes when
+   Group Policy gives at least one.
 3. A client credential: `CertificateThumbprint` with `CertificateStoreLocation=LocalMachine`, or a password. The password of the main
    connection can only be the one stored with DPAPI (section 3); the connection settings refuse an old-style password, and a connection
    string to a server over the network, before a string is built.
@@ -100,8 +103,9 @@ would not (`localhost:3306`, `[127.0.0.1]`), the message adds that MySqlConnecto
 The items, in this order, each only when it applies:
 
 - `server verification (SslMode=VerifyFull, now <mode>)`
-- `the office CA certificate file (SslCa)` or `the office CA certificate file <path> (the file does not exist)`
-- `this computer's office CA certificate file (SslCa=<office CA>, now <path>)`
+- `the office CA (a CA file, SslCa, or a root certificate from Group Policy)` or `the office CA certificate file <path> (the file does not
+  exist)`
+- `this computer's office CA certificate file (SslCa=<office CA>, now <path>)` (`now none` for a string without `SslCa`)
 - `the client certificate in the computer's certificate store (CertificateStoreLocation=LocalMachine)` (a thumbprint for another store)
 - `a client certificate (CertificateThumbprint) or a database password stored on this computer`
 
@@ -127,7 +131,7 @@ tool, ServiceManager); writes keep every other element of the file.
 |---|---|
 | `ComputerName` | The server, `host` or `host:port` (unchanged). |
 | `Database`, `User` | Unchanged. |
-| `SslCa` | Reused: the office CA certificate file (PEM). The tool copies the chosen file to `<program folder>\ConnectionSettings\office-ca.pem` (section 4.4) and writes that path. |
+| `SslCa` | Reused: the office CA certificate file (PEM). The tool copies the chosen file to `<program folder>\ConnectionSettings\office-ca.pem` (section 4.4) and writes that path. Empty: the office CA comes from Group Policy (CA-GPO). |
 | `ClientCertThumbprint` | New. The SHA-1 thumbprint (40 hex digits) of the client certificate in LocalMachine\My. Present: certificate mode. |
 | `MySQLPassDpapi` | New. `dpapi1$` + Base64 of `ProtectedData.Protect(UTF-8 password, fixed entropy, LocalMachine)`. Present: the password. |
 | `Password`, `MySQLPassHash` | Old style (plain text, `osd1$`). Read only for a loopback server. Every write leaves them empty (older readers expect the elements). |
@@ -196,7 +200,7 @@ Names are case-insensitive, `/name=value` or `/name="value"`. No switch: the win
 | Switch | Meaning |
 |---|---|
 | `/server=`, `/database=`, `/user=` | The connection. |
-| `/ca=<file>` | The office CA certificate file (PEM or DER). |
+| `/ca=<file>` | The office CA certificate file (PEM or DER). `/ca=grouppolicy`: no file, the root certificates Group Policy gives the computer (removes `SslCa`; CA-GPO). |
 | `/pfx=<file>` | Import this client certificate (certificate mode). Its password comes from the secrets file or the prompt. |
 | `/thumbprint=<hex>` | Use a certificate already in LocalMachine\My (certificate mode, per-computer certificates). |
 | `/auth=certificate\|password` | The mode, when neither `/pfx` nor `/thumbprint` says it. |

@@ -18,7 +18,8 @@
 ;   /DBUSER=name        database user. Default opmsd, the program's own account in the server guide (docs/admin/db-connection-security.md,
 ;                       section 5); the program no longer uses root. The connection settings tool warns about root for a server
 ;                       over the network.
-;   /DBCA=file          the office CA certificate file. Needed for a server over the network (docs/specs/db-connection-security.md).
+;   /DBCA=file          the office CA certificate file, for a server over the network. Blank: the root certificates Group Policy put in
+;                       the computer's trusted roots (docs/specs/office-ca-from-group-policy.md).
 ;   /DBPFX=file         the client certificate (.pfx) to import into the computer's store, or
 ;   /DBTHUMBPRINT=hex   a client certificate already in LocalMachine\My. Neither: the database password is used instead.
 ;   /DBSECRETSFILE=file lines PfxPassword=... and DbPassword=... for a silent install. Setup only passes the path on to the connection
@@ -949,7 +950,8 @@ var
 begin
   ConfigPage := CreateInputQueryPage(wpSelectTasks, 'Database connection', 'Which database does this computer use?',
     'Setup writes these values to {#ConfigFileName} in the program folder. A server over the network is reached only encrypted: ' +
-    'the next page asks for the office CA certificate and the client certificate. For a server on this computer the connection ' +
+    'the next page asks for the office CA certificate (blank: the one Group Policy puts on this computer) and the client certificate. ' +
+    'For a server on this computer the connection ' +
     'settings tool opens after the install and asks for the database password (Cancel when the user has none).' + #13#10#13#10 +
     'Server: the name the server''s certificate carries, as the computers reach it (host:port for a port other than 3306). ' +
     'User: the program''s own database account from the server set-up (opmsd in the guide), not root. ' +
@@ -966,7 +968,7 @@ begin
   SecurityPage := CreateInputFilePage(ConfigPage.ID, 'Encrypted connection', 'The office CA and the client certificate',
     'After the files are installed, setup opens the connection settings tool ({#DbSettingsExeName}) with these files. It asks there for ' +
     'the passwords, which never go on a command line. No client certificate: the tool asks for the database password instead.');
-  SecurityPage.Add('Office &CA certificate file (from the server set-up):', 'Certificates (*.pem;*.crt;*.cer)|*.pem;*.crt;*.cer|All files|*.*', '.pem');
+  SecurityPage.Add('Office &CA certificate file, blank to use the one from Group Policy:', 'Certificates (*.pem;*.crt;*.cer)|*.pem;*.crt;*.cer|All files|*.*', '.pem');
   SecurityPage.Add('Client &certificate (.pfx), blank to use a database password:', 'Client certificates (*.pfx;*.p12)|*.pfx;*.p12|All files|*.*', '.pfx');
   SecurityPage.Values[0] := ExpandConstant('{param:DBCA|}');
   SecurityPage.Values[1] := ExpandConstant('{param:DBPFX|}');

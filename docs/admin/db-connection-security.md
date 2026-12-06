@@ -59,7 +59,15 @@ openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 \
 ```
 
 OpenSSL asks for a pass phrase for `office-ca.key`; give one. `office-ca.pem` is the office CA certificate: it is public, and every
-workstation gets it (the installer's "Office CA certificate file", the tool's `/ca=`).
+workstation gets it in one of two ways:
+
+- **With a Windows domain, by Group Policy (the default):** in a Group Policy object linked to the workstations, add `office-ca.pem` under
+  Computer Configuration > Windows Settings > Security Settings > Public Key Policies > Trusted Root Certification Authorities. A
+  workstation with no CA file set uses the root certificates Group Policy put there, and only those (never the other roots Windows
+  trusts), so the installer's CA field and the tool's `/ca=` stay blank
+  ([design](../specs/office-ca-from-group-policy.md)).
+- **Without one, as a file:** the installer's "Office CA certificate file", the tool's `/ca=`. A file, where one is set, is used instead
+  of Group Policy.
 
 ## 2. The server certificate
 
@@ -315,7 +323,7 @@ del C:\Temp\dbsecrets.txt
 ```
 
 `dbsecrets.txt` holds the line `PfxPassword=...` (or `DbPassword=...` for the password fallback); delete it right after setup. The tool's
-result line is in the setup log.
+result line is in the setup log. On a workstation that gets the office CA by Group Policy (section 1), leave out `/DBCA=`.
 
 **The OpenPMS API** (optional; nothing in this version uses it) uses the same client certificate and office CA. Its address is set per
 workstation like the database connection: on the connection page or with `/APIADDRESS=<host[:port]>` (setup passes it to the connection
@@ -344,14 +352,16 @@ del C:\Temp\dbsecrets.txt
 ```
 
 Exit code 0 means done; the others are in the spec (section 4.2), and the log line says what failed. `/test` connects once after saving.
-Without `/silent` the tool's window opens instead.
+Without `/silent` the tool's window opens instead. `/ca=grouppolicy` (in the window: **Use Group Policy**) stops using a CA file and
+takes the office CA from Group Policy instead.
 
 **The server computer or a single-computer office** (the program connects to `localhost`): an interactive setup opens the tool's window in
 password mode, to store the database password of that user with DPAPI (Cancel for a user without a password). Silent: `/DBSECRETSFILE=`
 with a `DbPassword=...` line. Once `require_secure_transport` is ON (section 4.1), such a computer connects with `<db-server>` instead.
 
 Later changes: `OpenPmsDentalDbSettings.exe` in the program folder, as an administrator. The tool keeps its copy of the office CA in the
-program folder (`ConnectionSettings\office-ca.pem`), which only administrators may change.
+program folder (`ConnectionSettings\office-ca.pem`), which only administrators may change. The line under the CA field says where the
+office CA comes from: the file, Group Policy (with the certificate's name and thumbprint), or none.
 
 **Shortcuts and scripts that start the program with a connection** (owner decision of 2026-11-02, kept as built). `ServerName=`,
 `DatabaseName=` and `MySqlUser=` still choose the database, and the connection always takes this computer's office CA and client
@@ -363,5 +373,6 @@ there. For a server on the same computer it is accepted as before. The program's
 ## 7. Renewing
 
 Renew the server certificate before it expires (section 2, the same CA): the workstations need no change. A new client certificate:
-import it on every workstation with the tool. A new office CA: every workstation needs the new `office-ca.pem` (the tool's CA field or
-`/ca=`) before the server switches to certificates from it.
+import it on every workstation with the tool. A new office CA: every workstation needs the new `office-ca.pem` before the server switches
+to certificates from it: add it to the Group Policy object (section 1), where the workstations take it at their next policy refresh, or,
+on a workstation with a CA file, with the tool's CA field or `/ca=`.

@@ -20,6 +20,9 @@ namespace OpenPmsDentalDbSettings {
 		public string User;
 		///<summary>An office CA certificate file to copy in; null keeps the configured SslCa.</summary>
 		public string CaFile;
+		///<summary>CA-GPO: use the root certificates Group Policy gives this computer instead of a file: the save removes SslCa (the tool's copy
+		///stays, unused). Ignored when CaFile is set.</summary>
+		public bool IsCaGroupPolicy;
 		///<summary>Certificate or Password; Unchanged keeps the mode of the current settings.</summary>
 		public DbSettingsAuth Auth=DbSettingsAuth.Unchanged;
 		///<summary>A .pfx to import (certificate mode).</summary>
@@ -124,6 +127,7 @@ namespace OpenPmsDentalDbSettings {
 			dbSettingsRequest.Database=dbSettingsArgs.Database;
 			dbSettingsRequest.User=dbSettingsArgs.User;
 			dbSettingsRequest.CaFile=dbSettingsArgs.CaFile;
+			dbSettingsRequest.IsCaGroupPolicy=dbSettingsArgs.IsCaGroupPolicy;
 			dbSettingsRequest.Auth=dbSettingsArgs.Auth;
 			dbSettingsRequest.PfxFile=dbSettingsArgs.PfxFile;
 			dbSettingsRequest.Thumbprint=dbSettingsArgs.Thumbprint;
@@ -186,12 +190,17 @@ namespace OpenPmsDentalDbSettings {
 				listCaCertificates=OfficeCaFile.Load(dbSettingsRequest.CaFile.Trim());
 				dbConnectionConfigNew.SslCa=caCopyPath;
 			}
+			else if(dbSettingsRequest.IsCaGroupPolicy) {
+				dbConnectionConfigNew.SslCa="";
+			}
 			else {
 				dbConnectionConfigNew.SslCa=dbConnectionConfigCurrent.SslCa;
 			}
-			if(!isLoopback && string.IsNullOrWhiteSpace(dbConnectionConfigNew.SslCa)) {
+			//CA-GPO: without a CA file, the office CA is the root certificates Group Policy gives this computer.
+			if(!isLoopback && string.IsNullOrWhiteSpace(dbConnectionConfigNew.SslCa) && !OfficeCaGroupPolicy.HasRoots()) {
 				throw new DbSettingsException(EXIT_REFUSED,"A database server over the network ("+dbConnectionConfigNew.ServerName+") needs the office "
-					+"CA certificate file "+Hint(dbSettingsRequest,"(/ca=).","(Office CA certificate: Browse...)."));
+					+"CA: a CA certificate file "+Hint(dbSettingsRequest,"(/ca=)","(Office CA certificate: Browse...)")+", or a root certificate that "
+					+"Group Policy puts in this computer's Trusted Root Certification Authorities.");
 			}
 			DbSettingsAuth dbSettingsAuth=ResolveAuth(dbSettingsRequest,dbConnectionConfigCurrent);
 			bool isPfxImport=false;

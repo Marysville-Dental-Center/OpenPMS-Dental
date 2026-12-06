@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography.X509Certificates;
@@ -53,7 +54,14 @@ namespace DataConnectionBase {
 					apiConnectionTestResult.ListLines.Add(problem);
 					return apiConnectionTestResult;
 				}
-				return Test(addressText,x509Certificate2Client,x509Certificate2CollectionCa,TimeProvider.System,DefaultTimeout);
+				ApiConnectionTestResult apiConnectionTestResultTest=Test(addressText,x509Certificate2Client,x509Certificate2CollectionCa,TimeProvider.System,
+					DefaultTimeout);
+				if(string.IsNullOrWhiteSpace(officeCaPath)) {
+					//CA-GPO: say where the office CA came from, as the settings window does.
+					apiConnectionTestResultTest.ListLines.Insert(0,"The office CA is from Group Policy: "
+						+OfficeCaGroupPolicy.Describe(x509Certificate2CollectionCa.Cast<X509Certificate2>().ToList())+".");
+				}
+				return apiConnectionTestResultTest;
 			}
 		}
 

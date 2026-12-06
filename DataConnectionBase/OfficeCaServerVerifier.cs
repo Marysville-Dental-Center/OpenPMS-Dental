@@ -52,8 +52,15 @@ namespace DataConnectionBase {
 		private string _lastRefusal="";
 
 		///<summary>The office CA certificate file (PEM, one or more CERTIFICATE blocks, or one DER certificate). Read at every check, so the
-		///check uses the file as it is at the handshake.</summary>
+		///check uses the file as it is at the handshake. "": the root certificates Group Policy gives this computer (CA-GPO), also read at every
+		///check.</summary>
 		public string CaPath { get; private set; }
+		///<summary>The office CA's source in a refusal: the file's path, or the Group Policy roots.</summary>
+		public string CaSourceText {
+			get {
+				return CaPath=="" ? OfficeCaGroupPolicy.SOURCE_TEXT : CaPath;
+			}
+		}
 		///<summary>The hosts the certificate may name (the connection's Server value, split at commas, each trimmed, without a trailing dot or
 		///square brackets). The certificate must name one of them under VerifyFull: MySqlConnector does not tell the callback which host of a
 		///list it reached.</summary>
@@ -76,7 +83,8 @@ namespace DataConnectionBase {
 			}
 		}
 
-		///<summary>caPath is the office CA file (a connection string's SslCa), server the connection's Server value as MySqlConnector reads it,
+		///<summary>caPath is the office CA file (a connection string's SslCa; "" for the Group Policy roots, CA-GPO), server the connection's
+		///Server value as MySqlConnector reads it,
 		///isHostNameChecked true for VerifyFull and false for VerifyCA.</summary>
 		public OfficeCaServerVerifier(string caPath,string server,bool isHostNameChecked) {
 			CaPath=caPath??"";
@@ -144,7 +152,7 @@ namespace DataConnectionBase {
 				bool isRootOfficeCa=x509Certificate2Root.Subject==x509Certificate2Root.Issuer
 					&& listCa.Any(x => x.RawData.SequenceEqual(x509Certificate2Root.RawData));
 				if(!isRootOfficeCa) {
-					return "the server's certificate ("+subject+") does not chain to the office CA ("+CaPath+"); its chain ends at "
+					return "the server's certificate ("+subject+") does not chain to the office CA ("+CaSourceText+"); its chain ends at "
 						+x509Certificate2Root.Subject+" ("+GetStatusText(x509Chain.ChainStatus)+")";
 				}
 				for(int i=0;i<countElements;i++) {
@@ -199,11 +207,19 @@ namespace DataConnectionBase {
 		}
 
 		///<summary>Reads the certificates of the office CA file into listCa: the CERTIFICATE blocks of a PEM file, or the whole file as one DER
-		///certificate. Returns the refusal when the file is missing, unreadable or holds no certificate, "" otherwise.</summary>
+		///certificate; with no file (caPath empty), the root certificates Group Policy gives this computer (CA-GPO). Returns the refusal when the
+		///file is missing, unreadable or holds no certificate, or Group Policy gives no root, "" otherwise.</summary>
 		public static string LoadCaCertificates(string caPath,out List<X509Certificate2> listCa) {
 			listCa=new List<X509Certificate2>();
 			if(string.IsNullOrWhiteSpace(caPath)) {
-				return "no office CA certificate file is set";
+				listCa=OfficeCaGroupPolicy.ReadRoots(out string problem);
+				if(problem!="") {
+					return problem;
+				}
+				if(listCa.Count==0) {
+					return OfficeCaGroupPolicy.MESSAGE_NONE;
+				}
+				return "";
 			}
 			byte[] arrayBytes;
 			try {

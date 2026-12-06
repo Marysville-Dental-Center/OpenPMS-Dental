@@ -31,4 +31,7 @@ using System.Runtime.InteropServices;
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("24.3.63.0")]
+//CA-GPO: the tests replace the Group Policy roots (OfficeCaGroupPolicy.FuncRootsForTests).
+[assembly: InternalsVisibleTo("DbConnectionSecurityTests")]
+[assembly: InternalsVisibleTo("OpenPmsApiTests")]
 //[assembly: AssemblyFileVersion("1.0.0.0")]

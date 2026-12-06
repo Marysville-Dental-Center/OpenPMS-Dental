@@ -1054,9 +1054,11 @@ namespace ReleaseFlowTests {
 			//The tool's result line (DbSettingsRunner.AppendLog) and its refusal without the office CA, exit code 5 (EXIT_REFUSED).
 			string runner=Regex.Replace(TestPaths.ReadSource("OpenPmsDentalDbSettings","DbSettingsRunner.cs"),@"""\s*\+\s*""","");
 			StringAssert.Contains(runner,"public const int EXIT_REFUSED=5;");
-			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_REFUSED,\"A database server over the network (\"+dbConnectionConfigNew.ServerName+\") needs the office CA certificate file \"");
+			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_REFUSED,\"A database server over the network (\"+dbConnectionConfigNew.ServerName+\") needs the office CA: a CA certificate file \"");
+			//CA-GPO: where Group Policy gives the office CA, the same setup is refused for the missing client certificate, also exit code 5.
+			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_REFUSED,\"A database server over the network (\"+dbConnectionConfigNew.ServerName+\") needs a client certificate or a database password \"");
 			StringAssert.Contains(runner,"+\" exit=\"");
-			StringAssert.Contains(script,"exit=5 A database server over the network \\($([regex]::Escape($NetworkServer))\\) needs the office CA certificate file");
+			StringAssert.Contains(script,"exit=5 A database server over the network \\($([regex]::Escape($NetworkServer))\\) needs (the office CA|a client certificate)");
 			//The tool changed nothing: the folder holds what setup installed, and the config is the one setup wrote.
 			Match matchD=Regex.Match(script,@"(?ms)#region D\..*?#endregion");
 			Assert.IsTrue(matchD.Success);

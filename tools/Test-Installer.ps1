@@ -561,7 +561,7 @@ try {
 	#Inno Setup's AddQuotes quotes a value only when it has a space.
 	$toolLine="Running $DbSettingsExe /server=$NetworkServer /database=opms_test /user=opms_user /silent"
 	Check ($logD.Contains($toolLine)) "setup ran the tool silently with the page's values ($toolLine)"
-	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit=5 A database server over the network \($([regex]::Escape($NetworkServer))\) needs the office CA certificate file") 'the tool''s result line: exit 5, the office CA is missing'
+	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit=5 A database server over the network \($([regex]::Escape($NetworkServer))\) needs (the office CA|a client certificate)") 'the tool''s result line: exit 5, the office CA (or, where Group Policy gives it, the client certificate) is missing'
 	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit code 5") 'the setup log has the tool''s exit code 5'
 	Check ($logD -match 'Setup exit code 10: the connection settings were not completed') 'the setup log says why it ends with 10'
 	$dbSettingsNow=Get-Pids ([System.IO.Path]::GetFileNameWithoutExtension($DbSettingsExe))

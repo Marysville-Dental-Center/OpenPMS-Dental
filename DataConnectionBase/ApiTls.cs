@@ -111,13 +111,22 @@ namespace DataConnectionBase {
 		#endregion The client certificate
 
 		#region The office CA
-		///<summary>The office CA certificates in the PEM file at path (DataConnection.OfficeCaPath); null with the reason in problem when no path is set,
-		///the file is missing, too large, unreadable, or holds no certificate.</summary>
+		///<summary>The office CA certificates in the PEM file at path (DataConnection.OfficeCaPath), or with no path the root certificates Group
+		///Policy gives this computer (CA-GPO); null with the reason in problem when the file is missing, too large, unreadable, or holds no
+		///certificate, or there is no file and Group Policy gives no root.</summary>
 		public static X509Certificate2Collection LoadOfficeCa(string path,out string problem) {
 			problem="";
 			if(string.IsNullOrWhiteSpace(path)) {
-				problem="This computer has no office CA certificate (SslCa), which the OpenPMS API server's certificate is checked against.";
-				return null;
+				List<X509Certificate2> listRoots=OfficeCaGroupPolicy.ReadRoots(out problem);
+				if(problem!="") {
+					problem="The office CA for the OpenPMS API: "+problem+".";
+					return null;
+				}
+				if(listRoots.Count==0) {
+					problem=OfficeCaGroupPolicy.MESSAGE_NONE;
+					return null;
+				}
+				return new X509Certificate2Collection(listRoots.ToArray());
 			}
 			string pathTrimmed=path.Trim();
 			try {

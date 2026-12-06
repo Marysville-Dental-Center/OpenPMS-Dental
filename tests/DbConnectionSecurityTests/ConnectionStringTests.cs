@@ -138,7 +138,7 @@ namespace DbConnectionSecurityTests {
 			string caOther=TestHelpers.WriteCaPem(_folder,"other-ca.pem");
 			//No office CA on this computer yet and none named: refused.
 			string connectionStringNone=DataConnection.BuildSimpleConnectionString(DatabaseType.MySql,TestHelpers.NETWORK_HOST,"opendental","opmsd","x","");
-			CollectionAssert.AreEqual(new[] { "the office CA certificate file (SslCa)" },DbConnectionSecurity.GetMissing(connectionStringNone));
+			CollectionAssert.AreEqual(new[] { "the office CA (a CA file, SslCa, or a root certificate from Group Policy)" },DbConnectionSecurity.GetMissing(connectionStringNone));
 			DataConnection.OfficeCaPath=ca;
 			Assert.AreEqual(ca,Build(TestHelpers.NETWORK_HOST,"x",caOther).SslCa,"The caller's CA is never used over the network.");
 			Assert.AreEqual(ca,Build(TestHelpers.NETWORK_HOST,"x","").SslCa,"Also when the caller names none.");
