@@ -1914,3 +1914,12 @@ choice, the owner said: "go with option 1, fix the reader in Open PMS." (relayed
 Architecture repository's decisions, 2026-12-06). The reader now imports a limit only as one of the four frequency forms of Open Dental's
 manual, stored as a person enters it; any other limit stays in the 271 window without a benefit. Design:
 [specs/eligibility-frequency-import.md](../specs/eligibility-frequency-import.md) (package ELIG-HSD).
+
+## Predeterminations decided by the provider (2026-12-06)
+
+The owner: "the provider decides whether a Predetermination is needed. need ux for that with openPMS". Of the places offered for the
+decision (a window after charting, a checkbox in the Treatment Plan module, a question for every procedure), the owner chose the
+checkbox in the Treatment Plan module. Of what follows a yes, the owner chose the fully automatic path: created, sent, answered and
+posted with no staff step. On scheduling while the answer is out, the owner: "predeter can take up to a week or so, need to consider
+this"; the design proposes an answer for the owner. Design: [specs/predetermination-decision.md](../specs/predetermination-decision.md)
+(package PREDET).
