@@ -74,6 +74,9 @@ What this version brings since 0.2.1:
   when it has none. Reports > Standard > Lists has **Patients Sharing an E-mail Address**. **Before updating:** this update waits while
   patients share an address; it lists them (Print, Export) and changes nothing. Correct them in the version you run now, then update.
   [How-to](../how-to/give-each-patient-their-own-email-address.md).
+- **Fixed: main menu widths** (owner feedback): **Phone** is as wide as its text once the softphone registers (it kept the width of "Phone
+  (not registered)"); each drop-down fits the items it shows, with no empty space on the right (it counted hidden items and added a fixed
+  allowance); at 150% and other Windows scales the top menu's words are no longer spread apart (their width was scaled twice).
 
 Database steps: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); 2026120401 adds a step picture, a Yes/No
 failing answer and the corrective actions to the program's own maintenance tables (`maintstep`, `maintfield`, `maintrecord`); 2026120501

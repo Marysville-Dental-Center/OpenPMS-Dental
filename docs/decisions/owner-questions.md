@@ -1840,3 +1840,7 @@ patient", then "rule change: allow nonpatient, deleted and archived patient". Co
 (Recommended)" (the step changes in place, as no release carries it yet) and "Yes, exempt 1, 3 and 4 (Recommended)". Charts whose status is
 Non-patient, Archived or Deleted may share an address; every other status is covered. A merge archives the chart it merges from, so a merge
 settles a duplicate; the address still moves to the chart kept ("Move it").
+
+## Main menu widths (2026-12-05)
+
+The owner asked: "smaller UI changes: the phone on top menu is wider than others, is that intended? also top menu. tools setup have space from the left side. is that intended?", then "not the menu bar, but menu after clicking the menu item", and in a card, "it's the space on the right side. the box is wider than the text in dropdown". Neither was intended: MenuOD did not measure an item's changed text again (Phone kept "Phone (not registered)"'s width), and a drop-down was its longest text, hidden items included, plus a fixed 85 pixels. The gallery also showed the bar's words spread at 150% (measured at the screen's scale, then scaled again); asked, the owner chose "Fix it (Recommended)". Cards, 2026-12-05: the Phone fix and the drop-down widths with the bar at 150%, "Approve both (Recommended)" and "Approve (Recommended)" (G-MENU-PHONE and G-MENU-WIDTH in approved.tsv).

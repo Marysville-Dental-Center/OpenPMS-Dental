@@ -204,7 +204,7 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 				return null;
 			}
 			if(toolStripItem.OwnerItem==null){	
-				return (MenuStripOD)toolStripItem.Owner;
+				return toolStripItem.Owner as MenuStripOD;//null in a context menu, which lays itself out
 			}
 			return GetMenuStripOD(toolStripItem.OwnerItem);
 		}
@@ -228,7 +228,9 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 					((MenuItemOD)Items[i]).SetRectBounds(new Rectangle(xpos,0,0,0));
 					continue;
 				}
-				int width=(int)LayoutManager.ScaleMS(g.MeasureString(Items[i].Text,Font).Width)+10;
+				//g is this strip's graphics at the screen's dpi, so the measured width is already in screen pixels: not scaled again (it was multiplied by
+				//the Windows scale a second time, spreading the bar at 150%).
+				int width=(int)g.MeasureString(Items[i].Text,Font).Width+LayoutManager.Scale(10);
 				int height=LayoutManager.Scale(19);//this number does not affect dropdowns, which is handled below.
 				//also, the space this gives us on the screen for text is smaller, so this seems to include padding and border.
 				((MenuItemOD)Items[i]).SetRectBounds(new Rectangle(xpos,0,width,height));
@@ -264,20 +266,7 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 			if(toolStripDropDownItem.DropDownItems.Count==0){
 				return;
 			}
-			int widthDrop=0;//We want all the widths to be the same.
-			int widthMax=300;
-			for(int d=0;d<toolStripDropDownItem.DropDownItems.Count;d++){
-				int widthText=(int)LayoutManager.ScaleMS(g.MeasureString(toolStripDropDownItem.DropDownItems[d].Text,Font).Width);
-				if(widthText>widthMax){
-					widthDrop=widthMax;
-					break;
-				}
-				if(widthText>widthDrop){
-					widthDrop=widthText;
-				}
-			}
-			widthDrop+=LayoutManager.Scale(85);//width includes the bar at the left plus dropdown arrows at right plus space at right for shortcut descriptions.
-			//This is not consistent across different dpis. Revisit.
+			int widthDrop=GetDropdownWidth(toolStripDropDownItem,g);//all the items get the same width
 			int heightDrop=0;
 			int heightText=LayoutManager.Scale(20);//system is 22
 			Size sizeProposed=new Size(widthDrop,0);
@@ -307,7 +296,57 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 				LayoutDropdown((ToolStripDropDownItem)toolStripDropDownItem.DropDownItems[d],g);//recursive
 			}
 		}
+		///<summary>The width of a drop-down's items: the icon and check column at the left, the widest item (its text, and its shortcut keys after it
+		///when it has them, as Windows draws them), and room for the submenu arrow when one has a submenu. Hidden items do not count. Text is measured as the menu draws it, at the
+		///screen's dpi (g is this strip's graphics), so it is not scaled again; the fixed spaces are. It was the longest text of any item, hidden
+		///ones too, plus a flat 85 for the column, the arrow and shortcut keys, which left most drop-downs wider than their text (owner, 2026-12-05).</summary>
+		private int GetDropdownWidth(ToolStripDropDownItem toolStripDropDownItem,Graphics g){
+			int widthItem=0;
+			bool hasSubmenu=false;
+			for(int d=0;d<toolStripDropDownItem.DropDownItems.Count;d++){
+				ToolStripItem toolStripItem=toolStripDropDownItem.DropDownItems[d];
+				if(!toolStripItem.Available || toolStripItem is ToolStripSeparator){
+					continue;
+				}
+				int width=Math.Min(TextRenderer.MeasureText(g,toolStripItem.Text,Font).Width,LayoutManager.Scale(300));
+				if(toolStripItem is ToolStripMenuItem toolStripMenuItem){
+					string shortcut=GetShortcutText(toolStripMenuItem);
+					if(shortcut!=""){
+						width+=LayoutManager.Scale(WIDTH_DROPDOWN_SHORTCUT_GAP)+TextRenderer.MeasureText(g,shortcut,Font).Width;
+					}
+					if(toolStripMenuItem.DropDownItems.Count>0){
+						hasSubmenu=true;
+					}
+				}
+				widthItem=Math.Max(widthItem,width);
+			}
+			return LayoutManager.Scale(WIDTH_DROPDOWN_LEFT)+widthItem+LayoutManager.Scale(hasSubmenu ? WIDTH_DROPDOWN_RIGHT_ARROW : WIDTH_DROPDOWN_RIGHT);
+		}
+
+		///<summary>The shortcut keys as the item shows them, or "".</summary>
+		private static string GetShortcutText(ToolStripMenuItem toolStripMenuItem){
+			if(!toolStripMenuItem.ShowShortcutKeys){
+				return "";
+			}
+			if(!string.IsNullOrEmpty(toolStripMenuItem.ShortcutKeyDisplayString)){
+				return toolStripMenuItem.ShortcutKeyDisplayString;
+			}
+			if(toolStripMenuItem.ShortcutKeys==Keys.None){
+				return "";
+			}
+			return new KeysConverter().ConvertToString(toolStripMenuItem.ShortcutKeys)??"";
+		}
 		#endregion Methods - Private
+
+		#region Constants
+		///<summary>At 96 dpi: the icon and check column at the left of a drop-down (Windows' image margin) and the space before the text.</summary>
+		private const int WIDTH_DROPDOWN_LEFT=40;
+		///<summary>At 96 dpi: the space between an item's text and its shortcut keys.</summary>
+		private const int WIDTH_DROPDOWN_SHORTCUT_GAP=16;
+		///<summary>At 96 dpi: the space after the widest item; with a submenu, its arrow and the space after it.</summary>
+		private const int WIDTH_DROPDOWN_RIGHT=16;
+		private const int WIDTH_DROPDOWN_RIGHT_ARROW=30;
+		#endregion Constants
 	}
 
 	public class MenuItemOD:ToolStripMenuItem{
@@ -370,6 +409,16 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 		#region Methods - Event Handlers
 		protected override void OnAvailableChanged(EventArgs e){
 			base.OnAvailableChanged(e);
+			MenuStripOD menuStripOD=MenuStripOD.GetMenuStripOD(this);
+			if(menuStripOD!=null){
+				menuStripOD.LayoutItems();
+			}
+		}
+
+		///<summary>A changed text is measured again, as a shown or hidden item is: the main menu's Phone item changes between "Phone" and "Phone (not
+		///registered)", and kept the longer text's width.</summary>
+		protected override void OnTextChanged(EventArgs e){
+			base.OnTextChanged(e);
 			MenuStripOD menuStripOD=MenuStripOD.GetMenuStripOD(this);
 			if(menuStripOD!=null){
 				menuStripOD.LayoutItems();
