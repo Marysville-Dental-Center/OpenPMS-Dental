@@ -1905,3 +1905,12 @@ source and shows them in Capture settings as lists; capture.ini keeps the number
 - **IMG-CAPLABEL gallery approved, 2026-12-05:** "Approve gallery" (Capture settings at 100% and 150%, with a source that names nothing
   and with one that names its capabilities: names in the grid, the capability list and the source's help); rows `G-IMG-CAPLABEL` in
   `approved.tsv`.
+
+## 271 frequency limits: fix the reader (2026-12-06)
+
+The eligibility (271) import read a procedure's frequency limit from the HSD segment's quantity and time period only, never its number of
+periods, so "1 every 5 years" was imported as one a year, and limits the program cannot store were imported wrong without notice. Given the
+choice, the owner said: "go with option 1, fix the reader in Open PMS." (relayed by the API's clearinghouse session; recorded first in the
+Architecture repository's decisions, 2026-12-06). The reader now imports a limit only as one of the four frequency forms of Open Dental's
+manual, stored as a person enters it; any other limit stays in the 271 window without a benefit. Design:
+[specs/eligibility-frequency-import.md](../specs/eligibility-frequency-import.md) (package ELIG-HSD).

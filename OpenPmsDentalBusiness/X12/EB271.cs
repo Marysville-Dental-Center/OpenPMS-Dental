@@ -20,6 +20,8 @@ namespace OpenPmsDentalBusiness
 		private static List<EB09> eb09;
 		/// <summary>Some EB segments have a few segments that follow them which should all be considered together as one "benefit".  Eg dates, addresses.</summary>
 		public List<X12Segment> SupplementalSegments;
+		///<summary>ELIG-HSD: why a limitation line's HSD segment was not imported as a frequency, or "".</summary>
+		public string HsdRefusal="";
 
 		public EB271(X12Segment segment,bool isInNetwork,bool isCoinsuranceInverted,X12Segment segHsd=null) {
 			//If we don't already have an EB01, we fill in each list of EBs with every possible one.
@@ -171,12 +173,17 @@ namespace OpenPmsDentalBusiness
 				&& proccode!=null 
 				&& segHsd!=null)
 			{
-				if(segHsd.Elements.Length < 6 || segHsd.Elements[2]=="" || segHsd.Elements[5]=="") {
+				//ELIG-HSD (docs/specs/eligibility-frequency-import.md): the HSD's quantity (HSD02), time period (HSD05) and number of periods (HSD06)
+				//as one of the four frequency forms, stored as a person enters that form; any other HSD is not imported, and the line stays in the
+				//grid without a benefit. Open Dental 24.3 read HSD02 and HSD05 only, so "1 every 5 years" became one a year.
+				HsdFrequency hsdFrequency=X12HsdFrequency.Read(segHsd,out HsdRefusal);
+				if(hsdFrequency==null) {
 					Benefitt=null;
 					return;
 				}
-				Benefitt.Quantity=PIn.Byte(segHsd.Elements[2]);//HSD02: Quantity.
-				Benefitt.TimePeriod=eb06.FirstOrDefault(x => x.Code==segHsd.Elements[5]).TimePeriod;//HSD05: Frequency.
+				Benefitt.QuantityQualifier=hsdFrequency.QuantityQualifier;
+				Benefitt.TimePeriod=hsdFrequency.TimePeriod;
+				Benefitt.Quantity=hsdFrequency.Quantity;
 			}
 			//14-Comp Diag Code Point. Ignored.
 		}
