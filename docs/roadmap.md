@@ -193,7 +193,7 @@ computes or checks them.
   patients share an address (Non-patient, Archived and Deleted charts exempt), enforced by the patient portal column's unique key, which a schema step sets (the one
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade
   first lists patients who share an address for staff to correct. **Built** ([port note](port-notes/UNIQUE-EMAIL.md), design
-  [specs/unique-patient-email.md](specs/unique-patient-email.md)); the OpenPMS API's own saves and the patient portal follow in their repositories.
+  [specs/unique-patient-email.md](specs/unique-patient-email.md)); the OpenPMS API keeps the same rule (2026-12-05, specification OpenPMS-Dental-API e150d38 and 9e26920): `createPatient` and `updatePatient` answer `409 email_taken`, the patient registration never sets an address another chart holds, and the new-patient intake reuses the same person's prospective chart or answers `EmailInUse`.
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file

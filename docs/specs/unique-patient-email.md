@@ -103,8 +103,8 @@ an upgrade); ADOPT-PORTAL-EMAIL and the adoption runbook (the new definition); r
 
 ## 8. Outside this repository
 
-- **The OpenPMS API** applies the step at deploy (section 3, its check); its patient writes get the same 1062 and should answer with the same
-  rule.
+- **The OpenPMS API** applies the step at deploy (section 3, its check); its patient writes get the same 1062 and answer with the same
+  rule (done on 2026-12-05: `409 email_taken`, and the intake's `EmailInUse`; specification OpenPMS-Dental-API e150d38 and 9e26920).
 - **A patient portal** that signs in by `_portal_active_email` now finds inactive and prospective patients' addresses too (never Non-patient,
   Archived or Deleted ones): it must check the patient's status itself if only active patients may sign in.
 

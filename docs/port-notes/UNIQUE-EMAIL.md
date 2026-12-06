@@ -55,4 +55,8 @@ a rule's new `AfterRegex`), and `adopt`'s row check holds every row to its own a
 ## Outside this repository
 
 The OpenPMS API's `db apply` runs the step with its check and maps 1062 on patient writes to the same rule (PatNums only); the patient
-portal's sign-in reads active patients through the API, not through this column.
+portal's sign-in reads active patients through the API, not through this column. Done on 2026-12-05 (specification OpenPMS-Dental-API
+e150d38 and 9e26920, and its implementation): the API holds the same rule with the same exempt statuses; `createPatient` and `updatePatient`
+answer `409 email_taken`, the patient registration never sets an address another chart holds, the new-patient intake reuses the same
+person's prospective chart (first and last name and birth date) or answers `EmailInUse` without writing, and a `MergeDuplicateCharts`
+workflow job merges an intake's prospective chart into the same person's chart as Merge Patients does.
