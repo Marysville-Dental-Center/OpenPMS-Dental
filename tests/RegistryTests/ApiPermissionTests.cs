@@ -116,7 +116,8 @@ namespace RegistryTests {
 				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.WorkflowSetup).ArraySourcePermTypes);
 			CollectionAssert.AreEqual(new[] { EnumPermType.UserQuery },
 				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.AnalyticsDrillDown).ArraySourcePermTypes);
-			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.CallRecordingListen),"An administrator grants recordings deliberately.");
+			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.CallRecordingListen),
+				"Recordings are not granted by their stand-in: step 2026120520 gives them to the Security Admin groups.");
 			Assert.AreEqual(193,(int)EnumPermType.CommlogCreate);
 			Assert.AreEqual(43,(int)EnumPermType.CommlogEdit);
 			Assert.AreEqual(91,(int)EnumPermType.EServicesSetup);
@@ -164,6 +165,50 @@ namespace RegistryTests {
 			StringAssert.Contains(readme,"| 2026112801 | `db/migrations/2026112801_api_permission_grants.sql`");
 			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
 			StringAssert.Contains(spec,"Step **2026112801**");
+		}
+
+		///<summary>Owner, 2026-12-05: the Admin group gets Listen to Call Recordings by default. Step 2026120520 gives it to every user group with
+		///Security Admin that has no row of it, once, FKey 0 and no date limit; nothing to the other groups, also not to a group with ChanSpy.</summary>
+		[TestMethod]
+		public void ListenGrant_GoesToEachSecurityAdminGroup_Once() {
+			Assert.AreEqual(EnumPermType.CallRecordingListen,CallRecordingListenGrant.PERM_TYPE);
+			Assert.AreEqual(EnumPermType.SecurityAdmin,CallRecordingListenGrant.SOURCE_PERM_TYPE);
+			Assert.AreEqual(24,(int)EnumPermType.SecurityAdmin);
+			List<(long UserGroupNum,int PermType)> listRows=new List<(long,int)> {
+				(70,(int)EnumPermType.SecurityAdmin),
+				(70,(int)EnumPermType.SecurityAdmin),//two rows: still one grant
+				(10,(int)EnumPermType.SecurityAdmin),
+				(10,(int)EnumPermType.Setup),
+				(40,(int)EnumPermType.SecurityAdmin),
+				(40,(int)EnumPermType.CallRecordingListen),//has it already
+				(50,(int)EnumPermType.ChanSpy),//the API's old stand-in of recordings: no grant
+				(60,(int)EnumPermType.CommlogEdit),
+			};
+			List<ApiPermissionGrants.Grant> listGrants=CallRecordingListenGrant.Plan(listRows);
+			CollectionAssert.AreEqual(new[] { "10:CallRecordingListen","70:CallRecordingListen" },
+				listGrants.Select(x => x.UserGroupNum+":"+x.PermType).ToArray(),"UserGroupNum order; nothing for group 40, which has it, or 50 and 60.");
+			CollectionAssert.AreEqual(new long[] { 10,40,70 },CallRecordingListenGrant.GetSourceGroups(listRows));
+			listRows.AddRange(listGrants.Select(x => (x.UserGroupNum,(int)x.PermType)));
+			Assert.AreEqual(0,CallRecordingListenGrant.Plan(listRows).Count,"A second plan on the granted rows is empty.");
+			Assert.AreEqual(0,CallRecordingListenGrant.Plan(new List<(long,int)>()).Count);
+			Assert.AreEqual("Granted CallRecordingListen to 2 user group(s) with SecurityAdmin",CallRecordingListenGrant.Describe(2));
+		}
+
+		[TestMethod]
+		public void ListenGrantStep_HasItsDatedLevel_AndIsDocumented() {
+			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
+			SqlForkMigrationStep step=listSteps.OfType<SqlForkMigrationStep>().Single(x => x.Level==CallRecordingListenGrant.LEVEL);
+			Assert.AreEqual(2026120520,step.Level);
+			Assert.AreEqual("2026120520_call_recording_listen_admin.sql",step.FileName);
+			Assert.AreEqual("Listen to Call Recordings for the user groups with Security Admin",step.Name);
+			ForkMigrationRunner.ValidateStep(step);
+			Assert.AreEqual(1,listSteps.Count(x => x.Level==2026120520));
+			CollectionAssert.AreEqual(new[] { CallRecordingListenGrant.Describe(3) },
+				step.ListLogFormats.Select(x => x.Replace(SqlForkMigrationStep.LOG_ROWS_PLACEHOLDER,"3")).ToList());
+			string readme=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Misc","ForkMigrations","README.md"));
+			StringAssert.Contains(readme,"| 2026120520 | `db/migrations/2026120520_call_recording_listen_admin.sql`");
+			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
+			StringAssert.Contains(spec,"Step **2026120520**");
 		}
 		#endregion Upgrade grants
 	}

@@ -31,7 +31,8 @@ database code on any system"). Design: [specs/cross-platform-database.md](../spe
 - `tests/ForkMigrationTests/ApiPermissionGrantStepTests.cs`: the embedded step is the SQL file, with its level, name and three log lines;
   on synthetic user groups it inserts exactly `Plan`'s rows in `Plan`'s order and logs the three lines, a second run inserts and logs nothing,
   and the runner skips it (`RunAll` too) on a database whose `ForkMigrationsApplied` has its level; on the user groups of
-  `db/init/new-database.sql` every group with a stand-in ends with its permission and none with `CallRecordingListen`.
+  `db/init/new-database.sql` every group with a stand-in ends with its permission and the step adds no `CallRecordingListen` (since
+  2026-12-05 step 2026120520 gives that to the Security Admin groups).
 - `tests/ForkMigrationTests/SqlForkMigrationStepTests.cs`: `-- log:` lines belong to the next statement and are refused in the three cases;
   on a scratch database a log line is shown only when its statement changed rows, and a step whose statements change nothing changed nothing.
 - `tests/RegistryTests/ApiPermissionTests.cs`: the level is the SQL file's, no C# step keeps it, and the README row names the file.

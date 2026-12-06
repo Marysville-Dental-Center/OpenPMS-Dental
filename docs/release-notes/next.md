@@ -83,10 +83,14 @@ What this version brings since 0.2.1:
 - **Fixed: main menu widths** (owner feedback): **Phone** is as wide as its text once the softphone registers (it kept the width of "Phone
   (not registered)"); each drop-down fits the items it shows, with no empty space on the right (it counted hidden items and added a fixed
   allowance); at 150% and other Windows scales the top menu's words are no longer spread apart (their width was scaled twice).
+- **Fixed: call recordings for the Admin group** (owner): Listen to Call Recordings was granted to no group, so nobody could play a call
+  recording until an administrator ticked it in Setup > Security. The upgrade now gives it to every user group that has Security Admin;
+  other groups still get it only when an administrator ticks it.
 
 Database steps: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); 2026120401 adds a step picture, a Yes/No
 failing answer and the corrective actions to the program's own maintenance tables (`maintstep`, `maintfield`, `maintrecord`); 2026120501
 makes the patient portal column `patient._portal_active_email` the address of every chart but Non-patient, Archived and Deleted ones, with its unique key, the one recorded exception to
 Open Dental's tables (it runs only once no two patients share an address); 2026120510 removes the switch rows of the areas routed to the
-OpenPMS API, which nothing reads any more, and is the step that comes with routing maintenance. The settings
+OpenPMS API, which nothing reads any more, and is the step that comes with routing maintenance; 2026120520 gives Listen to Call Recordings
+to every user group that has Security Admin. The settings
 are rows of the program's own settings table.

@@ -34,6 +34,17 @@ on the security model of 2026-11-28 (the Open Dental permissions model, tracked 
 - **Docs:** the spec (listed in [docs/README.md](../README.md)), the fork migrations README, FORK-ENUMS.md, the roadmap's OpenPMS API
   section, and the owner decision's status.
 
+## Follow-up: recordings for the Admin group (2026-12-05)
+
+The owner, 2026-12-05: the Admin group gets Listen to Call Recordings by default ([owner-questions.md](../decisions/owner-questions.md)).
+Step 2026112801 stays as released; a new SQL step, `db/migrations/2026120520_call_recording_listen_admin.sql`, gives `CallRecordingListen`
+to every user group with `SecurityAdmin` that has no row of it (FKey 0, no date limit, once per database). Its rule is
+`CallRecordingListenGrant` in `ApiPermissionSteps.cs`; `ApiPermissionGrantPlan` previews it and adopt's row check expects its rows; the
+fork migrations README, the adoption runbook, the spec's sections 5, 6 and 8 and `db/init/new-database.sql` (regenerated with
+`tools/initsql.py build`) follow. Tests: `ApiPermissionTests.ListenGrant_GoesToEachSecurityAdminGroup_Once` and
+`ListenGrantStep_HasItsDatedLevel_AndIsDocumented`; `ApiPermissionGrantStepTests.ListenStep_GrantsTheSecurityAdminGroups_Once_AndLeavesEverythingElse`
+and `ListenGrant_OnTheNewDatabaseGroups_TheAdminGroupHoldsIt`.
+
 ## Not done here
 
 - No how-to guide: no window of the program uses the permissions yet; the guide comes with the first package that shows an API feature.

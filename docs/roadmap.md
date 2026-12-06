@@ -95,6 +95,8 @@ password in every request and checks no permissions on the server, so it is neit
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
   groups holding the permissions that stood in for them ([specs/openpms-api-permissions.md](specs/openpms-api-permissions.md)).
+  Since 2026-12-05 (owner) step 2026120520 gives Listen to Call Recordings to the Admin group (every group with Security Admin) by default;
+  done in the next version.
   **Status:** done (package API-PERMS, [port-notes/API-PERMS.md](port-notes/API-PERMS.md)): built and through the gate on Windows on
   2026-11-29, with `new-database.sql` regenerated; released in 0.2.
 - **Front Desk Devices** (owner, 2026-11-29: "This should be in openPMS windows app"): a window in the program for the API's

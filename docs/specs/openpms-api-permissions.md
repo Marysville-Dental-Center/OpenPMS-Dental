@@ -7,8 +7,8 @@ by openpms admin." So the four permissions are ordinary `EnumPermType` values: s
 granted per user group in Setup > Security like every other permission, and read by the OpenPMS API (the `x-permission` lists of its
 specification, the OpenPMS-Dental-API repository) as well as by the program.
 
-Status: design for the package API-PERMS ([port note](../port-notes/API-PERMS.md)). The upgrade grants in section 5 are a proposal that
-the owner confirms.
+Status: design for the package API-PERMS ([port note](../port-notes/API-PERMS.md)), done. The upgrade grants of section 5 were a proposal;
+for recordings the owner decided on 2026-12-05 that the Admin group gets them by default (step 2026120520).
 
 ## Contents
 
@@ -16,7 +16,7 @@ the owner confirms.
 2. The values
 3. Where they sit in the security tree
 4. Date limits, the audit trail and Set All
-5. The upgrade grants (proposal)
+5. The upgrade grants
 6. The fork migration step and the adoption tools
 7. What does not change
 8. Tests
@@ -69,7 +69,7 @@ Names are the ones the API's specification already uses (its `docs/decisions.md`
 - **Not reserved.** None is `[IsODHQ]`; Set All (`UserControlSecurityTree.SetAll`, which loops over `Enum.GetValues`) grants all four, as it
   grants every other permission that is not reserved, and Set None removes them.
 
-## 5. The upgrade grants (proposal)
+## 5. The upgrade grants
 
 Until now the API's specification used Open Dental permissions as stand-ins for these features (its `docs/decisions.md`, 2026-11-28): the
 commlog permissions for contacts, notes and the inbox; `ChanSpy` (251) for call recordings; `EServicesSetup` for workflow setup; `UserQuery`
@@ -78,7 +78,7 @@ for analytics drill-down. So that nobody loses access when the API switches to t
 | Permission | Granted to every user group that holds | Why |
 |------------|-----------------------------------------|-----|
 | `CommContacts` (10200) | `CommlogCreate` (193) or `CommlogEdit` (43) | The stand-ins of contacts, notes and the inbox |
-| `CallRecordingListen` (10201) | no group | An administrator grants it deliberately: listening to recordings is the most sensitive of the four |
+| `CallRecordingListen` (10201) | `SecurityAdmin` (24), by its own step 2026120520 | The owner, 2026-12-05: the Admin group gets it by default. Listening to recordings is the most sensitive of the four, so the other groups get it only when an administrator ticks it in Security |
 | `WorkflowSetup` (10202) | `EServicesSetup` (91) | The stand-in of workflow setup |
 | `AnalyticsDrillDown` (10203) | `UserQuery` (19) | The stand-in of the drill-down |
 
@@ -90,9 +90,11 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   since `CommContacts` takes no dates.
 - Once per database: a forced rerun (`RunAll`) of a database whose `ForkMigrationsApplied` holds the step's level skips it, so a grant an
   administrator removed since is not given back. On the same rows a second run inserts nothing.
-- `CallRecordingListen` replaces `ChanSpy`, which the security tree does not show (only Set All grants it). Granting it to no group means a
-  group that holds `ChanSpy` only through Set All does not get recordings until an administrator ticks the new permission. **The owner
-  confirms this table** (in particular: no upgrade grant for recordings). Since HQPERMS, `ChanSpy` is reserved: nothing grants it, every
+- `CallRecordingListen` replaces `ChanSpy`, which the security tree does not show (only Set All granted it). Step 2026112801 gave it to no
+  group, so nobody could play a recording until an administrator ticked it in Security. The owner decided on 2026-12-05 that the Admin group
+  gets it by default: step 2026120520 gives it to every user group that holds `SecurityAdmin`, as the routine maintenance grants are given
+  (`MaintPermissionGrants`), on every database, new or upgraded, that has not run the step. A group that holds `ChanSpy` but not Security
+  Admin still gets recordings only when an administrator ticks them. Since HQPERMS, `ChanSpy` is reserved: nothing grants it, every
   check of it is refused and its rows stay unused ([reserved-hq-permissions.md](reserved-hq-permissions.md)), so the API must check
   `CallRecordingListen`, never `ChanSpy`.
 
@@ -103,9 +105,15 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   `OpenPmsDentalBusiness/Misc/ForkMigrations/ApiPermissionSteps.cs`, which the adoption tools share; a test holds the SQL to the same rows
   in the same order. Log lines (the statements' `-- log:` lines, each shown only when it inserted a row): "Granted CommContacts to <n> user group(s) with CommlogCreate or CommlogEdit", "Granted WorkflowSetup to <n> user group(s) with
   EServicesSetup", "Granted AnalyticsDrillDown to <n> user group(s) with UserQuery".
+- Step **2026120520** (the SQL step `db/migrations/2026120520_call_recording_listen_admin.sql`, one statement; owner, 2026-12-05) inserts
+  `CallRecordingListen` for every user group with `SecurityAdmin` that has no row of it, by the same rules (FKey 0, no date limit, once per
+  database). Its level is above the steps already released, so a database that ran 2026112801 gets it at its next upgrade. The rule is
+  `CallRecordingListenGrant.Plan` in `ApiPermissionSteps.cs`; log line "Granted CallRecordingListen to <n> user group(s) with SecurityAdmin".
 - On adoption of an Open Dental 25.3.48 database it runs like the other grant steps: `migration-preview` lists the grants
-  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`), and adopt's row check (`AdoptionRowCheck`) allows exactly those `grouppermission`
-  rows. No earlier step adds or removes a row of the four source permissions, so the plan made from the original database is the step's.
+  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`, both steps), and adopt's row check (`AdoptionRowCheck`) allows exactly those
+  `grouppermission` rows. No earlier step adds or removes a row of the source permissions (step 2026110206 adds Maintenance rows for the Security
+  Admin groups, not Security Admin rows), and neither step grants what the other reads, so the plans made from the original database are the
+  steps'.
 - `db/init/new-database.sql` is regenerated with `tools/New-InitSql.ps1` (Windows, a migrated scratch database): its levels and the grant
   rows of its user groups.
 
@@ -120,9 +128,11 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
 
 - `tests/RegistryTests` (`ApiPermissionTests`, no database): the four numbers, their range and feature, their descriptions, not reserved,
   in the audit trail filter, no date limits; each appears once in the tree, in its place; the grant rules on synthetic rows (who gets what,
-  no second row, no recordings grant); the step's level and its row in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
+  no second row, no recordings grant from a stand-in); recordings to each Security Admin group once (`ListenGrant_GoesToEachSecurityAdminGroup_Once`);
+  both steps' levels and their rows in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
   the four values and the range.
 - `tests/ForkMigrationTests` (`ApiPermissionGrantStepTests`, a scratch database): the SQL step on synthetic user groups inserts exactly the
   planned rows in the plan's order (FKey 0, no date limit), logs the three lines, leaves existing rows alone, inserts and logs nothing on a
   second run, and the runner skips it, `RunAll` too, on a database whose `ForkMigrationsApplied` holds its level; on the user groups of `db/init/new-database.sql` every group with a source permission ends with
-  its grant and none with `CallRecordingListen`.
+  its grant, and the step adds no `CallRecordingListen`. Step 2026120520 the same way on synthetic groups (two Security Admin groups granted,
+  one that has it kept as it is, ChanSpy and Setup groups left alone), and in `db/init/new-database.sql` the Admin group holds it.

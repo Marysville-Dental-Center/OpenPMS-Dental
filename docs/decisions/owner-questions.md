@@ -1310,7 +1310,12 @@ and E-10b), where each is set out in full with its recommendation. You first ans
   ([OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API), `docs/decisions.md`). Added by
   package API-PERMS as `EnumPermType` 10200 to 10203 in the fork range 10200-10249, with the security tree and an upgrade grant step
   ([specs/openpms-api-permissions.md](../specs/openpms-api-permissions.md)); the owner is asked to confirm the upgrade grants of its
-  section 5 (in particular, no grant of recordings).
+  section 5 (in particular, no grant of recordings). **Answered for recordings on 2026-12-05** (next item).
+- **Owner, 2026-12-05, on who may listen to call recordings after an upgrade:** "Admin group should get it by default. fix this" (the
+  owner had read that the new permission is granted to nobody, so nobody can play recordings until an administrator ticks it in
+  Security). Fork step 2026120520 gives Listen to Call Recordings to every user group that has Security Admin, once per database, as the
+  routine maintenance grants do; the other groups get it when an administrator ticks it
+  ([specs/openpms-api-permissions.md](../specs/openpms-api-permissions.md), section 5).
 - **Owner, 2026-11-28, on whether listening to voicemail needs the same permission as call recordings:** "Separate". Voicemail and
   call recordings are different permissions: voicemail audio was to come with CRM access (`CommContacts`); `CallRecordingListen` covers
   recordings of calls only. **Superseded the same day** (next item) for voicemail.

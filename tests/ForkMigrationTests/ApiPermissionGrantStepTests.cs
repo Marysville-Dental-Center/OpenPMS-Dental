@@ -1,5 +1,6 @@
 // API-PERMS (docs/specs/openpms-api-permissions.md): fork migration step 2026112801 gives the OpenPMS API's new permissions to the user groups
-// that hold their stand-ins, on synthetic user groups and on the user groups of db/init/new-database.sql, each run twice. The scratch databases
+// that hold their stand-ins, and step 2026120520 gives Listen to Call Recordings to the user groups with Security Admin, on synthetic user groups
+// and on the user groups of db/init/new-database.sql, each run twice. The scratch databases
 // are named apiperms_<run>_<purpose> and dropped afterwards. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -95,8 +96,8 @@ namespace ForkMigrationTests {
 		}
 
 		///<summary>The user groups of db/init/new-database.sql, as the file has them. After the grants every group with a stand-in holds its new
-		///permission (the grants inserted them, or the file already has them once it is regenerated), no group holds CallRecordingListen, and a second
-		///run inserts nothing.</summary>
+		///permission (the grants inserted them, or the file already has them once it is regenerated), the step adds no CallRecordingListen row, and a
+		///second run inserts nothing.</summary>
 		[TestMethod]
 		public void Grants_OnTheNewDatabaseGroups_EveryStandInGroupEndsWithItsPermission() {
 			RequireServer();
@@ -106,6 +107,7 @@ namespace ForkMigrationTests {
 				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
 				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
 				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
+				long countListenBefore=Count("grouppermission WHERE PermType="+(int)EnumPermType.CallRecordingListen);
 				RunStep(database);
 				List<(long UserGroupNum,int PermType)> listRows=ApiPermissionGrants.ReadRows();
 				foreach(ApiPermissionGrants.Rule rule in ApiPermissionGrants.ArrayRules) {
@@ -113,10 +115,79 @@ namespace ForkMigrationTests {
 					CollectionAssert.IsSubsetOf(listSourceGroups,Groups(rule.PermType),rule.PermType+" for every group with "+string.Join(" or ",rule.ArraySourcePermTypes));
 				}
 				Assert.IsTrue(Groups(EnumPermType.CommContacts).Count>0,"The new database's groups that may write commlogs get the contacts.");
-				Assert.AreEqual(0,Count("grouppermission WHERE PermType="+(int)EnumPermType.CallRecordingListen));
+				Assert.AreEqual(countListenBefore,Count("grouppermission WHERE PermType="+(int)EnumPermType.CallRecordingListen),
+					"Step 2026112801 grants no recordings (step 2026120520 does).");
 				long countAfter=Count("grouppermission");
 				Assert.AreEqual(0,RunStep(database).Count,"A second run logs nothing.");
 				Assert.AreEqual(countAfter,Count("grouppermission"),"A second run inserts nothing.");
+			}
+			finally {
+				DropScratch(database);
+			}
+		}
+
+		///<summary>Owner, 2026-12-05: the Admin group gets Listen to Call Recordings by default. Synthetic user groups: two with Security Admin (one
+		///with a date limit on it), one with Security Admin and the permission already (with a date limit, which stays), one with ChanSpy only, one
+		///with Setup only. Step 2026120520 inserts exactly the planned rows (FKey 0, no date limit), logs one line, a second run inserts nothing, and
+		///a database whose ForkMigrationsApplied holds the level is skipped.</summary>
+		[TestMethod]
+		public void ListenStep_GrantsTheSecurityAdminGroups_Once_AndLeavesEverythingElse() {
+			RequireServer();
+			string database=CreateScratch("listen");
+			try {
+				CreateTables();
+				InsertRows((201,EnumPermType.SecurityAdmin,0),(202,EnumPermType.SecurityAdmin,30),(203,EnumPermType.SecurityAdmin,0),
+					(203,EnumPermType.CallRecordingListen,7),(204,EnumPermType.ChanSpy,0),(205,EnumPermType.Setup,0));
+				string checksumBefore=Checksum();
+				long countBefore=Count("grouppermission");
+				long groupPermNumMax=PIn.Long(DataCore.GetScalar("SELECT MAX(GroupPermNum) FROM grouppermission"));
+				List<ApiPermissionGrants.Grant> listPlan=CallRecordingListenGrant.Plan(ApiPermissionGrants.ReadRows());
+				List<string> listLog=RunStep(database,CallRecordingListenGrant.LEVEL);
+				CollectionAssert.AreEqual(listPlan.Select(x => x.UserGroupNum+":"+(int)x.PermType).ToList(),
+					DataCore.GetTable("SELECT UserGroupNum,PermType FROM grouppermission WHERE GroupPermNum>"+POut.Long(groupPermNumMax)+" ORDER BY GroupPermNum")
+						.Select().Select(x => x[0].ToString()+":"+x[1].ToString()).ToList(),"The SQL inserts exactly Plan's rows, in Plan's order.");
+				CollectionAssert.AreEqual(new[] { "Granted CallRecordingListen to 2 user group(s) with SecurityAdmin" },listLog.ToArray(),string.Join("\r\n",listLog));
+				Assert.AreEqual(countBefore+2,Count("grouppermission"));
+				CollectionAssert.AreEqual(new long[] { 201,202,203 },Groups(EnumPermType.CallRecordingListen));
+				Assert.AreEqual(2,Count("grouppermission WHERE PermType="+(int)EnumPermType.CallRecordingListen+" AND UserGroupNum IN (201,202) "
+					+"AND FKey=0 AND NewerDays=0 AND NewerDate='0001-01-01'"),"FKey 0 and no date limit, also where Security Admin had one (group 202).");
+				Assert.AreEqual("7",DataCore.GetScalar("SELECT NewerDays FROM grouppermission WHERE UserGroupNum=203 AND PermType="+(int)EnumPermType.CallRecordingListen),
+					"An existing row is not touched.");
+				Assert.AreEqual(checksumBefore,Checksum("WHERE PermType<>"+(int)EnumPermType.CallRecordingListen+" OR UserGroupNum=203"),"No other row changed.");
+				Assert.AreEqual(0,RunStep(database,CallRecordingListenGrant.LEVEL).Count,"A second run logs nothing.");
+				Assert.AreEqual(countBefore+2,Count("grouppermission"),"A second run inserts nothing.");
+				//Once per database: a grant an administrator removed is not given back.
+				DataCore.NonQ("DELETE FROM grouppermission WHERE UserGroupNum=201 AND PermType="+(int)EnumPermType.CallRecordingListen);
+				DataCore.NonQ("INSERT INTO preference (PrefName,ValueString,Comments) VALUES ('ForkMigrationsApplied','2026120510,2026120520',NULL)");
+				ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions {
+					ListSteps=new List<ForkMigrationStep> { GetStep(CallRecordingListenGrant.LEVEL) },RunAll=true });
+				Assert.AreEqual(0,result.ListStepsRun.Count);
+				Assert.AreEqual(1,result.ListStepsSkipped.Count);
+				Assert.AreEqual(0,Count("grouppermission WHERE UserGroupNum=201 AND PermType="+(int)EnumPermType.CallRecordingListen));
+			}
+			finally {
+				DropScratch(database);
+			}
+		}
+
+		///<summary>The user groups of db/init/new-database.sql: every group with Security Admin (the Admin group) holds Listen to Call Recordings
+		///after the step, which the regenerated file has already, so the step then adds nothing.</summary>
+		[TestMethod]
+		public void ListenGrant_OnTheNewDatabaseGroups_TheAdminGroupHoldsIt() {
+			RequireServer();
+			string database=CreateScratch("listennew");
+			try {
+				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
+				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
+				List<long> listAdminGroups=CallRecordingListenGrant.GetSourceGroups(ApiPermissionGrants.ReadRows());
+				Assert.IsTrue(listAdminGroups.Count>0,"The new database has an Admin group with Security Admin.");
+				CollectionAssert.IsSubsetOf(listAdminGroups,Groups(EnumPermType.CallRecordingListen),"The regenerated file gives the Admin group recordings.");
+				long countBefore=Count("grouppermission");
+				Assert.AreEqual(0,RunStep(database,CallRecordingListenGrant.LEVEL).Count,"The file has the step's rows already.");
+				Assert.AreEqual(countBefore,Count("grouppermission"));
+				CollectionAssert.AreEqual(listAdminGroups,Groups(EnumPermType.CallRecordingListen),"Only the Security Admin groups hold it.");
 			}
 			finally {
 				DropScratch(database);
@@ -164,16 +235,16 @@ namespace ForkMigrationTests {
 			}
 		}
 
-		///<summary>The step as the library embeds it.</summary>
-		private static SqlForkMigrationStep GetStep() {
-			return ForkMigrationRunner.GetSteps().OfType<SqlForkMigrationStep>().Single(x => x.Level==ApiPermissionGrants.LEVEL);
+		///<summary>The step as the library embeds it: 2026112801 unless another level is given.</summary>
+		private static SqlForkMigrationStep GetStep(long level=ApiPermissionGrants.LEVEL) {
+			return ForkMigrationRunner.GetSteps().OfType<SqlForkMigrationStep>().Single(x => x.Level==level);
 		}
 
 		///<summary>Applies the step directly (not through the runner, which would record it), and returns its log lines without the level prefix.
 		///</summary>
-		private static List<string> RunStep(string database) {
+		private static List<string> RunStep(string database,long level=ApiPermissionGrants.LEVEL) {
 			ForkMigrationContext context=new ForkMigrationContext(database);
-			GetStep().Apply(context);
+			GetStep(level).Apply(context);
 			return context.ListChanges.ToList();
 		}
 

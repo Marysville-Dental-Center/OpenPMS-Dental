@@ -1,7 +1,8 @@
 // OpenPMS API permissions (docs/specs/openpms-api-permissions.md): the rule of fork migration step 2026112801, which gives the new fork-only
 // permissions CommContacts, WorkflowSetup and AnalyticsDrillDown to the user groups that hold the Open Dental permissions the API used as their
-// stand-ins (level 2026112801 of this feature's range 2026112801 to 2026112809). CallRecordingListen gets no upgrade grant. No schema change:
-// grouppermission rows only. The step itself is SQL since SQL-3: db/migrations/2026112801_api_permission_grants.sql.
+// stand-ins (level 2026112801 of this feature's range 2026112801 to 2026112809), and the rule of step 2026120520, which gives CallRecordingListen
+// to the user groups with Security Admin (owner, 2026-12-05). No schema change: grouppermission rows only. Both steps are SQL:
+// db/migrations/2026112801_api_permission_grants.sql (since SQL-3) and db/migrations/2026120520_call_recording_listen_admin.sql.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -29,8 +30,8 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
 		}
 
 		///<summary>The upgrade grants, in the order they are inserted: CommContacts to the groups with CommlogCreate or CommlogEdit, WorkflowSetup to
-		///the groups with EServicesSetup, AnalyticsDrillDown to the groups with UserQuery. CallRecordingListen has no rule: an administrator grants it
-		///deliberately.</summary>
+		///the groups with EServicesSetup, AnalyticsDrillDown to the groups with UserQuery. CallRecordingListen has no rule here: step 2026120520
+		///(CallRecordingListenGrant) gives it to the groups with Security Admin.</summary>
 		public static readonly Rule[] ArrayRules={
 			new Rule(EnumPermType.CommContacts,EnumPermType.CommlogCreate,EnumPermType.CommlogEdit),
 			new Rule(EnumPermType.WorkflowSetup,EnumPermType.EServicesSetup),
@@ -85,6 +86,37 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
 		public static string Describe(EnumPermType permType,int count) {
 			Rule rule=ArrayRules.First(x => x.PermType==permType);
 			return "Granted "+permType+" to "+count+" user group(s) with "+string.Join(" or ",rule.ArraySourcePermTypes.Select(x => x.ToString()));
+		}
+	}
+
+	///<summary>Listen to Call Recordings for the administrators (owner, 2026-12-05): the rule of fork migration step 2026120520,
+	///db/migrations/2026120520_call_recording_listen_admin.sql, which gives CallRecordingListen to every user group that has Security Admin and no
+	///row of it. Plan works out the rows without writing; the step inserts the same rows in the same order, which ForkMigrationTests checks, and
+	///AdoptionValidation's migration-preview and adopt's row check (ApiPermissionGrantPlan) use Plan.</summary>
+	public static class CallRecordingListenGrant {
+		///<summary>The level of the step, db/migrations/2026120520_call_recording_listen_admin.sql.</summary>
+		public const long LEVEL=2026120520;
+		///<summary>The permission the step grants.</summary>
+		public const EnumPermType PERM_TYPE=EnumPermType.CallRecordingListen;
+		///<summary>The permission of which a user group must hold a row to get it.</summary>
+		public const EnumPermType SOURCE_PERM_TYPE=EnumPermType.SecurityAdmin;
+
+		///<summary>The rows to insert, given every grouppermission row of the database as (UserGroupNum, PermType): each user group, in UserGroupNum
+		///order, that has a Security Admin row (whatever its FKey or date limits) and no CallRecordingListen row. FKey 0, no date limit.</summary>
+		public static List<ApiPermissionGrants.Grant> Plan(List<(long UserGroupNum,int PermType)> listRows) {
+			HashSet<long> setHolding=new HashSet<long>(listRows.Where(x => x.PermType==(int)PERM_TYPE).Select(x => x.UserGroupNum));
+			return GetSourceGroups(listRows).Where(x => !setHolding.Contains(x))
+				.Select(x => new ApiPermissionGrants.Grant { UserGroupNum=x,PermType=PERM_TYPE }).ToList();
+		}
+
+		///<summary>The user groups that hold Security Admin, in UserGroupNum order.</summary>
+		public static List<long> GetSourceGroups(List<(long UserGroupNum,int PermType)> listRows) {
+			return listRows.Where(x => x.PermType==(int)SOURCE_PERM_TYPE).Select(x => x.UserGroupNum).Distinct().OrderBy(x => x).ToList();
+		}
+
+		///<summary>The step's log line, its "-- log:" line: "Granted CallRecordingListen to 1 user group(s) with SecurityAdmin".</summary>
+		public static string Describe(int count) {
+			return "Granted "+PERM_TYPE+" to "+count+" user group(s) with "+SOURCE_PERM_TYPE;
 		}
 	}
 }

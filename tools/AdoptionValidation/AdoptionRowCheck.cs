@@ -33,7 +33,8 @@ namespace AdoptionValidation {
 	///  and the UDS+ step's report permissions: one Reports grant for the added row (FKey its DisplayReportNum, no date limit) per planned user group;
 	///  and the Image Adjust Presets grant step's rows (ImageAdjustGrantPlan), and the routine maintenance grant step's rows (MaintenanceGrantPlan): Maintenance Setup and Maintenance Record Completion (FKey 0, no date
 	///  limit) for each planned user group with Security Admin; and the OpenPMS API permission grant step's rows (ApiPermissionGrantPlan: CommContacts,
-	///  WorkflowSetup and AnalyticsDrillDown, FKey 0, no date limit, for the planned user groups); no other row may change, be added or go;
+	///  WorkflowSetup and AnalyticsDrillDown, FKey 0, no date limit, for the planned user groups), and step 2026120520's CallRecordingListen rows
+	///  (FKey 0, no date limit) for the planned user groups with Security Admin; no other row may change, be added or go;
 	///- codegroup: what the Insurance History step plans (InsHistCodeGroupPlan): each planned new group (since 2026-11-07 the step only adds groups used
 	///  for Insurance History) is one added row with the planned values; a planned update (none since then) may change only ProcCodes and the three
 	///  26.1 history columns; no other row or column may change, no other row may be added, and no row may go;
@@ -136,6 +137,8 @@ namespace AdoptionValidation {
 			public ApiPermissionGrantPlan.Plan PlanApiPermGrants;
 			///<summary>OpenPMS API permission grants the step added, all of them planned.</summary>
 			public int CountApiPermGrantsAdded;
+			///<summary>Listen to Call Recordings grants step 2026120520 added, all of them planned (PlanApiPermGrants.ListListenGrants).</summary>
+			public int CountListenGrantsAdded;
 			///<summary>claimpayment notes that were NULL and are now empty.</summary>
 			public long CountNotesBlanked;
 			///<summary>The new columns checked (table.column), each holding its default in every row, or for the ones in ListColumnsAlterTime the one
@@ -518,8 +521,9 @@ namespace AdoptionValidation {
 		///grant is one added row, a copy of its Blockouts row (user group, FKey, date limits) with the new PermType. The UDS+ step's Reports grants and
 		///the routine maintenance grant step's rows (MaintenanceGrantPlan: Maintenance Setup and Maintenance Record Completion, FKey 0, no date limit,
 		///for the planned Security Admin groups), the Image Adjust Presets grant step's rows (ImageAdjustGrantPlan: FKey 0, no date limit, for the
-		///planned Setup groups) and the OpenPMS API permission grant step's rows (ApiPermissionGrantPlan: FKey 0, no date limit, for the planned user
-		///groups) are added rows too. Nothing else in grouppermission may change, be added or go.</summary>
+		///planned Setup groups), the OpenPMS API permission grant step's rows (ApiPermissionGrantPlan: FKey 0, no date limit, for the planned user
+		///groups) and step 2026120520's CallRecordingListen rows (ApiPermissionGrantPlan.ListListenGrants, for the planned Security Admin groups) are
+		///added rows too. Nothing else in grouppermission may change, be added or go.</summary>
 		private static void CheckGroupPermission(Db db,string original,string adopted,Result result) {
 			bool hasOriginal=Migration26_1Plan.HasTable(db,original,"grouppermission");
 			bool hasAdopted=Migration26_1Plan.HasTable(db,adopted,"grouppermission");
@@ -590,6 +594,10 @@ namespace AdoptionValidation {
 			List<ApiPermissionGrants.Grant> listApiPermGrants=result.PlanApiPermGrants?.ListGrants??new List<ApiPermissionGrants.Grant>();
 			listExpected.AddRange(listApiPermGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
 				NewerDays=0 }.Describe((int)x.PermType),PermNameApiPermGrants)));
+			//The Listen to Call Recordings grant step's rows: CallRecordingListen (FKey 0, no date limit) for the planned Security Admin groups.
+			List<ApiPermissionGrants.Grant> listListenGrants=result.PlanApiPermGrants?.ListListenGrants??new List<ApiPermissionGrants.Grant>();
+			listExpected.AddRange(listListenGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
+				NewerDays=0 }.Describe((int)x.PermType),PermNameListenGrants)));
 			int countExpected=listExpected.Count;
 			if(diff.CountOnlySecond>diff.ListOnlySecond.Count) {
 				result.ListFailures.Add(diff.CountOnlySecond+" grouppermission rows were added; the fork migration adds "+countExpected+".");
@@ -604,8 +612,8 @@ namespace AdoptionValidation {
 						int index=listExpected.FindIndex(x => x.describe==describe);
 						if(index<0) {
 							result.ListFailures.Add("grouppermission row "+row.GroupPermNum+" ("+describe+") was added; the fork migration adds only the BlockoutAdd and "
-								+"BlockoutDelete grants, the UDS+ report's Reports grants, the routine maintenance grants, the Image Adjust Presets grants and the OpenPMS API "
-								+"permission grants migration-preview lists for "+original+".");
+								+"BlockoutDelete grants, the UDS+ report's Reports grants, the routine maintenance grants, the Image Adjust Presets grants, the OpenPMS API "
+								+"permission grants and the Listen to Call Recordings grants migration-preview lists for "+original+".");
 							continue;
 						}
 						string permName=listExpected[index].permName;
@@ -620,6 +628,9 @@ namespace AdoptionValidation {
 						}
 						else if(permName==PermNameApiPermGrants) {
 							result.CountApiPermGrantsAdded++;
+						}
+						else if(permName==PermNameListenGrants) {
+							result.CountListenGrantsAdded++;
 						}
 						else {
 							result.DictPermsGranted[permName]=(result.DictPermsGranted.TryGetValue(permName,out int countSoFar) ? countSoFar : 0)+1;
@@ -649,6 +660,8 @@ namespace AdoptionValidation {
 					+result.CountImageAdjustGrantsAdded+" of the "+listImageAdjustGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
 				+(listApiPermGrants.Count==0 ? "" : "; "+string.Join(", ",ApiPermissionGrants.ArrayPermTypes)+" for the user groups with their stand-in permissions: "
 					+result.CountApiPermGrantsAdded+" of the "+listApiPermGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
+				+(listListenGrants.Count==0 ? "" : "; "+CallRecordingListenGrant.PERM_TYPE+" for the user groups with Security Admin: "
+					+result.CountListenGrantsAdded+" of the "+listListenGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
 				+(isClean ? "; no other row changed, added or removed." : " (see the failures)."));
 		}
 
@@ -660,6 +673,8 @@ namespace AdoptionValidation {
 		private const string PermNameImageAdjustGrants="ImageAdjustGrants";
 		///<summary>The name under which the expected grants list the OpenPMS API permission grant step's rows (ApiPermissionGrantPlan).</summary>
 		private const string PermNameApiPermGrants="ApiPermGrants";
+		///<summary>The name under which the expected grants list the Listen to Call Recordings grant step's rows (ApiPermissionGrantPlan).</summary>
+		private const string PermNameListenGrants="ListenGrants";
 
 		///<summary>The columns whose stored values the 25.4 and 26.1 steps change with their definition (Migration26_1Plan.ArrayValueChangingColumns):
 		///claimpayment.Note only from NULL to an empty string, as many as migration-preview counts; insverify and insverifyhist.DateLastAssigned only from a

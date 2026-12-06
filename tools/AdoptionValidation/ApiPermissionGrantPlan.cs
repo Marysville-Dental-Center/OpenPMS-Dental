@@ -12,9 +12,11 @@ namespace AdoptionValidation {
 	///<summary>What the fork migration's OpenPMS API permission grant step (db/migrations/2026112801_api_permission_grants.sql, API-PERMS) changes when adoption runs it, worked
 	///out before adoption and read-only: every user group with Commlog Create or Commlog Edit gets CommContacts, every user group with eServices Setup
 	///gets WorkflowSetup, every user group with User Query gets AnalyticsDrillDown, one grouppermission row each (FKey 0, no date limit), unless it
-	///already has a row of that permission; CallRecordingListen goes to no group. The rows are planned by the step's own rule
-	///(ApiPermissionGrants.Plan) on the database's grouppermission rows; no step before it adds or removes a row of those source permissions. A
-	///database whose ForkMigrationsApplied already holds the step's level gets nothing (the step runs once). migration-preview prints the plan
+	///already has a row of that permission. And what step 2026120520 (db/migrations/2026120520_call_recording_listen_admin.sql) changes: every
+	///user group with Security Admin gets CallRecordingListen, one row (FKey 0, no date limit), unless it already has one. The rows are planned by
+	///the steps' own rules (ApiPermissionGrants.Plan, CallRecordingListenGrant.Plan) on the database's grouppermission rows; no step before them
+	///adds or removes a row of their source permissions, and neither grants what the other reads. A database whose ForkMigrationsApplied already
+	///holds a step's level gets nothing from that step (each runs once). migration-preview prints the plan
 	///(runbook step 0.2), and adopt's row check (AdoptionRowCheck) holds the adopted copy to the plan made from the original. Reads grouppermission
 	///and the ForkMigrationsApplied preference.</summary>
 	public static class ApiPermissionGrantPlan {
@@ -33,14 +35,46 @@ namespace AdoptionValidation {
 			public Dictionary<EnumPermType,List<long>> DictSourceGroups=new Dictionary<EnumPermType,List<long>>();
 			///<summary>The rows the step inserts, in its order.</summary>
 			public List<ApiPermissionGrants.Grant> ListGrants=new List<ApiPermissionGrants.Grant>();
+			///<summary>True when step 2026120520 already ran on the database; then it changes nothing.</summary>
+			public bool IsListenAlreadyApplied;
+			///<summary>The user groups that hold Security Admin, in UserGroupNum order.</summary>
+			public List<long> ListAdminGroups=new List<long>();
+			///<summary>The CallRecordingListen rows step 2026120520 inserts, in its order.</summary>
+			public List<ApiPermissionGrants.Grant> ListListenGrants=new List<ApiPermissionGrants.Grant>();
 
 			///<summary>The number of planned rows of one permission.</summary>
 			public int CountFor(EnumPermType permType) {
 				return ListGrants.Count(x => x.PermType==permType);
 			}
 
-			///<summary>What migration-preview prints for the step.</summary>
+			///<summary>What migration-preview prints for the two steps.</summary>
 			public List<string> Lines() {
+				List<string> listLines=LinesStandIns();
+				listLines.Add(LineListen());
+				return listLines;
+			}
+
+			///<summary>What migration-preview prints for step 2026120520.</summary>
+			private string LineListen() {
+				string step="Step "+CallRecordingListenGrant.LEVEL+" (Listen to Call Recordings)";
+				if(!HasTable) {
+					return step+" changes nothing: there is no grouppermission table.";
+				}
+				if(IsListenAlreadyApplied) {
+					return step+" changes nothing: it already ran on this database.";
+				}
+				if(ListListenGrants.Count==0) {
+					return step+" changes nothing: "+(ListAdminGroups.Count==0 ? "no user group has Security Admin."
+						: "each user group with Security Admin has Listen to Call Recordings already.");
+				}
+				return step+" adds "+ListListenGrants.Count+" grouppermission row(s) (FKey 0, no date limit): "+CallRecordingListenGrant.PERM_TYPE+" to "
+					+ListListenGrants.Count+" of the "+ListAdminGroups.Count+" user group(s) with "+CallRecordingListenGrant.SOURCE_PERM_TYPE+" (user group "
+					+string.Join(", ",ListListenGrants.Select(x => x.UserGroupNum))+"). The adoption log says \""+CallRecordingListenGrant.Describe(ListListenGrants.Count)
+					+"\"; adopt's row check (step 4) requires exactly these rows.";
+			}
+
+			///<summary>What migration-preview prints for step 2026112801.</summary>
+			private List<string> LinesStandIns() {
 				string step="Step "+StepLevel+" (OpenPMS API permissions)";
 				List<string> listLines=new List<string>();
 				if(!HasTable) {
@@ -64,7 +98,7 @@ namespace AdoptionValidation {
 						+" (user group "+string.Join(", ",ListGrants.Where(y => y.PermType==x).Select(y => y.UserGroupNum))+")")
 					.ToList();
 				listLines.Add(step+" adds "+ListGrants.Count+" grouppermission row(s) (FKey 0, no date limit): "+string.Join("; ",listParts)
-					+"; CallRecordingListen to no group. The adoption log says "
+					+". The adoption log says "
 					+string.Join(" and ",ApiPermissionGrants.ArrayPermTypes.Where(x => CountFor(x)>0).Select(x => "\""+ApiPermissionGrants.Describe(x,CountFor(x))+"\""))
 					+"; adopt's row check (step 4) requires exactly these rows.");
 				return listLines;
@@ -79,7 +113,9 @@ namespace AdoptionValidation {
 				return plan;
 			}
 			plan.HasTable=true;
-			plan.IsAlreadyApplied=HeadlessAdoption.ReadState(db,database).GetAppliedLevels().Contains(StepLevel.ToString(CultureInfo.InvariantCulture));
+			var appliedLevels=HeadlessAdoption.ReadState(db,database).GetAppliedLevels();
+			plan.IsAlreadyApplied=appliedLevels.Contains(StepLevel.ToString(CultureInfo.InvariantCulture));
+			plan.IsListenAlreadyApplied=appliedLevels.Contains(CallRecordingListenGrant.LEVEL.ToString(CultureInfo.InvariantCulture));
 			List<(long UserGroupNum,int PermType)> listRows=db.Rows("SELECT UserGroupNum,PermType FROM `"+database+"`.grouppermission")
 				.Select(x => (Convert.ToInt64(x[0],CultureInfo.InvariantCulture),Convert.ToInt32(x[1],CultureInfo.InvariantCulture))).ToList();
 			foreach(EnumPermType permType in ApiPermissionGrants.ArrayPermTypes) {
@@ -87,6 +123,10 @@ namespace AdoptionValidation {
 			}
 			if(!plan.IsAlreadyApplied) {
 				plan.ListGrants=ApiPermissionGrants.Plan(listRows);
+			}
+			plan.ListAdminGroups=CallRecordingListenGrant.GetSourceGroups(listRows);
+			if(!plan.IsListenAlreadyApplied) {
+				plan.ListListenGrants=CallRecordingListenGrant.Plan(listRows);
 			}
 			return plan;
 		}
