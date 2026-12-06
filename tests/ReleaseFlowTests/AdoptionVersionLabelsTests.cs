@@ -25,7 +25,7 @@ namespace ReleaseFlowTests {
 
 		private static SchemaVerifyResult Compare(string ddlActual) {
 			return SchemaVerifier.Compare(SchemaSnapshot.Parse(PATIENT_REFERENCE+TABLE_DEFINITION),SchemaSnapshot.Parse(ddlActual),
-				SchemaVerifier.DocumentedExceptions25_3_48);
+				SchemaVerifier.WithBeforeStep(SchemaVerifier.DocumentedExceptions25_3_48));//An office database before adoption: the earlier definition.
 		}
 
 		[TestMethod]

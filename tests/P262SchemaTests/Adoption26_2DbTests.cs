@@ -111,16 +111,18 @@ namespace P262SchemaTests {
 		[TestMethod]
 		public void Od262_SchemaStillEqualsTheReference_ForkTablesAside() {
 			Assert.IsTrue(_resultSchema.IsMatch,_resultSchema.GetReport());
-			Assert.IsTrue(_resultSchema.ListDifferences.All(x => x.Kind==SchemaDifferenceKind.ExtraTable && ForkTables.IsForkTable(x.Table)),
-				_resultSchema.GetReport());
+			//The program's own tables, and the patient portal column and its key (step 2026120501; the one recorded exception).
+			Assert.IsTrue(_resultSchema.ListDifferences.All(x => (x.Kind==SchemaDifferenceKind.ExtraTable && ForkTables.IsForkTable(x.Table))
+				|| SchemaVerifier.IsPortalEmailDifference(x)),_resultSchema.GetReport());
 			Assert.AreEqual(0,ForkTables.VerifyDatabase(DB_OD262).ListDifferences.Count);
 		}
 
 		[TestMethod]
 		public void Od262_NoOpenDentalRowChanges_ButTheVersionPreferences() {
 			//preference: DataBaseVersion and ProgramVersion get the sentinel, the fork markers and the steps' own preference rows are added.
-			//securitylog: the adoption's entry (no hash row since SECLOGHASH). Every other Open Dental table, securityloghash and the 26.2 columns and tables included, keeps every row as it was.
-			HashSet<string> setExpectedChanges=new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "preference","securitylog" };
+			//securitylog: the adoption's entry (no hash row since SECLOGHASH). patient: step 2026120501 adds the virtual portal column and its key,
+			//which changes the table's checksum; the column is virtual, so no stored value changes. Every other Open Dental table, securityloghash and the 26.2 columns and tables included, keeps every row as it was.
+			HashSet<string> setExpectedChanges=new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "preference","securitylog","patient" };
 			List<string> listChanged=_dictChecksumsBefore.Keys
 				.Where(x => !setExpectedChanges.Contains(x) && _dictChecksumsAfter.TryGetValue(x,out string after) && after!=_dictChecksumsBefore[x])
 				.OrderBy(x => x).ToList();

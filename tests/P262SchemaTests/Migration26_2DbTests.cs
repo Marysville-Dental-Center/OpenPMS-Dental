@@ -298,7 +298,8 @@ namespace P262SchemaTests {
 			Assert.IsTrue(_adoptionResult.ListLog.Any(x => x.Contains("26.2.0")),string.Join("\r\n",_adoptionResult.ListLog));
 			SchemaVerifyResult result=SchemaVerifier.VerifyDatabase(DB_OD253);
 			Assert.IsTrue(result.IsMatch,result.GetReport());
-			Assert.IsTrue(result.ListDifferences.All(x => x.Kind==SchemaDifferenceKind.ExtraTable && ForkTables.IsForkTable(x.Table)),result.GetReport());
+			Assert.IsTrue(result.ListDifferences.All(x => (x.Kind==SchemaDifferenceKind.ExtraTable && ForkTables.IsForkTable(x.Table))
+				|| SchemaVerifier.IsPortalEmailDifference(x)),result.GetReport());//the portal column and key: step 2026120501, the recorded exception
 			Assert.AreEqual(0,ForkTables.VerifyDatabase(DB_OD253).ListDifferences.Count);
 			Assert.AreEqual("0|0",ScratchDb.Scalar(DB_OD253,"SELECT CONCAT(ClaimFormNum,'|',GlidewellAcctNum) FROM provider"));
 		}

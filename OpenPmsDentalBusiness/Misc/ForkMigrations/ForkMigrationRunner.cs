@@ -149,6 +149,7 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 						continue;
 					}
 					ODEvent.Fire(ODEventType.ConvertDatabases,"Upgrading database: "+step.Name);
+					step.CheckBeforeRun();//Before the in-progress mark: a refused step changed nothing (UNIQUE-EMAIL, "-- check:").
 					SetPrefRaw(PrefNameInProgress,step.Level.ToString());
 					context.StepCur=step;
 					int countChangesBefore=context.ListChanges.Count;

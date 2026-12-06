@@ -163,6 +163,10 @@ namespace AdoptionValidation {
 				OfficeFixture.Summary fixture=Time("Add office fixture (update files, server addresses, stored passwords)",
 					() => OfficeFixture.Apply(db,source,_options.Seed));
 				_run.FixtureSummary=fixture.ToString();
+				//The office corrects the patients who share an e-mail address before the update (runbook step 2; UNIQUE-EMAIL): the generator lets
+				//inactive members share the guarantor's address, as Open Dental allows, and fork step 2026120501 waits until no two patients share one.
+				long countCleared=Time("Correct shared e-mail addresses (runbook step 2)",() => CorrectSharedEmails(db,source));
+				_log("  Cleared the e-mail address of "+countCleared.ToString(CultureInfo.InvariantCulture)+" patient(s) who shared one (the lowest PatNum keeps it).");
 				//2. Baseline.
 				baseline=Time("Record baseline report",() => Validator.Run(db,source,null,null));
 				baseline.Save(_run.ReportBaselinePath=Path.Combine(_options.OutDir,"run"+_run.RunNumber+"-1-baseline.json"));
@@ -688,16 +692,17 @@ namespace AdoptionValidation {
 		}
 
 		private void ValidateAdoptionEffects(OfficeFixture.Summary fixture) {
-			//Owner decision of 2026-11-25: adoption keeps the office's column and key, exactly as they were (the patient portal's rule).
+			//Owner decision of 2026-11-25: adoption keeps the office's column and key; fork step 2026120501 (owner, 2026-12-05) then gives the column every
+			//patient's e-mail address, so after adoption it has the current definition.
 			SchemaTable tablePatient=SchemaTable.FromDatabase(BusinessLayer.CurrentDatabase(),"patient");
 			string definitionColumn=tablePatient?.GetColumn(Adoption.PATIENT_PORTAL_EMAIL_COLUMN)?.Definition;
 			string definitionIndex=tablePatient?.GetIndex(Adoption.PATIENT_PORTAL_EMAIL_INDEX)?.Definition;
 			int countKeysOnColumn=tablePatient==null ? 0 : tablePatient.Indexes.Count(x => x.Columns.Contains("`"+Adoption.PATIENT_PORTAL_EMAIL_COLUMN+"`"));
-			Check("V5","patient._portal_active_email and its unique key kept, exactly as the office has them",
+			Check("V5","patient._portal_active_email and its unique key kept, with the definition of fork step 2026120501",
 				definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinition && definitionIndex==SchemaVerifier.PortalActiveEmailIndexDefinition
 				&& countKeysOnColumn==1,
 				"column "+(definitionColumn??"gone")+"; key "+Adoption.PATIENT_PORTAL_EMAIL_INDEX+" "+(definitionIndex??"gone")+"; "+countKeysOnColumn
-				+" key(s) on the column; two active patients still cannot share an e-mail address");
+				+" key(s) on the column; no two patients can share an e-mail address");
 			long countUpdate=BusinessLayer.Count("SELECT COUNT(*) FROM documentmisc WHERE DocMiscType IN ("+(int)DocumentMiscType.UpdateFiles+","
 				+(int)DocumentMiscType.UpdateFilesSegment+")");
 			long countOther=BusinessLayer.Count("SELECT COUNT(*) FROM documentmisc WHERE DocMiscType NOT IN ("+(int)DocumentMiscType.UpdateFiles+","
@@ -784,6 +789,14 @@ namespace AdoptionValidation {
 
 		///<summary>Copies the tables that hold the time of adoption (ArraySnapshotTables) into the scratch database snapshot, for the row-by-row
 		///comparisons of I4 and X2.</summary>
+		///<summary>Runbook step 2 as staff would do it in the release they run: every patient who shares a non-empty e-mail address with a patient of a
+		///lower PatNum loses it (compared as the step's check compares). Returns the number of patients changed. Fictional data only.</summary>
+		private static long CorrectSharedEmails(Db db,string database) {
+			db.Use(database);
+			return db.Execute("UPDATE patient p INNER JOIN (SELECT Email,MIN(PatNum) PatNumKeep FROM patient WHERE Email<>'' GROUP BY Email HAVING COUNT(*)>1) d "
+				+"ON p.Email=d.Email SET p.Email='',p.DateTStamp=p.DateTStamp WHERE p.PatNum<>d.PatNumKeep");//the stamp kept: every run starts the same
+		}
+
 		private static void SnapshotTables(Db db,string database,string snapshot) {
 			LocalOnly.EnsureWritableDatabaseName(snapshot);
 			LocalOnly.EnsureWritableDatabaseName(database);

@@ -78,7 +78,7 @@ namespace UnitTests.Erx_Tests {
 		///and weightUnits are included when specified.</summary>
 		public void NewCrop_AddingHeightandWeight() {
 			long provNum=ProviderT.CreateProvider("DOC","Beverly","Crusher");//Provider
-			Patient pat=PatientT.CreatePatient(priProvNum:provNum,email:"brucewayne@wayntech.com",
+			Patient pat=PatientT.CreatePatient(priProvNum:provNum,email:"bruce.wayne.heightweight@example.com",
 				phone:"1234567",lName:"Wayne",fName:"Bruce",preferredName:"Batman",setPortalAccessInfo:true);//Patient
 			Employee emp=EmployeeT.CreateEmployee("");//Employee
 			ProviderClinic providerClinic=ProviderClinicT.CreateProviderClinic(Providers.GetProv(provNum),dEANum:"93485",stateRxID:"439578");
@@ -98,7 +98,7 @@ namespace UnitTests.Erx_Tests {
 		///information should be in the final results.</summary>
 		public void NewCrop_AddingHeightOnly() {
 			long provNum=ProviderT.CreateProvider("DOC","Beverly","Crusher");//Provider
-			Patient pat=PatientT.CreatePatient(priProvNum:provNum,email:"brucewayne@wayntech.com",
+			Patient pat=PatientT.CreatePatient(priProvNum:provNum,email:"bruce.wayne.height@example.com",
 				phone:"1234567",lName:"Wayne",fName:"Bruce",preferredName:"Batman",setPortalAccessInfo:true);//Patient
 			Employee emp=EmployeeT.CreateEmployee("");//Employee
 			ProviderClinic providerClinic=ProviderClinicT.CreateProviderClinic(Providers.GetProv(provNum),dEANum:"93485",stateRxID:"439578");

@@ -41,16 +41,21 @@ namespace SyntheticData.Validation {
 		}
 	}
 
-	///<summary>A difference that is expected, for example from adoption. Table, Column and Name accept * wildcards.</summary>
+	///<summary>A difference that is expected, for example from adoption. Table, Column and Name accept * wildcards. AfterRegex, when set, must match the
+	///value after (a total that may change only to a number, never to an error).</summary>
 	public class AllowedRule {
 		public string Kind;
 		public string Table;
 		public string Column;
 		public string Name;
+		public string AfterRegex;
 		public string Reason;
 
 		public bool Matches(Difference difference) {
 			if(!string.IsNullOrEmpty(Kind) && Kind!="*" && !string.Equals(Kind,difference.Kind.ToString(),StringComparison.OrdinalIgnoreCase)) {
+				return false;
+			}
+			if(!string.IsNullOrEmpty(AfterRegex) && (difference.After==null || !Regex.IsMatch(difference.After,AfterRegex))) {
 				return false;
 			}
 			return Like(Table,difference.Table) && Like(Column,difference.Column) && Like(Name,difference.Name);

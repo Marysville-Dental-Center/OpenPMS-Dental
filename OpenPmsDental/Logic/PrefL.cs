@@ -169,6 +169,20 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
+			//UNIQUE-EMAIL (docs/specs/unique-patient-email.md, section 3; owner, 2026-12-05): the step that gives each patient a different e-mail address
+			//runs only once no two patients share one. Before the backup and any change, list them and stop; they are corrected in the release run before.
+			if(forkGuardResult.ListPendingLevels.Contains(PatientEmailRule.STEP_LEVEL)) {
+				List<PatientEmailShared> listShared=PatientEmailRule.GetShared();
+				if(listShared.Count>0) {
+					FormOpenDental.ExitCode=PatientEmailRule.EXIT_CODE_SHARED_EMAILS;
+					Logger.WriteLine("UNIQUE-EMAIL: the update waits; "+listShared.Count+" patients share an e-mail address.","ForkMigrations");
+					if(!isSilent) {
+						using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(listShared,isUpgrade:true);
+						formPatientEmailShared.ShowDialog();
+					}
+					return false;
+				}
+			}
 			string pendingLevels=string.Join(", ",forkGuardResult.ListPendingLevels);
 			if(!isSilent && MessageBox.Show(Lan.g("Prefs","The database will now be updated")+"\r\n"
 				+Lan.g("Prefs","from schema level")+" "+forkDbState.ForkSchemaLevel+" "+Lan.g("Prefs","to")+" "+runner.LatestLevel+".\r\n"

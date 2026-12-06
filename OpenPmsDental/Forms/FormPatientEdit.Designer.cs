@@ -1382,10 +1382,10 @@ namespace OpenPmsDental{
 			// 
 			this.checkEmailPhoneSame.Location = new System.Drawing.Point(178, 23);
 			this.checkEmailPhoneSame.Name = "checkEmailPhoneSame";
-			this.checkEmailPhoneSame.Size = new System.Drawing.Size(142, 20);
+			this.checkEmailPhoneSame.Size = new System.Drawing.Size(200, 20);
 			this.checkEmailPhoneSame.TabIndex = 0;
 			this.checkEmailPhoneSame.TabStop = false;
-			this.checkEmailPhoneSame.Text = "Same for entire family";
+			this.checkEmailPhoneSame.Text = "Phones same for entire family";
 			// 
 			// labelEmail
 			// 

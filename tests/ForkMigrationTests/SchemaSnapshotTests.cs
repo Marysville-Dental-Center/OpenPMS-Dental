@@ -186,7 +186,7 @@ CREATE TABLE `extra` (
 		public void Compare_ExceptionsAllowDifferencesWithAReason() {
 			SchemaSnapshot expected=SchemaSnapshot.Parse("CREATE TABLE `patient` (\n  `PatNum` bigint(20) NOT NULL\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n");
 			SchemaSnapshot actual=SchemaSnapshot.Parse("CREATE TABLE `patient` (\n  `PatNum` bigint(20) NOT NULL,\n"
-				+"  `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `PatStatus` = 0 and `Email` <> '' then `Email` else NULL end) VIRTUAL,\n"
+				+"  `_portal_active_email` "+SchemaVerifier.PortalActiveEmailColumnDefinition+",\n"
 				+"  UNIQUE KEY `portal_active_email_uniq` (`_portal_active_email`)\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"
 				+"CREATE TABLE `job` (\n  `JobNum` bigint(20) NOT NULL\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"
 				+"CREATE TABLE `mystery` (\n  `Num` bigint(20) NOT NULL\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n");

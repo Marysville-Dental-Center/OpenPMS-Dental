@@ -141,6 +141,9 @@ namespace OpenPmsDental {
 			//textClaimSnapshotRunTime.Text=PrefC.GetDateT(PrefName.ClaimSnapshotRunTime).ToShortTimeString();
 			checkPreferredReferrals.Checked=PrefC.GetBool(PrefName.ShowPreferedReferrals);
 			checkAutoFillPatEmail.Checked=PrefC.GetBool(PrefName.AddFamilyInheritsEmail);
+			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, so Add Family never copies one; the setting is kept as
+			//stored and shown unavailable.
+			checkAutoFillPatEmail.Enabled=false;
 			if(!PrefC.HasClinicsEnabled) {
 				checkAllowPatsAtHQ.Visible=false;
 			}

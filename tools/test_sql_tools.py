@@ -123,6 +123,50 @@ class StepsTests(unittest.TestCase):
                                          "DELETE FROM t WHERE n = 9;\n", log=said.append)
             self.assertEqual(said, ["  Added 2"], "a log line only when rows changed")
 
+    def test_a_check_with_rows_refuses_the_whole_step_before_it_is_marked_in_progress(self):
+        d = step_dir({"2026120101_checked.sql": "-- Needs no duplicates.\n-- check: SELECT n FROM t WHERE n>1 ORDER BY n\n"
+                      "CREATE TABLE IF NOT EXISTS u (n INT) ENGINE=MyISAM;\n"})
+        with Scratch() as db:
+            db.run(PREFS + "CREATE TABLE t (n INT) ENGINE=MyISAM; INSERT INTO t VALUES (1),(5),(7);")
+            with self.assertRaises(SystemExit) as e:
+                sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP)
+            self.assertIn("2 row(s) that must be corrected first, so nothing was changed: 5, 7.", str(e.exception))
+            self.assertEqual(sql_steps.get_pref(db, "ForkMigrationInProgress") or "", "", "not left in progress")
+            self.assertEqual(db.run("SHOW TABLES LIKE 'u'"), [], "no statement ran")
+            db.run("DELETE FROM t WHERE n>1")
+            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP), [2026120101])
+
+    def test_a_check_line_is_read_as_the_program_reads_it(self):
+        self.assertIsNone(sql_steps.check_query("-- no check\nSELECT 1;\n"))
+        self.assertEqual(sql_steps.check_query("-- check: SELECT a FROM b \r\nSELECT 1;\n"), "SELECT a FROM b")
+        for text in ("-- check: SELECT 1\n-- check: SELECT 2\n", "SELECT 1;\n-- check: SELECT 2\n", "-- check: DELETE FROM t\n",
+                     "-- check: SELECT 1; SELECT 2\n"):
+            with self.assertRaises(SystemExit, msg=text):
+                sql_steps.check_query(text)
+        self.assertIsNone(sql_steps.check_problem([]))
+        self.assertTrue(sql_steps.check_problem([str(i) for i in range(60)]).endswith("48, 49, ...."))
+
+    def test_the_patient_email_step_waits_for_shared_addresses_then_gives_each_patient_a_different_one(self):
+        path = sql_steps.STEPS_DIR / "2026120501_patient_email_unique.sql"
+        text = path.read_text(encoding="utf-8-sig")
+        before = ("ALTER TABLE patient ADD COLUMN `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `PatStatus` = 0 and "
+                  "`Email` <> '' then `Email` else NULL end) VIRTUAL, ADD UNIQUE KEY `portal_active_email_uniq` (`_portal_active_email`);")
+        with Scratch() as db:
+            db.run("CREATE TABLE patient (PatNum BIGINT PRIMARY KEY, PatStatus TINYINT NOT NULL, Email VARCHAR(100) DEFAULT '') "
+                   "ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;" + before
+                   + "INSERT INTO patient (PatNum,PatStatus,Email) VALUES (1,0,'a@example.com'),(2,2,'A@example.com '),(3,1,'b@example.com'),(4,0,''),(5,2,'');")
+            with self.assertRaises(SystemExit) as e:
+                sql_steps.run_check(db, text, path.name)
+            self.assertIn("2 row(s) that must be corrected first, so nothing was changed: 1, 2.", str(e.exception))
+            db.run("UPDATE patient SET Email='' WHERE PatNum=2")
+            sql_steps.run_check(db, text, path.name)
+            for _ in range(2):  # safe to run again
+                sql_steps.run_statements(db, text, path.name, log=lambda m: None)
+            self.assertIn("case when `Email` <> '' then `Email` else NULL end", db.run("SHOW CREATE TABLE patient")[0][1])
+            self.assertEqual(db.run("SELECT PatNum FROM patient WHERE _portal_active_email IS NOT NULL ORDER BY PatNum"), [["1"], ["3"]])
+            with self.assertRaises(RuntimeError):
+                db.run("INSERT INTO patient (PatNum,PatStatus,Email) VALUES (6,2,'b@example.com');")
+
     def test_a_level_used_twice_or_a_bad_name_is_refused(self):
         with self.assertRaises(SystemExit):
             sql_steps.steps(step_dir({"2026120101_a.sql": "", "2026120101_b.sql": ""}))

@@ -20,6 +20,12 @@ A new step that plain SQL can express is a SQL file instead of a class ([cross-p
 3. Plain statements, each ending with `;` at the end of its line. Whole lines starting with `-- `, `--` alone, or `#` are comments. Refused, by the program and `sql_steps.py` alike: anything after a `;` on its line, a line ending in `;` inside an open quote, a `DELIMITER` line, text after the last `;`. No procedures and no client commands.
 4. Each statement runs as `SET STATEMENT sql_mode='', time_zone='+00:00' FOR <statement>`, so the server's defaults do not matter.
 5. What the step logs: a comment line `-- log: <text>` gives the log line of the statement after it, with `{rows}` replaced by the rows the statement changed, and is logged only when it changed at least one (so a step whose statements all change nothing "found nothing to change", as a C# step that changes nothing). A statement without one is logged as itself with its row count. For `sql_steps.py` it is an ordinary comment.
+6. A check (added 2026-12-05 for UNIQUE-EMAIL, whose step runs only once no two patients share an address): a step that can only run on corrected data holds one comment line
+   `-- check: SELECT <id> FROM ...` before its first statement, one SELECT on that line, without `;`. Every row it returns blocks the whole
+   step: the applier refuses before it marks the step in progress, so nothing changes, naming the row count and the first column (an
+   identifier such as a PatNum, at most 50 of them, nothing else of the rows). The program's runner (`ForkMigrationStep.CheckBeforeRun`),
+   `sql_steps.py` and the OpenPMS API's `db apply` all honour it; a second check line, one after a statement, or one that is not a single
+   SELECT refuses the file.
 6. Make each statement safe to run again (`CREATE TABLE IF NOT EXISTS`, `INSERT ... SELECT ... WHERE NOT EXISTS`): MyISAM rolls nothing back, and a step cut short is run again after the restore. An applied SQL step never runs again, not even on a `RunAll` rerun, so a row an administrator changed since is left alone.
 7. The schema rule is the same: new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure. The one exception
    (owner, 2026-12-05) is the patient portal column `patient._portal_active_email` and its unique key, exactly as `SchemaVerifier` defines

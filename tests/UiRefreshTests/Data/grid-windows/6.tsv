@@ -98,3 +98,4 @@ OpenPmsDental.FormRpUnfinalizedInsPay	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormSearchPatNotes	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormSignNotes	6	tool	FB-2a.3 (Sign Note, new)
 OpenPmsDental.FormMaintWorkDays	6	tool	MAINT-2 (Maintenance Work Days, new)
+OpenPmsDental.FormPatientEmailShared	6	tool	UNIQUE-EMAIL (Patients Sharing an E-mail Address, new)

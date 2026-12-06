@@ -36,17 +36,24 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///<summary>Name of the embedded 25.3.48 reference.</summary>
 		public const string ReferenceResourceName25_3_48="OdSchema-25.3.48.sql";
 
-		///<summary>The patient portal's generated column in patient that is not Open Dental schema. A patient portal relies on it and its
-		///unique key (one active patient per e-mail address), so adoption keeps both (owner decision of 2026-11-25), and the verifier allows them
-		///with exactly the expected definitions (PortalActiveEmailColumnDefinition, PortalActiveEmailIndexDefinition), against every reference.
+		///<summary>The patient portal's generated column in patient that is not Open Dental schema. Adoption keeps it and its unique key (owner
+		///decision of 2026-11-25); since fork step 2026120501 (UNIQUE-EMAIL, owner 2026-12-05) it is every patient's non-empty e-mail address, so the
+		///key gives each patient a different one. The verifier allows them with exactly the expected definitions (PortalActiveEmailColumnDefinition,
+		///PortalActiveEmailIndexDefinition), against every reference; the earlier definition only on a database the step has not run on.
 		///</summary>
 		public const string PortalActiveEmailColumn="_portal_active_email";
 		///<summary>The unique key on patient._portal_active_email.</summary>
 		public const string PortalActiveEmailIndex="portal_active_email_uniq";
 		///<summary>The expected definition of patient._portal_active_email, as SHOW CREATE TABLE prints it after the column name (SchemaColumn.Definition).
 		///Any other definition of a column of that name is a mismatch.</summary>
-		public const string PortalActiveEmailColumnDefinition="varchar(100) GENERATED ALWAYS AS (case when `PatStatus` = 0 and `Email` <> '' then `Email` "
-			+"else NULL end) VIRTUAL";
+		public const string PortalActiveEmailColumnDefinition="varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) "
+			+"VIRTUAL";
+		///<summary>The definition before fork step 2026120501 (active patients only), as a patient portal created it. Allowed only on a database that
+		///step has not run on (ForkMigrationsApplied); the step redefines it.</summary>
+		public const string PortalActiveEmailColumnDefinitionBeforeStep="varchar(100) GENERATED ALWAYS AS (case when `PatStatus` = 0 and `Email` <> '' "
+			+"then `Email` else NULL end) VIRTUAL";
+		///<summary>The fork step that redefines the column (db/migrations/2026120501_patient_email_unique.sql).</summary>
+		public const long PortalActiveEmailStepLevel=2026120501;
 		///<summary>The expected definition of the key portal_active_email_uniq (SchemaIndex.Definition). Any other definition is a mismatch.</summary>
 		public const string PortalActiveEmailIndexDefinition="UNIQUE KEY (`_portal_active_email`)";
 		///<summary>The column and key as DDL, for tests and the tools that add them to a scratch database.</summary>
@@ -108,11 +115,12 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 				List<SchemaException> listExceptions=new List<SchemaException>();
 				//Only as an extra column and key, and only with the expected definitions.
 				listExceptions.Add(new SchemaException(SchemaDifferenceKind.ExtraColumn,"patient",PortalActiveEmailColumn,
-					"A patient portal's customization, not Open Dental schema (a generated column): a patient portal relies on it, so adoption "
-					+"keeps it (owner decision of 2026-11-25). Allowed with exactly the expected definition.") { ActualDefinition=PortalActiveEmailColumnDefinition });
+					"A patient portal's customization, not Open Dental schema (a generated column): adoption keeps it (owner decision of "
+					+"2026-11-25), and fork step 2026120501 makes it every patient's e-mail address (owner, 2026-12-05). Allowed with exactly the "
+					+"expected definition.") { ActualDefinition=PortalActiveEmailColumnDefinition });
 				listExceptions.Add(new SchemaException(SchemaDifferenceKind.ExtraIndex,"patient",PortalActiveEmailIndex,
-					"Unique key on the patient portal column patient._portal_active_email (one active patient per e-mail address, for a "
-					+"patient portal); adoption keeps it with the column. Allowed with exactly the expected definition.")
+					"Unique key on the patient portal column patient._portal_active_email (each patient a different e-mail address, the "
+					+"one exception to Open Dental's tables); adoption keeps it with the column. Allowed with exactly the expected definition.")
 					{ ActualDefinition=PortalActiveEmailIndexDefinition });
 				foreach(string table in ArrayHqOnlyTables) {
 					listExceptions.Add(new SchemaException(SchemaDifferenceKind.ExtraTable,table,null,
@@ -206,19 +214,53 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///<summary>Compares the database (default: the connected one) with the default reference, Open Dental 26.2.0, allowing the documented
 		///exceptions.</summary>
 		public static SchemaVerifyResult VerifyDatabase(string databaseName=null) {
-			return Compare(GetReference(),SchemaSnapshot.FromDatabase(databaseName),DocumentedExceptions);
+			return Compare(GetReference(),SchemaSnapshot.FromDatabase(databaseName),WithBeforeStep(DocumentedExceptions,databaseName));
+		}
+
+		///<summary>The exceptions, plus the earlier definition of patient._portal_active_email when the database has not run step 2026120501.</summary>
+		public static List<SchemaException> WithBeforeStep(List<SchemaException> listExceptions,string databaseName) {
+			return IsPortalEmailStepApplied(databaseName) ? listExceptions : WithBeforeStep(listExceptions);
+		}
+
+		///<summary>The exceptions, plus the earlier definition of patient._portal_active_email (a database before step 2026120501).</summary>
+		public static List<SchemaException> WithBeforeStep(List<SchemaException> listExceptions) {
+			List<SchemaException> listWith=listExceptions.ToList();
+			listWith.Add(new SchemaException(SchemaDifferenceKind.ExtraColumn,"patient",PortalActiveEmailColumn,
+				"The patient portal column's definition before fork step "+PortalActiveEmailStepLevel+", which redefines it (active patients only). "
+				+"Allowed only before that step.") { ActualDefinition=PortalActiveEmailColumnDefinitionBeforeStep });
+			return listWith;
+		}
+
+		///<summary>Whether a difference is the one recorded exception to Open Dental's tables: the patient portal column or its unique key (an extra
+		///column or key on patient; owner, 2026-12-05). Every database the steps bring up has both since step 2026120501.</summary>
+		public static bool IsPortalEmailDifference(SchemaDifference difference) {
+			return difference.Table=="patient" && ((difference.Kind==SchemaDifferenceKind.ExtraColumn && difference.Item==PortalActiveEmailColumn)
+				|| (difference.Kind==SchemaDifferenceKind.ExtraIndex && difference.Item==PortalActiveEmailIndex));
+		}
+
+		///<summary>Whether the database's ForkMigrationsApplied holds step 2026120501. False without a preference table or the preference.</summary>
+		public static bool IsPortalEmailStepApplied(string databaseName=null) {
+			if(string.IsNullOrEmpty(databaseName)) {
+				databaseName=Db.GetScalar("SELECT DATABASE()");
+			}
+			string schema="'"+POut.String(databaseName)+"'";
+			if(Db.GetScalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA="+schema+" AND TABLE_NAME='preference'")=="0") {
+				return false;
+			}
+			string applied=Db.GetScalar("SELECT ValueString FROM `"+databaseName.Replace("`","``")+"`.preference WHERE PrefName='ForkMigrationsApplied'");
+			return (applied??"").Split(',').Any(x => x.Trim()==PortalActiveEmailStepLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
 		}
 
 		///<summary>Compares the database (default: the connected one) with the Open Dental 26.1.70 reference, allowing the documented exceptions. For
 		///the result of the 25.4 and 26.1 steps alone (a database before the 26.2 step).</summary>
 		public static SchemaVerifyResult VerifyDatabase26_1_70(string databaseName=null) {
-			return Compare(GetReference26_1_70(),SchemaSnapshot.FromDatabase(databaseName),DocumentedExceptions26_1_70);
+			return Compare(GetReference26_1_70(),SchemaSnapshot.FromDatabase(databaseName),WithBeforeStep(DocumentedExceptions26_1_70,databaseName));
 		}
 
 		///<summary>Compares the database (default: the connected one) with the Open Dental 25.3.48 reference, allowing the documented exceptions.
 		///For an office database before adoption, and for the result of the 25.3 steps alone.</summary>
 		public static SchemaVerifyResult VerifyDatabase25_3_48(string databaseName=null) {
-			return Compare(GetReference25_3_48(),SchemaSnapshot.FromDatabase(databaseName),DocumentedExceptions25_3_48);
+			return Compare(GetReference25_3_48(),SchemaSnapshot.FromDatabase(databaseName),WithBeforeStep(DocumentedExceptions25_3_48,databaseName));
 		}
 
 		///<summary>Compares the database (default: the connected one) with the reference of the given Open Dental schema version: 25.3.48, 26.1.70 or

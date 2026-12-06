@@ -1,0 +1,176 @@
+﻿// UNIQUE-EMAIL (docs/specs/unique-patient-email.md; owner, 2026-12-05): no two patients share an e-mail address, whatever their status, held
+// by the unique key portal_active_email_uniq on the patient portal column patient._portal_active_email (schema step 2026120501). This class
+// has the rule's message, the duplicate-key test, the read of every shared address (the check before the upgrade and the report) and the
+// look-up of the patient who has an address (the checks before a save). Patient data never goes into a log here: counts and PatNums only.
+// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using CodeBase;
+using DataConnectionBase;
+using MySqlConnector;
+using OpenPmsDentalBusiness.ForkMigrations;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>A patient whose e-mail address another patient also has.</summary>
+	[Serializable]
+	public class PatientEmailShared {
+		///<summary>The address as the key compares it: one spelling per group (the database's), so rows with the same GroupEmail share it.</summary>
+		public string GroupEmail="";
+		public long PatNum;
+		public string LName="";
+		public string FName="";
+		public PatientStatus PatStatus;
+		public DateTime Birthdate;
+		///<summary>The patient's own spelling of the address (it may differ from GroupEmail in case or trailing spaces).</summary>
+		public string Email="";
+	}
+
+	///<summary>The texts of the window of shared addresses (FormPatientEmailShared). Pure.</summary>
+	public static class PatientEmailSharedText {
+		public static string GetIntro(bool isUpgrade,int countAddresses,int countPatients) {
+			string counts=countPatients.ToString(CultureInfo.InvariantCulture)+" "+Lans.g("Patients","patients share")+" "
+				+countAddresses.ToString(CultureInfo.InvariantCulture)+" "+Lans.g("Patients","e-mail address(es).");
+			if(isUpgrade) {
+				return Lans.g("Patients","The update cannot run yet:")+" "+counts+" "+Lans.g("Patients","Each patient needs a different one, or none. "
+					+"Nothing was changed. Print or export this list, correct these patients in the release you ran before, then start this one again.");
+			}
+			if(countPatients==0) {
+				return Lans.g("Patients","No two patients share an e-mail address.");
+			}
+			return counts+" "+Lans.g("Patients","Each patient must have a different e-mail address, or none: change them in Edit Patient.");
+		}
+	}
+
+	public static class PatientEmailRule {
+		///<summary>The schema step that sets the rule (db/migrations/2026120501_patient_email_unique.sql).</summary>
+		public const string STEP_LEVEL="2026120501";
+		///<summary>The program's exit code when the upgrade stops because patients share an address (ForkVersionGuard's codes are 170 to 176).
+		///</summary>
+		public const int EXIT_CODE_SHARED_EMAILS=177;
+		///<summary>Every patient whose non-empty address another patient has, compared as the key compares (the column's collation: case and
+		///trailing spaces ignored), by address then PatNum. The same comparison as the step's check line.</summary>
+		public const string SQL_SHARED="SELECT d.`Email` GroupEmail,p.`PatNum`,p.`LName`,p.`FName`,p.`PatStatus`,p.`Birthdate`,p.`Email` "
+			+"FROM `patient` p INNER JOIN (SELECT `Email` FROM `patient` WHERE `Email`<>'' GROUP BY `Email` HAVING COUNT(*)>1) d ON p.`Email`=d.`Email` "
+			+"ORDER BY d.`Email`,p.`PatNum`";
+
+		///<summary>The rule's one message: who already has the address.</summary>
+		public static string GetMessage(string lName,string fName,long patNum) {
+			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+lName+", "+fName+" (PatNum "
+				+patNum.ToString(CultureInfo.InvariantCulture)+"). "+Lans.g("Patients","Each patient must have a different e-mail address, or none.");
+		}
+
+		///<summary>True for MariaDB's duplicate-entry error (1062) on the rule's key only.</summary>
+		public static bool IsDuplicateKeyError(Exception? ex) {
+			return ex is MySqlException mySqlException && mySqlException.Number==1062
+				&& mySqlException.Message.Contains(SchemaVerifier.PortalActiveEmailIndex,StringComparison.Ordinal);
+		}
+
+		///<summary>Whether the database has the rule's key yet (the step ran). Before it, nothing is checked, as the database allows the save.</summary>
+		public static bool IsKeyPresent() {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod());
+			}
+			string command="SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patient' "
+				+"AND INDEX_NAME='"+SchemaVerifier.PortalActiveEmailIndex+"'";
+			return Db.GetLong(command)>0;
+		}
+
+		///<summary>Every patient who shares an address with another (SQL_SHARED). Empty when none.</summary>
+		public static List<PatientEmailShared> GetShared() {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<PatientEmailShared>>(MethodBase.GetCurrentMethod());
+			}
+			DataTable table=Db.GetTable(SQL_SHARED);
+			List<PatientEmailShared> listShared=new List<PatientEmailShared>();
+			foreach(DataRow dataRow in table.Rows) {
+				listShared.Add(new PatientEmailShared {
+					GroupEmail=PIn.String(dataRow["GroupEmail"].ToString()),
+					PatNum=PIn.Long(dataRow["PatNum"].ToString()),
+					LName=PIn.String(dataRow["LName"].ToString()),
+					FName=PIn.String(dataRow["FName"].ToString()),
+					PatStatus=(PatientStatus)PIn.Int(dataRow["PatStatus"].ToString()),
+					Birthdate=PIn.Date(dataRow["Birthdate"].ToString()),
+					Email=PIn.String(dataRow["Email"].ToString()),
+				});
+			}
+			return listShared;
+		}
+
+		///<summary>The groups of GetShared, one per address, in order.</summary>
+		public static List<List<PatientEmailShared>> Group(List<PatientEmailShared> listShared) {
+			return listShared.GroupBy(x => x.GroupEmail,StringComparer.Ordinal).Select(x => x.ToList()).ToList();
+		}
+
+		///<summary>Another patient who has this address, compared as the key compares, or null (also for an empty address). Parameterized.</summary>
+		public static Patient? GetOtherWithEmail(string? email,long patNumExclude) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<Patient?>(MethodBase.GetCurrentMethod(),email,patNumExclude);
+			}
+			if(string.IsNullOrEmpty(email)) {
+				return null;
+			}
+			using MySqlConnection mySqlConnection=DbConnectionSecurity.NewMySqlConnection(DataConnection.GetCurrentConnectionString());
+			mySqlConnection.Open();
+			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM patient WHERE Email=@email AND PatNum<>@patNum ORDER BY PatNum LIMIT 1",
+				mySqlConnection);
+			mySqlCommand.Parameters.Add(new MySqlParameter("@email",email));
+			mySqlCommand.Parameters.Add(new MySqlParameter("@patNum",patNumExclude));
+			using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
+			using DataTable table=new DataTable();
+			table.Load(mySqlDataReader);
+			return Crud.PatientCrud.TableToList(table).FirstOrDefault();
+		}
+
+		///<summary>The message for a save of this address by this patient, or "" when no other patient has it (or the rule is not in force yet).
+		///</summary>
+		public static string GetSaveProblem(string? email,long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(string.IsNullOrEmpty(email) || !IsKeyPresent()) {
+				return "";
+			}
+			Patient? patientOther=GetOtherWithEmail(email,patNum);
+			return patientOther==null ? "" : GetMessage(patientOther.LName,patientOther.FName,patientOther.PatNum);
+		}
+
+		///<summary>Two of these addresses that the key would count as the same (Add Family's members among themselves), as indexes, or null. The
+		///key's collation ignores case, accents and trailing spaces; this compares the same way.</summary>
+		public static Tuple<int,int>? FindSameAmong(IReadOnlyList<string> listEmails) {
+			for(int i=0;i<listEmails.Count;i++) {
+				for(int j=i+1;j<listEmails.Count;j++) {
+					if(listEmails[i]!="" && listEmails[j]!="" && AreSame(listEmails[i],listEmails[j])) {
+						return Tuple.Create(i,j);
+					}
+				}
+			}
+			return null;
+		}
+
+		///<summary>Whether two addresses are the same for the key: equal ignoring case, accents and trailing spaces.</summary>
+		public static bool AreSame(string emailA,string emailB) {
+			return string.Compare(emailA.TrimEnd(' '),emailB.TrimEnd(' '),CultureInfo.InvariantCulture,
+				CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)==0;
+		}
+
+		///<summary>An ODException with the rule's message for a save that hit the key, naming the other patient when found.</summary>
+		public static ODException MakeException(string? email,long patNum,Exception inner) {
+			Patient? patientOther=null;
+			try {
+				patientOther=GetOtherWithEmail(email,patNum);
+			}
+			catch(MySqlException ex) {
+				//The error text can quote values, so only its number is logged.
+				Logger.WriteLine("UNIQUE-EMAIL: the other patient could not be read (PatNum "+patNum.ToString(CultureInfo.InvariantCulture)+", MariaDB error "
+					+ex.Number.ToString(CultureInfo.InvariantCulture)+").","PatientEmail");
+			}
+			string message=patientOther==null
+				? Lans.g("Patients","This e-mail address is already on another patient's chart. Each patient must have a different e-mail address, or none.")
+				: GetMessage(patientOther.LName,patientOther.FName,patientOther.PatNum);
+			return new ODException(message,inner);
+		}
+	}
+}

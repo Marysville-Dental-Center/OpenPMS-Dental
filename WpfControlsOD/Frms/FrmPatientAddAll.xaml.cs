@@ -1505,33 +1505,33 @@ namespace OpenPmsDental {
 		}
 
 		private void SetEmail() {
-			if(PIn.Bool(PrefName.AddFamilyInheritsEmail.ToString())) {
-				SetEmail(textEmail2,textFName2,_emailOld2);
-				SetEmail(textEmail3,textFName3,_emailOld3);
-				SetEmail(textEmail4,textFName4,_emailOld4);
-				SetEmail(textEmail5,textFName5,_emailOld5);
-			}
+			//UNIQUE-EMAIL (owner, 2026-12-05, "Copy phones only"): each patient has a different e-mail address, so a member never gets the first
+			//member's, whatever the AddFamilyInheritsEmail setting says.
 		}
 
-		private void SetEmail(TextBox textEmail,TextBox textFname,string emailOld) {
-			if(textEmail.Text=="" && textFname.Text=="") {
-				textEmail.Text="";
+		///<summary>UNIQUE-EMAIL: the message for two members with the same address, or for a member's address another patient has; "" when none.
+		///Only members with a first name are added.</summary>
+		private string GetEmailProblem() {
+			List<TextBox> listTextFNames=new List<TextBox> { textFName1,textFName2,textFName3,textFName4,textFName5 };
+			List<TextBox> listTextEmails=new List<TextBox> { textEmail1,textEmail2,textEmail3,textEmail4,textEmail5 };
+			List<string> listEmails=new List<string>();
+			for(int i=0;i<listTextEmails.Count;i++) {
+				listEmails.Add(listTextFNames[i].Text=="" ? "" : listTextEmails[i].Text);
 			}
-			else if(textEmail.Text=="" && textFname.Text!="") {
-				textEmail.Text=textEmail1.Text;
+			Tuple<int,int> tupleSame=PatientEmailRule.FindSameAmong(listEmails);
+			if(tupleSame!=null) {
+				return Lang.g(this,"Patients")+" "+(tupleSame.Item1+1)+" "+Lang.g(this,"and")+" "+(tupleSame.Item2+1)+" "
+					+Lang.g(this,"have the same e-mail address. Each patient must have a different e-mail address, or none.");
 			}
-			else if(textEmail.Text==_emailOld1 && textFname.Text=="") {
-				if(emailOld!="") {
-					textEmail.Text="";
+			foreach(string email in listEmails) {
+				string problem=PatientEmailRule.GetSaveProblem(email,0);
+				if(problem!="") {
+					return problem;
 				}
-				else {
-					textEmail.Text=textEmail1.Text;
-				}
 			}
-			else if(textEmail.Text==_emailOld1 && textFname.Text!="") {
-				textEmail.Text=textEmail1.Text;
-			}
+			return "";
 		}
+
 		#endregion Email
 
 		#region Wireless Phone
@@ -2555,6 +2555,12 @@ namespace OpenPmsDental {
 				|| !textBirthdate5.IsValid())
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
+				return;
+			}
+			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, or none: among the members, and against every patient.
+			string emailProblem=GetEmailProblem();
+			if(emailProblem!="") {
+				MsgBox.Show(emailProblem);
 				return;
 			}
 			//no validation on birthdate reasonableness.

@@ -615,6 +615,12 @@ OpenPmsDental/Forms/FormPatFieldDefs.designer.cs	butUp	425,133	79,24
 OpenPmsDental/Forms/FormPatFieldDefs.designer.cs	checkDisplayRenamed	8,81	329,20	
 OpenPmsDental/Forms/FormPatFieldDefs.designer.cs	menuMain	0,0	512,24	
 OpenPmsDental/Forms/FormPatFieldDefs.designer.cs	.			512,418
+OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	labelIntro	8,8	744,48	
+OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	gridMain	8,60	744,416	
+OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	butPrint	8,488	75,24	
+OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	butExport	89,488	75,24	
+OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	butClose	677,488	75,24	
+OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	.			760,520
 OpenPmsDental/Forms/FormPayPlanRecalculate.designer.cs	butSave	296,202	75,24	
 OpenPmsDental/Forms/FormPayPlanRecalculate.designer.cs	checkRecalculateInterest	8,170	128,20	
 OpenPmsDental/Forms/FormPayPlanRecalculate.designer.cs	radioPrepay	8,23	61,20	

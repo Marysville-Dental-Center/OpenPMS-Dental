@@ -1052,7 +1052,7 @@ OpenPmsDental/Forms/FormPatientEdit.Designer.cs	checkTextingN	424,48	32,20
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	checkTextingY	389,48	29,20	
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelABC	421,103	43,19	
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	butEmailEdit	392,101	23,23	
-OpenPmsDental/Forms/FormPatientEdit.Designer.cs	checkEmailPhoneSame	178,23	142,20	
+OpenPmsDental/Forms/FormPatientEdit.Designer.cs	checkEmailPhoneSame	178,23	200,20	
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelEmail	68,101	104,23	
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	groupBillProv	488,338	502,186	
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	checkBillProvSame	180,23	142,20	

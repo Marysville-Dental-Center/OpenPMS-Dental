@@ -198,7 +198,9 @@ namespace InventoryTests {
 		[TestMethod]
 		public void Schema_StillMatchesOpenDental_AndTheInventoryTablesTheirDeclarations() {
 			Assert.IsTrue(_schemaVerifyResult.IsMatch,_schemaVerifyResult.GetReport());
-			Assert.IsTrue(_schemaVerifyResult.ListDifferences.All(x => x.Kind==SchemaDifferenceKind.ExtraTable && x.IsExcepted),"No column is added to an Open Dental table.");
+			//The one recorded exception to Open Dental's tables (the patient portal column and its key, step 2026120501) aside.
+			Assert.IsTrue(_schemaVerifyResult.ListDifferences.All(x => (x.Kind==SchemaDifferenceKind.ExtraTable && x.IsExcepted)
+				|| (SchemaVerifier.IsPortalEmailDifference(x) && x.IsExcepted)),"No column is added to an Open Dental table.");
 			foreach(string table in _arrayInventoryTables) {
 				Assert.IsTrue(_schemaVerifyResult.ListDifferences.Any(x => x.Table==table && x.ExceptionReason.Contains("Inventory tracking")),table);
 			}

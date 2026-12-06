@@ -26,11 +26,13 @@ same code):
 
 1. records the start in the `ForkAdoptedFrom` preference
 2. keeps the patient portal column `patient._portal_active_email` and its unique index `portal_active_email_uniq` exactly as they are (owner
-   decision of 2026-11-25, which replaces the earlier decision to drop them): a patient portal relies on them for sign-in, so two
-   active patients still cannot share an e-mail address. Saving a second active patient with an address already in use stops with a database
-   error that names `portal_active_email_uniq` (MariaDB's duplicate-key error; a clear message comes with a later setting, see
-   [docs/roadmap.md](../roadmap.md)): give that patient another address, or none. Any other key on that column is dropped, and the schema check
-   after adoption allows the column and key only with the expected definitions
+   decision of 2026-11-25, which replaces the earlier decision to drop them). The fork step 2026120501 that runs after adoption then makes
+   the column every patient's e-mail address, so no two patients share one, whatever their status (owner, 2026-12-05;
+   [unique-patient-email.md](../specs/unique-patient-email.md)). That step waits while patients share an address: before adopting, correct
+   them in Open Dental (the step's check lists their PatNums; the program shows them by name, with Print and Export). Saving a patient with
+   an address another patient has then stops with the program's message naming that patient. Any other key on that column is dropped, and
+   the schema check allows the column and key only with the expected definitions (the earlier, active patients only, definition only
+   before the step)
 3. deletes Open Dental's update files (`documentmisc` rows of types `UpdateFiles` and `UpdateFilesSegment`) without reading them
 4. blanks the preferences that point at Open Dental's servers
 5. sets `DataBaseVersion` and `ProgramVersion` to `99.0.0.0`, so Open Dental programs can no longer use the database
@@ -687,8 +689,8 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   (N tables). It can be adopted as Open Dental 25.3.48." and "Adoption from Open Dental 25.3.48.0 started. The database is labelled
   DataBaseVersion 25.3.47.0, ProgramVersion 25.3.54.0; its schema equals the 25.3.48 reference." (a database labelled 25.3.48.0 twice says
   "Open Dental 25.3.48 database. It can be adopted." and "Adoption from Open Dental 25.3.48.0 started.")
-- "Kept column patient._portal_active_email and its unique key portal_active_email_uniq (a patient portal's sign-in: one active patient per
-  e-mail address)." (a "Dropped index" line only when the column has another key)
+- "Kept column patient._portal_active_email and its unique key portal_active_email_uniq (each patient a different e-mail address once fork
+  step 2026120501 has run)." (a "Dropped index" line only when the column has another key)
 - "Deleted N Open Dental update file row(s)." and "Blanked N preference(s) that pointed at Open Dental's servers: ..." Check the names: they
   are preferences that held an address of Open Dental's servers (such as `UpdateServerAddress`, `WebServiceHQServerURL`, `UpdateWebsitePath`).
   The second person initials the list on the checklist.

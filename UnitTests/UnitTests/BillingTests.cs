@@ -1159,9 +1159,10 @@ namespace UnitTests.Billing_Tests {
 			//Default to InPerson or Electronic statement mode for all patients depending on pref setting.
 			funcGetStatementMode=ODMethodsT.Coalesce(funcGetStatementMode,(clinicIndex,famIndex,patIndex) => { 
 				return eBillingType==BillingUseElectronicEnum.None ? StatementMode.InPerson : StatementMode.Electronic; });
-			//Default to valid email address.
+			//Default to valid email address, a different one for each patient of each call (UNIQUE-EMAIL: no two patients share one).
+			string emailRun=Guid.NewGuid().ToString("N").Substring(0,8);
 			funcGetPatientEmailAddress=ODMethodsT.Coalesce(funcGetPatientEmailAddress,(clinicIndex,famIndex,patIndex) => {
-				return $"PatEmail_{clinicIndex}_{famIndex}_{patIndex}@mail.com";
+				return $"PatEmail_{emailRun}_{clinicIndex}_{famIndex}_{patIndex}@example.com";
 			});
 			//Default to SendNotAttempted.
 			funcGetSmsSendStatus=ODMethodsT.Coalesce(funcGetSmsSendStatus,(clinicIndex,famIndex,patIndex,statementIndex) => {

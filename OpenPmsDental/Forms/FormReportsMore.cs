@@ -23,8 +23,9 @@ namespace OpenPmsDental {
 		private List<DisplayReport> _listDisplayReportsMonthly;
 		private List<DisplayReport> _listDisplayReportsDaily;
 		private List<DisplayReport> _listDisplayReportsList;
-		///<summary>UI-ORG-1: where Supply Usage is in listLists (it is no displayreport row).</summary>
-		private int _indexSupplyUsage=-1;
+		///<summary>listLists in display order (ForkStandardReports.MergeOrder): a displayreport row's index, or ~k for the program's entry k (UI-ORG-1's
+		///Supply Usage, UNIQUE-EMAIL's Patients Sharing an E-mail Address); they are no displayreport rows.</summary>
+		private List<int> _listListsOrder=new List<int>();
 		private List<DisplayReport> _listDisplayReportsPublicHealth;
 		private List<DisplayReport> _listDisplayReportsArizonaPrimary;
 		private List<GroupPermission> _listGroupPermissions;
@@ -129,25 +130,25 @@ namespace OpenPmsDental {
 				listMonthly.Height=Math.Min((_listDisplayReportsMonthly.Count+1) * LayoutManager.Scale(15),listMonthly.Height);
 			}
 			//Lists----------------------------------------------------------------------------------------------------------------------------------------
-			//UI-ORG-1 (docs/specs/ui-organization.md #23): inventory tracking's Supply Usage in its alphabetical place; it is no displayreport row.
-			_indexSupplyUsage=ForkStandardReports.GetIndex(_listDisplayReportsList.Select(x => x.Description).ToList(),ForkStandardReports.SupplyUsage);
-			for(int i=0;i<_listDisplayReportsList.Count;i++) {
-				if(i==_indexSupplyUsage) {
-					listLists.Items.Add(Lan.g(this,"Supply Usage"));
+			//UI-ORG-1 (docs/specs/ui-organization.md #23): inventory tracking's Supply Usage, and UNIQUE-EMAIL's Patients Sharing an E-mail Address, in
+			//their alphabetical places; they are no displayreport rows.
+			_listListsOrder=ForkStandardReports.MergeOrder(_listDisplayReportsList.Select(x => x.Description).ToList(),
+				ForkStandardReports.ListListsEntries.ToList());
+			foreach(int code in _listListsOrder) {
+				if(code<0) {
+					listLists.Items.Add(Lan.g(this,ForkStandardReports.ListListsEntries[~code]));
+					continue;
 				}
-				if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,_listDisplayReportsList[i].DisplayReportNum,listGroupPermissions:_listGroupPermissions)) {
-					listLists.Items.Add(_listDisplayReportsList[i].Description);
+				if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,_listDisplayReportsList[code].DisplayReportNum,listGroupPermissions:_listGroupPermissions)) {
+					listLists.Items.Add(_listDisplayReportsList[code].Description);
 				}
 				else {
-					listLists.Items.Add(_listDisplayReportsList[i].Description+" [Locked]");
+					listLists.Items.Add(_listDisplayReportsList[code].Description+" [Locked]");
 				}
-			}
-			if(_indexSupplyUsage==_listDisplayReportsList.Count) {
-				listLists.Items.Add(Lan.g(this,"Supply Usage"));
 			}
 			listLists.Visible=true;
 			labelLists.Visible=true;
-			listLists.Height=Math.Min((_listDisplayReportsList.Count+2) * LayoutManager.Scale(15),listLists.Height);
+			listLists.Height=Math.Min((_listListsOrder.Count+1) * LayoutManager.Scale(15),listLists.Height);
 			//Public Health--------------------------------------------------------------------------------------------------------------------------------
 			for(int i=0;i<_listDisplayReportsPublicHealth.Count;i++) {
 				if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,_listDisplayReportsPublicHealth[i].DisplayReportNum,listGroupPermissions:_listGroupPermissions)) {
@@ -291,13 +292,20 @@ namespace OpenPmsDental {
 			if(selected==-1) {
 				return;
 			}
-			if(selected==_indexSupplyUsage) {
+			int code=_listListsOrder[selected];
+			if(code<0 && ForkStandardReports.ListListsEntries[~code]==ForkStandardReports.SupplyUsage) {
 				//UI-ORG-1: inventory tracking's usage report, as Supply Inventory's Inventory > Usage Report opens it.
 				using FormSupplyUsageReport formSupplyUsageReport=new FormSupplyUsageReport();
 				formSupplyUsageReport.ShowDialog();
 				return;
 			}
-			OpenReportLocalHelper(_listDisplayReportsList[selected>_indexSupplyUsage ? selected-1 : selected],_listGroupPermissions);
+			if(code<0) {
+				//UNIQUE-EMAIL: the patients who share an e-mail address, the list the update that sets the rule waits on.
+				using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(PatientEmailRule.GetShared(),isUpgrade:false);
+				formPatientEmailShared.ShowDialog();
+				return;
+			}
+			OpenReportLocalHelper(_listDisplayReportsList[code],_listGroupPermissions);
 		}
 
 		private void listPublicHealth_MouseDown(object sender,MouseEventArgs e) {

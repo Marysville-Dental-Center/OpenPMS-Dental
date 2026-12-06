@@ -1508,6 +1508,9 @@
     <Compile Update="Forms\FormMaintFieldEdit.Designer.cs">
       <DependentUpon>FormMaintFieldEdit.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormPatientEmailShared.Designer.cs">
+      <DependentUpon>FormPatientEmailShared.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormMaintHistory.Designer.cs">
       <DependentUpon>FormMaintHistory.cs</DependentUpon>
     </Compile>

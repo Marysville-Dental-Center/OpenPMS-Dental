@@ -192,8 +192,8 @@ computes or checks them.
 - **Each patient has a different e-mail address** (UNIQUE-EMAIL; owner, 2026-11-25, deferred 2026-11-26, decided 2026-12-05): no two
   patients share an address, whatever their status, enforced by the patient portal column's unique key, which a schema step sets (the one
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade
-  first lists patients who share an address for staff to correct. Design for review: [specs/unique-patient-email.md](specs/unique-patient-email.md).
-  Until it is built, adoption keeps an existing column and key, and a duplicate shows MariaDB's error ([ADOPT-PORTAL-EMAIL](port-notes/ADOPT-PORTAL-EMAIL.md)).
+  first lists patients who share an address for staff to correct. **Built** ([port note](port-notes/UNIQUE-EMAIL.md), design
+  [specs/unique-patient-email.md](specs/unique-patient-email.md)); the OpenPMS API's own saves and the patient portal follow in their repositories.
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file

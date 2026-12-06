@@ -5,6 +5,10 @@ Package ADOPT-PORTAL-EMAIL, on branch `adopt/keep-portal-email-1` from `main` (c
 needs that rule (one active patient per e-mail address) for sign-in. It replaces the decision of 2026-10-18 (M1) to drop them. A proper
 product setting comes later (docs/roadmap.md, "Not scheduled yet").
 
+**Since UNIQUE-EMAIL** ([port note](UNIQUE-EMAIL.md), owner 2026-12-05): fork step 2026120501 redefines the column as every patient's
+non-empty address (``case when `Email` <> '' then `Email` else NULL end``), so no two patients share one whatever their status; the
+definition below is the earlier one, which the verifier now allows only before that step. A duplicate on save is the program's message.
+
 The expected definitions, as `SHOW CREATE TABLE` prints them (read from the local `od_253_schema`, which is built from a
 schema-only dump; the column is the last of patient's 85):
 
@@ -16,8 +20,8 @@ schema-only dump; the column is the last of patient's 85):
 ### 1. Adoption (`OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs`)
 
 - Step 2 no longer drops the portal column: `KeepPortalActiveEmail` leaves the column and `portal_active_email_uniq` as they are and
-  logs "Kept column patient._portal_active_email and its unique key portal_active_email_uniq (a patient portal's sign-in: one active patient
-  per e-mail address)." Any *other* key on the column is still dropped and logged ("no other office addition is kept").
+  logs "Kept column patient._portal_active_email and its unique key portal_active_email_uniq (each patient a different e-mail address once
+  fork step 2026120501 has run)." (wording since UNIQUE-EMAIL). Any *other* key on the column is still dropped and logged ("no other office addition is kept").
 - `AdoptionResult.WasPortalEmailColumnDropped` is replaced by `IsPortalEmailColumnKept` and `IsPortalEmailIndexKept`;
   `ListIndexesDropped` now lists only those other keys.
 - The pre-adoption exact check of the 25.3.47 / 25.3.54 labels (ADOPT-LABELS) is unchanged, and now also requires the expected definitions.
@@ -39,8 +43,8 @@ schema-only dump; the column is the last of patient's 85):
 
 - CRUD: `PatientCrud` selects by column name and inserts and updates named columns, so the generated column is never written. Checked by
   the DB test below (insert, update, `GetPat`, `GetFamily`, `SelectMany`, `MergeTwoPatients`).
-- A duplicate active address on save is MariaDB's duplicate-key error (1062, naming `portal_active_email_uniq`), as the brief accepts; no
-  friendly message yet (roadmap).
+- A duplicate active address on save was MariaDB's duplicate-key error (1062, naming `portal_active_email_uniq`), as the brief accepted;
+  UNIQUE-EMAIL replaced it with the program's message.
 - Backups (`MiscData.MakeABackup`: the Backup window, and the backup before an update): they copied every table with `INSERT ... SELECT *`
   (same server) or `SELECT *` and parameterized inserts (another server). Writing a value into a generated column is warning 1906 under the
   blank `sql_mode` the program sets, and an error under a strict one (checked on MariaDB 10.11). `GetBackupColumnList` now names the stored

@@ -1725,7 +1725,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			pat.SecUserNumEntry=Security.CurUser.UserNum;
-			pat.PatNum=Crud.PatientCrud.Insert(pat,useExistingPK);
+			try {
+				pat.PatNum=Crud.PatientCrud.Insert(pat,useExistingPK);
+			}
+			catch(MySqlConnector.MySqlException ex) when(PatientEmailRule.IsDuplicateKeyError(ex)) {
+				//UNIQUE-EMAIL: another patient has the address; the rule's message for every save path (HL7, bridges, the Middle Tier).
+				throw PatientEmailRule.MakeException(pat.Email,0,ex);
+			}
 			InsertBirthdateChangeSecurityLogEntry(null,pat);//Open Dental 26.1: a birthdate the patient is created with is audited as added.
 			if(PrefC.GetBool(PrefName.PatientPhoneUsePhonenumberTable)) {
 				PhoneNumbers.SyncPat(pat);
@@ -1738,7 +1744,14 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patient,oldPatient);
 			}
-			bool retval=Crud.PatientCrud.Update(patient,oldPatient);
+			bool retval;
+			try {
+				retval=Crud.PatientCrud.Update(patient,oldPatient);
+			}
+			catch(MySqlConnector.MySqlException ex) when(PatientEmailRule.IsDuplicateKeyError(ex)) {
+				//UNIQUE-EMAIL: another patient has the address; the rule's message for every save path (HL7, bridges, the Middle Tier).
+				throw PatientEmailRule.MakeException(patient.Email,patient.PatNum,ex);
+			}
 			InsertBirthdateChangeSecurityLogEntry(oldPatient,patient);//Open Dental 26.1: birthdate additions and changes are audited, from every save path.
 			if(PrefC.GetBool(PrefName.PatientPhoneUsePhonenumberTable)
 				&& (patient.HmPhone!=oldPatient.HmPhone
@@ -2769,9 +2782,9 @@ namespace OpenPmsDentalBusiness {
 			//Get the list of patients before the changes.
 			string strSelect="SELECT * FROM patient "+strWhere;
 			List<Patient> listPatsOld=Crud.PatientCrud.SelectMany(strSelect);
+			//UNIQUE-EMAIL (owner, 2026-12-05): "same for family" copies the phones and text permission only; each patient has their own e-mail address.
 			string command= "UPDATE patient SET "
-				+"Email='"+POut.String(pat.Email)+"'"
-				+",WirelessPhone='"+POut.String(pat.WirelessPhone)+"'"
+				+"WirelessPhone='"+POut.String(pat.WirelessPhone)+"'"
 				+",WkPhone='"+POut.String(pat.WkPhone)+"'"
 				+",TxtMsgOk='"+POut.Int((int)pat.TxtMsgOk)+"'"
 				+strWhere;
@@ -3812,6 +3825,28 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Updated 09/16/2020 v19.4.46(Check this convert method when updating merge methods).  To prevent orphaned patients, if patFrom is a guarantor then all family members of patFrom are moved into the family patTo belongs to, and then the merge of the two specified accounts is performed.  Returns false if the merge was canceled by the user.</summary>
+		///<summary>UNIQUE-EMAIL (owner, 2026-12-05, "Move it"): the patient merged from keeps its record (archived), so its e-mail address would clash
+		///with the patient it is merged into. Clears it there, giving it first to the patient merged into when that one has none. The log names the
+		///PatNums only.</summary>
+		public static void MoveEmailForMerge(Patient patientFrom,Patient patientTo) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),patientFrom,patientTo);
+				return;
+			}
+			if(patientFrom==null || patientTo==null || string.IsNullOrEmpty(patientFrom.Email)) {
+				return;
+			}
+			Db.NonQ("UPDATE patient SET Email='' WHERE PatNum="+POut.Long(patientFrom.PatNum));
+			string logText="Patient merge: the e-mail address of PatNum "+POut.Long(patientFrom.PatNum)+" was cleared";
+			if(string.IsNullOrEmpty(patientTo.Email)) {
+				Db.NonQ("UPDATE patient SET Email='"+POut.String(patientFrom.Email)+"' WHERE PatNum="+POut.Long(patientTo.PatNum));
+				patientTo.Email=patientFrom.Email;
+				logText+=" and given to PatNum "+POut.Long(patientTo.PatNum)+", which had none";
+			}
+			patientFrom.Email="";
+			SecurityLogs.MakeLogEntry(EnumPermType.PatientMerge,patientTo.PatNum,logText+" (each patient has a different e-mail address).");
+		}
+
 		public static bool MergeTwoPatients(long patTo,long patFrom) {
 			Meth.NoCheckMiddleTierRole();
 			if(patTo==patFrom) {
@@ -3883,6 +3918,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			Patient patientFrom=Patients.GetPat(patFrom);
 			Patient patientTo=Patients.GetPat(patTo);
+			MoveEmailForMerge(patientFrom,patientTo);
 			//CustReference.  We need to combine patient from and patient into entries to have the into patient information from both.
 			CustReference custRefFrom=CustReferences.GetOneByPatNum(patientFrom.PatNum);
 			CustReference custRefTo=CustReferences.GetOneByPatNum(patientTo.PatNum);
@@ -5178,6 +5214,14 @@ namespace OpenPmsDentalBusiness {
 					return result;
 				}
 			}
+			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, or none. The message is already translated and names the
+			//patient who has the address, so it goes in Msg2.
+			string emailProblem=PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum);
+			if(emailProblem!="") {
+				result.Msg="";
+				result.Msg2=emailProblem;
+				return result;
+			}
 			if(!string.IsNullOrEmpty(patient.County) && !Counties.DoesExist(patient.County)){
 				result.Msg="County name invalid. The County entered is not present in the list of Counties. Please add the new County.";
 				return result;
@@ -5500,9 +5544,9 @@ namespace OpenPmsDentalBusiness {
 				if(patient.AddrNote!=listPatientsFamily[i].AddrNote){
 					AddrPhoneNotesSameForFamily=false;
 				}
+				//UNIQUE-EMAIL: the box is the phones' only; e-mail addresses differ by rule.
 				if(patient.WirelessPhone!=listPatientsFamily[i].WirelessPhone
-					|| patient.WkPhone!=listPatientsFamily[i].WkPhone
-					|| patient.Email!=listPatientsFamily[i].Email) 
+					|| patient.WkPhone!=listPatientsFamily[i].WkPhone) 
 				{
 					EmailPhoneSameForFamily=false;
 				}

@@ -378,11 +378,13 @@ namespace M201Tests {
 			Assert.AreEqual(0,listChanges.Count,string.Join("\r\n",listChanges));
 			HashSet<string> setDifferences26_2=GetDifferences26_2();
 			Assert.AreEqual(0,_resultSchemaOd261.ListDifferences.Count(x => !(ForkTables.IsForkTable(x.Table) && x.Kind==SchemaDifferenceKind.ExtraTable)
+				&& !SchemaVerifier.IsPortalEmailDifference(x)//step 2026120501, the one recorded exception
 				&& !setDifferences26_2.Contains(x.Kind+" "+x.Table+"."+x.Item)),_resultSchemaOd261.GetReport());
 			HashSet<string> setTablesNew26_2=new HashSet<string>(SchemaVerifier.GetReference26_2_0().Tables.Select(x => x.Name)
 				.Where(x => !SchemaVerifier.GetReference26_1_70().HasTable(x)),StringComparer.OrdinalIgnoreCase);
-			Dictionary<string,string> dictBefore=_dictChecksumsOd261Before.Where(x => x.Key!="preference").ToDictionary(x => x.Key,x => x.Value);
-			Dictionary<string,string> dictAfter=_dictChecksumsOd261After.Where(x => x.Key!="preference" && !ForkTables.IsForkTable(x.Key)
+			//patient: step 2026120501 adds the virtual portal column and its key, which changes the table's checksum, not a stored value.
+			Dictionary<string,string> dictBefore=_dictChecksumsOd261Before.Where(x => x.Key!="preference" && x.Key!="patient").ToDictionary(x => x.Key,x => x.Value);
+			Dictionary<string,string> dictAfter=_dictChecksumsOd261After.Where(x => x.Key!="preference" && x.Key!="patient" && !ForkTables.IsForkTable(x.Key)
 				&& !setTablesNew26_2.Contains(x.Key)).ToDictionary(x => x.Key,x => x.Value);
 			CollectionAssert.AreEquivalent(dictBefore.ToList(),dictAfter.ToList());
 			Assert.AreEqual("4.5",ScratchDb.Scalar(DB_OD261,"SELECT GradeOverride FROM evaluation"));

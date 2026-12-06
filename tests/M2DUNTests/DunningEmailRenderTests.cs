@@ -69,7 +69,7 @@ namespace M2DUNTests {
 			patient.LName="Dunning"+DateTime.Now.Ticks.ToString().Substring(10);
 			patient.FName=fName;
 			patient.PatStatus=PatientStatus.Patient;
-			patient.Email="guarantor@example.test";
+			patient.Email="guarantor"+Guid.NewGuid().ToString("N").Substring(0,12)+"@example.test";//each patient a different address (UNIQUE-EMAIL)
 			patient.Address="1 Test Street";
 			patient.City="Testville";
 			patient.State="OR";

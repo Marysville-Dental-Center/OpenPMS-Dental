@@ -90,9 +90,10 @@ namespace ForkMigrationTests {
 		public void Migrated_MatchesEmbeddedReference() {
 			SchemaVerifyResult result=SchemaVerifier.VerifyDatabase(DB_NAME);
 			Assert.IsTrue(result.IsMatch,result.GetReport());
-			//The only allowed differences on a 24.3 database are tables Open Dental 25.3.48 does not have and no code uses.
+			//The only allowed differences on a 24.3 database are tables Open Dental 25.3.48 does not have and no code uses, and the patient e-mail
+			//column and key fork step 2026120501 adds to every database (UNIQUE-EMAIL).
 			foreach(SchemaDifference difference in result.ListAllowed) {
-				Assert.AreEqual(SchemaDifferenceKind.ExtraTable,difference.Kind,difference.ToString());
+				Assert.IsTrue(difference.Kind==SchemaDifferenceKind.ExtraTable || IsPortalEmail(difference),difference.ToString());
 			}
 		}
 
@@ -111,8 +112,14 @@ namespace ForkMigrationTests {
 			CollectionAssert.AreEquivalent(result26_2.ListDifferences.Select(x => x.Kind+" "+x.Table+"."+x.Item).ToList(),
 				result.ListMismatches.Select(x => x.Kind+" "+x.Table+"."+x.Item).ToList(),result.GetReport());
 			foreach(SchemaDifference difference in result.ListAllowed) {
-				Assert.AreEqual(SchemaDifferenceKind.ExtraTable,difference.Kind,difference.ToString());
+				Assert.IsTrue(difference.Kind==SchemaDifferenceKind.ExtraTable || IsPortalEmail(difference),difference.ToString());
 			}
+		}
+
+		///<summary>The patient portal column or its key, which fork step 2026120501 adds to every database (UNIQUE-EMAIL).</summary>
+		private static bool IsPortalEmail(SchemaDifference difference) {
+			return difference.Table=="patient" && ((difference.Kind==SchemaDifferenceKind.ExtraColumn && difference.Item==SchemaVerifier.PortalActiveEmailColumn)
+				|| (difference.Kind==SchemaDifferenceKind.ExtraIndex && difference.Item==SchemaVerifier.PortalActiveEmailIndex));
 		}
 
 		[TestMethod]

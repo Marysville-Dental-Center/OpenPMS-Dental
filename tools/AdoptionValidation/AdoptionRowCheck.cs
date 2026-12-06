@@ -49,7 +49,10 @@ namespace AdoptionValidation {
 	///- the tables the 25.4, 26.1 and 26.2 steps add stay empty, and the columns they add hold the column's default in every row (the codegroup rows
 	///  the Insurance History step writes aside; insbluebook.DateTStamp, a timestamp, holds the one time of the ALTER TABLE that added it); this
 	///  program's own tables (ForkTables, for example routine maintenance) are created empty too;
-	///- updatehistory: nothing.
+	///- updatehistory: nothing;
+	///- patient._portal_active_email, the patient portal column (a generated column; UNIQUE-EMAIL): fork step 2026120501 redefines it as every
+	///  patient's own non-empty address, so its values change; every row must hold exactly its own Email (NULL when empty), with that definition, and
+	///  as many addresses as the original's non-empty ones (Email itself is held unchanged by the column checksums).
 	///Read-only; it names rows, preferences, permissions, columns and report names, never other values. The original must be the unchanged database the
 	///copy was made from (runbook step 3.3 showed they were equal, and step 10.2 shows the original did not change).</summary>
 	public static class AdoptionRowCheck {
@@ -150,6 +153,29 @@ namespace AdoptionValidation {
 			}
 		}
 
+		///<summary>The patient portal column after fork step 2026120501 (UNIQUE-EMAIL): its definition is the step's, each row holds its own non-empty
+		///Email or NULL, and it holds as many addresses as the original has non-empty ones. Counts only, never an address.</summary>
+		private static void CheckPortalEmail(Db db,string original,string adopted,Result result) {
+			string column=SchemaVerifier.PortalActiveEmailColumn;
+			MigrationPreview.ReadPortalEmail(db,adopted,out string definition,out string _);
+			if(definition==null) {
+				result.ListLines.Add("patient."+column+": not present (the original had no patient portal column).");
+				return;
+			}
+			long countWrong=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.patient WHERE NOT (`"+column+"` <=> (CASE WHEN Email<>'' THEN Email ELSE NULL END))");
+			long countAdopted=db.ScalarLong("SELECT COUNT(`"+column+"`) FROM `"+adopted+"`.patient");
+			long countOriginal=db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.patient WHERE Email<>''");
+			if(definition!=SchemaVerifier.PortalActiveEmailColumnDefinition) {
+				result.ListFailures.Add("patient."+column+" is not defined as fork step "+PatientEmailRule.STEP_LEVEL+" defines it.");
+			}
+			if(countWrong>0 || countAdopted!=countOriginal) {
+				result.ListFailures.Add("patient."+column+": "+countWrong+" row(s) do not hold their own e-mail address; "+countAdopted+" address(es), the original has "
+					+countOriginal+".");
+				return;
+			}
+			result.ListLines.Add("patient."+column+": every patient's own e-mail address ("+countAdopted+"), as fork step "+PatientEmailRule.STEP_LEVEL+" defines it.");
+		}
+
 		public static Result Run(Db db,string original,string adopted) {
 			LocalOnly.EnsureSafeIdentifier(original);
 			LocalOnly.EnsureSafeIdentifier(adopted);
@@ -178,6 +204,7 @@ namespace AdoptionValidation {
 			CheckValueChangingColumns(db,original,adopted,result);
 			CheckNewTablesAndColumns(db,original,adopted,result);
 			CheckInventoryLedger(db,original,adopted,result);
+			CheckPortalEmail(db,original,adopted,result);
 			RowComparer.TableDiff diffHistory=RowComparer.Compare(db,original,adopted,"updatehistory");
 			if(diffHistory.IsIdentical) {
 				result.ListLines.Add("updatehistory: identical row by row.");

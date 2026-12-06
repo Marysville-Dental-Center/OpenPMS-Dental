@@ -94,9 +94,12 @@ namespace M2AUDITTests {
 		public void HooksSitInInsertAndUpdate() {
 			//Right after the row is written, on the server side of the Middle Tier check.
 			string text=ReadRepoFile("OpenPmsDentalBusiness","Data Interface","Patients.cs");
-			//Since NOHASH the insert is the only write (no second Update to store the row hash).
-			Assert.IsTrue(Regex.IsMatch(text,@"pat\.PatNum=Crud\.PatientCrud\.Insert\(pat,useExistingPK\);\s*InsertBirthdateChangeSecurityLogEntry\(null,pat\);"),"Patients.Insert");
-			Assert.IsTrue(Regex.IsMatch(text,@"bool retval=Crud\.PatientCrud\.Update\(patient,oldPatient\);\s*InsertBirthdateChangeSecurityLogEntry\(oldPatient,patient\);"),
+			//Since NOHASH the insert is the only write (no second Update to store the row hash). Since UNIQUE-EMAIL the write may sit in a try
+			//whose only catch turns the e-mail key's duplicate error into the rule's message; nothing else comes between.
+			const string CATCH_EMAIL=@"(?:\s*\}\s*catch\(MySqlConnector\.MySqlException ex\) when\(PatientEmailRule\.IsDuplicateKeyError\(ex\)\) \{[^}]*\})?";
+			Assert.IsTrue(Regex.IsMatch(text,@"pat\.PatNum=Crud\.PatientCrud\.Insert\(pat,useExistingPK\);"+CATCH_EMAIL+@"\s*InsertBirthdateChangeSecurityLogEntry\(null,pat\);"),
+				"Patients.Insert");
+			Assert.IsTrue(Regex.IsMatch(text,@"retval=Crud\.PatientCrud\.Update\(patient,oldPatient\);"+CATCH_EMAIL+@"\s*InsertBirthdateChangeSecurityLogEntry\(oldPatient,patient\);"),
 				"Patients.Update");
 		}
 

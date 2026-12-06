@@ -177,6 +177,50 @@ def statements_with_logs(text, name="step"):
     return out
 
 
+CHECK_PREFIX = "-- check:"
+CHECK_MAX_IDS_SHOWN = 50
+
+
+def check_query(text, name="step"):
+    """The step's `-- check:` SELECT, or None, as the program reads it (SqlForkMigrationStep.GetCheckQuery): at most one such line, before
+    the first statement, holding one SELECT without ";". Every row it returns blocks the whole step."""
+    query = None
+    has_statement = False
+    for number, line in enumerate(text.split("\n"), 1):
+        trimmed = line.rstrip("\r").strip()
+        if not trimmed.startswith(CHECK_PREFIX):
+            if trimmed and not trimmed.startswith("--") and not trimmed.startswith("#"):
+                has_statement = True
+            continue
+        if query is not None:
+            raise SystemExit(f"{name}, line {number}: a second \"-- check:\" line; a step has one")
+        if has_statement:
+            raise SystemExit(f"{name}, line {number}: the \"-- check:\" line comes before the first statement")
+        query = trimmed[len(CHECK_PREFIX):].strip()
+        if not query.upper().startswith("SELECT ") or ";" in query:
+            raise SystemExit(f"{name}, line {number}: a \"-- check:\" line holds one SELECT, without \";\"")
+    return query
+
+
+def check_problem(ids):
+    """The refusal for a check that returned these first-column values, or None: the count and at most 50 identifiers, nothing else."""
+    if not ids:
+        return None
+    shown = ", ".join(ids[:CHECK_MAX_IDS_SHOWN]) + (", ..." if len(ids) > CHECK_MAX_IDS_SHOWN else "")
+    return f"its check found {len(ids)} row(s) that must be corrected first, so nothing was changed: {shown}."
+
+
+def run_check(db, text, name="step"):
+    """Refuses the step, before it is marked in progress, when its check returns a row."""
+    query = check_query(text, name)
+    if query is None:
+        return
+    rows = db.run("SET STATEMENT sql_mode='', time_zone='+00:00' FOR " + query + ";")
+    problem = check_problem([str(r[0]) for r in rows or []])
+    if problem:
+        raise SystemExit(f"{name}: {problem}")
+
+
 def run_statements(db, text, name="step", log=print):
     """Runs a step's statements one by one, each as the program runs it, and logs what the program logs: a statement's
     `-- log:` line when it changed rows, else the statement and its row count."""
@@ -251,8 +295,10 @@ def apply_pending(db, steps_dir=STEPS_DIR, log=print, csharp_dir=CSHARP_DIR):
     ran = []
     for level, path in todo:
         log(f"applying {path.name}")
+        text = path.read_text(encoding="utf-8-sig")
+        run_check(db, text, path.name)
         set_pref(db, PREF_IN_PROGRESS, str(level))
-        run_statements(db, path.read_text(encoding="utf-8-sig"), path.name, log)
+        run_statements(db, text, path.name, log)
         done.add(level)
         set_pref(db, PREF_APPLIED, ",".join(str(x) for x in sorted(done)))
         set_pref(db, PREF_LEVEL, str(max(done)))

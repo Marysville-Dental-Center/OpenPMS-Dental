@@ -58,7 +58,11 @@ namespace AdoptionValidation.Tests {
 			//that table, whose rows AdoptionRowCheck checks against ProgramPropertyDescPlan.
 			List<AllowedRule> listRulesPropertyDesc=allowed.Rules.Where(x => x.Table==ProgramPropertyDescPlan.TABLE_PROGRAMPROPERTY).ToList();
 			Assert.AreEqual("ColumnChanged PropertyDesc",string.Join(", ",listRulesPropertyDesc.Select(x => x.Kind+" "+x.Column)),"UI-BRAND-2's rule.");
-			List<string> listColumnsChanged=allowed.Rules.Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport"
+			//patient: the portal column's values, fork step 2026120501's (UNIQUE-EMAIL), the one patient rule, checked row by row by adopt.
+			List<AllowedRule> listRulesPatient=allowed.Rules.Where(x => x.Table=="patient").ToList();
+			Assert.AreEqual("ColumnChanged "+SchemaVerifier.PortalActiveEmailColumn,string.Join(", ",listRulesPatient.Select(x => x.Kind+" "+x.Column)));
+			StringAssert.Contains(listRulesPatient[0].Reason,PatientEmailRule.STEP_LEVEL);
+			List<string> listColumnsChanged=allowed.Rules.Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport" && x.Table!="patient"
 				&& x.Table!=DxcCreditScorePlan.TABLE_PROGRAM && x.Table!=ProgramPropertyDescPlan.TABLE_PROGRAMPROPERTY).Select(x => x.Table+"."+x.Column).ToList();
 			CollectionAssert.AreEqual(Sorted(Migration26_1Plan.ArrayValueChangingColumns),Sorted(listColumnsChanged));
 			foreach(string item in Migration26_1Plan.ArrayValueChangingColumns) {

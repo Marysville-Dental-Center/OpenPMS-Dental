@@ -106,7 +106,9 @@ or `Program Files\MariaDB*`), `--keep`, `--skip-roundtrip`, `--prefix` (default 
    that discontinued program link enabled, with buttons on two toolbars, as an office database may still hold it (INFERRED: what Open Dental's
    own 25.2 conversion did to the row is not public), and a toolbar button of the XVWeb link that must stay. For the Trojan Express Collect
    step (P262-LINKS): that link as Open Dental's 19.2.29 conversion left it in every database whose office never used it (and as
-   `db/init/new-database.sql` holds it): the row disabled, its four properties, one Account module button "TrojanCollect".
+   `db/init/new-database.sql` holds it): the row disabled, its four properties, one Account module button "TrojanCollect". Then the
+   correction of runbook step 2 (UNIQUE-EMAIL): the generator lets inactive members share the guarantor's e-mail address, as Open Dental
+   allows, and fork step 2026120501 waits until no two patients share one, so every patient who shares an address with a lower PatNum loses it.
 3. **Baseline**: row counts, `CHECKSUM TABLE`, a checksum per column (FLOAT values read exactly, as DOUBLE) and the business totals of
    [business-totals.sql](../SyntheticData/sql/business-totals.sql) (aging buckets, production, income, payment-plan balances, insurance
    estimates, appointments and more).

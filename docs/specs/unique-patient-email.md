@@ -3,7 +3,7 @@
 Package **UNIQUE-EMAIL**. Owner decisions of 2026-11-25 (owner question 12 in [decisions/owner-questions.md](../decisions/owner-questions.md)),
 2026-11-26 (deferred) and **2026-12-05** (this design; [decision](../decisions/owner-questions.md#schema-steps-applied-by-the-openpms-api-the-patient-e-mail-index-2026-12-05)).
 
-> **Status: design for review (2026-12-05).** Not implemented. It replaces the 2026-11-26 design's on/off setting, which is kept below under
+> **Status: approved (owner, 2026-12-05: "Approve and build"), built ([port note](../port-notes/UNIQUE-EMAIL.md)).** Open points 1 and 2 answered (section 9). It replaces the 2026-11-26 design's on/off setting, which is kept below under
 > "The earlier design (2026-11-25, superseded)" with its review findings.
 
 ## The owner's answers (2026-12-05)
@@ -105,8 +105,8 @@ an upgrade); ADOPT-PORTAL-EMAIL and the adoption runbook (the new definition); r
 
 ## 9. Open points
 
-1. The report in the release before (section 3): a small separate package, so offices can clean up before installing. Recommended.
-2. Merge: clear the from-patient's e-mail (copying it to the target when the target has none). Recommended.
+1. The report in the release before (section 3): **added** (owner, 2026-12-05: "Add the report").
+2. Merge: clear the from-patient's e-mail, copying it to the target when the target has none: **yes** (owner, 2026-12-05: "Move it").
 3. Patients with no address are unaffected; offices that keep one family address on every member's chart lose that habit: the address
    stays on one member (the guarantor, by the office's choice during cleanup).
 

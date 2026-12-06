@@ -37,6 +37,7 @@ reference when you need more. The screenshots show fictional data only.
 | [See two modules at once](see-two-modules-at-once.md) | A module in its own window beside the main window, both on the current patient |
 | [Move, resize and edit blockouts](move-resize-and-edit-blockouts.md) | Blockouts dragged to another time, operatory or day, resized, and opened with a double-click |
 | [Track inventory](track-inventory.md) | Stock that goes down as procedures are completed, with scanning, lots, counts and alerts |
+| [Give each patient their own e-mail address](give-each-patient-their-own-email-address.md) | Patients who share an address found and corrected before the update, and each patient's own address kept after it |
 | [Track routine maintenance](track-routine-maintenance.md) | A board of the office's maintenance routines, what is due, and a record of each time one is done |
 | [Turn on the softphone](turn-on-the-softphone.md) | The office's calls placed and answered at the workstation, every workstation ringing on an incoming call |
 | [See who is calling](see-who-is-calling.md) | The caller's chart or CRM contact on the incoming-call notice and in the softphone window, and the calls placed and answered recorded in the CRM |

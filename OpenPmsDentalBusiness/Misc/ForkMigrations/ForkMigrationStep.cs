@@ -35,6 +35,12 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///<summary>Runs the step. Throw to stop the migration.</summary>
 		public abstract void Apply(ForkMigrationContext context);
 
+		///<summary>Runs before the step is marked in progress; throws ApplicationException when the database must be corrected before the step can
+		///run, so a refused step changes nothing and is not left "interrupted". A SQL step's "-- check:" line (SqlForkMigrationStep). Default: none.
+		///</summary>
+		public virtual void CheckBeforeRun() {
+		}
+
 		///<summary>The step's attribute. Throws if the class has none.</summary>
 		public ForkMigrationAttribute Attribute {
 			get {

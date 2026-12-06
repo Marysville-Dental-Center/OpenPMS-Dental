@@ -31,6 +31,10 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///<summary>A comment line that gives the log line of the statement after it (Apply): a line that, trimmed and outside a quote, starts with this;
 		///the text is the rest of the line, trimmed.</summary>
 		public const string LOG_COMMENT_PREFIX="-- log:";
+		///<summary>A comment line that gives the step's check (CheckQuery): one SELECT on the rest of the line, before the first statement.</summary>
+		public const string CHECK_COMMENT_PREFIX="-- check:";
+		///<summary>The most identifiers a refused check names.</summary>
+		public const int CHECK_MAX_IDS_SHOWN=50;
 		///<summary>Where a log line puts the number of rows the statement changed.</summary>
 		public const string LOG_ROWS_PLACEHOLDER="{rows}";
 
@@ -44,6 +48,9 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		public IReadOnlyList<string> ListStatements { get; }
 		///<summary>For each statement, in order, the log line its "-- log: " comment gives, or null.</summary>
 		public IReadOnlyList<string?> ListLogFormats { get; }
+		///<summary>The step's "-- check:" SELECT, or null. Every row it returns blocks the whole step: the step refuses to run, before its first
+		///statement, naming the count and the first column (an identifier, such as a PatNum; nothing else of the rows).</summary>
+		public string? CheckQuery { get; }
 
 		///<summary>One statement of a step file and the log line its "-- log: " comment gives (null without one).</summary>
 		public readonly struct SqlStatement {
@@ -76,6 +83,12 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			}
 			ListStatements=_listParsed.Select(x => x.Text).ToList();
 			ListLogFormats=_listParsed.Select(x => x.LogFormat).ToList();
+			try {
+				CheckQuery=GetCheckQuery(text);
+			}
+			catch(FormatException ex) {
+				throw new ApplicationException("SQL fork migration step "+fileName+": "+ex.Message,ex);
+			}
 			_name=GetName(fileName!,text);
 		}
 
@@ -87,6 +100,18 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///LOG_ROWS_PLACEHOLDER replaced by the rows it changed, and only when it changed at least one, as the C# steps log what they did; any other
 		///statement logs itself and its row count. So a step whose logged statements all change nothing "found nothing to change". Afterwards the
 		///context forgets every table it read, since a statement may have changed any of them.</summary>
+		public override void CheckBeforeRun() {
+			if(CheckQuery==null) {
+				return;
+			}
+			using System.Data.DataTable table=Db.GetTable(STATEMENT_PREFIX+CheckQuery);
+			List<string> listIds=table.Rows.Cast<System.Data.DataRow>().Select(x => x[0]?.ToString()??"").ToList();
+			string? problem=GetCheckProblem(listIds);
+			if(problem!=null) {
+				throw new ApplicationException("SQL fork migration step "+FileName+": "+problem);
+			}
+		}
+
 		public override void Apply(ForkMigrationContext context) {
 			foreach(SqlStatement statement in _listParsed) {
 				long rows=Db.NonQ(STATEMENT_PREFIX+statement.Text);
@@ -102,6 +127,46 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 
 		public override string ToString() {
 			return Level+" "+FileName;
+		}
+
+		///<summary>The refusal for a check that returned these first-column values, or null when it returned none: the count and at most
+		///CHECK_MAX_IDS_SHOWN identifiers.</summary>
+		public static string? GetCheckProblem(IReadOnlyList<string> listIds) {
+			if(listIds.Count==0) {
+				return null;
+			}
+			string ids=string.Join(", ",listIds.Take(CHECK_MAX_IDS_SHOWN))+(listIds.Count>CHECK_MAX_IDS_SHOWN ? ", ..." : "");
+			return "its check found "+listIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+				+" row(s) that must be corrected first, so nothing was changed: "+ids+".";
+		}
+
+		///<summary>The "-- check:" line's SELECT, or null. Refused (FormatException): a second check line, an empty one, one that is not a SELECT or
+		///holds a ";", and one after the first statement (the check guards the whole step).</summary>
+		public static string? GetCheckQuery(string text) {
+			string? query=null;
+			bool hasStatement=false;
+			string[] arrayLines=text.Split('\n');
+			for(int i=0;i<arrayLines.Length;i++) {
+				string trimmed=arrayLines[i].TrimEnd('\r').Trim();
+				if(!trimmed.StartsWith(CHECK_COMMENT_PREFIX,StringComparison.Ordinal)) {
+					if(trimmed.Length>0 && !trimmed.StartsWith("--",StringComparison.Ordinal) && !trimmed.StartsWith("#",StringComparison.Ordinal)) {
+						hasStatement=true;
+					}
+					continue;
+				}
+				int lineNum=i+1;
+				if(query!=null) {
+					throw new FormatException("line "+lineNum+": a second \"-- check:\" line; a step has one.");
+				}
+				if(hasStatement) {
+					throw new FormatException("line "+lineNum+": the \"-- check:\" line comes before the first statement.");
+				}
+				query=trimmed.Substring(CHECK_COMMENT_PREFIX.Length).Trim();
+				if(!query.StartsWith("SELECT ",StringComparison.OrdinalIgnoreCase) || query.Contains(';')) {
+					throw new FormatException("line "+lineNum+": a \"-- check:\" line holds one SELECT, without \";\".");
+				}
+			}
+			return query;
 		}
 
 		///<summary>The first line's comment text when the file starts with "-- " (trimmed), else the file name without its level and extension.</summary>

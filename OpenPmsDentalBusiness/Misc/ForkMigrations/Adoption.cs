@@ -305,7 +305,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Keeps patient._portal_active_email and its key portal_active_email_uniq exactly as they are: a patient portal relies on
-		///them (one active patient per e-mail address; owner decision of 2026-11-25). Any other key on the column is not the office's and is dropped,
+		///them (owner decision of 2026-11-25); fork step 2026120501, which runs after adoption, makes the column every patient's address (each patient a
+		///different one; owner, 2026-12-05). Any other key on the column is not the office's and is dropped,
 		///as before. The schema verifier allows the column and key only with the expected definitions, so a different definition fails the check
 		///after adoption.</summary>
 		private static void KeepPortalActiveEmail(AdoptionResult adoptionResult,Action<string> actionLog) {
@@ -330,7 +331,7 @@ namespace OpenPmsDentalBusiness {
 			adoptionResult.IsPortalEmailColumnKept=PIn.Long(Db.GetScalar(command))>0;
 			if(adoptionResult.IsPortalEmailColumnKept) {
 				actionLog("Kept column patient."+PATIENT_PORTAL_EMAIL_COLUMN+(adoptionResult.IsPortalEmailIndexKept ? " and its unique key "+PATIENT_PORTAL_EMAIL_INDEX : "")
-					+" (a patient portal's sign-in: one active patient per e-mail address).");
+					+" (each patient a different e-mail address once fork step 2026120501 has run).");
 			}
 			else {
 				actionLog("patient."+PATIENT_PORTAL_EMAIL_COLUMN+" is not present.");

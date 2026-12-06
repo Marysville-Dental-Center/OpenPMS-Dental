@@ -270,10 +270,13 @@ namespace AdoptionValidation {
 			if(definitionColumn==null && definitionIndex==null) {
 				return "patient."+SchemaVerifier.PortalActiveEmailColumn+": not present; adoption adds nothing.";
 			}
-			bool isOffice=definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinition && definitionIndex==SchemaVerifier.PortalActiveEmailIndexDefinition;
+			bool isOffice=(definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinition
+				|| definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinitionBeforeStep)
+				&& definitionIndex==SchemaVerifier.PortalActiveEmailIndexDefinition;
 			return "patient."+SchemaVerifier.PortalActiveEmailColumn+" and its unique key "+SchemaVerifier.PortalActiveEmailIndex
-				+": adoption keeps them as they are (the patient portal's rule, one active patient per e-mail address). "
-				+(isOffice ? "They have the expected definitions, which the schema check after adoption allows."
+				+": adoption keeps them as they are, and fork step "+SchemaVerifier.PortalActiveEmailStepLevel+" makes the column every patient's "
+				+"e-mail address (each patient a different one; the step waits while two patients share one). "
+				+(isOffice ? "They have an expected definition, which the schema check allows."
 				: "They differ from the expected definitions (column "+(definitionColumn??"missing")+"; key "+(definitionIndex??"missing")
 				+"), so the schema check after adoption will fail. Stop and ask before adopting.");
 		}

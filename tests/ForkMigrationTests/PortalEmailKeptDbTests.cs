@@ -1,12 +1,14 @@
-// Package ADOPT-PORTAL-EMAIL: adoption keeps the patient portal column patient._portal_active_email and its unique key (owner decision of 2026-11-25),
-// the schema verifier allows them with exactly the expected definitions, and the program loads, saves, merges and backs up patients with them
-// there. A duplicate active e-mail address on save is MariaDB's duplicate-key error for now (no friendly message yet; roadmap).
-// A fresh development database (the seed dump and the 24.3 convert chain), the office's column and key added, then adopted with every fork
-// migration step. Synthetic rows only. Skipped (inconclusive) when the local MariaDB does not answer.
+// Packages ADOPT-PORTAL-EMAIL and UNIQUE-EMAIL: adoption keeps the patient portal column patient._portal_active_email and its unique key
+// (owner decision of 2026-11-25), fork step 2026120501 makes it every patient's e-mail address (owner, 2026-12-05), the schema verifier allows
+// them with exactly the expected definitions, and the program loads, saves, merges and backs up patients with them there. A shared address on
+// save is the rule's message; "same for family" copies phones only; a merge moves the address.
+// A fresh development database (the seed dump and the 24.3 convert chain), the office's column and key added as a patient portal made them
+// (active patients only), then adopted with every fork migration step. Synthetic rows only. Skipped (inconclusive) when the local MariaDB does not answer.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MySqlConnector;
@@ -30,8 +32,9 @@ namespace ForkMigrationTests {
 			TestDb.DropStaleScratchDatabases();
 			Security.CurUser=Security.CurUser??new Userod { UserNum=1,UserName="Synthetic" };
 			TestDb.CreateFresh24_3(DB_NAME);
-			//The office's own column and key, exactly as the office's database has them.
-			DataCore.NonQ("ALTER TABLE patient "+SchemaVerifier.PortalActiveEmailAddDdl);
+			//The office's own column and key, as a patient portal made them before step 2026120501 (active patients only).
+			DataCore.NonQ("ALTER TABLE patient "+SchemaVerifier.PortalActiveEmailAddDdl.Replace(SchemaVerifier.PortalActiveEmailColumnDefinition,
+				SchemaVerifier.PortalActiveEmailColumnDefinitionBeforeStep));
 			//An Open Dental 24.3.63 database as adoption expects it: ProgramVersion equal to DataBaseVersion, no update running.
 			ForkVersions.SetMarker("ProgramVersion",ForkVersions.GetMarker("DataBaseVersion"));
 			ForkVersions.SetMarker("UpdateInProgressOnComputerName","");
@@ -141,45 +144,83 @@ namespace ForkMigrationTests {
 			Assert.AreEqual(1,listPatients.Count);
 			Assert.AreEqual("kept.two@example.test",listPatients[0].Email);
 			Assert.IsNotNull(Patients.GetFamily(patient.PatNum));
-			//Inactive: the column is NULL and the address is free again.
+			//UNIQUE-EMAIL: inactive, the address is still the patient's (whatever the status).
 			patientOld=patientRead.Copy();
 			patientRead.PatStatus=PatientStatus.Inactive;
 			Patients.Update(patientRead,patientOld);
-			Assert.AreEqual("",DataCore.GetScalar("SELECT COALESCE(_portal_active_email,'') FROM patient WHERE PatNum="+POut.Long(patient.PatNum)));
-			Patient patientSameAddress=NewPatient("kept.two@example.test");
-			Assert.IsTrue(patientSameAddress.PatNum>0);
+			Assert.AreEqual("kept.two@example.test",DataCore.GetScalar("SELECT _portal_active_email FROM patient WHERE PatNum="+POut.Long(patient.PatNum)));
 			//Blank addresses never collide.
 			NewPatient("");
 			NewPatient("");
 		}
 
 		[TestMethod]
-		public void Patients_DuplicateActiveEmail_IsMariaDbsDuplicateKeyError() {
+		public void Patients_DuplicateEmail_IsTheRulesMessage_WhateverTheStatus() {
 			Patient patient=NewPatient("kept.dup@example.test");
-			//Insert: a second active patient with the address.
-			Patient patientSecond=new Patient { LName="Portalkeptdup",FName="Synthetic",Email="kept.dup@example.test",PatStatus=PatientStatus.Patient };
-			MySqlException mySqlException=SaveError(() => Patients.Insert(patientSecond,false));
-			Assert.IsNotNull(mySqlException,"A second active patient with the address must not save.");
-			Assert.AreEqual(MySqlErrorCode.DuplicateKeyEntry,mySqlException.ErrorCode,mySqlException.Message);
-			StringAssert.Contains(mySqlException.Message,SchemaVerifier.PortalActiveEmailIndex);
-			//Update: an inactive patient with the address saves, and making it active does not.
-			Patient patientInactive=NewPatient("kept.dup@example.test",PatientStatus.Inactive);
-			Patient patientOld=patientInactive.Copy();
-			patientInactive.PatStatus=PatientStatus.Patient;
-			mySqlException=SaveError(() => Patients.Update(patientInactive,patientOld));
-			Assert.IsNotNull(mySqlException);
-			Assert.AreEqual(MySqlErrorCode.DuplicateKeyEntry,mySqlException.ErrorCode,mySqlException.Message);
-			Assert.AreEqual((int)PatientStatus.Inactive,PIn.Int(DataCore.GetScalar("SELECT PatStatus FROM patient WHERE PatNum="+POut.Long(patientInactive.PatNum))));
-			Assert.AreEqual(1,PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM patient WHERE _portal_active_email='kept.dup@example.test'")));
+			string expected=PatientEmailRule.GetMessage(patient.LName,patient.FName,patient.PatNum);
+			//Insert: a second patient with the address, active or not, and in another case.
+			foreach(PatientStatus patientStatus in new[] { PatientStatus.Patient,PatientStatus.Inactive,PatientStatus.Archived }) {
+				Patient patientSecond=new Patient { LName="Portalkeptdup",FName="Synthetic",Email="Kept.Dup@example.test",PatStatus=patientStatus };
+				ODException odException=Assert.ThrowsExactly<ODException>(() => Patients.Insert(patientSecond,false));
+				Assert.AreEqual(expected,odException.Message);
+				Assert.IsTrue(PatientEmailRule.IsDuplicateKeyError(odException.InnerException),odException.InnerException?.ToString());
+			}
+			//Update: another patient taking the address is refused and keeps their own.
+			Patient patientOther=NewPatient("kept.other@example.test",PatientStatus.Inactive);
+			Patient patientOld=patientOther.Copy();
+			patientOther.Email="kept.dup@example.test";
+			ODException odExceptionUpdate=Assert.ThrowsExactly<ODException>(() => Patients.Update(patientOther,patientOld));
+			Assert.AreEqual(expected,odExceptionUpdate.Message);
+			Assert.AreEqual("kept.other@example.test",DataCore.GetScalar("SELECT Email FROM patient WHERE PatNum="+POut.Long(patientOther.PatNum)));
+			//The check before a save names the same patient; the patient's own address is no problem.
+			Assert.AreEqual(expected,PatientEmailRule.GetSaveProblem("kept.dup@example.test ",patientOther.PatNum));
+			Assert.AreEqual("",PatientEmailRule.GetSaveProblem("kept.dup@example.test",patient.PatNum));
+			Assert.AreEqual("",PatientEmailRule.GetSaveProblem("",patient.PatNum));
+			Assert.AreEqual(patient.PatNum,PatientEmailRule.GetOtherWithEmail("KEPT.DUP@example.test",0)?.PatNum);
+			//Edit Patient's validation stops on it, with the message in Msg2.
+			Patient patientEdited=patientOther.Copy();
+			patientEdited.Email="kept.dup@example.test";
+			Result result=Patients.ValidatePatientEdit(patientEdited,new EhrPatient(),patientOld,false,"");
+			Assert.IsTrue(result.IsFailure());
+			Assert.AreEqual(expected,result.Msg2);
+			Assert.AreEqual(0,PatientEmailRule.GetShared().Count,"The key keeps every address on one patient.");
 		}
 
 		[TestMethod]
-		public void Patients_Merge_WithTheColumn() {
-			Patient patientTo=NewPatient("kept.merge@example.test");
-			Patient patientFrom=NewPatient("kept.merge@example.test",PatientStatus.Inactive);
+		public void Family_SameForFamily_CopiesPhonesOnly() {
+			Patient patientGuarantor=NewPatient("kept.fam1@example.test");
+			Patient patientMember=NewPatient("kept.fam2@example.test");
+			Patient patientOld=patientMember.Copy();
+			patientMember.Guarantor=patientGuarantor.PatNum;
+			Patients.Update(patientMember,patientOld);
+			patientGuarantor.WirelessPhone="(555) 555-0142";
+			Patients.UpdateEmailPhoneForFam(patientGuarantor,isAuthArchivedEdit:true);
+			Patient patientMemberRead=Patients.GetPat(patientMember.PatNum);
+			Assert.AreEqual("(555) 555-0142",patientMemberRead.WirelessPhone);
+			Assert.AreEqual("kept.fam2@example.test",patientMemberRead.Email,"Each patient keeps their own address.");
+			//The box is the phones': the same phones are "same for family" whatever the addresses.
+			Family family=Patients.GetFamily(patientGuarantor.PatNum);
+			PatientEditSameForFamily patientEditSameForFamily=new PatientEditSameForFamily(Patients.GetPat(patientGuarantor.PatNum),family);
+			Assert.IsTrue(patientEditSameForFamily.EmailPhoneSameForFamily || PrefC.GetBool(PrefName.SameForFamilyCheckboxesUnchecked));
+		}
+
+		[TestMethod]
+		public void Patients_Merge_MovesTheEmail() {
+			//The patient merged into has none: it gets the address, and the patient merged from (archived) has none left.
+			Patient patientTo=NewPatient("");
+			Patient patientFrom=NewPatient("kept.merge@example.test");
 			Assert.IsTrue(Patients.MergeTwoPatients(patientTo.PatNum,patientFrom.PatNum));
 			Assert.AreEqual("kept.merge@example.test",Patients.GetPat(patientTo.PatNum).Email);
+			Assert.AreEqual("",Patients.GetPat(patientFrom.PatNum).Email);
 			Assert.AreEqual(1,PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM patient WHERE _portal_active_email='kept.merge@example.test'")));
+			Assert.AreEqual(1,PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+POut.Long(patientTo.PatNum)
+				+" AND LogText LIKE 'Patient merge: the e-mail address of PatNum "+POut.Long(patientFrom.PatNum)+" was cleared and given to%'")));
+			//It has its own: it keeps it, and the other's is cleared.
+			Patient patientTo2=NewPatient("kept.merge2@example.test");
+			Patient patientFrom2=NewPatient("kept.merge3@example.test");
+			Assert.IsTrue(Patients.MergeTwoPatients(patientTo2.PatNum,patientFrom2.PatNum));
+			Assert.AreEqual("kept.merge2@example.test",Patients.GetPat(patientTo2.PatNum).Email);
+			Assert.AreEqual("",Patients.GetPat(patientFrom2.PatNum).Email);
 		}
 
 		[TestMethod]

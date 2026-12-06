@@ -39,6 +39,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-blockout-drag.png` | A Lunch blockout in three operatories dragged half an hour later on the Appointments module, its see-through copy with the new times | BlockoutGallery (`OPMS_FB2B_BLOCKOUT_GALLERY`, `fb2b-appt-drag-time-after-100.png`) |
 | `howto-rx-import-preview.png` | Rx Setup's import preview with a synthetic file of four templates, one already there | FitGallery (`FormRxImportPreview`, `OPMS_UI_RXIMPORT_GALLERY=1`, RxImportGallery) |
 | `howto-workflow-jobs.png`, `howto-workflow-job-form.png` | Workflow Setup's Jobs tab (UI-ORG-1: the setup part's three tabs) and a reminder's form (API-2) | WorkflowWindowGallery (`HowToScreenshots_Workflow`) |
+| `howto-unique-email-shared.png`, `howto-unique-email-patient-edit.png` | Patients Sharing an E-mail Address as the update shows it, with fictional patients at example.com; Edit Patient's e-mail and phone box with Phones same for entire family | UniqueEmailGallery (`OPMS_UNIQUE_EMAIL_GALLERY`: `ue-FormPatientEmailShared-upgrade-100.png`, and `ue-FormPatientEdit-after-100.png` cut to the box) |
 
 The project site shows the module and window pictures above (`site/screenshots/`, the same files) and three of the new features that have
 no copy here: `crm-inbox.png` (the CRM inbox's Needs attention, drawn by CrmWindowGallery's `Gallery_Crm_At100And150` with

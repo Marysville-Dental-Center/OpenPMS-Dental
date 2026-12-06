@@ -1828,3 +1828,9 @@ Asked next about the consequences (cards, 2026-12-05): for "same for family" and
 not just active", clarified as "Unique for all" (no two patients share an address, whatever their status); for a database where patients
 already share an address, "prompt which patients share. correct it before upgrade". The design: [unique-patient-email.md](../specs/unique-patient-email.md).
 
+The design's open points (cards, 2026-12-05): the report before the upgrade, "Add the report (Recommended)"; the merge, "Move it
+(Recommended)"; the design, "Approve and build (Recommended)".
+
+Built ([port note UNIQUE-EMAIL](../port-notes/UNIQUE-EMAIL.md)). The gallery (Edit Patient's "Phones same for entire family", the report in
+Reports > Standard > Lists, Add Family's e-mail setting shown unavailable, and the new window as the update and as the report shows it, at
+100% and 150%), card, 2026-12-05: "Approve (Recommended)" (G-UNIQUE-EMAIL in approved.tsv).

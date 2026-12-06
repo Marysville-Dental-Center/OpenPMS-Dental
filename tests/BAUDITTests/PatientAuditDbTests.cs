@@ -357,10 +357,14 @@ namespace BAUDITTests {
 		public void EmailPhoneSameForFamily_NoPreferredOrClinicLines() {
 			Patient guarantor=AddPatient("Al",_clinicNumNorth);
 			Patient child=AddPatient("Kid",_clinicNumSouth,guarantor.PatNum);
+			//UNIQUE-EMAIL (owner, 2026-12-05): "same for family" copies the phones only, so the child's audit names the phone, never an e-mail.
 			guarantor.Email="synthetic@example.invalid";
+			guarantor.WirelessPhone="(555)555-0142";
 			Patients.UpdateEmailPhoneForFam(guarantor,true);
 			string textChild=AllText(GetPatientEditLogs(child.PatNum));
-			StringAssert.Contains(textChild,"Patient Email changed");
+			StringAssert.Contains(textChild,"Patient wireless phone changed");
+			Assert.IsFalse(textChild.Contains("Patient Email changed"),textChild);
+			Assert.AreEqual("",Patients.GetPat(child.PatNum).Email);
 			Assert.IsFalse(textChild.Contains(PREFERRED_LINE_START),textChild);
 			Assert.IsFalse(textChild.Contains(CLINIC_LINE_START),textChild);
 		}
