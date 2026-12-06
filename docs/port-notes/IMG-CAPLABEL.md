@@ -72,3 +72,9 @@ pictures found the line under the value still saying "last saved: 0x8001"; it no
 
 The source's part (contract 1.6: answering the label messages and the description's two lists) is built by the source's own project.
 Until a 1.6 source is installed and Test capture has run once, every row looks as before.
+
+Checked against the first contract 1.6 source (2026-12-05):
+- It answers MSG_GETLABEL and MSG_GETHELP as a `TW_ONEVALUE` of `TWTY_STR255`, and any other capability with `TWCC_CAPBADOPERATION`.
+  The program takes that failure as "no name", with no log line.
+- Its MSG_QUERYSUPPORT answers gain the `TWQC_GETLABEL` and `TWQC_GETHELP` bits. The program tests bits only, so nothing else changes.
+- Its labels, help and code names pass the checks unchanged (`TwainCapabilityLabelsTests.Contract16Texts_PassUnchanged`).

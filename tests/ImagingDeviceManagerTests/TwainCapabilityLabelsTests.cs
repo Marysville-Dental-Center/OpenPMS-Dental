@@ -167,6 +167,29 @@ namespace ImagingDeviceManager.Tests {
 			Assert.IsTrue(helpCut.Length<=255 && helpCut.EndsWith("word...",StringComparison.Ordinal),helpCut);
 		}
 
+		///<summary>The texts the first contract 1.6 source sends (labels, help, condition code and image item names) pass unchanged: a rule made
+		///stricter later must not drop them silently.</summary>
+		[TestMethod]
+		public void Contract16Texts_PassUnchanged() {
+			string[] arrayLabels={ "Continuous mode","Safe disable","Redelivery","No activation","Driver settings","Driver settings description",
+				"No calibration","No sensor","Sensor not accepted","Session timeout","Sensor software failed","Images pending","Closing",
+				"Nothing to redeliver","Display image" };
+			string[] arrayHelps={
+				"Keeps the sensor ready between images; each image is offered to the program as soon as it is taken.",
+				"Refuses to close the capture while images are still waiting, so no image is lost.",
+				"Offers again the images of the last capture that the program did not receive.",
+				"Shows the sensor window without taking the keyboard focus from the program.",
+				"The driver's settings the program sends for this capture; empty ones keep the driver's own values.",
+				"Describes the driver's settings: their names, allowed values, defaults and help." };
+			string refusal;
+			foreach(string label in arrayLabels) {
+				Assert.AreEqual(label,TwainCapabilityLabels.CleanLabel(label,out refusal),label+": "+refusal);
+			}
+			foreach(string help in arrayHelps) {
+				Assert.AreEqual(help,TwainCapabilityLabels.CleanHelp(help,out refusal),help+": "+refusal);
+			}
+		}
+
 		[TestMethod]
 		public void File_RoundTrip_WrittenOnlyWhenChanged_AndCheckedWhenRead() {
 			string folder=_harness.Folder;
