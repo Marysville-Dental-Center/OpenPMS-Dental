@@ -50,9 +50,10 @@ namespace AdoptionValidation {
 	///  the Insurance History step writes aside; insbluebook.DateTStamp, a timestamp, holds the one time of the ALTER TABLE that added it); this
 	///  program's own tables (ForkTables, for example routine maintenance) are created empty too;
 	///- updatehistory: nothing;
-	///- patient._portal_active_email, the patient portal column (a generated column; UNIQUE-EMAIL): fork step 2026120501 redefines it as every
-	///  patient's own non-empty address, so its values change; every row must hold exactly its own Email (NULL when empty), with that definition, and
-	///  as many addresses as the original's non-empty ones (Email itself is held unchanged by the column checksums).
+	///- patient._portal_active_email, the patient portal column (a generated column; UNIQUE-EMAIL): fork step 2026120501 redefines it as the own
+	///  non-empty address of every chart but Non-patient, Archived and Deleted ones, so its values change; every row must hold exactly that (NULL
+	///  otherwise), with that definition, and as many addresses as the original's such charts have (Email itself is held unchanged by the column
+	///  checksums).
 	///Read-only; it names rows, preferences, permissions, columns and report names, never other values. The original must be the unchanged database the
 	///copy was made from (runbook step 3.3 showed they were equal, and step 10.2 shows the original did not change).</summary>
 	public static class AdoptionRowCheck {
@@ -154,7 +155,8 @@ namespace AdoptionValidation {
 		}
 
 		///<summary>The patient portal column after fork step 2026120501 (UNIQUE-EMAIL): its definition is the step's, each row holds its own non-empty
-		///Email or NULL, and it holds as many addresses as the original has non-empty ones. Counts only, never an address.</summary>
+		///Email unless the chart is Non-patient, Archived or Deleted (else NULL), and it holds as many addresses as the original has such charts with an
+		///address. Counts only, never an address.</summary>
 		private static void CheckPortalEmail(Db db,string original,string adopted,Result result) {
 			string column=SchemaVerifier.PortalActiveEmailColumn;
 			MigrationPreview.ReadPortalEmail(db,adopted,out string definition,out string _);
@@ -162,18 +164,18 @@ namespace AdoptionValidation {
 				result.ListLines.Add("patient."+column+": not present (the original had no patient portal column).");
 				return;
 			}
-			long countWrong=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.patient WHERE NOT (`"+column+"` <=> (CASE WHEN Email<>'' THEN Email ELSE NULL END))");
+			long countWrong=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.patient WHERE NOT (`"+column+"` <=> (CASE WHEN Email<>'' AND PatStatus NOT IN (1,3,4) THEN Email ELSE NULL END))");
 			long countAdopted=db.ScalarLong("SELECT COUNT(`"+column+"`) FROM `"+adopted+"`.patient");
-			long countOriginal=db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.patient WHERE Email<>''");
+			long countOriginal=db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.patient WHERE Email<>'' AND PatStatus NOT IN (1,3,4)");
 			if(definition!=SchemaVerifier.PortalActiveEmailColumnDefinition) {
 				result.ListFailures.Add("patient."+column+" is not defined as fork step "+PatientEmailRule.STEP_LEVEL+" defines it.");
 			}
 			if(countWrong>0 || countAdopted!=countOriginal) {
-				result.ListFailures.Add("patient."+column+": "+countWrong+" row(s) do not hold their own e-mail address; "+countAdopted+" address(es), the original has "
+				result.ListFailures.Add("patient."+column+": "+countWrong+" row(s) do not hold the step's value (the chart's own e-mail address, NULL for Non-patient, Archived and Deleted); "+countAdopted+" address(es), the original has "
 					+countOriginal+".");
 				return;
 			}
-			result.ListLines.Add("patient."+column+": every patient's own e-mail address ("+countAdopted+"), as fork step "+PatientEmailRule.STEP_LEVEL+" defines it.");
+			result.ListLines.Add("patient."+column+": the e-mail address of every chart but Non-patient, Archived and Deleted ones ("+countAdopted+"), as fork step "+PatientEmailRule.STEP_LEVEL+" defines it.");
 		}
 
 		public static Result Run(Db db,string original,string adopted) {

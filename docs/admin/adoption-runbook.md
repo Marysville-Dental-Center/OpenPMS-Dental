@@ -27,7 +27,7 @@ same code):
 1. records the start in the `ForkAdoptedFrom` preference
 2. keeps the patient portal column `patient._portal_active_email` and its unique index `portal_active_email_uniq` exactly as they are (owner
    decision of 2026-11-25, which replaces the earlier decision to drop them). The fork step 2026120501 that runs after adoption then makes
-   the column every patient's e-mail address, so no two patients share one, whatever their status (owner, 2026-12-05;
+   the column the e-mail address of every chart but Non-patient, Archived and Deleted ones, so no two other charts share one (owner, 2026-12-05;
    [unique-patient-email.md](../specs/unique-patient-email.md)). That step waits while patients share an address: before adopting, correct
    them in Open Dental (the step's check lists their PatNums; the program shows them by name, with Print and Export). Saving a patient with
    an address another patient has then stops with the program's message naming that patient. Any other key on that column is dropped, and

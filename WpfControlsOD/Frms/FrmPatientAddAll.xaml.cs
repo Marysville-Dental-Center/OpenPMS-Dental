@@ -1510,13 +1510,15 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>UNIQUE-EMAIL: the message for two members with the same address, or for a member's address another patient has; "" when none.
-		///Only members with a first name are added.</summary>
+		///Only members with a first name are added; a member whose status the rule exempts (Non-patient, Archived, Deleted) is not checked.</summary>
 		private string GetEmailProblem() {
 			List<TextBox> listTextFNames=new List<TextBox> { textFName1,textFName2,textFName3,textFName4,textFName5 };
 			List<TextBox> listTextEmails=new List<TextBox> { textEmail1,textEmail2,textEmail3,textEmail4,textEmail5 };
+			List<ListBox> listListStatuses=new List<ListBox> { listStatus1,listStatus2,listStatus3,listStatus4,listStatus5 };
 			List<string> listEmails=new List<string>();
 			for(int i=0;i<listTextEmails.Count;i++) {
-				listEmails.Add(listTextFNames[i].Text=="" ? "" : listTextEmails[i].Text);
+				bool isChecked=listTextFNames[i].Text!="" && !PatientEmailRule.IsExempt(listListStatuses[i].GetSelected<PatientStatus>());
+				listEmails.Add(isChecked ? listTextEmails[i].Text : "");
 			}
 			Tuple<int,int> tupleSame=PatientEmailRule.FindSameAmong(listEmails);
 			if(tupleSame!=null) {
@@ -1524,7 +1526,7 @@ namespace OpenPmsDental {
 					+Lang.g(this,"have the same e-mail address. Each patient must have a different e-mail address, or none.");
 			}
 			foreach(string email in listEmails) {
-				string problem=PatientEmailRule.GetSaveProblem(email,0);
+				string problem=PatientEmailRule.GetSaveProblem(email,0,PatientStatus.Patient);//an exempt member's address is "" above
 				if(problem!="") {
 					return problem;
 				}

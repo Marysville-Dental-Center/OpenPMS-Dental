@@ -1,5 +1,5 @@
-﻿// UNIQUE-EMAIL (docs/specs/unique-patient-email.md; owner, 2026-12-05): no two patients share an e-mail address, whatever their status, held
-// by the unique key portal_active_email_uniq on the patient portal column patient._portal_active_email (schema step 2026120501). This class
+﻿// UNIQUE-EMAIL (docs/specs/unique-patient-email.md; owner, 2026-12-05): no two patients share an e-mail address; NonPatient, Archived and
+// Deleted charts are exempt (owner, 2026-12-05: "allow nonpatient, deleted and archived patient"). Held by the unique key portal_active_email_uniq on the patient portal column patient._portal_active_email (schema step 2026120501). This class
 // has the rule's message, the duplicate-key test, the read of every shared address (the check before the upgrade and the report) and the
 // look-up of the patient who has an address (the checks before a save). Patient data never goes into a log here: counts and PatNums only.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
@@ -52,16 +52,27 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The program's exit code when the upgrade stops because patients share an address (ForkVersionGuard's codes are 170 to 176).
 		///</summary>
 		public const int EXIT_CODE_SHARED_EMAILS=177;
-		///<summary>Every patient whose non-empty address another patient has, compared as the key compares (the column's collation: case and
-		///trailing spaces ignored), by address then PatNum. The same comparison as the step's check line.</summary>
+		///<summary>The statuses the rule exempts (the column is NULL for them): NonPatient (1), Archived (3) and Deleted (4). A merge archives the chart it
+		///merges from.</summary>
+		public static readonly PatientStatus[] ArrayStatusesExempt={ PatientStatus.NonPatient,PatientStatus.Archived,PatientStatus.Deleted };
+		///<summary>The SQL condition on PatStatus for the charts the rule covers, the same as the column's expression and the step's check.</summary>
+		public const string SQL_COVERED="`PatStatus` NOT IN (1,3,4)";
+		///<summary>Every patient whose non-empty address another patient has, among the charts the rule covers, compared as the key compares (the
+		///column's collation: case and trailing spaces ignored), by address then PatNum. The same comparison as the step's check line.</summary>
 		public const string SQL_SHARED="SELECT d.`Email` GroupEmail,p.`PatNum`,p.`LName`,p.`FName`,p.`PatStatus`,p.`Birthdate`,p.`Email` "
-			+"FROM `patient` p INNER JOIN (SELECT `Email` FROM `patient` WHERE `Email`<>'' GROUP BY `Email` HAVING COUNT(*)>1) d ON p.`Email`=d.`Email` "
-			+"ORDER BY d.`Email`,p.`PatNum`";
+			+"FROM `patient` p INNER JOIN (SELECT `Email` FROM `patient` WHERE `Email`<>'' AND "+SQL_COVERED+" GROUP BY `Email` HAVING COUNT(*)>1) d "
+			+"ON p.`Email`=d.`Email` WHERE p."+SQL_COVERED+" ORDER BY d.`Email`,p.`PatNum`";
+
+		///<summary>Whether the rule exempts a chart of this status (it may share an address).</summary>
+		public static bool IsExempt(PatientStatus patientStatus) {
+			return ArrayStatusesExempt.Contains(patientStatus);
+		}
 
 		///<summary>The rule's one message: who already has the address.</summary>
 		public static string GetMessage(string lName,string fName,long patNum) {
 			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+lName+", "+fName+" (PatNum "
-				+patNum.ToString(CultureInfo.InvariantCulture)+"). "+Lans.g("Patients","Each patient must have a different e-mail address, or none.");
+				+patNum.ToString(CultureInfo.InvariantCulture)+"). "+Lans.g("Patients","Each patient must have a different e-mail address, or none "
+				+"(Non-patient, Archived and Deleted charts are exempt).");
 		}
 
 		///<summary>True for MariaDB's duplicate-entry error (1062) on the rule's key only.</summary>
@@ -106,7 +117,8 @@ namespace OpenPmsDentalBusiness {
 			return listShared.GroupBy(x => x.GroupEmail,StringComparer.Ordinal).Select(x => x.ToList()).ToList();
 		}
 
-		///<summary>Another patient who has this address, compared as the key compares, or null (also for an empty address). Parameterized.</summary>
+		///<summary>Another patient the rule covers who has this address, compared as the key compares, or null (also for an empty address).
+		///Parameterized.</summary>
 		public static Patient? GetOtherWithEmail(string? email,long patNumExclude) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient?>(MethodBase.GetCurrentMethod(),email,patNumExclude);
@@ -116,7 +128,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			using MySqlConnection mySqlConnection=DbConnectionSecurity.NewMySqlConnection(DataConnection.GetCurrentConnectionString());
 			mySqlConnection.Open();
-			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM patient WHERE Email=@email AND PatNum<>@patNum ORDER BY PatNum LIMIT 1",
+			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM patient WHERE Email=@email AND PatNum<>@patNum AND "+SQL_COVERED+" ORDER BY PatNum LIMIT 1",
 				mySqlConnection);
 			mySqlCommand.Parameters.Add(new MySqlParameter("@email",email));
 			mySqlCommand.Parameters.Add(new MySqlParameter("@patNum",patNumExclude));
@@ -126,11 +138,11 @@ namespace OpenPmsDentalBusiness {
 			return Crud.PatientCrud.TableToList(table).FirstOrDefault();
 		}
 
-		///<summary>The message for a save of this address by this patient, or "" when no other patient has it (or the rule is not in force yet).
-		///</summary>
-		public static string GetSaveProblem(string? email,long patNum) {
+		///<summary>The message for a save of this address by this patient with this status, or "" when no other patient the rule covers has it, the
+		///status is exempt, or the rule is not in force yet.</summary>
+		public static string GetSaveProblem(string? email,long patNum,PatientStatus patientStatus) {
 			Meth.NoCheckMiddleTierRole();
-			if(string.IsNullOrEmpty(email) || !IsKeyPresent()) {
+			if(string.IsNullOrEmpty(email) || IsExempt(patientStatus) || !IsKeyPresent()) {
 				return "";
 			}
 			Patient? patientOther=GetOtherWithEmail(email,patNum);
@@ -168,7 +180,8 @@ namespace OpenPmsDentalBusiness {
 					+ex.Number.ToString(CultureInfo.InvariantCulture)+").","PatientEmail");
 			}
 			string message=patientOther==null
-				? Lans.g("Patients","This e-mail address is already on another patient's chart. Each patient must have a different e-mail address, or none.")
+				? Lans.g("Patients","This e-mail address is already on another patient's chart. Each patient must have a different e-mail address, or none "
+					+"(Non-patient, Archived and Deleted charts are exempt).")
 				: GetMessage(patientOther.LName,patientOther.FName,patientOther.PatNum);
 			return new ODException(message,inner);
 		}

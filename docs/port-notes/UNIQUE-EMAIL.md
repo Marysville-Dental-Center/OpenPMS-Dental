@@ -6,7 +6,8 @@ Design: [unique-patient-email.md](../specs/unique-patient-email.md) (owner, 2026
 ## Done
 
 - **The schema step** `db/migrations/2026120501_patient_email_unique.sql` (design, section 2): `patient._portal_active_email` becomes
-  every patient's non-empty address (``case when `Email` <> '' then `Email` else NULL end``), with its unique key
+  the non-empty address of every chart but Non-patient (1), Archived (3) and Deleted (4) ones (``case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end``; owner, 2026-12-05,
+  narrowed the same day: "allow nonpatient, deleted and archived patient"), with its unique key
   `portal_active_email_uniq`: added when missing, redefined from the earlier active-patients-only expression, safe to run twice. The one
   recorded exception to Open Dental's tables (CLAUDE.md). The key compares by the column's collation: case and trailing spaces are ignored.
   `db/init/new-database.sql` is regenerated with it.
@@ -38,7 +39,7 @@ Design: [unique-patient-email.md](../specs/unique-patient-email.md) (owner, 2026
 `tests/ForkMigrationTests/UniqueEmailTests.cs`: the step file (three statements, its check), the check line's rules and refusal text, the
 verifier's two definitions, the address comparison, the texts, the Lists order, and on a scratch database the check refusing with PatNums
 only, `GetShared`, the step run twice and `IsPortalEmailStepApplied`. `PortalEmailKeptDbTests` now adopts a database with the earlier
-definition and checks the step's result, the message on insert and update whatever the status, the check before a save, Edit Patient's
+definition and checks the step's result, the message on insert and update for every covered status and none for the exempt ones, the check before a save, Edit Patient's
 validation, the family copy and the merge. `tools/test_sql_tools.py`: the check in `sql_steps.py`, and the real step on a patient table as a
 patient portal made it. Gallery: `tests/UiRefreshTests/UniqueEmailGallery.cs` (`OPMS_UNIQUE_EMAIL_GALLERY`), at 100% and 150%, audited, approved by the owner on
 2026-12-05 (`approved.tsv`, G-UNIQUE-EMAIL). The new window is on the layout grid (`grid-windows/6.tsv`, the layout snapshot).

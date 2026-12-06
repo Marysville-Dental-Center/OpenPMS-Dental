@@ -10,7 +10,11 @@ Package **UNIQUE-EMAIL**. Owner decisions of 2026-11-25 (owner question 12 in [d
 
 - **Keep the index, as a schema step** ("A: keep the index"; "Build it"): the one recorded exception to "never change Open Dental's tables"
   ([CLAUDE.md](../../CLAUDE.md)).
-- **For every patient, not just active ones** ("Unique for all"): no two patients share a non-empty e-mail address, whatever their status.
+- **For every patient, not just active ones** ("Unique for all"): no two patients share a non-empty e-mail address. **Narrowed the same
+  day** (owner, 2026-12-05, through the OpenPMS API session: "allow nonpatient and deleted patient", then "allow nonpatient, deleted and
+  archived patient"; confirmed here, "Yes, exempt 1, 3 and 4"): **Non-patient (1), Archived (3) and Deleted (4) charts are exempt**; they
+  may share an address with anyone. Every other status (Patient, Inactive, Deceased, Prospective) is covered. A merge archives the chart it
+  merges from, so a merge alone settles a duplicate.
 - **A save that hits it gets the program's own message** ("Own message").
 - **"Same for family" and Add Family copy phones only**, never the e-mail.
 - **Before the upgrade, the patients who share an address are listed and corrected** ("prompt which patients share. correct it before
@@ -18,13 +22,14 @@ Package **UNIQUE-EMAIL**. Owner decisions of 2026-11-25 (owner question 12 in [d
 
 ## 1. The rule and the schema
 
-- The rule: two patients never have the same e-mail address. The comparison is the key's: the column's collation (`utf8mb3_general_ci`,
+- The rule: two charts the rule covers (every status but Non-patient, Archived and Deleted) never have the same e-mail address. The comparison is the key's: the column's collation (`utf8mb3_general_ci`,
   `PAD SPACE`), so case and trailing spaces are ignored. An empty address is no address and never conflicts.
 - The column keeps its name, `patient._portal_active_email` (a patient portal signs in by it), with a new expression, and its unique key
   `portal_active_email_uniq` stays:
-  ``varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL``,
+  ``varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end) VIRTUAL``,
   ``UNIQUE KEY `portal_active_email_uniq` (`_portal_active_email`)``.
-  The name now says less than the rule (it holds for inactive patients too); renaming it would break the portal's sign-in, so it stays.
+  The name now says less than the rule (it holds for inactive and prospective patients too); renaming it would break the portal's sign-in,
+  so it stays.
 - `SchemaVerifier.PortalActiveEmailColumnDefinition` becomes the new expression. The verifier also accepts the old one (`PatStatus` = 0) only
   below the step's level, so an adopted database that has the old column still matches until the step runs. Open Dental's next schema still
   applies on top: it never touches the column. An Open Dental conversion that rebuilds `patient` would have to keep it (review finding 1);
@@ -36,19 +41,19 @@ Package **UNIQUE-EMAIL**. Owner decisions of 2026-11-25 (owner question 12 in [d
 twice:
 
 ```sql
-ALTER TABLE `patient` ADD COLUMN IF NOT EXISTS `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL;
-ALTER TABLE `patient` MODIFY COLUMN `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL;
+ALTER TABLE `patient` ADD COLUMN IF NOT EXISTS `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end) VIRTUAL;
+ALTER TABLE `patient` MODIFY COLUMN `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end) VIRTUAL;
 ALTER TABLE `patient` ADD UNIQUE KEY IF NOT EXISTS `portal_active_email_uniq` (`_portal_active_email`);
 ```
 
 A database where the column is there with the active-only expression gets the new one (`MODIFY`); where it is already new, nothing changes.
-Each `ALTER` either completes or leaves the table as it was. With any two patients sharing an address, the `MODIFY` or the key fails (1062)
+Each `ALTER` either completes or leaves the table as it was. With any two covered charts sharing an address, the `MODIFY` or the key fails (1062)
 and the step stops; section 3 keeps that from happening. `db/init/new-database.sql` gets the column and key.
 
 ## 3. Before the upgrade: patients who share an address
 
-- **The check:** one read, `PatientEmailDuplicates.Find()`: every non-empty `Email` that two or more patients have, compared as the key
-  compares (grouped by the column's expression), with each patient's name, PatNum, status and birthdate. Parameterless SQL, no patient
+- **The check:** one read, `PatientEmailRule.GetShared()`: every non-empty `Email` that two or more covered charts have (both sides filtered
+  by `PatStatus NOT IN (1,3,4)`), compared as the key compares, with each patient's name, PatNum, status and birthdate. Parameterless SQL, no patient
   data in any log (counts and PatNums only).
 - **In the program:** when the start-up check finds this step pending (`ForkVersionGuard`, before the backup and the runner), it runs the
   check. With any found, it does not upgrade: a window **Patients sharing an e-mail address** lists them, grouped by address, with Print
@@ -62,9 +67,9 @@ and the step stops; section 3 keeps that from happening. `db/init/new-database.s
 ## 4. Saves
 
 - **The message**, one text: "This e-mail address is already on another patient's chart: <LName, FName> (PatNum <n>). Each patient must
-  have a different e-mail address, or none."
-- **Before saving**, `Patients.GetOtherWithEmail(email,patNumExclude)` (parameterized, comparing on the column's expression so it agrees
-  with the key): Edit Patient (OK), Add Family (also among its own new members, before the first insert), sheet and eForm import, the
+  have a different e-mail address, or none (Non-patient, Archived and Deleted charts are exempt)."
+- **Before saving**, `PatientEmailRule.GetSaveProblem(email,patNum,status)` (nothing for an exempt status), through `GetOtherWithEmail`
+  (parameterized, covered charts only, comparing as the key compares): Edit Patient (OK), Add Family (also among its own new members, before the first insert), sheet and eForm import, the
   Patient Status tool. Each shows the message and saves nothing.
 - **Every other save** (HL7, X834, bridges, the API paths, the Middle Tier) goes through `Patients.Insert`/`Update`: a `MySqlException`
   1062 naming `portal_active_email_uniq` becomes an `ODException` with the message, on the server side of the Middle Tier (review finding
@@ -72,8 +77,8 @@ and the step stops; section 3 keeps that from happening. `db/init/new-database.s
 - **"Same for family"** (`checkEmailPhoneSame`, `Patients.UpdateEmailPhoneForFam`) copies the phones and text permission only; its label
   becomes "Phones same for entire family", and a note under the e-mail box says each patient has their own. **Add Family** no longer fills
   members 2 to 5's e-mail from member 1's.
-- **Merging patients:** the patient merged from keeps its record (made inactive), so its e-mail would now clash with the one it was merged
-  into. The merge clears the from-patient's e-mail, copying it to the target first when the target has none (logged). (Open point 2.)
+- **Merging patients:** the patient merged from keeps its record (archived, which the rule exempts). The address moves to the chart kept:
+  the merge clears the from-patient's e-mail, copying it to the target first when the target has none (logged). (Open point 2.)
 
 ## 5. Adoption and the checks
 
@@ -100,8 +105,8 @@ an upgrade); ADOPT-PORTAL-EMAIL and the adoption runbook (the new definition); r
 
 - **The OpenPMS API** applies the step at deploy (section 3, its check); its patient writes get the same 1062 and should answer with the same
   rule.
-- **A patient portal** that signs in by `_portal_active_email` now finds inactive patients' addresses too: it must check the patient's status
-  itself if only active patients may sign in.
+- **A patient portal** that signs in by `_portal_active_email` now finds inactive and prospective patients' addresses too (never Non-patient,
+  Archived or Deleted ones): it must check the patient's status itself if only active patients may sign in.
 
 ## 9. Open points
 

@@ -90,6 +90,24 @@ namespace ForkMigrationTests {
 			Assert.AreEqual(Tuple.Create(1,3),PatientEmailRule.FindSameAmong(new List<string> { "a@example.com","c@example.com","","C@example.com" }));
 		}
 
+		///<summary>The exempt statuses (owner, 2026-12-05: "allow nonpatient, deleted and archived patient") are the same in the code, the step's
+		///column, its check line and the program's own query.</summary>
+		[TestMethod]
+		public void ExemptStatuses_AreTheSameEverywhere() {
+			CollectionAssert.AreEqual(new[] { 1,3,4 },PatientEmailRule.ArrayStatusesExempt.Select(x => (int)x).ToArray());
+			foreach(PatientStatus patientStatus in Enum.GetValues(typeof(PatientStatus))) {
+				Assert.AreEqual(PatientEmailRule.ArrayStatusesExempt.Contains(patientStatus),PatientEmailRule.IsExempt(patientStatus),patientStatus.ToString());
+			}
+			Assert.IsFalse(PatientEmailRule.IsExempt(PatientStatus.Prospective));
+			StringAssert.Contains(SchemaVerifier.PortalActiveEmailColumnDefinition,"`PatStatus` not in (1,3,4)");
+			SqlForkMigrationStep step=ReadStep();
+			Assert.AreEqual(2,System.Text.RegularExpressions.Regex.Matches(step.CheckQuery,System.Text.RegularExpressions.Regex.Escape(
+				PatientEmailRule.SQL_COVERED)).Count,"The check filters both sides.");
+			Assert.AreEqual(2,System.Text.RegularExpressions.Regex.Matches(PatientEmailRule.SQL_SHARED,System.Text.RegularExpressions.Regex.Escape(
+				PatientEmailRule.SQL_COVERED)).Count,"The program's list filters both sides.");
+			Assert.AreEqual(2,step.ListStatements.Count(x => x.Contains(SchemaVerifier.PortalActiveEmailColumnDefinition)),"ADD and MODIFY.");
+		}
+
 		[TestMethod]
 		public void Texts_SayWhatToDo() {
 			StringAssert.Contains(PatientEmailRule.GetMessage("Doe","Jane",42),"Doe, Jane (PatNum 42)");
@@ -127,7 +145,9 @@ namespace ForkMigrationTests {
 					+"\n  `LName` varchar(100) DEFAULT '',\n  `FName` varchar(100) DEFAULT '',\n  `Birthdate` date NOT NULL DEFAULT '0001-01-01',")
 					+"  `_portal_active_email` "+SchemaVerifier.PortalActiveEmailColumnDefinitionBeforeStep+",\n"+PATIENT_END);
 				DataCore.NonQ("INSERT INTO patient (PatNum,PatStatus,LName,FName,Email) VALUES (1,0,'Testa','Ann','a@example.com'),"
-					+"(2,2,'Testb','Ben','A@example.com '),(3,1,'Testc','Cy','b@example.com'),(4,0,'Testd','Di',''),(5,2,'Teste','Ed','')");
+					+"(2,2,'Testb','Ben','A@example.com '),(3,1,'Testc','Cy','b@example.com'),(4,0,'Testd','Di',''),(5,2,'Teste','Ed',''),"
+					//Archived (3) and Deleted (4) are exempt, as NonPatient (1) is: they may share an address (owner, 2026-12-05).
+					+"(6,3,'Testf','Fay','a@example.com'),(7,4,'Testg','Gus','b@example.com'),(8,1,'Testh','Hal','b@example.com')");
 				SqlForkMigrationStep step=ReadStep();
 				ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => step.CheckBeforeRun());
 				StringAssert.EndsWith(applicationException.Message,"2 row(s) that must be corrected first, so nothing was changed: 1, 2.");
@@ -149,7 +169,11 @@ namespace ForkMigrationTests {
 				}
 				Assert.AreEqual(SchemaVerifier.PortalActiveEmailColumnDefinition,
 					SchemaTable.FromDatabase(dbName,"patient").GetColumn(SchemaVerifier.PortalActiveEmailColumn).Definition);
-				Assert.AreEqual("2",DataCore.GetScalar("SELECT COUNT(*) FROM patient WHERE _portal_active_email IS NOT NULL"),"Inactive too.");
+				Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM patient WHERE _portal_active_email IS NOT NULL"),
+					"Patient 1 only: NonPatient, Archived and Deleted charts are exempt (patient 2, Inactive, was corrected).");
+				DataCore.NonQ("INSERT INTO patient (PatNum,PatStatus,LName,FName,Email) VALUES (9,3,'Testi','Ivy','a@example.com')");//exempt
+				Assert.ThrowsExactly<MySqlConnector.MySqlException>(() => DataCore.NonQ(
+					"INSERT INTO patient (PatNum,PatStatus,LName,FName,Email) VALUES (10,7,'Testj','Jo','a@example.com')"),"A Prospective chart is covered.");
 				DataCore.NonQ("CREATE TABLE preference (PrefNum bigint(20) NOT NULL AUTO_INCREMENT PRIMARY KEY, PrefName varchar(255) NOT NULL DEFAULT '',"
 					+" ValueString text NOT NULL) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
 				DataCore.NonQ("INSERT INTO preference (PrefName,ValueString) VALUES ('ForkMigrationsApplied','2026112451,2026120501')");

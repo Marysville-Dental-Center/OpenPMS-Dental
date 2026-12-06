@@ -144,12 +144,12 @@ namespace AdoptionValidation.Tests {
 					+"AND COLUMN_NAME='_portal_active_email' AND EXTRA LIKE '%VIRTUAL%'"));
 				Assert.AreEqual(1,db.ScalarLong("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patient' "
 					+"AND INDEX_NAME='portal_active_email_uniq' AND NON_UNIQUE=0"));
-				//Fork step 2026120501 (UNIQUE-EMAIL) then makes it every patient's own non-empty address, whatever the status.
+				//Fork step 2026120501 (UNIQUE-EMAIL) then makes it the own non-empty address of every chart but Non-patient, Archived and Deleted ones.
 				using(Db dbSource=Db.Open(_server,Source(1))) {
-					Assert.AreEqual(dbSource.ScalarLong("SELECT COUNT(*) FROM patient WHERE Email<>''"),
-						db.ScalarLong("SELECT COUNT(_portal_active_email) FROM patient"),"Every patient's address.");
+					Assert.AreEqual(dbSource.ScalarLong("SELECT COUNT(*) FROM patient WHERE Email<>'' AND PatStatus NOT IN (1,3,4)"),
+						db.ScalarLong("SELECT COUNT(_portal_active_email) FROM patient"),"The covered charts' addresses.");
 				}
-				Assert.AreEqual(0,db.ScalarLong("SELECT COUNT(*) FROM patient WHERE NOT (_portal_active_email <=> (CASE WHEN Email<>'' THEN Email ELSE NULL END))"));
+				Assert.AreEqual(0,db.ScalarLong("SELECT COUNT(*) FROM patient WHERE NOT (_portal_active_email <=> (CASE WHEN Email<>'' AND PatStatus NOT IN (1,3,4) THEN Email ELSE NULL END))"));
 				Assert.AreEqual(0,db.ScalarLong("SELECT COUNT(*) FROM documentmisc WHERE DocMiscType IN (0,1)"));
 				Assert.AreEqual(1,db.ScalarLong("SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=2"));
 				Assert.AreEqual("99.0.0.0",Convert.ToString(db.Scalar("SELECT ValueString FROM preference WHERE PrefName='DataBaseVersion'")));
@@ -838,7 +838,7 @@ namespace AdoptionValidation.Tests {
 				&& indexAdopt<listSteps.IndexOf("Fork migration (all steps again)") && listSteps.IndexOf("Schema verifier")<indexRowCheck
 				&& indexRowCheck<indexReport && indexReport<indexRoundTrip,string.Join(", ",listSteps));
 			foreach(string expected in new[] { "It can be adopted.","Kept column patient._portal_active_email and its unique key portal_active_email_uniq (each patient a different e-mail address once fork step 2026120501 has run).",
-				"patient._portal_active_email: every patient's own e-mail address (",
+				"patient._portal_active_email: the e-mail address of every chart but Non-patient, Archived and Deleted ones (",
 				"DataBaseVersion and ProgramVersion set to 99.0.0.0.","Adoption finished.","0 changes.","The schema matches Open Dental "+SchemaVerifier.ReferenceVersion+" exactly","SecurityHash values (kept as they are",
 				"Row check against "+Source(1),"preference: 5 added (","documentmisc: 4 Open Dental update-file row(s) deleted, none left; 0 other row(s) deleted",
 				"securitylog: 1 entry added (1 adoption)","updatehistory: identical row by row.",

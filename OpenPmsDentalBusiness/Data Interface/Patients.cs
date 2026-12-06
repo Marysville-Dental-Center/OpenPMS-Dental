@@ -3824,10 +3824,9 @@ namespace OpenPmsDentalBusiness {
 			return ssn; //other cultures
 		}
 
-		///<summary>Updated 09/16/2020 v19.4.46(Check this convert method when updating merge methods).  To prevent orphaned patients, if patFrom is a guarantor then all family members of patFrom are moved into the family patTo belongs to, and then the merge of the two specified accounts is performed.  Returns false if the merge was canceled by the user.</summary>
-		///<summary>UNIQUE-EMAIL (owner, 2026-12-05, "Move it"): the patient merged from keeps its record (archived), so its e-mail address would clash
-		///with the patient it is merged into. Clears it there, giving it first to the patient merged into when that one has none. The log names the
-		///PatNums only.</summary>
+		///<summary>UNIQUE-EMAIL (owner, 2026-12-05, "Move it"): the e-mail address moves to the chart kept. The patient merged from keeps its record
+		///(archived, which the rule exempts); its address is cleared there and given to the patient merged into when that one has none. The log names
+		///the PatNums only.</summary>
 		public static void MoveEmailForMerge(Patient patientFrom,Patient patientTo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patientFrom,patientTo);
@@ -3844,9 +3843,10 @@ namespace OpenPmsDentalBusiness {
 				logText+=" and given to PatNum "+POut.Long(patientTo.PatNum)+", which had none";
 			}
 			patientFrom.Email="";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientMerge,patientTo.PatNum,logText+" (each patient has a different e-mail address).");
+			SecurityLogs.MakeLogEntry(EnumPermType.PatientMerge,patientTo.PatNum,logText+" (the address moves to the chart kept).");
 		}
 
+		///<summary>Updated 09/16/2020 v19.4.46(Check this convert method when updating merge methods).  To prevent orphaned patients, if patFrom is a guarantor then all family members of patFrom are moved into the family patTo belongs to, and then the merge of the two specified accounts is performed.  Returns false if the merge was canceled by the user.</summary>
 		public static bool MergeTwoPatients(long patTo,long patFrom) {
 			Meth.NoCheckMiddleTierRole();
 			if(patTo==patFrom) {
@@ -5214,9 +5214,9 @@ namespace OpenPmsDentalBusiness {
 					return result;
 				}
 			}
-			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, or none. The message is already translated and names the
-			//patient who has the address, so it goes in Msg2.
-			string emailProblem=PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum);
+			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, or none; Non-patient, Archived and Deleted charts are
+			//exempt. The message is already translated and names the patient who has the address, so it goes in Msg2.
+			string emailProblem=PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum,patient.PatStatus);
 			if(emailProblem!="") {
 				result.Msg="";
 				result.Msg2=emailProblem;

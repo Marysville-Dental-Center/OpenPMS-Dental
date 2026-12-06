@@ -147,6 +147,7 @@ class StepsTests(unittest.TestCase):
         self.assertTrue(sql_steps.check_problem([str(i) for i in range(60)]).endswith("48, 49, ...."))
 
     def test_the_patient_email_step_waits_for_shared_addresses_then_gives_each_patient_a_different_one(self):
+        # NonPatient (1), Archived (3) and Deleted (4) charts are exempt (owner, 2026-12-05): they may share an address.
         path = sql_steps.STEPS_DIR / "2026120501_patient_email_unique.sql"
         text = path.read_text(encoding="utf-8-sig")
         before = ("ALTER TABLE patient ADD COLUMN `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `PatStatus` = 0 and "
@@ -154,7 +155,8 @@ class StepsTests(unittest.TestCase):
         with Scratch() as db:
             db.run("CREATE TABLE patient (PatNum BIGINT PRIMARY KEY, PatStatus TINYINT NOT NULL, Email VARCHAR(100) DEFAULT '') "
                    "ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;" + before
-                   + "INSERT INTO patient (PatNum,PatStatus,Email) VALUES (1,0,'a@example.com'),(2,2,'A@example.com '),(3,1,'b@example.com'),(4,0,''),(5,2,'');")
+                   + "INSERT INTO patient (PatNum,PatStatus,Email) VALUES (1,0,'a@example.com'),(2,2,'A@example.com '),(3,1,'b@example.com'),(4,0,''),(5,2,''),"
+                   "(6,3,'a@example.com'),(7,4,'b@example.com');")
             with self.assertRaises(SystemExit) as e:
                 sql_steps.run_check(db, text, path.name)
             self.assertIn("2 row(s) that must be corrected first, so nothing was changed: 1, 2.", str(e.exception))
@@ -162,10 +164,12 @@ class StepsTests(unittest.TestCase):
             sql_steps.run_check(db, text, path.name)
             for _ in range(2):  # safe to run again
                 sql_steps.run_statements(db, text, path.name, log=lambda m: None)
-            self.assertIn("case when `Email` <> '' then `Email` else NULL end", db.run("SHOW CREATE TABLE patient")[0][1])
-            self.assertEqual(db.run("SELECT PatNum FROM patient WHERE _portal_active_email IS NOT NULL ORDER BY PatNum"), [["1"], ["3"]])
-            with self.assertRaises(RuntimeError):
-                db.run("INSERT INTO patient (PatNum,PatStatus,Email) VALUES (6,2,'b@example.com');")
+            self.assertIn("case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end",
+                          db.run("SHOW CREATE TABLE patient")[0][1])
+            self.assertEqual(db.run("SELECT PatNum FROM patient WHERE _portal_active_email IS NOT NULL ORDER BY PatNum"), [["1"]])
+            with self.assertRaises(RuntimeError):  # a Prospective chart is covered
+                db.run("INSERT INTO patient (PatNum,PatStatus,Email) VALUES (8,7,'a@example.com');")
+            db.run("INSERT INTO patient (PatNum,PatStatus,Email) VALUES (9,3,'a@example.com');")  # an Archived one is not
 
     def test_a_level_used_twice_or_a_bad_name_is_refused(self):
         with self.assertRaises(SystemExit):

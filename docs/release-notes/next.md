@@ -67,7 +67,8 @@ What this version brings since 0.2.1:
   January 1, a procedure dated earlier in its year than the start's anniversary was counted in the wrong plan year, one year too late (a
   plan from 1 March 2020: a procedure on 1 February 2023 counted in the year from 1 March 2023), so its annual maximum and frequency
   limits could be missed or wrongly applied. It now counts in the year from 1 March 2022.
-- **Each patient has a different e-mail address** (UNIQUE-EMAIL): no two patients share one, whatever their status. Saving an address
+- **Each patient has a different e-mail address** (UNIQUE-EMAIL): no two patients share one; Non-patient, Archived and Deleted charts are
+  exempt. Saving an address
   another patient has stops with a message naming that patient. "Same for family" in Edit Patient now copies phones only (**Phones same for
   entire family**), Add Family never copies the first member's address, and merging patients moves the address to the patient merged into
   when it has none. Reports > Standard > Lists has **Patients Sharing an E-mail Address**. **Before updating:** this update waits while
@@ -76,6 +77,6 @@ What this version brings since 0.2.1:
 
 Database steps: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); 2026120401 adds a step picture, a Yes/No
 failing answer and the corrective actions to the program's own maintenance tables (`maintstep`, `maintfield`, `maintrecord`); 2026120501
-makes the patient portal column `patient._portal_active_email` every patient's address, with its unique key, the one recorded exception to
+makes the patient portal column `patient._portal_active_email` the address of every chart but Non-patient, Archived and Deleted ones, with its unique key, the one recorded exception to
 Open Dental's tables (it runs only once no two patients share an address). The settings
 are rows of the program's own settings table.

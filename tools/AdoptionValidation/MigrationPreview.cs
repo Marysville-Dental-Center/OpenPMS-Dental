@@ -274,8 +274,8 @@ namespace AdoptionValidation {
 				|| definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinitionBeforeStep)
 				&& definitionIndex==SchemaVerifier.PortalActiveEmailIndexDefinition;
 			return "patient."+SchemaVerifier.PortalActiveEmailColumn+" and its unique key "+SchemaVerifier.PortalActiveEmailIndex
-				+": adoption keeps them as they are, and fork step "+SchemaVerifier.PortalActiveEmailStepLevel+" makes the column every patient's "
-				+"e-mail address (each patient a different one; the step waits while two patients share one). "
+				+": adoption keeps them as they are, and fork step "+SchemaVerifier.PortalActiveEmailStepLevel+" makes the column the e-mail address of "
+				+"every chart but Non-patient, Archived and Deleted ones (each a different one; the step waits while two of them share one). "
 				+(isOffice ? "They have an expected definition, which the schema check allows."
 				: "They differ from the expected definitions (column "+(definitionColumn??"missing")+"; key "+(definitionIndex??"missing")
 				+"), so the schema check after adoption will fail. Stop and ask before adopting.");

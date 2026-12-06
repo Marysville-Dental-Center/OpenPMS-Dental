@@ -37,8 +37,8 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		public const string ReferenceResourceName25_3_48="OdSchema-25.3.48.sql";
 
 		///<summary>The patient portal's generated column in patient that is not Open Dental schema. Adoption keeps it and its unique key (owner
-		///decision of 2026-11-25); since fork step 2026120501 (UNIQUE-EMAIL, owner 2026-12-05) it is every patient's non-empty e-mail address, so the
-		///key gives each patient a different one. The verifier allows them with exactly the expected definitions (PortalActiveEmailColumnDefinition,
+		///decision of 2026-11-25); since fork step 2026120501 (UNIQUE-EMAIL, owner 2026-12-05) it is the non-empty e-mail address of every chart but
+		///NonPatient, Archived and Deleted ones, so the key gives each of those patients a different one. The verifier allows them with exactly the expected definitions (PortalActiveEmailColumnDefinition,
 		///PortalActiveEmailIndexDefinition), against every reference; the earlier definition only on a database the step has not run on.
 		///</summary>
 		public const string PortalActiveEmailColumn="_portal_active_email";
@@ -46,8 +46,8 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		public const string PortalActiveEmailIndex="portal_active_email_uniq";
 		///<summary>The expected definition of patient._portal_active_email, as SHOW CREATE TABLE prints it after the column name (SchemaColumn.Definition).
 		///Any other definition of a column of that name is a mismatch.</summary>
-		public const string PortalActiveEmailColumnDefinition="varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) "
-			+"VIRTUAL";
+		public const string PortalActiveEmailColumnDefinition="varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' and `PatStatus` not in (1,3,4) "
+			+"then `Email` else NULL end) VIRTUAL";
 		///<summary>The definition before fork step 2026120501 (active patients only), as a patient portal created it. Allowed only on a database that
 		///step has not run on (ForkMigrationsApplied); the step redefines it.</summary>
 		public const string PortalActiveEmailColumnDefinitionBeforeStep="varchar(100) GENERATED ALWAYS AS (case when `PatStatus` = 0 and `Email` <> '' "
@@ -116,10 +116,11 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 				//Only as an extra column and key, and only with the expected definitions.
 				listExceptions.Add(new SchemaException(SchemaDifferenceKind.ExtraColumn,"patient",PortalActiveEmailColumn,
 					"A patient portal's customization, not Open Dental schema (a generated column): adoption keeps it (owner decision of "
-					+"2026-11-25), and fork step 2026120501 makes it every patient's e-mail address (owner, 2026-12-05). Allowed with exactly the "
+					+"2026-11-25), and fork step 2026120501 makes it the e-mail address of every chart but Non-patient, Archived and Deleted ones (owner, "
+					+"2026-12-05). Allowed with exactly the "
 					+"expected definition.") { ActualDefinition=PortalActiveEmailColumnDefinition });
 				listExceptions.Add(new SchemaException(SchemaDifferenceKind.ExtraIndex,"patient",PortalActiveEmailIndex,
-					"Unique key on the patient portal column patient._portal_active_email (each patient a different e-mail address, the "
+					"Unique key on the patient portal column patient._portal_active_email (each patient a different e-mail address, Non-patient, Archived and Deleted charts exempt; the "
 					+"one exception to Open Dental's tables); adoption keeps it with the column. Allowed with exactly the expected definition.")
 					{ ActualDefinition=PortalActiveEmailIndexDefinition });
 				foreach(string table in ArrayHqOnlyTables) {

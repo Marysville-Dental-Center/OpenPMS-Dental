@@ -111,7 +111,7 @@ namespace UiRefreshTests {
 						Shared("jane@example.com",1202,"Example","John",PatientStatus.Patient,new DateTime(1978,9,3)),
 						Shared("jane@example.com",1203,"Example","Jamie",PatientStatus.Inactive,new DateTime(2012,1,30)),
 						Shared("sam.sample@example.com",1410,"Sample","Sam",PatientStatus.Patient,new DateTime(1990,6,21)),
-						Shared("Sam.Sample@example.com",1588,"Sample","Samuel",PatientStatus.Archived,new DateTime(1990,6,21)),
+						Shared("Sam.Sample@example.com",1588,"Sample","Samuel",PatientStatus.Prospective,new DateTime(1990,6,21)),
 					};
 					listShared[4].GroupEmail="sam.sample@example.com";
 					Find(root,"labelIntro").Text=PatientEmailSharedText.GetIntro(state=="upgrade",PatientEmailRule.Group(listShared).Count,listShared.Count);

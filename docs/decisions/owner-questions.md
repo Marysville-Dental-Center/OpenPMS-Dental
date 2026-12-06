@@ -1834,3 +1834,9 @@ The design's open points (cards, 2026-12-05): the report before the upgrade, "Ad
 Built ([port note UNIQUE-EMAIL](../port-notes/UNIQUE-EMAIL.md)). The gallery (Edit Patient's "Phones same for entire family", the report in
 Reports > Standard > Lists, Add Family's e-mail setting shown unavailable, and the new window as the update and as the report shows it, at
 100% and 150%), card, 2026-12-05: "Approve (Recommended)" (G-UNIQUE-EMAIL in approved.tsv).
+
+**Narrowed the same day** (2026-12-05). The owner, in the OpenPMS API session, relayed here: "rule change: allow nonpatient and deleted
+patient", then "rule change: allow nonpatient, deleted and archived patient". Confirmed in this session (cards): "Yes, edit 2026120501
+(Recommended)" (the step changes in place, as no release carries it yet) and "Yes, exempt 1, 3 and 4 (Recommended)". Charts whose status is
+Non-patient, Archived or Deleted may share an address; every other status is covered. A merge archives the chart it merges from, so a merge
+settles a duplicate; the address still moves to the chart kept ("Move it").

@@ -789,12 +789,12 @@ namespace AdoptionValidation {
 
 		///<summary>Copies the tables that hold the time of adoption (ArraySnapshotTables) into the scratch database snapshot, for the row-by-row
 		///comparisons of I4 and X2.</summary>
-		///<summary>Runbook step 2 as staff would do it in the release they run: every patient who shares a non-empty e-mail address with a patient of a
-		///lower PatNum loses it (compared as the step's check compares). Returns the number of patients changed. Fictional data only.</summary>
+		///<summary>Runbook step 2 as staff would do it in the release they run: every patient the rule covers (not Non-patient, Archived or Deleted) who
+		///shares a non-empty e-mail address with such a patient of a lower PatNum loses it (compared as the step's check compares). Returns the number of patients changed. Fictional data only.</summary>
 		private static long CorrectSharedEmails(Db db,string database) {
 			db.Use(database);
-			return db.Execute("UPDATE patient p INNER JOIN (SELECT Email,MIN(PatNum) PatNumKeep FROM patient WHERE Email<>'' GROUP BY Email HAVING COUNT(*)>1) d "
-				+"ON p.Email=d.Email SET p.Email='',p.DateTStamp=p.DateTStamp WHERE p.PatNum<>d.PatNumKeep");//the stamp kept: every run starts the same
+			return db.Execute("UPDATE patient p INNER JOIN (SELECT Email,MIN(PatNum) PatNumKeep FROM patient WHERE Email<>'' AND PatStatus NOT IN (1,3,4) GROUP BY Email "
+				+"HAVING COUNT(*)>1) d ON p.Email=d.Email SET p.Email='',p.DateTStamp=p.DateTStamp WHERE p.PatNum<>d.PatNumKeep AND p.PatStatus NOT IN (1,3,4)");//the stamp kept: every run starts the same
 		}
 
 		private static void SnapshotTables(Db db,string database,string snapshot) {

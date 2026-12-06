@@ -144,7 +144,7 @@ namespace ForkMigrationTests {
 			Assert.AreEqual(1,listPatients.Count);
 			Assert.AreEqual("kept.two@example.test",listPatients[0].Email);
 			Assert.IsNotNull(Patients.GetFamily(patient.PatNum));
-			//UNIQUE-EMAIL: inactive, the address is still the patient's (whatever the status).
+			//UNIQUE-EMAIL: inactive, the address is still the patient's (Inactive is covered; NonPatient, Archived and Deleted are exempt).
 			patientOld=patientRead.Copy();
 			patientRead.PatStatus=PatientStatus.Inactive;
 			Patients.Update(patientRead,patientOld);
@@ -155,16 +155,23 @@ namespace ForkMigrationTests {
 		}
 
 		[TestMethod]
-		public void Patients_DuplicateEmail_IsTheRulesMessage_WhateverTheStatus() {
+		public void Patients_DuplicateEmail_IsTheRulesMessage_ExceptForTheExemptStatuses() {
 			Patient patient=NewPatient("kept.dup@example.test");
 			string expected=PatientEmailRule.GetMessage(patient.LName,patient.FName,patient.PatNum);
 			//Insert: a second patient with the address, active or not, and in another case.
-			foreach(PatientStatus patientStatus in new[] { PatientStatus.Patient,PatientStatus.Inactive,PatientStatus.Archived }) {
+			foreach(PatientStatus patientStatus in new[] { PatientStatus.Patient,PatientStatus.Inactive,PatientStatus.Prospective,PatientStatus.Deceased }) {
 				Patient patientSecond=new Patient { LName="Portalkeptdup",FName="Synthetic",Email="Kept.Dup@example.test",PatStatus=patientStatus };
 				ODException odException=Assert.ThrowsExactly<ODException>(() => Patients.Insert(patientSecond,false));
 				Assert.AreEqual(expected,odException.Message);
 				Assert.IsTrue(PatientEmailRule.IsDuplicateKeyError(odException.InnerException),odException.InnerException?.ToString());
 			}
+			//NonPatient, Archived and Deleted charts are exempt (owner, 2026-12-05): they may share it, and are never named as the other patient.
+			foreach(PatientStatus patientStatus in PatientEmailRule.ArrayStatusesExempt) {
+				Patient patientExempt=new Patient { LName="Portalkeptexempt",FName="Synthetic",Email="kept.dup@example.test",PatStatus=patientStatus };
+				Patients.Insert(patientExempt,false);
+				Assert.AreEqual("",PatientEmailRule.GetSaveProblem("kept.dup@example.test",patientExempt.PatNum,patientStatus));
+			}
+			Assert.AreEqual(patient.PatNum,PatientEmailRule.GetOtherWithEmail("kept.dup@example.test",0)?.PatNum);
 			//Update: another patient taking the address is refused and keeps their own.
 			Patient patientOther=NewPatient("kept.other@example.test",PatientStatus.Inactive);
 			Patient patientOld=patientOther.Copy();
@@ -173,9 +180,9 @@ namespace ForkMigrationTests {
 			Assert.AreEqual(expected,odExceptionUpdate.Message);
 			Assert.AreEqual("kept.other@example.test",DataCore.GetScalar("SELECT Email FROM patient WHERE PatNum="+POut.Long(patientOther.PatNum)));
 			//The check before a save names the same patient; the patient's own address is no problem.
-			Assert.AreEqual(expected,PatientEmailRule.GetSaveProblem("kept.dup@example.test ",patientOther.PatNum));
-			Assert.AreEqual("",PatientEmailRule.GetSaveProblem("kept.dup@example.test",patient.PatNum));
-			Assert.AreEqual("",PatientEmailRule.GetSaveProblem("",patient.PatNum));
+			Assert.AreEqual(expected,PatientEmailRule.GetSaveProblem("kept.dup@example.test ",patientOther.PatNum,PatientStatus.Inactive));
+			Assert.AreEqual("",PatientEmailRule.GetSaveProblem("kept.dup@example.test",patient.PatNum,PatientStatus.Patient));
+			Assert.AreEqual("",PatientEmailRule.GetSaveProblem("",patient.PatNum,PatientStatus.Patient));
 			Assert.AreEqual(patient.PatNum,PatientEmailRule.GetOtherWithEmail("KEPT.DUP@example.test",0)?.PatNum);
 			//Edit Patient's validation stops on it, with the message in Msg2.
 			Patient patientEdited=patientOther.Copy();

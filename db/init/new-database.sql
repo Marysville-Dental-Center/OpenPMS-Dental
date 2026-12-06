@@ -8663,7 +8663,7 @@ CREATE TABLE `patient` (
   `HasSignedTil` tinyint(4) NOT NULL,
   `ShortCodeOptIn` tinyint(4) NOT NULL,
   `SecurityHash` varchar(255) NOT NULL,
-  `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' then `Email` else NULL end) VIRTUAL,
+  `_portal_active_email` varchar(100) GENERATED ALWAYS AS (case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end) VIRTUAL,
   PRIMARY KEY (`PatNum`),
   UNIQUE KEY `portal_active_email_uniq` (`_portal_active_email`),
   KEY `indexLName` (`LName`(10)),

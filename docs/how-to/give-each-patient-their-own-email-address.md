@@ -1,7 +1,7 @@
 # Give each patient their own e-mail address
 
-Each patient has a different e-mail address, or none: no two patients share one, whatever their status (a family's members too). The
-program stops a save that would give a patient an address another patient has, and names that patient. Before the update that brings
+Each patient has a different e-mail address, or none: no two patients share one (a family's members too). Charts whose status is
+**Non-patient**, **Archived** or **Deleted** are exempt: they may share an address with anyone. The program stops a save that would give a patient an address another patient has, and names that patient. Before the update that brings
 this rule, the patients who share an address are corrected.
 
 ![Patients Sharing an E-mail Address: each address on more than one patient's chart, with the patients who have it](../screenshots/howto-unique-email-shared.png)
@@ -11,7 +11,8 @@ this rule, the patients who share an address are corrected.
 1. When the update starts, it first checks the addresses. If any patients share one, it shows **Patients Sharing an E-mail Address**
    (above) and changes nothing. Click **Print** or **Export** to keep the list, then **Close**.
 2. In the version you ran before, open each listed patient (**Family** module, **Edit Patient**) and give each one their own address, or
-   clear it (for example, a child who has none of their own).
+   clear it (for example, a child who has none of their own). A duplicate chart of the same person can instead be merged (**Merge
+   Patients**): the chart merged from is archived and its address moves to the chart kept.
 3. Start the update again. It runs once no two patients share an address.
 
 ## Every day

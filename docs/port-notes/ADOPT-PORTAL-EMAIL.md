@@ -5,8 +5,8 @@ Package ADOPT-PORTAL-EMAIL, on branch `adopt/keep-portal-email-1` from `main` (c
 needs that rule (one active patient per e-mail address) for sign-in. It replaces the decision of 2026-10-18 (M1) to drop them. A proper
 product setting comes later (docs/roadmap.md, "Not scheduled yet").
 
-**Since UNIQUE-EMAIL** ([port note](UNIQUE-EMAIL.md), owner 2026-12-05): fork step 2026120501 redefines the column as every patient's
-non-empty address (``case when `Email` <> '' then `Email` else NULL end``), so no two patients share one whatever their status; the
+**Since UNIQUE-EMAIL** ([port note](UNIQUE-EMAIL.md), owner 2026-12-05): fork step 2026120501 redefines the column as the
+non-empty address of every chart but Non-patient, Archived and Deleted ones (``case when `Email` <> '' and `PatStatus` not in (1,3,4) then `Email` else NULL end``), so no two other charts share one; the
 definition below is the earlier one, which the verifier now allows only before that step. A duplicate on save is the program's message.
 
 The expected definitions, as `SHOW CREATE TABLE` prints them (read from the local `od_253_schema`, which is built from a
