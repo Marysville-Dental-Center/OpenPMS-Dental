@@ -37,49 +37,49 @@ plans show the column read-only, as presented.
 
 - **Clicking** a blank, `?` or ☐ cell makes it ☑; clicking ☑ makes it ☐. Space does the same on the selected rows, so several
   procedures are decided at once. Nothing opens.
-- **Who:** a new permission, **Predetermination Decision** (given to the Providers group by the migration step; `openpms-api-permissions`
-  style: reserved number, audit entry per decision). Without it the column is read-only.
+- **Who:** a new fork permission, **Predetermination Decision** (`PredeterminationDecide`, 10204, in the OpenPMS API's block of
+  [openpms-api-permissions.md](openpms-api-permissions.md)), checked by the API on every decision. No upgrade grant: the administrator
+  grants it to the providers' user group. Without it the column is read-only.
 - **The practice's list:** Setup > Family / Insurance > **Predeterminations**: candidate procedure codes and ranges, edited and checked as
-  Edit Carrier's list is (`CarrierPreAuths.Check`), empty by default; the same window holds section 3's and 5's settings. The carrier's
+  Edit Carrier's list is (`CarrierPreAuths.Check`), empty by default; the same window holds the quiet time (section 3) and, through the API, section 5's settings. The carrier's
   list still marks candidates; neither decides.
 - **Through the API** (CLAUDE.md, a new feature takes the API path): the program reads the column's states and writes each decision with
-  the OpenPMS API's predetermination operations; it writes nothing to the database itself.
+  the OpenPMS API's predetermination operations (`/workflow/predeterminations`). The preauthorization itself is a claim, a billing write,
+  which stays in the program until the API has its billing engine (the API's decisions of 2026-11-28); and no API feature becomes a staff
+  task because of that rule, so the program makes and sends it by itself (section 3).
 - The `[PreAuth]` marker in the Description column, the Chart reminder and the appointment tag read the decision: a ☐ procedure no longer
   "needs" a preauthorization, a ☑ one is shown as on its way.
 
-## 3. After yes: created and sent with no staff step
+## 3. After yes: created, sent and posted with no staff step
 
-- **Created and sent by the OpenPMS API** once the patient's decisions have been left alone for a quiet time (setting, default 15
-  minutes, so the provider finishes the plan first): one preauthorization per patient and insurance plan (primary only; a secondary
-  predetermination stays the PreAuthorization button's, by hand), with the rows the PreAuthorization button makes today
-  (`PreAuthL.CreatePreAuth`: the claim, a preauth claimproc and estimate per procedure, the codes' default claim notes), sent through its
-  clearinghouse as Send Claims would. No one presses Send. A ☐ during the quiet time takes the procedure out before anything is made. A payer that takes no predeterminations online gets it by fax or
-  mail, as the clearinghouse routes claims.
-- **Once sent,** the cell no longer toggles (its menu offers "Withdraw", which files a task: a sent predetermination is withdrawn with the
-  payer by a person).
-- **Answered:** the API reads the payer's answers daily and posts each to its preauthorization as Edit Claim's preauthorization payment
-  does by hand (received, each procedure's estimate), with the payer's notes in the claim note and its lapse date. The Treatment Plan's
-  estimates and the appointment then show the payer's figures.
-- **Denied or held for more information:** not mapped yet (the owner, on claims: "we'll have explore this when there's one"); it files a
-  task with the payer's words until then.
+- **Created by the program** once the provider has left the patient's decisions alone for a quiet time (a program setting, default 15
+  minutes, so the plan is finished first), or at once when the provider moves to another patient or closes the module: one
+  preauthorization per patient and insurance plan for the ☑ procedures not yet in one (primary only; a secondary predetermination stays
+  the PreAuthorization button's, by hand), with the rows the PreAuthorization button makes (`PreAuthL.CreatePreAuth`: the claim, a preauth
+  claimproc and estimate per procedure, the codes' default claim notes), without opening Edit Claim. A check that would stop the button
+  (no clearinghouse, a "Do not bill to ins" procedure, mixed clinics) leaves the procedure ☑ and raises a workflow alert with the reason.
+- **Sent by the program** at once, as an 837 through the practice's default clearinghouse, as Send Claims would for that one claim. No
+  one presses Send. A payer that takes no predeterminations online gets it by fax or mail, as the OpenPMS API's clearinghouse routes
+  every claim.
+- **Once sent,** the cell no longer toggles; its menu offers "Withdraw", which files a task: a sent predetermination is withdrawn with the
+  payer by a person.
+- **Answered:** the API's clearinghouse reads the payer's answer and returns it as an 835 for a predetermination (`CLP02` 25, each line's
+  estimate as an `OA 101` adjustment). The program's automatic ERA processing posts it as it does any predetermination 835 (Open Dental's
+  own handling: the preauth claimprocs' estimates, the claim received), so the Treatment Plan's estimates and the appointment show the
+  payer's figures. The API keeps the estimate's lapse date and the payer's notes with the decision.
+- **Denied or held for more information:** not mapped yet (the owner, on claims: "we'll have explore this when there's one"); the API
+  files a task with the payer's words until then.
 
-## 4. Fork data
+## 4. Data
 
-The decision is not an Open Dental column (CLAUDE.md, schema): a fork-only table, `procpredet`, in a `ForkTableSet`, written only by
-the OpenPMS API (one writer per table):
+The decisions are the OpenPMS API's own data (one writer per table), not an Open Dental column (CLAUDE.md, schema): per procedure the
+decision (yes or no), who made it and when, and, from the payer's answer, the lapse date and the notes. Everything else is Open PMS's
+own: the preauthorization's claim and claimprocs (`claim.DateSent`, `DateReceived`, the estimates). The API serves both together as
+each procedure's state.
 
-| Column | |
-|---|---|
-| `ProcPredetNum` | key |
-| `ProcNum` | the procedure (unique) |
-| `Decision` | 1 yes, 2 no |
-| `UserNum`, `DateTDecided` | who decided, when |
-| `ClaimNum` | the preauthorization it went in (0 while none) |
-
-The candidate list and the values below (the quiet time, the default and measured time to answer, the tolerance, the days before an
-appointment) are the API's settings, kept by it and edited in the program's setup window (common rules: behaviour values are settings). The sent date, the
-answer and the lapse date are the preauthorization's own (`claim.DateSent`, `DateReceived`, the claimprocs; the lapse date in a
-`procpredet`-side column `DateLapses`, since Open Dental's claim has none).
+The program keeps two settings of its own (`forksetting`): the candidate list (`PredetCandidateCodes`, stored as `carrier.PreAuthCodes`
+is) and the quiet time. Section 5's values are settings of the API's job that files the tasks, edited in the same setup window (common
+rules: behaviour values are settings).
 
 ## 5. Scheduling while the answer is out
 
@@ -100,8 +100,9 @@ The owner, 2026-12-06: "predeter can take up to a week or so, need to consider t
 
 ## 6. Parts and order
 
-1. **PREDET-1, the API's operations** (written into the specification repository by its rules, built by the API's session):
-   `procpredet` and its step, the decisions and states, the settings, the permission check; then creating and sending the
-   preauthorization, reading and posting the answers, the tasks.
-2. **PREDET-2, the program:** the permission, the column, the setup window, the existing flags reading the decision; a how-to guide.
-3. **PREDET-3, scheduling** (section 5): the expected date, the appointment window's notes and the tasks.
+1. **PREDET-1, the API** (written into the specification repository by its rules, built by the API's session): the decisions and
+   each procedure's state (`/workflow/predeterminations`), the permission, the job that files section 5's tasks and its settings, and the
+   clearinghouse's predetermination answers as 835s.
+2. **PREDET-2, the program:** the permission, the column, the setup window, creating and sending the preauthorization, the existing
+   flags reading the decision; a how-to guide.
+3. **PREDET-3, scheduling** (section 5): the expected date and the appointment window's notes in the program; the tasks are PREDET-1's.

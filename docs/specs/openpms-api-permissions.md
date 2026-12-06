@@ -42,6 +42,7 @@ for the permissions of the API's features (50 values; later API permissions take
 | 10201 | `CallRecordingListen` | Listen to Call Recordings | Play or download a call's recording (not voicemail, which needs no permission: owner, 2026-11-28, "Separate", then "Everybody should be able to listen to voicemail") |
 | 10202 | `WorkflowSetup` | Workflow Setup | Set up the API's scheduled work: jobs, their triggers and templates, and see their runs |
 | 10203 | `AnalyticsDrillDown` | Analytics Drill Down | See the patients behind an analytics figure (the list a figure was counted from) |
+| 10204 | `PredeterminationDecide` | Predetermination Decision | Decide in the Treatment Plan module whether a procedure gets a predetermination ([predetermination-decision.md](predetermination-decision.md), package PREDET; reserved 2026-12-06, built with PREDET-2). No upgrade grant: the administrator grants it to the providers' user group |
 
 Names are the ones the API's specification already uses (its `docs/decisions.md`, 2026-11-29). `CallRecordingListen` is separate from
 `CommContacts` on purpose: a recording holds more than a note does, so an office may let staff work the inbox without hearing recordings.
