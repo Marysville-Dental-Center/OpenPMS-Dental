@@ -37,7 +37,7 @@ plans show the column read-only, as presented.
 
 - **Clicking** a blank, `?` or ☐ cell makes it ☑; clicking ☑ makes it ☐. Space does the same on the selected rows, so several
   procedures are decided at once. Nothing opens.
-- **Who:** a new fork permission, **Predetermination Decision** (`PredeterminationDecide`, 10204, in the OpenPMS API's block of
+- **Who:** a new fork permission, **Predetermination Decision** (`PredeterminationDecide`, 10205, in the OpenPMS API's block of
   [openpms-api-permissions.md](openpms-api-permissions.md)), checked by the API on every decision. No upgrade grant: the administrator
   grants it to the providers' user group. Without it the column is read-only.
 - **The practice's list:** Setup > Family / Insurance > **Predeterminations**: candidate procedure codes and ranges, edited and checked as
