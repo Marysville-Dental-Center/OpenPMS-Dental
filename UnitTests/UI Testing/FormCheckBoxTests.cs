@@ -15,7 +15,7 @@ namespace UnitTests{
 		public FormCheckBoxTests(){
 			InitializeComponent();
 			InitializeLayoutManager();
-			LayoutManager.ZoomTest=50;
+			LayoutManager.ZoomTest=150;
 		}
 
 		private void FormButtonTest_Load(object sender, EventArgs e){

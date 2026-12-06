@@ -37,7 +37,7 @@ namespace UiRefreshTests {
 
 		[TestMethod]
 		public void InputFrame_FocusChange_NoWindowsBorderAndNoMove_150() {
-			RunFocusCheck(zoomTest:50);
+			RunFocusCheck(zoomTest:150);
 		}
 
 		#region Helpers
@@ -65,6 +65,16 @@ namespace UiRefreshTests {
 					if(zoomTest!=0 && window.textBox.Height<window.HeightTextBoxDesign*1.3) {
 						listFailures.Add("The 150% layout was not applied: the text box is "+window.textBox.Height+" px tall (designed "
 							+window.HeightTextBoxDesign+").");
+					}
+					//The fonts zoom with the bounds: the title (drawn with ScaleFontODZoom) and the buttons' text were half size when the zoom test
+					//scaled the bounds by 1.5 and the fonts by 0.5.
+					if(zoomTest!=0 && Math.Abs(window.GetFontZoom()-zoomTest/100f)>0.001f) {
+						listFailures.Add("The title and the texts are not zoomed with the window: the font zoom is "+window.GetFontZoom()
+							+", not "+zoomTest/100f+".");
+					}
+					if(zoomTest!=0 && window.buttonFocus.Font.SizeInPoints<window.FontSizeButtonDesign*1.3f) {
+						listFailures.Add("The button's text was not zoomed: "+window.buttonFocus.Font.SizeInPoints+" pt (designed "
+							+window.FontSizeButtonDesign+" pt).");
 					}
 					int countPaints=0;
 					foreach(Control control in window.ListInputs) {
@@ -408,6 +418,7 @@ namespace UiRefreshTests {
 		public List<Control> ListInputs;
 		public Dictionary<Control,PaintProbe> DictProbes=new Dictionary<Control,PaintProbe>();
 		public int HeightTextBoxDesign;
+		public float FontSizeButtonDesign;
 
 		public TestFocusWindow(int zoomTest) {
 			InitializeComponent();
@@ -416,10 +427,16 @@ namespace UiRefreshTests {
 				DictProbes[control]=new PaintProbe(control);
 			}
 			HeightTextBoxDesign=textBox.Height;
+			FontSizeButtonDesign=buttonFocus.Font.SizeInPoints;
 			InitializeLayoutManager();
 			if(zoomTest!=0) {
 				LayoutManager.ZoomTest=zoomTest;
 			}
+		}
+
+		///<summary>The zoom of the window's fonts, the title's too (LayoutManager.ScaleMyFont).</summary>
+		public float GetFontZoom() {
+			return LayoutManager.ScaleMyFont();
 		}
 
 		private void InitializeComponent() {

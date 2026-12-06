@@ -110,7 +110,8 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 		private int _widthBorder96=5;
 		///<summary>Pulled from ComputerPrefs.LocalComputer.Zoom/100. Example 1.2. Default is 1, and this is never 0.</summary>
 		private float _zoomLocal=1;
-		///<summary>Example 140 to test 140% zoom</summary>
+		///<summary>Example 140 to test 140% zoom: the zoom a test sets in place of ComputerPrefs.LocalComputer.Zoom, with the same meaning (ScaleMy
+		///is the Windows scale times it, ScaleMyFont is it). 0 is off.</summary>
 		public float ZoomTest=0;
 		///<summary>UI-PLAIN: the LayoutManager without a dpi whose ScaleMy is the zoom the shared looks draw at (GetZoomOfLooks).</summary>
 		private static LayoutManagerForms _layoutManagerLooks;
@@ -707,7 +708,7 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 				return _scaleMS;
 			}
 			if(ZoomTest!=0){
-				return _scaleMS+ZoomTest/100f;
+				return _scaleMS*ZoomTest/100f;//as the zoom setting: 1.5*1.2=1.8 (it added ZoomTest/100 here but multiplied the fonts, so a zoom test drew the fonts at a different scale than the bounds)
 			}
 			if(!Db.HasDatabaseConnection()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.
@@ -745,7 +746,7 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 				return 1;
 			}
 			if(ZoomTest!=0){
-				return (ZoomTest/100f*_scaleMS);//120/100*1.5=1.8
+				return ZoomTest/100f;//as the zoom setting: 120 gives 1.2; Windows scales the points by its dpi
 			}
 			if(!Db.HasDatabaseConnection()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.

@@ -266,7 +266,7 @@ namespace BPERIOTests {
 					FormOpenDental.PatNumCur=PAT_NUM;
 					using ContrPerio contrPerio=new ContrPerio();
 					contrPerio.LayoutManager.Is96dpi=scale==1f;
-					contrPerio.LayoutManager.ZoomTest=scale==1f ? 0 : (int)Math.Round((scale-1f)*100);
+					contrPerio.LayoutManager.ZoomTest=scale==1f ? 0 : (int)Math.Round(scale*100);//a zoom, as the zoom setting: 150
 					contrPerio.Font=new Font("Microsoft Sans Serif",8.25f*scale);
 					contrPerio.Size=sizeRoom;
 					contrPerio.ListPerioExams=PerioExams.Refresh(PAT_NUM);
