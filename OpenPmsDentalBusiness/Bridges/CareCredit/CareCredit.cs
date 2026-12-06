@@ -1,6 +1,6 @@
 // CareCredit (Synchrony) patient financing: the facade this program calls, with the same public surface the prebuilt Bridges.dll had (re-implemented
 // from how this repository calls it; the binary was never decompiled), talking to Synchrony directly with the office's own credentials.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

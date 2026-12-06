@@ -1,6 +1,6 @@
 // The Group Note window's size, remembered per user on the workstation (25.4 larger, resizable window; remembering is a fork addition). Uses a scratch
 // file in the temp folder, never the real one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

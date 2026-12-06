@@ -1,6 +1,6 @@
 // Open Dental 26.2's extraction graphic on the tooth chart (owner question O-20 of docs/specs/wpf-tooth-chart-plan.md; since the owner's rule of
 // 2026-11-14, "keep it the same as OD latest version", on by default as in Open Dental 26.2). Package TC-5; the rules are in docs/port-notes/TC-5.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using CodeBase;

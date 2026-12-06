@@ -1,7 +1,7 @@
 // Tests for the USPS address validation program link: the gates that keep it off by default, the settings it reads, and the rows it inserts.
 // The gate tests fill the caches directly (no database). The row tests use a scratch MariaDB database on this computer and are skipped
 // (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

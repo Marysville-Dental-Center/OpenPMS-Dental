@@ -3,7 +3,7 @@
 // with its screen colours, which the grid restyle (UI-5) moves to the UiTheme tokens. The print fonts are GridOD's own print font fields, pinned
 // the same way. Not a theme: these values do not change with the look. They are GridOD's screen colours of today, kept here on their own so
 // the shared controls' colour scan (NoHqTests UiThemeScanTests, which reads GridOD.cs) keeps shrinking as UI-5 restyles the screen.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Drawing;
 
 namespace OpenPmsDental.UI {

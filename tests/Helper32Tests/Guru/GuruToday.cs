@@ -1,7 +1,7 @@
 // The Guru code of WpfControlsOD/Bridges/Guru.cs before S3a-14 of the .NET 10 move that builds MedVisorInterface.dll's patient structure:
 // MVPatient, Tidy and ToCPlusPlusStructure, kept here to compare the helper's structure with byte for byte (GuruModuleTests). The text is the
 // old one; only the class is renamed (MVPatientToday) and the vfptr comment block is left out.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 

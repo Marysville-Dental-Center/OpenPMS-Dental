@@ -1,7 +1,7 @@
 // The one place these tests connect: the local MariaDB at 127.0.0.1:3306, which the rule exempts. Scratch databases test_dbsec_*. With the
 // local test server's CA (DevDbTls, docs/port-notes/DB-TLS.md) the helpers connect encrypted; the program's own loopback string without a CA
 // stays SslMode=none, which the server refuses once it requires TLS (require_secure_transport).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using DataConnectionBase;

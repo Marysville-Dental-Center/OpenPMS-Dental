@@ -2,7 +2,7 @@
 // migration runner to the Open Dental 26.1.70 schema, which has claimproc.Etrans835AttachNum. Synthetic data only. Skipped (inconclusive) when the
 // local MariaDB does not answer, or when FORKMIGRATION_TEST_DB=skip. The name is unique per run (time, process id, random number), and the
 // database is dropped at the end of the run.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

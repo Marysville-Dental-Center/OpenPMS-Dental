@@ -1,6 +1,6 @@
 // The shared measuring files (Shared\TextFit*.cs, package UI-0b, docs/port-notes/UI-0b.md): the measuring method by control type, the 0.96
 // factor, the classification of section 5.3, the ink check, and the bounds record's format and rules. No database, no window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;

@@ -2,7 +2,7 @@
 // permissions CommContacts, WorkflowSetup and AnalyticsDrillDown to the user groups that hold the Open Dental permissions the API used as their
 // stand-ins (level 2026112801 of this feature's range 2026112801 to 2026112809). CallRecordingListen gets no upgrade grant. No schema change:
 // grouppermission rows only. The step itself is SQL since SQL-3: db/migrations/2026112801_api_permission_grants.sql.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

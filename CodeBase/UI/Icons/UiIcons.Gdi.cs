@@ -2,7 +2,7 @@
 // filled with antialiasing, pixel centres at +0.5 as in the SVG (PixelOffsetMode.Half), fill rule nonzero (FillMode.Winding); GetBitmap for the
 // places that need a bitmap. This is also the OnlyGDI path of the program (NoD2D.txt, IconLibrary.OnlyGDI): OpenPmsDental.UI.Direct2d.DrawGlyph
 // falls back to it. System and System.Drawing only, C# 7.3: RdlDesign can compile this file in as a linked file (UI-9a-7).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

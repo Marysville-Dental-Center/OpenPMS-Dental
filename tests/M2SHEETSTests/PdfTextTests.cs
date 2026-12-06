@@ -1,6 +1,6 @@
 // Sheet PDFs (SheetDrawingJob.CreatePdf) with text in several scripts: Latin text keeps the old output byte for byte, Cyrillic and Greek are
 // written as Unicode text with the font embedded, and text the PDF library cannot lay out becomes a transparent 300 dpi image.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Linq;

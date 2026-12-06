@@ -1,5 +1,5 @@
 """The rename's token pass: renames the old internal code names to the new ones as whole words, in any context (strings, comments and
-docs included), except inside the KEEP spans below. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+docs included), except inside the KEEP spans below. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 repository root.
 
 Stage 2 of the rename (docs/port-notes/RENAME.md) ran this pass after tools/Rename-ToOpenPmsDental.ps1, whose C# pass never touches string

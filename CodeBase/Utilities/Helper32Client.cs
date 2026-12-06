@@ -2,7 +2,7 @@
 // OpenPmsDentalHelper32.exe from the sub folder Helper32\ of the program's folder on first use (S3b-4: there with its own x86 runtime), one
 // helper per program process, and calls its modules over a named pipe
 // that only the current user may open. The protocol is OpenPmsDentalHelper32\Helper32Protocol.cs, linked into this assembly.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

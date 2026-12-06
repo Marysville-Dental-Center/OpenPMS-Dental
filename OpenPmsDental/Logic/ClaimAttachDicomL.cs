@@ -2,7 +2,7 @@
 // for a DICOM document or a .dcm file, gets the 8-bit copy (OpenPmsDentalBusiness.ClaimAttachDicom) and attaches it the way it attaches any other
 // image. A DICOM file the program cannot read shows a clear message and nothing is attached. See docs/port-notes/CLAIM-DCM.md.
 // This file is part of the open source dental practice management software derived from Open Dental.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

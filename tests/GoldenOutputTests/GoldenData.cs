@@ -2,7 +2,7 @@
 // 97000 ZIP range, 555 phone numbers, Z procedure codes, a ZZ payer ID. Dates are fixed in 2025, so no output depends on the day the tests run, and
 // every primary key is fixed: each table starts at its own AUTO_INCREMENT base (above every row the init file brings), and the rows go in in
 // the same order every time.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

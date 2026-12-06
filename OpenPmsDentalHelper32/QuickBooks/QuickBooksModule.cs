@@ -3,7 +3,7 @@
 // same order, and the program the same results and messages. Only the values the old code read from the program's preferences come as
 // arguments (QuickBooksCommands), and the session manager comes from a factory, which tests replace with a fake that records each call
 // (tests\Helper32Tests, QuickBooksModuleTests). Open Dental's code, GPL.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Interop.QBFC10;

@@ -3,7 +3,7 @@
 // scale, not in points at the graphics' dpi), inline (a calendar a window lays out) and as a date picker's drop-down in a program window
 // (FormODBase) and in a plain window (the graphs' controls), and the drop-down's place on the screen (UiDateDropLook.GetDropBounds). Off screen;
 // nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

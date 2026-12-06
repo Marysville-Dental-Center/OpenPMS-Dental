@@ -5,7 +5,7 @@
 // with the same SOAPAction, content type and user agent, and a SOAP fault becomes a SoapFaultException with the fault's text, code, actor and
 // detail. The envelope equivalence with the old proxies is proved by tests/VDXC2Tests/SoapEnvelopeTests.cs. DentalXChange's rpc/encoded
 // eligibility call (DciSoapClient) writes its body by hand and uses Send here for the rest.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

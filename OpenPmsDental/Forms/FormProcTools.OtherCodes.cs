@@ -1,5 +1,5 @@
 // Procedure Code Tools, Canada: the Other Codes button (Open Dental 25.4; backlog package M2-CAN, feature v25_4-canada-other-proc-codes).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Globalization;

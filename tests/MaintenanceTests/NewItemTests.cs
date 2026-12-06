@@ -1,6 +1,6 @@
 // A new maintenance item (docs/specs/routine-maintenance.md, "Item setup"; owner decision of 2026-11-02): the setup window's defaults, with the
 // first due date (the anchor) today. No database access.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

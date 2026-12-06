@@ -1,7 +1,7 @@
 // Open Dental 26.2 (P262-GLIDEWELL): the JSON this program sends to Glidewell and reads back, stored in glidewellmsg.RawJsonRequest and
 // RawJsonResponse. The field names are the ones Open Dental's 26.2 database documents list for those two columns; everything the documents do not
 // say (number or text, date and gender formats, the name of the status field) is INFERRED and named in docs/port-notes/P262-GLIDEWELL.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

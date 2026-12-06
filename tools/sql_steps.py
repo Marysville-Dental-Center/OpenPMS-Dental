@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Licensed under the GNU General Public License, version 2. See LICENSE in the repository root.
+# Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 """Applies the fork's SQL migration steps (db/migrations/<level>_<name>.sql) to a database with the MariaDB client, on any system.
 
 The program's ForkMigrationRunner applies the same steps on Windows (docs/specs/cross-platform-database.md). Both record a step the

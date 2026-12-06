@@ -1,6 +1,6 @@
 // CareCredit (Synchrony) patient financing: HTTP client for Synchrony's Patient Data Service, called from this workstation with the office's own
 // credentials. Never contacts any other host.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

@@ -3,7 +3,7 @@
 // caller either checks before it writes or catches the exception, shows it and stops before it writes, so the program never ends on it
 // (ProgramEntry's handler) and no record is written without the signature. The forms cannot run in a test (they need the program's database
 // and windows), so these tests read their source; the behaviour of the box itself is TopazWrapperTests'.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;

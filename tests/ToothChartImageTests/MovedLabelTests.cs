@@ -2,7 +2,7 @@
 // point that survives the round trip through toothinitial.DrawText (SetText writes the workstation's number format, GetTextPoint reads only
 // digits and a dot) under en-US and de-DE. The tests raise TextMoved as an engine does; since TC-5 the WPF chart raises it (TextDrawingTests,
 // and the round trip through the database in TextAndExtractionDbTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Globalization;

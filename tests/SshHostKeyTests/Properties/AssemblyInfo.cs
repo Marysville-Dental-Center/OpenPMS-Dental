@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tests for the remembered SSH host keys.")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyProduct("SshHostKeyTests")]
-[assembly: AssemblyCopyright("GPL v2")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: ComVisible(false)]
 [assembly: Guid("6836f5a9-2c5b-4333-bc56-42a9b391d29d")]
 [assembly: AssemblyVersion("1.0.0.0")]

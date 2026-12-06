@@ -4,7 +4,7 @@
 // sources and the users left out of the CRM. The program keeps no copy; each is read and saved with its ETag. No window, no database.
 // UI-ORG-1 (docs/specs/ui-organization.md #3; owner, 2026-12-02, answer 3): the Communication section is edited in Setup > CRM (FrmCrmSettings), the
 // CRM's setup home; Setup > OpenPMS API > Practice settings keeps the sections of the API's other parts as API-SET adds them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

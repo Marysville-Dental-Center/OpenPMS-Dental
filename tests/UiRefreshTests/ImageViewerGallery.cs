@@ -1,6 +1,6 @@
 // Pictures of the image viewer window (imaging design P1, owner 2026-11-22) for the owner's gallery. Opt-in: OPMS_IMAGE_VIEWER_GALLERY names
 // the folder. The window is filled with synthetic images through its private fields, as FitGallery fills windows with sample content: no
-// program, no database. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// program, no database. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

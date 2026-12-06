@@ -1,7 +1,7 @@
 // One scratch database for the P262-GLIDEWELL database tests: every table of the 26.2.0 reference schema (SchemaVerifier.GetReference), empty,
 // plus the rows the business layer reads. Synthetic data only: nothing here reads or copies an office database, nothing connects to any server
 // but 127.0.0.1:3306, and Glidewell is never called (the tests use FakeGlidewellClient).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

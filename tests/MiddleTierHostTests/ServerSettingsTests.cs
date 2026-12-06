@@ -1,7 +1,7 @@
 // The Middle Tier server's settings and limits (package S3b-6 of the .NET 10 move, docs/port-notes/S3b-6.md), without a database: the
 // defaults (/OpenDentalServer, 1 GiB), the limits Kestrel and IIS get, the HTTPS-only check of the addresses, the IIS web.config and the
 // appsettings.json that ship with the server.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

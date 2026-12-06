@@ -1,6 +1,6 @@
 // Source checks for the B-CLAIM hooks in the windows (WinForms, never shown in tests) and in the shared data classes, so a merge that drops one
 // fails here. They read the repository files; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using ForkMigrationTests;

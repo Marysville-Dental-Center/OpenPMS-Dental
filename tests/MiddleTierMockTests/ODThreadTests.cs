@@ -5,7 +5,7 @@
 // Package S3a-1 (no more Thread.Abort) rewrote the two tests that relied on Join aborting a thread, ODThread_RunParallel_IsSynchronous and
 // ODThread_CatchThreadAbortException, for cooperative cancellation (they keep their names), and added the ODThread_JoinTimeout_ and
 // ODThread_RunParallel_Timeout tests: a Join that times out returns false, asks the thread to quit and lets it finish on its own.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

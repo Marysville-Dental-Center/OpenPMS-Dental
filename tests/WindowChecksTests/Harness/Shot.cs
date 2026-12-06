@@ -1,7 +1,7 @@
 // Screenshots without the screen: a window is printed into a bitmap with PrintWindow (PW_RENDERFULLCONTENT, which also renders DirectX and
 // WPF content), a WinForms control with DrawToBitmap and a WPF visual with RenderTargetBitmap. Each picture is saved as PNG under the
 // checklist's file name in the results folder, and measured, so a check can tell a drawn window from a blank one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

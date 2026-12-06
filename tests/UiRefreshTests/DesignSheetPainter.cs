@@ -1,7 +1,7 @@
 // The design sheet's drawing kit (package UI-1, docs/specs/ui-refresh-plan.md sections 3.3 and 3.6, docs/port-notes/UI-1.md): a page that grows as
 // it is drawn and is cropped when saved, and a painter that draws in device pixels at a scale with the tokens of one look (the light look, or a
 // Windows contrast theme through the high-contrast mapping), snapping lines and corners as section 3.3 says. Off screen only: GDI+ into bitmaps.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

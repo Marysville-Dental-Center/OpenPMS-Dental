@@ -2,7 +2,7 @@
 // its filters to listCommContacts' query, the Status buttons and the patient line of a contact, the inbox's action strip, the wait's words and colour,
 // how a closed item closed, the empty lists' words, the calls going on now, the History's rows and the Sync tab's rows. No window, no database, no
 // static mutable state; each is tested without a window (CommLogicTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

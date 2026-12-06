@@ -4,7 +4,7 @@
 // every fork migration of this build, which creates the ehrcode table), by the first test that needs it, and dropped after the last test
 // (ValueSetDbTests' ClassCleanup); a test may make an extra empty one and drops it itself. Leftovers older than 12 hours are dropped first.
 // Synthetic rows only. Without the server the tests are inconclusive (EHR_TEST_DB=skip skips them; EHR_KEEP_DB=1 keeps the database).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,7 +1,7 @@
 // v25_1-account-salestax-sort-bottom: in the account ledger, and on statements that use the ledger sort, sales tax rows (procedures with the
 // sales-tax code and adjustments of the sales-tax adjustment type) go after every other row of their date, keeping the usual order among
 // themselves. Order across dates does not change.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

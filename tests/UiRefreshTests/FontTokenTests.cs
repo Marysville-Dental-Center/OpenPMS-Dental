@@ -5,7 +5,7 @@
 // preference page and ControlImages through AddUnscaled); the underlined labels of FormInsBenefits still draw without underline; content keeps
 // its fonts (a marked panel, a sheet field of FormSheetFillEdit and a composite one's children, the perio chart's picture, the patient dashboard at 100% and one zoom step,
 // the tooth chart's pinned font); a late MarkContent throws. No database (the no-database guard refuses every connection), no window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -4,7 +4,7 @@
 // StrokeStrongHover under the mouse, Stroke when disabled, the focus ring with keyboard cues; "no colour" a white box with a diagonal line) and the
 // colours of the database integrity warning triangle (Warning, or Danger for the red one, with the white mark). Drawn with UiControlPaint's shapes
 // (UI-4a), so the snapping rule of section 3.3 holds and the controls give the design sheet's pixels. Windows Forms and System.Drawing only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

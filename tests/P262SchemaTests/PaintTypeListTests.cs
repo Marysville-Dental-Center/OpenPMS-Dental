@@ -1,7 +1,7 @@
 // P262-SCHEMA owner question 2 (answered on 2026-11-07) hid the paint type TextBelow (18) from the procedure code paint type lists until the tooth
 // chart drew it. The Chart module shows it since TC-5 (docs/specs/wpf-tooth-chart-plan.md, O-21), so every list offers it, last, and the new
 // code window's cast of the list index to the paint type stays valid. The rule without a database, and the two windows read from the sources.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

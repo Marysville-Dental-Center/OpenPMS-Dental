@@ -4,7 +4,7 @@
 // corrective actions; the Work Days window. FitGallery runs no Load and has no database, so the states are filled here, only when
 // OPMS_UI_MAINT2_GALLERY_STATES=1: the windows' other pictures stay as they are. The step picture is a synthetic colour gradient drawn here.
 // Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

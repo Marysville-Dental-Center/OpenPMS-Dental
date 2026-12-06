@@ -3,7 +3,7 @@
 // it sent, and it goes out through MailKit on every port (port 465 too, which the Direct-based code refused), against the fake SMTP server on
 // 127.0.0.1. The certificates are self-signed, made in memory for each test and removed afterwards; the store test uses a store of the current
 // user with a name of its own, which it deletes. The real NHINDPrivate store (Local Computer) is only read, never written. Licensed under the
-// GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

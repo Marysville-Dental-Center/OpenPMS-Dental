@@ -2,7 +2,7 @@
 // Account > Quick Procs > Sales Tax adds one completed procedure with the office's sales-tax procedure code. Its fee is the tax on the highlighted
 // completed procedures. It is a second way to post sales tax, next to the 24.3 sales-tax adjustments. Both use ClaimProcs.ComputeSalesTax for each
 // procedure, so the two methods always give the same total.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

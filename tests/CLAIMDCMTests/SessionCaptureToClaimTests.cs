@@ -5,7 +5,7 @@
 // the Imaging module shows for the stored window; the DICOM file and the document are never changed and never sent. The store behind
 // RadiographImport is an in-memory fake that writes the file into a temporary A to Z patient folder: no database and no network. All images
 // and values are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

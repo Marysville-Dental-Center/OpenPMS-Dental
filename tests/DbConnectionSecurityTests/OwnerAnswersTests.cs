@@ -1,7 +1,7 @@
 // The owner's answers of 2026-11-02 for the connection settings: the tool removes only a client certificate it imported itself, a save sets
 // FreeDentalConfig.xml's rights back to the program folder's, a silent setup whose connection step fails ends with exit code 10, and the
 // start-up's sql_mode stop names the option-file fix.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

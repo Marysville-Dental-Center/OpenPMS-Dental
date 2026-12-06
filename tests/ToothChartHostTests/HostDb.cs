@@ -4,7 +4,7 @@
 // prefix OPMS_CHART_HOST_TEST_DB_PREFIX names, such as "tc8b_"), and a
 // run drops only names of that pattern that are more than 12 hours old (left by a crash, or kept with OPMS_CHART_HOST_TEST_KEEP_DB=1).
 // OPMS_CHART_HOST_TEST_DB=skip skips the tests (inconclusive), as does a server that does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

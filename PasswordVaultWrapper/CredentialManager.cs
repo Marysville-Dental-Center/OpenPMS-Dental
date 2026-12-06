@@ -1,6 +1,6 @@
 // The Windows Credential Manager through advapi32.dll (package S3a-5 of docs/specs/net10-plan.md): generic credentials of the signed-in
 // Windows user on this computer. Pointer-size safe (IntPtr fields), so it runs unchanged in the 64-bit program of stage 3b.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

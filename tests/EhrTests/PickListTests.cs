@@ -4,7 +4,7 @@
 // medication labels, the recommended SNOMED CT codes picked from the value-set rows, and source checks of the windows (the grid's Tag, no
 // Enum.Parse, the read-only "other" row, the role's code in the medical window, no OID or SNOMED CT literal left). Every code is a made-up TEST
 // code; the value-set rows are built in memory. PickListDbTests fills the same lists from an imported synthetic release.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

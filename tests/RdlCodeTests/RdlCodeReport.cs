@@ -8,7 +8,7 @@
 // handed to the engine by the host's RdlEngineConfig.CreateConnection hook, as the program hands it its MySqlConnector connections), so no
 // database is asked. The text is in the format of that test (RenderToText), so the page text equals its record,
 // tests\GoldenOutputTests\Fixtures\rdl-code-report.txt.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Specialized;

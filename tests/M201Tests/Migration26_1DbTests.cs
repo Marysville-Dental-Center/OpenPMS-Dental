@@ -5,7 +5,7 @@
 // - a database already at 26.1.70 (as Open Dental would leave it) is not changed by any step up to 26.1; the 26.2 step then adds exactly the 26.2
 //   changes (tests/P262SchemaTests).
 // Skipped (inconclusive) when the local MariaDB does not answer. No office data is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -3,7 +3,7 @@
 // in px at 96 DPI for Segoe UI 9 pt; scale them with the window's DPI (LayoutManager.Scale). The one source is
 // tests/UiRefreshTests/Data/grid-numbers.tsv, which the planner (tools/UiFit/grid_tools.py) reads; GridNumbersTests fails when a constant here
 // differs from its row there (the row's name in upper case). C# 7.3, System only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 
 namespace CodeBase {
 	///<summary>The layout grid's numbers (UI-12), in px at 96 DPI.</summary>

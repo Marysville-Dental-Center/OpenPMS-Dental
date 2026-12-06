@@ -4,7 +4,7 @@
 // save is the rule's message; "same for family" copies phones only; a merge moves the address.
 // A fresh development database (the seed dump and the 24.3 convert chain), the office's column and key added as a patient portal made them
 // (active patients only), then adopted with every fork migration step. Synthetic rows only. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

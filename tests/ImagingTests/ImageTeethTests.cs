@@ -1,5 +1,5 @@
 // The teeth of an image (imaging design P2, owner 2026-11-22): the rule for an image moved to another slot (design D6) and the tooth list's
-// format. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// format. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

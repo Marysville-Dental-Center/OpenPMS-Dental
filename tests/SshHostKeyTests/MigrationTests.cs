@@ -1,6 +1,6 @@
 // The SSH host keys step (2026110221) and the fork table declaration: on an empty and on an already migrated scratch database, the level, the
 // declaration, the schema verifier, the adoption rule and the README.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

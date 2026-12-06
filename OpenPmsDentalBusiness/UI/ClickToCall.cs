@@ -4,7 +4,7 @@
 // the main window's (IClickToCallHost among the open windows) unless a caller (a test) passes one. While this workstation's softphone is
 // off every window is exactly as without click to call. Here, beside GridOD, because the grid's phone columns use it too. No static mutable
 // state: each attachment keeps its state in its own object, released with its control.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

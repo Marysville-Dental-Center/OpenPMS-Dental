@@ -1,6 +1,6 @@
 // The PDF JavaScript preference on a real database: a fresh 24.3.63 database (built like tools/New-DevDatabase.ps1) upgraded by the fork
 // migration runner, with a unique per-run name, dropped afterwards. Synthetic data only. Skipped (inconclusive) when the local MariaDB does not
-// answer or when FORKMIGRATION_TEST_DB=skip. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository
+// answer or when FORKMIGRATION_TEST_DB=skip. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository
 // root.
 using System;
 using System.Globalization;

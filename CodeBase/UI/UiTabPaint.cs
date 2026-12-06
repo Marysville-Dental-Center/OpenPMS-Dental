@@ -5,7 +5,7 @@
 // it is dragged). Drawn with UiControlPaint's shapes (UI-4a), so the snapping rule of section 3.3 holds, and the same shapes as the design sheet's
 // drawing of the families (tests/UiRefreshTests/DesignSheetControls.cs: DrawTabHeader, DrawTabsComposite, DrawSplitter). Windows Forms and
 // System.Drawing only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

@@ -1,5 +1,5 @@
 // v25_4-family-referral-phone: the referral's primary phone holds up to 30 characters; 10-digit values keep the office phone format.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;

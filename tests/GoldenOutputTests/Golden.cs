@@ -1,7 +1,7 @@
 // The fixture files of the golden outputs (docs/port-notes/S3a-4.md): compare an output byte for byte with its committed record, or, in record mode,
 // write the record anew. The records were written by the .NET Framework 4.8 build; stage 3b of the .NET 10 move compares the .NET 10 build with them
 // as they are.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.IO;

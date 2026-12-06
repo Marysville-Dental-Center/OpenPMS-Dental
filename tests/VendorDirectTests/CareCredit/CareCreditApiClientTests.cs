@@ -1,6 +1,6 @@
 // Tests for the CareCredit HTTP client against a fake handler: token grant, bearer token reuse, the 401 retry rule, error mapping, the URL
 // policy and no automatic retry of POSTs. Never touches the network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Net;

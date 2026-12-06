@@ -1,6 +1,6 @@
 // The colour tokens of the UI refresh (docs/specs/ui-refresh-plan.md, section 3.2; package UI-1, docs/port-notes/UI-1.md), light only, and their
 // high-contrast partners. Windows Forms and System.Drawing only, C# 7.3: RdlDesign can compile this file in as a linked file (section 3.6).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

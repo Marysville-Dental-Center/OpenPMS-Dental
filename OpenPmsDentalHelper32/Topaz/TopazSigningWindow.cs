@@ -1,5 +1,5 @@
 // The helper's own small window in which a patient signs on a Topaz pad (S3a-14 of the .NET 10 move, docs/port-notes/S3a-14.md, section 5).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Windows.Forms;

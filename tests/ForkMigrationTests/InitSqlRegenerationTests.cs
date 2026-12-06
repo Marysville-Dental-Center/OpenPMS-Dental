@@ -2,7 +2,7 @@
 // regenerated file fails here. The generator builds a whole database, so this test lives with the slow fork migration assemblies (run-tests
 // -Mode Full, or -Include ForkMigrationTests) rather than in tests/InitSqlTests, which checks the committed file itself. Skipped (inconclusive)
 // when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.IO;

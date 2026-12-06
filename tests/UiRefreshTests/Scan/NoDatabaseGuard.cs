@@ -3,7 +3,7 @@
 // (DataConnectionBase\DbConnectionSecurity.CheckConnectionString) refuses before any connection is made (a server over the network without
 // server verification, CA or credentials; the host is in the reserved .test domain and is never resolved). The type is then listed as needing
 // a database, with the refusal as its reason. Without the guard the empty connection would go to this computer's server.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using DataConnectionBase;

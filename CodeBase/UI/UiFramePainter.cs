@@ -6,7 +6,7 @@
 // matching the rest"): moved here from WpfControlsOD's FramePainter, which keeps the office's Misc Colors (DefCatMiscColors is the business
 // layer's, which CodeBase does not reference) and hands everything else to this class, so the plain exes, which reference CodeBase or compile
 // its UI files in (RdlDesign, UpdateFileCopier), draw the frame FormODBase draws. Only Windows Forms, System.Drawing and Win32.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;

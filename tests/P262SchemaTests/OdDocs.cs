@@ -1,7 +1,7 @@
 // Reading Open Dental's published 26.2 database documents (OpenDentalDocumentation26-2.xml, OpenDentalDiffDocumentation26-2.xml) as data, and
 // comparing a schema with them the way M2-01 compared the 26.1 reference (docs/port-notes/M2-01.md). The documents are not in the repository:
 // the checks run when P262_OD_DOCS_DIR (or M201_OD_DOCS_DIR) names a folder that holds them, and are inconclusive otherwise.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

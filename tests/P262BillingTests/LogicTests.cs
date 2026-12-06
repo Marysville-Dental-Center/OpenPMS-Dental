@@ -1,7 +1,7 @@
 // The parts of the 26.2 billing and statements overhaul (package P262-BILLING) that need no database: the stored form of the electronic billing
 // settings (the same text Billing Defaults wrote before 26.2), the choices of the Statement Options window, the per-clinic settings object, and
 // the rows Billing Options' Save Defaults writes for the selected clinic.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

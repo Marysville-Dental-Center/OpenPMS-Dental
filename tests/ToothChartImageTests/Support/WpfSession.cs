@@ -1,7 +1,7 @@
 // REL-0.1-FIX: the guard of the tests that need WPF to draw. A locked or disconnected remote desktop session draws nothing with WPF's
 // RenderTargetBitmap (WINCHK-3; RuntimeBaselineTests.WpfRendersInThisSession reports it), so a test of the chart's pictures is inconclusive
 // there, with the reason, and runs in full in a connected session. Linked into ToothChartHostTests and BINATests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -1,7 +1,7 @@
 // Groups F, G and H of the checklist: the dashboard and its graph cells' menus (in process), the reports (in process; G2's RDL file is copied into the scratch copy's A to Z
 // folder before the program starts, as the Custom Reports menu is built at start-up, and deleted afterwards), and RdlDesigner (out of process,
 // its main menu, a MenuStrip since S3a-M3a, chosen through UI Automation by the items' texts).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

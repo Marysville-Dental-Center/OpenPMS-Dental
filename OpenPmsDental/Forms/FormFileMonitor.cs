@@ -1,5 +1,5 @@
 // B-SHELL (v25_3-tools-file-monitor): Help, File Monitor.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

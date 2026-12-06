@@ -1,7 +1,7 @@
 // Integration tests for PaySimple against a scratch MariaDB database on this computer: the ACH payments query, the runtime-inserted settings,
 // reading the stored key, and a charge whose result is unknown. HTTP goes to a fake handler. Skipped (inconclusive) when no server answers at
 // 127.0.0.1:3306 as root with a blank password, or when VENDORDIRECT_TEST_DB=skip. The credentials are made-up test values.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

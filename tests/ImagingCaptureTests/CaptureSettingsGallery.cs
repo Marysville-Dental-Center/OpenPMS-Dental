@@ -4,7 +4,7 @@
 // Opt-in: OPMS_DEVSET_GALLERY names the folder; skipped otherwise, and inconclusive where WPF draws nothing (a disconnected desktop). The
 // layout audit below runs everywhere: it lays the window out in each state without drawing it and checks that every control is inside the
 // window, that no two overlap, and that no label's text is cut. No device, database or program; fictional device and computer names only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

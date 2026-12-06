@@ -1,6 +1,6 @@
 // Routine maintenance (docs/specs/routine-maintenance.md, "Correcting a completion"): who may correct a recorded completion, what a correction
 // changes and how the audit trail and the history describe it. No database access; MaintRecords.Correct saves it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

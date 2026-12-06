@@ -2,7 +2,7 @@
 // UseShellExecute explicitly. On .NET Framework it is true by default and on .NET false, and only the shell opens documents and URLs and asks
 // for consent to a program that needs elevation. The tests replace ODFileUtils' starters and look at the ProcessStartInfo that would be started:
 // no program is started, no file or URL is opened and no window is shown. Files are written only in a scratch folder in the temp folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

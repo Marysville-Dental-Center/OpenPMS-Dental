@@ -3,7 +3,7 @@
 // holds "a row for the most recent time an insplan benefit or patplan enrollment was verified", and "there is never more than one row per plan
 // because old ones get moved over to InsVerifyHist". Which row stays and how the others are copied are this program's own choices (INFERRED,
 // docs/port-notes/P262-TOOLS.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;

@@ -4,7 +4,7 @@
 // order, and each QBFC version adds some), so they are looked up by name in the type library the object itself reports
 // (IDispatch.GetTypeInfo, ITypeInfo.GetContainingTypeLib), never taken from another version's interop. Read only: nothing is registered,
 // created or changed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

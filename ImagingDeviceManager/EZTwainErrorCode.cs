@@ -1,5 +1,5 @@
 // This file is part of the open source dental practice management software derived from Open Dental.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 namespace ImagingDeviceManager {
 	///<summary>Error codes returned by EZTwain.LastErrorCode(). The numeric values are kept stable because callers compare
 	///LastErrorCode() against them (user cancelled = 19, no pages = 38, paper jam = 76, and so on).

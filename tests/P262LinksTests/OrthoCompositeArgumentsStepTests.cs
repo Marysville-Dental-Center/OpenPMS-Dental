@@ -1,6 +1,6 @@
 // Vendor follow-up from public documentation (next/vendorpub-1): fork migration step 2026110801 gives the OrthoComposite rows the 26.2 integration
 // inserted with blank Patient arguments OrthoComposite's public arguments once, and never changes an office's own value or note.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

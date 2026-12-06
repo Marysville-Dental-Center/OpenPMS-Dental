@@ -1,7 +1,7 @@
 // API-1: Setup > Front Desk Devices (docs/specs/openpms-api-mode.md, section 3.8), Security Admin: the practice's shared devices, new devices'
 // enroll codes, the staff PINs (never a PIN) and a new PIN for a user, the open device sessions, and the front desk settings kept by the OpenPMS API.
 // The calls are ApiFrontDesk's, on a background thread; the text is FrontDeskText's; this window only shows them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

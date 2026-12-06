@@ -1,7 +1,7 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, section 10): the dial prefix's one home is the OpenPMS API's softphone record of this
 // workstation (owner, 2026-11-30): getCommSoftphone reads its DialPrefix, updateCommSoftphone changes only that field with the ETag read.
 // The program keeps no copy. What the API answers is untrusted: a prefix that is not 0 to 8 characters of digits, * and # is not used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

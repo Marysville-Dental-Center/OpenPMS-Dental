@@ -6,7 +6,7 @@
 // column's widest normal value. At 150% the grids paint at 144 dpi (DesignSheetWindows.IsGridPaintedAtDpi), as on a 150% screen.
 // Opt-in: OPMS_UI_COLS_GALLERY names the folder; OPMS_UI_COLS_GALLERY_BEFORE names a folder of before pictures of the same names, and each
 // pair is also saved as one picture (before above after) in the "pairs" folder beside. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

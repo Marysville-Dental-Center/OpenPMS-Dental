@@ -1,6 +1,6 @@
 // Vendor-direct integrations: the PaySimple ACH status check, which replaces Open Dental HQ's webhook relay with local polling, and its hourly
 // background job.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

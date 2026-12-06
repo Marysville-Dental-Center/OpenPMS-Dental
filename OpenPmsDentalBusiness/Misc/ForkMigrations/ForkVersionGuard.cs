@@ -1,5 +1,5 @@
 // The startup version guard (backlog Risk R1, package M1-03). Pure decision logic, so every case is unit tested.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -3,7 +3,7 @@
 // module shows TopazSigningWindow, which no test may show. It keeps one fake control per id, as the real module does, and throws the real
 // module's TopazControlGoneException (by its full name, which is what the program checks) for an id it does not know, as a new helper does
 // for the controls of the one that ended. Only .NET Framework types here, so the helper loads nothing else of this assembly's references.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

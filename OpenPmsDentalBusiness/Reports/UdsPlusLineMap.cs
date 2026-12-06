@@ -1,6 +1,6 @@
 // UDS+ report (Open Dental 25.4, package M2-UDS in docs/specs/port-backlog.md): the office's list of UDS dental service lines and the procedure
 // codes counted on each. Stored as JSON in the UdsPlusDentalLineCodes preference. No codes ship with this program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

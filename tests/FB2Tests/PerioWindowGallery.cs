@@ -2,7 +2,7 @@
 // patient's exam on the scratch database (Fb2Db). The window's own Load runs (its exam list, settings and the chart grown to fill it), then
 // the window is drawn off screen at a maximised size; it is never shown. Opt-in: OPMS_PERIO_WINDOW_GALLERY names the folder. Synthetic data
 // only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

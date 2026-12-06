@@ -12,7 +12,7 @@
 // IconData.g.cs, this file and UiIcons.Gdi.cs use only System and System.Drawing, and UiIcons.ImageList.cs Windows Forms besides, and nothing
 // else of CodeBase but UiTheme's linkable files, in C# 7.3, so RdlDesign (which references no CodeBase) can compile them in as linked files
 // (UI-9a-7); a UiRefreshTests test checks it. The WPF part is in its own file.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

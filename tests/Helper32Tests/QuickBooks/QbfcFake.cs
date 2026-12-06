@@ -1,7 +1,7 @@
 // A fake of QBFC's session interfaces that records each call (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md, section 6). No QBFC
 // object is created and no QuickBooks session is opened: each fake is a class made at run time (System.Reflection.Emit, which .NET 10 has too)
 // that implements one interface of Interop.QBFC10 and every interface it derives from, and hands each call to its recorder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

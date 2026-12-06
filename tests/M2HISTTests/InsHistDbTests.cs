@@ -1,7 +1,7 @@
 // Insurance History from code groups (Open Dental 26.1) against the scratch database: entering and changing dates, quadrant rows, rows without a
 // valid History Proc Code, eligibility (271) imports matched to code groups, and the codes frequency checks take from history. Synthetic data only
 // (made-up Z codes); every test sets the history options of the code groups it uses.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

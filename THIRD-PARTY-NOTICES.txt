@@ -2,14 +2,15 @@ Open PMS - Dental: third-party notices
 ======================================
 
 Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and
-contributors. The program itself is licensed under the GNU General Public
-License, version 2 or (at your option) any later version; see LICENSE and
-NOTICE. PDFsharp and MigraDoc, below, are licensed under the GNU Affero
-General Public License, version 3, which can be combined with version 3 of
-the GNU GPL but not with version 2. The program as distributed is therefore
-conveyed under the GNU GPL, version 3, with PDFsharp and MigraDoc under the
-GNU AGPL, version 3 (section 13 of each license); the full texts are
-LICENSE-GPL-3.0.txt and LICENSE-AGPL-3.0.txt next to this file.
+contributors. The program's own code is licensed under the GNU Affero
+General Public License, version 3 or (at your option) any later version,
+and Open Dental's code in it under the GNU General Public License, version 2
+or (at your option) any later version; see LICENSE and NOTICE. PDFsharp and
+MigraDoc, below, are licensed under the GNU AGPL, version 3, too. The AGPL
+can be combined with version 3 of the GNU GPL but not with version 2, so in
+the program as distributed Open Dental's code is conveyed under the GNU GPL,
+version 3, and the rest keeps the GNU AGPL (section 13 of each license); the
+full texts are LICENSE and LICENSE-GPL-3.0.txt next to this file.
 
 The release ships the third-party components below next to OpenPmsDental.exe.
 Each keeps its own license. For each component this file names the files,
@@ -19,8 +20,8 @@ standard texts in full, and the vendor texts kept from Open Dental's license
 list in the program (Help > About > View Licenses), under the component's name.
 The GNU Lesser General Public License, version 2.1, is in full in
 LICENSE-LGPL-2.1.txt next to this file, the GNU General Public License,
-version 2, in LICENSE, version 3 in LICENSE-GPL-3.0.txt, and the GNU Affero
-General Public License, version 3, in LICENSE-AGPL-3.0.txt.
+version 2, in LICENSE-GPL-2.0.txt, version 3 in LICENSE-GPL-3.0.txt, and the
+GNU Affero General Public License, version 3, in LICENSE.
 Copyright years are in each project's own license file at its source address.
 
 PDFsharp, MigraDoc and WeCantSpell.Hunspell are built by this project from
@@ -157,8 +158,8 @@ Version:   6.5.0, built by this project from empira's AGPL source: the git submo
            compiled by third-party/build for the .NET Framework 4.8 and signed with empira's
            strong-name key (assembly version 6.5.0.0, public key token f94615aa0424f9eb)
 Copyright: empira Software GmbH
-License:   GNU Affero General Public License, version 3 (LICENSE-AGPL-3.0.txt). The LICENSE file of
-           the source says "version 3 of the License, or (at your option) any later version".
+License:   GNU Affero General Public License, version 3 (LICENSE). The LICENSE file of
+           empira's source says "version 3 of the License, or (at your option) any later version".
            empira's own notice and the license text follow. empira also sells a commercial
            license; this project does not have one and uses the AGPL license
            (PdfSharpLicense.SetAgplLicense).
@@ -179,7 +180,7 @@ Version:   6.5.0, built by this project from empira's AGPL source, unmodified: t
            third-party/PDFsharp at tag v6.5.0 (commit 96d5ef81d304d314228712e28e5d7ac3d5e29f86),
            compiled by third-party/build like PDFsharp
 Copyright: empira Software GmbH
-License:   GNU Affero General Public License, version 3 (LICENSE-AGPL-3.0.txt), as PDFsharp.
+License:   GNU Affero General Public License, version 3 (LICENSE), as PDFsharp.
            empira's own notice and the license text follow.
 Source:    https://github.com/empira/PDFsharp (tag v6.5.0; MigraDoc is part of it); as built, in
            the source archive of each release (third-party/PDFsharp and third-party/build)
@@ -258,7 +259,7 @@ Copyright: Aaron Dandy and contributors (the port); Kevin Hendricks (MySpell), L
 License:   MPL 1.1 / GPL 2.0 or later / LGPL 2.1 or later tri-license, at the user's choice (the project's own
            text follows). This release uses it under the GPL / LGPL: it distributes it under the GNU Lesser
            General Public License, version 2.1 or later (LICENSE-LGPL-2.1.txt), which also allows its use
-           under the GNU General Public License, version 2 or later (LICENSE). No MPL 1.1 text is needed.
+           under the GNU General Public License, version 2 or later (LICENSE-GPL-2.0.txt). No MPL 1.1 text is needed.
            https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
 Source:    https://github.com/aarondandy/WeCantSpell.Hunspell (tag 7.0.1); as built, in the source archive
            of each release (third-party/WeCantSpell.Hunspell and third-party/build)
@@ -326,14 +327,15 @@ Source:    https://twain.org/
            67e5aebda9c7aa85e39a38b8c9c8b99bd720d4b318134b3e274aec97d4977e0f; SOURCE-COMMITS.txt names it)
 
 --- Component: PJSIP
-Files:     opms_sip.dll (x64), the softphone's library: the program's own shim (native/softphone, GNU GPL
-           version 2 or later) with PJSIP and the parts of it below linked in statically
+Files:     opms_sip.dll (x64), the softphone's library: the program's own shim (native/softphone, GNU AGPL
+           version 3 or later) with PJSIP and the parts of it below linked in statically
 Version:   pjproject 2.18 (tag 2.18, commit bd4a7189d83d94237b6f42f3b8274664dbe6ff94 of
            https://github.com/pjsip/pjproject, as third-party/native-dependencies.json pins it), unmodified;
            built by tools/Build-Softphone.ps1 with the settings of native/softphone/config_site.h
 Copyright: Teluu Inc. (http://www.teluu.com), Benny Prijono and the PJSIP contributors
-License:   GNU General Public License, version 2 or (at your option) any later version (LICENSE;
-           https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
+License:   GNU General Public License, version 2 or (at your option) any later version (LICENSE-GPL-2.0.txt;
+           https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), conveyed here under version 3
+           (LICENSE-GPL-3.0.txt), which combines with the shim's GNU AGPL
 Source:    https://github.com/pjsip/pjproject/tree/2.18; the source archive of each release,
            OpenPmsDental-<version>-source.zip next to the setup, carries it at that commit as
            third-party-source/pjproject-2.18.zip (SOURCE-COMMITS.txt names it)

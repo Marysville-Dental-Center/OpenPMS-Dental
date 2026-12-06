@@ -3,7 +3,7 @@
 // no D3DX is loaded: a chart that starts and draws (the WPF chart, the Simple 2D chart and a stored DirectX or OpenGL choice) leaves no D3DX
 // module in the process and no SharpDX or Tao assembly in the test domain, and the chart library imports no DirectX or OpenGL function. They
 // run in the x86 runner and in the lane's x64 test build alike.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

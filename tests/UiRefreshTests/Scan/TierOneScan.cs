@@ -13,7 +13,7 @@
 // The text-scale run sets the default font as Windows does at text size 125% and builds the windows that take the default font: the plain
 // forms and the UserControls they host (a FormODBase window sets its own font, so the default never reaches it).
 // Nothing is shown; the database guard refuses every connection; a type that cannot be built is listed with its reason.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,7 +1,7 @@
 // The window code of the four 26.2 Reports items, checked from its source (the windows need a screen): the one list of the Report Setup tabs and
 // what it keeps, the Save of Report Setup, the option and the column of the Patient Portion Uncollected window and its print; and that this
 // package adds no fork migration step.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

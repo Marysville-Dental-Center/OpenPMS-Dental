@@ -1,7 +1,7 @@
 // UI-6's WPF part (docs/specs/ui-refresh-plan.md, section 3.6; docs/port-notes/UI-6.md): WpfControls.UI.MenuItem and ContextMenu take the
 // new look's templates from Themes\Generic.xaml, and the WPF toolbar's buttons show the token colours of each state. Built and laid out without a
 // window (WPF's layout and templates need none); no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using System.Windows;

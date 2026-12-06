@@ -1,6 +1,6 @@
 // Group C of the checklist: forms whose initializer order changed, each opened through the handler its click runs, in one in-process session
 // (a new session after a check that hung).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

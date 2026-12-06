@@ -3,7 +3,7 @@
 // this build, published as for a first release, with a security log entry. No, a silent run and every other computer change nothing. The
 // question is the seam these tests answer: no window is shown. Synthetic files and rows only, in scratch databases named s3a10f_ that the
 // tests drop.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

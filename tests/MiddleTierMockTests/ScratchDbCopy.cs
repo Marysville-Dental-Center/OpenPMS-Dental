@@ -6,7 +6,7 @@
 // name starts with s0t2_ plus this run's id, and it is dropped in the classes' clean-up. The SELECT-only account of ReportsTests is made here
 // too, with a name of the same form, at 127.0.0.1. Leftovers of a run that crashed are dropped by a later run once they are 12 hours old.
 // Skipped (inconclusive) when ScratchDb skips. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

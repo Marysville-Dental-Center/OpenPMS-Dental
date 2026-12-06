@@ -7,7 +7,7 @@
 // Every scanned window is also on the layout grid's list (grid-windows, GridRulesTests). A finding
 // that stays is listed with its reason in Data\sweep-known.tsv (window, rule, key, why); a new one fails, and so does a row the sweep no longer
 // finds. OPMS_UI_SWEEP_OUT names a file for every finding of the run (the sweep's record). Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

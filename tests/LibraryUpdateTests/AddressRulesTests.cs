@@ -4,7 +4,7 @@
 // and the validation in EmailAddresses.GetValidMailAddress); S3b-5 changed S3a-9's "Today" tests (the .NET Framework's result) to the .NET 10
 // result, which is the not-valid-address error the sending sites give for any address MailAddress refuses (the NotValid tests).
 // Synthetic addresses only; nothing is sent and nothing connects.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Net.Mail;

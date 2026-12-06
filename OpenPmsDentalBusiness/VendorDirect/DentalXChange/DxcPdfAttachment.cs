@@ -2,7 +2,7 @@
 // in the same image field the existing attachment calls use (partner service addImage and XConnect /attachments/images/add), with a file name
 // that ends in .pdf. It is never re-encoded as a JPEG the way images are. Encrypted or password-protected PDFs are refused before any call.
 // EDS keeps refusing PDFs. Snip and Paste stay image-only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

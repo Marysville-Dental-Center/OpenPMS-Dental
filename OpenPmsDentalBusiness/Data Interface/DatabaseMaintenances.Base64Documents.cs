@@ -3,7 +3,7 @@
 // "_rawBase64_:" + extension + "_" + base64 data, and the Images module made the real file only when someone opened that document
 // (ControlImageDisplay.DownloadDocumentNoteFile). This tool does the same for every such document at once. "_download_:" notes would fetch a file
 // from the internet and are left alone.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

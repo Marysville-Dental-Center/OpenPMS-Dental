@@ -6,7 +6,7 @@
 // metric), so the look scales with dpi and zoom. UiScrollLook (OpenPmsDental/UI) paints it over the stock scroll bar controls (the grids', the
 // lists', the combo box picker's) and the scroll bars Windows draws in a window's frame (text boxes, rich text boxes, stock lists, tree and list
 // views, scrolling panels). Windows Forms and System.Drawing only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

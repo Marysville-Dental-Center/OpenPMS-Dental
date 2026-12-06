@@ -2,7 +2,7 @@
 // google.md 6.4, microsoft-365.md 6.3), run against a fake HttpMessageHandler under Google's client library and the Graph client. They count
 // the requests that reach the vendor: a refused token is refreshed once and the message resent once, a send that got a 5xx or timed out is
 // never resent (a resend could mail a patient twice), rate limits back off a bounded number of times, and Gmail's sending limit stops the rest
-// of a batch without a request. No database, no network and no real waits. Licensed under the GNU General Public License, version 2 or later.
+// of a batch without a request. No database, no network and no real waits. Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

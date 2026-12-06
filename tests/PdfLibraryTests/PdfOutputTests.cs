@@ -1,7 +1,7 @@
 // Representative PDFs on PDFsharp/MigraDoc 6.5, each saved, opened again with PdfReader and checked for page count, page size and text: a sheet,
 // MigraDoc documents with a table, an image and a chart (the code paths of treatment plans, statements and receipts), a merged and a split PDF,
 // images, fonts that are and are not installed, and MigraDoc printing in a print preview.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

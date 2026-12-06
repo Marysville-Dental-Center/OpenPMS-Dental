@@ -1,5 +1,5 @@
 // USPS address validation: the HTTP client for the USPS OAuth 2.0 and Addresses v3 APIs (client credentials; no browser, no refresh token).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

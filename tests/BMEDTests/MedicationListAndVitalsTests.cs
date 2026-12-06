@@ -1,6 +1,6 @@
 // v25_3-medical-medlist-missingtab (Missing Generic/Brand tab removed) and v25_3-chart-vitalsign-notes (Notes box in Edit Vital Sign), package
 // B-MED. The windows cannot be opened in a test run (the GUI is not launched), so the wiring tests read the window sources. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;

@@ -2,7 +2,7 @@
 // Payments' answers. Written from Global Payments' public developer documentation (developer.globalpayments.com: the Cloud Integration device
 // commands and the Transactions API). The public samples show only part of each answer, so the reading is lenient and every rule that goes beyond
 // them is marked INFERRED in docs/port-notes/V-GP.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

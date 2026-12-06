@@ -2,7 +2,7 @@
 // close, in the taskbar and not owned by the main window. The main window moves its one instance of the module in and out
 // (FormOpenDentalModuleWindows.cs); this window only holds it, says when the user closes it, minimises or restores it, or leaves it, and lays the
 // module out after a resize.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Drawing;

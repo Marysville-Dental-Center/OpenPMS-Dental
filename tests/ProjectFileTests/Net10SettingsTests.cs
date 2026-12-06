@@ -6,7 +6,7 @@
 // Directory.Packages.props and tests\Directory.Build.props, copied into a scratch folder, and on every SDK-style project of the solution filter
 // evaluated with TargetFramework net10.0-windows (what each gets once its layer package of stage 3b deletes its own net48 line). Also the x64
 // solution platforms of OpenDental.sln, the pinned language versions and the reader's import of BeforeMicrosoftNETSdkTargets.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

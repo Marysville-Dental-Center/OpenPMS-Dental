@@ -1,6 +1,6 @@
 // A synthetic Medi-Cal claim printed on the installed Denti-Cal DC217_2019 claim form (backlog package M2-CLAIMFORM): which value lands in which
 // box, line by line and form by form, as FormClaimPrint fills them. Nothing is printed and no window is shown. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -5,7 +5,7 @@
 // other front ends (forms, online scheduling, patient self-service; API-SET adds them, 3.10); until then its menu item is hidden (owner,
 // 2026-12-02: "Hide until API-SET (Recommended)"). ApiPracticeSettingsWindowData, the API's reads and saves for the window that edits them, stays
 // here and serves Setup > CRM.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

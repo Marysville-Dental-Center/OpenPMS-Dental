@@ -1,6 +1,6 @@
 // The Audit Trail's grid (FormAudit): its columns and the row of each security log entry, here so that they are tested without the window or a
 // database (SECLOGHASH, docs/specs/remove-security-log-hash.md). No database access.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

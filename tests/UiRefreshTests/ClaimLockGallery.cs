@@ -2,7 +2,7 @@
 // while someone else has the claim, with the band naming them, and the band offering Edit now once they closed it. FitGallery runs no Load
 // and has no database, so the window is made read-only and the band shown here (Edit Claim's own methods, by name), with a fictional holder,
 // only when OPMS_UI_CLAIMLOCK_GALLERY is "held" or "edit-now": Edit Claim's other pictures stay as they are. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using System.Windows.Forms;

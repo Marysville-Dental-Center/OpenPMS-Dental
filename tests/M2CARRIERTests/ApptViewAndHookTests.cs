@@ -1,6 +1,6 @@
 // The PreAuthFlag appointment view element, and source checks that the shared files only gained the one-line hooks that call this package's
 // own files (the UI itself is not run in tests: OpenPmsDental.exe is never launched). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

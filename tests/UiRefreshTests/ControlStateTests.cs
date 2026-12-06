@@ -6,7 +6,7 @@
 // drawing, and once with text, whose pixels must reach the state's text token. WPF draws its own antialiasing, so for WPF only the pixels the
 // drawing paints in a solid token colour are compared (the edges of round shapes are left out); WinForms draws with the same GDI+ shapes as the
 // sheet, so every pixel is compared. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

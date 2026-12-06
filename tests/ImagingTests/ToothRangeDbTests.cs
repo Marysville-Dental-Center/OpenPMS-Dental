@@ -1,6 +1,6 @@
 // IMG-P2's review: the tooth picker and Item Info show teeth with Tooth.DisplayRange and read them back with Tooth.ParseRange. A range of three
 // primary teeth ("A-C") was refused, because ParseRange read the end of a range with ToInt (primary C as permanent 6). Needs the preference
-// cache (the tooth numbering), so it runs on the imaging test database. Licensed under the GNU General Public License, version 2 or later.
+// cache (the tooth numbering), so it runs on the imaging test database. Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

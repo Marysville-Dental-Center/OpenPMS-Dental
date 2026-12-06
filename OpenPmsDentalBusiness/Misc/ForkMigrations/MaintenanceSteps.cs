@@ -1,7 +1,7 @@
 // Routine maintenance (docs/specs/routine-maintenance.md): the five fork-only tables and the steps that create them (levels 2026110201 to
 // 2026110205), the grant of the two permissions to the Security Admin groups (2026110206) and the correction columns of maintrecord
 // (2026110207). 2026110208 and 2026110209 stay free for this feature.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,6 +1,6 @@
 // The WPF chart's render times for owner question O-19 (package TC-1, launch check L-2): refill plus render at 410x307 and 615x461, a selection-only
 // change, and the big chart's time and memory, cold and warm.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

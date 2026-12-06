@@ -1,5 +1,5 @@
 // Runs test code on its own STA thread, as Windows Forms controls need. The test host's own thread is not to be relied on.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Runtime.ExceptionServices;

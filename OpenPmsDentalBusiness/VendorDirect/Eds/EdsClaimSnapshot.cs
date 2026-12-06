@@ -1,6 +1,6 @@
 // EDS claim validation (Open Dental 26.1): the plain data the local EDS checks look at, read from the database once, so the checks themselves
 // are pure functions that tests can call without a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

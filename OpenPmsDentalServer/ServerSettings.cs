@@ -1,6 +1,6 @@
 // The Middle Tier server's own settings (package S3b-6 of the .NET 10 move, docs/port-notes/S3b-6.md): the section "MiddleTier" of
 // appsettings.json, the command line or the environment (MiddleTier__PathBase), read once at start.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using Microsoft.AspNetCore.Http;

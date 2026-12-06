@@ -1,6 +1,6 @@
 // Database tests for package B-WIKI against a scratch MariaDB database (127.0.0.1:3306, root, blank password) with synthetic wiki pages only.
 // Skipped (inconclusive) when no server answers or BWIKI_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

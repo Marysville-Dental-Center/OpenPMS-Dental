@@ -9,7 +9,7 @@
 // Windows draws a scroll bar outside WM_PAINT too (a SetScrollInfo with redraw, the hot tracking under the mouse, a drag): after every message
 // the bars' geometry and the mouse state are compared with what was painted last and painted again when they changed. UiInputFrame.AttachTree
 // attaches it with the input frames. A bar Windows does not show (hidden, off screen) is not painted.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Runtime.CompilerServices;

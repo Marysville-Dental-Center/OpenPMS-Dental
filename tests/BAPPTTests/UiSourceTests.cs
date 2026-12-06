@@ -1,6 +1,6 @@
 // Source checks for the B-APPT window and module hooks. The Appointments module, the Chart module and their windows are WinForms code that
 // these tests cannot open (the desktop client is never launched by tests), so they check the code that wires the tested rules in instead.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

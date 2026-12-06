@@ -1,7 +1,7 @@
 // B-ERA: the entries of the preference "Don't auto-process claims w/ these CARCs" (EraNoAutoProcessCarcCodes) and how they match the adjustments
 // on an ERA claim. Open Dental 25.2 says only that it added "more logic" to this preference; the rules below are this fork's design
 // (docs/specs/features-25.2.md, v25_2-manage-era-carc-logic, and docs/port-notes/B-ERA.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

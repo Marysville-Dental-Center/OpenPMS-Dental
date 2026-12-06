@@ -5,7 +5,7 @@
 // "Use if available" unless a test says otherwise, and put back after each test (TC-8b: Open Dental's 3D settings choose the chart). The hosts that only a shown
 // window of the program can check (the Chart module's refill, selection, Draw tab and Save to Images, and the classic Treatment Plan document,
 // whose module needs the main window) are launch check L-7 (docs/port-notes/TC-8.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

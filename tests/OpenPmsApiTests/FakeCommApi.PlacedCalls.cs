@@ -3,7 +3,7 @@
 // ContactNum or Phone (the number's contact, made Unreviewed when there is none) or by a live call's CallNum, replayed for the same
 // Idempotency-Key, one open call per user (409 already_on_a_call), 422 for a practice line or an unknown PatNum; DialString with the
 // workstation's dial prefix; updates with If-Match (412), only by the call's owner (403), none after the end (409). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

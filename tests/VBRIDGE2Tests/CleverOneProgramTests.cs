@@ -1,5 +1,5 @@
 // Clever One by VATECH (Open Dental 25.4, v25_4-bridges-cleverone): the linkage.xml hand-off and the program link defaults. Nothing is launched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Linq;

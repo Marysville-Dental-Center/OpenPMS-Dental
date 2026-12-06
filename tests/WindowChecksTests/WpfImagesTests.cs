@@ -1,7 +1,7 @@
 // The "no blank image" rule of groups D and E (InProcChecks.WpfImages) with the Fluent icons of package UI-7b (docs/specs/ui-refresh-plan.md,
 // section 9: the check also counts vector icons and requires non-empty geometry). Without the opt-in and without a window: the WPF IconLibrary's
 // icons are laid out off screen (no rendering needed) and the rule's two helpers judge them; a shown Frm is judged the same way by D and E.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

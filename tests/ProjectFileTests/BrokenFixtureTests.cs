@@ -2,7 +2,7 @@
 // project file, the file taken off the disk or removed from an SDK-style project, the default glob or WPF switched off. The tests that check the
 // repository's project files ask the same questions (Compiles, AssertCompiles, AssertEmbeds, AssertPages, metadata), so these failures are
 // theirs too.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

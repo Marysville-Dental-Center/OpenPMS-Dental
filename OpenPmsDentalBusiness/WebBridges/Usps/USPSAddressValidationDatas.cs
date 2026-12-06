@@ -1,6 +1,6 @@
 // USPS address validation: the address check that Edit Patient and form import call, and the USPS Addresses v3 response it returns.
 // Re-implements, in this repository, the surface that the prebuilt Bridges.dll provided (inferred from this repository's callers only).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

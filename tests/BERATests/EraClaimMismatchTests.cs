@@ -1,6 +1,6 @@
 // v24_4-manage-era-mismatch-match: a claim whose fee or date of service differs from the ERA can still be chosen; the warning names the value
 // the ERA expects. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

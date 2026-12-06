@@ -1,6 +1,6 @@
 // Read-only copy of the wiki that any browser can open while the program is closed or the database server is down
 // (v25_2-wiki-readonly-offline, package B-WIKI). Plain HTML files in a local or network folder the office picks. Nothing is hosted or uploaded.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -3,7 +3,7 @@
 // the source in the order the code adds them, so the toolbar tests and pictures follow the program without running its code (which needs a
 // database). Every button the code can add is read, also those behind a preference or a program link check (marked conditional), so a test sees
 // the longest toolbar an office can have, short of the program link buttons (office content, ProgramL.LoadToolBar). No window, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

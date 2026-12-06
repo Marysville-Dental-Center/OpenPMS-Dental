@@ -8,7 +8,7 @@
 // column and beyond) means the text is visibly cut (the ink check).
 // Shared: tests\WindowChecksTests compiles this file in as a linked file (UI-0c), so it uses only Windows Forms, System.Drawing and reflection,
 // and finds the program's controls by type name.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

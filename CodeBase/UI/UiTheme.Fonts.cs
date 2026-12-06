@@ -8,7 +8,7 @@
 // The test-only override SetFontForTest sets every token to an option's values (section 5.4: the scan, the galleries, the print guard and the
 // bounds compare run the product's own font path in a font option, Today among them for the before set). It refuses outside a test process.
 // System.Drawing only, C# 7.3: RdlDesign can compile this file in as a linked file (section 3.6); a NoHq test checks it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

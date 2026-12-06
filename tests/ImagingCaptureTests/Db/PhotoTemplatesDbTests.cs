@@ -1,6 +1,6 @@
 // IMG-P4a: "Add standard templates" with a photo category on the scratch database: the photo templates, each photo slot's guide row
 // (mountitemdefguide), the guides copied to a patient's mount (mountitemguide), and no guide row left when the template is deleted.
-// Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,7 +1,7 @@
 // Procedures and materials: completing records the procedure as awaiting materials and deducts nothing; confirming deducts once (and only the
 // difference when confirmed again); un-completing and deleting restore; several procedures in one confirmation; the implant lot on the
 // procedure; nothing while tracking is off.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

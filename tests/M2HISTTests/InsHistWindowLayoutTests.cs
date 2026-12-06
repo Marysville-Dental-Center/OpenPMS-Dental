@@ -2,7 +2,7 @@
 // row has its label, two date boxes and their Edit and Remove buttons, and Save sits below the last row, inside the window, whatever the row
 // count. Before the fix Save kept a bottom anchor while the rows were added, so WinForms moved it a second time when the window was sized to fit
 // the rows: with one to three rows it ended above the window and dates could not be saved. Synthetic data only (made-up Z codes).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

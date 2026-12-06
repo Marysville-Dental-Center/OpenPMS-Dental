@@ -2,7 +2,7 @@
 // "do not allow another person to edit claim, while someone is already editing claim"). The record locks in forkrecordlock: one row per record
 // open for editing, taken by one insert against the unique key, marked "still here" every minute, and counted as free once it has not been
 // marked for the setting's minutes. All times are the database server's clock, so the workstations' clocks do not matter.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

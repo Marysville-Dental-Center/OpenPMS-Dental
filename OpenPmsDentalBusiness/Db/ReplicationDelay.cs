@@ -2,7 +2,7 @@
 // Open Dental 25.2's release notes say only that new preferences set a read/write delay when replication is used. The behavior is not public, so
 // everything below is our own design (docs/specs/features-25.2.md, docs/port-notes/B-SERVER.md); the names of Open Dental's two rows for the
 // delay come from an Open Dental 25.3.48 database (docs/port-notes/SWMAP.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,6 +1,6 @@
 // Vendor follow-up from public documentation (next/vendorpub-1): data step for the OrthoComposite program link (P262-LINKS, Open Dental 26.2
 // item 45). Level 2026110801.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

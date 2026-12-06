@@ -6,7 +6,7 @@
 // SoapEnvelopes (OPMS_SOAP_RECORD=1). These tests now check the new clients against those recordings: an equivalent envelope (canonical XML:
 // names, namespaces, attributes with xsi:type resolved, text), the same SOAPAction, content type and method, and the same parsed result; the
 // fault texts and codes the proxies gave are checked the same way. No call leaves the process: the new clients only reach the test handler.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

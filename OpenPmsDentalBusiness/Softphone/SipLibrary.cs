@@ -1,6 +1,6 @@
 // opms_sip.dll loaded by its full path and bound export by export (docs/specs/crm.md, section 4.1.3). The DLL keeps PJSIP's state, so a
 // copy of it under another name is another, independent softphone (the tests call one softphone from another that way).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

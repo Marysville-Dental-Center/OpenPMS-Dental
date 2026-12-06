@@ -1,6 +1,6 @@
 // Group B's in-process part: each main module, reached by its module button's click, read from the module's own grids and controls (the
 // out-of-process start of each module is the picture the checklist names).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

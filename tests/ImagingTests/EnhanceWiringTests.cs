@@ -1,6 +1,6 @@
 // IMG-P3b: the Enhance window, its toolbar button and keys, saving and logging, the fast slider preview, the "Adjusted" tag (D4), the image
 // viewer's refresh and the claim DICOM renders. The windows cannot be opened in a test run, so these tests read the sources. Licensed under the
-// GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

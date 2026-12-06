@@ -1,6 +1,6 @@
 // The windows and buttons cannot be opened in a test run (the GUI is not launched), so these tests read the sources and check that each one calls the
 // rules the other files test, that the IAP desktop import is gone, and that the new names keep the enum's existing numbers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

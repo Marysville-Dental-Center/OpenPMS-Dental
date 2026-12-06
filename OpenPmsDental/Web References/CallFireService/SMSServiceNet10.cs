@@ -6,7 +6,7 @@
 // The two messages of the service (SMSService.wsdl, document/literal, wrapped) are declared here as the classes the port serializes: the
 // XmlSerializer generator writes their serializers into OpenPmsDental.XmlSerializers.dll (SGenTypes in OpenPmsDental.csproj), the file that
 // held the proxy's serializers when SGen built it on the .NET Framework.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #if !NETFRAMEWORK
 using System;
 using System.ComponentModel;

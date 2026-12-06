@@ -1,6 +1,6 @@
 // API-1: the settings rows from the field table and the front desk windows' text, without a server (docs/specs/openpms-api-mode.md, 3.8): labels,
 // durations, limits, booleans, the user list, a field this build does not know, the grid cells, the PIN state, a device change. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

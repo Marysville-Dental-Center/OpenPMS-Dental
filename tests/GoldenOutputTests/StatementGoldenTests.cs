@@ -2,7 +2,7 @@
 // billing batch make it) for the first family and for the second family's limited statement, whose total is a sum of doubles of about -1.1e-16
 // (-0.80+0.10+0.70, docs/port-notes/S3a-3.md section 4); and the statement .csv export (Statements.SaveStatementAsCSV). Recorded with the .NET
 // Framework build (docs/port-notes/S3a-4.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.IO;

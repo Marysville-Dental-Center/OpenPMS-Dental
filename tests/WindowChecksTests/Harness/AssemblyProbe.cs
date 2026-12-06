@@ -1,7 +1,7 @@
 // Reads an assembly's identity and attributes without running it (A3's build stamp, A8's serializer pairing): Mono.Cecil reads the metadata
 // from a copy of the file's bytes, so nothing is loaded and no file stays locked. Before S3a-8b of the .NET 10 move these were reflection-only
 // loads in a throwaway AppDomain, neither of which .NET has; the texts are the same as CustomAttributeData gave them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

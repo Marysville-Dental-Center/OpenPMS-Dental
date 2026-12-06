@@ -1,6 +1,6 @@
 // The gallery of UI-BRAND (docs/port-notes/UI-BRAND.md): the windows whose visible text changed when the program stopped calling itself
 // OD or Open Dental, before and after, at 100%.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

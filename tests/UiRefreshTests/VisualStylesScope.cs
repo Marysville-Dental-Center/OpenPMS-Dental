@@ -3,7 +3,7 @@
 // stock list's items) drew their Windows-classic picture in the gallery. This scope activates a comctl32 version 6 activation context on the
 // calling thread while it is open: every window created on that thread meanwhile is the version 6 control the program shows. It changes no
 // process-wide setting (Application.UseVisualStyles stays as it is), so the other tests of the run draw as before.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;

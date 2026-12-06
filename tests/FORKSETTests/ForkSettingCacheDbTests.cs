@@ -3,7 +3,7 @@
 // writes one readable security-log entry and one preference signal, another workstation reads the value after the signal, a database without the
 // table reads as empty, and each of the fifteen settings reads its default without a row, reads a stored value and saves through its owner.
 // Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

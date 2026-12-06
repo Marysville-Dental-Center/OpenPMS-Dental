@@ -1,5 +1,5 @@
 // The names the installed program uses for itself at run time, in one place, so the rename to Open PMS Dental changes these values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

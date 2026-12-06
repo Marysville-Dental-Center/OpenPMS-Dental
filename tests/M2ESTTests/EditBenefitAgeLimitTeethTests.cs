@@ -1,6 +1,6 @@
 // Integration of M2-EST (teeth on age limitations, Open Dental 26.1) with B-INSH's redesigned Edit Benefit window (Open Dental 25.2): the check
 // that names a value the benefit's type ignores, and the preview line, must treat teeth on an age limitation as used. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

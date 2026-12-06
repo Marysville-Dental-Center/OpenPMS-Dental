@@ -4,7 +4,7 @@
 // else; the checks of an address in use and of this computer's network on synthetic facts; the record in my.ini on synthetic text; the enable
 // plan and -Revert's plan, which undoes each of its steps; a real dry run; and the adapter's SetupAPI source compiled, never called. Nothing here
 // elevates, creates an adapter, changes a network setting, the firewall, the MariaDB service or a certificate store.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

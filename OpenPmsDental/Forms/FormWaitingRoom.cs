@@ -1,6 +1,6 @@
 // Package B-APPT (docs/specs/port-backlog.md), item v25_2-appts-waiting-room-window: the Waiting Room list in its own non-modal window, opened
 // with the Wait Rm button of the Appointments module. It can sit on another monitor and stays open while the user works in other modules.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

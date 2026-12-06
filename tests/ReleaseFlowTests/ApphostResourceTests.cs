@@ -2,7 +2,7 @@
 // product version of RT_VERSION and the icon of RT_GROUP_ICON, compared with the record that today's net48 Release build wrote
 // (Fixtures\ApphostResources.net48.txt), so that stage 3b proves its apphosts carry the same. Inconclusive when no Release build is there: the
 // stage gate runs the Release dry run (tools\Build-Release.ps1 -SkipInstaller) before the Full run.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

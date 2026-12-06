@@ -1,6 +1,6 @@
 // Tests of the image comparer, the bitmap facts the recordings write, the STA runner and the recorder's manifest (package TC-0), and of the WPF
 // gate, recorder and gallery with a forced render failure (TC-1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

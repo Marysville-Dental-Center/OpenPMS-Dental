@@ -1,6 +1,6 @@
 // Routine maintenance, round 2 (docs/specs/routine-maintenance-2.md, section 4): which days are work days, so due dates fall on one. No database
 // access; MaintWorkDays reads the schedules and the setting.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

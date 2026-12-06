@@ -1,6 +1,6 @@
 // The manual grants test, part 3: every right the guide grants is needed (the program's call is refused without it and allowed again with
 // it), and what the guide does not grant is refused.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

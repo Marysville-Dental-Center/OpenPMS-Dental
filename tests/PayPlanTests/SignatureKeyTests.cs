@@ -2,7 +2,7 @@
 // text every stored signature was made with: the APR as double.ToString() gave it on .NET Framework (15 significant digits, current culture),
 // the payment amount with "f" in the current culture and no sign when it rounds to zero. A pin that holds on both runtimes, and before/after
 // equality with the replaced expressions on fixture plans (the .NET Framework record; inconclusive on .NET). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

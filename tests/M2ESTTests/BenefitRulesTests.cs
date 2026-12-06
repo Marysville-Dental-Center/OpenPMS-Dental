@@ -1,6 +1,6 @@
 // Benefit rules without a database: which benefits take teeth (exclusions, 25.3/25.4; age limits, 26.1), which age limit governs a tooth, the
 // Other Benefits grid row rules, and the benefit period of treatment plan loop entries (25.4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

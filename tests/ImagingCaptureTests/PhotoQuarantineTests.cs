@@ -1,6 +1,6 @@
 // IMG-P4b-3: photos a camera session could not save, kept on this computer (PhotoQuarantine) and filed later to their patient: the files,
 // the sidecar, and filing into the slot when it is still empty, else unmounted. A temporary folder and a store of its own; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

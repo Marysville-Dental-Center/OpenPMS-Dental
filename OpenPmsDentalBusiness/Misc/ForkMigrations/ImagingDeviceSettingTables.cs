@@ -2,7 +2,7 @@
 // imagingdevicesetting. The SQL step db/migrations/2026112901_imaging_device_settings.sql creates it, level 2026112901 of this feature's range
 // 2026112901 to 2026112909; its one statement is CREATE TABLE IF NOT EXISTS followed by this declaration (a test holds the two together). No
 // step writes a row: a device's settings move one device at a time, through a Setup save of Capture settings.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

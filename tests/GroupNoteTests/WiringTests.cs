@@ -1,6 +1,6 @@
 // The Chart module and the Group Note window can't be opened in a test run (the GUI is not launched), so these tests read their sources and check
 // that they use the shared group note rules, which the other files test.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

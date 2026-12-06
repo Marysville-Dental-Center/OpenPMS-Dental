@@ -1,7 +1,7 @@
 // Vendor follow-up from public documentation (next/vendorpub-1): the Partner ID of the Medit Link program link. Medit's public article on its
 // Open Dental integration documents a PartnerID key in the program link's arguments that assigns a partner (a lab) to every case created through
 // the integration. Built from that article only. Review follow-up (next/vendorfix-1): the patient values are made safe for the quoted JSON.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

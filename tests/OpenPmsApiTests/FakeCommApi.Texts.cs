@@ -2,7 +2,7 @@
 // hours with AllowQuietHours, the daily limit, the send's JSON and multipart bodies, Idempotency-Key replay with Idempotent-Replayed, DateTStamp
 // reads, a lost answer, the pictures, opt-outs and the lines with their picture limit. A text sent by PatNum or Phone is filed under the contact with
 // that number, or a new Unreviewed one, as the specification says since e6e47bc. Synthetic data only: 555-01xx numbers, fictional people.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

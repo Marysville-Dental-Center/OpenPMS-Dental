@@ -2,7 +2,7 @@
 // double-clicked. The drop is checked in the order of section 3.1 (permission, past midnight, changed on another computer, overlapping
 // blockouts, appointments) and saved through BlockoutMove; no "Move blockout?" question (owner, 2026-12-02). A double-click opens Edit
 // Blockout exactly as its right-click item does.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

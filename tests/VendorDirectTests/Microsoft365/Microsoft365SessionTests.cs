@@ -1,6 +1,6 @@
 // Tests for the MSAL session: the encrypted cache round trip, silent refresh, revocation, legacy caches and device-code sign-in, against a fake
 // identity platform and Graph (docs/specs/vendor-direct/microsoft-365.md, 3.2-3.5, 3.9 and 6.3). Every token, ID and address here is synthetic;
-// never commit a cache captured from a real tenant. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+// never commit a cache captured from a real tenant. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 // repository root.
 using System;
 using System.Collections.Generic;

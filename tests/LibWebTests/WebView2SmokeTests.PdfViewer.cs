@@ -5,7 +5,7 @@
 // ends: nothing of the viewer is left running for the program's exit. The test's own profiles, under its temp folder; no network. Inconclusive
 // only when the WebView2 Runtime is missing or does not start here, as the other smoke tests. What it cannot show is the program's own exit,
 // which needs the program: that stays a launch check.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.Drawing;

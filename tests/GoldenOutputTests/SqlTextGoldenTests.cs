@@ -1,7 +1,7 @@
 // Golden outputs: the SQL text the program writes for values computed in doubles and floats (SOut.Double, SOut.Float through POut and the Crud
 // classes, and Prefs.UpdateDouble without rounding), captured from the commands as they go to the database (QueryMonitor, the Query Monitor
 // window's hook) and recorded with the .NET Framework build (docs/port-notes/S3a-4.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

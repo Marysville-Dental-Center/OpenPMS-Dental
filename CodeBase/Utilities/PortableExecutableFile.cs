@@ -7,7 +7,7 @@
 // PEReader over the same bytes, so nothing is loaded. The .NET Framework has no System.Reflection.Metadata, and the program shipped no
 // Mono.Cecil, so for a .NET Framework build this small reader of the tables does it (ReadMetadata). The PE and CLI headers are read by this
 // file's own code on both. tests/N64ATests checks the reader against Mono.Cecil on every assembly of its output folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -3,7 +3,7 @@
 // GoldenData. Its name starts with "gold_" plus this run's id, so a test can never drop anything else and runs from other worktrees never collide.
 // Skipped (inconclusive) only when the server does not answer, its global sql_mode is not blank, or GOLDEN_TEST_DB=skip. Once the server has
 // answered, a failure while building the database or writing its rows fails every database test. GOLDEN_KEEP_DB=1 keeps it for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

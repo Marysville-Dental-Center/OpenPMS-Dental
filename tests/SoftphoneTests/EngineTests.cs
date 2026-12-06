@@ -1,7 +1,7 @@
 // The engine with a fake library (docs/specs/crm.md, section 4.1.7): every library call on the engine's own thread, events posted to the
 // program's synchronisation context (never sent), no continuation on the engine thread, shutdown ends the thread, a restart works, the
 // placed call reported off the engine thread, the CRM-3c entry point. No native code.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Concurrent;

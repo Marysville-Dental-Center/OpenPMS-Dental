@@ -1,7 +1,7 @@
 // How a COM class that a vendor piece is created by (a ProgID such as Mediadent.Application) is registered on this PC, read from the registry
 // in both views (N64-A3 of the native 64-bit integration survey, docs/port-notes/N64-A3.md; docs/specs/native64-survey.md, section 3.8). Read
 // only: nothing is written, no class is activated and no server is started. NativeFirstChooser.ChooseForComServer decides with it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.Win32;
 

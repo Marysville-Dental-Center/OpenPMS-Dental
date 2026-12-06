@@ -2,7 +2,7 @@
 // refill, Show Big, Save to Images, File > Graphics' 3D Tooth Chart settings) and EHR-0 and EHR-1 (Show Features with its confirmation and restart messages, the
 // SNOMED CT window, the e-mail Send drop-down and the Direct certificate window's import buttons). The rest of I and J is in InProcChecks.I.cs
 // and InProcChecks.J.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

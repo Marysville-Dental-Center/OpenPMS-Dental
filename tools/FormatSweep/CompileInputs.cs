@@ -1,6 +1,6 @@
 // The compiler inputs of one project, as the build recorded them (Directory.Build.targets, ODRecordCompileInputs), and the compilation built
 // from them. S3b-FMT, docs/port-notes/S3b-FMT.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

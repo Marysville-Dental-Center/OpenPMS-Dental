@@ -1,7 +1,7 @@
 // V-GP against a scratch database (24.3.63, upgraded to 26.1.70 by the fork migration runner): the program link rows and secrets, the terminal
 // lists per integration, per-clinic settings, the one-processor rule, the V1 rename, duplicate checks, saved cards and recurring charges. Every call
 // to Global Payments goes to a fake handler. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

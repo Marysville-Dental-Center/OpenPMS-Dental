@@ -3,7 +3,7 @@
 // which showed a menu before 26.2, now opens the Statement Options window. The window lists the default statement and every entry of
 // contextMenuStatement (Walkout, Email, Receipt, Invoice, Limited, Limited (Custom), More Options and the Service Date View window, plus any entry a
 // plugin adds), each with a description, and runs the entry that is chosen exactly as the menu entry ran it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

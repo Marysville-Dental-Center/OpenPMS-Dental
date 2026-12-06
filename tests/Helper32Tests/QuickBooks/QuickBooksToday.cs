@@ -4,7 +4,7 @@
 // read (PrefName.QuickBooksCompanyFile, PrefName.QuickBooksClassRefsEnabled) are the fields CompanyFile and IsClassRefsEnabled.
 // S3b-FMT of the .NET 10 move (decision 24): the deposit's amount text is ODNumberText.ToStringNetFx, the text the .NET Framework wrote,
 // so the reference keeps the .NET Framework's text on .NET (99999.995 with "F" is 100000.00 there, 99999.99 with .NET's own formatter).
-// Open Dental's code, GPL. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Open Dental's code, GPL. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // The OpenPmsApi element of FreeDentalConfig.xml: the address of the practice's OpenPMS API server, beside the database connection
 // (docs/specs/openpms-api-mode.md, sections 3.4 and 3.11). Package API-0.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.IO;

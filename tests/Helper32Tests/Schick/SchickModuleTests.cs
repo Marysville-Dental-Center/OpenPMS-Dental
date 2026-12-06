@@ -3,7 +3,7 @@
 // S3a-14), in the same order with the same arguments, and the main scenarios are pinned call by call. Since S3a-14n every scenario also runs on
 // the program's in-process path (WpfControlsOD/Bridges/SchickInProcess.cs, linked, through NativeFirstChooser.SchickCdr), which must make the
 // same calls too. No CDR object is created and CDR is never started: the fakes are made at run time from the interop's interfaces (QbfcFake).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

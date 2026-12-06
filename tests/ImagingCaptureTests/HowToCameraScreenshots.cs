@@ -1,7 +1,7 @@
 // The intraoral camera's setup windows for the how-to guide docs/how-to/set-up-the-intraoral-camera.md (docs/screenshots/README.md):
 // Camera Picture Settings on a fake camera, and Learn's Other buttons step with buttons learned from scripted readings, drawn off screen
 // (a hidden HwndSource, RenderTargetBitmap) as HowToCaptureScreenshots draws the X-ray session. Opt-in: OPMS_UI_DOC_SCREENSHOTS names the
-// folder; skipped otherwise. No device, database or program. Licensed under the GNU General Public License, version 2 or later. See LICENSE
+// folder; skipped otherwise. No device, database or program. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE
 // in the repository root.
 using System;
 using System.Collections.Generic;

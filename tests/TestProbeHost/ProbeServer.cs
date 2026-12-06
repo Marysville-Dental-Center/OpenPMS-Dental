@@ -1,7 +1,7 @@
 // The child's side of the line protocol (ProbeText): load the handler's assembly, say READY, then answer one line per request with the result of
 // the handler's Handle method until standard input ends. TestProbeHost's own Main serves this way (S3a-8), and so does the startup hook that
 // serves inside a real program's process (StartupHook, WINCHK-5): the same protocol, so ProbeProcess talks to both alike.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

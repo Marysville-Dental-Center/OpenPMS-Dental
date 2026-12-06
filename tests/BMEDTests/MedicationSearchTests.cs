@@ -1,5 +1,5 @@
 // v24_4-lists-medication-search: better search in the Medications list (package B-MED). Synthetic medication names only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

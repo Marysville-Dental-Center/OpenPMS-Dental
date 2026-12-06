@@ -2,7 +2,7 @@
 // clinic, re-polls, local reconciliation (claim, late-approval alert, no automatic payment), the pending query, and the per-clinic settings.
 // The card processor is faked through XWebs.Mock; nothing leaves this computer. Skipped (inconclusive) when no server answers at 127.0.0.1:3306
 // as root with a blank password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

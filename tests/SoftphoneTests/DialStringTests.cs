@@ -1,5 +1,5 @@
 // What the softphone dials and what it reads of a caller (docs/specs/crm.md, section 4.1.3). Synthetic 555-01xx numbers only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

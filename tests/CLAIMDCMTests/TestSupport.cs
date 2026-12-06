@@ -1,6 +1,6 @@
 // CLAIM-DCM test support: synthetic X-rays written by the program's own DicomIntraOralWriter, a temporary A to Z patient folder with an
 // in-memory preference cache (no database), malformed .dcm files, and pixel checks. All images and values are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Drawing;

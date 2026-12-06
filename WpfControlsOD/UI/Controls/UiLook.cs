@@ -2,7 +2,7 @@
 // the token brushes for XAML ({x:Static local:UiLook.BrushAccent}), the keys of the shared focus visual styles in Themes/Generic.xaml, and
 // ContentLook.IsPinned, which office content (the eForm fill surface, CtrlEFormFill) sets so the controls inside it keep today's look (section 1:
 // eForms are content, like sheets).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows;
 using System.Windows.Media;
 using CodeBase;

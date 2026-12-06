@@ -2,7 +2,7 @@
 // the real PearlApiClient on the fake HTTP layer. A failed upload becomes ErrorUploading and is uploaded again; a failed poll becomes
 // ErrorProcessing and, like a timeout, is polled again under the same request ID without a second upload; a finished result without findings is
 // NoResults; rejected, no-result and unknown requests are not sent again. Synthetic data only; nothing reaches the network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

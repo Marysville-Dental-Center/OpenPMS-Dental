@@ -1,6 +1,6 @@
 // FB-2d-3 (docs/specs/fb2d-windows-beside-the-program.md, section 3, Edit Appointment): what a patient change asks of Edit Appointment open
 // beside the program, and the save-time check of an appointment moved elsewhere (ApptEditCheck, section 8).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Windows.Forms;

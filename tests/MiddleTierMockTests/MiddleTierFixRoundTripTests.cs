@@ -6,7 +6,7 @@
 // LanguagePats.SaveTranslationEFormField and DocumentMiscs.DeleteOpenDentalUpdateFiles ran their SQL on the client, which refuses it; and
 // DocumentMiscs.ReplaceForkRelease threw on a Middle Tier client. Signalods.RefreshTimed only had its parameter order fixed: its round trip shows
 // it still returns a signal through the Middle Tier. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

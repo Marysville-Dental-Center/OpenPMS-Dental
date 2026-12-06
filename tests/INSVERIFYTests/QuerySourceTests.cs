@@ -3,7 +3,7 @@
 // function (the program still starts on MySQL 5.0), in an order that puts the earliest appointment of each key first; GetVerifyGridList keeps that
 // first row of each key in C# after each query. So a later port of Open Dental's file cannot undo it without this test saying so. The database
 // tests (VerifyGridKeyTests) show what it does; this check needs no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

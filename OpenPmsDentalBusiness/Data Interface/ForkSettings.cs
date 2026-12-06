@@ -1,7 +1,7 @@
 // The program's own settings table (docs/specs/fork-settings-table.md, packages FORKSET and FORKSET-2): the settings of the program that Open Dental
 // does not have, kept in the fork table forksetting instead of rows of the program's own in Open Dental's preference table: the CRM's refresh
 // settings (FORKSET) and the settings listed in ForkSettingKeys (FORKSET-2), read through the cache of the preferences' group.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

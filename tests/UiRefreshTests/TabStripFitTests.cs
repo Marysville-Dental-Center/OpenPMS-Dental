@@ -9,7 +9,7 @@
 // them (WindowBuilder: designer code and LayoutManager, not the window's own constructor), so the tab captions are the designer's. With
 // OPMS_UI_TABS_WINDOWS set to a folder, the strips are also drawn off screen into it (for G-UI2 and G-UI3, before and after). No window is shown,
 // no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

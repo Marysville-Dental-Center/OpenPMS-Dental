@@ -1,6 +1,6 @@
 // 25.1 v25_1-account-payplan-completedamt-audit: every change to a payment plan's Tx Completed Amount is audited with the old and new amounts, both
 // manual edits and automatic recalculations, one entry per plan, never when nothing changed. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -7,7 +7,7 @@
 // OPMS_UI_FIT_GALLERY_FONT (UI-2b, gallery G-UI2): "program" draws in the font the build holds, with no token override (the tokens' own values
 // and the default font set to the body token, as each exe's Main sets it), so a build of main draws today's font and a build after the flip
 // draws Segoe UI 9; "today" puts today's font through the override. Unset: Segoe UI 9 through the override, as the UI-10 slices drew.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

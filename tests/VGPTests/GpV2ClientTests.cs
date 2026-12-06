@@ -1,6 +1,6 @@
 // V-GP: the Global Payments HTTP client against a fake handler. Checks the requests against Global Payments' public API documentation (access token,
 // Cloud Integration device commands, Transactions API), the hosts it may reach, the no-retry rule for money, and that nothing secret is logged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

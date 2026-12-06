@@ -3,7 +3,7 @@
 // import, the thumbnail, the Imaging module's image and DicomHelper.ApplyWindowing. The image is made up (an arch of teeth over soft tissue
 // and air, an unexposed edge and a metal filling); no patient image is used. A local A to Z folder in a temporary directory and an in-memory
 // preference cache stand in for an office; no database is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

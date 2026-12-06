@@ -2,7 +2,7 @@
 // Treatment Plan module makes (TreatmentPlanModules.GetModuleData, GetLoadActiveTpData, GetActiveTpPlanTpRows), with frequency checking on (the TP
 // date picker) and off. Benefit-year boundaries: calendar and service years, annual max, deductible, lifetime max, history, frequency, age and
 // coverage end. Synthetic data only; dates are relative to today so the tests pass on any day.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

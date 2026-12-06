@@ -1,7 +1,7 @@
 // FB-2d (docs/specs/fb2d-windows-beside-the-program.md, section 4, rules 5 and 6): the main window's side of the windows beside the program.
 // Before the patient changes, windows of another patient close, asking first about unsaved edits; before a log off or close, every window.
 // The Ortho Chart (Open Dental 25.3) keeps its own list of open windows; its windows are added here before each question.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Windows.Forms;
 using CodeBase;

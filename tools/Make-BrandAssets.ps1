@@ -83,10 +83,10 @@ public static class BrandArt {
 			dc.DrawText(Text("Open PMS - Dental",30,FontWeights.SemiBold,Ink),new Point(176,78));
 			dc.DrawText(Text("Dental practice management",15,FontWeights.Normal,Muted),new Point(178,124));
 			dc.DrawRectangle(new SolidColorBrush(Brand),null,new Rect(178,154,56,3));
-			//The lower part: a hairline, the copyright line and the GPL notice. The full attribution is in Help > About, NOTICE and README.md.
+			//The lower part: a hairline, the copyright line and the licence notice (GNU AGPL). The full attribution is in Help > About, NOTICE and README.md.
 			dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xE2,0xE8,0xF0)),null,new Rect(40,232,420,1));
 			dc.DrawText(Text("\u00A9 Open PMS - Dental contributors and the original authors. See Help > About.",10.5,FontWeights.Normal,Faint),new Point(40,242));
-			dc.DrawText(Text("Free software under the GNU GPL, version 2 or later. It comes with no warranty.",10.5,FontWeights.Normal,Faint),new Point(40,260));
+			dc.DrawText(Text("Free software under the GNU AGPL, version 3 or later. It comes with no warranty.",10.5,FontWeights.Normal,Faint),new Point(40,260));
 		});
 	}
 

@@ -70,7 +70,7 @@ an icon needs when one is chosen, or pick another.
 
 Fluent has no tooth chart, perio, probe, implant, X-ray type, sensor or mount icons (its Dentist is a plain tooth without a 32 px design,
 and its Xray is a chest film), so the program draws its own (plan section 4.4, package UI-8, `docs/port-notes/UI-8.md`). They are
-**original work of this program, under its GPL**, like the logo (`branding/README.md`): drawn as shapes in
+**original work of this program, under its GNU AGPL (version 3 or later)**, like the logo (`branding/README.md`): drawn as shapes in
 `tools/DentalIcons/DentalIconArt.cs`, from public dental anatomy only. No shape is copied from Open Dental's pictures, from IconOrganizer
 art, from Fluent or from any other icon set. Every SVG says so in a comment.
 

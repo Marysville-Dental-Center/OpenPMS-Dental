@@ -1,5 +1,5 @@
 // The failures of a call to the OpenPMS API. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3 and 3.11).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

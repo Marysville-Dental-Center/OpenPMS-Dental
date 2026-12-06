@@ -3,7 +3,7 @@
 // transfers and Transworld payments still block. On the scratch database (Fb2Db): Edit Appointment's save-time check of an appointment moved
 // elsewhere, and each window opened beside the program (shown briefly, its own Load runs): its title names the patient, nothing is unsaved
 // until the user edits, Yes saves and No closes. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

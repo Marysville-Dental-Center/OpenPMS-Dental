@@ -1,6 +1,6 @@
 // Global Payments V2 (Open Dental 25.4, v25_4-payments-globalpayments-v2): Setup > Program Links > Global Payments V2. Also registers the Global
 // Payments V1 (EdgeExpress) program link with Program Links, for the 25.4 rename of its description.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 # in statically. Built by tools/Build-Softphone.ps1, which builds PJSIP from its pinned commit first and passes its install folder as
 # CMAKE_PREFIX_PATH. x64 only.
 # (A $<0:> after an output folder keeps the Visual Studio generator from adding a folder per configuration.)
-# Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+# Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 cmake_minimum_required(VERSION 3.28...4.3)
 project(opms_sip LANGUAGES C RC)
 

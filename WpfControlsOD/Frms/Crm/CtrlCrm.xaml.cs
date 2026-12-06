@@ -6,7 +6,7 @@
 // columns and sort words, Previous and Next, and Add a number. Every call runs off the UI thread; the logic is in OpenPmsDentalBusiness.Api.Comm
 // (CrmFlow, CommFormat). CRM-1c (crm.md 12.16; owner, 2026-12-02): each list's action strip sits directly above it, a box in place opens in the
 // strip's own row in its place, and the paging stays under the list.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

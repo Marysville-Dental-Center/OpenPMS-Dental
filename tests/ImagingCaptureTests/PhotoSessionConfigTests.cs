@@ -1,6 +1,6 @@
 // IMG-P4e: the camera session's settings of this computer in capture.ini ([Photo] and [Video]): the design's defaults, writing and reading back,
-// the limits, and the Setup log's description of a change. A capture.ini in a temporary folder. Licensed under the GNU General Public License,
-// version 2 or later. See LICENSE in the repository root.
+// the limits, and the Setup log's description of a change. A capture.ini in a temporary folder. Licensed under the GNU Affero General Public License,
+// version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using ImagingCapture.Photo;

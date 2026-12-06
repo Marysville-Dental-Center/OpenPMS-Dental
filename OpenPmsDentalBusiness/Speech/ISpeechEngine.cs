@@ -1,6 +1,6 @@
 // The program's own interface over a speech-to-text engine, so the screens and tests do not depend on Whisper.net. Package SCRIBE-0
 // (docs/specs/scribing.md, section 8.1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

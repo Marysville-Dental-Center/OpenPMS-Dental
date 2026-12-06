@@ -2,7 +2,7 @@
 // program) and Plugins.LoadAllPlugins (the Middle Tier), refuses a plug-in this process cannot load with a clear logged reason naming it, and
 // loads a loadable one as before. With synthetic plug-in DLLs only (TestSupport.WritePlugin); in the x86 run and the lane's x64 test build, the
 // refusal is checked against what Assembly.LoadFile really does in this process.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

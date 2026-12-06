@@ -1,7 +1,7 @@
 // API-PERMS: the four fork-only permissions of the OpenPMS API's features (owner decision of 2026-11-29, docs/specs/openpms-api-permissions.md):
 // their numbers, range and wording, where the security tree shows them, and the upgrade grant rule of fork migration step 2026112801 on
 // synthetic rows. No database; the tree is checked in its source (a WinForms control).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

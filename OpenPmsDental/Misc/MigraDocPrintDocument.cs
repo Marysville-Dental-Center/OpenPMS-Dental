@@ -1,6 +1,6 @@
 // Prints a MigraDoc document. MigraDoc 1.2 had a PrintDocument for this (MigraDoc.Rendering.Printing.MigraDocPrintDocument); MigraDoc 6 has none,
 // so this one does the same: each page rendered with the MigraDoc renderer onto the printer's graphics.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Printing;

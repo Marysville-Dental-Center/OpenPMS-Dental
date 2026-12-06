@@ -1,6 +1,6 @@
 // What the softphone shows of a call and of its registration (docs/specs/crm.md, section 4.1.3): immutable snapshots the engine hands to
 // the program's thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

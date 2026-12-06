@@ -1,6 +1,6 @@
 // IMG-P3c-1: the viewing aids (magnifier, spot enhancer, the original), right-drag brightness/contrast, undo/redo and All in mount. The spot
 // enhancer's stretch is tested on pictures; the rest reads the sources, because the windows cannot be opened in a test run. Licensed under the GNU
-// General Public License, version 2 or later. See LICENSE in the repository root.
+// Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

@@ -1,7 +1,7 @@
 // API-1: a new PIN for the shared devices, shown once (docs/specs/openpms-api-mode.md, section 3.8): for the signed-in user from File > Get a new PIN
 // for the shared devices, or (Security Admin) for another user from Front Desk Devices, PINs. The API makes the PIN; this window shows it until it
 // closes and keeps it nowhere else: not in a message box, not on the clipboard, not in a log, and the window is excluded from screen capture.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.ComponentModel;

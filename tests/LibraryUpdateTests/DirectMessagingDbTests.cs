@@ -6,7 +6,7 @@
 // ReceivedEncrypted without its certificate, and decrypts later as the Decrypt button does. Both offices' certificates are self-signed, made at
 // run time and kept in stores of the current user that are deleted afterwards (DirectTestStores); the hosted-certificate search is stood in for.
 // The database is named s0d_*, made from db/init/new-database.sql and dropped afterwards; inconclusive without the local MariaDB. Synthetic data
-// only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

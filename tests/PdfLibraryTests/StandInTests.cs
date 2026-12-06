@@ -2,7 +2,7 @@
 // version of empira's wrapper with empira's copyright and a dated notice, the wrapper's API, and the AGPL path as the prebuilt library had it
 // (observed from outside on 2026-11-02 with empira's 6.5.0 files): no key, no network, no message; without SetAgplLicense() PDFsharp refuses
 // with the same exception, after it every PDF names the licence in its Producer and Creator exactly as before; every licence key is refused.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

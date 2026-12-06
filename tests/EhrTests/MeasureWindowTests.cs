@@ -6,7 +6,7 @@
 // measure's audit table for the EP and the period has no row of the patient, met when every row of the patient is met, not met otherwise. The
 // comments name the cases where the window's old rules gave something else. The fixture is MeasureSpecFixture's (this file is a part of
 // MeasureSpecTests, so the scratch database is built once and dropped once). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

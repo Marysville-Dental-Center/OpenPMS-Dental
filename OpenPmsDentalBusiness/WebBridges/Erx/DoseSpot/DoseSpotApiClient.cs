@@ -1,5 +1,5 @@
 // DoseSpot eRx: the HTTP client for DoseSpot's REST API v2, with the office's own subscription key and clinic credentials.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

@@ -1,6 +1,6 @@
 // Unit tests for the audit text generators (backlog item v25_3-appts-audit-detail): one "Field: old → new" line per change in Edit Appointment,
 // the move detail for drags and pinboard drops, the unschedule detail, and the 4,000-character cut. No database: names come from stubs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

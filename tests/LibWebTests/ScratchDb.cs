@@ -3,7 +3,7 @@
 // and the fork migrations run on it, then the steps the legacy harness ran after them (UnitTests/DatabaseTools.cs FreshFromDump) and its unit test
 // user. Every name starts with s0t_ plus this run's id, so a test can never drop anything else and runs from other worktrees never collide.
 // Synthetic rows only. Skipped (inconclusive) when the server does not answer, or when S0T_TEST_DB=skip. S0T_KEEP_DB=1 keeps the database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

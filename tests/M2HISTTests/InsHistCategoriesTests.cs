@@ -1,6 +1,6 @@
 // Insurance History rows from code groups (Open Dental 26.1) without a database: which rows the code groups give and in what order, their labels,
 // which procedures count for a row, the eligibility (271) mapping, and the Code Group Edit rules. Synthetic data only (made-up Z codes).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

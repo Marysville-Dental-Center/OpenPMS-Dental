@@ -1,5 +1,5 @@
 // QuickBooks Online (direct): access tokens in memory, the rotating refresh token in the database with compare-and-swap, and one retry on 401.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Net.Http;

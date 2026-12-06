@@ -4,7 +4,7 @@
 // same results folder (DropLeftovers). Only names starting with winchk_ are ever created or dropped. The copy's A to Z folder is moved to a scratch folder in
 // the temp folder, so no check writes into the test database's own images folder. Right after the restore the copy is brought to this build's fork
 // schema level (CopyMigration, WINCHK-4), so the program never asks to update it; when that cannot be done, P0 fails and no check runs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

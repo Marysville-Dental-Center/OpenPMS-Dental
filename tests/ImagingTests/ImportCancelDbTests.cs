@@ -4,7 +4,7 @@
 // row with its file name is one unit; the import goes on to its security log entry, which the database layer refuses, and the catch deletes the
 // row. The rethrow keeps the stack trace of where the cancel was refused ("throw;", no longer "throw ex;"). Against the A-IMG scratch database
 // of this run (ImagingDb; no other database is used), with a temp folder as the A-to-Z folder. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -1,7 +1,7 @@
 // IMG-P4a, the data layer of the photo mount guides on a scratch 25.3.48 database upgraded by the fork migration runner: the two fork-only tables
 // match their declarations, the guide of a template slot (MountItemDefGuides) and of a patient's mount item (MountItemGuides), the copy made by
 // Mounts.CreateMountFromDef, and the deletes that leave no guide row behind. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

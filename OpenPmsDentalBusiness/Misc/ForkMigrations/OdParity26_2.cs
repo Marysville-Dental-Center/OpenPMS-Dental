@@ -1,5 +1,5 @@
 // The Open Dental 26.1 to 26.2 schema (package P262-SCHEMA, the 26.2 schema foundation).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 //Re-implemented from Open Dental's published database documents only: OpenDentalDiffDocumentation26-2.xml (the changes since 26.1), checked

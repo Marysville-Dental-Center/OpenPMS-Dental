@@ -2,7 +2,7 @@
 // item with completions is deleted), the one-request setup, steps and fields, completions (422 corrective_actions_required) and their correction,
 // values, the work days and their setting, paged by Offset and Limit. It writes the audit entries with the program's texts, as the API must.
 // In memory, synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

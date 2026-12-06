@@ -1,6 +1,6 @@
 // Database tests for the B-CLAIM audit entries: Ins Est Total and Allowed overrides (v25_1-misc-claimproc-override-audit) from every business
 // save path the fork hooks, and Fee Billed / Code Sent under ClaimProcFieldsBilledToInsEdit (v25_3-security-claimproc-billedtoins).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

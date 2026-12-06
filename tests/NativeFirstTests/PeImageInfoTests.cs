@@ -1,7 +1,7 @@
 // The PE and CLI header reader of the native-first chooser (S3a-14n of the .NET 10 move, docs/port-notes/S3a-14.md, section "S3a-14n: native
 // first"), against synthetic files of each kind and against real files this process has loaded (CodeBase.dll, this test assembly, the
 // system's kernel32.dll), which must read as runnable at the bitness the test runs at (the lane runs this assembly as x86 and as x64).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using CodeBase;

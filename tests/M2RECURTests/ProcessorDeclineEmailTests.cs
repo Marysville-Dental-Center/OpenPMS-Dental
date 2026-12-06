@@ -2,7 +2,7 @@
 // charges through RecurringChargerator.SendEdgeExpress or SendPayConnect and then SendFailEmailIfNeeded, in SendCharges' order. EdgeExpress
 // requests are answered by XWebs.Mock and PayConnect requests by PayConnect2.Mock, so nothing reaches the network; the credentials, cards and
 // patients are synthetic and the e-mail sender is replaced.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

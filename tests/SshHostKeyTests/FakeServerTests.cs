@@ -1,7 +1,7 @@
 // A real SSH.NET client, through the program's own SFTP classes and the host key check, against the fake SSH server on 127.0.0.1: a changed key is
 // refused during the key exchange, so the client never sends SSH_MSG_NEWKEYS and never reaches authentication (the service request and the
 // user name and password come only after NEWKEYS). The stored key, or none, is accepted (NEWKEYS is sent).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // Automatic ERA processing on a scratch database: the 25.1 auto split of claims with denial CARCs, the 25.2 CARC entry logic, the fork-owned
 // preference row, and (24.4) what payment entry does with a claim that does not match the ERA. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

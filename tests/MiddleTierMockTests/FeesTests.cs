@@ -4,7 +4,7 @@
 // and must still return all 600 fees. The test keeps its name and its arrange, act and assert; only the harness changed: the s0t2_ copy of
 // ScratchDb's database (ScratchDbCopy.cs) instead of the legacy unittest database and TestBase, and a mock server set per test. The arrange runs
 // on the direct connection as in the legacy class; DataAction.RunMiddleTierMock runs the act as a Middle Tier client through that mock.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

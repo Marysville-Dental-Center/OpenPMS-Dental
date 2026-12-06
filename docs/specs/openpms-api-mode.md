@@ -118,20 +118,18 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   task (3.3), so the calls would need a hand-written synchronous layer anyway. Serialization is `System.Text.Json`, in the framework, with one shared
   read-only set of options; its source generator needs C# 9, and the business library stays at C# 8, so the reflection serializer is used
   (no new dependency). The descriptions of the specification are not copied: the file carries names, types and the pin.
-- **Licence (decision of API-0, 2026-11-29).** The specification is published under the GNU GPL version 3 only (its `info.license`,
-  `GPL-3.0-only`). This repository's own code is GPL version 2 or later, and the program as distributed is already conveyed under the GPL
-  version 3 (NOTICE: PDFsharp and MigraDoc are AGPL 3.0). A GPL-3.0-only file combines with GPL-2.0-or-later code under the GPL version 3,
-  the arrangement the program already has, so the generated file is included and says in its header that it is GPL-3.0-only and derived
-  from the specification at the pinned commit; NOTICE names it beside PDFsharp and MigraDoc as a part that cannot be taken under version 2.
+- **Licence (decision of API-0, 2026-11-29; changed on 2026-12-05).** The specification is published under the GNU AGPL version 3 or later
+  (its `info.license`, `AGPL-3.0-or-later`, since the owner's decision of 2026-12-05; GPL-3.0-only before). This repository's own code is under
+  the same licence, and Open Dental's code in it keeps the GPL version 2 or later, conveyed in the program under the GPL version 3, which
+  combines with the AGPL (NOTICE). So the generated file is included and says in its header that it is AGPL-3.0-or-later and derived from
+  the specification at the pinned commit; NOTICE names it. Its licence follows the specification's owner, the same organisation as this
+  repository's, so a pin at a commit from before the change does not keep the file under GPL-3.0-only.
   No copy of the specification itself is committed, following the owner's rule of 2026-11-29 "Declare dependencies, never copy their
   source": the script fetches the pinned bundle by commit at generation time and refuses it unless its SHA-256 is the pinned one; PyYAML is
   installed with pip where the script runs, never committed; no generator's or library's source is in the repository. What is committed is
   the generated file only, the output of this repository's own script; because it is derived from the specification's schemas it keeps the
-  specification's licence. The business library already links PDFsharp (AGPL 3.0) and is GPL version 3 as a whole; the change is narrower:
-  this one file cannot be taken under version 2 on its own. NOTICE's sentence that the source files "can still be used under version 2
-  apart from PDFsharp and MigraDoc" names it too (THIRD-PARTY-NOTICES.txt lists shipped third-party files, and the file is compiled into the business library, so NOTICE carries it). The release's source archive holds
-  the generated file and the script with its pin; the pinned bundle is public at that commit. The owner may prefer the specification under
-  "version 3 or later", "version 2 or later", or with an additional permission for generated client types (section 9, question 6).
+  specification's licence. The release's source archive holds the generated file and the script with its pin; the pinned bundle is public
+  at that commit.
 - **No by-name dispatch:** nothing takes a method name or a type name from the wire, and the API never runs a method it was named. Every
   route is code a reviewer can read.
 - **Which methods an area covers** is part of its package: every method that writes its tables (a test lists the area's tables and fails
@@ -963,7 +961,7 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The program'
 
 The owner's answers to API-0's questions (2026-11-29):
 
-6. **The specification's licence:** "Keep GPL-3.0-only": the generated types stay GPL version 3 only, named in NOTICE (3.2).
+6. **The specification's licence:** "Keep GPL-3.0-only": the generated types stay GPL version 3 only, named in NOTICE (3.2). Superseded on 2026-12-05: the specification and this repository's own code are under the GNU AGPL version 3 or later ([owner-questions.md](../decisions/owner-questions.md), "AGPL for the fork's code and the API specification").
 7. **The certificate and the user:** "These are different things. The cert is for openPMS to API auth. User perm is gated by ad cred"
    (section 6).
 8. **The connection settings tool** keeps saving the API address (`/apiaddress`, `/apioff`, 3.4).

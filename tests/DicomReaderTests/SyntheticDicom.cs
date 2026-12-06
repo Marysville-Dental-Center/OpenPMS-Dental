@@ -1,5 +1,5 @@
 // DICOM files made byte by byte in the tests, from NEMA PS3.5 (Explicit VR Little Endian encoding, sequences and items) and PS3.10 (preamble,
-// prefix and File Meta Information). Everything is synthetic. Licensed under the GNU General Public License, version 2 or later. See LICENSE in
+// prefix and File Meta Information). Everything is synthetic. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in
 // the repository root.
 using System;
 using System.Collections.Generic;

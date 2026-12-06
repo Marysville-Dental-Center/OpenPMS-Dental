@@ -1,7 +1,7 @@
 // Wording of the "Write-Offs for Non-Covered Services Overrides" in Edit Insurance Plan (backlog item v25_4-family-writeoff-override-wording,
 // package M2-INSPLAN). Text only: the values the window stores (insplan.ExclusionFeeRule 0/1/2 and the two YN overrides 0/1/2) and the logic
 // that reads them are unchanged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {

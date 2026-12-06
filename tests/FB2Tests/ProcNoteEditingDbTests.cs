@@ -1,6 +1,6 @@
 // FB-2a step 2: ProcNoteEditing's save and sign on the scratch database (Fb2Db): one new procnote row per save and nothing else of the procedure
 // changed, the merge check, the permission recheck, a deleted procedure, and Sign Note. Synthetic patients and notes only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

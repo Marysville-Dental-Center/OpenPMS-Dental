@@ -1,6 +1,6 @@
 // The guard of this program's own (fork-only) enum values: unique in their enum, inside their feature's range, and documented exactly
 // (docs/port-notes/FORK-ENUMS.md, OpenPmsDentalBusiness.ForkEnums).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

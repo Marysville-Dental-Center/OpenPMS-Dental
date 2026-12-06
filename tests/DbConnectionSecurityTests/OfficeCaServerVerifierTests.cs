@@ -3,7 +3,7 @@
 // chain to exactly the office CA, intermediates, dates, the host name (subject alternative names, IP addresses, the common name only without
 // them), the server-authentication usage, and revocation with a CRL made in the test. Nothing is added to a certificate store of this
 // computer and nothing reaches the network (every revocation case gives its CRL to the check; the certificates have no CRL distribution point).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

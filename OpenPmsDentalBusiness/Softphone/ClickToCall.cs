@@ -1,7 +1,7 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, sections 5 and 7.1): what one call control calls (CallTarget), a patient's numbers in
 // one order everywhere (CallTargets), the dialer the windows' controls use (IClickToCallDialer, its state: absent, not registered or ready)
 // and the main window that holds it (IClickToCallHost). No window and no database here; no static mutable state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

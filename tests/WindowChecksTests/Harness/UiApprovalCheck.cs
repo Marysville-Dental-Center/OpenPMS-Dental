@@ -8,7 +8,7 @@
 // U0 runs once at the end of a run that includes group U (WinChkFixture.AssemblyCleanup), so it covers the pictures of every group of the run.
 // It writes U0.tsv (each picture's state) and U0-approved-rows.tsv (approved.tsv rows for the pictures that are not approved, for the lead to
 // append once the owner approves them in a gallery) into the results folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

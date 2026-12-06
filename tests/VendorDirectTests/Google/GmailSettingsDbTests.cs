@@ -1,7 +1,7 @@
 // Tests for the Gmail API program link's rows (GMAIL-LIB) against a scratch MariaDB database on this computer, plus checks that the Gmail code
 // no longer reaches Open Dental. The database tests are skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank
 // password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

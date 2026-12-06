@@ -3,7 +3,7 @@
 // download), the signed message of the corpus verifies with MimeKit, an encrypted one is recognized, the preview's helpers read MimeKit parts,
 // and the file name of a received attachment loses any path it came with.
 // The fields of whole messages are compared with the Direct-based parser in ReceivedMailCorpusTests. Synthetic data only. Licensed under the GNU
-// General Public License, version 2 or later. See LICENSE in the repository root.
+// Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

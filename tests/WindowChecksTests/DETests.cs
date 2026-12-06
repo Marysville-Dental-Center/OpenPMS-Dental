@@ -1,5 +1,5 @@
 // Groups D and E of the checklist: the WPF windows of WpfControlsOD and the capture windows of ImagingCapture, in process.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace WindowChecksTests {

@@ -9,7 +9,7 @@
 // constructor after InitializeComponent. Only pictures change: no size, place, text, event, value or behaviour.
 // UI-PLAIN-2 (docs/port-notes/UI-PLAIN.md section 8): Attach also gives the window the program's title bar and frame (UiPlainFrame), which
 // adds the title band to the window and moves its content below it when the window loads.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Runtime.CompilerServices;

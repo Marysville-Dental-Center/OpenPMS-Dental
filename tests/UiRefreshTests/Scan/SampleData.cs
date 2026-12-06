@@ -3,7 +3,7 @@
 // constructor or Load, so the arguments and the fields Load fills are null. Harness only: no product code changes for it, no database, no
 // network. Each window gets what its handlers read and nothing more; a handler that only refills a grid from the database is replaced by
 // the column part of its own code (the grid's columns as the code sizes them, no rows).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

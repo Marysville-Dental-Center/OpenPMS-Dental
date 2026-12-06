@@ -2,7 +2,7 @@
 // databases. Synthetic, empty databases only.
 // V-DXC2 (fix round r1) wrote these tests for its own copy of the per-run names. port/int-5 kept the helper that was already merged
 // (ScratchDb.RunName, IsRunName, DropStaleRunDatabases; see ScratchDbNameTests) and points these tests at it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

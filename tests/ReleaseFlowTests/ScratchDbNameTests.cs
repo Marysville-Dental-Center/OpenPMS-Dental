@@ -1,5 +1,5 @@
 // Per-run scratch database names: several test runs share the one local MariaDB server, so no run may recreate or drop another run's database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.Reflection;

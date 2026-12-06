@@ -3,7 +3,7 @@
 // preference rows the version guard reads, dropped at the end), and the MenuStrip lookup RdlDesigner's H1 and H2 use (Uia.ChooseMenuStripItem,
 // on a MenuStrip of a form built in this process, off the screen and never activated; its drop-downs are fully transparent while they show).
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,7 +1,7 @@
 // Synthetic patients of the chart's host tests (package TC-8), in HostDb's scratch database. No real patient, practice or person: every name is
 // "Synthetic", every procedure code a made-up Z code, every date fixed. One patient with work in each common paint type and status, tooth
 // initials (missing teeth and a drawing) and a perio exam; one patient with nothing charted.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

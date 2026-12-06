@@ -4,7 +4,7 @@
 // perfect synch with Payment date") and Open Dental's public conversion guides, which say that the income transfers made after a conversion to clean
 // up the converted history are to be back dated to the date of the conversion "so they do not affect reports". How the tool recognises such a
 // transfer is this program's own rule (INFERRED, docs/port-notes/P262-TOOLS.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

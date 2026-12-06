@@ -1,6 +1,6 @@
 // What the user types in the Add Procedures window (teeth, surfaces, quadrant, arch, sextant) turned into procedures per treatment area, and the
 // target plan rules. No database: the codes are built in memory.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

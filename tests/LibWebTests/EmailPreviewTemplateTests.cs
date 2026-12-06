@@ -5,7 +5,7 @@
 // database of ScratchDb.cs (s0t_, built from the seed dump) instead of the legacy unittest database and TestBase. No window is shown.
 // One correction to the legacy test's field selection: it leaves out MessageReplaceType.ProgramLink, the fork's type for fields only program
 // links replace, which the e-mail windows never offer (see the comment in the test). Two tests of S0-T follow it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

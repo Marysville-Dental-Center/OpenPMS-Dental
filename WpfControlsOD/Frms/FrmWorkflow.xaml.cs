@@ -1,7 +1,7 @@
 // API-2: Manage > Workflow (docs/specs/openpms-api-mode.md, sections 3.7 and 3.7.1): the OpenPMS API's workflow jobs, templates, settings, runs,
 // a patient's history and the alerts. An ordinary standalone window, one per program. Every call runs on a background thread; the logic is in
 // OpenPmsDentalBusiness.Api.Workflow, and this window shows what it gives.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

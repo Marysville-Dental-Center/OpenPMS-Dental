@@ -4,7 +4,7 @@
 // answering while a lookup hangs, a result after the call ended or of an earlier sign-in dropped, the lookup's time limit, the report's start
 // bounded to 2 seconds, the API's dial string dialled (a bad one refused), the reporter off the engine thread, an answered call reported, and no
 // number or name in the log. Synthetic data only: fictional names, 555-01xx numbers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Concurrent;

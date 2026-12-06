@@ -6,7 +6,7 @@
 // row's patient plan number), on random tables, and on the rows the list's query returns from the scratch database. Each with both year checks
 // off, both on, and each on alone, as the method combines a patient plan's two rows only when both are off or both on. A third part of the class
 // VerifyGridKeyTests: the same scratch database and helpers. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

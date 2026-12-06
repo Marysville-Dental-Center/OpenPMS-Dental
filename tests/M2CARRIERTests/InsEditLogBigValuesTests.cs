@@ -1,6 +1,6 @@
 // Insurance edit logs keep values longer than 255 characters (Open Dental 25.4): which column a value goes in, which one the log windows show,
 // and the text column's size limit. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

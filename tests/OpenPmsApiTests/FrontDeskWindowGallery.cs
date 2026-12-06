@@ -3,7 +3,7 @@
 // before and after the code, Edit Shared Device and Edit Setting, with clinics on and off. The real windows with fictional values and no network.
 // The audit runs everywhere; the pictures are opt-in (OPMS_API1_GALLERY: <window>-<state>-<100|150>.png; OPMS_UI_DOC_SCREENSHOTS: the how-to
 // pictures) and need a connected desktop. The PIN in the pictures is 123 456, a straight run the API never issues; the enroll code is fictional.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

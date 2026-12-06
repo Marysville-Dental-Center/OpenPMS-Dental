@@ -1,7 +1,7 @@
 // The screenshots of the how-to guides (docs/how-to/, docs/screenshots/README.md): the windows of the features this project added, drawn off
 // screen with fictional data, as DocScreenshots draws the README's pictures. Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder; skipped
 // otherwise. The same local scratch database as DocScreenshots (127.0.0.1:3306, root, blank password; dropped at the end), with DocSampleData's
-// practice and this test's supplies and maintenance items, all fictional. Licensed under the GNU General Public License, version 2 or later. See
+// practice and this test's supplies and maintenance items, all fictional. Licensed under the GNU Affero General Public License, version 3 or later. See
 // LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

@@ -11,7 +11,7 @@
 // parent has the default font (UI-2a-5: the parent's font comes from the designer code's Controls.Add lines). MS Chart element fonts are not
 // control fonts and are not in the literal test. Data\font-literal-sites.tsv is the generated per-site report (UI-2a-5). No database, no
 // window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

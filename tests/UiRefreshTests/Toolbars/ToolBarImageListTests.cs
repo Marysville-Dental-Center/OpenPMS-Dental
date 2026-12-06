@@ -5,7 +5,7 @@
 // no database) still show; each module's list keeps today's ImageIndex order as icons; the slice's toolbars have no ImageIndex button left.
 // The gallery G-UI3 slice is opt-in: OPMS_UI9B_PICTURES names the folder for each module toolbar at 100, 150 and 200% (off screen, with a
 // synthetic program link button and a plug-in button set by ImageIndex). No window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

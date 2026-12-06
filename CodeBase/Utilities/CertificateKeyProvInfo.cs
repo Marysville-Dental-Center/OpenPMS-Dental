@@ -1,6 +1,6 @@
 // Where a certificate's private key is, as its key provider information names it, read and written without opening the key. Shared by the
 // connection settings tool (OpenPmsDentalDbSettings, ClientCertificateStore) and the Direct certificate import (OpenPmsDentalBusiness,
-// DirectCertificateImport): docs/port-notes/DIRECT-CERT-FOLLOWUP.md, round 4. Licensed under the GNU General Public License, version 2 or later.
+// DirectCertificateImport): docs/port-notes/DIRECT-CERT-FOLLOWUP.md, round 4. Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

@@ -5,7 +5,7 @@
 // - after: MenuItemOD measures a changed text again, so "Phone" is as wide as its text.
 // Drawn at 100% and 150%. Opt-in: OPMS_MENU_BAR_GALLERY names the folder. Files menubar-<before|after>-<100|150>.png.
 // Gallery_MenuDropDowns draws the program's own drop-downs, for the review of their width (owner, 2026-12-05: "the box is wider than the text").
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Drawing;

@@ -1,6 +1,6 @@
 // API-1: one setting kept by the OpenPMS API (docs/specs/openpms-api-mode.md, sections 3.8 and 3.10), edited as its schema says: a time (h:mm:ss), a
 // whole number within its limits, on or off, or one of the practice's users. The value is checked by ApiSettingsEditor; this window only collects it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

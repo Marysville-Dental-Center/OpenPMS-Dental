@@ -3,8 +3,8 @@
 // earlier key aside (a key in another key set, or a usable key the tool did not create), a save that fails after the import, and a later save
 // that stops using the certificate, write the entry's earlier key provider information back onto it and delete only the tool's key: the entry
 // stays, as it was. Through DbSettingsRunner.Apply with the test store (ClientCertificateTestStore, StoreNameForTests) and throwaway keys of
-// the current user only; never LocalMachine\My, CurrentUser\My or a real certificate. Licensed under the GNU General Public License, version
-// 2 or later. See LICENSE in the repository root.
+// the current user only; never LocalMachine\My, CurrentUser\My or a real certificate. Licensed under the GNU Affero General Public License, version
+// 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

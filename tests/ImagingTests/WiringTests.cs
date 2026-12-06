@@ -1,5 +1,5 @@
 // The windows cannot be opened in a test run (the GUI is not launched), so these tests read the window sources and check that each one calls the
-// shared rules, which the other files test. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// shared rules, which the other files test. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;

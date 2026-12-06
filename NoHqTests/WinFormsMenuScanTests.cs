@@ -13,7 +13,7 @@
 //    (WebView2's own context menu has MenuItems).
 // No file or region is exempt: S3a-M3b converted the last one (FormMedical.cs's Allergies and Problems grids) and removed the bridges it
 // needed (the regions "Bridge for S3a-M3b" of GridOD.cs, PopupHelper.cs and Lan.cs). It needs no build, database or network, and starts nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

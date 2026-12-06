@@ -1,6 +1,6 @@
 // HTML dunning and billing e-mails (backlog package M2-DUN): the small hooks in shared files that call BillingEmailHtml. The windows can't be
 // opened in a test run, and other packages edit the same files in this wave, so these checks make sure a merge keeps every hook.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

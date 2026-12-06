@@ -1,6 +1,6 @@
 // The benchmark's scoring (SCRIBE-0, docs/specs/scribing.md section 8.1): a word-level alignment of a normalised transcript with its normalised
 // reference, the word-error rate, the dental-term error rate, and a bootstrap interval over clips. Unit-tested in tests\SpeechTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

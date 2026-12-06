@@ -1,5 +1,5 @@
 // B-PRINT: the statement inserter barcode in the sheet editor (Open Dental 25.3): how the Special field looks, and the clear-zone warning.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

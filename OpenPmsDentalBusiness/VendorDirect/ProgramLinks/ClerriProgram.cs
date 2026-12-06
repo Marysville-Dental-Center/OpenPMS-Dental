@@ -1,6 +1,6 @@
 // V-BRIDGE2 (Open Dental 25.4, v25_4-family-clerri): the Clerri program link. Launch only: a Family module button opens the office's Clerri
 // dashboard in the default browser. Open Dental's data sync with Clerri runs through its eConnector and API, which this fork removed; none is built.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

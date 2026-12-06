@@ -1,7 +1,7 @@
 // The office's own words (the dictcustom table, Setup | Spell Check and "Add to Dictionary") count as correct, ignoring case, next to the en_US
 // dictionary. Runs on a scratch database of the local MariaDB (test_srcref_spell_..., dropped afterwards), in a fresh process so the business
 // layer of the other tests never points at it. Made-up words only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

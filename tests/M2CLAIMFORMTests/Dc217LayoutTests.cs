@@ -1,6 +1,6 @@
 // Layout of the built-in Denti-Cal DC217_2019 claim form (Open Dental 25.4; backlog package M2-CLAIMFORM): what it prints and where, checked
 // without a database or a printer. The form prints onto preprinted DC-217 stock, so it has no background image.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -1,6 +1,6 @@
 // The repository folder, readers of C# sources and of XML files without their comments, and the guard that keeps every test away from the
 // computer's clock and its Event Log.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

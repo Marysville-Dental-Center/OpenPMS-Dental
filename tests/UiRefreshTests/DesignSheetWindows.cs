@@ -5,7 +5,7 @@
 // rows) and the other options (Segoe UI 8.25, 16 px rows). They keep today's colours and controls: the colours are judged on the sheet. The
 // toolbar and the grid get synthetic content (the Account module's button captions; made-up rows), since the builder does not run the module's
 // own code. The WPF Frm already uses Segoe UI 11.5 (= 9 pt) and is drawn once, with RenderTargetBitmap, without a window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

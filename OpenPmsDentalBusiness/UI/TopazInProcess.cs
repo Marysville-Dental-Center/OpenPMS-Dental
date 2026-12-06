@@ -2,7 +2,7 @@
 // "S3a-14n: native first"): TopazWrapper's code of before S3a-14, moved here unchanged, for the choice of NativeFirstChooser.Topaz. The program
 // loads SigPlusNET.dll itself (Assembly.LoadFrom), makes Topaz.SigPlusNET controls that stand in its own windows, and calls their public methods
 // by name. The fallback, the 32-bit helper's control behind a TopazSignatureView, is the other path of TopazWrapper.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

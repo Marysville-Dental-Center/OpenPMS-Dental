@@ -4,7 +4,7 @@
 // key, the names compared as the measure queries compare them, the radiology alert preference, the EHR window's note, and HasProvHadKey through
 // the Middle Tier mock. Source checks: the windows no longer ask for a valid key, and the deliberate removals (the dead butPatList14 handler
 // and the quarterly-key stub, E-5; ProvKeyIsValid and the dead butQuality_Click with the 2011 and 2014 quality-measure windows, EHR-6b) are gone.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

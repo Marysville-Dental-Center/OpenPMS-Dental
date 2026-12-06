@@ -2,7 +2,7 @@
 // docs/port-notes/UI-1.md): GDI+ pens and brushes are not thread-safe, and the program runs some windows on their own UI thread (progress
 // windows, the query monitor), so UiTheme hands each thread its own cached pens and brushes. Two self-drawn test controls paint with the token
 // pens and brushes on two STA threads at the same time, many times, without "Object is currently in use elsewhere". Never shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

@@ -1,6 +1,6 @@
 // v25_2-manage-era-carc-logic: the entries of "Don't auto-process claims w/ these CARCs" (bare and GROUP-CODE entries, $0.00 adjustments, save
 // validation, and the descriptions that name the matching entry). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

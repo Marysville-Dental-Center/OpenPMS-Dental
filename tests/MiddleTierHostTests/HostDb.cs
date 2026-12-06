@@ -3,7 +3,7 @@
 // ProgramVersion of this build and the tests' users. In-process names start with s3b6_ht_ plus this run's id, so a run never drops anything
 // else and runs from other worktrees never collide; the database of a run against a server URL is named by MIDDLETIER_TEST_DB and must start
 // with s3b6_ (or mtsvc_, tools/Test-MiddleTierService.ps1's). Synthetic rows only. Skipped (inconclusive) when the server does not answer, or when S3B6_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

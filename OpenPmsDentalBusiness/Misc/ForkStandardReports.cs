@@ -2,7 +2,7 @@
 // Open Dental's reports are rows of its displayreport table, which the program never adds to (CLAUDE.md, "Fork schema changes compose with Open
 // Dental's"), so a fork report is an entry of the window's list made in code: it takes its alphabetical place among the list's reports and opens its
 // own window. Today one: inventory tracking's Supply Usage, in Lists (Supply Inventory's Inventory > Usage Report stays as its shortcut).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

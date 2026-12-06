@@ -1,6 +1,6 @@
 // The Guru module's commands and the patient it sends (S3a-14 of the .NET 10 move, docs/port-notes/S3a-14.md, section 4). Compiled into the
 // helper and linked into WpfControlsOD (Bridges\Guru.cs), so the program and the helper name them alike and cross the patient alike.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

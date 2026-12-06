@@ -5,7 +5,7 @@
 // are printed with PrintWindow; the chart images the hosts draw are taken from the hosts themselves (GetBitmap, the sheet's parameter, the
 // dashboard's picture box). The WPF chart's pictures render in software in any session, but WPF draws nothing on screen while the session is
 // locked, so the chart's look on screen stays with a person then.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

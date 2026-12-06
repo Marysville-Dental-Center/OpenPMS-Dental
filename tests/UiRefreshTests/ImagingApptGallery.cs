@@ -2,7 +2,7 @@
 // chrome with its state strips, WinForms above WPF, at 100, 125, 150, 175 and 200% (WinForms through LayoutManager's scale, WPF through its render
 // scale), off screen. Opt-in: OPMS_UI_IMAGING_GALLERY names the folder; tools/New-UiGallery.ps1 then makes the page from it (the port note has the
 // commands).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -2,7 +2,7 @@
 // computer's client certificate and its SHA-256 fingerprint, the office CA, the check of the server's certificate, the HTTP handler of 3.3, why a
 // connection failed, and the server's texts made safe to show. In DataConnectionBase because the connection settings tool references only CodeBase
 // and DataConnectionBase. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.3, 3.4 and 3.11), moved here by API-0b (section 3.9).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

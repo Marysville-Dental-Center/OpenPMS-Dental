@@ -1,6 +1,6 @@
 // Database tests for package M2-EF on one scratch MariaDB database built from the seed dump, the 24.3.63 convert chain and the fork migration
 // runner (schema at Open Dental 26.1.70). Synthetic patients, fields and forms only. Skipped (inconclusive) when the local server does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

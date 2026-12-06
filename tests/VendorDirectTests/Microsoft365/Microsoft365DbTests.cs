@@ -1,6 +1,6 @@
 // Integration tests for the Microsoft 365 program row, its settings, the sign-in gate and the emailaddress cache store, against a scratch MariaDB
 // database on this computer. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when
-// VENDORDIRECT_TEST_DB=skip. No network call to Microsoft is made. Licensed under the GNU General Public License, version 2 or later.
+// VENDORDIRECT_TEST_DB=skip. No network call to Microsoft is made. Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

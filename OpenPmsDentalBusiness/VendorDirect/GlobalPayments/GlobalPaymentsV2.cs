@@ -1,7 +1,7 @@
 // Global Payments V2 (Open Dental 25.4, v25_4-payments-globalpayments-v2): the program link, its settings and the office's Global Payments API app
 // credentials, terminals, the one-processor rule, duplicate checks, and the note, receipt and log text of a transaction. Optional and off by default
 // (decoupling plan, ground rules 6 and 7): the program row is inserted at runtime with Enabled=0 and nothing shows until the office enables it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -4,7 +4,7 @@
 // file. A fresh process (TestProbeHost run once, from a scratch folder) binds System.Management.dll from the program folder by name, as the
 // program's .deps.json binds it, runs SELECT Version FROM Win32_OperatingSystem and returns the version and the assembly's location: a version
 // comes back, from the program folder's file, which is byte for byte the package's runtimes\win\lib\net10.0 asset. No database, no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

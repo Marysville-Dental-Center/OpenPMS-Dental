@@ -1,5 +1,5 @@
 // Vendor-direct integrations: the Microsoft 365 email program link's setup window, and its registration with Setup > Program Links.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

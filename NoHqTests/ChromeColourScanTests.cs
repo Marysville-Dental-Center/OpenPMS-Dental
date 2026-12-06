@@ -7,7 +7,7 @@
 // so does a row the source no longer has as often (cut the list). tools\UiFit\colour_literals.py reads the same lines, decides each by its
 // rules and writes the section; this test reads them on its own, with the same patterns.
 // It needs no build, database or network, and starts nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

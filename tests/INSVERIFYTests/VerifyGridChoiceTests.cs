@@ -4,7 +4,7 @@
 // rows here in the order the test names (the rows the plan and the patient plan got when they were inserted are deleted first). The list asks for
 // verifications older than 30 days, so the dates here are 100 and 40 days ago (both due) or 5 days ago (not due, except with a year check for an
 // appointment after the plan's renewal). Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

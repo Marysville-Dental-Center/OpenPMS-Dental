@@ -1,6 +1,6 @@
 // FB-2d (docs/specs/fb2d-windows-beside-the-program.md, section 3.1): Perio Chart full screen, the chart grown to fill its window. The fit
 // factors and the sizes they give, without a window, so they are tested on their own (FB2Tests, PerioChartFitTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

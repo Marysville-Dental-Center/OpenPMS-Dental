@@ -2,7 +2,7 @@
 // descriptions that named Open Dental, on a new database (the program and programproperty tables of db/init/new-database.sql) and on an
 // existing office's database (synthetic rows as Open Dental's conversions wrote them, with the office's own values), each run twice. The
 // scratch databases are named uibrand2_<run>_<purpose> and dropped afterwards. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,7 +1,7 @@
 // Source checks for the P262-APPT window code that cannot run without a screen: the Advanced Appointment Search window (several blockout types,
 // the Blockout column, More), the upper left corner of the Appointments module (practice and clinic notes) and the insurance plan window
 // (appointment estimates on save). The behaviour behind them is tested on the database in the other test classes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

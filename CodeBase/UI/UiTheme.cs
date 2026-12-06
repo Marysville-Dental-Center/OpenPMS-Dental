@@ -14,7 +14,7 @@
 // The others but the WPF part use only Windows Forms, System.Drawing and Microsoft.Win32 and nothing else of CodeBase but the icon renderer
 // (UiIcons, for the renderer's glyphs), in C# 7.3, so RdlDesign (which references no CodeBase) can compile them in as linked files (section 3.6,
 // Menus; RdlDesign/ReportDesigner.csproj); a NoHq test checks it. The WPF part is in its own file.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using Microsoft.Win32;

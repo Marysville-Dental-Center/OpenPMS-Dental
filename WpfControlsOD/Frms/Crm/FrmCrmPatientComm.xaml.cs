@@ -6,7 +6,7 @@
 // is none; that contact's texts carry no PatNum until it is linked, so the window keeps reading the contacts it sent to by their ContactNum and the
 // text just sent still shows). It also opens with the keyboard in the box, and the words given, where Open Dental's own patient text window opened
 // (14.18, answer 5): WasTextSent tells that caller whether a text went.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

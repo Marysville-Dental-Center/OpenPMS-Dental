@@ -1,7 +1,7 @@
 // Database tests for package B-APPT on a scratch database (see ScratchDb): Copy View, the fork-owned time bar preference rows, the open-task
 // query used when attaching appointments to tasks, and the keys the Waiting Room window needs. Synthetic rows only. Skipped (inconclusive)
 // when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

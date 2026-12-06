@@ -1,6 +1,6 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): a completed procedure whose materials nobody has confirmed yet. A fork table; Open Dental
 // has no such table.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness {

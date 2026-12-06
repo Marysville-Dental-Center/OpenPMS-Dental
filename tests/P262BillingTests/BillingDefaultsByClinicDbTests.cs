@@ -2,7 +2,7 @@
 // P262-BILLING): where the settings are kept, what a clinic without settings of its own gets, what clinics off means, and the readers (statement
 // e-mails, their body type and autograph, Billing Options' General Message). Runs on a scratch database built from the seed plus the fork
 // migrations, with synthetic clinics, patients and statements only. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

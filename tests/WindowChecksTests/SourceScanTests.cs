@@ -2,7 +2,7 @@
 // and without starting anything: "ImageLists created in code" (.NET 8 made Depth32Bit the default ColorDepth of an ImageList made without a
 // stream; the .NET Framework's was Depth8Bit), and "the WPF Frm calendar pop-up" (D6 shows WindowMonthCalendar below a combo box because no
 // production Frm has a DatePicker). Each test reads the product's .cs and .xaml files of the worktree.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // Merge Problems (Open Dental 26.1 item v26_1-lists-problem-merge-keep, package M2-MED): the user chooses which of two problems to keep.
 // This window only asks; FormDiseaseDefs runs DiseaseDefs.Merge.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;

@@ -4,7 +4,7 @@
 // PixelOffsetMode.Half, corner radii in whole pixels). These are the same shapes the design sheet draws (tests/UiRefreshTests/DesignSheetPainter.cs),
 // so a control and the sheet give the same pixels; the control state tests compare them. Each method restores the Graphics' settings, so a
 // control's own text drawing after it is as before. Windows Forms and System.Drawing only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

@@ -1,5 +1,5 @@
 // Tests for the QuickBooks Online connect step: the redirect rules, the pasted-address parser, the state check and the loopback listener.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Net;
 using System.Net.Http;

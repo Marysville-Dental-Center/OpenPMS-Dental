@@ -5,7 +5,7 @@
 // class's cleanup; leftovers of earlier runs older than 12 hours are dropped first, and only names starting with ehr4a_. Synthetic rows only:
 // made-up names, and one made-up procedure code (TESTEX1). No code of any licensed system is written here; EHR_TEST_DB=skip skips (inconclusive),
 // EHR_KEEP_DB=1 keeps the database for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

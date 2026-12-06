@@ -2,7 +2,7 @@
 // beside the program, and one person at a time. Opening the window takes the claim's lock (RecordLocks); anyone else gets the claim read-only
 // with a band naming who has it, and Edit now once it is given back. The open window marks its lock every minute; Security Admin may release a
 // lock by hand (logged). Closing the window by any path gives the lock back.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

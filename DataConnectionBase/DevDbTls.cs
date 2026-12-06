@@ -1,5 +1,5 @@
 // TLS to the local development and test database server (O-12, docs/port-notes/DB-TLS.md). For developers and tests only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

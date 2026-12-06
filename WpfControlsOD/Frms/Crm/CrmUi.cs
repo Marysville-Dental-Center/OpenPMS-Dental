@@ -1,7 +1,7 @@
 // CRM-1: what the CRM's windows share for one sign-in (docs/specs/crm.md, sections 11.2 and 11.6): the CrmSession, the names of users and patients,
 // the program's patient actions (open a chart, choose a patient), the sound output, the call seam (null until CRM-3c), the open contact windows,
 // and running an API call off the UI thread. The main window makes one per sign-in (CrmHost) and drops it at log off; nothing here is static.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

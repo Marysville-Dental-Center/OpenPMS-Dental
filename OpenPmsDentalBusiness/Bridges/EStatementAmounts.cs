@@ -1,5 +1,5 @@
 // The amounts of the e-statement XML that the billing vendors read (EHG, ClaimX, EDS, POS and Tesia), written in one place (net10 plan, S3a-3).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Globalization;
 using CodeBase;
 

@@ -1,6 +1,6 @@
 // A sensor's driver settings saved per device in the database (docs/specs/sensor-settings-per-device.md, package DEVSET): the rows of one imaging
 // device's shared capture settings, read by every computer and written by a Setup save of Capture settings.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

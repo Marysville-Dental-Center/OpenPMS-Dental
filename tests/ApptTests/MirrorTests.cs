@@ -1,6 +1,6 @@
 // Unit tests for the appointment mirror calculation (Open Dental 25.3 appointment mirroring, backlog item v25_3-appts-mirroring): which provider is
 // secondary, which operatory the mirror goes to, and the span from PatternSecondary, including split X runs. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

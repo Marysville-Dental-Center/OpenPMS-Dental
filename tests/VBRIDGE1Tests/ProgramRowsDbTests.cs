@@ -1,6 +1,6 @@
 // The program link rows V-BRIDGE1 inserts at runtime (when Setup > Program Links opens), on a scratch database: disabled, with the public defaults,
 // once only, without touching a row the office already has; and the Insurance Answers Plus desktop-path cleanup. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

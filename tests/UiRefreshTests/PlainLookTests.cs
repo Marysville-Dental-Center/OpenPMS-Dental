@@ -3,7 +3,7 @@
 // the inputs' frame and every shared look (UiPlainWindow.Attach in each constructor). The harness builds a plain window from its
 // InitializeComponent and calls Attach as its constructor does (WindowBuilder.AttachPlainLookAsTheConstructorDoes), so a window whose
 // constructor does not call it is built in Windows' look and fails here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

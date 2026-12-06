@@ -1,7 +1,7 @@
 // CLAIM-DCM: DICOM X-rays sent through the clearinghouse attachment paths, without any network call. The DentalXChange windows (image
 // picker, paste, the claim attachment window) and the EDS claim attachment window all hand the 8-bit copy to the attachment builders,
 // ClaimConnect.ImageAttachment.Create and EDS.ImageAttachment.Create, which encode it as a JPEG. The sends refuse DICOM bytes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

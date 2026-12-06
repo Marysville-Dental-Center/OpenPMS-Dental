@@ -1,6 +1,6 @@
 // Reassigning an image's teeth (imaging design P2, owner 2026-11-22): the Teeth button, the right-click menu's Teeth, the T key in the module and
 // in the image viewer window, the tooth picker, and the rule for an image moved to another slot. The windows cannot be opened in a test run, so
-// these tests read the sources. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// these tests read the sources. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;

@@ -1,6 +1,6 @@
 // Checks that the windows and the sheet drawing code use the M2-SHEETS helpers. They read the source files: the windows draw only when shown,
 // and OpenPmsDental.exe is never launched (SheetDefEditKeyTests drives the Sheet Def editor's key handling in memory).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;

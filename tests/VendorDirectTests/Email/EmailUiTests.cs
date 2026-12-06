@@ -1,5 +1,5 @@
 // Tests for the EMAIL-UI package (docs/specs/vendor-direct/README.md, 3.4): the email flows on top of the in-repo Gmail and Microsoft 365 clients.
-// No database and no network. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// No database and no network. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

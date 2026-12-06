@@ -1,6 +1,6 @@
 // CRM-1: the CRM's words and times for people (docs/specs/crm.md, sections 11.2 and 11.6): phone numbers, stages, reasons, outcomes, durations, the
 // practice's wall-clock time; the contact card's checks and its update; the timeline's and the inbox's rows. No window, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

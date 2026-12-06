@@ -11,7 +11,7 @@
 // Without DBGRANTS_ACCOUNT and DBGRANTS_DATABASE the harness is inconclusive and connects nowhere. With them it connects to 127.0.0.1:3306
 // as root (blank password), creates 'DBGRANTS_ACCOUNT'@'localhost' with a random password and exactly the guide's grants, builds the
 // office database, runs the program's own code as that account, proves the refusals, and drops the account and every database it made.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

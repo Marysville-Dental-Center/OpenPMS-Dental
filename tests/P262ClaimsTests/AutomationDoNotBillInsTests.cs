@@ -1,5 +1,5 @@
 // P262-CLAIMS item 22: the Do Not Bill to Ins automation trigger and its Carriers Match condition, rules only (no database).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

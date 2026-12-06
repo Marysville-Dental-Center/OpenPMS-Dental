@@ -1,6 +1,6 @@
 // Unit tests for item v25_1-appt-multiple-completed-tasks: with TasksForApptAllowMultiple off, the one-task limit counts only open tasks.
 // No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

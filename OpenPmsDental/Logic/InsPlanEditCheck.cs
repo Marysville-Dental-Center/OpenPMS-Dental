@@ -2,7 +2,7 @@
 // subscriber and can be edited in two places at once (this window beside the program, the Insurance Plans list, another computer). The window
 // keeps the plan's edit time stamp (SecDateTEdit, set by the database on every change) as it opened; on Save, a plan whose stamp moved was
 // changed elsewhere meanwhile, and the save is refused with the reason, so neither edit is lost without the user knowing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

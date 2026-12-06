@@ -1,5 +1,5 @@
 // Tests for Intuit's OAuth calls: the consent URL, the code exchange, token parsing and revoke. No network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Net;

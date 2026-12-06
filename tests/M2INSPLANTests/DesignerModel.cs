@@ -1,6 +1,6 @@
 // Reads a Windows Forms designer file (FormInsPlan.designer.cs) into a simple model: declared fields and their types, each control's bounds,
 // visibility, text and parent, the form's client size and the event wiring. Only the statement forms the designer writes are understood.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

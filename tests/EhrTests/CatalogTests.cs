@@ -4,7 +4,7 @@
 // the direct-reference-code roles and the pick lists; and the guard that no string of the catalog's source looks like a code of a code system.
 // With CQM_SPECS_DIR naming a folder of CMS's 2027 packages (one folder per CMS ID with its x/ folder, as downloaded; never in the repository),
 // one more test reads the HQMF and CQL files and compares every fact; without it that test is inconclusive.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

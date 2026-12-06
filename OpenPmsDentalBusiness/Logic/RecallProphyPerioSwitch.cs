@@ -1,6 +1,6 @@
 // Open Dental 26.2 (release notes, Miscellaneous): "New preference to automatically switch patients' prophy or perio recall based on completed
 // procedures". Package P262-MISC; the rules are this program's own and are listed in docs/port-notes/P262-MISC.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

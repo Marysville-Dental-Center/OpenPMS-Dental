@@ -4,7 +4,7 @@
 // only read (CodeBase.PortableExecutableFile, System.Reflection.Metadata on .NET), never loaded. PluginExample is the lane's build of it,
 // loaded through Plugins.LoadPlugin as the program's PluginLoader does; its Host setter runs its database conversion, so that test uses a
 // scratch database on the local server (s3b4_plugin_..., dropped afterwards) and is inconclusive when no server answers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.IO;

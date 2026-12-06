@@ -1,5 +1,5 @@
 // The Problem list opened to convert an eForm "Other" problem (Open Dental 25.2, package B-MED).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;

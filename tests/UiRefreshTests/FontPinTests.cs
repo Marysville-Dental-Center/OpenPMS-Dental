@@ -4,7 +4,7 @@
 // designer (pinned and marked as content, while the editor's own controls follow the body font), and the WPF drawing Font (its default follows the
 // body family; ForDocument keeps today's font for printouts and documents). The print guard (PrintGuardTests, PinnedFontPrintGuardTests) renders the
 // pinned printouts with both font sets. No database, no window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

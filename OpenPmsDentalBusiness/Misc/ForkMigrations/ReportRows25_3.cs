@@ -1,5 +1,5 @@
 // displayreport rows for the reports Open Dental added in 24.4 and 25.2 (package A-RPT in docs/specs/port-backlog.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

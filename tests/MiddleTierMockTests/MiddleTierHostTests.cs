@@ -11,7 +11,7 @@
 // the config files written here hold a connection string that does not parse, so no connection is attempted. Files go to a folder of the
 // temporary folder, deleted afterwards. PluginLoader (WpfControlsOD, which this assembly does not reference) and the server's endpoint
 // (OpenPmsDentalServer\MiddleTierEndpoint.cs since S3b-6, ServiceMain.asmx.cs before) are checked in their source. Synthetic values only; the client addresses are from the documentation range 192.0.2.0/24.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // S3a-M3 (net10 plan): the WinForms DataGrid of the report designer's dialogs became a DataGridView. The DataGrid's current row and its
 // table style's AllowSorting have no member of the same name on a DataGridView; these helpers keep the dialogs' code close to what it was.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Windows.Forms;

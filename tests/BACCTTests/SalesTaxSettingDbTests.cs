@@ -1,6 +1,6 @@
 // v24_4-account-salestax-proc: the sales-tax procedure code setting (Preferences > Account > Adjustments). Open Dental's key for it is not public,
 // so it is a non-enum preference row inserted on the first save; a database without the row reads as "not set".
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

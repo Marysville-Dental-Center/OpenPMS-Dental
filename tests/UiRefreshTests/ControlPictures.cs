@@ -1,6 +1,6 @@
 // Off-screen pictures of the real controls (package UI-4a, docs/port-notes/UI-4a.md): WinForms controls through DrawToBitmap, WPF controls through
 // WPF's software renderer (RenderTargetBitmap), both without a window. Used by the control state tests, the eForm test and the gallery strips.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

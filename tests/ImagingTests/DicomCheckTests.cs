@@ -1,5 +1,5 @@
 // IMG dicom-fix: one DICOM test for the whole program (ImageHelper.IsDicomPath: .dcm and .dicom in any case), and the windowing of 8-bit data
-// stored in 16-bit words (DicomHelper.GetRawPerWindowingStep from BitsStored). Licensed under the GNU General Public License, version 2 or
+// stored in 16-bit words (DicomHelper.GetRawPerWindowingStep from BitsStored). Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Drawing;

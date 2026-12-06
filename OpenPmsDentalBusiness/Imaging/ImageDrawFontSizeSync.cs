@@ -1,5 +1,5 @@
 // The Edit Text window of the Imaging module keeps its Actual Size and Apparent Size boxes in step while the user types (Open Dental 25.3, backlog
-// package B-IMG). The window only forwards its text-changed events here. Licensed under the GNU General Public License, version 2 or later. See
+// package B-IMG). The window only forwards its text-changed events here. Licensed under the GNU Affero General Public License, version 3 or later. See
 // LICENSE in the repository root.
 using System;
 using System.Globalization;

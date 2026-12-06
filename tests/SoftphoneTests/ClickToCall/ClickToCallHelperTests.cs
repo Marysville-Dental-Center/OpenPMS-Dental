@@ -3,7 +3,7 @@
 // has no number, enabled when ready, the state followed while open, Ctrl+Enter, no listener left after the box is gone. The list grid's menu:
 // the window's own items kept, the Call items after them and before the grid's Copy items, none when off. The details grid's cell button.
 // The WPF field and grid menu. Synthetic 555-01xx numbers only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

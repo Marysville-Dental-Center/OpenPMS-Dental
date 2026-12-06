@@ -1,6 +1,6 @@
 // The "Unassigned" clinic and region choices of the Task Filter window (package B-TASK, Open Dental 25.2 parity:
 // v25_2-manage-task-filter-unassigned). Kept in its own file so that Tasks.cs, which other packages edit at the same time, only needs a short hook.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 

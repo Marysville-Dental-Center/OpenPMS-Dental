@@ -2,7 +2,7 @@
 // Dental integration adds a PartnerID key as the last key of the JSON object in the link's arguments, which assigns that partner (a lab) to every
 // case created through the integration. The arguments with and without it, the refusals, the property row and the wiring. Nothing is launched.
 // Review follow-up (next/vendorfix-1): patient values that would break the quoted JSON, checked on the whole arguments as Windows splits them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

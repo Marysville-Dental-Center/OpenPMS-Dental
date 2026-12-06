@@ -1,5 +1,5 @@
 // Vendor-direct integrations: shows the EdgeExpress hosted pay page and gets its result (docs/specs/vendor-direct/edgeexpress.md 3.1 to 3.4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Threading;
 using System.Threading.Tasks;

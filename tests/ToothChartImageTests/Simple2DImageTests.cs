@@ -2,7 +2,7 @@
 // other than "W" (in the watch mark's band) and the completed-extraction graphic, drawn with GDI+ by ToothChart2D, against Baselines\simple2d-net48
 // with the tolerances of section 7 (TextBelow is not in the picture since the parity round: the Chart module's strip shows it). Only the scenes with TC-5's drawing are gated here: the 2D chart's other pictures are TC-0's recording
 // (Baselines\legacy\Simple2D), which TC-5 does not change.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

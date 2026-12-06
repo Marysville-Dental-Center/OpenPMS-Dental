@@ -2,7 +2,7 @@
 // move, docs/port-notes/S3a-14.md, section 5): the module makes the calls TopazWrapper sends on the control, by name, with their arguments and
 // results; the private key method; the picture; and the signing window, through its model only (it is never shown: the module's dialog is a
 // stand-in that presses the window's buttons).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

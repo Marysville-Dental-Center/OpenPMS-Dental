@@ -2,7 +2,7 @@
 // package P262-TOOLS). Written from the public release note and the public Test Latency manual page (latency is the round trip between the computer
 // and the database, in milliseconds). The number of round trips and the figures shown are this program's own choices (INFERRED,
 // docs/port-notes/P262-TOOLS.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using CodeBase;

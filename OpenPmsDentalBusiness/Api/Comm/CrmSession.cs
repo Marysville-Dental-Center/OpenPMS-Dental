@@ -1,6 +1,6 @@
 // CRM-1: whether the CRM is there for the signed-in user, what the server serves of it, what the user may do, and the refresh setting and state
 // (docs/specs/crm.md, sections 11.1, 11.5 and 11.6). No window and no static state: the main window owns one CrmSession per sign-in.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

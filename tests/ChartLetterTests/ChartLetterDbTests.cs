@@ -1,6 +1,6 @@
 // Chart letters against a scratch MariaDB database (a fresh 24.3.63 database migrated to 25.3.48 by the fork runner), with synthetic patients
 // and letters only. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when
-// CHARTLETTER_TEST_DB=skip. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// CHARTLETTER_TEST_DB=skip. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

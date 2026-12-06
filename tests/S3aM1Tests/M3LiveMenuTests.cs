@@ -2,7 +2,7 @@
 // ContextMenuStrips on their grids with the grid's own items, the code-built menus of ODcodeBox and SheetComboBox, the grid that unhooks a strip
 // it no longer shows, and the User Query window's DataGridView (columns, cell text, alignment). S3a-M3b: FormMedical's Allergies and Problems
 // grids (their convert items, shown only for an "Other" entry, then the grid's items). Nothing needs a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

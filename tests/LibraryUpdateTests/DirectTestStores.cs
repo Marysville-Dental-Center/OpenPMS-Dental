@@ -3,7 +3,7 @@
 // production): this points it at three stores of the current user with names of their own, made when a certificate is first added and deleted
 // afterwards (CertUnregisterSystemStore), and stands in for the DNS and LDAP search of hosted certificates (the internet). Nothing opens a store
 // of the Local Computer or the user's own NHIND stores, and no administrator rights are needed. The certificates are self-signed and made at run
-// time (TestCertificates.CreateEmail), their keys removed with them. Licensed under the GNU General Public License, version 2 or later. See
+// time (TestCertificates.CreateEmail), their keys removed with them. Licensed under the GNU Affero General Public License, version 3 or later. See
 // LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

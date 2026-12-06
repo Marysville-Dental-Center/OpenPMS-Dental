@@ -1,6 +1,6 @@
 // String review for the 25.4 wording: the shown text in the files M2-TERM owns says "standard provider fee" (or "standard fee" in narrow report
 // columns) instead of "UCR", while preference names, column names, enum members and control names stay as they were.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 // service-date layout from the same rows, per-user settings, the window and Account grid cells, and the Billing default. One synthetic family:
 // Ann (guarantor) and Ben, with procedures, an attached and an unattached adjustment, payment splits, received and pending insurance and an
 // insurance payment made as a total. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

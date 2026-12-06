@@ -1,7 +1,7 @@
 // The gallery of the camera photo category (docs/specs/imaging-camera-photo-category.md): the two windows whose text changed, Camera Settings
 // and Setup > Imaging, drawn by FitGallery at 100% and 150%. OPMS_CAMCAT_GALLERY_BEFORE=1 puts the texts they had before back (the before
 // pictures). Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Linq;

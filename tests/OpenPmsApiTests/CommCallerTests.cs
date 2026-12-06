@@ -5,7 +5,7 @@
 // updates kept while the API is down and dropped after 15 minutes; an answered call reported from the live calls; Got their number?; another
 // user's update refused after a switch; the line text and its 404; and no number or name in the log. Synthetic data only: fictional people,
 // 555-01xx numbers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,6 +1,6 @@
 // Receiving orders (with lots and expiry dates, partial and full receipts) and stock counts (differences against the program's quantity when the
 // line was counted, lots found in the count, the reason and the audit entries). Also the barcode lookup.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

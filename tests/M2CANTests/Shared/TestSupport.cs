@@ -1,6 +1,6 @@
 // Shared helpers for the M2-CAN tests: repository paths, a culture scope, the STA thread for windows, and one scratch MariaDB database for the
 // whole test run. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.IO;

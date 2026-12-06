@@ -1,6 +1,6 @@
 // The business layer of the remembered SSH host keys (SshHostKeys and its Store) on a scratch database: first use, refusals, accepting and
 // removing keys with their audit entries, the Security Admin checks, and the check with the database store end to end.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

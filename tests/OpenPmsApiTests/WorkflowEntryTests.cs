@@ -1,7 +1,7 @@
 // API-2b: where the Workflow window is reached and what it says when it cannot show workflow (docs/specs/openpms-api-mode.md, section 3.7.1; owner,
 // 2026-12-02), as logic with no window: Setup > Manage > Workflow by the API address alone; the alert poll and the toolbar button only while the
 // alert check is on; the window's line for each reason the API cannot serve workflow, and none when it can.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;

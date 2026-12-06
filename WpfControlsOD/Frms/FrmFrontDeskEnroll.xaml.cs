@@ -1,7 +1,7 @@
 // API-1: New device in Front Desk Devices (docs/specs/openpms-api-mode.md, section 3.8): a one-time enroll code, with the new device's optional name,
 // roles and clinic, shown once in the display font with its expiry. The tablet enrolls itself with it. Treated as a PIN is: not in a message box,
 // not on the clipboard, not in a log, the window excluded from screen capture.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

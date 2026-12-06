@@ -1,7 +1,7 @@
 // The Internet Explorer browser is gone from everything the release ships: no WebBrowser control of WinForms or WPF, no mshtml or SHDocVw
 // interop, no IE emulation registry key or other IE-only call, in the source, the project files, "Required dlls" and (when built) the program's
 // assemblies. The installer checks the WebView2 Runtime and never downloads it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

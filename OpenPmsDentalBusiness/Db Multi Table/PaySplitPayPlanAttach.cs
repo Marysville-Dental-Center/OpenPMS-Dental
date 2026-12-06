@@ -2,7 +2,7 @@
 // payment plan, and 25.3 (backported to 25.2.55) allows attaching paysplits to payment plans in more cases. Backlog package B-PAY
 // (docs/specs/port-backlog.md); behavior in docs/specs/features-25.2.md (v25_2-account-payplan-prepay-attach) and docs/specs/features-25.3.md
 // (v25_3-account-paysplit-payplan-attach). Public sources name none of the 25.3 cases, so the cases below are our inference (docs/port-notes/B-PAY.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

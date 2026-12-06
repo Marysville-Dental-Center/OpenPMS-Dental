@@ -1,7 +1,7 @@
 // API-2: draws a WorkflowForm (docs/specs/openpms-api-mode.md, section 3.7.1) as rows of labels and fields on the layout grid (UI-12) in a
 // scrolling panel, and reads what the user typed back into the form's fields. Used by the form windows and the Settings tab. Logic stays in
 // OpenPmsDentalBusiness.Api.Workflow; this only draws and reads.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

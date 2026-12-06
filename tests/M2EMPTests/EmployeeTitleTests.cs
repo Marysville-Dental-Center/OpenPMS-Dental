@@ -1,6 +1,6 @@
 // Employee job titles (Open Dental 26.1, feature v26_1-lists-employee-title, package M2-EMP): what the Title drop-down offers and what the
 // Employees list shows. No database: the definitions are passed in.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

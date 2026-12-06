@@ -1,6 +1,6 @@
 // Database Maintenance check InsVerifyRedundantEntries (Open Dental 26.2 item 30) against the scratch database. Synthetic data only: the FKeys are
 // made-up plan numbers in a range no other row uses.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

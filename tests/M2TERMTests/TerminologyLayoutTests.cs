@@ -1,6 +1,6 @@
 // The longer 25.4 wording still fits the controls that show it, at 96 dpi with the default font (the body token UiTheme.FontBody: Microsoft Sans
 // Serif 8.25 until UI-2b, Segoe UI 9 since; UI-2a-1). Since UI-2b a check box the text-fit work could not widen is on a needs-owner list. The layout manager scales sizes and fonts together, so a text that fits at 96 dpi fits at every zoom.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;

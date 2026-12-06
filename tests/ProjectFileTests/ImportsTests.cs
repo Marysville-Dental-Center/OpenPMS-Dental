@@ -3,7 +3,7 @@
 // (obj\Project.csproj.*.props, read with Microsoft.Common.props, and obj\Project.csproj.*.targets, read with Microsoft.Common.targets), now read
 // where MSBuild reads them; and environment variables, which MSBuild reads as properties and ProjectFile does not model, so a $(Name) that is
 // one throws instead of reading as ''. The expected values are MSBuild 18's for the same files (S1-T3's scratch evaluation of the fixtures).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

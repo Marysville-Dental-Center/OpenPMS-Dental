@@ -1,6 +1,6 @@
 // O-12 (docs/port-notes/DB-TLS.md): the connection-string choices of DataConnectionBase.DevDbTls for the local test server, without a server,
 // and source checks that the program never calls it and that every test and tool connection to the local server goes through it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

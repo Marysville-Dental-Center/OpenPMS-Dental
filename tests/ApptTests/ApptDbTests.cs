@@ -1,7 +1,7 @@
 // Database tests for package A-APPT on a scratch database (see ScratchDb): the blockout clears, copies and audit entries that follow the
 // flagged-blockout permission, and the appointment rows that carry the mirror flag. Synthetic rows only. Skipped (inconclusive) when the local
 // MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

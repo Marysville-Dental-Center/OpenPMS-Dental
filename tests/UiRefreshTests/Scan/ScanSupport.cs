@@ -1,7 +1,7 @@
 // Support for the tier 1 scan (docs/port-notes/UI-0b.md): the fit-fixes list, the process's default font (what Application.SetDefaultFont
 // sets in each exe's Main, set here the way the exe would have it for a font option or a Windows text scale), and the STA thread the scan runs
 // on (WinForms and the WPF controls some windows host need one).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

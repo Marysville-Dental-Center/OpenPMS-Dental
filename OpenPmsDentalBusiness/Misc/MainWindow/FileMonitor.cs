@@ -1,5 +1,5 @@
 // B-SHELL (v25_3-tools-file-monitor): the File Monitor's capture of reads and writes to the image (A to Z) folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

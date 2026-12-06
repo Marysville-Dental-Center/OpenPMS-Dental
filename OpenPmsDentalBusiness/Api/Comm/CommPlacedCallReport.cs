@@ -4,7 +4,7 @@
 // workstation's monotonic clock since the create's answer, never the workstation's wall clock. An update the API did not take (down) is kept
 // (at most 20, for at most 15 minutes) and sent again, oldest first. Logs carry IDs, statuses and request IDs only: never a number, a dial
 // string or a name.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

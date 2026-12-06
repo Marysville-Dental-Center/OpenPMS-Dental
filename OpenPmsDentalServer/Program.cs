@@ -1,6 +1,6 @@
 // The Middle Tier server's entry point (package S3b-6 of the .NET 10 move, docs/port-notes/S3b-6.md): a Windows service by default
 // (registered with sc.exe, docs/port-notes/S3b-6.md), an IIS in-process application as an option (web.config), or a console program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Text;

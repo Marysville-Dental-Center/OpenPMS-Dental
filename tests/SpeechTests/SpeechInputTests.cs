@@ -1,6 +1,6 @@
 // The speech layer's input checks (SCRIBE-0, docs/specs/scribing.md section 8.1; CLAUDE.md, untrusted input) and what a load reports, read from
 // whisper.cpp's log lines. None of these touch the native engine.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

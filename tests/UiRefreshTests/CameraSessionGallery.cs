@@ -1,6 +1,6 @@
 // Pictures of the camera session in the Imaging module (IMG-P4b, owner imaging design, camera and video) for the owner's gallery. Opt-in:
 // OPMS_IMAGE_VIEWER_GALLERY names the folder. The session is filled with a synthetic live picture and photos through its private fields and a
-// store of its own: no camera, no program, no database. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+// store of its own: no camera, no program, no database. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 // repository root.
 using System;
 using System.Collections.Generic;

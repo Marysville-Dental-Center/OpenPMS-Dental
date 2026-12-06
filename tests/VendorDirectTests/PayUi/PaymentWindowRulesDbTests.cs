@@ -2,7 +2,7 @@
 // A processor shows only when its program link is enabled and the office's own credentials are entered and readable; there is no "show every
 // processor" fallback. Nothing leaves this computer. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank
 // password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using DataConnectionBase;

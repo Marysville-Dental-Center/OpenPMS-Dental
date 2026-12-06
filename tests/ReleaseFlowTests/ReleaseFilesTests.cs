@@ -1,6 +1,6 @@
 // Checks for package REL-FILES (docs/port-notes/REL-FILES.md): the shared assembly info of every shipped assembly, the version numbers it must
 // not change, the native files the program needs next to it, and the code that used to read the release version as a version number.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -63,6 +63,7 @@ namespace ReleaseFlowTests {
 			StringAssert.StartsWith(copyright,"Copyright (C) 2026 and later years, Open PMS - Dental contributors.","The program's copyright first.");
 			StringAssert.Contains(copyright,"Portions copyright (C) 2003 and later years, Jordan Sparks, D.M.D., Open Dental Software, Inc. and contributors",
 				"Open Dental's copyright is kept, as the GPL requires.");
+			StringAssert.Contains(copyright,"GNU AGPL v3 or later");
 			StringAssert.Contains(copyright,"GPL v2 or later");
 			Match matchCompany=Regex.Match(text,"\\[assembly: AssemblyCompany\\(\"([^\"]*)\"\\)\\]");
 			Assert.IsTrue(matchCompany.Success);

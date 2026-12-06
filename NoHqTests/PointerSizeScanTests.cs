@@ -12,7 +12,7 @@
 //    installer's dependencies); a vendor key is opened with RegistryKey.OpenBaseKey and a named view (Registry32 or Registry64, never
 //    Default); no code builds a WOW6432Node path or reads HKEY_LOCAL_MACHINE through Registry.GetValue/SetValue.
 // It needs no build, database or network, and starts nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

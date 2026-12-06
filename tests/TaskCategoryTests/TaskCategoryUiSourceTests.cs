@@ -1,6 +1,6 @@
 // Source checks for the task category UI. The Task window, Tasks Preferences and the task list are WinForms code that these tests cannot open
 // (the desktop client is never launched by tests), so they check the code that decides what is shown instead.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

@@ -1,6 +1,6 @@
 // Rule tests for flexible group notes (Open Dental 25.1, package A-GN): which procedures can be attached, the defaults of a new group note, and
 // which permission guards it. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

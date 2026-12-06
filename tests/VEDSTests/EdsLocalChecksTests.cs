@@ -1,5 +1,5 @@
 // V-EDS: the EDS-specific local checks (rule 2 of v26_1-manage-eds-claim-validation), on synthetic snapshots. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

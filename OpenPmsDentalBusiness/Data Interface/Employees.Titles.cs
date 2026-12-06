@@ -1,6 +1,6 @@
 // Employee job titles (Open Dental 26.1, feature v26_1-lists-employee-title, package M2-EMP in docs/specs/port-backlog.md): employee.Title points at
 // a definition in the Employee Titles category (DefCat 56). The title is shown only; nothing else reads it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 

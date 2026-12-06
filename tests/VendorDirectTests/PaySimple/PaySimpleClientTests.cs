@@ -1,6 +1,6 @@
 // Tests for the PaySimple API 4 client: the basic auth header, environments, the new status, list, order-lookup, credential-test and webhook calls,
 // and error handling. Every request goes to a fake HttpMessageHandler; nothing touches the network. The credentials are made-up test values.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

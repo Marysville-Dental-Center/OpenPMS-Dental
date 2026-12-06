@@ -1,6 +1,6 @@
 // Source checks for the B-TIME windows. The Time Card window and the Manage module are WinForms code that these tests cannot open (the desktop
 // client is never launched by tests), so they check that the windows use the tested business rules and show the expected controls.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

@@ -1,5 +1,5 @@
 // Scene-builder tests of TC-3's parity work (docs/specs/wpf-tooth-chart-plan.md section 7 item 1): no WPF object and no thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Drawing;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -1,7 +1,7 @@
 // The WPF brushes and colours of the colour tokens (docs/specs/ui-refresh-plan.md, section 3.2; package UI-1, docs/port-notes/UI-1.md). Frozen
 // brushes are safe on every thread. While Windows runs a high-contrast theme (SystemParameters.HighContrast) each token gives its SystemColors
 // partner, the same one as in WinForms (UiTheme.Colors.cs). This file is the WPF part of UiTheme; RdlDesign does not link it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows;
 using System.Windows.Media;

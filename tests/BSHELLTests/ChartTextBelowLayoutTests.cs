@@ -3,7 +3,7 @@
 // (LayoutTextBelowAfterSheet) must show the strip again while it has text and the layout places the date slider. A real ControlChart (built, never
 // shown, no database) is laid out with the internal Chart module sheet, as LayoutControls lays it out, in the same order: the hide pass, then the
 // strip. Its private members are reached by name, so a rename fails here, not in an office.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

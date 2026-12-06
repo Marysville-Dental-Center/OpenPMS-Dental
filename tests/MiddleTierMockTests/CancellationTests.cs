@@ -4,7 +4,7 @@
 // throws on the caller, in all three of its paths, unless the caller runs a unit that a cancel must not split (RunUncancellable); an exception that
 // an ODThread throws after a timed-out Join is logged instead of dropped; GetTimeElapsed of a thread still running after a timed-out Join counts
 // to now. No program window is shown; the Middle Tier test uses the mock server of ScratchDb.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

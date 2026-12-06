@@ -3,7 +3,7 @@
 // no two siblings overlap, and no label's or button's text is cut. The gallery draws them off screen (a hidden HwndSource, RenderTargetBitmap) at
 // 100% and 150%; opt-in (OPMS_CRM1_GALLERY names the folder; OPMS_UI_DOC_SCREENSHOTS the how-to pictures) and inconclusive where WPF draws nothing
 // (a disconnected or locked desktop). As API-0's ApiSetupWindowGallery. Fictional people, 555-01xx numbers, example.com addresses.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

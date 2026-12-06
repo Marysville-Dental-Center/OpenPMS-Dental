@@ -2,7 +2,7 @@
 // routed, against the fake API's maintenance part. No database exists in this suite, so any direct database access by a routed method fails: the
 // write guard of the design (section 5). Also the adapter's mapping, paging, ETags and the answers it turns into the program's messages.
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

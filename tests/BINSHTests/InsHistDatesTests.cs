@@ -1,7 +1,7 @@
 // Rules of the two-date Insurance History window (Open Dental 25.1) with explicit edit and remove (25.2), without a database: which procedures
 // fill the two boxes, what saving a row does, the equal-date check and the permissions. The rows are code groups from Open Dental 26.1 (M2-HIST),
 // built here in memory. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

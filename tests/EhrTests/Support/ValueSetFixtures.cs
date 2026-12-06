@@ -10,7 +10,7 @@
 // of the real files (docs/port-notes/EHR-6.md, section 0): their header names, the rows above the header (the header on row 2 of the value-set
 // workbook, row 3 of the Direct Reference Codes file and row 5 of the Code System Versions file), one sheet per measure in the value-set
 // workbook sorted by CMS ID, inline strings, and each workbook in a .zip as VSAC gives it. The names, titles and versions in them are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

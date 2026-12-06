@@ -2,7 +2,7 @@
 // saved or sent. The EDS-specific local checks (EdsClaimChecks) run first; then, when the office has turned on the EDS attachment service and
 // entered its EDS login, the claim goes to EDS's attachment validation (EDS.ValidateClaim) with the office's own credentials. Every problem ends
 // up in one list per claim. Errors block sending, warnings and an unreachable EDS let the user send anyway.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

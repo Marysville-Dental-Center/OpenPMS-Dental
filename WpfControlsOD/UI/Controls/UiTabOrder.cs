@@ -5,7 +5,7 @@
 // fields are laid out in their own order. Containers that are their own tab group (GroupBox, Panel, PanelAutoScroll: KeyboardNavigation
 // Local) are ordered inside the same way and take their place in the window's order by their top left corner. A control hidden when the order
 // is made (it has no place to read) takes the index of the visible one before it in the tree, so it tabs next to that one once it shows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

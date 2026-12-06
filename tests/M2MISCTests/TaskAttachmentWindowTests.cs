@@ -1,6 +1,6 @@
 // v26_1-misc-task-attach-nonmodal: the Task Attachments and Task Attachment Edit windows are non-modal (OpenPmsDental.TaskAttachmentWindows).
 // The windows themselves are not opened here (the desktop client is never launched); their bookkeeping and the code that opens them are tested.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -7,7 +7,7 @@
 // list that takes only its items), an emptied cell that stores "" as the DataGrid did (QueryParametersCtl with DataSetsCtl.Apply, and
 // DialogValidValues), the main menu's shortcut lookup that raises the menus' Opening handlers first, and (CLEAN-1) Up and Down on the sort
 // and group rows, and a new sort row that is Ascending.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.ComponentModel;

@@ -1,7 +1,7 @@
 // IMG-P3a, the data layer of the image adjust tools on a scratch 25.3.48 database upgraded by the fork migration runner: the two fork-only tables
 // match their declarations, the saved filters of an image (DocumentAdjusts), the office's presets (ImageAdjustPresets) and the grant of Image Adjust
 // Presets to the Setup groups (ImageAdjustPresetGrants). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

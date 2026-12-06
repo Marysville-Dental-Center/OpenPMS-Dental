@@ -5,7 +5,7 @@
 // field (insert, update and get), and an Adjustment, whose obsolete TaxTransID field the serializer leaves out on .NET Framework and carries on
 // .NET 10. No exception is caught: a serializer that throws on either side fails the test. Each test also checks the payload the client sent
 // (through a Query Monitor of its own thread) and the row the server wrote, so a value that silently did not arrive fails too.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

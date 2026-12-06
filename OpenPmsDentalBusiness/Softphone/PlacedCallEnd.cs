@@ -1,6 +1,6 @@
 // CRM-3b (docs/specs/crm.md, section 13.5): why a reported call ended, from its last SIP status and who ended it; and the line text of 13.7 as
 // the softphone window shows it. No type of the OpenPMS API here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 
 namespace OpenPmsDentalBusiness.Softphone {

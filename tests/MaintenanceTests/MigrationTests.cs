@@ -1,7 +1,7 @@
 ﻿// The routine maintenance schema: the fork-only table declarations, the steps 2026110201 to 2026110205 and 2026110207 on scratch databases, the
 // schema verifier's view of them, and the adoption tools' rules (docs/specs/routine-maintenance.md, "Schema migration and the adoption tools").
 // The grant step 2026110206 has its own tests (GrantStepTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,7 +1,7 @@
 // The 32-bit helper's Guru module (S3a-14 of the .NET 10 move, docs/port-notes/S3a-14.md, section 4): Guru's native MedVisorInterface.dll,
 // loaded and called here instead of in the program's process. MVStart and MVSendPatient are called as WpfControlsOD\Bridges\Guru.cs called them
 // before S3a-14, and the structure MVSendPatient reads is built by the same ToCPlusPlusStructure, byte for byte.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;

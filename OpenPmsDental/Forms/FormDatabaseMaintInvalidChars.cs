@@ -1,7 +1,7 @@
 // The Database Maintenance tool "Invalid Characters (GDI+)" (Open Dental 25.2, backlog package B-DBM): scans chosen text columns for characters the
 // WinForms GDI+ renderer can't draw (C0 control characters other than tab, CR and LF, unpaired surrogates, U+FFFE and U+FFFF), previews them and
 // removes them. Signed rows are reported and never changed. The rules are in DatabaseMaintenances.InvalidCharsGdi.cs and DbmTextCleaner.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

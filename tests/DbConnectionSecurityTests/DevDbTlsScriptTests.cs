@@ -1,7 +1,7 @@
 // O-12 (docs/port-notes/DB-TLS.md): tools/Enable-LocalDbTls.ps1 without changing anything. Its certificate set, made in a temporary folder
 // (-TestCertificatesFolder), checked offline; its my.ini edit on synthetic text; its refusal without elevation; its dry run. Nothing here
 // changes the MariaDB service, its option file or a certificate store.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

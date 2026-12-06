@@ -1,7 +1,7 @@
 // B-ERA: Display Fields for the Claims Paid grid of the ERA window (Open Dental 25.3.78 and 25.4, DisplayFieldCategory.ERA = 23). The office
 // chooses, orders and sizes the grid's columns in Setup, Display Fields. Rules: docs/specs/features-25.3.md (v25_3-account-era-displayfields),
 // docs/specs/features-25.4.md (v25_4-claims-era-displayfields) and docs/port-notes/B-ERA.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

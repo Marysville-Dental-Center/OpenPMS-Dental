@@ -1,6 +1,6 @@
 // Where the headless window checks find the program, the database dump and their results folder, all from environment variables (the
 // results never go into the repository). OPMS_WINDOW_CHECKS=1 turns the checks on; without it every test is inconclusive.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

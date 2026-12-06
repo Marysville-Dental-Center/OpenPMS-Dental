@@ -6,7 +6,7 @@
 // Clipboard.GetDataObject wraps another program's data. Never the system clipboard; nothing is shown. The proofs that a block bites use
 // .NET Framework's WinForms GetData, which deserialized it; on .NET 10 (stage 3b) that route no longer deserializes, and the proofs check the
 // block with .NET's own reader of the format instead (S3b-5).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

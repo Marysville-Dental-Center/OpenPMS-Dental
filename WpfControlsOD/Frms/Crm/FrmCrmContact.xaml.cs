@@ -6,7 +6,7 @@
 // offers New, Spam and Business only and has no details. Every call runs off the UI thread; the logic is in OpenPmsDentalBusiness.Api.Comm.
 // CRM-2 (crm.md 14): the Send a text band at the top of History (CtrlCrmTextBox), the texts drawn as conversations in the History (CrmTextRows), read
 // with the timeline and changed ones at each refresh (DateTStamp), every 10 seconds for two minutes after a send; their pictures in the Picture window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -6,7 +6,7 @@
 // the Communication button says so; a user without Communication Contacts is refused with the permission's name, as Open Dental's modules do. The
 // toolbar's Inbox sits with the program's other counts after the program links' buttons; Setup > CRM also holds the Communication settings the
 // OpenPMS API keeps (moved from Setup > OpenPMS API > Practice settings), each value saved to its owner.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using CodeBase;

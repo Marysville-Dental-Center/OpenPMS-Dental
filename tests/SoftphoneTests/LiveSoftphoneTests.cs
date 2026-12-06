@@ -1,7 +1,7 @@
 // The real softphone (opms_sip.dll, PJSIP) without a phone system (docs/specs/crm.md, section 4.1.7): softphones on 127.0.0.1 calling
 // each other, each a copy of the DLL under its own name (an independent PJSIP), and a minimal registrar in the test. No sound device (the
 // null one). Inconclusive when tools\Build-Softphone.ps1 has not built the DLL. Synthetic names and 555-01xx numbers only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Concurrent;

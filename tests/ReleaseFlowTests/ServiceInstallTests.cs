@@ -4,7 +4,7 @@
 // source. Every test replaces ServicesHelper's process start, registry read, service stop and event log source registration and removal
 // (S3a-FU1) with fakes that only record the calls and answer with a canned result, and puts the real ones back after it; the tests compare
 // the recorded calls exactly, so an unexpected call fails them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

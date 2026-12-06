@@ -6,7 +6,7 @@
 // (scaled by the grid). The gallery G-UI3 slice is opt-in: OPMS_UI9B_PICTURES names the folder for the pictures (each converted toolbar list as a strip of
 // buttons, the grid columns of UI-9b-3 and UI-9b-4, the dashboard's tab pictures), the before set from the extracted pictures of the old streams
 // (OPMS_UI9B4_OLD_LISTS), all off screen, synthetic data. No window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

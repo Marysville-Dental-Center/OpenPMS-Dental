@@ -2,7 +2,7 @@
 // S1-T2's check found them by comparing GetProperty with MSBuild 18 -getProperty on every project of the solution filter. Each is now computed
 // where MSBuild computes it, or throws as not modelled. The expected values are MSBuild 18's for the same fixture files (S1-T3 laid the fixtures out
 // in a scratch folder and evaluated them with -getProperty); tools\Test-ProjectFileEvaluator.ps1 checks the repository's projects the same way.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

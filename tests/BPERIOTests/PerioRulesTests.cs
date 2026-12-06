@@ -1,6 +1,6 @@
 // Unit tests for the Perio Chart rules in OpenPmsDentalBusiness (PerioMeasures): attached gingiva, calculated rows, the Recession label, implants
 // after removal and the birthdate line. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

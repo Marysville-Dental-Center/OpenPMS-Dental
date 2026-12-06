@@ -3,7 +3,7 @@
 // All values are at 96 DPI. System.Drawing only, C# 7.3: RdlDesign can compile this file in as a linked file (section 3.6).
 // The fonts here are the design's values (the owner's answers UQ-1 and UQ-2 of 2026-11-17). The role tokens that the program's fonts go through
 // (FontBody, FontGrid, ...) are UI-2a-1's and hold today's fonts until the flip (UI-2b, section 3.4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

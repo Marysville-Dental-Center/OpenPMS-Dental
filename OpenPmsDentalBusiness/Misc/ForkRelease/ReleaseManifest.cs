@@ -1,6 +1,6 @@
 // The manifest of a fork release published to the database. This file has no dependencies outside the .NET Framework because
 // UpdateFileCopier compiles it too (linked), so the copier can check every file before it replaces the installation.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -5,7 +5,7 @@
 // three files; otherwise it is inconclusive, so CI and other machines never need them. The files are licensed content: nothing of them is in the
 // repository, and the test writes only counts, versions and the report's checks (never a code or a description) to its output, and to the
 // file EHR6AR_RESULT_FILE names, when set.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

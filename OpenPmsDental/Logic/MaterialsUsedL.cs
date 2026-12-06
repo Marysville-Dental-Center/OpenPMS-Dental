@@ -1,6 +1,6 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): opens the Materials used panel by itself after procedures are completed, from every
 // completion path of the program, one panel per user action.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

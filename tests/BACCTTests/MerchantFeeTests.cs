@@ -2,7 +2,7 @@
 // totals for CareCredit history, every PayConnect source and any other processor that records a fee; fees on their own row under the payment,
 // for patient payments only. Signs as in 24.3: CareCredit stores its fee with the opposite sign and is negated; "after fees" is the amount plus the
 // fee as shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

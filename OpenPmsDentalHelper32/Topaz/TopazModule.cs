@@ -3,7 +3,7 @@
 // calls it made on the control before S3a-14, one by one and by name (key string, encryption and compression modes, signature string, tablet
 // state), so stored signatures and their checks do not change; it shows the picture of the control that this module draws, and signing
 // happens in this helper's own signing window (TopazSigningWindow), shown over the program's window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

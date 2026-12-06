@@ -1,5 +1,5 @@
 // Logic tests for the Task Filter's "Unassigned" clinic and region choices (TaskFilters.cs). No database: the clinics are built in memory.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

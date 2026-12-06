@@ -2,7 +2,7 @@
 // this computer with clinics off: the clinic counts as not set up (even with its old user name and password rows), the payment windows hide the
 // button, and a recurring charge is marked failed with nothing sent. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with
 // a blank password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Text;

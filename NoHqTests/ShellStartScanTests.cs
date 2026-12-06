@@ -9,7 +9,7 @@
 // initializer, within its scope and before its name gets a new object; Process.Start(x) needs x's last assignment to be a checked construction.
 // S3a-FU2: and no declaration of x (a parameter, a local, a lambda's parameter, a pattern's designation, a deconstruction's element, each also
 // as @x), no out/ref x, no tuple assignment to x and no end of an expression body between them; ProcessStartInfo?x (no space) is a declaration.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

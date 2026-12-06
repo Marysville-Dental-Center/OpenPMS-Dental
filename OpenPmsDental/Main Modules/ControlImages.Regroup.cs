@@ -1,7 +1,7 @@
 // This file is part of the open source dental practice management software derived from Open Dental.
 // FB-2b-2 (docs/specs/fb2-blockouts-and-mounts.md, section 5): Save as Single Image, Split into Single Images and Group into Mount... in the
 // Imaging module. The plans and writes are MountRegroup's; here are the permissions, the questions, the window and the refresh.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

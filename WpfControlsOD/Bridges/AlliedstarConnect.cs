@@ -1,6 +1,6 @@
 // P262-LINKS (Open Dental 26.2, item 44): the Allied Star Connect program link button. Writes the selected patient to the .json info file, then
 // starts Connect; the rules are in OpenPmsDentalBusiness/VendorDirect/ProgramLinks/AlliedstarConnectLink.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text;

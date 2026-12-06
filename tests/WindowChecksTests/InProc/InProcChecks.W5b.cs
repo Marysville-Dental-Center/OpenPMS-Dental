@@ -4,7 +4,7 @@
 // (C26), the WPF Frm pop-ups (D6: the combo box picker, the month calendar, the tool tip), an RDL report with VB <Code> functions (G4) and one whose <Code> does not compile, with the RDL
 // viewer's messages dialog (G5). Nothing is pressed that prints, saves, exports or sends; every row a check makes (C23's auto notes, C26's EOB)
 // is made by the business layer and deleted again, and checked gone.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

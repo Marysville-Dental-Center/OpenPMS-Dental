@@ -1,6 +1,6 @@
 // The blockout permission split of Open Dental 25.4 (backlog item v25_4-appts-blockout-permissions, package M2-APPT in
 // docs/specs/port-backlog.md): which permission covers each blockout action, and what a user with a given set of blockout permissions may do.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

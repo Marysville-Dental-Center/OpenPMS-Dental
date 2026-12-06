@@ -2,7 +2,7 @@
 // (Programs.InsertIfMissing); the office's accounts are rows of glidewellacct, not program properties. Owner decisions of 2026-11-07: patient data
 // goes to Glidewell only once Setup records a signed business associate agreement with Glidewell (the postcard service's rule), and the program
 // link is hidden in Program Links until a transport exists.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

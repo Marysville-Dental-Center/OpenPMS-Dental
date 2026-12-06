@@ -1,5 +1,5 @@
 // SheetScripts: which characters keep the old PDF encoding, which read right-to-left or need shaping, script groups and language names.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

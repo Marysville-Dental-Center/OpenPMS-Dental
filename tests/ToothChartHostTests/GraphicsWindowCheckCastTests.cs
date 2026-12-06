@@ -3,7 +3,7 @@
 // throws InvalidCastException only when the window check runs (TC-9a's review: I7 cast checkDrawInSoftware, an OpenPmsDental.UI.CheckBox, to
 // the WinForms CheckBox). This source pin reads every such cast of a FormGraphics control and checks that the field FormGraphics declares can be
 // cast to the type the check names, with the name resolved through that file's own using directives as the C# compiler resolves it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

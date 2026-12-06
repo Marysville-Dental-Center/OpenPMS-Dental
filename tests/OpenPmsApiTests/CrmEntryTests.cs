@@ -1,6 +1,6 @@
 // UI-ORG-1 (docs/specs/ui-organization.md #9 to #13, U8; owner, 2026-12-02, answer 4: "Hide only if unusable"): the CRM's entries are shown by the
 // API address alone, and the module says why while the CRM cannot be used, as logic with no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api.Comm;

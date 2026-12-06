@@ -1,5 +1,5 @@
 // B-CLAIM, v25_3-security-inswriteoffedit-clarify: one place for the date that Insurance Write-off Edit (119) is checked against.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 

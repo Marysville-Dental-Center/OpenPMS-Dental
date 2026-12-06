@@ -3,7 +3,7 @@
 // service name no program uses, the connections it accepts, the bytes of every execute command it gets (DdeGetData), and a conversation ended
 // from the server's side (DdeDisconnect), as when the Integrator is closed. Written from the Win32 DDEML documentation and ddeml.h. Nothing
 // leaves this computer: DDE runs between windows of this desktop.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

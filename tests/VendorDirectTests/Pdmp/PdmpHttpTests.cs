@@ -1,6 +1,6 @@
 // Tests for the PDMP package: the HTTP path of both bridges against a fake handler (no network): the two Bamboo steps, LogiCoy, and the error
 // mapping. Asserts that no response body and no patient data reach an exception message.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Net;

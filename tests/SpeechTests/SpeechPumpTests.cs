@@ -1,6 +1,6 @@
 // The speech layer's pump with the fake engine (SCRIBE-0, docs/specs/scribing.md section 8.1): segments as they come, cancel, an error mid-way,
 // leaving early, and a caller on a single-threaded (UI-like) thread that stays responsive while the engine blocks its own thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Concurrent;

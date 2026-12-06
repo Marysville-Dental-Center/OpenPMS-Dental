@@ -1,7 +1,7 @@
 // The Fee Tools' Copy Code tool (Open Dental 26.2 item 25, "Added a new Fee Tool to copy fees from one procedure code to another"; package
 // P262-TOOLS). Written from the public release note only; the rules below (which fees are copied, what happens to the destination code's other
 // fees, the audit entries) are this program's own (INFERRED, docs/port-notes/P262-TOOLS.md). The window is FormFeeSchedTools, tab Copy Code.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

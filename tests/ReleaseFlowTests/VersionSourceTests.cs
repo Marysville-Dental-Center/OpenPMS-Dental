@@ -1,6 +1,6 @@
 // Checks on the built program and on the source: version numbers, the frozen legacy chain, no Debug bypass, no Open Dental update files, no
 // downgrade prompt.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -3,7 +3,7 @@
 // claim, a perio exam). Its name starts with "ui2a3_" plus this run's id, so a test can never drop anything else and runs from other
 // worktrees never collide. Skipped (inconclusive) when the server does not answer, or when PRINT_GUARD_TEST_DB=skip. PRINT_GUARD_KEEP_DB=1
 // keeps it for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

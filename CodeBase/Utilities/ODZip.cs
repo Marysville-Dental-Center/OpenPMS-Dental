@@ -1,6 +1,6 @@
 // Zip archives with the framework's System.IO.Compression, in place of DotNetZip (Ionic.Zip: abandoned, MS-PL, CVE-2024-48510).
 // Extraction never writes outside the folder it extracts to.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -3,7 +3,7 @@
 // one entry method of the test's assembly as its Main and ends with its exit code, in place of a console program compiled at run time. With
 // NO_CODE_PAGES before RUN_ONCE it leaves the code pages unregistered, for the test that checks the program's own registration (S3b-5). The
 // serving loop is ProbeServer's, which the startup hook (StartupHook.cs) also runs inside a self-contained program's own process (WINCHK-5).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

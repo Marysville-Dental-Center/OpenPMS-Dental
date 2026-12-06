@@ -1,7 +1,7 @@
 // DentalXChange: the partner identity (Client and Service ID) that DentalXChange's SOAP web services and claim upload expect next to the office's
 // clearinghouse login. DentalXChange issues it to the practice-management software it works with. Open Dental's own values used to be compiled in;
 // this fork compiles in nothing. The office enters what DentalXChange issued to it, and until it does every call that needs the identity is off.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using CodeBase;

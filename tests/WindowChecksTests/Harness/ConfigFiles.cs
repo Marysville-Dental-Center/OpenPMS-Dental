@@ -1,7 +1,7 @@
 // The connection files the tools need (FreeDentalConfig.xml, CentralManagerConfig.xml): made from the repository's tools\FreeDentalConfig.dev.xml
 // for this run's scratch copy of the database (never copied from a real configuration), with the local test server's CA when TLS is on, and
 // removed again by the check that wrote them (or at Z). Every file written is listed in config-files.txt in the results folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Xml;

@@ -1,7 +1,7 @@
 // The Patient Portion Uncollected report (RpPatPortionUncollected) on the scratch database: the rows of the date range as before 26.2, the prior
 // uncollected balances option (26.2 item 33) and the Pay Plan column (26.2 item 34). Each test has its own patients, numbers and months, so the
 // tests do not see each other's rows. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

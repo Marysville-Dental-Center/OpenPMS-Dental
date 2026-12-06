@@ -5,7 +5,7 @@
 // (WinChkFixture.AssemblyCleanup), over the pictures of every group the run took. Opt-in like every group: OPMS_WINDOW_CHECKS=1 and the dump;
 // OPMS_WINDOW_CHECKS_GROUPS=U for this group alone (or its parts UW, UM, UD). It needs the owner's connected, unlocked session: WPF draws
 // nothing in a locked one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

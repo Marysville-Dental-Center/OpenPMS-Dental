@@ -1,7 +1,7 @@
 /* PJSIP's build settings for the program's softphone (docs/specs/crm.md, section 4.1). tools/Build-Softphone.ps1 copies this file into
  * the fetched PJSIP tree as pjlib/include/pj/config_site.h before it builds PJSIP; its hash names the build folder, so a change here builds
  * PJSIP again. Everything else is the CMake options in tools/Build-Softphone.ps1.
- * Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root. */
+ * Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root. */
 #ifndef OPMS_PJSIP_CONFIG_SITE_H
 #define OPMS_PJSIP_CONFIG_SITE_H
 

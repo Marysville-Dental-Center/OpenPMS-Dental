@@ -2,7 +2,7 @@
 // bounded memory, process exit with the render thread alive, the DPI settings, the on-screen refresh after a GetBitmap, a host disposed during its
 // render, and determinism in one process, across two and against the committed baseline; and the review's latent cases: a hidden refill, a handle
 // that goes, a pixel-exact paint, a restart after a shutdown, aborted jobs, the cold start's locks, failures in a row, and the start and log lines.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,5 +1,5 @@
 // V-BRIDGE2 (Open Dental 25.4, v25_4-bridges-trophy-enhanced-tags): help on the Command line box for program links whose bridge reads it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;

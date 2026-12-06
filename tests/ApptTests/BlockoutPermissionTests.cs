@@ -1,6 +1,6 @@
 // Unit tests for the flagged-blockout permission rules (backlog item v25_1-appt-blockouts-flagged-permission): a blockout type with the NS or DC
 // flag needs BlockoutsFlagged (266), others need Blockouts (13), and changing between kinds needs both. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

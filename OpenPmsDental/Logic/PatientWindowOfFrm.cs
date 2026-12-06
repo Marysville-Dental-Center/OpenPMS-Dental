@@ -2,7 +2,7 @@
 // program, as PatientWindows sees it. The Frm keeps its own code; its frame is an ordinary window in the taskbar, not owned by the main window,
 // titled "<its title> - <patient>" (the patient's name is added after the Frm's own Load, so it never passes through translation, and stays
 // when the Frm changes its title, as Commlog's autosave does).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

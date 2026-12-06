@@ -1,5 +1,5 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): usage and cost by item and by procedure code for a period.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Drawing;

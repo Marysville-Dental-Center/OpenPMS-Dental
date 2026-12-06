@@ -1,7 +1,7 @@
 ﻿// RX-IMPORT (docs/specs/rx-setup-import.md, section 1): the preview of an import file that passed every check. It lists every row with its
 // fields, marks the rows already in Rx Setup's list ("Already there", skipped) and says how many Import adds. Import writes them as Add New
 // does (RxDefImport.Write, RxDefs.Insert); Cancel adds nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

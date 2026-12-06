@@ -1,7 +1,7 @@
 // Insurance History categories from code groups (Open Dental 26.1, package M2-HIST in docs/specs/port-backlog.md): which rows the Insurance
 // History window and the Family module show, which procedures each row reads, the procedure a typed date creates, the eligibility (271) mapping,
 // the codes frequency checks take from history, and the rules of the insurance history options in Code Group Edit.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;

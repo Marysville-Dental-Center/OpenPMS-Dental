@@ -1,5 +1,5 @@
 // Runs test code on its own STA thread, as WPF needs. The test host's own thread is not to be relied on.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.ExceptionServices;
 using System.Threading;

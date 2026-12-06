@@ -2,7 +2,7 @@
 // 127.0.0.1:3306 only (the rule exempts it). Scratch databases test_dbsec_*, dropped afterwards; synthetic preference rows only. With the
 // local test server's CA (DevDbTls, docs/port-notes/DB-TLS.md) every connection here is encrypted: the main connection's SslCa, and the
 // read-only server's own CA preference, which takes it the old way (SslMode=VerifyCA).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Text.RegularExpressions;

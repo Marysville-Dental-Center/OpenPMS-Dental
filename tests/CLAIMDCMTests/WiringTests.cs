@@ -1,7 +1,7 @@
 // CLAIM-DCM: the claim attachment windows use the DICOM rules. Source checks, since the windows themselves are not opened in tests: each
 // place a claim image can be chosen takes DICOM through ClaimAttachDicom or ClaimAttachDicomL, no window attaches or names the .dcm file
 // itself, and the DentalXChange and EDS sends refuse DICOM bytes before their first call.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ProjectFileTests;

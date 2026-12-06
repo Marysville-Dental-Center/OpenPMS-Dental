@@ -1,6 +1,6 @@
 // V-PEARL2: the log never holds the client secret, auth tokens, presigned upload URLs or signatures (26.1 spec, business rule 2).
 // All values below are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using CodeBase;

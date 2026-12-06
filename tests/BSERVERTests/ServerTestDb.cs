@@ -1,6 +1,6 @@
 // Scratch databases on the local MariaDB for the B-SERVER tests. Synthetic rows only: nothing here reads or copies an office database, and nothing
 // connects to any host but 127.0.0.1:3306.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

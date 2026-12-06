@@ -1,6 +1,6 @@
 // Builds small synthetic ERAs (X12 835, 5010 layout) for the M2-ERA tests: one or more claims (CLP loops), each with procedure lines, in one or
 // more EOBs (transaction sets). Made-up payer, payee, patients, trace numbers and Z codes only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -2,7 +2,7 @@
 // Credential Manager. On .NET Framework the Windows Runtime types are found through the operating system's own metadata, so no Windows.winmd
 // reference is needed: the type is looked up by name and called by reflection. .NET 5 and later have no such support, so there the vault is
 // never opened (TryOpen returns null).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

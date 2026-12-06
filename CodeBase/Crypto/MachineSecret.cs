@@ -1,5 +1,5 @@
 // A secret protected for this computer with DPAPI (machine scope), for the database password in FreeDentalConfig.xml.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Security.Cryptography;
 using System.Text;

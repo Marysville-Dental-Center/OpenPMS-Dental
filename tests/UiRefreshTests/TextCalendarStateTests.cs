@@ -6,7 +6,7 @@
 // UI-4a, UI-4b-1 and UI-4b-2 do: WinForms every pixel, WPF the solid pixels. Then with text: the text's pixels reach the state's token. The text of
 // every WPF text box stays where the Windows template put it; the templates' triggers give the states the tests set by hand; office content keeps
 // the Windows template. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

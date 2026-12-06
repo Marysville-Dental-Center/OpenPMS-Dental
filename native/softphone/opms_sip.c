@@ -2,7 +2,7 @@
  * PJSIP runs without a worker thread (thread_cnt 0): the one thread that called opms_sip_init polls it (opms_sip_handle_events), so the
  * SIP callbacks below run on that thread; media callbacks (DTMF) come on PJSIP's media thread. Callbacks only queue events under a lock;
  * the C# layer drains the queue with opms_sip_poll_event. Text from the network is cut to the caller's buffer and always terminated.
- * Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root. */
+ * Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root. */
 #ifndef OPMS_SIP_EXPORTS
 #define OPMS_SIP_EXPORTS
 #endif

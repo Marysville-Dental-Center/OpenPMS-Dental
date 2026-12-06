@@ -4,7 +4,7 @@
 // and keeps the sign of a small negative value that rounds to zero ("($0)" against "$0" with "C0"); its FormatNumber event is the one place
 // every label passes, and the label is written again there through ODNumberText.ToStringNetFx. Dates (the date axes' labels) are left as the
 // chart writes them: a date's text did not change.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Globalization;
 using System.Windows.Forms.DataVisualization.Charting;
 using CodeBase;

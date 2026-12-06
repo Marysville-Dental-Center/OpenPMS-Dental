@@ -5,7 +5,7 @@
 // (UiTheme.GetIconDesignSize) and a missing design is scaled by the Fluent keylines (UiIcons.GetPlacement), so every icon's ink is within 1 px
 // of its size class in the strip's box (its design's extent scaled by the keylines). Also: the heading letters take the cap height of B and I,
 // and the wiki's Rename draws Fluent Rename A. No window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

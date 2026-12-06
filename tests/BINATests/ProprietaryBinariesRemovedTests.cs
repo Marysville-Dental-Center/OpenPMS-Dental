@@ -1,7 +1,7 @@
 ﻿// Tests that Open Dental's closed binaries removed by package BIN-A stay removed (docs/port-notes/BIN-A.md): the Suni capture driver
 // (xImageDeviceManager.dll and its SuniUSB.dll), the VB helper VBbridges.dll and the Sparks3D tooth chart (Sparks3D.dll, Sparks3DXEngine.dll).
 // Nothing in the repository may hold, reference, copy, publish or use them. Reads the source and the built assemblies only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

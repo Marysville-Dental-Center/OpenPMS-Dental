@@ -1,5 +1,5 @@
 // Open Dental 26.2 (release notes, Miscellaneous): "New definition category for Referral Commlog Types". Package P262-MISC.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

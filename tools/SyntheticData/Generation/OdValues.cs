@@ -1,4 +1,4 @@
-// Licensed under the GNU General Public License, version 2. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 
 namespace SyntheticData.Generation {
 	///<summary>Stored enum numbers the generator writes, pinned to Open Dental's published database documentation (25.3). Values that

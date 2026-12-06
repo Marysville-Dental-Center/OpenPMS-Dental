@@ -1,5 +1,5 @@
 // Tests for the client-side database connection security (docs/specs/db-connection-security.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Reflection;
 using System.Runtime.InteropServices;
 
@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("")]
 [assembly: AssemblyProduct("DbConnectionSecurityTests")]
-[assembly: AssemblyCopyright("GNU GPL v2 or later")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]

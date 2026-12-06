@@ -1,6 +1,6 @@
 // EDS claim validation (Open Dental 26.1): the EDS-specific local checks run before any network call, and the reading of EDS's attachment
 // validation response. Pure functions over EdsClaimSnapshot, so tests need no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

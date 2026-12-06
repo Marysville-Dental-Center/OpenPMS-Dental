@@ -1,5 +1,5 @@
 // The fake TWAIN DSM the 32-bit helper loads in the S3b-8 tests (--test-twain-dsm; docs/port-notes/S3b-8.md, section 8).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Threading;

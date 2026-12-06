@@ -1,7 +1,7 @@
 // ODOPTS on this run's scratch database (ScratchDb): each option read and written under Open Dental's own row with its default when the row is
 // missing, and each behaviour on made-up rows: the Perio Chart's Att Ging count, the secondary claim fee, the eForm import of unmatched entries, the
 // Insurance History perio scaling code, the statements a billing run created, and the domain login switch. No office value is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

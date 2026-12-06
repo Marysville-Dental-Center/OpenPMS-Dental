@@ -1,6 +1,6 @@
 // Rules of the redesigned Edit Benefit window (Open Dental 25.2), without a database: which inputs each type uses, the check that names a field
 // the type ignores (while benefits already saved that way still save), and the plain-language preview line.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

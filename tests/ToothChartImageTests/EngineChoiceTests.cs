@@ -5,7 +5,7 @@
 // a stored form, the wrapper's DrawMode request, the dashboard's MTA path, and the live view's fallback when WPF's render thread fails on the UI
 // thread. No database: the settings are passed as ComputerPref objects (ToothChartRelay.ApplyComputerPref);
 // the host tests (tests/ToothChartHostTests) check the same through the program on a scratch database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

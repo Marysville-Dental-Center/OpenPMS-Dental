@@ -1,7 +1,7 @@
 // V-DXC2: the attachment windows use the PDF rules (source checks, since the windows themselves are not opened in tests): no case-sensitive
 // ".pdf" check is left, the DentalXChange picker and the claim attachment window accept PDFs through DxcPdfAttachment, EDS refuses them, and
 // Snip and Paste stay image-only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

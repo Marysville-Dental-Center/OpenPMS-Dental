@@ -1,5 +1,5 @@
 // Vendor-direct integrations: Tools > Advertising > Postcards, and the PostcardMania entry in Setup > Program Links.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.PostcardMania;

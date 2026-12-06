@@ -1,5 +1,5 @@
 // Vendor-direct Microsoft 365 email: the exceptions the integration throws, and how Microsoft's error codes map to neutral messages.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text.RegularExpressions;
 

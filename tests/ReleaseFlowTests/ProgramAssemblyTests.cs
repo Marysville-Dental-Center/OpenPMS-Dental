@@ -1,7 +1,7 @@
 // The helper that finds a built program's managed assembly (tests\ProjectFileTests\ProgramAssembly.cs, S3a-8 of the .NET 10 move): the .dll when
 // it is there (on .NET the .exe is the native apphost), else the .exe, and a clear failure for an apphost without its .dll. In scratch folders
 // under the temp folder; nothing of the build output is touched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

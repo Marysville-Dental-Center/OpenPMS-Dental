@@ -2,7 +2,7 @@
 // docs/port-notes/P262-BILLING.md). The settings, their storage and their behaviour are the ones of the Electronic Billing box Billing Defaults had
 // before 26.2; the code moved here from FormBillingDefaults. Opened from Billing Defaults and from the Billing List's Defaults button, which before
 // 26.2 opened Billing Defaults limited to this box.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

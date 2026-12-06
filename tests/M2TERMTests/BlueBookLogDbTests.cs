@@ -1,7 +1,7 @@
 // The Blue Book estimate log (BlueBookEstimateData.LogText, kept as an InsBlueBookLog when the estimate is saved) names the provider fee rule
 // with the 25.4 wording.
 // The calculation is unchanged: the provider's fee schedule amount times the percent preference (InsBlueBookUcrFeePercent, name unchanged).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

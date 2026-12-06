@@ -1,6 +1,6 @@
 // API-2: the form generated from a JSON Schema (its kinds, references, bounds and checks), the practice's times, and the main window's alert
 // monitor (docs/specs/openpms-api-mode.md, 3.7.1). No window, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

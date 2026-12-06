@@ -1,5 +1,5 @@
 // CareCredit (Synchrony) patient financing: the enums callers used from the prebuilt bridge, re-implemented in-repo.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.ComponentModel;
 
 namespace OpenPmsDentalBusiness.Bridges {

@@ -3,7 +3,7 @@
 // pixel, a burst makes one picture and only the newest request is handed on, the other engines and wrappers that cannot take a picture back give no
 // request, a disposed wrapper or one leaving the engine drops its request, a lost handle asks again, a failed render or pixels that cannot become a
 // bitmap give the 2D picture, the caller's thread gets no WPF object, and on a shown chart the screen's update comes first.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

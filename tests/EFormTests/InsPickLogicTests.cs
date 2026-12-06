@@ -1,6 +1,6 @@
 // Unit tests for the eForm Patient List and Ins Pick fields and pending insurance (package A-EF2) that need no database: value formats from Open
 // Dental's 25.3 database docs, slots, child fields, conditional logic, validation, Auto Import selection and layout. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

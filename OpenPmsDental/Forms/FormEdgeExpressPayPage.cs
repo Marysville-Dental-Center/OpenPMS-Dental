@@ -1,5 +1,5 @@
 // Vendor-direct integrations: the EdgeExpress hosted payment page window (docs/specs/vendor-direct/edgeexpress.md 3.3 and 3.4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;

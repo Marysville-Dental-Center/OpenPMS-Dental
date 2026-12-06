@@ -1,5 +1,5 @@
 // Tests for the office's own DentalXChange partner identity, which replaced Open Dental's compiled-in Client and DCI service ID. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

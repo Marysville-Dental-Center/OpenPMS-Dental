@@ -2,7 +2,7 @@
 // 24.3: it looks up each row's plan and patient plan in the grid rows it has built so far with List.Find, so its time grows with the square of
 // the rows. INSV4 made the business layer's method linear with dictionaries; GridRowsEquivalenceTests runs both on the same tables and requires
 // the same grid rows, in the same order, with the same field values. Kept here, in the test project only, as the reference: do not change it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Data;
 using OpenPmsDentalBusiness;

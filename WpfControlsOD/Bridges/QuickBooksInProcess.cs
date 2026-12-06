@@ -5,7 +5,7 @@
 // PrefName.QuickBooksClassRefsEnabled) come from QuickBooks.cs as arguments (the commented-out entities region is left out; the helper's module
 // keeps it). QBFC 10 is an in-process COM server that is 32-bit only, so the
 // chooser picks this process in a 32-bit program and the 32-bit helper's QuickBooks module (QuickBooks.cs's other path) in a 64-bit one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

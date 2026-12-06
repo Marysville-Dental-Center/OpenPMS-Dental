@@ -2,7 +2,7 @@
 // assembly; on .NET the .exe is the native apphost and the code is in the .dll beside it (OpenPmsDental.exe starts OpenPmsDental.dll). The
 // tests that load or read a program's code take the .dll when it is there and the .exe otherwise. Linked into every test project with such a
 // test, as BuildOutput.cs is.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Reflection;

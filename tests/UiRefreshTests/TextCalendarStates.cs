@@ -2,7 +2,7 @@
 // (TextCalendarControls), and the design sheet's drawing of each state at a control's own geometry (TextCalendarDrawings: SheetPainter's shapes with
 // the light tokens, as DesignSheetControls draws the calendar day, the month and the combo box, without the text, with the Fluent glyphs of UI-7a).
 // Used by TextCalendarStateTests and by the G-UI1 part 2d state strips (TextCalendarGallery). No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

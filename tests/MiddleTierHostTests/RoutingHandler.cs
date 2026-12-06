@@ -2,7 +2,7 @@
 // OpenDentalServerHttp.HttpMessageHandlerOverride): a request to one of the in-process servers' host names goes to that server's test server
 // handler; every other request goes over the network, as the program's would (127.0.0.1, or the server URL of a run against a running server).
 // One host name stands for a server that goes down and comes back, for the connection-lost retry.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Net;

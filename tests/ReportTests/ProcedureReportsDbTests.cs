@@ -1,6 +1,6 @@
 // Golden numbers for the itemized Procedures report and Production by Procedure (24.4 split of the Daily Procedures report), on a scratch
 // database with the Open Dental 25.3.48 table definitions and synthetic rows. The expected totals are worked out by hand below.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

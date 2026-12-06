@@ -3,7 +3,7 @@
 // the results of DateTime.AddX, DateTimeOffset.AddX and TimeSpan.FromX for fractional arguments. Not shipped, not part of any project: it is
 // compiled with the C# 5 compiler of the .NET Framework 4.8 folder and run on that runtime by Make-Net48Truth.ps1, which writes the output to
 // tests\FormatParity\net48-truth.txt. FormatParityTests reads that file and runs every row against the helpers on .NET 10.
-// Synthetic values only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Synthetic values only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

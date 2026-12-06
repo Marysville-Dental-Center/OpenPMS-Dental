@@ -1,5 +1,5 @@
 // Tests for the ERX package: the DoseSpot REST v2 client against a fake HTTP handler. No network call is made and no real credentials are used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // API-0: the transport, the certificates and the session against the fake API (docs/specs/openpms-api-mode.md, section 3.11). The connection
 // settings tool's Test (API-0b, section 3.9) is in ConnectionTestTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

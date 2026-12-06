@@ -1,5 +1,5 @@
 // 25.3 v25_3-imaging-font-autocalc: in the imaging Edit Text window, typing in Actual Size updates Apparent Size at once and the other way round,
-// without the two boxes updating each other in a loop. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+// without the two boxes updating each other in a loop. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 // repository root.
 using System;
 using System.Collections.Generic;

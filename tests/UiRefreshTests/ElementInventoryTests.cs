@@ -2,7 +2,7 @@
 // tools/UiFit/element_inventory.py) holds every element type the program shows, and each is in the new look with its code and its row of
 // coverage.tsv, or carries a recorded reason. The counts of the designer files are recounted here with the tool's own rule, so a new control
 // type in a designer file, or a type whose uses change, fails until the tool is run again and the new type gets its look or its reason.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

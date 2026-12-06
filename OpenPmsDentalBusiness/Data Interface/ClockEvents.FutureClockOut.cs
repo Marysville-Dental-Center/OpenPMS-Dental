@@ -1,7 +1,7 @@
 // Clock-outs dated in the future (Open Dental 26.1.63, feature v26_1-manage-timecard-future-clockout, package M2-EMP in docs/specs/port-backlog.md).
 // An administrator can enter the end of a shift ahead of time; until that time comes the employee counts as clocked in. The rules are this fork's
 // own (see docs/port-notes/M2-EMP.md): nothing public describes Open Dental's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 // from the key blob, and a connection to something that is not an SSH server failing within its timeout. The remembered host keys themselves
 // (SshHostKeyCheck and the sshhostkey table) are tested in tests/SshHostKeyTests. Keys are generated for each run with BouncyCastle; no SSH
 // server, network or key file is needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

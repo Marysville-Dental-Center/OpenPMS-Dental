@@ -7,7 +7,7 @@
 // so DefCatMiscColors (OpenPmsDentalBusiness) is not known there. UI-PLAIN-2 (docs/port-notes/UI-PLAIN.md section 8): the drawing itself, its
 // types and the DWM corners moved to CodeBase's UiFramePainter, so the plain windows (UiPlainFrame) draw the same frame; this class keeps the
 // Misc Colors and hands the rest to it, with the names the frames and the tests always called.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Windows.Forms;

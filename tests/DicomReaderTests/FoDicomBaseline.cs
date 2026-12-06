@@ -6,8 +6,8 @@
 // the same day the same way, outside the repository, with the Dicom.Core.dll and Dicom.Native.dll of version 0.0 and the old path's code; that
 // run gave every earlier value below again. The cases added after the second review (the vr-spaces cases of the 32-bit layout, of undefined
 // length and the empty LO; jpeg-rgb-junk-after-eoi, jpeg-rgb-ff-pad, jpeg-rgb-stray-bytes-before-dqt, jpeg-rgb-app0-length-short) were
-// recorded the same way on 2026-11-02, in a run over all 129 cases that again gave every earlier value. Licensed under the GNU General Public
-// License, version 2 or later. See LICENSE in the repository root.
+// recorded the same way on 2026-11-02, in a run over all 129 cases that again gave every earlier value. Licensed under the GNU Affero General Public
+// License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

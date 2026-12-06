@@ -2,7 +2,7 @@
 // the list's DataTable written with DataTable.WriteXml and its schema), recorded with the .NET Framework build (docs/port-notes/S3a-4.md; the plan's
 // risk table, "Type names"). The content written by .NET Framework must also read back on .NET 10: reverting the list to the recorded history
 // (WikiListHists.RevertFrom, which reads it with DataTable.ReadXml) gives the fixture's rows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

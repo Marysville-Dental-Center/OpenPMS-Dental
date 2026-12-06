@@ -4,7 +4,7 @@
 // sign-in's box goes to their right, the box ends just below the taller of the two, and the settings below and the window follow. No option is
 // removed. The sizes come from the designer file, so the tests follow it; with Gmail chosen the layout is exactly the designer's. No window is
 // shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

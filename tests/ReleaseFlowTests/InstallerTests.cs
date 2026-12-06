@@ -2,7 +2,7 @@
 // tools/Build-Release.ps1, run against fake staging folders, and what installer/OpenPmsDental.iss and its information page must keep saying.
 // The fake files are synthetic text. No setup is run here (tools/Test-Installer.ps1 does that, run elevated by the owner; here it only runs
 // unelevated, where it refuses before any change) and no database is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -40,7 +40,7 @@ namespace ReleaseFlowTests {
 
 		///<summary>The program folder's documents, staged from the repository.</summary>
 		private static readonly string[] _arrayDocuments=new string[] {
-			"LICENSE","LICENSE-GPL-3.0.txt","LICENSE-AGPL-3.0.txt","LICENSE-LGPL-2.1.txt","NOTICE","THIRD-PARTY-NOTICES.txt",@"db\init\new-database.sql",
+			"LICENSE","LICENSE-GPL-2.0.txt","LICENSE-GPL-3.0.txt","LICENSE-LGPL-2.1.txt","NOTICE","THIRD-PARTY-NOTICES.txt",@"db\init\new-database.sql",
 			@"db\README.md",
 		};
 
@@ -296,10 +296,9 @@ namespace ReleaseFlowTests {
 				}
 				ScriptResult scriptResult=CheckFolder(folder);
 				Assert.AreEqual(1,scriptResult.ExitCode,scriptResult.Output);
-				foreach(string name in new[] { "WebView2Loader.dll","WeCantSpell.Hunspell.dll","ODR.dll",LGPL_FILE }) {
+				foreach(string name in new[] { "WebView2Loader.dll","WeCantSpell.Hunspell.dll","ODR.dll",LGPL_FILE,"LICENSE" }) {
 					Assert.IsTrue(scriptResult.Lines.Any(x => x.StartsWith("Missing: "+name+" (")),"No reason for "+name+"\r\n"+scriptResult.Output);
 				}
-				CollectionAssert.Contains(scriptResult.Lines,"Missing: LICENSE");
 				CollectionAssert.Contains(scriptResult.Lines,@"Missing: db\init\new-database.sql");
 			}
 			finally {
@@ -1077,18 +1076,21 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(info,"https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/v@VERSION@");
 			StringAssert.Contains(info,"@NOTICE@");
 			StringAssert.Contains(TestPaths.ReadSource("NOTICE"),ATTRIBUTION,"NOTICE, shown on the same page, starts with it.");
-			//"Version 2 or later" is the licence of the program's own source files; the installed program, with PDFsharp and MigraDoc, is GPL 3.
-			StringAssert.Contains(info,"The program's own source files are free software: you can redistribute them and/or modify them under the terms of "
-				+"the GNU General Public License, version 2 or (at your option) any later version.");
-			StringAssert.Contains(info,"so it is distributed under the GNU General Public License, version 3, whose text is on the License Agreement page");
-			Assert.IsFalse(info.Contains("The program is free software: you can redistribute it"),"Not true of the installed program.");
+			//The program is under the GNU AGPL version 3 or later (owner, 2026-12-05); Open Dental's code in it keeps "version 2 or later" of the
+			//GPL and is conveyed under version 3 of it.
+			StringAssert.Contains(info,"The program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General "
+				+"Public License, version 3 or (at your option) any later version, whose text is on the License Agreement page.");
+			StringAssert.Contains(info,"Open Dental's code in it keeps the GNU General Public License, version 2 or (at your option) any later version, and "
+				+"is conveyed under version 3 of that license");
 		}
 
 		[TestMethod]
 		public void LicensePage_SaysHowTheInstalledProgramIsLicensed_ThenShowsTheGpl3TextVerbatim() {
-			//Inno Setup's License Agreement page, which the user must accept, comes before the information page. It shows the GPL version 3,
-			//under which the program is conveyed as installed, after a header that names the AGPL parts and the program's own GPL v2 or later.
+			//Inno Setup's License Agreement page, which the user must accept, comes before the information page. It shows the GNU AGPL version 3,
+			//the program's license, then the GPL version 3, under which Open Dental's code in it is conveyed, after a header that says which part
+			//has which license.
 			string template=TestPaths.ReadSource("installer","setup-license.txt");
+			StringAssert.Contains(template,"@AGPL3@");
 			StringAssert.Contains(template,"@GPL3@");
 			string script=TestPaths.ReadSource("tools","Build-Release.ps1");
 			StringAssert.Contains(script,"\"/DLicenseTextFile=$licensePath\"");
@@ -1102,15 +1104,20 @@ namespace ReleaseFlowTests {
 				string license=File.ReadAllText(licensePath);
 				Assert.IsFalse(Regex.IsMatch(license,"(?<!\r)\n"),"CRLF line ends only.");
 				StringAssert.StartsWith(license,"Open PMS - Dental "+ReleaseVersion()+": license");
-				string header=license.Substring(0,license.IndexOf("GNU GENERAL PUBLIC LICENSE"));
-				StringAssert.Contains(header,"As installed, the program is conveyed under the GNU General Public License, version 3, below.");
-				StringAssert.Contains(header,"PDFsharp and MigraDoc, which are licensed under the GNU Affero General Public License, version 3 (LICENSE-AGPL-3.0.txt");
+				string header=license.Substring(0,license.IndexOf("GNU AFFERO GENERAL PUBLIC LICENSE"));
+				StringAssert.Contains(header,"The program is licensed under the GNU Affero General Public License, version 3 or (at your option) any later "
+					+"version, below (LICENSE in the program folder)");
+				StringAssert.Contains(header,"PDFsharp and MigraDoc, which are licensed under the GNU Affero General Public License, version 3");
 				StringAssert.Contains(header,"apply to the combination as a whole");
-				StringAssert.Contains(header,"The program's own source files are licensed under the GNU General Public License, version 2 or (at your option) any "
-					+"later version (LICENSE");
-				Assert.IsFalse(license.Contains("@"+"GPL3@") || license.Contains("@"+"VERSION@"),"Every placeholder is filled.");
+				StringAssert.Contains(header,"Open Dental's code in the program keeps its own license, the GNU General Public License, version 2 or (at your "
+					+"option) any later version (LICENSE-GPL-2.0.txt");
+				Assert.IsFalse(license.Contains("@"+"AGPL3@") || license.Contains("@"+"GPL3@") || license.Contains("@"+"VERSION@"),
+					"Every placeholder is filled.");
+				string agpl3=TestPaths.ReadSource("LICENSE").Replace("\r\n","\n").Trim('\r','\n');
+				StringAssert.Contains(license.Replace("\r\n","\n"),agpl3,"The AGPL 3.0 text, whole and unchanged.");
 				string gpl3=TestPaths.ReadSource("LICENSE-GPL-3.0.txt").Replace("\r\n","\n").Trim('\r','\n');
 				StringAssert.Contains(license.Replace("\r\n","\n"),gpl3,"The GPL 3.0 text, whole and unchanged.");
+				Assert.IsTrue(license.IndexOf("GNU AFFERO GENERAL PUBLIC LICENSE")<license.IndexOf("Version 3, 29 June 2007"),"The AGPL comes first.");
 				Assert.IsFalse(license.Contains("Version 2, June 1991"),"Not the GPL version 2.");
 				string info=File.ReadAllText(Path.Combine(folder,"setup-info.txt"));
 				StringAssert.Contains(info,ATTRIBUTION);

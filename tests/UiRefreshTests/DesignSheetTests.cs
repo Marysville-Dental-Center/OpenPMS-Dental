@@ -11,7 +11,7 @@
 //   notes.txt                             what was drawn, the grid row heights measured, and anything that waits for a connected session
 // tools\New-UiGallery.ps1 -Before <out>\before -After <out>\after -Name G-UI1 makes the gallery (the port note gives the command). Nothing is
 // shown on the desktop.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

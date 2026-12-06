@@ -1,7 +1,7 @@
 // Shared helpers for the library binding tests: repository paths, assembly metadata read with Mono.Cecil (no file is loaded or locked), the
 // library files (those of "Required dlls" and, since S2-4 of the .NET 10 move, the NuGet packages' own files at the lock files' versions), the
 // binding redirects of a config file, the .NET Framework's global assembly cache, and the projects of OpenDental.Local.slnf.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

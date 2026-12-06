@@ -1,6 +1,6 @@
 // The per-procedure Do Not Bill to Ins decision (procedurelog.NoBillIns, Open Dental 25.4) on a scratch database: estimates inherit it when they
 // are created or rebuilt, it is audited, a claimproc set to bill clears it, and the 24.3/25.3 back-fill. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 // with the module's ImageList (read from the module's own resources, as its designer does) and the module's buttons, a real WPF ToolBar for the
 // Imaging module, and the main menu's top-level items. The widths come from the controls' own layout code (ToolBarOD.ComputeButtonsizes, the WPF
 // layout, MenuStripOD.LayoutItems's formula), so the tests measure what the program would show. No window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

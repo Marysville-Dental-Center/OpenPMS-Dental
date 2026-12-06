@@ -3,7 +3,7 @@
 // Processed report, the ERA status, and automatic processing all see an ERA claim as processed only when its own payment was entered, even when
 // the same claim is in several ERAs (split payments, reversals, corrections) or twice in one ERA. Claimprocs without a link (entered before the
 // upgrade, or by hand) keep the matching that 24.3 used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

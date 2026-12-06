@@ -1,5 +1,5 @@
 // CRUD round trips for every table class this package added or changed, on the migrated 24.3.63 database (see Fresh243MigrationTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

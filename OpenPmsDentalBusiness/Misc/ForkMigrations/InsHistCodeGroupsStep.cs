@@ -1,7 +1,7 @@
 // M2-HIST: moves the ten InsHist*Codes preferences (the fixed Insurance History rows of 24.3 and 25.3) into code groups marked Show In History
 // (Open Dental 26.1), each a new code group used only for Insurance History; the existing code groups are never changed (owner decision of
 // 2026-11-07, adoption question 4). The preference rows are kept.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

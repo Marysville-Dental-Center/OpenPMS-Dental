@@ -1,7 +1,7 @@
 // Image camera session: the fork-only tables mountitemdefguide (the guide of each photo mount template slot) and mountitemguide (the guide of each
 // slot of a patient's mount), and the steps that create them (levels 2026112311 and 2026112312 of this feature's range 2026112311 to 2026112319).
 // No step writes a row into either table.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

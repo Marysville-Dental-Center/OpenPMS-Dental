@@ -4,7 +4,7 @@
 // deleted afterwards (DirectTestStores); the computer's own NHINDPrivate is never opened. Every key the tests or the import store is a
 // throwaway key of the current user, deleted afterwards; a key provider information that names a smart card or the machine key set is only
 // written on a certificate of the test store, and the seams refuse to open it, so nothing is made, opened or deleted on a smart card or in the
-// machine key set. No network. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// machine key set. No network. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

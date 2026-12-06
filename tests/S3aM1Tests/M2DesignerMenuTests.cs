@@ -3,7 +3,7 @@
 // of MenuItems.AddRange, their Text, Click handler, Visible and submenus, and the menu's Popup handler). The test reads each converted designer
 // file and describes its ContextMenuStrips the same way, so a window that cannot be built without a database or a screen (the main window,
 // the Chart module) is checked too. The modules that can be built in memory are also checked live (M2ModuleMenuTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

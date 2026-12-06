@@ -1,6 +1,6 @@
 // The Statement Options window (Open Dental 26.2 release notes: "Moved Statement dropdown options to a new window"; package P262-BILLING,
 // docs/port-notes/P262-BILLING.md). The descriptions are this program's own wording.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness {

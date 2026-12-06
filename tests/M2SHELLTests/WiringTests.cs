@@ -1,6 +1,6 @@
 // Source checks that the WinForms code calls the M2-SHELL business code (the tests do not load OpenPmsDental.exe): the patient change hook, the
 // removed Clear Duplicate Blockouts tool, the Billing/Finance Charges entries, the Chart View entries and the Global Security setting.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

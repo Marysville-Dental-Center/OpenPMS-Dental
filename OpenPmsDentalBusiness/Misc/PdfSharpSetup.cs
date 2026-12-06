@@ -1,6 +1,6 @@
 // Sets up the PDF library (PDFsharp 6.5) once per program: selects its AGPL licence and lets fonts that are not installed fall back to a font
 // that is, as they did with PDFsharp 1.2.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using PdfSharp;
 using PdfSharp.Fonts;

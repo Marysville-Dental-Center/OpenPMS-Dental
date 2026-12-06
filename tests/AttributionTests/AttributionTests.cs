@@ -1,5 +1,5 @@
 // Tests for decoupling Phase 4 attribution (docs/specs/decoupling-plan.md): README.md, NOTICE and the About box.
-// Licensed under the GNU General Public License, version 2. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;
@@ -91,10 +91,18 @@ namespace AttributionTests {
 		}
 
 		[TestMethod]
-		public void License_IsGplV2() {
+		public void License_IsAgplV3_AndOpenDentalsGplV2IsKept() {
+			//The fork's own code is under the GNU AGPL version 3 or later (owner, 2026-12-05); Open Dental's code keeps the GPL version 2 or later.
 			string license=ReadRepoFile("LICENSE");
-			StringAssert.Contains(license,"GNU GENERAL PUBLIC LICENSE");
-			StringAssert.Contains(license,"Version 2, June 1991");
+			StringAssert.Contains(license,"GNU AFFERO GENERAL PUBLIC LICENSE");
+			StringAssert.Contains(license,"Version 3, 19 November 2007");
+			string gpl2=ReadRepoFile("LICENSE-GPL-2.0.txt");
+			StringAssert.Contains(gpl2,"GNU GENERAL PUBLIC LICENSE");
+			StringAssert.Contains(gpl2,"Version 2, June 1991");
+			string notice=Unwrap(ReadRepoFile("NOTICE"));
+			StringAssert.Contains(notice,"Licensed under the GNU Affero General Public License, version 3 or (at your option) any later version");
+			StringAssert.Contains(notice,"Open Dental's code keeps its own license wherever it is");
+			StringAssert.Contains(notice,"LICENSE-GPL-2.0.txt");
 		}
 		#endregion README and NOTICE
 

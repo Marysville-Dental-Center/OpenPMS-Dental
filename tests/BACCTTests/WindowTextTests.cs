@@ -3,7 +3,7 @@
 //  - v25_3-account-orthocase-cleanup: the Ortho Case window no longer carries the long instruction texts; the help moves to a tooltip.
 //  - v24_4-reports-dailypayments-merchant-fees: Daily Payments has one "Show merchant fees" box instead of the CareCredit and PayConnect boxes.
 //  - v24_4-account-salestax-proc: Quick Procs shows Sales Tax first, and Preferences has the Sales Tax procedure code box.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

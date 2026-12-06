@@ -1,7 +1,7 @@
 // Edit Insurance Plan, 26.1 layout (backlog package M2-INSPLAN, item v26_1-family-insplan-layout): the four tab pages are gone and every field
 // is on screen at once, in fixed panels (FormInsPlan.designer.cs). This file holds the little code the new layout needs, so that
 // FormInsPlan.cs only calls it. Saving, validation and the enable and visibility rules of every control are unchanged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Windows.Forms;

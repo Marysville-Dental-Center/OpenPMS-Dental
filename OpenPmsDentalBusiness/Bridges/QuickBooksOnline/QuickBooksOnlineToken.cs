@@ -1,6 +1,6 @@
 // QuickBooks Online (direct): the token carrier the deposit and setup windows pass around. Replaces the type of the same name in the prebuilt
 // Bridges.dll, re-implemented from how this program calls it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.Qbo {

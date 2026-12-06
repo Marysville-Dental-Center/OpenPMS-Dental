@@ -4,7 +4,7 @@
 // directory), on Kestrel over HTTPS on 127.0.0.1, against database A. The in-process servers build their own config files, so only this test
 // reads the script's; it is the service check without the service, which needs no elevation. In process only: against a running server
 // (MIDDLETIER_TEST_URL) it is inconclusive. The server is not built: inconclusive, a failure with OPMS_REQUIRE_BUILD_OUTPUT=1.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.IO;

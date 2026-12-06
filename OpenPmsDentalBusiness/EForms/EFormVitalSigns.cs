@@ -1,5 +1,5 @@
 // Open Dental 26.2 (release notes, eServices): "Vital signs can be imported from eForms". Package P262-MISC.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

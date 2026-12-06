@@ -1,7 +1,7 @@
 // Group C's in-process scripts: the forms whose initializer order changed. Each is opened through the handler its click runs (a grid row's
 // double-click, a toolbar or module button, a menu item), every tab is selected once, the window is printed, and it is cancelled or closed.
 // Nothing is saved; C8's employee and pay period are made by the business layer and deleted again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

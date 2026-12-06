@@ -2,7 +2,7 @@
 // token drawing of each state at the controls' own geometry (ImagingApptDrawings: SheetPainter's shapes with the light tokens, as the design sheet
 // draws the toolbar button, the list row and the floating windows, without the text). Used by ImagingApptStateTests and by the G-UI1 part 2e state
 // strips (ImagingApptGallery). No window is shown; the WPF window of the floating windows' menu is built and never shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,6 +1,6 @@
 // Source wiring of the P262-LINKS changes that the test run cannot reach through the windows: the ProgramName values, the ProgramL dispatch, the
 // Program Links setups, the project files, the exit scrub, the removed Suni support and the kept Ez3D-i link.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -2,7 +2,7 @@
 // documentpair, the link between the two documents of one X-ray. The SQL step db/migrations/2026120201_document_pairs.sql creates it, level
 // 2026120201 of this feature's range 2026120201 to 2026120209; its one statement is CREATE TABLE IF NOT EXISTS followed by this declaration (a
 // test holds the two together). No step writes a row: the capture saver links each pair it stores.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

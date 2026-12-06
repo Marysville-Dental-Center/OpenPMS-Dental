@@ -1,7 +1,7 @@
 // Package B-APPT (docs/specs/port-backlog.md): which appointment permissions a pinboard or unschedule action needs, after Open Dental 25.3
 // (backported to 25.2.40). Items v25_3-security-apptcreate-pinboard and v25_3-security-apptmove-scope. The display text of both permissions
 // is in GroupPermission.cs (package M1-02); this file is the enforcement side, called by the Appointments and Chart modules and their windows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness {

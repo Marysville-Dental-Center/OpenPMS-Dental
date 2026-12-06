@@ -3,7 +3,7 @@
 // operatory and status the appointment had in the database when it opened (and after each of its own saves); on Save, an appointment whose
 // time, operatory or status is no longer that was changed elsewhere meanwhile, and the save is refused with the reason, the window offering to
 // open it again with its current values.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using OpenPmsDentalBusiness;

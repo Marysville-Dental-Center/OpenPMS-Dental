@@ -3,7 +3,7 @@
 // managed assembly, the CLR's 32BITREQUIRED flag); the QBFC interop is never in the program's folder. Since stage 3b (S3b-4, S3b-7) the helper is
 // self-contained for win-x86 in the sub folder Helper32\ of the program folder: its apphost (OpenPmsDentalHelper32.exe, native x86), its
 // assembly (.dll), its .runtimeconfig.json and .deps.json, beside its own x86 runtime, which the release's runtime part carries.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

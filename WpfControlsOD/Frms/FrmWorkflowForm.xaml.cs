@@ -1,6 +1,6 @@
 // API-2: a form generated from a schema (docs/specs/openpms-api-mode.md, 3.7.1): a job, a template, a row of a list, a note. OK checks the
 // fields and, when the caller saves through the API, saves on a background thread and stays open with the API's message when it is refused.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -4,8 +4,8 @@
 // decrypting prefer one for encryption, of several the one valid longest, and without one any valid certificate, as before. The send and
 // the receive go through the program's own Direct agent (GetDirectAgentForEmailAddress, as SendEmailDirect and DecryptIncomingMessage make
 // it), without a database or a mail server. Every store is a store of the current user made for the test and deleted afterwards
-// (DirectTestStores); the certificates are made at run time by a test CA (DirectTestPki). No network. Licensed under the GNU General Public
-// License, version 2 or later. See LICENSE in the repository root.
+// (DirectTestStores); the certificates are made at run time by a test CA (DirectTestPki). No network. Licensed under the GNU Affero General Public
+// License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

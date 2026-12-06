@@ -1,6 +1,6 @@
 // Tests that the Connect step of the QuickBooks Online setup window keeps the messages written for the office (wrong keys, expired code, offline)
 // when the token exchange runs behind UI.ProgressWin, which rethrows an exception's InnerException whenever it has one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Net;

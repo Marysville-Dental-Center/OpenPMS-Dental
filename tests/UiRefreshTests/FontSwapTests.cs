@@ -2,7 +2,7 @@
 // the rule of 3.4 on a test window, with LayoutManager's 0.96 factor and its Bold-only rebuild, sets the window's and the containers' fonts, and
 // reaches the explicit designer fonts of UserControls hosted the way the program adds them (ControlAccount through LayoutManager.Add, a
 // preference page through AddUnscaled). No database, no window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

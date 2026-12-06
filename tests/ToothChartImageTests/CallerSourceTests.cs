@@ -5,7 +5,7 @@
 // OpenGL, Setup > Graphics names no engine and the WPF developer switch of TC-2 is gone. Since TC-9a the old engines are gone: no start-up DirectX
 // search, no graphics device exception, and ApplyComputerSettings takes the wrapper only. Since TC-8b File > Graphics has Open Dental's layout and
 // the perio gate refuses on a computer that draws Simple 2D.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

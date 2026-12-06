@@ -3,7 +3,7 @@
 // imported code, the intervention window's lists and the medication labels, the tobacco lists by the catalog's constants, the recommended
 // encounter and pregnancy codes from the imported value sets and the snomed table (E-32), the pregnancy problems from "Pregnancy" alone, and the
 // same lists on a Middle Tier client. On this run's ehr7_ scratch database (Support/PickListDb.cs); every code is a made-up TEST code.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

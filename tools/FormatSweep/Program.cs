@@ -3,7 +3,7 @@
 // --report writes every place found (tab separated: category, project, file, line, code, format, target), --formats the constant formats
 // used with doubles and floats (for tests\FormatParity\formats.txt), --rewrite routes the places that have a mechanical rewrite through the
 // helpers (review the diff, then build). Exit code: 0 when no guarded place is unrouted (allowed-sites.txt), 1 otherwise, 2 for a bad call.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

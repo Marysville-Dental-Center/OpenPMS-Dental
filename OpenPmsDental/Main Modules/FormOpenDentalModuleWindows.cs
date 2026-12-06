@@ -3,7 +3,7 @@
 // in a window stays visible and follows the patient, the signals and RefreshCurrentModule as it does in the main window. The rules are in
 // ModuleWindowRules (no window); here are the module bar's menu, the moves, the refresh of the other modules after one changed data, the notes
 // saved on leaving a window, and the layout remembered per user on this computer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

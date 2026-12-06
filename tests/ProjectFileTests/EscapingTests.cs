@@ -3,7 +3,7 @@
 // -getItem print (ApplicationVersion 1.0.0.%2a is 1.0.0.*, a BootstrapperPackage's ProductName ".NET Framework 2.0 %28x86%29" is "(x86)", a
 // WebReferenceUrl's %3f is a '?'), while an escaped ';' or '*' stays part of a name instead of splitting a list or matching files. Checked
 // against MSBuild 18 -getProperty and -getItem on the same text (S1-T3's probe), and on the repository's own projects.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

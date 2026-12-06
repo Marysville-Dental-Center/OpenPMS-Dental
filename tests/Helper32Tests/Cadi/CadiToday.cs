@@ -2,7 +2,7 @@
 // CADINativeWindow, main at e2fc2306f), kept here to compare the program's in-process path and the helper's Cadi module with (CadiModuleTests).
 // Replaced, each marked: the creation of CADI's object and its release, so a test's fake stands in for them; the program properties and the
 // patient, which come as a TodayPatient; MessageBox.Show and the security log, which become the shown message. The calls are the old text's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;

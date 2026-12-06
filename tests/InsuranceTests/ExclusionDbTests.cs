@@ -1,6 +1,6 @@
 // Exclusions limited to teeth (benefit.ToothRange, Open Dental 25.3) against a scratch database: IsExcluded for code, code group and category
 // rows, the stored column (including NULL from an Open Dental database), the deductible, and full insurance estimates. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

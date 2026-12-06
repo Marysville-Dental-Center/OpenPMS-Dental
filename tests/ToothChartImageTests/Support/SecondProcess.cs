@@ -1,6 +1,6 @@
 // A second process for the WPF chart's tests (package TC-1): the determinism test's second render, the process-exit test, the cold render times,
 // and the start and logging tests that need a fresh process.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -2,7 +2,7 @@
 // tests/ (package S0-T of the .NET 10 plan). They read the IL of the built OpenPmsDentalBusiness.dll with Mono.Cecil. Each test keeps its name
 // and its arrange, act and assert; only the harness changed: the scratch database of ScratchDb.cs instead of the legacy TestBase, and the
 // business layer's source folders and DLL found from the test assembly instead of relative to the legacy output folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Mono.Cecil;

@@ -1,7 +1,7 @@
 // The browser setup of the windows that cannot work without their WebView2 and show an error of their own when it fails (FormCareCreditWeb,
 // FormPayConnect2, FormPayConnect2iFrame, the Images module's PDF print): the user sees exactly one message, never ODWebView2.Init's message
 // and then the window's FriendlyException as well.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using CodeBase.Controls;
 using Task=System.Threading.Tasks.Task;

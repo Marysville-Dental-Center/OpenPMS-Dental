@@ -1,7 +1,7 @@
 // The routine maintenance grant (docs/specs/routine-maintenance.md, section 7; owner decision of 2026-11-02): fork migration step 2026110206 gives
 // Maintenance Setup and Maintenance Record Completion to every user group with Security Admin, inserting only the missing rows, once per
 // database. The plan without a database, then the step on the scratch database (synthetic rows only).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

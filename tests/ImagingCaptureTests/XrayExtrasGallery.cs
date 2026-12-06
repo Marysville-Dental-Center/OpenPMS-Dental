@@ -1,7 +1,7 @@
 // The gallery of extra X-rays in a layout (docs/specs/imaging-extra-xrays-in-layout.md): the capture session window once every slot of a
 // four-slot layout has an image and two extras went to the unmounted bar, and once every slot that was not skipped has one, at 100% and 150%,
 // drawn off screen as ImgDispGallery draws it. Opt-in: OPMS_XRAY_EXTRAS_GALLERY names the folder. No device, database or program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

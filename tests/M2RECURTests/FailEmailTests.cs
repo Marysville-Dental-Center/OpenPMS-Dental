@@ -1,6 +1,6 @@
 // 25.4 v25_4-account-recurringcharge-fail-email: the e-mail sent when a recurring charge is declined. Synthetic patients, cards and charges on
 // the scratch database; the sender is replaced, so nothing is sent over the network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

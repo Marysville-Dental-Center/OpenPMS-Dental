@@ -2,7 +2,7 @@
 // If-Match, 412 and explicit nulls, revoke and unlock, enroll codes, settings with ETag, 412 and a field this build does not know, PINs for oneself and
 // for another user (sent once, never kept: no log line, no ETag, no field of the adapter), 403 and 429, the messages, the practice's time zone, the
 // field table and nothing shown without the API. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

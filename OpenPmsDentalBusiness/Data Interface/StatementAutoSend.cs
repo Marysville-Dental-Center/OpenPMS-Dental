@@ -2,7 +2,7 @@
 // public source, docs/specs/features-25.1.md (v25_1-eservices-msgtopay-on-statement-creation), says that window sends Message-to-Pay links when
 // statements are created, a hosted service this program left out. "E-mail the statement itself" is this program's INFERRED substitute, and the
 // meaning of the values is INFERRED too (docs/port-notes/ODOPTS.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,7 +1,7 @@
 // 25.3 v25_3-account-payplan-bypass-globallock: with the setting on, the global lock date and lock days no longer block PayPlanEdit; payments,
 // adjustments and the rest stay locked. Every listed call site routes through Security.IsGlobalDateLock, so each is covered by the same switch.
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

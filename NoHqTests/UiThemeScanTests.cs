@@ -10,7 +10,7 @@
 //    SolidBrush are sealed, so a cached one cannot ignore Dispose).
 // 4. UiTheme's WinForms files use only Windows Forms, System.Drawing and Microsoft.Win32, so RdlDesign can compile them in (section 3.6).
 // It needs no build, database or network, and starts nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

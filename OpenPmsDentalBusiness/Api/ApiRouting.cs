@@ -2,7 +2,7 @@
 // (docs/specs/openpms-api-mode.md, sections 3.1 and 3.11); the first area, routine maintenance, and fail-fast: MAINT-API-1
 // (docs/specs/maintenance-api.md, section 5). An area routes with the release that brings it, on every computer, with no switch (owner,
 // 2026-12-05).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

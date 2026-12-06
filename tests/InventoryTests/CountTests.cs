@@ -4,7 +4,7 @@
 // post and a post that did not finish (with stock used between counting and the failure and before the post again: the same results as an
 // uninterrupted count), a post that failed before it wrote anything, a line counted again between two failed posts, a lot-tracked supply
 // resumed in the window with its uncounted lots, a discard with its audit entry, and Supply Inventory's line about the open count.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

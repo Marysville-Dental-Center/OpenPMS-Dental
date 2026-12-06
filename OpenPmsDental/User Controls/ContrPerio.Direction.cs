@@ -3,7 +3,7 @@
 // - It holds while entry stays in the same row section; auto-advance into another section lets the advance sequence (Maxillary First or
 //   Facials First) set the direction again.
 // - The arrow keys never change the direction.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

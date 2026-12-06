@@ -3,7 +3,7 @@
 // DateSelected on the mouse button's release, none for the program's changes), the keyboard, and the picker's drop-down (its date, its check
 // box, DropDown, ValueChanged and CloseUp in Windows' order). Off screen; nothing is shown (the drop-down is made but not shown,
 // UiDateDropLook.IsShowSkippedForTest); no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

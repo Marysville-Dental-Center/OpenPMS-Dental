@@ -1,5 +1,5 @@
 // Synthetic SSH host keys, made with BouncyCastle for each run, as SSH.NET hands them to the HostKeyReceived event, and a host key store in memory.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

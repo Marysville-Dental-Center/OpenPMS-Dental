@@ -1,7 +1,7 @@
 // Helpers for the tests of package S3a-M2 (docs/port-notes/S3a-M2.md): the program modules' menus on ContextMenuStrip. They describe a
 // strip's items the way the tests compare them, read the handlers wired to an item or a strip, find the repository's files and run a test
 // body on an STA thread (the modules hold WPF hosts). Nothing is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

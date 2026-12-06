@@ -1,6 +1,6 @@
 // HTML dunning and billing e-mails (Open Dental 26.1, item v26_1-manage-dunning-html; backlog package M2-DUN): the parts of BillingEmailHtml
 // that need no database. How a statement finds the e-mail type of its body, raw HTML escapes, and autographs in raw HTML e-mails.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

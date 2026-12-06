@@ -2,7 +2,7 @@
 // windows' host, the entry point of click to call (CRM-3c): IsEnabledOnThisWorkstation and Dial; and CRM-3b's providers: who is calling (each
 // call's CallerView, kept by its ClientCallKey), the report of the calls placed and answered here, and this workstation's line. The providers
 // belong to a sign-in (SetProviders): a result of an earlier sign-in is dropped. One instance, held by the main window; no static state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

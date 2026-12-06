@@ -1,7 +1,7 @@
 // M2-MISC (Open Dental 25.4, "more details in the Diagnostics window"): the text of Help, About, Diagnostics. Everything is read on this
 // computer and from this office's own database server; nothing is sent anywhere. Replaces BugSubmissions.GetDiagnostics, which built the text from
 // the record Open Dental sent to its headquarters with a bug submission.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

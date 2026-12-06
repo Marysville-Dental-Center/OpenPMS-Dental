@@ -1,7 +1,7 @@
 // UI-12 slice 9 (docs/port-notes/UI-12.md, "Slice 9 (batch 4)"): the program's button with an icon and a text and the designer's default
 // ImageAlign (MiddleCenter) draws its text beside the icon when the text fits, as the icon buttons with ImageAlign MiddleLeft do; before, it
 // drew the icon alone at any width (FormMaintBoard's Add Item at 85 and 100 px). No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

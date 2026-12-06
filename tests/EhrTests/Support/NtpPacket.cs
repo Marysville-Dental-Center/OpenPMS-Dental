@@ -1,5 +1,5 @@
 // Synthetic NTP packets, built from the field layout of RFC 5905 (section 7.3, figure 8). Nothing is sent or received.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace EhrTests {

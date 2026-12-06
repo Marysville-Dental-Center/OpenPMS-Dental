@@ -1,6 +1,6 @@
 // Treatment Plan module: the Add Procs toolbar button (Open Dental 25.3, "easier adding of procedures to the active treatment plan", backlog
 // package B-TP). Kept in its own partial file so ControlTreat.cs only gets the toolbar button, its click case and its enabled state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

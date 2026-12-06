@@ -1,6 +1,6 @@
 // The read-only and reporting servers of their own (owner decision of 2026-11-02): as before the connection rule, and nothing of the program's
 // own account goes to them. No connection is made: network hosts are refused or only built, never opened.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Threading;

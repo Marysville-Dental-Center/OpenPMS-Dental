@@ -1,6 +1,6 @@
 // IMG-P4a: a mount template slot's camera guide in Setup, Mounts (FormMountItemDefEdit): the guide text, the slot kind and the mirror shot,
 // read when the window opens and saved after the slot. The window cannot be opened in a test run, so these tests read the sources.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

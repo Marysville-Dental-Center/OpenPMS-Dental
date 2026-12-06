@@ -1,7 +1,7 @@
 // Golden outputs: the main .csv exports, recorded with the .NET Framework build (docs/port-notes/S3a-4.md). The statement .csv is in
 // StatementGoldenTests. Here: the Chart of Accounts export (Setup > Chart of Accounts > Export .csv: Accounts.GetFullList through the grid export
 // shared by every grid window since 25.3, GridODExport, written as the window writes it) and the UDS+ patient-level file (RpUdsPlus.ToCsv).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

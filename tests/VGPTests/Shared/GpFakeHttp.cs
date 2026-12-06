@@ -1,6 +1,6 @@
 // Test helpers for V-GP: a fake HTTP handler that answers like Global Payments' API from a script, never touching the network, plus answers shaped
 // like the public samples, and the repository root for source checks.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

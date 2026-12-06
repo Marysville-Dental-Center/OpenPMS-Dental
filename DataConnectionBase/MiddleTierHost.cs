@@ -1,5 +1,5 @@
 // The Middle Tier's host context: what the libraries read from System.Web before stage 0 of the .NET 10 move, now given by the host.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace DataConnectionBase {

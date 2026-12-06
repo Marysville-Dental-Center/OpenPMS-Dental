@@ -1,6 +1,6 @@
 // How the V-BRIDGE2 program links are wired into the program: the ProgramName values, the button dispatch, the Program Links registry, the
 // project files and the neutrality rules. Source checks for the parts in OpenPmsDental.exe and WpfControlsOD.dll, which this test project does not load.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

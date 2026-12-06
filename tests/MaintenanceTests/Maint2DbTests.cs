@@ -1,6 +1,6 @@
 // Routine maintenance round 2 (docs/specs/routine-maintenance-2.md) on the scratch database: the SQL step 2026120401 on a round-1 database,
 // the new columns through the CRUD, corrective actions enforced when recording and correcting, and the work-day calendar read from schedules.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

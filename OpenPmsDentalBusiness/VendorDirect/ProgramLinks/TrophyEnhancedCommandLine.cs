@@ -1,5 +1,5 @@
 // V-BRIDGE2 (Open Dental 25.4, v25_4-bridges-trophy-enhanced-tags): the arguments the Trophy (Enhanced) program link passes to the imaging program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text.RegularExpressions;
 using CodeBase;

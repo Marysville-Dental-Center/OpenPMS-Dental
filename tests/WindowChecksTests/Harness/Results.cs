@@ -2,7 +2,7 @@
 // made. Statuses: PASSED (headless, with what was verified), PARTLY (what was verified, and what only a person can judge), NEEDS-SCREEN (why
 // headless cannot reach it), SKIPPED (elevation, hardware, or the checklist's section 3) and FAILED (with the evidence). Each line also holds
 // the commit the run was built from, so the report can tell this commit's results from older ones.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

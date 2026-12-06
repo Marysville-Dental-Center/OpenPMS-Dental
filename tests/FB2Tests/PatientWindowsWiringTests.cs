@@ -1,7 +1,7 @@
 // FB-2d-1 (docs/specs/fb2d-windows-beside-the-program.md, sections 5 and 7): the callers, read from the source. The module callers open
 // Perio Chart and Lab Case beside the program through PatientWindows; callers inside another blocking window, or that wait for the result,
 // still block; the main window asks before it changes patient and before a log off or close.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.IO;

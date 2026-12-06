@@ -1,6 +1,6 @@
 // B-PRINT: inserter barcode on printed statements (Open Dental 25.3): Code 39, page content, placement, clear zone and the Billing window's
 // print document. Synthetic PDFs only; the setting itself is tested in InserterBarcodeDbTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

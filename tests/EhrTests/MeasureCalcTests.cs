@@ -4,7 +4,7 @@
 // measures leaves no work table; the work-table helper drops only old work tables of its own database, also through the Middle Tier mock; the
 // patient picked in the detail goes up to the EHR window as PatientSelect; and source checks (no WinForms menu, no Process.Start, no
 // ProgressWin, no Join). On the ehr4a_ scratch database of Support/MeasureCalcFixture.cs with synthetic rows; no window is created or shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,6 +1,6 @@
 // The manual grants test, part 4: the frozen Open Dental update chain from 21.1 to 24.3.63 and the adoption with every fork migration step,
 // as the account; then the guide's warning that DROP and CREATE on the office database also allow dropping and creating it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,5 +1,5 @@
 // One place FormatSweep found, and the text edits that route it through the helpers. S3b-FMT, docs/port-notes/S3b-FMT.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 
 namespace FormatSweep {

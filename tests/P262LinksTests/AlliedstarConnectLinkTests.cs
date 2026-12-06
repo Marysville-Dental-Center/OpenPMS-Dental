@@ -1,6 +1,6 @@
 // Allied Star Connect (Open Dental 26.2 item 44): the row definition from the public setup page, the order of the launch checks, the info file
 // and the Info file path rules. No database, no file is written, nothing is launched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // The types of the program's speech-to-text layer: the device preference, what a loaded model runs on, a recognised segment, the options of one
 // transcription, the input limits and the layer's exception. Package SCRIBE-0 (docs/specs/scribing.md, section 8.1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

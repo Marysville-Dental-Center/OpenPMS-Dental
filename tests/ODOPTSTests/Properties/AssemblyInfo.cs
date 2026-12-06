@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tests for the eight Open Dental 25.3 options built under Open Dental's setting names (package ODOPTS).")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyProduct("ODOPTSTests")]
-[assembly: AssemblyCopyright("GPL v2")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: ComVisible(false)]
 [assembly: Guid("bbd0c809-1ba4-493d-9a88-bcc404cc6cfb")]
 [assembly: AssemblyVersion("1.0.0.0")]

@@ -1,6 +1,6 @@
 // The host key check (SshHostKeyCheck) with a store in memory and a simulated connection that raises SSH.NET's HostKeyReceived event as SSH.NET
 // does: in each key exchange, before the password is sent. Real SSH.NET connections are in FakeServerTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

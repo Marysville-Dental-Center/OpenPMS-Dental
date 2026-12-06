@@ -1,7 +1,7 @@
 // P262-CLAIMS (Open Dental 26.2, release note "When combining insurance plans, there is a new detailed warning for mismatched fields"): which
 // fields of the plans being combined differ from the plan they are combined into. The fields compared, their names and the benefits line are this
 // program's own (INFERRED); see docs/port-notes/P262-CLAIMS.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

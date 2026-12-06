@@ -1,6 +1,6 @@
 // P262-CLAIMS item 21: the detailed warning of Combine Insurance Plans, the fields that do not match. Rules without a database (fields given by the
 // test), then the scratch database with the real fields and their shown values, and the benefits line.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // Integration of M2-CAN's 26.1 procedure code rule (no comma or hyphen) with B-PROC's D Codes and CDA Codes imports (ProcCodeImports): a row
 // whose code breaks the rule is refused and listed before anything is saved, like the other code imports. Synthetic codes only; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

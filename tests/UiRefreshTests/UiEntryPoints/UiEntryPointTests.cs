@@ -8,7 +8,7 @@
 //   program counts on the main toolbar, or counts that are not together after the program links' buttons (U4);
 // - an element shown by the API address is not also hidden by a permission or a background check (U8): its visibility column says "api-address".
 // Right-click items and module toolbar buttons are checked by their text in their source file.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

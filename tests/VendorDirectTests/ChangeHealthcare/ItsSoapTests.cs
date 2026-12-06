@@ -3,7 +3,7 @@
 // handler) checks the request EmdeonMedical builds: the address for the test and production mailboxes, the SOAPAction, the login, the
 // message type, the file name and the zipped batch; and it answers with an ItsReturn that EmdeonMedical reads. Synthetic data only; no call
 // leaves the process.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // V-BRIDGE1: puts the Overjet, DTX Studio, DTX Studio Acquire and Insurance Answers Plus program links in Setup > Program Links. Each one inserts its
 // rows (disabled) when Program Links opens and is edited in the standard Program Link window. Found by ProgramLinkSetupRegistry.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;

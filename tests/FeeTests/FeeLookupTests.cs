@@ -1,5 +1,5 @@
 // Date-aware fee lookup without a database: the as-of matrix, the "current" index, rows in effect, future changes and the import file format.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

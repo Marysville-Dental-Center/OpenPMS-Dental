@@ -1,6 +1,6 @@
 // IMG-P4b: the camera session's store on the scratch database (OdPhotoStore): the photo mount definitions, a new photo mount with its
 // "Mount Created" entry, its photo slots, and a photo saved into a mirror slot (flipped, in its slot, in the mount's category).
-// Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;

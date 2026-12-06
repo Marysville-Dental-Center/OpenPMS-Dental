@@ -1,6 +1,6 @@
 // Package BIN-B: the binaries we may not redistribute (Topaz, Office and Adobe interop, RS232, the Windows SDK's Windows.winmd, installutil) and
 // the dead references (zxing, MigraDoc RTF, Tao.FreeGlut, Avalara, DotNetZip) stay out of the repository, the projects and the build output.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

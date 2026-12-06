@@ -256,3 +256,9 @@ installer/OpenPmsDental.iss	; Never Open Dental's folder. The release	Setup scri
 installer/OpenPmsDental.iss	Jordan Sparks, D.M.D., Open Dental Software, Inc. and	GPL attribution and copyright notice (required)
 installer/OpenPmsDental.iss	contributors; a fork of Open Dental (c) Open Dental Software,	GPL attribution and copyright notice (required)
 installer/OpenPmsDental.iss	Adopting an Open Dental database is not part of	Setup script comment, not shown
+OpenPmsDental/Forms/FormLicense.cs	Open Dental's own code keeps its license	License notice: Open Dental's code keeps its own license (GPL attribution, required)
+OpenPmsDental/Forms/FormLicense.cs	this program Open Dental's code is distributed under the terms	License notice: Open Dental's code keeps its own license (GPL attribution, required)
+installer/OpenPmsDental.iss	then the GNU GPL v3 under which Open Dental's code in it is	License notice: Open Dental's code keeps its own license (GPL attribution, required)
+installer/setup-info.txt	Open Dental's code in it keeps the GNU General Public License	License notice: Open Dental's code keeps its own license (GPL attribution, required)
+installer/setup-info.txt	the license of Open Dental's code	License notice: Open Dental's code keeps its own license (GPL attribution, required)
+installer/setup-license.txt	Open Dental's code in the program keeps its own license	License notice: Open Dental's code keeps its own license (GPL attribution, required)

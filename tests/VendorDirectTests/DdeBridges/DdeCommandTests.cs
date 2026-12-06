@@ -3,7 +3,7 @@
 // conversation put in through ODDdeClient.FuncCreate. The client's own rules are tested without opening a DDE conversation, its DDEML
 // constants against ddeml.h, and the client itself against Windows' DDEML through DdeLoopbackServer, a DDE server inside the test process under
 // a service name no program uses (no vendor program is needed or reached). Synthetic patients only; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

@@ -1,6 +1,6 @@
 // Helpers of the N64-A tests: the repository root, a temporary folder per test class, and the synthetic plug-in DLLs written with Mono.Cecil
 // (any CPU, x86 only, x64, with a chosen TargetFrameworkAttribute or core library), so no test loads a real third-party plug-in.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

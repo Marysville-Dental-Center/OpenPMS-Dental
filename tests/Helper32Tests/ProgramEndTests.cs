@@ -1,6 +1,6 @@
 // No helper is left after the program's process ends, and each program process gets its own helper (S3a-13 of the .NET 10 move,
 // docs/port-notes/S3a-13.md, section 8). The program processes are TestProbeHost children that start their helpers through Helper32Client.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.Globalization;

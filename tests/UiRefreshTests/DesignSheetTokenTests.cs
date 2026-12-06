@@ -2,7 +2,7 @@
 // border, focus and selection pair of sections 3.2 and 3.6 meets its ratio in the light look and in the high-contrast mapping, checked in the
 // four Windows contrast themes), the ratios section 3.2 states, the high-contrast mapping, the WPF brushes, and the sizes and pixel-snapping
 // rules of sections 3.3 and 3.5. No database, no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

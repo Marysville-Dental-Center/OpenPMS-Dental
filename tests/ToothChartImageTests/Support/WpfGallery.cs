@@ -1,7 +1,7 @@
 // The owner gallery of the WPF chart (docs/specs/wpf-tooth-chart-plan.md, section 8): every scene with today's DirectX, OpenGL and Simple 2D pictures
 // (TC-0's recording), the WPF picture (marked equal or not to the branch's baseline) and its difference from the last approved WPF picture, and the
 // render times. Gallery G0 is TC-1's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

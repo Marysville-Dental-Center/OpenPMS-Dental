@@ -7,7 +7,7 @@
 // With OPMS_UI8_ICON_PICTURES set to a folder, DentalIconPictures_ForTheGallery writes gallery G-UI1 part 4's pictures there (before\ and
 // after\, for tools/New-UiGallery.ps1). Everything is drawn off screen; no window, no database, no network. The Direct2D tests need
 // Direct2dWrapper.dll (the full build) and are inconclusive without it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -45,7 +45,7 @@ namespace UiRefreshTests {
 			new[] { 64,48 },
 		};
 		///<summary>The line every custom SVG holds (tools/DentalIcons/DentalIconArt.cs, SVG_COMMENT).</summary>
-		private const string SVG_MARK="Open PMS - Dental custom icon, original artwork, GPL-2.0-or-later";
+		private const string SVG_MARK="Open PMS - Dental custom icon, original artwork, AGPL-3.0-or-later";
 
 		#region Helpers
 		private static IEnumerable<DentalIcon> AllIcons() {

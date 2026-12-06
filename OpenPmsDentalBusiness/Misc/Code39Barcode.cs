@@ -1,6 +1,6 @@
 // B-PRINT: a small Code 39 encoder for the statement inserter barcode (Open Dental 25.3). Written for this fork from the public symbology;
 // no barcode library is needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

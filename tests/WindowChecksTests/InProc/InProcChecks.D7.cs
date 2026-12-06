@@ -6,7 +6,7 @@
 // CapturePreviewAsync, which does not depend on how the window draws. The check proves at run time what LibraryBindingTests could not answer:
 // Microsoft.Web.WebView2.Wpf's references resolve on .NET 10 x64 (ReleaseListTests' known gaps WinRT.Runtime and Microsoft.Windows.SDK.NET are
 // never needed). Nothing is typed, clicked, saved or sent; no page loads anything from the network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

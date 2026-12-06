@@ -4,7 +4,7 @@
 // HelixToolkit.Wpf uses it only in its terrain types, which the chart never uses. No Helix file references System.Net.Http (risk W2 of the plan;
 // the package HelixToolkit names for net48 brings no file the build keeps, ReleaseFlowTests' HelixPackageTests). Reads metadata with
 // Mono.Cecil; nothing is loaded.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

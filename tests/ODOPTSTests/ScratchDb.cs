@@ -2,7 +2,7 @@
 // built the way tools/New-DevDatabase.ps1 builds one (the seed dump UnitTests\Resources\dump.txt and every ConvertDatabases method), then
 // upgraded by the fork migration runner to the current schema. Nothing here reads or copies an office database; every row the tests add is made
 // up. Skipped (inconclusive) when the server does not answer, or when ODOPTS_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -2,7 +2,7 @@
 // button (CRM-1's seam) as CRM-1 left it while the softphone is off, disabled with the reason while it is not registered or the contact has no
 // number, enabled when ready; Add a number's call button; and the CRM windows' layout audit in the ready state (nothing moves or is cut).
 // Fictional contacts, 555-01xx numbers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

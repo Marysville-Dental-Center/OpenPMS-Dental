@@ -1,5 +1,5 @@
 // Tests for the QuickBooks Online token manager: the rotating refresh token with compare-and-swap, the expiry write, and "needs reconnect".
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Net;

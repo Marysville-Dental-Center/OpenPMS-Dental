@@ -1,6 +1,6 @@
 // Tools-tab entries of Database Maintenance that came with Open Dental 25.2 to 25.4 (backlog package B-DBM): Invalid Characters (GDI+), Notes White
 // Space (the former NotesWithTooMuchWhiteSpace check) and Base64 Documents (Create Documents From Base64 Notes). FillGridTools adds the rows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;

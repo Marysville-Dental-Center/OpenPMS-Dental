@@ -1,6 +1,6 @@
 // The M2-ERA hooks live in files that other packages edit at the same time (ClaimProcs.cs, Etranss.cs, X835.cs, the ERA windows). These tests
 // read the source files and fail when a merge drops a hook, which the behaviour tests would only show indirectly.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text;

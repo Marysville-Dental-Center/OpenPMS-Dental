@@ -5,7 +5,7 @@
 // missing or twice, the measure-version check of the Direct Reference Codes file, the pick refused without all three files or with a file of
 // two kinds, the pick read under one row budget with a second file of a kind refused at its first row (a 32-bit process holds no more than one
 // parsed value-set file), and the code-system versions compared with a loaded table's. Made-up TEST codes only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -9,7 +9,7 @@
 // (Environment.Exit) ends the session's process, not the test host.
 // The row numbers the checks made (CheckResult.DictKeys) are kept here and handed to every session, so a check's undo in a later session
 // deletes only the rows its check added. No session starts and no check runs once the run's time budget is spent (WinChkFixture.Budget).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

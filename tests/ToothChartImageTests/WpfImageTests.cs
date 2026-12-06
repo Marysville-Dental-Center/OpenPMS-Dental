@@ -1,6 +1,6 @@
 // Image tests of the WPF chart (package TC-1, docs/specs/wpf-tooth-chart-plan.md sections 7 and 8): every chart scene against the WPF baselines,
 // the recorder of those baselines, the owner gallery and the render times for O-19.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

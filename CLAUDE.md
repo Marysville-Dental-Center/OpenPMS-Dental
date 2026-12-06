@@ -13,6 +13,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **Nothing phones home.** No calls to Open Dental's servers (`NoHqTests`); integrations stay off until the office turns them on.
 - **Nothing is cut.** Every feature and test is kept and ported unless the owner deliberately removes it.
 - **Open all the way down.** Every shipped file has published source; nothing is decompiled.
+- **The fork's own code is AGPL-3.0-or-later** (owner, 2026-12-05): a new file's header says "Licensed under the GNU Affero General Public
+  License, version 3 or later"; Open Dental's code keeps its GPL v2 or later notice and copyright lines, wherever it is ([NOTICE](NOTICE)).
 - **Current and native.** .NET 10 x64; newest stable libraries from official sources; a vendor's native 64-bit interface first.
 - **Declare dependencies, never copy their source** (owner, 2026-11-29): .NET packages from NuGet, locked by version and content hash;
   native libraries the program builds as GitHub dependencies, the project's official repository at a release tag pinned by its commit SHA,

@@ -2,7 +2,7 @@
 // wait for the windows that work opens, describe and print them, find their controls, and close them. Waiting is by polling the window
 // thread's top-level windows (EnumThreadWindows), which works the same for WinForms forms, WPF windows and the standard message box, and
 // while the screen is locked.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

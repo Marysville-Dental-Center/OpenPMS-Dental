@@ -1,6 +1,6 @@
 // FB-2a.5: which of Edit Claim's cells can be typed into (docs/specs/fb2-chart-notes-and-claims.md, section 4.2, the table), and the staging
 // rules. No database. Synthetic amounts only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

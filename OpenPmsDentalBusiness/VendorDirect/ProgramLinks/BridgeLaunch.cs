@@ -1,6 +1,6 @@
 // V-BRIDGE1: what a program link button starts (a URL or a program with arguments), the patient tokens the office's templates may use, and the
 // reasons a launch is refused. The windows layer (WpfControlsOD/Bridges) shows the message or starts the process; nothing here starts anything.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Text;

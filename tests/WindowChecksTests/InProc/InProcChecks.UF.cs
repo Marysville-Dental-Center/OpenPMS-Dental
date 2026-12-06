@@ -8,7 +8,7 @@
 // zoom and the resize lay it out through OnResize, the save is the Save button), so they run in the in-process session of the window checks on
 // the scratch copy, opt-in, in the owner's connected session (UTests.UF1, UTests.UF2). The note and its signature are synthetic; the rows the
 // checks add are deleted again, and the procedure's note is put back as it was.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

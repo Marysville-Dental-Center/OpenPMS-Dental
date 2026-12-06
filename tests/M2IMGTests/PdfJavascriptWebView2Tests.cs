@@ -1,7 +1,7 @@
 // Shows a made-up PDF that carries a script in the WebView2 wrapper the Imaging module uses (CodeBase ODWebView2), in a small off-screen window,
 // and checks from screen captures whether the script ran. This is the check the 26.1 spec asks for: the setting must reach the browser's PDF
 // viewer, block the script when off, let it run when on, and leave the viewer working either way. Skipped (inconclusive) when the WebView2
-// Runtime is missing, when no window can be shown, or when M2IMG_SKIP_WEBVIEW2=1. Licensed under the GNU General Public License, version 2 or
+// Runtime is missing, when no window can be shown, or when M2IMG_SKIP_WEBVIEW2=1. Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

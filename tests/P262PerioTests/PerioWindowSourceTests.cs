@@ -1,7 +1,7 @@
 // Source checks for the Perio Chart window (FormPerio), which these tests cannot open (the desktop client is never launched by tests): the two
 // settings of Open Dental 26.2 are on the window, read and saved per user, and passed to the grid; the flag buttons say what they do with teeth
 // selected. The grid itself is tested for real in the other test classes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

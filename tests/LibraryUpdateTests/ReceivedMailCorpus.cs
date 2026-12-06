@@ -6,7 +6,7 @@
 // replaced). The signed and the encrypted message were made once with a throw-away self-signed certificate (SignedCms and EnvelopedCms of the
 // .NET Framework, SHA-256); its private key was never saved, so MakeEncrypted makes the encrypted message again for certificates of a test run,
 // which the Direct agent decrypts (package S0-3D). Synthetic addresses and text only, ASCII source (\u escapes). Licensed under the
-// GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;

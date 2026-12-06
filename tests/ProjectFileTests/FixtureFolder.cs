@@ -3,7 +3,7 @@
 // importing the props, one folder per project), the
 // source files each project folder holds and the shared files outside them that the fixtures link. The files are empty: ProjectFile reads
 // which files exist, never their text. Deleted when the test ends.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

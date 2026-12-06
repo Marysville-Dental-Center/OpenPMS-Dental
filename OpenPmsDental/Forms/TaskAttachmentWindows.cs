@@ -1,6 +1,6 @@
 // M2-MISC (Open Dental 26.1): the Task Attachments and Task Attachment Edit windows are non-modal, so they can stay open while the user works in
 // other windows, for example to find the image or document to attach.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

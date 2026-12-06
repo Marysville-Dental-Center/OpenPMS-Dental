@@ -1,7 +1,7 @@
 // v26_1-lists-proccode-no-hyphens: procedure codes may not contain commas or hyphens, and are at most 15 characters. Enforced on manual add
 // (Procedure Codes, New), on the XML/N-code import (FormProcCodes.ImportProcCodes) and on the Other Procedure Codes import; existing codes are
 // listed by Database Maintenance, never changed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -5,7 +5,7 @@
 // program of either bitness reaches. NativeFirstChooser.Cadi reads its registration in both registry views first, and moves to the 32-bit
 // helper's Cadi module (the fallback, CADI.cs's other path) when the activation or a call fails in a way that says this process cannot reach
 // the server.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;

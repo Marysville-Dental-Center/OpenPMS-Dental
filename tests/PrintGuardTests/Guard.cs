@@ -2,7 +2,7 @@
 // (UiTheme.SetFontForTest(UiFontOption.UI2b), the default font Segoe UI 9), and the two outputs must be the same bytes. Outputs are bitmap
 // pixels or a PDF's pages (size, fonts and content stream). PRINT_GUARD_RECORD_DIR=<folder> writes each output's SHA-256 there, one file per
 // output, to compare two builds (before and after a change) with the same command.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

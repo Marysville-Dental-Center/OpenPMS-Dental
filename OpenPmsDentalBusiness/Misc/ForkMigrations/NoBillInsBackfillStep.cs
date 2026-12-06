@@ -1,5 +1,5 @@
 // M2-EST: carries the "Do Not Bill to Ins" decisions of a 24.3/25.3 database over to procedurelog.NoBillIns (Open Dental 25.4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

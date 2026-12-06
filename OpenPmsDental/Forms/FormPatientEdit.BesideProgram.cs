@@ -1,6 +1,6 @@
 // FB-2d-2 (docs/specs/fb2d-windows-beside-the-program.md, section 3, Edit Patient): what a patient change asks of Edit Patient open beside the
 // program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Windows.Forms;

@@ -2,7 +2,7 @@
 // (InsVerifies.RemoveLaterAppointmentRows, a private method, docs/port-notes/INSVERIFY.md): INSV2 made it in SQL with ROW_NUMBER() OVER, which
 // needs MariaDB 10.2 or MySQL 8.0. The query orders its rows by AptDateTime, AptNum, PatPlanNum, VerifyType; the choice keeps the first row of
 // each key and the order of the rows it keeps. These tests build that table by hand, so they need no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

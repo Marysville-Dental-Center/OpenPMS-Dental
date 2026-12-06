@@ -1,7 +1,7 @@
 // The windows of package M2-CAN, built in memory and never shown: Procedure Code Tools gets an Other Codes button in Canada only; Other
 // Procedure Codes lists the code systems and the four Advanced Options; Enter Payment has a hidden Pay Labs button. Click handlers are checked in
 // the source, since a window that is never shown never raises them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

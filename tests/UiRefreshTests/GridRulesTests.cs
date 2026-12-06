@@ -6,7 +6,7 @@
 // known row that no longer happens, so the list only shrinks. The rollout slices add their windows to grid-windows.tsv.
 // Round 3 (the owner's addition of 2026-11-21): every rule in every window of the list, the windows laid out by layout scripts too; no text past
 // its container's edge; consecutive fields, check boxes and buttons of a column one gap apart.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

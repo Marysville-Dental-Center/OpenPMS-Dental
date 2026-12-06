@@ -1,6 +1,6 @@
 // Tests for the PostcardMania (PCM Integrations) DirectMail API v3 integration: placing orders safely (409, timeouts, retries), the BAA gate,
 // estimates, address checks and recent orders. No network: a fake HTTP handler or the in-memory mock.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

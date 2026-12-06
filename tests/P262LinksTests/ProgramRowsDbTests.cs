@@ -1,6 +1,6 @@
 // The Allied Star Connect and OrthoComposite program rows against the scratch database: inserted once, disabled, with the public defaults; an office's
 // own row and settings kept; the toolbar button only once the link is enabled; the launches read the saved properties. Nothing is launched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;

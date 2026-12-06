@@ -1,5 +1,5 @@
 // Vendor-direct Microsoft 365 email: a small Microsoft Graph v1.0 client for the calls the program makes (profile, send, inbox list, MIME).
-// Replaces the Graph SDK 4.42 calls inside the prebuilt Bridges.dll. Licensed under the GNU General Public License, version 2 or later.
+// Replaces the Graph SDK 4.42 calls inside the prebuilt Bridges.dll. Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;

@@ -1,7 +1,7 @@
 // The child process that runs the CCD and CCR display stylesheets (docs/specs/ehr-rebuild-plan.md, package EHR-3; docs/port-notes/EHR-3.md).
 // This is the only file of the program that may name an XSLT class (tests/LibWebTests, HtmlGenerationTests): XSLT never runs in the program's
-// own process, only here, in a short-lived "OpenPmsDental.exe /ehr-render" that EhrStylesheetStarter starts. Licensed under the GNU General
-// Public License, version 2 or later. See LICENSE in the repository root.
+// own process, only here, in a short-lived "OpenPmsDental.exe /ehr-render" that EhrStylesheetStarter starts. Licensed under the GNU Affero General
+// Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Net;

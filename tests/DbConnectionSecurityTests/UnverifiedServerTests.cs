@@ -18,7 +18,7 @@
 //    user and the challenge response, answers OK, and receives the driver's SET NAMES and COM_QUIT).
 // If a later driver or change of the program sends the login before the certificate is decided, 1 to 3 fail here: update the port note and the
 // spec's DB-SEC 3 with them. Nothing here connects anywhere but the fake server on 127.0.0.1; every certificate is made in memory.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

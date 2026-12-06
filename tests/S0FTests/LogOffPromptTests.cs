@@ -4,7 +4,7 @@
 // input in the box (a key, a mouse button, the mouse moved over it or its title bar) and the box closing stop the countdown for good; X and
 // Esc stay No; only a box nobody touched for 15 seconds goes ahead. The countdown (InputBoxTimeout) is tested alone, then inside a real InputBox
 // on an STA thread through its event handlers, without showing it; and the prompt's wiring by its source. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.IO;

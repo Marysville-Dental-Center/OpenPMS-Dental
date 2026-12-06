@@ -1,7 +1,7 @@
 // The ERA windows, Display Fields and Preferences can't be opened in a test run (the GUI is not launched), and automatic ERA processing calls the
 // auto split through a one-line hook in a shared file. These tests read the sources and check that the hooks are in place, so a merge that drops
 // one fails here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;

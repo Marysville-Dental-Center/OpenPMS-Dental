@@ -4,7 +4,7 @@
 // 06:39:59.9999999 on .NET, which the time card window showed and which made the appointment grid's rounding take the minute below (UnitTests'
 // ClockEventsTests, TimeCardRules tests and AppointmentsTests found it). Every call of the program with a value that is not a whole-number
 // literal goes through here, so the program computes and shows the times it did on the .NET Framework.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace CodeBase {

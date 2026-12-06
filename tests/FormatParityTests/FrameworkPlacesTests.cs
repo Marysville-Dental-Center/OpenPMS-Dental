@@ -1,7 +1,7 @@
 // The places the framework, not the code, turns a double into text (S3b-FMT, decision 24 of docs/specs/net10-plan.md,
 // docs/port-notes/S3b-FMT.md, "framework places"): each measured on .NET 10 against the .NET Framework's text, and the narrow point that
 // makes it equal.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -2,7 +2,7 @@
 // Report.RunGetData and Report.BuildPages, as RdlViewer.GetReport and GetPages call them, or through the RdlViewer control itself, as
 // OpenPmsDental/ReportingForRdl/FormReportForRdl.cs uses it. ODR.Query asks for report parameters in a modal window (ODR.FormParameterInput); the
 // render thread fills that window in from its message loop and presses OK, so no one has to.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

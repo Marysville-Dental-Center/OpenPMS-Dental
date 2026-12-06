@@ -11,7 +11,7 @@
 // N64-A3 added Mediadent / CADI: its ProgID is created only in its in-process file and the helper's Cadi module, after its chooser.
 // N64-B6 added QuickBooks Desktop's 64-bit QBFC, late-bound: its ProgIDs are named and created only in QuickBooksLateBound.cs, through its
 // chooser, with no interop; QuickBooks.cs asks it first in a 64-bit program and keeps QBFC 10's path for the 32-bit one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

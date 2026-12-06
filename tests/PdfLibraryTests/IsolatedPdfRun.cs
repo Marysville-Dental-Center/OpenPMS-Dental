@@ -4,7 +4,7 @@
 // .NET 10 move this ran in a new application domain, which .NET cannot create. On .NET the configuration's trace sources mean nothing: the
 // networking classes write to their EventSources instead (System.Net.* and Private.InternalDiagnostics.System.Net.*), which NetworkEventRecorder
 // listens to in the isolated process with every event (Verbose), into the same list (S3b-5).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,5 +1,5 @@
 // Guards for the rename of the internal code names: rules that a rename could break without a compiler error.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

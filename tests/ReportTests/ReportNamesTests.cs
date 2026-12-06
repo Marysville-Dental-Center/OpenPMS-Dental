@@ -1,6 +1,6 @@
 // Checks that need no database: the report dispatcher and the list of known report names agree, Report Setup shows the new names, the fork
 // migration step is registered, and the description matching used to adopt Open Dental's own rows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

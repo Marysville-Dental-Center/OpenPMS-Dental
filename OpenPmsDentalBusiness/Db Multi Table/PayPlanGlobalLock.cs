@@ -1,6 +1,6 @@
 // Open Dental 25.3 (backported to 25.2.44): a preference that lets payment plans ignore the global lock date and lock days. Backlog package B-PAY
 // (docs/specs/port-backlog.md); behavior in docs/specs/features-25.3.md (v25_3-account-payplan-bypass-globallock).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using CodeBase;

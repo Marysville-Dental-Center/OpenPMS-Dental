@@ -1,7 +1,7 @@
 // Add Procedures window for the Treatment Plan module's Add Procs button (Open Dental 25.3, "easier adding of procedures to the active treatment
 // plan", backlog package B-TP). The user picks codes (code search, typed code, the Chart's quick buttons) and types the teeth, surfaces or area
 // each code needs; rows that are missing something are marked and block OK. The caller creates the procedures with ProcAddHelper.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

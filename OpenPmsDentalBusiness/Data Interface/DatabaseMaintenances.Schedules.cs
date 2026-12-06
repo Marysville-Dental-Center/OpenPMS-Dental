@@ -1,6 +1,6 @@
 // Database Maintenance check for duplicate blockouts (Open Dental 26.1, package M2-SHELL in docs/specs/port-backlog.md). It replaces the
 // standalone Tools, Misc Tools, Clear Duplicate Blockouts window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 

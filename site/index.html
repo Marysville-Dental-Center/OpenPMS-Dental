@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open PMS - Dental: free, open-source dental practice management software</title>
-<meta name="description" content="Open PMS - Dental is free, open-source practice management software for dental offices on Windows: scheduling, charting, billing, insurance claims, imaging and reports. A GPL fork of Open Dental on .NET 10, 64-bit, that never phones home.">
-<meta name="keywords" content="OpenPMS, Open PMS Dental, dental practice management software, open source dental software, free dental software, dental PMS, Open Dental fork, dental charting, dental billing, dental insurance claims, GPL">
+<meta name="description" content="Open PMS - Dental is free, open-source practice management software for dental offices on Windows: scheduling, charting, billing, insurance claims, imaging and reports. An AGPL fork of Open Dental on .NET 10, 64-bit, that never phones home.">
+<meta name="keywords" content="OpenPMS, Open PMS Dental, dental practice management software, open source dental software, free dental software, dental PMS, Open Dental fork, dental charting, dental billing, dental insurance claims, AGPL, GPL">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <!-- The site's address, the verification line and the analytics tag below are filled in at deploy (.github/workflows/pages.yml). -->
 <link rel="canonical" href="__BASE_URL__/">
@@ -51,7 +51,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Dental practice management software",
       "operatingSystem": "Windows 11 (64-bit)",
-      "description": "Free, open-source practice management software for dental offices: scheduling, charting, billing, insurance claims, imaging and reports. A GPL fork of Open Dental.",
+      "description": "Free, open-source practice management software for dental offices: scheduling, charting, billing, insurance claims, imaging and reports. An AGPL fork of Open Dental.",
       "featureList": ["Appointment scheduling and recall", "Patient records and medical history", "3D tooth chart and perio chart", "Treatment plans and prescriptions", "TWAIN scanning, sensor capture and DICOM imaging", "Billing, payments and statements", "Insurance estimates and electronic claims (X12)", "Standard and custom reports", "Multiple clinics, users, permissions and audit trail", "CRM for leads and callers with calls, voicemail and texts", "Softphone with click to call"],
       "isAccessibleForFree": true,
       "license": "https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/LICENSE",
@@ -183,7 +183,7 @@ footer p { margin: 0 0 8px; max-width: 80ch; }
       <a class="btn secondary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Build it</a>
     </div>
     <ul class="facts">
-      <li>GNU GPL v2 or later</li>
+      <li>GNU AGPL v3 or later</li>
       <li>Windows 11, 64-bit</li>
       <li>.NET 10, self-contained</li>
       <li>MariaDB</li>
@@ -236,7 +236,7 @@ footer p { margin: 0 0 8px; max-width: 80ch; }
         <div class="card"><h3>Security on the client side</h3><p>Network database connections encrypted and verified against the office's own certificate authority; updated libraries; WebView2 in place of Internet Explorer.</p></div>
         <div class="card"><h3>Tested</h3><p>About 11,500 test methods in 130 test projects, where Open Dental's public source had about 2,000. They cover the re-implemented features, EHR, imaging, vendor links, security and every window's layout, run on scratch databases with fictional data, and pass in full before any change merges. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/testing.md">What they cover</a></p></div>
       </div>
-      <p class="note">What stayed: the database schema (an Open Dental 24.3.63, 25.3.48 or 26.2 database can be adopted), the modules and workflows staff know, and the GPL with every Open Dental copyright notice. Measured at commit 1616a3683 against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 1,407,829 hand-written lines in all, 60.7% of them unchanged. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
+      <p class="note">What stayed: the database schema (an Open Dental 24.3.63, 25.3.48 or 26.2 database can be adopted), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured at commit 1616a3683 against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 1,407,829 hand-written lines in all, 60.7% of them unchanged. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
     </div>
   </section>
 
@@ -306,7 +306,7 @@ footer p { margin: 0 0 8px; max-width: 80ch; }
 <footer>
   <div class="wrap">
     <p>Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and contributors, licensed under the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc. Open Dental is a trademark of its owner.</p>
-    <p>The program is licensed under the GNU GPL v2 or later; as distributed with PDFsharp and MigraDoc (GNU AGPL v3), under the GNU GPL v3. See the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/NOTICE">NOTICE</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/LICENSE">LICENSE</a>.</p>
+    <p>The program is licensed under the GNU AGPL v3 or later: everything it adds to or changes in Open Dental. Open Dental's own code keeps the GNU GPL v2 or later, conveyed in the program under the GNU GPL v3. Anyone who offers a changed version as a network service must offer its users the source. See the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/NOTICE">NOTICE</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/LICENSE">LICENSE</a>.</p>
   </div>
 </footer>
 </body>

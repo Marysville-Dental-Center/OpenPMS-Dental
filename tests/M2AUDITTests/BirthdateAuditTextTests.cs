@@ -1,5 +1,5 @@
 // The audit text for birthdate additions, changes and removals (feature v26_1-tools-audit-birthdate). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

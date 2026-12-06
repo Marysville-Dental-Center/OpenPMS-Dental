@@ -7,7 +7,7 @@
 // program cannot start from a test's output folder (S3b-0 item 7), so this is how a test gets a process of the program's own. Initialize serves (ProbeServer.Serve) until the test closes standard input and
 // then ends the process: the program's Main never runs. Without VARIABLE_HANDLER it returns at once and the program starts as usual. Both
 // variables are removed first, so no process the program starts inherits the hook. Only the tests use it; no shipped file references it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Runtime.Loader;

@@ -2,7 +2,7 @@
 // ImageList of glyphs at one pixel size for ImageLists, TreeViews and ListViews (UI-9b: and of any bitmaps with keys, the one place an ImageList is
 // made in code). The caller builds a new one when the DPI changes. Windows Forms
 // and System.Drawing only, C# 7.3: RdlDesign can compile this file in as a linked file (UI-9a-7).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Windows.Forms;

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tests for routine maintenance around the practice.")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyProduct("MaintenanceTests")]
-[assembly: AssemblyCopyright("GPL v2")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: ComVisible(false)]
 [assembly: Guid("6784f471-e86f-4351-ba4a-586816c04f56")]
 [assembly: AssemblyVersion("1.0.0.0")]

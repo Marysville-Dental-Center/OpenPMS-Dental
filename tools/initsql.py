@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Licensed under the GNU General Public License, version 2. See LICENSE in the repository root.
+# Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 """Makes db/init/new-database.sql with MariaDB alone, on any system (docs/specs/cross-platform-database.md, section 3).
 
   python3 tools/initsql.py build   # load the committed file, apply the pending SQL steps, write it back

@@ -1,7 +1,7 @@
 // MAINT-API-1 (docs/specs/maintenance-api.md, section 5): every method of the program that reads or writes the five maintenance tables routes
 // to the OpenPMS API first, so with the area on nothing reaches them directly. A source scan: a new method that touches a table without the
 // routing line fails here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

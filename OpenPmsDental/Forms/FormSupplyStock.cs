@@ -1,5 +1,5 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): the stock of one supply, its lots and its ledger, and manual adjustments.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

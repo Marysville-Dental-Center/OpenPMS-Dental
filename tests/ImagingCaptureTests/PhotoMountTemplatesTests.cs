@@ -1,5 +1,5 @@
 // IMG-P4a: the photo mount templates of the camera session (Intraoral 5, Ortho 8, Before and after) and their install with each slot's guide.
-// No database: FakeStandardTemplateStore. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// No database: FakeStandardTemplateStore. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;

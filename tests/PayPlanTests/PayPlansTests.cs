@@ -1,6 +1,6 @@
 // 25.1 v25_1-account-payplan-unlock-permission: a saved, locked dynamic payment plan can be unlocked only with Pay Plan Unlock (267), and the
 // unlock is audited. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

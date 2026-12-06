@@ -1,6 +1,6 @@
 // IMG-P3b's review: the Enhance window's save (ImageEnhance.Save) checks the permission again, writes the window and the filters, keeps a
-// video's trim and logs, also without the module's display. On the imaging test database. Licensed under the GNU General Public License,
-// version 2 or later. See LICENSE in the repository root.
+// video's trim and logs, also without the module's display. On the imaging test database. Licensed under the GNU Affero General Public License,
+// version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

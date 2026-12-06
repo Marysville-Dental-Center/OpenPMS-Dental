@@ -1,7 +1,7 @@
 // P262-LINKS (Open Dental 26.2, item 45 "New imaging bridge to OrthoComposite"): the OrthoComposite program link, a local launch of the
 // OrthoComposite imaging program (from the Microsoft Store) with the selected patient's name and birthdate. Built from the public setup page
 // (bridgeorthocomposite.html) and, since next/vendorpub-1, OrthoComposite's public Microsoft Store listing, which gives its command arguments.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

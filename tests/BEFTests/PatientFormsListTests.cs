@@ -1,5 +1,5 @@
 // Logic tests for the Patient Forms window improvements (Open Dental 25.2, our design; package B-EF). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

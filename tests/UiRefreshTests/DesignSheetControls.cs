@@ -4,7 +4,7 @@
 // the module bar, tabs, a calendar, a progress bar, a tooltip). These are drawings of the design for the owner, made before any control
 // changes: the control packages (UI-3 to UI-6) draw the real controls this way and show them in G-UI1 part 2. A state the plan gives no look
 // of its own is left out ("-"); the glyphs are stand-ins until the Fluent icons of UI-7a.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

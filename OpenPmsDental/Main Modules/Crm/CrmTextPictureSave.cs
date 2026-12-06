@@ -1,7 +1,7 @@
 // CRM-2: a picture received in a text saved to a chart's images (docs/specs/crm.md, 14.18 answer 4), through the program's own images (ImageStore),
 // as a photo in the category chosen in the Picture window. The picture came from the OpenPMS API and was checked there (JPEG, PNG or GIF, at most
 // 16 MB); it is checked again here before it is stored. The program's log carries no patient data.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.IO;

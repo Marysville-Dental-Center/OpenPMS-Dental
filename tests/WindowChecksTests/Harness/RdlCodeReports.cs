@@ -1,7 +1,7 @@
 // The reports with a VB <Code> block that G4, G5 and H3 use (WINCHK-5 fix, the stage 3b item "an RDL report with a VB <Code> function;
 // RdlDesign ... checks a <Code> block" of docs/specs/net10-plan.md section 6). Synthetic: the data set reads the scratch copy's patients
 // through the program's own report connection (ODR's DataConnection, as the shipped reports do); nothing is written.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 
 namespace WindowChecksTests {
 	public static class RdlCodeReports {

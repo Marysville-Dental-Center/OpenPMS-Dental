@@ -4,7 +4,7 @@
 // database (Fb2Db): Insurance Plan's save-time check of a plan changed elsewhere, and each window opened beside the program, invisibly (its own
 // Load runs): its title names the patient, nothing is unsaved until the user edits, then the question's Yes saves it and No closes it. Synthetic
 // data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

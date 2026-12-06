@@ -1,6 +1,6 @@
 // Tests for package REL-FILES (docs/port-notes/REL-FILES.md): the license list, THIRD-PARTY-NOTICES.txt, the product name shown in place of Open
 // Dental's default title and SoftwareName, the About box copyright line, the removed Benco branding switch, and README.md and NOTICE.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -114,14 +114,16 @@ namespace AttributionTests {
 
 		#region License list
 		[TestMethod]
-		public void LicenseList_ProgramLicenseIsFirst_GplV2OrLater() {
+		public void LicenseList_ProgramLicenseIsFirst_AgplV3OrLater() {
 			List<LicenseEntry> listLicenseEntries=LicenseList.GetEntries();
 			Assert.AreEqual(LicenseList.NameProgram,listLicenseEntries[0].Name);
-			StringAssert.Contains(listLicenseEntries[0].Name,"GNU GPL v2 or later");
+			StringAssert.Contains(listLicenseEntries[0].Name,"GNU AGPL v3 or later");
 			string text=listLicenseEntries[0].Text;
 			Assert.AreEqual(LicenseList.GetProgramLicenseText(),text,"FormLicense selects the first entry by its text.");
 			StringAssert.Contains(text,AboutBoxInfo.Attribution);
+			StringAssert.Contains(text,"either version 3 of the License, or (at your option) any later version");
 			StringAssert.Contains(text,"either version 2 of the License, or (at your option) any later version");
+			StringAssert.Contains(text,"GNU Affero General Public License");
 			StringAssert.Contains(text,"GNU General Public License");
 			StringAssert.Contains(text,"Version 2, June 1991","Resources/GPL.txt");
 			StringAssert.Contains(text,"TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION");
@@ -350,8 +352,9 @@ namespace AttributionTests {
 
 		#region README.md and NOTICE
 		[TestMethod]
-		public void Readme_SaysGplV2OrLater_AndHasNoStaleBuildStatements() {
+		public void Readme_SaysAgplV3OrLater_AndOpenDentalsGplV2OrLater_AndHasNoStaleBuildStatements() {
 			string readme=ReadRepoFile("README.md");
+			StringAssert.Contains(readme,"GNU AGPL v3 or later");
 			StringAssert.Contains(readme,"GNU GPL v2 or later");
 			StringAssert.Contains(readme,"either version 2 of the License, or (at your option) any later version");
 			StringAssert.Contains(readme,"(THIRD-PARTY-NOTICES.txt)");

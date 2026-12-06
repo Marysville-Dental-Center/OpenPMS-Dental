@@ -1,6 +1,6 @@
 // v25_4-reports-era-autoprocessed-filters: the Show PreAuths and Show $0 Payments filters of the ERAs Automatically Processed report, without a
 // database. Synthetic 835s only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

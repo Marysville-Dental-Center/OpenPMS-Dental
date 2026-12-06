@@ -1,6 +1,6 @@
 // Source checks for the M2-MISC windows that the tests cannot open (the desktop client is never launched): About (diagnostics, attribution kept),
 // Printer Setup and Edit Printer, Edit Referral, and the automation condition windows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

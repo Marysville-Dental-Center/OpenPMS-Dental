@@ -2,7 +2,7 @@
 // edge, or edited by a double-click on its label band (anywhere on one that blocks scheduling). The panel finds the blockout under the mouse,
 // draws a half-transparent ghost where it will land and raises BlockoutDropped and BlockoutDoubleClicked with the facts only; ControlAppt
 // checks and saves through BlockoutMove, as it does for appointments.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

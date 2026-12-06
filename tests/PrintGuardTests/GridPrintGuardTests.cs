@@ -2,7 +2,7 @@
 // grid) and their sheet output (SheetDrawTitle, SheetDrawHeader and SheetDrawRow into a bitmap, their PDF variants into a PDF, and the sheet
 // design canvas's grid) are identical with today's font tokens and with UI-2b's. The positive controls show the override reaches the grids'
 // screen fonts, so the guard compares something that could differ. No database, no window shown: the grids are built off screen.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

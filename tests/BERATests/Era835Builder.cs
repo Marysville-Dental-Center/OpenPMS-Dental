@@ -1,6 +1,6 @@
 // Builds a small synthetic ERA (X12 835, 5010 layout) for the database tests: one claim with the given procedure lines. Made-up payer, payee,
 // patient and Z codes only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

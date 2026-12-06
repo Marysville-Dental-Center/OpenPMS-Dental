@@ -1,6 +1,6 @@
 // Synthetic test windows for the UI-0b tests (docs/port-notes/UI-0b.md): written like designer code (InitializeComponent, then
 // InitializeLayoutManager in the constructor, as every program window does), never shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Drawing;
 using System.Windows.Forms;
 using OpenPmsDental;

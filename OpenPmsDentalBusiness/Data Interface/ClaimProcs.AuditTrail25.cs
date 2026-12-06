@@ -1,7 +1,7 @@
 // B-CLAIM: audit entries for claim procedure fields that Open Dental 25.1 and 25.3 started to log.
 // - v25_1-misc-claimproc-override-audit: changes to the Ins Est Total override and the Allowed override.
 // - v25_3-security-claimproc-billedtoins: changes to Fee Billed and Code Sent, under ClaimProcFieldsBilledToInsEdit (252).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

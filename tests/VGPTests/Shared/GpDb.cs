@@ -1,7 +1,7 @@
 // One scratch database for the V-GP database tests: a fresh 24.3.63 database (built like tools/New-DevDatabase.ps1) upgraded to the Open Dental
 // 26.1.70 schema by the fork migration runner. Built on first use, dropped when the run ends. Synthetic data only. Skipped (inconclusive) when the
 // local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -3,7 +3,7 @@
 // menu's, every module handler, button and grid opens the window the row names, every guard table exists), the walker on a test form that is
 // built and never shown (UI-0b's shared measurer and bounds record, the font option, the date and clock masks, the files it writes), and U0's
 // comparison with synthetic pictures and approved.tsv rows (UI-0a's masking and hashing rule).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

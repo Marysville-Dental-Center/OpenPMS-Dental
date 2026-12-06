@@ -1,6 +1,6 @@
 // The connection settings tool's OpenPMS API section, without its window: the address it shows, this computer's certificate by its SHA-256
 // fingerprint, Test and saving the address. Package API-0b (docs/specs/openpms-api-mode.md, section 3.9).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Xml;

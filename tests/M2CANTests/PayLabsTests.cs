@@ -1,6 +1,6 @@
 // v25_4-canada-labfee-pay: Pay Labs in the claim payment window (Canada). The insurance payment entered on a procedure is handed out again to its
 // labs (at most two), each up to its fee billed, and the procedure keeps the rest. Synthetic claim procedures only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

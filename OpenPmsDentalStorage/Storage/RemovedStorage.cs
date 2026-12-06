@@ -1,7 +1,7 @@
 // Stand-in tasks for an A to Z storage type this program no longer supports (Dropbox; docs/specs/vendor-direct/dropbox.md, owner decision
 // 2026-10-18). Each task fails without contacting any server, the same way a failed transfer did, so CloudStorage's callers keep their
 // "no exceptions unless HasExceptions" contract.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Threading.Tasks;
 using OpenPmsDentalStorage.Core;

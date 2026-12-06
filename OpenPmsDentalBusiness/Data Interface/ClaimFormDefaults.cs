@@ -2,7 +2,7 @@
 // claim form created for the provider. This takes priority over pref.DefaultClaimForm and insplan.ClaimFormNum" (OpenDentalDiffDocumentation26-2).
 // Which provider: the billing provider's first, then the treating provider's (owner decision of 2026-11-07); when it applies is INFERRED. See
 // docs/port-notes/P262-CLAIMS.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

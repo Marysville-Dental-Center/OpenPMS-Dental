@@ -2,7 +2,7 @@
 // of the test's choosing, sends it requests and reads its replies, and ends it and deletes its files afterwards. In place of a new AppDomain,
 // which .NET cannot create: a fresh process starts with empty static state, its own config (binding redirects, trace sources) and its own
 // application base, as the AppDomains of these tests did.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

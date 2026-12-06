@@ -1,5 +1,5 @@
 // Checks that the windows (WpfControlsOD and OpenPmsDental.exe, which these tests do not load) call the M2-EF business rules. They read the source.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ProjectFileTests;

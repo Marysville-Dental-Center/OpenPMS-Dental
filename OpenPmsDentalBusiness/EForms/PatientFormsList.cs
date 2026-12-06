@@ -1,5 +1,5 @@
 // The rows, statuses, filter and actions of the Patient Forms window (Open Dental 25.2 "Patient Forms window improvements", backlog package B-EF).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

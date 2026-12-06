@@ -1,5 +1,5 @@
 // Vendor-direct integrations: requests to an OAuth 2.0 token endpoint (RFC 6749), and authorization URLs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

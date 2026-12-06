@@ -1,7 +1,7 @@
 // FB-2d-1 (docs/specs/fb2d-windows-beside-the-program.md, sections 4 and 7): PatientWindows' rules with stand-in windows, no window or
 // database: one window per record; a patient change closes the other patient's windows, asking about unsaved edits (Yes saves, No discards,
 // Cancel stops the switch, a refused save stops it); after a change made elsewhere there is no Cancel and nothing unsaved is lost; log off.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

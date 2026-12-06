@@ -1,5 +1,5 @@
 // The database connection rule: every connection over the network is encrypted and verifies the server; the same computer is exempt.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

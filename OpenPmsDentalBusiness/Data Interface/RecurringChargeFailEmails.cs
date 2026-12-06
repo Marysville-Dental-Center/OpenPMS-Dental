@@ -1,7 +1,7 @@
 // The e-mail sent to a patient when a recurring charge is declined (Open Dental 25.4, item v25_4-account-recurringcharge-fail-email, package
 // M2-RECUR in docs/specs/port-backlog.md). The e-mail goes out through the office's own e-mail address (EmailAddresses, EmailMessages), never
 // through a hosted service.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // V-EDS: the windows call the EDS validation where rule 1 says (Send and Save of a new claim in Edit Claim, Send for every claim, batch sends
 // from the Send Claims window), and the new files stay vendor-neutral and talk only to EDS. Reads the repository's source files; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

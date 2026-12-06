@@ -1,7 +1,7 @@
 // The 32-bit helper's Schick CDR module (S3a-14 of the .NET 10 move, docs/port-notes/S3a-14.md, section 3): CDR DICOM's automation objects
 // (CDRDicom, CDRDATALib), created and called here instead of in the program's process, with the calls WpfControlsOD\Bridges\Schick.cs made
 // before S3a-14, line for line. The algorithm was inspired by the Schick example project named CSAutoApp_2008.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalHelper32.Schick {

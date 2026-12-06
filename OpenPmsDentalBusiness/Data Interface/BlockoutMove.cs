@@ -2,7 +2,7 @@
 // resized from its bottom edge. Plan works out the new row from what the schedule drew and where it was dropped, without the database;
 // CheckFresh, the appointment question and Apply read and write through the existing Schedules methods. The zones of a blockout (its label
 // band, its body and its bottom edge) are a pure function of its rectangle, so the panel's hit test is tested without a window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

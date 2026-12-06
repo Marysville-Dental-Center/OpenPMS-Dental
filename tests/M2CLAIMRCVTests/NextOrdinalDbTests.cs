@@ -1,6 +1,6 @@
 // The related-claims lookup against a scratch database (Open Dental 26.1, package M2-CLAIMRCV): the query the Edit Claim prompt runs after a
 // claim of any ordinal is received, the medical-to-primary branch, and the recalculation of the next insurance's claims. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

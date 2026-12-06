@@ -1,6 +1,6 @@
 // Vendor follow-up from public documentation (next/vendorpub-1): the Glidewell setup window's instructions for Glidewell's own ways to send a case
 // (its public "Send a Case" and "Submit a Digital Case" pages; Glidewell's Medit partner ID from Medit's public article). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

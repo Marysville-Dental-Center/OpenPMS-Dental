@@ -3,7 +3,7 @@
 // renderer's scene; a selection keeps its 3D layer; its mouse; and fix round 3's: no view for a print wrapper disposed before the message loop runs,
 // the fallbacks when the view cannot start or show a scene, cursors that cannot be made, a DPI change without a new scene, the bitmap cache at 150%,
 // the background before the first scene, the switch's cleared image, and the 5.5 refresh cases of TC-1 on the live view.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

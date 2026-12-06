@@ -5,7 +5,7 @@
 // so a radio button and a check box in one column start their text at one x. The radio button keeps its Windows behaviour (keys, groups,
 // events); only its picture changes. A radio button drawn as a button (Appearance.Button), right to left or with its circle elsewhere than
 // on the left keeps the Windows picture. UiInputFrame.AttachTree attaches it with the input frames.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Text;

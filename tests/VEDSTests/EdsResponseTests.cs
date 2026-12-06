@@ -1,5 +1,5 @@
 // V-EDS: reading EDS's attachment validation answer into the claim's problem list (rules 2 and 3). Synthetic answers; no database, no network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

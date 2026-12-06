@@ -1,7 +1,7 @@
 // In-process fake POP3 and SMTP servers on 127.0.0.1 for the email tests: plain text or TLS with a self-signed certificate made for each run.
 // They speak just enough of RFC 1939 (POP3, with CAPA, UIDL and TOP) and RFC 5321 (SMTP, with AUTH LOGIN and PLAIN, STARTTLS or TLS from the
 // first byte) for the program's
-// clients, record every command line, and never reach the network. Licensed under the GNU General Public License, version 2 or later. See LICENSE
+// clients, record every command line, and never reach the network. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE
 // in the repository root.
 using System;
 using System.Collections.Generic;

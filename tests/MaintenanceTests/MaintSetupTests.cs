@@ -1,6 +1,6 @@
 // Routine maintenance on the OpenPMS API (docs/specs/maintenance-api.md, section 4): one Save of the item window as a plan (MaintSetup) and
 // its single save (MaintItems.SaveSetup), the save the API's saveMaintItemSetup replaces when maintenance is routed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

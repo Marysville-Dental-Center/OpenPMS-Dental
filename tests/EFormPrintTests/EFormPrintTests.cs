@@ -5,7 +5,7 @@
 // window, and print through the same path. No window is shown and the program is not launched. Synthetic data only.
 // The same tests found a second fault on the way: a label with an empty document is written back by FillFieldsFromControls as an unclosed
 // <FlowDocument>, and the fill window's next RefreshLayout threw XamlParseException (EFormFields.SerializeFlowDocument).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

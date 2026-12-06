@@ -1,7 +1,7 @@
 // Tests for the Perio Chart grid (OpenPmsDental.ContrPerio) against this run's scratch database (see TestDb): the auto Att Ging rows, the
 // Recession label, the implant marker and the row layout that FormPerio's voice navigation relies on. The control is created and drawn
 // off screen; the desktop client is never launched. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

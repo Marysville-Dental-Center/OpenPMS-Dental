@@ -2,7 +2,7 @@
 // and GetFilesNotCompiledByWildcard, which never answer for a folder without source files; what it does not model (an unknown property
 // function, a missing import, a Choose MSBuild rejects), which throws instead of evaluating on a guess; and an Update that writes the item type in
 // another case. Since S2-3: Choose as MSBuild evaluates it, $(MSBuildToolsVersion) in a numeric comparison, and the SDK's runtime identifier.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

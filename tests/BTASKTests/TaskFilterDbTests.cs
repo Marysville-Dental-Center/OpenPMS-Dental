@@ -1,6 +1,6 @@
 // Integration tests for the Task Filter against the scratch database of TaskFilterDb: the lists the Task Filter window hands to the task
 // queries, with the "Unassigned" clinic and region choices and with one specific patient. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

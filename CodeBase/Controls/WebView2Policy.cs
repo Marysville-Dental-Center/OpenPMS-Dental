@@ -1,7 +1,7 @@
 // The rules every embedded browser (WebView2) of the program follows: where its profile lives, the settings that keep pages away from the program,
 // and, for the pages the program shows itself (ODWebView2.NavigateToHtml), the link handling and what they may load. The WinForms wrapper
 // (ODWebView2) and the WPF one (WpfControls.UI.WebView2) both use it, so this class needs only Microsoft.Web.WebView2.Core.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

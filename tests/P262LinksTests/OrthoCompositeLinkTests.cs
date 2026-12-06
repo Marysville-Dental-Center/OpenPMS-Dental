@@ -1,6 +1,6 @@
 // OrthoComposite (Open Dental 26.2 item 45): the row definition from the public setup page, the public arguments from OrthoComposite's Microsoft
 // Store listing (next/vendorpub-1), the order of the launch checks and the three tokens. No database, nothing is launched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Linq;

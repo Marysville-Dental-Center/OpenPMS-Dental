@@ -1,6 +1,6 @@
 // Synthetic rows for the inventory tracking tests: supplies, lots, codes with default materials, patients, procedures and orders. Each test makes
 // its own, so the tests do not depend on each other's rows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

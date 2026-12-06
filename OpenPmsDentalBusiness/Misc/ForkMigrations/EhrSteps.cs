@@ -2,7 +2,7 @@
 // of the EHR range 2026111401 to 2026111410 (the nine levels after it are kept for the EHR packages). No step writes a row: the office fills the
 // table with its own import of VSAC's 2026-05-14 eligible-clinician release (CqmCatalog.RELEASE_LABEL), its three files picked together
 // (EhrValueSetImport, Setup, Chart, EHR, Code System Importer).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

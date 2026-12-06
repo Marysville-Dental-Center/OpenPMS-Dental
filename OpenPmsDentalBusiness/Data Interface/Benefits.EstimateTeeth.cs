@@ -1,5 +1,5 @@
 // M2-EST: teeth on age limitations (Open Dental 26.1) and benefit periods for treatment plan estimates as of the appointment date (25.4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 

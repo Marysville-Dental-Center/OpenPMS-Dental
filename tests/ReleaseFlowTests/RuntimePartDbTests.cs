@@ -4,7 +4,7 @@
 // differs from the installation's, and checks both parts in full before anything is copied; a runtime part that is not the one the release
 // names, or whose archive does not match, is refused; a workstation never ends with runtime files of two versions. Synthetic self-contained
 // builds (SyntheticBuild) in scratch folders, and scratch databases named s3b7_ on the local MariaDB that the class drops.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

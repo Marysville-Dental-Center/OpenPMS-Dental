@@ -1,7 +1,7 @@
 // Statements in Service Date View (package M2-SDV in docs/specs/port-backlog.md; Open Dental 26.1 item v26_1-account-service-date-view and the
 // statement.IsServiceDateView column). Single and batch statements can be sent with their main grid in service-date layout. Only the main
 // grid changes: aging, balance totals, amount due and the dunning text come from the same data as a statement in the regular view.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

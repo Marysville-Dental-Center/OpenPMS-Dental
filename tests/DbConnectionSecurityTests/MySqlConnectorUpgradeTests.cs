@@ -2,7 +2,7 @@
 // local MariaDB at 127.0.0.1:3306 (root), through DevDbTls as every helper connects. A killed session leaves the connection Broken (2.3.7
 // left it Closed) and Open then throws until it is closed; the program's DataConnection closes it first and reconnects; a session killed
 // in the middle of a query fails that query only. The sessions killed are the tests' own (their CONNECTION_ID()); no database is created.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Diagnostics;

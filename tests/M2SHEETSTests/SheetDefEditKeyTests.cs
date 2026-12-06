@@ -2,7 +2,7 @@
 // shown; its key and mouse handlers are called the way Windows calls them, and the warning is answered by a stand-in for the modal box. The
 // stand-in returns without a key-up, just as the real box swallows the key-up of the Ctrl (Ctrl+V) or Alt (Alt+click stamp) that started the
 // paste. No database: en-US needs no translations and nothing here reads the cache. Synthetic sheet only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

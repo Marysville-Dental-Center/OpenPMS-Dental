@@ -1,6 +1,6 @@
 // Reading the repository's C# files for the chart's source tests (package TC-2): the program's files, and their code without comments, so that
 // a comment that names an old engine or a commented-out line is not taken for code. String and character literals are kept.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

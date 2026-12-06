@@ -1,5 +1,5 @@
 // V-PEARL2 (Open Dental 26.1): the per-image lines of the Pearl bridge's "Log Level" troubleshooting log (see PearlLog).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;

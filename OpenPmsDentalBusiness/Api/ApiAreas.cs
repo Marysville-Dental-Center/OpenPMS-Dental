@@ -1,7 +1,7 @@
 // The areas routed to the OpenPMS API: the unavailable refusal and fail-fast after an outage. Package MAINT-API-1 (docs/specs/maintenance-api.md,
 // section 5; docs/specs/openpms-api-mode.md, sections 3.1 and 3.3). The office-wide switches and the start-up check of MAINT-API-1 were removed
 // (owner, 2026-12-05): an area routes with its release on every computer, and the version guard stops a computer on an earlier release.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

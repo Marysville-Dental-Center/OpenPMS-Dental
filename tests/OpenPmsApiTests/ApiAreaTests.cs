@@ -1,6 +1,6 @@
 // MAINT-API-1 and MAINT-API-2 (docs/specs/maintenance-api.md, section 5): every area of this build routed with no setting, its schema step, the
 // unavailable refusal (no address, not served, the API down) and fail-fast after an outage, without a server or database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Linq;

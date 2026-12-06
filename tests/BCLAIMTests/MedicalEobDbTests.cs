@@ -1,6 +1,6 @@
 // Database tests for the Medical EOB flow (v25_2-account-medical-eob-prompt): which dental claims the prompt asks about, which EOB files it
 // offers, and attaching a file to a dental claim (claim attachment folder, claimattach row, EoB flag, audit entry).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

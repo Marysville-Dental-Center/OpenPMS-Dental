@@ -1,6 +1,6 @@
 ﻿// Dropbox A to Z image storage was removed (docs/specs/vendor-direct/dropbox.md, owner decision 2026-10-18). Local and network-share storage
 // stay the default, and SFTP stays available. What is left here keeps a database that still names Dropbox working safely.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

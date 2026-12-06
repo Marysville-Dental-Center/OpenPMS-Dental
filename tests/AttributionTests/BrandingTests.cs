@@ -1,6 +1,6 @@
 // Tests for the Open PMS - Dental branding (branding/README.md): the window icons, the program icons, the splash, the About box logo, the
 // installer images and README.md. Nothing is shown on screen; the windows are built in memory on an STA thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -410,7 +410,7 @@ namespace AttributionTests {
 					"Open PMS - Dental",
 					"Dental practice management",
 					"© Open PMS - Dental contributors and the original authors. See Help > About.",
-					"Free software under the GNU GPL, version 2 or later. It comes with no warranty.",
+					"Free software under the GNU AGPL, version 3 or later. It comes with no warranty.",
 				},listTexts,"The splash draws: "+string.Join(" | ",listTexts));
 			Assert.AreEqual(listTexts.Count,Regex.Matches(body,@"\.DrawText\(").Count,"Every text the splash draws is a Text(\"...\") literal.");
 			foreach(string text in listTexts) {

@@ -7,7 +7,7 @@
 // coalesced, never overwritten by an older read (CrmCountRefresh).
 // UI-ORG-1 (docs/specs/ui-organization.md #9, U8): the check no longer decides whether the CRM's entries are shown (the main window shows them from
 // sign-in by the API address); it decides whether the module shows its tabs or says why (GetUnavailableText), and the module's Refresh asks again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

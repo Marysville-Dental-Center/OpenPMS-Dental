@@ -1,7 +1,7 @@
 // The protocol between the program and its 32-bit helper program (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md, section 3). One
 // source file, compiled into the helper (OpenPmsDentalHelper32) and linked into CodeBase (Helper32Client), so both ends always read and write the
 // same bytes. Every type here is internal: each assembly that compiles the file has its own copy, and none of them is part of a public API.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

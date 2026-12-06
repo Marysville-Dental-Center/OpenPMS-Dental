@@ -5,7 +5,7 @@
 // replaced; the record keeps both files' measure checks; the code-system status counts the direct reference codes apart from the value-set
 // codes and flags a loaded table older than the release; and a Middle Tier client's list
 // has the direct reference codes after InvalidType.EhrCodes. On this run's ehr6a_ scratch database (Support/ReleaseDb.cs); made-up TEST codes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

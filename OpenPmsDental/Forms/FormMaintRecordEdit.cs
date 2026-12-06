@@ -1,6 +1,6 @@
 // Routine maintenance (docs/specs/routine-maintenance.md, "Recording a completion" and "Correcting a completion"): the checklist and results of
 // one completion. Step pictures, Yes/No results and corrective actions: routine-maintenance-2.md, sections 1 to 3.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

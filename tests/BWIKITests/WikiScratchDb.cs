@@ -1,5 +1,5 @@
 // Scratch database for the B-WIKI tests on the local MariaDB (127.0.0.1:3306, root, blank password). Synthetic rows only; nothing here reads or
-// copies an office database. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// copies an office database. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

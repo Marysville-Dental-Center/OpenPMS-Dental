@@ -3,7 +3,7 @@
 // helper only for a 64-bit process that cannot run the piece. Each rule is checked for both bitnesses (ResetForTests) and for the bitness
 // the test runs at, which the lane runs as x86 and as x64. The COM activations are fakes, apart from one class id that is registered nowhere;
 // no vendor DLL is loaded and no vendor class is activated.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

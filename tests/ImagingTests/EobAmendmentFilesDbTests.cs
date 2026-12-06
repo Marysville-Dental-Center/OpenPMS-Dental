@@ -4,7 +4,7 @@
 // if a run crashes), once with an A-to-Z folder and once with images in the database:
 // the same eobattach and ehramendment rows, files and log entries as the old window, except the differences S0-6 lists. The window cannot be
 // opened in a test run (the GUI is not launched), so its source is read. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

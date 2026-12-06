@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Licensed under the GNU General Public License, version 2. See LICENSE in the repository root.
+# Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 """Tests of tools/sql_steps.py and tools/initsql.py against a MariaDB server (connection: tools/sql_steps.py). Each test makes its own
 scratch database (opms_sqltest_*) and drops it.
 

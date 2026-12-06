@@ -4,7 +4,7 @@
 // shows a window: the pump test's window is never made visible. Each test starts copies of the helper from this folder and ends them;
 // HelperTestBase checks that none is left.
 // N64-A3 added the Mediadent / CADI module to the unknown-command check (it makes no window and no CADI object before its command).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

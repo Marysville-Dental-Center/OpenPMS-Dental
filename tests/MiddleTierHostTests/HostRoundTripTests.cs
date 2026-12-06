@@ -2,7 +2,7 @@
 // the program's client (RemotingClient, Meth, OpenDentalServerHttp) against the server's endpoint (OpenPmsDentalServer), every DTO type that
 // carries data with XML's special characters, the login, the availability check, the version check, the body limit, the connection-lost
 // retry, a 50 MB payload and two users on two databases at the same time. Synthetic values only; host names are *.example.test.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

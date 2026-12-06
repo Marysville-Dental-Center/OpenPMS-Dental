@@ -1,5 +1,5 @@
 ﻿// Routine maintenance, round 2 (docs/specs/routine-maintenance-2.md, sections 4 and 6): the Work days setting of maintenance due dates.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;

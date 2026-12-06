@@ -1,7 +1,7 @@
 // Adding treatment planned procedures to the patient's Active treatment plan straight from the Treatment Plan module (Open Dental 25.3, "easier
 // adding of procedures to the active treatment plan", backlog package B-TP). The procedure is created exactly as the Chart module creates one
 // (ChartModules.AddProcHelper: provider, clinic, fee, default note, estimates, treatment plan attach), so ControlChart.cs is not touched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

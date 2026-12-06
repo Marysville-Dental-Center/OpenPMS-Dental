@@ -1,5 +1,5 @@
 // Vendor-direct integrations: in-memory access tokens, single-flight refresh, one retry on 401, and refresh-token persistence strategies.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Net;

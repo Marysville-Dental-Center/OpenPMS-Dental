@@ -1,6 +1,6 @@
 // The cases decision 24 of docs/specs/net10-plan.md names, pinned (S3b-FMT, docs/port-notes/S3b-FMT.md): each holds on .NET 10 only through
 // the helpers; the record (net48-truth.txt) holds every one of them too.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Text;

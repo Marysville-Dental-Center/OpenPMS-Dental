@@ -2,7 +2,7 @@
 // 2026110211 to 2026110213 of the inventory range 2026110211 to 2026110219. The preferences, the alert category links and the Inventory Adjust
 // grant are written when the office turns tracking on (InventoryTracking.SaveSettings), not here, so adopting an Open Dental database changes no
 // Open Dental table for this feature.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

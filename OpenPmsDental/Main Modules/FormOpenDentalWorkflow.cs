@@ -5,7 +5,7 @@
 // module's Workflow button, the toolbar's Workflow alerts (on Alerts) and the Family module's Workflow history (on History); the setup part (Jobs,
 // Templates, Settings) from Setup > Manage > Workflow. One window per part, of the one class. Every entry is shown from sign-in whenever this
 // computer has an API address (the toolbar's count also needs the alert check on); a window that cannot show its part says why.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

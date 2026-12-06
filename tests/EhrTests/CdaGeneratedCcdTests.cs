@@ -7,7 +7,7 @@
 // EHR_KEEP_DB=1 keeps the database). After each test the business layer goes back to the EHR-1 scratch database, with its caches, when it exists.
 // The identifiers and times a CCD gets when it is made (GUIDs, the time of the export, the computer's time zone) are replaced with fixed values
 // before the document is rendered, so the pages compare.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

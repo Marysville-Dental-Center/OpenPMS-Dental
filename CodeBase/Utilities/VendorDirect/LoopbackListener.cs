@@ -1,5 +1,5 @@
 // Vendor-direct integrations: a one-shot loopback HTTP listener that catches an OAuth (or hosted payment page) redirect.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

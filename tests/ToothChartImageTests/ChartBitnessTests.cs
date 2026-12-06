@@ -5,7 +5,7 @@
 // .NET 10 since stage 3b, S3b-5W), and the
 // largest picture (the big chart window's 926x858, its 3D layer at 3x) renders against its baseline, with its memory measured, in both bitnesses.
 // No window is shown and no program is started.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

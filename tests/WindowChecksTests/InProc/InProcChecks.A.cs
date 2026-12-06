@@ -1,6 +1,6 @@
 // Group A's in-process parts: the splash (a start with a command line never shows it, so it is shown here as the program shows it) and
 // Help > About with its Diagnostics and License windows, through the real menu item.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Windows.Forms;

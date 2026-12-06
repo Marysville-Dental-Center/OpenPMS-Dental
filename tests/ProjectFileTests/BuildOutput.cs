@@ -2,7 +2,7 @@
 // not built, the test is inconclusive on a developer's run of one assembly, but fails when OPMS_REQUIRE_BUILD_OUTPUT=1, which the build lane and
 // the test runner's -RequireBuildOutput (the stage gates' Full runs) set, so a check never passes a gate by being skipped. Linked into every
 // test project with such a check, as tests\ForkMigrationTests\TestDb.cs is; its own tests are in tests\ProjectFileTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

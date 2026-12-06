@@ -1,7 +1,7 @@
 // The graphical perio chart's printout and saved image (package TC-7): the test copy of FormPerioGraphical.RenderPerioPrintout (PerioPrintout) stays
 // in step with the window, so the baselines of the print and the 750x1000 save show what the window makes. The pictures themselves are checked by
 // WpfImageTests.ChartScenes_MatchTheWpfBaselines (Baselines\wpf-net48\perio-print and perio-save).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

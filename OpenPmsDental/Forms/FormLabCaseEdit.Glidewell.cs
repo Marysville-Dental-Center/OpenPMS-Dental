@@ -1,6 +1,6 @@
 // Open Dental 26.2 (P262-GLIDEWELL): the Glidewell part of the Edit Lab Case window: the account and scanner, the lab case's products, sending the
 // lab case to Glidewell and checking its status. Shown only when the office turned the Glidewell lab cases program link on.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

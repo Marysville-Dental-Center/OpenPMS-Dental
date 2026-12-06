@@ -1,6 +1,6 @@
 // Every row of the .NET Framework 4.8 record (tests\FormatParity\net48-truth.txt, Make-Net48Truth.ps1) against the helpers on .NET 10
 // (S3b-FMT, decision 24 of docs/specs/net10-plan.md, docs/port-notes/S3b-FMT.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

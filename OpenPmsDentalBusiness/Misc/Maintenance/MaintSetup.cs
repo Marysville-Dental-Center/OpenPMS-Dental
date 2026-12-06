@@ -1,7 +1,7 @@
 // Routine maintenance on the OpenPMS API (docs/specs/maintenance-api.md, section 4): what one Save of the item window changes and the audit
 // entries it writes, worked out without a window or a database, so the direct mode and the API's one-request save (saveMaintItemSetup) save
 // the same thing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using System.Globalization;

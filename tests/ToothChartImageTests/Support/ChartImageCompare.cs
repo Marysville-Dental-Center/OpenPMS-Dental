@@ -1,5 +1,5 @@
 // Compares chart images by the rules of docs/specs/wpf-tooth-chart-plan.md section 7 ("Tolerances"), and describes a bitmap for the recordings.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

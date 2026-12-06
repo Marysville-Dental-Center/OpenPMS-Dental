@@ -2,7 +2,7 @@
 // M2-CARRIER in docs/specs/port-backlog.md). Builds the preauthorization claim the same way the Treatment Plan module's PreAuthorization button
 // does (ControlTreat.ToolBarMainPreAuth_Click), for procedures and a plan that are already known, then opens it in Edit Claim. ControlTreat.cs is
 // not changed: its toolbar method depends on its grids, so the steps are repeated here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

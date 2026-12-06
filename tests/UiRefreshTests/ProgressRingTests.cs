@@ -7,7 +7,7 @@
 // G-UI3-uiload draws its places through FitGallery (ProgressRingGallery.Prepare: every ring at GALLERY_FRAME; OPMS_UI_LOAD_GALLERY_BEFORE
 // draws the before pictures, the old indicator in the ring's place).
 // The timer tests show a borderless window far off the screen (ShowWindowOffScreen); no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

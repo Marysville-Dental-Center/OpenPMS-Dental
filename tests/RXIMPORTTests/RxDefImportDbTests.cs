@@ -1,7 +1,7 @@
 // RX-IMPORT (docs/specs/rx-setup-import.md, section 7): the import on the scratch database (RxImportDb). A file of three rows adds three
 // templates with every field, as Add New writes them (RxDefs.Insert); importing it again adds none; a changed Sig adds one. Synthetic
 // templates only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;

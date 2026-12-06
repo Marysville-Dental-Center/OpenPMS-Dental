@@ -6,7 +6,7 @@
 //    Billing Options setting, and a saved statement keeps its own value when it is opened or printed again.
 // Runs on a scratch database built from the 24.3.63 seed plus the fork migrations, with synthetic patients and adjustments only. Skipped
 // (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,11 +1,13 @@
 Open PMS - Dental @VERSION@: license
 
-As installed, the program is conveyed under the GNU General Public License, version 3, below. It includes PDFsharp and MigraDoc, which are licensed under the GNU Affero General Public License, version 3 (LICENSE-AGPL-3.0.txt in the program folder). By section 13 of both licenses, the AGPL's requirements on interaction through a network apply to the combination as a whole. They apply to a modified version, and PDFsharp as built for this setup is itself one, so they apply to any version of the program that users reach over a network, not only to versions that someone else modifies: such a version must prominently offer those users its Corresponding Source. NOTICE in the program folder says more.
+The program is licensed under the GNU Affero General Public License, version 3 or (at your option) any later version, below (LICENSE in the program folder): everything Open PMS - Dental adds to or changes in Open Dental. It includes PDFsharp and MigraDoc, which are licensed under the GNU Affero General Public License, version 3, too. Open Dental's code in the program keeps its own license, the GNU General Public License, version 2 or (at your option) any later version (LICENSE-GPL-2.0.txt in the program folder), and is conveyed here under the GNU General Public License, version 3, whose text follows the AGPL's (LICENSE-GPL-3.0.txt). By section 13 of both licenses, the AGPL's requirements on interaction through a network apply to the combination as a whole. They apply to a modified version, and PDFsharp as built for this setup is itself one, so they apply to any version of the program that users reach over a network, not only to versions that someone else modifies: such a version must prominently offer those users its Corresponding Source. NOTICE in the program folder says more.
 
-The program's own source files are licensed under the GNU General Public License, version 2 or (at your option) any later version (LICENSE in the program folder). The other third-party components keep their own licenses (THIRD-PARTY-NOTICES.txt in the program folder).
+The other third-party components keep their own licenses (THIRD-PARTY-NOTICES.txt in the program folder).
 
 The Corresponding Source of this program as installed, including PDFsharp, MigraDoc and WeCantSpell.Hunspell as built for this setup, is the source archive OpenPmsDental-@VERSION@-source.zip published with this release (NOTICE in the program folder says where).
 
-The program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law (sections 15 and 16 below).
+The program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law (sections 15 and 16 of each license below).
+
+@AGPL3@
 
 @GPL3@

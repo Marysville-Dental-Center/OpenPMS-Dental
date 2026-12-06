@@ -1,7 +1,7 @@
 // Source checks for the window code of package M2-CLAIMRCV (the OpenPmsDental project has no test harness for windows): Edit Claim prompts and
 // recalculates through the generalized lookup, the prompt's wording comes from ClaimReceiveRelated, the claim status drop-down shows the 26.1
 // text, and the Claim Receive preferences carry the 26.1 labels.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text;
 using ForkMigrationTests;

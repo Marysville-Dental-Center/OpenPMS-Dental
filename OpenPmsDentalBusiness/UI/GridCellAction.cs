@@ -1,6 +1,6 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, sections 3 and 7.2): a button drawn at a grid cell's right end (the call button of a
 // details grid's phone cell), given by GridOD.FuncGetCellAction and clicked through GridOD.CellActionClick. The rest of the cell is unchanged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Drawing;

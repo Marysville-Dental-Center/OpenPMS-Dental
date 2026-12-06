@@ -1,7 +1,7 @@
 // The scan of the shipped projects (S3b-FMT, docs/port-notes/S3b-FMT.md): each project's compilation from the inputs its last build
 // recorded, every syntax tree of the repository's own source (not obj\ or bin\, not third-party\), and the code under "#if DEBUG"'s other
 // branch too (a second parse without DEBUG). Used by FormatSweep.exe and by the guard test (tests\FormatParityTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

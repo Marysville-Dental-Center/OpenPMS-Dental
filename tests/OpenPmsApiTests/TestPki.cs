@@ -1,6 +1,6 @@
 // API-0: the test certificates, made at run time: an office CA, the API server's certificate for 127.0.0.1, the workstations' client certificate, and
 // the bad ones (another CA, expired, another host). Each is round-tripped through PFX, because Schannel refuses ephemeral keys. Fictional names.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Net;

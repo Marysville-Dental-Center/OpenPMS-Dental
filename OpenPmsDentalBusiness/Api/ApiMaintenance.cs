@@ -1,6 +1,6 @@
 // MAINT-API-1 (docs/specs/maintenance-api.md, section 4): routine maintenance through the OpenPMS API, one method per business method that the
 // Maintenance area routes, with the same results; the mapping between the API's objects and the program's table classes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

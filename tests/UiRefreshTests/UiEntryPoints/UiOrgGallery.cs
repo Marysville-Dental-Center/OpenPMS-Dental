@@ -5,7 +5,7 @@
 // default database's reports). "before" reads the source of main (OPMS_UIORG1_SOURCE names its root) and leaves out what UI-ORG-1 added to a window;
 // "after" is this tree. Opt-in: OPMS_UIORG1_GALLERY names the folder, OPMS_UIORG1_SIDE is before or after. Nothing is shown; no database.
 // Fictional values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

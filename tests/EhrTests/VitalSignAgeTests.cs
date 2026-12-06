@@ -5,7 +5,7 @@
 // (EFormVitalSigns.CreateVitalsign), and source checks that the vital sign window takes the age from the one business-layer helper. Synthetic
 // patients only; no code is written here (the eForm's codes are checked by being set or empty). A patient without a birth date is an adult
 // in the vital sign window (EHR-7-R).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

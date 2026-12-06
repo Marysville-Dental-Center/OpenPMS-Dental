@@ -1,6 +1,6 @@
 // The In Net column of Lists, Insurance Plans (Open Dental 25.3): which plan types count as in network, and the PlanType and InNet columns of
 // InsPlans.GetBigList against a scratch database. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Linq;

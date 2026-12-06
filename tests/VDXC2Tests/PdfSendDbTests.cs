@@ -2,7 +2,7 @@
 // synthetic claim, through XConnect and through the partner service. DentalXChange is never called: the HTTP layer of both services is replaced
 // by the fakes in FakeDentalXChange.cs. Also reading PDF documents from the patient's images and saving a PDF attachment there.
 // Skipped (inconclusive) when no local MariaDB answers at 127.0.0.1:3306 as root with a blank password, or when FORKMIGRATION_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

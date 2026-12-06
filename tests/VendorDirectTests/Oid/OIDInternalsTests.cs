@@ -1,6 +1,6 @@
 // Tests for the local OID root (package OID, docs/specs/vendor-direct/newcrop.md section 3.5): generating a 2.25 root, validating an entered
 // root, filling the child rows, and the absence of any HQ call from the OID registry.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,5 +1,5 @@
 // The QueryFilters helpers that need no database: cleaning, saving rules, renaming, unique names, import and export (backlog package A-QM).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

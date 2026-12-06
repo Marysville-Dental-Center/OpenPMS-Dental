@@ -6,7 +6,7 @@
 // message box instead of the window fails the check with its text, except a question the program is known to ask on the way (answered as an
 // office does, and noted); a window the program shows first and closes by itself is waited out; data of the dump that the window cannot show
 // is taken out of the scratch copy for that window and put back (UI-0c fix 1). No input is sent and no UAC prompt is answered.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

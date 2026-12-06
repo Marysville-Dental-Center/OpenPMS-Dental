@@ -1,5 +1,5 @@
 // Adoption and the startup matrix on scratch databases with synthetic data (backlog M1-03 test approach). No office data is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

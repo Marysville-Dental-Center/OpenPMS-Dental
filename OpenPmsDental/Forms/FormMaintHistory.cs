@@ -1,5 +1,5 @@
 // Routine maintenance (docs/specs/routine-maintenance.md, "History"): who did what and when, per item or overall.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

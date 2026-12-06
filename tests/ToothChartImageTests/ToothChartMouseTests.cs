@@ -1,7 +1,7 @@
 // Mouse tests of the WPF chart (package TC-3, docs/specs/wpf-tooth-chart-plan.md section 7 item 7): the shared ToothChartMouse with synthesised
 // input gives the selection, the drag fill-in and the SegmentDrawn strings that ToothChartData's own functions give for the same points, and the
 // DirectX chart's answers to the same input, recorded before TC-9a retired that chart (Baselines\legacy-numbers\directx-mouse.txt).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

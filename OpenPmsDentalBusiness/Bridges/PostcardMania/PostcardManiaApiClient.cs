@@ -1,5 +1,5 @@
 // PostcardMania (PCM Integrations) DirectMail API v3 client. Talks to the vendor directly with the office's own API key and secret.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

@@ -5,7 +5,7 @@
 // the same parts (PART_Track with its page buttons and thumb, the line buttons with WPF's own commands). The style is implicit (no key), in a
 // dictionary that the WPF windows (FrmODBase) and the WPF controls that scroll (the grid, the lists, the tree, the rich text box, the combo
 // box's drop-down window) merge into their resources, so every scroll bar under them, the ones inside ScrollViewer templates too, takes it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows;
 using System.Windows.Markup;

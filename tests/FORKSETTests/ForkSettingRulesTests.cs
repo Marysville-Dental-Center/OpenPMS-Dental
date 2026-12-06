@@ -1,6 +1,6 @@
 // FORKSET (docs/specs/fork-settings-table.md): the rules of the program's settings table that need no database: which keys and values are
 // accepted, which settings a save changes, the security-log text, and the CRM's refresh settings read from stored values.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -5,7 +5,7 @@
 // point; a held-still pen adds none; and a MouseMove WPF raises at an unchanged device position (its re-synchronisation after a layout that moved
 // the content under a still mouse) adds none either, while a move back to the same point after the mouse left the window is handed on.
 // The tests run at the desktop's DPI (100% on the build PC, where the content's 1/DPI transform is the identity): the input path at 150% is L-4's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

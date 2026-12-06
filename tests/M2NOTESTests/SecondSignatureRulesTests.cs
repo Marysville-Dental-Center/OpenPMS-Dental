@@ -1,7 +1,7 @@
 // The group note's second signature (Open Dental 26.1): its key, who may edit and sign, the different-signer rule, the alert and log decisions,
 // the progress notes' Signed column, and how Procedures.Update decides the second signature of a new note row. The signature tests use the
 // business layer's signature box without showing it. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

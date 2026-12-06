@@ -1,6 +1,6 @@
 // Tests for the Time Card window's Totals for Period (Open Dental 25.1, v25_1-manage-timecard-totals-grid): the totals keep Open Dental 24.3's
 // math and are shown in one format at a time, decimal or colon. These tests need no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

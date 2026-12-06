@@ -3,7 +3,7 @@
 // field, the watch notes the user's first edit after the window loaded: typing in a text box, a check box or option, a choice in a list, or a
 // button or grid that opens another window (which may change what the window will save). Erring to "changed" only asks a question that was not
 // needed; it never closes a window with edits.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Linq;

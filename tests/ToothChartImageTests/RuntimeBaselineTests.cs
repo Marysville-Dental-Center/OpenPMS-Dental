@@ -3,7 +3,7 @@
 // tests' Baselines\net10-x64), and gallery G5 (plan section 8): every .NET 10 x64 picture against its .NET Framework 4.8 x64 record (the x86
 // picture where TC-10 kept no x64 copy, because the 64-bit .NET Framework draws it within tolerance), with the image tests' own tolerance
 // (ChartImageCompare). The gallery reads the committed pictures only: it draws nothing, starts nothing and shows no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

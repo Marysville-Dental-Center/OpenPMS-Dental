@@ -1,5 +1,5 @@
 // "Notes With Too Much White Space" moves from the Checks list to the Tools tab (Open Dental 25.3, also 25.2.41), on the scratch database.
-// Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Linq;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

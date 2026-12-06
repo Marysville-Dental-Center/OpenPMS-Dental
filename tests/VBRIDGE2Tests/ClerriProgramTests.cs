@@ -1,6 +1,6 @@
 // Clerri (Open Dental 25.4, v25_4-family-clerri): the dashboard address the button opens, and the setup rules. Nothing is opened and Clerri is
 // never called; the sample addresses use the reserved example.com domain.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using CodeBase.VendorDirect;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

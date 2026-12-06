@@ -1,5 +1,5 @@
 // Average latency (LatencyMeasure, Open Dental 26.2 item 26): the arithmetic without a database, and one real run against the scratch database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

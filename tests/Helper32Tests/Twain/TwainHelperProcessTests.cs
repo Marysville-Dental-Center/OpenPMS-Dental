@@ -1,7 +1,7 @@
 // The 32-bit TWAIN path through the real 32-bit helper process (S3b-8 of the .NET 10 move, docs/port-notes/S3b-8.md, section 8; decision 23).
 // Each test starts copies of the helper with the fake DSM of TwainTestDsm (--test-twain-dsm) and ends them; HelperTestBase checks that none
 // is left. No scanner, no driver, no real DSM: the helper's TWAIN module runs on the fake in its own 32-bit process.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

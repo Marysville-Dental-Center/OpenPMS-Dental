@@ -1,6 +1,6 @@
 // V-PEARL2: the "Log Level" program property row on a scratch database: inserted once when missing, read through the program link cache, and
 // the stored client secret kept out of the log. Synthetic data only. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

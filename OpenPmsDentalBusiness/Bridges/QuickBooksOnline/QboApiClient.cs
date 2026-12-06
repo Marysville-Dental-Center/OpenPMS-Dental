@@ -1,5 +1,5 @@
 // QuickBooks Online (direct): the QuickBooks Online Accounting API v3 calls this integration makes (account, class and company lookups, deposits).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

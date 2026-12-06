@@ -1,6 +1,6 @@
 // FB-2a.4: ClaimPayEntry keeps By Procedure's (FormClaimPayTotal's) behaviour. Each expected value is what the window's own code computed before
 // the logic moved out of it. Synthetic amounts only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

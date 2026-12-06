@@ -1,7 +1,7 @@
 // Vendor-direct integrations: the rules the payment windows (FormPayment, FormClaimPayEdit, FormCreditCardManage) follow for the card processors
 // (docs/specs/vendor-direct/README.md, package PAY-UI). A processor's button shows only when its program link is enabled and the office has entered
 // its own credentials for the clinic; there is no "show every processor" fallback and nothing is shown to promote a processor.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

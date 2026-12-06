@@ -1,7 +1,7 @@
 // API-1: a shared device's name, roles and clinic (docs/specs/openpms-api-mode.md, section 3.8). The window only collects the change; Front Desk
 // Devices sends it (updateFrontdeskDevice, only the fields that changed, with the device's ETag). A role the API no longer offers (TimeClock) that the
 // device has is kept.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

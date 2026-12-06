@@ -1,7 +1,7 @@
 // SQL-2 (docs/specs/cross-platform-database.md, section 2): SQL fork migration steps, split by the rules tools/sql_steps.py shares, and run by
 // ForkMigrationRunner in one level order with C# steps, recorded the same way. The database tests use scratch databases named forkmig_<run>_sqlstep*
 // (TestDb) and drop them. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

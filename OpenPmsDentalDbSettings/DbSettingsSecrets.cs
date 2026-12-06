@@ -1,5 +1,5 @@
 // The secrets file of the connection settings tool: the .pfx password and the database password for silent installs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text;

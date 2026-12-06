@@ -1,5 +1,5 @@
 // This file is part of the open source dental practice management software derived from Open Dental.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 namespace ImagingDeviceManager.TwainProtocol {
 	///<summary>Numeric constants from the TWAIN specification (data groups, data argument types, messages, return and
 	///condition codes, capabilities). Only the values this library uses are listed.</summary>

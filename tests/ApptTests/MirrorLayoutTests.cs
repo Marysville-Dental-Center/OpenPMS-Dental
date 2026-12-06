@@ -1,7 +1,7 @@
 // Unit tests for where the Appointments module draws mirrors (ControlApptPanel.PlaceMirrors, backlog item v25_3-appts-mirroring): the column of the
 // secondary operatory, the time span of each X run, the right-half rule over the operatory's own appointments, and week view. No window is shown and
 // no database is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,7 +1,7 @@
 // P262-CLAIMS item 20: the default claim form at the provider level (provider.ClaimFormNum). Rules without a database, then the scratch database:
 // new claims take the billing provider's claim form, else the treating provider's, over the plan's (owner decision of 2026-11-07), and a claim
 // form a provider uses cannot be deleted.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 // docs/port-notes/UI-4c.md): the token brushes their XAML takes ({x:Static local:UiLookImaging.BrushSurface}), the Fluent minus and plus of the zoom
 // slider, and the snap areas of the floating image windows' menu. The tokens of the handles, cells and value box are UiSliderPaint's (CodeBase), shared
 // with the WinForms controls; UiLook (UI-4a) and UiLookLists (UI-4b-1) have the brushes of the core controls and the lists.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows.Media;
 using System.Windows.Shapes;
 using CodeBase;

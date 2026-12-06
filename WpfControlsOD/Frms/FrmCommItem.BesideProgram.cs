@@ -2,7 +2,7 @@
 // program. Unsaved edits: the fields as shown differ from what they showed after Load, the signature changed, or a new commlog was already
 // autosaved (closing it without Save deletes it, as Cancel does today). Save and close is the Save button with its checks; close without saving
 // is the window's own close (an autosaved new commlog is deleted).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using OpenPmsDentalBusiness;

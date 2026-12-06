@@ -1,7 +1,7 @@
 // FB-2a, design 3.6 (docs/specs/fb2-chart-notes-and-claims.md): a group note typed in its row of Progress Notes follows the Group Note window's
 // rules: its procedures' note permission, a signed note only by its signer(s) or with Group Note Edit Signed, both signatures cleared by an edit,
 // both signers asked about and alerted; the Signed column "Unsigned" or the signers' names. No database or window. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

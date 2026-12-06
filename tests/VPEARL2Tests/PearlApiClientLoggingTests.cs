@@ -1,6 +1,6 @@
 // V-PEARL2: the per-image lines (uploads, results, failed results, polling progress), with the bridge's own mock client underneath.
 // No database: the inner clients below never insert a pearlrequest row.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Linq;

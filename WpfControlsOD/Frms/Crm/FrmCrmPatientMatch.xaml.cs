@@ -3,7 +3,7 @@
 // (listCommContactPatientMatches) with Link to this chart and Other patient..., and Create a new chart with the charts shown (createCommContactPatient,
 // ShownPatNums). Link and Other patient need Patient Edit, Create Patient Create; a missing one hides its button and says so. A chart added since the
 // list was shown (409 duplicates_changed) reads the list again. The contact's ETag is the one the contact window shows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -2,7 +2,7 @@
 // this run's id, so a test can never drop anything else and runs from other worktrees never collide. The database is the committed
 // db/init/new-database.sql with every fork migration of this build run on it. Synthetic rows only. Skipped (inconclusive) when the server does
 // not answer, or when INSVERIFY_TEST_DB=skip; INSVERIFY_KEEP_DB=1 keeps the database after the run for a look at what a failed test left.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

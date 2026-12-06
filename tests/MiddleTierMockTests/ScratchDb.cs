@@ -4,7 +4,7 @@
 // buttons and quick-add procedures, the two CDCREC codes, and the user the Middle Tier calls log in as. Every name starts with s0t_ plus this
 // run's id, so a test can never drop anything else and runs from other worktrees never collide. Synthetic rows only. Skipped (inconclusive) when
 // the server does not answer, or when S0T_TEST_DB=skip. S0T_KEEP_DB=1 keeps the database for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

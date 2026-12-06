@@ -1,5 +1,5 @@
 // The income transfer limit rule (25.4, v25_4-account-incometransfer-limit) on made-up splits, without a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

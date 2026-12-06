@@ -1,6 +1,6 @@
 // The benchmark's corpus, normaliser and scoring (tools\ScribeBench\Scoring, SCRIBE-0), fixed before the first run so they are not tuned to its
 // outputs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

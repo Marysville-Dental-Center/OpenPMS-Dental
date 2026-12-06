@@ -1,6 +1,6 @@
 ﻿// UNIQUE-EMAIL (docs/specs/unique-patient-email.md, section 3): the patients who share an e-mail address. Shown before the update that sets the
 // rule, which waits until none share one, and as Reports > Standard > Lists > Patients Sharing an E-mail Address. Printable and exportable.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

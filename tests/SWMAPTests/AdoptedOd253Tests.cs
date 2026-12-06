@@ -3,7 +3,7 @@
 // other made-up values and the four V-BRIDGE1 program links; the second has the opposite values. Every setting row comes
 // through adoption unchanged, and this program reads each one with Open Dental's meaning. A third database holds only a preference table with
 // rows of release v0.0, which the settings step moves. No office value is used. Skipped (inconclusive) without the local MariaDB.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

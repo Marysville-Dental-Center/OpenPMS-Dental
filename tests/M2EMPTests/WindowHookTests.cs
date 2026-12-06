@@ -1,6 +1,6 @@
 // Source checks that the windows of package M2-EMP call the business rules tested elsewhere in this project. The windows themselves are not
 // opened (the tests never start the program); these checks keep the hooks from being lost in a merge.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace M2EMPTests {

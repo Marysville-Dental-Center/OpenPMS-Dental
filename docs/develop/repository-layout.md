@@ -48,4 +48,4 @@ The upstream branches are not merged into `main` any more (see [The solution and
 - [Subversion (SVN)](https://opendentalsoft.com:23793/svn/opendental): source before 2022 (username **guest**, password **od123**)
 - [Downloads](https://www.opendental.com/manual/downloads.html): source before 2007
 
-Open Dental does not accept outside code contributions. See [Programming Assistance](https://www.opendental.com/site/programmingassistance.html). This repository is licensed under the GNU GPL v2 or later, and the program as distributed with PDFsharp and MigraDoc under the GNU GPL v3; see [LICENSE](../../LICENSE), [LICENSE-GPL-3.0.txt](../../LICENSE-GPL-3.0.txt) and [NOTICE](../../NOTICE).
+Open Dental does not accept outside code contributions. See [Programming Assistance](https://www.opendental.com/site/programmingassistance.html). This repository's own code is licensed under the GNU AGPL v3 or later, and Open Dental's code in it under the GNU GPL v2 or later, conveyed in the program under the GNU GPL v3; see [LICENSE](../../LICENSE), [LICENSE-GPL-2.0.txt](../../LICENSE-GPL-2.0.txt), [LICENSE-GPL-3.0.txt](../../LICENSE-GPL-3.0.txt) and [NOTICE](../../NOTICE).

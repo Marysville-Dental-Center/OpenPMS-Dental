@@ -2,7 +2,7 @@
 // memory: contacts with an ETag per version, notes with revisions, inbox items, calls, voicemails and their audio, per-user permissions by the
 // specification's x-permission names. Its server clock (ServerNow) can run apart from the workstation's. Synthetic data only: fictional people,
 // 555-01xx numbers, example.com addresses.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

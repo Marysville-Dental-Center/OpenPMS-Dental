@@ -3,7 +3,7 @@
 // when the CRM becomes available after sign-in. "before": nothing lays the lights out again (main's behaviour), so they cover the new button;
 // "after": the bar's SlotsChanged lays them out again under the buttons. At 100% and 150%: modulebar-<before|after>-<100|150>.png.
 // Opt-in: OPMS_MODULEBAR_GALLERY names the folder. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

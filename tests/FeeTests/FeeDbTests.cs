@@ -1,6 +1,6 @@
 // Fee effective dates against a scratch database: lookups, duplicate rule, fee schedule groups, fee tools (copy, import, increase, export),
 // list methods, procedure fees, estimates scope, database maintenance and the Procedure Codes report. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

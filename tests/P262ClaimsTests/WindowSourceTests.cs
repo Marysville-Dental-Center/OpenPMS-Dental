@@ -1,6 +1,6 @@
 // P262-CLAIMS: the window changes, checked in the source (no window is created or shown): the Edit Claim tab order (item 10), the Default Claim
 // Form of Edit Provider (item 20), the detailed warning of Combine Insurance Plans (item 21) and the trigger in Procedure Info (item 22).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

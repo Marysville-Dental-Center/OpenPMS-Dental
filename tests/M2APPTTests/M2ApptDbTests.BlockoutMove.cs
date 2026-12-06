@@ -1,7 +1,7 @@
 // FB-2b-1 (docs/specs/fb2-blockouts-and-mounts.md, section 8): BlockoutMove on the scratch database of M2ApptDbTests: the row and its
 // operatories updated, the audit entry, a signal for each place, the fresh-data refusal, the overlap read from the database and the
 // appointments under a blocking blockout. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

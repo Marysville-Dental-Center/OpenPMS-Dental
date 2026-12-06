@@ -2,7 +2,7 @@
 // language, languageforeign and preference tables of the Open Dental 26.1.70 schema (the reference embedded in OpenPmsDentalBusiness,
 // SchemaVerifier.GetReference) and synthetic rows only. Every name starts with s3am1_. The database tests are skipped (inconclusive) when no
 // server answers, or when S3AM1_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

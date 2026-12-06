@@ -6,7 +6,7 @@
 // CNG provider. Inconclusive unless the run names the server and both certificates (the variables below); a variable that is set wrongly fails.
 // The test creates the REQUIRE X509 user and an s22_ scratch database with one synthetic row through the local test server's own loopback
 // connection (127.0.0.1:3306, root, DevDbTls), and drops both afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

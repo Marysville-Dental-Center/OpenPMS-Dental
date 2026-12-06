@@ -1,7 +1,7 @@
 // 25.4 v25_4-account-recurringcharge-fail-email with PaySimple: which PaySimple failures e-mail the patient. Each test runs one recurring charge
 // through RecurringChargerator.SendPaySimple and then SendFailEmailIfNeeded, as SendCharges does. PaySimple requests go to a fake handler
 // (PaySimple.SetTestHttpHandler), so nothing reaches the network; the credentials, cards and patients are synthetic and the e-mail sender is replaced.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

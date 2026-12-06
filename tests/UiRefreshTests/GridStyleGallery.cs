@@ -5,7 +5,7 @@
 // UI-12 fix round: FormPayment with its splits hidden (FormPayment-hidesplits, the window ToggleShowHideSplits makes), and at 150% the date
 // pickers' and up-down boxes' fonts scaled as Windows scales them at 144 dpi (LayoutManager gives them the zoom only and leaves the dpi to
 // Windows; this harness's windows are at 96 dpi, so without it they kept their 100% height in the 150% picture).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

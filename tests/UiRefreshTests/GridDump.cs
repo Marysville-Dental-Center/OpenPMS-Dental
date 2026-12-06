@@ -2,7 +2,7 @@
 // what the grid planner (tools/UiFit/grid_tools.py) needs: bounds, client area, dock, anchor, the measured text on one line, a group box's title
 // band, a check box's CheckAlign. Opt-in: OPMS_UI_GRID_DUMP names the output file (TSV); OPMS_UI_GRID_WINDOWS the window types (full names,
 // comma separated; default: every window of Data\grid-windows.tsv). Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

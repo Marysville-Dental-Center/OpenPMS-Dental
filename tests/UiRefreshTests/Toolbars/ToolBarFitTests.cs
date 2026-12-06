@@ -9,7 +9,7 @@
 // overflow the program has: the test fails when a toolbar overflows where the list does not say so, or no longer overflows where it does (run
 // with OPMS_UI6_WRITE_OVERFLOW=1 to rewrite the list, then review the diff). The window check UT1 (tests\WindowChecksTests) measures the same in
 // the running program, with the office's program link buttons. No window, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

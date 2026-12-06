@@ -1,6 +1,6 @@
 // Mouse input for the live view's tests (package TC-3, fix round 3): WPF's own input path, from a raw report through the MouseDevice to the content's
 // MouseMove, MouseDown and MouseUp, with GetPosition, hit testing and capture as for a real mouse.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using System.Windows;

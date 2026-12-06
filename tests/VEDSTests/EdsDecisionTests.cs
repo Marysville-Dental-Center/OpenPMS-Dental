@@ -1,6 +1,6 @@
 // V-EDS: what a validation means for sending (rules 3 and 5), re-validation, the Missing Info text, gates and the last-result display (rule 4).
 // No database, no network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

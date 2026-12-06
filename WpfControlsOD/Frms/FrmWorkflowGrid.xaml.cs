@@ -1,6 +1,6 @@
 // API-2: a list of the Workflow window (docs/specs/openpms-api-mode.md, 3.7.1): a job's preview, a run's items, the job types to add from.
 // Lists that name patients load one page at a time (Show more), because the API records every patient listed as viewed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

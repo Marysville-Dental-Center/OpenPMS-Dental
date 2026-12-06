@@ -4,7 +4,7 @@
 // chevrons of the month and year arrows, and the Fluent calendar glyph of the date pickers' drop-down button. Drawn with UiControlPaint's shapes
 // (UI-4a), so the snapping rule of section 3.3 holds, and the same shapes as the design sheet's calendar (tests/UiRefreshTests/DesignSheetControls.cs,
 // DrawCalendarDay and DrawCalendarAndProgress). Windows Forms and System.Drawing only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

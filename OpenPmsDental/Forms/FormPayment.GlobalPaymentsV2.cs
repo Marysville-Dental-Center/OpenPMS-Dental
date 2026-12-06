@@ -1,6 +1,6 @@
 // Global Payments V2 (Open Dental 25.4, package V-GP): the payment window's Global Payments V2 button. A partial of FormPayment, called through three
 // one-line hooks in FormPayment.cs (CheckUIState, DisablePaymentControls, FormPayment_FormClosing).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Threading;

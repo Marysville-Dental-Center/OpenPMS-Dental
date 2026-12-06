@@ -4,7 +4,7 @@
 // audit: at a right side 960 px wide, the toolbar row has no free end). The main window decides what is shown
 // (FormOpenDentalModuleRight.cs); this class only holds and lays out. The panels stay the last children of the module area, so the layout
 // manager docks them before the module that fills the rest.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

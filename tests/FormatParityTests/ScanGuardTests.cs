@@ -2,7 +2,7 @@
 // projects, with the compiler's types, finds no place that writes a double or float as text, or adds a fractional time to a DateTime or
 // TimeSpan, without the helpers, other than the allowed ones (tools\FormatSweep\allowed-sites.txt, each with its reason). It reads the compile
 // inputs the last lane build recorded (Directory.Build.targets, ODRecordCompileInputs).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

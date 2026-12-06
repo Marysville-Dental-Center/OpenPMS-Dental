@@ -1,5 +1,5 @@
-// The Chart module's TextBelow strip (paint type TextBelow, 18, Open Dental 26.2; package TC-5). Licensed under the GNU General Public License,
-// version 2 or later. See LICENSE in the repository root.
+// The Chart module's TextBelow strip (paint type TextBelow, 18, Open Dental 26.2; package TC-5). Licensed under the GNU Affero General Public License,
+// version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

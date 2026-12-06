@@ -2,7 +2,7 @@
 // type and the English text, ampersands included) and to the same texts as the WinForms ContextMenu it replaces; separators are skipped
 // instead of throwing. A grid's ContextMenuStrip is translated with the grid's TranslationName, as the grid's WinForms ContextMenu was until
 // S3a-M3b removed that bridge. The translation tests run in a non-US culture on the scratch database's language tables (S3aM1Db).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

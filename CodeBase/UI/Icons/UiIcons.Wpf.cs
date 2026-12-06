@@ -1,7 +1,7 @@
 // The WPF part of the icon renderer (docs/specs/ui-refresh-plan.md, section 4.2, item 3; package UI-7a): a design as a frozen StreamGeometry
 // (fill rule nonzero), in DIPs, chosen for the slot's real pixel size (section 3.5), cached and shared by every thread; DrawWpf and
 // GetImageSourceWpf.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows;

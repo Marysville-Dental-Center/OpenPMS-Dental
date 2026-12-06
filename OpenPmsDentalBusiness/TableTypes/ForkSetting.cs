@@ -1,6 +1,6 @@
 // The program's own settings table (docs/specs/fork-settings-table.md, package FORKSET): one setting of the program that Open Dental does not have.
 // A fork table; Open Dental has no such table.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness {

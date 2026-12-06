@@ -2,7 +2,7 @@
 // numbers, surfaces, quadrants, millimetre values, mobility and furcation grades and common clinical abbreviations. No CDT code and no CDT
 // descriptor text (the project's copyright rule); no patient, no person. Dental terms are in braces. The spoken form, which the speech synthesiser
 // reads, spells the abbreviations letter by letter as a clinician says them; the written form, without the braces, is the reference.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using System.Text;

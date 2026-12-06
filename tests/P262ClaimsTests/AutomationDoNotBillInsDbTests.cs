@@ -1,6 +1,6 @@
 // P262-CLAIMS item 22 on the scratch database: Automations.Trigger with the Do Not Bill to Ins trigger, its Carriers Match condition (ORed) and
 // the other conditions (ANDed). The action is a pop-up, caught by the test instead of shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -1,7 +1,7 @@
 // Group note signatures (package A-GN, with A-SIG's signature boxes): the key a group note's signature is bound to is the same as in 24.3, so
 // signatures already in the office database stay valid, and every change that 25.1 makes possible (date, attached procedures) invalidates a
 // signature made before the change. Uses the business layer's signature box without showing it. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -1,6 +1,6 @@
 // Checks of the M2-RECUR helpers that need no database, and source checks of the small hooks this package put into shared files (the hooks run
 // inside the card processors' code paths and the WinForms windows, which these tests cannot drive).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

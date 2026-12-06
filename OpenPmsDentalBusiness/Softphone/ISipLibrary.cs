@@ -1,6 +1,6 @@
 // The softphone's native library as the engine sees it (docs/specs/crm.md, section 4.1.3): the flat functions of opms_sip.dll
 // (native/softphone/opms_sip.h). SipLibrary is the real one; the tests also use a fake.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

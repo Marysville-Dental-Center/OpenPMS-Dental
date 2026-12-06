@@ -1,7 +1,7 @@
 // What the source-build tests share: the pins of the submodules, git and tools\Build-Release.ps1 run as child processes, the files an upstream
 // SDK-style project compiles (its default globs, Compile Remove and linked files), and the files the build of third-party\build gave the
 // compiler (obj\...\SourceBuildItems.txt).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

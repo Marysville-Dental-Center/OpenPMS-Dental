@@ -16,7 +16,7 @@
 //            (MedicaidEPStage2_Obj1.pdf to Obj10.pdf, Updated: November 2016) gives the same numbers for every case here.
 // Only the definitions are cited and paraphrased; no sheet text is copied. The engine's numbers of a case are its audit table's rows for the
 // case's patients (MeasureSpecFixture.Count), the table SelectAll counts (AuditTables_AreWhatTheSelectAllCallsCount). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

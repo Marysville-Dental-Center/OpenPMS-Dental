@@ -3,7 +3,7 @@
 // header matching, the merge of a value set listed under several measures, the code systems by OID, the measure-version check (since EHR-6a
 // the 2027 versions of the catalog imported, the 2026 release's versions warned about or refused), an SVS file without Group elements, and
 // files that are refused.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

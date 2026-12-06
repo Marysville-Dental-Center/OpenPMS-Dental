@@ -1,6 +1,6 @@
 // Unit tests for desktop eForms (package A-EF1) that need no database: prefill from the guarantor, Auto Import field selection and patient
 // field mapping, the removed statuses, English copies of translated fields, conditional logic and required fields. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

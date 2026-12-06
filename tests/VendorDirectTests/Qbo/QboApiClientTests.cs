@@ -1,5 +1,5 @@
 // Tests for the QuickBooks Online Accounting API client: the deposit JSON, the idempotent retries, Fault parsing, 401 handling and paging.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

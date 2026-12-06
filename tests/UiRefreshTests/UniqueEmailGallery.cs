@@ -6,7 +6,7 @@
 // - Reports > Standard: the Lists, before (Supply Usage the program's only entry) and after (the new report in its alphabetical place).
 // - Setup > Preferences > Family: the Add Family e-mail setting, before (available) and after (shown unavailable).
 // Opt-in: OPMS_UNIQUE_EMAIL_GALLERY names the folder. Files ue-<window>-<state>-<100|150>.png. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

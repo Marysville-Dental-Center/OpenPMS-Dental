@@ -5,7 +5,7 @@
 // no-database rule of this project (Scan\NoDatabaseGuard). The database is local only (127.0.0.1:3306, root, blank password), named docs_screens_<utc time>_<process id>, built from db/init/new-database.sql and the fork migrations, filled with the fictional practice of
 // DocSampleData (the names of tools/DevDbTool's sample data) and dropped at the end; OPMS_UI_DOC_SCREENSHOTS_KEEP_DB=1 keeps it. When the
 // test ends, the process's connection is the no-database guard's again. Nothing is shown; message boxes throw (ODBuild.IsUnitTest).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

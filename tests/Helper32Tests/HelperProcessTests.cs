@@ -1,7 +1,7 @@
 // The helper's protocol with a fake module (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md, section 8): start, call, reply, error, a
 // crash during a call, a timeout, a missing helper, the pipe's name and security, and one helper per client. Each test starts copies of the
 // helper from this folder and ends them; HelperTestBase checks that none is left.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.IO;

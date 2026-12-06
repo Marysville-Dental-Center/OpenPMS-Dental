@@ -2,7 +2,7 @@
 // computer, the process's memory and handle counts, the program's state and the last actions, so a crash can be debugged later. The tooltip
 // crash of 2026-11-25 left only Windows' event log entry, because a WPF exception on the UI thread had no handler. Tested on a temporary
 // folder; the wiring of ProgramEntry by its source. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

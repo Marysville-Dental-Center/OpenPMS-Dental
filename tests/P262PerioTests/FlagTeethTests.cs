@@ -1,7 +1,7 @@
 // Open Dental 26.2 Perio Chart item 14, "Added the ability to add multiple flags to all selected teeth on the Perio Chart": teeth selected by
 // their numbers get a flag on every site with one click of a flag button (or its key), and several flags in turn. The real grid on the scratch
 // database, driven off screen. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

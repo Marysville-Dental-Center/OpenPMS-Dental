@@ -3,7 +3,7 @@
  * PJSIP struct and an upgrade of PJSIP that changes one fails to compile this shim instead of crashing at run time.
  * Every function but opms_sip_api_version and opms_sip_status_text must be called on the one thread that called opms_sip_init.
  * Functions return PJSIP's status codes: 0 is success.
- * Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root. */
+ * Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root. */
 #ifndef OPMS_SIP_H
 #define OPMS_SIP_H
 

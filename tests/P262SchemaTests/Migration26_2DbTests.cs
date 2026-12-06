@@ -6,7 +6,7 @@
 // - an office-shaped Open Dental 25.3.48 database adopted with the real runner (the full chain of fork steps) matches the 26.2.0 reference and,
 //   when the documents are available, Open Dental's published 26.2 document exactly.
 // Skipped (inconclusive) when the local MariaDB does not answer. No office data is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -3,7 +3,7 @@
 // tables are created from the schema reference embedded in OpenPmsDentalBusiness (SchemaVerifier.GetReference(), Open Dental 26.1.70 since M2-01), the
 // schema the table classes and CRUD match, so a column the CRUD writes (such as the 25.4 payterminal.CCIntegration) is always there. Schema only, no
 // rows. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

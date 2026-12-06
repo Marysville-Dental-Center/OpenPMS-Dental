@@ -4,7 +4,7 @@
 // window of Edit Email Address). Every store is a store of the current user made for the test and deleted afterwards (DirectTestStores, the
 // seam S0-3D's tests use); the computer's own NHINDPrivate and NHINDAnchors are never opened. The certificates are made at run time by a test
 // CA (DirectTestPki), the files written to a temp folder of the test and deleted, the passwords made at run time and kept in memory only, and
-// every key the import stores is deleted afterwards. No network. Licensed under the GNU General Public License, version 2 or later. See LICENSE
+// every key the import stores is deleted afterwards. No network. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE
 // in the repository root.
 using System;
 using System.Collections.Generic;

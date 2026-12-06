@@ -1,7 +1,7 @@
 // Tests of package TC-6 (docs/specs/wpf-tooth-chart-plan.md, the TC-6 row and section 10's parity rows ORTHO-1, ORTHO-2, RR-1 and SM-1;
 // docs/port-notes/TC-6.md): ortho mode's facial-only layout and its hit-testing, the brackets on the facial surfaces following the teeth, the
 // wires and elastics, the retained roots and the space maintainers' bars, the Helix box's winding, and the wrapper's state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

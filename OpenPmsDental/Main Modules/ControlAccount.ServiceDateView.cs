@@ -2,7 +2,7 @@
 // 26.1 item v26_1-account-service-date-view). The main grid can switch between the regular, chronological view and the service-date view, which
 // groups the ledger by date of service with the credits applied to each charge indented beneath it. The Service Date View window stays
 // available for printing and saving to Imaging; it follows the selected patient and the Family/Patient choice.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

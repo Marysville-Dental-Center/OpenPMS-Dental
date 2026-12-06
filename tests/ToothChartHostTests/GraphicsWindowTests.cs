@@ -4,7 +4,7 @@
 // the choices give; and Save writes only what a choice changes to this computer's computerpref row and the preference in the scratch database. The
 // window is made and its Load and Save handlers are called, but it is not shown; for the gallery (OPMS_CHART_GALLERY) one test draws it off the
 // desktop into pictures, one per state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

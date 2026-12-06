@@ -2,7 +2,7 @@
 // when the first certificate is added and deleted afterwards (CertUnregisterSystemStore), and the throwaway keys of its certificates, made at
 // run time in the current user's key set (a CAPI key container, a CNG RSA key, a CNG ECDSA key) and deleted afterwards. Nothing opens
 // LocalMachine\My, CurrentUser\My or any other real store, and no real certificate or key is touched. No administrator rights are needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

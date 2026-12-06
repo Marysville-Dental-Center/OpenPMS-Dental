@@ -5,7 +5,7 @@
 // text and glyph pixels reach their token. The WPF ImageSelector and the floating windows' menu are checked at their rows and snap areas, pixel by
 // pixel and through their brushes. What the plan keeps (the appointments on the pinboard, the providers' colours, the windowing ramp, the mount's
 // colour) is checked as kept. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

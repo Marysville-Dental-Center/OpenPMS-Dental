@@ -1,7 +1,7 @@
 // Text typed into sheets in non-Latin scripts is saved and read back unchanged (the sheet tables are utf8). One scratch database on the local
 // MariaDB with the sheet tables of the 26.1.70 reference schema, synthetic rows only, dropped afterwards. Skipped (inconclusive) when the server
 // does not answer or when FORKMIGRATION_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using ForkMigrationTests;

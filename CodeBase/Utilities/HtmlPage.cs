@@ -1,6 +1,6 @@
 // The HTML pages the program builds itself for its browser windows (ODWebView2.NavigateToHtml): text from the database or the user, such as
 // patient data or labels, is always encoded, so it shows as text and never becomes markup.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Net;

@@ -2,7 +2,7 @@
 // v6.5.0 and the checkout is unchanged; the project files of third-party\build compile exactly what upstream's project files compile, from the
 // submodule paths, except the one replaced file; they need no NuGet restore, no GitVersion and no internet, and are in the solution and the
 // filter. WeCantSpell.Hunspell's submodule is checked here too (its build is checked by LibSpellTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

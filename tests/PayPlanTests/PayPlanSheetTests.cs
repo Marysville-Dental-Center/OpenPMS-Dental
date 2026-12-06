@@ -1,6 +1,6 @@
 // 24.4 v24_4-account-payplan-sheet-select: the sheet used to print each payment plan, and the default sheet of a payment plan template.
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

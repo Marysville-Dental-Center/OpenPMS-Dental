@@ -1,6 +1,6 @@
 // 25.2 v25_2-account-preauth-eob-attach against a scratch 25.3.48 database: EOBs keyed by eobattach.ClaimNumPreAuth, as Open Dental writes them
 // and as this program writes them, in the database and in an A-to-Z folder. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

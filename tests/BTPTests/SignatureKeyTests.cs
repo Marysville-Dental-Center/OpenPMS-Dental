@@ -2,7 +2,7 @@
 // made with: the patient amounts in the current culture with "F2", and no sign on an amount that rounds to zero (.NET would write "-0.00" and
 // the stored signature would no longer match). A pin that holds on both runtimes, and before/after equality with the replaced expression on
 // fixture plans (the .NET Framework record; inconclusive on .NET). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -2,7 +2,7 @@
 // deleted image stayed on disk as its 100x100 copy). Thumbnails are files only with an A to Z folder; the other storage modes have none and
 // nothing is done for them. A mount's thumbnail, Thumbnails\Mount[MountNum].jpg, goes with the mount. The file rules need no database; the delete
 // itself runs on the scratch s0f_ database with a scratch A-to-Z folder in the temp folder. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

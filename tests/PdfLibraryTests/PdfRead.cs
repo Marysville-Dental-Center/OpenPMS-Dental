@@ -1,5 +1,5 @@
 // Reads PDFs back for the tests: saves a document to bytes, reopens it with PdfReader, and extracts the text, fonts and images of a page.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

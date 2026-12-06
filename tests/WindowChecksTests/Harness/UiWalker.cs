@@ -11,7 +11,7 @@
 // Everything is written into <results folder>\ui-walker: text-fit.tsv, bounds-record.tsv (today's font), bounds-record-<font>.tsv and
 // bounds-<font>.tsv (with the font option), masks-suggested.tsv and clip-notes.tsv (tools\New-UiGallery.ps1 -ClipNotes). Runs on the window's
 // thread; nothing is sent to the window and nothing is clicked.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

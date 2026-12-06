@@ -1,6 +1,6 @@
 // Tests for the Reports To filter of the Manage module's employee time clock (Open Dental 25.3, v25_3-manage-timeclock-reportsto). These tests
 // need no database: the employee lists are passed in.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

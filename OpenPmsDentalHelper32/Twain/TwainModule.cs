@@ -1,6 +1,6 @@
 // The TWAIN module of the 32-bit helper program (S3b-8 of the .NET 10 move, docs/port-notes/S3b-8.md; decision 23 of docs/specs/net10-plan.md:
 // "TWAIN devices with only a 32-bit driver need a 32-bit TWAIN path through the helper").
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Reflection;

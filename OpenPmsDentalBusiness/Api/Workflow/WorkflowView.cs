@@ -1,6 +1,6 @@
 // API-2: what the Workflow window and the toolbar count show, with no window (docs/specs/openpms-api-mode.md, section 3.7.1): which tabs and
 // buttons a user gets for what the server serves, the rows of each grid, the messages of failures, and the alert monitor of the main window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

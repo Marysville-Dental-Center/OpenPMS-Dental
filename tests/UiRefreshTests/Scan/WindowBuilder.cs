@@ -6,7 +6,7 @@
 // program adds it: in a bare test FormODBase through LayoutManager.AddUnscaled (the preference pages, the setup wizard's pages, ControlImages)
 // or LayoutManager.Add (every other UserControl a program window uses), or in a plain test Form when no program window hosts it (the plain
 // exes', the graph's). Nothing is shown and no handle is asked for.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

@@ -2,7 +2,7 @@
 // none of them, and no PdfSharp.License.dll, is in "Required dlls"; every project references them as projects; the built files have empira's
 // names, versions and public key token, mark this build and reference no PdfSharp.License; the release ships them from their project outputs
 // and denies PdfSharp.License.dll; the 1.2 files stay gone; every program selects the licence before its first PDF.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -165,8 +165,9 @@ namespace PdfLibraryTests {
 				CollectionAssert.Contains(listThird,name+".dll");
 			}
 			CollectionAssert.DoesNotContain(listThird,"PdfSharp.License.dll");
-			StringAssert.Contains(script,"'LICENSE-AGPL-3.0.txt'='LICENSE-AGPL-3.0.txt'");
+			StringAssert.Contains(script,"'LICENSE'='LICENSE'");
 			StringAssert.Contains(script,"'LICENSE-GPL-3.0.txt'='LICENSE-GPL-3.0.txt'");
+			StringAssert.Contains(script,"'LICENSE-GPL-2.0.txt'='LICENSE-GPL-2.0.txt'");
 			string iss=File.ReadAllText(Path.Combine(RepoRoot,"installer","OpenPmsDental.iss"));
 			Match match=Regex.Match(iss,@"(?ms)^\[InstallDelete\]\s*$(.*?)(?=^\[|\z)");
 			Assert.IsTrue(match.Success,"The installer has an [InstallDelete] section.");
@@ -177,9 +178,9 @@ namespace PdfLibraryTests {
 			foreach(string name in ArrayAssemblies) {
 				StringAssert.Contains(notices,name+".dll");
 			}
-			StringAssert.Contains(notices,"GNU Affero General Public License, version 3 (LICENSE-AGPL-3.0.txt)");
+			StringAssert.Contains(notices,"GNU Affero General Public License, version 3 (LICENSE)");
 			string notice=File.ReadAllText(Path.Combine(RepoRoot,"NOTICE"));
-			StringAssert.Contains(notice,"LICENSE-AGPL-3.0.txt");
+			StringAssert.Contains(notice,"LICENSE (GNU AGPL, version 3)");
 			StringAssert.Contains(notice,"LICENSE-GPL-3.0.txt");
 		}
 

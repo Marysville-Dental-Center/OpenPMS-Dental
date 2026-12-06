@@ -1,7 +1,7 @@
 // Tests for the payment windows' rules (PAY-UI) that need no database: the ACH status text, the "Check ACH status" gate, the note lines a status
 // check appended, the PayConnect 2 void outcome after a lost answer, the PayConnect 2 error text for recurring charges, and the PaySimple ACH
 // card sources. Nothing leaves this computer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Net;

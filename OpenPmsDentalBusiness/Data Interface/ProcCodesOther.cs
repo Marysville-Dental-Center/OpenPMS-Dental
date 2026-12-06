@@ -1,6 +1,6 @@
 // Other Procedure Codes (Canada, Open Dental 25.4 and 26.1; backlog package M2-CAN): imports the CDHA, DAC and RAMQ code systems, and updates
 // existing codes of those systems and of CDA, from a code file the office supplies. No code text ships with this program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

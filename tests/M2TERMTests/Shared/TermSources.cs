@@ -1,6 +1,6 @@
 // Shared helpers for the M2-TERM tests: repository paths, the files this package owns, the wording table (old text, new text) and the
 // source contexts in which a string literal is shown to the user.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

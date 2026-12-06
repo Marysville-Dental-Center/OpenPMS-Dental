@@ -2,7 +2,7 @@
 // schema from the reference embedded in OpenPmsDentalBusiness (SchemaVerifier.GetReference), then the sshhostkey table from the feature's own
 // fork migration step, and synthetic rows only; nothing here reads or copies an office database. Every name starts with test_fussh_. Database
 // tests are skipped (inconclusive) when no server answers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

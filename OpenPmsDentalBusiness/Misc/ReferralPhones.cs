@@ -1,6 +1,6 @@
 // M2-MISC (Open Dental 25.4): the referral's primary phone (referral.Telephone) is no longer limited to exactly 10 digits. It holds up to 30
 // characters, with formatting and extensions, like the other phone fields. The column was widened to varchar(30) by M2-01 (level 2026102401).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text.RegularExpressions;
 

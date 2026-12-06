@@ -6,7 +6,7 @@
 // (Alerts, Runs, History: the Manage module's Workflow button, the toolbar's Workflow alerts and the Family module's Workflow history) and its setup
 // part (Jobs, Templates, Settings: Setup > Manage > Workflow), one window class showing each part's tabs. Every entry is shown by the API address
 // alone; the toolbar's count also needs the alert check on (a local preference), and says when it has not been read or cannot be.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 

@@ -3,7 +3,7 @@
 // 1000A NM1 and PER): the fixtures themselves are recorded with a Sender TIN, which keeps today's behaviour and is not re-recorded. Missing practice
 // values refuse the batch before anything is written. Synthetic data only; the practice sender is the fixture's Default Provider (TIN
 // 123456789), its title and its phone.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

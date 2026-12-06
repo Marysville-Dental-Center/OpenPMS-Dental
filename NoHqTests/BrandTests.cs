@@ -7,7 +7,7 @@
 // OD or Open Dental fails here, and so does a kept row the source no longer has (cut the list) and a kept row without a reason.
 // The designers' [Category("OD")] attributes (the Visual Studio property grid's category of the program's own controls) are left out by rule.
 // It needs no build, database or network, and starts nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

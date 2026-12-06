@@ -4,7 +4,7 @@
 // a C# check of every row, file and hash); the design rule of section 3.5; the files RdlDesign may link. Everything is drawn off screen, into
 // bitmaps and render targets; no window is made. The Direct2D tests need Direct2dWrapper.dll (built by the full build); WPF's pixel test needs
 // a session WPF renders in (a connected one) and is inconclusive otherwise, while the WPF geometry is checked in every session.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

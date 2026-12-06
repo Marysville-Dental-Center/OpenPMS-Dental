@@ -1,6 +1,6 @@
 // IMG-P4b: the camera session in the Imaging module (owner imaging design, camera and video, sections 1, 2 and 6): the Camera drop-down that
 // replaces Video, the session covering the module, its keys, the patient binding and the ends. The module cannot be opened in a test run, so
-// these tests read the sources. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// these tests read the sources. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

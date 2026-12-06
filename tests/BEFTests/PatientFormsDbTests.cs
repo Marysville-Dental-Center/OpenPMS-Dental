@@ -1,7 +1,7 @@
 // Database tests for the Patient Forms window improvements (package B-EF) on a scratch MariaDB database upgraded to the Open Dental 25.3.48
 // schema by the fork migration runner. Synthetic patients, forms and audit entries only. Skipped (inconclusive) when the local MariaDB does not
 // answer, or when BEF_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

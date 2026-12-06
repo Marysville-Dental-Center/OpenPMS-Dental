@@ -2,7 +2,7 @@
 // (O-20; as tests/P262MiscTests/RecallSwitchDbTests.cs checks the fork's other rows), the painter with the setting on and off against the Chart
 // module's date slider, and the free-text add, move and save round trip of the Chart module (ControlChart.butAddText_Click and
 // toothChartRelay_TextMoved) through the WPF chart's image host, under en-US and de-DE. The Chart preferences page is checked in its source.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

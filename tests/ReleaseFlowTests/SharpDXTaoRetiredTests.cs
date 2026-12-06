@@ -4,7 +4,7 @@
 // refuses and the setup deletes on an upgrade ([InstallDelete]); the DirectX never-ship patterns stay; the setup installs no DirectX runtime;
 // THIRD-PARTY-NOTICES.txt lists neither component, while Helix Toolkit's entry keeps the SharpDX MIT notice for HelixToolkit.Maths.
 // No setup is run and no database is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

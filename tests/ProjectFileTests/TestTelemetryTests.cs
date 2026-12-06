@@ -6,7 +6,7 @@
 // the built output folders (BuildOutput's rule when a project is not built) and this test process. Since S4-2 the runners also set
 // TESTINGPLATFORM_TELEMETRY_OPTOUT=1 and DOTNET_CLI_TELEMETRY_OPTOUT=1 for vstest and its test hosts (docs/port-notes/S4-2.md): this test
 // host's environment shows it when a runner started it, and TestRunnerScriptTests checks the scripts themselves.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

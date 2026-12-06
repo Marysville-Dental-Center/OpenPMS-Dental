@@ -1,6 +1,6 @@
 // v25_3-account-era-displayfields and its 25.4 twin v25_4-claims-era-displayfields: the ERA category of Display Fields (defaults, available
 // columns, required columns, cleaning a stored list, and the cell text of each column). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

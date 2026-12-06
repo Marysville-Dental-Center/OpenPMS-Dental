@@ -1,5 +1,5 @@
 // Shared helpers for the M2-SHELL tests: repository paths and a scratch MariaDB database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using DataConnectionBase;

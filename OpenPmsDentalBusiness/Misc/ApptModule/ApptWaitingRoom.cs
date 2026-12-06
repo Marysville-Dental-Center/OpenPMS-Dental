@@ -1,6 +1,6 @@
 // Package B-APPT (docs/specs/port-backlog.md), item v25_2-appts-waiting-room-window: the rows of the separate Waiting Room window. They follow
 // the same rules as the docked Waiting Room grid of the Appointments module (ControlAppt.FillWaitingRoom), which is left as it is.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

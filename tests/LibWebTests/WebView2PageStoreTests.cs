@@ -3,7 +3,7 @@
 // shared folder of the wiki's cloud images replaces an image shown again and keeps at most SharedBytesMax; a link to an in-memory file is never
 // a web address; what a page may load is the same as for a page on disk; and the one-time clean-up deletes only the page files an older version
 // left in the temp folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

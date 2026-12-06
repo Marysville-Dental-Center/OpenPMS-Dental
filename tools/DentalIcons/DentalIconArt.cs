@@ -9,7 +9,7 @@
 // ?. operator, no expression-bodied members) and uses only the .NET Framework and WPF's geometry (PresentationCore, WindowsBase): the strokes
 // are widened and the parts combined into one outline with WPF's Geometry.Combine, and the result is written as one <path d> of absolute
 // M, L, C, Q, A and Z commands (nonzero fill), which tools/New-IconData.ps1 then reads like a Fluent SVG. No window, no rendering.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -26,7 +26,7 @@ namespace DentalIconTools {
 		///<summary>The suffix of a Filled twin's file name stem: tooth_filled_24.svg.</summary>
 		public const string FILLED_SUFFIX="_filled";
 		///<summary>The line inside every SVG that says whose work it is.</summary>
-		public const string SVG_COMMENT="Open PMS - Dental custom icon, original artwork, GPL-2.0-or-later (icons/README.md). Made by tools/New-DentalIcons.ps1.";
+		public const string SVG_COMMENT="Open PMS - Dental custom icon, original artwork, AGPL-3.0-or-later (icons/README.md). Made by tools/New-DentalIcons.ps1.";
 
 		///<summary>The Regular icons' file name stems, in manifest order.</summary>
 		public static string[] GetStems() {

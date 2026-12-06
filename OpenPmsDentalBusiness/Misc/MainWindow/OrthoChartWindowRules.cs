@@ -1,5 +1,5 @@
 // B-SHELL (v25_3-chart-orthochart-nonmodal): rules for the Ortho Chart window now that it can stay open while the user works elsewhere.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using System.Windows.Forms;

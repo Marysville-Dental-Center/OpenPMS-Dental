@@ -2,7 +2,7 @@
 // Open Dental 25.2 added a preference that prompts for a Medical EOB on primary claims; only the release-note line is public, so the flow here is
 // the fork's design (docs/specs/features-25.2.md). The setting is Open Dental's own preference row (PREF_NAME_MEDICAL_EOB_PROMPT), read by name
 // like ApptTimeBars and ModuleSwitchBlur; its name comes from an Open Dental 25.3.48 database (docs/port-notes/SWMAP.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

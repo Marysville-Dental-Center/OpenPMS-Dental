@@ -1,7 +1,7 @@
 // The windows this package changed, built in memory and never shown: Fee Tools puts each tool on its own tab and keeps every 24.3 control and
 // the 24.4 date boxes (Open Dental 25.1); Procedure Code Tools has the D Codes and Code Groups options; More Fees has the Provider and Clinic
 // filters. The click handlers are checked in the source, since a form that is never shown never raises them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

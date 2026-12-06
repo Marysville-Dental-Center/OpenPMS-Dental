@@ -6,7 +6,7 @@
 // instead of the legacy unittest database and TestBase, ScratchDb.UseMockMiddleTier and UseDirectConnection for the legacy
 // RunTestsAgainstMiddleTier and RunTestsAgainstDirectConnection, and the clean-up puts back the event, the failed log-in flag, the role and
 // the unit test user as the legacy clean-up did. The users and groups each test makes live in the copy only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Reflection;

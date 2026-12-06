@@ -1,7 +1,7 @@
 // The windows cannot be opened in a test run (the program is not launched), so these tests read the window sources and check that each P262-TOOLS
 // tool is wired to the business methods the other files test, behind the checks the port note promises. Also: the package adds no fork migration
 // step (levels 2026110751 to 2026110759 stay free) and no enum value.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

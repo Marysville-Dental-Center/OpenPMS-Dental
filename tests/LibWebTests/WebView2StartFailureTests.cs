@@ -2,7 +2,7 @@
 // reported: ODWebView2.Init logs it, tells the user once per program session what an administrator can do, and throws ODException, so the windows
 // that only call NavigateToHtml (wiki, email, CCD) never stay blank without a word. The environment is made to fail through ODWebView2's test
 // seam (FuncCreateEnvironment); the message is recorded instead of shown (ActionShowMessage). No browser starts and no window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

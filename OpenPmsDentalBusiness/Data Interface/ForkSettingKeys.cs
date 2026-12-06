@@ -1,6 +1,6 @@
 // The program's settings table (docs/specs/fork-settings-table.md, package FORKSET-2): the catalog of the keys the program keeps in forksetting,
 // with the preference row each came from, the name a person reads in the security log, how its values are shown there, and its size limit.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

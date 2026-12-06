@@ -1,7 +1,7 @@
 // Group K of the checklist: the tools. Each exe is started out of process from its own folder (as a double-click starts it), its first window
 // printed, and the few steps a check needs are done with UI Automation patterns (AutomationId is the WinForms control's Name) or window
 // messages; never SendInput. Connection files are made for the scratch copy and removed afterwards. Help > Update (K10) runs in process.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

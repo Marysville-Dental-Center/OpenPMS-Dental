@@ -2,7 +2,7 @@
 // (OpenPmsDentalBusiness/Data Interface/RecurringCharges.cs), which calls IsGlobalPaymentsV2Charge and SendGlobalPaymentsV2 from SendCharges and
 // GetGlobalPaymentsV2PayType from CreatePayment. The Recurring Charges window calls GetGlobalPaymentsV2InDoubt and
 // BuildGlobalPaymentsV2InDoubtPrompt before a run, and fills SetRecurringChargeNumsRetryInDoubt only when the user answers Yes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

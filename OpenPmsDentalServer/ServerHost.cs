@@ -1,6 +1,6 @@
 // The Middle Tier's ASP.NET Core host (package S3b-6 of the .NET 10 move, docs/port-notes/S3b-6.md): builds the web application, its limits
 // and its one endpoint. Program.Main runs it; the host tests (tests/MiddleTierHostTests) build the same application on the test server.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

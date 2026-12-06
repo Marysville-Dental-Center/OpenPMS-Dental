@@ -1,6 +1,6 @@
 // Check printing against the scratch database: fill a Check sheet from an accounting transaction, render it to PDF, and use office check
 // sheets (sheetdef.SheetType=28). Synthetic data only (backlog package A-SHEET).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

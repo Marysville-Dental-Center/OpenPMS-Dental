@@ -1,5 +1,5 @@
 // B-SHELL: data steps for the main window package. Level 2026110101 (renumbered on 2026-11-01 from the retired package range level 2027002301).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

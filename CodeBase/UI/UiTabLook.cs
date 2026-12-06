@@ -6,7 +6,7 @@
 // pages (stock TabPage) show the colour behind the tab control, as the program's pages do. Only the top strip with normal tabs (the only kind
 // the plain windows use): bottom, side and button tabs and owner-drawn tab controls keep Windows' drawing. UI-PLAIN-2 fix round: the bottom
 // strip too (the report designer's Designer, RDL Text and Preview tabs), mirrored: the page above, the Accent line along the tab's top.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Runtime.CompilerServices;

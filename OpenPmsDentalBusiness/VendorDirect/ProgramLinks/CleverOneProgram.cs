@@ -1,5 +1,5 @@
 // V-BRIDGE2 (Open Dental 25.4, v25_4-bridges-cleverone): the Clever One by VATECH program link, a local launch of VATECH's newer imaging program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // FB-2a.4 (docs/specs/fb2-chart-notes-and-claims.md, sections 4.2 and 8): By Procedure's payment logic, taken out of FormClaimPayTotal so Edit
 // Claim's in-place entry (FB-2a.5) runs the same rules. Message boxes stay in the windows: the checks return their text.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

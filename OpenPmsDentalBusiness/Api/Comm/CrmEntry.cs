@@ -3,7 +3,7 @@
 // and Setup > CRM are shown from sign-in whenever this computer has an OpenPMS API address, never after a background check; until the CRM is there
 // for the user (the check not back yet, the API not answering, the server not serving the CRM) the module and the Communication window's entries say
 // why and what to do. A missing permission does not hide them: the click refuses with the permission's name (Security.IsAuthorized).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 
 namespace OpenPmsDentalBusiness.Api.Comm {

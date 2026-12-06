@@ -1,5 +1,5 @@
 // The character rules of the B-DBM text tools (OpenPmsDentalBusiness/Misc/DbmTextCleaner.cs) and the base64 note format. No database needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

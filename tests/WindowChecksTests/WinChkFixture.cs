@@ -1,6 +1,6 @@
 // The run's set-up and clean-up, and what every check test shares: the opt-in, the scratch copy of the database, recording each check's
 // result, and failing the test for a failed check.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.Globalization;

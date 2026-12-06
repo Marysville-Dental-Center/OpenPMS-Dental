@@ -1,5 +1,5 @@
 // Test helper for V-PEARL2: points PearlLog at made-up program properties and an in-memory list of lines, and puts the defaults back.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

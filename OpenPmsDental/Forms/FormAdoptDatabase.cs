@@ -1,6 +1,6 @@
 // The explicit adoption tool (backlog Risk R1, package M1-03). Normal startup never adopts a database; an administrator opens this window from
 // the startup message for a database on the adoption allowlist and runs it against a restored copy.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;

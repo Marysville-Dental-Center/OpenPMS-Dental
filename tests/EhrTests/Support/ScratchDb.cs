@@ -4,7 +4,7 @@
 // drop anything else and runs from other worktrees never collide. It is built once, by the first test that asks for it (the tests of EHR-0 need
 // none and never wait for it), and dropped after the last test of the assembly. Synthetic rows only. A test that needs it is skipped
 // (inconclusive) when the server does not answer or EHR_TEST_DB=skip; EHR_KEEP_DB=1 keeps it for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

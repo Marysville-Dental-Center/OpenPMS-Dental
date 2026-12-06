@@ -1,5 +1,5 @@
 // v24_4-setup-reportserver-audit: the Audit Trail entry Report Setup writes when the Report Server settings change.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

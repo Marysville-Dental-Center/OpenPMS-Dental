@@ -3,7 +3,7 @@
 // grid's menu, AddToMenu adds them to a window's own menu. The logic is the business layer's (CallNumber, CallTarget, IClickToCallDialer);
 // this part only draws and routes clicks. While the softphone is off every window is exactly as without click to call. No static mutable
 // state: each attachment keeps its own, released when its control is unloaded.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

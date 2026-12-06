@@ -1,6 +1,6 @@
 // The line format between a test and its child process (TestProbeHost): every field is UTF-8 text in base64, so a line holds only ASCII and no
 // field can break a line; fields are separated by one space, and null is "~".
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

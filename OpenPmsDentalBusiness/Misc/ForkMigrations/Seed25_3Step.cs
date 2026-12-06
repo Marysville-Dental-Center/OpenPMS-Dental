@@ -1,5 +1,5 @@
 // Runs the M1-02 seed rows (Seed25_3) as a fork migration step, after the M1-01 schema steps.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations {

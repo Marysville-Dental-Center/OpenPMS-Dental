@@ -2,7 +2,7 @@
 // FormClosed, while the window still exists, and its LoadPdf stops once the window closed; the Imaging module prints with a browser of its own
 // that closes with the control, instead of replacing its viewer with one that nothing closed; ODWebView2 starts once. Checked by the source;
 // LibWebTests' PdfViewer smoke test runs the viewer the same way. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

@@ -2,7 +2,7 @@
 // has turned on TLS and written the CA (DevDbTls.GetCaPath); before that they are inconclusive, unless OPMS_DB_REQUIRE_TLS=1 (the gates),
 // which makes a missing CA a failure. They prove the sessions are encrypted (Ssl_cipher) and the server is verified. The only database they
 // create is a dbtls_ scratch database, dropped afterwards; synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

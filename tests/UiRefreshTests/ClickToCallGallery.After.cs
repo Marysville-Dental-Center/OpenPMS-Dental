@@ -3,7 +3,7 @@
 // field of appendix A shows the sample number "(555)555-0123 x1234" in full beside its button at 100% and 150%, and no control moves or
 // changes size when the call controls come (positions and sizes compared). The measurements go to ClickToCallFieldFit.txt in the temp
 // folder (the port note lists them). No database; synthetic numbers only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

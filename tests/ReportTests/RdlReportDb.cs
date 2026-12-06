@@ -2,7 +2,7 @@
 // tools/New-DevDatabase.ps1 (the seed dump and the frozen convert chain), brought up to date by the fork migration runner, with a few synthetic
 // rows for the reports that load ODR.dll. Built the first time an RDL test class starts, dropped when the run ends. Skipped (inconclusive) when
 // the local MariaDB does not answer. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

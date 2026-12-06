@@ -6,7 +6,7 @@
 // look from Windows' own geometry (TBM_GETCHANNELRECT, TBM_GETTHUMBRECT), so the thumb is drawn where Windows hits it. Windows repaints a track
 // bar outside WM_PAINT too (a value set in code, the mouse): after every message the geometry and the mouse state are compared with what was
 // painted last and painted again when they changed. UiInputFrame.AttachOne attaches it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Runtime.CompilerServices;

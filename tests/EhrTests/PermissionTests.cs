@@ -4,7 +4,7 @@
 // ProblemDefEdit, writes a ProblemDefEdit entry with the count and signals Diseases. On the scratch database of Support/ScratchDb.cs with
 // synthetic users, providers, problem definitions and SNOMED rows (made-up codes starting with TEST); the map's ICD-9 code is taken from the
 // engine's own list at run time, never written here. Windows are checked in their source; none is created or shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

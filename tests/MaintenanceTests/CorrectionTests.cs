@@ -1,7 +1,7 @@
 // Corrections of recorded completions (docs/specs/routine-maintenance.md, "Correcting a completion"; owner decision of 2026-11-02): who may
 // correct one, what a correction changes, the audit trail text and the history's marker. The plan without a database, then MaintRecords.Correct
 // on the scratch database (synthetic rows only).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

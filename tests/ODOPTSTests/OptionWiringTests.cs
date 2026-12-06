@@ -1,6 +1,6 @@
 // ODOPTS: the windows cannot be opened in a test run (the desktop client is never launched), so these tests read the window sources and check
 // that each one calls the shared rules, writes Open Dental's row and makes its log entry; and they check the documents.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;

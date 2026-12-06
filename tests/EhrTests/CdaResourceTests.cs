@@ -1,7 +1,7 @@
 // The embedded stylesheets and their notices (package EHR-3 of docs/specs/ehr-rebuild-plan.md, docs/port-notes/EHR-3.md): each resource's
 // text, encoded as UTF-8, has the SHA-256 of its file and of the version named in THIRD-PARTY-NOTICES.txt; GetEhrResource's names; the copy of
 // ccr.xsl marked as modified; the license text that file exports write; the files' line ends.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

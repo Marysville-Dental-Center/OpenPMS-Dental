@@ -1,7 +1,7 @@
 // Groups D and E's in-process scripts: the WPF windows of WpfControlsOD (D) and the capture windows of ImagingCapture (E). A Frm runs in a
 // FormFrame; its title bar buttons are the FormFrame's, its controls and images are read from the WPF tree, and it is printed both with
 // PrintWindow and with RenderTargetBitmap.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

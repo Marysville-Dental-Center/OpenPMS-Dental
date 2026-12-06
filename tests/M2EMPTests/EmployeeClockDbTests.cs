@@ -2,7 +2,7 @@
 // clock status, clock-in and clock-out of an employee whose clock-out was entered for a later day (Open Dental 26.1.63). The database gets the
 // Open Dental 26.1.70 reference schema (package M2-01) and synthetic rows only. Its name is unique to the run and it is dropped afterwards. The
 // tests are skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when M2EMP_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -6,7 +6,7 @@
 // every row is synthetic (made-up TEST codes). Each test starts from empty value-set and code-system tables. Since EHR-6a an import takes the
 // release's three files together (MakePick: the value-set file with a one-code Direct Reference Codes file and a Code System Versions file),
 // and the tests count the value-set rows without the direct reference code; DirectCodeDbTests tests the pick itself.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -3,7 +3,7 @@
 // for character; on scratch databases the rows move with their values, other preference rows stay, a database without them gets only the table,
 // a row already in forksetting wins, and a second run changes nothing. The scratch databases start with forkmig_ (TestDb) and are dropped
 // afterwards. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

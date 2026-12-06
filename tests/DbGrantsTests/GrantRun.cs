@@ -1,6 +1,6 @@
 // The manual grants test: preflight, set-up and clean-up. The program's own code as the account is in GrantRun.Program.cs, the refusals in
 // GrantRun.Refusals.cs, the Open Dental update chain and the adoption in GrantRun.Chain.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

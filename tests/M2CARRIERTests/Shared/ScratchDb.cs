@@ -1,7 +1,7 @@
 // A scratch database on the local MariaDB for the M2-CARRIER database tests, after tests/ApptTests/ScratchDb.cs: a fresh 24.3.63 database built
 // like tools/New-DevDatabase.ps1, then brought to the Open Dental 26.1.70 schema by the fork migration runner. Synthetic rows only; nothing here
 // reads an office database, and nothing connects to any server but 127.0.0.1:3306.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text;

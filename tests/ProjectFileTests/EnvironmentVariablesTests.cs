@@ -5,7 +5,7 @@
 // checks that the reader does not answer as if it were '' (what it did before this package, the value the comment names): a value MSBuild's
 // files compute from it is not known (GetProperty throws), and an import or an item that depends on it throws at Load. The message names the
 // variable. The expected values without a variable are MSBuild 18's for the same fixtures (S1-T2, S1-T3).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

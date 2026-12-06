@@ -5,7 +5,7 @@
 // test config tests\BindingRedirects.config, and redirect targets in the global assembly cache. Binding redirects mean nothing on .NET (the
 // runtime takes the file its .deps.json names for any lower version) and .NET has no global assembly cache, so those checks retired with the
 // .NET Framework build; docs/port-notes/S3b-5.md names each one and the check that replaced it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

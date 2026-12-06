@@ -4,7 +4,7 @@
 // connection, the caches, the ServerMT role, the thread-static request state), as each ASMX application had in its own AppDomain in IIS, so
 // two servers on two databases and the test's client share none of it. The client reaches the server through the test server's handler
 // (OpenDentalServerHttp.HttpMessageHandlerOverride, RoutingHandler).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -3,7 +3,7 @@
 // audit runs everywhere (every control of the tab or window inside it, no two overlapping, no label's or button's text cut, also in the
 // generated forms). The gallery at 100% and 150% (OPMS_API2_GALLERY) and the how-to pictures (OPMS_UI_DOC_SCREENSHOTS) are opt-in and need a
 // connected desktop. Fictional data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -4,7 +4,7 @@
 // the package's branch, so both come from one rule. Each run checks that every picture has ink; with OPMS_UI6_PICTURES set to a folder it
 // also writes the PNGs there (strips\, states\, and toolbar-fit.tsv) for tools/New-UiGallery.ps1. The WPF toolbar is drawn with
 // RenderTargetBitmap, which draws nothing while the desktop session is disconnected: its picture is then left out and said so. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

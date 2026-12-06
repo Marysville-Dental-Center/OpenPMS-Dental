@@ -4,7 +4,7 @@
 // And the AcceptButton list for G-UI3 (Data/accept-buttons.tsv): every form's AcceptButton in the designer code, with its window, its type and
 // text, the ones that are not OK or Save marked for the owner. The test fails when the list and the source differ;
 // OPMS_UI_ACCEPT_BUTTONS_WRITE=1 writes it again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

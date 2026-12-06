@@ -4,7 +4,7 @@
 // before TC-2 moved it (TC-2's commit (0), through a temporary harness that held that code line for line and was deleted once the one
 // painter gave the same logs), so a painter that gives the same logs paints as the callers did. A package that changes what a caller paints
 // re-records the logs on purpose with OPMS_RECORD_CALL_LOGS=1 and explains the changed lines in its commit.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

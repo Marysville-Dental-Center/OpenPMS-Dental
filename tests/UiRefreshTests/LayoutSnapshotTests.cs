@@ -2,7 +2,7 @@
 // Location, Size and ClientSize equal Data\layout-snapshot.tsv, except the controls Data\fit-fixes.tsv lists. A change that is not a fit fix
 // fails here; a deliberate one (a new window, the Open Dental 26.2 port) writes the snapshot again with OPMS_UI_LAYOUT_SNAPSHOT_WRITE=1 and
 // commits it with the change.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

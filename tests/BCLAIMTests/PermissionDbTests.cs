@@ -1,7 +1,7 @@
 // Database tests for the B-CLAIM permission rules with real users and user groups: Insurance Write-off Edit (119) with its days limit on create,
 // edit and delete (v25_3-security-inswriteoffedit-clarify), and ClaimProcFieldsBilledToInsEdit (252) for Fee Billed and Code Sent
 // (v25_3-security-claimproc-billedtoins).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

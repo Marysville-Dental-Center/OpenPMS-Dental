@@ -1,6 +1,6 @@
 // D Codes and CDA Codes imports without a database: reading the code file the office supplies (XML, tab and comma separated text, with or
 // without a header row) and working out what the import does. Synthetic codes and descriptions only: no ADA or CDA code text.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

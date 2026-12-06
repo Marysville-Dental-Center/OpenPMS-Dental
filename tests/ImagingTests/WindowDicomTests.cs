@@ -1,5 +1,5 @@
 // IMG-P3c-2: a DICOM image's noise reduction and sharpening run on its 16-bit (12-bit) data before the window; local contrast, gamma and
-// invert after it (ImageAdjust.WindowDicom). Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See
+// invert after it (ImageAdjust.WindowDicom). Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See
 // LICENSE in the repository root.
 using System;
 using System.Drawing;

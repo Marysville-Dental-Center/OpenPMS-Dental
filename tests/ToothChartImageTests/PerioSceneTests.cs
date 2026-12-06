@@ -1,7 +1,7 @@
 // Scene-builder and wrapper tests of the WPF chart's graphical perio chart (package TC-7, docs/specs/wpf-tooth-chart-plan.md, the TC-7 row): DirectX's
 // order of each row's decorations, the perio colours and red limits, the droplet flip, the centre line and numbers, the legend and its Recession term
 // (Open Dental 24.4), perio mode on the WPF chart, and the relay's perio helpers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

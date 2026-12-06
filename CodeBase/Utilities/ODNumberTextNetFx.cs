@@ -11,7 +11,7 @@
 //
 // This file is compiled into CodeBase (public) and linked into the shipped projects that do not reference CodeBase (internal there, with
 // OD_NUMBERTEXT_LINKED defined), so it uses nothing else of CodeBase. C# 7.3.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Numerics;

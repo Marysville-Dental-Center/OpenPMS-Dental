@@ -1,5 +1,5 @@
 // Open Dental 26.2 (P262-GLIDEWELL): the products of a lab case (labcaseproduct): what the lab makes, with material, shade, teeth and notes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

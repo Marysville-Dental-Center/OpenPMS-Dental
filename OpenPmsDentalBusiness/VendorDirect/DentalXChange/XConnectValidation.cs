@@ -1,6 +1,6 @@
 // DentalXChange XConnect claim validation (Open Dental 25.2, v25_2-account-xconnect-claim-validation): turning XConnect's response into a list of
 // problems, deciding whether a claim may be sent, and tracking which problems a re-validation resolved. The network call is XConnect.ValidateClaim.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

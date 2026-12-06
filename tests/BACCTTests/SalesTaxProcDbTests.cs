@@ -3,7 +3,7 @@
 //  - only completed procedures are taxed, and the sales-tax procedure itself is never taxed (by hand, by automation, or as an estimate);
 //  - a warning lists procedures that already have a sales-tax adjustment;
 //  - the new procedure is complete, dated today, with the sales-tax provider (else the patient's primary provider) and the tax as its fee.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

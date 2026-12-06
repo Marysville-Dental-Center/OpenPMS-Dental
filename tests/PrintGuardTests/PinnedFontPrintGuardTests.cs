@@ -4,7 +4,7 @@
 // (FormEquipment.pd_PrintPage), a digital signature's picture (SignatureBox.GetSigImage, which sheets print and save), on its own and in a
 // window, and the dashboard graph's printed legend (Legend.PrintCopy, drawn as FormPrintSettings.MakePage draws it). Nothing is printed and no
 // window is shown; the equipment list reads the scratch database ui2a3_* (no rows are added).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

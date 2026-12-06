@@ -3,7 +3,7 @@
 // with the preference row it came from); on scratch databases every row moves with its value and leaves preference, the bookkeeping and Open
 // Dental's rows stay, a database without the rows is left as it was, a row already in forksetting wins, the newest of a duplicated row moves,
 // and a second run changes nothing. The scratch databases start with forkmig_ (TestDb) and are dropped afterwards. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

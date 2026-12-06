@@ -1,5 +1,5 @@
 // V-PEARL2: the lines land in Logger's own dated files under the Pearl subfolder (26.1 spec, business rule 3). Uses a temporary folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

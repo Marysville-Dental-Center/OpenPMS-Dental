@@ -1,6 +1,6 @@
 // Open Dental 26.2 (P262-GLIDEWELL): the office's Glidewell billing accounts (glidewellacct), their API keys and the providers who send to each
 // account by default (provider.GlidewellAcctNum).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

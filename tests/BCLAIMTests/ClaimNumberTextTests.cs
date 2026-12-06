@@ -2,7 +2,7 @@
 // the text .NET Framework gives ("G15" for doubles, "G7" for floats, no sign on an amount that rounds to zero). Pins that hold on both runtimes,
 // and before/after equality with the replaced expressions on fixture amounts (the .NET Framework record; inconclusive on .NET). A source scan of the
 // two X837 files checks the inline sites the helpers do not reach. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

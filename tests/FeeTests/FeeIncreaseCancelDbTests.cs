@@ -3,7 +3,7 @@
 // and a fee whose save started is finished with its entries. The cancel is the window's token set on the test's thread (ODCancellation.Use),
 // as FrmProgressAuto sets it on its worker thread; the database layer then refuses every command outside a unit. Against this run's scratch
 // database (TestDb, the feetest_ one of FeeDbTests; no other database is used). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

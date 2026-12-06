@@ -4,7 +4,7 @@
 // [Obsolete(...,false)] since S3a-9, which loses the compile error that kept code from naming them. These tests put the rule back: no PrefName
 // member is obsolete as an error (so a newly ported upstream preference marked that way fails here, on .NET Framework, and not only on .NET 10),
 // and no code outside Pref.cs names one of the 25 as PrefName.<name> (comments and strings, such as the convert scripts' SQL, may).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

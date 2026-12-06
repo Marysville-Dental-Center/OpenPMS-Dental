@@ -1,6 +1,6 @@
 // v25_4-chart-perio-direction: the Perio Chart's Current Direction buttons (ContrPerio.Direction.cs and FormPerio). The grid is created off
 // screen with a scratch database; the desktop client is never launched. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Windows.Forms;

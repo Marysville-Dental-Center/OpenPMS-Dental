@@ -1,6 +1,6 @@
 // The image viewer window (imaging design P1, owner 2026-11-22): a double-click on an image opens that image in its own window at normal size,
 // never full screen or maximised, and never Item Info. The windows cannot be opened in a test run (the GUI is not launched), so these tests read
-// the sources. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// the sources. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

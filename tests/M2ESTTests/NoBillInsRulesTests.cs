@@ -1,6 +1,6 @@
 // The per-procedure Do Not Bill to Ins flag (Open Dental 25.4) without a database: the box state, the audit words, and which 24.3/25.3
 // procedures the back-fill flags.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

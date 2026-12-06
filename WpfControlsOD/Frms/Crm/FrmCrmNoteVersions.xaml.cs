@@ -1,6 +1,6 @@
 // CRM-1b: Earlier versions... of a note (docs/specs/crm.md, 12.5.2): CRM-1's list of a note's earlier versions (listCommNoteRevisions), read only.
 // CRM-1's note dialog is retired: a new note and an edit are made in place in the contact window (12.8). Notes are never deleted.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,5 +1,5 @@
 // Tests for the Microsoft 365 email settings and the error mapping (docs/specs/vendor-direct/microsoft-365.md, 3.3, 3.5 and 3.7). No network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

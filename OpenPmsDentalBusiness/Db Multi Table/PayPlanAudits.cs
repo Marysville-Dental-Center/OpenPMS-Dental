@@ -1,7 +1,7 @@
 // Audit trail entries for payment plan amounts: the Tx Completed Amount (Open Dental 25.1) and the down payment (Open Dental 25.2). Backlog
 // package B-PAY (docs/specs/port-backlog.md); behavior in docs/specs/features-25.1.md (v25_1-account-payplan-completedamt-audit) and
 // docs/specs/features-25.2.md (v25_2-account-payplan-downpayment-audit). The wording is ours.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

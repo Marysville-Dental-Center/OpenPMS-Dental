@@ -1,5 +1,5 @@
 // 24.4 v24_4-imaging-signature-permissions: the bare rules for Image Signature Create (264) and Signed Image Edit (265). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

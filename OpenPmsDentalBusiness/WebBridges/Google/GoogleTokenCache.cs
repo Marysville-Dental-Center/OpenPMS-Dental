@@ -1,5 +1,5 @@
 // Vendor-direct integrations: the per-address Gmail access token cache. Access tokens live in memory only; refreshes never write to the database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

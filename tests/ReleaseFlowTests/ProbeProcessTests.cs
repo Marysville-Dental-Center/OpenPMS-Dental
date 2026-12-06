@@ -4,7 +4,7 @@
 // only when its foreground threads have, a timeout ends it). In scratch folders under the temp folder, with synthetic files; the only process
 // started is the host itself, with this assembly's handlers below. S3a-FU2: arguments are quoted as CommandLineToArgvW reads them, and a
 // grandchild (the host again) that holds the run-once child's output does not hold RunOnce past its bounded wait.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -5,7 +5,7 @@
 // before, the enum values taken from the activated QBFC's type library, and the argument types the dynamic calls pass. The scenarios that
 // connect are compared call for call with today's code and the QBFC 10 path in QuickBooksModuleTests (RunBoth). No QBFC object is created,
 // no QuickBooks session is opened and no helper is started: the session managers are the recording fakes reached by name (LateBoundQbfc).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

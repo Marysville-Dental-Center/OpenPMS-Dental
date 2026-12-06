@@ -1,7 +1,7 @@
 // The rules every WebView2 of the program follows (CodeBase.Controls.WebView2Policy): the profile folder (and that nothing creates an environment
 // without it), what a link in a page the program shows may open, what such a page may load, the context menu those pages keep, the cookies of
 // the eCW panel, and what each window allows its pages. Pure functions and source checks; no browser is started.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

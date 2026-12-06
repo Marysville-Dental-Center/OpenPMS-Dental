@@ -2,7 +2,7 @@
 // If-Match, 412, the 409 codes), preview and run, templates, the settings, the calendar per clinic and the sending switch (partial updates),
 // runs and their items, a patient's history and the alerts, paged by Offset and Limit. Switches for 403, field errors and a repeated row.
 // In memory, synthetic data only (fictional patients, 555-01xx numbers, example.com addresses).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

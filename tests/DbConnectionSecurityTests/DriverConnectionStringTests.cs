@@ -4,7 +4,7 @@
 // connection: DbConnectionSecurity.NewMySqlConnection and NewMySqlConnectionWithoutPooling, DataConnection (the main connection, the backup to
 // another server, the read-only and reporting servers), and the RDL engine's hook. No connection is opened here (UnverifiedServerTests opens
 // them against fake servers).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

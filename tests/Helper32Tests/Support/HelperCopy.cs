@@ -6,7 +6,7 @@
 // each HelperCopy is a copy of the apphost there under its own name, which starts the folder's OpenPmsDentalHelper32.dll on the folder's runtime.
 // The test assembly that holds the helper's test modules (FakeModule, the stand-ins of BINBTests and VendorDirectTests) is x64 like every
 // test assembly, which a 32-bit process cannot load: the folder gets an any-CPU copy of it (Mono.Cecil), so the helper loads the same code.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

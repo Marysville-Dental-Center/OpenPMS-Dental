@@ -5,7 +5,7 @@
 // build attaches the call controls in ClickToCallGallery.After.cs, as each window does.
 // Opt-in: OPMS_CLICKTOCALL_GALLERY names the folder; OPMS_CLICKTOCALL_GALLERY_STATE the states (comma separated: before, off, ready,
 // notregistered; default the three after states). Files c2c-<window>[-menu]-<state>-<100|150>.png. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

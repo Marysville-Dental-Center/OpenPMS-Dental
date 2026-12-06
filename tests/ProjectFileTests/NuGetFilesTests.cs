@@ -1,7 +1,7 @@
 // Tests of NuGetFiles (S2-4 of the .NET 10 move, docs/specs/net10-plan.md): the files a project's restore copies from its packages, each of the
 // package at the version the project's lock file names, found in a package folder; a restore that disagrees with the lock file, and two packages
 // that bring a file of one name, throw instead of being read as fewer files. Synthetic files in a scratch folder under the temp folder.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,5 +1,5 @@
 // Font fallback for sheet text in non-Latin scripts (Open Dental 25.4: sheets support non-Latin languages; backlog package M2-SHEETS).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

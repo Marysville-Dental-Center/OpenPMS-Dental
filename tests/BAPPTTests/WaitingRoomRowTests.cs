@@ -1,6 +1,6 @@
 // Unit tests for the rows of the separate Waiting Room window (item v25_2-appts-waiting-room-window): the same filters, name formats, alert
 // and ticking wait times as the docked grid, and the remembered window position. No database, no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

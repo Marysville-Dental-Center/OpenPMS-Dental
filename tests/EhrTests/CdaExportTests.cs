@@ -2,7 +2,7 @@
 // export writes ccd.xml, the stylesheet files, the license text and ccd.html; Patient Export writes one page per document through one child and
 // one set of stylesheet files, each page before it reads the next document; e-mails and the portal attach ccd.xsl with its two companions; the eight lines of the six files use them. The
 // files go to a scratch folder under the temp folder, deleted afterwards. The pages come from a real OpenPmsDental.exe /ehr-render. No window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

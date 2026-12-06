@@ -1,5 +1,5 @@
 // A scratch database on the local MariaDB for the P262-LINKS database tests. Synthetic rows only; nothing here reads an office database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

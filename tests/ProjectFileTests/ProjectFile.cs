@@ -4,7 +4,7 @@
 // every item listed) and for the SDK-style ones stage 1 converts them to (no namespace, the .NET SDK's default globs, explicit items only where
 // they carry metadata) alike. Linked into every test project that checks a project file, as tests\ForkMigrationTests\TestDb.cs is; its own
 // tests are in tests\ProjectFileTests. Reads files only: no MSBuild, no build, nothing is started.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

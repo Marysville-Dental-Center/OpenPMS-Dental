@@ -2,7 +2,7 @@
 // sending switch (docs/specs/openpms-api-mode.md, section 3.7.1, "Settings generated from a schema"). Logic only: the window draws the fields
 // this builds. The schema of a job type comes from the server, so it is untrusted: bounded in depth and size, patterns run with a time limit,
 // and what this build cannot draw is shown read-only and sent back unchanged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

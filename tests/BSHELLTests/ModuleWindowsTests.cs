@@ -1,7 +1,7 @@
 ﻿// FB-2c-1 (docs/specs/fb2-modules-side-by-side.md, 7.4): modules in their own windows. The rules without a window or a database (which module
 // may be opened, the main window's fallback, the first place, the layout file, the refresh guard), and the wiring read from the source (the
 // window is ordinary and not owned; the main window skips modules in windows; notes are saved on leaving; log off and exit put them back).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

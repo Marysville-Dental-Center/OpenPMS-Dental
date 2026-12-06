@@ -18,7 +18,7 @@ not typed in here. The release channel publishes the runtime files as the releas
    checks refuse a build whose .deps.json files name more than one runtime version, whose helper runs on another runtime version than the
    program, or whose runtime is older than the newest 10.0.x Microsoft.NETCore.App.Runtime.win-x64 in the offline folder (the monthly
    runtime release, section 2.4 of the plan).
-3. Stages the allowed files into one folder (<OutDir>\staging), with LICENSE, LICENSE-GPL-3.0.txt, LICENSE-AGPL-3.0.txt,
+3. Stages the allowed files into one folder (<OutDir>\staging), with LICENSE, LICENSE-GPL-2.0.txt, LICENSE-GPL-3.0.txt,
    LICENSE-LGPL-2.1.txt, NOTICE, THIRD-PARTY-NOTICES.txt, db\init\new-database.sql and db\README.md, and checks the staging folder again: allow-list, deny-list, every allowed file present,
    every third-party file named in THIRD-PARTY-NOTICES.txt, every file built from this repository equal to its project's own output, every
    third-party file of a NuGet package byte for byte the package's file at the version OpenPmsDental\packages.lock.json names (from the
@@ -33,7 +33,7 @@ not typed in here. The release channel publishes the runtime files as the releas
    32-bit one into the 32-bit system folder (SysWOW64), for the 32-bit TWAIN path through the helper (S3b-8).
 4. Prints the build id (ForkReleases.ComputeBuildId over ForkReleases.ListBuildIdFiles) and writes <OutDir>\SHA256SUMS.txt.
 5. Writes the setup's information page (installer\setup-info.txt with NOTICE) and License Agreement page (installer\setup-license.txt:
-   how the installed program is licensed, then LICENSE-GPL-3.0.txt) into <OutDir>, compiles installer\OpenPmsDental.iss with Inno Setup 6
+   how the installed program is licensed, then LICENSE and LICENSE-GPL-3.0.txt) into <OutDir>, compiles installer\OpenPmsDental.iss with Inno Setup 6
    into <OutDir>, checks that the files the compiler packed are exactly the staged files and the two TWAINDSM.dll, and adds the setup's SHA-256 to
    SHA256SUMS.txt.
 6. Writes the source archive, <OutDir>\OpenPmsDental-<version>-source.zip: the repository at the release commit (git archive HEAD) with
@@ -309,13 +309,13 @@ foreach($name in @('PdfSharp-gdi','PdfSharp.Charting-gdi','PdfSharp.Shared','Pdf
 
 #Files from the repository: the path in the program folder, and the repository-relative source. LICENSE-LGPL-2.1.txt is the licence
 #text the LGPL 2.1 asks for with every copy of the libraries the release ships under it (RdlEngine.dll, RdlViewer.dll,
-#WeCantSpell.Hunspell.dll and the en_US word list in WpfControlsOD.dll; THIRD-PARTY-NOTICES.txt). PDFsharp and MigraDoc 6.5 are under the
-#GNU AGPL version 3, so the program as distributed is conveyed under the GNU GPL version 3 (its own code is "version 2 or later"): both
-#texts ship, LICENSE-AGPL-3.0.txt and LICENSE-GPL-3.0.txt (NOTICE).
+#WeCantSpell.Hunspell.dll and the en_US word list in WpfControlsOD.dll; THIRD-PARTY-NOTICES.txt). The program's own code is under the GNU
+#AGPL version 3 or later (LICENSE), as are PDFsharp and MigraDoc 6.5 (version 3); Open Dental's code in it is "GNU GPL version 2 or later"
+#(LICENSE-GPL-2.0.txt), conveyed in the program under the GNU GPL version 3 (LICENSE-GPL-3.0.txt), so all three texts ship (NOTICE).
 $DocumentFiles=[ordered]@{
 	'LICENSE'='LICENSE'
+	'LICENSE-GPL-2.0.txt'='LICENSE-GPL-2.0.txt'
 	'LICENSE-GPL-3.0.txt'='LICENSE-GPL-3.0.txt'
-	'LICENSE-AGPL-3.0.txt'='LICENSE-AGPL-3.0.txt'
 	'LICENSE-LGPL-2.1.txt'='LICENSE-LGPL-2.1.txt'
 	'NOTICE'='NOTICE'
 	'THIRD-PARTY-NOTICES.txt'='THIRD-PARTY-NOTICES.txt'
@@ -330,8 +330,9 @@ $RequiredReasons=[ordered]@{
 	'WeCantSpell.Hunspell.dll'='the spell check of every ODtextBox and TextRich (WpfControlsOD/Logic/SpellCheckL.cs) uses it'
 	'ODR.dll'='RDL report definitions load it by file name (<CodeModule>ODR.dll</CodeModule>)'
 	'LICENSE-LGPL-2.1.txt'='the LGPL 2.1 (sections 1 and 4) asks for its text with every copy of RdlEngine.dll, RdlViewer.dll and WeCantSpell.Hunspell.dll'
-	'LICENSE-AGPL-3.0.txt'='the GNU AGPL 3.0 (section 4) asks for its text with every copy of PDFsharp and MigraDoc'
-	'LICENSE-GPL-3.0.txt'='the program with PDFsharp and MigraDoc is conveyed under the GNU GPL 3.0, whose section 4 asks for its text with every copy'
+	'LICENSE'='the GNU AGPL 3.0 (section 4) asks for its text with every copy of the program and of PDFsharp and MigraDoc'
+	'LICENSE-GPL-3.0.txt'='Open Dental''s code in the program is conveyed under the GNU GPL 3.0, whose section 4 asks for its text with every copy'
+	'LICENSE-GPL-2.0.txt'='Open Dental''s source files grant the GNU GPL "version 2 or later" and refer to its text'
 	'PdfSharp-gdi.dll'='every PDF the program makes or reads goes through it; it holds the AGPL licence check that PdfSharpSetup.Init satisfies'
 }
 
@@ -839,7 +840,7 @@ function Find-TwainDsmSource {
 
 #The setup's two pages, written into the folder: setup-info.txt (the information page: installer\setup-info.txt with NOTICE) and
 #setup-license.txt (the License Agreement page: installer\setup-license.txt, which says how the installed program is licensed, with
-#LICENSE-GPL-3.0.txt, the license the program is conveyed under as installed). UTF-8 with a byte order mark and CRLF line ends, as Inno
+#LICENSE, the GNU AGPL 3.0 of the program, and LICENSE-GPL-3.0.txt, under which Open Dental's code in it is conveyed). UTF-8 with a byte order mark and CRLF line ends, as Inno
 #Setup reads them. Returns the two paths.
 function Write-SetupTexts([string]$folder,[string]$version){
 	New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -850,9 +851,10 @@ function Write-SetupTexts([string]$folder,[string]$version){
 	$info=($info -replace "`r`n","`n") -replace "`n","`r`n"
 	$infoPath=Join-Path $folder 'setup-info.txt'
 	[System.IO.File]::WriteAllText($infoPath,$info,$utf8Bom)
+	$agpl3=[System.IO.File]::ReadAllText((Join-Path $RepoRoot $DocumentFiles['LICENSE']))
 	$gpl3=[System.IO.File]::ReadAllText((Join-Path $RepoRoot $DocumentFiles['LICENSE-GPL-3.0.txt']))
 	$license=[System.IO.File]::ReadAllText((Join-Path $RepoRoot 'installer\setup-license.txt'))
-	$license=$license.Replace('@VERSION@',$version).Replace('@GPL3@',$gpl3.Trim([char[]]"`r`n"))
+	$license=$license.Replace('@VERSION@',$version).Replace('@AGPL3@',$agpl3.Trim([char[]]"`r`n")).Replace('@GPL3@',$gpl3.Trim([char[]]"`r`n"))
 	$license=($license -replace "`r`n","`n") -replace "`n","`r`n"
 	$licensePath=Join-Path $folder 'setup-license.txt'
 	[System.IO.File]::WriteAllText($licensePath,$license,$utf8Bom)

@@ -1,6 +1,6 @@
 // A program process for the tests that end one (S3a-13, docs/port-notes/S3a-13.md, section 8): a TestProbeHost child that starts its own
 // helper through Helper32Client, as the program does.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.Globalization;

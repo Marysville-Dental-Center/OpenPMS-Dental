@@ -1,7 +1,7 @@
 // The program's side of one Topaz signature control (S3a-14 of the .NET 10 move, docs/port-notes/S3a-14.md, section 5): the control itself lives
 // in the 32-bit helper program (OpenPmsDentalHelper32, its Topaz module); this control stands where Topaz's control stood in the program's
 // windows and shows the helper's picture of it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.IO;

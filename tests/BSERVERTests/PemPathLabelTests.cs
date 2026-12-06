@@ -1,7 +1,7 @@
 // v25_3-misc-pem-path-label and its 25.4 twin v25_4-setup-pem-path-label: the SSL certificate-authority file path field has the same
 // vendor-neutral label in Choose Database, Report Setup and Preferences > Server Connections, and its text box is named textSslCaPem. The windows
 // are not opened (the GUI is never launched in tests); the designer files are checked instead.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

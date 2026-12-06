@@ -1,6 +1,6 @@
 // V-EDS against a scratch database: the claim snapshot, the local EDS checks inside Eclaims.GetMissingData, and validation with EDS through a
 // scripted HTTP layer (EDS.HttpHandlerForTests). EDS is never called. Synthetic data only (made-up Z codes, NPIs and payer IDs).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

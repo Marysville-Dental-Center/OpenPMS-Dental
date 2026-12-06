@@ -1,7 +1,7 @@
 // API-0b: the connection settings tool's Test of the OpenPMS API connection (DataConnectionBase.ApiConnectionTest, docs/specs/openpms-api-mode.md
 // section 3.9) against the fake API: no signed-in user and no session, only the address, TLS 1.3 with both certificates and GET /health, with what
 // failed in words. Fictional servers on the loopback; the certificates made by TestPki, never the computer's store.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Linq;

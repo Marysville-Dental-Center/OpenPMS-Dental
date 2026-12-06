@@ -2,7 +2,7 @@
 // with its command line, its main window printed from the test process with PrintWindow, a menu reached through UI Automation, and the window
 // closed with WM_CLOSE while the exit is timed; (2) the program's assemblies loaded in a process based on its output folder (an AppDomain
 // before S3a-8b of the .NET 10 move), the main window started as ProgramEntry.Main does, Help > About reached through the real menu item and printed with PrintWindow and DrawToBitmap.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

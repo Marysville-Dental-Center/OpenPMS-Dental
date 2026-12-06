@@ -2,7 +2,7 @@
 // drawing of each state at the controls' own geometry (TabSplitDrawings: SheetPainter's shapes with the light tokens, as DesignSheetControls draws
 // the tab header, the tabs and the splitter, without the text). Used by TabSplitStateTests and by the G-UI1 part 2c state strips (TabSplitGallery).
 // No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

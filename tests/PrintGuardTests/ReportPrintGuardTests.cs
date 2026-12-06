@@ -2,7 +2,7 @@
 // PDF by the RDL engine, a MigraDoc document made with MigraDocHelper (text, a table and a grid through MigraDocHelper.DrawGrid) and the graph
 // dashboard's chart page (FormPrintImage's page bitmap, which it prints and saves as a PDF) are identical with today's font tokens and with
 // UI-2b's. Synthetic data; nothing is printed and no window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;

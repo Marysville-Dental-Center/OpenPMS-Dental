@@ -1,6 +1,6 @@
 // The scan and the rewrite of tools\FormatSweep on a fixture compilation of a few lines (S3b-FMT, docs/port-notes/S3b-FMT.md): the
 // framework's assemblies and CodeBase as references.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

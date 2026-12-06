@@ -1,6 +1,6 @@
 // Tests for DentalXChange XConnect claim validation (Open Dental 25.2, v25_2-account-xconnect-claim-validation): the on/off rule, turning the
 // response into problems, re-validation, the send decision, and the HTTP call (fake handler, no network). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

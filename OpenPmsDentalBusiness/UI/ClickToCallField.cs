@@ -4,7 +4,7 @@
 // accessible description says so. Absent (no button, no margin, the box as it was) while the softphone is off; disabled with the reason
 // while it is not registered or the box has no number that can be called. The state is followed while the window is open; the listener goes
 // with the box.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Drawing;

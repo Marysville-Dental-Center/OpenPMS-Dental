@@ -4,7 +4,7 @@
 // built here is a modified version, covers any version of the program that users reach over a network, a hosted Middle Tier without local
 // changes too), and empira's own reading of its licence, which stays a dispute risk for counsel. Nothing is built; the script runs only its list
 // checks.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -104,9 +104,8 @@ namespace PdfLibraryTests {
 			StringAssert.Contains(question,"EUR 750 excluding VAT");
 			StringAssert.Contains(question,"6.5.x and 7.0.x");
 			string notice=Unwrap(ReadRepoFile("NOTICE"));
-			StringAssert.Contains(notice,"apply to the combination as such, that is, to the program as a whole and not only to PDFsharp and MigraDoc");
+			StringAssert.Contains(notice,"apply to the combination as such, that is, to the program as a whole.");
 			StringAssert.Contains(notice,"must prominently offer those users the Corresponding Source of the whole program they interact with");
-			StringAssert.Contains(notice,"is not settled");
 			StringAssert.Contains(ReadRepoFile("README.md"),"apply to the combination as a whole");
 		}
 
@@ -115,16 +114,15 @@ namespace PdfLibraryTests {
 			//Route B replaces one PDFsharp file, so the program as this project distributes it is already a modified AGPL work: the network clause
 			//covers a hosted Middle Tier even without local changes, not only a version that someone else modifies.
 			string notice=Unwrap(ReadRepoFile("NOTICE"));
-			StringAssert.Contains(notice,"Those requirements apply to a modified version, and the PDFsharp built here is itself a modified version (see above), "
-				+"so they apply to the program as this project distributes it, not only to versions that someone else modifies.");
-			StringAssert.Contains(notice,"(a hosted Middle Tier, for example, even one without local changes) must prominently offer those users the "
-				+"Corresponding Source of the whole program they interact with, from a network server at no charge");
+			StringAssert.Contains(notice,"Those requirements apply to a modified version: any change to the program, and also the program as this project "
+				+"distributes it, since the PDFsharp built here is itself a modified version (see above).");
+			StringAssert.Contains(notice,"(a hosted Middle Tier or a hosted service built on the program, for example, even one without local changes) must "
+				+"prominently offer those users the Corresponding Source of the whole program they interact with, from a network server at no charge");
 			StringAssert.Contains(notice,"a link to that release's source archive OpenPmsDental-<version>-source.zip");
-			StringAssert.Contains(notice,"which always holds the modified PDFsharp");
 			string readme=Unwrap(ReadRepoFile("README.md"));
-			StringAssert.Contains(readme,"the PDFsharp built here is itself one (one file replaced, see below), so they cover any version of the program that "
-				+"users reach over a network, not only versions someone else modifies: a hosted Middle Tier, even one without local changes, must prominently "
-				+"offer its users the Corresponding Source of the whole program");
+			StringAssert.Contains(readme,"whoever lets users reach a modified version of the program over a network, such as a hosted service or Middle Tier, "
+				+"must prominently offer those users the Corresponding Source of the whole program. The PDFsharp built here is itself a modified version (one "
+				+"file replaced, see below), so this covers the program as released too, even without local changes");
 			string ownerQuestions=ReadRepoFile("docs","decisions","owner-questions.md");
 			//Decision 13: the Middle Tier is not shipped, and it must carry the source offer before it ever is.
 			Match match=Regex.Match(ownerQuestions,@"(?m)^13\. \*\*The side programs are not shipped\*\*(.*)$");

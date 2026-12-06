@@ -2,7 +2,7 @@
 // here, before a player sees the bytes; the player (NAudio, declared from NuGet, in the program) is behind ICommSoundOutput. Nothing is written to a
 // file; the bytes are freed when the sound stops, ends or the player is disposed. The answer is untrusted: bounded, its type checked, refused as a
 // whole with the reason. (The design review replaced an earlier PlaySound path and a hand-written MP3 frame parser: section 11.4, 11.9.)
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

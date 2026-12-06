@@ -7,7 +7,7 @@
 // NativeFirstChooser.QuickBooksDesktopNative64 finds registered for 64-bit and activates (both registry views, then the activation HRESULT rule
 // of N64-A3); none: the 32-bit helper's QBFC 10 module (QuickBooks.cs's other path). A failed connection (creating the session manager,
 // CreateMsgSetRequest, OpenConnection, BeginSession) moves the program to the helper too, and the call is made there once more.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

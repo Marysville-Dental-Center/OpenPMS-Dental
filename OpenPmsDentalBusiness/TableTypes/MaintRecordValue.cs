@@ -1,6 +1,6 @@
 // Routine maintenance (docs/specs/routine-maintenance.md): one checklist tick or result of a recorded completion. Fork-only table, not Open Dental
 // schema.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness {

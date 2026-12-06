@@ -22,7 +22,7 @@
 //
 // Not for: an MDI child (Windows' MDI frame), a window without a border, a window that is not top level, a window while the gallery draws its
 // before pictures (UiLooks.IsOffForGallery), or every window when NoCustomBorders.txt is next to the exe (FormODBase's own switch).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

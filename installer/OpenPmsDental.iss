@@ -1,9 +1,9 @@
 ; Open PMS - Dental: the workstation installer (Inno Setup 6).
-; Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+; Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 ;
 ; Compile it with tools\Build-Release.ps1. The script builds Release x64, checks the files, stages them in one folder and passes that
 ; folder as StagingDir, the information page text (installer\setup-info.txt with NOTICE) as InfoFile, the License Agreement page text
-; (installer\setup-license.txt: how the program is licensed as installed, then LICENSE-GPL-3.0.txt) as LicenseTextFile, and the 64-bit
+; (installer\setup-license.txt: how the program is licensed as installed, then LICENSE and LICENSE-GPL-3.0.txt) as LicenseTextFile, and the 64-bit
 ; TWAINDSM.dll it checked against the approved download as TwainDsmFile, and the 32-bit TWAINDSM.dll of the same download as
 ; TwainDsm32File. Everything in the staging folder is installed as it is, with Helper32\ (the 32-bit helper and its x86 runtime); this script
 ; adds only FreeDentalConfig.xml, the uninstaller and the two TWAINDSM.dll (into the 64-bit and the 32-bit system folder, never the program
@@ -86,7 +86,7 @@ AppPublisher=Open PMS - Dental contributors
 AppPublisherURL={#SourceUrl}
 AppSupportURL={#SourceUrl}/issues
 AppUpdatesURL={#SourceUrl}/releases
-AppCopyright=Copyright (C) 2026 and later years, Open PMS - Dental contributors. Portions copyright (C) 2003 and later years, Jordan Sparks, D.M.D., Open Dental Software, Inc. and contributors. Source files: GNU GPL v2 or later. As installed, with PDFsharp and MigraDoc (GNU AGPL v3): GNU GPL v3.
+AppCopyright=Copyright (C) 2026 and later years, Open PMS - Dental contributors. Portions copyright (C) 2003 and later years, Jordan Sparks, D.M.D., Open Dental Software, Inc. and contributors. GNU AGPL v3 or later; the portions: GNU GPL v2 or later, conveyed as GNU GPL v3.
 VersionInfoVersion=0.2.1.0
 VersionInfoTextVersion={#AppVersion}
 VersionInfoProductName={#AppName}
@@ -94,7 +94,7 @@ VersionInfoProductVersion=0.2.1.0
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoCompany=Open PMS - Dental contributors
 VersionInfoDescription={#AppName} Setup
-VersionInfoCopyright=Open PMS - Dental contributors; a fork of Open Dental (c) Open Dental Software, Inc. and contributors. Source files: GNU GPL v2 or later. As installed, with PDFsharp and MigraDoc (GNU AGPL v3): GNU GPL v3.
+VersionInfoCopyright=Open PMS - Dental contributors; a fork of Open Dental (c) Open Dental Software, Inc. and contributors. GNU AGPL v3 or later; the portions: GNU GPL v2 or later, conveyed as GNU GPL v3.
 ; A 64-bit install (decision 19, https://jrsoftware.org/ishelp/index.php?topic=64bitinstallation): only on 64-bit Windows that runs x64
 ; programs (x64 or Arm64 with x64 emulation), in 64-bit mode, so {commonpf64} is Program Files, {sys} the 64-bit system folder and HKLM the
 ; 64-bit registry view (the uninstall entry too).
@@ -116,8 +116,8 @@ UninstallDisplayIcon={app}\{#ExeName}
 SetupIconFile=..\branding\app.ico
 WizardImageFile=..\branding\installer-wizard.bmp,..\branding\installer-wizard-2x.bmp
 WizardSmallImageFile=..\branding\installer-small.bmp,..\branding\installer-small-2x.bmp
-; The License Agreement page: as installed, with PDFsharp and MigraDoc (GNU AGPL v3), the program is conveyed under the GNU GPL v3, so the page
-; shows that text, after a header that names the AGPL part and the GPL v2 or later of the program's own source files (LICENSE).
+; The License Agreement page: the program's GNU AGPL v3 or later (LICENSE), then the GNU GPL v3 under which Open Dental's code in it is
+; conveyed (LICENSE-GPL-3.0.txt), after a header that says which part has which license.
 LicenseFile={#LicenseTextFile}
 InfoBeforeFile={#InfoFile}
 OutputDir=bin

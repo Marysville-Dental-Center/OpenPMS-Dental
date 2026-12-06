@@ -2,7 +2,7 @@
 // forkrecordlock, one row per record open for editing. The SQL step db/migrations/2026120301_record_locks.sql creates it, level 2026120301 of
 // this feature's range 2026120301 to 2026120309; its one statement is CREATE TABLE IF NOT EXISTS followed by this declaration (a test holds the
 // two together). No step writes a row: Edit Claim takes and gives back its lock.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

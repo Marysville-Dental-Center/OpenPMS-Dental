@@ -3,7 +3,7 @@
 // cell, row and selection. S3a-M1 compared the two; the bridges are gone (GridOld's with S3a-M2, GridOD's with S3a-M3b), and the expected lists
 // are the ones the bridge gave. The grids are built in memory with a window handle for their layout and are never shown; the menus' Opening is
 // raised directly, with the grid as its source control, instead of by a right click.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

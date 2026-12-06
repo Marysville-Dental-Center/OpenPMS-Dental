@@ -3,7 +3,7 @@
 // they reach CADI's IDispatch, by name with their arguments. It records each call with each argument's value and type, its creation and its
 // release, answers OleClientWindowHandle, throws what a test sets, and posts CADI's exit notice (WM_CLOSE) to the window it was given. No COM
 // class is created and CADI is never started.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Dynamic;

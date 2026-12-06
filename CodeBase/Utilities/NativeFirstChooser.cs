@@ -12,7 +12,7 @@
 // N64-B6 (docs/port-notes/N64-B6.md) added QuickBooks Desktop's 64-bit QBFC for a 64-bit program: the newest of a list of late-bound session
 // managers whose registration (both views) and activation say it can run here (ActivateNewestComServer), and the move to the helper when
 // connecting to QuickBooks failed on that path (ChooseHelperAfterConnectionFailure).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

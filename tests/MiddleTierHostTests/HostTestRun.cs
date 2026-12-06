@@ -4,7 +4,7 @@
 // body limit, for the version mismatch and 413). Against a running server (MIDDLETIER_TEST_URL, the 3b gate's check of the Windows service):
 // that server alone, on the scratch database MIDDLETIER_TEST_DB that this run builds before the first request, and the tests that need the
 // in-process servers are inconclusive.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

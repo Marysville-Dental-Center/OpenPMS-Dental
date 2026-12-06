@@ -2,7 +2,7 @@
 // docs/port-notes/S3a-6.md). Each method is one operation the program uses, declared with the attributes its generated proxy method had, and
 // sent through SoapCaller. The data classes stay in the generated Reference.cs files under "Web References". The default addresses are the
 // generated proxies' (Properties.Settings); callers set Url as before.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

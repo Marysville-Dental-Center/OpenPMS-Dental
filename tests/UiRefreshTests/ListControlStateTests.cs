@@ -4,7 +4,7 @@
 // by the tolerance of ChartImageCompare, as UI-4a's ControlStateTests do: WinForms every pixel, WPF the pixels the drawing paints in a solid token
 // colour away from round edges. Then with text: its pixels reach the state's text token, and no item text starts in the selection bar's columns
 // (section 3.2). No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

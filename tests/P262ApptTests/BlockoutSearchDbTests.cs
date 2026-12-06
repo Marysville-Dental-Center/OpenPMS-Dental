@@ -2,7 +2,7 @@
 // ApptSearch.GetSearchResultsForBlockouts gives, for each date, the first time slot of every selected blockout type, counts dates (not rows),
 // and for one blockout type returns exactly what the 26.1 search (GetSearchResults, GetSearchResultsForBlockoutAndProvider) returns.
 // Synthetic data only: made-up operatories, blockout types, a provider and a patient, on dates far from anything in the seed rows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

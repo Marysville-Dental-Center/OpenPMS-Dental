@@ -1,7 +1,7 @@
 // CRM-3c: the fake API's softphone records (comm/softphones/{ComputerNum}, getCommSoftphone and updateCommSoftphone): 404 for a workstation
 // without one; a PUT with Setup or Phone Extension that needs If-Match once the record exists (412 otherwise) and creates it when there is none
 // (sent without If-Match). Only DialPrefix is looked at. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using System.Globalization;

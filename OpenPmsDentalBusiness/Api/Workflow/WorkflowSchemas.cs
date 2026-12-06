@@ -1,7 +1,7 @@
 // API-2: the schemas the program carries for the forms of a job, its trigger, the workflow settings, the quiet hours and the sending switch
 // (docs/specs/openpms-api-mode.md, section 3.7.1). Their property names are the specification's (a test holds them to the generated types of
 // the pin); their titles are the program's own words. A job type's settings schema comes from the server instead (WorkflowJobType).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,7 +1,7 @@
 // A program or tool started out of process, as a person starts it (its own folder as the working folder), watched through its windows:
 // waiting for a window, reading the message boxes it shows, pressing their buttons by BM_CLICK, printing its windows, and closing it with
 // WM_CLOSE while timing the exit. Only processes this class started are ever stopped, by their PID.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,7 +1,7 @@
 // B-SERVER (v24_4-setup-reportserver-audit): the Audit Trail entry Report Setup writes when the Report Server settings change.
 // Open Dental added this entry in 24.4 and backported it to 24.3.35, so our 24.3.63 code already wrote it. This class fixes two gaps in that
 // code: the SSL CA line replaced the lines before it, and a switch between Direct Connection and Middle Tier was not logged as such.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using CodeBase;

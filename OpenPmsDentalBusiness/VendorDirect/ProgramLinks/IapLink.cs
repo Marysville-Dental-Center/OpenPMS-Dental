@@ -1,7 +1,7 @@
 // V-BRIDGE1, Open Dental 25.2 item v25_2-family-iaplus-bridge-update: the Insurance Answers Plus (IAP) button on the Insurance Plan window opens
 // the IAP web sign-in page in the default browser. The bridge no longer reads the IAP desktop database (iaplus10.dll) and no longer copies plan
 // data or benefits into the plan. No patient or plan data is sent.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {

@@ -2,7 +2,7 @@
 // kept here to compare the helper's Schick module with (SchickModuleTests). Two lines are replaced, each marked: the creation of CDR's
 // application object and SetForegroundWindow, so a test's fakes stand in for them; the patient comes as its two names (pat.LName, pat.FName),
 // and the long comment on Quit is shortened. The calls are the old text's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace Helper32Tests.Schick {

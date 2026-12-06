@@ -3,7 +3,7 @@
 // Chart module's date slider and the per-provider colours. Each scene names the inputs one caller gives its chart code; every run of a scene
 // reads its data from the database again, so one caller's run cannot change another's (the procedure filters change the lists they get).
 // No real patient, practice or person: every name is "Synthetic".
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

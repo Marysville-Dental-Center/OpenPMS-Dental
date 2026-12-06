@@ -1,5 +1,5 @@
 // Publishing a release into a scratch database and pulling it back, with the SHA-256 checks. Synthetic files only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

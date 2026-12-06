@@ -2,7 +2,7 @@
 // the answer before they were in the pinned specification; API-PIN2 (docs/specs/openpms-api-mode.md, 3.12) moved the pin, so each accessor reads
 // its generated property now. A server of an older specification sends none of them, and the windows then show nothing of them. Nothing here
 // sends a field.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

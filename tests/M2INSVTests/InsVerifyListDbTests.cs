@@ -1,7 +1,7 @@
 // The Insurance Verification List of Open Dental 25.4 (M2-INSV) on a scratch database: a fresh 24.3.63 database (as tools/New-DevDatabase.ps1
 // builds it) brought to the 26.1.70 schema by the fork migration runner, so insverify.DateLastAssigned is a datetime. Synthetic rows only. Skipped
 // (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // Audit Trail entries for changes to a patient's clinic (Open Dental 25.2) and preferred name (Open Dental 25.3). Package B-AUDIT; see
 // docs/port-notes/B-AUDIT.md for the save paths that call these methods.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

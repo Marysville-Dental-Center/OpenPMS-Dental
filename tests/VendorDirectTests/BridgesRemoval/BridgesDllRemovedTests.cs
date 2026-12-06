@@ -3,7 +3,7 @@
 // program used from it is in-repo source inside OpenPmsDentalBusiness, and the HQ provisioning leftovers and vendor logos removed with it stay gone.
 // Dependencies that other kept DLLs still need (MSAL's IdentityModel.Abstractions, SSH.NET's Bcl.AsyncInterfaces) must still reach the program.
 // Reads the source and the built assemblies only; nothing leaves this computer and no database is needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

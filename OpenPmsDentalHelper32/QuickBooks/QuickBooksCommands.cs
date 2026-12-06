@@ -1,6 +1,6 @@
 // The QuickBooks Desktop module's commands and their arguments (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md, section 6). Compiled into
 // the helper and linked into WpfControlsOD (Bridges\QuickBooks.cs), so the program and the helper name them alike.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 

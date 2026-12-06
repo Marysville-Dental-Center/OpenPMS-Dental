@@ -1,7 +1,7 @@
 // Open Dental 26.2 Perio Chart item 15, "Multiple cells can be selected from any editable data row on the Perio Chart": a drag selects several
 // cells in the probing row of the selected exam (as before) and now also in the Mobility, Furc, Ging Marg and MGJ rows; one entry fills them all.
 // The real grid on the scratch database, driven off screen. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

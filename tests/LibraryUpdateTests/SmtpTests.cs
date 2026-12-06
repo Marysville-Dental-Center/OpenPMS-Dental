@@ -2,7 +2,7 @@
 // plain and with STARTTLS; MailKit with TLS from the first byte on port 465 (implicit SSL, which Windows' CDO sent before package S0-3 of the
 // .NET 10 plan). The sign-in, the envelope (Bcc only there), and the message MimeKit 4.18 reads back field for field and attachment byte for
 // byte; on port 465 also what CDO set: the inline image's Content-ID, each attachment's Content-ID and its Content-Disposition with the displayed
-// file name, for an attached saved e-mail (.eml, a MimeKit MessagePart) as for a file. Licensed under the GNU General Public License, version 2 or
+// file name, for an attached saved e-mail (.eml, a MimeKit MessagePart) as for a file. Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

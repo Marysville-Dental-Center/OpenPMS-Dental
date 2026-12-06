@@ -1,5 +1,5 @@
 // 25.2 v25_2-imaging-copy-without-drawings: which single documents Copy and Copy without drawings take from the stored file and which they draw, and
-// the security log text. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// the security log text. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 

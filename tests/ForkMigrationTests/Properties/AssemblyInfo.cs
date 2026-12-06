@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tests for the fork migration runner, the Open Dental 25.3.48 schema steps and the schema verifier. Synthetic data only.")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyProduct("ForkMigrationTests")]
-[assembly: AssemblyCopyright("GPL v2")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: ComVisible(false)]
 [assembly: Guid("fd590d32-d0e8-451f-a030-88c5fef05385")]
 [assembly: AssemblyVersion("1.0.0.0")]

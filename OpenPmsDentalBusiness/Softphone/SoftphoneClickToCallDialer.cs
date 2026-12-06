@@ -3,7 +3,7 @@
 // extension and its kind to SoftphoneService.Dial as a dial request (CRM-3b): the call is reported and the API's dial string dialled, or,
 // unreported, the number with the dial prefix from its one home (the OpenPMS API's softphone record of this workstation, owner 2026-11-30;
 // no copy is kept), as stored when there is none. One instance, held by the main window; no static state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Threading;

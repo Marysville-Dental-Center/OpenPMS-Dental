@@ -1,5 +1,5 @@
 // P262-LINKS: data step for the Open Dental 26.2 program link changes. Level 2026110781 (the package's range is 2026110781 to 2026110789).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

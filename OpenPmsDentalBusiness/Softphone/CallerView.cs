@@ -1,7 +1,7 @@
 // Who is calling, as the incoming-call notice and the softphone window show it (docs/specs/crm.md, sections 13.3, 13.4 and 13.10): a state,
 // at most three lines of text or a list of matches three rows high, and what the band's buttons open. Immutable; made by CallerViewBuilder
 // (Api/Comm) from the API's match, or by the states below. No type of the OpenPMS API here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

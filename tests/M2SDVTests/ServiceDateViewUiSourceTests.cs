@@ -1,6 +1,6 @@
 // Source checks for the Service Date View hooks in the Windows Forms code (package M2-SDV). The windows themselves are never shown in tests:
 // these checks make sure the hooks that connect them to the business layer stay in place when other packages edit the same files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

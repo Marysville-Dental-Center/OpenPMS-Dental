@@ -7,7 +7,7 @@
 // (WpfControlsOD/Bridges/QuickBooksLateBound.cs, linked, through NativeFirstChooser.QuickBooksDesktopNative64 as a 64-bit program chooses),
 // whose dynamic calls reach the same fakes by name (LateBoundQbfc.cs) and must be today's calls too; its own cases (the choice, a failed
 // connection and the helper) are in QuickBooksLateBoundTests. No QuickBooks session is opened and no real QBFC object is created.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

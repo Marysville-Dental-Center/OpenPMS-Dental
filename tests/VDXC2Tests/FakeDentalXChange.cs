@@ -2,7 +2,7 @@
 //  - RecordingApiRequest replaces APIRequest.Inst, which every XConnect call goes through, and answers with canned JSON.
 //  - FakeDeaHandler answers the partner service's SOAP client (DeaSoapClient, through SoapCaller.HttpHandlerForTests) in memory with a canned
 //    SOAP response. Unless a test has turned it on, it refuses every request instead of passing it on, and it never answers another host.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

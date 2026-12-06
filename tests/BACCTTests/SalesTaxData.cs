@@ -1,5 +1,5 @@
 // Synthetic rows for the B-ACCT database tests: made-up procedure codes (not code-set codes), patients, procedures, adjustments and insurance.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -4,7 +4,7 @@
 // connection (ChooseHelperAfterConnectionFailure); each for a 32-bit and a 64-bit chooser and the bitness the test runs at (the lane runs this
 // project as x86 and as x64). And the enum constants read by name from a type library (ComTypeLibEnums), on Windows' own stdole2.tlb loaded
 // without registering it. No COM class is activated and nothing is written.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,5 +1,5 @@
 // Vendor-direct integrations: Setup > Program Links > Gmail API, where the office enters its own Google OAuth client.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using CodeBase;

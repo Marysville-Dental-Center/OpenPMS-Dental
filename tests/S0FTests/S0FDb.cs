@@ -2,7 +2,7 @@
 // with every fork migration of this build run on it. Its name starts with "s0f_" plus this run's id, so a test can never drop anything else and
 // runs from other worktrees never collide. Built the first time a test asks for it (the tests without a database never wait for it) and dropped
 // when the assembly is done. Synthetic rows only. Skipped (inconclusive) when the server does not answer, or when S0F_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

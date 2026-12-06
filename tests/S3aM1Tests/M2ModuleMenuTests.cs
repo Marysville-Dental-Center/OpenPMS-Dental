@@ -4,7 +4,7 @@
 // (DoAddGridItemsToContextMenuStrip), and the menus built in code (ODtextBox's, the patient menu of PatientL, the Family module's grid menu)
 // have their items, shortcuts and Opening behaviour. The main window and the Chart and Images modules need a database or a screen to be
 // built; their designer menus are checked from the designer text (M2DesignerMenuTests) and their other menus by the launch checks.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

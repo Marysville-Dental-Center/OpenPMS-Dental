@@ -1,6 +1,6 @@
 // The sensor software's display image beside the 16-bit original (docs/specs/xray-display-rendering.md, package IMG-DISP-2): the link between
 // the two documents of one X-ray. A fork table; Open Dental has no such table.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness {

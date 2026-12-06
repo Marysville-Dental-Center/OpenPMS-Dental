@@ -1,6 +1,6 @@
 // Routine maintenance round 2 (docs/specs/routine-maintenance-2.md): work-day due dates, Yes/No results, corrective actions and step pictures,
 // without a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

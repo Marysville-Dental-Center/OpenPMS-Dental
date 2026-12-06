@@ -1,6 +1,6 @@
 // Installing the built-in Denti-Cal DC217_2019 claim form as one of the office's claim forms, so insurance plans can use it (backlog package
 // M2-CLAIMFORM). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Data;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

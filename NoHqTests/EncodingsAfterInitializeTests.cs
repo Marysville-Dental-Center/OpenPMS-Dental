@@ -5,7 +5,7 @@
 // with NO_CODE_PAGES: the host leaves the code pages unregistered, and the test assembly's own registration never runs there): before Initialize
 // Encoding.GetEncoding(1252) throws; after it 1252 (ANSI text) and 850 (Canada) decode and encode known bytes; and no PdfSharp assembly is
 // loaded. No database, no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

@@ -1,6 +1,6 @@
 // ProjectFile on a classic fixture project and on its SDK-style form: the same questions get the same answers, the SDK's default globs and their
 // excludes, removes and updates are applied as MSBuild applies them, and imports, conditions and metadata in either form are read.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

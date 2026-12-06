@@ -1,6 +1,6 @@
 // The seams between the fork migration runner (M1-01), the registries and seed rows (M1-02) and the version guard and adoption (M1-03).
 // Synthetic data only. The database tests are skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

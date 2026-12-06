@@ -1,6 +1,6 @@
 // Where group notes show in the progress notes (package A-GN): after the last procedure attached to them, by their own date when nothing is
 // attached, and with the tooth filter on. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

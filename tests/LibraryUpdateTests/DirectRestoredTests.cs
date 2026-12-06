@@ -1,7 +1,7 @@
 // Direct secure messaging is kept (owner decision 2026-11-08; package S0-3D of the .NET 10 plan restores what S0-3 removed): the e-mail code
 // has the Direct methods again and the windows their Direct controls, on top of S0-3's MailKit and MimeKit code; CDO stays gone, and the
 // certificate-name helpers exist once (EmailCertificates). The behaviour is tested in DirectCertificateTests and DirectMessagingDbTests; this
-// reads the source files. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// reads the source files. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

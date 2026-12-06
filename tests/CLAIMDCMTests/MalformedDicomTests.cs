@@ -1,6 +1,6 @@
 // CLAIM-DCM: a DICOM file the program cannot read is refused cleanly on every claim path: an ODException with a clear message the windows
 // show, nothing rendered, built or written, and the file left as it was. The files are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

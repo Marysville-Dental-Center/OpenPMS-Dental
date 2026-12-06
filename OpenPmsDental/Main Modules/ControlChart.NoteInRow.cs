@@ -1,7 +1,7 @@
 // FB-2a (docs/specs/fb2-chart-notes-and-claims.md, sections 3.2 to 3.4): a procedure's note typed in its own row of the Progress Notes list,
 // the new right-click items (Edit Procedure..., Open..., Auto Note..., Add Procedure..., Sign Note...) and the Signed column's text. The rules are
 // ProcNoteEditing's (OpenPmsDentalBusiness); this file holds the window part only. ControlChart.cs calls in with one-line hooks.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

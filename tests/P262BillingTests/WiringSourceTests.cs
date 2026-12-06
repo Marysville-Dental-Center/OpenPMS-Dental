@@ -1,6 +1,6 @@
 // Source checks of the 26.2 billing and statements overhaul (package P262-BILLING) in the Windows Forms code. The windows are never shown in a
 // test run, and other 26.2 packages edit some of the same files, so these checks make sure the hooks and the moved settings stay in place.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

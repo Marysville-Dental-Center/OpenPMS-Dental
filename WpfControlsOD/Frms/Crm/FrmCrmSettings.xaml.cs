@@ -8,7 +8,7 @@
 // from the specification's field table with API-1's settings editor and read and saved with their ETag (ApiPracticeSettings). Each value is saved
 // to its owner: the refresh settings to the program's settings table, the Communication settings to the OpenPMS API. The calls run on a background
 // thread; this window only shows them. When the API does not answer or does not serve them, the window says so and the refresh settings still save.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.ComponentModel;

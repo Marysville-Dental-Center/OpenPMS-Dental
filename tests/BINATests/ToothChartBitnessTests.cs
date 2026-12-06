@@ -3,7 +3,7 @@
 // stays: the native declarations (P/Invokes) of SparksToothChart itself take their handles as IntPtr, and the Simple 2D chart (and the WPF chart a
 // stored DirectX or OpenGL choice starts) starts and draws on a hidden form. The lane runs this assembly as x86 (the test runner) and as x64 (its
 // x64 test build, -Projects BINATests -X64Test), so every check holds in the bitness of the test process. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

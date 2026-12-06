@@ -4,7 +4,7 @@
 // reader, the settings and certificate files written into a temp folder), -PlanOnly runs, and each script runs where it refuses before any
 // change (unelevated, outside the sandbox). Nothing is elevated, no service is installed, Windows Sandbox is never started, no certificate store
 // is opened and no database is used. Plus the checks the repository makes of the owner's scripts: ASCII only, no secret, its hosts.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

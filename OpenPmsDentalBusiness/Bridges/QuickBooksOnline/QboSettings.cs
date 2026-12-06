@@ -1,5 +1,5 @@
 // QuickBooks Online (direct): the office's settings and connection, kept in the QuickBooksOnline program's programproperty rows.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

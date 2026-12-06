@@ -5,7 +5,7 @@
 // image. The same made-up image is stored at 12, 11, 10 and 9 bits, as MONOCHROME2, MONOCHROME1 and signed, and each window must match
 // the 12-bit one. The 12-bit windows must be exactly what the algorithm gave before the fix (LegacyImportWindow below). Everything is
 // synthetic; no database or file is used.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

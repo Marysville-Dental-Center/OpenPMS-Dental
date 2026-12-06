@@ -1,6 +1,6 @@
 // P262-LINKS (Open Dental 26.2, item 45): the OrthoComposite program link button. Starts OrthoComposite with the selected patient's name and
 // birthdate; the rules are in OpenPmsDentalBusiness/VendorDirect/ProgramLinks/OrthoCompositeLink.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using CodeBase;
 using OpenPmsDentalBusiness;

@@ -3,7 +3,7 @@
 // main menu keep their items in order, one after the other, and the items past the right edge are listed for the owner (UQ-9), now with the
 // office's program link buttons of the copy. Each toolbar and the menu bar is pictured at each width (UT1-<width>-<module>-<toolbar>.png), the
 // strips of gallery G-UI2's toolbar part. The thread's renderer is the token renderer. Nothing is clicked but the module buttons; nothing is saved.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

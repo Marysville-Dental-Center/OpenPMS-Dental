@@ -2,7 +2,7 @@
 // PatientEdit entry with the old and new dates. Runs on a scratch MariaDB database built from the seed dump, the frozen 24.3.63 convert chain and
 // the fork migration runner, with synthetic patients only. Skipped (inconclusive) when the local MariaDB does not answer, or when
 // M2AUDIT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

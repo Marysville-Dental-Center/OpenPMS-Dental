@@ -1,6 +1,6 @@
 ﻿// Google OAuth 2.0 for the Gmail API: the installed-app flow (system browser, loopback redirect, PKCE S256) straight to Google, with the office's
 // own OAuth client. No Open Dental host is involved.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

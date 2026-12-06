@@ -1,7 +1,7 @@
 // Filter matching in DataConnectionBase.QueryMonitor (backlog package A-QM, feature v24_4-tools-querymonitor-filters).
 // The commands are MySqlConnector's, the program's own DbCommand (S3b-5 of the .NET 10 move: the System.Data.SqlClient ones used before are not
 // part of .NET 10); none of them connects, so their connections have no connection string.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using MySqlConnector;

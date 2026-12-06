@@ -1,6 +1,6 @@
 // Tests of the small wrapper and relay changes of package TC-0: the graphics device exception test (gone with the DirectX chart in TC-9a) and
 // the relay's perio mode setter.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Reflection;

@@ -2,7 +2,7 @@
 // camera chain land within 0.001 mm of the DirectX chain's screen points, which were computed with SharpDX.Mathematics and recorded before TC-9a
 // retired the DirectX chart (Baselines\legacy-numbers\directx-transforms.txt), and a marker vertex lands on the same pixel in the 3D layer and in
 // the 2D layer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

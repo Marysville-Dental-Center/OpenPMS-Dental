@@ -1,4 +1,4 @@
-// The adjust tools' filters (imaging design P3): ImageAdjust on synthetic pictures. Licensed under the GNU General Public License, version 2 or
+// The adjust tools' filters (imaging design P3): ImageAdjust on synthetic pictures. Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;

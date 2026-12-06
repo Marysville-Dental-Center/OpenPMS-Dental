@@ -1,5 +1,5 @@
 // Tests for the vendor-direct loopback redirect listener. Connects to 127.0.0.1 only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Net.Sockets;

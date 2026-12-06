@@ -4,7 +4,7 @@
 // tests/LibWebTests/EmailPreviewTemplateTests.cs. Each test keeps its name and its arrange, act and assert; only the harness changed (the region
 // at the top): a scratch database whose name starts with s0t_, made from db/init/new-database.sql like the other database tests of this
 // assembly, instead of the legacy unittest database and TestBase. Inconclusive without the local MariaDB. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using System;

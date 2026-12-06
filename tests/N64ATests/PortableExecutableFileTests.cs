@@ -1,7 +1,7 @@
 // CodeBase.PortableExecutableFile (N64-A): the PE header, CLI flags, metadata version, TargetFrameworkAttribute and core library of a file,
 // read without loading it. Checked on the synthetic plug-ins and against Mono.Cecil on every assembly of this test's output folder; native
 // files are read as native. Runs in the x86 test run and in the lane's x64 test build.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

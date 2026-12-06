@@ -3,7 +3,7 @@
 // installs, since it installs the staging folder as a whole, plus the setup files it installs into the Windows system folder) against what the
 // built program references, all the way down, and every assembly a shipped file references is shipped too or is part of the .NET 10 shared
 // framework (Microsoft.NETCore.App and Microsoft.WindowsDesktop.App), which the self-contained release ships whole as its "runtime" files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

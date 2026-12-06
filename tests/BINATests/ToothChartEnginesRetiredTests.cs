@@ -4,7 +4,7 @@
 // chart draws with the WPF chart or the Simple 2D chart only: a stored DirectX (0) or OpenGL (2) choice starts the WPF chart, which falls back to
 // Simple 2D with one log line, and a stored Simple 2D (1) stays 2D (O-30). DrawingMode keeps its three stored values. Replaces
 // ToothChartFallbackTests (BIN-A, TC-8), whose tests of the old engines' fallback went with that code; its tests of what stays are here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

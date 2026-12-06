@@ -1,6 +1,6 @@
 // Small synthetic PDF files for the V-DXC2 tests, built in memory: plain one- and several-page PDFs with a correct cross-reference table, and
 // variants that are encrypted (an /Encrypt entry in the trailer or in a cross-reference stream dictionary). No real documents, no patient data.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // The Audit Trail's grid without the window or a database (SECLOGHASH, docs/specs/remove-security-log-hash.md): every row has the grid's default
 // text colour, and the columns and texts are those FormAudit.FillGrid wrote before. Synthetic entries only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

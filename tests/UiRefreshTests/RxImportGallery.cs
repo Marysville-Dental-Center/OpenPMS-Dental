@@ -1,7 +1,7 @@
 // The gallery of RX-IMPORT (docs/specs/rx-setup-import.md, section 7; docs/port-notes/RX-IMPORT.md): the import preview (FormRxImportPreview)
 // with the rows of a synthetic file, one of them already in the list. FitGallery runs no Load and has no database, so the window's rows are
 // given here and its Load run, only when OPMS_UI_RXIMPORT_GALLERY=1: its other pictures stay as they are. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Reflection;

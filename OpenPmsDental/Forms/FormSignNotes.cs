@@ -1,6 +1,6 @@
 // FB-2a (docs/specs/fb2-chart-notes-and-claims.md, section 3.4): Sign Note, opened from the Progress Notes right-click menu for the selected
 // procedure notes. One signature, the doctor's; the rules and the save are ProcNoteEditing's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

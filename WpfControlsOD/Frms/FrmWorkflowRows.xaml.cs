@@ -1,6 +1,6 @@
 // API-2: the rows of a list of objects in a form (docs/specs/openpms-api-mode.md, 3.7.1): a sequence's steps, the quiet hours. Each row is a
 // form of the item schema of its own (FrmWorkflowForm); the rows keep every member, also those this build does not know.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

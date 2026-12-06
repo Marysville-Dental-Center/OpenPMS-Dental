@@ -5,7 +5,7 @@
 // entries under that prefix, every listing is filtered by it before an entry is touched, the public static methods (which would run the
 // program's real migration) are never called, and everything is removed in finally. All user names and passwords are synthetic.
 // The S3a-5f tests (case, '|' in names, the migration's retry) use FakeOldVault, an old vault in memory, so they never touch the real vault.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

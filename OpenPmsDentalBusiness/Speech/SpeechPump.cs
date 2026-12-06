@@ -1,7 +1,7 @@
 // Runs an engine's work on a thread-pool thread and hands its segments to the caller through a channel, so a caller on the UI thread awaits and is
 // never blocked, even by an engine that blocks its own thread (whisper.cpp's whisper_full does). Package SCRIBE-0 (docs/specs/scribing.md,
 // section 8.1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

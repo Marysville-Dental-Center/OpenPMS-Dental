@@ -8,7 +8,7 @@
 // that formats 12:00p, a date and time that wraps on two lines by design) with the reason. The width a value needs is measured as GridOD
 // measures and draws a cell: Graphics.MeasureString and DrawString with its StringFormat (a tab stop at 50, wrapping on) and its text
 // rendering hint, the font at the scale's size (GridOD.ComputeRowHeightOne), in a rectangle as wide as the column (GridOD.DrawRows).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

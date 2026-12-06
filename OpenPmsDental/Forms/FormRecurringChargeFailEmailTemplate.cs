@@ -1,6 +1,6 @@
 // The template of the e-mail sent when a recurring charge is declined (Open Dental 25.4, item v25_4-account-recurringcharge-fail-email, package
 // M2-RECUR in docs/specs/port-backlog.md). Opened from Preferences, Account, Rec and Rep Charges.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;

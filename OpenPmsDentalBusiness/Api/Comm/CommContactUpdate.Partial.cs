@@ -1,7 +1,7 @@
 // CRM-1: the request body of updateCommContact, which takes null as "clear this field" while the shared JSON options leave nulls out
 // (docs/specs/crm.md, section 11.6). A hand-written partial declaration beside the generated type (Generated/ApiModels.g.cs, not edited) with the
 // fields to send as null and a converter that writes exactly the fields set and those, by their specification names.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

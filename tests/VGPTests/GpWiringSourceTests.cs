@@ -1,6 +1,6 @@
 // V-GP source checks: the payment window's hooks, the V1 rename (display only), the one-processor rule on every setup window, the program link
 // registrations, vendor neutrality (no links, logos or promotion), and that nothing here talks to an Open Dental host. Reads the source only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

@@ -1,5 +1,5 @@
 // A small PNG encoder for the chart baselines: on one framework the bytes depend only on the pixels, and the files are smaller than GDI+'s.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.IO;

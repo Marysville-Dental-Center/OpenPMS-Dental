@@ -1,7 +1,7 @@
 // X12-SENDER rule tests (docs/port-notes/X12-SENDER.md): who the sender of an X12 batch is when the clearinghouse has no Sender TIN. Owner
 // decision of 2026-11-15: the practice's own TIN, name and telephone, never Open Dental Inc's. No database: the values come in through
 // X12SenderSource, as X12SenderSource.FromCache fills them from the preference, clinic and provider caches. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

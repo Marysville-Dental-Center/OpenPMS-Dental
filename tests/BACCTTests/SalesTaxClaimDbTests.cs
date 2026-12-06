@@ -1,6 +1,6 @@
 // v25_1-account-salestax-procs-on-claims: procedures with the sales-tax code go on insurance claims like any other procedure, picked by the user or
 // by Create Claim. Only the existing "Do not usually bill to insurance" rule keeps them off.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

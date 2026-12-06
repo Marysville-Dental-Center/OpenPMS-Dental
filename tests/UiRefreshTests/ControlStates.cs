@@ -1,7 +1,7 @@
 // The real controls of package UI-4a put in each state off screen (StateControls), and the design sheet's drawing of each state at a control's
 // own bounds (StateDrawings: SheetPainter's shapes with the light tokens, as DesignSheetControls draws the families, without the text). Used by
 // ControlStateTests and by the G-UI1 part 2 state strips (ControlStateGallery). docs/port-notes/UI-4a.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

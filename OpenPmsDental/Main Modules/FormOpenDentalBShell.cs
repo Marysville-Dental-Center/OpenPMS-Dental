@@ -1,6 +1,6 @@
 // B-SHELL additions to the main window: the module switch blur (25.2) and the File Monitor menu item (25.3). The hooks in FormOpenDental.cs and
 // FormOpenDentalMenus.cs are one line each.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Linq;

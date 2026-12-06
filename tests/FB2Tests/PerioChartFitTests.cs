@@ -2,7 +2,7 @@
 // a room smaller than today's draws today's chart; a maximised window on a 1920 x 1080 and a 2560 x 1440 screen grows the rows about 1.5 times
 // and the site columns about twice, the same at 100% and 150%; the grown chart fits its room; the typed numbers are about three quarters of
 // a probing row, about 12 to 13 point instead of 7.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;

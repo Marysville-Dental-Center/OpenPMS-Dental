@@ -1,5 +1,5 @@
 // Vendor-direct integrations: the setup window for the USPS address validation program link (the office's own USPS app credentials).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;

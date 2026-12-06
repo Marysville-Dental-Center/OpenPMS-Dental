@@ -4,7 +4,7 @@
 // S2-1 of the .NET 10 move), and since S2-4 those files come from the packages only: "Required dlls" holds just the files that have no package,
 // and each package file the release ships is the file of the package at the version the lock files name. A later package that replaces one of
 // these files changes its line here on purpose.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

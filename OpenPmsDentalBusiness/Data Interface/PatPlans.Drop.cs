@@ -2,7 +2,7 @@
 // plan's PlanNum, so two plans with the same carrier name can be told apart. The PlanNum was already the entry's foreign key; now it is in the
 // text too. The same goes for the other audit entries of paths that drop a patient from a plan through PatPlans.Delete: the X12 834 import
 // (InsPlanDropPat) and Edit Insurance Plan's Delete (subscriber or whole plan).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 namespace OpenPmsDentalBusiness {
 	public partial class PatPlans {
 		///<summary>"(PlanNum 123)". Shared by every audit entry that records a dropped plan.</summary>

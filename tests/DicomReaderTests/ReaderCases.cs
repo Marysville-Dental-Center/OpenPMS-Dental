@@ -1,7 +1,7 @@
 // The synthetic DICOM files that every reader of DicomHelper is checked against: each encoding, photometric interpretation, bit depth and
 // compressed format the program meets, made in the test from NEMA PS3.3, PS3.5 and PS3.10 (SyntheticDicom.cs, SyntheticEncodings.cs). No
 // patient image. FoDicomBaseline.cs holds what fo-dicom 4.0.7, the reader before the in-house one, read from each of them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

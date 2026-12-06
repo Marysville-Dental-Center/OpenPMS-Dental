@@ -6,7 +6,7 @@
 // still no write after the cancel), and a second ShowDialog while the first action still runs (each run keeps its own token). The rows are
 // synthetic, in a scratch database of this class whose name starts with s3a1b_ (dropped afterwards) on the local MariaDB only; the windows are
 // the real ones, closed by their X from a timer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

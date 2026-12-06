@@ -1,5 +1,5 @@
 // A module of a test assembly (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md, section 5): the protocol tests' fake module.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Reflection;

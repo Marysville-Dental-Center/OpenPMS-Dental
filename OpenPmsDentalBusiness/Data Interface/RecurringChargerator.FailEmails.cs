@@ -1,6 +1,6 @@
 // The recurring charge run's part of the failure e-mail (Open Dental 25.4, item v25_4-account-recurringcharge-fail-email, package M2-RECUR in
 // docs/specs/port-backlog.md). The rules are in RecurringChargeFailEmails.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

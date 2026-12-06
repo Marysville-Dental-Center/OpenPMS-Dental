@@ -1,6 +1,6 @@
 // Trojan Express Collect (Open Dental 26.2 item 46, "Deprecated Trojan Express Collect bridge"): the bridge's windows and queries stay removed, the
 // program row is a discontinued link, and fork migration step 2026110781 disables it and deletes its buttons. The Trojan benefit link stays.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // The detail of one measure of the Measure Calc window (package EHR-4a of docs/specs/ehr-rebuild-plan.md, section 9.1): its texts, its
 // exclusion count and the engine's audit list of patients. Double-clicking a patient passes them up to the EHR window, which switches the Chart.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Windows.Forms;

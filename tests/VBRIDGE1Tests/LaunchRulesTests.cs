@@ -1,6 +1,6 @@
 // The launch rules of the V-BRIDGE1 program links, without a database: the address the Overjet and Insurance Answers Plus buttons open and the
 // command line the DTX Studio buttons start. Nothing is started; synthetic patients only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using CodeBase.VendorDirect;

@@ -2,7 +2,7 @@
 // from the API's match (CallerViewBuilder), the live call an answered call is (LiveCallPick), this workstation's line text
 // (SoftphoneLineTextBuilder), and the adapters the softphone takes for a sign-in (ApiCallerLookup, ApiSoftphoneLineSource). Everything the
 // API answers is untrusted text: cleaned and cut. Nothing of a number, a name or a match is logged (IDs, counts and states only).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

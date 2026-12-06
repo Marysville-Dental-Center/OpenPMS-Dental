@@ -2,7 +2,7 @@
 // QuickBooks Online is the program's own code (OpenPmsDentalBusiness.Qbo, OAuth and REST) and never goes through the helper or QBFC; QuickBooks
 // Desktop keeps its public methods (the four windows that call them do not change) and sends today's arguments to the helper. The end-to-end
 // test runs a copy of the helper with a stand-in for its QuickBooks module (no QBFC, no QuickBooks); the copy is ended and deleted.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.IO;

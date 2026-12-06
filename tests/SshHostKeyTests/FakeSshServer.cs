@@ -2,7 +2,7 @@
 // an Ed25519 host key that signs the exchange hash) and records every message the client sends. It never encrypts and never authenticates: a
 // client that trusts the host key sends SSH_MSG_NEWKEYS, and the server then closes the connection. So a test can tell, with a real SSH.NET
 // client, whether the client accepted the server's key, and that a client that refused it never got as far as authentication.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

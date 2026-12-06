@@ -2,7 +2,7 @@
 // schema from the reference embedded in OpenPmsDentalBusiness (SchemaVerifier.GetReference) and synthetic rows only; nothing here reads or copies an
 // office database. Same naming and clean-up pattern as tests/ForkMigrationTests/TestDb.cs. Database tests are skipped (inconclusive) when no
 // server answers, or when M2MISC_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

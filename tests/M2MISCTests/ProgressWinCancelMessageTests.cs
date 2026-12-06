@@ -4,7 +4,7 @@
 // test hook between the wait and the decision) and for an action whose catch would show an error from the worker (it rethrows the cancel, as
 // DemandForce, PaySimpleAchStatusSync and QuickBooksOnline.RunForWindow do). The callers that showed a message from the worker's result after
 // a cancel are checked in their source. No database: a command refused after the cancel is refused before any connection is opened.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Linq;

@@ -2,7 +2,7 @@
 // Deleted charts are exempt (owner, 2026-12-05: "allow nonpatient, deleted and archived patient"). Held by the unique key portal_active_email_uniq on the patient portal column patient._portal_active_email (schema step 2026120501). This class
 // has the rule's message, the duplicate-key test, the read of every shared address (the check before the upgrade and the report) and the
 // look-up of the patient who has an address (the checks before a save). Patient data never goes into a log here: counts and PatNums only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

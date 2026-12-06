@@ -1,6 +1,6 @@
 // The inventory windows built in memory and never shown: each one builds, and every control lies inside it. And the source rule that makes the
 // Materials used panel reach every completion path: the program's windows change procedures only through Procedures.Insert and Procedures.Update.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

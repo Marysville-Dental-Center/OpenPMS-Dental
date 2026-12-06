@@ -1,6 +1,6 @@
 // How the UDS+ report is wired in: report name, dispatcher, Report Setup, the migration step and its level, the preference, the permissions and
 // the audit entries. Source and reflection checks only; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

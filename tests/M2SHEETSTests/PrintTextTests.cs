@@ -1,5 +1,5 @@
 // Printing and screen layout of sheet text: SheetTextDrawing.DrawString (the print path) and ApplyDirection (screen, designer and print).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

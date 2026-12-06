@@ -1,6 +1,6 @@
 // V-BRIDGE1, Open Dental 25.1 item v25_1-setup-overjet-bridge: the Overjet program link opens the vendor's web app in the default browser.
 // The office signs in on the vendor's own page with its own account; nothing passes through any other server.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {

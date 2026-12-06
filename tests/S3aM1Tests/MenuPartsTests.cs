@@ -1,7 +1,7 @@
 // The other menu parts of package S3a-M1, built in memory and never shown: PopupHelper's links as ToolStripMenuItems (the texts and order the
 // MenuItems of the bridge had; S3a-M3b removed the bridge), the toolbar button's drop-down members, ODR's ComboBoxMulti list on a
 // ContextMenuStrip, and the sheet combo box texts that SheetFields escapes for a menu.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

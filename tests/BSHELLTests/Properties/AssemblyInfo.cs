@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tests for the main window and cross-module integration (package B-SHELL).")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyProduct("BSHELLTests")]
-[assembly: AssemblyCopyright("GPL v2")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: ComVisible(false)]
 [assembly: Guid("0667c445-11f0-44f7-83cb-afafac1710b1")]
 [assembly: AssemblyVersion("1.0.0.0")]

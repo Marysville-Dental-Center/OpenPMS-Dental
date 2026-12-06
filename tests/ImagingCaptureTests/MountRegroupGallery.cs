@@ -3,7 +3,7 @@
 // with Single Image, at 100% and 150%, drawn off screen as ImgDispGallery draws its windows. OPMS_FB2B2_GALLERY names the folder;
 // OPMS_FB2B2_GALLERY_BEFORE=1 draws the image list and the bar as they were (one item selected; no Single Image). Group into Mount is new and
 // has no before. Synthetic pictures and rows on the scratch database only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

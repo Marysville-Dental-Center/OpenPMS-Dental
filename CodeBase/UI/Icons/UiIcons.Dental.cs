@@ -3,7 +3,7 @@
 // state: the selected module, a toggled button). WPF: UiIcons.GetGeometryWpf(UiIcons.GetDesign(dentalIcon,sizePixels),sizeSlot,scale);
 // Direct2D: OpenPmsDental.UI.Direct2d.FillIcon and DrawIcon with the same design. System and System.Drawing only, C# 7.3: RdlDesign can compile
 // this file in as a linked file with the other linkable icon files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

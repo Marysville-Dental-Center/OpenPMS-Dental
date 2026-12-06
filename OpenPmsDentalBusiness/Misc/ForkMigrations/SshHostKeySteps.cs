@@ -1,6 +1,6 @@
 // Remembered SSH host keys (docs/specs/ssh-host-keys.md): the fork-only table sshhostkey and the step that creates it, level 2026110221 of this
 // feature's range 2026110221 to 2026110229. No step writes a row: the first connection to each server stores its key (SshHostKeys.InsertFirstUse).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

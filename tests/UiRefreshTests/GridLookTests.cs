@@ -7,7 +7,7 @@
 // with UI-2b's Segoe UI (the token override), inside the grid's unchanged bounds. Also the India check (the Arial switch stays).
 // The opt-in Gallery_GridStrips writes the grid part of G-UI1 part 2 (100-200%, WinForms above WPF) and the grid strips for G-UI2 (today's font
 // beside UI-2b's). No window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

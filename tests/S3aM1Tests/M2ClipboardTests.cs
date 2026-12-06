@@ -3,7 +3,7 @@
 // the paste reads only that format. The round trips use private data objects in this process and never the system clipboard: a WPF
 // DataObject as the copy makes it, read back directly and through its OLE interface by a WinForms DataObject, which is how the paste's
 // Clipboard.GetDataObject sees a copy (the data goes through a memory block as on the clipboard).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

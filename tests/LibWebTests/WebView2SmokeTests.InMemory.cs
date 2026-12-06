@@ -3,7 +3,7 @@
 // The program's temp folder and the temp folder itself are compared before and after: no new file holds the pages' text or the email's image,
 // and no page file appears. The test's own WebView2 profile is searched as well, so the browser keeps no copy of either page on disk. Runs only
 // with the WebView2 Runtime (Inconclusive otherwise, as the other smoke tests); every address is local.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -1,6 +1,6 @@
 // The Windows functions the 32-bit helper program calls (S3a-13 of the .NET 10 move). Pointer-sized values are IntPtr, so the declarations
 // hold for a 64-bit build too.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;

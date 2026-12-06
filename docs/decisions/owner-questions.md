@@ -25,7 +25,7 @@ These are in v0.0 as described. Each one is a default, not a final answer: **cha
 9. **The Word letter merge uses late binding** (BIN-B 2). No Office interop assembly and no `stdole.dll` ship; the merge needs Word installed, as before. Change it if you disagree.
 10. **RS232 and DotNetZip are replaced** (BIN-B 5 and 6): the BCBS Georgia dial-up path uses .NET's `SerialPort`, and every zip (the release channel too) uses `System.IO.Compression`. Change it if you disagree. **Superseded for the dial-up path (2026-11-08):** the BCBS Georgia dial-up terminal is removed in the clean-up stage of the .NET 10 move; the DotNetZip replacement stands. (That cut was corrected to kept the same day; the owner cut the dial-up path on 2026-11-28, and BCBSGA-CUT removed it.)
 11. **fo-dicom, NDde and the Google APIs client libraries ship in v0.0, pending the licence question** (REL-FILES 1 to 3; the questions are under "Release v0.0" below). Change it if you disagree. Since then fo-dicom was replaced (2026-11-02) and NDde removed (2026-11-07, REL-FILES 2); the three program links that used NDde came back on an in-house DDE client (2026-11-08, S0-R).
-12. **README.md says "GNU GPL v2 or later"** (REL-FILES 6), as the source headers do ("either version 2 of the License, or (at your option) any later version"). Change it if you disagree.
+12. **README.md says "GNU GPL v2 or later"** (REL-FILES 6), as the source headers do ("either version 2 of the License, or (at your option) any later version"). Change it if you disagree. **Changed on 2026-12-05:** the fork's own code is under the GNU AGPL v3 or later; Open Dental's code keeps the GPL v2 or later ("AGPL for the fork's code and the API specification", below).
 13. **The side programs are not shipped**: the HL7 service, the Middle Tier server, CentralManager, DatabaseIntegrityCheck, MySQLManager and the replication service. The setup installs the program, `ServiceManager.exe` and `UpdateFileCopier.exe` (the program uses both). The Middle Tier comes with a licence condition: the PDFsharp built here is a modified AGPL work (route B, your decision of 2026-11-02: PDFsharp/MigraDoc 6.5 kept under the AGPL and built from empira's GitHub source as a git submodule, with an open `PdfSharpLicense.cs` in place of empira's closed `PdfSharp.License.dll`; LIB-PDF under "Release v0.0" below), so a hosted Middle Tier, even one without local changes, falls under the AGPL's network clause (LIB-PDF, point 3). Before the Middle Tier is ever shipped or hosted, it must prominently offer its remote users the Corresponding Source, such as a link to the release's `OpenPmsDental-<version>-source.zip`; it has no such offer today. **Decided (2026-11-02):** the offer is built when the Middle Tier is first shipped, not before ("only when it's first shipped"). Change it if you disagree.
 14. **The installer is not signed** (your decision for v0.0). SmartScreen warns; the release notes tell the office to compare the SHA-256 with `SHA256SUMS.txt`. Change it if you disagree.
 15. **Inno Setup builds the installer.** Its author asks commercial users to buy a licence (since 6.5.0); its FAQ says this is not strictly required. Change it if you disagree (the fallback is a PowerShell script in an IExpress or 7-Zip self-extractor).
@@ -1460,7 +1460,7 @@ Scribing:
   settings, preview, templates, the workflow settings, runs, history and alerts ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md),
   section 3.7); the separate Workflow Alerts window becomes its Alerts tab, with the toolbar count.
 - **API-0's questions, 2026-11-29** ([specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 9, questions 6 to 9): the
-  specification's licence: "Keep GPL-3.0-only"; the shared certificate and who the user is: "These are different things. The cert is for
+  specification's licence: "Keep GPL-3.0-only" (superseded on 2026-12-05: AGPL-3.0-or-later, below); the shared certificate and who the user is: "These are different things. The cert is for
   openPMS to API auth. User perm is gated by ad cred"; the connection settings tool keeps saving the API address; "TLS 1.3 only" (API mode
   needs Windows 11 or Windows Server 2022 and later).
 - **The API address, configured like the database, 2026-11-29:** "Setup > OpenPMS API: why not configure API endpoint the same way db is
@@ -1849,3 +1849,25 @@ The owner asked: "smaller UI changes: the phone on top menu is wider than others
 ## Areas moved to the API switch with their release (2026-12-05)
 
 Told that maintenance waits for the office to turn it on in Setup > OpenPMS API > Areas, the owner said: "Don't need a flag to turn it on. Can you make it switch at the next release?" Asked in cards which computers then use the API, "Every computer, API required" (not only those with an API address; a computer or practice without the API cannot use maintenance); and the Areas window, "Remove it (Recommended)". Then, for every later area: "this applies for future migrations too. When something is moved from db to API. it's auto switched at next release. No need for extra configuration." This supersedes the office-wide switch of 2026-11-29 ("Office-wide switch", [openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.1) and the switch in [maintenance-api.md](../specs/maintenance-api.md).
+
+## AGPL for the fork's code and the API specification (2026-12-05)
+
+The owner said: "I like to change oss license to agpl the latest to provide protection for using it in cloud and not contributing. same for
+the API repo", and then "make it so that any of our changes from opendental is agpl". Told that Open Dental's own code stays under its
+GNU GPL v2 or later (only its copyright holders could change that) and that every contributor to the fork and to the API repositories must
+agree, the owner answered in cards: the contributors "they already agree", and "they both belong to the same org"; the version,
+"AGPL-3.0-or-later (Recommended)"; and for the API, "just the API repo. the other one is private anyways".
+
+What it means:
+
+- Every file the fork added, and every change it made to Open Dental's files, is under the GNU Affero General Public License, version 3 or
+  (at the user's option) any later version. `LICENSE` holds the AGPL text; the fork's headers say "GNU Affero General Public License,
+  version 3 or later". Open Dental's code keeps "GNU GPL version 2 or later" wherever it is (`LICENSE-GPL-2.0.txt`), and every Open Dental
+  copyright line and notice stays as it is. The AGPL combines with the GPL version 3, not version 2, so Open Dental's code is conveyed in the
+  program under the GPL version 3 (`LICENSE-GPL-3.0.txt`), and the AGPL's network clause (section 13) applies to the program as a whole: a
+  changed version offered to users over a network must offer them its source ([NOTICE](../../NOTICE)).
+- The attribution sentence the owner chose (Help > About, NOTICE) is unchanged: it describes Open Dental's license.
+- The OpenPMS API specification (OpenPMS-Dental-API) moves from GPL-3.0-only (API-0, 2026-11-29) to AGPL-3.0-or-later; the generated client
+  types in this repository carry the same licence ([openpms-api-mode.md](../specs/openpms-api-mode.md), "Licence"). The private
+  implementation repository is not changed.
+- Releases already published keep the licences they were published under.

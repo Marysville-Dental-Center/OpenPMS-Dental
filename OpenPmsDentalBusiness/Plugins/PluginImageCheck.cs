@@ -3,7 +3,7 @@
 // so it must be a .NET assembly of a bitness and a target framework this process can load. Both loaders (PluginLoader.LoadAllPlugins in
 // WpfControlsOD for the program, Plugins.LoadAllPlugins for the Middle Tier) go through Plugins.LoadPlugin, which asks GetRefusalReason first
 // and gives a plug-in it refuses, or one that fails to load, a clear reason naming it, written to the log (Logger, sub folder Plugins).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using CodeBase;

@@ -1,6 +1,6 @@
 // IMG-P4d: video documents in the Imaging module: which files are videos, the trim rules, the times shown, the description of a frame saved as
 // a photo, the tree's picture, and how the module shows a video (the player in place of the image). The module cannot be opened in a test
-// run, so the wiring is read from the sources. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+// run, so the wiring is read from the sources. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 // repository root.
 using System.Drawing;
 using System.IO;

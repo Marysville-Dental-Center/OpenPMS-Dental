@@ -4,7 +4,7 @@
 // Directory.Build.targets); and the types the chart will use load from the program folder's own Helix files while every framework type comes
 // from the .NET runtime: a MeshBuilder box, made into a WPF MeshGeometry3D, in a child process (TestProbeHost) since S3a-8b of the .NET 10 move.
 // No chart code uses Helix yet, and nothing here starts the program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

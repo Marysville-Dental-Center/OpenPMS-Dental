@@ -1,5 +1,5 @@
 // FB-2a step 2 (docs/specs/fb2-chart-notes-and-claims.md, sections 3.2, 3.4 and 8): ProcNoteEditing's rules, without a database or window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

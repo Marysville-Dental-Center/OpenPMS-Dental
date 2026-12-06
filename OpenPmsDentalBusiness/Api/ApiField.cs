@@ -1,6 +1,6 @@
 // One field of a settings schema, as the generated field tables (Generated/ApiModels.g.cs, ApiSchemaFields) describe it. Package API-1
 // (docs/specs/openpms-api-mode.md, section 3.8).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

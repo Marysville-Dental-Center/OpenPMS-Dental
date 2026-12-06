@@ -1,5 +1,5 @@
 // The rule for tests that check a built file: inconclusive when the file is not built, a failure when OPMS_REQUIRE_BUILD_OUTPUT=1.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

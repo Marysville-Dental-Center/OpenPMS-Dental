@@ -2,7 +2,7 @@
 // upper left corner of the operatory header shows (Schedules.GetPracticeNotesForApptModule) and the text of its hover tip
 // (Schedules.GetPracticeNotesText), with clinics off and on. The schedule rows are built in memory; the database holds only the preferences and
 // the made-up clinics the clinic cases need. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 // are made in the scratch copy by the business layer as Setup > Security's Set All and the tree's unticking make them (UserControlSecurityTree.SetAll's
 // own rules), and removed again at the end of group J. Log Off and log on run as a person's would: the main menu's Log Off item, the "Are you sure"
 // box answered OK, and the log-on window's user list, blank password and OK.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

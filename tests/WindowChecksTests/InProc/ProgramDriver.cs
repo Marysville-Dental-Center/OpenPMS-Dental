@@ -10,7 +10,7 @@
 // those handlers and ends the window's thread, and the process is ended. They are removed before the harness closes any window left open
 // (Stop, a timed-out or stopped check), and the log-on window is never cancelled (Ui.Close logs on as Admin instead), because a cancelled log-on
 // window reaches the program's exit too.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

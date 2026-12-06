@@ -1,7 +1,7 @@
 // Every SSH path goes through the host key check: only OpenPmsDentalStorage references SSH.NET, every SSH.NET client it creates is attached to
 // the check and connects through it, every caller passes the program's store, and the window, its menu entry and the audit-only permission are
 // wired (source checks; the window is WinForms and is never opened here).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

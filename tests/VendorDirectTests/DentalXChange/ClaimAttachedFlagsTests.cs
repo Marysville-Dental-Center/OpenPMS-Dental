@@ -1,5 +1,5 @@
 // Tests for the claim.AttachedFlags rules of the DentalXChange "Submitted" flag (Open Dental 24.4, v24_4-claims-dxc-attachment-submitted).
-// No database. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// No database. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

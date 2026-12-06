@@ -1,5 +1,5 @@
 // CareCredit (Synchrony) patient financing: pending-result polling and batch QuickScreen, in place of Open Dental's webhook relay and eConnector.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

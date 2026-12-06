@@ -1,5 +1,5 @@
 // Tests for package B-WIKI that need no database: the search limit setting, the read-only copy's HTML rewriting, index and search data.
-// Synthetic content only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Synthetic content only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // IMG-P3a: the saved adjust filters (documentadjust) are applied wherever the module turns an image into its picture after brightness/contrast,
 // and in the shared export/print path. The windows cannot be opened in a test run, so these tests read the sources. Licensed under the GNU
-// General Public License, version 2 or later. See LICENSE in the repository root.
+// Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;

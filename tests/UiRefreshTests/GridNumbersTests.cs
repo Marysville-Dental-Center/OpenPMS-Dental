@@ -1,6 +1,6 @@
 // UI-12T item 2: the layout grid's numbers have one source, Data\grid-numbers.tsv (read by tools/UiFit/grid_tools.py and grid_hand.py);
 // CodeBase.UiGrid has the same numbers as constants for product code. This test fails when the two differ.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -2,7 +2,7 @@
 // db/init/new-database.sql with every fork migration of this build run on it (the Open Dental 26.2 schema step among them). Its name starts with
 // "test_p262reports_" plus this run's id, so a test can never drop anything else and runs from other worktrees never collide. Synthetic rows only.
 // Skipped (inconclusive) when the server does not answer, or when P262REPORTS_TEST_DB=skip. P262REPORTS_KEEP_DB=1 keeps it for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

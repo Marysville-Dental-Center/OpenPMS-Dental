@@ -2,7 +2,7 @@
 // the same time never edit the same file: Data\grid-windows, grid-hand, grid-known, grid-runtime-texts, fit-fixes-superseded and
 // layout-snapshot hold pilot.tsv, 1.tsv, 2.tsv, ... (the snapshot also unsliced.tsv, the designer files no slice owns). Every file of a folder
 // has the same column header; the tests read the union in slice order. tools/UiFit/split_grid_data.py (slice_data.py) is the Python side.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

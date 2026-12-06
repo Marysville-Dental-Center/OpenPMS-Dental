@@ -1,7 +1,7 @@
 // Finds the places of one compilation that write a double or float as text, or add a fractional time, with the compiler's types (S3b-FMT,
 // docs/port-notes/S3b-FMT.md). A place already routed through the helpers is not found: it no longer calls double.ToString, concatenates a
 // double, or calls DateTime.AddHours with a double.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // Glidewell accounts, lab case products and sending a lab case with a fake client, on a scratch database at the 26.2.0 reference schema.
 // Skipped (inconclusive) when the local MariaDB does not answer. Synthetic data only; Glidewell is never called.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,7 +1,7 @@
 // The graphical perio chart's printout and saved image (package TC-7, docs/specs/wpf-tooth-chart-plan.md, the TC-7 row): FormPerioGraphical's
 // RenderPerioPrintout copied line for line, so the image tests can draw it around the WPF chart's picture without referencing the program. A source
 // test (PerioPrintoutTests) keeps the copy in step with the window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

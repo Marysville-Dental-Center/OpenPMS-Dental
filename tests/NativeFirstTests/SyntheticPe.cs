@@ -1,6 +1,6 @@
 // Synthetic PE files for the native-first tests (S3a-14n): the smallest image whose headers PeImageInfo reads, with a chosen machine type,
 // optional header (PE32 or PE32+) and, for a .NET assembly, a CLI header with chosen flags. No code: nothing can or does load these files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using CodeBase;

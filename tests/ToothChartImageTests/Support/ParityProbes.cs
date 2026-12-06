@@ -1,6 +1,6 @@
 // The parity probes of the WPF chart against today's DirectX pictures (package TC-3, docs/specs/wpf-tooth-chart-plan.md section 7): the colour at
 // each tooth's facial and occlusal surface centre and on its X, build-up, implant and root canal, and the allowance list of reviewed exceptions.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

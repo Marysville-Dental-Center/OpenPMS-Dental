@@ -2,7 +2,7 @@
 // entries, before (an entry without a matching securityloghash row in red, as the window drew it) and after (every entry in the grid's default
 // colour), at 100% and 150%. FitGallery runs no Load and has no database, so the grid is filled here, only when the gallery's variable asks for
 // it: FormAudit's other pictures stay as they are. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

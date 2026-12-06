@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tests for DICOM X-rays on insurance claims (CLAIM-DCM): the 8-bit copy each claim attachment path renders and builds.")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyProduct("CLAIMDCMTests")]
-[assembly: AssemblyCopyright("GPL v2")]
+[assembly: AssemblyCopyright("GNU AGPL v3 or later")]
 [assembly: ComVisible(false)]
 [assembly: Guid("2746a7ed-826b-4463-906a-466d3880e5e1")]
 [assembly: AssemblyVersion("1.0.0.0")]

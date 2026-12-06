@@ -1,7 +1,7 @@
 // Integration tests for the EMAIL-UI package's token and download paths against a scratch MariaDB database on this computer: a Gmail or Microsoft
 // 365 address that is turned off, not authorized, or holds a token issued under Open Dental's app never reaches a vendor, and refreshing never
 // writes a token to the database. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when
-// VENDORDIRECT_TEST_DB=skip. No network call is made. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+// VENDORDIRECT_TEST_DB=skip. No network call is made. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 // repository root.
 using System;
 using CodeBase;

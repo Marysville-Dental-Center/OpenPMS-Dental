@@ -1,7 +1,7 @@
 // UI-12T (docs/port-notes/UI-12.md, "Tooling (UI-12T)"): the grid's data folders of one file per rollout slice. No window (no snapshot row)
 // is in two files, every row is in its slice's file, the superseded fit fixes name rows of fit-fixes.tsv, and the snapshot writer writes a
 // slice's rows into its own file only. tools/UiFit/split_grid_data.py makes the folders (its --check run is the Python side's test).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

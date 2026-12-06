@@ -3,7 +3,7 @@
 // taken. It is turned to match the camera's orientation, scaled so its longest side is at most 1600 pixels, and saved anew as a JPEG (which drops
 // what the camera wrote into the file: where it was taken, the device), lowering the quality until it fits the texting line's picture limit
 // (CommLine.MaxPictureBytes). In memory only: never written to a file, never logged. No window: run it on a background thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -3,7 +3,7 @@
 // the default client is GlidewellClientBlocked, which never opens a connection. A transport built later from Glidewell's partner documentation
 // implements IGlidewellClient and calls Glidewell directly from the workstation with the office's own account credentials, never through any
 // other company's server. Tests use a fake.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.VendorDirect.Glidewell {

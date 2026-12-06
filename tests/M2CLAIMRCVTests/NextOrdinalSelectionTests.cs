@@ -1,6 +1,6 @@
 // Claims.SelectNextOrdinalClaims and Claims.GetClaimOrdinal on in-memory rows (no database): which unsent claims the related-claims prompt offers
 // after a claim of any ordinal is received (Open Dental 26.1). Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

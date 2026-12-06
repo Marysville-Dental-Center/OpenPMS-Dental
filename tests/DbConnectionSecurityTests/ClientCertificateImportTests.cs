@@ -6,7 +6,7 @@
 // over an entry without a usable key. Its fix round: a usable key the tool did not create never gets the users' read access, and a save
 // that fails after the import undoes or records it. Throwaway keys of the current user only, in a store of the current user with a name of its own
 // (ClientCertificateTestStore, through ImportPfx's internal overload, or StoreNameForTests); never LocalMachine\My, CurrentUser\My or a real
-// certificate. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// certificate. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,7 +1,7 @@
 // Database tests for the eForm Patient List and Ins Pick fields and pending insurance (package A-EF2) on a scratch MariaDB database upgraded to the
 // Open Dental 25.3.48 schema by the fork migration runner. Synthetic families, carriers and plans only. Skipped (inconclusive) when the local MariaDB
 // does not answer, or when EFORM_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

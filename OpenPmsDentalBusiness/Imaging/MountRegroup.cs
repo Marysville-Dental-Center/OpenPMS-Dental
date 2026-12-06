@@ -3,7 +3,7 @@
 // images into a new mount. Every image keeps its document row, DocNum and file; only MountItemNum, DocCategory and, where empty, Description
 // and ToothNumbers change, and its AI drawings move between the mount's coordinates and its own. The plans are pure; Apply re-reads what the
 // window saw, refuses a stale change as a whole, and writes in an order that never leaves an image in neither place.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

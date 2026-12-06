@@ -2,7 +2,7 @@
 // (UiScrollPaint, UiScrollLook, WPF's UiLookScroll), the slider (UiSliderPaint's track bar part, UiTrackBarLook), the stock button, check box,
 // grey block, progress bar, border, calendar, data grid view and link label looks (UiLooks) and the time pattern (TableTimeBar): the colours
 // come from the tokens, the sizes scale with the bar or the scale, and the drawing puts the tokens where the shape is. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

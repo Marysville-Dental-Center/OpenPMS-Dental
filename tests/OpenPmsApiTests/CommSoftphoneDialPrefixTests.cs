@@ -1,7 +1,7 @@
 // CRM-3c (docs/specs/click-to-call.md, section 10): the dial prefix against the fake API: read (no record: 404, a record, a value that is not
 // valid), saved with the ETag read (only DialPrefix sent; cleared with an explicit null), a 412 when the record changed elsewhere, created
 // without If-Match when the workstation had no record, and refused without Setup or Phone Extension. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

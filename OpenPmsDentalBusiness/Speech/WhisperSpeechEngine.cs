@@ -1,7 +1,7 @@
 // The speech layer's engine on Whisper.net 1.9.1, the .NET binding of whisper.cpp, with its Vulkan and CPU runtimes. Package SCRIBE-0
 // (docs/specs/scribing.md, section 8.1). The program never downloads a model: Whisper.net's WhisperGgmlDownloader is not used here (SpeechTests
 // reads this folder for it).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

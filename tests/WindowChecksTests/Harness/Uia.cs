@@ -2,7 +2,7 @@
 // the process and always with a timeout: a search from the desktop root took minutes in the spike. Patterns only (Expand, Invoke, Value,
 // SelectionItem): no input is sent. A WinForms MenuStrip (RdlDesigner's main menu since S3a-M3a, which has no native HMENU) is reached by its
 // items' texts through the strip (ChooseMenuStripItem, WINCHK-4).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

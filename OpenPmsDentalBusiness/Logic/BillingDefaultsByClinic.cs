@@ -1,6 +1,6 @@
 // Billing Defaults per clinic (Open Dental 26.2 release notes: "Reconfigured Billing Defaults and added ability to set some settings per
 // clinic"; package P262-BILLING, docs/port-notes/P262-BILLING.md). Which settings are per clinic is this program's choice (INFERRED there).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

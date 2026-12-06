@@ -1,6 +1,6 @@
 // Scratch databases on the local MariaDB for the SWMAP tests, after the pattern of tests/M201Tests/ScratchDb.cs. Nothing here reads or copies an
 // office database: the tables come from the reference schemas embedded in OpenPmsDentalBusiness and every row is made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

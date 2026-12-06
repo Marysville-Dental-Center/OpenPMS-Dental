@@ -1,7 +1,7 @@
 // A scratch database on the local MariaDB for the M2-NOTES database tests: a fresh 24.3.63 database built like tools/New-DevDatabase.ps1, then
 // upgraded by the fork migration runner (25.3.48, then 26.1.70, which adds procnote.UserNum2, Signature2 and SigIsTopaz2). Synthetic rows only;
 // nothing here reads an office database, and nothing connects to any server but 127.0.0.1:3306.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text;

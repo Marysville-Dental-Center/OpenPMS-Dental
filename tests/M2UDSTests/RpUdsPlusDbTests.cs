@@ -1,6 +1,6 @@
 // The UDS+ report against a scratch database with the reference table definitions and synthetic rows; every expected number is hand-computed
 // below. Codes are made-up placeholders (X-codes).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

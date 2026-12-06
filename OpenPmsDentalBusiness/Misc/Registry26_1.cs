@@ -1,6 +1,6 @@
 // Registry entries for Open Dental 25.4 and 26.1 (package M2-02 in docs/specs/port-backlog.md) that live outside the enum files: definition
 // category numbers whose enum member another package adds, and the Display Fields lists of the 25.4 and 26.1 display-field items.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

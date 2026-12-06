@@ -1,7 +1,7 @@
 // One scratch database for the M2-TERM database tests: a fresh 24.3.63 database (built like tools/New-DevDatabase.ps1) upgraded by the fork
 // migration runner, plus synthetic rows (a made-up procedure code, provider, fee schedule and patient). Skipped (inconclusive) when the local
 // MariaDB does not answer, or when FORKMIGRATION_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

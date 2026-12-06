@@ -1,7 +1,7 @@
 // P262-CLAIMS (Open Dental 26.2, release note "Automation trigger added when changing a procedure to not bill to insurance"): the automation
 // trigger DoNotBillInsuranceCheck (EnumAutomationTrigger 11) and its condition CarriersMatch (AutoCondField 15). Built from the 26.2 database
 // documents only; see docs/port-notes/P262-CLAIMS.md for what is INFERRED.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

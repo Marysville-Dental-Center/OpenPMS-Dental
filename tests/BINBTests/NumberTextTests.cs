@@ -2,7 +2,7 @@
 // (ODNumberText, SOut, SIn). Two kinds of tests: pins that hold on both runtimes (the text .NET would change, written as .NET Framework writes
 // it), and before/after equality on fixture data, which compares the new code with the code it replaced on .NET Framework, where the
 // replaced code is the record (on .NET these are inconclusive: that runtime gives different text on purpose).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

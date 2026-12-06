@@ -3,7 +3,7 @@
 // file and nowhere else, but for a shrinking allowlist; the step's level and the ehrcode declaration, the table class and its CRUD, the schema verifier's lists,
 // the adoption rule and the README; the stale comments; and the rule of section 6 that no fixture in tests/EhrTests holds a literal of a code
 // from the engine's own lists.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

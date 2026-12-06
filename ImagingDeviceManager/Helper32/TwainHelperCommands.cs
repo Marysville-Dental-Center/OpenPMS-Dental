@@ -1,5 +1,5 @@
 // This file is part of the open source dental practice management software derived from Open Dental.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 
 namespace ImagingDeviceManager.Helper32 {
 	///<summary>The TWAIN module of the 32-bit helper (S3b-8; docs/port-notes/S3b-8.md, section 3): its name and commands, which this library

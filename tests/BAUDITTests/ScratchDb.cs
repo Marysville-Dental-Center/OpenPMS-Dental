@@ -1,7 +1,7 @@
 // A scratch database on the local MariaDB for the B-AUDIT database tests: a fresh 24.3.63 database built like tools/New-DevDatabase.ps1, then
 // upgraded by the fork migration runner (the same pattern as tests/ForkMigrationTests/TestDb.cs). Synthetic rows only; nothing here reads an
 // office database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -5,7 +5,7 @@
 // folder does not hold it, in the global packages folder the restore used (project.assets.json, packageFolders). tools\Build-Release.ps1 makes
 // the same comparison for the staged release (Test-PackageFiles). Linked into the test projects that need it, as ProjectFile.cs is; its own
 // tests are in tests\ProjectFileTests (NuGetFilesTests). Reads files only: no restore, no build, nothing is started.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // Tools-tab entry of Database Maintenance that came with Open Dental 26.2 (package P262-TOOLS): Conversion Payment Dates (item 24, on demand only).
 // FillGridTools adds the row. The 26.2 checks PaymentIncomeTransferIssues and InsVerifyRedundantEntries are ordinary methods of the Checks tab.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {

@@ -3,7 +3,7 @@
 // sends stage 3b to x64 and makes x64 test runs a stage 3a entry condition, so these tests are written for both: a struct whose layout is
 // right only on x86 (as CERT_CHAIN_PARA's flat declaration was) fails here in a 64-bit run instead of crashing the process inside
 // CertGetCertificateChain. The structs are private, so they are found by reflection.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using System.Runtime.InteropServices;

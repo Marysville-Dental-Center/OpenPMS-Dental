@@ -3,7 +3,7 @@
 // process. A hang inside ExitProcess (a DLL's detach) ends the watchdog's threads first, which no test here can show; the launch check of
 // docs/port-notes/S0-F.md tells it apart. Tested with its actions replaced (nothing exits); the wiring of FormOpenDental's FormClosed and of
 // ProgramEntry by their source. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

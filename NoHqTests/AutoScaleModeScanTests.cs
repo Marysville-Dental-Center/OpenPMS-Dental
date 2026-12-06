@@ -4,7 +4,7 @@
 // 2. The 12 graph UserControls take the mode the package chose: Inherit (the plain form that hosts them scales each nested control once).
 // 3. The five UserControls that LayoutManager scales are None; the plain exes' forms are Dpi with 96F,96F.
 // It reads source only: no build, database or network, and starts nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

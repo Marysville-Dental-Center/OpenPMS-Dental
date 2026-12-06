@@ -1,6 +1,6 @@
 // The Group Note window, Procedure Info and the merge window can't be opened in a test run (the GUI is not launched), so these tests read their
 // sources and check that they use the rules the other files test, and that the project files include the new files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

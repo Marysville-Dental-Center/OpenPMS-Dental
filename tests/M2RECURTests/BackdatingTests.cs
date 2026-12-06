@@ -1,6 +1,6 @@
 // 26.1 v26_1-account-repeatcharge-backdate-pref: the preference that allows or prevents backdated repeating charges. Runs the Repeating Charges
 // tool on the scratch database with a synthetic procedure code and patient.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

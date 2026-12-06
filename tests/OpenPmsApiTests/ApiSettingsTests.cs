@@ -1,6 +1,6 @@
 // API-0: the address rules, the OpenPmsApi element of FreeDentalConfig.xml, the generated file's pin, routing (no area) and the operation table
 // (docs/specs/openpms-api-mode.md, sections 3.1, 3.2, 3.4 and 3.11); API-0b (section 3.9): Help > About's summary and the fingerprint.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -118,7 +118,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(listOperations,ApiOperations.All.Select(x => x.OperationId).ToList());
 			string textGenerated=File.ReadAllText(Path.Combine(root,"OpenPmsDentalBusiness","Api","Generated","ApiModels.g.cs"));
 			StringAssert.Contains(textGenerated,"commit "+dictPin["commit"]);
-			StringAssert.Contains(textGenerated,"GPL-3.0-only");
+			StringAssert.Contains(textGenerated,"AGPL-3.0-or-later");
 		}
 
 		[TestMethod]

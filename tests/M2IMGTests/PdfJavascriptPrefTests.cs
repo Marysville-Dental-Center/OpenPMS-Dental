@@ -1,6 +1,6 @@
 // The Open Dental 26.1 preference that allows JavaScript in PDFs shown in the Imaging module: the rule that reads it, and the source checks
 // that every PDF navigation of the Imaging viewers applies it and that Preferences > Imaging > General edits it. The windows cannot be opened
-// in a test run (the GUI is not launched), so their sources are read. Licensed under the GNU General Public License, version 2 or later.
+// in a test run (the GUI is not launched), so their sources are read. Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSE in the repository root.
 using System.Data;
 using System.IO;

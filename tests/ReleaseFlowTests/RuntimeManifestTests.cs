@@ -1,7 +1,7 @@
 // The release-channel guards of the bridge release (S3a-10 of docs/specs/net10-plan.md, docs/port-notes/S3a-10.md): the Runtime line and the
 // runtime part's lines of a release manifest, and the two refusals, a manifest that is not readable and a release for another runtime or
 // architecture. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

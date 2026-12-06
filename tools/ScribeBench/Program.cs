@@ -8,7 +8,7 @@
 //   ScribeBench report <results.jsonl>             the results as Markdown tables (medians of repeats)
 // Models come from whisper.cpp's model repository on Hugging Face (ggerganov/whisper.cpp), downloaded by the operator into a folder outside the
 // repository. Nothing here downloads anything; the only other program it starts is nvidia-smi, where present, to read GPU memory.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

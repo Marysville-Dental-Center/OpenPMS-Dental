@@ -13,7 +13,7 @@
 // UI-13 fix round 2: the program's list is added through the window's LayoutManager (its rows and scroll bar at the scale) and painted at
 // the scale's dpi (PaintAtDpi: its text, as Windows scales it); the stock frame scroll bars keep the 96 dpi process's metric (UI-13.md
 // section 4); sheet 15 is the themed date picker.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

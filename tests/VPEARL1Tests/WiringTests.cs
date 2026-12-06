@@ -1,6 +1,6 @@
 // The Imaging module cannot be opened in a test run (the GUI is not launched), so these tests read the sources and check that the Pearl send
 // button and the Pearl status panel use the shared rules in PearlRequests, which PearlStatusRulesTests tests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

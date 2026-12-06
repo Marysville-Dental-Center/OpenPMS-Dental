@@ -1,6 +1,6 @@
 // Tests of the tooth chart's model (package TC-0): the .obj import, the mirrored teeth, the fan triangulation, the mouse hit test, the drag fill-in
 // and the perio geometry, pinned to today's values so the WPF chart can reuse them unchanged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

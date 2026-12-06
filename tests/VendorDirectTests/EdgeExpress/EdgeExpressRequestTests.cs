@@ -1,6 +1,6 @@
 // Tests for the EdgeExpress library side that need no database: request building and its size bound, the return URL and pay-page navigation
 // rules, response codes, the auth key masking and the removal of the compiled-in X-Web test credentials.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

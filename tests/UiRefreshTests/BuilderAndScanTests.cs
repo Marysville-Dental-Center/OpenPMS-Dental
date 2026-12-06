@@ -6,7 +6,7 @@
 // UiTheme.SetFontForTest (the product's own font path, section 5.4; docs/port-notes/UI-2a.md has its counts); OPMS_UI_SCAN_SWAP=1 runs UI-0b's
 // test-side font swap instead, for comparing. From UI-2b on Segoe UI 9 is the program's own font, so the scan runs it
 // with no override at all (ScanOptions.IsProgramFont); OPMS_UI_SCAN_OVERRIDE=1 puts it through the override as before. No database, no window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

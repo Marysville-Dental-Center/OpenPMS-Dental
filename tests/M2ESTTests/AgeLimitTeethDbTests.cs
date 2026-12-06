@@ -1,6 +1,6 @@
 // Age limits by tooth number (Open Dental 26.1) and exclusions by tooth (25.3/25.4) in full insurance estimates on a scratch database: a sealant-
 // style code group limited to molars through a given age. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

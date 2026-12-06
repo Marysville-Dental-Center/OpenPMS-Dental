@@ -1,7 +1,7 @@
 // UI-PLAIN-2 (docs/port-notes/UI-PLAIN.md section 8): the shared looks and the frame of a plain window, read from the copy of CodeBase's UI files
 // its own assembly compiles in (RdlDesign, UpdateFileCopier: they reference no CodeBase), else from CodeBase. A window of the report designer
 // attaches its own copy, whose tables CodeBase's methods cannot see, so the checks and the gallery call that copy by reflection.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

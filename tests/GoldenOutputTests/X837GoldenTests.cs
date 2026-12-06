@@ -1,6 +1,6 @@
 // Golden outputs: the X12 837 dental batch the program writes for the fixture's claim, in 5010 and in 4010 (x837Controller.GenerateBatch, as
 // Send Claims calls it), recorded with the .NET Framework build (docs/port-notes/S3a-4.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

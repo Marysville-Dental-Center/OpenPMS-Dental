@@ -3,7 +3,7 @@
 // postcard was sent. A call that throws, or that gives no answer, counts as a Failure, so nothing is recorded as mailed (on the .NET
 // Framework build a network error used to leave the message at its default, CompletedSucessfully, and record every selected row as mailed;
 // the .NET 10 stand-in of DivvyPostcardService.cs answers Failure with the O-10 text, docs/port-notes/S3b-4.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDental.DivvyConnect {

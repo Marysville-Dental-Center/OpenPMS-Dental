@@ -3,7 +3,7 @@
 // count shown is the API's, read again; rapid actions are coalesced into one more read; an older read's answer never replaces a newer one; a failed
 // read is reported and the next action reads again. The reads run where the test says (at once, or queued, to hold one on its way). Synthetic data
 // only: fictional people, 555-01xx numbers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

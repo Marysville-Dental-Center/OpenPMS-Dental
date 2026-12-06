@@ -3,7 +3,7 @@
 // process in the program's output folder (its runtime, runtimeconfig, deps.json and .dll.config, OpenPmsDental.dll as its entry assembly;
 // WINCHK-5), and a check's result crosses from that process unchanged. Scratch folders in the temp folder, synthetic assemblies and texts; the
 // only process started is OpenPmsDental.exe with TestProbeHost's startup hook, which loads OpenPmsDental.dll without running its Main.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

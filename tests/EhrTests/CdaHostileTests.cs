@@ -3,7 +3,7 @@
 // description texts, the resolver's closed list, and, through the starter's seam, children that stall or end with a stack overflow. The pages
 // come from a real OpenPmsDental.exe /ehr-render started by EhrStylesheetStarter; the seam's children are in-memory fakes. Synthetic data only;
 // the addresses are of the documentation range 192.0.2.x and nothing is fetched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

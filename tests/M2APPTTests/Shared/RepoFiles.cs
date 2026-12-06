@@ -1,5 +1,5 @@
 // Repository paths and source-text helpers for the M2-APPT tests. The source checks read the UI files that cannot run without a window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

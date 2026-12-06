@@ -1,7 +1,7 @@
 // The mechanical rewrite (S3b-FMT, docs/port-notes/S3b-FMT.md): applies the sites' edits to each file, keeps the file's bytes everywhere
 // else (encoding, BOM, line ends), and adds "using CodeBase;" where an edit needs it. A file that is not UTF-8 (Windows-1252) is read and
 // written as Latin-1, byte for byte.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

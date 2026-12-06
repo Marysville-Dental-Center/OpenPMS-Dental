@@ -2,7 +2,7 @@
 // through CAPI, and GetPrivateKeyFilePath names its file in the key set it lives in. DIRECT-CERT found that .NET Framework's GetRSAPrivateKey
 // opens a CAPI key through CNG, as an RSACng whose Key.Delete leaves the container; the tool did the same. Throwaway keys of the current user
 // only, in a store of the current user with a name of its own (ClientCertificateTestStore); never LocalMachine\My, CurrentUser\My or a real
-// certificate. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// certificate. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

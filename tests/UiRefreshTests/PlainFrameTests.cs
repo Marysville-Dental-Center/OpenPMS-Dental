@@ -2,7 +2,7 @@
 // UiPlainWindow.Attach): the frame's messages on a real window handle that is never shown (WM_NCCALCSIZE through SWP_FRAMECHANGED,
 // WM_NCHITTEST, the caption buttons' clicks), the content moved below the band, the caption text, the maximized client area, the frame
 // FormODBase paints, and the cases that keep Windows' frame.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;

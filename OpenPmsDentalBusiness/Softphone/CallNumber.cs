@@ -1,6 +1,6 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, section 4): a stored phone number parsed into what the softphone dials, the extension
 // sent as tones after the call connects, and the text shown to staff. A number is refused as a whole rather than guessed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Linq;

@@ -1,7 +1,7 @@
 // What CRM-3b plugs into (docs/specs/crm.md, sections 4.1.6 and 13.10): who is calling (a CallerView), the calls the softphone places and
 // answers through their life, this workstation's line. CRM-3a's defaults do nothing; the service calls them on the thread pool, never on the
 // engine thread. No type of the OpenPMS API here: the softphone stays free of the API (the adapters are in Api/Comm).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Threading;

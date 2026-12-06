@@ -1,6 +1,6 @@
 // P262-LINKS (Open Dental 26.2, item 44 "New bridge for Alliedstar Connect"): the Allied Star Connect program link. It writes the selected patient to
 // a .json info file, then starts Alliedstar's Connect program on this computer. Built from the public setup page (bridgeasconnect.html) only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,5 +1,5 @@
 // v26_1-chart-ptinfo-gender: the Gender row of the Chart module's Patient Information grid.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

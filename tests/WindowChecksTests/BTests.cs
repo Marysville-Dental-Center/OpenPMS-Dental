@@ -1,6 +1,6 @@
 // Group B of the checklist: the main modules. Each module is started out of process (the Debug exe with Module=<name>) and printed under the
 // checklist's file name; then one in-process session clicks each module button and reads the module's grids and controls.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

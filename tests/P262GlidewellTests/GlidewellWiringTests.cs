@@ -1,7 +1,7 @@
 // How the Glidewell lab cases are wired into the program, read from the sources (OpenPmsDental.exe is not loaded or launched by tests): the
 // program name, the Edit Lab Case window, the Program Links registration, the project files, the vendor-direct rule (no other company's server,
 // no network code until Glidewell's interface is documented) and vendor neutrality. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

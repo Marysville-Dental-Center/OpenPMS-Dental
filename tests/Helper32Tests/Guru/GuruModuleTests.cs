@@ -2,7 +2,7 @@
 // docs/port-notes/S3a-14.md, section 4): the structure MVSendPatient gets is byte for byte the one today's ToCPlusPlusStructure built (GuruToday,
 // the code of WpfControlsOD/Bridges/Guru.cs before S3a-14), after the patient crossed the pipe as the program sends it. MedVisorInterface.dll is
 // never loaded and Guru is never started.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

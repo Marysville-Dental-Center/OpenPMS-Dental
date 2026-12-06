@@ -1,6 +1,6 @@
 // v25_1-manage-era-autosplit-carc and v25_2-manage-era-carc-logic: what automatic processing decides for an ERA claim with listed CARCs, the
 // remaining ERA claim after a split, and the claimproc matching. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

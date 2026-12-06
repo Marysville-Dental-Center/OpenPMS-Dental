@@ -1,7 +1,7 @@
 // Package ADOPT-262: an Open Dental 26.2 database (any 26.2.x point release) is adoptable as the 26.2.0 schema when its schema equals that
 // reference, the owner's decision of 2026-11-26 that Open Dental's published 26.2 database documents are the schema. Pure decisions over the
 // version preferences and a schema comparison; the database tests are in P262SchemaTests.Adoption26_2DbTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

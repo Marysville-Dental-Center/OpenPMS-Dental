@@ -1,6 +1,6 @@
 // The Schick CDR module's commands and their arguments (S3a-14 of the .NET 10 move, docs/port-notes/S3a-14.md, section 3). Compiled into the
 // helper and linked into WpfControlsOD (Bridges\Schick.cs), so the program and the helper name them alike.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 
 namespace OpenPmsDentalHelper32.Schick {
 	internal static class SchickCommands {

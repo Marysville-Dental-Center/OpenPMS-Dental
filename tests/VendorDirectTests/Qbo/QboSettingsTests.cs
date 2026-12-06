@@ -1,5 +1,5 @@
 // Tests for the QuickBooks Online settings snapshot and the "Name,Id|Name,Id" lists. No database: values are passed in.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

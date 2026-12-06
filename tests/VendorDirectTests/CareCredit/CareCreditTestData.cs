@@ -1,5 +1,5 @@
 // Shared fixtures for the CareCredit package's tests: a complete configuration, patients, and an in-memory carecreditwebresponse store.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

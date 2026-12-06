@@ -1,7 +1,7 @@
 // Rule and text tests for B-CLAIM that need no database: the override audit text and permission (v25_1-misc-claimproc-override-audit), the
 // billed-to-insurance fields (v25_3-security-claimproc-billedtoins), the Insurance Write-off Edit date (v25_3-security-inswriteoffedit-clarify)
 // and the Medical EOB preference gate and paperwork flag (v25_2-account-medical-eob-prompt).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

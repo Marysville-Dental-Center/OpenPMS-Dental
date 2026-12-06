@@ -1,6 +1,6 @@
 // SheetFonts: which font sheet text is drawn with when the field's font lacks glyphs. The rule is tested with made-up fonts; a few tests check
 // the real Windows fonts of this computer and are inconclusive when a font is missing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

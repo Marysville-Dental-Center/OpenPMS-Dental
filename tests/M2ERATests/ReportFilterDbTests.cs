@@ -1,6 +1,6 @@
 // v25_4-reports-era-autoprocessed-filters on a scratch database: the ERAs Automatically Processed report reads each ERA's text to hide ERAs whose
 // claims are all predeterminations, and hides $0 payments from etrans835.InsPaid. Synthetic 835s only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

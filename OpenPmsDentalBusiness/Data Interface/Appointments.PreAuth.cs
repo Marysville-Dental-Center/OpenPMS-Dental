@@ -1,7 +1,7 @@
 // The PreAuthFlag appointment element and bubble field (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): the appointment data table gets the flag, the codes and the carrier's appointment color. Called once at the end of
 // GetPeriodApptsTable, so the shared Appointments.cs only gains that call.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

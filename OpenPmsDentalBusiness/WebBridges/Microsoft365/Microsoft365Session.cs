@@ -1,5 +1,5 @@
 // Vendor-direct Microsoft 365 email: the MSAL public client per mailbox, its token cache bound to emailaddress.RefreshToken, and sign-in.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

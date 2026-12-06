@@ -3,7 +3,7 @@
 // boxes call. It is built from its source: the git submodule third-party\WeCantSpell.Hunspell (GitHub, tag 7.0.1) compiled by
 // third-party\build\WeCantSpell.Hunspell, the library folder whole and nothing else, with upstream's assembly identity and a marked build; no
 // DLL of it is in "Required dlls".
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,5 +1,5 @@
 // B-SHELL (v25_1-setup-programlink-selectedprocnums): the [SelectedProcNums] program-link replacement field.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,5 +1,5 @@
 // Tests for the vendor background job scheduler and its lease rules. No database: the lease and the enabled check are faked.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

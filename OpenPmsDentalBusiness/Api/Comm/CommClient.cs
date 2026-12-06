@@ -1,7 +1,7 @@
 // CRM-1: the communication part's operations the CRM module uses (docs/specs/crm.md, section 11.6), one method each, synchronous through API-0's
 // transport and the signed-in user's session. ETags for If-Match from the connection's ApiETags by resource path; Idempotency-Key on every create and
 // action (the transport); problem details to the CRM's messages.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

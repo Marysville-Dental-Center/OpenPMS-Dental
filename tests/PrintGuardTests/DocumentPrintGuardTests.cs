@@ -3,7 +3,7 @@
 // font), a claim form printed by FormClaimPrint's page event, the perio chart page as FormPerio prints it (FormPerio.SetUpForPrint and
 // DrawPrintPage), and the claim's perio chart attachment picture (FormClaimEdit.GetPerioAttachmentBitmap) are identical with today's font
 // tokens and with UI-2b's. Synthetic rows in the scratch database ui2a3_*; nothing is printed and no window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

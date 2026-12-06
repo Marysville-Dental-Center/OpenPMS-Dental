@@ -7,7 +7,7 @@
 // animation: the focused picture differs from the unfocused one only in the focus line's rows (no text pixel moves; a date picker's value,
 // which Windows highlights when focused, is left out), the focused one shows the Accent line, and the unfocused frame on screen is the frame
 // WM_PRINT draws (the pictures the galleries took, G-UI3-ui13 included). Inconclusive when the session draws nothing (a disconnected desktop).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

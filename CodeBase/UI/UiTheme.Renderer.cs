@@ -5,7 +5,7 @@
 // Menu bar on Surface; drop-downs SurfaceRaised with a 1 px Stroke border; item hover SubtleHover with 2 px corners; separators Gridline; the
 // check mark and the sub-menu arrow are Fluent glyphs; tool strips SurfaceSubtle with buttons that show only on hover, pressed or checked.
 // Windows Forms, System.Drawing and the icon renderer (UiIcons) only, C# 7.3: RdlDesign compiles this file in as a linked file (section 3.6).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

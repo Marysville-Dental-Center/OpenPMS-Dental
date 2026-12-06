@@ -6,7 +6,7 @@
 // the WPF library draws, what its DrawWpf puts in the grid. Each run checks that every icon draws something; with OPMS_UI7B_ICON_PICTURES set to a
 // folder it also writes the PNGs there (icons\<name>\<slot>px-<scale>.png and one sheet per scale, sheet-<scale>.png) for tools/New-UiGallery.ps1.
 // No window, no database, no network. Needs Direct2dWrapper.dll (the full build); inconclusive without it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

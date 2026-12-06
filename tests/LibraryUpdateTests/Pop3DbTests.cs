@@ -1,6 +1,6 @@
 // POP3 receive end to end (EmailMessages.ReceiveFromInbox) against the fake POP3 server and a scratch database made from db/init/new-database.sql:
 // the new messages land in emailmessage as received email with their subject, sender and raw text, their UIDs in emailmessageuid, and a second
-// run downloads nothing. Inconclusive without the local MariaDB. Synthetic data only. Licensed under the GNU General Public License, version 2 or
+// run downloads nothing. Inconclusive without the local MariaDB. Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

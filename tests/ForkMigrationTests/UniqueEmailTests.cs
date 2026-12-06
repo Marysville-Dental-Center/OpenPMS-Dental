@@ -2,7 +2,7 @@
 // verifier's two definitions of the patient portal column, the rule's comparisons and texts, and the Reports > Lists entry. The database
 // tests use a scratch database with only the tables they need (test_..._uniqueemail_*); synthetic rows only. Skipped (inconclusive) when the
 // local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

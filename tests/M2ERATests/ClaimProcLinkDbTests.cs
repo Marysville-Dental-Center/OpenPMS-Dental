@@ -2,7 +2,7 @@
 // automatic processing and by the manual "enter payment" flow; a hand-entered claimproc has 0; the link is cleared when the claimproc is
 // un-received or the ERA claim is detached, and kept when the attach row is made again for the same claim; and the ERA claim's processed state
 // follows the link when the same claim is in several ERAs. Synthetic data only (made-up Z codes, payer, patients and 835s).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

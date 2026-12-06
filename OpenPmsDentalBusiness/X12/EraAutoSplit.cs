@@ -1,7 +1,7 @@
 // B-ERA: automatic split of ERA claims that carry denial CARCs (Open Dental 25.1, "Auto split ERAs with CARC denial codes listed above"), and the
 // per-claim no-auto-process check after a split (25.2). Rules: docs/specs/features-25.1.md (v25_1-manage-era-autosplit-carc),
 // docs/specs/features-25.2.md (v25_2-manage-era-carc-logic) and docs/port-notes/B-ERA.md.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

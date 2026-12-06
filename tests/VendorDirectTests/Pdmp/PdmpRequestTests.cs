@@ -1,6 +1,6 @@
 // Tests for the PDMP package: request contents (sender identity, location, SSN), the digest, property filtering, URL rules and report handling.
 // No network and no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

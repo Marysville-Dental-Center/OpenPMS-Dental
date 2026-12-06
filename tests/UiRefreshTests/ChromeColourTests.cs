@@ -2,7 +2,7 @@
 // role (and so their high-contrast partners); a borderless caption box (a read-only text box without a border in an old background, used as a
 // label) takes its parent's colour; and a chrome control whose designer line went takes its parent's token. The source scan that keeps new
 // chrome literals out is NoHqTests' ChromeColourScanTests. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;

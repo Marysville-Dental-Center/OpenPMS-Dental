@@ -2,7 +2,7 @@
 // database can hold (no procedures, or procedures of mixed status, date and provider, which 24.3 would not have made) load, sort and keep their
 // signatures; procedures are added to and removed from an existing group note. Synthetic rows only. Skipped (inconclusive) when the local MariaDB
 // does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

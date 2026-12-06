@@ -3,7 +3,7 @@
 // telemetry; tools\Initialize-BuildEnvironment.ps1 gives the lane's test runs the same environment. The script's functions are taken from
 // its syntax tree and run in a PowerShell process of their own, on sample vstest output in a temporary folder; no test is run, nothing is
 // built and nothing outside the temporary folder and that process changes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

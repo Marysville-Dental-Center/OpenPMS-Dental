@@ -1,5 +1,5 @@
 // Remembered SSH host keys (docs/specs/ssh-host-keys.md): the stored host key of each SSH server, and the store every SSH connection checks.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Reflection;

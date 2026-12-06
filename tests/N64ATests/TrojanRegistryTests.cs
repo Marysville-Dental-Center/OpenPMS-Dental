@@ -1,7 +1,7 @@
 // Trojan's install key (N64-A, item A4 of docs/specs/native64-survey.md, row 16): OpenInstallRegistryKey looks in the 32-bit registry view,
 // then the 64-bit one, under Software\TROJAN BENEFIT SERVICE, then under Software\Trojan (the key Open Dental's manual names). The lookup runs
 // on a fake registry seam (Trojan.FindInstallKey); no test opens a real registry key.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

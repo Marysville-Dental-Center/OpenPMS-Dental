@@ -1,5 +1,5 @@
 // Vendor-direct Microsoft 365 email: the in-repo replacement for the prebuilt Bridges.dll MicrosoftApiConnector, under the office's own
-// Microsoft Entra app registration. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Microsoft Entra app registration. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Threading;

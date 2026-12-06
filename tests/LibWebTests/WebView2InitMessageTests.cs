@@ -2,7 +2,7 @@
 // the Images module's PDF print) show exactly one message when the browser cannot start: ODWebView2.Init's own for a missing or failing
 // WebView2 Runtime, never that and the window's FriendlyException as well. Through the seams of ODWebView2 (FuncIsRuntimeAvailable,
 // FuncCreateEnvironment, ActionShowMessage) and WebView2L (ActionShowError), every message is counted instead of shown: no window, no browser.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

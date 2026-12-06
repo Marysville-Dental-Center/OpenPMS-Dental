@@ -1,7 +1,7 @@
 // Insurance edit logs keep values longer than 255 characters (Open Dental 25.4, feature v25_4-family-inseditlog-bigvalues, package M2-CARRIER in
 // docs/specs/port-backlog.md). inseditlog and inseditpatlog have varchar(255) OldValue/NewValue columns; 25.4 added the text columns
 // OldValueBig/NewValueBig (M2-01's columns). A long value goes in the Big column and the short one is left empty.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Text;

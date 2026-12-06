@@ -2,7 +2,7 @@
 // ClaimAttachDicom.BuildClaimAttachFile). 16-bit and 12-bit X-rays from DicomIntraOralWriter, read through the program's own DICOM display
 // path, give an 8-bit image of the right size with the stored window's values; crop, rotation and flip are kept; the document and its
 // file never change. No database is used. All images are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

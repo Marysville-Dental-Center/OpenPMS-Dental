@@ -2,7 +2,7 @@
 // with the window's type, how the program opens it and the tables it could write. Read by the test's side (which checks to run, which to
 // record as SKIPPED because the synthetic dump cannot fill them) and by the session's side (InProcChecks.U.cs, which opens and pictures each
 // one), and checked against the program's source by UiHarnessTests without starting anything.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

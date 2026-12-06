@@ -59,8 +59,10 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   `FreeDentalConfig.xml`, the Middle Tier's service names and internal type names ([RENAME](port-notes/RENAME.md)).
 - **The way staff work.** The same modules (Appointments, Family, Account, Treatment Plan, Chart, Imaging, Manage), the same windows and
   the same workflows, in the new look.
-- **The license and the credit.** The GNU GPL v2 or later (GPL v3 as distributed with PDFsharp and MigraDoc), with every Open Dental
-  copyright line and GPL notice kept ([NOTICE](../NOTICE), [LICENSE](../LICENSE)).
+- **The credit and Open Dental's license.** Open Dental's code keeps the GNU GPL v2 or later (conveyed as GPL v3 in the program), with
+  every Open Dental copyright line and GPL notice kept ([NOTICE](../NOTICE), [LICENSE-GPL-2.0.txt](../LICENSE-GPL-2.0.txt)). What changed:
+  everything the fork adds or changes is under the GNU AGPL v3 or later since 2026-12-05 ([LICENSE](../LICENSE)), so a changed version
+  offered as a network service must offer its users the source.
 
 ## What was removed
 

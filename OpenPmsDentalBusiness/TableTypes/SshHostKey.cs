@@ -1,6 +1,6 @@
 // Remembered SSH host keys (docs/specs/ssh-host-keys.md, section 4): the host key stored for one SSH server. A fork table; Open Dental has no
 // such table.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness {

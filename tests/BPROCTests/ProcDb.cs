@@ -2,7 +2,7 @@
 // Dental 25.3.48 schema by the fork migration runner. Synthetic data only. Skipped (inconclusive) when the local MariaDB does not answer, or
 // when FORKMIGRATION_TEST_DB=skip. The name is unique to the run (TestDb.ScratchName: start time, process id, random number) and the database
 // is dropped at the end.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

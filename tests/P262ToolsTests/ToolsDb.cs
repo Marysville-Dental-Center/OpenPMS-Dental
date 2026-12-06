@@ -2,7 +2,7 @@
 // db/init/new-database.sql with every fork migration of this build run on it. Its name starts with "test_p262tools_" plus this run's id, so a test
 // can never drop anything else and runs from other worktrees never collide. Synthetic rows only. Skipped (inconclusive) when the server does not
 // answer, or when P262_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

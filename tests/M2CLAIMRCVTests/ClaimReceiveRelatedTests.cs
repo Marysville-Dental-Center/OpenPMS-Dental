@@ -1,6 +1,6 @@
 // ClaimReceiveRelated (no database): the related-claims prompt's wording, the force-status preference it reads, when the next insurance's estimates
 // are recalculated, and the 26.1 text for claim status H.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using CodeBase;

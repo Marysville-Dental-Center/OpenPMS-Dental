@@ -4,7 +4,7 @@
 // the pointer-truncation warnings C4311 and C4312 as errors; the solution maps Any CPU, x64 and x86 to x64; the program's folder holds the x64
 // DLL (PE machine 0x8664), byte for byte its build; and the DLL exports every entry point the program imports (Direct2d.cs). A test that reads
 // a DLL that is not built ends inconclusive (the build of the slnf builds it; the lane's scoped builds do when xDirect2dWrapper is named).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

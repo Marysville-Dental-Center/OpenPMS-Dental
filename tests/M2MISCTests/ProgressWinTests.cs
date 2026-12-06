@@ -4,7 +4,7 @@
 // ActionCancel, and a progress event after the cancel), and an action that does not stop runs on in the background with its result dropped.
 // The cancel is the X of the window (FormFrame.Close from a timer on the window's thread), the same path as the Cancel button without a
 // MessageCancel. No database is used; the small windows open and close by themselves.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;

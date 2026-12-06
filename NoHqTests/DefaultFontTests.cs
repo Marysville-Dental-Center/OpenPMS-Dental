@@ -9,7 +9,7 @@
 // the tests check that the literal equals the body token UiTheme.FontBody (Microsoft Sans Serif 8.25 until UI-2b, which changed the literals and
 // the token together to Segoe UI 9), so the flip changed no test. Since UI-2b the body font, Segoe UI 9, is also .NET's own default; the
 // call stays first, as it applies the text scale factor and keeps each exe on the token.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

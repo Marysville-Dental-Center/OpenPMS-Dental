@@ -2,7 +2,7 @@
 // Save as Single Image and Split into Single Images at its end; the image list's has Split into Single Images and Group into Mount...; the
 // unmounted bar has Single Image after Close; the list takes Ctrl+click and Shift+click; the module wires each to MountRegroup. The windows
 // cannot be opened in a test run, so these tests read the sources.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

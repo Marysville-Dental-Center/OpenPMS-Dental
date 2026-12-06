@@ -2,7 +2,7 @@
 // never Topaz's file), the wrapper finds it in the search folders at run time and makes the same calls the compiled code made. Since S3a-14 of
 // the .NET 10 move the control runs in the 32-bit helper program: these tests start a copy of the helper (Helper32Tests' HelperCopy), which
 // loads the stand-in, and end it and delete it afterwards; the calls are read back from the stand-in in the helper.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

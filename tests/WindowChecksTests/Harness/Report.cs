@@ -5,7 +5,7 @@
 // of older commits that this commit has not run again (listed apart, not counted).
 // Several runs (split by OPMS_WINDOW_CHECKS_GROUPS) append to the same results.tsv, so the report written after the last run covers them all.
 // No connection string, password or FreeDentalConfig.xml content goes into it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

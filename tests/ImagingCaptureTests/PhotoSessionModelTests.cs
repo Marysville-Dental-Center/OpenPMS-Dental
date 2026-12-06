@@ -1,5 +1,5 @@
 // IMG-P4b: the camera session's logic (PhotoSessionModel) and its saver (PhotoSaver) without a database or a camera.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -16,7 +16,7 @@
 // time when the engine took two ages on today's date). Days of the week matter to the business-day rules: 3 March 2014 is a Monday. EHR-4d
 // added patients with no visit in 2014 and a group seen only in 2015 (the EHR window's cases, the period across a year boundary, the
 // reminders exclusion count), so the golden numbers of 2014 stay as they were.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

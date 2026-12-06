@@ -1,7 +1,7 @@
 // Tests for the notices of Fluent UI System Icons (package UI-7a, docs/port-notes/UI-7a.md; docs/specs/ui-refresh-plan.md, section 4.1): the
 // vendored MIT licence and SOURCE.txt, the entry in THIRD-PARTY-NOTICES.txt with the version the icon table was made from, and the entry of the
 // license list that the About box shows (Help, About, License).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

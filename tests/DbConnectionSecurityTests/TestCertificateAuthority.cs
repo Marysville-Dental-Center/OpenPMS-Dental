@@ -1,6 +1,6 @@
 // A throwaway certificate authority for the tests of the program's own server check (OfficeCaServerVerifier): CA, intermediate and server
 // certificates and CRLs made in memory. Nothing goes into a certificate store of this computer and nothing reaches the network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

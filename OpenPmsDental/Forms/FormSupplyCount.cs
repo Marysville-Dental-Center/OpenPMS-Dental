@@ -1,6 +1,6 @@
 // Inventory tracking (docs/specs/inventory-tracking.md, 2.7 and 3.5): a periodic stock count, by scanning and counting, saved line by line and
 // posted as count adjustments.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // Other Procedure Codes (v25_4-canada-other-proc-codes, -cdha, -dac, -ramq; v26_1-lists-canada-othercodes-password): reading the office's code
 // file and working out the import, without a database. Synthetic codes and descriptions only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

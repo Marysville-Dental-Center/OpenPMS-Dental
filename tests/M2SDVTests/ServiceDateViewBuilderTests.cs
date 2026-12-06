@@ -1,6 +1,6 @@
 // The service-date view builder (ServiceDateViews.Build), without a database: the 24.3 report's layout and the fork's options for statements
 // and date ranges (package M2-SDV). Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

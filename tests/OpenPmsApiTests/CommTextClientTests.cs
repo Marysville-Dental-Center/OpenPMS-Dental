@@ -3,7 +3,7 @@
 // words with the words kept; quiet hours refused, then sent with AllowQuietHours; the check; DateTStamp reads and a delivery replacing its row;
 // Recently closed's "texted them at"; Asked not to be texted?; the lines and their picture limit; the pictures read; the templates; 403 without Text
 // Message Send; and nothing of a text in the log. Synthetic data only: 555-01xx numbers, fictional people.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

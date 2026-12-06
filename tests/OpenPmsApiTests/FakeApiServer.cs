@@ -2,7 +2,7 @@
 // checked against the test CA. It serves health, capabilities and the session operations as the pinned specification has them, and a test
 // resource (/test/items) for ETag, If-Match, 412 and Idempotency-Key replays. Every request is recorded (method, path, headers, body) so the tests can
 // check what the program sends. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

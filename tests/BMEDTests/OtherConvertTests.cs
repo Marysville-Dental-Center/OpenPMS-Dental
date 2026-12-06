@@ -1,6 +1,6 @@
 // v25_2-chart-eform-allergy-other-convert and v25_2-chart-eform-problem-other-convert: converting eForm "Other" allergies and problems to listed
 // ones (package B-MED). Synthetic patients, allergies and problems only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

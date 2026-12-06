@@ -2,7 +2,7 @@
 // 2026-11-30): the fixed columns are as wide as their usual content, one column (IsWidthDynamic) takes the room left, the grid draws one line a
 // row, a text longer than its column is cut with an ellipsis, and the full text is the cell's tool tip. The grid is the program's own (ui:Grid);
 // this only sets its cells' texts and its tool tip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

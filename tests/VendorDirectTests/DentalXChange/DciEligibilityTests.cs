@@ -3,7 +3,7 @@
 // request the client builds (element, namespace, parts and their types) is checked as the old proxy's SoapReflectionImporter mapping wrote it,
 // and a recorded, SYNTHETIC answer (DciLookupEligibilityResponse.xml) is read into the content that FormInsPlan's
 // ProcessEligibilityResponseDentalXchange reads. No call leaves the process: SoapCaller's test handler answers.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Net;

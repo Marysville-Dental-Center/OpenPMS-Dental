@@ -1,7 +1,7 @@
 // API-PERMS (docs/specs/openpms-api-permissions.md): fork migration step 2026112801 gives the OpenPMS API's new permissions to the user groups
 // that hold their stand-ins, on synthetic user groups and on the user groups of db/init/new-database.sql, each run twice. The scratch databases
 // are named apiperms_<run>_<purpose> and dropped afterwards. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

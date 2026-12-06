@@ -4,7 +4,7 @@
 // gallery G1); and the live view's frame, which WPF's render thread
 // draws after the UI thread's work, in software as the program draws it (O-34). Since TC-3b also the WPF chart's refill with the dashboard's
 // picture asked for in the background, as ControlChart makes it now, and the time until that picture arrives.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

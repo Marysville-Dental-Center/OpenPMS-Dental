@@ -2,7 +2,7 @@
 // (package TC-0 of docs/specs/wpf-tooth-chart-plan.md, launch check L-1). TC-9a retired the DirectX and OpenGL engines, so the recorder no longer
 // records (a skipped test says so); the recording it made (Baselines\legacy, Baselines\legacy-smoothed) is kept (O-32) and still read: the parity
 // probes, the gallery, the manifest and index, and the check of a recording against it (CompareLegacyRecording).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

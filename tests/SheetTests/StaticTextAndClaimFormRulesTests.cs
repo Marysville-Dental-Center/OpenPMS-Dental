@@ -1,5 +1,5 @@
 // Secondary-insurance static text fields and hospitalization dates, rules that need no database (Open Dental 24.4; backlog package A-SHEET).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1127,7 +1127,7 @@ namespace OpenPmsDental.Properties {
         }
         
         /// <summary>
-        ///   The GNU General Public License, version 2 (Resources\GPL.txt): the license of this program, first in the license list.
+        ///   The GNU General Public License, version 2 (Resources\GPL.txt): the license of Open Dental's code in this program, in the program's license entry.
         /// </summary>
         public static string GPL {
             get {
@@ -1145,7 +1145,7 @@ namespace OpenPmsDental.Properties {
         }
 
         /// <summary>
-        ///   LICENSE-AGPL-3.0.txt in the repository root: the GNU Affero General Public License, version 3, the license of PDFsharp and MigraDoc.
+        ///   LICENSE in the repository root: the GNU Affero General Public License, version 3, the license of the program's own code and of PDFsharp and MigraDoc.
         /// </summary>
         public static string LicenseAgpl3 {
             get {
@@ -1154,7 +1154,7 @@ namespace OpenPmsDental.Properties {
         }
 
         /// <summary>
-        ///   LICENSE-GPL-3.0.txt in the repository root: the GNU General Public License, version 3, under which the program is distributed with PDFsharp and MigraDoc.
+        ///   LICENSE-GPL-3.0.txt in the repository root: the GNU General Public License, version 3, under which Open Dental's code is distributed in the program.
         /// </summary>
         public static string LicenseGpl3 {
             get {

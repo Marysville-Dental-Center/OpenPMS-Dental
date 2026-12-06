@@ -5,7 +5,7 @@
 // control's own geometry (TabSplitDrawings) by ChartImageCompare's tolerance, as UI-4a and UI-4b-1 do: WinForms every pixel, WPF the solid pixels.
 // Then with text: each tab's text pixels reach its token. And the WPF template's own triggers give the hover and the focus ring the tests set by
 // hand. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

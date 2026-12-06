@@ -1,7 +1,7 @@
 // CRM-1: the CRM's logic without a window, a database or a server (docs/specs/crm.md, sections 11.1, 11.5, 11.6 and 11.7): the card's checks and
 // update, the update's JSON, the refresh settings and the activity gate, the badge, what the user may do, the audio checks, the words people read.
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

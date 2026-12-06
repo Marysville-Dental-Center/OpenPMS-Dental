@@ -4,7 +4,7 @@
 // Direct address whose certificate is hosted (TryAddTrustDirect, FindPublicCertForAddress), the three stores CreateCertificateStoresIfNeeded
 // makes, and the e-mail preview's parts of an encrypted message, which the agent decrypts first. Every store is a store of the current user made
 // for the test and deleted afterwards (DirectTestStores); the DNS and LDAP search is stood in for, so no test reaches the internet. Synthetic
-// addresses only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// addresses only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

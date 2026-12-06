@@ -1,6 +1,6 @@
 // Unit tests for the Appointment Create and Appointment Move scope of Open Dental 25.3 (items v25_3-security-apptcreate-pinboard and
 // v25_3-security-apptmove-scope): which permission each pinboard and unschedule action needs. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

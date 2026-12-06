@@ -5,7 +5,7 @@
 // Each "before" picture is the same moment today: the schedule at rest with the arrow, since today a press on a blockout only clears the
 // appointment selection and the pointer does not change over it.
 // Opt-in: OPMS_FB2B_BLOCKOUT_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

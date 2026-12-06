@@ -3,7 +3,7 @@
 // billing and the statement window build them (Statements.GetEmailMessageForStatement), and the autograph that billing adds.
 // Runs on a scratch database built from the 24.3.63 seed plus the fork migrations, with synthetic patients and statements only. Skipped
 // (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

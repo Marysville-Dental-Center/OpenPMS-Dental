@@ -1,7 +1,7 @@
 // SQL fork migration steps (docs/specs/cross-platform-database.md, section 2; package SQL-2): a step written as a plain SQL file,
 // db/migrations/<level>_<name>.sql, built into this library as an embedded resource and run by ForkMigrationRunner in one level order with
 // the C# steps. tools/sql_steps.py applies the same files with the MariaDB client on any system and splits them by the same rules.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

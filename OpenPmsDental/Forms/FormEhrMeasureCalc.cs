@@ -2,7 +2,7 @@
 // 9.1 and 9.2), rebuilt as open code on the open measure engine (EhrMeasures) from public sources: the CMS EHR Incentive Program specification
 // sheets for eligible professionals (Stage 1 for 2014, Stage 2, Modified Stage 2), the 2015-2017 final rule and Open Dental's public manual. The
 // numbers are for internal review only: this program is not certified, and they cannot be used to attest or to submit (E-1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

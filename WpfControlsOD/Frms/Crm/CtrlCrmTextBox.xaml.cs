@@ -4,7 +4,7 @@
 // hours; Asked not to be texted? at its end, with its box in place under the band). A reason a text cannot go takes the place of the box. The band's
 // height does not change with its state, so nothing below it moves. The logic is in OpenPmsDentalBusiness.Api.Comm (CrmTextBand, CrmTextDraft,
 // CommTextLength, CrmTextSendResult, CommTextPicture); every call runs off the UI thread. The words, the number and the picture are never logged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

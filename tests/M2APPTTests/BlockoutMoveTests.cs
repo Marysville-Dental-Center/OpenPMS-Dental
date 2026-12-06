@@ -1,6 +1,6 @@
 // FB-2b-1 (docs/specs/fb2-blockouts-and-mounts.md, sections 3 and 8): BlockoutMove's plan of a dragged blockout, its zones and its texts,
 // without a database or a window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

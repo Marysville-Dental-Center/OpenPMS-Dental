@@ -1,6 +1,6 @@
 // Source checks for the three windows of package M2-ADJ. The windows cannot be opened in a test run (OpenPmsDental.exe is not launched), so these
 // tests make sure the hooks that route the windows through the tested business methods are in place, for example after a merge.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

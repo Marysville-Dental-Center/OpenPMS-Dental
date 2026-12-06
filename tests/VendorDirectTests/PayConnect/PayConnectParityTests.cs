@@ -2,7 +2,7 @@
 //   v25_1-account-payconnect2-receipt-cardholder, v25_1-account-payconnect2-terminal-memory,
 //   v25_2-account-payconnect-saved-card-field, v25_3-account-payconnect-error-log.
 // No network and no database: requests go to a fake handler, and log lines to a list (or to a temporary Logger folder).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

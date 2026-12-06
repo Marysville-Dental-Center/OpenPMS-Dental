@@ -2,7 +2,7 @@
 // libraries of the DirectX and OpenGL tooth charts that TC-9a retired, are gone from the repository, every project and the build output, and
 // the licence window's SharpDX and Tao Framework vendor texts went with their resources. What the release does with the five files (the
 // allow-list, the deny-list, ListRetiredFiles and the setup's [InstallDelete]) is ReleaseFlowTests' SharpDXTaoRetiredTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

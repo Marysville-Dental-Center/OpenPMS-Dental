@@ -1,5 +1,5 @@
 // CRM-3c: a click to call dialer in a fixed state for the CRM windows' gallery and layout audit (OPMS_CRM1_CLICKTOCALL); it places nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using OpenPmsDentalBusiness.Softphone;

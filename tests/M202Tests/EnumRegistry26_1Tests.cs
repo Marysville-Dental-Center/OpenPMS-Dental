@@ -1,5 +1,5 @@
 // Pins every enum value Open Dental 25.4 and 26.1 added, renamed or renumbered to the number in the published database documents.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

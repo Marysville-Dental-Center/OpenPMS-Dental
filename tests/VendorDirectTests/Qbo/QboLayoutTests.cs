@@ -1,6 +1,6 @@
 // Tests that the QuickBooks Online package stays wired as README section 3.5 says: in-repo types replace Bridges.dll's, the callers import them,
 // nothing in the package reaches the HQ web service, and the relay page is self-contained.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

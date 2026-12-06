@@ -1,6 +1,6 @@
 // CAP-W2 (design 7.8): stored windowing values above 255 are legacy values on the 12 bit scale and are divided by 16 for display, without
 // being written back. M2-IMG's own tests (tests/M2IMGTests/WindowingTests.cs) cover the BitsStored scaling and the 16 bit import window.
-// The pixel values are made up. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// The pixel values are made up. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

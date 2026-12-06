@@ -3,7 +3,7 @@
 // PatPlanNum) and the plans' benefits rows (InsuranceBenefit, FKey a PlanNum) and groups them; grouped by PatPlanNum and FKey only, the two rows
 // of a patient plan whose PlanNum equals its PatPlanNum fell into one group and one of them was lost. Each test sets the next keys of insplan and
 // patplan itself, so no test depends on the keys earlier tests used. Synthetic rows only, on the scratch database of InsvDb.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

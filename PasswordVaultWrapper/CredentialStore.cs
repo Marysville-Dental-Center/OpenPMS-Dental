@@ -1,6 +1,6 @@
 // The saved Middle Tier logins in the Windows Credential Manager, and the one-time move of the old PasswordVault entries (package S3a-5 of
 // docs/specs/net10-plan.md; docs/port-notes/S3a-5.md, its follow-up S3a-5f in section 7).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

@@ -5,7 +5,7 @@
 // The gallery G-UI3 slice is opt-in: OPMS_UI9B_PICTURES names the folder for the pictures (toolbars\imaging-*, trees\imaging-tree), the
 // before set from the extracted pictures of the old streams (OPMS_UI9B2_OLD_LISTS), all off screen, synthetic nodes, no patient data.
 // No window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

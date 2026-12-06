@@ -3,7 +3,7 @@
 // today's font tokens and with UI-2b's. It needs WPF rendering, so it runs only with OPMS_PRINT_GUARD_WPF=1, in a connected session (the
 // lead's steps are in docs/port-notes/UI-2a.md, section UI-2a-3). The internal Patient Registration eForm, filled for a synthetic patient in
 // the scratch database ui2a3_*; nothing is printed and no window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

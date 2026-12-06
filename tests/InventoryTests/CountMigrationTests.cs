@@ -3,7 +3,7 @@
 // inventory steps of an earlier build (a stock ledger without SupplyCountLineNum) and holding stock (opening balances, a lot, movements). Each time
 // it creates the two count tables empty and exactly as declared and a second run changes nothing; on the migrated database it adds the ledger's
 // SupplyCountLineNum and its key as declared, keeping every ledger row as it was (0 in the new column), and no other table changes.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

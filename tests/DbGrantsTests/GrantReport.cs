@@ -1,6 +1,6 @@
 // The record of the manual grants test: every statement or program call it tried, what it expected (allowed, or refused for a missing right)
 // and what the server answered.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

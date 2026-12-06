@@ -19,7 +19,7 @@
 // - the link label: Accent links where it has Windows' default blue;
 // - UI-PLAIN: the stock group box (the plain windows' 36): the program's group box (UI.GroupBox: 6 px corners, 1 px Stroke, the title inside
 //   the box at its top left), UiGroupBoxLook; the stock tab control with its tabs on top: the program's tab control (UiTabLook, its own file).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Reflection;

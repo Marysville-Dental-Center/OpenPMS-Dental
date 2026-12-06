@@ -3,7 +3,7 @@
 // does not exist on .NET. It sends the serialized DTO as the raw UTF-8 body of a POST to the server's address and returns the body of the
 // answer, the same strings the SOAP envelope carried. No SOAP: the server (OpenPmsDentalServer) changed with it, and the version check
 // refuses a client of another build anyway.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Net;
 using System.Net.Http;

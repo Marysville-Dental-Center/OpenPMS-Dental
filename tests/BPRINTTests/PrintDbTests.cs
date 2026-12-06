@@ -1,6 +1,6 @@
 // B-PRINT database tests: the inserter barcode setting (a fork preference row written the first time it is turned on), the barcode on printed
 // statement pages and on the Billing window's print document, and the "Copy to Imaging when saved" option of a sheet layout. Synthetic data.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

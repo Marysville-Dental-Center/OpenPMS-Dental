@@ -1,6 +1,6 @@
 // API-2: what each tab of the Workflow window loads, read in one call on a background thread and shown by the window on its own (3.7.1). The
 // tests and the gallery load the same way, synchronously, and hand the result to the window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

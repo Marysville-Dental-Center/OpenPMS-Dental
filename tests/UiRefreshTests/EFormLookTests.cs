@@ -4,7 +4,7 @@
 // the page buttons and the page label of the fill control's own XAML) is laid out without a window, rendered by
 // WPF's software renderer and compared with the picture recorded on main before UI-4a changed any control (Data/eform-fill-before.png), with
 // the tolerance of ChartImageCompare. OPMS_UI_EFORM_BEFORE_WRITE=1 records the picture again (only on the code before a look change).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

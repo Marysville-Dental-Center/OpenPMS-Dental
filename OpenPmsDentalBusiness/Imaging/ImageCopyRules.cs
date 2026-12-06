@@ -1,5 +1,5 @@
 // Copy and Copy without drawings in the Imaging module (Open Dental 25.2, backlog package B-IMG). The image window draws the picture; these rules
-// decide whether a single document is copied from its stored file or drawn first. Licensed under the GNU General Public License, version 2 or
+// decide whether a single document is copied from its stored file or drawn first. Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
 
 namespace OpenPmsDentalBusiness {

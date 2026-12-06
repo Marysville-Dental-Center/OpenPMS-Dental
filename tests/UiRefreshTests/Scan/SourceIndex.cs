@@ -2,7 +2,7 @@
 // constructor that calls InitializeLayoutManager (a FormODBase type gets it in the scan only then; the five allocator windows of section 5.1
 // never call it), and which types the program's own source creates with "new", so a UserControl of another assembly counts as hosted under
 // LayoutManager when a program window creates it. Comments and string literals are skipped; a constructor's body is found by its braces.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

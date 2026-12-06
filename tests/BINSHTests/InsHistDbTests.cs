@@ -2,7 +2,7 @@
 // claimprocs that saving creates, moves and deletes, completed procedures left alone, the security log, recall due dates and the note for a date
 // that is saved but not shown. From Open Dental 26.1 (M2-HIST) the rows are code groups marked Show In History, so each test sets up its own
 // groups instead of the InsHist*Codes preferences. Synthetic data only (made-up Z codes).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

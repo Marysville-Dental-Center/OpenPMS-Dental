@@ -1,5 +1,5 @@
 // Vendor-direct integrations: the parameters an OAuth authorization server sends back on its redirect.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 

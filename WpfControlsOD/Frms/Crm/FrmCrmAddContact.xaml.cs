@@ -1,6 +1,6 @@
 // CRM-1: Add contact (docs/specs/crm.md, 11.2), CRM-1b's Add a number (12.2, the website's words): a number and a name; createCommContact returns the number's contact when it already has one, which
 // then opens. The call runs off the UI thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Windows.Input;

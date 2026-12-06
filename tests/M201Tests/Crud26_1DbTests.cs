@@ -1,7 +1,7 @@
 // CRUD round trips for every table class M2-01 added or changed, the second-signature columns of the procedure note queries, and the one-ALTER
 // helper of the 26.1 steps, on scratch databases at the 26.1.70 reference with synthetic rows. Skipped (inconclusive) when the local MariaDB does
 // not answer. The round-trip harness follows tests/ForkMigrationTests/CrudRoundTripTests.cs (M1-01).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

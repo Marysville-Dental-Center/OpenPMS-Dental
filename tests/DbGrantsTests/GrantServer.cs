@@ -1,6 +1,6 @@
 // Connections of the manual grants test: the local MariaDB at 127.0.0.1:3306 only, built by the program's own connection string builder and
 // opened through the connection rule (a loopback server, exempt from the rule; with the local test server's CA when it has one, DevDbTls).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

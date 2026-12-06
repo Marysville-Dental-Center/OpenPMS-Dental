@@ -1,6 +1,6 @@
 // Unit tests for the 25.4 blockout permission split (backlog item v25_4-appts-blockout-permissions): which permission covers each blockout
 // action, and the full Add/Edit/Delete/Flagged permission matrix. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

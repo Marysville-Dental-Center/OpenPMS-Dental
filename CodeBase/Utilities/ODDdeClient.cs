@@ -3,7 +3,7 @@
 // Management Library (DDEML): DdeInitialize, DdeConnect, DdeClientTransaction (XTYP_EXECUTE only), DdeDisconnect and DdeUninitialize. It sends
 // what NDde 1.03 sent, so the three links behave as before: an ANSI instance, CP_WINANSI service and topic names, the command as ASCII text
 // (CF_TEXT) with its terminating null, and no command, service or topic longer than 255 characters.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.ComponentModel;
 using System.Runtime.ExceptionServices;

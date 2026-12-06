@@ -1,7 +1,7 @@
 // Tests for the PaySimple ACH status check that replaces Open Dental HQ's webhook relay: the status mapping, the note text, and the poller against
 // an in-memory payment store and a fake HttpMessageHandler. No database and no network. The store checks the thread's cancellation before every
 // read and write, as the database layer does (S3a-1b), for the cancel tests of S3a-1c.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

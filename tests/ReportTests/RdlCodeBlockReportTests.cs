@@ -5,7 +5,7 @@
 // and their data come from tests\RdlCodeTests\RdlCodeReport.cs (linked): the rows are read through a connection over a DataTable, so no database
 // is asked. This file is compiled into ReportTests, which runs on .NET 10 once S3b-5 retargets it (ReportTests references the business layer,
 // which is .NET 10 from S3b-3); tests\RdlCodeTests runs the same reports on .NET 10 now.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.IO;

@@ -1,6 +1,6 @@
 // Upgrades a fresh 24.3.63 database (built like tools/New-DevDatabase.ps1) with the fork migration runner and checks it against Open Dental 25.3.48.
 // Synthetic data only. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

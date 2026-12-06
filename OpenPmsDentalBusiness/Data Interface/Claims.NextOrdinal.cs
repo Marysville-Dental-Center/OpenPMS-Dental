@@ -1,6 +1,6 @@
 // Related claims of the next insurance (package M2-CLAIMRCV in docs/specs/port-backlog.md, Open Dental 26.1): receiving a claim of any ordinal
 // offers to handle the unsent claims of the next insurance on the same procedures, where 24.3 only looked for secondary claims after a primary.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

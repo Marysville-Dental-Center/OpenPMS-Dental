@@ -1,7 +1,7 @@
 // Annual max, family max and deductible with loop entries from another benefit period (Open Dental 25.4), straight through
 // Benefits.GetLimitationByCode and Benefits.GetDeductibleByCode, on a scratch database (the insurance categories come from it). Loop entries that
 // are not marked as Treatment Plan entries (claims, other callers) keep counting whatever their date. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

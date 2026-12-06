@@ -1,7 +1,7 @@
 // The release-channel guards of the bridge release on a scratch database (S3a-10 of docs/specs/net10-plan.md): a published manifest that is not
 // readable, one for another product and the .NET 10 release are read from the documentmisc rows, refused, and never downloaded. Synthetic files
 // and rows only, in scratch databases named s3a10_ that the tests drop.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

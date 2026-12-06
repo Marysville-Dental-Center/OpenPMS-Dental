@@ -2,7 +2,7 @@
 // version OpenPmsDental's packages.lock.json names, and refuses a staged file that is not byte for byte the package's own (tools\Build-Release.ps1,
 // Test-PackageFiles); THIRD-PARTY-NOTICES.txt names the versions the lock file names. The checks run on a scratch folder under the temp folder;
 // they read the program's restore (obj\project.assets.json) and the package folders, and are inconclusive before the first build.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

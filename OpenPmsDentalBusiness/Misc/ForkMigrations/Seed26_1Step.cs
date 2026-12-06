@@ -1,5 +1,5 @@
 // Runs the M2-02 seed rows (Seed26_1) as a fork migration step.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.Seeds26_1 {

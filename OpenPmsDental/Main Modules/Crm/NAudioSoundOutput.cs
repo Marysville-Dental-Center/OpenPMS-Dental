@@ -2,7 +2,7 @@
 // Media Foundation from a memory stream (NAudio's StreamMediaFoundationReader, with the media type as the decoder's hint: a stream has no file name)
 // and played through the default device in shared mode (WASAPI). Its own device: the program's signal sounds, which use PlaySound, neither cut it
 // off nor are cut off by it. Nothing is written to a file; the stream, reader and device are released when the sound stops or ends.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.IO;

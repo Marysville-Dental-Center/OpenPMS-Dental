@@ -3,7 +3,7 @@
 // BinaryFormatter; the BinaryFormatter is gone on .NET 9 and later
 // (https://learn.microsoft.com/en-us/dotnet/standard/serialization/binaryformatter-migration-guide/winforms-wpf-ole-guidance). Now it is a
 // small JSON object under the program's own clipboard format, and the paste reads only that format.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;

@@ -1,5 +1,5 @@
 // The manual grants test, part 2: the program's own code as the account, with exactly the guide's grants. Every call here must be allowed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

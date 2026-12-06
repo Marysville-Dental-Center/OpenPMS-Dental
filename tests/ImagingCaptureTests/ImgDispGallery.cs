@@ -7,7 +7,7 @@
 // with IMGDISP_BEFORE defined at its top, draws the windows of the program before the package in the same states, for the "before" pictures
 // (tools/Draw-ImgDispGallery.ps1). Synthetic patients, devices and categories only; the scratch database (CaptureDb) for the windows that read
 // the database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

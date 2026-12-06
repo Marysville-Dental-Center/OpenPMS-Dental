@@ -1,7 +1,7 @@
 ﻿// FB-2b-2, Group into Mount (docs/specs/fb2-blockouts-and-mounts.md, 5.3): the selected single images go into a new mount made from a mount
 // definition or as a simple grid. The window chooses the layout, the order of the images in its slots, the category, description and date,
 // and shows a preview; it writes nothing. ControlImages applies the result with MountRegroup.ApplyGroup.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -3,7 +3,7 @@
 // and is rewritten by the next save, a malformed one reads as none, and a recorded certificate whose entry someone gave another key by hand is
 // not the tool's: its key gets no read access for the users and is never deleted. Through DbSettingsRunner.Apply with the test store
 // (ClientCertificateTestStore, StoreNameForTests) and throwaway keys of the current user only; never LocalMachine\My, CurrentUser\My or a real
-// certificate. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// certificate. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
 // v26_1-tools-dbm-duplicate-blockouts: the Database Maintenance check SchedulesDeleteDuplicateBlockouts, which replaces the Clear Duplicate
 // Blockouts tool, against a scratch database with synthetic schedules.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

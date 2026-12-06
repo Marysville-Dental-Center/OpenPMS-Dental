@@ -1,6 +1,6 @@
 // Tests that the EMAIL-UI package stays wired as docs/specs/vendor-direct/README.md (3.2, 3.4, 3.5) and the Google and Microsoft 365 specs say:
 // the email files use the in-repo clients instead of Bridges.dll, the defects the specs list stay fixed, and the Setup > Email window is vendor
-// neutral and gated on the program links. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// neutral and gated on the program links. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

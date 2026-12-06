@@ -2,7 +2,7 @@
 // shipped binaries match the shipped source (GPL for ODR, LGPL for the fyiReporting engine and viewer). Pins that the prebuilt copies stay
 // deleted and unreferenced, that the three projects are in the solution with the Debug|x86 mapping, that none of them uses MySql.Data, and that
 // ODR keeps the assembly and class names report definitions name. Reads the source and the built assemblies only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

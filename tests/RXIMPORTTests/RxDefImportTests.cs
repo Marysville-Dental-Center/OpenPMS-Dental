@@ -1,7 +1,7 @@
 // RX-IMPORT (docs/specs/rx-setup-import.md, sections 2 and 3): the file rules, without a database or a window. The header, quoting (commas,
 // quotes, line breaks), a byte-order mark, each column's limits and characters, the booleans, RxCui, the size and row bounds, repeated rows,
 // "already there", and that a refused file yields no rows to write. Synthetic templates only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,5 +1,5 @@
 // v26_1-chart-eform-sig-datetime, v25_4-sheets-datetimesubmitted and v26_1-misc-audit-eform-delete without a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

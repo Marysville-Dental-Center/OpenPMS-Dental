@@ -5,7 +5,7 @@
 // content keeps today's frame), the colour dialog's frames, the progress window's bar and error text, and the TextBelow strip (UQ-6). Each picture is
 // drawn off screen and compared with the design sheet's drawing of the state at the control's own geometry (DialogDrawings) by ChartImageCompare's
 // tolerance, as UI-4a and UI-4b did: WinForms every pixel, WPF the solid pixels. No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

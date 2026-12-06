@@ -4,7 +4,7 @@
 //  - POST /ucp/transactions (a sale or refund on a saved card) and POST /ucp/transactions/{id}/reversal (a void).
 // Hosts: apis.globalpay.com and apis.sandbox.globalpay.com only. Requests that move money are never retried automatically; the Transactions API calls
 // carry an X-GP-Idempotency key. Tokens, the app key, card tokens and bodies are never logged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

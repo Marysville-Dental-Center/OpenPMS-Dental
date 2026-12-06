@@ -1,7 +1,7 @@
 // Open Dental 26.2 (P262-GLIDEWELL): sending a lab case to Glidewell from the Edit Lab Case window, for a scan from an iTero or Medit scanner,
 // and checking its status. The rules here are what Open Dental's 26.2 release notes and database documents state; the rest is INFERRED and listed
 // in docs/port-notes/P262-GLIDEWELL.md. The call itself goes through IGlidewellClient (GlidewellClients.Current), which in this build sends nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

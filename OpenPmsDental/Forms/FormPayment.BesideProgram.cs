@@ -1,6 +1,6 @@
 // FB-2d-3 (docs/specs/fb2d-windows-beside-the-program.md, section 3, Payment): what a patient change asks of Payment open beside the program.
 // A card already charged in the window counts as unsaved: closing without Save asks to void it, as before.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Windows.Forms;

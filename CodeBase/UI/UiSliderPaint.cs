@@ -5,7 +5,7 @@
 // subtract, and add from EnumIcons.Add's manifest row, so no icon is added), and the snap areas of the floating image windows' menu. The WinForms
 // controls (OpenPmsDental/UI/Appt, OpenPmsDental/UI/ImagesModule) and the WPF ones (WpfControlsOD/UI/Controls/ImagingModule) take the same tokens
 // from here. The shapes are UiControlPaint's (UI-4a). Windows Forms and System.Drawing only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 

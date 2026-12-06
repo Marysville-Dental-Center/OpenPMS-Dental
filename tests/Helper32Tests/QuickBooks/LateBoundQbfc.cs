@@ -4,7 +4,7 @@
 // VARIANT (an enum parameter takes the int the late-bound code passes, VT_I4; another fake is the COM object it stands for), and the call made
 // on the typed fake, which records it in the same text as the QBFC 10 path's calls. The types of the arguments as the late-bound code passed
 // them are recorded too, with each one that is not the automation type of QBFC 10's parameter. No QBFC object is created.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Dynamic;

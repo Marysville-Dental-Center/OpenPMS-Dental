@@ -1,7 +1,7 @@
 // The X-ray capture session window for the how-to guides (docs/how-to/, docs/screenshots/README.md): FrmCaptureSession on the
 // fake sensor of CaptureControllerHarness, two of four slots exposed with synthetic pictures, and the last image in its own window, drawn off screen (a hidden HwndSource,
 // RenderTargetBitmap) as the UI galleries draw WPF windows. Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder; skipped otherwise. No device,
-// database or program. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// database or program. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Threading;

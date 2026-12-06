@@ -1,7 +1,7 @@
 // Win32 calls of the headless window checks: finding a process's or a thread's windows, reading their texts, pressing a button by message
 // (BM_CLICK), closing by WM_CLOSE and printing a window into a bitmap (PrintWindow). Nothing here sends input (no SendInput, no mouse or
 // keyboard): every step works while the session's screen is locked.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

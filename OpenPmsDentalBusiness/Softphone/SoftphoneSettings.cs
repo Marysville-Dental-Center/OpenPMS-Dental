@@ -1,7 +1,7 @@
 // This workstation's softphone settings (docs/specs/crm.md, section 4.1.4): softphone.xml in the program folder, beside
 // FreeDentalConfig.xml, this workstation's SIP device and its password protected with DPAPI for the computer (CodeBase.MachineSecret, the database
 // connection's helper); and each user's audio devices, softphone-audio.xml in %LOCALAPPDATA%\OpenPMS-Dental.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

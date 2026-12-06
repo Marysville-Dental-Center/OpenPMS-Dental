@@ -1,5 +1,5 @@
 // B-PRINT: the Edit CheckBox window without its long instruction labels (Open Dental 25.3). The guidance is kept as tooltips.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 

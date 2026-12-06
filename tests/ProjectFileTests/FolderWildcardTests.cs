@@ -1,7 +1,7 @@
 // GetFilesNotCompiledByWildcard on the fixtures (package S1-T2 of the .NET 10 plan): the check of the vendor folders that "a file added to the
 // folder needs no line of its own in the project file". It holds for a classic folder wildcard (VendorDirect\**\*.cs) and for the SDK's default
 // glob, and fails when the classic file lists the folder's files one by one or an SDK-style file names one of them again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ProjectFileTests {

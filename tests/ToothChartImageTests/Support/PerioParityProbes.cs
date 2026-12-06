@@ -1,7 +1,7 @@
 // The parity probes of the WPF chart's graphical perio chart against today's DirectX pictures (package TC-7, docs/specs/wpf-tooth-chart-plan.md
 // section 7): the teeth of the four rows, the probing bars, the bleeding and suppuration droplets, the furcation marks, the GM, CAL and MGJ lines
 // and the legend's marks, by colour; the numbers, the legend's words and the mobility numbers by the place of their ink.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

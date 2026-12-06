@@ -1,6 +1,6 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): the tracking settings of one supply. A fork table; Open Dental has no such table, and
 // the settings are kept out of the supply table so that its schema stays Open Dental's.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness {

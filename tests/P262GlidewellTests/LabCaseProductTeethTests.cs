@@ -2,7 +2,7 @@
 // labcaseproduct.ToothRange is "Retrieved from procedure.ToothRange, formatted for display". The teeth come from the procedures of the appointment
 // the lab case is attached to (else its planned appointment); what the user types is kept. Formatting needs no database; the procedures are read
 // from the scratch database. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

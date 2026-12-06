@@ -2,7 +2,7 @@
 // simulated computers: taking, refusing with the holder, the same user at the same computer again, giving back (only by the holder), the
 // minute's mark, a lock not marked for the setting's minutes counting as free, the release by hand. The setting's parsing, without a database.
 // Synthetic claim numbers only; nothing else is read or written.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

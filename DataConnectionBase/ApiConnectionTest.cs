@@ -1,6 +1,6 @@
 // The connection settings tool's Test of the OpenPMS API connection: no signed-in user, so it checks the connection itself. Package API-0b
 // (docs/specs/openpms-api-mode.md, section 3.9).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

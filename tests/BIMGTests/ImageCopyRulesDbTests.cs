@@ -1,6 +1,6 @@
 // 25.2 v25_2-imaging-copy-without-drawings against a scratch 25.3.48 database: drawings are rows of the imagedraw table. Copy draws an image that has
 // any, and Copy without drawings draws it too (just without them), so both commands put the same clipboard formats on the clipboard. Synthetic data
-// only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 

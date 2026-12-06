@@ -2,7 +2,7 @@
 // InsHist*Codes preferences set) upgraded by the fork migration runner, so the M2-HIST step (InsHistCodeGroupsStep) runs as it does for an office.
 // The state right before and after the migration is kept for FreshDatabaseMigrationTests. Synthetic data only. Skipped (inconclusive) when the
 // local MariaDB does not answer, or when FORKMIGRATION_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

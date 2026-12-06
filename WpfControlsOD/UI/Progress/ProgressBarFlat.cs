@@ -4,7 +4,7 @@
 // corners, the Accent fill (TextDisabled when disabled) and a 1 px Stroke outline; no gradient, no glow. Indeterminate (the default of
 // FrmProgressAuto, a marquee): an Accent segment a third of the track wide moves across the track from left to right, again and again, clipped to
 // its corners, only while the bar is indeterminate and visible. Everything else is the ProgressBar's (Value, Maximum, IsIndeterminate, its size).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows;
 using System.Windows.Controls;

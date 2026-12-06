@@ -2,7 +2,7 @@
 // unit, default and limits, the changes the user makes checked against the schema, and the changed fields only for the save. Fields the table does
 // not have (a newer server) are rows too, read-only, never sent. Package API-1 (docs/specs/openpms-api-mode.md, 3.8); the Workflow window's and the
 // practice settings' sections (3.7, 3.10) can use it as well. No window, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

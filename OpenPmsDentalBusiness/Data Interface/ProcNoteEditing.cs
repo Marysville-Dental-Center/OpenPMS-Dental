@@ -1,7 +1,7 @@
 // FB-2a (docs/specs/fb2-chart-notes-and-claims.md, sections 3.2, 3.4 and 8): the rules for typing a procedure's note in its row of the Chart
 // module's Progress Notes list, saving it, and signing notes from Sign Note. They do what Procedure Info (FormProcEdit) does for the note and
 // nothing else; the window parts (the merge window, the confirmation, the signature box) stay in the program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -4,7 +4,7 @@
 // XmlSerializer. The round trips of MiddleTierRoundTripTests.cs check the same escaping end to end; these pin the escaped form itself. Both
 // tests are pure (no database), so they run when ScratchDb skips. Each keeps its name and its arrange, act and assert; the expected string
 // holds the section sign (U+00A7) as the legacy file does, so this file is UTF-8 with a byte order mark.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 

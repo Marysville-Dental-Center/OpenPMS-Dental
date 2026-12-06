@@ -3,7 +3,7 @@
 // drawn where the drop-down opens, below the picker (UiDateDropLook.GetDropLocation without a screen). The window's first date picker with a
 // drop-down, or the one OPMS_UI_CAL_DROP_WINDOWS names after a '#' (<window>#<picker name>). Opt-in: OPMS_UI_CAL_DROP_GALLERY names the folder;
 // OPMS_UI_FIT_GALLERY_SCALE as FitGallery. Pictures <window>-drop[-<percent>].png. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

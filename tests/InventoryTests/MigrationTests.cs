@@ -3,7 +3,7 @@
 // balances, run twice to show they are idempotent, no Open Dental table changed apart from supply rows staying as they were, and the schema still
 // matching Open Dental 26.1.70 apart from the documented fork tables. Then turning tracking on (SaveSettings): the preferences, the alert links
 // and the one-time grant.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

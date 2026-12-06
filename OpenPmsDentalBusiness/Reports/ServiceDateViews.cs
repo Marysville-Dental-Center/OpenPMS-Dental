@@ -1,7 +1,7 @@
 // Service Date View (package M2-SDV in docs/specs/port-backlog.md; Open Dental 25.4 and 26.1 items v25_4-account-service-date-view and
 // v26_1-account-service-date-view). One business method builds the service-date ledger for the Service Date View window, the Account module
 // grid in service-date view and statements printed in service-date view, so the three always match.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -3,7 +3,7 @@
 // the token brushes the list styles take ({x:Static local:UiLookLists.BrushRowHover}), the Fluent chevrons of the tree's expander, and the
 // selection colours the lists share (AccentSubtle with the 2 px selection bar: Accent while the list has keyboard focus, SelectionBarNoFocus
 // without). UiLook (UI-4a) has the brushes and focus styles of the core controls.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows;
 using System.Windows.Media;
 using CodeBase;

@@ -1,6 +1,6 @@
 // Reset Code Groups without a database: the shared default list (CodeGroupDefaults) and how a reset plan treats each existing group.
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

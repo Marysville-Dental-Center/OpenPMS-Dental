@@ -2,7 +2,7 @@
 // 100% and 150% (GridColumnFit), and the display-field grids of the windows the harness builds (WindowBuilder) show every column of their
 // default display fields inside the grid: none pushed past its right edge, the last one (which GridOD widens to the edge) wide enough for its
 // value. No database (the preference the defaults read is put in the cache), nothing shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

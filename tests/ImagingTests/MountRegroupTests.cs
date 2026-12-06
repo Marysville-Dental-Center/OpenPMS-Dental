@@ -1,7 +1,7 @@
 // FB-2b-2, the pure plans of MountRegroup (docs/specs/fb2-blockouts-and-mounts.md, section 5): which images can be grouped, the slot labels
 // and descriptions, the simple grid, the order by teeth and by date, the drawings' round trip between an image and its slot, and Save as
 // Single Image's plan. No database, no window. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

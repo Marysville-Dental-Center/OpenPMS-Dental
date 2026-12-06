@@ -1,6 +1,6 @@
 // Routine maintenance, round 2 (docs/specs/routine-maintenance-2.md, section 4): reads the schedules and the Work days setting into a
 // MaintWorkCalendar, and saves the setting.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

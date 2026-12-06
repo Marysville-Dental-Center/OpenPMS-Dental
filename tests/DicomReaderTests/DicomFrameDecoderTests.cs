@@ -1,6 +1,6 @@
 // The decoder seam (IDicomFrameDecoder, DicomFrameDecoderRegistry): which transfer syntaxes this version decodes, what a decoder gets and
 // what the reader does with its answer, how the first frame's fragments are found, JPEG Baseline through the .NET Framework's decoder, and
-// the message for compressed formats this version does not open. Licensed under the GNU General Public License, version 2 or later. See
+// the message for compressed formats this version does not open. Licensed under the GNU Affero General Public License, version 3 or later. See
 // LICENSE in the repository root.
 using System;
 using System.Collections.Generic;

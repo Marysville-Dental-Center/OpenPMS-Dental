@@ -1,7 +1,7 @@
 // Report headers: the 25.4 header text sits over the column that holds the procedure fee. Report columns are bound by position (QueryObject
 // keeps the header list and reads ReportTable.Rows[i][index]), so the header and data lists must line up. The export keeps the old header as
 // its column name (the spec keeps report export header keys stable for offices' own tools).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -1,6 +1,6 @@
 // Tests for the Gmail authorization flow (GMAIL-LIB): the loopback redirect on 127.0.0.1, state, code exchange and the account check. A fake
 // "browser" calls the listener on this computer; token calls go to FakeHttpHandler. No other network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,7 +1,7 @@
 // B-ERA (Open Dental 24.4, already allowed since 24.3.43): an ERA claim can be matched by hand to a claim whose fee or date of service differs.
 // The ERA claim select window warns with OK/Cancel instead of refusing; these warnings now name the value the ERA expects
 // (docs/specs/features-24.4.md, v24_4-manage-era-mismatch-match).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using CodeBase;
 

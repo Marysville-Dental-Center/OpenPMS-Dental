@@ -1,6 +1,6 @@
 // Windowing (brightness and contrast) of DICOM radiographs, Open Dental 25.4: document.WindowingMin and WindowingMax stay on a 0-255 scale for
 // every bit depth; 12 bit data is scaled by 16, as before, and true 16 bit data by 256 (its 12 most significant bits). The pixel values below
-// are made up. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// are made up. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

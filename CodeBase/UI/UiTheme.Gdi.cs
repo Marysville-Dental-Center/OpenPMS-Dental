@@ -3,7 +3,7 @@
 // ([ThreadStatic]), filled on first use. Callers never dispose what they get: Pen and SolidBrush are sealed, so a cached one cannot ignore
 // Dispose, and a NoHq source scan bans using and Dispose around them instead (UiThemeScanTests). System.Drawing only, C# 7.3: RdlDesign can
 // compile this file in as a linked file (section 3.6).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

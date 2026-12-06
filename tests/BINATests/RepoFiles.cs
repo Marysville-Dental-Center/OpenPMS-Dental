@@ -1,5 +1,5 @@
 ﻿// Repository helpers for the BIN-A tests: the root, file listing without build output, and the referenced assemblies of a built file.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

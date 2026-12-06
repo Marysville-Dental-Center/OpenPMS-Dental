@@ -1,5 +1,5 @@
 // The interface of a module of the 32-bit helper program (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md, section 5).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 
 namespace OpenPmsDentalHelper32 {
 	///<summary>One kind of 32-bit vendor code that the helper runs for the program: QuickBooks Desktop (S3a-13); Schick CDR, Topaz and Guru

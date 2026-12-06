@@ -1,7 +1,7 @@
 // Tests for the CareCredit facade (the surface this program used from the prebuilt Bridges.dll): no network while disabled or unconfigured,
 // prefill row creation for each landing page, failure handling, merchant numbers, session IDs and the pullback helpers. Uses a fake HTTP
 // handler and an in-memory response store; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Net;

@@ -1,6 +1,6 @@
 // 24.4 v24_4-imaging-signature-permissions against a scratch 25.3.48 database: the permission matrix for the logged-on user, the date rules,
 // and the security log entries. Messages are suppressed, so no window opens. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // Click to call (CRM-3c, docs/specs/click-to-call.md, sections 4 and 11.1): what is dialled for a stored number, the dial prefix, the words of
 // the menu items and a patient's numbers in one order. Synthetic 555-01xx numbers only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;

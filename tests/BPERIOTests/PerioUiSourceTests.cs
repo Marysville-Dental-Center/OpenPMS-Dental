@@ -1,7 +1,7 @@
 // Source checks for the Perio Chart windows. FormPerio, Perio Setup and the Graphical Perio Chart are WinForms windows that these tests cannot
 // open (the desktop client is never launched by tests), so they check the code that decides what is shown and printed instead. The grid
 // itself (ContrPerio) is tested for real in ContrPerioTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Text.RegularExpressions;

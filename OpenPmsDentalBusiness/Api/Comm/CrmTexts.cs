@@ -3,7 +3,7 @@
 // state (CrmTextSendResult), the History's conversations (CrmTextRows), the quiet hours' words (CrmQuietHours), the templates (CrmTextTemplates) and
 // the words of 14.4 to 14.6 (CommFormat). No window, no database, no static mutable state. The words, the number and the picture of a text are never
 // logged (CLAUDE.md, "Patient data").
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

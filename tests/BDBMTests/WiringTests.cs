@@ -1,6 +1,6 @@
 // The Database Maintenance window cannot be opened in a test run (the GUI is not launched), so these tests read the window sources and check that
 // each B-DBM tool is on the Tools tab and calls the business methods the other files test.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -5,7 +5,7 @@
 // button gets a small menu of its own, as in the program). Then the WPF buttons, check box, radio button and toolbar buttons with the keyboard focus ring, at
 // 100% and 150% (the shared focus visual style laid over each, as WPF's adorner draws it while the control has keyboard focus: a control off
 // screen cannot take it). Off screen. Opt-in: OPMS_UI_OVF_GALLERY names the folder; tools/New-UiGallery.ps1 then makes the page from it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -2,7 +2,7 @@
 // the settings Open Dental does not have, in place of rows of its own in Open Dental's preference table. The SQL step
 // db/migrations/2026112911_fork_settings.sql creates it, level 2026112911 of this package's range 2026112911 to 2026112919; its first statement is
 // CREATE TABLE IF NOT EXISTS followed by this declaration (a test holds the two together), and it moves the CRM's two settings out of preference.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

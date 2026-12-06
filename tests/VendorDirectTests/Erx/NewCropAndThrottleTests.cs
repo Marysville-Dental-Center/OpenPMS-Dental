@@ -1,5 +1,5 @@
 // Tests for the ERX package that need no database: NewCrop settings and account IDs, credential redaction, the poll throttle.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

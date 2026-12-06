@@ -3,7 +3,7 @@
 // main window moves them) at the window's first size and at its minimum, at 100% and 150%. The modules show the fictional practice of
 // DocSampleData on a scratch database, as DocScreenshots does.
 // Opt-in: OPMS_FB2C_GALLERY names the folder; OPMS_FB2C_GALLERY_BEFORE=1 draws the bar as it was. Nothing is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

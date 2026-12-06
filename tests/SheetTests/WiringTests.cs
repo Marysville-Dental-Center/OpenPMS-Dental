@@ -1,5 +1,5 @@
 // Checks that the windows (OpenPmsDental.exe, which the tests cannot load) use the A-SHEET business rules. They read the source files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

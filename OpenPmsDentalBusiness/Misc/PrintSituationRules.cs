@@ -2,7 +2,7 @@
 // clarifies them, and the online/offline state Windows reports for a printer. Used when printing (OpenPmsDental.PrinterL.SetPrinter and WPF
 // printing, PrintOptionsWpf), by the Printers setup windows to show which rule picks the printer for each print situation, and by the Print
 // Options window (B-PRINT's FrmPrintOptions) to show which rule picked the printer and its state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing.Printing;

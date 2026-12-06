@@ -10,7 +10,7 @@
 // from Windows' black to the Text token. UI-FOCUS (docs/port-notes/UI-FOCUS.md, the owner's "shaking when a text box is in focus"): Windows
 // never paints its own border under the frame on screen (it flashed for a frame at each of the 4 or 5 steps of Windows 11's focus animation),
 // and a focus change paints only the frame again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

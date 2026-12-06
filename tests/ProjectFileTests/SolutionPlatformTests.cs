@@ -1,7 +1,7 @@
 // ProjectFile.Load(path) evaluates a project with the configuration and platform OpenDental.sln builds it with for the build lane's Debug|x86
 // (package S1-T2 of the .NET 10 plan), as tools\Get-ProjectBaseline.ps1 and the solution build do: Debug|AnyCPU for WpfControlsOD and CryptoTests
 // today, so the properties of their Debug|AnyCPU groups are read as the build reads them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

@@ -1,5 +1,5 @@
 // IMG-P3b: the Enhance window's brightness/contrast mapping onto a document's window, the supplied presets and the log text. Licensed under the
-// GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

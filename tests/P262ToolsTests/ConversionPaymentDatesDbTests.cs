@@ -1,7 +1,7 @@
 // The Database Maintenance tool Conversion Payment Dates (Open Dental 26.2 item 24) against the scratch database, and its split rule without one.
 // Synthetic data only. Every test uses its own patient and its own conversion date (in 2010, or in the last month for the test of the split hashes,
 // which are only checked inside that window), and changes only the transfers it made, so the rows of other tests do not interfere.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

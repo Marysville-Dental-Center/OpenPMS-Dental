@@ -2,7 +2,7 @@
 // RdlViewer runs a report: RDLParser.Parse, Report.RunGetData, Report.BuildPages), recorded with the .NET Framework build, where the engine compiles
 // the <Code> block with CodeDom's VBCodeProvider (docs/port-notes/S3a-4.md; the plan's decision 14). Stage 3b compiles it with Roslyn instead
 // (S3b-2) and must give the same pages.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Specialized;

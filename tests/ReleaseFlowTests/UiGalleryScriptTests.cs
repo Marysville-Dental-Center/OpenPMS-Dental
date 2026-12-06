@@ -2,7 +2,7 @@
 // tools/New-UiGallery.ps1, its mask file tools/ui-gallery-masks.tsv, the one masking and hashing rule tools/UiGallery/UiPictureMask.cs (compiled
 // in here as a linked file, as the window checks' check U0 does) and tests/WindowChecksTests/UiApproved/approved.tsv. Every picture is synthetic,
 // drawn here into a temp folder: no program, no database, no network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

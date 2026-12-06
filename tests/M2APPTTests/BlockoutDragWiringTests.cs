@@ -1,6 +1,6 @@
 // FB-2b-1 (docs/specs/fb2-blockouts-and-mounts.md, sections 3 and 6): source checks for the blockout drag and double-click, which cannot run
 // without a window: the panel's hooks into its mouse handlers and its drawing, and the module's order of checks before a save.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

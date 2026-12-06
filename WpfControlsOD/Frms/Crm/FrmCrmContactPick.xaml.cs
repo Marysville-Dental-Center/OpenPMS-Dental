@@ -1,6 +1,6 @@
 // CRM-1: Merge... (docs/specs/crm.md, 11.2): finds another contact with the Contacts tab's search (listCommContacts, Q: a name or at least three
 // digits) and returns it; the contact window asks for confirmation and merges it into its own (mergeCommContacts, with its own ETag).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,7 +1,7 @@
 // B-SHELL (v25_2-bridges-dxc-credit-score-removed): program links whose service was discontinued. P262-LINKS (Open Dental 26.2 item 46) adds
 // Trojan Express Collect. (From 2026-11-07 to 2026-11-08 it also held the DentX, Dexis Integrator and Vipersoft links as removed; S0-R restored
 // them on the in-house DDE client, docs/port-notes/S0-R.md.)
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

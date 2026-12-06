@@ -1,7 +1,7 @@
 // CRM-1 (docs/specs/crm.md, 11.1 and 11.2; review finding 3): the CRM module's button takes no slot in the module bar while it is hidden, so the bar
 // and the signal grid placed under it are where they were before CRM-1 for every office without the CRM; shown, it is the eighth button, after
 // Manage. The other modules' hidden buttons keep their slots, as before. Nothing is shown; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;

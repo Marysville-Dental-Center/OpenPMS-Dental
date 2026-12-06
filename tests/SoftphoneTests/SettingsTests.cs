@@ -1,6 +1,6 @@
 // The softphone's settings files (docs/specs/crm.md, section 4.1.4): the round trip, the password never in plain text, a hostile or bad file
 // refused whole, no file is off. Fictional server names (example.com) and accounts only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.IO;

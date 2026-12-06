@@ -1,5 +1,5 @@
 // The Create Documents From Base64 Notes tool (Open Dental 25.4, backported to 25.3.39), with in-database storage and with an A to Z folder, on
-// the scratch database. Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// the scratch database. Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

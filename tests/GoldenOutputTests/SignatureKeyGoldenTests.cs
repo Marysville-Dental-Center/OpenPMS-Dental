@@ -2,7 +2,7 @@
 // GetKeyDataForSignatureSaving, PayPlans.GetKeyDataStringForSignature and GetKeyDataForSignature), for the fixture's rows and for amounts computed
 // in doubles, in en-US (the keys use the current culture, as every stored signature was made). Recorded with the .NET Framework build
 // (docs/port-notes/S3a-4.md). A key that differs makes every stored signature of its kind show as invalid.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

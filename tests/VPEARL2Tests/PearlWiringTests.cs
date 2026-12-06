@@ -1,6 +1,6 @@
 // V-PEARL2: the bridge really uses the logging pieces: its API client, its three HttpClients, the worker's error hook and the setup window.
 // Offline: APIRequest is replaced by a fake that answers without sending anything.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

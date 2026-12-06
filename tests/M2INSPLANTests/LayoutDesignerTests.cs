@@ -1,7 +1,7 @@
 // The 26.1 layout of Edit Insurance Plan (backlog item v26_1-family-insplan-layout), checked on the designer file: every control of the 24.3
 // window is still there and on screen without tab pages or scrolling, every old event handler is still wired, the window fits the smallest
 // supported screen, nothing sticks out of its container and no two controls overlap. No database, no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

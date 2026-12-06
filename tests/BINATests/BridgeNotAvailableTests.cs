@@ -1,7 +1,7 @@
 ﻿// Tests for the vendor bridge actions that Open Dental ran through its closed VBbridges.dll (package BIN-A, docs/port-notes/BIN-A.md): Dr. Ceph,
 // the eClinicalWorks Rx window, Patterson Imaging and Schick CDR version 4. No vendor publishes the interface, so each says it is not available
 // in this version, and the parts that never needed the helper (Schick CDR DICOM version 5) still work.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text.RegularExpressions;
 using CodeBase;

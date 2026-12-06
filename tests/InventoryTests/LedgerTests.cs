@@ -1,6 +1,6 @@
 // The stock ledger and LevelOnHand: every movement is a ledger row, LevelOnHand and lot quantities are the ledger sums, a stale copy of a supply
 // never overwrites stock, a recompute that did not run is corrected by the next movement, and the repair.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

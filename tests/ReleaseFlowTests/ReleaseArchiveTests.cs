@@ -1,6 +1,6 @@
 // The release archive after the move from DotNetZip to System.IO.Compression (package BIN-B): the layout publishing writes, the round trip
 // through extraction, and the refusal of entries that would leave the target folder. Synthetic files only; no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

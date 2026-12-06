@@ -3,7 +3,7 @@
 // stylesheets; readable dates; one child for a batch; non-ASCII text. Every page is made by a real OpenPmsDental.exe /ehr-render started by
 // EhrStylesheetStarter from this folder: no XSLT runs in the test process, and no window is shown. EHR_RECORD_GOLDEN=1 records the golden pages
 // again (the test is then inconclusive); a new golden page is reviewed before it is committed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

@@ -1,6 +1,6 @@
 // The Statement Options window (Open Dental 26.2 release notes: "Moved Statement dropdown options to a new window"; package P262-BILLING,
 // docs/port-notes/P262-BILLING.md). Opened by the dropdown arrow of the Account module's Statement button (ControlAccount.StatementOptions.cs).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;

@@ -1,6 +1,6 @@
 // What was typed or clicked as a number, made into the SIP address the softphone calls; and the caller's number and name read from an
 // incoming call's address (docs/specs/crm.md, section 4.1.3).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Globalization;

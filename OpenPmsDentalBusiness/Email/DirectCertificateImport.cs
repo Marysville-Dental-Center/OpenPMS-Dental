@@ -1,7 +1,7 @@
 // Direct secure messaging (open point O-13 of the .NET 10 plan, owner answer of 2026-11-08: "Yes, load Direct provider's certificate from a
 // file"): the office's own certificate and its Direct provider's trust anchor, imported from the files the provider (HISP) issued into the
 // stores the program reads (NHINDPrivate and NHINDAnchors, EmailMessages), in place of the registration with Open Dental's servers. The rules
-// are in docs/port-notes/DIRECT-CERT.md. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// are in docs/port-notes/DIRECT-CERT.md. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

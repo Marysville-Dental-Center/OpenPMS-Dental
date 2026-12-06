@@ -1,5 +1,5 @@
 // API-2: times in the practice's time zone, from the capabilities (docs/specs/openpms-api-mode.md, sections 3.7.1 and 3.10).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Globalization;

@@ -2,7 +2,7 @@
 // 16 MB, checked before it is shown) and shown from memory, scaled to fit an ordinary resizable window, its text's time and who in the title; Previous
 // and Next for a text with several pictures. Never written to a file; the bytes are dropped when the window closes. For a contact linked to a chart,
 // Save to the chart's images (14.18, answer 4) puts it in the chart's images through the program (CrmUi.FuncSavePictureToChart).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

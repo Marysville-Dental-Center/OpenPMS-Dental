@@ -1,6 +1,6 @@
 // The one helper of the legacy UnitTests/CoreTypesT.cs that the ported Middle Tier tests use (MiddleTier_GetStringLong), copied unchanged.
 // CodeBase's MiscUtils.CreateRandomAlphaNumericString concatenates strings and is far too slow for the million characters of that test.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Text;
 

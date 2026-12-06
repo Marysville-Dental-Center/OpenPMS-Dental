@@ -1,6 +1,6 @@
 // The Blue Book rule that bases estimates on the provider's fee (Open Dental 25.3 renamed it from "UCR Fee" to "Provider Fee"; value 5 is
 // unchanged): the enum, the preference that keeps its database name, and the estimate log text against a scratch database. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

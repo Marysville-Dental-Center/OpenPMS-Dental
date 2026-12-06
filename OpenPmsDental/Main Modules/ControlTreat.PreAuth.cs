@@ -1,7 +1,7 @@
 // The Treatment Plan module's preauthorization flag (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): a procedure that one of the patient's carriers wants preauthorized (carrier.PreAuthCodes) is marked until a
 // preauthorization exists. ControlTreat.cs only gains one call at the end of FillMainDisplay.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -1,7 +1,7 @@
 // Carriers flag procedures that need a preauthorization (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md). The list lives in carrier.PreAuthCodes (M2-01's column). This class holds the rules: how the list is typed, checked,
 // shown and merged, and which treatment-planned procedures still need a preauthorization. The Chart, Treatment Plan and Appointments modules call it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

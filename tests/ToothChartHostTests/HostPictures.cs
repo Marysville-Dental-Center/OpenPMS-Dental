@@ -4,7 +4,7 @@
 // (ChartImageCompare: a pixel differs when a channel differs by more than 8 of 255; at most 0.1% of the pixels and no 16x16 block with more than
 // 24). OPMS_RECORD_HOST_BASELINES=1 writes the baselines instead (a deliberate re-record only). A failing comparison writes the expected, actual
 // and diff pictures next to the test assembly. OPMS_CHART_GALLERY=<folder> also writes each picture there for gallery G4 (TC-8's part).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

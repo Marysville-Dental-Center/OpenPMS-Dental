@@ -1,6 +1,6 @@
 // v25_2-server-replication-delay with a stand-in replica: two scratch databases on the local MariaDB, the "main server" and a "replica" that holds
 // older data. The read-only server connection is pointed at the replica, so the tests see which database a read actually went to.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

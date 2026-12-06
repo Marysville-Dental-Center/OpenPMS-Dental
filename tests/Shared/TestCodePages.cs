@@ -5,7 +5,7 @@
 // project, with TestCodePagesAssemblySetup.cs where the project has no [AssemblyInitialize] of its own; a project with its own calls
 // TestCodePages.Register() first in it. Registering twice is harmless. Whether ODInitialize itself registers them, in a fresh process before
 // any other code ran, is checked by NoHqTests (EncodingsAfterInitializeTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Text;
 
 namespace OpenPmsDentalTests {

@@ -1,6 +1,6 @@
 // 25.2 v25_2-account-payplan-downpayment-audit: changing or removing a payment plan's down payment writes a PayPlanEdit entry that starts with
 // "Down Payment Changed" and gives the old and new amounts and the PayPlanNum; nothing is logged when nothing changed. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -5,7 +5,7 @@
 // - a test project compiles it in as a linked file (<Compile Include="..\..\tools\UiGallery\UiPictureMask.cs" Link="UiPictureMask.cs" />):
 //   ReleaseFlowTests for the builder's self-tests, and tests/WindowChecksTests for its check U0 (UI-0c), which compares each picture's masked
 //   pixel SHA-256 with tests/WindowChecksTests/UiApproved/approved.tsv through GetMaskedPixelSha256 and ReadApproved.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

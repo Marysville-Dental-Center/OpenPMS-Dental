@@ -3,7 +3,7 @@
 // VBCodeProvider, which throws on .NET; these tests run the reports of RdlCodeReport through the .NET 10 x64 engine and compare the text with what
 // the .NET Framework 4.8 engine gave for the same reports (Fixtures\*.net48.txt, recorded by Record-Net48.ps1), byte for byte. The report
 // designer's syntax check (RdlDesign's CodeCtl.CheckCode) uses the same compile. No database, no network, no window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

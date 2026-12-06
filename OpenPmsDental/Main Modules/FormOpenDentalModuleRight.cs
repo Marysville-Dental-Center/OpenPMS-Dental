@@ -4,7 +4,7 @@
 // instance), stays visible and so follows the patient, the signals and RefreshCurrentModule like the left one. When the two do not fit, the right
 // side is not shown and the menu says why. The module bar's right-click offers Show on the right side; the chooser at the right end of the right
 // module's toolbar row changes or closes it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

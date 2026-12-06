@@ -1,7 +1,7 @@
 // FB-2a.5 (docs/specs/fb2-chart-notes-and-claims.md, section 4.2): claim payments typed straight into Edit Claim's procedure grid. The rules are
 // ClaimPayEntry's (OpenPmsDentalBusiness), the same By Procedure uses; this file holds the window part. FormClaimEdit.cs calls in with one-line
 // hooks (Load, FillGrids, the row helper, Save and closing).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

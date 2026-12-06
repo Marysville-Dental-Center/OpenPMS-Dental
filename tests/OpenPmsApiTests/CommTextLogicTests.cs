@@ -1,7 +1,7 @@
 // CRM-2: the logic of texts without a window or a server (docs/specs/crm.md, 14.15): the counter, the band for each check code and permission, the
 // draft's key, every row of the send's answers, the History's conversations, the picture made ready, the quiet hours across midnight, Recently
 // closed's "texted them at", the templates. Synthetic data only: 555-01xx numbers, fictional people.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

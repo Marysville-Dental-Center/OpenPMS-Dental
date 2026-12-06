@@ -1,7 +1,7 @@
 // The checklist's set-up prechecks (0.3, read-only queries on the scratch copy) and its clean-up (Z): no process the run started is left, the
 // files the checks add are gone, the Release folder is as before, the worktree is clean, and the copy's state is compared with the prechecks
 // before the copy is dropped (AssemblyCleanup).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

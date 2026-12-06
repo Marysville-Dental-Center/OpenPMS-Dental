@@ -4,7 +4,7 @@
 // the Windows template's layout, so no text moves), the attached IsError the templates show, the token brushes they take
 // ({x:Static local:UiLookText.BrushDanger}), the Fluent calendar glyph of the date picker and the chevrons of the calendar. Office content
 // (ContentLook.IsPinned, the eForm fill surface) keeps the Windows template: ApplyTemplateLook takes the new templates off again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;

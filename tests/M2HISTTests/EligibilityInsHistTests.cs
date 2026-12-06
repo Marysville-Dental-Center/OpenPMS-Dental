@@ -1,6 +1,6 @@
 // What an eligibility response (271) line gives Insurance History from Open Dental 26.1, without a database: the latest-visit date (DTP*304),
 // the category its MSG names and the procedure code it names. Synthetic segments only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

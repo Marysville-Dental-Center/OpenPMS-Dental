@@ -1,7 +1,7 @@
 // Tests for the PostcardMania program link against a scratch MariaDB database on this computer: the runtime program row, the per-clinic account
 // with default fallback, and the encrypted secret. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password,
 // or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using DataConnectionBase;

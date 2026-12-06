@@ -1,7 +1,7 @@
 // One scratch database for the P262-CLAIMS database tests: a fresh 24.3.63 database (built like tools/New-DevDatabase.ps1) upgraded by the fork
 // migration runner to the Open Dental 26.2 schema. Synthetic data only (made-up carrier, provider and patient names). Skipped (inconclusive) when
 // the local MariaDB does not answer, or when P262_TEST_DB=skip. Dropped at the end unless P262_KEEP_DB=1.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Threading;

@@ -4,7 +4,7 @@
 // received mail moved to MimeKit (step 0 of S0-3). A field that differs on purpose is listed in _dictExplained with the new value and the reason;
 // any other difference fails the test, and so does an explanation that no longer matches. Each run writes what it got to
 // %TEMP%\s03_corpus_actual.txt. The database is named s03_*, made from db/init/new-database.sql, and dropped afterwards; inconclusive without
-// the local MariaDB. Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// the local MariaDB. Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

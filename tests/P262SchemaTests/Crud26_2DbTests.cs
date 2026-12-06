@@ -1,7 +1,7 @@
 // CRUD round trips for every table class P262-SCHEMA added or changed (glidewellacct, glidewellmsg, labcaseproduct, apisubscription, insbluebook,
 // provider), on a scratch database at the 26.2.0 reference with synthetic rows. Skipped (inconclusive) when the local MariaDB does not answer.
 // The round-trip harness follows tests/M201Tests/Crud26_1DbTests.cs (M2-01).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

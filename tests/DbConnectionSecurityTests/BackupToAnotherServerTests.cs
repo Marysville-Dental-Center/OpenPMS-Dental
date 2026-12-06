@@ -4,7 +4,7 @@
 // value. Two scratch databases on the local MariaDB at 127.0.0.1:3306 stand in for the two servers: the program's connection names the server
 // "localhost", the backup "127.0.0.1:3306", so MakeABackup takes the other-server path, with the local test server's CA
 // when it has one (DevDbTls). Synthetic rows only. Scratch databases test_presw_*.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

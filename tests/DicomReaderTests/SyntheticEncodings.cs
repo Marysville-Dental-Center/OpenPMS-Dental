@@ -2,7 +2,7 @@
 // Deflated Explicit VR Little Endian (A.5), PS3.10 files without the preamble or without File Meta Information, encapsulated pixel data
 // (A.4: Basic Offset Table, fragments, Sequence Delimitation Item), an RLE Lossless encoder (Annex G), JPEG Baseline streams made by the
 // .NET Framework's own JPEG encoder (WPF's JpegBitmapEncoder), and flat progressive JPEG streams written here from ITU-T T.81 Annex G.
-// Everything is synthetic. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Everything is synthetic. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

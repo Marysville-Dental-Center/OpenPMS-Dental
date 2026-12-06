@@ -2,7 +2,7 @@
 // the password sign-in, the UID list against the stored UIDs, the raw message handed on byte for byte (dot-stuffing undone) and read with its
 // charset, the inbox's own sent mail left out but remembered, an unreadable message remembered, nothing deleted on the server, and a server
 // certificate no authority signed refused unless the test trusts it. The database side is replaced (EmailMessages.DownloadPop3Inbox); the end to
-// end run with a database is in Pop3DbTests. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// end run with a database is in Pop3DbTests. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

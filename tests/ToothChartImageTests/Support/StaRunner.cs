@@ -1,6 +1,6 @@
 // Runs test code on its own STA thread, as WinForms charts and WPF need, or on its own MTA thread. The test host's own thread is not to be relied
 // on: under vstest the MSTest v1 adapter ran the TC-1 tests on an STA thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.ExceptionServices;
 using System.Threading;

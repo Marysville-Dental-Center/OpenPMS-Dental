@@ -1,7 +1,7 @@
 // The NTP reply rules of NtpReply.TryParse (docs/specs/ehr-rebuild-plan.md, section 4.3), on synthetic packets built from RFC 5905's field
 // layout: a good reply, each rule broken in turn, a kiss-o'-death reply, an all-zero reply, a reply with a different originate time, a short
 // reply, and replies on both sides of the 2036 era rollover. Also the request NTPv4 sends. No network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

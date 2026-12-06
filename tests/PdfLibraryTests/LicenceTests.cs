@@ -1,7 +1,7 @@
 // PDFsharp 6.5 under the AGPL: the program selects the licence with no key, and the library then draws nothing of its own on the pages, opens
 // no network connection and writes no message; only the Producer and Creator properties of a PDF name the licence. The licence texts that ship
 // are the FSF's, word for word. The licence check is this project's open PdfSharpLicense.cs (StandInTests), not empira's closed library.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +16,7 @@ using PdfSharp.Pdf;
 namespace PdfLibraryTests {
 	[TestClass]
 	public class LicenceTests {
-		///<summary>SHA-256 of LICENSE-AGPL-3.0.txt with LF line ends: gnu.org's agpl-3.0.txt, byte for byte.</summary>
+		///<summary>SHA-256 of LICENSE (the GNU AGPL 3.0) with LF line ends: gnu.org's agpl-3.0.txt, byte for byte.</summary>
 		private const string AGPL_SHA256_LF="8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef";
 		///<summary>SHA-256 of LICENSE-GPL-3.0.txt with LF line ends: gnu.org's gpl-3.0.txt, byte for byte (the copy mintty and xz ship).</summary>
 		private const string GPL3_SHA256_LF="3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986";
@@ -89,19 +89,24 @@ namespace PdfLibraryTests {
 
 		[TestMethod]
 		public void LicenceTexts_AreTheFsfTextsVerbatim() {
-			Assert.AreEqual(AGPL_SHA256_LF,Sha256Lf(TestDb.FindRepoFile("LICENSE-AGPL-3.0.txt")),"The AGPL 3.0 text, unchanged.");
+			Assert.AreEqual(AGPL_SHA256_LF,Sha256Lf(TestDb.FindRepoFile("LICENSE")),"The AGPL 3.0 text, unchanged.");
 			Assert.AreEqual(GPL3_SHA256_LF,Sha256Lf(TestDb.FindRepoFile("LICENSE-GPL-3.0.txt")),"The GPL 3.0 text, unchanged.");
-			StringAssert.StartsWith(File.ReadAllText(TestDb.FindRepoFile("LICENSE-AGPL-3.0.txt")).TrimStart(),"GNU AFFERO GENERAL PUBLIC LICENSE");
+			StringAssert.StartsWith(File.ReadAllText(TestDb.FindRepoFile("LICENSE")).TrimStart(),"GNU AFFERO GENERAL PUBLIC LICENSE");
+			StringAssert.StartsWith(File.ReadAllText(TestDb.FindRepoFile("LICENSE-GPL-2.0.txt")).TrimStart(),"GNU GENERAL PUBLIC LICENSE");
 		}
 
 		[TestMethod]
 		public void ProgramLicenseText_SaysHowTheProgramIsDistributed_AndShowsTheTexts() {
 			string text=OpenPmsDental.LicenseList.GetProgramLicenseText();
+			StringAssert.Contains(text,"GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, "
+				+"or (at your option) any later version");
 			StringAssert.Contains(text,"either version 2 of the License, or (at your option) any later version");
 			StringAssert.Contains(text,"GNU Affero General Public License, version 3");
 			StringAssert.Contains(text,"requirements on interaction through a network apply to the combination as a whole",
 				"GPL 3.0 section 13: the AGPL's network clause covers the whole program.");
+			StringAssert.Contains(text,"Version 3, 19 November 2007","The AGPL 3.0 text.");
 			StringAssert.Contains(text,"Version 3, 29 June 2007","The GPL 3.0 text follows the 2.0 text.");
+			Assert.IsTrue(text.IndexOf("Version 3, 19 November 2007")<text.IndexOf("Version 2, June 1991"),"The AGPL comes first.");
 			Dictionary<string,string> dictVendorTexts=OpenPmsDental.LicenseList.GetVendorTexts();
 			foreach(string component in new[] { "PDFsharp","MigraDoc" }) {
 				StringAssert.Contains(dictVendorTexts[component],"AGPL Dual License",component+": empira's notice for 6.5.");

@@ -1,7 +1,7 @@
 // Integration tests for the QuickBooks Online rows against a scratch MariaDB database on this computer: rows inserted at runtime, encrypted
 // connection values, and the rotating refresh token's compare-and-swap. Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root
 // with a blank password, or when VENDORDIRECT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

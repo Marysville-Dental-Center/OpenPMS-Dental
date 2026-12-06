@@ -1,5 +1,5 @@
 // Send Claims window: EDS claim validation before a batch send (Open Dental 26.1, v26_1-manage-eds-claim-validation).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness;

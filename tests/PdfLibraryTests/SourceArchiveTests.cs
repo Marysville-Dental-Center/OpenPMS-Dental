@@ -2,7 +2,7 @@
 // commit with every submodule at its pinned commit, so the source of PDFsharp, MigraDoc and WeCantSpell.Hunspell as built is published with each
 // release; the setup's pages, NOTICE, the notices and the program's licence text say where it is. -WriteSourceArchive writes only the archive
 // (git archive, offline); nothing is built.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,7 +56,7 @@ namespace PdfLibraryTests {
 					List<string> listRepository=ListCommitFiles(SourceBuild.RepoRoot,"HEAD");
 					List<string> listMissing=listRepository.Where(x => !hashSetFiles.Contains(x)).ToList();
 					Assert.AreEqual(0,listMissing.Count,"Not in the archive: "+string.Join(", ",listMissing.Take(20)));
-					foreach(string name in new[] { ".gitmodules","LICENSE","NOTICE","THIRD-PARTY-NOTICES.txt","LICENSE-AGPL-3.0.txt","LICENSE-LGPL-2.1.txt",
+					foreach(string name in new[] { ".gitmodules","LICENSE","NOTICE","THIRD-PARTY-NOTICES.txt","LICENSE-GPL-2.0.txt","LICENSE-LGPL-2.1.txt",
 						"tools/Build-Release.ps1","third-party/build/PDFsharp.props","third-party/build/SourceBuild.targets",SourceBuild.REPLACEMENT_FILE,
 						"third-party/build/WeCantSpell.Hunspell/WeCantSpell.Hunspell.csproj","docs/develop/third-party-source-builds.md" })
 					{

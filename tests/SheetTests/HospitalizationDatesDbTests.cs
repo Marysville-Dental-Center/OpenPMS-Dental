@@ -1,6 +1,6 @@
 // Box 18 hospitalization dates from the data the claim printout reads: the patient's admit date (loaded with the family) and the EHR discharge
 // date. Synthetic data only (backlog package A-SHEET).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

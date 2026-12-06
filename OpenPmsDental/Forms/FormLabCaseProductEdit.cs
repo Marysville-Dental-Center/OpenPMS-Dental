@@ -1,6 +1,6 @@
 // Open Dental 26.2 (P262-GLIDEWELL): one product of a lab case (labcaseproduct): material, shade, teeth and notes. Edits the object in memory; the
 // Edit Lab Case window saves the products with the lab case. The teeth are filled from the lab case's procedures (next/vendorpub-1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;

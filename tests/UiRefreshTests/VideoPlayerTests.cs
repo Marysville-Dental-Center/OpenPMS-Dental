@@ -1,7 +1,7 @@
 // IMG-P4d: the Imaging module's video player shows an MP4 the camera session records in the program's browser control (Microsoft Edge, through
 // ODWebView2) and reads its length and position. A real MP4 is written with Mp4Writer into a temporary folder; no camera, no program, no
 // database. Inconclusive where the WebView2 Runtime or an H.264 encoder is missing. The frame for "Save frame as photo" is read by
-// VideoFrameReader, tested in ImagingCaptureTests. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the
+// VideoFrameReader, tested in ImagingCaptureTests. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the
 // repository root.
 using System;
 using System.Collections.Generic;

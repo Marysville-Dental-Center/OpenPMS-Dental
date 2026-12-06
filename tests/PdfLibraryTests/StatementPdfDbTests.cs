@@ -2,7 +2,7 @@
 // merging statement PDFs as BillingL does. The database (127.0.0.1:3306, root, blank password, name starting test_srcref_pdf_) is built from the
 // seed dump and the frozen convert scripts, and dropped afterwards; the tests are inconclusive when the server does not answer or when
 // LIBPDF_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Globalization;

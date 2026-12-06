@@ -3,7 +3,7 @@
 // the common targets' defaults, the SDK's compiler defaults (DefineConstants, NoWarn and the like) and the WindowsDesktop SDK's page metadata, in
 // the classic and the SDK-style fixtures, with the cases where MSBuild gives none; and the properties it does not compute, which throw instead
 // of reading as ''.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

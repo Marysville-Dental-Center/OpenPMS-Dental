@@ -7,7 +7,7 @@
 // calendar opens, ValueChanged when the date changed (or the check box was checked) and CloseUp when it closes, as with Windows' drop-down. The
 // calendar is the program's (OpenPmsDental.UI.MonthCalendarOD), which CodeBase cannot reference: the program gives FuncCreateCalendar
 // (LayoutManagerForms.SetLooksScale); without it (the plain exes, which have no date pickers) Windows' drop-down stays.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Reflection;

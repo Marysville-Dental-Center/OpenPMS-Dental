@@ -1,7 +1,7 @@
 // FB-2d-1, FB-2d-2 and FB-2d-3 (docs/specs/fb2d-windows-beside-the-program.md, sections 3 and 5): Perio Chart, Lab Case, Edit Claim, Commlog,
 // Insurance Plan, Edit Patient, Edit Procedure, Edit Appointment and Payment opened beside the program from the modules, one window per record, through PatientWindows. Callers inside another
 // blocking window, and callers that use the window's result to go on, keep ShowDialog.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

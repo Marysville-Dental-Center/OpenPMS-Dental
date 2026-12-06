@@ -1,5 +1,5 @@
 // CodeBase.ODZip, the System.IO.Compression replacement for DotNetZip: round trips, the entry names DotNetZip used, and safe extraction.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

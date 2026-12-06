@@ -3,7 +3,7 @@
 // files on main before the conversion (the WinForms menu, its MenuItems in the order of MenuItems.AddRange, their Text, Click handler, Visible,
 // Enabled, Checked and submenus, and the menu's Popup handler), the way M2DesignerMenuTests does for the program modules. The grids that had a
 // caller's WinForms ContextMenu (in the designer or in code) keep the grid's own items (DoAddGridItemsToContextMenuStrip).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

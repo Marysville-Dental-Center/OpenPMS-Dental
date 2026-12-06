@@ -1,7 +1,7 @@
 // The package wiring of SCRIBE-0 (docs/specs/scribing.md section 8.1): Whisper.net beside the tests, whisper.cpp's CPU and Vulkan runtimes for
 // win-x64 in the folders Whisper.net's loader reads (Directory.Build.targets, ODWhisperRuntimes), x64, and no other platform's files; the same in
 // the program's output when it is built; and nothing in the business library that downloads a model or opens a network connection for speech.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

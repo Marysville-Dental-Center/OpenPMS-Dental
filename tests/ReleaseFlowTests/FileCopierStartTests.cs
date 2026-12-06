@@ -1,7 +1,7 @@
 // How a pull starts UpdateFileCopier (S3a-10 (iii) and (iv) of docs/specs/net10-plan.md): every file the copier needs goes into a folder of
 // its own, and the copier, whose manifest asks for administrator rights, starts through ShellExecute so UAC asks for consent. Nothing here
 // starts the copier: the launch check in docs/port-notes/S3a-10.md does, by hand.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

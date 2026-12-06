@@ -2,7 +2,7 @@
 // the table classes that map the new and changed tables and the 26.2 enum values. No database. The checks against Open Dental's published
 // documents run only when the documents are in the folder named by P262_OD_DOCS_DIR (they are not in the repository); otherwise they are
 // inconclusive.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

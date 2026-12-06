@@ -3,7 +3,7 @@
 // any configuration or platform), and a broken Word.Application registration (REGDB_E_CLASSNOTREG, CO_E_SERVER_EXEC_FAILURE, TYPE_E_* and
 // similar) gives a clear message instead of the raw exception. CLEAN-1: GetWordApp's start and retry, with a fake Word object through
 // LetterMerges' test seams. No test starts Word.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

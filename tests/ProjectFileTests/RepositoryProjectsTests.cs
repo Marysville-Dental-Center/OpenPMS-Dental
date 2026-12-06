@@ -4,7 +4,7 @@
 // builds the evaluated items are exactly the ones the last build handed the compiler (SourceBuildItems.txt, which MSBuild writes from the real
 // evaluation), so the reader agrees with MSBuild on projects whose items come through imported props and wildcards. And no .resx file the
 // projects embed holds one of the Windows Forms designer's own properties as compiled data (open point O-17 of docs/specs/net10-plan.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

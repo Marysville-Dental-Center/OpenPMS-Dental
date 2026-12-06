@@ -1,5 +1,5 @@
 // Package B-APPT (docs/specs/port-backlog.md), item v24_4-appts-copy-apptview: the Copy View button in Setup, Appointment Views.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Reflection;
 

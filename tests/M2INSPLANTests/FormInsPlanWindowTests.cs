@@ -2,7 +2,7 @@
 // Load event fills it), but never shown. Checks what only the running code decides: which panels the visibility rules hide, the space the
 // hidden Canadian fields leave to the benefits grid, the write-off wording and help text, where the employer and carrier drop-downs open, and
 // the audit entries of a dropped plan (v26_1-tools-audit-insplan-drop). Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

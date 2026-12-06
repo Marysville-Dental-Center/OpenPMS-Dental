@@ -1,7 +1,7 @@
 // IMG-DISP-2 (docs/specs/xray-display-rendering.md 4.7): fork migration step 2026120201, the SQL step that creates the document pair table
 // documentpair. Its statement is held to the ForkTableSet declaration character for character; on a scratch database the table is created as
 // declared and a second run changes nothing. The scratch databases are named imgdisp_<run>_<purpose> and dropped afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

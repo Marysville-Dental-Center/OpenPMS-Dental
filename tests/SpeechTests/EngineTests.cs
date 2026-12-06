@@ -1,7 +1,7 @@
 // The real engine (SCRIBE-0, docs/specs/scribing.md section 8.1): runs only when OPMS_SCRIBE_MODEL names a whisper.cpp model file (a small model on
 // the build PC; nothing is downloaded), and transcribes one synthetic sentence made with Windows speech synthesis. It loads the native library,
 // whose choice holds for the whole test process, so it runs alone.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

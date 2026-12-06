@@ -1,6 +1,6 @@
 // Helpers that build a Perio Chart grid (OpenPmsDental.ContrPerio) on the scratch database, the way FormPerio.FillGrid does, and drive it with
 // the mouse off screen: ContrPerioDriven raises the control's own mouse handlers at the centre of grid cells. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -3,7 +3,7 @@
 // ToolBarOD (the program's toolbars), the WPF ToolBar (the Imaging module) and the stock tool strips (UiToolStripRenderer draws their own overflow
 // button in the same look). ToolBarOD is reachable from the keyboard (arrows, Home, End, Enter, Space, Down) and tells screen readers about its
 // buttons and the overflow button. Built off screen: no window is shown (the drop-downs are built, not opened), no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -4,7 +4,7 @@
 // here from a synthetic plaintext, with a test key or the program's own built-in key; no real stored password, connection string or signature is
 // read or decrypted. Each test checks both ways: today's encryption gives the recorded ciphertext byte for byte, and the recorded ciphertext
 // decrypts to the plaintext (so a .NET 10 build also reads what .NET Framework wrote).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

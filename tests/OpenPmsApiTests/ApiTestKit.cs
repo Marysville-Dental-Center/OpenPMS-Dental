@@ -1,5 +1,5 @@
 // API-0: what the tests share: the test certificates (made once per run), a transport to the fake API, a clock the tests move, and the log.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

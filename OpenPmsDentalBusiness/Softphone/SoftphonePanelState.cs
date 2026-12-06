@@ -1,6 +1,6 @@
 // What the softphone window offers in a given state (docs/specs/crm.md, section 4.1.5), worked out without a window so it is tested
 // without one.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

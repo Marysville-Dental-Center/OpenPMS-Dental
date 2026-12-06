@@ -11,7 +11,7 @@
 //   textNotes_TextChanged, LayoutManagerForms' font rebuild with Job 55866's same-size guard, FormODBase's WM_DPICHANGED). The owner chose on
 //   2026-11-17 to clear it only when the note's text changes (FormProcEdit and FormProcGroup keep the last text); the test checks that a scale
 //   change keeps the signature, that an edit still clears it, and that the signature box's own rescale clears nothing.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

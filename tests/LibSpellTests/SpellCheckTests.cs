@@ -1,7 +1,7 @@
 // The spell checker of every ODtextBox and TextRich (WpfControls.SpellCheckL) on WeCantSpell.Hunspell 7.0.1 with the en_US dictionary embedded in
 // WpfControlsOD: correct and misspelled words, case, suggestions, and a long note checked without holding up the window. No database: the
 // office's own words are in CustomWordsTests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -5,7 +5,7 @@
 // row heights, which follow the font tokens. Row colours set by the program or the office (a row's or a cell's ColorBackG and ColorText, a
 // window's ColorSelectedRow, ColorLborder) still win. Printouts and sheets never come here: they draw with GridPrintLook and the print fonts
 // (UQ-5). Pens and brushes are UiTheme's per-thread ones: never dispose them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

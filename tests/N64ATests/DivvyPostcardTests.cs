@@ -3,7 +3,7 @@
 // (DivvyPostcardSending) records no recall or reactivation as mailed after a Failure, an exception or no answer. FormRecallList writes the
 // commlogs and the recall or reactivation statuses only in ProcessComms, which it runs only through DivvyPostcardSending.RecordIfAllSent;
 // here that step is an action that counts its runs, so no test writes to a database or shows a window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

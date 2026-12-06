@@ -1,7 +1,7 @@
 // FORKSET-2 (docs/specs/fork-settings-table.md, "FORKSET-2: the other settings"): the catalog of the program's settings without a database: every
 // key valid and listed once, the preference row each came from, the security-log text a person reads, the two keys whose values are never logged,
 // and the EHR record's limit in bytes. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

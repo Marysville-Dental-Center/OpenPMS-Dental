@@ -2,7 +2,7 @@
 // shown as Open Dental 26.2 shows it, in a one-line read-only box under the Chart module's date slider, not in the tooth picture. The strip
 // (OpenPmsDental.ToothChartTextBelowStrip) on an off-screen form, filled from the Chart module's own procedure filter (GetChartModuleRows) on
 // synthetic patients in the scratch database of the call-log tests (ChartTestDb), and its picture for gallery G2.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

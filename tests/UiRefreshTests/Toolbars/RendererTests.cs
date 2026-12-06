@@ -3,7 +3,7 @@
 // compiles the renderer in as linked files), on every other UI thread the program starts, and kept by Windows Forms per thread; and what it draws:
 // the menu bar on Surface, drop-downs SurfaceRaised with a Stroke border, hover SubtleHover, Gridline separators, tool strips SurfaceSubtle with
 // buttons that show only on hover or checked. Source scans and off-screen drawing; no window is shown, no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

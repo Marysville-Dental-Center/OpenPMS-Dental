@@ -4,7 +4,7 @@
 // not; UX3 Windows 11's rounded corners (the default; FramePainter.ENV_DWM_CORNERS chooses small or off) on a dialog. The frame's look without a shown window is
 // tested in tests/UiRefreshTests/FrameTests.cs. They run in the in-process session of the window checks on the scratch copy, opt-in, in the
 // owner's connected session (UTests.UX1toUX3). The office's colours are synthetic and are put back as they were.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

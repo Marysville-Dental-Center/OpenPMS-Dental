@@ -1,7 +1,7 @@
 // Database tests for package M2-CAN on the run's scratch MariaDB database (ScratchDb): the Other Procedure Codes import saves codes into the code
 // system's category and logs them, a second run changes nothing, Advanced Options update existing codes, RAMQ codes print without their R, and
 // Database Maintenance lists codes with commas or hyphens without changing them. Synthetic codes and descriptions only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;

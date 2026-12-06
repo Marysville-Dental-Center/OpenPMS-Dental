@@ -2,7 +2,7 @@
 // ServiceMain.ProcessRequest(string dtoString): a POST to {PathBase}/ServiceMain.asmx or {PathBase}/ whose body is the serialized DTO as
 // UTF-8 text, answered with DtoProcessor.ProcessDto's result as UTF-8 text. No SOAP envelope: the client (OpenDentalServerHttp) sends the
 // same DTO string the SOAP proxy put into its envelope, and reads the same result string.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Net;

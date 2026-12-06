@@ -4,7 +4,7 @@
 // the last: a pending row fails). A place found and missing from the file fails with the file and line, so a number added to a window later gets the
 // control or a written reason; a row whose place has gone fails too.
 // OPMS_CLICKTOCALL_AUDIT_WRITE=<path> writes the places found, with the file's rows where they exist, for updating the file by hand.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,6 +1,6 @@
 // V-BRIDGE1, Open Dental 25.2 item v25_2-bridges-dtx-studio: the DTX Studio and DTX Studio Acquire program links start DTXsync.exe on this
 // computer with the selected patient.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

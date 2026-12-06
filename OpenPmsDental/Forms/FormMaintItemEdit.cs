@@ -1,6 +1,6 @@
 // Routine maintenance (docs/specs/routine-maintenance.md, "Item setup"): one maintenance item with its schedule, checklist and result fields.
 // Step pictures and work-day due dates: routine-maintenance-2.md, sections 1 and 4.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

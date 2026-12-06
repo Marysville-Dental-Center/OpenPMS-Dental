@@ -1,5 +1,5 @@
 // The Invalid Characters (GDI+) tool (Open Dental 25.2): scan and fix on the scratch database, signed rows never changed, one Setup log entry per
-// fix. Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// fix. Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

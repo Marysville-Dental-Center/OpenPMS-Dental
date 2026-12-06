@@ -7,7 +7,7 @@
 // that the in-process path is the one taken and that the S3a-14f/14g steps of the helper's path stay out of it. TopazWrapperTests runs the
 // fallback path (a copy of the helper) with its own folder; this class has its own folder, so the stand-in each path loads is told apart.
 // No window is shown and no helper is started here.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

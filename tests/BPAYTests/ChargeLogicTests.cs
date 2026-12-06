@@ -1,6 +1,6 @@
 // 25.1 v25_1-account-payplan-charge-logic-deprecated: the "Pay Plan charge logic" choice is retired. PayPlansVersion keeps its meaning, has no
 // selectable UI, and a legacy value shows as a read-only line. No database needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using CodeBase;
 using ForkMigrationTests;

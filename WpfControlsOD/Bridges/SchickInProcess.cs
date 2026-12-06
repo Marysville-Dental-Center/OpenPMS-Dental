@@ -4,7 +4,7 @@
 // application object is CDRDicom.Application, an automation server whose client is its own program (CDRDicom.exe), so a program of either
 // bitness can call it once CDR registered it for that bitness; NativeFirstChooser.SchickCdr finds out by activating it (the same
 // "new CDRDicom.Application()" as before). The fallback, the 32-bit helper's Schick module, is Schick.cs's other path.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 using CodeBase;

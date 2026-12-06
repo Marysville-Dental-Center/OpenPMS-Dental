@@ -1,6 +1,6 @@
 // ODOPTS: Open Dental 25.1's Statement Send Setup window, for Open Dental's StatementAutoSendEmail and StatementAutoSendSMS rows (the meaning of
 // their values is INFERRED, docs/port-notes/ODOPTS.md). Opened from Billing Defaults.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Input;

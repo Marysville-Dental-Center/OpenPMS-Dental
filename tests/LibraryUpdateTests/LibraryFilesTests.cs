@@ -2,7 +2,7 @@
 // build copies since S2-4 of the .NET 10 move; "Required dlls" held copies of them until then), and the libraries they replace stay out of the
 // repository, the projects, the source and the build output: OpenPop.NET (MailKit's POP3 client),
 // SharpSSH with its Mentalis.org and DiffieHellman helpers (SSH.NET), the Google APIs 1.44 platform shims, and MimeKit 2's BouncyCastle.Crypto.
-// Reads files and assembly metadata only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Reads files and assembly metadata only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

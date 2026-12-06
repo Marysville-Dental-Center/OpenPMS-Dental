@@ -1,7 +1,7 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): turning tracking on or off, and the lead days of the expiring alert.
 // UI-ORG-1 (docs/specs/ui-organization.md #20 and #21, U2; owner, 2026-12-02): opened from Setup > Manage > Inventory, its setup home, and from Supply
 // Inventory's Inventory > Setup as the daily window's shortcut; Default Materials opens the procedure codes' default materials from here as well.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;

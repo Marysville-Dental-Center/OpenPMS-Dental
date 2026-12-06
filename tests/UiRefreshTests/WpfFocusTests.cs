@@ -4,7 +4,7 @@
 // (its bubbling KeyDown) does not run as well; Space toggles a check box; Space and the arrow keys check radio buttons. A Frm that sets no tab
 // order of its own tabs in reading order (UiTabOrder). The Frms whose PreviewKeyDown takes Enter (before any focused control) are checked. A real
 // Tab walk runs in a window shown off screen (inconclusive when the session gives it no keyboard focus). No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

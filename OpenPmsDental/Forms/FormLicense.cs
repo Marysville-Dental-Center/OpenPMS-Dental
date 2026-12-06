@@ -13,7 +13,7 @@ namespace OpenPmsDental{
 
 		private string _selectedLicense;
 
-		///<summary>selectedLicense is the text of the license to select. If it is null or not in the list, the program's own license (the GNU GPL,
+		///<summary>selectedLicense is the text of the license to select. If it is null or not in the list, the program's own license (the GNU AGPL,
 		///LicenseList.GetProgramLicenseText) is selected.</summary>
 		public FormLicense(string selectedLicense=null) {
 			InitializeComponent();
@@ -95,41 +95,44 @@ namespace OpenPmsDental{
 	}
 
 	///<summary>The license list of the program, shown by FormLicense (Help, About, Licenses) and FormRegistrationKey (package REL-FILES). The program's
-	///own license comes first: the GNU GPL, version 2 or (at the user's option) any later version, as the source headers say. Then the third-party
+	///own license comes first: the GNU AGPL, version 3 or (at the user's option) any later version, with Open Dental's GPL. Then the third-party
 	///notices (THIRD-PARTY-NOTICES.txt in the repository root, embedded as the ThirdPartyNotices resource), and one entry for each component listed
 	///there, in the file's order: the component's notice, then its license text (the project's own text kept from Open Dental's list when there
 	///is one, otherwise the standard text in the notices file that its License field names). Open Dental's commercial registration-key terms,
 	///the end-user licenses of removed features and the texts of components that do not ship are not in the list.</summary>
 	public static class LicenseList {
 		///<summary>The name of the first entry: the license of this program.</summary>
-		public const string NameProgram="Open PMS - Dental (GNU GPL v2 or later)";
+		public const string NameProgram="Open PMS - Dental (GNU AGPL v3 or later)";
 		///<summary>The name of the entry that shows THIRD-PARTY-NOTICES.txt whole.</summary>
 		public const string NameThirdPartyNotices="Third-party notices";
 		private const string HEADER_COMPONENT="--- Component: ";
 		private const string HEADER_LICENSE="--- License: ";
 
-		///<summary>The text of the first entry: the attribution, the GPL notice of the source headers ("version 2 of the License, or (at your
-		///option) any later version"), how the program is distributed with PDFsharp and MigraDoc (GNU GPL version 3 with their GNU AGPL version 3,
-		///whose network clause then applies to the combination as a whole, and, since PDFsharp as built here is a modified version, to any version
-		///of the program that users reach over a network), where the source of the release is (its source archive, with PDFsharp,
-		///MigraDoc and WeCantSpell.Hunspell as built), the GPL version 2 text (Resources\GPL.txt; the same license as LICENSE in the repository root)
-		///and the GPL version 3 text (LICENSE-GPL-3.0.txt).</summary>
+		///<summary>The text of the first entry: the attribution, the program's license (the GNU AGPL, version 3 or at the user's option any later
+		///version, for everything the fork adds or changes; Open Dental's code keeps "version 2 of the GNU GPL, or any later version"), how the two
+		///combine (Open Dental's code conveyed under the GNU GPL version 3, the AGPL's network clause applying to the combination as a whole, and,
+		///since PDFsharp as built here is a modified version, to any version of the program that users reach over a network), where the source of
+		///the release is (its source archive, with PDFsharp, MigraDoc and WeCantSpell.Hunspell as built), then the texts: the GNU AGPL version 3
+		///(LICENSE), the GNU GPL version 2 (Resources\GPL.txt, the same text as LICENSE-GPL-2.0.txt) and the GNU GPL version 3
+		///(LICENSE-GPL-3.0.txt).</summary>
 		public static string GetProgramLicenseText() {
 			return AboutBoxInfo.ProductName+"\r\n\r\n"
 				+AboutBoxInfo.Attribution+"\r\n\r\n"
-				+"This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as "
-				+"published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\n"
+				+"This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License "
+				+"as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This covers "
+				+"everything Open PMS - Dental adds to or changes in Open Dental. Open Dental's own code keeps its license: the GNU General Public "
+				+"License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.\r\n\r\n"
 				+"This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of "
-				+"MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\n"
-				+"As distributed, the program includes PDFsharp and MigraDoc, which are licensed under the GNU Affero General Public License, "
-				+"version 3. The program as a whole is therefore distributed under the terms of the GNU General Public License, version 3, which "
-				+"\"any later version\" above allows, and PDFsharp and MigraDoc keep the terms of the GNU Affero General Public License, version 3 "
-				+"(section 13 of each license). By the same section 13, the GNU Affero General Public License's requirements on interaction "
-				+"through a network apply to the combination as a whole. They apply to a modified version, and PDFsharp as built for this program is "
-				+"itself one (see below), so they apply to any version of the program that users reach over a network, not only to versions that "
-				+"someone else modifies: such a version must prominently offer those users its Corresponding Source. NOTICE in the program folder "
-				+"says more. The text of version 3 follows the text of version 2 below; both are in the program folder, as LICENSE-GPL-3.0.txt and "
-				+"LICENSE-AGPL-3.0.txt.\r\n\r\n"
+				+"MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.\r\n\r\n"
+				+"The GNU Affero General Public License can be combined with version 3 of the GNU General Public License, not with version 2, so in "
+				+"this program Open Dental's code is distributed under the terms of the GNU General Public License, version 3, which its \"any later "
+				+"version\" allows. The program also includes PDFsharp and MigraDoc, which are licensed under the GNU Affero General Public License, "
+				+"version 3. Each part keeps its own license, and by section 13 of each license the GNU Affero General Public License's requirements "
+				+"on interaction through a network apply to the combination as a whole. They apply to a modified version, and PDFsharp as built for "
+				+"this program is itself one (see below), so they apply to any version of the program that users reach over a network, not only to "
+				+"versions that someone else modifies: such a version must prominently offer those users its Corresponding Source. NOTICE in the "
+				+"program folder says more. The texts follow: the GNU Affero General Public License, version 3, then the GNU General Public License, "
+				+"versions 2 and 3; they are in the program folder as LICENSE, LICENSE-GPL-2.0.txt and LICENSE-GPL-3.0.txt.\r\n\r\n"
 				+"Where the source is: the complete source of this release, the Corresponding Source of everything its setup installs, is the source "
 				+"archive OpenPmsDental-"+OpenPmsDentalBusiness.ForkVersions.GetReleaseVersion(typeof(LicenseList).Assembly)+"-source.zip published "
 				+"with the release, next to the setup. It holds the "
@@ -137,6 +140,7 @@ namespace OpenPmsDental{
 				+"the repository). PDFsharp is built with one file changed: empira's licence wrapper, which needs empira's prebuilt "
 				+"PdfSharp.License.dll, is replaced by an open one that holds the AGPL licence check itself (NOTICE in the program folder).\r\n\r\n"
 				+"Third-party components keep their own licenses: see \""+NameThirdPartyNotices+"\" and the entries after it.\r\n\r\n"
+				+NormalizeNewLines(Properties.Resources.LicenseAgpl3)+"\r\n\r\n"
 				+NormalizeNewLines(Properties.Resources.GPL)+"\r\n\r\n"
 				+NormalizeNewLines(Properties.Resources.LicenseGpl3);
 		}

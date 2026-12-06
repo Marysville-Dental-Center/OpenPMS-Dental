@@ -1,6 +1,6 @@
 // Insurance Verification List filters of Open Dental 25.4 (M2-INSV), without a database: the appointment day range, the carrier filter and the
 // Status Date text. Synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

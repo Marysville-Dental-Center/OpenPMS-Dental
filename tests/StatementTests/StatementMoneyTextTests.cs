@@ -5,7 +5,7 @@
 // GetTotalInsBalanceValues and Bridges.EStatementAmounts.GetText, which these tests call with the near-zero fixture: the .NET Framework text on
 // both runtimes. Before/after equality with the replaced ToString calls on fixture amounts (the .NET Framework record; inconclusive on .NET),
 // and a source scan that the five bridges write every double amount through EStatementAmounts. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

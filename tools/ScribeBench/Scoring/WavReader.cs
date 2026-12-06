@@ -1,6 +1,6 @@
 // Reads a WAV file of 16 kHz 16-bit mono PCM, the only format the benchmark writes and the engine takes (SCRIBE-0). Anything else is refused as a
 // whole, with the reason: other formats, a chunk that runs past the end, more than the size limit.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.IO;

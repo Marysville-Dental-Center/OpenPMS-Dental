@@ -2,7 +2,7 @@
 // 26.1.70 schema from the reference embedded in OpenPmsDentalBusiness (SchemaVerifier.GetReference), then the routine maintenance tables from the
 // feature's own fork migration steps, and synthetic rows only; nothing here reads or copies an office database. Every name starts with
 // test_maint_. Database tests are skipped (inconclusive) when no server answers, or when MAINT_TEST_DB=skip.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

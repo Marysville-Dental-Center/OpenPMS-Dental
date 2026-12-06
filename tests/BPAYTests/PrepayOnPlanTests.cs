@@ -1,7 +1,7 @@
 // 25.2 v25_2-account-payplan-prepay-attach, the database side: a Payment Plan Prepay split attached to a patient payment plan is held as that plan's
 // prepayment. Deleting the plan leaves it as an unattached prepayment of the same type, income transfers keep ignoring it, and the database
 // maintenance checks that look at unearned or payment plan splits do not report it. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

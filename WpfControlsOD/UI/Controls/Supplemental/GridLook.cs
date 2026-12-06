@@ -2,7 +2,7 @@
 // docs/specs/ui-refresh-plan.md sections 3.2, 3.3 and 3.6, docs/port-notes/UI-5.md): the token brushes for their XAML
 // ({x:Static local:GridLook.BrushHeader}), the overlay colours of hover and selection, and the title and header heights, which follow the
 // font. The same look as GridOD's (OpenPmsDentalBusiness/UI/GridScreenLook.cs). Row colours set by the program or the office still win.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows;
 using System.Windows.Media;

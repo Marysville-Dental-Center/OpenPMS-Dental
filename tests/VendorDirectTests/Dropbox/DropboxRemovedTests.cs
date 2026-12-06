@@ -1,6 +1,6 @@
 // Tests that Dropbox A to Z storage stays removed (docs/specs/vendor-direct/dropbox.md, owner decision 2026-10-18): no Dropbox client, SDK,
 // setup window or host is left, the schema-compatibility values stay, and a database that still names Dropbox fails safely without a network call.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

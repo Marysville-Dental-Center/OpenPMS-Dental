@@ -1,5 +1,5 @@
 // Test files from the program's own DicomIntraOralWriter (ImagingCapture) and from the test's PS3.10 writer in other layouts and transfer
-// syntaxes. All pixel values are made up. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// syntaxes. All pixel values are made up. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using ImagingCapture.Dicom;

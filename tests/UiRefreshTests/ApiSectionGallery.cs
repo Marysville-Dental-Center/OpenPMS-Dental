@@ -2,7 +2,7 @@
 // FitGallery.FillSampleState) of the connection settings tool's OpenPMS API section and of Help > About's OpenPMS API box. Each state fills what the
 // window's own code fills (Load, Test API, ShowApiSummary) with fictional values: example.com servers, a made-up fingerprint. Harness only: no
 // database, no network, no certificate store.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Reflection;

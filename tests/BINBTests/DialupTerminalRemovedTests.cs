@@ -2,7 +2,7 @@
 // TerminalConnector (the modem on System.IO.Ports.SerialPort, BIN-B), its interface, the BCBSGA comm bridge code and the terminal window are
 // gone. A clearinghouse whose Comm Bridge is still BCBSGA loads and saves, sends nothing and says why; EclaimsCommBridge.BCBSGA keeps its
 // number, because clearinghouse.CommBridge stores it. System.IO.Ports stays referenced, for Topaz serial pads.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

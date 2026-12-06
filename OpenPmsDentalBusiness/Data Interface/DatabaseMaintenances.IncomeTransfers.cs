@@ -2,7 +2,7 @@
 // transfer issues"; package P262-TOOLS). Written from the public release note and Open Dental's published 26.2 database documents only: an income
 // transfer is a payment with no payment type (payment.PayType "will be 0 if this is an income transfer"), and a payment's amount "must equal the
 // sum of the splits". Which problems the check finds and what Fix changes are this program's own choices (INFERRED, docs/port-notes/P262-TOOLS.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;

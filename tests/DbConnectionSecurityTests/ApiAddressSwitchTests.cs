@@ -1,7 +1,7 @@
 // API-0: the connection settings tool's /apiaddress= and /apioff (docs/specs/openpms-api-mode.md, section 3.4): saved alone, silently, changing only
 // the OpenPmsApi element of FreeDentalConfig.xml. API-0b (section 3.9): with /log too, and without /silent they fill the window's OpenPMS API
 // section. Fictional server names; temporary files only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using DataConnectionBase;

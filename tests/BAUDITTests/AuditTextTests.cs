@@ -1,6 +1,6 @@
 // Tests without a database for package B-AUDIT: the audit lines for preferred-name and clinic changes. The clinic cache is filled from a
 // made-up table, so no database is needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

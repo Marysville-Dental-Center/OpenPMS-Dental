@@ -2,7 +2,7 @@
 // section "S3a-14n: native first"): Guru.cs's MVStart, MVSendPatient, ToCPlusPlusStructure and DestroyCPlusPlusStruct of before S3a-14, moved
 // here unchanged (only ToCPlusPlusStructure's commented-out virtual table lines are left out). NativeFirstChooser.Guru calls them here when the MedVisorInterface.dll the loader would find is of the program's machine type
 // (no 64-bit one is known, so after stage 3b the 32-bit helper's Guru module, Guru.cs's other path, runs them).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 using CodeBase;

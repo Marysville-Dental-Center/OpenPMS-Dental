@@ -7,7 +7,7 @@
 // SELECT-only account made with CREATE USER and GRANT on the local MariaDB (127.0.0.1), as tests/DbGrantsTests/GrantRun.cs makes its account.
 // The account's name is unique to the run and starts with s0t2_ (the legacy class used the fixed name unittestuserlow, with SELECT on every
 // database); it may SELECT in the copy only, has a random password, and is dropped in the clean-up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Reflection;
 using System.Threading;

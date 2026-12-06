@@ -1,5 +1,5 @@
 // Rules without a database: the fork-only enum values and their ranges, LevelOnHand excluded from Update, the security tree and the documents.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Linq;

@@ -1,6 +1,6 @@
 // The Middle Tier's dispatch by name, in process: a DTO is serialized as the client sends it, read back as the server does, and resolved to the
 // method the server would run. No database, web server or network; synthetic values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Reflection;

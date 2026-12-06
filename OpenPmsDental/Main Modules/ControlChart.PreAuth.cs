@@ -1,7 +1,7 @@
 // The Chart module's preauthorization reminder (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): charting a treatment-planned procedure whose code one of the patient's carriers lists in carrier.PreAuthCodes pops up
 // one reminder per charting action, with "Create Preauth Now" and "Later". ControlChart.cs only gains one call at the end of AddProcedure and AddQuick.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

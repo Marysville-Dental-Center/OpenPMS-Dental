@@ -1,6 +1,6 @@
 // Open Dental 25.1 retired the "Pay Plan charge logic" choice (preference PayPlansVersion). Backlog package B-PAY (docs/specs/port-backlog.md);
 // behavior in docs/specs/features-25.1.md (v25_1-account-payplan-charge-logic-deprecated).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using CodeBase;
 

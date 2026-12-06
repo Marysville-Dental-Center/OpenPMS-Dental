@@ -3,7 +3,7 @@
 // FB-2a added are reached by name (reflection), so this file also builds on main before FB-2a, where it draws the before pictures and skips
 // what did not exist.
 // Opt-in: OPMS_FB2A_SCREENSHOTS names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
 using System.Collections.Generic;

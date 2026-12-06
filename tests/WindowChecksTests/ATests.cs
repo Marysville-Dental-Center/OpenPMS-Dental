@@ -1,6 +1,6 @@
 // Group A of the checklist: start-up, About and build stamp. The starts are out of process (the real Debug and Release exes with their command
 // line); About is reached in process through the real menu item; A3, A8 and A9 read the files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -3,7 +3,7 @@
 // windows) or out of process (I8's WPF chart start, I11's start-up with no DirectX format saved, which searches and saves nothing since TC-8).
 // Every check after the first start of a group runs in
 // a new session where the checklist says "exit; start".
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

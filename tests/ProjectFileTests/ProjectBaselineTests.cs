@@ -7,7 +7,7 @@
 // the folder OPMS_PROJECT_BASELINE_DIR names, or tools\project-baseline. The stage gates run it against a record taken at the gate, and S1-3
 // to S1-6 in their proof; with OPMS_PROJECT_BASELINE_DIR it writes what it compared and every difference to items-check.txt in that folder.
 // The other tests here check, on the fixtures, that the lines are written as the script writes them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

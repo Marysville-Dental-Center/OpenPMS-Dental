@@ -4,7 +4,7 @@
 // (PrefL.RunForkMigrations): the version guard decides from the copy's markers (ForkVersionGuard.Evaluate), and the registered runner runs the
 // pending steps (ForkMigrationHandOff.Runner.RunPending). Only a database whose name starts with winchk_ on 127.0.0.1:3306 is ever connected
 // to; the dump itself and the database it was made from are never touched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,6 +1,6 @@
 // Global Payments V2: one transaction from start to finish - a terminal sale or refund (start the device command, then query its result until the
 // terminal finishes), a sale or refund on a saved card, or a void. Runs off the UI thread; the payment window shows the status and can stop waiting.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Threading;
 using System.Threading.Tasks;

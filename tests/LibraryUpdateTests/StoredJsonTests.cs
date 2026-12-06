@@ -2,7 +2,7 @@
 // list (EFormField.ValueString) and its layout (ValueLabel), the patient list layout, the TSI transaction log (tsitranslog.TransJson, with
 // TypeNameHandling.Auto) and the introspection overrides (preference IntrospectionItems). Every expected string below is what Newtonsoft.Json
 // 12.0.3 wrote; rows stored by it read back and write out unchanged. The Middle Tier's JSON deep copy keeps strings, dates and tables.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

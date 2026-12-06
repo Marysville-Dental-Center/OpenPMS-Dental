@@ -9,6 +9,11 @@ This file collects the notes of the version after 0.2.1 until it is released; th
 
 What this version brings since 0.2.1:
 
+- **A new licence for the program's own code: the GNU AGPL, version 3 or later** (owner, 2026-12-05). Everything Open PMS - Dental adds
+  to or changes in Open Dental is under the GNU Affero General Public License, so a changed version offered to users over a network, as a
+  hosted service for example, must offer them its source. Open Dental's own code keeps the GNU GPL, version 2 or later. The program folder
+  now has `LICENSE` (the AGPL), `LICENSE-GPL-2.0.txt` and `LICENSE-GPL-3.0.txt`; `LICENSE-AGPL-3.0.txt` is gone, its text is `LICENSE`.
+  Help > About > View Licenses, the setup's License Agreement page and the start-up splash say so ([NOTICE](../../NOTICE)).
 - **Notes typed in Progress Notes** (staff feedback package FB-2a): a procedure's note, or a group note, opens for typing in its own row of
   the Chart module's Progress Notes (double-click, a click on the note line, Enter or F2), with Auto Note under it; Ctrl+Enter or leaving
   the row saves, Esc reverts. Procedure Info's and the Group Note window's rules apply (permissions, signatures, the merge when another user

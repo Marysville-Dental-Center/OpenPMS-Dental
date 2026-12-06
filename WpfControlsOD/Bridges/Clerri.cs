@@ -1,5 +1,5 @@
 // V-BRIDGE2 (Open Dental 25.4, v25_4-family-clerri): the Family module Clerri button. Opens the office's Clerri dashboard in the default browser.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using CodeBase;

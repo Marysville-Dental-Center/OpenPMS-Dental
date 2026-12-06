@@ -2,7 +2,7 @@
 // and its update (only changed fields, cleared ones as null, the window's own ETag, 412), classify and merge, notes and their revisions, make and
 // link patient, the inbox (Handled's SeenAt by the server's clock, Not a fit, Reopen, count), calls, voicemail and their audio, permissions, and a
 // call refused after the signed-in user changed. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,6 +1,6 @@
 // B-PRINT: the program's own Print Options window (Open Dental 25.3), used instead of the Windows print dialog.
 // M2-MISC (Open Dental 25.4, minor Print window enhancements): the rule that picked the printer and the printer's state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Windows.Input;

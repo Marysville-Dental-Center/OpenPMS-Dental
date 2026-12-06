@@ -5,7 +5,7 @@
 // project file names none of the four forms, and "Quality Meas" gives a message until EHR-5a opens the 2027 window. Reflection checks: neither
 // assembly holds a deleted type or method. What section 2.1 keeps stays, each with its other callers. No database is used: the work-table helper
 // that still drops an old tempehrquality table is covered on the scratch database by MeasureCalcTests, unchanged.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

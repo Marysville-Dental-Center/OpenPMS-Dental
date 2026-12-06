@@ -1,6 +1,6 @@
 // The spike's in-process script: Help > About through the real menu item, the About window printed two ways, and its Diagnostics window
 // read and closed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Windows.Forms;
 

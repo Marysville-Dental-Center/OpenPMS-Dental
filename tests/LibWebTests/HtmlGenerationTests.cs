@@ -2,7 +2,7 @@
 // own stylesheet run in a child process (EHR-3) or as encoded XML, no stylesheet ever runs in the program's own process and none from an email
 // runs anywhere, the CCD window keeps the document in memory (no file while it is shown) and only the files an older version left are deleted,
 // the preference details page (FormWebBrowserPrefs.BuildHtml), and what a link in a wiki page opens (FormWiki.ParseLink). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,7 +1,7 @@
 // The call log of the tooth chart's painting code (package TC-2, docs/specs/wpf-tooth-chart-plan.md, section 4): one line for each draw call that
 // a caller's chart code makes on the chart, in order, with its arguments written the same way whatever the workstation's culture. The logs of
 // the callers' code as it was before TC-2 are committed in CallLogs\ and every later painter must give the same lines.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

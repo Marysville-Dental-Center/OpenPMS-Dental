@@ -1,7 +1,7 @@
 // Routine maintenance: the history window's grid at the window's default size, on screen and printed (docs/specs/routine-maintenance.md,
 // "History (FormMaintHistory)"). The real grid (OpenPmsDental.UI.GridOD) lays out MaintHistoryGrid's columns and prints them onto a bitmap the
 // size of a landscape letter page; no window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -2,7 +2,7 @@
 // combination, the rules for failed and kiss-o'-death replies, the manual window's set button (it measures again and applies only that fresh
 // measurement), WindowsTime.TrySetUtc through its seam (a failure gives its reason), and source checks that the thread and the window never set
 // the clock by themselves. The clock is never set: the seam is a fake in every test (AssemblySetup), and no request goes out.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

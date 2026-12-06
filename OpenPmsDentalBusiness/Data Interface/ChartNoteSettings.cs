@@ -1,6 +1,6 @@
 // FB-2a (docs/specs/fb2-chart-notes-and-claims.md, sections 3.3 and 3.5): the two settings of the Chart - Procedures preferences page that
 // shape chart notes, kept in the program's settings table (forksetting), each with today's behaviour of the design as its default.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

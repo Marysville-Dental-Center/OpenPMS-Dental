@@ -2,7 +2,7 @@
 // inside the client area, no two overlapping, no label's text cut), the gallery at 100% and 150% (opt-in: OPMS_SOFTPHONE_GALLERY names the
 // folder) and the how-to pictures (opt-in: OPMS_UI_DOC_SCREENSHOTS). The windows run on a fake library (EngineTests' FakeSipLibrary):
 // no phone system, no sound device; a fictional server and 555-01xx numbers. And the panel state, without a window.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,5 +1,5 @@
 // CareCredit (Synchrony) patient financing: the calls this program makes to Synchrony's Patient Data Service.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Threading;
 using System.Threading.Tasks;
 using CodeBase.VendorDirect;

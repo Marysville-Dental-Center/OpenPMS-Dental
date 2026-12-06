@@ -1,6 +1,6 @@
 // 24.4 v24_4-imaging-pearl-request-statuses: which Pearl requests are finished, which images are sent again (uploaded again or polled again),
 // the status text of the Imaging module, and how a value this program does not know is read. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

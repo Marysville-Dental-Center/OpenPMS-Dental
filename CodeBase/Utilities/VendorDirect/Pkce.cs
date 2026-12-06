@@ -1,5 +1,5 @@
 // Vendor-direct integrations: OAuth 2.0 PKCE (RFC 7636), state values and base64url encoding.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Security.Cryptography;
 using System.Text;

@@ -2,7 +2,7 @@
 // state from the service's (absent, not registered, ready), a dial with the API's dial prefix and the patient, a number dialled as stored when
 // the API has no prefix or does not answer in time, a refused number places nothing, a call already up places no second one, the extension
 // goes to the window, and no number reaches the log. Synthetic 555-01xx numbers only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

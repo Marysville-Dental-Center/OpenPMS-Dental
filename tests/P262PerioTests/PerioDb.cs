@@ -3,7 +3,7 @@
 // synthetic rows only; nothing here reads or copies an office database. Its name starts with "test_p262perio_" plus this run's id, so the tests
 // can never drop anything else and runs from other worktrees never collide. Database tests are skipped (inconclusive) when no server answers,
 // or when P262PERIO_TEST_DB=skip; P262PERIO_KEEP_DB=1 keeps the database for a look afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

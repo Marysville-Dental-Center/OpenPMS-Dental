@@ -2,7 +2,7 @@
 // shows a window to the user (Schick CDR's exam window, Topaz's signing window) runs on another thread while the calling thread dispatches its
 // messages, so the program's windows keep painting. No window is shown: the test windows are never made visible. Each test starts copies of the
 // helper from this folder and ends them; HelperTestBase checks that none is left.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;

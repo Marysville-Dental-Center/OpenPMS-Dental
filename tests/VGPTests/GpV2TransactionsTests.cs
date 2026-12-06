@@ -1,6 +1,6 @@
 // V-GP: one transaction from start to finish against a fake Global Payments: the terminal wait (polling, cancel, timeout, network blips), saved cards
 // and voids. A fake clock makes the waits instant.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -2,7 +2,7 @@
 // patient._portal_active_email column, filled with synthetic rows in 25.3 form. The 25.3 steps may change nothing, and no data migration may run
 // again; the Open Dental 25.4 and 26.1 steps (M2-01) then bring the schema to 26.1.70 without touching any other table.
 // No office data is used. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,5 +1,5 @@
 // DoseSpot eRx: single sign-on values computed locally from the clinic key (no network call), replacing the v1 SOAP SingleSignOn type.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Security.Cryptography;
 using System.Text;

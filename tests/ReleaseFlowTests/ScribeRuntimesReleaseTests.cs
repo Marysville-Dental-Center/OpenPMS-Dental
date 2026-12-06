@@ -1,7 +1,7 @@
 // SCRIBE-0 (docs/specs/scribing.md section 8.1): the program's output has whisper.cpp's native runtimes in runtimes\ (Directory.Build.targets,
 // ODWhisperRuntimes), and a release leaves that one folder out until SCRIBE-1 ships dictation: the release channel and UpdateFileCopier carry the
 // top of the program folder and one level of special folders only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;

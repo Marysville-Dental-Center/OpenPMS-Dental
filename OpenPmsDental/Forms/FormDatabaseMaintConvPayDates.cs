@@ -2,7 +2,7 @@
 // conversion payments"; package P262-TOOLS). On demand only: opened from the Tools tab. Lists the income transfers dated after the conversion date
 // that the user enters, selects the ones that only move money of the converted history, and dates the chosen ones (and their splits) on the
 // conversion date. The rules are in DatabaseMaintenances.ConversionPayments.cs.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

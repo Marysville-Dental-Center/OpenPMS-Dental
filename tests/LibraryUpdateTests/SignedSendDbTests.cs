@@ -2,7 +2,7 @@
 // sends when Signed By shows a certificate, on a scratch database: the message arrives at the fake SMTP server on 127.0.0.1 as multipart/signed
 // that MimeKit verifies, from the account's user name (the certificate's address), and is saved as sent. The database is named s03_*, made
 // from db/init/new-database.sql and dropped afterwards; inconclusive without the local MariaDB. The certificate is self-signed and made in
-// memory. Synthetic data only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// memory. Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

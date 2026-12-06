@@ -1,7 +1,7 @@
 // FB-2d-3 (docs/specs/fb2d-windows-beside-the-program.md, section 3, Edit Procedure): what a patient change asks of Edit Procedure open beside
 // the program. A note saved meanwhile by someone else (or typed in the chart note's row, FB-2a) goes through the Procedure Note Merge window
 // as before (FormProcEdit.NoteMerge.cs).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Windows.Forms;

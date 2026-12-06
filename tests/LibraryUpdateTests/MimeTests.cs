@@ -2,7 +2,7 @@
 // field for field, attachments byte for byte, and the program's received-mail parser (EmailMessages.RawEmailToMimeMessage, MimeKit since package
 // S0-3 of the .NET 10 plan replaced the Direct Project parser) reads them too; downloaded messages turn into the same text as MimeKit 2.4.1 made
 // of them (MimeMessage.ToString, checked against 2.4.1 when the update was made); and the POP3 helpers that replace OpenPop's header fields.
-// Synthetic addresses and files only. Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Synthetic addresses and files only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

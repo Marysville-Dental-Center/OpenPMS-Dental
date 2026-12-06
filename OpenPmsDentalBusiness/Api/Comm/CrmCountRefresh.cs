@@ -4,7 +4,7 @@
 // was shown already, so a poll sent before an action and answered after the action's read never brings the old count back. The read and the
 // threads are passed in: the program reads on a background thread and shows the answer on the UI thread; the tests run them as they choose.
 // Used on one thread (the UI thread); no static mutable state.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 

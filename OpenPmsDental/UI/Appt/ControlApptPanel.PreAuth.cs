@@ -1,7 +1,7 @@
 // The PreAuthFlag appointment element and appointment bubble field (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER
 // in docs/specs/port-backlog.md). The data comes from Appointments.FillPreAuthFlags (preAuthFlag, preAuthCodes, preAuthColor columns). ControlApptPanel.cs
 // only gains one case in DrawElement and one in the bubble that call these methods.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Drawing;

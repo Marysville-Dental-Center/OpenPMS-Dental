@@ -1,6 +1,6 @@
 // The full reader's hardening (DicomImageReader): truncated files, lengths past the end, huge declared lengths, deep sequences, broken
 // encapsulation, RLE and JPEG frames, and random damage are declined with a reason and never throw. Every file is synthetic.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

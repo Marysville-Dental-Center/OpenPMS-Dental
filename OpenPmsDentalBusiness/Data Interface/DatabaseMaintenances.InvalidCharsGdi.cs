@@ -1,6 +1,6 @@
 // Business side of the Database Maintenance tool "Invalid Characters (GDI+)" (Open Dental 25.2, backlog package B-DBM). Open Dental publishes only
 // the tool's name; the target columns and character set are our design (docs/specs/features-25.2.md, docs/port-notes/B-DBM.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

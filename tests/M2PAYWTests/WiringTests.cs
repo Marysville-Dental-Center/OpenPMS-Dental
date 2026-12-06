@@ -1,6 +1,6 @@
 // Source checks for the window wiring that the tests cannot drive without the GUI: the Payment window hooks, the Invoice drop-down and the
 // preference checkbox. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;

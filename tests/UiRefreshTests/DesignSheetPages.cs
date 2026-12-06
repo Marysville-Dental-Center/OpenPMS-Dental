@@ -2,7 +2,7 @@
 // colour swatches with names, hex values and contrast ratios; the contrast table; the type ramp in Segoe UI; spacing, corners, lines, icon slots
 // and the pixel-snapping rule; every control family's states at 100, 125, 150, 175 and 200%; the owner's options UQ-1 to UQ-4 side by side; and
 // the high-contrast mapping in the four Windows contrast themes. Drawn off screen from the tokens, into PNG files.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

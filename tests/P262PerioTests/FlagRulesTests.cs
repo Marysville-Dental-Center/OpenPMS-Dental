@@ -1,6 +1,6 @@
 // The rule behind adding a flag to the selected teeth (Open Dental 26.2 Perio Chart item 14), without a database: added to every site, or taken
 // off every site when all of them already have it; a site's other flags stay.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

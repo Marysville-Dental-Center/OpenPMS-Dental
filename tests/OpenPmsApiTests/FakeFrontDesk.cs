@@ -2,7 +2,7 @@
 // If-Match and 412, partial PUTs with explicit nulls, revoke and unlock, enroll codes, settings with a field this build does not know, staff PINs
 // (assigned by the fake, never chosen; the rate limit and its 429 with Retry-After), a PIN for oneself, sessions, paging by Offset and Limit, and
 // 403 for a user without Security Admin. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

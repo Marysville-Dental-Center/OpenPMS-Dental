@@ -2,7 +2,7 @@
 // (new overflows only, with the pixels missing, the ink check, the free space and fixable or needs the owner), selfsizing-<run>.tsv (new
 // overlaps and parent-edge passes of controls that size themselves), bounds-<run>.tsv (bounds differences at 100%), the bounds records, and
 // summary.txt with the counts by window and by control type.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

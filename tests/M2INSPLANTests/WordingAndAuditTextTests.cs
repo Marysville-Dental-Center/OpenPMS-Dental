@@ -1,6 +1,6 @@
 // The 25.4 wording of the write-off overrides (v25_4-family-writeoff-override-wording) and the 26.1 audit text of a dropped plan
 // (v26_1-tools-audit-insplan-drop), without a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.Linq;

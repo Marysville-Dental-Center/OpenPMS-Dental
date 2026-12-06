@@ -1,7 +1,7 @@
 // The contrast rules of the UI refresh's design (docs/specs/ui-refresh-plan.md, sections 3.2 and 3.6; package UI-1, docs/port-notes/UI-1.md):
 // the WCAG 2.2 contrast ratio, every text, border, focus and selection pair of the design with the ratio it needs, the ratios section 3.2 states,
 // and the four Windows contrast themes the high-contrast mapping is checked in. The design sheet shows the same table the tests check.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

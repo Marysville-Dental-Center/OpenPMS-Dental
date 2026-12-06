@@ -1,5 +1,5 @@
 // The version resource of opms_sip.dll (the softphone's native library; docs/specs/crm.md, section 4.1).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
@@ -19,7 +19,7 @@ BEGIN
             VALUE "FileDescription", "Open PMS - Dental softphone (PJSIP)"
             VALUE "FileVersion", "1.0.0.0"
             VALUE "InternalName", "opms_sip"
-            VALUE "LegalCopyright", "GNU General Public License, version 2 or later"
+            VALUE "LegalCopyright", "GNU Affero General Public License, version 3 or later"
             VALUE "OriginalFilename", "opms_sip.dll"
             VALUE "ProductName", "Open PMS - Dental"
             VALUE "ProductVersion", "1.0.0.0"

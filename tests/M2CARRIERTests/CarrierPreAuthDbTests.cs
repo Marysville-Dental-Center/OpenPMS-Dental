@@ -1,7 +1,7 @@
 // Database tests for package M2-CARRIER on a scratch database (see ScratchDb): preauthorization needs read from the database, the appointment
 // table's PreAuthFlag columns, Carrier Combine, the carrier field in the insurance edit log, and long insurance edit log values written and read
 // back. Synthetic rows only, with made-up "Z" procedure codes. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

@@ -4,7 +4,7 @@
 // UI.ComboBox open (C18), ToolTipOD (C19); the dashboard's graphs drawn on their own (F5, OpenPmsDentalGraph on the Windows Forms charting
 // package of .NET 10); and a classic print preview (G3, FormPrintPreview of the time cards). Nothing is pressed that prints, saves or sends;
 // G3's employee and pay period are made by the business layer and deleted again.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

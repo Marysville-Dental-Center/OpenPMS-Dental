@@ -1,6 +1,6 @@
 // CRM-1: the CRM module's place in the main window (docs/specs/crm.md, 11.2): one ElementHost, docked to fill, around the WPF module CtrlCrm, as the
 // Imaging module hosts its WPF parts. Laid out by code; it has no other control.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Windows.Forms;
 using CodeBase;

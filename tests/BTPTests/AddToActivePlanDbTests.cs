@@ -1,7 +1,7 @@
 // Adding procedures to the Active treatment plan against a scratch database: status, priority, treatment plan attaches, fees and estimates as
 // Chart entry makes them, the Active-plan-only rule, all-or-nothing validation, quick buttons, typed codes and the audit entry. Synthetic data
 // only (made-up Z codes and names).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

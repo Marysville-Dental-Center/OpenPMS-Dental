@@ -10,7 +10,7 @@
 // BitmapFileName pictures became icons (pictured when the session renders WPF). UI-9b-1 adds the module toolbars' ImageList pictures (how
 // "ImageList": the icon at the picture's index in the file's ArrayIconsImageList, ToolBarOD.SetImageListIcons; the toolbars are checked and
 // pictured by Toolbars/ToolBarImageListTests). No database, no window shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

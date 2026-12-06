@@ -1,6 +1,6 @@
 // v25_4-misc-print-window: the printer rules of Setup, Printers as the 25.4 documentation clarifies them (PrintSituationRules), the printer
 // states Windows reports (PrinterStatuses), and the rule that a row must exist when Prompt is on (Printers.PutForSit).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

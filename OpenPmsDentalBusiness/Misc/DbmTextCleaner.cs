@@ -1,7 +1,7 @@
 // Character rules shared by the Database Maintenance text tools of backlog package B-DBM: the Raw Emails clean-up (24.4), the
 // EmailmessageInvalidCharactersInBodyText check (25.1) and the Invalid Characters (GDI+) tool (25.2). Open Dental publishes only the names of these
 // tools, so the character sets are our own (see docs/port-notes/B-DBM.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Globalization;
 using System.Text;
 

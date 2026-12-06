@@ -1,6 +1,6 @@
 // Database Maintenance check ProcedurecodeCodeHasSeparator (Open Dental 26.1 procedure code rule; backlog package M2-CAN, feature
 // v26_1-lists-proccode-no-hyphens).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Reflection;
 

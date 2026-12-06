@@ -1,7 +1,7 @@
 // FB-2d (docs/specs/fb2d-windows-beside-the-program.md, section 4): an existing window shown beside the program. The window keeps its own
 // code; this adapter gives PatientWindows what it asks (unsaved edits, save and close, close) through delegates the caller supplies, and
 // shows the window as an ordinary one: its title with the patient, in the taskbar, not owned by the main window, centred on it.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Drawing;

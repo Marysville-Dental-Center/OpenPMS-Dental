@@ -2,7 +2,7 @@
 // object (ProgID Mediadent.Application, late-bound through IDispatch) created and called here, the fallback when the program's process cannot
 // reach it (CADI.cs, CADIInProcess.cs, NativeFirstChooser.Cadi). The calls, their order and their values, the window CADI posts its exit notice
 // to (WM_CLOSE), and the object's lifetime are those of WpfControlsOD\Bridges\CADI.cs before N64-A3 (CADINativeWindow), line for line.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;

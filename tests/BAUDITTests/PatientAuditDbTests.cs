@@ -1,7 +1,7 @@
 // Database tests for package B-AUDIT on a scratch database (see ScratchDb): every save path that changes a patient's preferred name or clinic
 // writes a PatientEdit Audit Trail entry, once, and the paths that change other fields do not add these lines. Synthetic rows only. Skipped
 // (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

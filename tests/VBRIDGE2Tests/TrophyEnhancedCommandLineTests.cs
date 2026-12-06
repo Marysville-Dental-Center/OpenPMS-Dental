@@ -1,5 +1,5 @@
 // Trophy (Enhanced) Command line (Open Dental 25.4, v25_4-bridges-trophy-enhanced-tags) with sample command lines. Nothing is launched.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;

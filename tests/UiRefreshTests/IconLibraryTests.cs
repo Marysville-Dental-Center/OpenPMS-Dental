@@ -3,7 +3,7 @@
 // ChartMed32, which draw the custom dental icons Tooth, ToothFilled and ChartMedical since UI-8) and draws non-empty at every size through the
 // libraries' own calls on GDI+, Direct2D and WPF, on the OnlyGDI path (NoD2D.txt) and in NoDpi mode; the module bar's icons have their Filled
 // style; the role colours of UQ-4; the Gen_*.cs files are all gone (the three chart pictures' since UI-8). Everything is drawn off screen; no window. The Direct2D tests need Direct2dWrapper.dll (the full build).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -4,7 +4,7 @@
 // shared source licence puts restrictions on recipients that the GPL does not allow: the links use the in-house DDE client CodeBase.ODDdeClient,
 // no project or built assembly references NDde, its licence text and notices entry stay gone, the release refuses NDde.dll and setup deletes it.
 // Reads the source and the built assemblies only; no database, no DDE conversation, nothing leaves this computer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

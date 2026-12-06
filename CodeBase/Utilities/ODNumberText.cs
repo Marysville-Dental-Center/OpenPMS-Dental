@@ -3,7 +3,7 @@
 // shortest text that round-trips instead of 15 (double) or 7 (float) significant digits, and a negative number that rounds to zero keeps
 // its sign ("-0.00", "-0"). .NET Framework always wrote a value that rounds to zero without a sign. Everything here is a no-op on net48.
 // Since S3b-FMT (decision 24) every double and float the program writes as text goes through ToStringNetFx (ODNumberTextNetFx.cs).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 

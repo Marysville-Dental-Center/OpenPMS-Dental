@@ -1,6 +1,6 @@
 // Helpers for the WPF chart's tests (package TC-1): wrappers on the Wpf3D engine, scenes drawn through the relay, the folders of the WPF baselines,
 // the failure of a GetBitmap that fell back to the 2D chart, and a forced render failure.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

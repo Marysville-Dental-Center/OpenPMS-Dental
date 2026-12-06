@@ -7,7 +7,7 @@
 // tools\FormatSweep finds them and the guard test fails on a new one. tests\FormatParity\net48-truth.txt holds the .NET Framework results.
 //
 // Compiled into CodeBase (public) and linked into the shipped projects that do not reference CodeBase (internal there, OD_NUMBERTEXT_LINKED).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace CodeBase {

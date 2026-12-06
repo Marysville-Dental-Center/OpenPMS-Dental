@@ -1,6 +1,6 @@
 // Code group ranges (24.4), tooth lists for exclusions (25.3) and the shared benefit checks of Edit Benefit and the Other Benefits grid. No
 // database: everything here works on strings and objects in memory. Codes are made up (Z prefix).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

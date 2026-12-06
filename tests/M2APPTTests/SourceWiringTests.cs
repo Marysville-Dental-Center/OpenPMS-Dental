@@ -1,6 +1,6 @@
 // Source checks for the M2-APPT UI wiring that cannot run without a window: the Appointments module's blockout menu, the blockout windows, the
 // Make Recall search preference, and the move of the default provider for unassigned operatories from Edit Day to Preferences.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;

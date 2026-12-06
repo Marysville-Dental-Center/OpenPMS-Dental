@@ -1,7 +1,7 @@
 // Source checks for the payment windows (PAY-UI): the card-processor buttons are plain text buttons with no vendor logo, the old
 // "show every processor when none is set up" fallback is gone, visibility goes through PaymentWindowRules, and CareCredit uses the in-repo client.
 // Reads the source only; nothing leaves this computer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -1,5 +1,5 @@
 // Tests for the PayConnect 2 library (docs/specs/vendor-direct/payconnect.md, section 6.4). No network: requests go to a fake handler.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

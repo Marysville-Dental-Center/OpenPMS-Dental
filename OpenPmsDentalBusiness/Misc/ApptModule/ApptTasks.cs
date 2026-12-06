@@ -1,7 +1,7 @@
 // Package B-APPT (docs/specs/port-backlog.md), item v25_1-appt-multiple-completed-tasks: when TasksForApptAllowMultiple is off, the limit of
 // one task per appointment counts only tasks that are not complete, so an appointment can collect any number of completed tasks plus at most
 // one open task.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;

@@ -1,7 +1,7 @@
 // Reset Code Groups (Procedure Code Tools, B-PROC) and the Open Dental 26.1 Insurance History options, without a database: the default groups
 // give the rows of the 24.3 window again, and a Canadian default that takes the office's codes takes its history row with them. Synthetic data only
 // (made-up Z codes for the office's groups).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

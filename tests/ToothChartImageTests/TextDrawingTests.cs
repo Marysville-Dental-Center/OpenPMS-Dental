@@ -2,7 +2,7 @@
 // than "W" (O-22, in the watch mark's band since the parity round; TextBelow is not in the picture), the text mover (CursorTool.MoveText) and Change
 // Color on a label (CursorTool.ColorChanger) of the shared mouse, the image host and the live view. No
 // database: the scenes are set through the relay as the program's callers set them.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

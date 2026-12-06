@@ -2,7 +2,7 @@
 // window or a database: reading the file within its bounds, parsing it (RFC 4180), checking every cell, finding the rows already in the list,
 // and writing the new rows through a given insert, so each rule is tested on its own. The file is untrusted input: a file with any bad row
 // is refused as a whole, and the log gets the file name and the problem count, never a cell.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

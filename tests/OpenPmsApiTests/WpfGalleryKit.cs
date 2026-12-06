@@ -1,7 +1,7 @@
 // API-1: what the front desk windows' gallery and layout audit share (as API-0's ApiSetupWindowGallery, generalised): an STA thread, the Frm's Load
 // raised, the window laid out without drawing it, a layout audit over every control of the window that is shown (inside the window, no two siblings
 // overlap, no label's, button's or check box's text cut), and drawing off screen (a hidden HwndSource, RenderTargetBitmap) at a scale.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

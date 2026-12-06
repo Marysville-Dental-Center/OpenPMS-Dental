@@ -2,7 +2,7 @@
 // Split into Single Images leaves every DocNum, FileName, stored bytes, signature and adjust row as it was, for an 8-bit JPEG, a 16-bit TIFF
 // and a DICOM file; an FMX layout filled by teeth with the overflow unmounted; Save as Single Image from a slot and from the unmounted area
 // with an AI drawing; a stale image refuses the whole change. Images are stored in the database (no A-to-Z folder). Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -1,6 +1,6 @@
 // What the manual grants test is told to use: the temporary account and the office database, by name. Nothing else is configurable: the
 // server is always the local MariaDB at 127.0.0.1:3306, as root with a blank password, like every database test of this repository.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;

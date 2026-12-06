@@ -5,7 +5,7 @@
 // files before it writes the release manifest. Also the release's layout on the real Release build (section 7 of docs/specs/net10-plan.md:
 // "Config file name", "Package assets for a runtime identifier", "Native files", "Self-contained runtime part") and Build-Release.ps1's
 // release-flow refusals. Synthetic files in scratch folders under the temp folder; no database (RuntimePartDbTests has the publish and pull).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -2,7 +2,7 @@
 // a security log entry writes no securityloghash row, the Audit Trail's query reads entries without the hash, and Remove old data still deletes
 // the hash rows of the entries it deletes. The hash rows the tests put in stand for the ones Open Dental (or an earlier version) wrote. Synthetic
 // rows only. Skipped (inconclusive) when the local MariaDB does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

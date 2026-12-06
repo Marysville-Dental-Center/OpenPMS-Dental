@@ -4,7 +4,7 @@
 // The database is made the first time a call-log test asks for it and dropped when the test run ends. Its name starts with "tc2_", and a
 // run drops only names of that pattern that are more than 12 hours old (left by a crash, or kept with OPMS_CHART_TEST_KEEP_DB=1).
 // OPMS_CHART_TEST_DB=skip skips the database tests (inconclusive), as does a server that does not answer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // Main window and cross-module audit items of Open Dental 25.4 and 26.1 (package M2-SHELL in docs/specs/port-backlog.md): the Patient Selected
 // audit entry, the Billing/Finance Charges audit text and the patient gender text shown in the Chart and Family modules.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

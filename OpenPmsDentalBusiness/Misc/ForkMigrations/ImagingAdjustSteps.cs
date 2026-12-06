@@ -1,7 +1,7 @@
 // Imaging adjust tools: the fork-only tables documentadjust (each image's saved display filters) and imageadjustpreset (the office's own adjust
 // presets), the steps that create them (levels 2026112301 and 2026112302 of this feature's range 2026112301 to 2026112309) and the step that grants
 // the new Image Adjust Presets permission (2026112303). No step writes a row into either table: the built-in presets live in code.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Data;

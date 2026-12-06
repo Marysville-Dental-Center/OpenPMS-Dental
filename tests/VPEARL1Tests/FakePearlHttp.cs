@@ -1,7 +1,7 @@
 // A fake HTTP layer for the Pearl client. It stands in for APIRequest.Inst, records every request, and answers the way the Pearl calls that the
 // bridge already makes are answered (token, upload address, upload, result by request ID). The real PearlApiClient runs on top of it, so the
 // tests never reach the network. Any request it does not expect throws. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Net;

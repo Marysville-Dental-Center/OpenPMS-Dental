@@ -1,7 +1,7 @@
 // Appointment estimates when an insurance plan is saved (Open Dental 26.2 Appointments item 7, port P262-APPT) on the scratch database: which
 // patients of a plan get their estimates computed (InsPlans.GetPatNumsWithScheduledApptsForPlan, ComputeEstimatesForApptsOnPlan), seen from the
 // estimate rows their treatment-planned procedures get. Synthetic data only (a made-up Z code, made-up carriers and patients).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

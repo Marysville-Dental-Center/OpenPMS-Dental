@@ -1,6 +1,6 @@
 // Source checks for the birthdate audit (feature v26_1-tools-audit-birthdate). The audit sits in Patients.Insert and Patients.Update, so it covers
 // every save path only while nothing writes patient rows around them. These tests read the repository's C# files; they need no database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

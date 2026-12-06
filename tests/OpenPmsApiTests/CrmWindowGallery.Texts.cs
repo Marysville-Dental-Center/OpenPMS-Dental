@@ -1,7 +1,7 @@
 // CRM-2: the gallery's and the layout audit's text states (docs/specs/crm.md, 14.16): the Send a text band in the contact window in each state, the
 // History's conversations, the Picture window, the patient's Communication window with texts by contact and by PatNum, and the Communication window
 // opened where Open Dental's own patient text window opened (14.18, answer 5). Fictional people, 555-01xx numbers, synthetic pictures.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

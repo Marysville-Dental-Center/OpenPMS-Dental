@@ -9,7 +9,7 @@
 // start here (in a plain WebView2 control, none of the program's code; also when no window can be shown), or when LIBWEB_SKIP_WEBVIEW2=1. Once
 // it started, any error fails the test: an exception of the control, one in an event handler on the window's thread (caught there, never
 // WinForms' error dialog), a message the control shows, or the 3 minutes running out.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

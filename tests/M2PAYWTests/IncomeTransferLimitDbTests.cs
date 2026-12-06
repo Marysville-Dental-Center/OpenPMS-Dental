@@ -1,5 +1,5 @@
 // The income transfer limit (25.4) against stored payments, adjustments and procedures in the scratch database. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

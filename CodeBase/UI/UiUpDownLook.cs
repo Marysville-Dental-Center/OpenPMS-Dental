@@ -4,7 +4,7 @@
 // SubtlePressed while a button is held, with the Fluent up and down chevrons in the token the combo box's chevron uses (UiListPaint.DrawChevron:
 // Text, TextDisabled when disabled), one in each half. The buttons keep their Windows behaviour (clicks, repeat, keys); only their picture
 // changes. UiInputFrame.AttachTree attaches it with the input frames.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Drawing;
 using System.Runtime.CompilerServices;

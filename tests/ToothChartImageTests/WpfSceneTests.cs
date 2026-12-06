@@ -1,6 +1,6 @@
 // Scene-builder tests of the WPF chart (package TC-1, docs/specs/wpf-tooth-chart-plan.md sections 5.1 to 5.3 and 7): opaque 3D colours, DirectX's
 // order of the 2D items, the material rules, and that the builder makes no WPF object and needs no thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

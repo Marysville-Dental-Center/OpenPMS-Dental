@@ -1,7 +1,7 @@
 // Open Dental 26.2 Perio Chart item 16, "Added new settings to show values for past exams in the Perio Chart": Show previous exams (userodpref
 // PerioCurrentExamOnly, now hiding the earlier exams' values in every row) and Show previous probing values (userodpref
 // PerioShowCurrentProbingOnly, 31). The grid on the scratch database, and the per-user rows. Synthetic rows only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

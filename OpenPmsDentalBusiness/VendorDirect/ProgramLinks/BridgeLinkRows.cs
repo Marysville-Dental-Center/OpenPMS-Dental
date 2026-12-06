@@ -1,6 +1,6 @@
 // V-BRIDGE1: the program link rows of the Open Dental 25.1 and 25.2 bridges (Overjet, DTX Studio, DTX Studio Acquire) and the Insurance Answers
 // Plus row. Like the other vendor-direct program links, the rows are inserted at runtime, disabled, when Setup > Program Links opens.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Linq;
 

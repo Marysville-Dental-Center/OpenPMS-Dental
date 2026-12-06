@@ -1,6 +1,6 @@
 // A fake speech engine for tests (SCRIBE-0): scripted segments, each after a delay that blocks its thread as whisper.cpp does, an error at a chosen
 // segment, and a record of what it saw. SCRIBE-1's window tests use it too.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,6 +1,6 @@
 // The dictionary is read once per process, off the UI thread: each test runs the spell checker in a fresh process (IsolatedProcess), as a
 // program that just started, and counts the reads.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -3,7 +3,7 @@
 // controls), only the tabs, Preview, Print and the band stay usable, and the band names who has the claim. When the other person gives it
 // back, the band offers Edit now. Alone, the window is editable and holds the lock, and closing it gives the lock back. The gallery
 // (OPMS_CLAIM_LOCK_GALLERY names the folder): the read-only window and the Edit now band with a claim's data, at 100%. Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -1,5 +1,5 @@
 // FB-2a step 1 (docs/specs/fb2-chart-notes-and-claims.md, section 9, "The grid control"): GridOD.EditableInMultiSelect.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 // No database and nothing on the desktop: the grid is built in a hidden form on an STA thread and clicked through OnMouseDown.
 #nullable enable
 using System.Drawing;

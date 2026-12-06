@@ -1,7 +1,7 @@
 // One scratch database for the M2-PAYW tests: a fresh 24.3.63 database (built like tools/New-DevDatabase.ps1) upgraded by the fork migration
 // runner (Open Dental 25.3.48 and 26.1 schema, Seed26_1's preference rows). Synthetic data only. Skipped (inconclusive) when the local MariaDB does
 // not answer. The database name is unique per run (time, process id, random number) and the database is dropped afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

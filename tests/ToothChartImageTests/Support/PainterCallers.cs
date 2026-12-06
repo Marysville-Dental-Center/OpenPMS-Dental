@@ -1,7 +1,7 @@
 // The four callers' chart code as it is since TC-2 moved their painting into ToothChartPainter (package TC-2): the painter calls each caller
 // makes between the reset of its chart and the end of the refill, in the caller's order, with the inputs the caller passes. The tests cannot
 // open the program's windows, so these drivers stand in for them; CallerSourceTests pins the same calls in the same order in each caller.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;

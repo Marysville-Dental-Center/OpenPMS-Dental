@@ -4,7 +4,7 @@
 // corrupt signature. The same code TopazWrapperTests compiled at run time before S3a-8b of the .NET 10 move. Since S3a-14 the control runs in
 // the 32-bit helper program, so the tests read the calls through the control's own methods (GetRecordedCalls, ClearRecordedCalls,
 // GetAssemblyLocation), and the control paints a signature (a black diagonal and a frame) when it has points, for the picture the helper draws.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

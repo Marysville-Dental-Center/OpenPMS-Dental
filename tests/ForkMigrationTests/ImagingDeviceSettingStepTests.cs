@@ -1,7 +1,7 @@
 // DEVSET (docs/specs/sensor-settings-per-device.md): fork migration step 2026112901, the SQL step that creates the imaging device settings table
 // imagingdevicesetting. Its statement is held to the ForkTableSet declaration character for character; on a scratch database the table is
 // created as declared and a second run changes nothing. The scratch databases are named devset_<run>_<purpose> and dropped afterwards.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

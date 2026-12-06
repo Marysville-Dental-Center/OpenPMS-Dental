@@ -1,7 +1,7 @@
 // FORKSET (docs/specs/fork-settings-table.md): the program's settings table on the scratch database (ForksetDb, which the fork migration runner
 // built, SQL step 2026112911 included): ForkSettings' reads and saves with parameters, only changed values written, the security-log entry, the
 // permission, the unique key, the declaration, and the CRM's refresh settings saved and read through it. Synthetic keys and values only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

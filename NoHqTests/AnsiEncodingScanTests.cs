@@ -1,7 +1,7 @@
 // S3a-3 (net10 plan): no shipped code uses Encoding.Default, which is the ANSI code page on .NET Framework but UTF-8 on .NET. Code that means the
 // Windows ANSI page names it (CodeBase.ODEncodings.GetAnsiEncoding). A source scan of the C# projects of the solution filter, except the
 // tests, the tools and the third-party sources; it needs no build, database or network.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

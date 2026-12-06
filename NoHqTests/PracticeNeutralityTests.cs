@@ -1,5 +1,5 @@
 // Guards that no tracked file names the dental practice this fork was first written for, its town, its servers or the developer's computer.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

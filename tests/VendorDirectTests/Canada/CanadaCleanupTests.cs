@@ -1,7 +1,7 @@
 // Tests for package CANADA (docs/specs/vendor-direct/canada.md section 4.1, owner decision of 2026-10-18): the Canadian claim network services that
 // Open Dental's HQ relayed are removed. The carrier list comes only from the office's own ITRANS Claims Director, and the CCDWS certificate check is
 // read-only. None of these tests needs a database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using System.IO;

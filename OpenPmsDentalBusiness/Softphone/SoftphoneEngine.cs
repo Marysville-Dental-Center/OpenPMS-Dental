@@ -1,7 +1,7 @@
 // The softphone's engine (docs/specs/crm.md, section 4.1.3): one thread of its own is the only one that calls the native library; the
 // program queues commands, each a Task that completes off that thread, and gets the library's events on its own thread through the
 // SynchronizationContext it gives.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Concurrent;

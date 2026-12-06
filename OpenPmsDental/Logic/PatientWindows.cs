@@ -1,7 +1,7 @@
 // FB-2d (docs/specs/fb2d-windows-beside-the-program.md, sections 4 and 7): windows that open beside the program instead of blocking it.
 // The registry of the open windows (kind, record, patient): one window per record, and the question asked before the main window changes
 // patient, logs off or closes. No window or database code here, so the rules are tested with stand-ins (FB2Tests, PatientWindowsTests).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

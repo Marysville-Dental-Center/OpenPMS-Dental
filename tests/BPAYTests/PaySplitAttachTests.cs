@@ -1,7 +1,7 @@
 // 25.2 v25_2-account-payplan-prepay-attach and 25.3 v25_3-account-paysplit-payplan-attach: which payment plans a paysplit may be attached to.
 // The cases follow the 25.3 spec's test matrix; public sources name none of them, so the expected results are our inference (docs/port-notes/B-PAY.md).
 // Synthetic data only.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

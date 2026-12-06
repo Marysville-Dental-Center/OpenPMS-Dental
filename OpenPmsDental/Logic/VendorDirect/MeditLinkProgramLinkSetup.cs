@@ -1,6 +1,6 @@
 // Vendor follow-up from public documentation (next/vendorpub-1): adds the "Partner ID" property to the Medit Link program link the first time
 // Setup > Program Links opens. The link keeps the standard Program Link window. Found by ProgramLinkSetupRegistry.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
 

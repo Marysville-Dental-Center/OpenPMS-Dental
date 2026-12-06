@@ -1,6 +1,6 @@
 // The program's own check of a database server's certificate, made during the TLS handshake before any login is sent (DB-SEC 3, decided as
 // (c), docs/specs/db-connection-security.md section 8; docs/port-notes/S2-2.md section 3.6).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

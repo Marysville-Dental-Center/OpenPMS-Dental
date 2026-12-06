@@ -1,5 +1,5 @@
 // V-DXC1: keeps XConnect on for offices that already used it in 24.3, now that it has its own switch (clearinghouse.EnableXConnect, Open Dental 25.2).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 
 namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {

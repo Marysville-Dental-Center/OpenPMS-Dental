@@ -2,7 +2,7 @@
 // and the design sheet's drawing of each state at a control's own bounds (ListStateDrawings: SheetPainter's shapes with the light tokens, as
 // DesignSheetControls draws the combo box and list item families, without the text, with the Fluent chevron of UI-7a in place of the sheet's
 // stand-in). Used by ListControlStateTests and by the G-UI1 part 2b state strips (ListControlGallery). No window is shown.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

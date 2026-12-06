@@ -1,5 +1,5 @@
 // V-PEARL2: one line per HTTP call (endpoint, HTTP status, time taken), offline: the handler under test sits on a scripted fake.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
 using System.Net;

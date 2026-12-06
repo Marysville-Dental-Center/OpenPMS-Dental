@@ -7,7 +7,7 @@
 //   after\frame\*.png    the frame as FramePainter draws it
 //   notes.txt            what was drawn
 // Nothing is shown on the desktop and no database is used: the windows are built and painted into bitmaps on an STA thread.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

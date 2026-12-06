@@ -2,7 +2,7 @@
 // calls sees the spell checker as a program that just started, and SpellCheckProbe is the test's side, which sends each call there. Only plain
 // values (strings, numbers, lists of strings) cross between them, as ProbeText lines; the tests assert on them in the test's process. Before
 // S3a-8 of the .NET 10 move the probe ran in a new AppDomain, which .NET cannot create.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,6 +1,6 @@
 // Procedure Note Merge (Open Dental 25.4) rules: when the merge window is needed, what it starts with, what each button saves, who gets the
 // "signature cleared" alert, and what is logged. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -1,6 +1,6 @@
 // A minimal SIP registrar for the softphone's tests (docs/specs/crm.md, section 4.1.7): UDP on 127.0.0.1, REGISTER only, digest MD5
 // (RFC 2617 without qop) for one fictional account, the bindings it holds per contact. No phone system is needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

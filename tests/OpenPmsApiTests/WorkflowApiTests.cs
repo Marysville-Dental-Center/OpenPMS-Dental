@@ -1,7 +1,7 @@
 // API-2: the workflow part against the fake API (docs/specs/openpms-api-mode.md, 3.7.1): the adapter's calls, ETags and 412, the 409 codes,
 // field errors, 403, paging, jobs on and off, settings generated from a job type's schema with unknown fields kept, preview and run, templates,
 // the settings, calendar and sending switch (partial updates), runs, history, alerts and the count, what each user sees, and the alert monitor.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

@@ -3,7 +3,7 @@
 // false on purpose. What must stay true: no code names EHR.dll or one of its types as a string, no project file, configuration file or resource
 // names EHR.dll outside comments, no EHR file loads an assembly from a file, and no "#if EHRTEST" block is left (TC-2 deleted the last one, the
 // dead block of ControlChart.cs).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

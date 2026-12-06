@@ -3,7 +3,7 @@
 // picture of that refill; a patient change, a refresh, a newer picture or a closed dashboard while the picture is being made drops it, so the dashboard
 // never shows another patient's chart; an event with neither picture nor request leaves the wait. UserControlDashboard's wiring and the tooth chart
 // field are tested in BSHELLTests (DashboardToothChartImageTests), which references the program.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

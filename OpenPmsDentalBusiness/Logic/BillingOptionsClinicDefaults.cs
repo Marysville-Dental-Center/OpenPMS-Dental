@@ -1,6 +1,6 @@
 // Billing Options' filter defaults per clinic: the clinicpref rows its Save Defaults writes for one clinic, and how they live beside the General
 // Message row that Billing Defaults saves for a clinic (Open Dental 26.2 item 18; package P262-BILLING, docs/port-notes/P262-BILLING.md).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

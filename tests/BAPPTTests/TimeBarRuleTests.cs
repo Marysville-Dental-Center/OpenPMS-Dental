@@ -1,6 +1,6 @@
 // Unit tests for the two time bar preferences (items v25_2-appts-provider-timebars-op-background and v25_3-appts-timebar-secondary-color):
 // the secondary provider of an empty time bar, the background tint, and how overlapping providers share an operatory column. No database.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

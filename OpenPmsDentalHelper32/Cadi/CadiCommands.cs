@@ -1,7 +1,7 @@
 // The Mediadent / CADI module's command and its arguments (N64-A3 of the native 64-bit integration survey, docs/port-notes/N64-A3.md).
 // Compiled into the helper and linked into WpfControlsOD (Bridges\CADI.cs, Bridges\CADIInProcess.cs), so the program and the helper name the
 // command alike and send CADI the same values.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Globalization;
 using CodeBase;

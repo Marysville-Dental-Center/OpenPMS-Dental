@@ -1,7 +1,7 @@
 // Package B-APPT (docs/specs/port-backlog.md): the two time bar preferences of Preferences, Appts, Appearance.
 // - v25_2-appts-provider-timebars-op-background: provider time shown on the operatory background.
 // - v25_3-appts-timebar-secondary-color: the secondary provider's color in an appointment's time bar when neither pattern has provider time.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

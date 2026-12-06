@@ -2,7 +2,7 @@
 // docs/port-notes/S3a-14.md, section S3a-14g): a Topaz box on the 32-bit helper's path whose signature did not change keeps the stored
 // signature, so a Topaz signature is never read back from a helper that ended since the form opened. Every other box (the program's own, and
 // Topaz's own control in the program's process, native first since S3a-14n) is read as before S3a-14g.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental.UI {

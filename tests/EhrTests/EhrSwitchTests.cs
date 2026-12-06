@@ -1,7 +1,7 @@
 // Turning EHR on again (docs/specs/ehr-rebuild-plan.md, section 3.1; owner decision E-2): Show Features and the Setup Wizard call the same
 // confirmation, Cancel unchecks the box, and saving no longer refuses. The click behaviour runs here with fakes for the message boxes; the windows
 // themselves are checked in their sources, since no window of the program is created in tests.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Linq;

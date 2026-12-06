@@ -1,5 +1,5 @@
 // v26_1-misc-audit-billing-finance: Audit Trail entries for opening and running Tools, Billing/Finance Charges.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

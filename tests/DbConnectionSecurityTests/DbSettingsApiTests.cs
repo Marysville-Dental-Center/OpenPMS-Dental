@@ -1,7 +1,7 @@
 // API-0b: the connection settings tool's OpenPMS API section without its window (DbSettingsApi, docs/specs/openpms-api-mode.md section 3.9): the
 // address it opens with, the certificate text, the address check, and Save, which writes the address only when it changed and keeps it when the
 // database settings are saved (an upgrade keeps an existing address). Fictional server names; temporary files only; no certificate store.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using DataConnectionBase;

@@ -1,6 +1,6 @@
 // CAP-W1 (design 7.8): the explicit .dcm branches of Documents.GetThumbnail and ImageHelper.GetImageCropped. A local A to Z folder in a
 // temporary directory and an in-memory preference cache stand in for an office; no database is used. The images are made up.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Data;
 using System.Drawing;

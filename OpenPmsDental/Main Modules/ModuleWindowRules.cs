@@ -1,7 +1,7 @@
 // FB-2c (docs/specs/fb2-modules-side-by-side.md, sections 5.1, 5.3, 5.6 and 5.8): the decisions about modules in their own windows, kept apart from
 // the windows so they are tested without a window or a database: which module may be opened in its own window, which module the main window
 // falls back to, where a window first opens, the layout file, and the guard that refreshes the other live modules once after one changed data.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;

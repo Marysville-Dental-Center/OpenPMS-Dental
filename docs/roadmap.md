@@ -204,6 +204,8 @@ computes or checks them.
 
 Built after 0.2.1 (tagged on 2026-12-02); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
+- **The fork's own code under the GNU AGPL v3 or later** (owner, 2026-12-05); Open Dental's code keeps the GNU GPL v2 or later
+  ([NOTICE](../NOTICE); [owner-questions.md](decisions/owner-questions.md), "AGPL for the fork's code and the API specification").
 - **Staff feedback FB-2a:** notes typed in the Chart's Progress Notes (procedure and group notes, Sign Note for several at once) and
   insurance payments typed into Edit Claim ([specs/fb2-chart-notes-and-claims.md](specs/fb2-chart-notes-and-claims.md);
   [port note](port-notes/FB-2a.md); how-to: [notes](how-to/type-notes-in-progress-notes.md), [claim payments](how-to/enter-a-claim-payment.md)).

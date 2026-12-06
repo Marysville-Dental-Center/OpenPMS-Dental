@@ -1,5 +1,5 @@
 // V-PEARL2 (Open Dental 26.1): logs each HTTP call the Pearl bridge makes, for the "Log Level" troubleshooting log (see PearlLog).
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Diagnostics;
 using System.Globalization;

@@ -2,7 +2,7 @@
 // no MerchantService web reference, no PayConnect 1.0 REST class, no DpsPos.dll or log4net, no PayConnect 1.0 window, and none of its hosts or
 // compiled-in client headers. The stored transaction-type names stay readable. Reads the source and the built assemblies only; nothing leaves
 // this computer and no database is needed.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -5,7 +5,7 @@
 // checked for each registry case and each HRESULT that leads to the helper, for a 32-bit and a 64-bit chooser. No COM class is created and
 // CADI is never started: CADI's object is a fake (FakeCadi). The windows are the hidden ones the code makes; none is shown, and each is
 // destroyed at the end of its test.
-// Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
