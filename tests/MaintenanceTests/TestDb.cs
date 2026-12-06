@@ -56,6 +56,9 @@ namespace MaintenanceTests {
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
 			SetCultureUs();
+			//The program routes maintenance through the OpenPMS API on every computer (owner, 2026-12-05); these tests run the rules' direct
+			//methods against a scratch database instead, which only a test may choose (the routed path: OpenPmsApiTests.MaintenanceApiTests).
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			if(Environment.GetEnvironmentVariable("MAINT_TEST_DB")=="skip") {
 				SkipReason="MAINT_TEST_DB=skip";
 				return;

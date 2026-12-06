@@ -50,9 +50,9 @@ the board count (Monday to Friday until changed; needs Maintenance Setup). The i
 
 ## With the OpenPMS API
 
-An office can send maintenance through the OpenPMS API: [Send an area through the API](set-up-the-openpms-api.md#send-an-area-through-the-api).
-The windows work the same; the API keeps the items, completions and audit entries. When it is not answering, the board says so and
-offers **Retry**.
+Maintenance works through the OpenPMS API on every computer: [Parts of the program that use the API](set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api).
+The API keeps the items, completions and audit entries. On a computer without an API address, or when the API is not answering, the board
+says so and offers **Retry**.
 
 ## More
 

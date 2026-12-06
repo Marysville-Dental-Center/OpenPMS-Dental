@@ -3,6 +3,10 @@
 Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's additions it waits for are requested in
 [OpenPMS-Dental-API issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1).
 
+**Changed by [MAINT-API-2](MAINT-API-2.md)** (owner, 2026-12-05), before any release carried it: the office-wide switch
+(`ApiAreaSwitches`, `ApiAreaRoutedMaintenance`), Setup > OpenPMS API > Areas (`FrmApiAreas`, `ApiAreaSetup`) and the start-up check (exit
+code 144) described below were removed; maintenance routes with its release on every computer. The rest stands.
+
 ## Done
 
 - **One save for the item window** (design, section 4): `MaintSetup.GetPlan` (new, `OpenPmsDentalBusiness/Misc/Maintenance/MaintSetup.cs`)
@@ -46,7 +50,7 @@ Design: [maintenance-api.md](../specs/maintenance-api.md). The specification's a
   through `ForkSettings.Save` under Security Admin (the permission checked there, the log entry, the signal). Setup > OpenPMS API is now
   shown with an API address (Practice settings stays hidden until API-SET; ui-organization.md #3). Gallery at 100% and 150% in four states
   (`ApiAreasWindowTests`, `OPMS_MAINT_API_GALLERY`), audited; how-to section in
-  [set-up-the-openpms-api.md](../how-to/set-up-the-openpms-api.md#send-an-area-through-the-api).
+  [set-up-the-openpms-api.md](../how-to/set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api).
 
 ## Tests
 
@@ -75,5 +79,5 @@ steps"), tested against the fake API. The API's implementation builds its side f
 
 The owner approved the Areas window's gallery on 2026-12-05 (`approved.tsv`, G-MAINT-API-1). The API's implementation serves all 26 operations
 (2026-12-04, at the specification's c12aa9a); a 409 `item_busy` (another save held the item) shows its own message, only
-`has_completions` becomes the program's delete message. An office turns the area on once its API runs that release, with the database
-permissions its release notes list.
+`has_completions` becomes the program's delete message. Since MAINT-API-2 there is nothing to turn on: an office updates its API to that
+release, with the database permissions its release notes list, before its computers get the release that routes maintenance.

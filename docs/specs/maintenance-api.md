@@ -1,6 +1,6 @@
 # Routine maintenance on the OpenPMS API (MAINT-API)
 
-**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is built on the program's side and the API's implementation serves the area's 26 operations (2026-12-04); the owner approved the Areas window on 2026-12-05: [port note](../port-notes/MAINT-API-1.md). It moves [routine maintenance](routine-maintenance.md) and its
+**Date.** 2026-12-04. **Status.** The owner answered its four questions on 2026-12-04 (section 10, [decision](../decisions/owner-questions.md)). MAINT-API-1 is built on the program's side and the API's implementation serves the area's 26 operations (2026-12-04); the owner approved the Areas window on 2026-12-05: [port note](../port-notes/MAINT-API-1.md). The same day the owner removed the switch and that window: maintenance goes through the API on every computer from the next release (MAINT-API-2, section 5 and 10; [port note](../port-notes/MAINT-API-2.md)). It moves [routine maintenance](routine-maintenance.md) and its
 [round 2](routine-maintenance-2.md) onto the OpenPMS API, following [the program's API mode](openpms-api-mode.md) (the "API mode design"
 below), whose rules hold unless this document says otherwise.
 
@@ -22,14 +22,17 @@ below), whose rules hold unless this document says otherwise.
 
 ## 1. What changes, and what does not
 
-- **For staff, nothing visible** until the office turns the area on: the board, item setup, recording, correcting, the history and Work
-  Days stay the same windows. Once it is on, two things differ, as in every routed area (API mode design, section 4): an item or a
-  completion saved first on another computer is refused with a message instead of overwritten, and maintenance waits while the API is down.
+- **For staff, the same windows:** the board, item setup, recording, correcting, the history and Work Days. From the release that routes
+  maintenance, two things differ, as in every routed area (API mode design, section 4): an item or a completion saved first on another
+  computer is refused with a message instead of overwritten, and maintenance waits while the API is down or on a computer without its
+  address.
 - **One writer per table.** `maintitem`, `maintstep`, `maintfield`, `maintrecord` and `maintrecordvalue` are written only by the API once the
   area is routed, and only by the program before. Nothing falls back to writing the database.
-- **Office-wide switch**, off by default (API mode design, 3.1 and 3.9): **Setup > OpenPMS API > Areas** turns Maintenance on, only while the
-  API serves every operation the area uses.
-- **The direct mode stays** for an office without an API server; both modes share every rule (`MaintValues`, `MaintSchedules`,
+- **No switch** (owner, 2026-12-05, section 10, answer 5): the release that routes maintenance does so on every computer; it needs the API,
+  which must serve every operation the area uses. MAINT-API-1 built an office-wide switch (**Setup > OpenPMS API > Areas**), which MAINT-API-2
+  removed before any release carried it.
+- **No direct mode at a practice** (owner, 2026-12-05: "Every computer, API required"): an office without the API cannot use maintenance.
+  The direct methods stay only for the program's own tests (`ApiRouting.FuncIsRoutedOverride`); both share every rule (`MaintValues`, `MaintSchedules`,
   `MaintWorkCalendar`, `MaintCorrections`), which already have no database access.
 - **Order.** The API mode design moves existing tables after the new features, patients and appointments first. Maintenance goes first
   instead: it is the owner's choice of 2026-12-04, and a good first area, because its tables are the program's own, no other program writes
@@ -110,13 +113,16 @@ design of its own for building them, kept with the implementation.
 API-0 built the plumbing with no area routed. Maintenance, the first area, completes what section 3.1 and 3.3 of the API mode design
 describe but left to the first area:
 
-- **The switch:** a setting per area in the program's settings table, `ApiAreaRoutedMaintenance` (`1` on; off without a row; settings keys
-  are letters and digits only), set in **Setup > OpenPMS API > Areas** (the window 3.9 of the API mode design adds with the first area) by a
-  Security Admin, only while the server serves the area (every operation of section 4 listed in `GET /capabilities` at an `x-since` this build supports). Read once
-  when the workstation connects; a change takes effect when each workstation restarts.
-- **The start-up check:** a build without an area on a database where it is routed refuses to start (exit code 144), naming the area and
-  asking for the current release. Builds before MAINT-API-1 have no such check, so Setup > OpenPMS API > Areas says to turn an area on only once
-  every workstation runs this release or later (the update server's published release keeps them current).
+- **Routed with its release, no switch** (MAINT-API-2; owner, 2026-12-05: "it's auto switched at next release. No need for extra
+  configuration."): every area this build has is routed on every computer (`ApiRouting.IsRouted`). MAINT-API-1 built a setting per area
+  (`ApiAreaRoutedMaintenance`), **Setup > OpenPMS API > Areas** to set it and a start-up check (exit code 144) for a build without an area
+  turned on; MAINT-API-2 removed all three before any release carried them.
+- **No API address on this computer:** the area is unavailable with "Maintenance works through the OpenPMS API, and no OpenPMS API address
+  is set on this computer. Ask the administrator to set it in the connection settings tool (OpenPMS API)." Never written directly.
+- **Earlier releases kept out:** the release that routes an area carries a fork schema step (`ApiRouting.GetStepLevel`; maintenance:
+  2026120510, which also removes the switch rows). A computer still on an earlier release finds that level unknown and stops at the version
+  guard (it needs the newer release), so it never writes the area's tables while the others write them through the API. A test checks that
+  each area's step is in this build.
 - **Served, after sign-in:** the capabilities are read when the session opens; an area routed but not served (or the API not answering, or a
   specification of another major version) is unavailable with a message naming why, never written directly.
 - **Fail fast after an outage:** after a call fails to connect, the area's calls fail at once for 30 seconds instead of each waiting for the
@@ -157,7 +163,7 @@ describe but left to the first area:
   work days.
 - **Mapping tests** for every field both ways; **the coverage test** and **the write guard** (section 5); `412`, `422`
   (`corrective_actions_required`), `409` (an item with completions deleted), the API down and the fail-fast window.
-- **Visual changes:** the new Setup > OpenPMS API > Areas window: a gallery at 100% and 150%.
+- **Visual changes:** the new Setup > OpenPMS API > Areas window: a gallery at 100% and 150% (removed by MAINT-API-2, with the window).
 - **Docs:** a how-to section, "Maintenance with the OpenPMS API" in the [maintenance how-to](../how-to/track-routine-maintenance.md) and the
   API setup guide; the API mode design's section 8 gains this package; release notes.
 
@@ -167,6 +173,7 @@ describe but left to the first area:
 |---|---|---|
 | (the API) | The specification's additions of section 3: done 2026-12-04 (OpenPMS-Dental-API 69f9d67, [issue 1](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/issues/1)). The implementation's maintenance part, built from its own design by the implementation's session | the owner's answers below |
 | MAINT-API-1 | The first-area machinery (section 5) with Setup > OpenPMS API > Areas, `ApiMaintenance` with its mapping, routing lines, `MaintItems.SaveSetup`, the fake API's maintenance operations, the tests, the docs | the specification's additions, at a pinned commit |
+| MAINT-API-2 | No switch (section 5): every area of the build routed on every computer, the no-address message, step 2026120510, the Areas window, its setting and the start-up check removed | MAINT-API-1; the owner's answer 5 |
 
 MAINT-API-1 can start on the program's half (section 5, `SaveSetup` in direct mode, the mapping against the specification's draft) while
 the API's work is under way; the routing lines and the pin wait for the specification.
@@ -181,3 +188,7 @@ the API's work is under way; the routing lines and the pin wait for the specific
 4. **The specification's changes** (section 3): "API's own work (Recommended)": made in the API's own repository by its own work, while
    MAINT-API-1 builds the program's half. Superseded the same day: "write API spec into the API repo and add doc API service repo for new
    features": the specification was written from here, with a design in the implementation's repository, which its own session builds.
+5. **The switch** (2026-12-05, [decision](../decisions/owner-questions.md)): "Don't need a flag to turn it on. Can you make it switch at the
+   next release?"; which computers, "Every computer, API required"; the Areas window, "Remove it (Recommended)"; and for every later area,
+   "this applies for future migrations too. When something is moved from db to API. it's auto switched at next release. No need for extra
+   configuration." Built as MAINT-API-2 (section 5).

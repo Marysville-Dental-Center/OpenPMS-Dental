@@ -41,19 +41,18 @@ Without the window (a script): `OpenPmsDentalDbSettings.exe /silent /apiaddress=
 
 Once a user has signed in and the program has an API session, **Help** > **About** shows what the server serves, read-only.
 
-## Send an area through the API
+## Parts of the program that use the API
 
-Some parts of the program (now: routine maintenance) can read and write their data through the OpenPMS API instead of the database.
+Some parts of the program read and write their data only through the OpenPMS API (now: routine maintenance). The release that moves a part
+to the API uses it on every computer from then on; there is nothing to turn on.
 
-1. Update every workstation to this release or later first: an older release does not know the switch and would keep writing the area
-   straight to the database.
-2. As a Security Admin, open **Setup** > **OpenPMS API** > **Areas**. It lists each area, whether the API serves it, and whether it is on.
-3. Select the area and click **Turn on** (only while the API serves it). The change is logged.
-4. Restart the program on each workstation; until then a workstation keeps what it had. **Turn off** goes back the same way.
+1. Before updating the computers to such a release, update the OpenPMS API to the release that serves that part (its release notes list
+   the database permissions it needs).
+2. Make sure every computer has the API's address and its certificate (above).
+3. Update the computers. One still on an earlier release cannot open the database until it is updated, so it never writes that part's
+   data itself.
 
-![Setup > OpenPMS API > Areas: maintenance served by the API, still off](../screenshots/howto-openpms-api-areas.png)
-
-While the API is not answering, an area that is on cannot be used; its windows say so and offer **Retry** where it helps. Nothing is
-written to the database instead.
+On a computer without an API address, or while the API is not answering, that part cannot be used: its windows say why and offer
+**Retry** where it helps. Nothing is written to the database instead. **Help** > **About** lists the parts that use the API.
 
 Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4 and 3.9.

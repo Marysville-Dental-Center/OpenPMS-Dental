@@ -80,10 +80,13 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Routing_MaintenanceTheOnlyArea_OffUntilTurnedOn_NotServedByTheFake() {
+		public void Routing_MaintenanceTheOnlyArea_RoutedWithoutASwitch_NotServedByTheFake() {
 			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance },Enum.GetValues(typeof(ApiArea)),"MAINT-API-1: the first area.");
 			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance },ApiRouting.AreasInThisBuild.ToList());
-			Assert.IsFalse(ApiRouting.IsRouted(ApiArea.Maintenance),"Off: a test process never read the switches.");
+			//MAINT-API-2 (owner, 2026-12-05): routed with its release, no switch; a test process has no API address, so maintenance is unavailable,
+			//never direct.
+			Assert.AreEqual(ApiAreaUnavailableException.CODE_NO_ADDRESS,
+				Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance)).Code);
 			Assert.AreEqual(0,ApiRouting.GetAreasServed(FakeApiServer.MakeCapabilities()).Count);
 			Assert.IsTrue(ApiRouting.IsApiVersionSupported("1.0"));
 			Assert.IsTrue(ApiRouting.IsApiVersionSupported("1.3"));

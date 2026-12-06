@@ -33,8 +33,9 @@ From the proposal (section 8) and the owner's decisions:
    Windows app would also show what workflow is on and settings associated with them"): the API's jobs, their settings and their alerts (3.7).
 8. **Front Desk Devices in the program** (owner, 2026-11-29: "This should be in openPMS windows app. Crm webpage is only for crm function
    only."): enrolling and managing the practice's shared devices (a few tablets the whole practice uses) and each staff member's PIN for them (3.8).
-9. **Nothing phones home; off until the office turns it on.** The API runs on the practice's own server; the program talks only to the
-   address the office configures.
+9. **Nothing phones home.** The API runs on the practice's own server; the program talks only to the address the office configures. An
+   area moved to the API needs it from the release that moves it (owner, 2026-12-05, 3.1); the API's own features stay off until the
+   office sets the API up.
 
 Not in this design: the API itself (its own repository), the billing engine, removing the direct mode (it stays for offices without an
 API server), and the Middle Tier (`OpenPmsDentalServer` stays ported and unshipped; it is neither extended nor exposed).
@@ -62,24 +63,23 @@ An **area** is a set of tables that move to the API together, with every busines
 them: for example *appointments* (`appointment`, `apptfield`, `histappointment`, ...). The program knows its areas in code
 (`ApiArea`, an enum, one value per area that has adapters in this build).
 
-An area is **routed** on a database when both hold, read once when the workstation connects:
-
-1. this build has its adapters (section 3.2);
-2. the office turned the area on: a fork-only preference per area (`ApiAreaRouted<Area>` in the program's settings table, off by default), set in Setup by a user with
-   Security Admin (owner, 2026-11-29: "Office-wide switch").
+An area is **routed** when this build has its adapters (section 3.2): the release that moves an area routes it on every computer, with
+no setting or switch (owner, 2026-12-05: "When something is moved from db to API. it's auto switched at next release. No need for extra
+configuration."). The area then needs the API: a computer without an API address, like a server that does not serve it, finds the area
+unavailable, never direct ("Every computer, API required"). This replaces the office-wide switch of 2026-11-29 (a fork-only preference
+`ApiAreaRouted<Area>` set in Setup), which MAINT-API-1 built and MAINT-API-2 removed before any release carried it.
 
 The server's capabilities never make a routed area direct again. **Served** means: the server's `GET /api/v1/capabilities` lists, in a part
 that is not turned off (`Enabled` not `false`), a resource with every `operationId` the area's adapters use (a resource that lists no
-`Operations` serves none), at an `x-since` this build supports. Setup turns an area on only while the server serves it; after sign-in the
-program reads the capabilities again, and a routed area the server does not serve (or cannot be asked, the API down) is **unavailable**
+`Operations` serves none), at an `x-since` this build supports. The API is updated to a release that serves an area before the computers
+get the release that routes it; after sign-in the program reads the capabilities, and a routed area the server does not serve (or cannot be asked, the API down) is **unavailable**
 with a message, like an area whose server is down (3.3): never a second writer. The same check serves the API-owned features (Front Desk
 Devices, Workflow Alerts), which have no `ApiArea` (`ApiRouting.IsServed(capabilities, operationIds)`).
 
-The preference is office-wide, not per workstation, because of the one-writer rule: if one workstation wrote appointments through the API
-and another straight to the database, the table would have two writers. A workstation reads the preferences when it connects; a change
-takes effect when each workstation restarts, as the program's other connection settings do. A workstation whose build lacks an area the
-office routed (an older build left on one computer) refuses to start, with a message naming the area and asking for the current release,
-as the fork version guard does for a database a build is too old for.
+Every computer of a database routes the same areas, because of the one-writer rule: if one workstation wrote appointments through the API
+and another straight to the database, the table would have two writers. So the release that routes an area carries a fork schema step
+(`ApiRouting.GetStepLevel`): once a computer on that release has applied it, or the API has at deploy, a computer still on an earlier
+release finds the level unknown and stops at the version guard, asking for the newer release, as for any database a build is too old for.
 
 ### 3.2 Adapters: typed code, not dispatch by name
 
@@ -664,11 +664,10 @@ database connection is set, by an administrator, not in the program:
   shows are cut to a bounded length with control characters removed. A change takes effect when the program is started again, as the
   other connection settings do; an empty address turns the API off.
 - **The program** has no window for the address. Once a user has signed in, it opens a session and reads `GET /capabilities` (3.5); what
-  the server serves (implementation, version, practice time zone, the areas of this build it serves) is shown, read-only, in Help > About
-  and in the window of area switches below. If the session cannot be opened, the API-mode features say why, as 3.3 describes.
-- **Area switches** (3.1) are office-wide preferences in the database, so they stay in the program's Setup: **Setup > OpenPMS API areas**
-  (Security Admin), one switch per area this build has and the server serves; it is added with the first area that can be routed, not
-  before. Practice settings kept by the API are in 3.10.
+  the server serves (implementation, version, practice time zone, the areas of this build it serves) is shown, read-only, in Help >
+  About. If the session cannot be opened, the API-mode features say why, as 3.3 describes.
+- **No area switches** (3.1; owner, 2026-12-05): an area routes with its release, so Setup has no window for it (MAINT-API-1's **Setup >
+  OpenPMS API > Areas** was removed by MAINT-API-2). Practice settings kept by the API are in 3.10.
 
 API-0 built a **Setup > OpenPMS API** window in the program (address, fingerprint, Test, Save through the tool); package API-0b moves the
 address, the fingerprint and Test into the connection settings tool and the setup package as above, and removes that window. **Done**
@@ -704,7 +703,7 @@ serves (capabilities), each read and saved with its `ETag` (a change saved first
 2026-11-29 that put all the API's settings here):** a feature's setup lives in the feature's Setup entry and is saved to its owner (U9), so
 the **Communication** section below moved to **Setup > CRM** (`FrmCrmSettings`, [crm.md](crm.md) 11.2), still read and saved through the
 API with its `ETag`. **Setup > OpenPMS API > Practice settings** keeps the sections of what the API serves to its other front ends (the table
-above, and later the area switches of 3.1): with a section, it is shown on every computer with an API address (a click without Setup or
+above): with a section, it is shown on every computer with an API address (a click without Setup or
 Security Admin says so, U8). **Until API-SET adds its first section it is hidden, and Setup > OpenPMS API with it** (its only item; owner,
 2026-12-02: "Hide until API-SET (Recommended)"; `ApiPracticeSettings.CountSections`, `IsMenuShown`); the window class stays for API-SET.
 
@@ -906,7 +905,8 @@ lists none of the placed-call operations yet, so only `CommCall`, `CommLiveCall`
 
 ## 4. What changes for an office
 
-None until it sets up an API server and turns an area on. Then, for that area: the same screens; an edit someone else saved first is
+None until a release routes an area (3.1), which needs the API: the office updates the API first and gives every computer its address.
+Then, for that area: the same screens; an edit someone else saved first is
 refused with a message instead of overwritten; the area waits for the API when it is down. Everything else is unchanged.
 
 ## 5. The end state
@@ -945,7 +945,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
-| MAINT-API-1 | Routine maintenance, the first area of existing tables routed, ahead of the order above (owner, 2026-12-04): the first-area machinery (the area switch in Setup > OpenPMS API areas, the start-up check, fail-fast, the coverage test, the write guard) and the maintenance adapters; design [maintenance-api.md](maintenance-api.md) | API-0; the specification's maintenance additions (its section 3) |
+| MAINT-API-1 | Routine maintenance, the first area of existing tables routed, ahead of the order above (owner, 2026-12-04): the first-area machinery (the area switch in Setup > OpenPMS API areas, removed by MAINT-API-2, the start-up check, fail-fast, the coverage test, the write guard) and the maintenance adapters; design [maintenance-api.md](maintenance-api.md) | API-0; the specification's maintenance additions (its section 3) |
 
 Order: new features first, then the table moves (owner, 2026-11-29, section 1). Each package gets its design section first, as every package does.
 
@@ -953,7 +953,8 @@ Order: new features first, then the table moves (owner, 2026-11-29, section 1). 
 
 Recorded in [owner-questions.md](../decisions/owner-questions.md), "The program's API mode":
 
-1. **Routing switch:** "Office-wide switch": an administrator turns each area on when the server serves it (3.1).
+1. **Routing switch:** "Office-wide switch": an administrator turns each area on when the server serves it. Superseded on 2026-12-05: an
+   area routes with its release, on every computer, with no switch (3.1).
 2. **The API down:** "Unavailable until back": no fallback to the database (3.3).
 3. **Edits saved first elsewhere:** "Refuse with a message" (3.3).
 4. **Workflow alerts:** "All see, Setup acknowledges" (3.7).

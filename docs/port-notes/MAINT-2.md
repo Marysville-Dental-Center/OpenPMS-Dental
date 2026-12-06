@@ -26,7 +26,7 @@ step on the program's own tables; no Open Dental table changes; no new permissio
   `GetMovedText` explains a move. The board, the alerts and the item window use it; **Work Days...** on the board edits the setting.
 - **API path:** a recorded exception when built (owner, 2026-12-04, design section 8): round 2 extended maintenance where it was, in the
   database. Maintenance, with these additions, has since become the first area routed to the OpenPMS API
-  ([MAINT-API-1](MAINT-API-1.md)); an office turns it on in Setup > OpenPMS API > Areas.
+  ([MAINT-API-1](MAINT-API-1.md)), on every computer from the release that brings it ([MAINT-API-2](MAINT-API-2.md)).
 
 ## Found while building
 

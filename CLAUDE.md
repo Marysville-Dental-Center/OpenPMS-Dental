@@ -23,6 +23,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **A new feature's API part is written from here** (owner, 2026-12-04): its operations go into the specification repository
   (OpenPMS-Dental-API, by its own rules), and a design for building them into the API's implementation repository; that repository's own
   session builds it (no Rust toolchain here).
+- **An area moved to the API switches with its release** (owner, 2026-12-05): the release that routes an area through the OpenPMS API routes
+  it on every computer, with no setting or switch; the area then needs the API (no direct database mode at a practice).
 - **Native UI.** A visual opens in an ordinary standalone window (minimise, maximise, close); no special modes or flows unless the owner asks.
 
 ## Database schema

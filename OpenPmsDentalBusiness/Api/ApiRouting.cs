@@ -1,6 +1,7 @@
 // The areas of the program that can move to the OpenPMS API, whether one is routed, and what a server's capabilities serve. Package API-0
-// (docs/specs/openpms-api-mode.md, sections 3.1 and 3.11); the first area, routine maintenance, and its switch, start-up check and fail-fast:
-// MAINT-API-1 (docs/specs/maintenance-api.md, section 5).
+// (docs/specs/openpms-api-mode.md, sections 3.1 and 3.11); the first area, routine maintenance, and fail-fast: MAINT-API-1
+// (docs/specs/maintenance-api.md, section 5). An area routes with the release that brings it, on every computer, with no switch (owner,
+// 2026-12-05).
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -8,16 +9,19 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace OpenPmsDentalBusiness.Api {
-	///<summary>The areas this build has adapters for, one value per area (3.1), each with its operations (ApiRouting.GetOperationIds) and its
-	///office-wide switch (ApiAreaSwitches). A value's name is part of its switch's key: never rename one.</summary>
+	///<summary>The areas this build has adapters for, one value per area (3.1), each with its operations (ApiRouting.GetOperationIds) and the
+	///fork schema step of the release that routed it (ApiRouting.GetStepLevel). Its name is shown in Help > About.</summary>
 	public enum ApiArea {
 		///<summary>Routine maintenance: maintitem, maintstep, maintfield, maintrecord, maintrecordvalue (docs/specs/maintenance-api.md).</summary>
 		Maintenance,
 	}
 
-	///<summary>Whether a business method's area goes to the API (3.1): the office turned the area on (ApiAreaSwitches, read when the workstation
-	///started), and then the server must serve every operation the area's adapters use. An area turned on but not served, or with the API down,
-	///is unavailable (ApiAreaUnavailableException): it is never written directly instead, so each table keeps one writer.</summary>
+	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
+	///brought it (owner, 2026-12-05: "it's auto switched at next release. No need for extra configuration."), and the server must serve every
+	///operation the area's adapters use. An area that cannot be used (no API address on this computer, not served, the API down) is unavailable
+	///(ApiAreaUnavailableException): it is never written directly instead, so each table keeps one writer. The release that routes an area
+	///carries a fork schema step (GetStepLevel), so a computer still on an earlier release stops at the version guard instead of writing the
+	///area's tables itself.</summary>
 	public static class ApiRouting {
 		///<summary>The areas this build has, in their order.</summary>
 		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance };
@@ -33,30 +37,34 @@ namespace OpenPmsDentalBusiness.Api {
 			"createMaintItemSetup","saveMaintItemSetup","getMaintWorkDays","getMaintWorkDaySettings","updateMaintWorkDaySettings",
 		};
 
-		///<summary>Whether the business methods of the area go to the API on this workstation: false when the office has not turned it on (as read
-		///at start-up); true when it is on and this sign-in's server serves it. Throws ApiAreaUnavailableException when it is on but cannot be used
-		///(not served, the API down, or down a moment ago: ApiFailFast), and ApiConfigurationException when this computer has no address or no
-		///user is signed in. Never false for an area that is on.</summary>
+		///<summary>Whether the business methods of the area go to the API on this workstation: true for every area of this build when this
+		///sign-in's server serves it. Throws ApiAreaUnavailableException when it cannot be used (no API address on this computer, not served, the
+		///API down, or down a moment ago: ApiFailFast), and ApiConfigurationException when no user is signed in or the certificate is not set up.
+		///Never false in the program, unless a test sets FuncIsRoutedOverride.</summary>
 		public static bool IsRouted(ApiArea apiArea) {
 			if(FuncIsRoutedOverride!=null) {
 				return FuncIsRoutedOverride(apiArea);
 			}
-			return IsRouted(apiArea,ApiConnection.GetAreaSwitches(),ApiConnection.GetCapabilitiesOpening,ApiConnection.FailFast,
+			return IsRouted(apiArea,ApiConnection.GetAddress()!=null,ApiConnection.GetCapabilitiesOpening,ApiConnection.FailFast,
 				ApiConnection.GetAddressText());
 		}
 
-		///<summary>Tests only: decides IsRouted instead of the switches and the server, so a test runs the business methods against the fake API
-		///without a database (any direct database access then fails, which is the write guard of docs/specs/maintenance-api.md, section 5). Null in
-		///the program.</summary>
+		///<summary>Tests and the program's own tools only: decides IsRouted instead of the server. True runs the business methods against the fake
+		///API without a database (any direct database access then fails, which is the write guard of docs/specs/maintenance-api.md, section 5);
+		///false runs them against a test database (the rules' database tests, synthetic data). Null in the program, which has no direct mode for
+		///a routed area.</summary>
 		public static Func<ApiArea,bool>? FuncIsRoutedOverride { get; set; }
 
-		///<summary>IsRouted with its inputs, for the tests: funcGetCapabilities opens the session when needed and returns what the server serves
-		///(null when they could not be read); it throws ApiException when the API cannot be reached.</summary>
-		public static bool IsRouted(ApiArea apiArea,ApiAreaSwitches apiAreaSwitches,Func<SystemCapabilities?> funcGetCapabilities,ApiFailFast apiFailFast,
-			string addressText)
+		///<summary>IsRouted with its inputs, for the tests: hasAddress, whether this computer has an API address; funcGetCapabilities opens the
+		///session when needed and returns what the server serves (null when they could not be read); it throws ApiException when the API cannot
+		///be reached. False only for an area this build does not have.</summary>
+		public static bool IsRouted(ApiArea apiArea,bool hasAddress,Func<SystemCapabilities?> funcGetCapabilities,ApiFailFast apiFailFast,string addressText)
 		{
-			if(!apiAreaSwitches.IsOn(apiArea)) {
+			if(!AreasInThisBuild.Contains(apiArea)) {
 				return false;
+			}
+			if(!hasAddress) {
+				throw ApiAreaUnavailableException.MakeNoAddress(apiArea);
 			}
 			if(apiFailFast.IsFailing()) {
 				throw ApiAreaUnavailableException.MakeNotAnswering(apiArea,addressText);
@@ -80,6 +88,18 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>How staff read the area's name in a sentence.</summary>
+		///<summary>The level of the fork schema step that came with the release that routed the area (2026120510 for maintenance, which also
+		///removes the switch rows of before). A computer on an earlier release finds that level unknown and stops at the version guard
+		///(ForkVersionGuard, NeedsNewerBuild), so it never writes a routed area's tables itself. A test checks that each area's step exists.</summary>
+		public static string GetStepLevel(ApiArea apiArea) {
+			switch(apiArea) {
+				case ApiArea.Maintenance:
+					return "2026120510";
+				default:
+					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
+			}
+		}
+
 		public static string GetAreaText(ApiArea apiArea) {
 			switch(apiArea) {
 				case ApiArea.Maintenance:

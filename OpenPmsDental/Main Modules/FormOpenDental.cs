@@ -1336,9 +1336,6 @@ namespace OpenPmsDental{
 			if(!PrefL.CheckProgramVersion(this,isSilentUpdate,chooseDatabaseInfo,CommandLineArgs_)) {
 				return false;
 			}
-			if(!PrefL.CheckApiAreaSwitches(isSilentUpdate)) {
-				return false;
-			}
 			if(dbVersionOld!=PrefC.GetString(PrefName.DataBaseVersion) && !isSilentUpdate) {
 				MsgBox.Show("Database update successful");
 			}
@@ -4947,25 +4944,11 @@ namespace OpenPmsDental{
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
-			//MAINT-API-1: Setup > OpenPMS API holds Areas, so it is shown with an address. Practice settings stays hidden until API-SET adds a
-			//section (UI-ORG-1; owner, 2026-12-02, "Hide until API-SET").
-			_menuItemOpenPmsApi.Available=hasApi && isSignedIn;
+			//Setup > OpenPMS API holds only Practice settings, which stays hidden until API-SET adds a section (UI-ORG-1; owner, 2026-12-02, "Hide until
+			//API-SET"). MAINT-API-1's Areas item was removed (owner, 2026-12-05): an area routes with its release, with no switch.
 			_menuItemApiPracticeSettings.Available=isSignedIn
 				&& OpenPmsDentalBusiness.Api.ApiPracticeSettings.IsMenuShown(hasApi,OpenPmsDentalBusiness.Api.ApiPracticeSettings.CountSections);
-		}
-
-		///<summary>MAINT-API-1: Setup > OpenPMS API > Areas (docs/specs/maintenance-api.md, section 5): the office's switch for each area that can go
-		///through the OpenPMS API. Security Admin.</summary>
-		private void menuItemApiAreas_Click(object sender,EventArgs e) {
-			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
-				RefreshMenuFrontDesk();
-				return;
-			}
-			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
-				return;
-			}
-			FrmApiAreas frmApiAreas=new FrmApiAreas(ApiAreasWindowData.ForThisComputer());
-			frmApiAreas.ShowDialog();
+			_menuItemOpenPmsApi.Available=_menuItemApiPracticeSettings.Available;
 		}
 
 		///<summary>CRM-1b: Setup > OpenPMS API > Practice settings (openpms-api-mode.md 3.10): the settings the OpenPMS API keeps for the practice's other

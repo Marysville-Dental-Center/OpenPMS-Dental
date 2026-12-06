@@ -214,12 +214,10 @@ namespace OpenPmsDental{
 			_menuItemFrontDeskDevices.Available=false;
 			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
-			//MAINT-API-1: the areas' switches (docs/specs/maintenance-api.md, section 5; ui-organization.md #3: "later the area switches").
 			//CRM-1b: the settings the OpenPMS API keeps for the practice's other front ends (docs/specs/openpms-api-mode.md 3.10); the CRM's moved to
 			//Setup > CRM (UI-ORG-1, docs/specs/ui-organization.md #3). Hidden until API-SET adds a section (owner, 2026-12-02; RefreshMenuFrontDesk).
 			_menuItemOpenPmsApi=new MenuItemOD("OpenPMS API") { Available=false };
 			menuItemSetup.Add(_menuItemOpenPmsApi);
-			_menuItemOpenPmsApi.Add("Areas",menuItemApiAreas_Click);
 			_menuItemApiPracticeSettings=new MenuItemOD("Practice settings",menuItemApiPracticeSettings_Click) { Available=false };
 			_menuItemOpenPmsApi.Add(_menuItemApiPracticeSettings);
 			menuItemSetup.Add("Practice",menuItemPractice_Click);

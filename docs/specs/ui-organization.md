@@ -260,8 +260,8 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 | 38 | **Patients Sharing an E-mail Address** (UNIQUE-EMAIL; the same window shown before the update that sets the rule), **Phones same for entire family** in Edit Patient (relabelled), Add Family's e-mail setting in Setup > Preferences > Family (shown unavailable) | Reports > Standard > Lists, in its alphabetical place, made in code as Supply Usage (#23) | Yes (a report in Reports; the other two stay where Open Dental has them) | - |
 
 **Designed, not built** (the rules apply when each is built): [scribing](scribing.md)'s Dictate buttons beside the fields (actions on a
-value), My dictations' count on the main toolbar (the third program count, U4), Setup > Dictation (flat list); the API's area switches under
-Setup > OpenPMS API (#3).
+value), My dictations' count on the main toolbar (the third program count, U4), Setup > Dictation (flat list). (The API's area switches under Setup > OpenPMS API (#3) were built as Areas by MAINT-API-1 and removed
+by MAINT-API-2: an area routes with its release, owner, 2026-12-05.)
 
 ### 4.9 UI-ORG-1, the follow-up package
 

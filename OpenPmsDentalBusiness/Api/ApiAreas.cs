@@ -1,84 +1,30 @@
-// The office-wide switches of the areas routed to the OpenPMS API, the start-up check, the unavailable refusal and fail-fast after an outage.
-// Package MAINT-API-1 (docs/specs/maintenance-api.md, section 5; docs/specs/openpms-api-mode.md, sections 3.1 and 3.3).
+// The areas routed to the OpenPMS API: the unavailable refusal and fail-fast after an outage. Package MAINT-API-1 (docs/specs/maintenance-api.md,
+// section 5; docs/specs/openpms-api-mode.md, sections 3.1 and 3.3). The office-wide switches and the start-up check of MAINT-API-1 were removed
+// (owner, 2026-12-05): an area routes with its release on every computer, and the version guard stops a computer on an earlier release.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace OpenPmsDentalBusiness.Api {
-	///<summary>Which areas the office turned on, as read when the workstation started: one setting per area in the program's settings table, key
-	///SETTING_KEY_PREFIX plus the area's name, value "1" on, anything else (or no row) off. Immutable: a change takes effect when each workstation
-	///restarts (3.1).</summary>
-	public sealed class ApiAreaSwitches {
-		public const string SETTING_KEY_PREFIX="ApiAreaRouted";
-		public const string VALUE_ON="1";
-		public const string VALUE_OFF="0";
-		///<summary>Every area off: before the settings are read, and when they cannot be.</summary>
-		public static ApiAreaSwitches AllOff { get; }=new ApiAreaSwitches(new List<ApiArea>(),new List<string>());
-
-		private readonly HashSet<ApiArea> _hashSetAreasOn;
-
-		///<summary>The names of areas turned on that this build does not have (a newer release's), in key order.</summary>
-		public IReadOnlyList<string> ListAreaNamesUnknownOn { get; }
-
-		private ApiAreaSwitches(List<ApiArea> listAreasOn,List<string> listAreaNamesUnknownOn) {
-			_hashSetAreasOn=new HashSet<ApiArea>(listAreasOn);
-			ListAreaNamesUnknownOn=listAreaNamesUnknownOn;
-		}
-
-		public static string GetSettingKey(ApiArea apiArea) {
-			return SETTING_KEY_PREFIX+apiArea;
-		}
-
-		///<summary>Whether the office turned the area on.</summary>
-		public bool IsOn(ApiArea apiArea) {
-			return _hashSetAreasOn.Contains(apiArea);
-		}
-
-		///<summary>The switches from the program's settings (key, value): the keys that start with SETTING_KEY_PREFIX (without case, as the
-		///settings table compares keys). An area's name is matched ordinally against this build's areas.</summary>
-		public static ApiAreaSwitches FromSettings(IEnumerable<KeyValuePair<string,string>> settings) {
-			List<ApiArea> listAreasOn=new List<ApiArea>();
-			List<string> listAreaNamesUnknownOn=new List<string>();
-			foreach(KeyValuePair<string,string> setting in settings.OrderBy(x => x.Key,StringComparer.Ordinal)) {
-				if(!setting.Key.StartsWith(SETTING_KEY_PREFIX,StringComparison.OrdinalIgnoreCase) || setting.Value!=VALUE_ON) {
-					continue;
-				}
-				string areaName=setting.Key.Substring(SETTING_KEY_PREFIX.Length);
-				ApiArea? apiArea=ApiRouting.AreasInThisBuild.Select(x => (ApiArea?)x)
-					.FirstOrDefault(x => string.Equals(x.ToString(),areaName,StringComparison.OrdinalIgnoreCase));
-				if(apiArea==null) {
-					listAreaNamesUnknownOn.Add(areaName);
-					continue;
-				}
-				listAreasOn.Add(apiArea.Value);
-			}
-			return new ApiAreaSwitches(listAreasOn,listAreaNamesUnknownOn);
-		}
-
-		///<summary>The start-up check (3.1): why this build must not run on this database, or "" when it may. An area turned on that this build
-		///does not have would be written straight to the database here while the other workstations write it through the API: two writers.</summary>
-		public string GetStartupProblem() {
-			if(ListAreaNamesUnknownOn.Count==0) {
-				return "";
-			}
-			return "This office sends these parts of the program through the OpenPMS API: "+string.Join(", ",ListAreaNamesUnknownOn)
-				+". This version of the program cannot. Install the current release on this computer.";
-		}
-	}
-
-	///<summary>An area turned on that cannot be used now (3.3): the server does not serve it, or the API does not answer. Nothing was written; the
-	///area waits until the API is back, and is never written straight to the database instead.</summary>
+	///<summary>A routed area that cannot be used now (3.3): this computer has no API address, the server does not serve it, or the API does not
+	///answer. Nothing was written; the area waits until the API can be used, and is never written straight to the database instead.</summary>
 	public class ApiAreaUnavailableException:ApiException {
 		public const string CODE_NOT_SERVED="area_not_served";
 		public const string CODE_NOT_ANSWERING="api_not_answering";
+		public const string CODE_NO_ADDRESS="api_no_address";
 		public ApiArea ApiArea { get; }
 
 		private ApiAreaUnavailableException(ApiArea apiArea,string code,string message,Exception? inner)
 			:base("",0,code,"",message,null,inner)
 		{
 			ApiArea=apiArea;
+		}
+
+		public static ApiAreaUnavailableException MakeNoAddress(ApiArea apiArea) {
+			string areaText=ApiRouting.GetAreaText(apiArea);
+			return new ApiAreaUnavailableException(apiArea,CODE_NO_ADDRESS,char.ToUpperInvariant(areaText[0])+areaText.Substring(1)
+				+" works through the OpenPMS API, and no OpenPMS API address is set on this computer. Ask the administrator to set it in the connection"
+				+" settings tool (OpenPMS API).",null);
 		}
 
 		public static ApiAreaUnavailableException MakeNotServed(ApiArea apiArea) {

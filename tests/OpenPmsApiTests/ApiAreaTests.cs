@@ -1,9 +1,8 @@
-// MAINT-API-1 (docs/specs/maintenance-api.md, section 5): the office-wide switches of the routed areas, the start-up check, the unavailable
-// refusal and fail-fast after an outage, without a server or database.
+// MAINT-API-1 and MAINT-API-2 (docs/specs/maintenance-api.md, section 5): every area of this build routed with no setting, its schema step, the
+// unavailable refusal (no address, not served, the API down) and fail-fast after an outage, without a server or database.
 // Licensed under the GNU General Public License, version 2 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
@@ -12,10 +11,6 @@ namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class ApiAreaTests {
 		private const string ADDRESS="api.example.com:8443";
-
-		private static ApiAreaSwitches Switches(params (string key,string value)[] settings) {
-			return ApiAreaSwitches.FromSettings(settings.Select(x => new KeyValuePair<string,string>(x.key,x.value)));
-		}
 
 		///<summary>Capabilities that list every maintenance operation in an enabled part, besides the fake's own.</summary>
 		private static SystemCapabilities CapabilitiesServingMaintenance() {
@@ -28,54 +23,66 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Switches_OnlyValueOneIsOn_KeyWithoutCase_UnknownAreasListed() {
-			Assert.AreEqual("ApiAreaRoutedMaintenance",ApiAreaSwitches.GetSettingKey(ApiArea.Maintenance));
-			Assert.AreEqual("",OpenPmsDentalBusiness.ForkSettings.GetKeyProblem(ApiAreaSwitches.GetSettingKey(ApiArea.Maintenance)),"A valid settings key.");
-			Assert.IsFalse(Switches().IsOn(ApiArea.Maintenance),"No row: off.");
-			Assert.IsFalse(Switches(("ApiAreaRoutedMaintenance","0")).IsOn(ApiArea.Maintenance));
-			Assert.IsFalse(Switches(("ApiAreaRoutedMaintenance","true")).IsOn(ApiArea.Maintenance),"Only \"1\" is on.");
-			Assert.IsTrue(Switches(("ApiAreaRoutedMaintenance","1")).IsOn(ApiArea.Maintenance));
-			Assert.IsTrue(Switches(("apiarearoutedmaintenance","1")).IsOn(ApiArea.Maintenance),"The settings table compares keys without case.");
-			Assert.AreEqual("",Switches(("ApiAreaRoutedMaintenance","1"),("CrmRefreshSeconds","30")).GetStartupProblem());
-			ApiAreaSwitches apiAreaSwitches=Switches(("ApiAreaRoutedPatients","1"),("ApiAreaRoutedAppointments","1"),("ApiAreaRoutedForms","0"));
-			CollectionAssert.AreEqual(new[] { "Appointments","Patients" },apiAreaSwitches.ListAreaNamesUnknownOn.ToList());
-			Assert.AreEqual("This office sends these parts of the program through the OpenPMS API: Appointments, Patients. This version of the program "
-				+"cannot. Install the current release on this computer.",apiAreaSwitches.GetStartupProblem());
-		}
-
-		[TestMethod]
-		public void IsRouted_Off_FalseWithoutAsking() {
-			bool isAsked=false;
-			Assert.IsFalse(ApiRouting.IsRouted(ApiArea.Maintenance,ApiAreaSwitches.AllOff,() => { isAsked=true; return null; },
-				new ApiFailFast(new ManualTimeProvider()),ADDRESS));
-			Assert.IsFalse(isAsked,"An area that is off never opens a session.");
-		}
-
-		[TestMethod]
-		public void IsRouted_OnAndServed_True_ElseUnavailable_NeverFalse() {
-			ApiAreaSwitches apiAreaSwitches=Switches(("ApiAreaRoutedMaintenance","1"));
+		public void IsRouted_EveryAreaOfThisBuild_WithoutAnySetting() {
+			//Owner, 2026-12-05: an area routes with the release that brings it, on every computer; no switch, no setting.
 			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
-			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,CapabilitiesServingMaintenance,apiFailFast,ADDRESS));
+			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
+				Assert.IsTrue(ApiRouting.IsRouted(apiArea,true,CapabilitiesServingMaintenance,apiFailFast,ADDRESS),apiArea.ToString());
+			}
+		}
+
+		[TestMethod]
+		public void IsRouted_NoAddress_UnavailableWithoutAsking() {
+			bool isAsked=false;
+			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,false,
+				() => { isAsked=true; return null; },new ApiFailFast(new ManualTimeProvider()),""));
+			Assert.AreEqual(ApiAreaUnavailableException.CODE_NO_ADDRESS,ex.Code);
+			Assert.AreEqual("Maintenance works through the OpenPMS API, and no OpenPMS API address is set on this computer. Ask the administrator to set it "
+				+"in the connection settings tool (OpenPMS API).",ex.Message);
+			Assert.IsFalse(isAsked,"Nothing to ask without an address; never written straight to the database instead.");
+		}
+
+		[TestMethod]
+		public void StepLevel_EveryArea_IsAStepOfThisBuild() {
+			//The release that routes an area carries a schema step, so a computer on an earlier release stops at the version guard.
+			string folder=System.IO.Path.Combine(FindRepoRoot(),"db","migrations");
+			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
+				string level=ApiRouting.GetStepLevel(apiArea);
+				Assert.AreEqual(1,System.IO.Directory.GetFiles(folder,level+"_*.sql").Length,apiArea+": step "+level+" not found in db/migrations.");
+			}
+		}
+
+		private static string FindRepoRoot() {
+			System.IO.DirectoryInfo? directoryInfo=new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+			while(directoryInfo!=null && !System.IO.Directory.Exists(System.IO.Path.Combine(directoryInfo.FullName,"db","migrations"))) {
+				directoryInfo=directoryInfo.Parent;
+			}
+			return directoryInfo?.FullName??throw new InvalidOperationException("The repository root was not found.");
+		}
+
+		[TestMethod]
+		public void IsRouted_Served_True_ElseUnavailable_NeverFalse() {
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,true,CapabilitiesServingMaintenance,apiFailFast,ADDRESS));
 			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(
-				() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,FakeApiServer.MakeCapabilities,apiFailFast,ADDRESS));
+				() => ApiRouting.IsRouted(ApiArea.Maintenance,true,FakeApiServer.MakeCapabilities,apiFailFast,ADDRESS));
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,ex.Code);
 			Assert.AreEqual("The OpenPMS API does not serve maintenance in a version this program can use, so maintenance cannot be used until it does. "
 				+"Ask the administrator to update the OpenPMS API.",ex.Message);
-			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,() => null,apiFailFast,ADDRESS),
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,() => null,apiFailFast,ADDRESS),
 				"Capabilities that could not be read: not served.");
 			SystemCapabilities systemCapabilitiesV2=CapabilitiesServingMaintenance();
 			systemCapabilitiesV2.ApiVersion="2.0";
-			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,() => systemCapabilitiesV2,
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,() => systemCapabilitiesV2,
 				apiFailFast,ADDRESS),"Another major version: not served.");
 			SystemCapabilities systemCapabilitiesPartOff=CapabilitiesServingMaintenance();
 			systemCapabilitiesPartOff.Parts.Last().Enabled=false;
-			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,() => systemCapabilitiesPartOff,
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,() => systemCapabilitiesPartOff,
 				apiFailFast,ADDRESS),"Its part turned off on the server: not served.");
 		}
 
 		[TestMethod]
 		public void IsRouted_ApiDown_UnavailableThenFailsFastFor30Seconds() {
-			ApiAreaSwitches apiAreaSwitches=Switches(("ApiAreaRoutedMaintenance","1"));
 			ManualTimeProvider manualTimeProvider=new ManualTimeProvider();
 			ApiFailFast apiFailFast=new ApiFailFast(manualTimeProvider);
 			int countAsked=0;
@@ -84,21 +91,21 @@ namespace OpenPmsApi.Tests {
 				throw new ApiException("createAuthSession",0,"","","No connection could be made.");
 			};
 			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(
-				() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,funcDown,apiFailFast,ADDRESS));
+				() => ApiRouting.IsRouted(ApiArea.Maintenance,true,funcDown,apiFailFast,ADDRESS));
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_ANSWERING,ex.Code);
 			Assert.AreEqual("The OpenPMS API at api.example.com:8443 is not answering; maintenance cannot be used until it is back.",ex.Message);
 			Assert.AreEqual(1,countAsked);
 			manualTimeProvider.Advance(TimeSpan.FromSeconds(29));
-			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,funcDown,apiFailFast,ADDRESS));
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,funcDown,apiFailFast,ADDRESS));
 			Assert.AreEqual(1,countAsked,"Within 30 seconds the call fails at once, without waiting for the connect time-out.");
 			manualTimeProvider.Advance(TimeSpan.FromSeconds(1));
-			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,CapabilitiesServingMaintenance,apiFailFast,ADDRESS),"Tried again.");
+			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,true,CapabilitiesServingMaintenance,apiFailFast,ADDRESS),"Tried again.");
 			Assert.IsFalse(apiFailFast.IsFailing());
-			//An answer that refuses (a status) is not an outage, and a missing address is the computer's setup: neither fails fast.
-			Assert.ThrowsExactly<ApiException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,
+			//An answer that refuses (a status) is not an outage, and the computer's setup (no user signed in, no certificate) is none either: neither fails fast.
+			Assert.ThrowsExactly<ApiException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,
 				() => throw new ApiException("createAuthSession",401,"unauthorized","","Refused."),apiFailFast,ADDRESS));
-			Assert.ThrowsExactly<ApiConfigurationException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,apiAreaSwitches,
-				() => throw new ApiConfigurationException("No OpenPMS API address is set on this computer."),apiFailFast,ADDRESS));
+			Assert.ThrowsExactly<ApiConfigurationException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,
+				() => throw new ApiConfigurationException("No user is signed in."),apiFailFast,ADDRESS));
 			Assert.IsFalse(apiFailFast.IsFailing());
 		}
 	}

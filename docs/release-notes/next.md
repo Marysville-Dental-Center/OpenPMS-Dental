@@ -55,11 +55,12 @@ What this version brings since 0.2.1:
   open the plan again.
   **An appointment moved elsewhere** (dragged on the schedule, broken, or changed on another computer) since its window opened is not saved
   over: Save says so and offers to open it again with its current time, operatory and status.
-- **Maintenance through the OpenPMS API** (MAINT-API-1): routine maintenance can read and write its data through the OpenPMS API
-  instead of the database, once the API serves it and a Security Admin turns it on in the new **Setup > OpenPMS API > Areas** (every
-  workstation on this release first; each uses the API once restarted). While the API is not answering, maintenance says so and offers
-  Retry; nothing is written to the database instead. Recording a completion and deleting an item now write their audit entries in the
-  business layer, whichever window does it. [How-to](../how-to/set-up-the-openpms-api.md#send-an-area-through-the-api).
+- **Maintenance through the OpenPMS API** (MAINT-API-1, MAINT-API-2): routine maintenance reads and writes its data only through the
+  OpenPMS API, on every computer, from this release; there is nothing to turn on. **Before updating:** update the OpenPMS API to the
+  release that serves maintenance, and give every computer the API's address and certificate. On a computer without an address, or while
+  the API is not answering, maintenance says so and offers Retry; nothing is written to the database instead. A computer still on an
+  earlier release cannot open the database until it is updated. Recording a completion and deleting an item now write their audit entries
+  in the business layer, whichever window does it. [How-to](../how-to/set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api).
 - **Prescription templates imported from a file** (RX-IMPORT): Setup > Prescriptions has **Import...**, which reads a CSV file of
   templates, refuses a file with any mistake (listing each by row and column), previews the rest and adds the new ones; rows already there
   are skipped. [How-to](../how-to/import-prescription-templates.md).
@@ -81,5 +82,6 @@ What this version brings since 0.2.1:
 Database steps: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); 2026120401 adds a step picture, a Yes/No
 failing answer and the corrective actions to the program's own maintenance tables (`maintstep`, `maintfield`, `maintrecord`); 2026120501
 makes the patient portal column `patient._portal_active_email` the address of every chart but Non-patient, Archived and Deleted ones, with its unique key, the one recorded exception to
-Open Dental's tables (it runs only once no two patients share an address). The settings
+Open Dental's tables (it runs only once no two patients share an address); 2026120510 removes the switch rows of the areas routed to the
+OpenPMS API, which nothing reads any more, and is the step that comes with routing maintenance. The settings
 are rows of the program's own settings table.

@@ -1371,7 +1371,8 @@ and E-10b), where each is set out in full with its recommendation. You first ans
 The five questions of [specs/openpms-api-mode.md](../specs/openpms-api-mode.md), section 9, answered by the owner on 2026-11-29:
 
 - **Routing:** "Office-wide switch". An administrator turns each area on in Setup, only when the server serves it; it applies to every
-  workstation, so a table never has two writers.
+  workstation, so a table never has two writers. Superseded on 2026-12-05: an area routes with its release, on every computer, with no
+  switch ("Areas moved to the API switch with their release" below).
 - **The API down:** "Unavailable until back". A routed area shows that the API is not answering; nothing falls back to writing the
   database; the rest of the program keeps working.
 - **An edit saved first on another computer:** "Refuse with a message". The second save is refused and the user reopens the record (the
@@ -1844,3 +1845,7 @@ settles a duplicate; the address still moves to the chart kept ("Move it").
 ## Main menu widths (2026-12-05)
 
 The owner asked: "smaller UI changes: the phone on top menu is wider than others, is that intended? also top menu. tools setup have space from the left side. is that intended?", then "not the menu bar, but menu after clicking the menu item", and in a card, "it's the space on the right side. the box is wider than the text in dropdown". Neither was intended: MenuOD did not measure an item's changed text again (Phone kept "Phone (not registered)"'s width), and a drop-down was its longest text, hidden items included, plus a fixed 85 pixels. The gallery also showed the bar's words spread at 150% (measured at the screen's scale, then scaled again); asked, the owner chose "Fix it (Recommended)". Cards, 2026-12-05: the Phone fix and the drop-down widths with the bar at 150%, "Approve both (Recommended)" and "Approve (Recommended)" (G-MENU-PHONE and G-MENU-WIDTH in approved.tsv).
+
+## Areas moved to the API switch with their release (2026-12-05)
+
+Told that maintenance waits for the office to turn it on in Setup > OpenPMS API > Areas, the owner said: "Don't need a flag to turn it on. Can you make it switch at the next release?" Asked in cards which computers then use the API, "Every computer, API required" (not only those with an API address; a computer or practice without the API cannot use maintenance); and the Areas window, "Remove it (Recommended)". Then, for every later area: "this applies for future migrations too. When something is moved from db to API. it's auto switched at next release. No need for extra configuration." This supersedes the office-wide switch of 2026-11-29 ("Office-wide switch", [openpms-api-mode.md](../specs/openpms-api-mode.md), section 3.1) and the switch in [maintenance-api.md](../specs/maintenance-api.md).

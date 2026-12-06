@@ -42,6 +42,9 @@ namespace UiRefreshTests {
 			CultureInfo cultureInfoDefaultUiBefore=CultureInfo.DefaultThreadCurrentUICulture;
 			CultureInfo.DefaultThreadCurrentCulture=cultureInfo;
 			CultureInfo.DefaultThreadCurrentUICulture=cultureInfo;
+			//The screenshots' scratch database holds the maintenance items, which the program would read through the OpenPMS API (owner,
+			//2026-12-05): a test may choose the direct path.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			try {
 				StaRunner.Run(() => {
 					ODBuild.IsUnitTest=true;//a message box throws instead of waiting for a person
@@ -84,6 +87,7 @@ namespace UiRefreshTests {
 				},TimeSpan.FromMinutes(15));
 			}
 			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
 				ODBuild.IsUnitTest=isUnitTestBefore;
 				CultureInfo.DefaultThreadCurrentCulture=cultureInfoDefaultBefore;
 				CultureInfo.DefaultThreadCurrentUICulture=cultureInfoDefaultUiBefore;
