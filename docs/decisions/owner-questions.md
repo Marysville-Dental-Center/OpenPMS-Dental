@@ -1925,3 +1925,11 @@ this". On the proposed answer (an expected date from the payer's own history, 7 
 note; a task when the patient's portion rises by more than a tolerance, proposed at $50, or when no answer is back 2 working days before
 the appointment; a warning past the estimate's lapse date), the owner: "higher than 50, change to 300. looks good". Design: [specs/predetermination-decision.md](../specs/predetermination-decision.md)
 (package PREDET).
+
+## The office CA from Group Policy by default (2026-12-06)
+
+The owner: "I think we can make openPMS more convient to setup. The default is use gpo for office cert, with an option to supply the
+office ca". A computer with no office CA file set now uses the root certificates that Group Policy put in its Trusted Root Certification
+Authorities, and only those, never every root Windows trusts. A CA file, where one is set, is used as before. Design:
+[specs/office-ca-from-group-policy.md](../specs/office-ca-from-group-policy.md) (package CA-GPO). Q5 (the server's certificate must chain
+to the office CA and name the host) is unchanged; only where the office CA comes from changes.
