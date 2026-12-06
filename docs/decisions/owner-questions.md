@@ -1876,3 +1876,11 @@ What it means:
   types in this repository carry the same licence ([openpms-api-mode.md](../specs/openpms-api-mode.md), "Licence"). The private
   implementation repository is not changed.
 - Releases already published keep the licences they were published under.
+
+## Merge Patients keeps the kept chart's ortho placement date (2026-12-05)
+
+Merge Patients (`PatientNotes.Merge`) copies four fields of the patient note from the merged chart only when the kept chart has none, but
+the test for the ortho placement date override was inverted in Open Dental's code (24.3): a kept chart's own date was overwritten by the
+merged chart's, or cleared when that chart had none, and a kept chart without one never received the merged chart's. Asked whether to fix
+it so that the kept chart's date stays and only a missing one is filled, the owner answered: "Fix it (Recommended)". The OpenPMS API's
+MergeDuplicateCharts job, which copies the program's merge, follows the same rule.

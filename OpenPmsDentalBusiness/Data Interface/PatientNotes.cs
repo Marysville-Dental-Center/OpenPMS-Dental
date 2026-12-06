@@ -145,7 +145,7 @@ namespace OpenPmsDentalBusiness{
 			if(patNoteTo.OrthoMonthsTreatOverride==-1) {//OrthoMonthsTreatOverride, only change if patNoteTo was not set.
 				patNoteTo.OrthoMonthsTreatOverride=patNoteFrom.OrthoMonthsTreatOverride;
 			}
-			if(patNoteTo.DateOrthoPlacementOverride!=DateTime.MinValue) {//DateOrthoPlacementOverride, only change if patNotTo was not set.
+			if(patNoteTo.DateOrthoPlacementOverride==DateTime.MinValue) {//DateOrthoPlacementOverride, only change if patNotTo was not set (owner, 2026-12-05: was !=, which overwrote a set date and never filled an unset one).
 				patNoteTo.DateOrthoPlacementOverride=patNoteFrom.DateOrthoPlacementOverride;
 			}
 			PatientNotes.Update(patNoteTo,patTo.Guarantor);//Will cause the guarantor's FamFinancial field to be updated.

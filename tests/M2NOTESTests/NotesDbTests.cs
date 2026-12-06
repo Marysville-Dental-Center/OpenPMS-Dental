@@ -433,5 +433,35 @@ namespace M2NOTESTests {
 			}
 			Assert.IsFalse(ProcNoteMerges.IsAutoMergeOn());
 		}
+
+		///<summary>Owner, 2026-12-05: Merge Patients (PatientNotes.Merge) keeps the kept chart's ortho placement date override and takes the merged
+		///chart's only when the kept chart has none, as it does for ICEName, ICEPhone and OrthoMonthsTreatOverride. Open Dental 24.3's test was
+		///inverted: a kept chart's date was overwritten (or cleared) and a missing one was never filled.</summary>
+		[TestMethod]
+		public void PatientNotesMerge_OrthoPlacementOverride_KeptUnlessUnset() {
+			DateTime date1=new DateTime(2024,3,4);
+			DateTime date2=new DateTime(2025,6,7);
+			Assert.AreEqual(date1,MergeOrthoPlacementDates(date1,DateTime.MinValue),"The kept chart's date stays when the merged chart has none.");
+			Assert.AreEqual(date1,MergeOrthoPlacementDates(date1,date2),"The kept chart's date stays when the merged chart has another.");
+			Assert.AreEqual(date2,MergeOrthoPlacementDates(DateTime.MinValue,date2),"A kept chart without one takes the merged chart's.");
+			Assert.AreEqual(DateTime.MinValue,MergeOrthoPlacementDates(DateTime.MinValue,DateTime.MinValue),"Neither has one: still none.");
+		}
+
+		///<summary>Two synthetic charts with the given ortho placement date overrides (MinValue for none), the second merged into the first; returns the
+		///kept chart's date as saved.</summary>
+		private static DateTime MergeOrthoPlacementDates(DateTime dateTo,DateTime dateFrom) {
+			Patient patientTo=NewPatientWithOrthoPlacementDate(dateTo);
+			Patient patientFrom=NewPatientWithOrthoPlacementDate(dateFrom);
+			PatientNotes.Merge(patientFrom,patientTo);
+			return PatientNotes.Refresh(patientTo.PatNum,patientTo.Guarantor).DateOrthoPlacementOverride;
+		}
+
+		private static Patient NewPatientWithOrthoPlacementDate(DateTime dateOrthoPlacementOverride) {
+			long patNum=NewPatient();
+			PatientNote patientNote=PatientNotes.Refresh(patNum,patNum);
+			patientNote.DateOrthoPlacementOverride=dateOrthoPlacementOverride;
+			PatientNotes.Update(patientNote,patNum);
+			return new Patient { PatNum=patNum,Guarantor=patNum };
+		}
 	}
 }

@@ -86,6 +86,9 @@ What this version brings since 0.2.1:
 - **Fixed: call recordings for the Admin group** (owner): Listen to Call Recordings was granted to no group, so nobody could play a call
   recording until an administrator ticked it in Setup > Security. The upgrade now gives it to every user group that has Security Admin;
   other groups still get it only when an administrator ticks it.
+- **Fixed: Merge Patients and the ortho placement date** (owner; Open Dental's own code): merging two charts no longer overwrites or clears
+  the kept chart's ortho placement date override; the merged chart's date is used only when the kept chart has none, as for the emergency
+  contact and the ortho months override.
 
 Database steps: 2026120301 adds the program's own table `forkrecordlock` (Edit Claim's holds); 2026120401 adds a step picture, a Yes/No
 failing answer and the corrective actions to the program's own maintenance tables (`maintstep`, `maintfield`, `maintrecord`); 2026120501
