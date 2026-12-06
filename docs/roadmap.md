@@ -196,6 +196,9 @@ computes or checks them.
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade
   first lists patients who share an address for staff to correct. **Done**, released in 0.3 ([port note](port-notes/UNIQUE-EMAIL.md), design
   [specs/unique-patient-email.md](specs/unique-patient-email.md)); the OpenPMS API keeps the same rule (2026-12-05, specification OpenPMS-Dental-API e150d38 and 9e26920): `createPatient` and `updatePatient` answer `409 email_taken`, the patient registration never sets an address another chart holds, and the new-patient intake reuses the same person's prospective chart or answers `EmailInUse`.
+- **Capture settings without hex numbers** (IMG-CAPLABEL; owner, 2026-12-05): the sensor driver names its custom capabilities through
+  TWAIN's label messages (twain-contract 1.6, by the source's own project), and Capture settings shows them as lists instead of numbers
+  such as `0x8001`. **Design** ([specs/capture-capability-labels.md](specs/capture-capability-labels.md)).
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file

@@ -1891,3 +1891,14 @@ The owner said: "cut the release and send the tag to the API. how much changes s
 Since 0.2.1: 79 commits, 3,009 files changed, the new features of FB-2a to FB-2d, MAINT-2, MAINT-API, RX-IMPORT and UNIQUE-EMAIL, the
 AGPL licence, five database steps and the OpenPMS API updated first: a minor release, 0.3 (not 0.2.2), released from the tag `v0.3`
 built on GitHub Actions, unsigned, as 0.2.1. The OpenPMS API's session gets the tag to repin its database steps to.
+
+## Capture settings without hex numbers (2026-12-05)
+
+The owner: "in capture ini settings, the values are still hex code. I thought we worked to change them human readible form instead of
+hex." Eight rows of Capture settings per device (the custom capabilities SafeDisableCap, RedeliverCap, NoActivateCap, ContinuousCap,
+SettingsCap and SettingsSchemaCap, the RefusedDisableCodes and the DisplayItem) still take numbers from the TWAIN source's contract; FB-1
+named them only from a list typed into each computer's capture.ini, so they showed in hex. Asked how they should become readable, the
+owner chose "Driver labels them (Recommended)": the sensor driver names its own capabilities through TWAIN's standard label messages
+(MSG_GETLABEL and MSG_GETHELP; twain-contract 1.6, built by the source's own project), the program reads the names when it opens the
+source and shows them in Capture settings as lists; capture.ini keeps the numbers. Design:
+[specs/capture-capability-labels.md](../specs/capture-capability-labels.md) (package IMG-CAPLABEL).
