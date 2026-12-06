@@ -1,6 +1,6 @@
 # Intraoral X-ray capture: clinic setup and runbook
 
-Status: 2026-10-25; bit depth defaults, the 16-bit filing route, "fall back to 8" and the rule for 16-bit X-rays on patient computers updated 2026-11-01 (section 14); the owner's decisions of 2026-11-07 (the capture session on for every new install, 16 bits kept as the default after counsel's review, the written pass criteria of the phantom comparison, and Twain Radiograph only) added to sections 1, 6, 12 and 14. Package CAP-0 of the native capture design. For the clinic administrator, and for the staff who take X-rays.
+Status: 2026-10-25; bit depth defaults, the 16-bit filing route, "fall back to 8" and the rule for 16-bit X-rays on patient computers updated 2026-11-01 (section 14); the owner's decisions of 2026-11-07 (the capture session on for every new install, 16 bits kept as the default after counsel's review, the written pass criteria of the phantom comparison, and Twain Radiograph only) added to sections 1, 6, 12 and 14; the four ways to take X-rays compared, and section 8.4's retake brought up to date, on 2026-12-05. Package CAP-0 of the native capture design. For the clinic administrator, and for the staff who take X-rays.
 
 This runbook covers intraoral X-rays from a digital sensor through Open PMS - Dental's existing **Mount / Acquire**, with the protections built into Open PMS - Dental's TWAIN client:
 
@@ -19,6 +19,37 @@ The runbook names no sensor, camera or software vendor. It uses these terms:
 | the source's contract | the versioned document in which the supplier publishes how its source behaves through TWAIN: capabilities, installation settings, condition codes, and how sessions end |
 | the sensor software | the window the source opens while it waits for an exposure |
 | product name | the exact name a TWAIN source reports (its TWAIN ProductName) |
+
+## Four ways to take X-rays
+
+Open PMS - Dental takes X-rays from a sensor in one of four ways. The device's type and the computer's Capture settings decide which;
+staff do not choose it for each series.
+
+| | Capture session, per slot | Capture session, continuous | Older Mount / Acquire | Batch (Twain Multi) |
+|---|---|---|---|---|
+| **For patients** | **Yes, the default** | Yes, once set up (section 15) | Only as the rollback (section 13) | **No** (section 1, rule 3): the phantom on the test computer only |
+| **Set up by** | Device Type Twain Radiograph, and Capture settings saved on the computer (`[Session] Enabled=1`, the default) | The same, plus `SessionMode=Continuous` and `ContinuousCap` with a source of contract 1.3 or later | Twain Radiograph with `[Session] Enabled=0`, or before Capture settings were saved on the computer | Device Type Twain Multi |
+| **What staff see** | The capture session: the patient banner, the slots, **Last image** ([how-to](../how-to/take-x-rays.md)) | The same | The sensor software, the locked main window and the small **Capture** window (section 8) | The same as the older Mount / Acquire |
+| **The sensor software between images** | Starts again for each slot | Stays open, the sensor stays ready | Starts again for each slot | Stays open |
+| **When an image arrives** | Right after its exposure | Right after its exposure | Right after its exposure | All together, after **Done** in the sensor software |
+| **Where it goes** | The target slot shown in the session, then the next empty slot | The same | The next empty slot | Slot 1, 2, 3 ... in the order the images were taken |
+| **Retake** | Tap the slot ("Retake slot N") and expose; the old image is kept as an unmounted item (section 8.4) | The same | Unmount the image, then acquire that slot (section 8.4) | Not possible during the batch |
+| **Skip a slot** | **Skip**, or tap another empty slot | The same | Not possible: closing the sensor software ends the series (section 8.2) | Not possible: every later image moves up one slot |
+| **Bit depth** | 8 or 16 (section 14) | 8 or 16 | 8 | 8 |
+
+**Which to use.** Per slot on every patient computer. Continuous only when the sensor software is slow to start again for each slot (the
+design's threshold is about 5 seconds a slot; time a full series on the phantom) and the source passed section 15's checks on the test
+computer. The older Mount / Acquire only as the rollback. Batch never on patients.
+
+**Continuous is not batch.** Both keep the sensor software open between exposures, but continuous delivers each image right after its
+exposure into the slot on screen, as per slot does, so staff see every image in its slot before the next exposure.
+
+**Why batch is not for patients.** Twain Multi is TWAIN's "any number of images" transfer, made for document feeders and for devices that
+deliver everything at the end, such as phosphor plate scanners; Open PMS - Dental keeps it because Open Dental has it. Nothing is shown until
+**Done**, and the images are filed in the order they were taken. A retaken or skipped exposure therefore moves every later image into the
+wrong slot, with that slot's tooth numbers and rotation, and an image that cannot be read can stop the rest from arriving. This stays so
+until the program has a review step after the batch, in which staff check each image against its slot before anything is saved (owner
+decision of 2026-11-07, CAP design 23); passing the phantom acceptance does not change it.
 
 ## 1. Rules that always apply
 
@@ -191,7 +222,7 @@ When the supplier releases a new version of the source:
 1. Open Setup > Imaging > Devices and click **Add**. The Edit Imaging Device window opens.
 2. **Description:** a plain name, for example "Intraoral sensor". Staff pick the device by this name.
 3. **Computer Name:** the test computer until it passed acceptance (on that computer, click **This**). After acceptance, either leave it blank (all computers; the source gate still blocks the sensor where it is not listed) or add one device row per accepted computer. The device's shared capture settings (section 15) belong to the row: a blank row's are used by every computer, a row of one computer's only there.
-4. **Device Type:** Twain Radiograph (one exposure per slot), the only device type for patients (section 1, rule 3; owner decision of 2026-11-07). The capture session runs only for Twain Radiograph devices. Twain Multi only on the test computer, for the phantom batch test, never in a device row used for patients.
+4. **Device Type:** Twain Radiograph (one exposure per slot), the only device type for patients (section 1, rule 3; owner decision of 2026-11-07). The capture session runs only for Twain Radiograph devices. Twain Multi only on the test computer, for the phantom batch test ([four ways to take X-rays](#four-ways-to-take-x-rays)), never in a device row used for patients.
 5. **Twain Name:** pick the sensor's source from the list. Do not type it. It is stored as data and must be the exact product name.
 6. **Show Twain UI:** checked. The sensor software's window is where the operator sees the sensor's state.
 7. Click **Save**.
@@ -230,6 +261,10 @@ Open Setup > Imaging > Mounts and edit or add the mount definitions (for example
 
 ## 8. Taking X-rays
 
+Sections 8.1 to 8.3 describe the older Mount / Acquire, which a computer uses only before its Capture settings are saved or
+as the rollback (`[Session] Enabled=0`). With the capture session, the default, staff follow
+[Take X-rays with a sensor](../how-to/take-x-rays.md); section 8.4 covers both.
+
 ### 8.1 A series (BWX or FMX)
 
 1. Select the patient and open Imaging. In the tree, select a category or another item that is not a mount.
@@ -260,13 +295,24 @@ If a mount is selected instead, the image goes into that mount's next empty slot
 
 ### 8.4 Retake
 
-The Retake button moves the image but starts no acquisition (a known limitation of this version). To retake:
+A retake goes into the slot it replaces only when you choose that slot first. Exposing again without it puts the new image into the next
+empty slot, under the next slot's tooth numbers. The dentist decides that a retake is needed.
 
-1. The dentist decides that a retake is needed.
-2. Move the rejected image out of its slot: select the slot and click **Retake** on the unmounted bar. The image moves to the unmounted items and is kept. Nothing else starts.
-3. Select the now empty slot.
-4. Click **Mount / Acquire**, pick only the device, and click **Acquire**.
-5. The sensor software opens for that slot. After it, the acquisition continues with every other empty slot of the mount. Close the sensor software when you are done.
+**With the capture session** (the default):
+
+1. In an open session, tap the slot: it shows a blue border and "Retake slot N". Outside a session, select the slot in the mount and click
+   **Retake** on the unmounted bar, or right-click the slot and click **Retake X-ray...**: the capture session opens on that slot.
+2. Expose. The new image goes into that slot, and the old image moves to the mount's unmounted items, where it is kept. When **Retake**
+   opened the session, the old image moves only at **Start**: closing the session first changes nothing.
+
+**With the older Mount / Acquire** (the session off, where **Retake** says that it needs the capture session):
+
+1. Move the rejected image out of its slot: select it and click **Unmount** on the Imaging toolbar. The image moves to the unmounted items
+   and is kept.
+2. Select the now empty slot.
+3. Click **Mount / Acquire**, pick only the device, and click **Acquire**.
+4. The sensor software opens for that slot. After it, the acquisition continues with every other empty slot of the mount. Close the sensor
+   software when you are done.
 
 Never delete the rejected image during the series. Deleting needs the ImageDelete permission, as usual.
 

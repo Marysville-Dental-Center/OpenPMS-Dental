@@ -33,8 +33,20 @@ The details for each step: [the clinic setup runbook](../admin/intraoral-capture
    X-rays go to the layout's unmounted bar as **Extra 1**, **Extra 2**, ... (a skipped slot is taken when you click it). Click **End** when
    the series is done.
 
+A retake goes into the slot you tapped, and the old X-ray is kept in the unmounted bar. Expose again without tapping the slot and the new
+X-ray goes into the next empty slot, under the wrong teeth.
+
 **Never re-expose a patient until the images are checked.** If an image seems missing, see
 [what to check first](../admin/intraoral-capture-setup.md#1-rules-that-always-apply).
+
+## Per slot, continuous and batch
+
+- **Per slot** (the usual way): after each exposure the X-ray goes into its slot, and the sensor software starts again for the next slot.
+- **Continuous**, when an administrator turned it on: the sensor stays ready between slots, so there is no wait. Everything else is the same.
+- **Batch** ("Twain Multi") is never used for patients. It shows nothing until the end and files the X-rays in the order taken, so one
+  retake or skipped tooth puts every later X-ray under the wrong teeth.
+
+The comparison and the reasons: [four ways to take X-rays](../admin/intraoral-capture-setup.md#four-ways-to-take-x-rays).
 
 ## The 16-bit original
 
