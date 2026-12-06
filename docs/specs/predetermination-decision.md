@@ -1,7 +1,7 @@
 # Predeterminations decided by the provider (PREDET)
 
-Status: **design**, 2026-12-06. Owner decisions in [owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by
-the provider", 2026-12-06). Section 5, scheduling, is a proposal the owner has not yet answered.
+Status: **design, approved** by the owner 2026-12-06 ("looks good"), with a tolerance of $300. Owner decisions in
+[owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by the provider", 2026-12-06).
 
 ## 1. Why
 
@@ -81,9 +81,10 @@ appointment) are the API's settings, kept by it and edited in the program's setu
 answer and the lapse date are the preauthorization's own (`claim.DateSent`, `DateReceived`, the claimprocs; the lapse date in a
 `procpredet`-side column `DateLapses`, since Open Dental's claim has none).
 
-## 5. Scheduling while the answer is out (proposal, for the owner)
+## 5. Scheduling while the answer is out
 
-The owner, 2026-12-06: "predeter can take up to a week or so, need to consider this". Proposed:
+The owner, 2026-12-06: "predeter can take up to a week or so, need to consider this"; then, on this section: "higher than 50, change to
+300. looks good".
 
 - **Expected date.** Sent date plus the payer's usual time to answer, measured from the practice's own answers (the median of its last 20
   for that payer); 7 days until a payer has 5 answers. Shown on the `Sent` cell and the appointment.
@@ -91,7 +92,7 @@ The owner, 2026-12-06: "predeter can take up to a week or so, need to consider t
   patient's portion is an estimate until then." Not a block: the patient decides whether to wait, and often the next free appointment is
   past the date anyway.
 - **The answer arrives before the appointment:** posted by itself (section 3); the appointment's tag turns to the payer's figures. If the
-  patient's portion rose by more than the practice's tolerance (a setting, default $50), a task for the front desk to tell the patient.
+  patient's portion rose by more than the practice's tolerance (a setting, default $300, the owner's), a task for the front desk to tell the patient.
 - **No answer 2 working days before the appointment:** one task for the front desk ("Predetermination not back for the appointment on
   12/15"): go ahead or move it is the patient's call with staff, the one step a person has to take.
 - **Lapsing.** The payer's estimate lapses (its close date): an appointment booked after that date warns in the appointment window, and an
@@ -103,4 +104,4 @@ The owner, 2026-12-06: "predeter can take up to a week or so, need to consider t
    `procpredet` and its step, the decisions and states, the settings, the permission check; then creating and sending the
    preauthorization, reading and posting the answers, the tasks.
 2. **PREDET-2, the program:** the permission, the column, the setup window, the existing flags reading the decision; a how-to guide.
-3. **PREDET-3, scheduling** (section 5), once the owner answers.
+3. **PREDET-3, scheduling** (section 5): the expected date, the appointment window's notes and the tasks.

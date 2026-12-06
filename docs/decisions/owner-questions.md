@@ -1921,5 +1921,7 @@ The owner: "the provider decides whether a Predetermination is needed. need ux f
 decision (a window after charting, a checkbox in the Treatment Plan module, a question for every procedure), the owner chose the
 checkbox in the Treatment Plan module. Of what follows a yes, the owner chose the fully automatic path: created, sent, answered and
 posted with no staff step. On scheduling while the answer is out, the owner: "predeter can take up to a week or so, need to consider
-this"; the design proposes an answer for the owner. Design: [specs/predetermination-decision.md](../specs/predetermination-decision.md)
+this". On the proposed answer (an expected date from the payer's own history, 7 days until there is one; booking earlier allowed with a
+note; a task when the patient's portion rises by more than a tolerance, proposed at $50, or when no answer is back 2 working days before
+the appointment; a warning past the estimate's lapse date), the owner: "higher than 50, change to 300. looks good". Design: [specs/predetermination-decision.md](../specs/predetermination-decision.md)
 (package PREDET).
