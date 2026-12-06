@@ -584,6 +584,10 @@ namespace OpenPmsApi.Tests {
 			string banner=CommFormat.StatusBannerText(getCommStatusResponse,timeZoneInfo);
 			StringAssert.StartsWith(banner,"The phone system's call history has not been read since ");
 			StringAssert.EndsWith(banner,"the inbox may be missing calls.");
+			GetCommStatusResponse getCommStatusTexts=new GetCommStatusResponse { ServerDateTime=_now };
+			getCommStatusTexts.Sources.Add(new CommSourceStatus { Source="Texts",State="Stale" });
+			Assert.AreEqual("The texts have not been read yet: the inbox may be missing texts.",
+				CommFormat.StatusBannerText(getCommStatusTexts,timeZoneInfo),"A plural source takes \"have\".");
 		}
 
 		[TestMethod]

@@ -306,18 +306,20 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				}
 				string what;
 				string missing;
+				bool isPlural=false;//"The texts have", "The faxes have"; the others "has"
 				switch(commSourceStatus.Source) {
 					case "CallHistory": what="The phone system's call history"; missing="calls"; break;
 					case "LiveCalls": what="The phone system's live calls"; missing="calls happening now"; break;
-					case "Texts": what="The texts"; missing="texts"; break;
+					case "Texts": what="The texts"; missing="texts"; isPlural=true; break;
 					case "Email": what="The e-mail"; missing="e-mail"; break;
-					case "Fax": what="The faxes"; missing="faxes"; break;
+					case "Fax": what="The faxes"; missing="faxes"; isPlural=true; break;
 					case "ChartMatching": what="Matching numbers to patients"; missing="patient links"; break;
 					case "Inbox": what="The inbox"; missing="items"; break;
 					default: what="A source ("+commSourceStatus.Source+")"; missing="items"; break;
 				}
-				string since=commSourceStatus.DateTimeLastSuccess==null ? "has not been read yet"
-					: "has not been read since "+DateTimeText(commSourceStatus.DateTimeLastSuccess,timeZoneInfo);
+				string verb=isPlural ? "have" : "has";
+				string since=commSourceStatus.DateTimeLastSuccess==null ? verb+" not been read yet"
+					: verb+" not been read since "+DateTimeText(commSourceStatus.DateTimeLastSuccess,timeZoneInfo);
 				return what+" "+since+": the inbox may be missing "+missing+".";
 			}
 			return "";
