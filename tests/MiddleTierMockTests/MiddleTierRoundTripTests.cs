@@ -35,6 +35,7 @@ namespace MiddleTierMockTests {
 		///<summary>This method will get invoked after every single test.</summary>
 		[TestCleanup]
 		public void Cleanup() {
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
 			ScratchDb.EndTest();
 		}
 
@@ -1120,6 +1121,9 @@ namespace MiddleTierMockTests {
 		///the primary key is lost within the object.</summary>
 		[TestMethod]
 		public void MiddleTier_GetPrimaryKeysFromInsert() {
+			//The inserts of an area routed to the OpenPMS API (routine maintenance, MAINT-API-2) go to the scratch database here, as in
+			//MaintenanceTests; Cleanup clears the override.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			StringBuilder strBuilderErrors=new StringBuilder();
 			List<string> listSClassPaths=Directory.GetFiles(Path.Combine(ScratchDb.RepoRoot,"OpenPmsDentalBusiness","Data Interface")).ToList();
 			List<string> listTableTypePaths=Directory.GetFiles(Path.Combine(ScratchDb.RepoRoot,"OpenPmsDentalBusiness","TableTypes")).ToList();

@@ -51,7 +51,7 @@ namespace VendorDirectTests.Qbo {
 				foreach(string forbidden in new[] { "BuildOAuthUrl","WebServiceMainHQ","IWebServiceMainHQ","CustomerUpdates","ODCloudClient","using Bridges;" }) {
 					Assert.IsFalse(text.Contains(forbidden),Path.GetFileName(file)+" contains "+forbidden);
 				}
-				StringAssert.Contains(text,"GNU General Public License",Path.GetFileName(file));
+				StringAssert.Contains(text,"GNU Affero General Public License",Path.GetFileName(file));//The fork's own code (CLAUDE.md, AGPL).
 			}
 		}
 

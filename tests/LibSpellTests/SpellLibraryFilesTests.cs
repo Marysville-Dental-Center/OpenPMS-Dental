@@ -151,7 +151,7 @@ namespace LibSpellTests {
 			string section=Regex.Replace(match.Groups[1].Value,@"\s+"," ");
 			StringAssert.Contains(section,"built by this project from its source, unmodified: the git submodule third-party/WeCantSpell.Hunspell at tag 7.0.1 (commit "+COMMIT+")");
 			StringAssert.Contains(section,"This release uses it under the GPL / LGPL: it distributes it under the GNU Lesser General Public License, version 2.1 or later "
-				+"(LICENSE-LGPL-2.1.txt), which also allows its use under the GNU General Public License, version 2 or later (LICENSE). No MPL 1.1 text is needed.");
+				+"(LICENSE-LGPL-2.1.txt), which also allows its use under the GNU General Public License, version 2 or later (LICENSE-GPL-2.0.txt). No MPL 1.1 text is needed.");
 			StringAssert.Contains(section,"as built, in the source archive of each release");
 			Assert.IsFalse(section.Contains("nuget.org"),"Not the NuGet file any more.");
 			//The LGPL 2.1 text ships with the release; no MPL text does.
