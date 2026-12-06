@@ -128,14 +128,14 @@ namespace ImagingCapture.Settings {
 				case CaptureSettingKind.Capability:
 					int? number=config.GetHex(section,settingDef.Key);
 					if(number==null || number.Value<=0 || number.Value>ushort.MaxValue) {
-						return name+" is not a capability number (hex, 0x0001-0xFFFF) or a name listed in capture.ini [CapabilityNames].";
+						return name+" is not a capability number (hex, 0x0001-0xFFFF) or the name of one (named by the sensor driver, or in capture.ini [CapabilityNames]).";
 					}
 					return "";
 				case CaptureSettingKind.CodeList:
 					List<string> listEntries=config.GetList(section,settingDef.Key);
 					List<int> listCodes=config.GetHexList(section,settingDef.Key);
 					if(listCodes.Count!=listEntries.Count || listCodes.Any(x => x<=0 || x>ushort.MaxValue)) {
-						return name+" is not a list of condition codes (hex, 0x0001-0xFFFF, separated by |).";
+						return name+" is not a list of condition codes (hex, 0x0001-0xFFFF, or their names, separated by |).";
 					}
 					return "";
 				case CaptureSettingKind.SourceList:

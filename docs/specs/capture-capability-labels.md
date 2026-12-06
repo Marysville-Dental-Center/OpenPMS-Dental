@@ -1,6 +1,7 @@
 # Capture settings without hex numbers: the driver names its capabilities
 
-Status (2026-12-05): design (package IMG-CAPLABEL). Owner decision: [owner-questions.md](../decisions/owner-questions.md), "Capture
+Status (2026-12-05): built in the program (package IMG-CAPLABEL, [port note](../port-notes/IMG-CAPLABEL.md)); the source's part,
+twain-contract 1.6, is its own project's. Owner decision: [owner-questions.md](../decisions/owner-questions.md), "Capture
 settings without hex numbers (2026-12-05)". It extends the owner's rule of 2026-11-26 ("as humanly readable as possible (no hex values.
 Translate those to enums)", [imaging-capture-owner-questions.md](../decisions/imaging-capture-owner-questions.md)) to the rows of Capture
 settings that still take numbers, and changes FB-1's capability names ([port note FB-1](../port-notes/FB-1.md)).
@@ -53,16 +54,20 @@ The source names its own capabilities, through TWAIN's standard label messages, 
      under the list ("Continuous mode: keeps the sensor ready between slots"). The number appears only in the help line's end, in
      brackets, for support.
    - **`DisplayItem`** becomes a list of the named image information items, **(none: off)** first, as the category picker beside it.
-   - **`RefusedDisableCodes`** becomes a list of the named condition codes with a tick for each; the ticked ones are stored.
+   - **`RefusedDisableCodes`** shows the codes by name ("Images pending | Closing") and takes them typed by name or number, separated by
+     `|`; the help line lists the names. (Designed as a list of ticks; built in the screen's value box instead, which needs no new control
+     in the window's layout, for a row that is set once.)
    - **The grid** shows the label for every named number (`Continuous mode`, `Images pending | Closing`); a number no source named shows as
      written with "(unnamed)".
    - **Before any name is known** (no Test capture yet, or a source without labels) the rows stay text boxes, and the help line says: "Run
-     Test capture once: the sensor driver then names its capabilities here." FB-1's `[CapabilityNames]` stays as the fallback, below the
+     Test capture once: a sensor driver that names its capabilities then shows them here by name." FB-1's `[CapabilityNames]` stays as the fallback, below the
      driver's names (a driver's label wins for the same number).
 6. **What is stored does not change.** capture.ini and the shared settings in the database keep the hex number (`ContinuousCap=0x8001`),
    so the gated settings hash, every reader of the file and the sharing of DEVSET are unchanged, and no setting moves. A list choice writes
    the number; a value typed as a name is stored as its number (as FB-1 does).
-7. **The capture log** names what it reports the same way: "ContinuousCap Continuous mode (0x8001) set", not the number alone.
+7. **Test capture and the capture log** name what they report: Test capture's settings list "ContinuousCap=0x8001 (Continuous mode)"
+   (the number first, as before, so a search for it still finds the line), and the capture log lists the names read at open ("The source
+   names its capabilities, for Capture settings: Continuous mode (0x8001), ...") and the reason for each refused one.
 
 Nothing here changes what the program sends to a source or when. Labels are only read and shown.
 
@@ -79,14 +84,15 @@ Built by the sensor source's own project, by its rules; the program needs nothin
 
 ## Code and tests
 
-- `ImagingDeviceManager`: `TwainSession.TryGetCapabilityLabel` and `TryGetCapabilityHelp` (the accepted containers and bounds of step 2);
+- `ImagingDeviceManager`: `TwainSession.GetCapabilityText` (MSG_GETLABEL or MSG_GETHELP; the accepted containers and bounds of step 2);
   `TwainCaptureSession` reads them at open into `TwainCaptureSourceInfo.ListCapabilityLabels`; `TwainHelperWire` carries the list; a
   `TwainCapabilityLabels` class checks, saves and reads `source-capabilities-<device>.json` (written like `TwainSourceSettings.SaveSchema`).
 - `ImagingCapture`: `CaptureCapabilityNames` merges the driver's labels (first) with `[CapabilityNames]` (second); `SourceSettingsSchema`
-  reads `conditionCodes` and `extImageInfo`; `CaptureSettingsModel` offers the choices; `FrmCaptureSettings` shows the lists and the ticks.
-- Tests (ImagingDeviceManagerTests with `FakeTwainDsm`, ImagingCaptureTests): each accepted container type, a refused label (too long,
+  reads `conditionCodes` and `extImageInfo`; `CaptureSettingsModel` loads the names for the device; `FrmCaptureSettings` shows the names
+  and the lists; `TestCaptureModel` names the capabilities in its settings list.
+- Tests (ImagingDeviceManagerTests with the simulated source `FakeHelperSource`, ImagingCaptureTests): each accepted container type, a refused label (too long,
   control characters, not UTF-8), a source that does not answer, at most 64 numbers, the file written only on change and read back, the
-  wire round trip, the merge order, a list choice storing the number, the codes' ticks, the grid's text, and unchanged stored values and
+  wire round trip, the merge order, a name storing the number, the codes by name, the grid's text, and unchanged stored values and
   gated hash.
 - A before/after gallery of Capture settings at 100% and 150% (UI rule), with and without names.
 - Docs: the runbook's section 15 and the setup steps that name numbers, the how-to [share a sensor's settings](../how-to/share-sensor-settings.md),

@@ -619,6 +619,17 @@ records them. Rows whose help says they change the delivered image stay empty fo
 an unknown type or a key or value with other characters than letters, digits and a few separators is refused as a whole: no rows, and the
 capture log says why.
 
+**Names instead of numbers (1.6).** The capability rows (`SafeDisableCap`, `ContinuousCap`, `RedeliverCap`, `NoActivateCap`,
+`SettingsCap`, `SettingsSchemaCap`), `RefusedDisableCodes` and `DisplayItem` take numbers from the source's published contract. A 1.6
+source names them itself ([design](../specs/capture-capability-labels.md)): after Test capture has opened it once on the computer, Capture
+settings shows each by its name ("Continuous mode" instead of `0x8001`), a capability or display item row becomes a list of the named ones,
+and its help line gives the source's description with the number in brackets, for support. Condition codes are typed by name, separated
+by `|`. capture.ini and the database still store the number, so nothing changes in what is saved, shared or hashed. Until a source names
+its numbers (a source before 1.6, or no Test capture yet), the rows take the numbers from its contract as before; a name listed in
+capture.ini under `[CapabilityNames]` (`NAME=0x8001`, one per line) can be typed instead, and a number nobody named shows "(unnamed)"
+once the source names others. Test capture lists the names it read ("ContinuousCap=0x8001 (Continuous mode)"); the capture log lists them
+too, and the reason for any name it refused.
+
 **Headless (1.4).** With a 1.4 source, `[Device.N] Headless=1` keeps the sensor software's window hidden. The source shows it only when
 something needs the operator: a sensor error, the sensor unplugged, a lost exposure. Use it only after the clinic confirmed that the
 sensor captures with its window hidden.

@@ -355,6 +355,128 @@ namespace ImagingDeviceManager.TwainProtocol {
 			}
 		}
 
+		///<summary>The most bytes read from a TWTY_HANDLE string (IMG-CAPLABEL): the text is untrusted input.</summary>
+		internal const int CapabilityTextHandleBytesMax=4096;
+
+		///<summary>IMG-CAPLABEL: a capability's label (MSG_GETLABEL) or help (MSG_GETHELP), TWAIN 2.1. The answer is a TW_ONEVALUE of TWTY_STR32,
+		///STR64, STR128, STR255 or STR1024 (inline, read up to its NUL and never past its type's size or the block), or of TWTY_HANDLE to a
+		///UTF-8 string (at most CapabilityTextHandleBytesMax bytes; that handle is freed too). Null when the source does not answer, answers in
+		///another form, or the bytes are not UTF-8; refusal then says why ("" when it simply did not answer). The text is not checked here:
+		///TwainCapabilityLabels does that.</summary>
+		internal string GetCapabilityText(ushort capability,ushort msg,out string refusal) {
+			refusal="";
+			if(State<4 || _memory==null || (msg!=Tw.MSG_GETLABEL && msg!=Tw.MSG_GETHELP)) {
+				return null;
+			}
+			IntPtr pCapability=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(TW_CAPABILITY)));
+			try {
+				Marshal.StructureToPtr(new TW_CAPABILITY { Cap=capability,ConType=Tw.TWON_DONTCARE16,hContainer=IntPtr.Zero },pCapability,false);
+				if(SourceEntry(Tw.DG_CONTROL,Tw.DAT_CAPABILITY,msg,pCapability)!=Tw.TWRC_SUCCESS) {
+					return null;
+				}
+				TW_CAPABILITY twCapability=(TW_CAPABILITY)Marshal.PtrToStructure(pCapability,typeof(TW_CAPABILITY));
+				if(twCapability.hContainer==IntPtr.Zero) {
+					return null;
+				}
+				try {
+					IntPtr pContainer=_memory.Lock(twCapability.hContainer);
+					if(pContainer==IntPtr.Zero) {
+						return null;
+					}
+					byte[] arrayBytes;
+					try {
+						if(twCapability.ConType!=Tw.TWON_ONEVALUE) {
+							refusal="not a TW_ONEVALUE";
+							return null;
+						}
+						ushort itemType=(ushort)Marshal.ReadInt16(pContainer,0);
+						long sizeBlock=_memory.GetSize(twCapability.hContainer);
+						if(itemType==Tw.TWTY_HANDLE) {
+							arrayBytes=ReadHandleText(Marshal.ReadIntPtr(pContainer,TwContainer.OneValueItemOffset));
+						}
+						else {
+							int sizeType=GetStringTypeSize(itemType);
+							if(sizeType==0) {
+								refusal="item type "+ToHex(itemType)+", not a string";
+								return null;
+							}
+							int sizeItem=sizeBlock>0 ? (int)Math.Max(0,Math.Min(sizeType,sizeBlock-TwContainer.OneValueItemOffset)) : sizeType;
+							arrayBytes=new byte[sizeItem];
+							Marshal.Copy(pContainer+TwContainer.OneValueItemOffset,arrayBytes,0,arrayBytes.Length);
+						}
+					}
+					finally {
+						_memory.Unlock(twCapability.hContainer);
+					}
+					if(arrayBytes==null) {
+						refusal="its text handle could not be read";
+						return null;
+					}
+					int length=Array.IndexOf(arrayBytes,(byte)0);
+					try {
+						return new System.Text.UTF8Encoding(false,true).GetString(arrayBytes,0,length<0 ? arrayBytes.Length : length);
+					}
+					catch(ArgumentException) {
+						refusal="not UTF-8";
+						return null;
+					}
+				}
+				finally {
+					_memory.Free(twCapability.hContainer);
+				}
+			}
+			catch(Exception ex) {
+				Log("The "+(msg==Tw.MSG_GETLABEL ? "label" : "help")+" of capability "+ToHex(capability)+" could not be read: "+ex.Message);
+				refusal="it could not be read";
+				return null;
+			}
+			finally {
+				Marshal.FreeHGlobal(pCapability);
+			}
+		}
+
+		///<summary>The size of a TWAIN string type, terminating NUL included (TW_STR32 is 34 bytes: TWAIN's strings are padded to an even
+		///size), or 0 for another type.</summary>
+		internal static int GetStringTypeSize(ushort itemType) {
+			switch(itemType) {
+				case Tw.TWTY_STR32: return 34;
+				case Tw.TWTY_STR64: return 66;
+				case Tw.TWTY_STR128: return 130;
+				case Tw.TWTY_STR255: return 256;
+				case Tw.TWTY_STR1024: return Str1024Size;
+				default: return 0;
+			}
+		}
+
+		///<summary>The bytes of a TWTY_HANDLE string, at most CapabilityTextHandleBytesMax and never past the handle's block; the handle is
+		///freed. Null when it cannot be locked.</summary>
+		private byte[] ReadHandleText(IntPtr hText) {
+			if(hText==IntPtr.Zero) {
+				return null;
+			}
+			try {
+				IntPtr pText=_memory.Lock(hText);
+				if(pText==IntPtr.Zero) {
+					return null;
+				}
+				try {
+					long sizeBlock=_memory.GetSize(hText);
+					if(sizeBlock<=0) {
+						return null;//an unknown size: never read an untrusted handle blind
+					}
+					byte[] arrayBytes=new byte[(int)Math.Min(CapabilityTextHandleBytesMax,sizeBlock)];
+					Marshal.Copy(pText,arrayBytes,0,arrayBytes.Length);
+					return arrayBytes;
+				}
+				finally {
+					_memory.Unlock(hText);
+				}
+			}
+			finally {
+				_memory.Free(hText);
+			}
+		}
+
 		///<summary>Called on the TWAIN thread with the TWDE_ code of each device event the source reports (MSG_DEVICEEVENT, then
 		///DAT_DEVICEEVENT / MSG_GET). Null: device events are read and dropped.</summary>
 		internal Action<uint> ActionDeviceEvent { get; set; }

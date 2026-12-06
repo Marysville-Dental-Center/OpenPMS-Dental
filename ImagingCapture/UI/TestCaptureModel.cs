@@ -679,11 +679,11 @@ namespace ImagingCapture.UI {
 				+", Polarity="+options.Polarity+", Headless="+ToBit(options.Headless));
 			stringBuilder.AppendLine("  DisableIsSafe="+ToBit(options.DisableIsSafe)+", SessionTimeoutMinutes="
 				+((int)options.SessionTimeout.TotalMinutes).ToString(CultureInfo.InvariantCulture));
-			stringBuilder.AppendLine("  SafeDisableCap="+ToHex(options.SafeDisableCap)+", RefusedDisableCodes="
+			stringBuilder.AppendLine("  SafeDisableCap="+ToCapText(options.SafeDisableCap)+", RefusedDisableCodes="
 				+(options.RefusedDisableCodes.Count==0 ? "(none)" : string.Join("|",options.RefusedDisableCodes.Select(x => CaptureEndText.ToHex(x)))));
-			stringBuilder.AppendLine("  ContinuousCap="+ToHex(options.ContinuousCap)+", RedeliverCap="+ToHex(options.RedeliverCap)
-				+", NoActivateCap="+ToHex(options.NoActivateCap));
-			stringBuilder.AppendLine("  SettingsCap="+ToHex(options.SettingsCap)+", SettingsSchemaCap="+ToHex(options.SettingsSchemaCap)
+			stringBuilder.AppendLine("  ContinuousCap="+ToCapText(options.ContinuousCap)+", RedeliverCap="+ToCapText(options.RedeliverCap)
+				+", NoActivateCap="+ToCapText(options.NoActivateCap));
+			stringBuilder.AppendLine("  SettingsCap="+ToCapText(options.SettingsCap)+", SettingsSchemaCap="+ToCapText(options.SettingsSchemaCap)
 				+", sensor driver settings sent: "+(string.IsNullOrEmpty(options.SourceSettings) ? "(none: the driver's own values)"
 				: options.SourceSettings.Replace(";","; ")));
 			string schemaText=GetSourceSettingsSchemaText();
@@ -725,7 +725,7 @@ namespace ImagingCapture.UI {
 				stringBuilder.AppendLine("  Extended image info settable: "+(SourceInfo.IsExtImageInfoSettable ? "yes" : "no")
 					+", capture metadata listed: "+(SourceInfo.IsMetadataListed ? "yes" : "no")+".");
 				foreach(TwainCustomCapabilityInfo capabilityInfo in SourceInfo.ListCustomCapabilities) {
-					stringBuilder.AppendLine("  "+capabilityInfo.Key+" "+CaptureEndText.ToHex(capabilityInfo.Number)+": "
+					stringBuilder.AppendLine("  "+capabilityInfo.Key+" "+ToCapText(capabilityInfo.Number)+": "
 						+(capabilityInfo.QuerySupport==null
 							? "not supported"+(capabilityInfo.ConditionCode==null ? "" : " ("+CaptureEndText.ToHex(capabilityInfo.ConditionCode.Value)+")")
 							: (capabilityInfo.IsSettable ? "settable" : "not settable")));
@@ -812,6 +812,16 @@ namespace ImagingCapture.UI {
 
 		private static string ToHex(ushort? value) {
 			return value==null ? "(none)" : CaptureEndText.ToHex(value.Value);
+		}
+
+		///<summary>A capability number with the name the source gave it at open (IMG-CAPLABEL): "0x8001 (Continuous mode)"; the number alone
+		///when it has none; "(none)" for no number.</summary>
+		private string ToCapText(ushort? value) {
+			if(value==null) {
+				return "(none)";
+			}
+			TwainCapabilityLabel label=SourceInfo?.ListCapabilityLabels?.FirstOrDefault(x => x.Number==value.Value);
+			return CaptureEndText.ToHex(value.Value)+(label==null ? "" : " ("+label.Label+")");
 		}
 
 		private static string Show(string text) {

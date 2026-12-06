@@ -37,7 +37,13 @@ namespace ImagingCapture.Tests {
 			+"Source.Sensor.UsbDevice=USB\\VID_0000&PID_0001\\EXAMPLE0002\r\n";
 
 		///<summary>The states drawn: the file name part, and how the window is set up.</summary>
-		private static readonly string[] _arrayStates={ "device","device-stored-other-computer","device-changed-outside","device-display-image" };
+		private static readonly string[] _arrayStates={ "device","device-stored-other-computer","device-changed-outside","device-display-image",
+			"device-capability-hex","device-capability-names" };
+		///<summary>IMG-CAPLABEL: the contract numbers of a fictional source, as [Device.12] lines.</summary>
+		private const string IniCapabilities="ContinuousCap=0x8001\r\nSafeDisableCap=0x8002\r\nRefusedDisableCodes=0x8006|0x8007\r\nDisplayItem=0x8001\r\n";
+		///<summary>IMG-CAPLABEL: the names such a source gives its condition codes and image information items in its settings description.</summary>
+		private const string SchemaNames=",\"conditionCodes\":[{\"number\":32774,\"label\":\"Images pending\"},{\"number\":32775,\"label\":\"Closing\"}],"
+			+"\"extImageInfo\":[{\"number\":32769,\"label\":\"Display image (8-bit)\"}]}";
 
 		[TestMethod]
 		public void Gallery_CaptureSettings_At100And150() {
@@ -136,9 +142,22 @@ namespace ImagingCapture.Tests {
 			string pathA=Path.Combine(folder,"A","capture.ini");
 			string pathB=Path.Combine(folder,"B","capture.ini");
 			//IMG-DISP-2: the display image turned on (its item and the category for 16-bit originals), with the category row selected.
-			File.WriteAllText(pathA,state=="device-display-image" ? IniText+"DisplayItem=0x8001\r\nRawCategory=31\r\n" : IniText);
+			bool isCapabilityState=state.StartsWith("device-capability",StringComparison.Ordinal);
+			File.WriteAllText(pathA,state=="device-display-image" ? IniText+"DisplayItem=0x8001\r\nRawCategory=31\r\n"
+				: isCapabilityState ? IniText+IniCapabilities : IniText);
 			File.WriteAllText(pathB,IniTextOther);
-			File.WriteAllText(Path.Combine(folder,"A",TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
+			//IMG-CAPLABEL: device-capability-hex is a source that names nothing (before contract 1.6); device-capability-names one that does.
+			bool isNamed=state=="device-capability-names";
+			File.WriteAllText(Path.Combine(folder,"A",TwainSourceSettings.GetSchemaFileName(DeviceNum)),
+				isNamed ? SchemaJson.Substring(0,SchemaJson.Length-1)+SchemaNames : SchemaJson);
+			if(isNamed) {
+				string jsonLabels=TwainCapabilityLabels.ToJson("Example Sensor DS","1.6",new List<TwainCapabilityLabel> {
+					new TwainCapabilityLabel { Number=0x8001,Label="Continuous mode",Help="Keeps the sensor ready between slots; each image is offered as it is taken." },
+					new TwainCapabilityLabel { Number=0x8002,Label="Safe disable",Help="The driver refuses to close while an image is on its way." },
+					new TwainCapabilityLabel { Number=0x8101,Label="Driver settings",Help="" },
+					new TwainCapabilityLabel { Number=0x8102,Label="Driver settings description",Help="" } });
+				Assert.AreEqual("",TwainCapabilityLabels.Save(Path.Combine(folder,"A"),DeviceNum,jsonLabels));
+			}
 			File.WriteAllText(Path.Combine(folder,"B",TwainSourceSettings.GetSchemaFileName(DeviceNum)),SchemaJson);
 			FakeCaptureSettingsStore store=new FakeCaptureSettingsStore();
 			FakeDeviceSettingsStore deviceStore=new FakeDeviceSettingsStore { LogStore=store };
@@ -167,10 +186,10 @@ namespace ImagingCapture.Tests {
 			//Note column takes the width left when Load fills the grid, and an unmeasured grid (ActualWidth 0) would leave it at its 20 px minimum.
 			LayOut(frm);
 			RaiseLoad(frm);
-			int idx=model.IndexOf("Device",state=="device-display-image" ? "RawCategory" : "Source.Sensor.UsbDevice");
+			int idx=model.IndexOf("Device",state=="device-display-image" ? "RawCategory" : isCapabilityState ? "ContinuousCap" : "Source.Sensor.UsbDevice");
 			Assert.IsTrue(idx>=0,"The row to select.");
 			frm.GetType().GetMethod("SelectRow",FlagsMember).Invoke(frm,new object[] { idx });
-			if(state=="device-display-image") {
+			if(state=="device-display-image" || isCapabilityState) {
 				//The selected row in view, with the rows above it, as after a click on it.
 				WpfControls.UI.Grid grid=(WpfControls.UI.Grid)frm.FindName("gridSettings");
 				LayOut(frm);

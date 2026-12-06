@@ -358,6 +358,9 @@ namespace ImagingDeviceManager.Capture {
 		public bool IsMetadataListed { get; set; }
 		///<summary>The custom capabilities the device profile names, in the order SafeDisableCap, RedeliverCap, NoActivateCap, ContinuousCap.</summary>
 		public List<TwainCustomCapabilityInfo> ListCustomCapabilities { get; set; }=new List<TwainCustomCapabilityInfo>();
+		///<summary>IMG-CAPLABEL: the names the source gives its custom capabilities (MSG_GETLABEL, MSG_GETHELP), checked; empty for a source that
+		///names none. The session also saves them beside capture.ini (TwainCapabilityLabels.GetFileName) for Capture settings.</summary>
+		public List<TwainCapabilityLabel> ListCapabilityLabels { get; set; }=new List<TwainCapabilityLabel>();
 	}
 
 	///<summary>Who the session's images belong to, for the sidecars of the quarantine (design 7.12: session captures record the originating

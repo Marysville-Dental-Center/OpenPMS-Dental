@@ -165,7 +165,8 @@ namespace ImagingCapture.Settings {
 		///<summary>Why the driver's saved description of its settings gave no Source.* rows, or "" (IMG-SRCSET).</summary>
 		public string SourceSettingsSchemaError { get; private set; }="";
 
-		///<summary>FB-1: the names of capability numbers from capture.ini [CapabilityNames], read by Load. Never null.</summary>
+		///<summary>FB-1, IMG-CAPLABEL: the names of the numbers in capability, code list and display item rows, from the sensor driver (saved beside
+		///capture.ini) and capture.ini [CapabilityNames], read by Load. Never null.</summary>
 		public CaptureCapabilityNames CapabilityNames { get; private set; }=new CaptureCapabilityNames();
 
 		#region Methods - editing
@@ -190,7 +191,8 @@ namespace ImagingCapture.Settings {
 			string schemaError;
 			List<CaptureSettingDef> listDefs=CaptureSettingsCatalog.GetSettings(imagingDeviceNum,config,listExtraLabels,out schemaError);
 			SourceSettingsSchemaError=schemaError;
-			CapabilityNames=CaptureCapabilityNames.Read(config);
+			string errorSchemaNames;
+			CapabilityNames=CaptureCapabilityNames.Read(config,imagingDeviceNum,SourceSettingsSchema.LoadForDevice(config,imagingDeviceNum,out errorSchemaNames));
 			foreach(CaptureSettingDef settingDef in listDefs) {
 				CaptureSettingRow row=new CaptureSettingRow(settingDef,imagingDeviceNum);
 				row.FileText=GetValue(config,row);

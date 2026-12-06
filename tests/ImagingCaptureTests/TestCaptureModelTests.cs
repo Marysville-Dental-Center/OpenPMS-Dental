@@ -97,6 +97,11 @@ Name=Not gated
 			Assert.IsFalse(text.Contains("Not gated"),"Hardware bindings are not shown as gated values.");
 			model.OnOpenResult(Opened());
 			StringAssert.Contains(model.GetSettingsText(),"Bit depths at open: 8");
+			//IMG-CAPLABEL: a capability the source named at open has its name after the number.
+			TwainCaptureOpenResult openedNamed=Opened();
+			openedNamed.SourceInfo.ListCapabilityLabels.Add(new TwainCapabilityLabel { Number=0x8101,Label="Safe disable" });
+			model.OnOpenResult(openedNamed);
+			StringAssert.Contains(model.GetSettingsText(),"SafeDisableCap=0x8101 (Safe disable)");
 		}
 
 		[TestMethod]

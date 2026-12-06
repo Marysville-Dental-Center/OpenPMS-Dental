@@ -121,6 +121,23 @@ namespace ImagingCapture.Tests {
 
 		#region Load
 		[TestMethod]
+		public void Load_NamesFromTheDriverBesideCaptureIni_AndFromCaptureIni_DriverFirst() {
+			//IMG-CAPLABEL: the labels the session saved for device 12, and a [CapabilityNames] line for the same number and for another.
+			string json=TwainCapabilityLabels.ToJson("Example Sensor DS","1.6",new List<TwainCapabilityLabel> {
+				new TwainCapabilityLabel { Number=0x8001,Label="Continuous mode",Help="Keeps the sensor ready." } });
+			Assert.AreEqual("",TwainCapabilityLabels.Save(_tempDir,12,json));
+			Write(Ini.Replace("[Device.12]\r\nBits=8 ; gated\r\n","[Device.12]\r\nBits=8 ; gated\r\nContinuousCap=0x8001\r\nSettingsCap=0x8005\r\n")
+				+"[CapabilityNames]\r\nMY_CONTINUOUS=0x8001\r\nMY_SETTINGS=0x8005\r\n");
+			CaptureSettingsModel model=Model();
+			CaptureCapabilityNames names=model.CapabilityNames;
+			Assert.AreEqual("Continuous mode",names.ToDisplay(CaptureSettingKind.Capability,Row(model,"Device","ContinuousCap").Text),"The driver's name wins.");
+			Assert.AreEqual("MY_SETTINGS",names.ToDisplay(CaptureSettingKind.Capability,Row(model,"Device","SettingsCap").Text));
+			Assert.AreEqual("0x8001",names.ToStored(CaptureSettingKind.Capability,"continuous mode"));
+			StringAssert.Contains(names.GetHelp(CaptureSettingKind.Capability,"0x8001"),"Keeps the sensor ready. (0x8001, named by the sensor driver)");
+			Assert.IsFalse(Model(13).CapabilityNames.GetChoices(CaptureSettingKind.Capability).Any(x => x.Value=="Continuous mode"),"Device 13 has no labels file.");
+		}
+
+		[TestMethod]
 		public void Load_EveryKeyOfTheDevice_ValuesFromTheFile_NeverSavedSaidPlainly() {
 			CaptureSettingsModel model=Model();
 			Assert.AreEqual(CaptureSettingsCatalog.ListSettings.Count,model.ListRows.Count);

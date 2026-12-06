@@ -182,6 +182,16 @@ namespace ImagingDeviceManager.Tests {
 		///text (1025 bytes each). Null: a 1.3 source (TWCC_CAPUNSUPPORTED).</summary>
 		public string SettingsSchemaJson;
 		public const ushort CapSettingsSchema=0x8006;
+		///<summary>IMG-CAPLABEL: what CAP_SUPPORTEDCAPS MSG_GET lists (a TW_ARRAY of TWTY_UINT16). Null: the source does not answer it.</summary>
+		public List<ushort> ListSupportedCaps;
+		///<summary>IMG-CAPLABEL: MSG_GETLABEL and MSG_GETHELP answers by capability, as UTF-8 bytes (Encoding.UTF8.GetBytes for text); a capability
+		///missing here answers TWCC_BADPROTOCOL, as a TWAIN 1 source does.</summary>
+		public Dictionary<ushort,byte[]> DictLabels=new Dictionary<ushort,byte[]>();
+		public Dictionary<ushort,byte[]> DictHelps=new Dictionary<ushort,byte[]>();
+		///<summary>The item type of those answers: a TWTY_STR type (inline) or TWTY_HANDLE (a handle to the bytes).</summary>
+		public ushort LabelItemType=Tw.TWTY_STR255;
+		///<summary>The container type of those answers (TWON_ONEVALUE as TWAIN says).</summary>
+		public ushort LabelConType=Tw.TWON_ONEVALUE;
 		public List<uint> ListDeviceEventsOnEnable=new List<uint>();
 		///<summary>The codes the host selected with CAP_DEVICEEVENT, in its order.</summary>
 		public List<ushort> ListDeviceEventsSelected=new List<ushort>();
@@ -597,12 +607,71 @@ namespace ImagingDeviceManager.Tests {
 			return Tw.TWTY_BOOL;
 		}
 
+		///<summary>IMG-CAPLABEL: a label or help answer from dict, in LabelConType and LabelItemType: inline for a TWTY_STR type (the bytes cut to
+		///the type's size less its NUL), or a TWTY_HANDLE to the bytes and a NUL.</summary>
+		private ushort CapabilityText(ushort cap,Dictionary<ushort,byte[]> dict,IntPtr data,TW_CAPABILITY capability) {
+			byte[] arrayText;
+			if(!dict.TryGetValue(cap,out arrayText)) {
+				return Fail(Tw.TWCC_BADPROTOCOL);
+			}
+			IntPtr hContainer;
+			if(LabelItemType==Tw.TWTY_HANDLE) {
+				IntPtr hText=_dsm.SourceAllocate(arrayText.Length+1);
+				IntPtr pText=NativeMethods.GlobalLock(hText);
+				Marshal.Copy(arrayText,0,pText,arrayText.Length);
+				Marshal.WriteByte(pText,arrayText.Length,0);
+				NativeMethods.GlobalUnlock(hText);
+				hContainer=_dsm.SourceAllocate(TwContainer.OneValueItemOffset+IntPtr.Size);
+				IntPtr pContainer=NativeMethods.GlobalLock(hContainer);
+				Marshal.WriteInt16(pContainer,0,(short)Tw.TWTY_HANDLE);
+				Marshal.WriteIntPtr(pContainer,TwContainer.OneValueItemOffset,hText);
+				NativeMethods.GlobalUnlock(hContainer);
+			}
+			else {
+				int sizeType=TwainSession.GetStringTypeSize(LabelItemType);
+				if(sizeType==0) {
+					sizeType=4;//a wrong type on purpose: the host must refuse it
+				}
+				byte[] arrayItem=new byte[sizeType];
+				Array.Copy(arrayText,arrayItem,Math.Min(arrayText.Length,sizeType-1));
+				hContainer=_dsm.SourceAllocate(TwContainer.OneValueItemOffset+sizeType);
+				IntPtr pContainer=NativeMethods.GlobalLock(hContainer);
+				Marshal.WriteInt16(pContainer,0,(short)LabelItemType);
+				Marshal.Copy(arrayItem,0,pContainer+TwContainer.OneValueItemOffset,arrayItem.Length);
+				NativeMethods.GlobalUnlock(hContainer);
+			}
+			capability.ConType=LabelConType;
+			capability.hContainer=hContainer;
+			Marshal.StructureToPtr(capability,data,false);
+			return Tw.TWRC_SUCCESS;
+		}
+
 		private ushort Capability(ushort msg,IntPtr data) {
 			if(State<4) {
 				return Fail(Tw.TWCC_SEQERROR);
 			}
 			TW_CAPABILITY capability=(TW_CAPABILITY)Marshal.PtrToStructure(data,typeof(TW_CAPABILITY));
 			ushort cap=capability.Cap;
+			if(msg==Tw.MSG_GETLABEL || msg==Tw.MSG_GETHELP) {
+				return CapabilityText(cap,msg==Tw.MSG_GETLABEL ? DictLabels : DictHelps,data,capability);
+			}
+			if(cap==Tw.CAP_SUPPORTEDCAPS && ListSupportedCaps!=null) {
+				if(msg!=Tw.MSG_GET && msg!=Tw.MSG_GETCURRENT) {
+					return Fail(Tw.TWCC_CAPBADOPERATION);
+				}
+				IntPtr hArray=_dsm.SourceAllocate(6+2*ListSupportedCaps.Count);
+				IntPtr pArray=NativeMethods.GlobalLock(hArray);
+				Marshal.WriteInt16(pArray,0,(short)Tw.TWTY_UINT16);
+				Marshal.WriteInt32(pArray,2,ListSupportedCaps.Count);
+				for(int i=0;i<ListSupportedCaps.Count;i++) {
+					Marshal.WriteInt16(pArray,6+2*i,unchecked((short)ListSupportedCaps[i]));
+				}
+				NativeMethods.GlobalUnlock(hArray);
+				capability.ConType=Tw.TWON_ARRAY;
+				capability.hContainer=hArray;
+				Marshal.StructureToPtr(capability,data,false);
+				return Tw.TWRC_SUCCESS;
+			}
 			if(cap==CapSettingsSchema && SettingsSchemaJson!=null) {
 				if(msg!=Tw.MSG_GET && msg!=Tw.MSG_GETCURRENT) {
 					return Fail(Tw.TWCC_CAPBADOPERATION);

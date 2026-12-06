@@ -47,6 +47,11 @@ namespace ImagingCapture.Settings {
 		public string Source { get; private set; }="";
 		public string Version { get; private set; }="";
 		public List<SourceSettingsSchemaEntry> ListEntries { get; }=new List<SourceSettingsSchemaEntry>();
+		///<summary>IMG-CAPLABEL (twain-contract 1.6): the names the driver gives its custom condition codes ("conditionCodes") and image information
+		///items ("extImageInfo"), each a number from 0x8000 to 0xFFFF and a label that passes TwainCapabilityLabels.CleanLabel. Both lists are
+		///optional: an entry that does not pass is left out, not the description. At most TwainCapabilityLabels.CountMax each.</summary>
+		public List<TwainCapabilityLabel> ListConditionCodeNames { get; }=new List<TwainCapabilityLabel>();
+		public List<TwainCapabilityLabel> ListExtImageInfoNames { get; }=new List<TwainCapabilityLabel>();
 
 		///<summary>The description in json, or null with error (one sentence) when it is not a valid source-settings-schema/1 document within the
 		///limits. Never throws.</summary>
@@ -90,6 +95,8 @@ namespace ImagingCapture.Settings {
 					}
 					schema.ListEntries.Add(entry);
 				}
+				ReadNames(root.Get("conditionCodes"),schema.ListConditionCodeNames);
+				ReadNames(root.Get("extImageInfo"),schema.ListExtImageInfoNames);
 				return schema;
 			}
 			catch(Exception ex) {
@@ -108,6 +115,30 @@ namespace ImagingCapture.Settings {
 				return null;
 			}
 			return Parse(json,out error);
+		}
+
+		///<summary>The entries of an optional names list into listNames: a number from 0x8000 to 0xFFFF, not listed before, with a label that passes
+		///TwainCapabilityLabels.CleanLabel; others are left out.</summary>
+		private static void ReadNames(JsonValue jsonList,List<TwainCapabilityLabel> listNames) {
+			if(jsonList==null || jsonList.Kind!=JsonKind.Array) {
+				return;
+			}
+			foreach(JsonValue jsonEntry in jsonList.ListItems) {
+				if(listNames.Count>=TwainCapabilityLabels.CountMax) {
+					return;
+				}
+				int number;
+				if(jsonEntry==null || jsonEntry.Kind!=JsonKind.Object || jsonEntry.Get("number")==null || !jsonEntry.Get("number").TryGetInt(out number)
+					|| number<TwainCapabilityLabels.CustomBase || number>ushort.MaxValue || listNames.Any(x => x.Number==number))
+				{
+					continue;
+				}
+				string refusal;
+				string label=TwainCapabilityLabels.CleanLabel(GetString(jsonEntry,"label"),out refusal);
+				if(label!=null) {
+					listNames.Add(new TwainCapabilityLabel { Number=(ushort)number,Label=label });
+				}
+			}
 		}
 
 		private static SourceSettingsSchemaEntry ParseEntry(JsonValue jsonEntry,out string error) {

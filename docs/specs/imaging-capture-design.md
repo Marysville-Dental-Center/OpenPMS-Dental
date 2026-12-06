@@ -928,6 +928,10 @@ Source.<Section>.<Key>=   ; gated, written only when set. One row per setting th
                           ; value. Set but not applied (no SettingsCap, a DS before 1.4, a value it refuses) = the open fails with the
                           ; reason. What the DS reports in effect goes to the log and every image's sidecar. DEVSET: a key whose
                           ; "Shared" tick is on comes from the database once the device is stored; an unticked one stays here
+                          ; IMG-CAPLABEL: every number above stays hex in this file; Capture settings shows the names the DS gives
+                          ; its custom capabilities (MSG_GETLABEL / MSG_GETHELP, read at each open and saved as
+                          ; source-capabilities-<N>.json beside capture.ini), its condition codes and display items (the description's
+                          ; conditionCodes and extImageInfo), then [CapabilityNames] NAME=0x8001 lines (specs/capture-capability-labels.md)
 
 [Camera]
 Moniker=

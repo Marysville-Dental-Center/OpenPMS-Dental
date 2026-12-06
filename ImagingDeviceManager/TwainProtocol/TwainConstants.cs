@@ -42,6 +42,9 @@ namespace ImagingDeviceManager.TwainProtocol {
 		public const ushort MSG_SET=0x0006;
 		public const ushort MSG_RESET=0x0007;
 		public const ushort MSG_QUERYSUPPORT=0x0008;
+		///<summary>IMG-CAPLABEL: a capability's help text and label (TWAIN 2.1; twain.h 2.5.1).</summary>
+		public const ushort MSG_GETHELP=0x0009;
+		public const ushort MSG_GETLABEL=0x000a;
 		public const ushort MSG_XFERREADY=0x0101;
 		public const ushort MSG_CLOSEDSREQ=0x0102;
 		public const ushort MSG_CLOSEDSOK=0x0103;
@@ -119,6 +122,8 @@ namespace ImagingDeviceManager.TwainProtocol {
 		public const ushort ICAP_PIXELTYPE=0x0101;
 		public const ushort ICAP_UNITS=0x0102;
 		public const ushort ICAP_XFERMECH=0x0103;
+		///<summary>CAP_SUPPORTEDCAPS: a TW_ARRAY of TWTY_UINT16, every capability the source supports (IMG-CAPLABEL reads its custom ones).</summary>
+		public const ushort CAP_SUPPORTEDCAPS=0x1005;
 		public const ushort CAP_INDICATORS=0x100b;
 		public const ushort CAP_UICONTROLLABLE=0x100e;
 		public const ushort CAP_DEVICEONLINE=0x100f;
@@ -150,6 +155,8 @@ namespace ImagingDeviceManager.TwainProtocol {
 		public const int TWQC_GETDEFAULT=0x0004;
 		public const int TWQC_GETCURRENT=0x0008;
 		public const int TWQC_RESET=0x0010;
+		public const int TWQC_GETHELP=0x0100;
+		public const int TWQC_GETLABEL=0x0200;
 		//ICAP_PIXELTYPE values
 		public const ushort TWPT_BW=0;
 		public const ushort TWPT_GRAY=1;

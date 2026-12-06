@@ -1902,3 +1902,6 @@ owner chose "Driver labels them (Recommended)": the sensor driver names its own 
 (MSG_GETLABEL and MSG_GETHELP; twain-contract 1.6, built by the source's own project), the program reads the names when it opens the
 source and shows them in Capture settings as lists; capture.ini keeps the numbers. Design:
 [specs/capture-capability-labels.md](../specs/capture-capability-labels.md) (package IMG-CAPLABEL).
+- **IMG-CAPLABEL gallery approved, 2026-12-05:** "Approve gallery" (Capture settings at 100% and 150%, with a source that names nothing
+  and with one that names its capabilities: names in the grid, the capability list and the source's help); rows `G-IMG-CAPLABEL` in
+  `approved.tsv`.

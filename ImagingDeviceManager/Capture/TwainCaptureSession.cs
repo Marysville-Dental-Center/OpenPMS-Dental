@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using ImagingDeviceManager.Helper32;
@@ -476,6 +477,59 @@ namespace ImagingDeviceManager.Capture {
 				: "Driver settings description read but not saved: "+error);
 		}
 
+		///<summary>At open (IMG-CAPLABEL): asks the source for the label and help of each custom capability it lists in CAP_SUPPORTEDCAPS (0x8000 up,
+		///at most TwainCapabilityLabels.CountMax), keeps the ones that pass TwainCapabilityLabels' checks (a refused one is logged with the
+		///reason), and saves them beside capture.ini for Capture settings, written only when they changed. Only reads: nothing is set. A source
+		///that does not answer (any TWAIN 1 source) names nothing, and nothing else changes.</summary>
+		private void ReadCapabilityLabels(TwainCaptureSourceInfo info) {
+			if(info==null) {
+				return;
+			}
+			TwainCapabilityValues values;
+			if(!_session.TryGetCapabilityValues(Tw.CAP_SUPPORTEDCAPS,Tw.MSG_GET,out values) || values==null) {
+				return;
+			}
+			List<ushort> listNumbers=values.ListItems.Where(x => x>=TwainCapabilityLabels.CustomBase && x<=ushort.MaxValue)
+				.Select(x => (ushort)x).Distinct().OrderBy(x => x).ToList();
+			if(listNumbers.Count>TwainCapabilityLabels.CountMax) {
+				Log("\""+info.ProductName+"\" lists "+listNumbers.Count+" custom capabilities; the names of the first "+TwainCapabilityLabels.CountMax+" are read.");
+				listNumbers=listNumbers.Take(TwainCapabilityLabels.CountMax).ToList();
+			}
+			foreach(ushort number in listNumbers) {
+				string refusal;
+				string text=_session.GetCapabilityText(number,Tw.MSG_GETLABEL,out refusal);
+				if(text==null) {
+					if(refusal!="") {
+						Log("The label of capability "+TwainSession.ToHex(number)+" was refused: "+refusal+".");
+					}
+					continue;
+				}
+				string label=TwainCapabilityLabels.CleanLabel(text,out refusal);
+				if(label==null) {
+					Log("The label of capability "+TwainSession.ToHex(number)+" was refused: "+refusal+".");
+					continue;
+				}
+				string help=_session.GetCapabilityText(number,Tw.MSG_GETHELP,out refusal);
+				string helpClean=help==null ? null : TwainCapabilityLabels.CleanHelp(help,out refusal);
+				if(help!=null && helpClean==null && refusal!="") {
+					Log("The help of capability "+TwainSession.ToHex(number)+" ("+label+") was refused: "+refusal+".");
+				}
+				info.ListCapabilityLabels.Add(new TwainCapabilityLabel { Number=number,Label=label,Help=helpClean??"" });
+			}
+			if(info.ListCapabilityLabels.Count==0) {
+				return;
+			}
+			string names=string.Join(", ",info.ListCapabilityLabels.Select(x => x.Label+" ("+TwainSession.ToHex(x.Number)+")"));
+			if(_options.ImagingDeviceNum<=0) {
+				Log("The source names its capabilities: "+names+".");
+				return;
+			}
+			string json=TwainCapabilityLabels.ToJson(info.ProductName,info.VersionMajor+"."+info.VersionMinor+" "+info.VersionInfo,info.ListCapabilityLabels);
+			string error=TwainCapabilityLabels.Save(_folders.GetPath(""),_options.ImagingDeviceNum,json);
+			Log(error=="" ? "The source names its capabilities, for Capture settings: "+names+"."
+				: "The source names its capabilities ("+names+") but they were not saved: "+error);
+		}
+
 		///<summary>At open, in state 4 (IMG-SRCSET): sends the device's driver settings (`[Device.N] Source.*`, TwainCaptureOptions.SourceSettings)
 		///through SettingsCap once; the driver keeps them until the source closes, so every arming of this session uses them. Settings that are
 		///configured but cannot be applied (no SettingsCap, a driver before twain-contract 1.4, a value it refuses, a value the text cannot
@@ -618,6 +672,7 @@ namespace ImagingDeviceManager.Capture {
 				_hwndWake=_session.ProxyWindowHandle;
 				_sourceInfo=ReadSourceInfo();
 				ReadSettingsSchema(_sourceInfo);
+				ReadCapabilityLabels(_sourceInfo);
 				string errorSettings;
 				if(!ApplySourceSettings(out errorSettings)) {
 					result.Error=TwainCaptureOpenError.Other;

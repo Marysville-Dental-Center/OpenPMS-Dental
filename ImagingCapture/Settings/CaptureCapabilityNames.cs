@@ -3,31 +3,70 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using ImagingDeviceManager.Capture;
 using ImagingDeviceManager.Config;
 
 namespace ImagingCapture.Settings {
-	///<summary>FB-1: readable names for the custom capability numbers in Capture settings (rows such as SettingsCap=0x8005 were
-	///unreadable). The names are not in the code: device-specific numbers come from the TWAIN source's published contract, so each computer's
-	///capture.ini lists them, one per line, name=number:
+	///<summary>Readable names for the numbers in Capture settings (FB-1; IMG-CAPLABEL, docs/specs/capture-capability-labels.md): the custom
+	///capabilities (rows of kind Capability, such as ContinuousCap=0x8001), the condition codes (CodeList, RefusedDisableCodes) and the image
+	///information items (DisplayItem). The names are never in the code: each source numbers its own. They come, first, from the source itself
+	///(the labels the session saves beside capture.ini, TwainCapabilityLabels; the names its settings description gives codes and items) and,
+	///second, from capture.ini, one per line, name=number, for capabilities only (FB-1):
 	///  [CapabilityNames]
 	///  MYCAP_SETTINGS=0x8005
-	///Capture settings shows the name next to the number and accepts the name when typed. capture.ini still stores the hex number, so the
-	///gated settings hash and every reader of the file are unchanged. Names are never filled in as a default.</summary>
+	///A source's name wins for the same number. Capture settings shows the name instead of the number, offers the named ones as a list, and
+	///stores the hex number, so the gated settings hash and every reader of capture.ini are unchanged.</summary>
 	public class CaptureCapabilityNames {
 		public const string SectionCapabilityNames="CapabilityNames";
-		private readonly List<(int Number,string Name)> _listCaps=new List<(int,string)>();
+
+		private sealed class NameEntry {
+			public CaptureSettingKind Kind;
+			public int Number;
+			public string Name;
+			public string Help;
+			public bool IsFromSource;
+		}
+
+		private readonly List<NameEntry> _listEntries=new List<NameEntry>();
 
 		///<summary>No names: every value shows as written.</summary>
 		public CaptureCapabilityNames() {
 		}
 
-		///<summary>The names of [CapabilityNames]. A line whose value is no capability number (hex, 0x0001-0xFFFF) or whose name is not a
-		///plain word is skipped; for a number listed twice the first name wins.</summary>
+		///<summary>The names of capture.ini [CapabilityNames] only. A line whose value is no capability number (hex, 0x0001-0xFFFF) or whose
+		///name is not a plain word is skipped; for a number listed twice the first name wins.</summary>
 		public static CaptureCapabilityNames Read(LocalCaptureConfig config) {
 			CaptureCapabilityNames capabilityNames=new CaptureCapabilityNames();
+			capabilityNames.AddConfigNames(config);
+			return capabilityNames;
+		}
+
+		///<summary>The names for device imagingDeviceNum: the source's labels saved beside capture.ini (folderImaging; null: the folder of
+		///config's primary file), the names its settings description (schema, may be null) gives condition codes and image information items,
+		///then capture.ini [CapabilityNames].</summary>
+		public static CaptureCapabilityNames Read(LocalCaptureConfig config,long imagingDeviceNum,SourceSettingsSchema schema,string folderImaging=null) {
+			CaptureCapabilityNames capabilityNames=new CaptureCapabilityNames();
+			string folder=folderImaging??(config?.PathPrimary==null ? null : Path.GetDirectoryName(config.PathPrimary));
+			foreach(TwainCapabilityLabel label in TwainCapabilityLabels.Read(folder,imagingDeviceNum)) {
+				capabilityNames.Add(CaptureSettingKind.Capability,label.Number,label.Label,label.Help,true);
+			}
+			if(schema!=null) {
+				foreach(TwainCapabilityLabel label in schema.ListConditionCodeNames) {
+					capabilityNames.Add(CaptureSettingKind.CodeList,label.Number,label.Label,"",true);
+				}
+				foreach(TwainCapabilityLabel label in schema.ListExtImageInfoNames) {
+					capabilityNames.Add(CaptureSettingKind.DisplayItem,label.Number,label.Label,"",true);
+				}
+			}
+			capabilityNames.AddConfigNames(config);
+			return capabilityNames;
+		}
+
+		private void AddConfigNames(LocalCaptureConfig config) {
 			if(config==null) {
-				return capabilityNames;
+				return;
 			}
 			foreach(string key in config.GetKeyNames(SectionCapabilityNames)) {
 				string name=(key??"").Trim();
@@ -37,62 +76,163 @@ namespace ImagingCapture.Settings {
 				{
 					continue;
 				}
-				capabilityNames.Add(number,name);
+				Add(CaptureSettingKind.Capability,number,name,"",false);
 			}
-			return capabilityNames;
 		}
 
-		///<summary>Adds a name (tests, and Read).</summary>
+		///<summary>Adds a capability's name (tests, and capture.ini).</summary>
 		public void Add(int number,string name) {
-			if(_listCaps.Any(x => x.Number==number || string.Equals(x.Name,name,StringComparison.OrdinalIgnoreCase))) {
+			Add(CaptureSettingKind.Capability,number,name,"",false);
+		}
+
+		///<summary>Adds a name of kind (Capability, CodeList or DisplayItem). A number or a name (any case) the kind already has is not added
+		///again: the first wins, so the source's names, added first, win over capture.ini's.</summary>
+		public void Add(CaptureSettingKind kind,int number,string name,string help,bool isFromSource) {
+			if(string.IsNullOrWhiteSpace(name)
+				|| _listEntries.Any(x => x.Kind==kind && (x.Number==number || string.Equals(x.Name,name,StringComparison.OrdinalIgnoreCase))))
+			{
 				return;
 			}
-			_listCaps.Add((number,name));
+			_listEntries.Add(new NameEntry { Kind=kind,Number=number,Name=name.Trim(),Help=help??"",IsFromSource=isFromSource });
 		}
 
-		public int Count => _listCaps.Count;
+		///<summary>The number of capability names (the FB-1 meaning).</summary>
+		public int Count => GetEntries(CaptureSettingKind.Capability).Count;
+
+		///<summary>True when kind has at least one name.</summary>
+		public bool HasNames(CaptureSettingKind kind) {
+			return GetEntries(kind).Count>0;
+		}
+
+		///<summary>True for the kinds whose values can be named.</summary>
+		public static bool IsNamedKind(CaptureSettingKind kind) {
+			return kind==CaptureSettingKind.Capability || kind==CaptureSettingKind.CodeList || kind==CaptureSettingKind.DisplayItem;
+		}
+
+		private List<NameEntry> GetEntries(CaptureSettingKind kind) {
+			return _listEntries.Where(x => x.Kind==kind).OrderBy(x => x.Number).ToList();
+		}
+
+		private NameEntry Find(CaptureSettingKind kind,int number) {
+			return _listEntries.FirstOrDefault(x => x.Kind==kind && x.Number==number);
+		}
 
 		///<summary>The name of a capability number, or "" when it has none.</summary>
 		public string GetName(int number) {
-			return _listCaps.FirstOrDefault(x => x.Number==number).Name??"";
+			return Find(CaptureSettingKind.Capability,number)?.Name??"";
 		}
 
-		///<summary>For the grid: the name of a named number, "NAME" (no hex on screen once it has a name); the text as written otherwise, since
-		///an unnamed number has nothing else to show (empty stays empty).</summary>
+		///<summary>For the grid, a capability row: ToDisplay of kind Capability.</summary>
 		public string ToDisplay(string text) {
-			return ToEditText(text);
+			return ToDisplay(CaptureSettingKind.Capability,text);
 		}
 
-		///<summary>For the value box: the name for a named number, the text as written otherwise.</summary>
+		///<summary>For the grid: each named number by its name ("Continuous mode"; a code list "Images pending | Closing"); a number without a
+		///name as written, with "(unnamed)" once the kind has names, so it stands out; any other text as written (empty stays empty).</summary>
+		public string ToDisplay(CaptureSettingKind kind,string text) {
+			return Map(kind,text,true);
+		}
+
+		///<summary>For a capability row's value box: ToEditText of kind Capability.</summary>
 		public string ToEditText(string text) {
-			int number;
-			if(!TryParseHex(text,out number)) {
+			return ToEditText(CaptureSettingKind.Capability,text);
+		}
+
+		///<summary>For the value box: as ToDisplay, without "(unnamed)", so the text can be stored again as it stands.</summary>
+		public string ToEditText(CaptureSettingKind kind,string text) {
+			return Map(kind,text,false);
+		}
+
+		private string Map(CaptureSettingKind kind,string text,bool isMarkUnnamed) {
+			if(!IsNamedKind(kind) || string.IsNullOrWhiteSpace(text)) {
 				return text??"";
 			}
-			string name=GetName(number);
-			return name=="" ? text : name;
+			if(kind==CaptureSettingKind.CodeList) {
+				string[] arrayParts=text.Split('|');
+				return string.Join(" | ",arrayParts.Select(x => MapOne(kind,x.Trim(),isMarkUnnamed)));
+			}
+			return MapOne(kind,text,isMarkUnnamed);
 		}
 
-		///<summary>What is stored for what was typed: a known name (any case, with or without the "(0x....)" the grid shows) becomes its hex
-		///number; anything else is stored as typed and checked by the validator.</summary>
+		private string MapOne(CaptureSettingKind kind,string text,bool isMarkUnnamed) {
+			int number;
+			if(!TryParseHex(text,out number)) {
+				return text;
+			}
+			NameEntry entry=Find(kind,number);
+			if(entry!=null) {
+				return entry.Name;
+			}
+			return isMarkUnnamed && HasNames(kind) ? text.Trim()+" (unnamed)" : text;
+		}
+
+		///<summary>ToStored of kind Capability.</summary>
 		public string ToStored(string text) {
+			return ToStored(CaptureSettingKind.Capability,text);
+		}
+
+		///<summary>What is stored for what was typed or picked: a known name (any case, with or without a "(...)" after it) becomes its hex
+		///number, each part of a code list separated by |; anything else is stored as typed and checked by the validator.</summary>
+		public string ToStored(CaptureSettingKind kind,string text) {
+			if(!IsNamedKind(kind) || text==null) {
+				return text??"";
+			}
+			if(kind==CaptureSettingKind.CodeList) {
+				if(text.Trim()=="") {
+					return text;
+				}
+				return string.Join("|",text.Split('|').Select(x => StoreOne(kind,x.Trim())));
+			}
+			return StoreOne(kind,text);
+		}
+
+		private string StoreOne(CaptureSettingKind kind,string text) {
 			string trimmed=(text??"").Trim();
 			int idxParen=trimmed.IndexOf('(');
 			string namePart=idxParen>0 ? trimmed.Substring(0,idxParen).Trim() : trimmed;
-			var cap=_listCaps.FirstOrDefault(x => string.Equals(x.Name,namePart,StringComparison.OrdinalIgnoreCase));
-			if(cap.Name!=null) {
-				return ToHex(cap.Number);
+			//A label may hold parentheses itself ("Continuous mode (1.6)"): the whole text first, then the part before "(".
+			NameEntry entry=_listEntries.FirstOrDefault(x => x.Kind==kind && string.Equals(x.Name,trimmed,StringComparison.OrdinalIgnoreCase))
+				??_listEntries.FirstOrDefault(x => x.Kind==kind && string.Equals(x.Name,namePart,StringComparison.OrdinalIgnoreCase));
+			if(entry!=null) {
+				return ToHex(entry.Number);
 			}
-			return text??"";
+			return trimmed.EndsWith("(unnamed)",StringComparison.OrdinalIgnoreCase) ? namePart : text;
 		}
 
-		///<summary>The help line: the names that can be typed, or how to add them.</summary>
+		///<summary>The named values of kind for a list: (what is stored, what is shown), in number order. Empty when kind has no names.</summary>
+		public List<KeyValuePair<string,string>> GetChoices(CaptureSettingKind kind) {
+			return GetEntries(kind).Select(x => new KeyValuePair<string,string>(ToHex(x.Number),x.Name)).ToList();
+		}
+
+		///<summary>The help line of a capability row: GetHelp of kind Capability with no value.</summary>
 		public string GetHelp() {
-			if(_listCaps.Count==0) {
-				return "To see names instead of numbers, list them in capture.ini under ["+SectionCapabilityNames+"], one per line: NAME=0x8001.";
+			return GetHelp(CaptureSettingKind.Capability,"");
+		}
+
+		///<summary>The help line for a row of kind with the value text: the source's help of the chosen capability with its number (for
+		///support), or the names that can be typed, or how names appear.</summary>
+		public string GetHelp(CaptureSettingKind kind,string text) {
+			if(!IsNamedKind(kind)) {
+				return "";
 			}
-			return "Type the name or the number. Names from capture.ini ["+SectionCapabilityNames+"]: "
-				+string.Join(", ",_listCaps.OrderBy(x => x.Number).Select(x => x.Name))+".";
+			List<NameEntry> listEntries=GetEntries(kind);
+			if(listEntries.Count==0) {
+				if(kind==CaptureSettingKind.Capability) {
+					return "Run Test capture once: a sensor driver that names its capabilities then shows them here by name. "
+						+"Otherwise list names in capture.ini under ["+SectionCapabilityNames+"], one per line: NAME=0x8001.";
+				}
+				return "Run Test capture once: a sensor driver that names these numbers in its settings description then shows them here by name.";
+			}
+			int number;
+			if(kind!=CaptureSettingKind.CodeList && TryParseHex(text,out number)) {
+				NameEntry entry=Find(kind,number);
+				if(entry!=null) {
+					return entry.Name+(entry.Help=="" ? "" : ": "+entry.Help)+" ("+ToHex(entry.Number)+(entry.IsFromSource ? ", named by the sensor driver" : "")+").";
+				}
+			}
+			string names=string.Join(", ",listEntries.Select(x => x.Name));
+			return kind==CaptureSettingKind.CodeList ? "Type the names or numbers, separated by |: "+names+"."
+				: "Pick one, or type its name or number: "+names+".";
 		}
 
 		private static string ToHex(int number) {

@@ -376,6 +376,11 @@ namespace ImagingDeviceManager.Helper32 {
 				WriteNullableInt(w,x.QuerySupport);
 				WriteNullableUShort(w,x.ConditionCode);
 			});
+			WriteList(writer,info.ListCapabilityLabels,(w,x) => {
+				w.Write(x.Number);
+				WriteString(w,x.Label);
+				WriteString(w,x.Help);
+			});
 		}
 
 		public static TwainCaptureSourceInfo ReadSourceInfo(BinaryReader reader) {
@@ -415,6 +420,11 @@ namespace ImagingDeviceManager.Helper32 {
 				Number=r.ReadUInt16(),
 				QuerySupport=ReadNullableInt(r),
 				ConditionCode=ReadNullableUShort(r),
+			});
+			info.ListCapabilityLabels=ReadList(reader,r => new TwainCapabilityLabel {
+				Number=r.ReadUInt16(),
+				Label=ReadString(r),
+				Help=ReadString(r),
 			});
 			return info;
 		}

@@ -469,7 +469,7 @@ namespace ImagingDeviceManager.Tests {
 			List<TwainHelperEvent> listRead=TwainHelperWire.Read(TwainHelperWire.Write(w => TwainHelperWire.WriteEvents(w,listEvents)),TwainHelperWire.ReadEvents);
 			Assert.AreEqual("d1",listRead[0].DisplayPayloadId);
 			Assert.AreEqual(image.DisplayDib.Length,listRead[0].DisplayPayloadLength);
-			Assert.AreEqual(3,TwainHelperCommands.VERSION,"The wire changed: both ends refuse another version.");
+			Assert.AreEqual(4,TwainHelperCommands.VERSION,"The wire changed: both ends refuse another version.");
 		}
 	}
 }

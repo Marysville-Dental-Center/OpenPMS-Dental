@@ -102,8 +102,9 @@ namespace ImagingCapture.UI {
 				return;
 			}
 			string text=textValue.Text;
-			if(_model.ListRows[_idxSelected].Def.Kind==CaptureSettingKind.Capability) {
-				text=_model.CapabilityNames.ToStored(text);//FB-1: a typed name from [CapabilityNames] is stored as its hex number
+			CaptureSettingKind kind=_model.ListRows[_idxSelected].Def.Kind;
+			if(CaptureCapabilityNames.IsNamedKind(kind)) {
+				text=_model.CapabilityNames.ToStored(kind,text);//FB-1, IMG-CAPLABEL: a typed name is stored as its hex number
 			}
 			_model.SetText(_idxSelected,text);
 			RefreshView(isEditorKept:true);
@@ -263,14 +264,15 @@ namespace ImagingCapture.UI {
 			gridSettings.ListGridRows.Clear();
 			foreach(CaptureSettingRow row in _model.ListRows) {
 				GridRow gridRow=new GridRow();
-				//A capability number shows its name from [CapabilityNames] instead of the hex number; an unnamed one keeps its number.
-				bool isCapability=row.Def.Kind==CaptureSettingKind.Capability;
+				//IMG-CAPLABEL: a capability, condition code or image information number shows its name (from the sensor driver, or capture.ini
+				//[CapabilityNames]) instead of the hex number; an unnamed one keeps its number.
+				bool isNamed=CaptureCapabilityNames.IsNamedKind(row.Def.Kind);
 				gridRow.Cells.Add(row.DisplayName);
-				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Text) : GetValueText(row));
-				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.Def.DefaultText) : row.Def.DefaultText);
+				gridRow.Cells.Add(isNamed ? _model.CapabilityNames.ToDisplay(row.Def.Kind,row.Text) : GetValueText(row));
+				gridRow.Cells.Add(isNamed ? _model.CapabilityNames.ToDisplay(row.Def.Kind,row.Def.DefaultText) : row.Def.DefaultText);
 				gridRow.Cells.Add(row.Def.IsGated ? "X" : "");
 				gridRow.Cells.Add(GetSharedText(row));
-				gridRow.Cells.Add(isCapability ? _model.CapabilityNames.ToDisplay(row.SavedText??"")
+				gridRow.Cells.Add(isNamed ? _model.CapabilityNames.ToDisplay(row.Def.Kind,row.SavedText??"")
 					: (row.Def.Kind==CaptureSettingKind.ImageCategory && _model.GetCategoryName(row.SavedText??"")!="" ? _model.GetCategoryName(row.SavedText)
 					: row.SavedText??""));
 				gridRow.Cells.Add(GetNote(row));
@@ -317,7 +319,8 @@ namespace ImagingCapture.UI {
 				listNotes.Add(Lang.g(this,"changed outside Open PMS - Dental"));
 			}
 			if(row.Text!=row.BaselineText) {
-				string baselineText=row.Def.Kind==CaptureSettingKind.Capability ? _model.CapabilityNames.ToDisplay(row.BaselineText) : row.BaselineText;
+				string baselineText=CaptureCapabilityNames.IsNamedKind(row.Def.Kind) ? _model.CapabilityNames.ToDisplay(row.Def.Kind,row.BaselineText)
+					: row.BaselineText;
 				listNotes.Add(Lang.g(this,"edited, was")+" "+(baselineText=="" ? Lang.g(this,"(empty)") : baselineText));
 			}
 			if(row.IsShared!=row.IsSharedBaseline) {
@@ -339,7 +342,10 @@ namespace ImagingCapture.UI {
 			try {
 				CaptureSettingRow row=_idxSelected>=0 && _idxSelected<_model.ListRows.Count ? _model.ListRows[_idxSelected] : null;
 				bool isCategory=row!=null && row.Def.Kind==CaptureSettingKind.ImageCategory;
-				bool isList=row!=null && (row.Def.Kind==CaptureSettingKind.Switch || row.Def.Kind==CaptureSettingKind.Choice || isCategory);
+				//IMG-CAPLABEL: a capability or display item row is a list of the named ones once the sensor driver (or capture.ini) names them.
+				bool isNamedList=row!=null && (row.Def.Kind==CaptureSettingKind.Capability || row.Def.Kind==CaptureSettingKind.DisplayItem)
+					&& _model.CapabilityNames.HasNames(row.Def.Kind);
+				bool isList=row!=null && (row.Def.Kind==CaptureSettingKind.Switch || row.Def.Kind==CaptureSettingKind.Choice || isCategory || isNamedList);
 				comboValue.Visible=isList;
 				textValue.Visible=row!=null && !isList;
 				butNewCategory.Visible=isCategory && _model.CanCreateCategory;
@@ -358,6 +364,22 @@ namespace ImagingCapture.UI {
 					}
 					comboValue.SelectedIndex=_listComboValues.IndexOf(row.Text);
 				}
+				else if(isNamedList) {
+					_listComboValues=new List<string> { "" };
+					comboValue.Items.Clear();
+					comboValue.Items.Add(row.Def.Kind==CaptureSettingKind.DisplayItem ? Lang.g(this,"(none: off)") : Lang.g(this,"(not used)"));
+					foreach(KeyValuePair<string,string> choice in _model.CapabilityNames.GetChoices(row.Def.Kind)) {
+						_listComboValues.Add(choice.Key);
+						comboValue.Items.Add(choice.Value);
+					}
+					int idxCurrent=FindStoredChoice(row.Text);
+					if(row.Text!="" && idxCurrent<0) {
+						_listComboValues.Add(row.Text);//a number no source named: shown as written
+						comboValue.Items.Add(_model.CapabilityNames.ToDisplay(row.Def.Kind,row.Text));
+						idxCurrent=_listComboValues.Count-1;
+					}
+					comboValue.SelectedIndex=row.Text=="" ? 0 : idxCurrent;
+				}
 				else if(row!=null && isList) {
 					_listComboValues=new List<string> { "" };
 					_listComboValues.AddRange(row.Def.Kind==CaptureSettingKind.Switch ? new List<string> { "0","1" } : row.Def.ArrayChoices.ToList());
@@ -371,13 +393,33 @@ namespace ImagingCapture.UI {
 					comboValue.SelectedIndex=_listComboValues.IndexOf(row.Text);
 				}
 				else if(row!=null) {
-					textValue.Text=row.Def.Kind==CaptureSettingKind.Capability ? _model.CapabilityNames.ToEditText(row.Text) : row.Text;
+					textValue.Text=CaptureCapabilityNames.IsNamedKind(row.Def.Kind) ? _model.CapabilityNames.ToEditText(row.Def.Kind,row.Text) : row.Text;
 				}
 				FillEditorLabels();
 			}
 			finally {
 				_isFilling=isFillingBefore;
 			}
+		}
+
+		///<summary>The index in _listComboValues of the stored number text (0x8001 and 0x8001 written another way are the same), or -1.</summary>
+		private int FindStoredChoice(string text) {
+			string stored=(text??"").Trim();
+			for(int i=1;i<_listComboValues.Count;i++) {
+				if(string.Equals(_listComboValues[i],stored,StringComparison.OrdinalIgnoreCase) || NormalizeHex(stored)==_listComboValues[i])
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		///<summary>"0x8001" for "8001", "0X8001" or "0x8001"; the text otherwise.</summary>
+		private static string NormalizeHex(string text) {
+			string digits=text.StartsWith("0x",StringComparison.OrdinalIgnoreCase) ? text.Substring(2) : text;
+			int value;
+			return int.TryParse(digits,System.Globalization.NumberStyles.AllowHexSpecifier,System.Globalization.CultureInfo.InvariantCulture,out value)
+				? "0x"+value.ToString("X4",System.Globalization.CultureInfo.InvariantCulture) : text;
 		}
 
 		private void FillEditorLabels() {
@@ -391,8 +433,8 @@ namespace ImagingCapture.UI {
 			}
 			labelSelected.Text=row.DisplayName+(row.Def.IsGated ? " "+Lang.g(this,"(gated)") : "");
 			labelHelp.Text=row.Def.Help;
-			if(row.Def.Kind==CaptureSettingKind.Capability) {
-				labelHelp.Text+=" "+_model.CapabilityNames.GetHelp();
+			if(CaptureCapabilityNames.IsNamedKind(row.Def.Kind)) {
+				labelHelp.Text+=" "+_model.CapabilityNames.GetHelp(row.Def.Kind,row.Text);
 			}
 			if(row.Def.Kind==CaptureSettingKind.ImageCategory && _model.GetRawCategoryWarning()!="") {
 				labelHelp.Text=_model.GetRawCategoryWarning();//the patient picture letter: the warning first, the help after it does not fit
@@ -409,7 +451,8 @@ namespace ImagingCapture.UI {
 			string text=Lang.g(this,"Default")+": "+(row.Def.DefaultText=="" ? Lang.g(this,"(none)") : row.Def.DefaultText);
 			if(row.SavedText!=null) {
 				string savedText=row.Def.Kind==CaptureSettingKind.ImageCategory && _model.GetCategoryName(row.SavedText)!=""
-					? _model.GetCategoryName(row.SavedText) : row.SavedText;//a category by its name
+					? _model.GetCategoryName(row.SavedText)//a category by its name
+					: CaptureCapabilityNames.IsNamedKind(row.Def.Kind) ? _model.CapabilityNames.ToDisplay(row.Def.Kind,row.SavedText) : row.SavedText;
 				text+="; "+Lang.g(this,"last saved")+": "+(savedText=="" ? Lang.g(this,"(empty)") : savedText);
 			}
 			labelDefault.Text=text;

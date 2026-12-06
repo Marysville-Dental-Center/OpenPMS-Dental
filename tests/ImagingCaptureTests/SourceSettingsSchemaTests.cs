@@ -39,6 +39,23 @@ namespace ImagingCaptureTests {
 		}
 
 		[TestMethod]
+		public void Parse_NamesOfCodesAndImageItems_Optional_BadEntriesLeftOut() {
+			string error;
+			string json="{\"schema\":\"source-settings-schema/1\",\"settings\":[{\"key\":\"Sensor.X\",\"type\":\"text\"}],"
+				+"\"conditionCodes\":[{\"number\":32774,\"label\":\"Images pending\"},{\"number\":32775,\"label\":\"Closing\"},"
+				+"{\"number\":9,\"label\":\"Standard\"},{\"number\":32774,\"label\":\"Again\"},{\"number\":32776,\"label\":\"<b>\"},\"x\"],"
+				+"\"extImageInfo\":[{\"number\":32769,\"label\":\"Display image (8-bit)\"}]}";
+			SourceSettingsSchema schema=SourceSettingsSchema.Parse(json,out error);
+			Assert.IsNotNull(schema,error);
+			CollectionAssert.AreEqual(new[] { "Images pending","Closing" },schema.ListConditionCodeNames.Select(x => x.Label).ToArray());
+			Assert.AreEqual(0x8001,schema.ListExtImageInfoNames.Single().Number);
+			schema=SourceSettingsSchema.Parse(Doc("{\"key\":\"Sensor.X\",\"type\":\"text\"}"),out error);
+			Assert.AreEqual(0,schema.ListConditionCodeNames.Count,"A 1.4 description: no names.");
+			schema=SourceSettingsSchema.Parse(Head+"{\"key\":\"Sensor.X\",\"type\":\"text\"}],\"conditionCodes\":{}}",out error);
+			Assert.IsNotNull(schema,"A names list in another form is left out, not the description: "+error);
+		}
+
+		[TestMethod]
 		public void Parse_Malformed_Refused() {
 			AssertRefused("","is empty");
 			AssertRefused("{\"schema\":\"source-settings-schema/1\",\"settings\":[","not a JSON object");
