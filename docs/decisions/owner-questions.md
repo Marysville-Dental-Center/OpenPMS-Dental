@@ -1942,3 +1942,11 @@ The owner approved the settings window's gallery G-CA-GPO on 2026-12-06: "Approv
 The owner said: "Release 0.3.1 now." Since 0.3: the office CA from Group Policy (CA-GPO), the 271 frequency limits (ELIG-HSD), Capture
 settings without hex numbers (IMG-CAPLABEL) and the Edit Claim closing fix; no database step and the same .NET runtime, so the OpenPMS API
 needs no new tag. Released from the tag `v0.3.1` built on GitHub Actions, unsigned, as 0.3.
+
+## Claims, reports and eligibility through the OpenPMS API (2026-12-06)
+
+Relayed by the OpenPMS API's clearinghouse work: Open PMS uses the API as its clearinghouse, in the places every clearinghouse connection
+already plugs into (the API's proposal, section 7.3). On the name, the owner: "Why do they call it the bridge? It's just open pms calling
+the API right?" Text people read says Open PMS sends claims, gets reports and checks eligibility through the OpenPMS API ("the clearinghouse
+connection to the API"); "comm bridge" stays only in the code that already has that name. Design:
+[specs/clearinghouse-openpms-api.md](../specs/clearinghouse-openpms-api.md) (package CH-API).

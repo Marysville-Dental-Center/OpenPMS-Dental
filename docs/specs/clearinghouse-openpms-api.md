@@ -1,0 +1,144 @@
+# Claims, reports and eligibility through the OpenPMS API (CH-API)
+
+Status (2026-12-06): design, package CH-API, for review by the OpenPMS API's clearinghouse work. The API side is written and built: the
+specification's `openapi/clearinghouse.yaml` (OpenPMS-Dental-API) and its implementation (OpenPMS-Dental-API-Service). This document is the
+program's side, as the API's proposal (section 7.3, "In the Open PMS client") asks.
+
+## Why
+
+The practice's clearinghouse is the OpenPMS API: Open PMS sends every claim batch to it, gets its reports (999, 277, 835) from it and asks it
+for eligibility. The API reaches each payer however the payer allows and answers in X12, so the program's own X12 handling (the etrans log,
+acknowledgement matching, ERAs in Manage, benefit import) stays as it is. Only how the bytes travel is new.
+
+Staff see the screens they know: **Send Claims**, **Get Reports**, eligibility from the insurance plan, ERAs in Manage. In the clearinghouse
+setup they choose **OpenPMS API** as the clearinghouse's connection. No password or login is set there: the program uses this computer's
+connection to the API and its certificate, so no staff credential reaches the API (common rule, "Identity and permissions").
+
+In text people read this is "the clearinghouse connection to the API"; "comm bridge" stays only in the code that already has that name
+(`EclaimsCommBridge`).
+
+## 1. The connection's value
+
+- `EclaimsCommBridge.OpenPmsApi=111`. Open Dental's values end at 22. `clearinghouse.CommBridge` is `tinyint(3) unsigned` and
+  `electid.CommBridge` `tinyint(4)`, so the fork-only value comes from the tinyint region (100 to 127,
+  [FORK-ENUMS](../port-notes/FORK-ENUMS.md)). The OpenPMS API feature takes the tinyint range 104 to 111 (free today), counted down from 111.
+  `EclaimsCommBridge` joins `ForkEnums.ArrayTinyIntEnums`; `ForkEnumRangeTests` holds code and document together. No schema change.
+- Code that treats the enum as running 0 to 22 without gaps is changed to use the values: `FormClearinghouseEdit` fills its list from
+  `Enum.GetValues` and selects by value (today `SelectedIndex=(int)CommBridge`). Every other place that turns an index into the enum is found
+  and fixed the same way (a test walks the code for `(EclaimsCommBridge)` casts of an index).
+
+## 2. The transport: X12 over the API
+
+`ApiTransport` sends and accepts JSON only today. It gains one method for X12, `SendX12(ApiCall call,string x12)`:
+
+- request body `application/edi-x12` (UTF-8; the program's X12 is ASCII), `Accept: application/edi-x12`;
+- the answer: status, the X12 text (or the JSON body of a `202`), and the headers `Location`, `Retry-After`, `Openpms-Inquiry`,
+  `Idempotent-Replayed`;
+- the same TLS, session, token refresh, size cap, log and problem mapping as every other call (`ApiException` and its kinds);
+- `GET .../x12` uses the same method without a body.
+
+The clearinghouse operations are added to `tools/api-client/operations.txt` and the generated models regenerated, with `spec-pin.txt` moved
+to the specification commit that has them. A hand-written `Api/Clearinghouse/ClearinghouseApiClient.cs` wraps the operations the program
+uses, taking a `Func<ApiSession>` like `CommClient`.
+
+Before the first call the program checks that the API serves the operations (`/capabilities`). When it does not, or the API address is not
+set on this computer, staff get one message: "The OpenPMS API on this computer does not offer the clearinghouse. Check Setup > OpenPMS API."
+(the wording follows the API connection's other messages).
+
+## 3. Send Claims
+
+`Eclaims.SendBatch` gets a branch for `OpenPmsApi`, beside the other connections:
+
+1. The 837 batch the program writes today (5010) is sent as it is to `submitClearinghouseBatch` (`POST /clearinghouse/batches`), with an
+   `Idempotency-Key` made once per batch, so a retry after a dropped connection replays the first answer instead of sending the claims twice.
+2. The answer is the 999 (or a TA1), at once. It is imported right away through the one import routine every report goes through,
+   `Etranss.ProcessIncomingReport`, so the batch's acknowledgement shows as with any clearinghouse (accepted, or rejected with the 999's
+   errors). The API keeps the same acknowledgement in its reports already acknowledged, so Get Reports does not import it twice.
+3. The claims are marked sent and the batch's etrans saved as today (`SetClaimSentOrPrinted`), only once the API answered `201`. A refusal
+   (`400`, `422`, the API down) leaves the claims unsent, with the API's message.
+
+The claim export file (`IsClaimExportAllowed`) is not needed and stays off for this connection. Validate without sending
+(`validateClearinghouseBatch`) is not used by the program yet.
+
+## 4. Get Reports
+
+`Clearinghouses.RetrieveReports` gets a branch for `OpenPmsApi`. Unlike the connections that download files into the response folder, it
+imports each report straight away, so nothing is left on disk:
+
+1. `listClearinghouseReports` (the reports not yet acknowledged, oldest first, page by page).
+2. For each: `getClearinghouseReportX12`, then the import routine (`Etranss.ProcessIncomingReport`): 999, 997, TA1, 277CA, 277 and 835 go
+   where they go today, the 835 to Manage (ERAs). An unsolicited 835 the API built from a payer's records is matched like any ERA whose claim
+   identifier the program does not know.
+3. Then `acknowledgeClearinghouseReport` with the etrans the import made. A report that fails to import is not acknowledged: it stays listed
+   and is tried again at the next Get Reports; the failure is logged with the report's number and type only.
+4. **A late 271** (`Eligibility271`, an eligibility answer that came after the request stopped waiting) is attached to its 270: the program
+   fetches the 270 as sent (`getClearinghouseEligibilityX12?Request=true`), finds this program's 270 etrans by its batch number (GS06, unique
+   per clearinghouse), and saves the 271 against it as `x270Controller` does with an answer that came at once. Staff open it from the
+   insurance plan's eligibility history as today. A 271 with no 270 here is saved on its own and logged.
+
+The automatic report retrieval (`ClaimReportReceiveInterval`, on the computer named in `ClaimReportComputerName`) uses the same branch, so
+nothing else changes. The API's `clearinghouse.report.available` event could replace that timer later; not in this package.
+
+## 5. Eligibility
+
+`x270Controller.RequestBenefits` gets a branch for `OpenPmsApi`, and the three checks that allow eligibility only for some connections let
+it through: `x270Controller.TryInsVerifyRequest`, `FormInsPlan.butGetElectronic_Click`, and the batch insurance verification that uses it
+(`InsVerifies`).
+
+- The 270 the program writes today (4010, `004010X092A1`) goes to `requestClearinghouseEligibility` with `Prefer: wait=120` (the most the
+  API waits). Moving the program's 270 to 5010 is a separate package.
+- `200`: the 271 (or a 999 or TA1 for a 270 that could not be read) goes where an answer goes today.
+- `202`: the payer is slow. **From the insurance plan**, a progress window says "Waiting for the payer's answer" with **Cancel**; the program
+  asks the inquiry's `x12` again at each `Retry-After` until the 271 comes or staff cancel. After Cancel the answer comes later with Get
+  Reports (section 4). There is no fixed time limit: staff decide how long to wait.
+  **Batch insurance verification** does not wait: it sends with `Prefer: respond-async`, and the answers come with Get Reports.
+- The request runs off the UI thread (the window's progress, `ODProgress`), never blocking it.
+
+## 6. The clearinghouse setup window
+
+`FormClearinghouseEdit`, with **OpenPMS API** chosen:
+
+- the login, password, export and response folders, and the vendor-specific groups are hidden; a line says "Claims, reports and eligibility
+  go through this computer's OpenPMS API connection (<address>)", or "This computer has no OpenPMS API connection: set it in Setup > OpenPMS
+  API." when it has none;
+- the claim format must be one of the 5010 837s; another is refused on OK with a message;
+- ERA behaviour (automatic posting) stays as for other connections: the program posts ERAs until the API's billing engine does
+  (proposal 7.2).
+
+The envelope values (ISA and GS sender and receiver) stay in the window as for any clearinghouse; the API's receiver ID is the one the
+implementation documents (open question 1).
+
+## 7. Not in this package
+
+Attachments (the API has `attachments`; the claim window's attachment tab stays with the connections that have it), the window for mailings
+to print and for interventions, claims held for a person to send through a payer's site, the program's 270 in 5010, and the event that would
+replace the report timer. Each is its own package when the API side is ready.
+
+## 8. Permissions
+
+The API checks each operation's permission (`ClaimSend`, `ClaimView`, `InsuranceVerification`, `InsPlanEdit`) for the signed-in user, from
+Open PMS's own permission model. The program's screens keep their checks as today (Send Claims and Get Reports need `ClaimSend`); a `403`
+from the API is shown with its permission name, as the API connection does elsewhere.
+
+## 9. Tests
+
+- A new test suite (`CHAPITests`, with the database, `DoNotParallelize`) against the in-process fake API server (`FakeApiServer`) with a
+  `FakeClearinghouseApi`: a batch sent and its 999 imported (accepted and rejected), a TA1, an idempotent retry, the API down (claims stay
+  unsent); Get Reports importing a 999, a 277 and an 835 and acknowledging each, a report that fails to import left unacknowledged, a late
+  271 attached to its 270; eligibility `200`, `202` then the 271, Cancel, a 999 for a bad 270; batch verification asynchronous.
+- `ApiTransport` X12 tests in `OpenPmsApiTests` (content types, headers, the size cap, `202`).
+- The enum: `ForkEnumRangeTests` with the new tinyint range, and the setup window's list by value.
+- The setup window: a before/after gallery at 100% and 150% for the owner (UI rules).
+
+## 10. Documents
+
+A how-to guide, "Send claims and check eligibility through the OpenPMS API" (setup, Send Claims, Get Reports, eligibility, with
+screenshots), linked from [how-to/README.md](../how-to/README.md); the port note; the release notes; [FORK-ENUMS](../port-notes/FORK-ENUMS.md).
+
+## Open questions (for the API side)
+
+1. **The envelope:** which ISA05/ISA06, ISA07/ISA08 and GS02/GS03 values the API expects in the 837 and the 270 (or whether it takes any).
+2. **A late 271:** does `getClearinghouseEligibilityX12?Request=true` return the 270 byte for byte as the program sent it (so its GS06 finds
+   the program's etrans)? Or could the report's metadata carry the 270's `GS06` directly?
+3. **Batch verification:** is `Prefer: respond-async` the right choice for many inquiries at once, and is there a rate the program should
+   keep to (the API answers `429`)?
