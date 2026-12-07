@@ -26,7 +26,7 @@ namespace RegistryTests {
 			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
 			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
 			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
-			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API);
+			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API && !x.IsTinyInt);//CH-API added its tinyint range
 			Assert.IsFalse(range.IsTinyInt);
 			Assert.AreEqual(10200,range.First);
 			Assert.AreEqual(10249,range.Last);

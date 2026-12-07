@@ -113,8 +113,10 @@ namespace BINBTests {
 			int indexHandler=source.IndexOf("private void comboCommBridge_SelectionChangeCommitted(");
 			int indexMessage=source.IndexOf("OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE",indexHandler);
 			Assert.IsTrue(indexHandler>0 && indexMessage>indexHandler && indexMessage<source.IndexOf("FillListBoxEraBehavior();",indexHandler));
-			//The list keeps every name, so the positions stay the stored numbers.
-			StringAssert.Contains(source,"for(int i=0;i<Enum.GetNames(typeof(EclaimsCommBridge)).Length;i++) {");
+			//The list keeps every name, by value (CH-API: OpenPmsApi is 111, so positions are not the stored numbers).
+			StringAssert.Contains(source,"foreach(EclaimsCommBridge commBridge in Enum.GetValues(typeof(EclaimsCommBridge))) {");
+			StringAssert.Contains(source,"comboCommBridge.SetSelectedEnum(ClearinghouseCur.CommBridge);");
+			Assert.IsFalse(source.Contains("(EclaimsCommBridge)comboCommBridge.SelectedIndex"),"The selection is read by value.");
 		}
 
 		[TestMethod]

@@ -1,0 +1,40 @@
+# Send claims and check eligibility through the OpenPMS API
+
+Make the practice's OpenPMS API its clearinghouse: Open PMS sends claim batches to it, gets the payers' reports (999, 277, 835) from it and
+asks it for eligibility. Staff keep the screens they know: **Send Claims**, **Get Reports**, eligibility from the insurance plan and ERAs in
+Manage. There is no login or password to set: each computer uses its own connection to the API.
+
+![Edit Clearinghouse with OpenPMS API chosen: the receiver fields filled, the line naming this computer's API connection](../screenshots/howto-clearinghouse-openpms-api.png)
+
+## Before you start
+
+- Each computer that sends claims or checks eligibility has the API's address ([set up the OpenPMS API](set-up-the-openpms-api.md)).
+- The API offers the clearinghouse. If it does not, Send Claims says so and sends nothing.
+
+## Set it up
+
+1. **Setup** > **Family/Insurance** > **Clearinghouses**, then **Add** (or double-click the clearinghouse to change).
+2. In **Comm Bridge**, choose **OpenPMS API**. The login, password and folders disappear; empty receiver fields get `ZZ` and `OPENPMSAPI`.
+3. In **Format**, choose `x837D_5010_dental` (or `x837_5010_med_inst` for medical claims).
+4. Fill the sender fields as for any clearinghouse, and keep them the same once claims are sent: unsolicited 835s go to the sender of the
+   latest batch.
+5. Check the line under the X12 fields: it names this computer's API connection.
+6. **Save**. In the Clearinghouses list, select it and click **Dental** under **Set Default**, and **Eligibility** to use it for
+   eligibility too.
+
+Delta's claims are not sent through the API yet. Route Delta's payer IDs to another clearinghouse until the API can hold a claim for a
+person to send through the payer's site.
+
+## Every day
+
+- **Send Claims** as before. The API's acknowledgement (999 or TA1) comes back at once and shows with the batch. If the API refuses the
+  batch or cannot be reached, the claims stay unsent and the message says why.
+- **Get Reports** as before (or the automatic retrieval). Each report is imported as it comes; one that cannot be imported is tried again
+  next time.
+- **Eligibility** from the insurance plan (**Request** under **Request Electronic Benefits**): a window waits for the payer's answer, which usually takes
+  under a minute. **Cancel** stops waiting; the answer then comes with the next Get Reports and is kept with the request in the plan's
+  eligibility history.
+- **Batch insurance verification** is done by the API's own job; the program sends none of its own while the API is the eligibility
+  clearinghouse.
+
+Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md).

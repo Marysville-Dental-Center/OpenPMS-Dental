@@ -145,7 +145,10 @@ namespace RegistryTests {
 			foreach(EnumPermType permType in new[] { EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,EnumPermType.AnalyticsDrillDown }) {
 				Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(permType),permType.ToString());
 			}
-			Assert.AreEqual(20,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
+			//CH-API: the clearinghouse connection to the API, from the OpenPMS API's tinyint range.
+			Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(EclaimsCommBridge.OpenPmsApi));
+			Assert.AreEqual(111,(int)EclaimsCommBridge.OpenPmsApi);
+			Assert.AreEqual(21,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
 		}
 
 		[TestMethod]

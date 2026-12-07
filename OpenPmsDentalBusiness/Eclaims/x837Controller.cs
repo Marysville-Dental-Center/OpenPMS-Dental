@@ -117,7 +117,9 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return "";
 			}
 			string saveFile="";
-			if(clearinghouseClin.IsClaimExportAllowed) {
+			//CH-API: the OpenPMS API takes the batch itself; no file is written for it (its window has no export folder).
+			bool isFileWritten=clearinghouseClin.IsClaimExportAllowed && clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi;
+			if(isFileWritten) {
 				saveFile=GetFileName(clearinghouseClin,batchNum,isAutomatic);
 				if(saveFile==""){
 					return "";
@@ -131,7 +133,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				MessageBox.Show(odex.Message,"x837");
 				return "";
 			}
-			if(clearinghouseClin.IsClaimExportAllowed) {
+			if(isFileWritten) {
 				if(clearinghouseClin.CommBridge==EclaimsCommBridge.PostnTrack) {
 					//need to clear out all CRLF from entire file
 					messageText=messageText.Replace("\r","");

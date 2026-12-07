@@ -7,4 +7,8 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 
 ## So far
 
-Nothing yet.
+- **Claims, reports and eligibility through the OpenPMS API.** A clearinghouse can now be the practice's OpenPMS API: choose **OpenPMS API**
+  as its connection in the clearinghouse setup, with no login or password. Send Claims, Get Reports and eligibility from the insurance plan
+  then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get
+  Reports. Batch insurance verification is the API's own while it is the eligibility clearinghouse.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md), [design](../specs/clearinghouse-openpms-api.md).)

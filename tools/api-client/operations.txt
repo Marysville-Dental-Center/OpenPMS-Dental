@@ -134,3 +134,10 @@ getMaintRecordValue
 getMaintWorkDays
 getMaintWorkDaySettings
 updateMaintWorkDaySettings
+# CH-API (docs/specs/clearinghouse-openpms-api.md): claims, reports and eligibility through the API, X12 at the boundary.
+submitClearinghouseBatch
+listClearinghouseReports
+getClearinghouseReportX12
+acknowledgeClearinghouseReport
+requestClearinghouseEligibility
+getClearinghouseEligibilityX12

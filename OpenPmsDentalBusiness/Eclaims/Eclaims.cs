@@ -80,6 +80,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 			//----------------------------------------------------------------------------------------
 			//Launch Client Program for this clearinghouse if applicable
+			string ackOpenPmsApi="";//CH-API: the batch's acknowledgement, imported once the claims are marked sent.
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.None){
 				AttemptLaunch(clearinghouseClin,batchNum);
 			}
@@ -181,6 +182,15 @@ namespace OpenPmsDentalBusiness.Eclaims
 					return;
 				}
 			}
+			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				//CH-API (docs/specs/clearinghouse-openpms-api.md, 3): the 837 to the OpenPMS API; its 999 or TA1 comes back at once.
+				if(!OpenPmsApiClearinghouse.SendBatch(OpenPmsApiClearinghouse.CreateClient(),clearinghouseClin,batchNum,messageText,out ackOpenPmsApi,
+					out string errorOpenPmsApi))
+				{
+					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+errorOpenPmsApi);
+					return;
+				}
+			}
 			StringBuilder errorMessage=new StringBuilder();
 			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
 				&& errorMessage.Length > 0)
@@ -220,6 +230,10 @@ namespace OpenPmsDentalBusiness.Eclaims
 					//Now we need to update our cache of claims to reflect the change that took place in the database above in Etranss.SetClaimSentOrPrinted()
 					queueItems[j].ClaimStatus="S";
 				}
+			}
+			if(ackOpenPmsApi!="") {
+				//CH-API: the acknowledgement matches the batch's claims by batch number, so it is imported after they are marked sent.
+				OpenPmsApiClearinghouse.ImportAck(clearinghouseClin,ackOpenPmsApi,Security.CurUser.UserNum);
 			}
 		}
 

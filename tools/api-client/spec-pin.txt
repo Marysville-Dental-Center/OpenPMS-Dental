@@ -3,8 +3,9 @@
 # and workflow operations; API-PIN2 (section 3.12) moved it to main with the communication settings, before CRM-1b; CRM-1b moved it to main
 # with CommSettings.TextPollSeconds; CRM-2 moved it to main with the texting line's picture limit (CommLine.MaxPictureBytes), where a
 # text sent by PatNum or Phone is filed, and placed calls by Phone and PatNum; MAINT-API-1 moved it to main with routine maintenance's 26
-# operations (round 2, the item setup and the work days, then the Pass/Fail values' wording). Move the pin to the first tag's commit in a package of its own.
+# operations (round 2, the item setup and the work days, then the Pass/Fail values' wording); CH-API moved it to main with the clearinghouse's
+# operations (docs/specs/clearinghouse-openpms-api.md). Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=c12aa9aceb541f30e39dc829c1fc8d8becb95ea3
+commit=e8b31ebdbd9cb6196f87df5b666f8542fb5a1bef
 version=1.0.0-draft
-bundle-sha256=27fc090742a4797f626f9fea9db50f62720e2781a2c4aca0b5904435203da09b
+bundle-sha256=2ae1d8b484985031e53edc4795cdfde1d82e8cc20e168b4a0d08b435c4284cab

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
@@ -15,7 +16,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Throws exceptions. The insplan that's passed in need not be properly updated to the database first.</summary>
 		///<returns>The Etrans created from the request. Will be null if the request failed in any way.</returns>
-		public static Etrans RequestBenefits(Clearinghouse clearinghouseClin,InsPlan plan,long patNum,Carrier carrier,InsSub insSub,out string error) {
+		///<param name="cancellationToken">CH-API: stops waiting for a slow payer's answer through the OpenPMS API (null is returned with error, and the
+		///answer comes with Get Reports).</param>
+		public static Etrans RequestBenefits(Clearinghouse clearinghouseClin,InsPlan plan,long patNum,Carrier carrier,InsSub insSub,out string error,
+			CancellationToken cancellationToken=default)
+		{
 			error="";
 			Patient pat=Patients.GetPat(patNum);
 			Patient subsc=Patients.GetPat(insSub.Subscriber);
@@ -58,6 +63,22 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD) {
 					x12response=WebMD.Benefits270(clearinghouseClin,x12message);
 				}
+				else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+					//CH-API: the 270's batch number (GS06) on its etrans, so an answer that comes later with Get Reports finds it.
+					etrans.BatchNumber=OpenPmsApiClearinghouse.GetGroupControlNumber(x12message)??0;
+					Etranss.Update(etrans);
+					//The note is written when the payer turns out to be slow, before any wait: after a cancel no database command starts on this
+					//thread (ProgressWin). The answer, now or later, replaces it.
+					x12response=OpenPmsApiClearinghouse.Benefits270(OpenPmsApiClearinghouse.CreateClient(),x12message,cancellationToken,
+						() => {
+							etrans.Note=OpenPmsApiClearinghouse.MessagePending;
+							Etranss.Update(etrans);
+						},out long? _);
+					if(x12response==null) {
+						error=OpenPmsApiClearinghouse.MessagePending;
+						return null;
+					}
+				}
 				object[] parameters={clearinghouseClin,x12message,x12response};
 				Plugins.HookAddCode(null,"x270Controller.RequestBenefits_benefits270",parameters);
 				x12response=(string)parameters[2];
@@ -67,6 +88,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				Etranss.Delete(etrans.EtransNum);
 				throw new ApplicationException(Lans.g("FormInsPlan","Connection Error:")+"\r\n"+ex.GetType().Name+"\r\n"+ex.Message);
 			}
+			return ProcessResponse(etrans,clearinghouseClin,x12response,etransHtml,out error);
+		}
+
+		///<summary>CH-API: the handling of the answer to a 270 (the 271, or a 999, 997, 277, 835 or TA1 in its place), as RequestBenefits did it inline:
+		///saves it as the 270's answer and returns the 270, or null with error. Also for an answer that came later (OpenPmsApiClearinghouse.AttachLate271).
+		///The patient, plan and subscription are the 270's. Throws as RequestBenefits did.</summary>
+		public static Etrans ProcessResponse(Etrans etrans,Clearinghouse clearinghouseClin,string x12response,Etrans etransHtml,out string error) {
+			error="";
 			//start to process the 271----------------------------------------------------------
 			X271 x271=null;
 			if(X12object.IsX12(x12response)) {
@@ -96,11 +125,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			}*/
 			//create an etrans for the 271------------------------------------------------------
-			etransMessageText=new EtransMessageText();
+			EtransMessageText etransMessageText=new EtransMessageText();
 			etransMessageText.MessageText=x12response;
 			EtransMessageTexts.Insert(etransMessageText);
 			Etrans etrans271=new Etrans();
-			etrans271.PatNum=patNum;
+			etrans271.PatNum=etrans.PatNum;
 			etrans271.DateTimeTrans=DateTime.Now;
 			etrans271.ClearingHouseNum=clearinghouseClin.HqClearinghouseNum;
 			etrans271.Etype=EtransType.TextReport;
@@ -127,8 +156,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					etrans271.Etype=EtransType.BenefitResponse271;
 				}
 			}
-			etrans271.PlanNum=plan.PlanNum;
-			etrans271.InsSubNum=insSub.InsSubNum;
+			etrans271.PlanNum=etrans.PlanNum;
+			etrans271.InsSubNum=etrans.InsSubNum;
 			etrans271.EtransMessageTextNum=etransMessageText.EtransMessageTextNum;
 			etrans271.MessageText=etransMessageText.MessageText;//Not a DB column, used to save queries for some calling methods (OpenDentalService).
 			if(etransHtml!=null) {

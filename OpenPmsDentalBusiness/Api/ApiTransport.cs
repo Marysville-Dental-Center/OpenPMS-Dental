@@ -54,6 +54,11 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiFilePart? FilePart { get; set; }
 		///<summary>The name of the JSON part of a multipart body ("Text" for sendCommText).</summary>
 		public string MultipartJsonName { get; set; }="";
+		///<summary>CH-API (docs/specs/clearinghouse-openpms-api.md, 2): an X12 interchange sent as the body, application/edi-x12 (ApiTransport.SendX12).
+		///Null: no X12 body.</summary>
+		public string? X12Body { get; set; }
+		///<summary>CH-API: the Prefer header (RFC 7240), "wait=120" or "respond-async"; null sends none. Only the tokens the specification names.</summary>
+		public string? Prefer { get; set; }
 
 		public ApiCall(ApiOperation apiOperation) {
 			Operation=apiOperation;
@@ -94,6 +99,29 @@ namespace OpenPmsDentalBusiness.Api {
 			IdempotencyKey=idempotencyKey;
 			Date=date;
 			ReceivedAt=receivedAt;
+		}
+	}
+
+	///<summary>CH-API (docs/specs/clearinghouse-openpms-api.md, 2): the answer of a call that speaks X12. X12: the interchange (a 999, TA1, 271 or a
+	///report), or null when the answer is JSON (a 202: the payer is slow; fetch Location after RetryAfterSeconds). InquiryNum: the Openpms-Inquiry
+	///header, or null.</summary>
+	public sealed class ApiX12Answer {
+		public int Status { get; }
+		public string? X12 { get; }
+		public string Location { get; }
+		public int? RetryAfterSeconds { get; }
+		public long? InquiryNum { get; }
+		public bool IsReplayed { get; }
+		public string IdempotencyKey { get; }
+
+		public ApiX12Answer(int status,string? x12,string location,int? retryAfterSeconds,long? inquiryNum,bool isReplayed,string idempotencyKey) {
+			Status=status;
+			X12=x12;
+			Location=location;
+			RetryAfterSeconds=retryAfterSeconds;
+			InquiryNum=inquiryNum;
+			IsReplayed=isReplayed;
+			IdempotencyKey=idempotencyKey;
 		}
 	}
 
@@ -138,6 +166,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public const int MaxAnswerBytes=16*1024*1024;
 		private const string MediaJson="application/json";
 		private const string MediaProblem="application/problem+json";
+		///<summary>CH-API: X12 at the boundary (the clearinghouse).</summary>
+		public const string MediaX12="application/edi-x12";
 		///<summary>API-PIN2 (3.12): createAuthSession's 403 for a user the communication settings name as a service account (ExcludedUserNames).</summary>
 		public const string CodeServiceAccount="service_account";
 		public const string MessageServiceAccount="The OpenPMS API does not sign people in as this user: it is a service account that programs use. Sign in "
@@ -215,6 +245,80 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
 				(httpResponseMessage,arrayAnswer) => ReadMedia(apiCall,httpResponseMessage,arrayAnswer,mediaTypesAllowed),mediaTypesAllowed));
+		}
+
+		///<summary>CH-API (docs/specs/clearinghouse-openpms-api.md, 2): sends a call that speaks X12: X12Body (when set) as application/edi-x12, and
+		///accepts an X12 answer, or JSON for a 2xx that has none (a 202). The X12 answer is UTF-8, at most MaxAnswerBytes, starts with ISA and has no
+		///control characters but CR, LF and tab; anything else is refused as a whole. A failure status throws as for Send. Retries, the token and the
+		///log as for Send; the X12 is never logged (patient data).</summary>
+		public ApiX12Answer SendX12(ApiCall apiCall) {
+			ApiOperation apiOperation=apiCall.Operation;
+			if(apiCall.Body!=null || apiCall.FilePart!=null || apiCall.StatusesAsAnswer!=null || apiOperation.TypeRequest!=null) {
+				throw new ArgumentException(apiOperation.OperationId+": an X12 call has no JSON body and answers failures as failures.",nameof(apiCall));
+			}
+			if((apiOperation.Method=="POST")!=(apiCall.X12Body!=null)) {
+				throw new ArgumentException(apiOperation.OperationId+": X12 is sent with a POST, and only with a POST.",nameof(apiCall));
+			}
+			if(apiCall.X12Body!=null && (apiCall.X12Body.Length==0 || Encoding.UTF8.GetByteCount(apiCall.X12Body)>MaxAnswerBytes)) {
+				throw new ArgumentException(apiOperation.OperationId+": the X12 is empty or larger than "+MaxAnswerBytes+" bytes.",nameof(apiCall));
+			}
+			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
+				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
+			}
+			return SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(apiCall,uri,idempotencyKey,timeout,
+				(httpResponseMessage,arrayAnswer) => ReadX12(apiCall,httpResponseMessage,arrayAnswer,idempotencyKey),new[] { MediaX12 }));
+		}
+
+		///<summary>An X12 call's answer (SendX12).</summary>
+		private ApiX12Answer ReadX12(ApiCall apiCall,HttpResponseMessage httpResponseMessage,byte[] arrayAnswer,string idempotencyKey) {
+			string operationId=apiCall.Operation.OperationId;
+			int status=(int)httpResponseMessage.StatusCode;
+			if(status<200 || status>=300) {
+				ReadAnswer<ApiEmpty>(apiCall,httpResponseMessage,arrayAnswer,"");
+				throw new InvalidOperationException(operationId+": a failure status was read as an answer.");
+			}
+			string location=httpResponseMessage.Headers.Location?.ToString()??"";
+			int? retryAfterSeconds=null;
+			TimeSpan? timeSpanRetryAfter=httpResponseMessage.Headers.RetryAfter?.Delta;
+			if(timeSpanRetryAfter!=null) {
+				retryAfterSeconds=(int)Math.Min(3600,Math.Max(0,timeSpanRetryAfter.Value.TotalSeconds));
+			}
+			long? inquiryNum=null;
+			if(httpResponseMessage.Headers.TryGetValues("Openpms-Inquiry",out IEnumerable<string>? enumerableInquiry)
+				&& long.TryParse(enumerableInquiry.FirstOrDefault()?.Trim(),System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,
+				out long inquiryNumParsed) && inquiryNumParsed>0)
+			{
+				inquiryNum=inquiryNumParsed;
+			}
+			bool isReplayed=httpResponseMessage.Headers.TryGetValues("Idempotent-Replayed",out IEnumerable<string>? enumerableReplayed)
+				&& enumerableReplayed.Any(x => string.Equals(x.Trim(),"true",StringComparison.OrdinalIgnoreCase));
+			string mediaType=httpResponseMessage.Content.Headers.ContentType?.MediaType??"";
+			if(string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase)) {
+				//A 2xx without X12 (the payer is slow): the headers say where to fetch it.
+				return new ApiX12Answer(status,null,location,retryAfterSeconds,inquiryNum,isReplayed,idempotencyKey);
+			}
+			if(!string.Equals(mediaType,MediaX12,StringComparison.OrdinalIgnoreCase)) {
+				throw Fail(new ApiException(operationId,status,"invalid_answer","","The OpenPMS API's answer to "+operationId+" is not X12."));
+			}
+			string x12;
+			try {
+				x12=new UTF8Encoding(false,true).GetString(arrayAnswer);
+			}
+			catch(DecoderFallbackException ex) {
+				throw Fail(new ApiException(operationId,status,"invalid_answer","","The OpenPMS API's answer to "+operationId+" is not UTF-8 text.",null,ex));
+			}
+			if(!IsX12Interchange(x12)) {
+				throw Fail(new ApiException(operationId,status,"invalid_answer","","The OpenPMS API's answer to "+operationId+" is not an X12 interchange."));
+			}
+			return new ApiX12Answer(status,x12,location,retryAfterSeconds,inquiryNum,isReplayed,idempotencyKey);
+		}
+
+		///<summary>CH-API: starts with ISA (after leading white space) and has no control character but CR, LF and tab.</summary>
+		internal static bool IsX12Interchange(string text) {
+			if(!text.TrimStart().StartsWith("ISA",StringComparison.Ordinal)) {
+				return false;
+			}
+			return !text.Any(x => char.IsControl(x) && x!='\r' && x!='\n' && x!='\t');
 		}
 
 		private TResult SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,TResult> funcSendOnce) {
@@ -323,6 +427,12 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!string.IsNullOrEmpty(apiCall.IfMatch)) {
 				httpRequestMessage.Headers.TryAddWithoutValidation("If-Match",apiCall.IfMatch);
 			}
+			if(!string.IsNullOrEmpty(apiCall.Prefer)) {
+				if(!System.Text.RegularExpressions.Regex.IsMatch(apiCall.Prefer,@"^(respond-async|wait=[0-9]{1,3})$")) {
+					throw new ArgumentException(apiOperation.OperationId+": Prefer is respond-async or wait=<seconds>.",nameof(apiCall));
+				}
+				httpRequestMessage.Headers.TryAddWithoutValidation("Prefer",apiCall.Prefer);
+			}
 			if(apiCall.Body!=null) {
 				byte[] arrayBody=SerializeBody(apiCall);
 				ByteArrayContent byteArrayContent=new ByteArrayContent(arrayBody);
@@ -340,6 +450,12 @@ namespace OpenPmsDentalBusiness.Api {
 					multipartFormDataContent.Add(byteArrayContentFile,apiCall.FilePart.Name,apiCall.FilePart.Name.ToLowerInvariant()+extension);
 					httpRequestMessage.Content=multipartFormDataContent;
 				}
+			}
+			else if(apiCall.X12Body!=null) {
+				//CH-API: the interchange as it is (the program's X12 is ASCII; UTF-8 for any other character).
+				ByteArrayContent byteArrayContentX12=new ByteArrayContent(Encoding.UTF8.GetBytes(apiCall.X12Body));
+				byteArrayContentX12.Headers.ContentType=new MediaTypeHeaderValue(MediaX12);
+				httpRequestMessage.Content=byteArrayContentX12;
 			}
 			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource(timeout);
 			HttpResponseMessage httpResponseMessage;

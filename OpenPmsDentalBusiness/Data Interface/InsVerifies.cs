@@ -611,6 +611,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsVerify>>(MethodBase.GetCurrentMethod(),logWriter);
 			}
+			//CH-API (docs/specs/clearinghouse-openpms-api.md, 5): with the OpenPMS API as the eligibility clearinghouse, the API verifies in batches
+			//itself (its EligibilityVerification job writes insverify and insverifyhist), so this does nothing: one writer.
+			Clearinghouse clearinghouseEligibility=Clearinghouses.GetDefaultEligibility();
+			if(clearinghouseEligibility!=null && clearinghouseEligibility.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				logWriter?.WriteLine("BatchPatInsVerify skipped: the OpenPMS API verifies insurance in batches.",LogLevel.Verbose,"InsVerifyBatch");
+				return new List<InsVerify>();
+			}
 			//Mimics FormInsVerificaitonList.GetRowsForGrid(...)
 			bool excludePatVerifyWhenNoIns=PrefC.GetBool(PrefName.InsVerifyExcludePatVerify);
 			bool excludePatClones=(PrefC.GetBool(PrefName.ShowFeaturePatientClone) && PrefC.GetBool(PrefName.InsVerifyExcludePatientClones));

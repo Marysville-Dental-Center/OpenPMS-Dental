@@ -3,8 +3,9 @@
 Tell a computer where the practice's OpenPMS API server is, and check that the two can talk. The address is a connection setting of the
 computer, set where its database connection is set: on the setup package's connection page, or in the connection settings tool. Once it is
 set, the CRM uses it for users with Communication Contacts ([the CRM](use-the-crm.md)), Front Desk Devices and the PINs for the shared
-devices use it ([manage the front desk devices](manage-front-desk-devices.md)), and so does the Workflow window ([see and set up the
-practice's workflow](use-the-workflow-window.md)); no area of the program's own data moves to the API yet. With no address set, the program
+devices use it ([manage the front desk devices](manage-front-desk-devices.md)), and so do the Workflow window ([see and set up the
+practice's workflow](use-the-workflow-window.md)) and a clearinghouse set to the API ([send claims through the OpenPMS
+API](send-claims-through-the-openpms-api.md)); no area of the program's own data moves to the API yet. With no address set, the program
 works exactly as before.
 
 ![The connection settings tool's OpenPMS API section after a successful Test API](../screenshots/howto-openpms-api-connection-settings.png)

@@ -1,0 +1,231 @@
+// The clearinghouse connection to the OpenPMS API: Send Claims, Get Reports and eligibility through the API, in the places every clearinghouse
+// connection plugs into. Package CH-API (docs/specs/clearinghouse-openpms-api.md, sections 3 to 5). Kept out of the windows so it is testable
+// without one; each place passes the client (ClearinghouseApiClient on ApiConnection.GetSession in the program). The X12 is patient data: the log
+// gets report numbers, types, batch and inquiry numbers only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
+
+namespace OpenPmsDentalBusiness.Eclaims {
+	public static class OpenPmsApiClearinghouse {
+		///<summary>Choosing the connection fills empty receiver fields with these (ISA07, ISA08 and GS03; design section 6).</summary>
+		public const string ReceiverQualifier="ZZ";
+		public const string ReceiverId="OPENPMSAPI";
+		public const string MessagePending="The payer has not answered yet. Its answer comes with Get Reports and is kept with this request in the "
+			+"plan's eligibility history.";
+		public const string ReportTypeEligibility271="Eligibility271";
+		///<summary>The wait between two asks for a slow payer's answer when the API names none, and its bounds (Retry-After).</summary>
+		public const int PollSecondsDefault=5;
+		public const int PollSecondsMin=1;
+		public const int PollSecondsMax=60;
+
+		///<summary>The setup window's line for the connection (design section 6): this computer's API address, or that it has none.</summary>
+		public static string GetConnectionText(string address) {
+			if(string.IsNullOrWhiteSpace(address)) {
+				return "This computer has no OpenPMS API connection: set its address in the connection settings tool (OpenPmsDentalDbSettings.exe).";
+			}
+			return "Claims, reports and eligibility go through this computer's OpenPMS API connection ("+address+").";
+		}
+
+		///<summary>The API takes 5010 837s only (design section 6).</summary>
+		public static bool IsFormatAllowed(ElectronicClaimFormat electronicClaimFormat) {
+			return electronicClaimFormat==ElectronicClaimFormat.x837D_5010_dental || electronicClaimFormat==ElectronicClaimFormat.x837_5010_med_inst;
+		}
+
+		public const string MessageFormat="The OpenPMS API takes 5010 claims only: choose the format x837D_5010_dental or x837_5010_med_inst.";
+
+		///<summary>The client on this computer's API connection, for the signed-in user.</summary>
+		public static ClearinghouseApiClient CreateClient() {
+			return new ClearinghouseApiClient(ApiConnection.GetSession);
+		}
+
+		///<summary>The message for a failure of the connection, for staff: the API's own wording, or the configuration's.</summary>
+		public static string GetFailureMessage(Exception ex) {
+			if(ex is ClearinghouseApiNotServedException || ex is ApiException) {
+				return ex.Message;
+			}
+			return "The OpenPMS API could not be reached: "+ex.Message;
+		}
+
+		#region Send Claims
+		///<summary>One key per batch (design section 3): the clearinghouse, the batch number and the batch's own hash, so a retry of the same batch
+		///replays the first answer and another batch never shares it.</summary>
+		public static string MakeBatchIdempotencyKey(long hqClearinghouseNum,int batchNum,string x837) {
+			byte[] arrayHash=SHA256.HashData(Encoding.UTF8.GetBytes(x837));
+			return "opms-ch"+hqClearinghouseNum.ToString(CultureInfo.InvariantCulture)+"-b"+batchNum.ToString(CultureInfo.InvariantCulture)+"-"
+				+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant();
+		}
+
+		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack; false with the reason in error, and then the
+		///claims stay unsent.</summary>
+		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
+			out string error)
+		{
+			ack="";
+			error="";
+			try {
+				ack=clearinghouseApiClient.SubmitBatch(x837,MakeBatchIdempotencyKey(clearinghouseClin.HqClearinghouseNum,batchNum,x837));
+				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" sent; acknowledgement received.");
+				return true;
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+				error=GetFailureMessage(ex);
+				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" not sent: "+ex.GetType().Name);
+				return false;
+			}
+		}
+
+		///<summary>Imports a batch's acknowledgement as any clearinghouse's report (after the claims are marked sent, so it matches their batch).</summary>
+		public static void ImportAck(Clearinghouse clearinghouseClin,string ack,long userNum) {
+			Etranss.ProcessIncomingReport(DateTime.Now,clearinghouseClin.HqClearinghouseNum,ack,userNum);
+		}
+		#endregion Send Claims
+
+		#region Get Reports
+		///<summary>Picks up the reports the API has waiting (design section 4): each is fetched, imported as any clearinghouse's report (a late 271 is
+		///attached to its 270) and then acknowledged. A report that fails is left waiting for the next time. Returns "" or what failed, for staff.
+		///</summary>
+		public static string RetrieveReports(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,long userNum,
+			IODProgressExtended? odProgressExtended=null)
+		{
+			return RetrieveReports(clearinghouseApiClient,odProgressExtended,(clearinghouseReport,x12) => {
+				if(clearinghouseReport.Type==ReportTypeEligibility271) {
+					AttachLate271(clearinghouseApiClient,clearinghouseClin,clearinghouseReport,x12,userNum);
+				}
+				else {
+					Etranss.ProcessIncomingReport(DateTime.Now,clearinghouseClin.HqClearinghouseNum,x12,userNum);
+				}
+			});
+		}
+
+		///<summary>RetrieveReports with the import given (the tests'): each report is imported with actionImport, then acknowledged; one that throws is
+		///left waiting.</summary>
+		public static string RetrieveReports(ClearinghouseApiClient clearinghouseApiClient,IODProgressExtended? odProgressExtended,
+			Action<ClearinghouseReport,string> actionImport)
+		{
+			List<ClearinghouseReport> listReports;
+			try {
+				listReports=clearinghouseApiClient.ListReports();
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+				ApiLog.Write("CH-API: the reports could not be listed: "+ex.GetType().Name);
+				return GetFailureMessage(ex);
+			}
+			int countFailed=0;
+			for(int i=0;i<listReports.Count;i++) {
+				if(odProgressExtended!=null && odProgressExtended.IsPauseOrCancel()) {
+					break;
+				}
+				odProgressExtended?.UpdateProgress("Report "+(i+1).ToString(CultureInfo.InvariantCulture)+" of "+listReports.Count.ToString(CultureInfo.InvariantCulture));
+				ClearinghouseReport clearinghouseReport=listReports[i];
+				string reportText=clearinghouseReport.ReportNum.ToString(CultureInfo.InvariantCulture)+" ("+clearinghouseReport.Type+")";
+				try {
+					string x12=clearinghouseApiClient.GetReportX12(clearinghouseReport.ReportNum);
+					actionImport(clearinghouseReport,x12);
+				}
+				catch(Exception ex) {
+					//Any failure of one report (the API, the import): it stays waiting and is tried again next time; the others go on.
+					countFailed++;
+					ApiLog.Write("CH-API: report "+reportText+" was not imported: "+ex.GetType().Name);
+					continue;
+				}
+				try {
+					clearinghouseApiClient.AcknowledgeReport(clearinghouseReport.ReportNum,0);
+				}
+				catch(ApiException ex) {
+					//Imported but still listed: the next Get Reports imports it again, as the import of a file left in the folder would.
+					countFailed++;
+					ApiLog.Write("CH-API: report "+reportText+" was imported but not acknowledged: "+ex.GetType().Name);
+				}
+			}
+			if(countFailed>0) {
+				return countFailed.ToString(CultureInfo.InvariantCulture)+" of "+listReports.Count.ToString(CultureInfo.InvariantCulture)
+					+" reports from the OpenPMS API could not be picked up; they are tried again at the next Get Reports (the OpenPmsApi log has their numbers).";
+			}
+			return "";
+		}
+
+		///<summary>A late 271 (design section 4): found by the 270 as the API stored it (its GS06, the batch number this program set on its 270), then
+		///handled as an answer that came at once (x270Controller.ProcessResponse). A 271 with no 270 here is saved on its own.</summary>
+		public static void AttachLate271(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,ClearinghouseReport clearinghouseReport,
+			string x271,long userNum)
+		{
+			Etrans? etrans270=null;
+			if(clearinghouseReport.InquiryNum!=null) {
+				ApiX12Answer apiX12AnswerRequest=clearinghouseApiClient.GetEligibilityX12(clearinghouseReport.InquiryNum.Value,isRequest:true);
+				int? groupControlNumber=apiX12AnswerRequest.X12==null ? null : GetGroupControlNumber(apiX12AnswerRequest.X12);
+				if(groupControlNumber!=null) {
+					etrans270=GetWaiting270(clearinghouseClin.HqClearinghouseNum,groupControlNumber.Value);
+				}
+			}
+			if(etrans270==null) {
+				ApiLog.Write("CH-API: report "+clearinghouseReport.ReportNum.ToString(CultureInfo.InvariantCulture)+": no 270 here waits for this 271; saved on its own.");
+				Etranss.ProcessIncomingReport(DateTime.Now,clearinghouseClin.HqClearinghouseNum,x271,userNum);
+				return;
+			}
+			x270Controller.ProcessResponse(etrans270,clearinghouseClin,x271,null,out string _);
+		}
+
+		///<summary>This program's 270 with that batch number on the clearinghouse that has no answer yet, or null.</summary>
+		public static Etrans? GetWaiting270(long hqClearinghouseNum,int batchNumber) {
+			string command="SELECT * FROM etrans WHERE ClearingHouseNum="+POut.Long(hqClearinghouseNum)
+				+" AND Etype="+POut.Int((int)EtransType.BenefitInquiry270)
+				+" AND BatchNumber="+POut.Int(batchNumber)
+				+" AND AckEtransNum=0 ORDER BY EtransNum DESC LIMIT 1";
+			return Crud.EtransCrud.SelectOne(command);
+		}
+
+		///<summary>The functional group's control number (GS06) of an interchange, or null.</summary>
+		public static int? GetGroupControlNumber(string x12) {
+			if(!X12object.IsX12(x12)) {
+				return null;
+			}
+			X12object x12object=new X12object(x12);
+			X12Segment? segmentGs=x12object.GetNextSegmentById(0,"GS");
+			if(segmentGs==null || !int.TryParse(segmentGs.Get(6),NumberStyles.None,CultureInfo.InvariantCulture,out int groupControlNumber)
+				|| groupControlNumber<=0)
+			{
+				return null;
+			}
+			return groupControlNumber;
+		}
+		#endregion Get Reports
+
+		#region Eligibility
+		///<summary>Sends the 270 and returns the 271 (or a 999 or TA1), asking again at each Retry-After while the payer is slow (design section 5). Null
+		///when cancellationToken was cancelled first: the answer then comes with Get Reports. actionPending runs once, when the API first says the payer
+		///is slow, before any wait. Throws ApiException, ClearinghouseApiNotServedException.</summary>
+		public static string? Benefits270(ClearinghouseApiClient clearinghouseApiClient,string x270,CancellationToken cancellationToken,
+			Action? actionPending,out long? inquiryNum)
+		{
+			ApiX12Answer apiX12Answer=clearinghouseApiClient.RequestEligibility(x270);
+			inquiryNum=ClearinghouseApiClient.GetInquiryNum(apiX12Answer);
+			if(apiX12Answer.X12==null) {
+				actionPending?.Invoke();
+			}
+			while(apiX12Answer.X12==null) {
+				ApiLog.Write("CH-API: eligibility inquiry "+(inquiryNum?.ToString(CultureInfo.InvariantCulture)??"?")+" is waiting for the payer.");
+				if(cancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(GetPollSeconds(apiX12Answer.RetryAfterSeconds)))) {
+					return null;
+				}
+				apiX12Answer=clearinghouseApiClient.GetEligibilityX12(inquiryNum!.Value);
+			}
+			return apiX12Answer.X12;
+		}
+
+		///<summary>The wait before asking again: the API's Retry-After within PollSecondsMin and PollSecondsMax, else PollSecondsDefault.</summary>
+		public static int GetPollSeconds(int? retryAfterSeconds) {
+			return Math.Max(PollSecondsMin,Math.Min(PollSecondsMax,retryAfterSeconds??PollSecondsDefault));
+		}
+		#endregion Eligibility
+	}
+}

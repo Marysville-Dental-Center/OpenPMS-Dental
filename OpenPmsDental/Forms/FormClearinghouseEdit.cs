@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 
@@ -43,6 +44,8 @@ namespace OpenPmsDental{
 		///<summary>True once the DentalXChange partner identity boxes have been filled from the database. They hold one office-wide value, so
 		///switching clinics does not refill them.</summary>
 		private bool _isPartnerIdentityLoaded;
+		///<summary>CH-API: the line naming this computer's OpenPMS API connection, made on load.</summary>
+		private Label _labelApiConnection;
 
 		///<summary></summary>
 		public FormClearinghouseEdit()
@@ -61,10 +64,12 @@ namespace OpenPmsDental{
 
 		private void FormClearinghouseEdit_Load(object sender,System.EventArgs e) {
 			comboFormat.Items.AddEnums<ElectronicClaimFormat>();
-			for(int i=0;i<Enum.GetNames(typeof(EclaimsCommBridge)).Length;i++) {
-				string translatedCommBridgeName=Lan.g("enumEclaimsCommBridge",Enum.GetNames(typeof(EclaimsCommBridge))[i]);
-				comboCommBridge.Items.Add(translatedCommBridgeName,(EclaimsCommBridge)i);
+			//CH-API: by value, because the values are not contiguous (OpenPmsApi is 111); the list keeps every name.
+			foreach(EclaimsCommBridge commBridge in Enum.GetValues(typeof(EclaimsCommBridge))) {
+				string translatedCommBridgeName=commBridge==EclaimsCommBridge.OpenPmsApi ? "OpenPMS API" : Lan.g("enumEclaimsCommBridge",commBridge.ToString());
+				comboCommBridge.Items.Add(translatedCommBridgeName,commBridge);
 			}
+			MakeLabelApiConnection();
 			comboClinic.ClinicNumSelected=ClinicNum;
 			_clinicNumLastSelected=ClinicNum;
 			FillFields();
@@ -95,7 +100,7 @@ namespace OpenPmsDental{
 			textExportPath.Text=ClearinghouseCur.ExportPath;
 			textResponsePath.Text=ClearinghouseCur.ResponsePath;
 			ODException.SwallowAnyException(() => { comboFormat.SelectedIndex=(int)ClearinghouseCur.Eformat; });
-			ODException.SwallowAnyException(() => { comboCommBridge.SelectedIndex=(int)ClearinghouseCur.CommBridge; });
+			ODException.SwallowAnyException(() => { comboCommBridge.SetSelectedEnum(ClearinghouseCur.CommBridge); });
 			if(ClearinghouseCur.SenderTIN==""){
 				radioSenderOD.Checked=true;
 				radioSenderBelow.Checked=false;
@@ -199,6 +204,7 @@ namespace OpenPmsDental{
 			}
 			FillDentalXChange();
 			UpdateClientProgramLabel();
+			FillOpenPmsApi();
 			Plugins.HookAddCode(this,"FormClearingHouseEdit.FillFields_end",ClearinghouseCur);
 		}
 
@@ -219,8 +225,41 @@ namespace OpenPmsDental{
 			textPartnerServiceID.ReadOnly=ClinicNum!=0;
 		}
 
+		///<summary>CH-API (docs/specs/clearinghouse-openpms-api.md, 6): with the OpenPMS API chosen there is no login, password, folder or program; a
+		///line names this computer's API connection instead.</summary>
+		private void FillOpenPmsApi() {
+			bool isOpenPmsApi=comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.OpenPmsApi;
+			ShowOpenPmsApi(isOpenPmsApi,isOpenPmsApi ? OpenPmsApiClearinghouse.GetConnectionText(ApiConnection.GetAddressText()) : "");
+		}
+
+		///<summary>CH-API: the line naming this computer's API connection, in the place of the line about values (shown for the OpenPMS API only).
+		///</summary>
+		private void MakeLabelApiConnection() {
+			_labelApiConnection=new Label();
+			_labelApiConnection.Name="labelApiConnection";
+			_labelApiConnection.TextAlign=ContentAlignment.MiddleLeft;
+			_labelApiConnection.AutoEllipsis=true;
+			_labelApiConnection.Visible=false;
+			_labelApiConnection.Bounds=new Rectangle(label12.Left,label12.Top,groupBox1.Right-label12.Left,label12.Height);
+			LayoutManager.Add(_labelApiConnection,this);
+		}
+
+		///<summary>CH-API: shows or hides what the OpenPMS API has no use for, and the connection line (the gallery's API state calls it too).</summary>
+		private void ShowOpenPmsApi(bool isOpenPmsApi,string connectionText) {
+			List<Control> listControlsHidden=new List<Control>{labelLoginID,textLoginID,labelPassword,textPassword,labelExportPath,textExportPath,
+				labelReportPath,textResponsePath,labelClientProgram,textClientProgram,label2,textLocationID,checkIsClaimExportAllowed};
+			for(int i=0;i<listControlsHidden.Count;i++) {
+				listControlsHidden[i].Visible=!isOpenPmsApi;
+			}
+			label12.Visible=!isOpenPmsApi;
+			_labelApiConnection.Visible=isOpenPmsApi;
+			if(isOpenPmsApi) {
+				_labelApiConnection.Text=Lan.g(this,connectionText);
+			}
+		}
+
 		private void UpdateClientProgramLabel() {
-			if((EclaimsCommBridge)comboCommBridge.SelectedIndex==EclaimsCommBridge.DentiCal) {
+			if(comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.DentiCal) {
 				labelClientProgram.Text="SFTP Host Name";
 			}
 			else {
@@ -292,6 +331,20 @@ namespace OpenPmsDental{
 			if(!ValidateFields()) {
 				return false;
 			}
+			if(comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.OpenPmsApi) {
+				//CH-API: 5010 claims only; and the hidden login, password, folders and program are kept empty (no credentials for the API here).
+				if(!OpenPmsApiClearinghouse.IsFormatAllowed((ElectronicClaimFormat)comboFormat.SelectedIndex)) {
+					MessageBox.Show(Lan.g(this,OpenPmsApiClearinghouse.MessageFormat));
+					return false;
+				}
+				textLoginID.Text="";
+				textPassword.Text="";
+				textExportPath.Text="";
+				textResponsePath.Text="";
+				textClientProgram.Text="";
+				textLocationID.Text="";
+				checkIsClaimExportAllowed.Checked=false;
+			}
 			if(ClinicNum==0) {
 				#region HQ Clearinghouse
 				ClearinghouseHq.Description=textDescription.Text;
@@ -313,7 +366,7 @@ namespace OpenPmsDental{
 				ClearinghouseHq.ExportPath=textExportPath.Text;
 				ClearinghouseHq.ResponsePath=textResponsePath.Text;
 				ClearinghouseHq.Eformat=(ElectronicClaimFormat)(comboFormat.SelectedIndex);
-				ClearinghouseHq.CommBridge=(EclaimsCommBridge)(comboCommBridge.SelectedIndex);
+				ClearinghouseHq.CommBridge=comboCommBridge.GetSelected<EclaimsCommBridge>();
 				ClearinghouseHq.ModemPort=PIn.Byte(textModemPort.Text);
 				ClearinghouseHq.ClientProgram=textClientProgram.Text;
 				//ClearinghouseHq.IsDefault=checkIsDefault.Checked;
@@ -586,6 +639,19 @@ namespace OpenPmsDental{
 			listBoxEraBehavior.Enabled=hasEclaimsEnabled;
 			checkIsClaimExportAllowed.Enabled=hasEclaimsEnabled;
 			UpdateClientProgramLabel();
+			if(comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.OpenPmsApi) {
+				//CH-API: the API's receiver in the empty receiver fields; values already there stay (the API takes any, design section 6).
+				if(textISA07.Text.Trim()=="") {
+					textISA07.Text=OpenPmsApiClearinghouse.ReceiverQualifier;
+				}
+				if(textISA08.Text.Trim()=="") {
+					textISA08.Text=OpenPmsApiClearinghouse.ReceiverId;
+				}
+				if(textGS03.Text.Trim()=="") {
+					textGS03.Text=OpenPmsApiClearinghouse.ReceiverId;
+				}
+			}
+			FillOpenPmsApi();
 		}
 
 		private void comboFormat_SelectedIndexChanged(object sender,EventArgs e) {

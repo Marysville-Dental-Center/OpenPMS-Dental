@@ -28,9 +28,10 @@ namespace OpenPmsDentalBusiness {
 		public const string FEATURE_RELEASE_CHANNEL="Release channel";
 		public const string FEATURE_PATIENT_FORMS_VIEW="Patient Forms view";
 		///<summary>The enums with fork-only values that are stored in tinyint(4) columns: AlertType (alertitem.Type, alertcategorylink.AlertType,
-		///alertsub.Type), FormType (alertitem.FormToOpen), DocumentMiscType (documentmisc.DocMiscType) and UserOdFkeyType (userodpref.FkeyType).
-		///</summary>
-		public static readonly Type[] ArrayTinyIntEnums={ typeof(AlertType),typeof(FormType),typeof(DocumentMiscType),typeof(UserOdFkeyType) };
+		///alertsub.Type), FormType (alertitem.FormToOpen), DocumentMiscType (documentmisc.DocMiscType), UserOdFkeyType (userodpref.FkeyType) and
+		///EclaimsCommBridge (clearinghouse.CommBridge, tinyint(3) unsigned, and electid.CommBridge, tinyint(4)).</summary>
+		public static readonly Type[] ArrayTinyIntEnums={ typeof(AlertType),typeof(FormType),typeof(DocumentMiscType),typeof(UserOdFkeyType),
+			typeof(EclaimsCommBridge) };
 		///<summary>Every enum that has fork-only values: EnumPermType (smallint(6) columns) and the tinyint enums.</summary>
 		public static readonly Type[] ArrayEnums=new[] { typeof(EnumPermType) }.Concat(ArrayTinyIntEnums).ToArray();
 
@@ -44,6 +45,7 @@ namespace OpenPmsDentalBusiness {
 			new ForkEnumRange(false,10200,10249,FEATURE_OPENPMS_API),
 			new ForkEnumRange(true,120,127,FEATURE_MAINTENANCE),
 			new ForkEnumRange(true,112,119,FEATURE_INVENTORY),
+			new ForkEnumRange(true,104,111,FEATURE_OPENPMS_API),
 		};
 
 		///<summary>The fork-only values that version 0.0 released before the tinyint ranges were set. A released value is never renumbered, so they

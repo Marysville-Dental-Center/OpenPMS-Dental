@@ -931,6 +931,10 @@ namespace OpenPmsDentalBusiness{
 		ITRANS2,
 		///<summary>22</summary>
 		VyneDental,
+		///<summary>111 - Open PMS only (CH-API): claims, reports and eligibility through the OpenPMS API (docs/specs/clearinghouse-openpms-api.md).
+		///clearinghouse.CommBridge is tinyint(3) unsigned and electid.CommBridge tinyint(4), so the value is from the fork's tinyint range
+		///(ForkEnums, the OpenPMS API's 104 to 111).</summary>
+		OpenPmsApi=111,
 	}
 
 	///<summary>Used as the enumeration of FieldValueType.ForeignKey.  Basically, this allows lists to be included in the parameter list.  The lists are those common short lists that are used so frequently.  The user can only select one from the list, and the primary key of that item will be used as the parameter.</summary>

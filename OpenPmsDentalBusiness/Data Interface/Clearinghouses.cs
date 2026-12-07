@@ -686,6 +686,11 @@ namespace OpenPmsDentalBusiness {
 					return string.Join("\r\n",listEdsErrors);
 				}
 			}
+			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				//CH-API (docs/specs/clearinghouse-openpms-api.md, 4): each report is imported as it comes, then acknowledged; no files.
+				return OpenPmsApiClearinghouse.RetrieveReports(OpenPmsApiClearinghouse.CreateClient(),clearinghouseClin,Security.CurUser?.UserNum??0,
+					odProgressExtended);
+			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Lantek) {
 				try {
 					//This path would never exist on Unix, so no need to handle back slashes.
@@ -803,6 +808,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(odProgressExtended.IsPauseOrCancel()) {
 				odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"Canceled by user."));
+				return errorMessage;
+			}
+			if(clearinghouse.CommBridge==EclaimsCommBridge.OpenPmsApi && clearinghouse.ResponsePath.Trim()=="") {
+				//CH-API: the OpenPMS API's reports were imported as they came; there is no folder to read.
 				return errorMessage;
 			}
 			string importErrors=ImportReportFiles(clearinghouse,odProgressExtended);

@@ -3803,11 +3803,12 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
-			int countCommBridgeEnum=Enum.GetNames(typeof(EclaimsCommBridge)).Length - 1;
+			//CH-API: the values are not contiguous (the fork's OpenPmsApi is 111), so a valid value is one the enum defines.
+			string commBridgeValues=string.Join(",",Enum.GetValues(typeof(EclaimsCommBridge)).Cast<EclaimsCommBridge>().Select(x => POut.Int((int)x)));
 			string command="SELECT clearinghouse.Description,COALESCE(clinic.Abbr,'"+POut.String(Lans.g("FormDatabaseMaintenance","Unassigned"))+"') Abbr "
 				+"FROM clearinghouse "
 				+"LEFT JOIN clinic on clinic.ClinicNum=clearinghouse.ClinicNum "
-				+"WHERE CommBridge>"+countCommBridgeEnum;
+				+"WHERE CommBridge NOT IN ("+commBridgeValues+")";
 			DataTable table=Db.GetTable(command);
 			int numFound=table.Rows.Count;
 			if(numFound==0 && !verbose) {

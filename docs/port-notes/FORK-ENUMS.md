@@ -36,10 +36,12 @@ To add a value: take the next free number of the feature's range (from the botto
 table), add it to the table of every fork-only value below, and for a new enum add the enum to `ForkEnums` (`ArrayTinyIntEnums` for a
 tinyint column).
 
-## tinyint enums: AlertType, FormType, DocumentMiscType and UserOdFkeyType
+## tinyint enums: AlertType, FormType, DocumentMiscType, UserOdFkeyType and EclaimsCommBridge
 
 `AlertType` is stored in `tinyint(4)` columns (`alertitem.Type`, `alertcategorylink.AlertType`, `alertsub.Type`), and so are `FormType`
-(`alertitem.FormToOpen`), `DocumentMiscType` (`documentmisc.DocMiscType`) and `UserOdFkeyType` (`userodpref.FkeyType`). A `tinyint(4)`
+(`alertitem.FormToOpen`), `DocumentMiscType` (`documentmisc.DocMiscType`), `UserOdFkeyType` (`userodpref.FkeyType`) and
+`EclaimsCommBridge` (`electid.CommBridge`; `clearinghouse.CommBridge` is `tinyint(3) unsigned`, which holds 0 to 255, so the signed column
+sets the limit; Open Dental's values end at 22, package CH-API). A `tinyint(4)`
 holds -128 to 127, so 10000 does not fit, and widening Open Dental's columns would make the schema differ from Open Dental's (the schema
 verifier). Their fork-only values therefore count **down from 127**, while Open Dental's count up from 0 (54 for `AlertType`, 21 for
 `FormType`, 2 for `DocumentMiscType` and 31 for `UserOdFkeyType` in 26.2, port note P262-SCHEMA); 100 to 127 is the fork-only region
@@ -49,7 +51,8 @@ verifier). Their fork-only values therefore count **down from 127**, while Open 
 |-----------------------|---------------------------------|
 | 127-120               | Routine maintenance             |
 | 119-112               | Inventory tracking              |
-| 111-100               | Free; reserve a range here first |
+| 111-104               | OpenPMS API                     |
+| 103-100               | Free; reserve a range here first |
 
 Within a range, values are taken from the top down (routine maintenance: `AlertType` 127 `MaintenanceDueSoon`, 126
 `MaintenanceOverdue`; `FormType` 127 `FormMaintenanceBoard`). If Open Dental's own values ever come near 100, a port must stop and
@@ -86,6 +89,7 @@ release channel keeps one block, 100 to 103, below every range; `ForkEnums.ListE
 | DocumentMiscType | 102   | ForkRuntimeManifest   | Release channel     |
 | DocumentMiscType | 103   | ForkRuntimeSegment    | Release channel     |
 | UserOdFkeyType   | 114   | PatientFormsView      | Patient Forms view  |
+| EclaimsCommBridge | 111  | OpenPmsApi            | OpenPMS API         |
 
 ## Code that was unsafe for high values (fixed with routine maintenance)
 
@@ -96,6 +100,9 @@ release channel keeps one block, 100 to 103, below every range; `ForkEnums.ListE
   value from 10000 up is in a reserved range.
 - `AlertType`: the Central Manager's user window (`FormCentralUserEdit`) filled and saved its alert list by index (`(AlertType)i`).
   It now uses `Enum.GetValues` in both places.
+- `EclaimsCommBridge` (CH-API): the clearinghouse window filled, selected and saved its list by index (`(EclaimsCommBridge)i`,
+  `SelectedIndex=(int)CommBridge`), and the database check `ClearinghouseInvalidCommBridge` called every value above the last index
+  invalid. The window now uses `Enum.GetValues` and selects by value; the check lists the values the enum defines.
 - Searched and found safe: `FormAudit` (`Enum.GetValues`), `FrmAlertCategoryEdit` (`Enum.GetValues`), the alert menu (switch on the
   value), `GroupPermissions` (no arrays), `SecurityLogs` (`smallint` column). `EnumPermType` columns (`grouppermission.PermType`,
   `securitylog.PermType`) are `smallint(6)`, which holds 10000.

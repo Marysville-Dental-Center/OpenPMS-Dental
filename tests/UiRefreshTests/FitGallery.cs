@@ -179,6 +179,7 @@ namespace UiRefreshTests {
 							ClaimLockGallery.Prepare(root,window);//FB-2d-1 part C: Edit Claim's read-only band, only when its gallery asks for it
 							CameraCategoryGallery.Prepare(root,window);//the camera photo category: the texts before, only when its gallery asks for them
 							Maint2Gallery.Prepare(root,window);//MAINT-2: the maintenance windows' states, only when its gallery asks for them
+							ChApiGallery.Prepare(root,window);//CH-API: the clearinghouse window with OpenPMS API chosen, only when its gallery asks for it
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks

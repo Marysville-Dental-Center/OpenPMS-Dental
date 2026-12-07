@@ -1892,6 +1892,7 @@ namespace OpenPmsDental {
 			if(clearinghouseHq.CommBridge!=EclaimsCommBridge.ClaimConnect 
 				&& clearinghouseHq.CommBridge!=EclaimsCommBridge.EDS
 				&& clearinghouseHq.CommBridge!=EclaimsCommBridge.WebMD
+				&& clearinghouseHq.CommBridge!=EclaimsCommBridge.OpenPmsApi//CH-API
 				&& clearinghouseHq.Eformat!=ElectronicClaimFormat.Canadian
 				&& !Plugins.HookMethod(this,"FormInsPlan.butGetElectronic_Click_is270Supported",clearinghouseHq))
 			{
@@ -1920,7 +1921,30 @@ namespace OpenPmsDental {
 			try {
 				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
 				string error;
-				Etrans etrans=x270Controller.RequestBenefits(clearinghouseClin,_insPlan,_patPlan.PatNum,_carrier,_insSub,out error);
+				Etrans etrans;
+				if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+					//CH-API (docs/specs/clearinghouse-openpms-api.md, 5): off the UI thread with Cancel, because a payer's site can take a minute or more.
+					//After Cancel the answer comes with Get Reports and is kept with the request.
+					Etrans etransWorker=null;
+					string errorWorker="";
+					ProgressWin progressWin=new ProgressWin();
+					progressWin.StartingMessage=Lan.g(this,"Waiting for the payer's answer through the OpenPMS API...");
+					progressWin.ActionMain=() => {
+						etransWorker=x270Controller.RequestBenefits(clearinghouseClin,_insPlan,_patPlan.PatNum,_carrier,_insSub,out errorWorker,
+							progressWin.CancellationToken);
+					};
+					progressWin.ShowDialog();
+					if(progressWin.IsCancelled) {
+						Cursor=Cursors.Default;
+						MessageBox.Show(Lan.g(this,OpenPmsApiClearinghouse.MessagePending));
+						return;
+					}
+					etrans=etransWorker;
+					error=errorWorker;
+				}
+				else {
+					etrans=x270Controller.RequestBenefits(clearinghouseClin,_insPlan,_patPlan.PatNum,_carrier,_insSub,out error);
+				}
 				if(etrans != null) {
 					//show the user a list of benefits to pick from for import--------------------------
 					bool isDependentRequest=(_patPlan.PatNum!=_insSub.Subscriber);

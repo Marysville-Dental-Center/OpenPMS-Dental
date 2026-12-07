@@ -36,6 +36,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>CRM-2: the body's bytes as received (a multipart body with a picture is not text).</summary>
 		public byte[] BodyBytes=Array.Empty<byte>();
 		public string ClientThumbprint="";
+		///<summary>CH-API: headers the answer carries (Location, Retry-After, Openpms-Inquiry), set by the part that answers.</summary>
+		public Dictionary<string,string> DictHeadersAnswer=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
 
 		public string GetHeader(string name) {
 			return DictHeaders.TryGetValue(name,out string? value) ? value : "";
@@ -86,6 +88,8 @@ namespace OpenPmsApi.Tests {
 		public int CountRevokes { get; private set; }
 		///<summary>CRM-1: the communication part this server serves, or null (none, as for API-0).</summary>
 		public FakeCommApi? Comm { get; set; }
+		///<summary>CH-API: the clearinghouse part this server serves, or null (none).</summary>
+		public FakeClearinghouseApi? Clearinghouse { get; set; }
 
 		///<summary>The UserNum the session's token belongs to (the createAuthSession request's), for the communication part's permission checks.
 		///</summary>
@@ -191,6 +195,9 @@ namespace OpenPmsApi.Tests {
 			if(answer.isReplayed) {
 				httpContext.Response.Headers["Idempotent-Replayed"]="true";
 			}
+			foreach(KeyValuePair<string,string> keyValuePair in recordedRequest.DictHeadersAnswer) {
+				httpContext.Response.Headers[keyValuePair.Key]=keyValuePair.Value;
+			}
 			if(answer.status==429 && FrontDesk.RetryAfterSeconds>0) {
 				httpContext.Response.Headers["Retry-After"]=FrontDesk.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
 			}
@@ -252,6 +259,9 @@ namespace OpenPmsApi.Tests {
 			if(method=="GET" && path=="/capabilities") {
 				SystemCapabilities systemCapabilities=MakeCapabilities();
 				Comm?.AddToCapabilities(systemCapabilities);
+				if(Clearinghouse!=null) {
+					systemCapabilities.Parts.Add(FakeClearinghouseApi.MakePart());
+				}
 				if(FrontDesk.IsServed) {
 					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());
 				}
@@ -279,6 +289,10 @@ namespace OpenPmsApi.Tests {
 			}
 			if(path.StartsWith("/test/",StringComparison.Ordinal)) {
 				return AnswerTest(recordedRequest,method,path);
+			}
+			//CH-API: the clearinghouse part, when a test gave the server one (FakeClearinghouseApi).
+			if(Clearinghouse!=null && path.StartsWith("/clearinghouse/",StringComparison.Ordinal)) {
+				return Clearinghouse.Answer(recordedRequest,method,path);
 			}
 			//CRM-1: the communication part, when a test gave the server one (FakeCommApi).
 			if(Comm!=null && path.StartsWith("/comm/",StringComparison.Ordinal)) {

@@ -171,6 +171,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>CH-API: as Send, for a call that speaks X12 (ApiTransport.SendX12); the same Idempotency-Key on the call sent again after a 401.
+		///</summary>
+		public ApiX12Answer SendX12(ApiCall apiCall) {
+			apiCall.AccessToken=GetAccessToken();
+			if(apiCall.Operation.Method=="POST" && apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
+				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
+			}
+			try {
+				return _apiTransport.SendX12(apiCall);
+			}
+			catch(ApiException ex) when(ex.Status==401) {
+				Refresh();
+				apiCall.AccessToken=GetAccessToken();
+				return _apiTransport.SendX12(apiCall);
+			}
+		}
+
 		///<summary>CRM-1: as Send, for an operation that answers with media (ApiTransport.SendForMedia).</summary>
 		public ApiMedia SendForMedia(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) {
 			apiCall.AccessToken=GetAccessToken();
