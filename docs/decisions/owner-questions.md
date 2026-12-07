@@ -1735,12 +1735,16 @@ where the import should be, the owner chose "Import in Rx Setup (Recommended)": 
 that reads a file and adds the templates. Asked how it should write them, since Rx templates are not yet an area routed to the OpenPMS
 API, the owner chose "Same as Add, direct (Recommended)": the import adds each template as Rx Setup's Add New does, so `rxdef` keeps one
 writer, and it moves to the API with the Rx area. This is an exception to "new features take the API path" (2026-11-30) for this feature.
-Design: [rx-setup-import.md](../specs/rx-setup-import.md). Shown the design, the owner answered "Approved" (2026-12-03): build it as designed.
+Design: `docs/specs/rx-setup-import.md` (removed with the feature; in git history). Shown the design, the owner answered "Approved"
+(2026-12-03): build it as designed.
 
 
 **Gallery approved (2026-12-03).** Shown Rx Setup before and after (the Import... button) and the import preview with a synthetic file, at
-100% and 150%, the owner answered: "rx import approved". The pictures' hashes are in
+100% and 150%, the owner answered: "rx import approved". The pictures' hashes were in
 `tests/WindowChecksTests/UiApproved/approved.tsv` (gallery G-RX-IMPORT).
+
+**Removed (2026-12-07):** the import went against the rule of no importers for a practice's reference data; see
+[Rx Setup's import removed](#rx-setups-import-removed-2026-12-07).
 
 ## Camera photos' category and extra X-rays in a layout (2026-12-03)
 
@@ -2021,3 +2025,17 @@ While SREL-1 was being gated, the owner said: "You will need to manage, parallel
 don't step on each other", and then, asked whether it should be a standing rule: "Add to standing rule". It is in CLAUDE.md, "Fast
 iterations": the lead session manages the tracks and gives each to a subagent in its own worktree; builds stay in their own tree with
 `-nodeReuse:false`; gates and database test runs take one lock in turn; one track at a time changes the generated API client.
+
+## Rx Setup's import removed (2026-12-07)
+
+The owner made a standing rule (CLAUDE.md, common rules: "No importers for a practice's reference data"): lists a practice loads into its
+database, prescription templates among them, are kept by the practice as reviewed SQL and applied as data steps outside the product; no
+feature imports them, and an importer the program added is removed. On Rx Setup's import (RX-IMPORT, 2026-12-03, shipped in 0.3) the
+owner said: "There was a medication feature added to openpms which didn't agree with this rule. It was adding import directly from open
+pms. Converge to the rule and revert that feature."
+
+Removed: the **Import...** button of Rx Setup and its handler, the import preview window (`FormRxImportPreview`), the reader and checks
+(`OpenPmsDentalBusiness/Misc/RxDefImport.cs`), the test assembly `RXIMPORTTests`, the gallery hook `RxImportGallery` and the window's
+rows in the layout data and approvals (gallery G-RX-IMPORT), the design (`rx-setup-import.md`), the port note, the how-to and its
+screenshot. Rx Setup's Add New and editing are unchanged; templates already added stay in `rxdef`. `NoHqTests` checks that the import
+stays gone. The 0.3 release notes keep their description of the shipped feature.

@@ -317,11 +317,6 @@ OpenPmsDental/Forms/FormRxCombine.Designer.cs	butOK	909,416	75,24
 OpenPmsDental/Forms/FormRxCombine.Designer.cs	gridMain	8,33	976,371	
 OpenPmsDental/Forms/FormRxCombine.Designer.cs	labelCombine	8,8	476,23	
 OpenPmsDental/Forms/FormRxCombine.Designer.cs	.			992,448
-OpenPmsDental/Forms/FormRxImportPreview.Designer.cs	butImport	828,416	75,24	
-OpenPmsDental/Forms/FormRxImportPreview.Designer.cs	butCancel	909,416	75,24	
-OpenPmsDental/Forms/FormRxImportPreview.Designer.cs	gridMain	8,33	976,371	
-OpenPmsDental/Forms/FormRxImportPreview.Designer.cs	labelSummary	8,8	976,23	
-OpenPmsDental/Forms/FormRxImportPreview.Designer.cs	.			992,448
 OpenPmsDental/Forms/FormRxManage.designer.cs	gridMain	8,8	1018,439	
 OpenPmsDental/Forms/FormRxManage.designer.cs	butNewRx	8,459	75,24	
 OpenPmsDental/Forms/FormRxManage.designer.cs	butPrintSelected	89,459	87,24	
@@ -340,7 +335,6 @@ OpenPmsDental/Forms/FormRxSelect.designer.cs	textDisp	8,88	160,20
 OpenPmsDental/Forms/FormRxSelect.designer.cs	textDrug	8,42	160,20	
 OpenPmsDental/Forms/FormRxSelect.designer.cs	.			942,674
 OpenPmsDental/Forms/FormRxSetup.designer.cs	butAdd	102,640	88,26	
-OpenPmsDental/Forms/FormRxSetup.designer.cs	butImport	196,640	88,26	
 OpenPmsDental/Forms/FormRxSetup.designer.cs	butAdd2	8,640	88,26	
 OpenPmsDental/Forms/FormRxSetup.designer.cs	gridMain	8,32	926,596	
 OpenPmsDental/Forms/FormRxSetup.designer.cs	checkProcCodeRequired	8,8	282,20	

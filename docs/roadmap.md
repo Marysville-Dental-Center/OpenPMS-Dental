@@ -246,6 +246,9 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery awaits the owner.
+- **Rx Setup's import of prescription templates removed** (RX-IMPORT, added in 0.3; owner, 2026-12-07): no importers for a practice's
+  reference data; such lists are kept as reviewed SQL and applied outside the product
+  ([decision](decisions/owner-questions.md#rx-setups-import-removed-2026-12-07)).
 
 ## Released in 0.3.1
 
@@ -278,8 +281,7 @@ Released on 2026-12-05; what each one changes is in [release-notes/v0.3.md](rele
   [IMG-EXTRAS](port-notes/IMG-EXTRAS.md)).
 - **Routine maintenance round 2** (step pictures, Yes/No results, corrective actions, work days; [MAINT-2](port-notes/MAINT-2.md)) and
   **through the OpenPMS API on every computer** ([MAINT-API-1](port-notes/MAINT-API-1.md), [MAINT-API-2](port-notes/MAINT-API-2.md)).
-- **Prescription templates imported from a file** ([RX-IMPORT](port-notes/RX-IMPORT.md),
-  [how-to](how-to/import-prescription-templates.md)).
+- **Prescription templates imported from a file** (RX-IMPORT; removed after 0.3, see "Done in the next version").
 - **Each patient has a different e-mail address** ([UNIQUE-EMAIL](port-notes/UNIQUE-EMAIL.md),
   [how-to](how-to/give-each-patient-their-own-email-address.md)).
 - **Fixes:** discount plan years, the main menu's widths, Listen to Call Recordings for the Admin group

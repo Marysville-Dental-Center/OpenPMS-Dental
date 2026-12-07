@@ -175,7 +175,6 @@ namespace UiRefreshTests {
 							HideDatePickerCalendars(root);
 							FillSampleContent(root,window,state);
 							AuditTrailGallery.Prepare(root,window);//SECLOGHASH: the Audit Trail's entries, only when its gallery asks for them
-							RxImportGallery.Prepare(root,window);//RX-IMPORT: the import preview's rows, only when its gallery asks for them
 							ClaimLockGallery.Prepare(root,window);//FB-2d-1 part C: Edit Claim's read-only band, only when its gallery asks for it
 							CameraCategoryGallery.Prepare(root,window);//the camera photo category: the texts before, only when its gallery asks for them
 							Maint2Gallery.Prepare(root,window);//MAINT-2: the maintenance windows' states, only when its gallery asks for them

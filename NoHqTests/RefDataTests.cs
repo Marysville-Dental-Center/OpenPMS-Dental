@@ -10,8 +10,9 @@ using ProjectFileTests;
 
 namespace NoHqTests {
 	///<summary>Checks that the functions which downloaded or imported reference data from Open Dental are gone: the default medication list,
-	///translations, Canadian procedure codes and fee schedules, code systems and the VeriFone USB driver. Per the owner, that data is loaded into
-	///the database directly. The CPT import stays, because it reads the CPT data file that the office licenses from the AMA.
+	///translations, Canadian procedure codes and fee schedules, code systems and the VeriFone USB driver, and the program's own prescription
+	///template import (RX-IMPORT, removed 2026-12-07). Per the owner, that data is loaded into the database directly. The CPT import stays,
+	///because it reads the CPT data file that the office licenses from the AMA.
 	///None of these tests needs a database or a network connection. The OpenPmsDental.exe checks read the built program next to this project.</summary>
 	[TestClass]
 	public class RefDataTests {
@@ -31,6 +32,8 @@ namespace NoHqTests {
 			AssertNoMembers(typeof(FeeScheds),"ImportCanadaFeeSchedule2");
 			AssertNoMembers(typeof(Lans),"LoadTranslationsFromTextFile");
 			AssertNoMembers(typeof(RxNorms),"IsRxNormTableSmall");
+			//RX-IMPORT removed (owner, 2026-12-07): no importers for a practice's reference data, prescription templates included.
+			Assert.IsNull(typeof(RxDefs).Assembly.GetType("OpenPmsDentalBusiness.RxDefImport"),"RxDefImport should be deleted.");
 		}
 
 		[TestMethod]
@@ -56,6 +59,8 @@ namespace NoHqTests {
 			AssertNoMembers(FindType(assembly,ns+".FormIcd9s"),"butCodeImport","butCodeImport_Click");
 			AssertNoMembers(FindType(assembly,ns+".FormIcd10s"),"butCodeImport","butCodeImport_Click");
 			AssertNoMembers(FindType(assembly,ns+".FormRxNorms"),"FormRxNorms_Shown");
+			AssertNoMembers(FindType(assembly,ns+".FormRxSetup"),"butImport","butImport_Click");
+			Assert.IsNull(assembly.GetType(ns+".FormRxImportPreview"),"FormRxImportPreview should be deleted.");
 		}
 
 		[TestMethod]

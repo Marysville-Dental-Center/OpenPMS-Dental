@@ -145,7 +145,7 @@ No Open Dental table changes.
 
 Maintenance is not yet an area routed to the OpenPMS API: the board and its windows read and write the database directly, as built in round 1.
 These changes extend that feature where it is, so the maintenance tables keep one writer, and they move to the API with the maintenance area.
-This is an exception to "new features take the API path" (2026-11-30), as for the Rx import (section 10, question 1).
+This is an exception to "new features take the API path" (2026-11-30), as for the Rx import (since removed).
 
 Since then, maintenance, round 2 included, is the first area routed to the OpenPMS API ([maintenance-api.md](maintenance-api.md), port note
 [MAINT-API-1](../port-notes/MAINT-API-1.md)): with the area turned on, the board and its windows read and write through the API.

@@ -28,7 +28,6 @@ namespace OpenPmsDental {
 		{
 			this.butAdd = new OpenPmsDental.UI.Button();
 			this.butAdd2 = new OpenPmsDental.UI.Button();
-			this.butImport = new OpenPmsDental.UI.Button();
 			this.gridMain = new OpenPmsDental.UI.GridOD();
 			this.checkProcCodeRequired = new OpenPmsDental.UI.CheckBox();
 			this.butCombine = new OpenPmsDental.UI.Button();
@@ -45,16 +44,6 @@ namespace OpenPmsDental {
 			this.butAdd.TabIndex = 14;
 			this.butAdd.Text = "Add &New";
 			this.butAdd.Click += new System.EventHandler(this.butAdd_Click);
-			// 
-			// butImport
-			// 
-			this.butImport.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butImport.Location = new System.Drawing.Point(196, 640);
-			this.butImport.Name = "butImport";
-			this.butImport.Size = new System.Drawing.Size(88, 26);
-			this.butImport.TabIndex = 15;
-			this.butImport.Text = "&Import...";
-			this.butImport.Click += new System.EventHandler(this.butImport_Click);
 			// 
 			// butAdd2
 			// 
@@ -109,7 +98,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.butAdd2);
 			this.Controls.Add(this.butAdd);
-			this.Controls.Add(this.butImport);
 			this.MaximizeBox = false;
 			this.MinimizeBox = false;
 			this.Name = "FormRxSetup";
@@ -122,7 +110,6 @@ namespace OpenPmsDental {
 		#endregion
 
 		private OpenPmsDental.UI.Button butAdd;
-		private OpenPmsDental.UI.Button butImport;
 		private OpenPmsDental.UI.Button butAdd2;
 		private UI.GridOD gridMain;// Required designer variable.
 		private OpenPmsDental.UI.CheckBox checkProcCodeRequired;

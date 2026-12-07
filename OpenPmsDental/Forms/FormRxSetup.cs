@@ -114,34 +114,6 @@ namespace OpenPmsDental{
 			FillGrid();
 		}
 
-		///<summary>RX-IMPORT (docs/specs/rx-setup-import.md): reads a CSV file of templates, refuses it as a whole when any row is bad, else
-		///previews it and adds the rows not already in the list, as Add New does.</summary>
-		private void butImport_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.Setup)) {
-				return;
-			}
-			using OpenFileDialog openFileDialog=new OpenFileDialog();
-			openFileDialog.Multiselect=false;
-			openFileDialog.Filter=Lan.g(this,"CSV files")+" (*.csv)|*.csv";
-			openFileDialog.InitialDirectory=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-			if(openFileDialog.ShowDialog()!=DialogResult.OK) {
-				return;
-			}
-			string path=openFileDialog.FileName;
-			RxDefImportResult result=RxDefImport.ReadFile(path);
-			if(result.IsRefused) {
-				CodeBase.Logger.WriteLine(RxDefImport.GetLogTextRefused(result.ListProblems.Count,path),"RxImport");
-				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(result.GetRefusalText());
-				msgBoxCopyPaste.Text=Lan.g(this,"Import Prescription Templates");
-				msgBoxCopyPaste.ShowDialog();
-				return;
-			}
-			RxDefImport.MarkAlreadyThere(result.ListRows,RxDefs.Refresh());
-			using FormRxImportPreview formRxImportPreview=new FormRxImportPreview(result.ListRows,path);
-			formRxImportPreview.ShowDialog();
-			FillGrid();
-		}
-
 		private void butAdd2_Click(object sender, System.EventArgs e) {
 			if(gridMain.SelectedIndices.Length!=1) {
 				MsgBox.Show(this,"Must select one and only one item.");
