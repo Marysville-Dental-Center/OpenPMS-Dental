@@ -2003,3 +2003,14 @@ Applied first to API-SET ([api-practice-settings.md](../specs/api-practice-setti
 - Minors, after the answer that the minor age is the practice's rule about the signer, not part of a form: "Link to the form
   (Recommended)": the eForm designer gets a built-in condition "Patient is a minor", and fields marked as the signer's name and relationship
   supply the signature's signer (design section 4.1).
+
+## Scheduling releases in the program (SREL, 2026-12-07)
+
+The feature (a provider lets a planned visit be booked online from given options, or hands it to staff with preferences) was designed in
+the organization's architecture documents, with the owner's answers there; the program's part asked three questions under the rule that the
+program is designed as a whole ([scheduling-releases.md](../specs/scheduling-releases.md)):
+
+- Where the release is edited, offered a window of its own (recommended) or inside the appointment window: "Inside the appointment window".
+- A staff release's urgency and Open Dental's appointment priority (the ASAP List): "One concept (Recommended)". The API sets the planned
+  appointment's priority from the urgency (OpenPMS-Dental-API `aec6844`).
+- Where a provider's defaults are set: "In the provider's window (Recommended)".

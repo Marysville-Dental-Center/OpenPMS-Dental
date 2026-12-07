@@ -139,6 +139,18 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 - The program's own 270 in 5010, and the API's events (reports and deliveries) in place of the timer and Refresh, once the program reads
   the API's events.
 
+### Scheduling releases (SREL)
+
+A provider decides how a planned visit gets scheduled: the patient books it online from the provider's options, once the treatment plan is
+signed, or staff schedule it with the provider's preferences; routine work can be released automatically by procedure code. The OpenPMS
+API keeps the releases and sends the messages; the program is where providers and staff make and follow them
+([specs/scheduling-releases.md](specs/scheduling-releases.md)). Status: designed 2026-12-07; the API's specification is written.
+
+- **SREL-1** (planned): the Scheduling group in a planned appointment's window, the Chart's Scheduling column, Treatment Plan's
+  **Create Planned Appt and Release...**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
+- **SREL-2** (planned): each provider's defaults in the provider's window, and the Releases tab of the online booking rule set window
+  (with API-SET-3).
+
 ### CareCredit, rebuilt direct to Synchrony
 
 Owner, 2026-11-28: "Rebuild it (vendor-direct list is right)" ([decisions/owner-questions.md](decisions/owner-questions.md)). CareCredit
