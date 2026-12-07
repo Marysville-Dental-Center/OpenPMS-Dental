@@ -1966,3 +1966,18 @@ The owner approved its gallery G-HELD-CLAIMS on 2026-12-07: "approve gallery" (e
 
 Send by Fax in Held Claims (package HELD-FAX, [held-claims.md](../specs/held-claims.md) section 7): the owner approved its gallery
 G-HELD-FAX on 2026-12-07: "Gallery approve" (Held Claims at 100% and 150%, drawn at 420b80e1e; `approved.tsv`).
+
+## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
+
+Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:
+
+- Order: "1, 2, 3 as listed": API-SET-1 (the patient app and the forms settings), API-SET-2 (forms due rules), API-SET-3 (online
+  scheduling).
+- Placement: online scheduling beside the appointments' setup and the patient app in Practice settings ("1 sounds good, but let's talk about
+  eforms. Eforms in opendental was data. How we having settings there"); forms in their own Setup entry, Patient Forms, with Open Dental's
+  eForms window unchanged ("1 is good. Again do these need to be settings?").
+- Permission: "we've decoupled from od. It's not eServices anymore. We need to invent our own concept"; then "One: Patient Services Setup",
+  granted at upgrade to "Groups that hold Setup".
+- Settings and constants: "Also thinking about what needs to be settings what would be just constants"; on the proposed constants: "We might
+  add more in the future. Think about a design that's more extensible." The design sorts every value into a setting, a value derived from
+  Open PMS's own setup, or a constant, and proposes a settings catalog (its sections 2 and 3), for the owner's review.

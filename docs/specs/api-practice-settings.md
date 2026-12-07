@@ -1,108 +1,136 @@
 # Practice settings kept by the OpenPMS API: forms, online scheduling, patient self-service (API-SET)
 
-Status (2026-12-07): design for the owner's review, packages API-SET-1 to API-SET-3. It details
+Status (2026-12-07): design, second round for the owner's review; packages API-SET-1 to API-SET-3. It details
 [openpms-api-mode.md](openpms-api-mode.md) section 3.10 (the owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings in
 openPMS. Apply this type of extraction in the future too.") against the specification the program is pinned to (OpenPMS-Dental-API
-`51454e3`), and applies the UI rules of 2026-12-02 ([ui-organization.md](ui-organization.md)), which came after section 3.10.
+`51454e3`), and applies the UI rules of 2026-12-02 ([ui-organization.md](ui-organization.md)), which came after section 3.10. The owner's
+answers of 2026-12-07 are in section 7 and in [the decision record](../decisions/owner-questions.md).
 
 ## 1. What and why
 
 The OpenPMS API serves the practice's other front ends: the patients' app and website, the shared front-desk devices, online booking. How
-they behave is kept by the API as settings. Today nothing in Open PMS edits these settings, so a practice runs on the API's defaults. API-SET
-gives staff a place in Open PMS to change them. The program never copies them into its own preferences: it reads them from the API and
+they behave is kept by the API. Today nothing in Open PMS edits it, so a practice runs on the API's defaults. API-SET gives staff a place in
+Open PMS to change what is theirs to decide. The program never copies these values into its own preferences: it reads them from the API and
 saves them back (section 3.10; one writer per table).
 
 Three parts of the API have settings without a window of their own (the workflow's are in the Workflow window, the shared devices' in Front
 Desk Devices, the communication part's in Setup > CRM):
 
-| Part | Operations (permission to save) | Shape |
+| Part | Operations in the specification today | Shape |
 |---|---|---|
-| **Forms** | `getFormsSettings`, `updateFormsSettings` (EServicesSetup) | one settings object |
-| | `listFormsRules`, `getFormsRule`, `createFormsRule`, `updateFormsRule`, `deleteFormsRule` (EServicesSetup) | a list of due rules |
-| **Online scheduling** | `listSchedulingRules`, `getSchedulingRule`, `createSchedulingRule`, `updateSchedulingRule`, `deleteSchedulingRule` (EServicesSetup) | a list of booking rule sets |
-| **Patient self-service** | `getPatientMeSettings`, `updatePatientMeSettings` (EServicesSetup) | one settings object |
+| **Forms** | `getFormsSettings`, `updateFormsSettings` | one settings object |
+| | `listFormsRules`, `getFormsRule`, `createFormsRule`, `updateFormsRule`, `deleteFormsRule` | a list of due rules |
+| **Online scheduling** | `listSchedulingRules`, `getSchedulingRule`, `createSchedulingRule`, `updateSchedulingRule`, `deleteSchedulingRule` | a list of booking rule sets |
+| **Patient self-service** | `getPatientMeSettings`, `updatePatientMeSettings` | one settings object |
 
-Every save sends `If-Match` with the `ETag` read (a change saved first elsewhere answers `412`, shown as the program's other API windows
-show it: reopen to see the change). Every read is checked against `/capabilities` first: a part the server does not serve is shown as "not
-offered by the OpenPMS API" and nothing is sent.
+The API serves all of them (OpenPMS-Dental-API-Service `d0257ef`), each save with `If-Match` and `412` on a stale `ETag`. Not in API-SET:
+the practice's closed dates (`/scheduling/closures`, schedule work, a later package beside the schedule) and the open hours
+(`/scheduling/hours`, read-only, derived by the API).
 
-Not in API-SET: the practice's closed dates (`/scheduling/closures`, permission Schedules) are schedule work, a later package beside the
-schedule; the open hours (`/scheduling/hours`) are read-only, derived by the API.
+## 2. Settings, constants, and what Open PMS already knows
 
-## 2. Where they go (for the owner: question 1)
+The owner asked, for every value, whether it needs to be a setting at all (2026-12-07). A value is one of three kinds:
 
-Section 3.10 put all three in **Setup > OpenPMS API > Practice settings**. U2 and U9 (2026-12-02) put a feature's setup in the Setup place
-Open Dental uses for comparable configuration, which is why the Communication section moved to Setup > CRM. Applied here:
+- **A setting**: practice policy that differs between practices and that staff may want to change (the rule of 2026-11-29: "a value that
+  shapes how the practice runs ... limits staff may want to change"). Edited in Open PMS.
+- **Derived**: Open PMS already records it in its own setup, so the API reads it from there and nobody sets it twice (one authoritative
+  home for each kind of data).
+- **A constant**: a technical value no practice decides (retry timing, abuse limits, token lifetimes). The API keeps it, named and
+  documented, with today's value.
 
-| Part | Proposed home (recommended) | Why | Alternative |
-|---|---|---|---|
-| Online scheduling | **Setup > Appointments > Online Scheduling**, after Appointment Types | configuration of one module's work (U2, 2.8); its rule sets name operatories, appointment types, providers and blockout types, set beside it | Practice settings |
-| Forms | **Setup > eForms**: Open Dental's eForms window gains **Due Rules** and **Settings** buttons (U11) | the forms the rules make due are the eForms defined there; one setup home for forms (U1) | Practice settings |
-| Patient self-service | **Setup > OpenPMS API > Practice settings**, its first section, named **Patient App** (U7: what staff see) | practice-wide, used by no Open Dental module; the window and its menu exist, hidden until a section is added | Setup flat list, **Patient App** |
+### 2.1 Forms
 
-With the recommendation, Setup > OpenPMS API > Practice settings shows (and so Setup > OpenPMS API, owner, 2026-12-02, question 8) once
-API-SET-1 is built. Every entry is shown on a computer with an API address (U8); a click without the permission says so. The three are added
-to [ui-organization.md](ui-organization.md) section 4 with the owner's answer.
+| Value | Kind | Where it comes from |
+|---|---|---|
+| Minor age (18) | **setting** | the age of majority differs by jurisdiction (18, 19 or 21) |
+| A guardian may sign remotely | **setting** | practice policy |
+| Forms never offered to patients | **derived** | a form is offered to patients only when a due rule makes it due (section 3.2); no list to keep |
+| Languages forms are offered in | **derived** | Open Dental's "Languages used by patients" (Setup > Miscellaneous) |
+| Image category for signed form PDFs, and for the health history's PDFs | **derived** | the image category flagged **(U) Autosave Sheet Forms** (Setup > Definitions > Image Categories) |
+| Image category for signed treatment plans | **derived** | the category flagged **(R) Treatment Plans** |
+| Image categories for insurance cards and for photo IDs | **setting** | Open Dental has no flag for them |
+| Consent fields filled with the planned teeth and surfaces | **constant** | a naming rule for form authors (`consent##_tooth`, `consent##_surfaces`), documented in the eForms how-to |
+| PDF retry (every 15 minutes, 12 tries); unsigned draft kept 24 hours | **constant** | technical |
 
-## 3. The editors
+So Forms keeps four settings (minor age, remote signing, the two image categories) and its due rules.
 
-### 3.1 The settings objects (Forms settings, Patient App)
+### 2.2 Patient App
 
-API-1's settings editor (`ApiSettingsEditor`) draws a flat form: integers, check boxes, durations, text and lists of text, from the field
-table generated out of the specification (`ApiSchemaFields`). These two objects need more, so the editor and the generator grow, for every
-section to come:
-
-- **Groups.** A nested object is a group box with its own rows (`Feedback`, `Registration`, `Intake`, `HealthHistory`;
-  `ImageCategories`). The generator writes nested fields with their path (`Feedback.PositiveFrom`).
-- **Choices.** A string with an `enum` is a combo box of its values (`DentalAnxietyChartedFrom`: Relaxed, Uneasy, Tense, Anxious, Very
-  Anxious).
-- **The practice's own records.** A number that names a record is a picker of that record, never a typed number. The program keeps the
-  map in one table, by schema and field, not guessed from names:
-
-| Field | Picker |
+| Value | Kind |
 |---|---|
-| `TaskListNum` | the practice's task lists |
-| `PriorityDefNum`, `TaskPriorities.*` | definitions, Task Priorities |
-| `DefaultImageCategory`, `ImageCategories.*` | definitions, Image Categories |
-| `PlaceholderCarrierNum` | carriers |
-| `HiddenFromPatients` | eForm definitions, several |
-| `DentalConditionNames` | problem definitions, several (by name, as the API keeps them) |
-| `Languages` | languages, several (ISO 639-2 codes, shown by name) |
+| Where a low feedback rating's task goes (task list, priority) | **setting** |
+| What counts as a positive rating (4 of 5) | **setting** |
+| Where registration, new-patient and insurance tasks go, and their priorities | **setting** |
+| How long a discount plan request stands (365 days) | **setting** |
+| The dental anxiety answer from which it is charted (Tense) | **setting** (clinical policy) |
+| Problems listed as dental conditions | **setting** (the practice's own problem list) |
+| Placeholder carrier for a payer that matches none | **constant**: the API makes one when it first needs it |
+| Limits on sign-ups from apps without an account (5 values), how long an app may read a sign-up back (7 days) | **constant** |
 
-- **Null.** A field that may be null has **None** in its picker ("files no task").
-- **Unknown fields are kept.** The editor reads the object as JSON and writes back only the fields staff changed, on top of what it read;
-  a field the program does not know (a newer server) is shown read-only and sent back unchanged, never dropped. The PUTs replace the whole
-  object, so this matters.
+### 2.3 Online scheduling
 
-**Forms settings** (button **Settings** in Setup > eForms): minor age (1 to 21, 18) and whether a guardian may sign remotely; the eForms never
-offered to patients; the languages forms are offered in; the image category for signed PDFs, and the four categories the documents patients
-bring are filed in (insurance cards, photo IDs, signed treatment plans, the health history); how long an unsigned draft is kept (hours, 1 to
-720, 24); the PDF retry (every 0:15:00, 12 tries); the consent fields filled with the planned teeth and surfaces (patterns, one per line).
+A booking rule set is the practice's policy almost whole (section 3.2). Its technical values become constants: the most preferred times in a
+request (3), how long a link in a message lasts (21 days) and how long a confirmation stays valid (3 days).
 
-**Patient App** (Practice settings): visit feedback (positive from 1 to 5, 4; the task list and priority for a low rating); registration
-(the task list, a priority per kind: new patient, registration, insurance; how long a discount plan request stands, 365 days; the carrier for
-a pending plan whose payer matches none); the limits on intakes from apps without an account (per caller per hour 20, charts per app per
-hour 30 and per day 100, referrals per day 20, kept 7 days); the health history (the dental anxiety answer from which it is charted, Tense;
-the problems listed as dental conditions).
+## 3. The settings catalog (the owner, 2026-12-07: "We might add more in the future. Think about a design that's more extensible.")
 
-### 3.2 The rule lists (forms due rules, booking rule sets)
+Today each API part has its own settings object in the specification (`FormsSettings`, `PatientMeSettings`, `CommSettings`,
+`FrontdeskSettings`, `WorkflowSettings`, `SpeechSettings`, `MaintWorkDaySettings`), and the program draws each from a field table generated
+at build time. A new value means a specification change, an API release and a program release, and moving a value between setting and
+constant means all three again. The catalog makes both a change to one entry in the API:
 
-Each is a list window (Add, Edit, Delete, and for due rules Up and Down for their order) and an edit window, built by hand: a rule's rows
-depend on its kind, which a generic form cannot show well. The logic (rule to rows, rows to the JSON sent, the checks before sending) is in
-business classes, testable without a window.
+- **Every behaviour value is a named entry** in the API's catalog: a key (`forms.minorAge`), its part and group, label and description
+  (written for staff), type (integer, boolean, duration, text, list of text, choice, or a **reference** to one of the practice's records),
+  unit, limits, default, the permission that changes it, and its **kind**: `Setting`, `Derived` (with where it is read from) or `Constant`.
+- **The API serves** `GET /settings/catalog` (the entries of the parts the user may see), `GET /settings/{part}` (the values, with an
+  `ETag`) and `PATCH /settings/{part}` (only the keys changed, with `If-Match`; a `Constant` or `Derived` key is refused). The API's own
+  code reads its values through the catalog, so a constant is the same entry with no stored value.
+- **Open PMS draws each section from the catalog when it opens**, not from a table compiled in: groups in order, one row per `Setting`
+  entry, a picker for each reference kind it knows (task lists, task priorities, image categories, carriers, eForm definitions, problem
+  definitions, appointment types, operatories, providers, clinics), read-only for a kind it does not know yet. `Derived` entries show where
+  they come from, with the value they have now ("Treatment plans are filed in the image category flagged (R): X-Rays"), so staff know where to
+  change it. `Constant` entries are not shown.
+- **What changes cost then:** a new setting is a catalog entry in the API and appears in its section with no program release (unless it
+  needs a picker kind the program does not have yet). A constant becomes a setting, or a setting becomes a constant, by changing its kind in
+  the catalog. The specification describes the catalog's shape once, not each value.
+- **Rules stay typed.** Forms due rules and booking rule sets are lists of records the practice keeps, with their own operations; they are
+  data, not values, and keep their schemas.
+- **The other parts move when next touched.** API-SET moves Forms and Patient App to the catalog and retires `getFormsSettings`,
+  `updateFormsSettings`, `getPatientMeSettings` and `updatePatientMeSettings`. Communication (Setup > CRM), front-desk devices, workflow,
+  speech and maintenance keep their objects until a package changes them; the program's `ApiSettingsEditor` serves both meanwhile.
 
-**Forms due rules** (button **Due Rules** in Setup > eForms): the grid shows the form, when it is due (trigger and frequency), the ages, the
-clinic, "required before the visit" and "staff present only". Editing a rule:
+The catalog's shape goes into the specification repository (OpenPMS-Dental-API) from here, and a design for building it into the API's
+implementation; that repository's session builds it (CLAUDE.md, 2026-12-04).
+
+## 4. Where they go
+
+| Part | Home | Why |
+|---|---|---|
+| Online scheduling | **Setup > Appointments > Online Scheduling**, after Appointment Types | configuration of one module's work (U2, 2.8); its rule sets name operatories, appointment types, providers and blockout types, set beside it |
+| Forms | **Setup > Patient Forms**: tabs **Due Rules** and **Settings** | the owner, 2026-12-07; Open Dental's eForms window stays as it is, holding the form definitions (U11) |
+| Patient App | **Setup > OpenPMS API > Practice settings**, its first section, **Patient App** | practice-wide, used by no Open Dental module; the window and its menu exist, hidden until a section is added |
+
+Setup > OpenPMS API > Practice settings shows (and so Setup > OpenPMS API, owner, 2026-12-02, question 8) once API-SET-1 is built. Every
+entry is shown on a computer with an API address (U8); a click without the permission says so. The three are added to
+[ui-organization.md](ui-organization.md) section 4.
+
+## 5. The rule lists (forms due rules, booking rule sets)
+
+Each is a list (Add, Edit, Delete, and for due rules Up and Down for their order) and an edit window, built by hand: a rule's rows depend on
+its kind, which a generic form cannot show well. The logic (rule to rows, rows to the JSON sent, the checks before sending) is in business
+classes, testable without a window.
+
+**Forms due rules** (Setup > Patient Forms, Due Rules): the grid shows the form, when it is due (trigger and frequency), the ages, the clinic,
+"required before the visit" and "staff present only". Editing a rule:
 
 - **Form** (eForm definition) and **Clinic** (with clinics).
 - **Due for:** Patient (each patient), Appointment (the appointment types, or every visit), Treatment (procedure code ranges, From and To),
-  Discount plan (the plans or any; plans whose members are never asked; joined on or after a date, and the undated plans' cut-off).
-  Only the rows of the chosen trigger are shown.
+  Discount plan (the plans or any; plans whose members are never asked; joined on or after a date, and the undated plans' cut-off). Only the
+  rows of the chosen trigger are shown.
 - **How often:** once, each visit, or every so many days.
 - **Ages** from and to (blank for no bound).
 - **Required before the visit** (shown on the day's schedule and the check-in checklist) and **Only with staff present**.
-- **When signed, file a task:** task list, priority, text, and the answers the task names (the eForm's fields, picked from its
-  definition).
+- **When signed, file a task:** task list, priority, text, and the answers the task names (the eForm's fields, picked from its definition).
 
 **Booking rule sets** (Setup > Appointments > Online Scheduling): the grid shows name, enabled, clinic, who may book (existing patients, new
 patients, links in messages, staff) and the open days. A rule set opens in a window with tabs:
@@ -115,38 +143,43 @@ patients, links in messages, staff) and the open days. A rule set opens in a win
 | Booking | slot step and least notice (h:mm), last bookable day (days ahead, 1 to 730), the most future appointments a patient may hold; packing (on, the gaps not allowed) |
 | Statuses | the confirmation status an online booking gets for each kind of booker, and the one a patient's own confirmation sets (definitions, Appointment Confirmed) |
 | Cancellation | whether patients may cancel; the late window (or the practice's broken appointment interval); the late fee code and its mode (per hour of the visit, or flat); whether an on-time cancellation is recorded at no charge |
-| Requests and waitlist | the task list and priority for requests; the length used to check preferred times; how many preferred times; recall hold days; the reasons a patient may give, each mapped to a visit type; the waitlist (on, days out) |
+| Requests and waitlist | the task list and priority for requests; the length used to check preferred times; recall hold days; the reasons a patient may give, each mapped to a visit type; the waitlist (on, days out) |
 | Staff tasks | which events file a task (booked, cancelled, booked from a link, asked for an earlier time), the task list, or one per kind |
-| Links | how long a link in a message lasts, and how long a confirmation stays valid |
 
-Defaults are the specification's. A save that the API refuses (`409`, `422`: a rule set that conflicts with another, a field the API does
-not accept) shows the API's message and keeps the window open with what was typed.
+A save the API refuses (`409`, `422`) shows the API's message and keeps the window open with what was typed.
 
-## 4. Permissions
+## 6. Permission: Patient Services Setup
 
-Saving needs **eServices Setup** (Open Dental's `EServicesSetup`, which the API checks on every save). The program checks it first, so the
-click says which permission is missing; opening a window to look needs Setup, as Setup > eForms does today. A practice that has given no
-group eServices Setup (Open Dental's eServices are not available in this program) grants it in Security; the how-to says so.
+Open PMS has no eServices (the owner, 2026-12-07: "we've decoupled from od. It's not eServices anymore. We need to invent our own concept").
+**Patient services** is Open PMS's own name for what patients do on their own: online booking, the forms they owe, the patient app. One new
+permission, **Patient Services Setup** (a fork permission, `EnumPermType` 10204), guards saving their settings and rules:
 
-## 5. Packages
+- The specification's eight operations that check `EServicesSetup` today (the scheduling and forms rules' create, update and delete, and
+  the two settings updates) check `PatientServicesSetup`; so does `PATCH /settings/{part}` for these parts. The API checks it on every save;
+  the program checks it first, so the click says what is missing.
+- A fork migration step grants it to every user group that holds Setup (the owner, 2026-12-07), so whoever sets up the practice today can
+  set these too; the administrator can take it away in Security.
+- Opening a window to look needs Setup.
 
-1. **API-SET-1**: the editor's groups, choices and record pickers, with the generator's nested field table; **Forms settings**; **Patient
-   App** (Practice settings shown). Small to medium.
-2. **API-SET-2**: **Forms due rules** (list and edit windows). Medium.
-3. **API-SET-3**: **Online scheduling** booking rule sets (list and tabbed edit window, its menu entry). The largest.
+## 7. Packages, and what the owner has decided
 
-Each: a design check against this document, its operations added to `tools/api-client/operations.txt`, tests against the fake API
-(`OpenPmsApiTests`: read, save with `If-Match`, `412`, unknown fields kept, a part not served, each rule kind's JSON), a before/after gallery
-at 100% and 150% for the owner, a how-to with screenshots, a port note.
+1. **API-SET-1**: the catalog (its shape in the specification, its design for the API's implementation; in the program, sections drawn from
+   the catalog with the record pickers), the permission and its step, **Patient App** (Practice settings shown) and **Patient Forms'
+   Settings** tab.
+2. **API-SET-2**: **Patient Forms' Due Rules**.
+3. **API-SET-3**: **Online Scheduling** booking rule sets (the largest).
 
-## 6. Questions for the owner
+Each: a design check against this document, its operations in `tools/api-client/operations.txt`, tests against the fake API (read, save with
+`If-Match`, `412`, a part not served, each kind of entry, each rule kind's JSON), a before/after gallery at 100% and 150% for the owner, a
+how-to with screenshots, a port note.
 
-1. **Where:** the homes of section 2 (online scheduling in Setup > Appointments, forms in Setup > eForms, the patient app in Practice
-   settings), or all three in Setup > OpenPMS API > Practice settings as section 3.10 had them?
-2. **Order:** API-SET-1, 2, 3 as above, or online scheduling first?
-3. **Permission:** eServices Setup to save, as the API checks, or the program's Setup permission as well?
+Decided on 2026-12-07: the order 1, 2, 3; one permission, Patient Services Setup, granted at upgrade to groups that hold Setup; online
+scheduling in Setup > Appointments and the patient app in Practice settings; forms in Setup > Patient Forms, Open Dental's eForms window
+unchanged; values sorted into settings, derived values and constants, extensibly.
+
+Open for the owner: the catalog (section 3), and the sorting of sections 2.1 to 2.3.
 
 ## Not in API-SET
 
-The closed dates and the open hours (schedule work), the patients' bookings, requests and waitlist (daily work, their own packages), the
-form definitions themselves (Open Dental's eForms window, unchanged), and the API's events.
+The closed dates and the open hours (schedule work), the patients' bookings, requests and waitlist (daily work, their own packages), the form
+definitions themselves (Open Dental's eForms window, unchanged), moving the other parts' settings to the catalog, and the API's events.
