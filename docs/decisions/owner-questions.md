@@ -1957,3 +1957,6 @@ Relayed by the OpenPMS API's clearinghouse work. The owner: "Staff will manually
 automation. The workflow will be enabled when it's proven working." A claim to a payer the API reaches through the payer's website waits,
 held, until a person sends it; each payer's setting makes its claims automatic once trusted. Design:
 [specs/held-claims.md](../specs/held-claims.md) (package HELD-CLAIMS).
+
+The owner approved its gallery G-HELD-CLAIMS on 2026-12-07: "approve gallery" (eight pictures at 100% and 150%, drawn at 37006649e;
+`approved.tsv`).

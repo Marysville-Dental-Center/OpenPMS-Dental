@@ -33,7 +33,8 @@ for by the API's clearinghouse work on the owner's behalf (2026-12-06) and revie
   pass, 6 skipped as before.
 - Gallery G-HELD-CLAIMS: Insurance Claims and Clearinghouses before and after, and the two new windows with fictional rows
   (`OPMS_UI_HELD_GALLERY_STATE`, `HeldClaimsGallery`), at 100% and 150%, audited (the texts FitGallery's sample content replaces, the Show
-  box's text at the 150% font) before the owner sees it.
+  box's text at the 150% font) before the owner sees it. The owner approved it on 2026-12-07 ("approve gallery"): its eight after
+  pictures, drawn at 37006649e, are in `tests/WindowChecksTests/UiApproved/approved.tsv` as G-HELD-CLAIMS.
 
 ## Not in this package
 
