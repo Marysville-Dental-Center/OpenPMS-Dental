@@ -58,7 +58,7 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
 - **Failed** is shown, never resent from here: a part that stopped part way may have reached the payer's site, so the row's reason (the API's
   words) and the window say to look on the payer's site before sending the claim another way (a printed claim from Insurance Claims). The
   API's `retryClearinghouseDelivery` is not used in this package.
-- Fax is not offered: the API does not fax claims yet (`422`).
+- Fax: **Send by Fax**, added by HELD-FAX (section 7).
 - **Refresh**, and on opening. The program reads no API events today (the CRM refreshes on a timer); when it does, the window refreshes on
   `clearinghouse.delivery.updated` and `clearinghouse.delivery.failed`. A failure also raises the API's DeliveryFailed workflow alert,
   which the Workflow window shows already.
@@ -99,6 +99,35 @@ specification pin moves to `51454e3` and the operations are added to `tools/api-
 The how-to [Send claims and check eligibility through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md) gains "Held
 claims" and the payer setting, with screenshots, and loses its line routing some payers' claims to another clearinghouse (CH-API's
 design, section 7, changes with it); a port note; the release notes; [ui-organization.md](ui-organization.md) section 4.
+
+## 7. Send by Fax (HELD-FAX, 2026-12-07)
+
+The API faxes claims since OpenPMS-Dental-API-Service `c9dae57` (faxes `537f128`), with no change to the specification (`FaxNum` and the
+`Fax` channel were in it). As the clearinghouse work described it:
+
+- A payer's `Channels` list `Fax` when the payer has a claims fax number: `Disabled` until the practice sends faxes (its `StateDetail` says
+  so), then `Ok` with `Transactions` `Claims837` and `Attachments`.
+- A fax part is never held. It goes `Pending`, then `Sent` (its `FaxNum` the fax record), then `Confirmed` when the payer's machine took it,
+  or `Failed` with a `FailReason` such as "the fax failed: the payer's fax line was busy; it is not faxed again by itself: send it again or
+  another way". A DeliveryFailed alert is raised either way.
+- `sendClearinghouseDelivery` with `{"Channel":"Fax"}` moves a held delivery's electronic parts to fax and faxes them at once; `422
+  channel_unavailable` unless the payer's fax channel is `Ok` with `Claims837`.
+
+The program:
+
+- **Held Claims** gains **Send by Fax** after Send by Mail (key `opms-dlv{DeliveryNum}-Fax`, ClaimSend, one claim at a time). It is enabled
+  for a held claim whose payer has a `Fax` channel; the window reads the payers once on each refresh (`listClearinghousePayers`) for this,
+  and when the API does not serve the payers, or the payer has no fax channel, the button stays disabled. A click sends only when the channel
+  is `Ok` with `Claims837` (the API's own test; never `/capabilities`); otherwise it shows the channel's `StateDetail` as the API wrote it
+  (for example that faxing is not turned on at the practice) and sends nothing. After a fax is sent the window says "The claim is being
+  faxed to the payer." and refreshes. A `422` shows the API's words, as for mail.
+- **Failed** shows a failed fax's reason as the API wrote it, as for every part; the window's line already says to look before sending
+  again (a fax the service never confirmed may have arrived).
+- **Clearinghouse Payers** is unchanged: it already lists the fax channel with its state ("Fax (Disabled)"). Turning faxing on is the
+  API's setting (`API_FAX=send`), not the program's; the how-to says so.
+- Tests against the fake API (a payer with fax `Ok`, one `Disabled` with its detail shown and nothing sent, one without fax, the send's
+  body and key, the `422`); the gallery's Held Claims at
+  100% and 150% again (the new button) for the owner; the how-to's "Held claims" gains Send by Fax.
 
 ## Not in this package
 
