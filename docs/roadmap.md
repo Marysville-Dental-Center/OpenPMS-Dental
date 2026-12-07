@@ -226,7 +226,7 @@ computes or checks them.
 Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
 - **Claims, reports and eligibility through the OpenPMS API** ([CH-API](port-notes/CH-API.md)): a clearinghouse can be the practice's
-  OpenPMS API, with Send Claims, Get Reports and eligibility as before.
+  OpenPMS API, with Send Claims, Get Reports and eligibility as before; its gallery approved by the owner on 2026-12-07.
 - **Held claims, each sent by a person** ([HELD-CLAIMS](port-notes/HELD-CLAIMS.md), owner, 2026-12-06): Held Claims in Insurance Claims and
   each payer's Send Claims Automatically; its gallery approved by the owner on 2026-12-07.
 

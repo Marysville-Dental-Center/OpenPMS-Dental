@@ -1951,6 +1951,9 @@ the API right?" Text people read says Open PMS sends claims, gets reports and ch
 connection to the API"); "comm bridge" stays only in the code that already has that name. Design:
 [specs/clearinghouse-openpms-api.md](../specs/clearinghouse-openpms-api.md) (package CH-API).
 
+The owner approved its gallery G-CH-API on 2026-12-07: "approve G-CH-API too" (two pictures at 100% and 150%, drawn at c7cec43a5;
+`approved.tsv`).
+
 ## Held claims: each sent by a person (2026-12-06)
 
 Relayed by the OpenPMS API's clearinghouse work. The owner: "Staff will manually trigger claims until there's enough confidence in the

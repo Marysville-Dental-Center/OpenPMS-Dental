@@ -40,7 +40,9 @@ by the API's clearinghouse work on the owner's behalf (2026-12-06), with that wo
 - `RegistryTests` (`ForkEnumRangeTests`, `ApiPermissionTests`) 51 pass; `BINBTests` (`DialupTerminalRemovedTests`: the list by value) 100
   pass, 7 skipped; NoHq 143 pass.
 - Gallery G-CH-API: the setup window before, and after with **OpenPMS API** chosen (`OPMS_UI_CHAPI_GALLERY_STATE=1`, `ChApiGallery`), at
-  100% and 150%, audited (the new line and the combo boxes' text at the 150% font) before the owner sees it.
+  100% and 150%, audited (the new line and the combo boxes' text at the 150% font) before the owner sees it. The owner approved it on
+  2026-12-07 ("approve G-CH-API too"): its two after pictures, drawn at c7cec43a5, are in `tests/WindowChecksTests/UiApproved/approved.tsv`
+  as G-CH-API.
 
 ## Not in this package
 
