@@ -31,6 +31,16 @@ namespace OpenPmsApi.Tests {
 		public List<DateOnly> ListHolidays { get; }=new List<DateOnly>();
 		public int Weekdays { get; set; }=62;
 		public int WeekdaysVersion { get; set; }=1;
+
+		///<summary>API-SET-1: the work days saved through the settings catalog (FakeSettingsApi, bound by FakeApiServer): the API's audit entry and
+		///a new version.</summary>
+		public void SaveWeekdaysFromSettings(int weekdays) {
+			lock(_lock) {
+				ListAudit.Add(("MaintenanceSetup",0,OpenPmsDentalBusiness.MaintAudit.GetTextWorkDaysChanged(Weekdays,weekdays)));
+				Weekdays=weekdays;
+				WeekdaysVersion++;
+			}
+		}
 		///<summary>The security log the API writes: (permission, FKey, text).</summary>
 		public List<(string perm,long fKey,string text)> ListAudit { get; }=new List<(string,long,string)>();
 		///<summary>Every request: "METHOD path?query".</summary>
@@ -105,18 +115,6 @@ namespace OpenPmsApi.Tests {
 				return Json(200,new MaintWorkDays { DateFrom=dateFrom,DateTo=dateTo,Weekdays=Weekdays,
 					ScheduledDays=ListScheduledDays.Where(x => x>=dateFrom && x<=dateTo).OrderBy(x => x).ToList(),
 					Holidays=ListHolidays.Where(x => x>=dateFrom && x<=dateTo).OrderBy(x => x).ToList() },"");
-			}
-			if(action=="WorkDaySettings") {
-				if(method=="POST") {
-					if(ifMatch!=ETag(WeekdaysVersion)) {
-						return Problem(412,"precondition_failed","The setting changed.");
-					}
-					int weekdays=JsonSerializer.Deserialize<MaintWorkDaySettings>(body,ApiJson.Options)!.Weekdays;
-					ListAudit.Add(("MaintenanceSetup",0,OpenPmsDentalBusiness.MaintAudit.GetTextWorkDaysChanged(Weekdays,weekdays)));
-					Weekdays=weekdays;
-					WeekdaysVersion++;
-				}
-				return Json(200,new MaintWorkDaySettings { Weekdays=Weekdays },ETag(WeekdaysVersion));
 			}
 			if(action=="Setup") {
 				return AnswerSetup(num,body,ifMatch);

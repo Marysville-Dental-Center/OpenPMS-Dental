@@ -411,7 +411,7 @@ namespace OpenPmsDental {
 			textState.Text=commContactEdit.State;
 			textZip.Text=commContactEdit.Zip;
 			textReferral.Text=commContactEdit.ReferralSource;
-			CommSettings? commSettings=_crmUi.SettingsLastRead;
+			CommPracticeSettings? commSettings=_crmUi.SettingsLastRead;
 			bool isList=commSettings?.LeadSources!=null;
 			comboReferral.Visible=isList;
 			textReferral.Visible=!isList;

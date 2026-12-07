@@ -41,6 +41,7 @@
 			<ui:TabPage x:Name="tabSettings" Header="Settings">
 				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 					<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="Front desk settings, kept by the OpenPMS API" />
+					<ui:Label x:Name="labelSettingsMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
 					<ui:Label x:Name="labelSettingsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,8" Text="New values apply to sessions opened afterwards." VAlign="Center" />
 					<ui:Button x:Name="butEditSetting" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Edit..." Click="butEditSetting_Click" />
 					<ui:Button x:Name="butSaveSettings" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,40,8,0" Text="_Save" Click="butSaveSettings_Click" />

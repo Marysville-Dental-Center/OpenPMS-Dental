@@ -271,7 +271,8 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 - **Live phrases:** a short request with the audio itself (bounded to a few seconds), relayed to the claiming service over the event
   stream, answered with the transcript; the workstation's perio reader does the rest.
 - **Settings:** the practice's dictation settings that are not per workstation (summaries on or off, ambient on or off and its appointment
-  types, retention days, the consent text), edited in Setup > OpenPMS API > Practice settings like the API's other settings.
+  types, retention days, the consent text), entries of the API's settings catalog (part Speech), edited in Setup > Dictation like the
+  API's other settings in their feature's setup ([api-practice-settings.md](api-practice-settings.md)).
 - **Drafts:** a draft of a job's kind from its transcript (summary, template, treatment plan, completed procedure, next steps, lab slip,
   prescription, medical history, document, ambient note): the API calls Anthropic's API with that kind's schema and the practice's
   lists, stores the draft on the job and returns it; refused while drafts are off.

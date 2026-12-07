@@ -26,15 +26,17 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The areas this build has, in their order.</summary>
 		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance };
 
-		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, all 26 (docs/specs/maintenance-api.md,
-		///section 3; OpenPMS-Dental-API 69f9d67). Until the server lists all of them, maintenance is not served.</summary>
+		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
+		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
+		///deprecated getMaintWorkDaySettings and updateMaintWorkDaySettings are no longer called). Until the server lists all of them, maintenance is
+		///not served.</summary>
 		private static readonly string[] _arrayOperationsMaintenance=new[] {
 			"listMaintFields","createMaintField","getMaintField","updateMaintField","deleteMaintField",
 			"listMaintItems","createMaintItem","getMaintItem","updateMaintItem","deleteMaintItem",
 			"listMaintRecords","createMaintRecord","getMaintRecord","correctMaintRecord",
 			"listMaintRecordValues","getMaintRecordValue",
 			"listMaintSteps","createMaintStep","getMaintStep","updateMaintStep","deleteMaintStep",
-			"createMaintItemSetup","saveMaintItemSetup","getMaintWorkDays","getMaintWorkDaySettings","updateMaintWorkDaySettings",
+			"createMaintItemSetup","saveMaintItemSetup","getMaintWorkDays","getSettingValues","updateSettingValues",
 		};
 
 		///<summary>Whether the business methods of the area go to the API on this workstation: true for every area of this build when this

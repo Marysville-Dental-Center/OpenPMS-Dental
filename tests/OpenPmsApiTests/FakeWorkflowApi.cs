@@ -1,5 +1,5 @@
 // API-2: the workflow part of the fake OpenPMS API (docs/specs/openpms-api-mode.md, 3.7.1): job types with settings schemas, jobs (ETag,
-// If-Match, 412, the 409 codes), preview and run, templates, the settings, the calendar per clinic and the sending switch (partial updates),
+// If-Match, 412, the 409 codes), preview and run, templates, the calendar per clinic and the sending switch (partial updates),
 // runs and their items, a patient's history and the alerts, paged by Offset and Limit. Switches for 403, field errors and a repeated row.
 // In memory, synthetic data only (fictional patients, 555-01xx numbers, example.com addresses).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -102,7 +102,6 @@ namespace OpenPmsApi.Tests {
 			AddJob("StaffList","Morning staff list",true,"Failing",@"{}");
 			AddTemplate(1,"first-text","Text","Hi {PatientFirstName}, your treatment plan is ready to schedule.");
 			AddTemplate(null,null,"Email","Post-op instructions for {PatientFirstName}.");
-			SetSingleton("settings",@"{""AlertTask"":{""Delay"":""01:00:00"",""TaskListNum"":4,""PriorityDefNum"":null},""ActsAsUserNum"":7,""DateTimeModified"":""2026-11-20T16:00:00Z"",""FutureFlag"":true}");
 			SetSingleton("calendar",@"{""ClinicNum"":null,""UsePracticeCalendar"":false,""TimeZone"":""America/Los_Angeles"",""QuietHours"":[" +
 				string.Join(",",new[] { "Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday" }.Select(x => @"{""DayOfWeek"":"""+x+@""",""Start"":""20:00"",""End"":""08:00""}"))
 				+@"],""Channels"":[""Text""],""QuietDates"":[""2026-12-25""],""DateTimeModified"":""2026-11-01T08:00:00Z""}");
@@ -218,8 +217,6 @@ namespace OpenPmsApi.Tests {
 						return AnswerJobs(method,num,action,body,dictQuery);
 					case "templates":
 						return AnswerTemplates(method,num,action,body,dictQuery);
-					case "settings":
-						return AnswerSingleton(method,"settings",body);
 					case "calendar":
 						return AnswerSingleton(method,dictQuery.TryGetValue("ClinicNum",out string? clinicNum) ? "calendar?ClinicNum="+clinicNum : "calendar",body);
 					case "sending":
@@ -248,7 +245,6 @@ namespace OpenPmsApi.Tests {
 					if(action=="Preview") return "previewWorkflowTemplate";
 					if(num==0) return method=="GET" ? "listWorkflowTemplates" : "createWorkflowTemplate";
 					return method=="GET" ? "getWorkflowTemplate" : method=="PUT" ? "updateWorkflowTemplate" : "deleteWorkflowTemplate";
-				case "settings": return method=="GET" ? "getWorkflowSettings" : "updateWorkflowSettings";
 				case "calendar": return method=="GET" ? "getWorkflowCalendar" : "updateWorkflowCalendar";
 				case "sending": return method=="GET" ? "getWorkflowSending" : "updateWorkflowSending";
 				case "runs":

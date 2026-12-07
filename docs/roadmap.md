@@ -113,14 +113,13 @@ password in every request and checks no permissions on the server, so it is neit
   ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.9). **Status:** done (package API-0b,
   [port-notes/API-0b.md](port-notes/API-0b.md)); released in 0.2.
 - **Practice settings kept by the API, edited in the program** (owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings
-  in openPMS. Apply this type of extraction in the future too."): Setup > OpenPMS API > Practice settings, a section for each API part's
-  settings that have no window of their own (forms, online scheduling, patient self-service; the workflow's are in the Workflow window,
-  the shared devices' in Front Desk Devices), package API-SET after Workflow ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
-  **Status:** the window was built with CRM-1b with a first section, Communication (the inbox's wait colours, the lead sources, the users
-  left out) ([port note](port-notes/CRM-1b.md)); since 0.2.1 those settings are in Setup > CRM and the window is hidden until API-SET adds
-  a section (UI-ORG-1, owner, 2026-12-02); forms, online scheduling and patient self-service follow in API-SET, the next package
-  (owner, 2026-11-30; a practice's OpenPMS API starts with its own values for them). Detailed design, for the owner's review:
-  [specs/api-practice-settings.md](specs/api-practice-settings.md) (packages API-SET-1 to API-SET-3).
+  in openPMS. Apply this type of extraction in the future too."): every API part's settings are entries of the API's settings catalog,
+  each part edited in its feature's setup ([specs/api-practice-settings.md](specs/api-practice-settings.md);
+  [specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
+  **Status:** API-SET-1 built ([port note](port-notes/API-SET-1.md), [how-to](how-to/set-up-patient-forms-and-the-patient-app.md)): the
+  catalog, Setup > CRM, Front Desk Devices, the Workflow window's Settings and maintenance's work days moved to it, Setup > eForms'
+  **Settings** and **Patient App** tabs, the permission Patient Services Setup, and the unused Setup > OpenPMS API > Practice settings
+  window removed. Next: API-SET-2 (forms' due rules, minors in the form), API-SET-3 (online scheduling's booking rule sets).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

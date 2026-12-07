@@ -31,7 +31,7 @@ namespace OpenPmsApi.Tests {
 			"contact-new","contact-lead","contact-lost","contact-patient-new","contact-patient-matched","contact-nocallerid","contact-oncall",
 			"contact-needsnote","contact-note-edit","contact-stop","contact-history-empty","contact-api-down",
 			"addtoopms-matches","addtoopms-none","addtoopms-missing-name","add-number","note-versions","contact-pick","patient-comm","patient-comm-none",
-			"settings","practice-settings","practice-settings-sources",
+			"settings","practice-settings-sources",
 			//UI-ORG-1 (ui-organization.md #3, #9 and #13): Setup > CRM with the Communication settings, and the module's empty state.
 			"settings-api-down","module-unavailable-checking","module-unavailable-not-answering","module-unavailable-not-served",
 			//CRM-2 (crm.md 14.16): the Send a text band in each state, the History's conversations, the Picture window, the patient's Communication window
@@ -128,10 +128,16 @@ namespace OpenPmsApi.Tests {
 			return crmUi;
 		}
 
-		///<summary>The communication settings as the OpenPMS API keeps them (the specification's defaults and a practice's list of lead sources).</summary>
-		private static CommSettings Settings() {
-			return new CommSettings { InboxClosedDays=4,InboxAmberMinutes=15,InboxRedMinutes=60,ExcludedUserNames=new List<string> { "webapp" },
-				LeadSources=new List<string> { "Website","A friend","Insurance directory","Sign out front" },DateTimeModified=_now.AddDays(-2) };
+		///<summary>The communication settings as the OpenPMS API keeps them (the catalog's defaults and a practice's list of lead sources).</summary>
+		private static CommPracticeSettings Settings() {
+			return CommPracticeSettings.FromValues(SettingsSection().Values);
+		}
+
+		///<summary>API-SET-1: the communication part's section of the settings catalog, as Setup > CRM reads it.</summary>
+		private static ApiSettingsSection SettingsSection() {
+			FakeSettingsApi fakeSettingsApi=new FakeSettingsApi();
+			fakeSettingsApi.SetValue("Comm","Comm.LeadSources",new System.Text.Json.Nodes.JsonArray("Website","A friend","Insurance directory","Sign out front"));
+			return fakeSettingsApi.MakeSection("Comm");
 		}
 
 		private static CommContact Contact(long contactNum,string phone,string fName,string lName,string stage,long? assigned=null,
@@ -554,30 +560,21 @@ namespace OpenPmsApi.Tests {
 				}
 				case "settings":
 				case "settings-api-down":
-				case "practice-settings":
 				case "practice-settings-sources": {
-					List<FrontDeskChoice> listUsers=new List<FrontDeskChoice> { new FrontDeskChoice(3,"alex"),new FrontDeskChoice(7,"jordan"),
-						new FrontDeskChoice(9,"sam") };
-					ApiPracticeSettingsWindowData apiPracticeSettingsWindowData=new ApiPracticeSettingsWindowData { Address="api.example.com",ListUsers=listUsers };
-					ApiPracticeSettingsContent apiPracticeSettingsContent=new ApiPracticeSettingsContent {
-						Comm=new CommVersioned<CommSettings>(Settings(),"\"s-v3\"") };
+					ApiSettingsWindowData apiSettingsWindowData=new ApiSettingsWindowData { Address="api.example.com",FuncIsAuthorized=x => true };
+					ApiSettingsSection apiSettingsSection=SettingsSection();
 					if(state=="settings" || state=="settings-api-down") {
-						//UI-ORG-1 (ui-organization.md #3 and #13): Setup > CRM holds the refresh settings and the Communication settings the API keeps.
+						//UI-ORG-1 (ui-organization.md #13): Setup > CRM holds the refresh settings and the Communication settings the API keeps; API-SET-1 draws
+						//them from the settings catalog.
 						if(state=="settings-api-down") {
-							apiPracticeSettingsContent=new ApiPracticeSettingsContent { NotServedMessage="The OpenPMS API at api.example.com is not answering." };
+							apiSettingsSection=ApiSettingsSection.NotServed("Comm","The OpenPMS API at api.example.com is not answering.");
 						}
-						FrmCrmSettings frmCrmSettings=new FrmCrmSettings(60,10,(x,y) => false,apiPracticeSettingsWindowData,apiPracticeSettingsContent);
+						FrmCrmSettings frmCrmSettings=new FrmCrmSettings(60,10,(x,y) => false,apiSettingsWindowData,apiSettingsSection);
 						RaiseLoad(frmCrmSettings);
 						return frmCrmSettings;
 					}
-					if(state=="practice-settings") {
-						//UI-ORG-1: the window kept for API-SET's sections; its menu item is hidden until it has one (owner, 2026-12-02).
-						FrmApiPracticeSettings frmApiPracticeSettings=new FrmApiPracticeSettings();
-						RaiseLoad(frmApiPracticeSettings);
-						return frmApiPracticeSettings;
-					}
-					ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.ForComm(Settings());
-					FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow("LeadSources"),listUsers);
+					ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+					FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow("Comm.LeadSources"));
 					RaiseLoad(frmApiSettingEdit);
 					return frmApiSettingEdit;
 				}

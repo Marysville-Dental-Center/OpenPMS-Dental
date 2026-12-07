@@ -22,20 +22,83 @@ namespace OpenPmsDental {
 		private List<EFormDef> _listEFormDefs;
 		///<summary>So we know whether to tell other computers to refresh cache.</summary>
 		private bool _isChanged;
+		///<summary>API-SET-1 (docs/specs/api-practice-settings.md, section 4): the OpenPMS API's reads and saves; null without an API address, when the
+		///window is Open Dental's list of forms alone.</summary>
+		private readonly ApiSettingsWindowData _apiSettingsWindowData;
+		///<summary>The gallery's fictional forms, shown without the database; null in the program.</summary>
+		private readonly List<EFormDef> _listEFormDefsPreloaded;
+		private ApiSettingsTab _apiSettingsTabForms;
+		private ApiSettingsTab _apiSettingsTabPatientApp;
+		///<summary>The window's size with the Settings and Patient App tabs (one grid of settings beside its buttons).</summary>
+		private const double WIDTH_WITH_TABS=900;
+		private const double HEIGHT_WITH_TABS=520;
 
 		///<summary></summary>
-		public FrmEFormDefs() {
+		public FrmEFormDefs():this(ApiSettingsWindowData.ForThisComputer(),null) {
+		}
+
+		///<summary>API-SET-1: apiSettingsWindowData null shows the list of forms only, as Open Dental's window; listEFormDefsPreloaded: the gallery's
+		///forms, shown without the database.</summary>
+		public FrmEFormDefs(ApiSettingsWindowData apiSettingsWindowData,List<EFormDef> listEFormDefsPreloaded) {
+			_apiSettingsWindowData=apiSettingsWindowData;
+			_listEFormDefsPreloaded=listEFormDefsPreloaded;
 			InitializeComponent();
 			Load+=FrmModFormDefs_Load;
+			FormClosing+=FrmEFormDefs_FormClosing;
 			FormClosed+=FrmEFormDefs_FormClosed;
 			gridMain.CellDoubleClick+=grid_CellDoubleClick;
 		}
 
 		///<summary></summary>
-		private void FrmModFormDefs_Load(object sender, EventArgs e) {
+		private async void FrmModFormDefs_Load(object sender, EventArgs e) {
 			Lang.F(this);
-			InsertInternalEFormsIfNeeded();
+			if(_listEFormDefsPreloaded==null) {
+				InsertInternalEFormsIfNeeded();
+			}
 			FillGrid();
+			if(_apiSettingsWindowData==null) {
+				return;
+			}
+			try {
+				await ShowApiTabsAsync();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Setup > eForms could not show the OpenPMS API's settings: "+ex.GetType().Name);
+			}
+		}
+
+		///<summary>API-SET-1: with an OpenPMS API address, the list of forms becomes the Forms tab, beside Settings (part Forms) and Patient App (part
+		///PatientMe), each drawn from the API's settings catalog; the window grows to hold them.</summary>
+		private async System.Threading.Tasks.Task ShowApiTabsAsync() {
+			gridRoot.Children.Remove(gridForms);
+			tabForms.Content=gridForms;
+			gridMain.Width=double.NaN;
+			gridMain.HorizontalAlignment=HorizontalAlignment.Stretch;
+			gridMain.Margin=new Thickness(12,80,12,56);
+			tabControl.Visibility=Visibility.Visible;
+			Width=Math.Max(Width,WIDTH_WITH_TABS);
+			Height=Math.Max(Height,HEIGHT_WITH_TABS);
+			_apiSettingsTabForms=new ApiSettingsTab(this,OpenPmsDentalBusiness.Api.ApiSettingsParts.Forms,_apiSettingsWindowData,gridSettings,
+				labelSettingsMessage,labelSettingsNote,butEditSetting,butSaveSettings,butReloadSettings,"Saving needs Patient Services Setup.");
+			_apiSettingsTabPatientApp=new ApiSettingsTab(this,OpenPmsDentalBusiness.Api.ApiSettingsParts.PatientMe,_apiSettingsWindowData,gridPatientApp,
+				labelPatientAppMessage,labelPatientAppNote,butEditPatientApp,butSavePatientApp,butReloadPatientApp,"Saving needs Patient Services Setup.");
+			await System.Threading.Tasks.Task.WhenAll(_apiSettingsTabForms.LoadAsync(),_apiSettingsTabPatientApp.LoadAsync());
+		}
+
+		///<summary>The gallery: shows a tab.</summary>
+		public void SelectTab(int index) {
+			tabControl.SelectedIndex=index;
+		}
+
+		private void FrmEFormDefs_FormClosing(object sender,System.ComponentModel.CancelEventArgs e) {
+			ApiSettingsTab[] arrayTabs=new[] { _apiSettingsTabForms,_apiSettingsTabPatientApp }.Where(x => x!=null).ToArray();
+			if(arrayTabs.Any(x => x.IsBusy)) {
+				e.Cancel=true;
+				return;
+			}
+			if(arrayTabs.Any(x => x.HasChanges) && !MsgBox.Show(this,MsgBoxButtons.YesNo,"Close without saving the changed settings?")) {
+				e.Cancel=true;
+			}
 		}
 
 		///<summary>Whenever this form loads and there are no EFormDefs in the db, then this will copy all of the internal forms into the db. Users will never see internal forms after that unless they click the Add button. Also used in FormEServicesEClipboard</summary>
@@ -52,7 +115,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		private void FillGrid() {
 			//Note that the EFormDefs do not have any EFormFieldDefs attached. That happens when user double clicks.
-			_listEFormDefs=EFormDefs.GetDeepCopy();
+			_listEFormDefs=_listEFormDefsPreloaded??EFormDefs.GetDeepCopy();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn gridColumn=new GridColumn(Lang.g(this,"Description"),130);

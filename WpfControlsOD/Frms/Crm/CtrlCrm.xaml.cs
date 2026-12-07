@@ -227,7 +227,7 @@ namespace OpenPmsDental {
 
 		///<summary>How they heard of us: any, the practice's list (the OpenPMS API's setting, when served), the sources the list shows that are not on
 		///it, and Not known.</summary>
-		private void FillSourceCombo(CommSettings? commSettings) {
+		private void FillSourceCombo(CommPracticeSettings? commSettings) {
 			string? sourceSelected=_crmContactFilters.Source;
 			comboSource.Items.Clear();
 			comboSource.Items.Add(CrmContactQuery.SourceAny,(string?)null);
@@ -657,7 +657,7 @@ namespace OpenPmsDental {
 			_listInboxRows=CommInboxRows.Build(listRows,_crmUi.Session.TimeZone,serverDateTime,_crmUi.FuncUserName);
 			bool hasFacts=listRows.Any(x => x.Contact.Contacted!=null || x.Contact.Booking!=null);
 			FillInboxColumns(hasFacts);
-			CommSettings? commSettings=_crmUi.SettingsLastRead;
+			CommPracticeSettings? commSettings=_crmUi.SettingsLastRead;
 			CrmInboxAge crmInboxAge=new CrmInboxAge(_crmUi.TimeProvider,_timeSpanServerAhead,commSettings?.InboxAmberMinutes,commSettings?.InboxRedMinutes);
 			System.Windows.Media.Color colorDanger=UiTheme.GetColorWpf(EnumUiColor.Danger);
 			gridInbox.BeginUpdate();
@@ -1226,7 +1226,7 @@ namespace OpenPmsDental {
 			}
 			CommContactQuery commContactQuery=CrmContactQuery.Build(_crmContactTab,crmContactFilters,offset,_isFactsServed,IsSourceServed);
 			CrmUi crmUi=_crmUi!;
-			(CommContactList commContactList,CommSettings? commSettings)=await CrmUi.RunAsync(this,() => (crmUi.Client.ListContacts(commContactQuery),
+			(CommContactList commContactList,CommPracticeSettings? commSettings)=await CrmUi.RunAsync(this,() => (crmUi.Client.ListContacts(commContactQuery),
 				crmUi.GetSettingsCached()));
 			if(commContactList.Items.Count==0 && offset>0) {
 				_crmPagerContacts.Read(offset,0,"");
@@ -1339,12 +1339,12 @@ namespace OpenPmsDental {
 		///<summary>One read of the inbox tab, on the background thread.</summary>
 		private sealed class InboxRead {
 			public CommInboxList List { get; }
-			public CommSettings? Settings { get; }
+			public CommPracticeSettings? Settings { get; }
 			public CommLiveCallList? LiveCalls { get; set; }
 			public Dictionary<long,CommCall> Calls { get; }=new Dictionary<long,CommCall>();
 			public Dictionary<long,CommText> Texts { get; }=new Dictionary<long,CommText>();
 
-			public InboxRead(CommInboxList commInboxList,CommSettings? commSettings) {
+			public InboxRead(CommInboxList commInboxList,CommPracticeSettings? commSettings) {
 				List=commInboxList;
 				Settings=commSettings;
 			}

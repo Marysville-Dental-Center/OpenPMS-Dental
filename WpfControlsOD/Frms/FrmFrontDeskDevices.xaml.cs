@@ -27,6 +27,20 @@ namespace OpenPmsDental {
 		public ApiFrontDesk? ApiFrontDesk { get; set; }
 		///<summary>Picks a visible user on the UI thread; null when cancelled.</summary>
 		public Func<FrmODBase,FrontDeskChoice?> FuncPickUser { get; set; }=frm => null;
+		///<summary>API-SET-1: the practice's records the Settings tab picks from; null: the users above.</summary>
+		public ApiSettingReferences? References { get; set; }
+		///<summary>API-SET-1: whether the signed-in user holds a permission a changed setting needs (checked before Save; the API checks again).</summary>
+		public Func<EnumPermType,bool> FuncIsAuthorized { get; set; }=x => true;
+
+		///<summary>The records the Settings tab picks from: References, else the users.</summary>
+		public ApiSettingReferences GetReferences() {
+			if(References!=null) {
+				return References;
+			}
+			return ApiSettingReferences.FromLists(new Dictionary<string,List<ApiSettingChoice>> {
+				{ "User",ListUsers.Select(x => new ApiSettingChoice(x.Num,x.Name,x.IsHidden)).ToList() },
+			});
+		}
 
 		public static FrontDeskWindowData ForThisComputer() {
 			FrontDeskWindowData frontDeskWindowData=new FrontDeskWindowData();
@@ -38,6 +52,8 @@ namespace OpenPmsDental {
 			frontDeskWindowData.ListUsers=Userods.GetDeepCopy().OrderBy(x => x.UserName).Select(x => new FrontDeskChoice(x.UserNum,x.UserName,x.IsHidden))
 				.ToList();
 			frontDeskWindowData.ApiFrontDesk=new ApiFrontDesk(ApiConnection.GetSession,ApiConnection.ETags);
+			frontDeskWindowData.References=ApiSettingReferences.ForThisDatabase();
+			frontDeskWindowData.FuncIsAuthorized=x => Security.IsAuthorized(x,true);
 			frontDeskWindowData.FuncPickUser=frm => {
 				FrmUserPick frmUserPick=new FrmUserPick();
 				frmUserPick.ListUserodsFiltered=Userods.GetDeepCopy(true);//Visible users only: the API makes PINs for visible users.
@@ -60,7 +76,8 @@ namespace OpenPmsDental {
 		public FrontDeskList<FrontdeskDevice> Devices { get; set; }=new FrontDeskList<FrontdeskDevice>(new List<FrontdeskDevice>(),false);
 		public FrontDeskList<FrontdeskPin> Pins { get; set; }=new FrontDeskList<FrontdeskPin>(new List<FrontdeskPin>(),false);
 		public FrontDeskList<FrontdeskSession> Sessions { get; set; }=new FrontDeskList<FrontdeskSession>(new List<FrontdeskSession>(),false);
-		public FrontdeskSettings? Settings { get; set; }
+		///<summary>API-SET-1: the Settings tab's section of the settings catalog (part Frontdesk), or why it is not shown.</summary>
+		public ApiSettingsSection? Settings { get; set; }
 
 		///<summary>Reads the capabilities and, when the server serves the window, everything else. Synchronous: the window runs it on a background thread.
 		///</summary>
@@ -75,7 +92,7 @@ namespace OpenPmsDental {
 			frontDeskContent.Devices=apiFrontDesk.ListDevices();
 			frontDeskContent.Pins=apiFrontDesk.ListPins();
 			frontDeskContent.Sessions=apiFrontDesk.ListSessions();
-			frontDeskContent.Settings=apiFrontDesk.GetSettings();
+			frontDeskContent.Settings=apiFrontDesk.GetSettings(systemCapabilities,address);
 			return frontDeskContent;
 		}
 	}
@@ -104,7 +121,7 @@ namespace OpenPmsDental {
 
 		private void FrmFrontDeskDevices_Load(object? sender,EventArgs e) {
 			Lang.F(this);
-			foreach(Label label in new[] { labelDevicesCut,labelPinsNote,labelSessionsNote,labelSettingsNote,labelStatus }) {
+			foreach(Label label in new[] { labelDevicesCut,labelPinsNote,labelSessionsNote,labelSettingsNote,labelSettingsMessage,labelStatus }) {
 				label.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			}
 			labelMessage.Visible=false;
@@ -157,9 +174,22 @@ namespace OpenPmsDental {
 			FillDevices();
 			FillPins();
 			FillSessions();
-			if(frontDeskContent.Settings!=null) {
-				_apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(frontDeskContent.Settings);
+			ShowSettings(frontDeskContent.Settings);
+		}
+
+		///<summary>API-SET-1: the Settings tab's section (read, reloaded or saved), or the reason it is not shown in place of the grid.</summary>
+		private void ShowSettings(ApiSettingsSection? apiSettingsSection) {
+			_frontDeskContent.Settings=apiSettingsSection;
+			_apiSettingsEditor=null;
+			bool isServed=apiSettingsSection!=null && apiSettingsSection.IsServed;
+			if(isServed) {
+				_apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection!,_frontDeskWindowData.GetReferences());
 			}
+			gridSettings.Visible=isServed;
+			butEditSetting.Visible=isServed;
+			butSaveSettings.Visible=isServed;
+			labelSettingsMessage.Visible=!isServed;
+			labelSettingsMessage.Text=apiSettingsSection==null || isServed ? "" : apiSettingsSection.NotServedMessage;
 			FillSettings();
 		}
 
@@ -196,12 +226,7 @@ namespace OpenPmsDental {
 			gridSessions.Columns.Add(new GridColumn("Last active",120));
 			gridSessions.Columns.Add(new GridColumn("Ends",120));
 			gridSessions.EndUpdate();
-			gridSettings.BeginUpdate();
-			gridSettings.Columns.Clear();
-			gridSettings.Columns.Add(new GridColumn("Setting",260));
-			gridSettings.Columns.Add(new GridColumn("Value",300));
-			gridSettings.Columns.Add(new GridColumn("Specification's default",180));
-			gridSettings.EndUpdate();
+			ApiSettingsGridView.SetColumns(gridSettings,260,180);
 		}
 
 		private void FillDevices() {
@@ -265,27 +290,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillSettings() {
-			int indexSelected=gridSettings.GetSelectedIndex();
-			gridSettings.BeginUpdate();
-			gridSettings.ListGridRows.Clear();
-			if(_apiSettingsEditor!=null) {
-				foreach(ApiSettingRow apiSettingRow in _apiSettingsEditor.Rows) {
-					GridRow gridRow=new GridRow();
-					gridRow.Cells.Add(apiSettingRow.IsUnknown ? apiSettingRow.Label+" (shown only)" : apiSettingRow.Label);
-					gridRow.Cells.Add(FrontDeskText.GetSettingValue(apiSettingRow,_frontDeskWindowData.ListUsers));
-					gridRow.Cells.Add(apiSettingRow.DefaultText);
-					gridRow.Bold=apiSettingRow.IsChanged;
-					if(apiSettingRow.IsReadOnly) {
-						gridRow.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
-					}
-					gridRow.Tag=apiSettingRow;
-					gridSettings.ListGridRows.Add(gridRow);
-				}
-			}
-			gridSettings.EndUpdate();
-			if(indexSelected>=0 && indexSelected<gridSettings.ListGridRows.Count) {
-				gridSettings.SetSelected(indexSelected);
-			}
+			ApiSettingsGridView.Fill(gridSettings,_apiSettingsEditor);
 			bool hasChanges=_apiSettingsEditor?.HasChanges??false;
 			labelSettingsNote.Text=hasChanges ? "Changed settings are in bold; Save sends them." : "New values apply to sessions opened afterwards.";
 		}
@@ -355,10 +360,10 @@ namespace OpenPmsDental {
 					{
 						return;
 					}
-					FrontdeskSettings? frontdeskSettings=await RunAsync(x => x.GetSettings(),"settings");
-					if(frontdeskSettings!=null) {
-						_apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(frontdeskSettings);
-						FillSettings();
+					string address=_frontDeskWindowData.Address;
+					ApiSettingsSection? apiSettingsSection=await RunAsync(x => x.GetSettings(x.GetCapabilities(),address),"settings");
+					if(apiSettingsSection!=null) {
+						ShowSettings(apiSettingsSection);
 					}
 				}
 			}
@@ -543,37 +548,44 @@ namespace OpenPmsDental {
 			if(_isBusy || _apiSettingsEditor==null) {
 				return;
 			}
-			if(gridSettings.GetSelectedIndex()==-1) {
-				MsgBox.Show(this,"Select a setting first.");
-				return;
-			}
-			ApiSettingRow apiSettingRow=gridSettings.SelectedTag<ApiSettingRow>();
-			if(apiSettingRow.IsReadOnly) {
-				MsgBox.Show(this,apiSettingRow.Label+" is shown only: this version of Open PMS does not change it.");
-				return;
-			}
-			FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(_apiSettingsEditor,apiSettingRow,_frontDeskWindowData.ListUsers);
-			frmApiSettingEdit.ShowDialog();
+			ApiSettingsGridView.EditSelected(this,gridSettings,_apiSettingsEditor);
 			FillSettings();
 		}
 
+		///<summary>Sends the changed keys (updateSettingValues, with the ETag read) after checking the permissions they need; a refusal is said by the
+		///settings' labels, a 412 asks to reload.</summary>
 		private async void butSaveSettings_Click(object? sender,EventArgs e) {
 			try {
 				ApiSettingsEditor? apiSettingsEditor=_apiSettingsEditor;
-				if(_isBusy || apiSettingsEditor==null) {
+				ApiSettingsSection? apiSettingsSection=_frontDeskContent.Settings;
+				ApiFrontDesk? apiFrontDesk=_frontDeskWindowData.ApiFrontDesk;
+				if(_isBusy || apiSettingsEditor==null || apiSettingsSection==null || apiFrontDesk==null) {
 					return;
 				}
 				if(!apiSettingsEditor.HasChanges) {
 					MsgBox.Show(this,"No setting was changed.");
 					return;
 				}
-				FrontdeskSettings frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out List<string> listNullFields);
-				FrontdeskSettings? frontdeskSettingsSaved=await RunAsync(x => x.UpdateSettings(frontdeskSettingsChanges,listNullFields),"settings");
-				if(frontdeskSettingsSaved!=null) {
-					//The answer's values and its ETag (kept by the adapter): a second Save needs no reload.
-					_apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(frontdeskSettingsSaved);
-					FillSettings();
+				string missing=apiSettingsEditor.GetMissingPermission(_frontDeskWindowData.FuncIsAuthorized);
+				if(missing!="") {
+					MsgBox.Show(this,missing);
+					return;
 				}
+				System.Text.Json.Nodes.JsonObject jsonObjectChanges=apiSettingsEditor.GetChanges();
+				ApiSettingsSection apiSettingsSectionSaved;
+				SetBusy(true);
+				try {
+					apiSettingsSectionSaved=await System.Threading.Tasks.Task.Run(() => apiFrontDesk.UpdateSettings(jsonObjectChanges,apiSettingsSection.Entries));
+				}
+				catch(ApiException ex) {
+					MsgBox.Show(this,apiSettingsEditor.GetSaveProblem(ex));
+					return;
+				}
+				finally {
+					SetBusy(false);
+				}
+				//The answer's values and its ETag (kept by the adapter): a second Save needs no reload.
+				ShowSettings(apiSettingsSectionSaved);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ShowFailure("Save",ex);

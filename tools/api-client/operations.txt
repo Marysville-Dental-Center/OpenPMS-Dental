@@ -43,8 +43,6 @@ updateFrontdeskDevice
 revokeFrontdeskDevice
 unlockFrontdeskDevice
 createFrontdeskEnrollCode
-getFrontdeskSettings
-updateFrontdeskSettings
 listFrontdeskPins
 assignFrontdeskPin
 disableFrontdeskPin
@@ -66,8 +64,6 @@ getWorkflowTemplate
 updateWorkflowTemplate
 deleteWorkflowTemplate
 previewWorkflowTemplate
-getWorkflowSettings
-updateWorkflowSettings
 getWorkflowCalendar
 updateWorkflowCalendar
 getWorkflowSending
@@ -81,10 +77,8 @@ listWorkflowAlerts
 getWorkflowAlert
 acknowledgeWorkflowAlert
 resolveWorkflowAlert
-# API-PIN2 (section 3.12), for CRM-1b (docs/specs/crm.md, section 12): the communication settings (lead sources, the inbox's wait colours),
-# the calls going on now, and a number given to a call without caller ID.
-getCommSettings
-updateCommSettings
+# API-PIN2 (section 3.12), for CRM-1b (docs/specs/crm.md, section 12): the calls going on now, and a number given to a call without caller ID
+# (the communication settings moved to the settings catalog in API-SET-1, below).
 listCommLiveCalls
 assignCommCallNumber
 # CRM-2 (docs/specs/crm.md, section 14): texts (their list, one text, its pictures, the send and the check before it), opt-outs (a
@@ -106,8 +100,8 @@ matchCommPhoneNumber
 createCommPlacedCall
 updateCommPlacedCall
 getCommPlacedCall
-# MAINT-API-1 (docs/specs/maintenance-api.md, section 4): routine maintenance, the first area routed to the API; all 26 operations, which
-# the server must list for the area to be served (ApiRouting.GetOperationIds).
+# MAINT-API-1 (docs/specs/maintenance-api.md, section 4): routine maintenance, the first area routed to the API; its 24 operations here and
+# the settings catalog's values for the work days (API-SET-1), which the server must list for the area to be served (ApiRouting.GetOperationIds).
 listMaintItems
 getMaintItem
 createMaintItem
@@ -132,8 +126,6 @@ correctMaintRecord
 listMaintRecordValues
 getMaintRecordValue
 getMaintWorkDays
-getMaintWorkDaySettings
-updateMaintWorkDaySettings
 # CH-API (docs/specs/clearinghouse-openpms-api.md): claims, reports and eligibility through the API, X12 at the boundary.
 submitClearinghouseBatch
 listClearinghouseReports
@@ -155,3 +147,10 @@ updateSchedulingRelease
 withdrawSchedulingRelease
 listSchedulingReleaseSlots
 previewSchedulingReleaseSlots
+# API-SET-1 (docs/specs/api-practice-settings.md, section 3): the settings catalog, every part's behaviour values (the communication, front desk,
+# workflow, maintenance, forms and patient app settings, in place of their deprecated settings objects), and the speech review assistants' list.
+getSettingsCatalog
+getSettingValues
+updateSettingValues
+listSpeechReviewAssistants
+setSpeechReviewAssistants

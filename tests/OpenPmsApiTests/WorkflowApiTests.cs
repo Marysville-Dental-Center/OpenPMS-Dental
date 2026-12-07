@@ -60,7 +60,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(ApiOperations.CancelWorkflowRun.TypeRequest,"x-no-body");
 			Assert.AreEqual("WorkflowSetup,FamilyModule",ApiOperations.ListWorkflowHistory.Permission);
 			Assert.AreEqual("",ApiOperations.ListWorkflowAlerts.Permission);
-			Assert.AreEqual(29,ApiOperations.All.Count(x => x.OperationId.Contains("Workflow")));
+			Assert.AreEqual(27,ApiOperations.All.Count(x => x.OperationId.Contains("Workflow")),"The settings' two are the catalog's since API-SET-1.");
 			//The generator's fixes: a single allOf of an enum is its string, a oneOf with null its nullable schema.
 			Assert.AreEqual(typeof(string),typeof(WorkflowJob).GetProperty(nameof(WorkflowJob.State))!.PropertyType);
 			Assert.AreEqual(typeof(WorkflowSchedule),typeof(WorkflowTrigger).GetProperty(nameof(WorkflowTrigger.Schedule))!.PropertyType);
@@ -79,7 +79,6 @@ namespace OpenPmsApi.Tests {
 			listSchemas.Add(Tuple.Create((JsonObject)jsonObjectTrigger["properties"]!["Schedule"]!,typeof(WorkflowSchedule)));
 			listSchemas.Add(Tuple.Create(WorkflowSchemas.GetTemplate(isNew:true),typeof(WorkflowTemplateCreate)));
 			listSchemas.Add(Tuple.Create((JsonObject)WorkflowForm.ParseSchema(WorkflowSchemas.Calendar)["properties"]!["QuietHours"]!["items"]!,typeof(WorkflowQuietHours)));
-			listSchemas.Add(Tuple.Create((JsonObject)WorkflowForm.ParseSchema(WorkflowSchemas.Settings)["properties"]!["AlertTask"]!,typeof(WorkflowSettingsAlertTask)));
 			foreach(Tuple<JsonObject,Type> tuple in listSchemas) {
 				HashSet<string> hashSetNames=new HashSet<string>(tuple.Item2.GetProperties()
 					.Select(x => x.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute),false)
@@ -271,29 +270,47 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,workflowHarness.Api.ListTemplates().Items.Count);
 		}
 
+		///<summary>API-SET-1: the Alert task section from the settings catalog (part Workflow), drawn as the window's schema form: only the keys changed
+		///are sent, a cleared task list as an explicit null, with the values' ETag; 412 in staff words.</summary>
 		[TestMethod]
-		public void Settings_PartialUpdate_SendsTheChangedGroupWhole_KeepsUnknownFields_And412() {
+		public void Settings_FromTheCatalog_AsAForm_OnlyTheKeysChangedSent_And412() {
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
-			JsonObject jsonObjectSettings=workflowHarness.Api.GetSettings();
-			WorkflowForm workflowForm=new WorkflowForm(WorkflowForm.ParseSchema(WorkflowSchemas.Settings),jsonObjectSettings,_workflowTime);
-			Assert.AreEqual(WorkflowFieldKind.ReadOnlyJson,workflowForm.GetField("FutureFlag")!.Kind,"a newer server's field: read-only");
+			ApiSettingsSection apiSettingsSection=workflowHarness.Api.GetSettings();
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+			WorkflowSettingsCatalog workflowSettingsCatalog=new WorkflowSettingsCatalog(apiSettingsEditor,apiSettingsSection.DateTimeModified,x => true);
+			Assert.IsTrue(workflowSettingsCatalog.CanEdit);
+			WorkflowForm workflowForm=new WorkflowForm(workflowSettingsCatalog.Schema,workflowSettingsCatalog.Value,_workflowTime);
 			Assert.IsTrue(workflowForm.GetField("DateTimeModified")!.IsReadOnly);
-			WorkflowField workflowFieldTaskList=workflowForm.GetField("AlertTask.TaskListNum")!;
+			WorkflowField workflowFieldTaskList=workflowForm.GetField("TaskListNum")!;
+			Assert.AreEqual(WorkflowReferenceKind.TaskList,workflowFieldTaskList.ReferenceKind,"x-opms-reference names the picker.");
+			Assert.AreEqual(WorkflowReferenceKind.User,workflowForm.GetField("ActsAsUserNum")!.ReferenceKind);
+			Assert.AreEqual(WorkflowReferenceKind.TaskPriority,workflowForm.GetField("PriorityDefNum")!.ReferenceKind);
 			Assert.AreEqual("4",workflowFieldTaskList.Text);
 			workflowFieldTaskList.Text="";
 			workflowFieldTaskList.IsChanged=true;
-			Assert.IsTrue(workflowForm.TryBuildChanges(out JsonObject jsonObjectChanges,out _));
-			Assert.AreEqual("{\"AlertTask\":{\"Delay\":\"01:00:00\",\"TaskListNum\":null,\"PriorityDefNum\":null}}",jsonObjectChanges.ToJsonString(),
-				"the group whole, the cleared task list an explicit null");
-			workflowHarness.Api.UpdateSettings(jsonObjectChanges);
-			JsonObject jsonObjectStored=workflowHarness.Server.Workflow.GetSingletonStored("settings");
-			Assert.IsTrue(jsonObjectStored["FutureFlag"]!.GetValue<bool>(),"not sent, not touched");
-			Assert.AreEqual(7,jsonObjectStored["ActsAsUserNum"]!.GetValue<long>());
-			Assert.IsNull(jsonObjectStored["AlertTask"]!["TaskListNum"]);
-			workflowHarness.Server.Workflow.ChangeSingletonElsewhere("settings");
+			Assert.IsTrue(workflowSettingsCatalog.TryGetChanges(workflowForm,out JsonObject jsonObjectChanges,out _));
+			Assert.AreEqual("{\"Workflow.AlertTask.TaskListNum\":null}",jsonObjectChanges.ToJsonString(),"only the key changed, cleared as an explicit null");
+			workflowHarness.Api.UpdateSettings(jsonObjectChanges,apiSettingsSection.Entries);
+			Assert.AreEqual("{\"Values\":{\"Workflow.AlertTask.TaskListNum\":null}}",workflowHarness.Server.Settings.BodyLast);
+			Assert.AreEqual(7,workflowHarness.Server.Settings.GetValue("Workflow","Workflow.ActsAsUserNum")!.GetValue<long>(),"not sent, not touched");
+			Assert.IsNull(workflowHarness.Server.Settings.GetValue("Workflow","Workflow.AlertTask.TaskListNum"));
+			workflowHarness.Server.Settings.ChangeElsewhere("Workflow");
 			ApiPreconditionFailedException apiPreconditionFailedException=Assert.Throws<ApiPreconditionFailedException>(
-				() => workflowHarness.Api.UpdateSettings(jsonObjectChanges));
-			StringAssert.StartsWith(WorkflowView.GetMessage(apiPreconditionFailedException,"workflow setting"),"This workflow setting was changed on another computer.");
+				() => workflowHarness.Api.UpdateSettings(jsonObjectChanges,apiSettingsSection.Entries));
+			Assert.AreEqual(ApiSettingsClient.MessageChanged,apiPreconditionFailedException.Message);
+		}
+
+		///<summary>API-SET-1: each entry's permission decides whether its field can be changed; the form says which permission it needs.</summary>
+		[TestMethod]
+		public void Settings_FieldWithoutItsPermission_ReadOnly_WithTheReason() {
+			using WorkflowHarness workflowHarness=new WorkflowHarness();
+			ApiSettingsSection apiSettingsSection=workflowHarness.Api.GetSettings();
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+			WorkflowSettingsCatalog workflowSettingsCatalog=new WorkflowSettingsCatalog(apiSettingsEditor,apiSettingsSection.DateTimeModified,x => false);
+			Assert.IsFalse(workflowSettingsCatalog.CanEdit);
+			JsonObject jsonObjectField=(JsonObject)workflowSettingsCatalog.Schema["properties"]!["Delay"]!;
+			Assert.IsTrue(jsonObjectField["readOnly"]!.GetValue<bool>());
+			Assert.AreEqual("Changing it needs the permission Workflow Setup.",jsonObjectField["description"]!.GetValue<string>());
 		}
 
 		[TestMethod]

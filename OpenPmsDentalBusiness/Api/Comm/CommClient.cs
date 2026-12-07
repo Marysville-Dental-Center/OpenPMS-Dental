@@ -101,8 +101,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return "/comm/contacts/"+contactNum.ToString(CultureInfo.InvariantCulture);
 		}
 
-		///<summary>The resource the communication settings' ETag is kept under.</summary>
-		public const string SettingsResource="/comm/settings";
+		///<summary>The resource the communication settings' ETag is kept under (the settings catalog's values of part Comm, API-SET-1).</summary>
+		public static string SettingsResource { get; }=ApiSettingsClient.GetValuesResource(ApiSettingsParts.Comm);
 
 		public static string NoteResource(long noteNum) {
 			return "/comm/notes/"+noteNum.ToString(CultureInfo.InvariantCulture);
@@ -391,35 +391,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 
 		#region Settings and calls going on now (API-PIN2, openpms-api-mode.md 3.12; for CRM-1b)
-		///<summary>The communication part's practice settings (lead sources, the inbox's wait colours, ...) with their ETag, kept under SettingsResource for
-		///UpdateSettings.</summary>
-		public CommVersioned<CommSettings> GetSettings() {
-			ApiResponse<CommSettings> apiResponse=Send<CommSettings>(new ApiCall(ApiOperations.GetCommSettings));
-			Remember(SettingsResource,apiResponse.ETag);
-			return new CommVersioned<CommSettings>(apiResponse.Value!,apiResponse.ETag);
-		}
-
-		///<summary>Changes the settings: commSettingsChanged is a new body with only the fields to change (only the fields sent change; DateTimeModified is
-		///read-only and never sent), with eTag of the settings as the window read them. listNullFields: the fields set back to no value (only
-		///TextPollSeconds may be null: the server then chooses). A 412 is worded for the settings; a 422 carries the field errors (red_not_after_amber when
-		///InboxRedMinutes would not be greater than InboxAmberMinutes).</summary>
-		public CommVersioned<CommSettings> UpdateSettings(CommSettings commSettingsChanged,string eTag,IReadOnlyCollection<string>? listNullFields=null) {
-			CommSettings commSettings=new CommSettings { InboxClosedDays=commSettingsChanged.InboxClosedDays,
-				InboxAmberMinutes=commSettingsChanged.InboxAmberMinutes,InboxRedMinutes=commSettingsChanged.InboxRedMinutes,
-				TextPollSeconds=commSettingsChanged.TextPollSeconds,
-				ExcludedUserNames=commSettingsChanged.ExcludedUserNames?.ToList(),LeadSources=commSettingsChanged.LeadSources?.ToList() };
-			List<string> listNulls=(listNullFields??Array.Empty<string>()).Distinct(StringComparer.Ordinal).ToList();
-			if(listNulls.Any(x => x!="TextPollSeconds")) {
-				throw new ArgumentException("Only TextPollSeconds may be set to no value.",nameof(listNullFields));
-			}
-			if(commSettings.InboxClosedDays==null && commSettings.InboxAmberMinutes==null && commSettings.InboxRedMinutes==null
-				&& commSettings.TextPollSeconds==null && commSettings.ExcludedUserNames==null && commSettings.LeadSources==null && listNulls.Count==0)
-			{
-				throw new ArgumentException("Nothing to change.",nameof(commSettingsChanged));
-			}
-			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommSettings) { Body=commSettings,NullFields=listNulls.Count==0 ? null : listNulls,
-				IfMatch=RequireETag(eTag,"communication setting",ApiOperations.UpdateCommSettings) };
-			return SendKeepingETag<CommSettings>(apiCall,SettingsResource,"communication setting");
+		///<summary>API-SET-1: the communication settings the CRM uses (the inbox's wait colours, the lead sources), from the settings catalog's values
+		///(part Comm), with their ETag. Setup > CRM edits them (ApiSettingsEditor).</summary>
+		public CommVersioned<CommPracticeSettings> GetSettings() {
+			CheckUser(ApiOperations.GetSettingValues);
+			ApiSettingsSection apiSettingsSection=new ApiSettingsClient(_funcSession,_apiETags).GetValues(ApiSettingsParts.Comm);
+			return new CommVersioned<CommPracticeSettings>(CommPracticeSettings.FromValues(apiSettingsSection.Values),apiSettingsSection.ETag);
 		}
 
 		///<summary>The calls going on now (IsEnabled false: live calls are off; IsStale: they cannot be seen right now).</summary>

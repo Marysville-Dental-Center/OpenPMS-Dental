@@ -28,6 +28,8 @@ namespace OpenPmsDental {
 		private WorkflowJobsData _workflowJobsData=new WorkflowJobsData();
 		private WorkflowSettingsData? _workflowSettingsData;
 		private WorkflowFormPanel? _workflowFormPanelSettings;
+		///<summary>API-SET-1: the Alert task section drawn from the settings catalog, while it is shown.</summary>
+		private WorkflowSettingsCatalog? _workflowSettingsCatalog;
 		private string _sectionShown="";
 		private long _patNumHistory;
 		private int _offsetHistory;
@@ -398,30 +400,39 @@ namespace OpenPmsDental {
 			}
 			JsonObject? jsonObjectValue;
 			string problem;
-			string schema;
+			JsonObject? jsonObjectSchema=null;
 			bool canEdit;
 			WorkflowAccess workflowAccess=_workflowWindowContext.Access;
+			_workflowSettingsCatalog=null;
 			switch(section) {
 				case SectionCalendar:
 					jsonObjectValue=_workflowSettingsData.Calendar;
 					problem=_workflowSettingsData.ProblemCalendar;
-					schema=WorkflowSchemas.Calendar;
+					jsonObjectSchema=WorkflowForm.ParseSchema(WorkflowSchemas.Calendar);
 					canEdit=workflowAccess.CanEditCalendar;
 					break;
 				case SectionSending:
 					jsonObjectValue=_workflowSettingsData.Sending;
 					problem=_workflowSettingsData.ProblemSending;
-					schema=WorkflowSchemas.Sending;
+					jsonObjectSchema=WorkflowForm.ParseSchema(WorkflowSchemas.Sending);
 					canEdit=workflowAccess.CanEditSending;
 					break;
 				default:
-					jsonObjectValue=_workflowSettingsData.Settings;
+					//API-SET-1: drawn from the settings catalog (part Workflow); each entry's permission decides whether it can be changed.
+					jsonObjectValue=null;
 					problem=_workflowSettingsData.ProblemSettings;
-					schema=WorkflowSchemas.Settings;
-					canEdit=workflowAccess.CanEditSettings;
+					canEdit=false;
+					if(_workflowSettingsData.Settings!=null) {
+						ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(_workflowSettingsData.Settings,ApiSettingReferences.None);
+						_workflowSettingsCatalog=new WorkflowSettingsCatalog(apiSettingsEditor,_workflowSettingsData.Settings.DateTimeModified,
+							workflowAccess.IsAllowedByName);
+						jsonObjectValue=_workflowSettingsCatalog.Value;
+						jsonObjectSchema=_workflowSettingsCatalog.Schema;
+						canEdit=workflowAccess.IsSettingsServed && _workflowSettingsCatalog.CanEdit;
+					}
 					break;
 			}
-			if(jsonObjectValue==null) {
+			if(jsonObjectValue==null || jsonObjectSchema==null) {
 				//Where the form would be: not offered by this server yet, or why it could not be read.
 				WpfControls.UI.Label labelProblem=new WpfControls.UI.Label { Text=problem,Width=Math.Max(400,panelSettings.ActualWidth>0 ? panelSettings.ActualWidth-UiGrid.PAD*2-UiGrid.SCROLL_BAR : 820),
 					Height=UiGrid.FIELD_HEIGHT*2,Margin=new Thickness(UiGrid.PAD,UiGrid.PAD,0,0),HorizontalAlignment=HorizontalAlignment.Left,
@@ -431,15 +442,11 @@ namespace OpenPmsDental {
 				labelSettingsNote.Text="";
 				return;
 			}
-			JsonObject jsonObjectSchema=WorkflowForm.ParseSchema(schema);
-			if(section==SectionSettings && !workflowAccess.IsSecurityAdmin && jsonObjectSchema["properties"]?["ActsAsUserNum"] is JsonObject jsonObjectActing) {
-				jsonObjectActing["readOnly"]=true;
-			}
 			WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
 			double width=Math.Max(400,(panelSettings.ActualWidth>0 ? panelSettings.ActualWidth : 852));
 			_workflowFormPanelSettings=new WorkflowFormPanel(workflowForm,_workflowWindowContext,panelSettings,width,labelSettingsHint,!canEdit);
 			butSettingsSave.IsEnabled=canEdit;
-			labelSettingsNote.Text=canEdit ? "" : "Changing these needs Workflow Setup.";
+			labelSettingsNote.Text=canEdit ? "" : _workflowSettingsCatalog!=null ? "Changing these needs the permission each one names." : "Changing these needs Workflow Setup.";
 		}
 		#endregion Load and show
 
@@ -898,7 +905,15 @@ namespace OpenPmsDental {
 			}
 			_workflowFormPanelSettings.ReadInto();
 			WorkflowForm workflowForm=_workflowFormPanelSettings.Form;
-			if(!workflowForm.TryBuildChanges(out JsonObject jsonObjectChanges,out List<string> listProblems)) {
+			string section=_sectionShown;
+			WorkflowSettingsCatalog? workflowSettingsCatalog=section==SectionSettings ? _workflowSettingsCatalog : null;
+			List<SystemSetting> listEntries=_workflowSettingsData.Settings?.Entries??new List<SystemSetting>();
+			JsonObject jsonObjectChanges;
+			List<string> listProblems;
+			//API-SET-1: the alert task's section sends only the catalog keys changed; the others the members changed.
+			bool isBuilt=workflowSettingsCatalog!=null ? workflowSettingsCatalog.TryGetChanges(workflowForm,out jsonObjectChanges,out listProblems)
+				: workflowForm.TryBuildChanges(out jsonObjectChanges,out listProblems);
+			if(!isBuilt) {
 				MsgBox.Show(this,string.Join(Environment.NewLine,listProblems));
 				return;
 			}
@@ -906,7 +921,6 @@ namespace OpenPmsDental {
 				ShowStatus("Nothing was changed.",isDanger:false);
 				return;
 			}
-			string section=_sectionShown;
 			if(section==SectionSending && jsonObjectChanges["Enabled"] is JsonValue jsonValueEnabled && jsonValueEnabled.TryGetValue(out bool isEnabled) && !isEnabled) {
 				workflowForm.TryBuild(out JsonObject jsonObjectFull,out _);
 				if(string.IsNullOrWhiteSpace(GetText(jsonObjectFull,"Reason"))) {
@@ -931,9 +945,12 @@ namespace OpenPmsDental {
 							x.Api.UpdateSending(jsonObjectChanges);
 							break;
 						default:
-							x.Api.UpdateSettings(jsonObjectChanges);
+							x.Api.UpdateSettings(jsonObjectChanges,listEntries);
 							break;
 					}
+				}
+				catch(ApiException ex) when(workflowSettingsCatalog!=null) {
+					message=workflowSettingsCatalog.Editor.GetSaveProblem(ex);
 				}
 				catch(ApiException ex) {
 					message=WorkflowView.GetMessage(ex,what,workflowForm);

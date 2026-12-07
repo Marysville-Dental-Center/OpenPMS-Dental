@@ -26,8 +26,37 @@ changed. OpenPmsApiTests and NoHqTests pass as before.
   `ForkEnumRangeTests`), `ForkMigrationTests` (`ApiPermissionGrantStepTests`: the SQL step on synthetic groups and on the new database's
   groups).
 
+**The program's side of the catalog** (part 2; specification pin `b72c4c7`, from SREL-1):
+
+- **Client** (`ApiSettingsCatalog.cs`): `getSettingsCatalog`, `getSettingValues` (its `ETag` kept per part, resource
+  `/settings/values?Part=<part>`) and `updateSettingValues` (`If-Match`, only the keys changed; never sent without the `ETag` of a read);
+  `412` as "changed on another computer", `422` by each key's label (`GetSaveProblem`); `listSpeechReviewAssistants` and
+  `setSpeechReviewAssistants` with their own `ETag`. A part is served when the capabilities list the three operations; a part turned off
+  (`Enabled=false`) or with only constants says so in staff words. `operations.txt` adds the five operations and drops the eight deprecated
+  settings operations (`getCommSettings`, `updateCommSettings`, `getFrontdeskSettings`, `updateFrontdeskSettings`, `getWorkflowSettings`,
+  `updateWorkflowSettings`, `getMaintWorkDaySettings`, `updateMaintWorkDaySettings`); the generated client regenerated.
+- **Rows** (`ApiSettingsEditor`, `ApiSettingReferences`): drawn from the catalog when a window opens, groups in order; types Integer (unit,
+  limits), Boolean, Duration (`h:mm:ss`), Text, TextList, Choice, Weekdays, Reference and ReferenceList; pickers for User, Provider,
+  Clinic, Operatory, AppointmentType, TaskList, Definition (by category), Carrier, EFormDef and DiseaseDef from the program's caches, a hidden
+  record marked; Derived entries shown with their value and where they are set; Constant entries not shown; an unknown type, record kind or
+  entry kind, or a value not of its type, read only and never sent. Each entry's permission is checked before a save.
+- **Windows** (`ApiSettingsView.cs`: `ApiSettingsWindowData`, `ApiSettingsGridView`, `ApiSettingsTab`; `FrmApiSettingEdit` rewritten for
+  every type, with a combo box or a checked list for records and choices): **Setup > CRM** (part Comm; `CommPracticeSettings` for the CRM's
+  own use of the values), **Front Desk Devices**' Settings tab (part Frontdesk), the **Workflow** window's Settings, its Alert task section
+  (part Workflow, `WorkflowSettingsCatalog` turning the rows into the window's schema form), maintenance's **work days** (part Maintenance,
+  weekday names, `ApiMaintenance.ToWeekdays`/`ToWeekdayNames`), and Open Dental's **Setup > eForms** with **Settings** (part Forms) and
+  **Patient App** (part PatientMe) tabs, shown only with an API address; without one the window is Open Dental's list of forms.
+- **Removed:** `FrmApiPracticeSettings`, `ApiPracticeSettings`, `ApiField` and its schema tables, the Setup > OpenPMS API submenu and its
+  Practice settings entry ([ui-organization.md](../specs/ui-organization.md) #3 and #41; `entry-points.tsv`).
+- **Tests** (OpenPmsApiTests): `ApiSettingsCatalogTests` (read, save with `If-Match`, `412`, `422`, `403`, not served and turned off, each
+  type and reference kind, Derived and Constant, unknown kinds, review assistants, work days), the CRM's, front desk's, workflow's and
+  maintenance's settings tests moved to the catalog, `EFormsWindowGallery` (the tabs, the layout audit, the gallery and the how-to
+  pictures); the fake API's `FakeSettingsApi` serves a catalog for every part.
+- **How-to:** [set up patient forms and the Patient App](../how-to/set-up-patient-forms-and-the-patient-app.md).
+
 ## Left
 
-The program's side of the catalog: sections drawn from the catalog with the record pickers; Setup > CRM, Front Desk Devices, the Workflow
-window's Settings and maintenance's work days moved to it; Open Dental's Setup > eForms with the Settings and Patient App tabs, and the
-unused Setup > OpenPMS API > Practice settings window removed (design section 4, revised 2026-12-07); the save checks of Patient Services Setup; the gallery and the how-to. It starts once the API serves the catalog.
+- The gallery's and the how-to's pictures: WPF draws nothing on a disconnected desktop, so `EFormsWindowGallery` (`OPMS_APISET1_GALLERY`,
+  `OPMS_UI_DOC_SCREENSHOTS`) and the before pictures of the changed windows (Setup > CRM, Front Desk Devices' Settings, Edit Setting, the
+  Workflow window's Settings, Setup > eForms) are to be made on a connected desktop, then the how-to's screenshots added.
+- API-SET-2 (forms' due rules, minors in the form) and API-SET-3 (online scheduling) as the design says.

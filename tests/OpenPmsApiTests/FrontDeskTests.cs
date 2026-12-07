@@ -57,6 +57,14 @@ namespace OpenPmsApi.Tests {
 			FrontDeskContent frontDeskContent=FrontDeskContent.Read(client.ApiFrontDesk,fakeApiServer.Address);
 			Assert.AreEqual("",frontDeskContent.NotServedMessage);
 			Assert.IsTrue(frontDeskContent.PracticeTime.IsPracticeZone,"America/Los_Angeles is found in NLS mode.");
+			Assert.IsTrue(frontDeskContent.Settings!.IsServed,"API-SET-1: the Settings tab's section from the settings catalog.");
+			//API-SET-1: a server without the settings catalog still serves the window; the Settings tab says why it is empty.
+			fakeApiServer.Settings.IsServed=false;
+			frontDeskContent=FrontDeskContent.Read(client.ApiFrontDesk,fakeApiServer.Address);
+			Assert.AreEqual("",frontDeskContent.NotServedMessage);
+			Assert.AreEqual("The OpenPMS API at "+fakeApiServer.Address+" does not offer the practice settings this version of Open PMS edits.",
+				frontDeskContent.Settings!.NotServedMessage);
+			fakeApiServer.Settings.IsServed=true;
 			fakeApiServer.FrontDesk.IsServed=false;
 			frontDeskContent=FrontDeskContent.Read(client.ApiFrontDesk,fakeApiServer.Address);
 			Assert.AreEqual("The OpenPMS API at "+fakeApiServer.Address+" does not offer Front Desk Devices.",frontDeskContent.NotServedMessage);
@@ -131,7 +139,6 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(argumentException.Message,"both set and cleared");
 			Assert.AreEqual(0,fakeApiServer.GetRequests().Count(x => x.PathAndQuery.StartsWith("/api/v1/frontdesk/",StringComparison.Ordinal)),"Refused unsent.");
 			CollectionAssert.AreEqual(new[] { "ClinicNum" },ApiNullableFields.Get(typeof(UpdateFrontdeskDeviceRequest)).ToList());
-			CollectionAssert.AreEqual(new[] { "DevicesActAsUserNum" },ApiNullableFields.Get(typeof(FrontdeskSettings)).ToList());
 		}
 
 		[TestMethod]
@@ -165,67 +172,60 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(client.ListLog.Any(x => x.Contains("EXMP")),"The code is in no log line.");
 		}
 
+		///<summary>API-SET-1: the front desk settings from the settings catalog (part Frontdesk): only the keys changed sent, with the ETag read; a
+		///second Save from the answer with no reload; a user cleared (null); 412 in staff words; a value out of its limits refused by the API (422).
+		///</summary>
 		[TestMethod]
-		public void Settings_UnknownFieldShownNeverSent_OnlyChangesSent_ETagOfTheAnswerKept() {
+		public void Settings_FromTheCatalog_OnlyChangesSent_ETagOfTheAnswerKept_412_422() {
 			using FakeApiServer fakeApiServer=StartServer();
 			using Client client=new Client(fakeApiServer,AdminUserNum);
-			FrontdeskSettings frontdeskSettings=client.ApiFrontDesk.GetSettings();
-			Assert.IsNotNull(frontdeskSettings.ExtensionData);
-			Assert.IsTrue(frontdeskSettings.ExtensionData!.ContainsKey("FutureSetting"));
-			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(frontdeskSettings);
-			ApiSettingRow apiSettingRowFuture=apiSettingsEditor.GetRow("FutureSetting");
-			Assert.IsTrue(apiSettingRowFuture.IsUnknown);
-			Assert.IsTrue(apiSettingRowFuture.IsReadOnly);
-			Assert.AreEqual("7",apiSettingRowFuture.ValueText);
-			Assert.AreNotEqual("",apiSettingsEditor.SetValue("FutureSetting","8"),"A field this build does not know is not changed.");
-			Assert.AreEqual("",apiSettingsEditor.SetValue("StaffIdle","0:25:00"));
-			Assert.AreEqual("",apiSettingsEditor.SetValue("DevicesActAsUserNum","2"));
-			FrontdeskSettings frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out List<string> listNullFields);
-			Assert.AreEqual(0,listNullFields.Count);
-			FrontdeskSettings frontdeskSettingsSaved=client.ApiFrontDesk.UpdateSettings(frontdeskSettingsChanges,listNullFields);
-			JsonObject jsonObjectSent=JsonNode.Parse(fakeApiServer.FrontDesk.BodySettingsLast)!.AsObject();
-			CollectionAssert.AreEquivalent(new[] { "StaffIdle","DevicesActAsUserNum" },jsonObjectSent.Select(x => x.Key).ToList());
-			Assert.AreEqual("00:25:00",jsonObjectSent["StaffIdle"]!.GetValue<string>());
-			Assert.AreEqual(7,fakeApiServer.FrontDesk.GetSettings()["FutureSetting"]!.GetValue<int>(),"The unknown field is kept by the server.");
+			ApiSettingsSection apiSettingsSection=client.ApiFrontDesk.GetSettings(client.ApiFrontDesk.GetCapabilities(),fakeApiServer.Address);
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+			Assert.IsNull(apiSettingsEditor.FindRow("Frontdesk.Lockout.Failures"),"A constant is not shown.");
+			Assert.AreEqual("",apiSettingsEditor.SetValue("Frontdesk.Idle.Staff","0:25:00"));
+			Assert.AreEqual("",apiSettingsEditor.SetValue("Frontdesk.DevicesActAsUserNum","2"));
+			ApiSettingsSection apiSettingsSectionSaved=client.ApiFrontDesk.UpdateSettings(apiSettingsEditor.GetChanges(),apiSettingsSection.Entries);
+			JsonObject jsonObjectSent=JsonNode.Parse(fakeApiServer.Settings.BodyLast)!["Values"]!.AsObject();
+			CollectionAssert.AreEquivalent(new[] { "Frontdesk.Idle.Staff","Frontdesk.DevicesActAsUserNum" },jsonObjectSent.Select(x => x.Key).ToList());
+			Assert.AreEqual("00:25:00",jsonObjectSent["Frontdesk.Idle.Staff"]!.GetValue<string>());
 			RecordedRequest recordedRequestPut=fakeApiServer.GetRequests().Last(x => x.Method=="PUT");
-			Assert.AreEqual("\"s1\"",recordedRequestPut.GetHeader("If-Match"));
+			Assert.AreEqual(apiSettingsSection.ETag,recordedRequestPut.GetHeader("If-Match"));
+			Assert.AreEqual("/api/v1/settings/values?Part=Frontdesk",recordedRequestPut.PathAndQuery);
 			//A second Save from the answer, with no reload: clears the user (an explicit null).
-			apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(frontdeskSettingsSaved);
-			Assert.AreEqual("2",apiSettingsEditor.GetRow("DevicesActAsUserNum").ValueText);
-			Assert.AreEqual("",apiSettingsEditor.SetValue("DevicesActAsUserNum",""));
-			frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out listNullFields);
-			CollectionAssert.AreEqual(new[] { "DevicesActAsUserNum" },listNullFields);
-			client.ApiFrontDesk.UpdateSettings(frontdeskSettingsChanges,listNullFields);
-			Assert.AreEqual("{\"DevicesActAsUserNum\":null}",fakeApiServer.FrontDesk.BodySettingsLast);
-			Assert.IsNull(fakeApiServer.FrontDesk.GetSettings()["DevicesActAsUserNum"]);
+			apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSectionSaved,ApiSettingReferences.None);
+			Assert.AreEqual("",apiSettingsEditor.SetValue("Frontdesk.DevicesActAsUserNum",""));
+			client.ApiFrontDesk.UpdateSettings(apiSettingsEditor.GetChanges(),apiSettingsSectionSaved.Entries);
+			Assert.AreEqual("{\"Values\":{\"Frontdesk.DevicesActAsUserNum\":null}}",fakeApiServer.Settings.BodyLast);
+			Assert.IsNull(fakeApiServer.Settings.GetValue("Frontdesk","Frontdesk.DevicesActAsUserNum"));
 			//Changed elsewhere: 412 and the settings' message.
-			fakeApiServer.FrontDesk.ChangeSettingsElsewhere();
-			apiSettingsEditor.SetValue("StaffIdle","0:30:00");
-			frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out listNullFields);
+			fakeApiServer.Settings.ChangeElsewhere("Frontdesk");
+			apiSettingsEditor.SetValue("Frontdesk.Idle.Staff","0:30:00");
 			ApiPreconditionFailedException apiPreconditionFailedException=Assert.ThrowsExactly<ApiPreconditionFailedException>(
-				() => client.ApiFrontDesk.UpdateSettings(frontdeskSettingsChanges,listNullFields));
-			StringAssert.StartsWith(FrontDeskMessages.Get(apiPreconditionFailedException,"settings",fakeApiServer.Address),
-				"The front desk settings were changed on another computer.");
-			//The rule between fields is the API's: 422 with its title.
-			client.ApiFrontDesk.GetSettings();
-			apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(client.ApiFrontDesk.GetSettings());
-			apiSettingsEditor.SetValue("PracticePinFailureAlert","400");
-			frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out listNullFields);
-			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => client.ApiFrontDesk.UpdateSettings(frontdeskSettingsChanges,listNullFields));
-			Assert.AreEqual("The alert threshold cannot be above the cap.",FrontDeskMessages.Get(apiException,"settings",fakeApiServer.Address));
+				() => client.ApiFrontDesk.UpdateSettings(apiSettingsEditor.GetChanges(),apiSettingsSectionSaved.Entries));
+			Assert.AreEqual(ApiSettingsClient.MessageChanged,apiSettingsEditor.GetSaveProblem(apiPreconditionFailedException));
+			//The API checks the limits again: 422 by the setting's label.
+			apiSettingsSection=client.ApiFrontDesk.GetSettings(client.ApiFrontDesk.GetCapabilities(),fakeApiServer.Address);
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => client.ApiFrontDesk.UpdateSettings(
+				new JsonObject { ["Frontdesk.DeviceUnusedRevokeDays"]=400 },apiSettingsSection.Entries));
+			Assert.AreEqual(422,apiException.Status);
+			Assert.AreEqual("Remove a device unused for: Out of range.",
+				ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None).GetSaveProblem(apiException));
 		}
 
 		[TestMethod]
 		public void Settings_ForbiddenWithoutSecurityAdmin_ReadAllowed() {
 			using FakeApiServer fakeApiServer=StartServer();
+			fakeApiServer.Settings.SetPermissions(StaffUserNum,"Setup");
 			using Client client=new Client(fakeApiServer,StaffUserNum);
-			FrontdeskSettings frontdeskSettings=client.ApiFrontDesk.GetSettings();
-			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(frontdeskSettings);
-			apiSettingsEditor.SetValue("StaffIdle","0:10:00");
-			FrontdeskSettings frontdeskSettingsChanges=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out List<string> listNullFields);
+			ApiSettingsSection apiSettingsSection=client.ApiFrontDesk.GetSettings(client.ApiFrontDesk.GetCapabilities(),fakeApiServer.Address);
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+			apiSettingsEditor.SetValue("Frontdesk.Idle.Staff","0:10:00");
+			Assert.AreEqual("Saving these settings needs the permission Security Admin.",
+				apiSettingsEditor.GetMissingPermission(x => x==OpenPmsDentalBusiness.EnumPermType.Setup),"Said before anything is sent.");
+			Assert.AreEqual("",apiSettingsEditor.GetMissingPermission(x => true));
 			ApiForbiddenException apiForbiddenException=Assert.ThrowsExactly<ApiForbiddenException>(
-				() => client.ApiFrontDesk.UpdateSettings(frontdeskSettingsChanges,listNullFields));
-			Assert.AreEqual("Not authorized for Security Admin.",FrontDeskMessages.Get(apiForbiddenException,"settings",fakeApiServer.Address));
+				() => client.ApiFrontDesk.UpdateSettings(apiSettingsEditor.GetChanges(),apiSettingsSection.Entries));
+			StringAssert.StartsWith(apiForbiddenException.Message,"Not authorized for ");
 			Assert.ThrowsExactly<ApiForbiddenException>(() => client.ApiFrontDesk.ListDevices());
 			Assert.ThrowsExactly<ApiForbiddenException>(() => client.ApiFrontDesk.AssignPin(AdminUserNum));
 		}
@@ -365,18 +365,11 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>API-SET-1: the window's operations no longer include the deprecated getFrontdeskSettings and updateFrontdeskSettings.</summary>
 		[TestMethod]
-		public void FieldTable_MatchesTheSettingsType() {
-			HashSet<string> hashSetJsonNames=new HashSet<string>(typeof(FrontdeskSettings).GetProperties()
-				.Select(x => x.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name).Where(x => x!=null).Select(x => x!));
-			CollectionAssert.AreEquivalent(hashSetJsonNames.ToList(),ApiSchemaFields.FrontdeskSettings.Select(x => x.Name).ToList());
-			ApiField apiFieldLockout=ApiSchemaFields.FrontdeskSettings.Single(x => x.Name=="LockoutFailures");
-			Assert.AreEqual("integer",apiFieldLockout.Type);
-			Assert.AreEqual(1m,apiFieldLockout.Minimum);
-			Assert.AreEqual("5",apiFieldLockout.DefaultJson);
-			Assert.AreEqual("duration-hms",ApiSchemaFields.FrontdeskSettings.Single(x => x.Name=="StaffIdle").Format);
-			Assert.IsTrue(ApiSchemaFields.FrontdeskSettings.Single(x => x.Name=="DevicesActAsUserNum").IsNullable);
-			Assert.AreEqual("StaffIdle",ApiSchemaFields.FrontdeskSettings[0].Name,"In the schema's order.");
+		public void WindowOperations_NoDeprecatedSettings() {
+			CollectionAssert.DoesNotContain(FrontDeskOperations.WindowOperationIds.ToList(),"getFrontdeskSettings");
+			CollectionAssert.DoesNotContain(FrontDeskOperations.WindowOperationIds.ToList(),"updateFrontdeskSettings");
 		}
 
 		///<summary>The repository's root, found from the test's folder (the folder that holds tools/api-client).</summary>

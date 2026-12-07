@@ -106,9 +106,16 @@ namespace OpenPmsApi.Tests {
 		public FakeMaintenanceApi Maintenance { get; }=new FakeMaintenanceApi();
 		///<summary>API-2: parts added to the capabilities (the workflow part, FakeWorkflowApi.MakePart).</summary>
 		public List<SystemPart> ListPartsExtra { get; }=new List<SystemPart>();
+		///<summary>API-SET-1: the settings catalog (FakeSettingsApi), served unless a test turns it off; maintenance's work days are kept by
+		///FakeMaintenanceApi (Weekdays, WeekdaysVersion).</summary>
+		public FakeSettingsApi Settings { get; }=new FakeSettingsApi();
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
+			Settings.Bind(ApiSettingsParts.Maintenance,
+				() => new System.Text.Json.Nodes.JsonObject { [ApiMaintenance.KeyWorkDays]=ApiMaintenance.ToWeekdayNames(Maintenance.Weekdays) },
+				jsonObjectChanges => Maintenance.SaveWeekdaysFromSettings(ApiMaintenance.ToWeekdays(jsonObjectChanges[ApiMaintenance.KeyWorkDays])),
+				() => Maintenance.WeekdaysVersion);
 			WebApplicationBuilder webApplicationBuilder=WebApplication.CreateBuilder(Array.Empty<string>());
 			webApplicationBuilder.Logging.ClearProviders();
 			webApplicationBuilder.WebHost.ConfigureKestrel(kestrelServerOptions => {
@@ -273,7 +280,12 @@ namespace OpenPmsApi.Tests {
 				lock(_lock) {
 					systemCapabilities.Parts.AddRange(ListPartsExtra);
 				}
+				Settings.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
+			}
+			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
+			if(path.StartsWith("/settings/",StringComparison.Ordinal) || path=="/speech/reviewassistants") {
+				return Settings.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";

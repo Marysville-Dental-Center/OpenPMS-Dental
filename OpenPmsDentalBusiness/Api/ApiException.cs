@@ -78,6 +78,16 @@ namespace OpenPmsDentalBusiness.Api {
 		{
 		}
 
+		private ApiPreconditionFailedException(string operationId,string code,string requestId,string message,int status)
+			:base(operationId,status,code,requestId,message)
+		{
+		}
+
+		///<summary>API-SET-1: the same refusal with its own message (the settings windows say to reload them).</summary>
+		public static ApiPreconditionFailedException WithMessage(string operationId,string code,string requestId,string message) {
+			return new ApiPreconditionFailedException(operationId,code,requestId,message,412);
+		}
+
 		///<summary>"This appointment was changed on another computer. Close it and open it again to see the change." for what = "appointment".</summary>
 		public static string GetUserMessage(string what) {
 			return "This "+what+" was changed on another computer. Close it and open it again to see the change.";

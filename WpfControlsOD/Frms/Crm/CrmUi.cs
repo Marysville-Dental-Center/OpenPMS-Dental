@@ -61,7 +61,7 @@ namespace OpenPmsDental {
 		///<summary>The clock of the inbox's wait (CrmInboxAge); the gallery passes a fixed one.</summary>
 		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;
 		private readonly object _lockCache=new object();
-		private CommVersioned<CommSettings>? _commVersionedSettings;
+		private CommVersioned<CommPracticeSettings>? _commVersionedSettings;
 		private DateTimeOffset _dateTimeSettingsRead;
 		private CommLiveCallList? _commLiveCallList;
 		private DateTimeOffset _dateTimeLiveRead;
@@ -199,8 +199,8 @@ namespace OpenPmsDental {
 		///<summary>The communication part's practice settings (the inbox's wait colours, the practice's lead sources: the OpenPMS API keeps them, crm.md
 		///12.15 answer 5), read again when older than the refresh interval; null when the server does not serve them or they could not be read (the
 		///windows then show no colours and keep the free-text source). Synchronous: call it on a background thread.</summary>
-		public CommSettings? GetSettingsCached() {
-			if(!Session.Permissions.IsServed(ApiOperations.GetCommSettings)) {
+		public CommPracticeSettings? GetSettingsCached() {
+			if(!Session.Permissions.IsServed(ApiOperations.GetSettingValues)) {
 				return null;
 			}
 			lock(_lockCache) {
@@ -209,7 +209,7 @@ namespace OpenPmsDental {
 				}
 			}
 			try {
-				CommVersioned<CommSettings> commVersioned=Client.GetSettings();
+				CommVersioned<CommPracticeSettings> commVersioned=Client.GetSettings();
 				lock(_lockCache) {
 					_commVersionedSettings=commVersioned;
 					_dateTimeSettingsRead=TimeProvider.GetUtcNow();
@@ -225,15 +225,15 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>For the gallery and the tests: settings as if read now.</summary>
-		public void SetSettingsForPreview(CommSettings commSettings) {
+		public void SetSettingsForPreview(CommPracticeSettings commSettings) {
 			lock(_lockCache) {
-				_commVersionedSettings=new CommVersioned<CommSettings>(commSettings,"");
+				_commVersionedSettings=new CommVersioned<CommPracticeSettings>(commSettings,"");
 				_dateTimeSettingsRead=TimeProvider.GetUtcNow();
 			}
 		}
 
 		///<summary>The settings as last read, without reading (the UI thread), or null.</summary>
-		public CommSettings? SettingsLastRead {
+		public CommPracticeSettings? SettingsLastRead {
 			get {
 				lock(_lockCache) {
 					return _commVersionedSettings?.Value;

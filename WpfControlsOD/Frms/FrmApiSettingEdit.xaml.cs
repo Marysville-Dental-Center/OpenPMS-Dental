@@ -1,29 +1,30 @@
-// API-1: one setting kept by the OpenPMS API (docs/specs/openpms-api-mode.md, sections 3.8 and 3.10), edited as its schema says: a time (h:mm:ss), a
-// whole number within its limits, on or off, or one of the practice's users. The value is checked by ApiSettingsEditor; this window only collects it.
+// API-1: one setting kept by the OpenPMS API (docs/specs/openpms-api-mode.md, sections 3.8 and 3.10), edited as its type says.
+// API-SET-1 (docs/specs/api-practice-settings.md, section 3): the row comes from the API's settings catalog: a time (h:mm:ss), a whole number within its
+// limits, on or off, a text, a list of texts one per line, one of the entry's choices, one of the practice's records (the visible ones, and the one it
+// names), or several (the weekdays, or records, each checked). The entry's description is shown under the hint. The value is checked by
+// ApiSettingsEditor; this window only collects it.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
+using System.Windows;
 using System.Windows.Input;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
-	///<summary>Edit Setting: the row's input by its kind and a hint line (format, limits, the specification's default). On OK the editor takes the value or
-	///says why not.</summary>
+	///<summary>Edit Setting: the row's input by its kind, a hint line (format, limits, default) and the entry's description. On OK the editor takes the
+	///value or says why not.</summary>
 	public partial class FrmApiSettingEdit:FrmODBase {
+		private const double GAP=6;
 		private readonly ApiSettingsEditor _apiSettingsEditor;
 		private readonly ApiSettingRow _apiSettingRow;
-		private readonly List<FrontDeskChoice> _listUsers;
 
-		///<summary>listUsers: the practice's users (hidden ones marked); the list offers the visible ones, and the user the setting names.</summary>
-		public FrmApiSettingEdit(ApiSettingsEditor apiSettingsEditor,ApiSettingRow apiSettingRow,List<FrontDeskChoice> listUsers) {
+		public FrmApiSettingEdit(ApiSettingsEditor apiSettingsEditor,ApiSettingRow apiSettingRow) {
 			_apiSettingsEditor=apiSettingsEditor;
 			_apiSettingRow=apiSettingRow;
-			_listUsers=listUsers;
 			InitializeComponent();
 			Load+=FrmApiSettingEdit_Load;
 			PreviewKeyDown+=FrmApiSettingEdit_PreviewKeyDown;
@@ -33,53 +34,81 @@ namespace OpenPmsDental {
 			Lang.F(this);
 			labelSetting.Text=_apiSettingRow.Label;
 			labelHint.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
-			textValue.Visible=_apiSettingRow.Kind==ApiSettingKind.Duration || _apiSettingRow.Kind==ApiSettingKind.Integer || _apiSettingRow.Kind==ApiSettingKind.Text;
-			checkValue.Visible=_apiSettingRow.Kind==ApiSettingKind.Boolean;
-			comboUser.Visible=_apiSettingRow.Kind==ApiSettingKind.User;
-			//CRM-1b: a list (the practice's lead sources, the users left out of the CRM), one item per line; the window grows by the list's height.
-			textList.Visible=_apiSettingRow.Kind==ApiSettingKind.TextList;
-			if(textList.Visible) {
-				textList.Text=string.Join("\r\n",_apiSettingsEditor.GetItems(_apiSettingRow.Name));
-				labelHint.Margin=new System.Windows.Thickness(labelHint.Margin.Left,textList.Margin.Top+textList.Height+6,0,0);
-				Height+=textList.Height+6-textValue.Height;
-			}
-			textValue.Text=_apiSettingRow.ValueText;
-			checkValue.Checked=_apiSettingRow.ValueText=="true";
-			if(comboUser.Visible) {
-				if(_apiSettingRow.IsNullable) {
-					comboUser.Items.Add("None",null);
-					comboUser.SelectedIndex=0;
+			labelDescription.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			ApiSettingKind apiSettingKind=_apiSettingRow.Kind;
+			textValue.Visible=apiSettingKind==ApiSettingKind.Duration || apiSettingKind==ApiSettingKind.Integer || apiSettingKind==ApiSettingKind.Text;
+			checkValue.Visible=apiSettingKind==ApiSettingKind.Boolean;
+			comboValue.Visible=apiSettingKind==ApiSettingKind.Choice || apiSettingKind==ApiSettingKind.Reference;
+			listValues.Visible=apiSettingKind==ApiSettingKind.Weekdays || apiSettingKind==ApiSettingKind.ReferenceList;
+			//CRM-1b: a list (the practice's lead sources, the users left out of the CRM), one item per line.
+			textList.Visible=apiSettingKind==ApiSettingKind.TextList;
+			if(textValue.Visible) {
+				textValue.Text=_apiSettingsEditor.GetEditText(_apiSettingRow);
+				if(apiSettingKind==ApiSettingKind.Text) {
+					textValue.Width=textList.Width;
 				}
-				foreach(FrontDeskChoice frontDeskChoice in _listUsers.Where(x => !x.IsHidden || x.Num.ToString(CultureInfo.InvariantCulture)==_apiSettingRow.ValueText)) {
-					int index=comboUser.Items.Add(frontDeskChoice.IsHidden ? frontDeskChoice.Name+" (hidden)" : frontDeskChoice.Name,frontDeskChoice);
-					if(frontDeskChoice.Num.ToString(CultureInfo.InvariantCulture)==_apiSettingRow.ValueText) {
-						comboUser.SelectedIndex=index;
+			}
+			checkValue.Checked=_apiSettingsEditor.GetEditText(_apiSettingRow)=="true";
+			if(textList.Visible) {
+				textList.Text=string.Join("\r\n",_apiSettingsEditor.GetItems(_apiSettingRow.Key));
+			}
+			List<ApiSettingOption> listOptions=_apiSettingsEditor.GetOptions(_apiSettingRow);
+			if(comboValue.Visible) {
+				foreach(ApiSettingOption apiSettingOption in listOptions) {
+					int index=comboValue.Items.Add(apiSettingOption.Text,apiSettingOption);
+					if(apiSettingOption.IsSelected) {
+						comboValue.SelectedIndex=index;
 					}
 				}
 			}
-			labelHint.Text=GetHint(_apiSettingRow);
+			if(listValues.Visible) {
+				for(int i=0;i<listOptions.Count;i++) {
+					listValues.Items.Add(listOptions[i].Text,listOptions[i]);
+					listValues.SetSelected(i,listOptions[i].IsSelected);
+				}
+			}
+			labelHint.Text=_apiSettingsEditor.GetHint(_apiSettingRow);
+			labelDescription.Text=_apiSettingRow.Description;
+			LayOut();
 		}
 
-		///<summary>The hint under the input: the format, the limits and the specification's default.</summary>
-		public static string GetHint(ApiSettingRow apiSettingRow) {
-			List<string> listParts=new List<string>();
-			if(apiSettingRow.Kind==ApiSettingKind.Duration) {
-				listParts.Add("type as h:mm:ss");
+		///<summary>The setting's label beside the input (a long one wraps), the hint under the taller of the two, the description under the hint (each
+		///as tall as its wrapped text), the window grown to hold them.</summary>
+		private void LayOut() {
+			double heightInput=23;
+			if(textList.Visible) {
+				heightInput=textList.Height;
 			}
-			if(apiSettingRow.Kind==ApiSettingKind.TextList) {
-				listParts.Add("one per line");
+			else if(listValues.Visible) {
+				heightInput=listValues.Height;
 			}
-			if(apiSettingRow.Minimum!=null && apiSettingRow.Maximum!=null) {
-				listParts.Add(apiSettingRow.Minimum.Value.ToString("0",CultureInfo.CurrentCulture)+" to "+apiSettingRow.Maximum.Value.ToString("0",CultureInfo.CurrentCulture));
+			double heightLabel=GetTextHeight(labelSetting,23);
+			labelSetting.Height=heightLabel;
+			double heightRow=Math.Max(heightInput,heightLabel);
+			double top=8+heightRow+GAP;
+			double heightHint=GetTextHeight(labelHint,18);
+			labelHint.Margin=new Thickness(labelHint.Margin.Left,top,0,0);
+			labelHint.Height=heightHint;
+			top+=heightHint+GAP;
+			double heightDescription=0;
+			labelDescription.Visible=labelDescription.Text!="";
+			if(labelDescription.Visible) {
+				heightDescription=GetTextHeight(labelDescription,18);
+				labelDescription.Margin=new Thickness(labelDescription.Margin.Left,top,0,0);
+				labelDescription.Height=heightDescription;
 			}
-			else if(apiSettingRow.Minimum!=null) {
-				listParts.Add("at least "+apiSettingRow.Minimum.Value.ToString("0",CultureInfo.CurrentCulture));
+			//The window as drawn holds a one-line input and a one-line hint; it grows by what is taller, and by the description.
+			Height+=heightRow-23+heightHint-18+(labelDescription.Visible ? heightDescription+GAP : 0);
+		}
+
+		///<summary>The height of a label's wrapped text at its width, at least heightMin (a line).</summary>
+		private static double GetTextHeight(Label label,double heightMin) {
+			if(label.Text=="") {
+				return heightMin;
 			}
-			if(apiSettingRow.DefaultText!="") {
-				listParts.Add("the specification's default "+apiSettingRow.DefaultText);
-			}
-			string hint=string.Join("; ",listParts);
-			return hint=="" ? "" : hint.Substring(0,1).ToUpperInvariant()+hint.Substring(1)+".";
+			label.Height=double.NaN;
+			label.Measure(new Size(label.Width,double.PositiveInfinity));
+			return Math.Max(heightMin,Math.Ceiling(label.DesiredSize.Height));
 		}
 
 		private void FrmApiSettingEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -97,8 +126,17 @@ namespace OpenPmsDental {
 				case ApiSettingKind.Boolean:
 					text=checkValue.Checked==true ? "true" : "false";
 					break;
-				case ApiSettingKind.User:
-					text=comboUser.SelectedItem is FrontDeskChoice frontDeskChoice ? frontDeskChoice.Num.ToString(CultureInfo.InvariantCulture) : "";
+				case ApiSettingKind.Choice:
+				case ApiSettingKind.Reference:
+					if(!(comboValue.SelectedItem is ApiSettingOption apiSettingOption)) {
+						MsgBox.Show(this,_apiSettingRow.Label+": choose one of the list.");
+						return;
+					}
+					text=apiSettingOption.Value;
+					break;
+				case ApiSettingKind.Weekdays:
+				case ApiSettingKind.ReferenceList:
+					text=string.Join(",",listValues.GetListSelected<ApiSettingOption>().Select(x => x.Value));
 					break;
 				case ApiSettingKind.TextList:
 					text=textList.Text.Replace("\r\n","\n");
@@ -107,7 +145,7 @@ namespace OpenPmsDental {
 					text=textValue.Text;
 					break;
 			}
-			string problem=_apiSettingsEditor.SetValue(_apiSettingRow.Name,text);
+			string problem=_apiSettingsEditor.SetValue(_apiSettingRow.Key,text);
 			if(problem!="") {
 				MsgBox.Show(this,problem);
 				return;

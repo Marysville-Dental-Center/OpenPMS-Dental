@@ -96,8 +96,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool CanSeeLiveCalls => Can(ApiOperations.ListCommLiveCalls);
 		///<summary>CRM-1b: Got their number? on a call of the contact for callers with no caller ID (assignCommCallNumber).</summary>
 		public bool CanAssignCallNumber => Can(ApiOperations.AssignCommCallNumber);
-		///<summary>CRM-1b: the practice's lead sources and the inbox's wait colours (getCommSettings).</summary>
-		public bool CanReadSettings => Can(ApiOperations.GetCommSettings);
+		///<summary>CRM-1b: the practice's lead sources and the inbox's wait colours (API-SET-1: the settings catalog's values, part Comm).</summary>
+		public bool CanReadSettings => Can(ApiOperations.GetSettingValues);
 		///<summary>Setup > CRM: the program's own setting (Setup).</summary>
 		public bool CanEditSettings => _funcIsAuthorized(EnumPermType.Setup);
 		///<summary>CRM-2 (crm.md 14.10): the Send a text band (sendCommText, Text Message Send).</summary>

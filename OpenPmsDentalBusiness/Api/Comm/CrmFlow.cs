@@ -439,7 +439,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 	}
 
 	///<summary>How long a contact has waited, in words, and its colour (12.3): none under the practice's first threshold, amber until the second, red
-	///after it, with "Overdue". The thresholds are the OpenPMS API's practice setting (CommSettings.InboxAmberMinutes and InboxRedMinutes; crm.md 12.15,
+	///after it, with "Overdue". The thresholds are the OpenPMS API's practice setting (Comm.Inbox.AmberMinutes and Comm.Inbox.RedMinutes; crm.md 12.15,
 	///answer 5); without them there is no colour. Now is the workstation's clock moved by how far the server's was ahead at the read.</summary>
 	public sealed class CrmInboxAge {
 		public const string WordOverdue="Overdue";

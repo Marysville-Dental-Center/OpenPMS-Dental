@@ -466,67 +466,64 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("A friend",commVersioned.Value.ReferralSource,"Stored as the practice's list spells it.");
 		}
 
+		///<summary>API-SET-1: the CRM's own reads of the communication settings come from the settings catalog's values (part Comm), with their ETag.
+		///</summary>
 		[TestMethod]
-		public void Settings_ReadAndSavedWithTheirETag_OnlyTheFieldsChanged_412_422_400() {
+		public void Settings_ReadFromTheCatalog_WithTheirETag() {
 			using Rig rig=new Rig();
-			CommVersioned<CommSettings> commVersioned=rig.Client.GetSettings();
+			CommVersioned<CommPracticeSettings> commVersioned=rig.Client.GetSettings();
 			Assert.AreEqual(15,commVersioned.Value.InboxAmberMinutes);
 			Assert.AreEqual(60,commVersioned.Value.InboxRedMinutes);
 			CollectionAssert.AreEqual(new[] { "Website","A friend" },commVersioned.Value.LeadSources);
+			CollectionAssert.AreEqual(new[] { "webapp" },commVersioned.Value.ExcludedUserNames);
+			Assert.AreEqual(rig.Server.Settings.GetETag("Comm"),commVersioned.ETag);
 			Assert.AreEqual(commVersioned.ETag,rig.ETags.Get(CommClient.SettingsResource));
-			commVersioned.Value.DateTimeModified=rig.Comm.ServerNow;
-			CommVersioned<CommSettings> commVersionedSaved=rig.Client.UpdateSettings(new CommSettings { InboxAmberMinutes=20 },commVersioned.ETag);
-			Assert.AreEqual("{\"InboxAmberMinutes\":20}",rig.Comm.LastSettingsUpdateBody,"Only the field changed; never the read-only time.");
-			Assert.AreEqual(20,commVersionedSaved.Value.InboxAmberMinutes);
-			Assert.AreNotEqual(commVersioned.ETag,commVersionedSaved.ETag);
+			Assert.IsTrue(rig.Server.GetRequests().Any(x => x.Method=="GET" && x.PathAndQuery=="/api/v1/settings/values?Part=Comm"),
+				"The catalog's values, not the deprecated getCommSettings.");
+			Assert.IsFalse(rig.Server.GetRequests().Any(x => x.PathAndQuery.StartsWith("/api/v1/comm/settings",StringComparison.Ordinal)));
+		}
+
+		///<summary>API-SET-1: the communication settings saved through the catalog: only the keys changed, with If-Match; 412 in staff words; red after
+		///amber (422, by the setting's label); Setup needed (403).</summary>
+		[TestMethod]
+		public void Settings_SavedThroughTheCatalog_412_422_403() {
+			using Rig rig=new Rig();
+			ApiSettingsClient apiSettingsClient=new ApiSettingsClient(() => rig.Session,rig.ETags);
+			ApiSettingsSection apiSettingsSection=apiSettingsClient.ReadSection(ApiSettingsParts.Comm);
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+			Assert.AreEqual("",apiSettingsEditor.SetValue(CommPracticeSettings.KeyAmberMinutes,"20"));
+			ApiSettingsSection apiSettingsSectionSaved=apiSettingsClient.SaveValues(ApiSettingsParts.Comm,apiSettingsEditor.GetChanges(),
+				apiSettingsSection.ETag,apiSettingsSection.Entries);
+			Assert.AreEqual("{\"Values\":{\"Comm.Inbox.AmberMinutes\":20}}",rig.Server.Settings.BodyLast,"Only the key changed.");
+			Assert.AreEqual(20,rig.Client.GetSettings().Value.InboxAmberMinutes);
 			ApiPreconditionFailedException apiPreconditionFailedException=Assert.ThrowsExactly<ApiPreconditionFailedException>(
-				() => rig.Client.UpdateSettings(new CommSettings { InboxRedMinutes=90 },commVersioned.ETag));
-			StringAssert.StartsWith(apiPreconditionFailedException.Message,"This communication setting was changed on another computer.");
-			ApiException apiException=Assert.ThrowsExactly<ApiException>(
-				() => rig.Client.UpdateSettings(new CommSettings { InboxRedMinutes=20 },commVersionedSaved.ETag));
+				() => apiSettingsClient.SaveValues(ApiSettingsParts.Comm,new System.Text.Json.Nodes.JsonObject { [CommPracticeSettings.KeyRedMinutes]=90 },
+					apiSettingsSection.ETag,apiSettingsSection.Entries));
+			Assert.AreEqual(ApiSettingsClient.MessageChanged,apiPreconditionFailedException.Message);
+			apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSectionSaved,ApiSettingReferences.None);
+			Assert.AreEqual("",apiSettingsEditor.SetValue(CommPracticeSettings.KeyRedMinutes,"20"));
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => apiSettingsClient.SaveValues(ApiSettingsParts.Comm,
+				apiSettingsEditor.GetChanges(),apiSettingsSectionSaved.ETag,apiSettingsSectionSaved.Entries));
 			Assert.AreEqual(422,apiException.Status);
 			Assert.AreEqual("red_not_after_amber",apiException.Code);
-			Assert.AreEqual("InboxRedMinutes",apiException.FieldErrors.Single().Field);
-			apiException=Assert.ThrowsExactly<ApiException>(
-				() => rig.Client.UpdateSettings(new CommSettings { InboxAmberMinutes=1441,InboxRedMinutes=10081 },commVersionedSaved.ETag));
-			Assert.AreEqual(400,apiException.Status,"Out of range: validation_failed, as for the other settings.");
-			Assert.AreEqual("validation_failed",apiException.Code);
-			CollectionAssert.AreEquivalent(new[] { "InboxAmberMinutes","InboxRedMinutes" },apiException.FieldErrors.Select(x => x.Field).ToList(),
-				"Both field errors carried.");
-			Assert.IsTrue(apiException.FieldErrors.All(x => x.Message!=""));
-			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.UpdateSettings(new CommSettings(),commVersionedSaved.ETag),"Nothing to change.");
-			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => rig.Client.UpdateSettings(new CommSettings { InboxClosedDays=5 },""),
-				"Never sent without the ETag of a read.");
-		}
-
-		[TestMethod]
-		public void Settings_SavedOnlyWithSetup() {
-			using Rig rig=new Rig();
+			Assert.AreEqual("... and red (overdue) after: Must be more than the amber minutes.",apiSettingsEditor.GetSaveProblem(apiException));
 			rig.Comm.SetPermissions(UserNum,"CommContacts");
-			CommVersioned<CommSettings> commVersioned=rig.Client.GetSettings();
-			ApiForbiddenException apiForbiddenException=Assert.ThrowsExactly<ApiForbiddenException>(
-				() => rig.Client.UpdateSettings(new CommSettings { LeadSources=new List<string> { "Website" } },commVersioned.ETag));
-			StringAssert.StartsWith(apiForbiddenException.Message,"Not authorized for ");
+			Assert.ThrowsExactly<ApiForbiddenException>(() => apiSettingsClient.SaveValues(ApiSettingsParts.Comm,
+				new System.Text.Json.Nodes.JsonObject { [CommPracticeSettings.KeyLeadSources]=new System.Text.Json.Nodes.JsonArray("Website") },
+				apiSettingsSectionSaved.ETag,apiSettingsSectionSaved.Entries));
 		}
 
-		///<summary>CRM-1b's pin (f46cc2f and later): TextPollSeconds, null by default (the server chooses), 15 to 3600, set and set back to no value.
+		///<summary>API-SET-1: the closed items' days and how often texts are read are the API's constants now: in the catalog, never shown or sent.
 		///</summary>
 		[TestMethod]
-		public void Settings_TextPollSeconds_SetAndClearedToTheServersChoice() {
+		public void Settings_ConstantsHidden() {
 			using Rig rig=new Rig();
-			CommVersioned<CommSettings> commVersioned=rig.Client.GetSettings();
-			Assert.IsNull(commVersioned.Value.TextPollSeconds,"No value: the server chooses.");
-			commVersioned=rig.Client.UpdateSettings(new CommSettings { TextPollSeconds=120 },commVersioned.ETag);
-			Assert.AreEqual("{\"TextPollSeconds\":120}",rig.Comm.LastSettingsUpdateBody);
-			Assert.AreEqual(120,commVersioned.Value.TextPollSeconds);
-			commVersioned=rig.Client.UpdateSettings(new CommSettings(),commVersioned.ETag,new[] { "TextPollSeconds" });
-			Assert.AreEqual("{\"TextPollSeconds\":null}",rig.Comm.LastSettingsUpdateBody,"Set back to no value: sent as null.");
-			Assert.IsNull(commVersioned.Value.TextPollSeconds);
-			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => rig.Client.UpdateSettings(new CommSettings { TextPollSeconds=10 },
-				commVersioned.ETag));
-			Assert.AreEqual("TextPollSeconds",apiException.FieldErrors.Single().Field);
-			Assert.ThrowsExactly<ArgumentException>(() => rig.Client.UpdateSettings(new CommSettings(),commVersioned.ETag,new[] { "InboxRedMinutes" }),
-				"Only TextPollSeconds may be null.");
+			ApiSettingsSection apiSettingsSection=new ApiSettingsClient(() => rig.Session,rig.ETags).ReadSection(ApiSettingsParts.Comm);
+			Assert.IsTrue(apiSettingsSection.Entries.Any(x => x.Key=="Comm.TextPollSeconds" && x.Kind=="Constant"));
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
+			Assert.IsNull(apiSettingsEditor.FindRow("Comm.TextPollSeconds"));
+			Assert.IsNull(apiSettingsEditor.FindRow("Comm.Inbox.ClosedDays"));
+			CollectionAssert.AreEqual(new[] { "Follow-up inbox","People and sources" },apiSettingsEditor.Groups.ToList());
 		}
 
 		[TestMethod]

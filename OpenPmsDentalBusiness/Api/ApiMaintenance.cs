@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json.Nodes;
 using DbMaintField=OpenPmsDentalBusiness.MaintField;
 using DbMaintItem=OpenPmsDentalBusiness.MaintItem;
 using DbMaintRecord=OpenPmsDentalBusiness.MaintRecord;
@@ -47,10 +48,6 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private static string GetItemResource(long maintItemNum) {
 			return ApiOperations.GetMaintItem.GetRelativePath(Path("MaintItemNum",maintItemNum));
-		}
-
-		private static string GetWorkDaySettingsResource() {
-			return ApiOperations.GetMaintWorkDaySettings.GetRelativePath();
 		}
 
 		///<summary>Every page of a list, in the API's order. A row seen twice (the list moved between pages) is kept once.</summary>
@@ -604,24 +601,60 @@ namespace OpenPmsDentalBusiness.Api {
 		#endregion Completions
 
 		#region Work days
-		///<summary>MaintWorkDays.GetWeekdays: the setting, its ETag kept for the next save.</summary>
+		///<summary>API-SET-1: the work days' key in the settings catalog (part Maintenance), written as weekday names.</summary>
+		public const string KeyWorkDays="Maintenance.WorkDays";
+
+		///<summary>MaintWorkDays.GetWeekdays: the setting, from the settings catalog's values (part Maintenance), its ETag kept for the next save.</summary>
 		public static int GetWeekdays() {
-			ApiResponse<MaintWorkDaySettings> apiResponse=Send<MaintWorkDaySettings>(new ApiCall(ApiOperations.GetMaintWorkDaySettings));
-			ApiConnection.ETags.Remember(GetWorkDaySettingsResource(),apiResponse.ETag);
-			return MaintWorkCalendar.ParseWeekdays(apiResponse.Value!.Weekdays.ToString(CultureInfo.InvariantCulture));
+			ApiSettingsSection apiSettingsSection=new ApiSettingsClient(GetSession,ApiConnection.ETags).GetValues(ApiSettingsParts.Maintenance);
+			apiSettingsSection.Values.TryGetPropertyValue(KeyWorkDays,out JsonNode? jsonNode);
+			return MaintWorkCalendar.ParseWeekdays(ToWeekdays(jsonNode).ToString(CultureInfo.InvariantCulture));
 		}
 
-		///<summary>MaintWorkDays.SaveWeekdays: with the setting's ETag (read first when this session has not); the API writes the audit entry and
-		///signals the workstations.</summary>
+		///<summary>MaintWorkDays.SaveWeekdays: with the values' ETag (read first when this session has not); the API writes the audit entry and
+		///signals the workstations. A 412 says the work days changed on another computer.</summary>
 		public static void SaveWeekdays(int weekdays) {
-			string eTag=ApiConnection.ETags.Get(GetWorkDaySettingsResource());
+			string resource=ApiSettingsClient.GetValuesResource(ApiSettingsParts.Maintenance);
+			string eTag=ApiConnection.ETags.Get(resource);
 			if(eTag=="") {
 				GetWeekdays();
-				eTag=ApiConnection.ETags.Get(GetWorkDaySettingsResource());
+				eTag=ApiConnection.ETags.Get(resource);
 			}
-			ApiResponse<MaintWorkDaySettings> apiResponse=SendIfMatch<MaintWorkDaySettings>(new ApiCall(ApiOperations.UpdateMaintWorkDaySettings) {
-				Body=new MaintWorkDaySettings { Weekdays=weekdays },IfMatch=eTag },"work days setting");
-			ApiConnection.ETags.Remember(GetWorkDaySettingsResource(),apiResponse.ETag);
+			JsonObject jsonObjectChanges=new JsonObject { [KeyWorkDays]=ToWeekdayNames(weekdays) };
+			try {
+				new ApiSettingsClient(GetSession,ApiConnection.ETags).SaveValues(ApiSettingsParts.Maintenance,jsonObjectChanges,eTag,new List<SystemSetting>());
+			}
+			catch(ApiPreconditionFailedException ex) {
+				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,"work days setting");
+			}
+		}
+
+		///<summary>The weekday names (Sunday first) as the maintenance bit mask (Sunday 1 ... Saturday 64); 0 for none or a value that is not a list.</summary>
+		public static int ToWeekdays(JsonNode? jsonNode) {
+			int weekdays=0;
+			if(!(jsonNode is JsonArray jsonArray)) {
+				return 0;
+			}
+			foreach(JsonNode? jsonNodeDay in jsonArray) {
+				if(jsonNodeDay is JsonValue jsonValue && jsonValue.TryGetValue(out string? day)) {
+					int index=ApiSettingsEditor.WeekdayNames.ToList().IndexOf(day??"");
+					if(index>=0) {
+						weekdays|=1<<index;
+					}
+				}
+			}
+			return weekdays;
+		}
+
+		///<summary>The bit mask as the catalog's weekday names, in the week's order.</summary>
+		public static JsonArray ToWeekdayNames(int weekdays) {
+			JsonArray jsonArray=new JsonArray();
+			for(int i=0;i<ApiSettingsEditor.WeekdayNames.Count;i++) {
+				if((weekdays & (1<<i))!=0) {
+					jsonArray.Add(ApiSettingsEditor.WeekdayNames[i]);
+				}
+			}
+			return jsonArray;
 		}
 
 		///<summary>MaintWorkDays.GetCalendar: the same calendar, from getMaintWorkDays.</summary>

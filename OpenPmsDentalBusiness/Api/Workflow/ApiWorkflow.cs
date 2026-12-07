@@ -221,20 +221,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		#endregion Templates
 
 		#region Settings, calendar, sending
-		///<summary>The workflow settings as the API has them, every field kept; the ETag kept.</summary>
-		public JsonObject GetSettings() {
-			ApiResponse<JsonObject> apiResponse=Send<JsonObject>(new ApiCall(ApiOperations.GetWorkflowSettings));
-			_apiETags.Remember(GetResource(ApiOperations.GetWorkflowSettings,null),apiResponse.ETag);
-			return apiResponse.Value!;
+		///<summary>API-SET-1: the workflow settings from the settings catalog (part Workflow): its entries and values, the values' ETag kept.</summary>
+		public ApiSettingsSection GetSettings() {
+			return new ApiSettingsClient(() => _apiSession,_apiETags).ReadSection(ApiSettingsParts.Workflow);
 		}
 
-		///<summary>Sends the changed fields ("only the fields sent change").</summary>
-		public JsonObject UpdateSettings(JsonObject jsonObjectChanges) {
-			string resource=GetResource(ApiOperations.GetWorkflowSettings,null);
-			ApiResponse<JsonObject> apiResponse=Send<JsonObject>(new ApiCall(ApiOperations.UpdateWorkflowSettings) { Body=jsonObjectChanges,
-				IfMatch=GetETagOrThrow(resource,ApiOperations.UpdateWorkflowSettings) });
-			_apiETags.Remember(resource,apiResponse.ETag);
-			return apiResponse.Value!;
+		///<summary>API-SET-1: sends the changed keys (updateSettingValues) with the ETag the settings were read with; a 412 says to reload them.</summary>
+		public ApiSettingsSection UpdateSettings(JsonObject jsonObjectChanges,List<SystemSetting> listEntries) {
+			string eTag=_apiETags.Get(ApiSettingsClient.GetValuesResource(ApiSettingsParts.Workflow));
+			return new ApiSettingsClient(() => _apiSession,_apiETags).SaveValues(ApiSettingsParts.Workflow,jsonObjectChanges,eTag,listEntries);
 		}
 
 		///<summary>The quiet hours of a clinic, or the practice's (clinicNum null); the ETag kept by path and ClinicNum.</summary>

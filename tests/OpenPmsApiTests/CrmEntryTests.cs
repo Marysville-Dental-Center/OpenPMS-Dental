@@ -24,14 +24,12 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(CrmEntry.TextNoAddress,CrmEntry.GetUnavailableText(false,true,false,null));
 		}
 
-		///<summary>Owner, 2026-12-02 ("Hide until API-SET"): with the Communication section in Setup > CRM, Setup > OpenPMS API > Practice settings has no
-		///section, so it (and Setup > OpenPMS API, its only item) is hidden until API-SET adds one.</summary>
+		///<summary>API-SET-1 (docs/specs/api-practice-settings.md, section 4): Setup > OpenPMS API > Practice settings, hidden since UI-ORG-1, is removed
+		///with its window: each part's settings are edited where the part is set up.</summary>
 		[TestMethod]
-		public void PracticeSettings_HiddenUntilApiSetAddsASection() {
-			Assert.AreEqual(0,OpenPmsDentalBusiness.Api.ApiPracticeSettings.CountSections);
-			Assert.IsFalse(OpenPmsDentalBusiness.Api.ApiPracticeSettings.IsMenuShown(true,OpenPmsDentalBusiness.Api.ApiPracticeSettings.CountSections));
-			Assert.IsTrue(OpenPmsDentalBusiness.Api.ApiPracticeSettings.IsMenuShown(true,1),"Shown once a section is there, by the address.");
-			Assert.IsFalse(OpenPmsDentalBusiness.Api.ApiPracticeSettings.IsMenuShown(false,1));
+		public void PracticeSettings_WindowRemoved() {
+			Assert.IsNull(typeof(OpenPmsDental.FrmCrmSettings).Assembly.GetType("OpenPmsDental.FrmApiPracticeSettings"));
+			Assert.IsNull(typeof(OpenPmsDentalBusiness.Api.ApiSettingsEditor).Assembly.GetType("OpenPmsDentalBusiness.Api.ApiPracticeSettings"));
 		}
 
 		[TestMethod]

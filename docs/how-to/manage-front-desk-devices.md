@@ -35,9 +35,10 @@ lists the revoked ones too.
 
 ## Settings and sessions
 
-- Tab **Settings**: the session timeouts, the lockout rules, the PIN-failure alert, **New PINs per hour** and the other front desk
-  settings. Select one, **Edit**, then **Save**. New values apply to sessions opened afterwards. A setting a newer server has and this
-  version does not know is shown, and left as it is.
+- Tab **Settings**: how long a staff, self check-in or chairside session may sit idle, after how many unused days a device is revoked,
+  how old a health history may be before a patient is asked to review it, and the user the devices act as. Select one, **Edit**, then
+  **Save**. New values apply to sessions opened afterwards. The values the API fixes (the lockout rules, the PIN limits) are not listed; a
+  setting a newer server has and this version does not know is shown, and left as it is.
 - Tab **Open sessions**: who is signed in on which device, and until when.
 
 Reference: [the program's API mode](../specs/openpms-api-mode.md), section 3.8.

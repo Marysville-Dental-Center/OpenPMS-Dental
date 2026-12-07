@@ -6,15 +6,40 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="362" Height="378" 
+             Width="362" Height="378"
              Text="eForm Defs" MinMaxBoxes="False">
-	<Grid Background="#FFFCFDFE" >
-		<ui:Grid x:Name="gridMain" Margin="0,80,0,56" Title="eForm Defs" Width="338" VerticalAlignment="Stretch" HorizontalAlignment="Center" />
-		<ui:Button x:Name="butImport" Width="80" Height="23" Margin="12,0,0,18" Text="Import" Click="butImport_Click" VerticalAlignment="Bottom" />
-		<ui:Button x:Name="butExport" Width="80" Height="23" Margin="97,0,0,18" Text="Export" Click="butExport_Click" VerticalAlignment="Bottom" />
-		<ui:Button x:Name="butAdd" Width="75" Height="23" Margin="181,0,0,18" Text="Add" Click="butAdd_Click" Icon="Add" VerticalAlignment="Bottom" />
-		<ui:Button x:Name="butDuplicate" Width="90" Margin="260,0,0,18" Text="Duplicate" Click="butDuplicate_Click" Icon="Add" Height="23" VerticalAlignment="Bottom" />
-		<ui:Label x:Name="labelHead" Width="309" Height="50" Margin="12,29,0,0" Text="This is a list of eForms available for patients.&#10;The list can be edited freely without affecting existing eForms already attached to patients." />
-		<ui:Button x:Name="butSetup" Width="64" Height="23" Margin="0,0,0,0" Text="Setup" Click="butSetup_Click" />
+	<Grid x:Name="gridRoot" Background="#FFFCFDFE" >
+		<Grid x:Name="gridForms">
+			<ui:Grid x:Name="gridMain" Margin="0,80,0,56" Title="eForm Defs" Width="338" VerticalAlignment="Stretch" HorizontalAlignment="Center" />
+			<ui:Button x:Name="butImport" Width="80" Height="23" Margin="12,0,0,18" Text="Import" Click="butImport_Click" VerticalAlignment="Bottom" />
+			<ui:Button x:Name="butExport" Width="80" Height="23" Margin="97,0,0,18" Text="Export" Click="butExport_Click" VerticalAlignment="Bottom" />
+			<ui:Button x:Name="butAdd" Width="75" Height="23" Margin="181,0,0,18" Text="Add" Click="butAdd_Click" Icon="Add" VerticalAlignment="Bottom" />
+			<ui:Button x:Name="butDuplicate" Width="90" Margin="260,0,0,18" Text="Duplicate" Click="butDuplicate_Click" Icon="Add" Height="23" VerticalAlignment="Bottom" />
+			<ui:Label x:Name="labelHead" Width="309" Height="50" Margin="12,29,0,0" Text="This is a list of eForms available for patients.&#10;The list can be edited freely without affecting existing eForms already attached to patients." />
+			<ui:Button x:Name="butSetup" Width="64" Height="23" Margin="0,0,0,0" Text="Setup" Click="butSetup_Click" />
+		</Grid>
+		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,8" Visibility="Collapsed">
+			<ui:TabPage x:Name="tabForms" Header="Forms" />
+			<ui:TabPage x:Name="tabSettings" Header="Settings">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="Patient forms settings, kept by the OpenPMS API" />
+					<ui:Label x:Name="labelSettingsMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
+					<ui:Label x:Name="labelSettingsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,8" Text="" VAlign="Center" />
+					<ui:Button x:Name="butEditSetting" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Edit..." />
+					<ui:Button x:Name="butSaveSettings" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,40,8,0" Text="_Save" />
+					<ui:Button x:Name="butReloadSettings" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="Re_load" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabPatientApp" Header="Patient App">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Grid x:Name="gridPatientApp" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="Patient App settings, kept by the OpenPMS API" />
+					<ui:Label x:Name="labelPatientAppMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
+					<ui:Label x:Name="labelPatientAppNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,8" Text="" VAlign="Center" />
+					<ui:Button x:Name="butEditPatientApp" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Edit..." />
+					<ui:Button x:Name="butSavePatientApp" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,40,8,0" Text="_Save" />
+					<ui:Button x:Name="butReloadPatientApp" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="Re_load" />
+				</ui:Panel>
+			</ui:TabPage>
+		</ui:TabControl>
 	</Grid>
 </local:FrmODBase>

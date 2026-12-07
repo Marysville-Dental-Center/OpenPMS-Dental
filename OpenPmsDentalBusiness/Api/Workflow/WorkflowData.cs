@@ -31,10 +31,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	}
 
 	///<summary>The three parts of the Settings tab: each its object (every field the API sent) or, when the server does not serve it, null with a line
-	///that says so; or the failure of reading it.</summary>
+	///that says so; or the failure of reading it. API-SET-1: the alert task's settings come from the settings catalog (part Workflow).</summary>
 	public sealed class WorkflowSettingsData {
 		public const string LineNotOffered="Not offered by this OpenPMS API server yet.";
-		public JsonObject? Settings { get; set; }
+		public ApiSettingsSection? Settings { get; set; }
 		public JsonObject? Calendar { get; set; }
 		public JsonObject? Sending { get; set; }
 		public string ProblemSettings { get; set; }="";
@@ -93,6 +93,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public WorkflowSettingsData LoadSettings(long? clinicNum) {
 			WorkflowSettingsData workflowSettingsData=new WorkflowSettingsData { ClinicNum=clinicNum };
 			workflowSettingsData.ProblemSettings=Read(_workflowAccess.IsSettingsServed,() => workflowSettingsData.Settings=_apiWorkflow.GetSettings());
+			if(workflowSettingsData.Settings!=null && !workflowSettingsData.Settings.Entries.Any(x => x.Kind!="Constant")) {
+				workflowSettingsData.Settings=null;//the catalog has nothing of the part to change
+				workflowSettingsData.ProblemSettings=WorkflowSettingsData.LineNotOffered;
+			}
 			workflowSettingsData.ProblemCalendar=Read(_workflowAccess.IsCalendarServed,() => workflowSettingsData.Calendar=_apiWorkflow.GetCalendar(clinicNum));
 			workflowSettingsData.ProblemSending=Read(_workflowAccess.IsSendingServed,() => workflowSettingsData.Sending=_apiWorkflow.GetSending());
 			return workflowSettingsData;

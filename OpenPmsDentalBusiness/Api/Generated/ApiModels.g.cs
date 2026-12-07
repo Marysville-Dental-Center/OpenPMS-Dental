@@ -57,8 +57,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation RevokeFrontdeskDevice=new ApiOperation("revokeFrontdeskDevice","POST","/frontdesk/devices/{DeviceNum}/Revoke","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:null,typeResponse:typeof(FrontdeskDevice));
 		public static readonly ApiOperation UnlockFrontdeskDevice=new ApiOperation("unlockFrontdeskDevice","POST","/frontdesk/devices/{DeviceNum}/Unlock","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:null,typeResponse:typeof(FrontdeskDevice));
 		public static readonly ApiOperation CreateFrontdeskEnrollCode=new ApiOperation("createFrontdeskEnrollCode","POST","/frontdesk/devices/EnrollCodes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:typeof(CreateFrontdeskEnrollCodeRequest),typeResponse:typeof(CreateFrontdeskEnrollCodeResponse));
-		public static readonly ApiOperation GetFrontdeskSettings=new ApiOperation("getFrontdeskSettings","GET","/frontdesk/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(FrontdeskSettings));
-		public static readonly ApiOperation UpdateFrontdeskSettings=new ApiOperation("updateFrontdeskSettings","PUT","/frontdesk/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"SecurityAdmin",typeRequest:typeof(FrontdeskSettings),typeResponse:typeof(FrontdeskSettings));
 		public static readonly ApiOperation ListFrontdeskPins=new ApiOperation("listFrontdeskPins","GET","/frontdesk/pins","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:null,typeResponse:typeof(ListFrontdeskPinsResponse));
 		public static readonly ApiOperation AssignFrontdeskPin=new ApiOperation("assignFrontdeskPin","POST","/frontdesk/pins","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:typeof(AssignFrontdeskPinRequest),typeResponse:typeof(FrontdeskPinAssigned));
 		public static readonly ApiOperation DisableFrontdeskPin=new ApiOperation("disableFrontdeskPin","POST","/frontdesk/pins/{PinNum}/Disable","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:null,typeResponse:typeof(FrontdeskPin));
@@ -79,8 +77,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation UpdateWorkflowTemplate=new ApiOperation("updateWorkflowTemplate","PUT","/workflow/templates/{TemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowTemplateUpdate),typeResponse:typeof(WorkflowTemplate));
 		public static readonly ApiOperation DeleteWorkflowTemplate=new ApiOperation("deleteWorkflowTemplate","DELETE","/workflow/templates/{TemplateNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:null,typeResponse:null);
 		public static readonly ApiOperation PreviewWorkflowTemplate=new ApiOperation("previewWorkflowTemplate","POST","/workflow/templates/{TemplateNum}/Preview","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup,EmailSend,TextMessageSend",typeRequest:typeof(WorkflowTemplatePreviewRequest),typeResponse:typeof(WorkflowTemplatePreview));
-		public static readonly ApiOperation GetWorkflowSettings=new ApiOperation("getWorkflowSettings","GET","/workflow/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowSettings));
-		public static readonly ApiOperation UpdateWorkflowSettings=new ApiOperation("updateWorkflowSettings","PUT","/workflow/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowSettings),typeResponse:typeof(WorkflowSettings));
 		public static readonly ApiOperation GetWorkflowCalendar=new ApiOperation("getWorkflowCalendar","GET","/workflow/calendar","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowCalendar));
 		public static readonly ApiOperation UpdateWorkflowCalendar=new ApiOperation("updateWorkflowCalendar","PUT","/workflow/calendar","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"WorkflowSetup",typeRequest:typeof(WorkflowCalendarUpdate),typeResponse:typeof(WorkflowCalendar));
 		public static readonly ApiOperation GetWorkflowSending=new ApiOperation("getWorkflowSending","GET","/workflow/sending","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowSending));
@@ -94,8 +90,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation GetWorkflowAlert=new ApiOperation("getWorkflowAlert","GET","/workflow/alerts/{AlertNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(WorkflowAlert));
 		public static readonly ApiOperation AcknowledgeWorkflowAlert=new ApiOperation("acknowledgeWorkflowAlert","POST","/workflow/alerts/{AlertNum}/Acknowledge","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(AcknowledgeWorkflowAlertRequest),typeResponse:typeof(WorkflowAlert));
 		public static readonly ApiOperation ResolveWorkflowAlert=new ApiOperation("resolveWorkflowAlert","POST","/workflow/alerts/{AlertNum}/Resolve","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"WorkflowSetup",typeRequest:typeof(ResolveWorkflowAlertRequest),typeResponse:typeof(WorkflowAlert));
-		public static readonly ApiOperation GetCommSettings=new ApiOperation("getCommSettings","GET","/comm/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommSettings));
-		public static readonly ApiOperation UpdateCommSettings=new ApiOperation("updateCommSettings","PUT","/comm/settings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(CommSettings),typeResponse:typeof(CommSettings));
 		public static readonly ApiOperation ListCommLiveCalls=new ApiOperation("listCommLiveCalls","GET","/comm/calls/Live","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"CommContacts",typeRequest:null,typeResponse:typeof(CommLiveCallList));
 		public static readonly ApiOperation AssignCommCallNumber=new ApiOperation("assignCommCallNumber","POST","/comm/calls/{CallNum}/AssignNumber","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CommContacts",typeRequest:typeof(AssignCommCallNumberRequest),typeResponse:typeof(CommCall));
 		public static readonly ApiOperation ListCommTexts=new ApiOperation("listCommTexts","GET","/comm/texts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TextMessageView",typeRequest:null,typeResponse:typeof(CommTextList));
@@ -136,8 +130,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation ListMaintRecordValues=new ApiOperation("listMaintRecordValues","GET","/maintrecordvalues","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(MaintRecordValueList));
 		public static readonly ApiOperation GetMaintRecordValue=new ApiOperation("getMaintRecordValue","GET","/maintrecordvalues/{MaintRecordValueNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(MaintRecordValue));
 		public static readonly ApiOperation GetMaintWorkDays=new ApiOperation("getMaintWorkDays","GET","/maintitems/WorkDays","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(MaintWorkDays));
-		public static readonly ApiOperation GetMaintWorkDaySettings=new ApiOperation("getMaintWorkDaySettings","GET","/maintitems/WorkDaySettings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(MaintWorkDaySettings));
-		public static readonly ApiOperation UpdateMaintWorkDaySettings=new ApiOperation("updateMaintWorkDaySettings","POST","/maintitems/WorkDaySettings","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"MaintenanceSetup",typeRequest:typeof(MaintWorkDaySettings),typeResponse:typeof(MaintWorkDaySettings));
 		public static readonly ApiOperation SubmitClearinghouseBatch=new ApiOperation("submitClearinghouseBatch","POST","/clearinghouse/batches","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimSend",typeRequest:null,typeResponse:typeof(ClearinghouseBatch));
 		public static readonly ApiOperation ListClearinghouseReports=new ApiOperation("listClearinghouseReports","GET","/clearinghouse/reports","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimSend,ClaimView",typeRequest:null,typeResponse:typeof(ClearinghouseReportList));
 		public static readonly ApiOperation GetClearinghouseReportX12=new ApiOperation("getClearinghouseReportX12","GET","/clearinghouse/reports/{ReportNum}/x12","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimSend,ClaimView",typeRequest:null,typeResponse:null);
@@ -156,9 +148,14 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation WithdrawSchedulingRelease=new ApiOperation("withdrawSchedulingRelease","POST","/scheduling/releases/{ReleaseNum}/Withdraw","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"AppointmentCreate",typeRequest:typeof(WithdrawSchedulingReleaseRequest),typeResponse:typeof(SchedulingRelease));
 		public static readonly ApiOperation ListSchedulingReleaseSlots=new ApiOperation("listSchedulingReleaseSlots","GET","/scheduling/releases/{ReleaseNum}/Slots","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule",typeRequest:null,typeResponse:typeof(ListSchedulingReleaseSlotsResponse));
 		public static readonly ApiOperation PreviewSchedulingReleaseSlots=new ApiOperation("previewSchedulingReleaseSlots","POST","/scheduling/releases/Preview","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AppointmentCreate",typeRequest:typeof(SchedulingReleaseCreate),typeResponse:typeof(SchedulingReleasePreview));
+		public static readonly ApiOperation GetSettingsCatalog=new ApiOperation("getSettingsCatalog","GET","/settings/catalog","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(SystemSettingList));
+		public static readonly ApiOperation GetSettingValues=new ApiOperation("getSettingValues","GET","/settings/values","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(SystemSettingValues));
+		public static readonly ApiOperation UpdateSettingValues=new ApiOperation("updateSettingValues","PUT","/settings/values","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup,SecurityAdmin,WorkflowSetup,MaintenanceSetup,PatientServicesSetup",typeRequest:typeof(SystemSettingValuesUpdate),typeResponse:typeof(SystemSettingValues));
+		public static readonly ApiOperation ListSpeechReviewAssistants=new ApiOperation("listSpeechReviewAssistants","GET","/speech/reviewassistants","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(SpeechReviewAssistantList));
+		public static readonly ApiOperation SetSpeechReviewAssistants=new ApiOperation("setSpeechReviewAssistants","PUT","/speech/reviewassistants","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"SecurityAdmin",typeRequest:typeof(SpeechReviewAssistantsUpdate),typeResponse:typeof(SpeechReviewAssistantList));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,GetFrontdeskSettings,UpdateFrontdeskSettings,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowSettings,UpdateWorkflowSettings,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,GetCommSettings,UpdateCommSettings,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,GetMaintWorkDaySettings,UpdateMaintWorkDaySettings,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -176,14 +173,12 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(CommOptOutCreate),new string[] {} },
 			{ typeof(CommPlacedCallCreate),new string[] {"CallNum","ComputerNum","ContactNum","LineNum","PatNum","Phone"} },
 			{ typeof(CommPlacedCallUpdate),new string[] {} },
-			{ typeof(CommSettings),new string[] {"DateTimeModified","TextPollSeconds"} },
 			{ typeof(CommSoftphoneUpdate),new string[] {"DialPrefix","DisplayName","Extension","MaxCallLength","Port","RegisterInterval","RingTimeout"} },
 			{ typeof(CommTextSend),new string[] {"ContactNum","LineNum","PatNum","Phone"} },
 			{ typeof(CorrectMaintRecordRequest),new string[] {} },
 			{ typeof(CreateAuthSessionRequest),new string[] {"ClinicNum","SessionName","UserName","UserNum"} },
 			{ typeof(CreateCommContactPatientRequest),new string[] {} },
 			{ typeof(CreateFrontdeskEnrollCodeRequest),new string[] {"ClinicNum","Name"} },
-			{ typeof(FrontdeskSettings),new string[] {"DevicesActAsUserNum"} },
 			{ typeof(HandleCommInboxContactRequest),new string[] {} },
 			{ typeof(LinkCommContactPatientRequest),new string[] {} },
 			{ typeof(MaintFieldCreate),new string[] {"MaintItemNum"} },
@@ -194,7 +189,6 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(MaintRecordCreateRequest),new string[] {"DateDone","DateDue","MaintItemNum"} },
 			{ typeof(MaintStepCreate),new string[] {"MaintItemNum"} },
 			{ typeof(MaintStepUpdate),new string[] {} },
-			{ typeof(MaintWorkDaySettings),new string[] {} },
 			{ typeof(MarkCommContactNotAFitRequest),new string[] {} },
 			{ typeof(MergeCommContactsRequest),new string[] {} },
 			{ typeof(PutCommContactInInboxRequest),new string[] {} },
@@ -204,6 +198,8 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(SchedulingReleaseCreate),new string[] {"After","DateEarliest","DateLatest","NotePatient","NoteStaff","OperatoryNums","ProvNum","Windows"} },
 			{ typeof(SchedulingReleaseUpdate),new string[] {"After","NotePatient","NoteStaff"} },
 			{ typeof(SendClearinghouseDeliveryRequest),new string[] {} },
+			{ typeof(SpeechReviewAssistantsUpdate),new string[] {} },
+			{ typeof(SystemSettingValuesUpdate),new string[] {} },
 			{ typeof(UpdateCommNoteRequest),new string[] {} },
 			{ typeof(UpdateFrontdeskDeviceRequest),new string[] {"ClinicNum"} },
 			{ typeof(WithdrawSchedulingReleaseRequest),new string[] {"NoteStaff"} },
@@ -212,7 +208,6 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(WorkflowJobUpdate),new string[] {"ActsAsUserNum","ClinicNum"} },
 			{ typeof(WorkflowPreviewRequest),new string[] {} },
 			{ typeof(WorkflowSendingUpdate),new string[] {"Reason"} },
-			{ typeof(WorkflowSettings),new string[] {"ActsAsUserNum","DateTimeModified"} },
 			{ typeof(WorkflowTemplateCreate),new string[] {"BodyHtml","JobNum","Step","Subject"} },
 			{ typeof(WorkflowTemplatePreviewRequest),new string[] {"AptNum","Body","BodyHtml","ClaimNum","PatNum","RecallNum","Subject"} },
 			{ typeof(WorkflowTemplateUpdate),new string[] {"BodyHtml","Subject"} },
@@ -222,48 +217,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public static IReadOnlyList<string> Get(Type type) {
 			return _dict.TryGetValue(type,out string[]? array) ? array : Array.Empty<string>();
 		}
-	}
-
-	///<summary>The fields of each settings schema a listed PUT sends, in the schema's order: name, type, format, null allowed, minimum, maximum,
-	///default (JSON) and enum values. The settings windows are built from them (docs/specs/openpms-api-mode.md, 3.8).</summary>
-	public static class ApiSchemaFields {
-		public static IReadOnlyList<ApiField> CommSettings { get; }=new ApiField[] {
-			new ApiField("InboxClosedDays","integer","",isNullable:false,minimum:1m,maximum:60m,defaultJson:"4",values:new string[] {}),
-			new ApiField("InboxAmberMinutes","integer","",isNullable:false,minimum:1m,maximum:1440m,defaultJson:"15",values:new string[] {}),
-			new ApiField("InboxRedMinutes","integer","",isNullable:false,minimum:2m,maximum:10080m,defaultJson:"60",values:new string[] {}),
-			new ApiField("TextPollSeconds","integer","",isNullable:true,minimum:15m,maximum:3600m,defaultJson:"",values:new string[] {}),
-			new ApiField("ExcludedUserNames","array","",isNullable:false,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-			new ApiField("LeadSources","array","",isNullable:false,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-			new ApiField("DateTimeModified","string","date-time",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-		};
-		public static IReadOnlyList<ApiField> FrontdeskSettings { get; }=new ApiField[] {
-			new ApiField("StaffIdle","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:20:00\"",values:new string[] {}),
-			new ApiField("StaffMax","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"10:00:00\"",values:new string[] {}),
-			new ApiField("PatientSelfIdle","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:05:00\"",values:new string[] {}),
-			new ApiField("PatientChairsideIdle","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:15:00\"",values:new string[] {}),
-			new ApiField("PatientMax","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"01:00:00\"",values:new string[] {}),
-			new ApiField("EmployeeIdle","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:03:00\"",values:new string[] {}),
-			new ApiField("EmployeeMax","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:06:00\"",values:new string[] {}),
-			new ApiField("EndEmployeeSessionAfterPunch","boolean","",isNullable:false,minimum:null,maximum:null,defaultJson:"true",values:new string[] {}),
-			new ApiField("LockoutFailures","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"5",values:new string[] {}),
-			new ApiField("LockoutDuration","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:15:00\"",values:new string[] {}),
-			new ApiField("FailureWindow","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"01:00:00\"",values:new string[] {}),
-			new ApiField("PracticePinFailureCap","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"300",values:new string[] {}),
-			new ApiField("PracticePinFailureAlert","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"20",values:new string[] {}),
-			new ApiField("DeviceUnusedRevokeDays","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"30",values:new string[] {}),
-			new ApiField("EnrollCodeLifetime","string","duration-hms",isNullable:false,minimum:null,maximum:null,defaultJson:"\"00:10:00\"",values:new string[] {}),
-			new ApiField("ScheduleDayRange","integer","",isNullable:false,minimum:0m,maximum:null,defaultJson:"31",values:new string[] {}),
-			new ApiField("HandoffDaysBefore","integer","",isNullable:false,minimum:0m,maximum:null,defaultJson:"1",values:new string[] {}),
-			new ApiField("HandoffDaysAfter","integer","",isNullable:false,minimum:0m,maximum:null,defaultJson:"7",values:new string[] {}),
-			new ApiField("HealthHistoryStaleDays","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"365",values:new string[] {}),
-			new ApiField("NewPinsPerHour","integer","",isNullable:false,minimum:1m,maximum:null,defaultJson:"5",values:new string[] {}),
-			new ApiField("DevicesActAsUserNum","integer","int64",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-		};
-		public static IReadOnlyList<ApiField> WorkflowSettings { get; }=new ApiField[] {
-			new ApiField("AlertTask","object","",isNullable:false,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-			new ApiField("ActsAsUserNum","integer","int64",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-			new ApiField("DateTimeModified","string","date-time",isNullable:true,minimum:null,maximum:null,defaultJson:"",values:new string[] {}),
-		};
 	}
 
 	public partial class AcknowledgeClearinghouseReportRequest {
@@ -1388,23 +1341,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public int? RemainingToday { get; set; }
 	}
 
-	public partial class CommSettings {
-		[JsonPropertyName("DateTimeModified")]
-		public DateTimeOffset? DateTimeModified { get; set; }
-		[JsonPropertyName("ExcludedUserNames")]
-		public List<string>? ExcludedUserNames { get; set; }
-		[JsonPropertyName("InboxAmberMinutes")]
-		public int? InboxAmberMinutes { get; set; }
-		[JsonPropertyName("InboxClosedDays")]
-		public int? InboxClosedDays { get; set; }
-		[JsonPropertyName("InboxRedMinutes")]
-		public int? InboxRedMinutes { get; set; }
-		[JsonPropertyName("LeadSources")]
-		public List<string>? LeadSources { get; set; }
-		[JsonPropertyName("TextPollSeconds")]
-		public int? TextPollSeconds { get; set; }
-	}
-
 	public partial class CommSoftphone {
 		[JsonPropertyName("AnswersIncoming")]
 		public bool? AnswersIncoming { get; set; }
@@ -1974,51 +1910,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public long? UserNum { get; set; }
 	}
 
-	public partial class FrontdeskSettings {
-		[JsonPropertyName("DeviceUnusedRevokeDays")]
-		public int? DeviceUnusedRevokeDays { get; set; }
-		[JsonPropertyName("DevicesActAsUserNum")]
-		public long? DevicesActAsUserNum { get; set; }
-		[JsonPropertyName("EmployeeIdle")]
-		public string? EmployeeIdle { get; set; }
-		[JsonPropertyName("EmployeeMax")]
-		public string? EmployeeMax { get; set; }
-		[JsonPropertyName("EndEmployeeSessionAfterPunch")]
-		public bool? EndEmployeeSessionAfterPunch { get; set; }
-		[JsonPropertyName("EnrollCodeLifetime")]
-		public string? EnrollCodeLifetime { get; set; }
-		[JsonPropertyName("FailureWindow")]
-		public string? FailureWindow { get; set; }
-		[JsonPropertyName("HandoffDaysAfter")]
-		public int? HandoffDaysAfter { get; set; }
-		[JsonPropertyName("HandoffDaysBefore")]
-		public int? HandoffDaysBefore { get; set; }
-		[JsonPropertyName("HealthHistoryStaleDays")]
-		public int? HealthHistoryStaleDays { get; set; }
-		[JsonPropertyName("LockoutDuration")]
-		public string? LockoutDuration { get; set; }
-		[JsonPropertyName("LockoutFailures")]
-		public int? LockoutFailures { get; set; }
-		[JsonPropertyName("NewPinsPerHour")]
-		public int? NewPinsPerHour { get; set; }
-		[JsonPropertyName("PatientChairsideIdle")]
-		public string? PatientChairsideIdle { get; set; }
-		[JsonPropertyName("PatientMax")]
-		public string? PatientMax { get; set; }
-		[JsonPropertyName("PatientSelfIdle")]
-		public string? PatientSelfIdle { get; set; }
-		[JsonPropertyName("PracticePinFailureAlert")]
-		public int? PracticePinFailureAlert { get; set; }
-		[JsonPropertyName("PracticePinFailureCap")]
-		public int? PracticePinFailureCap { get; set; }
-		[JsonPropertyName("ScheduleDayRange")]
-		public int? ScheduleDayRange { get; set; }
-		[JsonPropertyName("StaffIdle")]
-		public string? StaffIdle { get; set; }
-		[JsonPropertyName("StaffMax")]
-		public string? StaffMax { get; set; }
-	}
-
 	public partial class GetCommStatusResponse {
 		[JsonRequired]
 		[JsonPropertyName("ServerDateTime")]
@@ -2521,12 +2412,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public int? ItemOrder { get; set; }
 	}
 
-	public partial class MaintWorkDaySettings {
-		[JsonRequired]
-		[JsonPropertyName("Weekdays")]
-		public int Weekdays { get; set; }
-	}
-
 	public partial class MaintWorkDays {
 		[JsonRequired]
 		[JsonPropertyName("DateFrom")]
@@ -2829,6 +2714,33 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Channel { get; set; }
 	}
 
+	public partial class SpeechReviewAssistant {
+		[JsonRequired]
+		[JsonPropertyName("ProvNums")]
+		public List<long> ProvNums { get; set; }=new List<long>();
+		[JsonRequired]
+		[JsonPropertyName("UserNum")]
+		public long UserNum { get; set; }
+	}
+
+	public partial class SpeechReviewAssistantList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<SpeechReviewAssistant> Items { get; set; }=new List<SpeechReviewAssistant>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class SpeechReviewAssistantsUpdate {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<SpeechReviewAssistant> Items { get; set; }=new List<SpeechReviewAssistant>();
+	}
+
 	public partial class SystemCapabilities {
 		[JsonRequired]
 		[JsonPropertyName("ApiVersion")]
@@ -2906,6 +2818,100 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("Since")]
 		public string Since { get; set; }="";
+	}
+
+	public partial class SystemSetting {
+		[JsonPropertyName("Choices")]
+		public List<SystemSettingChoicesItem>? Choices { get; set; }
+		[JsonPropertyName("Default")]
+		public JsonElement? Default { get; set; }
+		[JsonPropertyName("DefinitionCategory")]
+		public string? DefinitionCategory { get; set; }
+		[JsonPropertyName("DerivedFrom")]
+		public string? DerivedFrom { get; set; }
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Group")]
+		public string Group { get; set; }="";
+		[JsonPropertyName("IsNullable")]
+		public bool? IsNullable { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Key")]
+		public string Key { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Label")]
+		public string Label { get; set; }="";
+		[JsonPropertyName("MaxItems")]
+		public int? MaxItems { get; set; }
+		[JsonPropertyName("MaxLength")]
+		public int? MaxLength { get; set; }
+		[JsonPropertyName("Maximum")]
+		public decimal? Maximum { get; set; }
+		[JsonPropertyName("Minimum")]
+		public decimal? Minimum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Order")]
+		public int Order { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Part")]
+		public string Part { get; set; }="";
+		[JsonPropertyName("Permission")]
+		public string? Permission { get; set; }
+		[JsonPropertyName("ReadPermission")]
+		public string? ReadPermission { get; set; }
+		[JsonPropertyName("ReferenceKind")]
+		public string? ReferenceKind { get; set; }
+		[JsonPropertyName("Replaces")]
+		public string? Replaces { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Type")]
+		public string Type { get; set; }="";
+		[JsonPropertyName("Unit")]
+		public string? Unit { get; set; }
+		[JsonPropertyName("Value")]
+		public JsonElement? Value { get; set; }
+	}
+
+	public partial class SystemSettingChoicesItem {
+		[JsonRequired]
+		[JsonPropertyName("Label")]
+		public string Label { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Value")]
+		public string Value { get; set; }="";
+	}
+
+	public partial class SystemSettingList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<SystemSetting> Items { get; set; }=new List<SystemSetting>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class SystemSettingValues {
+		[JsonPropertyName("DateTimeModified")]
+		public DateTimeOffset? DateTimeModified { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Part")]
+		public string Part { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Values")]
+		public JsonElement Values { get; set; }
+	}
+
+	public partial class SystemSettingValuesUpdate {
+		[JsonRequired]
+		[JsonPropertyName("Values")]
+		public JsonElement Values { get; set; }
 	}
 
 	public partial class UpdateCommNoteRequest {
@@ -3456,24 +3462,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool? StopsManualMessages { get; set; }
 		[JsonPropertyName("TestRecipients")]
 		public List<string>? TestRecipients { get; set; }
-	}
-
-	public partial class WorkflowSettings {
-		[JsonPropertyName("ActsAsUserNum")]
-		public long? ActsAsUserNum { get; set; }
-		[JsonPropertyName("AlertTask")]
-		public WorkflowSettingsAlertTask? AlertTask { get; set; }
-		[JsonPropertyName("DateTimeModified")]
-		public DateTimeOffset? DateTimeModified { get; set; }
-	}
-
-	public partial class WorkflowSettingsAlertTask {
-		[JsonPropertyName("Delay")]
-		public string? Delay { get; set; }
-		[JsonPropertyName("PriorityDefNum")]
-		public long? PriorityDefNum { get; set; }
-		[JsonPropertyName("TaskListNum")]
-		public long? TaskListNum { get; set; }
 	}
 
 	public partial class WorkflowTemplate {

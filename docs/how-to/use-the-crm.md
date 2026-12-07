@@ -106,8 +106,7 @@ All of the CRM's setup is in **Setup** > **CRM** (Setup permission):
 1. At the top, how often the inbox refreshes on this program (60 seconds by default), and after how many idle minutes a computer stops
    refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
 2. Below, the **communication settings the OpenPMS API keeps** for every workstation and the practice's website: when an inbox row turns
-   amber and red (15 and 60 minutes by default), how many days Recently closed looks back, the practice's list of how people heard of it,
-   and the users left out of the CRM. Select a setting and click **Edit...**; changed ones are in bold. When the API does not answer, the
+   amber and red (15 and 60 minutes by default), the practice's list of how people heard of it, and the users left out of the CRM. Select a setting and click **Edit...**; changed ones are in bold. When the API does not answer, the
    window says so and **Reload** asks again.
 3. Click **Save**: each value goes to its owner (the refresh settings to this program's database, the communication settings to the
    OpenPMS API, which checks its own permission).

@@ -3,8 +3,9 @@
 Reads the specification's bundle (dist/openapi.yaml) at the commit pinned in spec-pin.txt, and writes
 OpenPmsDentalBusiness/Api/Generated/ApiModels.g.cs: a C# 8 class per schema the operations of operations.txt reach (request bodies,
 success answers, the Problem schema), with [JsonPropertyName] and [JsonRequired], and the table of those operations (ApiOperations).
-API-1: for the request schema of every listed PUT whose schema's name ends in "Settings", a table of its fields (ApiSchemaFields) in the
-schema's order, with type, format, null, minimum, maximum and default, from which the settings windows are built. Enums stay strings (the specification adds values within v1). No description of the specification is copied: names, types and the pin.
+No table of a settings schema's fields is generated: the settings windows are drawn from the API's settings catalog when they open
+(API-SET-1, docs/specs/api-practice-settings.md, section 3). Enums stay strings (the specification adds values within v1).
+No description of the specification is copied: names, types and the pin.
 
     python -I tools/api-client/generate_api_client.py                 downloads the pinned bundle from GitHub, checks its SHA-256, writes
     python -I tools/api-client/generate_api_client.py --spec <file>   reads a local copy of the bundle instead (the same hash is required)
@@ -100,29 +101,7 @@ class Generator:
         self.schemas = bundle["components"].get("schemas", {})
         self.classes = {}  # name -> list of (json name, C# type, required, attributes)
         self.order = []
-        self.field_tables = {}  # API-1: settings schema name -> its fields in the schema's order (field_table)
         self.nullable_fields = {}  # API-1: request type -> the JSON names whose schema allows null (ApiNullableFields)
-
-    def field_table(self, schema):
-        """API-1: the fields of a settings schema in the schema's order, each (json name, type, format, nullable, minimum, maximum, default as
-        JSON text, enum values); no descriptions."""
-        import json
-        props, _ = self.flatten(schema)
-        rows = []
-        for json_name, prop in props.items():
-            if not RX_NAME.match(json_name):
-                sys.exit("Settings field " + json_name + " is not a name.")
-            resolved = self.resolve(prop)
-            types = resolved.get("type")
-            types = types if isinstance(types, list) else [types]
-            nullable = "null" in types
-            types = [t for t in types if t is not None and t != "null"]
-            kind = types[0] if types else ("object" if "allOf" in resolved or "properties" in resolved else "")
-            default = resolved.get("default")
-            values = [v for v in (resolved.get("enum") or []) if v is not None]
-            rows.append((json_name, str(kind), str(resolved.get("format", "")), nullable, resolved.get("minimum"), resolved.get("maximum"),
-                         "" if default is None else json.dumps(default, separators=(",", ":"), sort_keys=True), [str(v) for v in values]))
-        return rows
 
     def resolve(self, node):
         seen = 0
@@ -280,8 +259,6 @@ class Generator:
                         request = self.ref_name(schema) or pascal(op_id) + "Request"
                         self.add_class(request, schema)
                         self.nullable_fields[request] = sorted(json_name for json_name, _, _, _, nullable in self.classes[request] if nullable)
-                if method == "put" and request and request.endswith("Settings") and request not in self.field_tables:
-                    self.field_tables[request] = self.field_table(schema)
                 response = None
                 for status in sorted(op.get("responses", {})):
                     if not str(status).startswith("2"):
@@ -305,18 +282,6 @@ class Generator:
 
 def cs_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def cs_number(value):
-    """A schema's minimum or maximum as a C# decimal? literal, or null."""
-    if value is None:
-        return "null"
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        sys.exit("A minimum or maximum that is not a number: " + str(value))
-    text = repr(value)
-    if not re.match(r"^-?[0-9]+(\.[0-9]+)?$", text):
-        sys.exit("A minimum or maximum the generator cannot write: " + text)
-    return text + "m"
 
 
 def render(pin, generator, ops):
@@ -369,21 +334,6 @@ def render(pin, generator, ops):
     w("			return _dict.TryGetValue(type,out string[]? array) ? array : Array.Empty<string>();")
     w("		}")
     w("	}")
-    if generator.field_tables:
-        w("")
-        w("\t///<summary>The fields of each settings schema a listed PUT sends, in the schema's order: name, type, format, null allowed, minimum, maximum,")
-        w("\t///default (JSON) and enum values. The settings windows are built from them (docs/specs/openpms-api-mode.md, 3.8).</summary>")
-        w("\tpublic static class ApiSchemaFields {")
-        for name in sorted(generator.field_tables):
-            w("\t\tpublic static IReadOnlyList<ApiField> " + name + " { get; }=new ApiField[] {")
-            for json_name, kind, fmt, nullable, minimum, maximum, default, values in generator.field_tables[name]:
-                w("\t\t\tnew ApiField(" + ",".join([
-                    cs_string(json_name), cs_string(kind), cs_string(fmt), "isNullable:" + ("true" if nullable else "false"),
-                    "minimum:" + cs_number(minimum), "maximum:" + cs_number(maximum), "defaultJson:" + cs_string(default),
-                    "values:new string[] {" + ",".join(cs_string(v) for v in values) + "}",
-                ]) + "),")
-            w("\t\t};")
-        w("\t}")
     for name in sorted(generator.order):
         w("")
         w("\tpublic partial class " + name + " {")
@@ -428,8 +378,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "wb") as f:
         f.write(data)
-    print("Wrote " + os.path.relpath(OUT, ROOT) + ": " + str(len(ops)) + " operations, " + str(len(generator.order)) + " types, "
-          + str(len(generator.field_tables)) + " settings field tables.")
+    print("Wrote " + os.path.relpath(OUT, ROOT) + ": " + str(len(ops)) + " operations, " + str(len(generator.order)) + " types.")
     return 0
 
 

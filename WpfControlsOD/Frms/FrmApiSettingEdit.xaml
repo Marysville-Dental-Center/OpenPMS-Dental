@@ -9,12 +9,14 @@
              Width="530" Height="95"
              Text="Edit Setting" MinMaxBoxes="False">
 	<Grid>
-		<ui:Label x:Name="labelSetting" Width="220" Height="23" Margin="8,8,0,0" Text="(set on load)" HAlign="Right" VAlign="Center" />
+		<ui:Label x:Name="labelSetting" Width="220" Height="23" Margin="8,8,0,0" Text="(set on load)" HAlign="Right" VAlign="Center" IsWrap="True" />
 		<ui:TextBox x:Name="textValue" Width="120" Height="23" Margin="234,8,0,0" MaxLength="200" />
 		<ui:CheckBox x:Name="checkValue" Width="120" Height="18" Margin="234,10,0,0" Text="On" CheckAlign="MiddleLeft" />
 		<ui:TextBox x:Name="textList" Width="288" Height="150" Margin="234,8,0,0" IsMultiline="True" MaxLength="20000" />
-		<ui:ComboBox x:Name="comboUser" Width="288" Height="23" Margin="234,8,0,0" />
-		<ui:Label x:Name="labelHint" Width="288" Height="18" Margin="234,37,0,0" Text="" />
+		<ui:ComboBox x:Name="comboValue" Width="288" Height="23" Margin="234,8,0,0" />
+		<ui:ListBox x:Name="listValues" Width="288" Height="150" Margin="234,8,0,0" SelectionMode="CheckBoxes" />
+		<ui:Label x:Name="labelHint" Width="288" Height="18" Margin="234,37,0,0" Text="" IsWrap="True" />
+		<ui:Label x:Name="labelDescription" Width="514" Height="18" Margin="8,61,0,0" Text="" IsWrap="True" />
 		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" IsPrimary="True" Click="butOK_Click" />
 		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
 	</Grid>

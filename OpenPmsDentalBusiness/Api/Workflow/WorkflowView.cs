@@ -67,12 +67,21 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public bool CanEditTemplates { get { return IsTemplatesShown
 			&& Can(ApiOperations.CreateWorkflowTemplate,ApiOperations.UpdateWorkflowTemplate,ApiOperations.DeleteWorkflowTemplate); } }
 		public bool CanPreviewTemplates { get { return IsTemplatesShown && Can(ApiOperations.PreviewWorkflowTemplate); } }
-		public bool IsSettingsServed { get { return IsServed(ApiOperations.GetWorkflowSettings); } }
+		///<summary>API-SET-1: the alert task's settings, from the settings catalog; each entry's permission decides whether it can be changed.</summary>
+		public bool IsSettingsServed { get { return IsServed(ApiOperations.GetSettingsCatalog,ApiOperations.GetSettingValues,ApiOperations.UpdateSettingValues); } }
 		public bool IsCalendarServed { get { return IsServed(ApiOperations.GetWorkflowCalendar); } }
 		public bool IsSendingServed { get { return IsServed(ApiOperations.GetWorkflowSending); } }
 		///<summary>The Settings tab: any of its three parts served (a part not served says so, 3.7.1).</summary>
 		public bool IsSettingsShown { get { return IsSettingsServed || IsCalendarServed || IsSendingServed; } }
-		public bool CanEditSettings { get { return IsSettingsServed && Can(ApiOperations.UpdateWorkflowSettings); } }
+		public bool CanEditSettings { get { return IsSettingsServed && IsAllowedByName("WorkflowSetup"); } }
+
+		///<summary>Whether the user holds the permission (an EnumPermType name; "" allows): a catalog entry's Permission.</summary>
+		public bool IsAllowedByName(string name) {
+			if(name=="") {
+				return true;
+			}
+			return TryGetPermission(name,out EnumPermType enumPermType) && _funcIsAuthorized(enumPermType);
+		}
 		public bool CanEditCalendar { get { return IsCalendarServed && Can(ApiOperations.UpdateWorkflowCalendar); } }
 		public bool CanEditSending { get { return IsSendingServed && Can(ApiOperations.UpdateWorkflowSending); } }
 		public bool IsRunsShown { get { return Can(ApiOperations.ListWorkflowRuns,ApiOperations.GetWorkflowRun,ApiOperations.ListWorkflowRunItems); } }

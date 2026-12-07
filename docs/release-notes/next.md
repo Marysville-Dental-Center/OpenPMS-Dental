@@ -10,6 +10,14 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 - **Patient Services Setup.** A new permission of Open PMS's own, in place of eServices Setup, for setting up what patients do on their own
   (online booking, the forms they owe, the patient app) through the OpenPMS API. It sits under Setup in Security, and the upgrade gives it
   to every user group that has Setup (fork migration step 2026120701). ([Design](../specs/api-practice-settings.md#6-permission-patient-services-setup).)
+- **Patient forms and Patient App settings in Setup > eForms.** With the OpenPMS API, Setup > eForms has **Settings** and **Patient App**
+  tabs beside the list of forms: the minor age and remote signing, where signed documents are filed, and what the Patient App does with
+  feedback, registration and the health history. Saving needs Patient Services Setup. Without an API address the window is unchanged.
+  ([How-to](../how-to/set-up-patient-forms-and-the-patient-app.md), [design](../specs/api-practice-settings.md).)
+- **The OpenPMS API's settings from its catalog.** Setup > CRM, Front Desk Devices' Settings tab, the Workflow window's Settings and
+  maintenance's work days now show what the API lists for each part, so a newer server's setting appears without a new version. Values
+  the API fixes (the lockout rules, the CRM's closed days) are no longer listed; a value set in Open PMS's own setup is shown with where to
+  change it. The hidden Setup > OpenPMS API menu is gone. ([Design](../specs/api-practice-settings.md#3-the-settings-catalog-the-owner-2026-12-07-we-might-add-more-in-the-future-think-about-a-design-thats-more-extensible).)
 - **Claims, reports and eligibility through the OpenPMS API.** A clearinghouse can now be the practice's OpenPMS API: choose **OpenPMS API**
   as its connection in the clearinghouse setup, with no login or password. Send Claims, Get Reports and eligibility from the insurance plan
   then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get

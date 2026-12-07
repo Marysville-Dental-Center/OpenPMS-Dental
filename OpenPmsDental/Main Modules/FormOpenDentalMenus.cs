@@ -37,10 +37,6 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemFrontDeskDevices;
 		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemFrontDeskPin;
-		///<summary>Setup > OpenPMS API, on a computer with an OpenPMS API address (RefreshMenuFrontDesk): Areas (MAINT-API-1, Security Admin) and
-		///Practice settings (CRM-1b, hidden until API-SET adds a section; Setup or Security Admin).</summary>
-		private MenuItemOD _menuItemOpenPmsApi;
-		private MenuItemOD _menuItemApiPracticeSettings;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemFinanceCharges;
 		private MenuItemOD _menuItemHL7;
@@ -214,12 +210,8 @@ namespace OpenPmsDental{
 			_menuItemFrontDeskDevices.Available=false;
 			menuItemSetup.Add(_menuItemFrontDeskDevices);
 			menuItemSetup.Add("Laboratories",menuItemLaboratories_Click);
-			//CRM-1b: the settings the OpenPMS API keeps for the practice's other front ends (docs/specs/openpms-api-mode.md 3.10); the CRM's moved to
-			//Setup > CRM (UI-ORG-1, docs/specs/ui-organization.md #3). Hidden until API-SET adds a section (owner, 2026-12-02; RefreshMenuFrontDesk).
-			_menuItemOpenPmsApi=new MenuItemOD("OpenPMS API") { Available=false };
-			menuItemSetup.Add(_menuItemOpenPmsApi);
-			_menuItemApiPracticeSettings=new MenuItemOD("Practice settings",menuItemApiPracticeSettings_Click) { Available=false };
-			_menuItemOpenPmsApi.Add(_menuItemApiPracticeSettings);
+			//API-SET-1 (docs/specs/api-practice-settings.md, section 4): Setup > OpenPMS API > Practice settings is gone; each part's settings are edited
+			//where the part is set up (Setup > CRM, Front Desk Devices, the Workflow window, Setup > eForms' Settings and Patient App tabs).
 			menuItemSetup.Add("Practice",menuItemPractice_Click);
 			menuItemSetup.Add("Program Links",menuItemLinks_Click);
 			menuItemSetup.Add("Quick Paste Notes",menuItemQuickPasteNotes_Click);

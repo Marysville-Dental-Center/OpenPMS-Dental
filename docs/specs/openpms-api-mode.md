@@ -682,38 +682,37 @@ Setup and kept by the component that owns it. The API's are kept by the API and 
 them, it does not copy them into its own preferences. The workflow part's settings are in the Workflow window (3.7), the shared devices'
 in Front Desk Devices (3.8); this section holds the other parts'.
 
-**Setup > OpenPMS API > Practice settings** (Security Admin, or the API's own permission for each part), one section per part the server
-serves (capabilities), each read and saved with its `ETag` (a change saved first elsewhere is refused with a message, 3.3):
+**The settings catalog** (API-SET-1, [api-practice-settings.md](api-practice-settings.md) section 3): every part's settings are entries of
+one catalog, read with `getSettingsCatalog` (each entry's key, part, group, order, label, description, type, limits, default and the
+permission that changes it) and `getSettingValues` (the part's values, with an `ETag`), and saved with `updateSettingValues`: only the keys
+the user changed, with `If-Match` (a change saved first elsewhere is refused with a message, 3.3; a refused value is named by its label).
+The program draws each section from the catalog when the window opens, so a newer server's entry appears without a new build:
 
-| Section | API | What it holds (as the API defines it) |
-|---|---|---|
-| Forms | `GET`/`PUT /forms/settings`, `/forms/rules` | which forms and consents are due and when |
-| Online scheduling | `/scheduling/rules` | booking rules: what can be booked, lead times, limits |
-| Patient self-service | `GET`/`PUT /patient/settings` | what patients may see and do themselves |
-
-- **Generated from the specification:** each section's fields come from the part's settings schema in the pinned specification (API-0's
-  generated types): its labels, units, limits and defaults. A field the program does not know yet (a newer server) is shown read-only with
-  its name, never dropped on save.
+- **Kinds:** a Setting is edited; a Derived entry is shown with its value and where it is set (Open Dental's own setup, changed there); a
+  Constant is not shown. An entry of a type, a record kind or a kind this build does not know is shown read only, never dropped or sent.
+- **Records** are picked from the program's lists (users, providers, clinics, operatories, appointment types, task lists, definitions of a
+  category, carriers, eForms, problems), a hidden one marked; a number this computer does not have is shown with its kind.
+- **Permission:** each entry names the permission that changes it; a save without it says which one before anything is sent, and the API
+  checks it again.
 - **Times are the practice's:** hours are shown and entered in the practice's time zone from capabilities (3.9), never the workstation's.
-- **Only the parts the server serves** appear; with no API configured the window is not shown.
+- **Only the parts the server serves:** a section of a part the capabilities do not list, or list as turned off, says so in staff words.
 
-**UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 3: "Move to Setup > CRM", which narrows the decision of
-2026-11-29 that put all the API's settings here):** a feature's setup lives in the feature's Setup entry and is saved to its owner (U9), so
-the **Communication** section below moved to **Setup > CRM** (`FrmCrmSettings`, [crm.md](crm.md) 11.2), still read and saved through the
-API with its `ETag`. **Setup > OpenPMS API > Practice settings** keeps the sections of what the API serves to its other front ends (the table
-above): with a section, it is shown on every computer with an API address (a click without Setup or
-Security Admin says so, U8). **Until API-SET adds its first section it is hidden, and Setup > OpenPMS API with it** (its only item; owner,
-2026-12-02: "Hide until API-SET (Recommended)"; `ApiPracticeSettings.CountSections`, `IsMenuShown`); the window class stays for API-SET.
+Each part's section is in its feature's setup (U2, U9; [ui-organization.md](ui-organization.md) section 4): communication in **Setup > CRM**
+(3.10 below), the shared devices in **Front Desk Devices**' Settings tab (3.8), workflow in the Workflow window's **Settings** (3.7),
+maintenance's work days in its setup, forms and the Patient App in **Setup > eForms**' **Settings** and **Patient App** tabs (Patient
+Services Setup), online scheduling in Setup > Appointments with API-SET-3, speech with [scribing](scribing.md). The older settings
+operations (`getCommSettings` and the others), which the specification deprecates, are no longer called.
 
-**Built so far** (CRM-1b, as API-SET's first section; [crm.md](crm.md) 12.15, answer 5; [port note](../port-notes/CRM-1b.md)): the window
-(`FrmApiPracticeSettings`, Setup or Security Admin on a computer with an API address; the save is checked by the API's own permission,
-Setup for the communication part) with its **Communication** section (since UI-ORG-1 in Setup > CRM) (`getCommSettings`, `updateCommSettings`): the inbox's wait colours
-(`InboxAmberMinutes`, `InboxRedMinutes`), `InboxClosedDays`, `TextPollSeconds` (no value: the API chooses), the practice's `LeadSources`
-and the `ExcludedUserNames`. API-1's settings editor (`ApiSettingsEditor`) builds it from `ApiSchemaFields.CommSettings` and learned a
-list row (an array of strings, typed one per line, each once without regard to case; the API checks the lengths and counts again).
-Forms, online scheduling and patient self-service follow in API-SET, designed in detail in
-[api-practice-settings.md](api-practice-settings.md) (2026-12-07, for the owner's review: it proposes homes beside each feature's setup, by
-U2 and U9).
+**Before API-SET-1:** a **Setup > OpenPMS API > Practice settings** window held one section per part, generated from each part's settings
+schema compiled into the program (`ApiSchemaFields`); CRM-1b built it with a Communication section ([crm.md](crm.md) 12.15, answer 5;
+[port note](../port-notes/CRM-1b.md)), UI-ORG-1 moved that section to Setup > CRM (owner, 2026-12-02, [ui-organization.md](ui-organization.md)
+question 3), and the empty window was hidden until API-SET (question 8). API-SET-1 removed it and Setup > OpenPMS API with it (owner,
+2026-12-07: forms and the Patient App "Beside their work").
+
+**Communication (UI-ORG-1, since API-SET-1 from the catalog):** **Setup > CRM** (`FrmCrmSettings`, [crm.md](crm.md) 11.2) edits the
+inbox's wait colours (`Comm.Inbox.AmberMinutes`, `Comm.Inbox.RedMinutes`), the practice's lead sources (`Comm.LeadSources`, typed one per
+line, each once without regard to case) and the excluded users (`Comm.ExcludedUserNames`); the closed days and the text poll interval are
+the API's constants.
 
 ### 3.11 API-0: the plumbing
 
@@ -941,7 +940,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-1 | Front Desk Devices (3.8): devices, enroll codes, settings, PINs, and Get a new PIN for the shared devices (assigned by the API, shown once). On the critical path of moving the CRM, the website and the tablets onto the API | API-0; the API's `frontdesk` part, and its operations for a new PIN (3.8) |
 | API-2 | Workflow (3.7): jobs on or off with their settings, preview and run now, templates, the workflow settings (quiet hours, the alert task, sending), runs and history, alerts with the toolbar count (polled; the event stream later, 3.7.1). On the critical path for reminders after the cut-over | API-0; the API's `workflow` part, and its operations to turn a job on or off and preview it |
 | API-PIN2 | The specification pin moved to its `main` with the communication settings (3.12): the program's code adapted to the changed names and codes, the four operations CRM-1b calls added to its client and the fake API; no layout change | API-2; before CRM-1b |
-| API-SET | Practice settings kept by the API (3.10): Setup > OpenPMS API > Practice settings for forms, online scheduling and patient self-service, generated from their settings schemas; the window and its Communication section came with CRM-1b | API-0; the API's settings operations |
+| API-SET | Practice settings kept by the API (3.10), from its settings catalog, each in its feature's setup ([api-practice-settings.md](api-practice-settings.md)): API-SET-1 the catalog, the existing screens moved to it and Setup > eForms' Settings and Patient App tabs; API-SET-2 forms' due rules; API-SET-3 online scheduling | API-0; the API's settings catalog |
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |

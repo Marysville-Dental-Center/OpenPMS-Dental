@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace OpenPmsDentalBusiness.Api {
@@ -16,10 +17,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Setup > Front Desk Devices.</summary>
 		public static IReadOnlyList<string> WindowOperationIds { get; }=new[] {
 			ApiOperations.ListFrontdeskDevices,ApiOperations.GetFrontdeskDevice,ApiOperations.UpdateFrontdeskDevice,ApiOperations.RevokeFrontdeskDevice,
-			ApiOperations.UnlockFrontdeskDevice,ApiOperations.CreateFrontdeskEnrollCode,ApiOperations.GetFrontdeskSettings,
-			ApiOperations.UpdateFrontdeskSettings,ApiOperations.ListFrontdeskPins,ApiOperations.AssignFrontdeskPin,ApiOperations.DisableFrontdeskPin,
-			ApiOperations.ListFrontdeskSessions,
+			ApiOperations.UnlockFrontdeskDevice,ApiOperations.CreateFrontdeskEnrollCode,ApiOperations.ListFrontdeskPins,ApiOperations.AssignFrontdeskPin,
+			ApiOperations.DisableFrontdeskPin,ApiOperations.ListFrontdeskSessions,
 		}.Select(x => x.OperationId).ToArray();
+		//API-SET-1: the Settings tab reads and saves through the settings catalog (part Frontdesk); a server without it shows the tab's reason.
 
 		///<summary>File > Get a new PIN for the shared devices.</summary>
 		public static IReadOnlyList<string> PinMeOperationIds { get; }=new[] { ApiOperations.GetFrontdeskPinMe,ApiOperations.AssignFrontdeskPinMe }
@@ -103,7 +104,6 @@ namespace OpenPmsDentalBusiness.Api {
 		public const int PageLimit=1000;
 		///<summary>Pages read at most per list.</summary>
 		public const int MaxPages=10;
-		public const string ResourceSettings="/frontdesk/settings";
 		private readonly Func<ApiSession> _funcSession;
 		private readonly ApiETags _apiETags;
 
@@ -220,26 +220,25 @@ namespace OpenPmsDentalBusiness.Api {
 				timeSpanLifetime,createFrontdeskEnrollCodeResponse.ActiveDevices);
 		}
 
-		///<summary>The front desk settings, with fields this build does not know in ExtensionData; their ETag is kept for UpdateSettings.</summary>
-		public FrontdeskSettings GetSettings() {
-			ApiResponse<FrontdeskSettings> apiResponse=Send<FrontdeskSettings>(new ApiCall(ApiOperations.GetFrontdeskSettings));
-			_apiETags.Remember(ResourceSettings,apiResponse.ETag);
-			return apiResponse.Value!;
+		///<summary>API-SET-1: the front desk settings from the settings catalog (part Frontdesk), or why they are not shown (the catalog not served, or
+		///nothing of the part in it); the values' ETag is kept for UpdateSettings.</summary>
+		public ApiSettingsSection GetSettings(SystemCapabilities systemCapabilities,string address) {
+			string message=ApiSettingsClient.GetNotServedMessage(systemCapabilities,ApiSettingsParts.Frontdesk,address);
+			if(message!="") {
+				return ApiSettingsSection.NotServed(ApiSettingsParts.Frontdesk,message);
+			}
+			ApiSettingsSection apiSettingsSection=new ApiSettingsClient(_funcSession,_apiETags).ReadSection(ApiSettingsParts.Frontdesk);
+			if(!apiSettingsSection.Entries.Any(x => x.Kind!="Constant")) {
+				return ApiSettingsSection.NotServed(ApiSettingsParts.Frontdesk,"The OpenPMS API at "+address+" has no front desk settings to change.");
+			}
+			return apiSettingsSection;
 		}
 
-		///<summary>Saves the changed settings only (frontdeskSettingsChanges has the changed fields, listNullFields those set to no value), with the
-		///ETag GetSettings read. Returns the settings as saved, whose ETag is kept.</summary>
-		public FrontdeskSettings UpdateSettings(FrontdeskSettings frontdeskSettingsChanges,IReadOnlyCollection<string> listNullFields) {
-			if(frontdeskSettingsChanges.ExtensionData!=null && frontdeskSettingsChanges.ExtensionData.Count>0) {
-				throw new ArgumentException("A field this version of Open PMS does not know is never sent.");
-			}
-			ApiResponse<FrontdeskSettings> apiResponse=Send<FrontdeskSettings>(new ApiCall(ApiOperations.UpdateFrontdeskSettings) {
-				Body=frontdeskSettingsChanges,
-				NullFields=listNullFields,
-				IfMatch=_apiETags.Get(ResourceSettings),
-			});
-			_apiETags.Remember(ResourceSettings,apiResponse.ETag);
-			return apiResponse.Value!;
+		///<summary>API-SET-1: saves the changed keys only (updateSettingValues) with the ETag GetSettings read; a 412 says to reload them. Returns the
+		///values as saved, with their new ETag kept, and the entries given.</summary>
+		public ApiSettingsSection UpdateSettings(JsonObject jsonObjectChanges,List<SystemSetting> listEntries) {
+			string eTag=_apiETags.Get(ApiSettingsClient.GetValuesResource(ApiSettingsParts.Frontdesk));
+			return new ApiSettingsClient(_funcSession,_apiETags).SaveValues(ApiSettingsParts.Frontdesk,jsonObjectChanges,eTag,listEntries);
 		}
 
 		///<summary>Who has a shared-device PIN (never the PINs).</summary>
@@ -639,33 +638,5 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			return date=="" ? name+" has a PIN for the shared devices." : name+" has a PIN for the shared devices, set on "+date+".";
 		}
-
-		///<summary>The settings grid's value cell: a user's name for a user field (marked when hidden), On or Off, or the row's text.</summary>
-		public static string GetSettingValue(ApiSettingRow apiSettingRow,IEnumerable<FrontDeskChoice> listUsers) {
-			switch(apiSettingRow.Kind) {
-				case ApiSettingKind.Boolean:
-					return apiSettingRow.ValueText=="true" ? "On" : apiSettingRow.ValueText=="false" ? "Off" : "";
-				case ApiSettingKind.User:
-					if(apiSettingRow.ValueText=="") {
-						return "None";
-					}
-					FrontDeskChoice? frontDeskChoice=listUsers.FirstOrDefault(x => x.Num.ToString(CultureInfo.InvariantCulture)==apiSettingRow.ValueText);
-					if(frontDeskChoice==null) {
-						return "User "+apiSettingRow.ValueText;
-					}
-					return frontDeskChoice.IsHidden ? frontDeskChoice.Name+" (hidden)" : frontDeskChoice.Name;
-				case ApiSettingKind.Duration:
-					return apiSettingRow.ValueText=="" ? "" : apiSettingRow.ValueText+" (h:mm:ss)";
-				default:
-					return apiSettingRow.ValueText;
-			}
-		}
-	}
-
-	///<summary>The front desk settings keep the fields this build does not know (a newer server), so they are shown, read-only (3.8). They are never
-	///sent: a save sends only the changed fields the field table has.</summary>
-	public partial class FrontdeskSettings {
-		[JsonExtensionData]
-		public Dictionary<string,JsonElement>? ExtensionData { get; set; }
 	}
 }

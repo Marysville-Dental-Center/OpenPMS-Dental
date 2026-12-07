@@ -416,7 +416,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return;
 				case "integer":
 					workflowField.Kind=WorkflowFieldKind.Integer;
-					workflowField.ReferenceKind=GetReferenceKind(name);
+					//API-SET-1: a schema drawn from the settings catalog names the record kind (x-opms-reference); others go by the property's name.
+					string reference=GetString(jsonObjectSchema[WorkflowSettingsCatalog.ReferenceKeyword]);
+					workflowField.ReferenceKind=reference!="" ? WorkflowSettingsCatalog.GetReferenceKind(reference) : GetReferenceKind(name);
 					if(workflowField.ReferenceKind!=WorkflowReferenceKind.None) {
 						workflowField.Kind=WorkflowFieldKind.Reference;
 					}

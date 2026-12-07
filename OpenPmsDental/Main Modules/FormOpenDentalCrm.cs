@@ -140,7 +140,7 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
-			FrmCrmSettings frmCrmSettings=new FrmCrmSettings(ApiPracticeSettingsWindowData.ForThisComputer());
+			FrmCrmSettings frmCrmSettings=new FrmCrmSettings(ApiSettingsWindowData.ForThisComputer());
 			frmCrmSettings.ShowDialog();
 		}
 

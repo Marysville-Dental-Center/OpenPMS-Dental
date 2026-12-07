@@ -2,18 +2,18 @@
 // inactivity after which refreshing stops (10 by default), so an idle computer does not keep its OpenPMS API session alive. Setup permission. Kept
 // in the program's settings table (CrmRefreshSetting, package FORKSET); the values the window opens with and saves through are passed in, so the
 // gallery needs no database.
-// UI-ORG-1 (docs/specs/ui-organization.md #3 and #13, U1 and U9; owner, 2026-12-02, answer 3: "Move to Setup > CRM"): the CRM's whole setup in one
-// place. Below the refresh settings, the Communication settings the OpenPMS API keeps for the practice (the inbox's wait colours, the closed items'
-// days, how often texts are read, the lead sources, the users left out of the CRM), moved here from Setup > OpenPMS API > Practice settings, built
-// from the specification's field table with API-1's settings editor and read and saved with their ETag (ApiPracticeSettings). Each value is saved
-// to its owner: the refresh settings to the program's settings table, the Communication settings to the OpenPMS API. The calls run on a background
-// thread; this window only shows them. When the API does not answer or does not serve them, the window says so and the refresh settings still save.
+// UI-ORG-1 (docs/specs/ui-organization.md #13, U1 and U9; owner, 2026-12-02, answer 3: "Move to Setup > CRM"): the CRM's whole setup in one place.
+// Below the refresh settings, the Communication settings the OpenPMS API keeps for the practice (the inbox's wait colours, the closed items' days, how
+// often texts are read, the lead sources, the users left out of the CRM). API-SET-1 (docs/specs/api-practice-settings.md, section 4): drawn from the
+// API's settings catalog (part Comm) when the window opens, read and saved with their ETag (ApiSettingsWindowData, ApiSettingsGridView); a derived
+// value says where it is set. Each value is saved to its owner: the refresh settings to the program's settings table, the Communication settings to
+// the OpenPMS API. The calls run on a background thread; this window only shows them. When the API does not answer or does not serve them, the
+// window says so and the refresh settings still save.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.ComponentModel;
 using System.Globalization;
-using System.Linq;
 using System.Windows.Input;
 using CodeBase;
 using OpenPmsDentalBusiness;
@@ -26,32 +26,32 @@ namespace OpenPmsDental {
 		private readonly int _seconds;
 		private readonly int _activeMinutes;
 		private readonly Func<int,int,bool> _funcSave;
-		private readonly ApiPracticeSettingsWindowData? _apiPracticeSettingsWindowData;
-		private readonly ApiPracticeSettingsContent? _apiPracticeSettingsContentPreloaded;
+		private readonly ApiSettingsWindowData? _apiSettingsWindowData;
+		private readonly ApiSettingsSection? _apiSettingsSectionPreloaded;
+		private ApiSettingsSection? _apiSettingsSectionComm;
 		private ApiSettingsEditor? _apiSettingsEditorComm;
-		private string _eTagComm="";
 		private bool _isBusy;
 
-		///<summary>The window on this database's settings and this computer's OpenPMS API.</summary>
-		public FrmCrmSettings(ApiPracticeSettingsWindowData apiPracticeSettingsWindowData):this(CrmRefreshSetting.Read(),apiPracticeSettingsWindowData) {
+		///<summary>The window on this database's settings and this computer's OpenPMS API (null: no API address).</summary>
+		public FrmCrmSettings(ApiSettingsWindowData? apiSettingsWindowData):this(CrmRefreshSetting.Read(),apiSettingsWindowData) {
 		}
 
-		private FrmCrmSettings(CrmRefreshValues crmRefreshValues,ApiPracticeSettingsWindowData apiPracticeSettingsWindowData)
-			:this(crmRefreshValues.Seconds,crmRefreshValues.ActiveMinutes,CrmRefreshSetting.SaveBoth,apiPracticeSettingsWindowData)
+		private FrmCrmSettings(CrmRefreshValues crmRefreshValues,ApiSettingsWindowData? apiSettingsWindowData)
+			:this(crmRefreshValues.Seconds,crmRefreshValues.ActiveMinutes,CrmRefreshSetting.SaveBoth,apiSettingsWindowData)
 		{
 		}
 
-		///<summary>funcSave saves the two refresh values and returns whether either changed. apiPracticeSettingsWindowData: the OpenPMS API's reads and
-		///saves (null: the Communication part says there is no API); apiPracticeSettingsContentPreloaded: the gallery's fictional content, shown without
-		///reading the API.</summary>
-		public FrmCrmSettings(int seconds,int activeMinutes,Func<int,int,bool> funcSave,ApiPracticeSettingsWindowData? apiPracticeSettingsWindowData=null,
-			ApiPracticeSettingsContent? apiPracticeSettingsContentPreloaded=null)
+		///<summary>funcSave saves the two refresh values and returns whether either changed. apiSettingsWindowData: the OpenPMS API's reads and saves (null:
+		///the Communication part says there is no API); apiSettingsSectionPreloaded: the gallery's fictional section, shown without reading the API.
+		///</summary>
+		public FrmCrmSettings(int seconds,int activeMinutes,Func<int,int,bool> funcSave,ApiSettingsWindowData? apiSettingsWindowData=null,
+			ApiSettingsSection? apiSettingsSectionPreloaded=null)
 		{
 			_seconds=seconds;
 			_activeMinutes=activeMinutes;
 			_funcSave=funcSave;
-			_apiPracticeSettingsWindowData=apiPracticeSettingsWindowData;
-			_apiPracticeSettingsContentPreloaded=apiPracticeSettingsContentPreloaded;
+			_apiSettingsWindowData=apiSettingsWindowData;
+			_apiSettingsSectionPreloaded=apiSettingsSectionPreloaded;
 			InitializeComponent();
 			Load+=FrmCrmSettings_Load;
 			FormClosing+=FrmCrmSettings_FormClosing;
@@ -73,17 +73,12 @@ namespace OpenPmsDental {
 			labelMessage.ColorText=UiTheme.GetColorWpf(EnumUiColor.Danger);
 			labelStatus.ColorText=UiTheme.GetColorWpf(EnumUiColor.Danger);
 			labelMessage.Visible=false;
-			gridSettings.BeginUpdate();
-			gridSettings.Columns.Clear();
-			gridSettings.Columns.Add(new GridColumn("Setting",230));
-			gridSettings.Columns.Add(new GridColumn("Value",300) { IsWidthDynamic=true });
-			gridSettings.Columns.Add(new GridColumn("Specification's default",160));
-			gridSettings.EndUpdate();
-			if(_apiPracticeSettingsContentPreloaded!=null) {
-				ShowComm(_apiPracticeSettingsContentPreloaded);
+			ApiSettingsGridView.SetColumns(gridSettings,230,160);
+			if(_apiSettingsSectionPreloaded!=null) {
+				ShowComm(_apiSettingsSectionPreloaded);
 				return;
 			}
-			if(_apiPracticeSettingsWindowData==null) {
+			if(_apiSettingsWindowData==null) {
 				ShowCommMessage(CrmEntry.TextNoAddress);
 				return;
 			}
@@ -92,14 +87,14 @@ namespace OpenPmsDental {
 
 		#region Communication settings, kept by the OpenPMS API
 		private async System.Threading.Tasks.Task ReadCommAsync() {
-			ApiPracticeSettingsWindowData? apiPracticeSettingsWindowData=_apiPracticeSettingsWindowData;
-			if(apiPracticeSettingsWindowData==null) {
+			ApiSettingsWindowData? apiSettingsWindowData=_apiSettingsWindowData;
+			if(apiSettingsWindowData==null) {
 				return;
 			}
 			SetBusy(true);
 			try {
-				ApiPracticeSettingsContent apiPracticeSettingsContent=await System.Threading.Tasks.Task.Run(apiPracticeSettingsWindowData.FuncRead);
-				ShowComm(apiPracticeSettingsContent);
+				ApiSettingsSection apiSettingsSection=await System.Threading.Tasks.Task.Run(() => apiSettingsWindowData.FuncRead(ApiSettingsParts.Comm));
+				ShowComm(apiSettingsSection);
 			}
 			catch(ApiException ex) {
 				ShowCommMessage(ex.Message);
@@ -109,24 +104,25 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Shows what was read (also the gallery's content): the Communication settings when the server serves them, else why they are not shown.
+		///<summary>Shows what was read (also the gallery's section): the Communication settings when the server serves them, else why they are not shown.
 		///</summary>
-		public void ShowComm(ApiPracticeSettingsContent apiPracticeSettingsContent) {
-			if(apiPracticeSettingsContent.NotServedMessage!="" || apiPracticeSettingsContent.Comm==null) {
-				ShowCommMessage(apiPracticeSettingsContent.NotServedMessage);
+		public void ShowComm(ApiSettingsSection apiSettingsSection) {
+			if(!apiSettingsSection.IsServed) {
+				ShowCommMessage(apiSettingsSection.NotServedMessage);
 				return;
 			}
 			labelMessage.Visible=false;
 			gridSettings.Visible=true;
 			butEditSetting.Visible=true;
-			_apiSettingsEditorComm=ApiSettingsEditor.ForComm(apiPracticeSettingsContent.Comm.Value);
-			_eTagComm=apiPracticeSettingsContent.Comm.ETag;
+			_apiSettingsSectionComm=apiSettingsSection;
+			_apiSettingsEditorComm=ApiSettingsEditor.FromSection(apiSettingsSection,_apiSettingsWindowData?.References??ApiSettingReferences.None);
 			FillSettings();
 		}
 
 		///<summary>The Communication part cannot be shown (no API, not answering, not served): the reason where the grid would be; Reload asks again.
 		///</summary>
 		private void ShowCommMessage(string message) {
+			_apiSettingsSectionComm=null;
 			_apiSettingsEditorComm=null;
 			gridSettings.Visible=false;
 			butEditSetting.Visible=false;
@@ -135,41 +131,8 @@ namespace OpenPmsDental {
 			labelSettingsNote.Text="";
 		}
 
-		///<summary>The section's rows: each setting by its specification name in words, its value, and the specification's default; a list row shows its
-		///items comma-separated (Edit lists them one per line).</summary>
 		private void FillSettings() {
-			int indexSelected=gridSettings.GetSelectedIndex();
-			gridSettings.BeginUpdate();
-			gridSettings.ListGridRows.Clear();
-			if(_apiSettingsEditorComm!=null) {
-				foreach(ApiSettingRow apiSettingRow in _apiSettingsEditorComm.Rows) {
-					GridRow gridRow=new GridRow();
-					gridRow.Cells.Add(apiSettingRow.IsUnknown ? apiSettingRow.Label+" (shown only)" : apiSettingRow.Label);
-					string value=apiSettingRow.ValueText;
-					if(value=="" && apiSettingRow.IsNullable && !apiSettingRow.IsReadOnly) {
-						value="(the API chooses)";
-					}
-					//A read-only time (DateTimeModified) as people read it, not as its JSON.
-					if(apiSettingRow.IsReadOnly && value.Length>2 && value.StartsWith("\"",StringComparison.Ordinal)
-						&& DateTimeOffset.TryParse(value.Trim('"'),CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTimeOffset dateTimeOffset))
-					{
-						value=dateTimeOffset.ToString("g",CultureInfo.CurrentCulture);
-					}
-					gridRow.Cells.Add(apiSettingRow.Kind==ApiSettingKind.User ? FrontDeskText.GetSettingValue(apiSettingRow,_apiPracticeSettingsWindowData?.ListUsers
-						??new System.Collections.Generic.List<FrontDeskChoice>()) : value);
-					gridRow.Cells.Add(apiSettingRow.DefaultText);
-					gridRow.Bold=apiSettingRow.IsChanged;
-					if(apiSettingRow.IsReadOnly) {
-						gridRow.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
-					}
-					gridRow.Tag=apiSettingRow;
-					gridSettings.ListGridRows.Add(gridRow);
-				}
-			}
-			gridSettings.EndUpdate();
-			if(indexSelected>=0 && indexSelected<gridSettings.ListGridRows.Count) {
-				gridSettings.SetSelected(indexSelected);
-			}
+			ApiSettingsGridView.Fill(gridSettings,_apiSettingsEditorComm);
 			bool hasChanges=_apiSettingsEditorComm?.HasChanges??false;
 			labelSettingsNote.Text=hasChanges ? "Changed settings are in bold; Save sends them to the OpenPMS API."
 				: "The inbox's colours: amber after the first minutes, red after the second. Each workstation uses new values at its next refresh.";
@@ -186,18 +149,7 @@ namespace OpenPmsDental {
 			if(_isBusy || _apiSettingsEditorComm==null) {
 				return;
 			}
-			if(gridSettings.GetSelectedIndex()==-1) {
-				MsgBox.Show(this,"Select a setting first.");
-				return;
-			}
-			ApiSettingRow apiSettingRow=gridSettings.SelectedTag<ApiSettingRow>();
-			if(apiSettingRow.IsReadOnly) {
-				MsgBox.Show(this,apiSettingRow.Label+" is shown only: this version of Open PMS does not change it.");
-				return;
-			}
-			FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(_apiSettingsEditorComm,apiSettingRow,_apiPracticeSettingsWindowData?.ListUsers
-				??new System.Collections.Generic.List<FrontDeskChoice>());
-			frmApiSettingEdit.ShowDialog();
+			ApiSettingsGridView.EditSelected(this,gridSettings,_apiSettingsEditorComm);
 			FillSettings();
 		}
 
@@ -246,24 +198,24 @@ namespace OpenPmsDental {
 				return;
 			}
 			ApiSettingsEditor? apiSettingsEditor=_apiSettingsEditorComm;
-			if(apiSettingsEditor!=null && apiSettingsEditor.HasChanges && _apiPracticeSettingsWindowData!=null) {
-				ApiPracticeSettingsWindowData apiPracticeSettingsWindowData=_apiPracticeSettingsWindowData;
-				string eTag=_eTagComm;
+			ApiSettingsSection? apiSettingsSection=_apiSettingsSectionComm;
+			if(apiSettingsEditor!=null && apiSettingsSection!=null && apiSettingsEditor.HasChanges && _apiSettingsWindowData!=null) {
+				ApiSettingsWindowData apiSettingsWindowData=_apiSettingsWindowData;
+				string missing=apiSettingsEditor.GetMissingPermission(apiSettingsWindowData.FuncIsAuthorized);
+				if(missing!="") {
+					labelStatus.Text=missing;
+					return;
+				}
+				System.Text.Json.Nodes.JsonObject jsonObjectChanges=apiSettingsEditor.GetChanges();
 				SetBusy(true);
 				labelStatus.Text="";
 				try {
-					CommVersioned<CommSettings> commVersioned=await System.Threading.Tasks.Task.Run(() => apiPracticeSettingsWindowData.FuncSaveComm(apiSettingsEditor,eTag));
-					_apiSettingsEditorComm=ApiSettingsEditor.ForComm(commVersioned.Value);
-					_eTagComm=commVersioned.ETag;
-					FillSettings();
+					ApiSettingsSection apiSettingsSectionSaved=await System.Threading.Tasks.Task.Run(() => apiSettingsWindowData.FuncSave(ApiSettingsParts.Comm,
+						jsonObjectChanges,apiSettingsSection.ETag,apiSettingsSection.Entries));
+					ShowComm(apiSettingsSectionSaved);
 				}
 				catch(ApiException ex) {
-					labelStatus.Text=ex.FieldErrors.Count==0 ? ex.Message
-						: string.Join(" ",ex.FieldErrors.Select(x => ApiSettingsEditor.GetLabel(x.Field,ApiSettingKind.Text)+": "+x.Message));
-					return;
-				}
-				catch(ArgumentException ex) {
-					labelStatus.Text=ex.Message;
+					labelStatus.Text=apiSettingsEditor.GetSaveProblem(ex);
 					return;
 				}
 				finally {

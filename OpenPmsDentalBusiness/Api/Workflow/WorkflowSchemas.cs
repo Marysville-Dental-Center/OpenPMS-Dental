@@ -1,4 +1,5 @@
-// API-2: the schemas the program carries for the forms of a job, its trigger, the workflow settings, the quiet hours and the sending switch
+// API-2: the schemas the program carries for the forms of a job, its trigger, the quiet hours and the sending switch (the workflow settings come
+// from the API's settings catalog since API-SET-1: WorkflowSettingsCatalog)
 // (docs/specs/openpms-api-mode.md, section 3.7.1). Their property names are the specification's (a test holds them to the generated types of
 // the pin); their titles are the program's own words. A job type's settings schema comes from the server instead (WorkflowJobType).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -14,26 +15,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TimeOfDayPattern=WorkflowForm.PatternTimeOfDay;
 		public static readonly string[] ArrayChannels={ "Text","Email","Fax","Voice","Task" };
 		public static readonly string[] ArrayDays={ "Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday" };
-
-		///<summary>The workflow settings (WorkflowSettings): the staff task for an alert left unacknowledged, and the user it is filed under.</summary>
-		public const string Settings=@"{
-	""type"": ""object"",
-	""properties"": {
-		""AlertTask"": {
-			""type"": ""object"",
-			""title"": ""Staff task for an alert nobody acknowledged"",
-			""properties"": {
-				""Delay"": { ""type"": ""string"", ""format"": ""duration-hms"", ""title"": ""Filed after (hours:minutes:seconds)"",
-					""description"": ""An alert left unacknowledged this long files one staff task; acknowledging or resolving the alert closes it."" },
-				""TaskListNum"": { ""type"": [""integer"", ""null""], ""title"": ""Task list"", ""description"": ""No task list: no task is filed."" },
-				""PriorityDefNum"": { ""type"": [""integer"", ""null""], ""title"": ""Task priority"" }
-			}
-		},
-		""ActsAsUserNum"": { ""type"": [""integer"", ""null""], ""title"": ""Tasks filed and closed as"",
-			""description"": ""The user the alert tasks are entered under. Only a Security Admin changes it. None: no task is filed."" },
-		""DateTimeModified"": { ""type"": [""string"", ""null""], ""format"": ""date-time"", ""readOnly"": true, ""title"": ""Last changed"" }
-	}
-}";
 
 		///<summary>The quiet hours (WorkflowCalendar).</summary>
 		public const string Calendar=@"{
@@ -222,7 +203,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The embedded schemas and the generated type each describes, for the test that holds their property names to the pin.</summary>
 		public static IReadOnlyList<Tuple<string,Type>> GetEmbedded() {
 			return new List<Tuple<string,Type>> {
-				Tuple.Create(Settings,typeof(WorkflowSettings)),
 				Tuple.Create(Calendar,typeof(WorkflowCalendar)),
 				Tuple.Create(Sending,typeof(WorkflowSending)),
 			};

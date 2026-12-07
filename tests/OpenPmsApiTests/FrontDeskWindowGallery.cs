@@ -9,7 +9,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
@@ -145,14 +144,10 @@ namespace OpenPmsApi.Tests {
 				new FrontdeskSession { SessionNum=32,DeviceNum=2,Kind="DevicePatient",Mode="SelfCheckIn",FirstName="Riley",IdleTimeout="00:05:00",
 					DateTimeStart=_dateTimeNow.AddMinutes(-2),DateTimeLastActive=_dateTimeNow.AddMinutes(-1),ExpiresAt=_dateTimeNow.AddMinutes(58) },
 			},false);
-			JsonObject jsonObjectSettings=new JsonObject {
-				["StaffIdle"]="00:20:00",["StaffMax"]="10:00:00",["PatientSelfIdle"]="00:05:00",["PatientChairsideIdle"]="00:15:00",["PatientMax"]="01:00:00",
-				["EmployeeIdle"]="00:03:00",["EmployeeMax"]="00:06:00",["EndEmployeeSessionAfterPunch"]=true,["LockoutFailures"]=5,
-				["LockoutDuration"]="00:15:00",["FailureWindow"]="01:00:00",["PracticePinFailureCap"]=300,["PracticePinFailureAlert"]=20,
-				["DeviceUnusedRevokeDays"]=30,["EnrollCodeLifetime"]="00:10:00",["ScheduleDayRange"]=31,["HandoffDaysBefore"]=1,["HandoffDaysAfter"]=7,
-				["HealthHistoryStaleDays"]=365,["NewPinsPerHour"]=5,["DevicesActAsUserNum"]=12,["FutureSetting"]=7,
-			};
-			frontDeskContent.Settings=JsonSerializer.Deserialize<FrontdeskSettings>(jsonObjectSettings.ToJsonString(),ApiJson.Options);
+			//API-SET-1: the Settings tab's section of the settings catalog (part Frontdesk), the devices acting as Sam Sample.
+			FakeSettingsApi fakeSettingsApi=new FakeSettingsApi();
+			fakeSettingsApi.SetValue("Frontdesk","Frontdesk.DevicesActAsUserNum",12);
+			frontDeskContent.Settings=fakeSettingsApi.MakeSection("Frontdesk");
 			return frontDeskContent;
 		}
 
@@ -203,9 +198,11 @@ namespace OpenPmsApi.Tests {
 				WpfGalleryKit.RaiseLoad(frmFrontDeskDeviceEdit);
 				return frmFrontDeskDeviceEdit;
 			}
-			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.ForFrontDesk(CreateContent().Settings!);
-			string name=state=="setting-duration" ? "StaffIdle" : state=="setting-user" ? "DevicesActAsUserNum" : "EndEmployeeSessionAfterPunch";
-			FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow(name),frontDeskWindowData.ListUsers);
+			//API-SET-1: Edit Setting on a front desk row (the boolean, now that the time clock's is a constant, is the forms' remote signing).
+			ApiSettingsSection apiSettingsSection=state=="setting-boolean" ? new FakeSettingsApi().MakeSection("Forms") : CreateContent().Settings!;
+			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,frontDeskWindowData.GetReferences());
+			string key=state=="setting-duration" ? "Frontdesk.Idle.Staff" : state=="setting-user" ? "Frontdesk.DevicesActAsUserNum" : "Forms.MinorsSignRemotely";
+			FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow(key));
 			WpfGalleryKit.RaiseLoad(frmApiSettingEdit);
 			return frmApiSettingEdit;
 		}

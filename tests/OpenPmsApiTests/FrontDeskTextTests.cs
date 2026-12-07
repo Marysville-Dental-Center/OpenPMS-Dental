@@ -1,5 +1,5 @@
-// API-1: the settings rows from the field table and the front desk windows' text, without a server (docs/specs/openpms-api-mode.md, 3.8): labels,
-// durations, limits, booleans, the user list, a field this build does not know, the grid cells, the PIN state, a device change. Synthetic data only.
+// API-1: the front desk windows' text, without a server (docs/specs/openpms-api-mode.md, 3.8): the grid cells, the PIN state, a device change.
+// The settings rows moved to the settings catalog's tests (ApiSettingsCatalogTests, API-SET-1). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -13,79 +13,6 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class FrontDeskTextTests {
-		private static ApiSettingsEditor CreateEditor() {
-			JsonObject jsonObject=new JsonObject {
-				["StaffIdle"]="00:20:00",
-				["LockoutFailures"]=5,
-				["EndEmployeeSessionAfterPunch"]=true,
-				["FutureSetting"]=new JsonObject { ["Mode"]="Strict" },
-			};
-			return new ApiSettingsEditor(ApiSchemaFields.FrontdeskSettings,jsonObject);
-		}
-
-		[TestMethod]
-		public void Labels_FromTheFieldNames() {
-			Assert.AreEqual("Practice PIN failure alert",ApiSettingsEditor.GetLabel("PracticePinFailureAlert",ApiSettingKind.Integer));
-			Assert.AreEqual("New PINs per hour",ApiSettingsEditor.GetLabel("NewPinsPerHour",ApiSettingKind.Integer));
-			Assert.AreEqual("Devices act as user",ApiSettingsEditor.GetLabel("DevicesActAsUserNum",ApiSettingKind.User));
-			Assert.AreEqual("Staff idle",ApiSettingsEditor.GetLabel("StaffIdle",ApiSettingKind.Duration));
-			Assert.AreEqual(ApiSettingKind.User,ApiSettingsEditor.GetKind(ApiSchemaFields.FrontdeskSettings.Single(x => x.Name=="DevicesActAsUserNum")));
-		}
-
-		[TestMethod]
-		public void Rows_EveryFieldOfTheTable_ThenTheUnknownOnes() {
-			ApiSettingsEditor apiSettingsEditor=CreateEditor();
-			CollectionAssert.AreEqual(ApiSchemaFields.FrontdeskSettings.Select(x => x.Name).Concat(new[] { "FutureSetting" }).ToList(),
-				apiSettingsEditor.Rows.Select(x => x.Name).ToList());
-			ApiSettingRow apiSettingRowIdle=apiSettingsEditor.GetRow("StaffIdle");
-			Assert.AreEqual("0:20:00",apiSettingRowIdle.ValueText);
-			Assert.AreEqual("0:20:00",apiSettingRowIdle.DefaultText,"The specification's default.");
-			Assert.AreEqual("h:mm:ss",apiSettingRowIdle.Unit);
-			Assert.AreEqual("",apiSettingsEditor.GetRow("StaffMax").ValueText,"A field the answer left out has no value.");
-			Assert.AreEqual("On",apiSettingsEditor.GetRow("EndEmployeeSessionAfterPunch").DefaultText);
-			ApiSettingRow apiSettingRowFuture=apiSettingsEditor.GetRow("FutureSetting");
-			Assert.IsTrue(apiSettingRowFuture.IsUnknown && apiSettingRowFuture.IsReadOnly);
-			Assert.AreEqual("{\"Mode\":\"Strict\"}",apiSettingRowFuture.ValueText);
-			Assert.IsFalse(apiSettingsEditor.HasChanges);
-		}
-
-		[TestMethod]
-		public void SetValue_CheckedAgainstTheSchema() {
-			ApiSettingsEditor apiSettingsEditor=CreateEditor();
-			Assert.AreNotEqual("",apiSettingsEditor.SetValue("StaffIdle","20 minutes"));
-			Assert.AreNotEqual("",apiSettingsEditor.SetValue("StaffIdle","0:60:00"));
-			Assert.AreEqual("",apiSettingsEditor.SetValue("StaffIdle","1:05:30"));
-			Assert.AreEqual("1:05:30",apiSettingsEditor.GetRow("StaffIdle").ValueText);
-			Assert.AreEqual("Lockout failures: at least 1.",apiSettingsEditor.SetValue("LockoutFailures","0"));
-			Assert.AreEqual("Lockout failures: type a whole number.",apiSettingsEditor.SetValue("LockoutFailures","-3"));
-			Assert.AreEqual("Lockout failures: a number is needed.",apiSettingsEditor.SetValue("LockoutFailures",""));
-			Assert.AreEqual("5",apiSettingsEditor.GetRow("LockoutFailures").ValueText,"A refused value keeps the old one.");
-			Assert.AreEqual("",apiSettingsEditor.SetValue("EndEmployeeSessionAfterPunch","false"));
-			Assert.AreEqual("",apiSettingsEditor.SetValue("DevicesActAsUserNum",""),"None, where null is allowed.");
-			JsonObject jsonObjectChanges=apiSettingsEditor.GetChanges(out List<string> listNullFields);
-			CollectionAssert.AreEquivalent(new[] { "StaffIdle","EndEmployeeSessionAfterPunch" },jsonObjectChanges.Select(x => x.Key).ToList(),
-				"DevicesActAsUserNum was no value and stays no value: not a change.");
-			Assert.AreEqual(0,listNullFields.Count);
-			Assert.AreEqual("01:05:30",jsonObjectChanges["StaffIdle"]!.GetValue<string>());
-			FrontdeskSettings frontdeskSettings=apiSettingsEditor.GetChangesAs<FrontdeskSettings>(out _);
-			Assert.AreEqual("01:05:30",frontdeskSettings.StaffIdle);
-			Assert.AreEqual(false,frontdeskSettings.EndEmployeeSessionAfterPunch);
-			Assert.IsNull(frontdeskSettings.ExtensionData,"An unknown field is never in a change.");
-		}
-
-		[TestMethod]
-		public void SettingValue_UserByName_HiddenMarked() {
-			JsonObject jsonObject=new JsonObject { ["DevicesActAsUserNum"]=7 };
-			ApiSettingsEditor apiSettingsEditor=new ApiSettingsEditor(ApiSchemaFields.FrontdeskSettings,jsonObject);
-			List<FrontDeskChoice> listUsers=new List<FrontDeskChoice> { new FrontDeskChoice(7,"Example Front Desk",isHidden:true) };
-			Assert.AreEqual("Example Front Desk (hidden)",FrontDeskText.GetSettingValue(apiSettingsEditor.GetRow("DevicesActAsUserNum"),listUsers));
-			Assert.AreEqual("User 7",FrontDeskText.GetSettingValue(apiSettingsEditor.GetRow("DevicesActAsUserNum"),new List<FrontDeskChoice>()));
-			apiSettingsEditor.SetValue("DevicesActAsUserNum","");
-			Assert.AreEqual("None",FrontDeskText.GetSettingValue(apiSettingsEditor.GetRow("DevicesActAsUserNum"),listUsers));
-			apiSettingsEditor.GetChanges(out List<string> listNullFields);
-			CollectionAssert.AreEqual(new[] { "DevicesActAsUserNum" },listNullFields);
-		}
-
 		[TestMethod]
 		public void Cells_OfDevicesPinsSessions() {
 			ApiPracticeTime apiPracticeTime=new ApiPracticeTime(TimeZoneInfo.Utc,true);
@@ -132,13 +59,6 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Front desk",frontDeskDeviceChange.Name);
 			Assert.IsFalse(frontDeskDeviceChange.IsClinicCleared,"With clinics off the clinic is never sent.");
 			Assert.IsNull(frontDeskDeviceChange.ClinicNum);
-		}
-
-		[TestMethod]
-		public void SettingHint_FormatLimitsDefault() {
-			ApiSettingsEditor apiSettingsEditor=CreateEditor();
-			Assert.AreEqual("Type as h:mm:ss; the specification's default 0:20:00.",FrmApiSettingEdit.GetHint(apiSettingsEditor.GetRow("StaffIdle")));
-			Assert.AreEqual("At least 1; the specification's default 5.",FrmApiSettingEdit.GetHint(apiSettingsEditor.GetRow("LockoutFailures")));
 		}
 	}
 }
