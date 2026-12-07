@@ -1,6 +1,7 @@
 # Practice settings kept by the OpenPMS API: forms, online scheduling, patient self-service (API-SET)
 
-Status (2026-12-07): design, second round for the owner's review; packages API-SET-1 to API-SET-3. It details
+Status (2026-12-07): design, third round for the owner's review (the catalog for every part, section 2.4); packages API-SET-1 to
+API-SET-3. It details
 [openpms-api-mode.md](openpms-api-mode.md) section 3.10 (the owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings in
 openPMS. Apply this type of extraction in the future too.") against the specification the program is pinned to (OpenPMS-Dental-API
 `51454e3`), and applies the UI rules of 2026-12-02 ([ui-organization.md](ui-organization.md)), which came after section 3.10. The owner's
@@ -72,6 +73,22 @@ So Forms keeps four settings (minor age, remote signing, the two image categorie
 A booking rule set is the practice's policy almost whole (section 3.2). Its technical values become constants: the most preferred times in a
 request (3), how long a link in a message lasts (21 days) and how long a confirmation stays valid (3 days).
 
+### 2.4 The other parts (the catalog for every part, the owner, 2026-12-07)
+
+The owner chose to move every part's settings to the catalog now, so the five other settings objects are sorted the same way. Each keeps the
+permission that changes it today and its place in the program.
+
+| Part (where the program edits it) | Settings | Constants |
+|---|---|---|
+| **Communication** (Setup > CRM; permission Setup) | the inbox's amber and red waits (15 and 60 minutes); the users communication never names as staff; the lead sources | how far back closed items list (4 days); how often texts are read when notifications are relayed |
+| **Front desk devices** (Front Desk Devices; Security Admin) | idle timeouts: staff (20 min), patient self check-in (5 min), chairside (15 min), employee (3 min); end an employee's session after a punch; revoke a device unused for (30 days); a health history is stale after (365 days); the user devices write as | the session maxima (staff 10 h, patient 1 h, employee 6 min); lockout (5 failures in 1 h, 15 min); the practice-wide PIN failure cap and alert (300, 20); the enrolment code's lifetime (10 min); the schedule days a device may read (31); the handoff window (1 day before, 7 after); new PINs per person per hour (5) |
+| **Workflow** (the Workflow window's Settings; Workflow Setup) | an unacknowledged alert's task: delay (1 h), task list, priority; the user alert tasks are filed under | - |
+| **Speech** (no window yet; Security Admin) | drafts by the language model on or off; the model; ambient recording on or off, its appointment types, consent text, announcement, resume line, longest recording (60 min); how long jobs are kept (7 days) | the effort per kind of draft; a claim's lease (15 min) and the claims that may lapse (3); how long a live phrase waits (5 s) |
+| **Maintenance** (routine maintenance's work days; Maintenance Setup) | the weekdays maintenance falls on past the schedule (Monday to Friday) | - |
+
+Two values are records rather than values and get their own typed lists (section 3): the speech review assistants (which users may review
+which providers' jobs) and the lead sources (an ordered list the CRM offers; it stays a list of text in the catalog, as today).
+
 ## 3. The settings catalog (the owner, 2026-12-07: "We might add more in the future. Think about a design that's more extensible.")
 
 Today each API part has its own settings object in the specification (`FormsSettings`, `PatientMeSettings`, `CommSettings`,
@@ -95,9 +112,15 @@ constant means all three again. The catalog makes both a change to one entry in 
   the catalog. The specification describes the catalog's shape once, not each value.
 - **Rules stay typed.** Forms due rules and booking rule sets are lists of records the practice keeps, with their own operations; they are
   data, not values, and keep their schemas.
-- **The other parts move when next touched.** API-SET moves Forms and Patient App to the catalog and retires `getFormsSettings`,
-  `updateFormsSettings`, `getPatientMeSettings` and `updatePatientMeSettings`. Communication (Setup > CRM), front-desk devices, workflow,
-  speech and maintenance keep their objects until a package changes them; the program's `ApiSettingsEditor` serves both meanwhile.
+- **Every part moves now** (the owner, 2026-12-07: "Catalog for every part now"). API-SET-1 retires the seven settings objects and their
+  operations (`getFormsSettings`, `updateFormsSettings`, `getPatientMeSettings`, `updatePatientMeSettings`, `getCommSettings`,
+  `updateCommSettings`, `getFrontdeskSettings`, `updateFrontdeskSettings`, `getWorkflowSettings`, `updateWorkflowSettings`,
+  `getSpeechSettings`, `updateSpeechSettings`, `getMaintWorkDaySettings`, `updateMaintWorkDaySettings`). The program's settings screens that
+  exist (Setup > CRM, Front Desk Devices, the Workflow window's Settings, maintenance's work days) draw from the catalog instead of
+  `ApiSettingsEditor`'s compiled table; their look stays as approved, with the constants gone. The speech review assistants become a typed
+  list (`listSpeechReviewAssistants`, `setSpeechReviewAssistants`).
+- **Types** the catalog needs for these parts: integer, boolean, duration, text, list of text, choice, weekdays, a reference to one record,
+  and a list of references.
 
 The catalog's shape goes into the specification repository (OpenPMS-Dental-API) from here, and a design for building it into the API's
 implementation; that repository's session builds it (CLAUDE.md, 2026-12-04).
@@ -163,9 +186,9 @@ permission, **Patient Services Setup** (a fork permission, `EnumPermType` 10204)
 
 ## 7. Packages, and what the owner has decided
 
-1. **API-SET-1**: the catalog (its shape in the specification, its design for the API's implementation; in the program, sections drawn from
-   the catalog with the record pickers), the permission and its step, **Patient App** (Practice settings shown) and **Patient Forms'
-   Settings** tab.
+1. **API-SET-1**: the catalog (its shape and every part's entries in the specification, its design for the API's implementation; in the
+   program, sections drawn from the catalog with the record pickers), every part moved to it (the existing screens rewired), the permission
+   and its step, **Patient App** (Practice settings shown) and **Patient Forms' Settings** tab. The largest of the three now.
 2. **API-SET-2**: **Patient Forms' Due Rules**.
 3. **API-SET-3**: **Online Scheduling** booking rule sets (the largest).
 
@@ -175,11 +198,12 @@ how-to with screenshots, a port note.
 
 Decided on 2026-12-07: the order 1, 2, 3; one permission, Patient Services Setup, granted at upgrade to groups that hold Setup; online
 scheduling in Setup > Appointments and the patient app in Practice settings; forms in Setup > Patient Forms, Open Dental's eForms window
-unchanged; values sorted into settings, derived values and constants, extensibly.
+unchanged; values sorted into settings, derived values and constants (sections 2.1 to 2.3 accepted as designed); the settings catalog,
+for every part now.
 
-Open for the owner: the catalog (section 3), and the sorting of sections 2.1 to 2.3.
+Open for the owner: the sorting of the other parts (section 2.4).
 
 ## Not in API-SET
 
 The closed dates and the open hours (schedule work), the patients' bookings, requests and waitlist (daily work, their own packages), the form
-definitions themselves (Open Dental's eForms window, unchanged), moving the other parts' settings to the catalog, and the API's events.
+definitions themselves (Open Dental's eForms window, unchanged), a speech settings window (speech has none yet), and the API's events.
