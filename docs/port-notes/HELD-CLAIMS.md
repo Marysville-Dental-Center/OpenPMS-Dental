@@ -38,5 +38,5 @@ for by the API's clearinghouse work on the owner's behalf (2026-12-06) and revie
 
 ## Not in this package
 
-Retrying a failed delivery, the payer's other settings, payers the practice adds, the mailings to print, interventions, and the API's
+Send by Fax, built after it as [HELD-FAX](HELD-FAX.md). Retrying a failed delivery, the payer's other settings, payers the practice adds, the mailings to print, interventions, and the API's
 events (design, "Not in this package").

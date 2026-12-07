@@ -38,6 +38,9 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		public const string StateFailed="Failed";
 		public const string ChannelElectronic="Electronic";
 		public const string ChannelMail="Mail";
+		public const string ChannelFax="Fax";
+		///<summary>A payer channel's state when it can be used.</summary>
+		public const string ChannelStateOk="Ok";
 		public const string ElectronicClaimsHeld="Held";
 		public const string ElectronicClaimsAutomatic="Automatic";
 

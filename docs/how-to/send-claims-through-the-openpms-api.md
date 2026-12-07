@@ -41,8 +41,9 @@ A claim to a payer the API reaches through the payer's website waits until a per
 Until the practice trusts how the API enters claims on a payer's website, each such claim waits for a person to send it.
 
 1. **Manage** > **Send Claims**, then **Held Claims** in the toolbar.
-2. Select a claim and click **Send** to send it the way the payer takes it, or **Send by Mail** to have it printed with the day's
-   mailings instead.
+2. Select a claim and click **Send** to send it the way the payer takes it, **Send by Mail** to have it printed with the day's
+   mailings instead, or **Send by Fax** to fax it. Send by Fax is enabled when the payer has a claims fax number; it faxes once the
+   OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
 3. **Show** > **Failed** lists the claims that could not be sent, with the reason. They are never sent again from here: read the reason,
    look for the claim on the payer's site first, and if it is not there send it another way (print it from Insurance Claims).
 
@@ -54,4 +55,4 @@ To let a payer's claims go on their own: **Setup** > **Family/Insurance** > **Cl
 ![Clearinghouse Payers: one fictional payer set to send claims automatically](../screenshots/howto-clearinghouse-payers.png)
 
 Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md); held claims:
-[design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md).
+[design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md), [port note HELD-FAX](../port-notes/HELD-FAX.md).

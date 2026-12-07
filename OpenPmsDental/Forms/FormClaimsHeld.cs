@@ -1,5 +1,5 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 2): the claims the OpenPMS API holds for a person to send, and the ones that failed, with
-// Send and Send by Mail. Opened from Insurance Claims (Manage > Send Claims). The API's calls run in a progress window, off the UI thread; the
+// Send, Send by Mail and Send by Fax (HELD-FAX, section 7). Opened from Insurance Claims (Manage > Send Claims). The API's calls run in a progress window, off the UI thread; the
 // logic is in OpenPmsApiHeldClaims.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -47,12 +47,21 @@ namespace OpenPmsDental {
 			labelInfo.Text=Lan.g(this,isFailed ? OpenPmsApiHeldClaims.MessageFailedInfo : OpenPmsApiHeldClaims.MessageHeldInfo);
 			butSend.Enabled=!isFailed;
 			butSendMail.Enabled=!isFailed;
+			SetFaxButton();
+		}
+
+		///<summary>Send by Fax is enabled for a selected held claim whose payer has a fax channel; a click says why when it cannot take the claim.</summary>
+		private void SetFaxButton() {
+			int index=gridMain.GetSelectedIndex();
+			HeldClaimRow? heldClaimRow=index==-1 || IsFailedShown() ? null : gridMain.ListGridRows[index].Tag as HeldClaimRow;
+			butSendFax.Enabled=heldClaimRow!=null && heldClaimRow.HasFax;
 		}
 
 		///<summary>Reads the deliveries in the chosen state from the API and fills the grid; a failure is shown and leaves the grid empty.</summary>
 		private void RefreshRows() {
 			string state=IsFailedShown() ? ClearinghouseApiClient.StateFailed : ClearinghouseApiClient.StateHeld;
 			List<ClearinghouseDelivery> listDeliveries=new List<ClearinghouseDelivery>();
+			List<ClearinghousePayer>? listPayers=null;
 			string error="";
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Reading the claims from the OpenPMS API...");
@@ -62,6 +71,16 @@ namespace OpenPmsDental {
 				}
 				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 					error=OpenPmsApiClearinghouse.GetFailureMessage(ex);
+					return;
+				}
+				if(state!=ClearinghouseApiClient.StateHeld || listDeliveries.Count==0) {
+					return;
+				}
+				try {
+					listPayers=GetClient().ListPayers();//which payers take faxes now: Send by Fax
+				}
+				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+					ApiLog.Write("HELD-FAX: the payers could not be read; no claim offers fax.");
 				}
 			};
 			progressWin.ShowDialog();
@@ -71,7 +90,10 @@ namespace OpenPmsDental {
 			if(error!="") {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
-			FillGrid(OpenPmsApiHeldClaims.GetRows(listDeliveries,OpenPmsApiHeldClaims.GetPatientNamesFromDb,OpenPmsApiHeldClaims.GetCarrierNamesFromDb));
+			List<HeldClaimRow> listRows=OpenPmsApiHeldClaims.GetRows(listDeliveries,OpenPmsApiHeldClaims.GetPatientNamesFromDb,
+				OpenPmsApiHeldClaims.GetCarrierNamesFromDb);
+			OpenPmsApiHeldClaims.SetFax(listRows,listPayers);
+			FillGrid(listRows);
 		}
 
 		///<summary>Fills the grid with rows (the gallery passes its fictional rows here).</summary>
@@ -100,6 +122,11 @@ namespace OpenPmsDental {
 				gridMain.ListGridRows.Add(gridRow);
 			}
 			gridMain.EndUpdate();
+			SetFaxButton();
+		}
+
+		private void gridMain_SelectionCommitted(object? sender,EventArgs e) {
+			SetFaxButton();
 		}
 
 		private void comboShow_SelectionChangeCommitted(object? sender,EventArgs e) {
@@ -115,7 +142,11 @@ namespace OpenPmsDental {
 			SendSelected(ClearinghouseApiClient.ChannelMail);
 		}
 
-		///<summary>Sends the selected held claim on its own channel (channel null) or by mail, then refreshes. One claim at a time.</summary>
+		private void butSendFax_Click(object sender,EventArgs e) {
+			SendSelected(ClearinghouseApiClient.ChannelFax);
+		}
+
+		///<summary>Sends the selected held claim on its own channel (channel null), by mail or by fax, then refreshes. One claim at a time.</summary>
 		private void SendSelected(string? channel) {
 			int index=gridMain.GetSelectedIndex();
 			if(index==-1) {
@@ -130,6 +161,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This claim is not waiting to be sent.");
 				return;
 			}
+			if(channel==ClearinghouseApiClient.ChannelFax) {
+				string refusal=OpenPmsApiHeldClaims.GetFaxRefusal(heldClaimRow);
+				if(refusal!="") {
+					MessageBox.Show(this,Lan.g(this,refusal));//the channel's StateDetail as the API wrote it; nothing is sent
+					return;
+				}
+			}
 			bool isSent=false;
 			string message="";
 			ProgressWin progressWin=new ProgressWin();
@@ -143,6 +181,9 @@ namespace OpenPmsDental {
 			}
 			else if(isSent && channel==ClearinghouseApiClient.ChannelMail) {
 				MsgBox.Show(this,OpenPmsApiHeldClaims.MessageSentByMail);
+			}
+			else if(isSent && channel==ClearinghouseApiClient.ChannelFax) {
+				MsgBox.Show(this,OpenPmsApiHeldClaims.MessageSentByFax);
 			}
 			RefreshRows();
 		}

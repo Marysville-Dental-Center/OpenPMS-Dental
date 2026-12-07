@@ -60,6 +60,12 @@ namespace UiRefreshTests {
 					}
 					Call(form,"FillInfo");
 					Call(form,"FillGrid",isAfter ? MakeHeldRows() : new List<HeldClaimRow>());
+					if(isAfter) {
+						//HELD-FAX: the first claim's payer takes faxes; selected, as staff would, so Send by Fax shows enabled.
+						OpenPmsDental.UI.GridOD gridMain=(OpenPmsDental.UI.GridOD)Get(form,"gridMain");
+						gridMain.SetSelected(0,true);
+						Call(form,"SetFaxButton");
+					}
 					break;
 				case WINDOW_PAYERS:
 					((Control)Get(form,"labelSetting")).Text=OpenPmsApiHeldClaims.MessageSettingLine;
@@ -72,7 +78,7 @@ namespace UiRefreshTests {
 			DateTime dateTime=new DateTime(2026,12,6,9,15,0);
 			return new List<HeldClaimRow> {
 				new HeldClaimRow { DeliveryNum=3,DateCreated=dateTime,PatientName="Example, Avery",CarrierName="Example Dental Plan",ClaimIdentifier="EX1003",
-					How="Electronic",State="Held",IsHeld=true },
+					How="Electronic",State="Held",IsHeld=true,HasFax=true,IsFaxOk=true },
 				new HeldClaimRow { DeliveryNum=2,DateCreated=dateTime.AddMinutes(-40),PatientName="Sample, Jordan",CarrierName="Example Dental Plan",
 					ClaimIdentifier="EX1002",How="Electronic, Mail",State="Held",IsHeld=true },
 				new HeldClaimRow { DeliveryNum=1,DateCreated=dateTime.AddDays(-1),PatientName="Test, Riley",CarrierName="Example Mutual",

@@ -1,6 +1,7 @@
 // HELD-CLAIMS (docs/specs/held-claims.md; docs/port-notes/HELD-CLAIMS.md): held claims and the payers' "Send claims automatically" against the fake
 // API. The lists page by page, Send and Send by Mail with their keys and bodies, a replayed send, 409 and 422 as messages, the payer setting with
-// If-Match and a 412, an API that does not offer the operations, and the rows the windows show. Fictional numbers and names only.
+// If-Match and a 412, an API that does not offer the operations, and the rows the windows show; Send by Fax (HELD-FAX, section 7). Fictional
+// numbers and names only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -48,6 +49,67 @@ namespace OpenPmsApi.Tests {
 				Transactions=isSiteEntry ? new List<string> { "Claims837","Eligibility270" } : new List<string> { "Eligibility270" } });
 			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Mail",State="Ok",Transactions=new List<string> { "Claims837" } });
 			return clearinghousePayer;
+		}
+
+		///<summary>A payer with a Fax channel in state (StateDetail detail), carrying claims and attachments as the API lists it.</summary>
+		private static ClearinghousePayer MakePayerWithFax(long payerNum,string state,string detail="") {
+			ClearinghousePayer clearinghousePayer=MakePayer(payerNum,"Example Fax Plan "+payerNum,isSiteEntry:true);
+			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Fax",State=state,StateDetail=detail=="" ? null : detail,
+				FaxNumber="555-0150",Transactions=state=="Ok" ? new List<string> { "Claims837","Attachments" } : new List<string>() });
+			return clearinghousePayer;
+		}
+
+		[TestMethod]
+		public void SetFax_FromThePayersFaxChannel_TheDetailWhenItCannotTakeClaims() {
+			const string detail="Faxing is not turned on at this practice: claims are faxed once it sends faxes (API_FAX=send)";
+			List<ClearinghousePayer> listPayers=new List<ClearinghousePayer> {
+				MakePayerWithFax(3,"Ok"),MakePayerWithFax(4,"Disabled",detail),MakePayer(5,"Example Mutual",isSiteEntry:true),MakePayerWithFax(6,"Disabled") };
+			List<HeldClaimRow> listRows=new long[] { 3,4,5,6,99 }.Select(x => new HeldClaimRow { DeliveryNum=x,PayerNum=x,IsHeld=true }).ToList();
+			OpenPmsApiHeldClaims.SetFax(listRows,listPayers);
+			Assert.IsTrue(listRows[0].HasFax && listRows[0].IsFaxOk);
+			Assert.AreEqual("",OpenPmsApiHeldClaims.GetFaxRefusal(listRows[0]));
+			Assert.IsTrue(listRows[1].HasFax,"A disabled fax channel enables the button; the click says why.");
+			Assert.IsFalse(listRows[1].IsFaxOk);
+			Assert.AreEqual(detail,OpenPmsApiHeldClaims.GetFaxRefusal(listRows[1]),"The API's words.");
+			Assert.IsFalse(listRows[2].HasFax,"No fax number: no Fax channel.");
+			Assert.AreEqual(OpenPmsApiHeldClaims.MessageNoFax,OpenPmsApiHeldClaims.GetFaxRefusal(listRows[2]));
+			Assert.AreEqual(OpenPmsApiHeldClaims.MessageFaxNotReady,OpenPmsApiHeldClaims.GetFaxRefusal(listRows[3]),"No detail written.");
+			Assert.IsFalse(listRows[4].HasFax,"A payer not listed.");
+			OpenPmsApiHeldClaims.SetFax(listRows,null);
+			Assert.IsFalse(listRows.Any(x => x.HasFax),"Payers not read: no claim offers fax.");
+		}
+
+		[TestMethod]
+		public void SendByFax_SendsChannelFax_WithItsKey_ThenTheClaimIsNoLongerHeld() {
+			using Rig rig=new Rig();
+			rig.Fake.ListPayers.Add(MakePayerWithFax(3,"Ok"));
+			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(11,"Held"));
+			List<HeldClaimRow> listRows=OpenPmsApiHeldClaims.GetRows(rig.Client.ListDeliveries(ClearinghouseApiClient.StateHeld),
+				x => new Dictionary<long,string>(),x => new Dictionary<long,string>());
+			OpenPmsApiHeldClaims.SetFax(listRows,rig.Client.ListPayers());
+			Assert.AreEqual(3,listRows.Single().PayerNum,"The delivery's payer.");
+			Assert.AreEqual("",OpenPmsApiHeldClaims.GetFaxRefusal(listRows.Single()));
+			Assert.IsTrue(OpenPmsApiHeldClaims.Send(rig.Client,11,ClearinghouseApiClient.ChannelFax,out string message),message);
+			RecordedRequest recordedRequest=rig.GetRequests("/clearinghouse/deliveries/11/Send").Single();
+			using JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body);
+			Assert.AreEqual("Fax",jsonDocument.RootElement.GetProperty("Channel").GetString());
+			Assert.AreEqual(1,jsonDocument.RootElement.EnumerateObject().Count(),"Only the channel.");
+			Assert.AreEqual("opms-dlv11-Fax",recordedRequest.GetHeader("Idempotency-Key"));
+			Assert.AreEqual("Fax",rig.Fake.ListDeliveries[0].Parts[0].Channel);
+			Assert.AreEqual(0,rig.Client.ListDeliveries(ClearinghouseApiClient.StateHeld).Count,"A faxed claim leaves Held.");
+			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,11,ClearinghouseApiClient.ChannelMail,out string messageAfter));
+			Assert.AreEqual(OpenPmsApiHeldClaims.MessageAlreadySent,messageAfter);
+		}
+
+		[TestMethod]
+		public void SendByFax_ChannelNotOk_TheApiRefuses_InItsWords() {
+			using Rig rig=new Rig();
+			rig.Fake.ListPayers.Add(MakePayerWithFax(3,"Disabled","Faxing is not turned on at this practice."));
+			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(12,"Held"));
+			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,12,ClearinghouseApiClient.ChannelFax,out string message));
+			StringAssert.Contains(message,"The payer cannot take this claim that way.");
+			Assert.AreEqual(0,rig.Fake.ListSends.Count);
+			Assert.AreEqual("Held",rig.Fake.ListDeliveries[0].State);
 		}
 
 		[TestMethod]

@@ -13,6 +13,7 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   Reports. Batch insurance verification is the API's own while it is the eligibility clearinghouse.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md), [design](../specs/clearinghouse-openpms-api.md).)
 - **Held claims.** A claim the OpenPMS API would enter on a payer's website waits until staff send it: **Held Claims** in Manage > Send
-  Claims lists them, with **Send** and **Send by Mail**, and the claims that failed with their reason. Each payer's **Send Claims
+  Claims lists them, with **Send**, **Send by Mail** and **Send by Fax** (for a payer that takes claims by fax, once the OpenPMS API
+  sends faxes), and the claims that failed with their reason. Each payer's **Send Claims
   Automatically** (Setup > Family/Insurance > Clearinghouses > Payers) lets its claims go on their own once the practice trusts it.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#held-claims), [design](../specs/held-claims.md).)

@@ -1,6 +1,6 @@
 // Held claims, each sent by a person until a payer's automation is trusted, and each payer's "Send claims automatically": package HELD-CLAIMS
 // (docs/specs/held-claims.md). What the Held Claims and Clearinghouse Payers windows show and do, kept out of the windows so it is testable
-// without one. The API sends numbers only (ClaimNum, PatNum, PayerNum, CarrierNums); names come from the practice database through the functions
+// without one; Send by Fax: HELD-FAX (section 7). The API sends numbers only (ClaimNum, PatNum, PayerNum, CarrierNums); names come from the practice database through the functions
 // the windows pass. The log gets delivery and payer numbers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -28,6 +28,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string Reason="";
 		///<summary>True when the delivery has a held part: Send and Send by Mail apply.</summary>
 		public bool IsHeld;
+		public long PayerNum;
+		///<summary>HELD-FAX: true when the delivery's payer has a Fax channel (a payer has at most one): Send by Fax is enabled.</summary>
+		public bool HasFax;
+		///<summary>HELD-FAX: true when that channel is Ok and carries claims (Claims837), the API's own test: Send by Fax sends.</summary>
+		public bool IsFaxOk;
+		///<summary>HELD-FAX: why the fax channel cannot take the claim now (its StateDetail as the API wrote it); "" when IsFaxOk.</summary>
+		public string FaxDetail="";
 	}
 
 	///<summary>A row of Clearinghouse Payers: one payer.</summary>
@@ -51,8 +58,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageSettingLine="Send claims automatically: otherwise each claim to the payer waits in Held Claims until someone sends it. "
 			+"Click a payer's cell to change it. The setting applies only to payers whose claims are entered on their website.";
 		public const string MessageHeldInfo="Each claim here waits for someone to send it. Send sends it the way the payer takes it; Send by Mail prints it "
-			+"with the day's mailings instead.";
+			+"with the day's mailings instead; Send by Fax faxes it, for a payer that takes claims by fax.";
 		public const string MessageSentByMail="The claim will be printed with the day's mailings.";
+		public const string MessageSentByFax="The claim is being faxed to the payer.";
+		public const string MessageFaxNotReady="The payer's fax channel cannot take claims now.";
+		public const string MessageNoFax="This payer has no fax channel for claims.";
 		public const string MessageSettingNotUsed="This payer's claims are not entered on its website, so the setting changes nothing for it.";
 		public const string MessageConfirmAutomatic="Send this payer's claims automatically, without staff sending each one from Held Claims?";
 		public const string TransactionClaims837="Claims837";
@@ -74,6 +84,40 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return "opms-dlv"+deliveryNum.ToString(CultureInfo.InvariantCulture)+"-"+(channel??ClearinghouseApiClient.ChannelElectronic);
 		}
 
+		///<summary>HELD-FAX: marks each row with its payer's fax channel (listPayers null when the payers could not be read: no row offers fax).
+		///</summary>
+		public static void SetFax(List<HeldClaimRow> listRows,List<ClearinghousePayer>? listPayers) {
+			Dictionary<long,ClearinghousePayer> dictPayers=new Dictionary<long,ClearinghousePayer>();
+			foreach(ClearinghousePayer clearinghousePayer in listPayers??new List<ClearinghousePayer>()) {
+				dictPayers[clearinghousePayer.PayerNum]=clearinghousePayer;
+			}
+			foreach(HeldClaimRow heldClaimRow in listRows) {
+				heldClaimRow.HasFax=false;
+				heldClaimRow.IsFaxOk=false;
+				heldClaimRow.FaxDetail="";
+				if(!dictPayers.TryGetValue(heldClaimRow.PayerNum,out ClearinghousePayer? clearinghousePayer)) {
+					continue;
+				}
+				ClearinghousePayerChannel? channelFax=clearinghousePayer.Channels.FirstOrDefault(x => x.Channel==ClearinghouseApiClient.ChannelFax);
+				if(channelFax==null) {
+					continue;
+				}
+				heldClaimRow.HasFax=true;
+				heldClaimRow.IsFaxOk=channelFax.State==ClearinghouseApiClient.ChannelStateOk && channelFax.Transactions.Contains(TransactionClaims837);
+				if(!heldClaimRow.IsFaxOk) {
+					heldClaimRow.FaxDetail=string.IsNullOrWhiteSpace(channelFax.StateDetail) ? MessageFaxNotReady : channelFax.StateDetail;
+				}
+			}
+		}
+
+		///<summary>HELD-FAX: what Send by Fax tells staff instead of sending; "" when the claim may be faxed.</summary>
+		public static string GetFaxRefusal(HeldClaimRow heldClaimRow) {
+			if(!heldClaimRow.HasFax) {
+				return MessageNoFax;
+			}
+			return heldClaimRow.IsFaxOk ? "" : heldClaimRow.FaxDetail;
+		}
+
 		///<summary>The rows of the deliveries, in the API's order (newest first). funcPatientNames: PatNums to names; funcCarrierNames: ClaimNums to the
 		///claim's carrier name (the practice database in the program).</summary>
 		public static List<HeldClaimRow> GetRows(List<ClearinghouseDelivery> listDeliveries,Func<List<long>,Dictionary<long,string>> funcPatientNames,
@@ -89,6 +133,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				heldClaimRow.DeliveryNum=clearinghouseDelivery.DeliveryNum;
 				heldClaimRow.ClaimNum=clearinghouseDelivery.ClaimNum??0;
 				heldClaimRow.PatNum=clearinghouseDelivery.PatNum??0;
+				heldClaimRow.PayerNum=clearinghouseDelivery.PayerNum??0;
 				heldClaimRow.DateCreated=clearinghouseDelivery.DateTimeCreated?.LocalDateTime??DateTime.MinValue;
 				heldClaimRow.PatientName=dictPatientNames.TryGetValue(heldClaimRow.PatNum,out string? patientName) ? patientName : "";
 				heldClaimRow.CarrierName=dictCarrierNames.TryGetValue(heldClaimRow.ClaimNum,out string? carrierName) ? carrierName : "";
@@ -102,7 +147,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return listRows;
 		}
 
-		///<summary>Sends a held claim (channel null: electronically; ChannelMail: printed with the day's mailings). True when the API took it; otherwise
+		///<summary>Sends a held claim (channel null: electronically; ChannelMail: printed with the day's mailings; ChannelFax: faxed). True when the API took it; otherwise
 		///false with what to tell staff (already sent, the payer cannot take it that way, or the API's own message).</summary>
 		public static bool Send(ClearinghouseApiClient clearinghouseApiClient,long deliveryNum,string? channel,out string message) {
 			message="";

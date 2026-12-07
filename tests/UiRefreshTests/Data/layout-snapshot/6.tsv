@@ -627,7 +627,8 @@ OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	labelInfo	8,39	844,32
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	gridMain	8,79	844,397	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSend	8,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendMail	89,488	100,24	
-OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	195,488	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendFax	195,488	100,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	301,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butClose	777,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	.			860,520
 OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	labelSetting	8,8	844,32	

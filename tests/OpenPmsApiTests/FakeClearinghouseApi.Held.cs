@@ -1,6 +1,7 @@
 // HELD-CLAIMS: the held deliveries and the payers of the fake OpenPMS API (docs/specs/held-claims.md). Deliveries listed by overall state, page by
 // page; Send releases the held parts (Mail: to AwaitingMail), replays an earlier answer to the same Idempotency-Key and refuses a delivery that is
-// no longer held (409 not_held) or a channel the payer cannot take (422 channel_unavailable). Payers with an ETag per version; an update needs
+// no longer held (409 not_held) or a channel the payer cannot take (422 channel_unavailable; Fax unless the delivery's payer has a Fax channel
+// Ok with Claims837, as the API's claim faxing, HELD-FAX). Payers with an ETag per version; an update needs
 // If-Match (412 when it no longer matches). Numbers only: no patient data.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -23,8 +24,8 @@ namespace OpenPmsApi.Tests {
 		public List<ClearinghouseDelivery> ListDeliveries { get; }=new List<ClearinghouseDelivery>();
 		///<summary>Each send the fake carried out (not the replays): the delivery, the channel asked for ("" for none) and the key.</summary>
 		public List<(long deliveryNum,string channel,string key)> ListSends { get; }=new List<(long,string,string)>();
-		///<summary>The channels Send refuses with 422 channel_unavailable (Fax always).</summary>
-		public HashSet<string> HashSetChannelsUnavailable { get; }=new HashSet<string>(StringComparer.Ordinal) { "Fax" };
+		///<summary>The channels Send refuses with 422 channel_unavailable (Fax: also unless the payer's Fax channel is Ok with Claims837).</summary>
+		public HashSet<string> HashSetChannelsUnavailable { get; }=new HashSet<string>(StringComparer.Ordinal);
 		public List<ClearinghousePayer> ListPayers { get; }=new List<ClearinghousePayer>();
 		///<summary>A payer someone else changes right after the next time it is read (its ETag moves on): the 412 case. 0 for none.</summary>
 		public long PayerNumChangedAfterRead { get; set; }
@@ -124,7 +125,7 @@ namespace OpenPmsApi.Tests {
 			if(!clearinghouseDelivery.Parts.Any(x => x.State=="Held")) {
 				return FakeApiServer.Problem(409,"not_held","This delivery is not held.");
 			}
-			if(channel!="" && HashSetChannelsUnavailable.Contains(channel)) {
+			if(channel!="" && (HashSetChannelsUnavailable.Contains(channel) || (channel=="Fax" && !IsFaxOk(clearinghouseDelivery.PayerNum??0)))) {
 				return FakeApiServer.Problem(422,"channel_unavailable","The payer cannot take this claim that way.");
 			}
 			foreach(ClearinghouseDeliveryPart clearinghouseDeliveryPart in clearinghouseDelivery.Parts.Where(x => x.State=="Held")) {
@@ -132,17 +133,27 @@ namespace OpenPmsApi.Tests {
 					clearinghouseDeliveryPart.Channel="Mail";
 					clearinghouseDeliveryPart.State="AwaitingMail";
 				}
+				else if(channel=="Fax") {
+					clearinghouseDeliveryPart.Channel="Fax";
+					clearinghouseDeliveryPart.State="Sent";
+					clearinghouseDeliveryPart.FaxNum=9000+deliveryNum;
+				}
 				else {
 					clearinghouseDeliveryPart.State="Pending";
 				}
 			}
-			clearinghouseDelivery.State=channel=="Mail" ? "AwaitingMail" : "Pending";
+			clearinghouseDelivery.State=channel=="Mail" ? "AwaitingMail" : channel=="Fax" ? "Sent" : "Pending";
 			ListSends.Add((deliveryNum,channel,key));
 			string body=JsonSerializer.Serialize(clearinghouseDelivery,ApiJson.Options);
 			if(key!="") {
 				_dictSendsByKey[key]=body;
 			}
 			return (200,body,"","application/json; charset=utf-8",false,false);
+		}
+
+		private bool IsFaxOk(long payerNum) {
+			ClearinghousePayerChannel? channelFax=ListPayers.FirstOrDefault(x => x.PayerNum==payerNum)?.Channels.FirstOrDefault(x => x.Channel=="Fax");
+			return channelFax!=null && channelFax.State=="Ok" && channelFax.Transactions.Contains("Claims837");
 		}
 
 		///<summary>One page of a list, with Next written as the API writes it (null on the last page; the shared options leave nulls out).</summary>

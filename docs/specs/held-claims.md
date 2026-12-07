@@ -102,6 +102,10 @@ design, section 7, changes with it); a port note; the release notes; [ui-organiz
 
 ## 7. Send by Fax (HELD-FAX, 2026-12-07)
 
+Status: built ([port note HELD-FAX](../port-notes/HELD-FAX.md)), reviewed by the clearinghouse work (2026-12-07: a delivery moved to fax
+leaves Held in the same request, so any later send is `409 not_held`; a payer has at most one `Fax` channel, and none without a claims fax
+number).
+
 The API faxes claims since OpenPMS-Dental-API-Service `c9dae57` (faxes `537f128`), with no change to the specification (`FaxNum` and the
 `Fax` channel were in it). As the clearinghouse work described it:
 

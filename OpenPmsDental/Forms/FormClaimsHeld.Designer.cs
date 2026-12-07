@@ -29,6 +29,7 @@
 			this.gridMain = new OpenPmsDental.UI.GridOD();
 			this.butSend = new OpenPmsDental.UI.Button();
 			this.butSendMail = new OpenPmsDental.UI.Button();
+			this.butSendFax = new OpenPmsDental.UI.Button();
 			this.butRefresh = new OpenPmsDental.UI.Button();
 			this.butClose = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
@@ -71,6 +72,7 @@
 			this.gridMain.Title = "Held Claims";
 			this.gridMain.TranslationName = "TableClaimsHeld";
 			this.gridMain.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellDoubleClick);
+			this.gridMain.SelectionCommitted += new System.EventHandler(this.gridMain_SelectionCommitted);
 			//
 			// butSend
 			//
@@ -92,13 +94,23 @@
 			this.butSendMail.Text = "Send by &Mail";
 			this.butSendMail.Click += new System.EventHandler(this.butSendMail_Click);
 			//
+			// butSendFax
+			//
+			this.butSendFax.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butSendFax.Location = new System.Drawing.Point(195, 488);
+			this.butSendFax.Name = "butSendFax";
+			this.butSendFax.Size = new System.Drawing.Size(100, 24);
+			this.butSendFax.TabIndex = 6;
+			this.butSendFax.Text = "Send by &Fax";
+			this.butSendFax.Click += new System.EventHandler(this.butSendFax_Click);
+			//
 			// butRefresh
 			//
 			this.butRefresh.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butRefresh.Location = new System.Drawing.Point(195, 488);
+			this.butRefresh.Location = new System.Drawing.Point(301, 488);
 			this.butRefresh.Name = "butRefresh";
 			this.butRefresh.Size = new System.Drawing.Size(75, 24);
-			this.butRefresh.TabIndex = 6;
+			this.butRefresh.TabIndex = 7;
 			this.butRefresh.Text = "&Refresh";
 			this.butRefresh.Click += new System.EventHandler(this.butRefresh_Click);
 			//
@@ -108,7 +120,7 @@
 			this.butClose.Location = new System.Drawing.Point(777, 488);
 			this.butClose.Name = "butClose";
 			this.butClose.Size = new System.Drawing.Size(75, 24);
-			this.butClose.TabIndex = 7;
+			this.butClose.TabIndex = 8;
 			this.butClose.Text = "Close";
 			this.butClose.Click += new System.EventHandler(this.butClose_Click);
 			//
@@ -117,6 +129,7 @@
 			this.ClientSize = new System.Drawing.Size(860, 520);
 			this.Controls.Add(this.butClose);
 			this.Controls.Add(this.butRefresh);
+			this.Controls.Add(this.butSendFax);
 			this.Controls.Add(this.butSendMail);
 			this.Controls.Add(this.butSend);
 			this.Controls.Add(this.gridMain);
@@ -138,6 +151,7 @@
 		private OpenPmsDental.UI.GridOD gridMain;
 		private OpenPmsDental.UI.Button butSend;
 		private OpenPmsDental.UI.Button butSendMail;
+		private OpenPmsDental.UI.Button butSendFax;
 		private OpenPmsDental.UI.Button butRefresh;
 		private OpenPmsDental.UI.Button butClose;
 	}
