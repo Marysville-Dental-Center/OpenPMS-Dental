@@ -93,9 +93,12 @@ setup window clears it), since the reports were imported as they came. The API's
 connections (`FormInsPlan.butGetElectronic_Click`) lets it through.
 
 **Batch insurance verification is the API's** (owner, relayed 2026-12-06: eligibility is automatic from the first deploy). The API's
-`EligibilityVerification` workflow job selects what the Insurance Verification list shows, with the program's own settings and the carriers'
-real-time eligibility flag, asks the payer, applies the same checks as `InsVerifies.TryBatchPatInsVerify`, and writes `insverify` and
-`insverifyhist` as the program does. So the program never sends batch verification through this connection: `TryInsVerifyRequest` keeps its
+`InsuranceCheck` workflow job (daily, on once the API's browser worker is set up) reads the Insurance Verification list and the program's
+`InsVerify*` and `InsBatchVerify*` preferences, makes its own 270s, asks the payer, applies the same checks as
+`InsVerifies.TryBatchPatInsVerify`, and writes `insverify` and `insverifyhist` as the program does (`ServiceError` with a note on a
+problem). Its inquiries are the workflow's: their 271s are never offered as reports, so Get Reports never sees one it cannot match. It does
+not yet do what `InsBatchVerifyCreateAdjustments` and `InsBatchVerifyChangeInsHist` ask; a run with either on says so
+(specification 40d58a5). So the program never sends batch verification through this connection: `TryInsVerifyRequest` keeps its
 check (the connection is not in it), and `TryBatchPatInsVerify` does nothing, with one log line, while the default eligibility clearinghouse
 is the API, so the two never both write those tables.
 
@@ -167,5 +170,5 @@ screenshots), linked from [how-to/README.md](../how-to/README.md); the port note
 1. **The envelope:** any values that pass X12 syntax; replies swap them back. Keep one sender and receiver for the connection, because
    unsolicited 835s go to the sender of the latest batch; `ZZ` / `OPENPMSAPI` as the receiver (section 6).
 2. **A late 271:** `?Request=true` returns the stored 270 byte for byte; every 271 report also has its `InquiryNum` (section 4).
-3. **Batch verification:** not through this connection; the API's `EligibilityVerification` job does it (section 5). No `429` on
+3. **Batch verification:** not through this connection; the API's `InsuranceCheck` workflow job does it (section 5). No `429` on
    eligibility.

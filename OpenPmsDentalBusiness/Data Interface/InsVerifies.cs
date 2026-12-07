@@ -612,7 +612,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<InsVerify>>(MethodBase.GetCurrentMethod(),logWriter);
 			}
 			//CH-API (docs/specs/clearinghouse-openpms-api.md, 5): with the OpenPMS API as the eligibility clearinghouse, the API verifies in batches
-			//itself (its EligibilityVerification job writes insverify and insverifyhist), so this does nothing: one writer.
+			//itself (its InsuranceCheck workflow job writes insverify and insverifyhist), so this does nothing: one writer.
 			Clearinghouse clearinghouseEligibility=Clearinghouses.GetDefaultEligibility();
 			if(clearinghouseEligibility!=null && clearinghouseEligibility.CommBridge==EclaimsCommBridge.OpenPmsApi) {
 				logWriter?.WriteLine("BatchPatInsVerify skipped: the OpenPMS API verifies insurance in batches.",LogLevel.Verbose,"InsVerifyBatch");
