@@ -119,7 +119,8 @@ password in every request and checks no permissions on the server, so it is neit
   **Status:** the window was built with CRM-1b with a first section, Communication (the inbox's wait colours, the lead sources, the users
   left out) ([port note](port-notes/CRM-1b.md)); since 0.2.1 those settings are in Setup > CRM and the window is hidden until API-SET adds
   a section (UI-ORG-1, owner, 2026-12-02); forms, online scheduling and patient self-service follow in API-SET, the next package
-  (owner, 2026-11-30; a practice's OpenPMS API starts with its own values for them).
+  (owner, 2026-11-30; a practice's OpenPMS API starts with its own values for them). Detailed design, for the owner's review:
+  [specs/api-practice-settings.md](specs/api-practice-settings.md) (packages API-SET-1 to API-SET-3).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

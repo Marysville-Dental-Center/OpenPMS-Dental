@@ -711,7 +711,9 @@ Setup for the communication part) with its **Communication** section (since UI-O
 (`InboxAmberMinutes`, `InboxRedMinutes`), `InboxClosedDays`, `TextPollSeconds` (no value: the API chooses), the practice's `LeadSources`
 and the `ExcludedUserNames`. API-1's settings editor (`ApiSettingsEditor`) builds it from `ApiSchemaFields.CommSettings` and learned a
 list row (an array of strings, typed one per line, each once without regard to case; the API checks the lengths and counts again).
-Forms, online scheduling and patient self-service follow in API-SET.
+Forms, online scheduling and patient self-service follow in API-SET, designed in detail in
+[api-practice-settings.md](api-practice-settings.md) (2026-12-07, for the owner's review: it proposes homes beside each feature's setup, by
+U2 and U9).
 
 ### 3.11 API-0: the plumbing
 
