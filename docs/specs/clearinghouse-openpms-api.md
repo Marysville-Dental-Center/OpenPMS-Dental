@@ -1,6 +1,6 @@
 # Claims, reports and eligibility through the OpenPMS API (CH-API)
 
-Status (2026-12-06): design, package CH-API, for review by the OpenPMS API's clearinghouse work. The API side is written and built: the
+Status (2026-12-06): design, package CH-API, reviewed by the OpenPMS API's clearinghouse work (its answers are in the open questions below). The API side is written and built: the
 specification's `openapi/clearinghouse.yaml` (OpenPMS-Dental-API) and its implementation (OpenPMS-Dental-API-Service). This document is the
 program's side, as the API's proposal (section 7.3, "In the Open PMS client") asks.
 
@@ -72,26 +72,34 @@ imports each report straight away, so nothing is left on disk:
 3. Then `acknowledgeClearinghouseReport` with the etrans the import made. A report that fails to import is not acknowledged: it stays listed
    and is tried again at the next Get Reports; the failure is logged with the report's number and type only.
 4. **A late 271** (`Eligibility271`, an eligibility answer that came after the request stopped waiting) is attached to its 270: the program
-   fetches the 270 as sent (`getClearinghouseEligibilityX12?Request=true`), finds this program's 270 etrans by its batch number (GS06, unique
-   per clearinghouse), and saves the 271 against it as `x270Controller` does with an answer that came at once. Staff open it from the
-   insurance plan's eligibility history as today. A 271 with no 270 here is saved on its own and logged.
+   fetches the 270 as sent (`getClearinghouseEligibilityX12?Request=true`, the request byte for byte), finds this program's 270 etrans by its
+   batch number (GS06, unique per clearinghouse), and saves the 271 against it as `x270Controller` does with an answer that came at once.
+   Staff open it from the insurance plan's eligibility history as today. A 271 with no 270 here is saved on its own and logged. (The report's
+   `InquiryNum` would match without that call, but the program would have to store it with its 270, a new column or table in the database
+   the program writes directly; late answers are rare, so one call each is the smaller change.)
 
 The automatic report retrieval (`ClaimReportReceiveInterval`, on the computer named in `ClaimReportComputerName`) uses the same branch, so
 nothing else changes. The API's `clearinghouse.report.available` event could replace that timer later; not in this package.
 
 ## 5. Eligibility
 
-`x270Controller.RequestBenefits` gets a branch for `OpenPmsApi`, and the three checks that allow eligibility only for some connections let
-it through: `x270Controller.TryInsVerifyRequest`, `FormInsPlan.butGetElectronic_Click`, and the batch insurance verification that uses it
-(`InsVerifies`).
+`x270Controller.RequestBenefits` gets a branch for `OpenPmsApi`, and the check that allows eligibility from the insurance plan only for some
+connections (`FormInsPlan.butGetElectronic_Click`) lets it through.
+
+**Batch insurance verification is the API's** (owner, relayed 2026-12-06: eligibility is automatic from the first deploy). The API's
+`EligibilityVerification` workflow job selects what the Insurance Verification list shows, with the program's own settings and the carriers'
+real-time eligibility flag, asks the payer, applies the same checks as `InsVerifies.TryBatchPatInsVerify`, and writes `insverify` and
+`insverifyhist` as the program does. So the program never sends batch verification through this connection: `TryInsVerifyRequest` keeps its
+check (the connection is not in it), and `TryBatchPatInsVerify` does nothing, with one log line, while the default eligibility clearinghouse
+is the API, so the two never both write those tables.
 
 - The 270 the program writes today (4010, `004010X092A1`) goes to `requestClearinghouseEligibility` with `Prefer: wait=120` (the most the
   API waits). Moving the program's 270 to 5010 is a separate package.
 - `200`: the 271 (or a 999 or TA1 for a 270 that could not be read) goes where an answer goes today.
 - `202`: the payer is slow. **From the insurance plan**, a progress window says "Waiting for the payer's answer" with **Cancel**; the program
   asks the inquiry's `x12` again at each `Retry-After` until the 271 comes or staff cancel. After Cancel the answer comes later with Get
-  Reports (section 4). There is no fixed time limit: staff decide how long to wait.
-  **Batch insurance verification** does not wait: it sends with `Prefer: respond-async`, and the answers come with Get Reports.
+  Reports (section 4). There is no fixed time limit: staff decide how long to wait. (A payer's site takes about 30 to 60 seconds an inquiry,
+  sign-in included.)
 - The request runs off the UI thread (the window's progress, `ODProgress`), never blocking it.
 
 ## 6. The clearinghouse setup window
@@ -105,10 +113,16 @@ it through: `x270Controller.TryInsVerifyRequest`, `FormInsPlan.butGetElectronic_
 - ERA behaviour (automatic posting) stays as for other connections: the program posts ERAs until the API's billing engine does
   (proposal 7.2).
 
-The envelope values (ISA and GS sender and receiver) stay in the window as for any clearinghouse; the API's receiver ID is the one the
-implementation documents (open question 1).
+The envelope values (ISA and GS sender and receiver) stay in the window as for any clearinghouse. The API takes any that pass X12 syntax and
+swaps them back in its replies; unsolicited 835s are addressed to the sender of the latest 837 batch, so the values must stay the same once
+claims are sent. Choosing **OpenPMS API** fills empty receiver fields with `ZZ` / `OPENPMSAPI` (ISA07, ISA08, GS03).
 
 ## 7. Not in this package
+
+**Delta claims:** until the API can hold a claim for a person to send through the payer's site (the API's next specification), a Delta
+claim sent through this connection would be planned to mail; the owner decided Delta claims are sent by a person until that automation is
+proven. So an office routes Delta's payer IDs to another clearinghouse until the held-claim operations exist. That is setup, not code here;
+the how-to guide says it.
 
 Attachments (the API has `attachments`; the claim window's attachment tab stays with the connections that have it), the window for mailings
 to print and for interventions, claims held for a person to send through a payer's site, the program's 270 in 5010, and the event that would
@@ -125,7 +139,8 @@ from the API is shown with its permission name, as the API connection does elsew
 - A new test suite (`CHAPITests`, with the database, `DoNotParallelize`) against the in-process fake API server (`FakeApiServer`) with a
   `FakeClearinghouseApi`: a batch sent and its 999 imported (accepted and rejected), a TA1, an idempotent retry, the API down (claims stay
   unsent); Get Reports importing a 999, a 277 and an 835 and acknowledging each, a report that fails to import left unacknowledged, a late
-  271 attached to its 270; eligibility `200`, `202` then the 271, Cancel, a 999 for a bad 270; batch verification asynchronous.
+  271 attached to its 270; eligibility `200`, `202` then the 271, Cancel, a 999 for a bad 270; batch verification doing nothing while the API
+  is the eligibility clearinghouse.
 - `ApiTransport` X12 tests in `OpenPmsApiTests` (content types, headers, the size cap, `202`).
 - The enum: `ForkEnumRangeTests` with the new tinyint range, and the setup window's list by value.
 - The setup window: a before/after gallery at 100% and 150% for the owner (UI rules).
@@ -135,10 +150,10 @@ from the API is shown with its permission name, as the API connection does elsew
 A how-to guide, "Send claims and check eligibility through the OpenPMS API" (setup, Send Claims, Get Reports, eligibility, with
 screenshots), linked from [how-to/README.md](../how-to/README.md); the port note; the release notes; [FORK-ENUMS](../port-notes/FORK-ENUMS.md).
 
-## Open questions (for the API side)
+## Questions to the API side, answered (2026-12-06)
 
-1. **The envelope:** which ISA05/ISA06, ISA07/ISA08 and GS02/GS03 values the API expects in the 837 and the 270 (or whether it takes any).
-2. **A late 271:** does `getClearinghouseEligibilityX12?Request=true` return the 270 byte for byte as the program sent it (so its GS06 finds
-   the program's etrans)? Or could the report's metadata carry the 270's `GS06` directly?
-3. **Batch verification:** is `Prefer: respond-async` the right choice for many inquiries at once, and is there a rate the program should
-   keep to (the API answers `429`)?
+1. **The envelope:** any values that pass X12 syntax; replies swap them back. Keep one sender and receiver for the connection, because
+   unsolicited 835s go to the sender of the latest batch; `ZZ` / `OPENPMSAPI` as the receiver (section 6).
+2. **A late 271:** `?Request=true` returns the stored 270 byte for byte; every 271 report also has its `InquiryNum` (section 4).
+3. **Batch verification:** not through this connection; the API's `EligibilityVerification` job does it (section 5). No `429` on
+   eligibility.
