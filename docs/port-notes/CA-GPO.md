@@ -62,4 +62,5 @@ FitGallery drew it at 100% and 150% with the program's font, kept outside the re
 - before: the window, `api-ok` and `api-none`, as they were;
 - after: the same three, and the new states `ca-file`, `ca-grouppolicy` and `ca-none` (`tests/UiRefreshTests/ApiSectionGallery.cs`).
 
-No approval is in `approved.tsv` yet: the owner reviews the gallery first.
+The owner approved the gallery on 2026-12-06 ("Approve gallery"): its twelve after pictures, drawn at 73c02daf9, are in
+`tests/WindowChecksTests/UiApproved/approved.tsv` as G-CA-GPO.

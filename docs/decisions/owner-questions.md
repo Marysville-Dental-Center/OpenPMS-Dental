@@ -1933,3 +1933,6 @@ office ca". A computer with no office CA file set now uses the root certificates
 Authorities, and only those, never every root Windows trusts. A CA file, where one is set, is used as before. Design:
 [specs/office-ca-from-group-policy.md](../specs/office-ca-from-group-policy.md) (package CA-GPO). Q5 (the server's certificate must chain
 to the office CA and name the host) is unchanged; only where the office CA comes from changes.
+
+The owner approved the settings window's gallery G-CA-GPO on 2026-12-06: "Approve gallery" (twelve pictures at 100% and 150%, drawn at
+73c02daf9; `approved.tsv`).

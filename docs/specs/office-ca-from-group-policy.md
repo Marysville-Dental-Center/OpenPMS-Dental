@@ -1,6 +1,6 @@
 # The office CA from Group Policy (CA-GPO)
 
-Status (2026-12-06): built, package CA-GPO ([port note](../port-notes/CA-GPO.md)); the settings window's gallery G-CA-GPO awaits the owner's review. Owner decision: [owner-questions.md](../decisions/owner-questions.md), "The office CA from
+Status (2026-12-06): built, package CA-GPO ([port note](../port-notes/CA-GPO.md)); the settings window's gallery G-CA-GPO approved by the owner (2026-12-06). Owner decision: [owner-questions.md](../decisions/owner-questions.md), "The office CA from
 Group Policy by default (2026-12-06)".
 
 ## Why
