@@ -29,7 +29,8 @@ It follows [HELD-CLAIMS](HELD-CLAIMS.md). How-to: [Send claims and check eligibi
   the API's `422` in its words with nothing sent. 290 tests, 284 pass, 6 skipped as before.
 - Gallery G-HELD-FAX: Held Claims before (the approved G-HELD-CLAIMS picture) and after, at 100% and 150%, the first claim's payer taking
   faxes and selected so the button shows enabled; audited (the line over the grid wraps to two lines and fits at both sizes) before the
-  owner sees it.
+  owner sees it. The owner approved it on 2026-12-07 ("Gallery approve"): its two after pictures, drawn at 420b80e1e, are in
+  `tests/WindowChecksTests/UiApproved/approved.tsv` as G-HELD-FAX.
 
 ## Not in this package
 

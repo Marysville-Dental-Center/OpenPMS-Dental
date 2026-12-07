@@ -1963,3 +1963,6 @@ held, until a person sends it; each payer's setting makes its claims automatic o
 
 The owner approved its gallery G-HELD-CLAIMS on 2026-12-07: "approve gallery" (eight pictures at 100% and 150%, drawn at 37006649e;
 `approved.tsv`).
+
+Send by Fax in Held Claims (package HELD-FAX, [held-claims.md](../specs/held-claims.md) section 7): the owner approved its gallery
+G-HELD-FAX on 2026-12-07: "Gallery approve" (Held Claims at 100% and 150%, drawn at 420b80e1e; `approved.tsv`).
