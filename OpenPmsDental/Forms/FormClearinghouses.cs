@@ -34,6 +34,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClearinghouses_Load(object sender, System.EventArgs e) {
+			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiHeldClaims.IsShown()) {
+				MakeButPayers();
+			}
 			textReportComputerName.Text=PrefC.GetString(PrefName.ClaimReportComputerName);
 			int claimReportReceiveInterval=PrefC.GetInt(PrefName.ClaimReportReceiveInterval);
 			checkReceiveReportsService.Checked=PrefC.GetBool(PrefName.ClaimReportReceivedByService);
@@ -144,6 +147,21 @@ namespace OpenPmsDental{
 			}
 			_listHasChanged=true;
 			FillGrid();
+		}
+
+		///<summary>HELD-CLAIMS (docs/specs/held-claims.md, section 1): Payers, under Add and its note (Load: when this computer has an OpenPMS API address).
+		///</summary>
+		private void MakeButPayers() {
+			OpenPmsDental.UI.Button butPayers=new OpenPmsDental.UI.Button();
+			butPayers.Name="butPayers";
+			butPayers.Text=Lan.g(this,"Payers");
+			butPayers.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;
+			butPayers.Bounds=new System.Drawing.Rectangle(butAdd.Left,label1.Bottom+8,butAdd.Width,butAdd.Height);
+			butPayers.Click+=(sender,e) => {
+				using FormClearinghousePayers formClearinghousePayers=new FormClearinghousePayers();
+				formClearinghousePayers.ShowDialog();
+			};
+			LayoutManager.Add(butPayers,this);
 		}
 
 		private void butAdd_Click(object sender, System.EventArgs e) {

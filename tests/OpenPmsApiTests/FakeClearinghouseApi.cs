@@ -12,7 +12,7 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 
 namespace OpenPmsApi.Tests {
-	public sealed class FakeClearinghouseApi {
+	public sealed partial class FakeClearinghouseApi {
 		public const string MediaX12="application/edi-x12";
 		private readonly object _lock=new object();
 		private readonly Dictionary<string,string> _dictBatchesByKey=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -64,6 +64,10 @@ namespace OpenPmsApi.Tests {
 				.ToDictionary(x => x[0],x => x.Length>1 ? x[1] : "",StringComparer.Ordinal);
 			string[] arrayParts=path.Split('/',StringSplitOptions.RemoveEmptyEntries);//clearinghouse, batches|reports|eligibility, {num}, x12|Acknowledge
 			lock(_lock) {
+				(int,string,string,string,bool,bool)? answerHeld=AnswerHeld(recordedRequest,method,path,dictQuery);
+				if(answerHeld!=null) {
+					return answerHeld.Value;
+				}
 				if(method=="POST" && path=="/clearinghouse/batches") {
 					return SubmitBatch(recordedRequest);
 				}

@@ -79,6 +79,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listClearinghouses.Count;i++){
 				contextMenuEclaims.Items.Add(_listClearinghouses[i].Description,null,new EventHandler(menuItemClearinghouse_Click));
 			}
+			_isHeldClaimsShown=OpenPmsApiHeldClaims.IsShown();
 			LayoutToolBars();
 			if(!PrefC.HasClinicsEnabled) {
 				comboClinic.Visible=false;
@@ -196,6 +197,9 @@ namespace OpenPmsDental{
 		}
 
 		///<summary></summary>
+		///<summary>HELD-CLAIMS: Held Claims is on the toolbar when this computer has an OpenPMS API address (read in Load).</summary>
+		private bool _isHeldClaimsShown;
+
 		public void LayoutToolBars(){
 			ToolBarMain.Buttons.Clear();
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Preview"),EnumIcons.Preview,Lan.g(this,"Preview the Selected Claim"),"Preview"));
@@ -220,6 +224,9 @@ namespace OpenPmsDental{
 			}
 			else {
 				ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Get Reports"),EnumIcons.DocumentText,Lan.g(this,"Get Reports from Other Clearinghouses"),"Reports"));
+			}
+			if(_isHeldClaimsShown) {//HELD-CLAIMS (docs/specs/held-claims.md): the claims the OpenPMS API holds for staff to send
+				ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Held Claims"),-1,Lan.g(this,"Claims Waiting for Staff to Send Them"),"HeldClaims"));
 			}
 			ToolBarMain.Buttons.Add(new ODToolBarButton(ODToolBarButtonStyle.Separator));
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Refresh"),-1,Lan.g(this,"Refresh the Grid"),"Refresh"));
@@ -509,6 +516,11 @@ namespace OpenPmsDental{
 					break;
 				case "Reports":
 					toolBarButReports_Click();
+					break;
+				case "HeldClaims":
+					using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {
+						formClaimsHeld.ShowDialog();
+					}
 					break;
 				case "Outstanding":
 					toolBarButOutstanding_Click();

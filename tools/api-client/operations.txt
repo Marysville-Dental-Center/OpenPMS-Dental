@@ -141,3 +141,9 @@ getClearinghouseReportX12
 acknowledgeClearinghouseReport
 requestClearinghouseEligibility
 getClearinghouseEligibilityX12
+# HELD-CLAIMS (docs/specs/held-claims.md): held claims sent by a person, and each payer's ElectronicClaims setting.
+listClearinghouseDeliveries
+sendClearinghouseDelivery
+listClearinghousePayers
+getClearinghousePayer
+updateClearinghousePayer

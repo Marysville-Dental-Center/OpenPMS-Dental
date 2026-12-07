@@ -1,5 +1,5 @@
 // Claims, reports and eligibility through the OpenPMS API: the clearinghouse operations the program calls, X12 at the boundary. Package CH-API
-// (docs/specs/clearinghouse-openpms-api.md, section 2). The X12 is patient data: it is never logged, only operation names, numbers and statuses.
+// (docs/specs/clearinghouse-openpms-api.md, section 2); held claims and the payers' ElectronicClaims, package HELD-CLAIMS (docs/specs/held-claims.md). The X12 is patient data: it is never logged, only operation names, numbers and statuses.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -20,6 +20,27 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		public const int MaxReportsPerRun=2000;
 		public const string MessageNotServed="The OpenPMS API does not offer the clearinghouse (claims, reports and eligibility) that this version of Open PMS "
 			+"uses. Check the OpenPMS API connection in the connection settings tool.";
+		///<summary>HELD-CLAIMS (docs/specs/held-claims.md): what Held Claims and Clearinghouse Payers call, each window's own set.</summary>
+		public static IReadOnlyList<string> OperationIdsDeliveries { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.ListClearinghouseDeliveries.OperationId,ApiOperations.SendClearinghouseDelivery.OperationId });
+		public static IReadOnlyList<string> OperationIdsPayers { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.ListClearinghousePayers.OperationId,ApiOperations.GetClearinghousePayer.OperationId,
+			ApiOperations.UpdateClearinghousePayer.OperationId });
+		public const string MessageNotServedDeliveries="The OpenPMS API does not offer the held claims that this version of Open PMS uses. Check the "
+			+"OpenPMS API connection in the connection settings tool.";
+		public const string MessageNotServedPayers="The OpenPMS API does not offer the clearinghouse payers that this version of Open PMS uses. Check "
+			+"the OpenPMS API connection in the connection settings tool.";
+		///<summary>The most deliveries or payers one list reads (pages of ReportPageSize).</summary>
+		public const int MaxListItems=2000;
+		///<summary>The delivery states and channels the program asks for or sends (the specification's ClearinghouseDeliveryState, ClearinghouseChannel).
+		///</summary>
+		public const string StateHeld="Held";
+		public const string StateFailed="Failed";
+		public const string ChannelElectronic="Electronic";
+		public const string ChannelMail="Mail";
+		public const string ElectronicClaimsHeld="Held";
+		public const string ElectronicClaimsAutomatic="Automatic";
+
 		///<summary>Every operation the clearinghouse connection calls; the server must list them all (ApiRouting.IsServed).</summary>
 		public static IReadOnlyList<string> OperationIds { get; }=Array.AsReadOnly(new[] {
 			ApiOperations.SubmitClearinghouseBatch.OperationId,ApiOperations.ListClearinghouseReports.OperationId,
@@ -28,6 +49,8 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 
 		private readonly Func<ApiSession> _funcSession;
 		private bool _isServedChecked;
+		///<summary>HELD-CLAIMS: the operation sets found served by this client.</summary>
+		private readonly HashSet<string> _hashSetServed=new HashSet<string>(StringComparer.Ordinal);
 
 		public ClearinghouseApiClient(Func<ApiSession> funcSession) {
 			_funcSession=funcSession;
@@ -131,6 +154,95 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				apiCall.Query=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("Request","true") };
 			}
 			return _funcSession().SendX12(apiCall);
+		}
+
+		///<summary>HELD-CLAIMS: reads the capabilities once per set and throws ClearinghouseApiNotServedException with message unless the server offers
+		///every operation of the set.</summary>
+		public void CheckServed(IReadOnlyList<string> listOperationIds,string message) {
+			string key=string.Join(",",listOperationIds);
+			if(_hashSetServed.Contains(key)) {
+				return;
+			}
+			SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+			if(!ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) || !ApiRouting.IsServed(systemCapabilities,listOperationIds)) {
+				throw new ClearinghouseApiNotServedException(message);
+			}
+			_hashSetServed.Add(key);
+		}
+
+		///<summary>HELD-CLAIMS: the deliveries whose overall state is state (StateHeld, StateFailed), newest first, page by page, at most MaxListItems.
+		///</summary>
+		public List<ClearinghouseDelivery> ListDeliveries(string state) {
+			CheckServed(OperationIdsDeliveries,MessageNotServedDeliveries);
+			List<ClearinghouseDelivery> listDeliveries=new List<ClearinghouseDelivery>();
+			for(int offset=0;offset<MaxListItems;offset+=ReportPageSize) {
+				ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghouseDeliveries) {
+					Query=new List<KeyValuePair<string,string>> {
+						new KeyValuePair<string,string>("State",state),
+						new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)),
+						new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)),
+					},
+				};
+				ClearinghouseDeliveryList clearinghouseDeliveryList=_funcSession().Send<ClearinghouseDeliveryList>(apiCall).Value!;
+				listDeliveries.AddRange(clearinghouseDeliveryList.Items);
+				if(clearinghouseDeliveryList.Items.Count<ReportPageSize || string.IsNullOrEmpty(clearinghouseDeliveryList.Next)) {
+					break;
+				}
+			}
+			return listDeliveries.Take(MaxListItems).ToList();
+		}
+
+		///<summary>HELD-CLAIMS: sends a held delivery (sendClearinghouseDelivery), on its electronic channel (channel null: the body {}, no Channel) or by
+		///mail (ChannelMail). idempotencyKey: one per delivery and channel, so a retry replays the first answer.</summary>
+		public ClearinghouseDelivery SendDelivery(long deliveryNum,string? channel,string idempotencyKey) {
+			CheckServed(OperationIdsDeliveries,MessageNotServedDeliveries);
+			ApiCall apiCall=new ApiCall(ApiOperations.SendClearinghouseDelivery) {
+				PathValues=new Dictionary<string,long> { { "DeliveryNum",deliveryNum } },
+				IdempotencyKey=idempotencyKey,
+				Body=new SendClearinghouseDeliveryRequest { Channel=channel },//the operation's body is optional; the transport sends a typed one
+			};
+			return _funcSession().Send<ClearinghouseDelivery>(apiCall).Value!;
+		}
+
+		///<summary>HELD-CLAIMS: the payers the API reaches, page by page, at most MaxListItems.</summary>
+		public List<ClearinghousePayer> ListPayers() {
+			CheckServed(OperationIdsPayers,MessageNotServedPayers);
+			List<ClearinghousePayer> listPayers=new List<ClearinghousePayer>();
+			for(int offset=0;offset<MaxListItems;offset+=ReportPageSize) {
+				ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghousePayers) {
+					Query=new List<KeyValuePair<string,string>> {
+						new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)),
+						new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)),
+					},
+				};
+				ClearinghousePayerList clearinghousePayerList=_funcSession().Send<ClearinghousePayerList>(apiCall).Value!;
+				listPayers.AddRange(clearinghousePayerList.Items);
+				if(clearinghousePayerList.Items.Count<ReportPageSize || string.IsNullOrEmpty(clearinghousePayerList.Next)) {
+					break;
+				}
+			}
+			return listPayers.Take(MaxListItems).ToList();
+		}
+
+		///<summary>HELD-CLAIMS: one payer with its ETag (getClearinghousePayer).</summary>
+		public ApiResponse<ClearinghousePayer> GetPayer(long payerNum) {
+			CheckServed(OperationIdsPayers,MessageNotServedPayers);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetClearinghousePayer) {
+				PathValues=new Dictionary<string,long> { { "PayerNum",payerNum } },
+			};
+			return _funcSession().Send<ClearinghousePayer>(apiCall);
+		}
+
+		///<summary>HELD-CLAIMS: sets the payer's ElectronicClaims (updateClearinghousePayer with If-Match), nothing else of it. A 412 throws ApiException:
+		///someone changed the payer since eTag was read.</summary>
+		public ClearinghousePayer UpdatePayerElectronicClaims(long payerNum,string eTag,bool isAutomatic) {
+			CheckServed(OperationIdsPayers,MessageNotServedPayers);
+			ApiCall apiCall=new ApiCall(ApiOperations.UpdateClearinghousePayer) {
+				PathValues=new Dictionary<string,long> { { "PayerNum",payerNum } },
+				IfMatch=eTag,
+				Body=new ClearinghousePayerUpdate { ElectronicClaims=isAutomatic ? ElectronicClaimsAutomatic : ElectronicClaimsHeld },
+			};
+			return _funcSession().Send<ClearinghousePayer>(apiCall).Value!;
 		}
 
 		///<summary>The inquiry an eligibility answer names: its Openpms-Inquiry header, else the number at the end of Location

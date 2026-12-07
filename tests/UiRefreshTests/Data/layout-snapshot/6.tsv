@@ -621,6 +621,20 @@ OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	butPrint	8,488	75,24
 OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	butExport	89,488	75,24	
 OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	butClose	677,488	75,24	
 OpenPmsDental/Forms/FormPatientEmailShared.Designer.cs	.			760,520
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	labelShow	8,8	40,23	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	comboShow	54,8	120,23	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	labelInfo	8,39	844,32	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	gridMain	8,79	844,397	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSend	8,488	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendMail	89,488	100,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	195,488	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butClose	777,488	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	.			860,520
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	labelSetting	8,8	844,32	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	gridMain	8,48	844,428	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butRefresh	8,488	75,24	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butClose	777,488	75,24	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	.			860,520
 OpenPmsDental/Forms/FormPayPlanRecalculate.designer.cs	butSave	296,202	75,24	
 OpenPmsDental/Forms/FormPayPlanRecalculate.designer.cs	checkRecalculateInterest	8,170	128,20	
 OpenPmsDental/Forms/FormPayPlanRecalculate.designer.cs	radioPrepay	8,23	61,20	

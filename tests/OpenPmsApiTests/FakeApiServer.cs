@@ -260,7 +260,7 @@ namespace OpenPmsApi.Tests {
 				SystemCapabilities systemCapabilities=MakeCapabilities();
 				Comm?.AddToCapabilities(systemCapabilities);
 				if(Clearinghouse!=null) {
-					systemCapabilities.Parts.Add(FakeClearinghouseApi.MakePart());
+					systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());
 				}
 				if(FrontDesk.IsServed) {
 					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());

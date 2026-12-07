@@ -22,8 +22,7 @@ Manage. There is no login or password to set: each computer uses its own connect
 6. **Save**. In the Clearinghouses list, select it and click **Dental** under **Set Default**, and **Eligibility** to use it for
    eligibility too.
 
-A claim to a payer the API reaches through the payer's website waits until a person sends it. Until this version of Open PMS can list
-and send such claims, route those payers' IDs to another clearinghouse.
+A claim to a payer the API reaches through the payer's website waits until a person sends it: see [Held claims](#held-claims).
 
 ## Every day
 
@@ -37,4 +36,22 @@ and send such claims, route those payers' IDs to another clearinghouse.
 - **Batch insurance verification** is done by the API's own job; the program sends none of its own while the API is the eligibility
   clearinghouse.
 
-Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md).
+## Held claims
+
+Until the practice trusts how the API enters claims on a payer's website, each such claim waits for a person to send it.
+
+1. **Manage** > **Send Claims**, then **Held Claims** in the toolbar.
+2. Select a claim and click **Send** to send it the way the payer takes it, or **Send by Mail** to have it printed with the day's
+   mailings instead.
+3. **Show** > **Failed** lists the claims that could not be sent, with the reason. They are never sent again from here: read the reason,
+   look for the claim on the payer's site first, and if it is not there send it another way (print it from Insurance Claims).
+
+![Held Claims: three fictional claims waiting for staff to send them](../screenshots/howto-held-claims.png)
+
+To let a payer's claims go on their own: **Setup** > **Family/Insurance** > **Clearinghouses** > **Payers**, and click the payer's
+**Send Claims Automatically** cell (an X means automatic). The column is empty for payers whose claims are not entered on their website.
+
+![Clearinghouse Payers: one fictional payer set to send claims automatically](../screenshots/howto-clearinghouse-payers.png)
+
+Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md); held claims:
+[design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md).

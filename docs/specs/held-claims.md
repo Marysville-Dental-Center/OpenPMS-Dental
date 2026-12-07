@@ -1,6 +1,6 @@
 # Held claims: each sent by a person until the payer's automation is trusted (HELD-CLAIMS)
 
-Status (2026-12-06): design, package HELD-CLAIMS, the program's side of the OpenPMS API's held deliveries (specification
+Status (2026-12-06): built ([port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md)), package HELD-CLAIMS, the program's side of the OpenPMS API's held deliveries (specification
 OpenPMS-Dental-API `51454e3`, `openapi/clearinghouse.yaml`; service `1a5fa53`), asked for by the API's clearinghouse work. It follows
 [CH-API](clearinghouse-openpms-api.md), the clearinghouse connection to the API.
 
@@ -42,13 +42,17 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
 | Claim | `ClaimIdentifier` |
 | How | The parts' channels (Electronic, Mail) |
 | State | The delivery's `State` |
-| Reason | **Failed:** the first failed part's `FailReason`; **Held:** empty |
+| Reason | **Failed:** the first failed part's `FailReason`, as the API wrote it; **Held:** empty |
 
-- **Held**: `listClearinghouseDeliveries?State=Held`; **Failed**: `?State=Failed` (each matches the delivery's overall state), page by page.
+- **Held**: `listClearinghouseDeliveries?State=Held`; **Failed**: `?State=Failed` (each matches the delivery's overall state, so a
+  delivery with a failed part and a held part lists under Failed, read only), page by page. The API sends numbers only (`ClaimNum`,
+  `PatNum`, `PayerNum`); the program finds the names (the review: no names in the API's listings).
 - **Send** (the selected claim) and **Send by Mail**: `sendClearinghouseDelivery` with an empty body, or `{"Channel":"Mail"}`. One claim
   at a time, as the API's setting describes. The program checks `ClaimSend` first (the click says which permission is missing); the API
-  checks it again. The `Idempotency-Key` is the delivery's number, the channel and its `DateTStamp` as listed, so a retry after a dropped
-  connection replays the first answer and a later send of the same listing is refused by the API as already sent.
+  checks it again. The `Idempotency-Key` is `opms-dlv{DeliveryNum}-{Electronic|Mail}` (the clearinghouse work's review: a delivery leaves
+  Held only once, so a retry after a dropped connection replays the first answer and any later send gets `409 not_held`). Send on the
+  delivery's own channel goes as the body `{}`, which the API takes as no body. Send by Mail releases the held parts to the day's mailings
+  (the API's mailings to print, a later package).
 - Answers: `200` refreshes the row (now `Pending`); `409 not_held` says "This claim was already sent." and refreshes; `422
   channel_unavailable` says the payer cannot take it that way, in the API's words. Other failures show the API's message, as elsewhere.
 - **Failed** is shown, never resent from here: a part that stopped part way may have reached the payer's site, so the row's reason (the API's
@@ -66,6 +70,9 @@ An ordinary window listing `listClearinghousePayers` (page by page): **Payer**, 
 from the practice database), **Channels** (each with its state), and a check column **Send claims automatically**. Checked is
 `Automatic`; unchecked, each claim waits for staff to send it from Held Claims. A line above the grid says so: "Send claims automatically:
 otherwise each claim to the payer waits in Held Claims until someone sends it."
+
+The setting matters only for a payer whose Electronic channel lists `Claims837` (claims entered on its website); for other payers the
+column is empty and a click says the setting changes nothing for them. Turning it on asks first.
 
 Changing a check: `getClearinghousePayer` (for its `ETag`), then `updateClearinghousePayer` with `If-Match` and
 `{"ElectronicClaims":"Held"|"Automatic"}`. The program checks `CarrierEdit` first, as for the API's other payer fields. A `412` (someone

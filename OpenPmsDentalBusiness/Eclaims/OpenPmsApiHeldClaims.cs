@@ -1,0 +1,199 @@
+// Held claims, each sent by a person until a payer's automation is trusted, and each payer's "Send claims automatically": package HELD-CLAIMS
+// (docs/specs/held-claims.md). What the Held Claims and Clearinghouse Payers windows show and do, kept out of the windows so it is testable
+// without one. The API sends numbers only (ClaimNum, PatNum, PayerNum, CarrierNums); names come from the practice database through the functions
+// the windows pass. The log gets delivery and payer numbers only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
+
+namespace OpenPmsDentalBusiness.Eclaims {
+	///<summary>A row of Held Claims: one delivery.</summary>
+	public sealed class HeldClaimRow {
+		public long DeliveryNum;
+		public long ClaimNum;
+		public long PatNum;
+		public DateTime DateCreated;
+		public string PatientName="";
+		public string CarrierName="";
+		public string ClaimIdentifier="";
+		///<summary>The parts' channels, in order, each once ("Electronic, Mail").</summary>
+		public string How="";
+		public string State="";
+		///<summary>The first failed part's reason, as the API wrote it; "" when no part failed.</summary>
+		public string Reason="";
+		///<summary>True when the delivery has a held part: Send and Send by Mail apply.</summary>
+		public bool IsHeld;
+	}
+
+	///<summary>A row of Clearinghouse Payers: one payer.</summary>
+	public sealed class ClearinghousePayerRow {
+		public long PayerNum;
+		public string Name="";
+		public string PayerIds="";
+		public string Carriers="";
+		///<summary>Each channel with its state ("Electronic (Ok), Mail (Ok)").</summary>
+		public string Channels="";
+		public bool IsAutomatic;
+		///<summary>True when the payer's electronic channel carries claims (Claims837): only then does the setting change anything.</summary>
+		public bool IsSettingUsed;
+	}
+
+	public static class OpenPmsApiHeldClaims {
+		public const string MessageAlreadySent="This claim was already sent.";
+		public const string MessagePayerChanged="Someone changed this payer meanwhile. It was reloaded; set it again if you still want to.";
+		public const string MessageFailedInfo="A failed claim is not sent again from here: it may have reached the payer's site part way. Read its "
+			+"reason, look for the claim on the payer's site first, then send it another way if it is not there (a printed claim from Insurance Claims).";
+		public const string MessageSettingLine="Send claims automatically: otherwise each claim to the payer waits in Held Claims until someone sends it. "
+			+"Click a payer's cell to change it. The setting applies only to payers whose claims are entered on their website.";
+		public const string MessageHeldInfo="Each claim here waits for someone to send it. Send sends it the way the payer takes it; Send by Mail prints it "
+			+"with the day's mailings instead.";
+		public const string MessageSentByMail="The claim will be printed with the day's mailings.";
+		public const string MessageSettingNotUsed="This payer's claims are not entered on its website, so the setting changes nothing for it.";
+		public const string MessageConfirmAutomatic="Send this payer's claims automatically, without staff sending each one from Held Claims?";
+		public const string TransactionClaims837="Claims837";
+
+		///<summary>Held Claims' and Clearinghouse Payers' buttons are shown when this computer has an OpenPMS API address (ui-organization.md, U8).
+		///</summary>
+		public static bool IsShown() {
+			return ApiConnection.GetAddress()!=null;
+		}
+
+		///<summary>The client on this computer's API connection, for the signed-in user.</summary>
+		public static ClearinghouseApiClient CreateClient() {
+			return new ClearinghouseApiClient(ApiConnection.GetSession);
+		}
+
+		///<summary>The key of a send (the clearinghouse work, 2026-12-06): a delivery leaves Held once, so its number and the channel are enough; a retry
+		///after a dropped connection replays the first answer, and any later send is refused as already sent.</summary>
+		public static string MakeSendKey(long deliveryNum,string? channel) {
+			return "opms-dlv"+deliveryNum.ToString(CultureInfo.InvariantCulture)+"-"+(channel??ClearinghouseApiClient.ChannelElectronic);
+		}
+
+		///<summary>The rows of the deliveries, in the API's order (newest first). funcPatientNames: PatNums to names; funcCarrierNames: ClaimNums to the
+		///claim's carrier name (the practice database in the program).</summary>
+		public static List<HeldClaimRow> GetRows(List<ClearinghouseDelivery> listDeliveries,Func<List<long>,Dictionary<long,string>> funcPatientNames,
+			Func<List<long>,Dictionary<long,string>> funcCarrierNames)
+		{
+			List<long> listPatNums=listDeliveries.Where(x => x.PatNum>0).Select(x => x.PatNum!.Value).Distinct().ToList();
+			List<long> listClaimNums=listDeliveries.Where(x => x.ClaimNum>0).Select(x => x.ClaimNum!.Value).Distinct().ToList();
+			Dictionary<long,string> dictPatientNames=listPatNums.Count==0 ? new Dictionary<long,string>() : funcPatientNames(listPatNums);
+			Dictionary<long,string> dictCarrierNames=listClaimNums.Count==0 ? new Dictionary<long,string>() : funcCarrierNames(listClaimNums);
+			List<HeldClaimRow> listRows=new List<HeldClaimRow>();
+			foreach(ClearinghouseDelivery clearinghouseDelivery in listDeliveries) {
+				HeldClaimRow heldClaimRow=new HeldClaimRow();
+				heldClaimRow.DeliveryNum=clearinghouseDelivery.DeliveryNum;
+				heldClaimRow.ClaimNum=clearinghouseDelivery.ClaimNum??0;
+				heldClaimRow.PatNum=clearinghouseDelivery.PatNum??0;
+				heldClaimRow.DateCreated=clearinghouseDelivery.DateTimeCreated?.LocalDateTime??DateTime.MinValue;
+				heldClaimRow.PatientName=dictPatientNames.TryGetValue(heldClaimRow.PatNum,out string? patientName) ? patientName : "";
+				heldClaimRow.CarrierName=dictCarrierNames.TryGetValue(heldClaimRow.ClaimNum,out string? carrierName) ? carrierName : "";
+				heldClaimRow.ClaimIdentifier=clearinghouseDelivery.ClaimIdentifier;
+				heldClaimRow.How=string.Join(", ",clearinghouseDelivery.Parts.Select(x => x.Channel).Distinct());
+				heldClaimRow.State=clearinghouseDelivery.State;
+				heldClaimRow.Reason=clearinghouseDelivery.Parts.FirstOrDefault(x => x.State==ClearinghouseApiClient.StateFailed)?.FailReason??"";
+				heldClaimRow.IsHeld=clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateHeld);
+				listRows.Add(heldClaimRow);
+			}
+			return listRows;
+		}
+
+		///<summary>Sends a held claim (channel null: electronically; ChannelMail: printed with the day's mailings). True when the API took it; otherwise
+		///false with what to tell staff (already sent, the payer cannot take it that way, or the API's own message).</summary>
+		public static bool Send(ClearinghouseApiClient clearinghouseApiClient,long deliveryNum,string? channel,out string message) {
+			message="";
+			try {
+				clearinghouseApiClient.SendDelivery(deliveryNum,channel,MakeSendKey(deliveryNum,channel));
+				ApiLog.Write("HELD-CLAIMS: delivery "+deliveryNum.ToString(CultureInfo.InvariantCulture)+" sent ("+(channel??ClearinghouseApiClient.ChannelElectronic)+").");
+				return true;
+			}
+			catch(ApiException ex) when(ex.Status==409) {
+				message=MessageAlreadySent;
+			}
+			catch(ApiException ex) {
+				message=ex.Message;//422 channel_unavailable and the rest: the API's words, never its detail
+			}
+			catch(ClearinghouseApiNotServedException ex) {
+				message=ex.Message;
+			}
+			ApiLog.Write("HELD-CLAIMS: delivery "+deliveryNum.ToString(CultureInfo.InvariantCulture)+" not sent.");
+			return false;
+		}
+
+		///<summary>The payers' rows, by name. funcCarrierName: a CarrierNum to the carrier's name (the practice database in the program).</summary>
+		public static List<ClearinghousePayerRow> GetPayerRows(List<ClearinghousePayer> listPayers,Func<long,string> funcCarrierName) {
+			List<ClearinghousePayerRow> listRows=new List<ClearinghousePayerRow>();
+			foreach(ClearinghousePayer clearinghousePayer in listPayers.OrderBy(x => x.Name,StringComparer.CurrentCultureIgnoreCase)) {
+				listRows.Add(GetPayerRow(clearinghousePayer,funcCarrierName));
+			}
+			return listRows;
+		}
+
+		public static ClearinghousePayerRow GetPayerRow(ClearinghousePayer clearinghousePayer,Func<long,string> funcCarrierName) {
+			ClearinghousePayerRow clearinghousePayerRow=new ClearinghousePayerRow();
+			clearinghousePayerRow.PayerNum=clearinghousePayer.PayerNum;
+			clearinghousePayerRow.Name=clearinghousePayer.Name;
+			clearinghousePayerRow.PayerIds=string.Join(", ",clearinghousePayer.PayerIds);
+			clearinghousePayerRow.Carriers=string.Join(", ",(clearinghousePayer.CarrierNums??new List<long>()).Select(funcCarrierName).Where(x => x!=""));
+			clearinghousePayerRow.Channels=string.Join(", ",clearinghousePayer.Channels.Select(x => x.Channel+" ("+x.State+")"));
+			clearinghousePayerRow.IsAutomatic=clearinghousePayer.ElectronicClaims==ClearinghouseApiClient.ElectronicClaimsAutomatic;
+			clearinghousePayerRow.IsSettingUsed=clearinghousePayer.Channels.Any(x => x.Channel==ClearinghouseApiClient.ChannelElectronic
+				&& x.Transactions.Contains(TransactionClaims837));
+			return clearinghousePayerRow;
+		}
+
+		///<summary>Sets a payer's ElectronicClaims: reads it for its ETag, then updates with If-Match. True with the payer as saved; false with what to
+		///tell staff and the payer as it is now when it could be read (someone changed it meanwhile: 412).</summary>
+		public static bool SetAutomatic(ClearinghouseApiClient clearinghouseApiClient,long payerNum,bool isAutomatic,out ClearinghousePayer? clearinghousePayer,
+			out string message)
+		{
+			clearinghousePayer=null;
+			message="";
+			try {
+				ApiResponse<ClearinghousePayer> apiResponse=clearinghouseApiClient.GetPayer(payerNum);
+				clearinghousePayer=apiResponse.Value;
+				clearinghousePayer=clearinghouseApiClient.UpdatePayerElectronicClaims(payerNum,apiResponse.ETag,isAutomatic);
+				ApiLog.Write("HELD-CLAIMS: payer "+payerNum.ToString(CultureInfo.InvariantCulture)+" set to "
+					+(isAutomatic ? ClearinghouseApiClient.ElectronicClaimsAutomatic : ClearinghouseApiClient.ElectronicClaimsHeld)+".");
+				return true;
+			}
+			catch(ApiException ex) when(ex.Status==412) {
+				message=MessagePayerChanged;
+				try {
+					clearinghousePayer=clearinghouseApiClient.GetPayer(payerNum).Value;
+				}
+				catch(ApiException) {
+					//The row keeps what it showed; the message says to set it again.
+				}
+			}
+			catch(ApiException ex) {
+				message=ex.Message;
+			}
+			catch(ClearinghouseApiNotServedException ex) {
+				message=ex.Message;
+			}
+			return false;
+		}
+
+		///<summary>The patients' names (last, first) from the practice database.</summary>
+		public static Dictionary<long,string> GetPatientNamesFromDb(List<long> listPatNums) {
+			return Patients.GetLimForPats(listPatNums).ToDictionary(x => x.PatNum,x => x.GetNameLF());
+		}
+
+		///<summary>Each claim's carrier name from the practice database.</summary>
+		public static Dictionary<long,string> GetCarrierNamesFromDb(List<long> listClaimNums) {
+			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums);
+			List<InsPlan> listInsPlans=InsPlans.GetPlans(listClaims.Select(x => x.PlanNum).Distinct().ToList());
+			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			foreach(Claim claim in listClaims) {
+				InsPlan? insPlan=listInsPlans.FirstOrDefault(x => x.PlanNum==claim.PlanNum);
+				dictNames[claim.ClaimNum]=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum);
+			}
+			return dictNames;
+		}
+	}
+}

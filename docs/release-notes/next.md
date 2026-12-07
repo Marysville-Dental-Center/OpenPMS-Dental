@@ -12,3 +12,7 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get
   Reports. Batch insurance verification is the API's own while it is the eligibility clearinghouse.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md), [design](../specs/clearinghouse-openpms-api.md).)
+- **Held claims.** A claim the OpenPMS API would enter on a payer's website waits until staff send it: **Held Claims** in Manage > Send
+  Claims lists them, with **Send** and **Send by Mail**, and the claims that failed with their reason. Each payer's **Send Claims
+  Automatically** (Setup > Family/Insurance > Clearinghouses > Payers) lets its claims go on their own once the practice trusts it.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#held-claims), [design](../specs/held-claims.md).)
