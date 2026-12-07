@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-05.
+Status on 2026-12-06.
 
 ## Planned
 
@@ -198,7 +198,7 @@ computes or checks them.
   [specs/unique-patient-email.md](specs/unique-patient-email.md)); the OpenPMS API keeps the same rule (2026-12-05, specification OpenPMS-Dental-API e150d38 and 9e26920): `createPatient` and `updatePatient` answer `409 email_taken`, the patient registration never sets an address another chart holds, and the new-patient intake reuses the same person's prospective chart or answers `EmailInUse`.
 - **Capture settings without hex numbers** (IMG-CAPLABEL; owner, 2026-12-05): the sensor driver names its custom capabilities through
   TWAIN's label messages (twain-contract 1.6, by the source's own project), and Capture settings shows them as lists instead of numbers
-  such as `0x8001`. **Done in the program** ([port note](port-notes/IMG-CAPLABEL.md), design
+  such as `0x8001`. **Done**, released in 0.3.1 ([port note](port-notes/IMG-CAPLABEL.md), design
   [specs/capture-capability-labels.md](specs/capture-capability-labels.md)); the names appear once a 1.6 source is installed.
 - **Compressed DICOM decoders**, only if such files turn up: JPEG Extended and Lossless, JPEG 2000 and JPEG-LS, through a thin layer over
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
@@ -208,7 +208,16 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.3 (tagged on 2026-12-05); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+
+## Released in 0.3.1
+
+Released on 2026-12-06; what each one changes is in [release-notes/v0.3.1.md](release-notes/v0.3.1.md).
+
+- **The office CA from Group Policy** by default, no file needed in a Windows domain ([CA-GPO](port-notes/CA-GPO.md)).
+- **Eligibility (271) frequency limits in years and months** ([ELIG-HSD](port-notes/ELIG-HSD.md)).
+- **Capture settings without hex numbers** ([IMG-CAPLABEL](port-notes/IMG-CAPLABEL.md)).
+- **Fix:** Edit Claim closing after a discarded typed payment.
 
 ## Released in 0.3
 

@@ -1936,3 +1936,9 @@ to the office CA and name the host) is unchanged; only where the office CA comes
 
 The owner approved the settings window's gallery G-CA-GPO on 2026-12-06: "Approve gallery" (twelve pictures at 100% and 150%, drawn at
 73c02daf9; `approved.tsv`).
+
+## Release 0.3.1 (2026-12-06)
+
+The owner said: "Release 0.3.1 now." Since 0.3: the office CA from Group Policy (CA-GPO), the 271 frequency limits (ELIG-HSD), Capture
+settings without hex numbers (IMG-CAPLABEL) and the Edit Claim closing fix; no database step and the same .NET runtime, so the OpenPMS API
+needs no new tag. Released from the tag `v0.3.1` built on GitHub Actions, unsigned, as 0.3.
