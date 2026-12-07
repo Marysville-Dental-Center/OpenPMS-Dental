@@ -19,3 +19,6 @@ This file collects the notes of the version after 0.3 until it is released; the 
 - **Capture settings shows names instead of hex numbers** for a sensor driver that names its capabilities (twain-contract 1.6): the
   capability rows become lists, and the help line gives the driver's description
   ([design](../specs/capture-capability-labels.md)).
+- **Fixed: Edit Claim closing after a typed payment** (staff report): closing Edit Claim without saving, after typing a payment into the
+  procedure list and answering No (discard), could stop the program with "Parameter is not valid". Claim Status now goes back from its
+  italic Received to its normal look without reusing a font that had been replaced meanwhile.

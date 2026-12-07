@@ -25,9 +25,9 @@ namespace OpenPmsDental {
 		private ToolTip _toolTipPay;
 		///<summary>The claim status before a payment was typed (shown as an italic Received until Save Payment or Undo), -1 when none.</summary>
 		private int _indexClaimStatusBeforePay=-1;
-		///<summary>The status box's own font, put back when the italic is no longer shown (the theme's: never disposed here).</summary>
-		private Font _fontClaimStatusNormal;
-		private Font _fontClaimStatusItalic;
+		///<summary>The status box's italic. Keeps no font it did not make: the box's own font could be replaced and disposed by its parent or the
+		///layout while the italic was shown, and setting it back threw (closing after a typed payment was discarded).</summary>
+		private ControlItalic _controlItalicClaimStatus;
 		#endregion Fields - pay in place
 
 		#region Hooks
@@ -41,9 +41,10 @@ namespace OpenPmsDental {
 			gridProc.CellSelectionCommitted+=gridProc_PayCellSelectionCommitted;
 			gridProc.MouseDown+=gridProc_PayMouseDown;
 			_toolTipPay=new ToolTip();
+			_controlItalicClaimStatus=new ControlItalic(comboClaimStatus);
 			Disposed+=(sender,e) => {
 				_toolTipPay.Dispose();
-				_fontClaimStatusItalic?.Dispose();
+				_controlItalicClaimStatus.Dispose();
 			};
 			PayInPlace_UpdateButtons();
 		}
@@ -380,20 +381,14 @@ namespace OpenPmsDental {
 				if(indexReceived>-1 && comboClaimStatus.SelectedIndex!=indexReceived) {
 					comboClaimStatus.SelectedIndex=indexReceived;
 				}
-				if(_fontClaimStatusItalic==null) {
-					_fontClaimStatusNormal=comboClaimStatus.Font;
-					_fontClaimStatusItalic=new Font(_fontClaimStatusNormal,FontStyle.Italic);
-				}
-				comboClaimStatus.Font=_fontClaimStatusItalic;
+				_controlItalicClaimStatus?.Set(true);//null before Load
 				return;
 			}
 			if(_indexClaimStatusBeforePay>=0) {
 				comboClaimStatus.SelectedIndex=_indexClaimStatusBeforePay;
 				_indexClaimStatusBeforePay=-1;
 			}
-			if(_fontClaimStatusItalic!=null && comboClaimStatus.Font==_fontClaimStatusItalic) {
-				comboClaimStatus.Font=_fontClaimStatusNormal;
-			}
+			_controlItalicClaimStatus?.Set(false);//null before Load
 		}
 
 		private void PayInPlace_Discard() {

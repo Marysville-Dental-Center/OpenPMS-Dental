@@ -74,6 +74,7 @@ OpenPmsDental/UI/SheetLayoutController	keeps	sheet content
 OpenPmsDental/UI/MessageBox	keeps	the Windows look (section 1)
 OpenPmsDental/UI/FolderBrowserDialog	keeps	the Windows look (section 1)
 OpenPmsDental/UI/ControlDoubleBuffered	no-drawing	a double-buffered base control
+OpenPmsDental/UI/ControlItalic	no-drawing	a control's own font in italic and back (Edit Claim's status box)
 OpenPmsDental/UI/FormLauncherHelper	no-drawing	opens windows
 OpenPmsDental/UI/ClinicSelector/ClinicPrefHelper	no-drawing	clinic preferences
 OpenPmsDental/UI/BordersDpi/MouseWatcher/*	no-drawing	the mouse hook
