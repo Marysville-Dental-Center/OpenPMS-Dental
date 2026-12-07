@@ -2039,3 +2039,13 @@ Removed: the **Import...** button of Rx Setup and its handler, the import previe
 rows in the layout data and approvals (gallery G-RX-IMPORT), the design (`rx-setup-import.md`), the port note, the how-to and its
 screenshot. Rx Setup's Add New and editing are unchanged; templates already added stay in `rxdef`. `NoHqTests` checks that the import
 stays gone. The 0.3 release notes keep their description of the shipped feature.
+
+## API-SET-1, part 2: two questions (2026-12-07)
+
+Asked after part 2 (a685a0f00) was built:
+
+- Which permission changes the user the Workflow jobs act as (`Workflow.ActsAsUserNum`), which the settings catalog had given Workflow
+  Setup (before, Security Admin only): "Security Admin (Recommended)". The catalog entry carries its own permission, Security Admin
+  (OpenPMS-Dental-API-Service's catalog design, f9e1d49, for that repository to build); the program follows the catalog.
+- Setup > eForms on a computer without an OpenPMS API address: "No tabs (Recommended)": the window is Open Dental's list of forms, and the
+  Settings and Patient App tabs appear only with an address, as built.

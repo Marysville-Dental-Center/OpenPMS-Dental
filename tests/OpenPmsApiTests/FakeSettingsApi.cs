@@ -119,7 +119,8 @@ namespace OpenPmsApi.Tests {
 				x => { x.ReferenceKind="TaskList"; x.IsNullable=true; x.Default=null; });
 			Add("Workflow","","Workflow.AlertTask.PriorityDefNum","With the priority","Reference","Setting",null,"WorkflowSetup",
 				x => { x.ReferenceKind="Definition"; x.DefinitionCategory="TaskPriorities"; x.IsNullable=true; });
-			Add("Workflow","","Workflow.ActsAsUserNum","Alert tasks are filed as","Reference","Setting","7","WorkflowSetup",
+			//Its own permission, Security Admin (owner, 2026-12-07; OpenPMS-Dental-API-Service docs/settings-catalog.md f9e1d49).
+			Add("Workflow","","Workflow.ActsAsUserNum","Alert tasks are filed as","Reference","Setting","7","SecurityAdmin",
 				x => { x.ReferenceKind="User"; x.IsNullable=true; x.Default=null; });
 			//Maintenance: Maintenance Setup changes it (the values are FakeMaintenanceApi's, Bind).
 			Add("Maintenance","","Maintenance.WorkDays","Weekdays maintenance falls on past the schedule","Weekdays","Setting",

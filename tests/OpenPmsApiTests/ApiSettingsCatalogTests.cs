@@ -290,6 +290,10 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",apiSettingsEditor.SetValue(apiSettingRowUser.Key,""));
 			Assert.AreEqual("{\"Workflow.AlertTask.PriorityDefNum\":21,\"Workflow.ActsAsUserNum\":null}",apiSettingsEditor.GetChanges().ToJsonString(),
 				"In the catalog's order.");
+			//The acting user is the catalog entry's own permission, Security Admin (owner, 2026-12-07): Workflow Setup alone does not save it.
+			CollectionAssert.AreEquivalent(new[] { "WorkflowSetup","SecurityAdmin" },apiSettingsEditor.GetPermissionsNeeded());
+			Assert.AreNotEqual("",apiSettingsEditor.GetMissingPermission(x => x==EnumPermType.WorkflowSetup));
+			Assert.AreEqual("",apiSettingsEditor.GetMissingPermission(x => x==EnumPermType.WorkflowSetup || x==EnumPermType.SecurityAdmin));
 			//A list of problems: the visible ones and any the setting names, checked.
 			ApiSettingsEditor apiSettingsEditorMe=Editor("PatientMe");
 			ApiSettingRow apiSettingRowConditions=apiSettingsEditorMe.GetRow("PatientMe.HealthHistory.DentalConditions");

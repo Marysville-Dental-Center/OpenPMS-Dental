@@ -54,6 +54,13 @@ changed. OpenPmsApiTests and NoHqTests pass as before.
   pictures); the fake API's `FakeSettingsApi` serves a catalog for every part.
 - **How-to:** [set up patient forms and the Patient App](../how-to/set-up-patient-forms-and-the-patient-app.md).
 
+## The owner's answers (2026-12-07)
+
+- **The acting user** (`Workflow.ActsAsUserNum`) needs **Security Admin**, as before: the catalog entry carries that permission of its own
+  (OpenPMS-Dental-API-Service's catalog design f9e1d49, for its own session to build). The program follows the catalog's permission
+  (`FakeSettingsApi` serves it; `ApiSettingsCatalogTests` checks that Workflow Setup alone does not save it).
+- **Setup > eForms without an API address** shows no tabs, as built.
+
 ## Left
 
 - The gallery's and the how-to's pictures: WPF draws nothing on a disconnected desktop, so `EFormsWindowGallery` (`OPMS_APISET1_GALLERY`,
