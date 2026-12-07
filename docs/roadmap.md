@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-06.
+Status on 2026-12-07.
 
 ## Planned
 
@@ -123,6 +123,21 @@ password in every request and checks no permissions on the server, so it is neit
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
+### The clearinghouse through the OpenPMS API: what follows
+
+The API is the practice's clearinghouse since CH-API, and claims it would enter on a payer's website wait for staff since HELD-CLAIMS
+(below, "Done in the next version"). Left for later packages, each with the API's clearinghouse work
+([specs/clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md) section 7; [specs/held-claims.md](specs/held-claims.md),
+"Not in this package"):
+
+- Retrying a failed delivery from Held Claims (the API's `retryClearinghouseDelivery`), once staff trust the failure reasons.
+- The payers' other settings in Clearinghouse Payers (fax number, address, channel order, radiographs by fax, tax ID) and payers the
+  practice adds.
+- The mailings to print (claims sent by mail) and the interventions a person must handle, in the program.
+- Claim attachments through the API.
+- The program's own 270 in 5010, and the API's events (reports and deliveries) in place of the timer and Refresh, once the program reads
+  the API's events.
+
 ### CareCredit, rebuilt direct to Synchrony
 
 Owner, 2026-11-28: "Rebuild it (vendor-direct list is right)" ([decisions/owner-questions.md](decisions/owner-questions.md)). CareCredit
@@ -208,7 +223,12 @@ computes or checks them.
 
 ## Done in the next version
 
-Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **Claims, reports and eligibility through the OpenPMS API** ([CH-API](port-notes/CH-API.md)): a clearinghouse can be the practice's
+  OpenPMS API, with Send Claims, Get Reports and eligibility as before.
+- **Held claims, each sent by a person** ([HELD-CLAIMS](port-notes/HELD-CLAIMS.md), owner, 2026-12-06): Held Claims in Insurance Claims and
+  each payer's Send Claims Automatically; its gallery approved by the owner on 2026-12-07.
 
 ## Released in 0.3.1
 
