@@ -132,10 +132,10 @@ claims are sent. Choosing **OpenPMS API** fills empty receiver fields with `ZZ` 
 
 ## 7. Not in this package
 
-**Delta claims:** until the API can hold a claim for a person to send through the payer's site (the API's next specification), a Delta
-claim sent through this connection would be planned to mail; the owner decided Delta claims are sent by a person until that automation is
-proven. So an office routes Delta's payer IDs to another clearinghouse until the held-claim operations exist. That is setup, not code here;
-the how-to guide says it.
+**Claims a person sends:** a claim to a payer the API reaches by entering it on the payer's website waits, held, until a person sends it
+(the owner: claims are sent by a person until that automation is proven). The program's list of held claims and the payer setting that
+makes them automatic are their own package, [HELD-CLAIMS](held-claims.md). Until it ships, an office routes such payers' IDs to another
+clearinghouse; that is setup, not code here, and the how-to guide says it.
 
 Attachments (the API has `attachments`; the claim window's attachment tab stays with the connections that have it), the window for mailings
 to print and for interventions, claims held for a person to send through a payer's site, the program's 270 in 5010, and the event that would

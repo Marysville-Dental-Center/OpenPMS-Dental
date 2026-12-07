@@ -1,0 +1,99 @@
+# Held claims: each sent by a person until the payer's automation is trusted (HELD-CLAIMS)
+
+Status (2026-12-06): design, package HELD-CLAIMS, the program's side of the OpenPMS API's held deliveries (specification
+OpenPMS-Dental-API `51454e3`, `openapi/clearinghouse.yaml`; service `1a5fa53`), asked for by the API's clearinghouse work. It follows
+[CH-API](clearinghouse-openpms-api.md), the clearinghouse connection to the API.
+
+## Why
+
+The owner (2026-12-06, relayed by the clearinghouse work): "Staff will manually trigger claims until there's enough confidence in the
+automation. The workflow will be enabled when it's proven working."
+
+When the API is the practice's clearinghouse, a claim to a payer the API reaches by entering it on the payer's website is not sent on its
+own: its delivery waits, `Held`, until a person sends it. Each payer has a setting, `ElectronicClaims` (`Held` or `Automatic`, `Held` by
+default), that the practice changes to `Automatic` once it trusts how the API reaches that payer. The program needs:
+
+1. a list of the held claims, each with **Send** (and **Send by Mail**), and of the deliveries that failed, with their reason;
+2. the payer setting.
+
+The end-of-day claims check already lists held claims as not sent; nothing changes there.
+
+## 1. Where they go ([ui-organization.md](ui-organization.md))
+
+- **Held Claims** (daily part, U1 and U3): a new window, opened from a **Held Claims** button in the toolbar of **Insurance Claims** (the
+  Manage module's **Send Claims**), at the end of its electronic-claims group (after **Get Reports**, U7). Held claims are the claims
+  Send E-Claims handed to the API, so their home is beside it (U11 allows a fork button in Open Dental's window). The button is shown when
+  this computer has an OpenPMS API address (U8); when the API does not offer deliveries, the window says so.
+- **Clearinghouse Payers** (setup part, U2 and U9): a new window, opened from a **Payers** button in **Setup > Family/Insurance >
+  Clearinghouses**, shown when this computer has an OpenPMS API address. The setting is kept by the API (its owner); the window is only
+  where staff change it.
+- No main-toolbar count (U4 allows three, and a queue of held claims is checked when claims are sent, from Send Claims).
+- Both are added to section 4 of [ui-organization.md](ui-organization.md).
+
+## 2. Held Claims
+
+An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or **Failed**. Under it a grid, newest first:
+
+| Column | From |
+|---|---|
+| Date | The delivery's `DateTimeCreated` |
+| Patient | `PatNum`, the patient's name from the practice database (the program shows names; nothing about the patient is sent to the API) |
+| Carrier | The claim's carrier, from the practice database by `ClaimNum` |
+| Claim | `ClaimIdentifier` |
+| How | The parts' channels (Electronic, Mail) |
+| State | The delivery's `State` |
+| Reason | **Failed:** the first failed part's `FailReason`; **Held:** empty |
+
+- **Held**: `listClearinghouseDeliveries?State=Held`; **Failed**: `?State=Failed` (each matches the delivery's overall state), page by page.
+- **Send** (the selected claim) and **Send by Mail**: `sendClearinghouseDelivery` with an empty body, or `{"Channel":"Mail"}`. One claim
+  at a time, as the API's setting describes. The program checks `ClaimSend` first (the click says which permission is missing); the API
+  checks it again. The `Idempotency-Key` is the delivery's number, the channel and its `DateTStamp` as listed, so a retry after a dropped
+  connection replays the first answer and a later send of the same listing is refused by the API as already sent.
+- Answers: `200` refreshes the row (now `Pending`); `409 not_held` says "This claim was already sent." and refreshes; `422
+  channel_unavailable` says the payer cannot take it that way, in the API's words. Other failures show the API's message, as elsewhere.
+- **Failed** is shown, never resent from here: a part that stopped part way may have reached the payer's site, so the row's reason (the API's
+  words) and the window say to look on the payer's site before sending the claim another way (a printed claim from Insurance Claims). The
+  API's `retryClearinghouseDelivery` is not used in this package.
+- Fax is not offered: the API does not fax claims yet (`422`).
+- **Refresh**, and on opening. The program reads no API events today (the CRM refreshes on a timer); when it does, the window refreshes on
+  `clearinghouse.delivery.updated` and `clearinghouse.delivery.failed`. A failure also raises the API's DeliveryFailed workflow alert,
+  which the Workflow window shows already.
+- Double-click opens the claim (Edit Claim), as Insurance Claims does.
+
+## 3. Clearinghouse Payers
+
+An ordinary window listing `listClearinghousePayers` (page by page): **Payer**, **Payer IDs**, **Carriers** (names of `CarrierNums`
+from the practice database), **Channels** (each with its state), and a check column **Send claims automatically**. Checked is
+`Automatic`; unchecked, each claim waits for staff to send it from Held Claims. A line above the grid says so: "Send claims automatically:
+otherwise each claim to the payer waits in Held Claims until someone sends it."
+
+Changing a check: `getClearinghousePayer` (for its `ETag`), then `updateClearinghousePayer` with `If-Match` and
+`{"ElectronicClaims":"Held"|"Automatic"}`. The program checks `CarrierEdit` first, as for the API's other payer fields. A `412` (someone
+changed the payer meanwhile) reloads the row and says so; nothing else of the payer is edited here (its other fields are a later package).
+
+## 4. The client
+
+`ClearinghouseApiClient` gains `ListDeliveries(state)`, `SendDelivery(deliveryNum,channel,key)`, `ListPayers()`, `GetPayer(payerNum)`
+(with its ETag) and `UpdatePayerElectronicClaims(payerNum,eTag,isAutomatic)`. Each window checks that the API serves its operations
+(`/capabilities`): Held Claims `listClearinghouseDeliveries` and `sendClearinghouseDelivery`; Clearinghouse Payers the three payer
+operations. The logic (rows, keys, answers to messages) is in a business class, `OpenPmsApiHeldClaims`, testable without a window. The
+specification pin moves to `51454e3` and the operations are added to `tools/api-client/operations.txt`.
+
+## 5. Tests
+
+- `OpenPmsApiTests`: `FakeClearinghouseApi` gains deliveries and payers; tests for both lists page by page, Send and Send by Mail with
+  their keys and bodies, `409` and `422` as messages, a replayed send, the payer setting with `If-Match` and a `412`, and an API that does
+  not serve the operations.
+- The windows: a before/after gallery at 100% and 150% (Insurance Claims' toolbar, Clearinghouses, and the two new windows with fictional
+  deliveries and payers) for the owner.
+
+## 6. Documents
+
+The how-to [Send claims and check eligibility through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md) gains "Held
+claims" and the payer setting, with screenshots, and loses its line routing some payers' claims to another clearinghouse (CH-API's
+design, section 7, changes with it); a port note; the release notes; [ui-organization.md](ui-organization.md) section 4.
+
+## Not in this package
+
+Retrying a failed delivery (`retryClearinghouseDelivery`), the payer's other settings (fax number, address, channel order, radiographs
+by fax, tax ID), payers the practice adds, the mailings to print, interventions, and the API's events.

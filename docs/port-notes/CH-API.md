@@ -44,6 +44,7 @@ by the API's clearinghouse work on the owner's behalf (2026-12-06), with that wo
 
 ## Not in this package
 
-Delta claims through the API (until the held-claim specification exists, an office routes Delta's payer IDs to another clearinghouse),
+Held claims, sent by a person (their own package, [HELD-CLAIMS](../specs/held-claims.md); until then an office routes the payers the API
+reaches through their websites to another clearinghouse),
 attachments, the mailings and interventions window, the program's 270 in 5010, and the report event in place of the timer (design,
 section 7).

@@ -22,8 +22,8 @@ Manage. There is no login or password to set: each computer uses its own connect
 6. **Save**. In the Clearinghouses list, select it and click **Dental** under **Set Default**, and **Eligibility** to use it for
    eligibility too.
 
-Delta's claims are not sent through the API yet. Route Delta's payer IDs to another clearinghouse until the API can hold a claim for a
-person to send through the payer's site.
+A claim to a payer the API reaches through the payer's website waits until a person sends it. Until this version of Open PMS can list
+and send such claims, route those payers' IDs to another clearinghouse.
 
 ## Every day
 

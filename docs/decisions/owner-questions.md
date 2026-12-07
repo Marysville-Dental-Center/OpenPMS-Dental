@@ -1950,3 +1950,10 @@ already plugs into (the API's proposal, section 7.3). On the name, the owner: "W
 the API right?" Text people read says Open PMS sends claims, gets reports and checks eligibility through the OpenPMS API ("the clearinghouse
 connection to the API"); "comm bridge" stays only in the code that already has that name. Design:
 [specs/clearinghouse-openpms-api.md](../specs/clearinghouse-openpms-api.md) (package CH-API).
+
+## Held claims: each sent by a person (2026-12-06)
+
+Relayed by the OpenPMS API's clearinghouse work. The owner: "Staff will manually trigger claims until there's enough confidence in the
+automation. The workflow will be enabled when it's proven working." A claim to a payer the API reaches through the payer's website waits,
+held, until a person sends it; each payer's setting makes its claims automatic once trusted. Design:
+[specs/held-claims.md](../specs/held-claims.md) (package HELD-CLAIMS).
