@@ -1984,3 +1984,5 @@ Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The
 - The catalog and the sorting, asked as cards: "Catalog for every part now" (all seven parts' settings move to the catalog in API-SET-1,
   the existing settings screens with them) and, on the sorting of forms, patient app and online scheduling values, "Accept as designed".
   The other five parts' sorting is in the design's section 2.4, for the owner's review.
+- The other five parts' sorting (design section 2.4), asked as cards for front desk devices, speech and communication: "Yes, as designed"
+  to each. The design is decided; API-SET-1 is next.

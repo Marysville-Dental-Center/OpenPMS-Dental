@@ -1,7 +1,6 @@
 # Practice settings kept by the OpenPMS API: forms, online scheduling, patient self-service (API-SET)
 
-Status (2026-12-07): design, third round for the owner's review (the catalog for every part, section 2.4); packages API-SET-1 to
-API-SET-3. It details
+Status (2026-12-07): design, decided by the owner (three rounds, section 7); packages API-SET-1 to API-SET-3, API-SET-1 next. It details
 [openpms-api-mode.md](openpms-api-mode.md) section 3.10 (the owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings in
 openPMS. Apply this type of extraction in the future too.") against the specification the program is pinned to (OpenPMS-Dental-API
 `51454e3`), and applies the UI rules of 2026-12-02 ([ui-organization.md](ui-organization.md)), which came after section 3.10. The owner's
@@ -199,9 +198,7 @@ how-to with screenshots, a port note.
 Decided on 2026-12-07: the order 1, 2, 3; one permission, Patient Services Setup, granted at upgrade to groups that hold Setup; online
 scheduling in Setup > Appointments and the patient app in Practice settings; forms in Setup > Patient Forms, Open Dental's eForms window
 unchanged; values sorted into settings, derived values and constants (sections 2.1 to 2.3 accepted as designed); the settings catalog,
-for every part now.
-
-Open for the owner: the sorting of the other parts (section 2.4).
+for every part now. The other parts' sorting (section 2.4): front desk devices, speech and communication "Yes, as designed".
 
 ## Not in API-SET
 
