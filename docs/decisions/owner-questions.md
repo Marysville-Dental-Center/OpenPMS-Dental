@@ -2014,3 +2014,10 @@ program is designed as a whole ([scheduling-releases.md](../specs/scheduling-rel
 - A staff release's urgency and Open Dental's appointment priority (the ASAP List): "One concept (Recommended)". The API sets the planned
   appointment's priority from the urgency (OpenPMS-Dental-API `aec6844`).
 - Where a provider's defaults are set: "In the provider's window (Recommended)".
+
+## Parallel tracks (2026-12-07)
+
+While SREL-1 was being gated, the owner said: "You will need to manage, parallel tracks. Use sub agents for parallel work. Make sure builds
+don't step on each other", and then, asked whether it should be a standing rule: "Add to standing rule". It is in CLAUDE.md, "Fast
+iterations": the lead session manages the tracks and gives each to a subagent in its own worktree; builds stay in their own tree with
+`-nodeReuse:false`; gates and database test runs take one lock in turn; one track at a time changes the generated API client.

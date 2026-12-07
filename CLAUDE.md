@@ -67,6 +67,10 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **Test what the change affects:** `tools\run-tests.ps1 -Mode Targeted -Include <the suites that cover it>` while iterating; the gate is a
   full build plus the main suites; run `-Mode Full` after any wide change (UI, layout, schema, formats) and before every release.
 - **One gate run per worktree at a time.** Parallel work goes in separate worktrees, with its own scratch-database prefix.
+- **Parallel tracks run as subagents, and their builds never meet** (owner, 2026-12-07). The lead session manages the tracks and gives
+  each one to a subagent in its own worktree. Each track builds only in its own tree, with `-nodeReuse:false`. Every gate and every
+  `run-tests.ps1` run (they share MariaDB) holds one machine-wide lock, so only one runs at a time. The generated API client
+  (`tools/api-client/`, `ApiModels.g.cs`) is changed by one track at a time; the next one rebases first.
 - **Measure before tuning the build:** a binary log (`-bl`) and `-clp:PerformanceSummary`; never change a build default on a guess.
 - **Keep shared signatures stable while iterating:** CodeBase and OpenPmsDentalBusiness expose internals to other projects, so a changed
   signature there rebuilds most of the solution; edits inside method bodies do not.
