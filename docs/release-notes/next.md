@@ -7,6 +7,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 
 ## So far
 
+- **Patient Services Setup.** A new permission of Open PMS's own, in place of eServices Setup, for setting up what patients do on their own
+  (online booking, the forms they owe, the patient app) through the OpenPMS API. It sits under Setup in Security, and the upgrade gives it
+  to every user group that has Setup (fork migration step 2026120701). ([Design](../specs/api-practice-settings.md#6-permission-patient-services-setup).)
 - **Claims, reports and eligibility through the OpenPMS API.** A clearinghouse can now be the practice's OpenPMS API: choose **OpenPMS API**
   as its connection in the clearinghouse setup, with no login or password. Send Claims, Get Reports and eligibility from the insurance plan
   then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get

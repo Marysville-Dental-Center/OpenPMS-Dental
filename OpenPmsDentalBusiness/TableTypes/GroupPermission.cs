@@ -934,6 +934,12 @@ namespace OpenPmsDentalBusiness{
 		///to every user group that holds UserQuery (19).</summary>
 		[Description("Analytics Drill Down")]
 		AnalyticsDrillDown=10203,
+		///<summary>10206 - OpenPMS API (fork only): set up the patient services, what patients do on their own (online booking, the forms they owe,
+		///the patient app): save their settings and rules through the API (docs/specs/api-practice-settings.md, section 6). Open PMS's own concept,
+		///in place of Open Dental's eServices Setup for these. No date limit. Granted by fork migration 2026120701 to every user group that holds
+		///Setup (8). 10204 and 10205 are taken by the API's specification (SpeechDictate, PredeterminationDecide).</summary>
+		[Description("Patient Services Setup")]
+		PatientServicesSetup=10206,
 	}
 }
 

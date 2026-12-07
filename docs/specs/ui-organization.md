@@ -2,13 +2,15 @@
 
 > **Status (2026-12-02): approved; the owner answered section 5 the same day; built by UI-ORG-1** ([port note](../port-notes/UI-ORG-1.md);
 > the owner approved its gallery on 2026-12-02, `G-UI-ORG-1`). The rules (section 3) hold for every UI element the program adds from now on and for the
-> program's own additions so far; Open Dental's own elements stay as they are unless staff ask for a change (U11). Section 4 lists what UI-ORG-1 changed; section 6.2's test
-> is built.
+> program's own additions so far; Open Dental's own elements change only with a design the owner approves, on a staff request or to
+> consolidate (U11, U12; owner, 2026-12-07: the program is designed as a whole, never an add-on). Section 4 lists what UI-ORG-1 changed;
+> section 6.2's test is built.
 
 The owner, 2026-12-02: "we want the UI to be more consistent. Just having everything show up everywhere in all modules defeat the purpose.
 should have an organization strategy", then "have a design yes. but don't change OD's existing stuff b/c we want to keep staff
 familariarty. This design the rule for future UI elements", and "future UI element and stuff we have added from OD". Later the same day,
 on five requests from staff: "Obey what staff wants. change my earlier rule. You can replace OD" ([owner-questions.md](../decisions/owner-questions.md)).
+On 2026-12-07: "Overall rule: approach ux holistically. Don't make it an addon to opendental. Find opportunities to consolidate when makes sense." (U12).
 
 The trigger: the Workflow window was hard to find. It is under Setup > Manage > Workflow and stays hidden until a background poll of the
 OpenPMS API has answered; staff looked for it in the Manage module. Adding a Manage module button as well would have put one window in two
@@ -169,10 +171,20 @@ Workflow** (jobs, templates, settings).
 opens on its own only for an event that needs the user now and in that flow. *Examples:* the incoming-call notice; **Materials used** when a
 procedure is completed.
 
-**U11. Open Dental's elements stay unless staff ask.** A fork element may be added to an Open Dental menu, toolbar or window where U1 to U10 put
-it; no Open Dental element is moved, renamed, hidden or reordered to make room. A staff request may change or replace Open Dental's own
-menus, modules, windows and behaviour, with a design and the owner's approval (owner, 2026-12-02). Re-implemented Open Dental features and
+**U11. Open Dental's elements change only by design.** A fork element may be added to an Open Dental menu, toolbar or window where U1 to U10
+put it; no Open Dental element is moved, renamed, hidden or reordered just to make room. Open Dental's own menus, modules, windows and
+behaviour change, or are replaced, with a design and the owner's approval: on a staff request (owner, 2026-12-02), or to consolidate
+(U12). Re-implemented Open Dental features and
 vendor-direct rebuilds take Open Dental's place (section 1).
+
+**U12. One program, designed as a whole** (owner, 2026-12-07: "Overall rule: approach ux holistically. Don't make it an addon to opendental. Find opportunities to consolidate when makes sense."). Staff use one program, so a feature
+is designed as part of it, never as an add-on beside Open Dental's screens. Its design starts from the job staff do and looks for the place
+that job already has, in Open Dental's elements or the program's, and consolidates where that makes sense: one window for one job (the
+setup of one thing in one place, not an Open Dental window for half of it and a fork window for the rest), one permission for one area, one
+name for one concept. Where an Open Dental element should change to consolidate, the design says so and the owner approves it (U11);
+staff familiarity is weighed, not a veto. Consolidation is not merging for its own sake: two jobs stay two places. *Example:* the patient
+services (online booking, the forms patients owe, the patient app) share one permission, so their setup is weighed as one place rather
+than three.
 
 ## 4. What the program has added so far
 
@@ -253,7 +265,7 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 | # | Element | Where now | Fits | Proposed |
 |---|---|---|---|---|
 | 33 | **Setup > SSH Host Keys** (and its button on Data Paths' SFTP tab, the prompt on a refused key) | Setup flat list | Yes (beside Data Paths and Security; one shortcut) | - |
-| 34 | The program's own permissions (Communication Contacts, Workflow Setup, Maintenance Setup, Inventory Adjust and the others) | Setup > Security | Yes | - |
+| 34 | The program's own permissions (Communication Contacts, Workflow Setup, Patient Services Setup, Maintenance Setup, Inventory Adjust and the others) | Setup > Security | Yes | - |
 | 35 | The settings table (`forksetting`) | No window of its own; each value is edited in its feature's setup ([settings table](fork-settings-table.md)) | Yes (U9) | - |
 | 36 | Vendor-direct rebuilds (Microsoft 365 email, Gmail API, PostcardMania, CareCredit and the others) | Setup > Program Links, Setup > Manage > E-mail, Tools > Advertising | Yes (U11) | - |
 | 37 | **Open in its own window**, Show its window, Put back in the main window (a right-click or Shift+click on a module's button; FB-2c); **Show on the right side**, Remove from the right side, and the right side's "Beside *module*:" row (FB-2c-5) | Module bar | Yes (U11: a staff-requested change to an Open Dental element, approved with its design, [modules side by side](fb2-modules-side-by-side.md); owner, 2026-12-02) | - |

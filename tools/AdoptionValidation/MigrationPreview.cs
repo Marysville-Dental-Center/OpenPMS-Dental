@@ -34,7 +34,8 @@ namespace AdoptionValidation {
 	///  Record Completion, the rows it lacks (MaintenanceGrantPlan). The routine maintenance tables are created empty.
 	///- the OpenPMS API permission grant step (the SQL step 2026112801, API-PERMS) gives CommContacts to every user group with Commlog Create or
 	///  Commlog Edit, WorkflowSetup to every user group with eServices Setup and AnalyticsDrillDown to every user group with User Query, the rows
-	///  they lack (ApiPermissionGrantPlan).
+	///  they lack (ApiPermissionGrantPlan); step 2026120520 gives CallRecordingListen to every user group with Security Admin and step 2026120701
+	///  PatientServicesSetup to every user group with Setup, the rows they lack (the same plan).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open

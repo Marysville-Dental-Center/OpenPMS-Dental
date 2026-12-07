@@ -119,6 +119,9 @@ namespace OpenPmsDental {
 						node3.Nodes.Add(node4);
 					node2.Nodes.Add(node3);
 					#endregion
+					//OpenPMS API (fork only): the patient services' settings and rules (online booking, patient forms, the patient app).
+					node3=SetNode(EnumPermType.PatientServicesSetup);
+					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.Schedules);
 					node2.Nodes.Add(node3);
 					node3=SetNode("Security");

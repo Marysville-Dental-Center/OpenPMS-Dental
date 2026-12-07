@@ -69,7 +69,7 @@ same code):
    guide of each slot of a patient's mount). The OpenPMS API permission step gives the new Communication Contacts, Notes and Inbox permission
    to every user group that has Commlog Create or Commlog Edit, Workflow Setup to every user group that has eServices Setup, and Analytics
    Drill Down to every user group that has User Query; its step 2026120520 gives Listen to Call Recordings to every user group that has
-   Security Admin. The settings step (2026110731) moves only rows that release 0.0 wrote under
+   Security Admin, and step 2026120701 gives Patient Services Setup to every user group that has Setup. The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -345,6 +345,9 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   group(s) with SecurityAdmin (user group ...).` The adoption log says "Granted CallRecordingListen to N user group(s) with SecurityAdmin":
   the office's administrators may play call recordings; an administrator gives them to other groups in Security. `... changes nothing: ...`
   is just as normal.
+- `Step 2026120701 (Patient Services Setup) adds N grouppermission row(s) (FKey 0, no date limit): PatientServicesSetup to N of the N user
+  group(s) with Setup (user group ...).` The adoption log says "Granted PatientServicesSetup to N user group(s) with Setup": whoever sets up
+  the practice may also set up online booking, patient forms and the patient app. `... changes nothing: ...` is just as normal.
 - `Steps 2026110211 to 2026110213 (inventory tracking) create the tables of this program supplyledger, supplylot, supplyproccode,
   supplysetting, supplyprocpending, supplycount, supplycountline and change no Open Dental table; the stock ledger gets N opening balance
   row(s), one per supply with stock (SupplyNum ...), LevelOnHand rounded to 2 decimals at the supply's price; supply itself is not changed.

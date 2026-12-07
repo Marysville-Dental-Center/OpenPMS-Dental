@@ -119,4 +119,34 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
 			return "Granted "+PERM_TYPE+" to "+count+" user group(s) with "+SOURCE_PERM_TYPE;
 		}
 	}
+
+	///<summary>Step 2026120701 (db/migrations/2026120701_patient_services_setup.sql; package API-SET, docs/specs/api-practice-settings.md,
+	///section 6; owner, 2026-12-07): every user group that holds Setup gets Patient Services Setup, FKey 0 and no date limit, once per
+	///database. The SQL step does the work; this is its rule, which the adoption tools (ApiPermissionGrantPlan) and the tests share.</summary>
+	public static class PatientServicesSetupGrant {
+		///<summary>The level of the step, db/migrations/2026120701_patient_services_setup.sql.</summary>
+		public const long LEVEL=2026120701;
+		///<summary>The permission the step grants.</summary>
+		public const EnumPermType PERM_TYPE=EnumPermType.PatientServicesSetup;
+		///<summary>The permission of which a user group must hold a row to get it.</summary>
+		public const EnumPermType SOURCE_PERM_TYPE=EnumPermType.Setup;
+
+		///<summary>The rows to insert, given every grouppermission row of the database as (UserGroupNum, PermType): each user group, in UserGroupNum
+		///order, that has a Setup row (whatever its FKey or date limits) and no PatientServicesSetup row. FKey 0, no date limit.</summary>
+		public static List<ApiPermissionGrants.Grant> Plan(List<(long UserGroupNum,int PermType)> listRows) {
+			HashSet<long> setHolding=new HashSet<long>(listRows.Where(x => x.PermType==(int)PERM_TYPE).Select(x => x.UserGroupNum));
+			return GetSourceGroups(listRows).Where(x => !setHolding.Contains(x))
+				.Select(x => new ApiPermissionGrants.Grant { UserGroupNum=x,PermType=PERM_TYPE }).ToList();
+		}
+
+		///<summary>The user groups that hold Setup, in UserGroupNum order.</summary>
+		public static List<long> GetSourceGroups(List<(long UserGroupNum,int PermType)> listRows) {
+			return listRows.Where(x => x.PermType==(int)SOURCE_PERM_TYPE).Select(x => x.UserGroupNum).Distinct().OrderBy(x => x).ToList();
+		}
+
+		///<summary>The step's log line, its "-- log:" line: "Granted PatientServicesSetup to 1 user group(s) with Setup".</summary>
+		public static string Describe(int count) {
+			return "Granted "+PERM_TYPE+" to "+count+" user group(s) with "+SOURCE_PERM_TYPE;
+		}
+	}
 }

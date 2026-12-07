@@ -1,6 +1,7 @@
 // API-PERMS (docs/specs/openpms-api-permissions.md): fork migration step 2026112801 gives the OpenPMS API's new permissions to the user groups
-// that hold their stand-ins, and step 2026120520 gives Listen to Call Recordings to the user groups with Security Admin, on synthetic user groups
-// and on the user groups of db/init/new-database.sql, each run twice. The scratch databases
+// that hold their stand-ins, step 2026120520 gives Listen to Call Recordings to the user groups with Security Admin, and step 2026120701 (API-SET)
+// gives Patient Services Setup to the user groups with Setup, on synthetic user groups and on the user groups of db/init/new-database.sql, each
+// run twice. The scratch databases
 // are named apiperms_<run>_<purpose> and dropped afterwards. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -188,6 +189,74 @@ namespace ForkMigrationTests {
 				Assert.AreEqual(0,RunStep(database,CallRecordingListenGrant.LEVEL).Count,"The file has the step's rows already.");
 				Assert.AreEqual(countBefore,Count("grouppermission"));
 				CollectionAssert.AreEqual(listAdminGroups,Groups(EnumPermType.CallRecordingListen),"Only the Security Admin groups hold it.");
+			}
+			finally {
+				DropScratch(database);
+			}
+		}
+
+		///<summary>Owner, 2026-12-07: Patient Services Setup goes to the groups that hold Setup. Synthetic user groups: two with Setup (one with a
+		///date limit on it), one with Setup and the permission already (with a date limit, which stays), one with eServices Setup only, one with
+		///Security Admin only. Step 2026120701 inserts exactly the planned rows (FKey 0, no date limit), logs one line, a second run inserts nothing,
+		///and a database whose ForkMigrationsApplied holds the level is skipped.</summary>
+		[TestMethod]
+		public void PatientServicesStep_GrantsTheSetupGroups_Once_AndLeavesEverythingElse() {
+			RequireServer();
+			string database=CreateScratch("patsvc");
+			try {
+				CreateTables();
+				InsertRows((301,EnumPermType.Setup,0),(302,EnumPermType.Setup,30),(303,EnumPermType.Setup,0),
+					(303,EnumPermType.PatientServicesSetup,7),(304,EnumPermType.EServicesSetup,0),(305,EnumPermType.SecurityAdmin,0));
+				string checksumBefore=Checksum();
+				long countBefore=Count("grouppermission");
+				long groupPermNumMax=PIn.Long(DataCore.GetScalar("SELECT MAX(GroupPermNum) FROM grouppermission"));
+				List<ApiPermissionGrants.Grant> listPlan=PatientServicesSetupGrant.Plan(ApiPermissionGrants.ReadRows());
+				List<string> listLog=RunStep(database,PatientServicesSetupGrant.LEVEL);
+				CollectionAssert.AreEqual(listPlan.Select(x => x.UserGroupNum+":"+(int)x.PermType).ToList(),
+					DataCore.GetTable("SELECT UserGroupNum,PermType FROM grouppermission WHERE GroupPermNum>"+POut.Long(groupPermNumMax)+" ORDER BY GroupPermNum")
+						.Select().Select(x => x[0].ToString()+":"+x[1].ToString()).ToList(),"The SQL inserts exactly Plan's rows, in Plan's order.");
+				CollectionAssert.AreEqual(new[] { "Granted PatientServicesSetup to 2 user group(s) with Setup" },listLog.ToArray(),string.Join("\r\n",listLog));
+				Assert.AreEqual(countBefore+2,Count("grouppermission"));
+				CollectionAssert.AreEqual(new long[] { 301,302,303 },Groups(EnumPermType.PatientServicesSetup));
+				Assert.AreEqual(2,Count("grouppermission WHERE PermType="+(int)EnumPermType.PatientServicesSetup+" AND UserGroupNum IN (301,302) "
+					+"AND FKey=0 AND NewerDays=0 AND NewerDate='0001-01-01'"),"FKey 0 and no date limit, also where Setup had one (group 302).");
+				Assert.AreEqual("7",DataCore.GetScalar("SELECT NewerDays FROM grouppermission WHERE UserGroupNum=303 AND PermType="+(int)EnumPermType.PatientServicesSetup),
+					"An existing row is not touched.");
+				Assert.AreEqual(checksumBefore,Checksum("WHERE PermType<>"+(int)EnumPermType.PatientServicesSetup+" OR UserGroupNum=303"),"No other row changed.");
+				Assert.AreEqual(0,RunStep(database,PatientServicesSetupGrant.LEVEL).Count,"A second run logs nothing.");
+				Assert.AreEqual(countBefore+2,Count("grouppermission"),"A second run inserts nothing.");
+				//Once per database: a grant an administrator removed is not given back.
+				DataCore.NonQ("DELETE FROM grouppermission WHERE UserGroupNum=301 AND PermType="+(int)EnumPermType.PatientServicesSetup);
+				DataCore.NonQ("INSERT INTO preference (PrefName,ValueString,Comments) VALUES ('ForkMigrationsApplied','2026120520,2026120701',NULL)");
+				ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions {
+					ListSteps=new List<ForkMigrationStep> { GetStep(PatientServicesSetupGrant.LEVEL) },RunAll=true });
+				Assert.AreEqual(0,result.ListStepsRun.Count);
+				Assert.AreEqual(1,result.ListStepsSkipped.Count);
+				Assert.AreEqual(0,Count("grouppermission WHERE UserGroupNum=301 AND PermType="+(int)EnumPermType.PatientServicesSetup));
+			}
+			finally {
+				DropScratch(database);
+			}
+		}
+
+		///<summary>The user groups of db/init/new-database.sql: every group with Setup holds Patient Services Setup after the step, which the
+		///regenerated file has already, so the step then adds nothing.</summary>
+		[TestMethod]
+		public void PatientServicesGrant_OnTheNewDatabaseGroups_TheSetupGroupsHoldIt() {
+			RequireServer();
+			string database=CreateScratch("patsvcnew");
+			try {
+				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
+				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
+				List<long> listSetupGroups=PatientServicesSetupGrant.GetSourceGroups(ApiPermissionGrants.ReadRows());
+				Assert.IsTrue(listSetupGroups.Count>0,"The new database has a group with Setup.");
+				CollectionAssert.IsSubsetOf(listSetupGroups,Groups(EnumPermType.PatientServicesSetup),"The regenerated file gives the Setup groups patient services.");
+				long countBefore=Count("grouppermission");
+				Assert.AreEqual(0,RunStep(database,PatientServicesSetupGrant.LEVEL).Count,"The file has the step's rows already.");
+				Assert.AreEqual(countBefore,Count("grouppermission"));
+				CollectionAssert.AreEqual(listSetupGroups,Groups(EnumPermType.PatientServicesSetup),"Only the Setup groups hold it.");
 			}
 			finally {
 				DropScratch(database);

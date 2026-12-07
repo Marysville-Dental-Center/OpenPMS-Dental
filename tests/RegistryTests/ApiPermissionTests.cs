@@ -17,7 +17,7 @@ namespace RegistryTests {
 	[TestClass]
 	public class ApiPermissionTests {
 		private static readonly EnumPermType[] _arrayApiPerms={ EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,
-			EnumPermType.AnalyticsDrillDown };
+			EnumPermType.AnalyticsDrillDown,EnumPermType.PatientServicesSetup };
 
 		[TestMethod]
 		public void Values_AreStable_InTheOpenPmsApiRange() {
@@ -26,6 +26,7 @@ namespace RegistryTests {
 			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
 			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
 			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
+			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);//10204 and 10205 are taken by the API's specification
 			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API && !x.IsTinyInt);//CH-API added its tinyint range
 			Assert.IsFalse(range.IsTinyInt);
 			Assert.AreEqual(10200,range.First);
@@ -48,6 +49,7 @@ namespace RegistryTests {
 			Assert.AreEqual("Listen to Call Recordings",EnumPermType.CallRecordingListen.GetDescription());
 			Assert.AreEqual("Workflow Setup",EnumPermType.WorkflowSetup.GetDescription());
 			Assert.AreEqual("Analytics Drill Down",EnumPermType.AnalyticsDrillDown.GetDescription());
+			Assert.AreEqual("Patient Services Setup",EnumPermType.PatientServicesSetup.GetDescription());
 			foreach(EnumPermType permType in _arrayApiPerms) {
 				Assert.IsFalse(GroupPermissions.IsReserved(permType),permType+" is not HQ-only: Set All grants it and the tree shows it.");
 				Assert.IsTrue(GroupPermissions.HasAuditTrail(permType),permType+" is not audit-trail-only and belongs in the audit trail filter.");
@@ -92,6 +94,10 @@ namespace RegistryTests {
 			//Main Menu > Reports: the drill-down right after User Query Admin.
 			AssertFollows(listOrder,EnumPermType.UserQueryAdmin,EnumPermType.AnalyticsDrillDown);
 			StringAssert.Contains(GetRegion(source,"Reports"),"EnumPermType.AnalyticsDrillDown");
+			//Main Menu > Setup: patient services between Dental School's last and Schedules, a child of Setup.
+			AssertFollows(listOrder,EnumPermType.AdminDentalEvaluations,EnumPermType.PatientServicesSetup);
+			AssertFollows(listOrder,EnumPermType.PatientServicesSetup,EnumPermType.Schedules);
+			StringAssert.Contains(source,"node3=SetNode(EnumPermType.PatientServicesSetup);\r\n\t\t\t\t\tnode2.Nodes.Add(node3);".Replace("\r\n",NewLineOf(source)));
 		}
 
 		private static string NewLineOf(string source) {
@@ -209,6 +215,51 @@ namespace RegistryTests {
 			StringAssert.Contains(readme,"| 2026120520 | `db/migrations/2026120520_call_recording_listen_admin.sql`");
 			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
 			StringAssert.Contains(spec,"Step **2026120520**");
+		}
+
+		///<summary>Owner, 2026-12-07: Patient Services Setup goes to the groups that hold Setup. Step 2026120701 gives it to every user group with
+		///Setup that has no row of it, once, FKey 0 and no date limit; nothing to the other groups, also not to a group with eServices Setup only.</summary>
+		[TestMethod]
+		public void PatientServicesGrant_GoesToEachSetupGroup_Once() {
+			Assert.AreEqual(EnumPermType.PatientServicesSetup,PatientServicesSetupGrant.PERM_TYPE);
+			Assert.AreEqual(EnumPermType.Setup,PatientServicesSetupGrant.SOURCE_PERM_TYPE);
+			Assert.AreEqual(8,(int)EnumPermType.Setup);
+			List<(long UserGroupNum,int PermType)> listRows=new List<(long,int)> {
+				(70,(int)EnumPermType.Setup),
+				(70,(int)EnumPermType.Setup),//two rows: still one grant
+				(10,(int)EnumPermType.Setup),
+				(10,(int)EnumPermType.SecurityAdmin),
+				(40,(int)EnumPermType.Setup),
+				(40,(int)EnumPermType.PatientServicesSetup),//has it already
+				(50,(int)EnumPermType.EServicesSetup),//Open Dental's eServices: no grant
+				(60,(int)EnumPermType.SecurityAdmin),
+			};
+			List<ApiPermissionGrants.Grant> listGrants=PatientServicesSetupGrant.Plan(listRows);
+			CollectionAssert.AreEqual(new[] { "10:PatientServicesSetup","70:PatientServicesSetup" },
+				listGrants.Select(x => x.UserGroupNum+":"+x.PermType).ToArray(),"UserGroupNum order; nothing for group 40, which has it, or 50 and 60.");
+			CollectionAssert.AreEqual(new long[] { 10,40,70 },PatientServicesSetupGrant.GetSourceGroups(listRows));
+			listRows.AddRange(listGrants.Select(x => (x.UserGroupNum,(int)x.PermType)));
+			Assert.AreEqual(0,PatientServicesSetupGrant.Plan(listRows).Count,"A second plan on the granted rows is empty.");
+			Assert.AreEqual(0,PatientServicesSetupGrant.Plan(new List<(long,int)>()).Count);
+			Assert.AreEqual("Granted PatientServicesSetup to 2 user group(s) with Setup",PatientServicesSetupGrant.Describe(2));
+			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.PatientServicesSetup),"Step 2026112801 does not grant it.");
+		}
+
+		[TestMethod]
+		public void PatientServicesGrantStep_HasItsDatedLevel_AndIsDocumented() {
+			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
+			SqlForkMigrationStep step=listSteps.OfType<SqlForkMigrationStep>().Single(x => x.Level==PatientServicesSetupGrant.LEVEL);
+			Assert.AreEqual(2026120701,step.Level);
+			Assert.AreEqual("2026120701_patient_services_setup.sql",step.FileName);
+			Assert.AreEqual("Patient Services Setup for the user groups with Setup",step.Name);
+			ForkMigrationRunner.ValidateStep(step);
+			Assert.AreEqual(1,listSteps.Count(x => x.Level==2026120701));
+			CollectionAssert.AreEqual(new[] { PatientServicesSetupGrant.Describe(3) },
+				step.ListLogFormats.Select(x => x.Replace(SqlForkMigrationStep.LOG_ROWS_PLACEHOLDER,"3")).ToList());
+			string readme=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Misc","ForkMigrations","README.md"));
+			StringAssert.Contains(readme,"| 2026120701 | `db/migrations/2026120701_patient_services_setup.sql`");
+			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
+			StringAssert.Contains(spec,"Step **2026120701**");
 		}
 		#endregion Upgrade grants
 	}

@@ -43,6 +43,7 @@ for the permissions of the API's features (50 values; later API permissions take
 | 10202 | `WorkflowSetup` | Workflow Setup | Set up the API's scheduled work: jobs, their triggers and templates, and see their runs |
 | 10203 | `AnalyticsDrillDown` | Analytics Drill Down | See the patients behind an analytics figure (the list a figure was counted from) |
 | 10204 | `SpeechDictate` | Speech Dictation | Dictate into a patient's chart through the API's speech part (proposed 2026-11-30 with a fork step of its own, 2026113010, granting it to every group holding `ChartModule`, which the API checks in its place until a database has that step; the API's `/speech`) |
+| 10206 | `PatientServicesSetup` | Patient Services Setup | Save the settings and rules of the patient services, what patients do on their own: online booking, the forms they owe, the patient app ([api-practice-settings.md](api-practice-settings.md), section 6; owner, 2026-12-07: Open PMS has no eServices). The API checks it in place of `EServicesSetup`. Granted by its own step 2026120701 to every group holding `Setup` |
 | 10205 | `PredeterminationDecide` | Predetermination Decision | Decide in the Treatment Plan module whether a procedure gets a predetermination ([predetermination-decision.md](predetermination-decision.md), package PREDET; reserved 2026-12-06 as 10204, moved to 10205 the same day because `SpeechDictate` had 10204 since 2026-11-30; built with PREDET-2). No upgrade grant: the administrator grants it to the providers' user group |
 
 Names are the ones the API's specification already uses (its `docs/decisions.md`, 2026-11-29). `CallRecordingListen` is separate from
@@ -61,6 +62,8 @@ Names are the ones the API's specification already uses (its `docs/decisions.md`
   messaging.
 - **Main Menu > Reports**, right after User Query Admin: **Analytics Drill Down**, beside the query permissions, which also show lists of
   patients.
+- **Main Menu > Setup**, between Dental School and Schedules: **Patient Services Setup**, a child of Setup, since opening the patient
+  services' windows needs Setup.
 
 ## 4. Date limits, the audit trail and Set All
 
@@ -83,6 +86,7 @@ for analytics drill-down. So that nobody loses access when the API switches to t
 | `CallRecordingListen` (10201) | `SecurityAdmin` (24), by its own step 2026120520 | The owner, 2026-12-05: the Admin group gets it by default. Listening to recordings is the most sensitive of the four, so the other groups get it only when an administrator ticks it in Security |
 | `WorkflowSetup` (10202) | `EServicesSetup` (91) | The stand-in of workflow setup |
 | `AnalyticsDrillDown` (10203) | `UserQuery` (19) | The stand-in of the drill-down |
+| `PatientServicesSetup` (10206) | `Setup` (8), by its own step 2026120701 | The owner, 2026-12-07: "Groups that hold Setup", so whoever sets up the practice can set up the patient services |
 
 Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdjustPresetGrants`):
 
@@ -111,11 +115,14 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   `CallRecordingListen` for every user group with `SecurityAdmin` that has no row of it, by the same rules (FKey 0, no date limit, once per
   database). Its level is above the steps already released, so a database that ran 2026112801 gets it at its next upgrade. The rule is
   `CallRecordingListenGrant.Plan` in `ApiPermissionSteps.cs`; log line "Granted CallRecordingListen to <n> user group(s) with SecurityAdmin".
+- Step **2026120701** (the SQL step `db/migrations/2026120701_patient_services_setup.sql`, one statement; owner, 2026-12-07) inserts
+  `PatientServicesSetup` for every user group with `Setup` that has no row of it, by the same rules. The rule is
+  `PatientServicesSetupGrant.Plan` in `ApiPermissionSteps.cs`; log line "Granted PatientServicesSetup to <n> user group(s) with Setup".
 - On adoption of an Open Dental 25.3.48 database it runs like the other grant steps: `migration-preview` lists the grants
-  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`, both steps), and adopt's row check (`AdoptionRowCheck`) allows exactly those
+  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`, all three steps), and adopt's row check (`AdoptionRowCheck`) allows exactly those
   `grouppermission` rows. No earlier step adds or removes a row of the source permissions (step 2026110206 adds Maintenance rows for the Security
-  Admin groups, not Security Admin rows), and neither step grants what the other reads, so the plans made from the original database are the
-  steps'.
+  Admin groups, not Security Admin rows; the Image Adjust Presets step reads Setup and adds no Setup row), and no step grants what another
+  reads, so the plans made from the original database are the steps'.
 - `db/init/new-database.sql` is regenerated with `tools/New-InitSql.ps1` (Windows, a migrated scratch database): its levels and the grant
   rows of its user groups.
 
@@ -131,10 +138,13 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
 - `tests/RegistryTests` (`ApiPermissionTests`, no database): the four numbers, their range and feature, their descriptions, not reserved,
   in the audit trail filter, no date limits; each appears once in the tree, in its place; the grant rules on synthetic rows (who gets what,
   no second row, no recordings grant from a stand-in); recordings to each Security Admin group once (`ListenGrant_GoesToEachSecurityAdminGroup_Once`);
+  Patient Services Setup to each Setup group once, none from eServices Setup (`PatientServicesGrant_GoesToEachSetupGroup_Once`);
   both steps' levels and their rows in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
   the four values and the range.
 - `tests/ForkMigrationTests` (`ApiPermissionGrantStepTests`, a scratch database): the SQL step on synthetic user groups inserts exactly the
   planned rows in the plan's order (FKey 0, no date limit), logs the three lines, leaves existing rows alone, inserts and logs nothing on a
   second run, and the runner skips it, `RunAll` too, on a database whose `ForkMigrationsApplied` holds its level; on the user groups of `db/init/new-database.sql` every group with a source permission ends with
   its grant, and the step adds no `CallRecordingListen`. Step 2026120520 the same way on synthetic groups (two Security Admin groups granted,
-  one that has it kept as it is, ChanSpy and Setup groups left alone), and in `db/init/new-database.sql` the Admin group holds it.
+  one that has it kept as it is, ChanSpy and Setup groups left alone), and in `db/init/new-database.sql` the Admin group holds it. Step
+  2026120701 likewise (two Setup groups granted, one that has it kept, eServices Setup and Security Admin groups left alone), and in
+  `db/init/new-database.sql` every Setup group holds it.

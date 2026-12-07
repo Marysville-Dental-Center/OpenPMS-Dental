@@ -122,6 +122,7 @@ namespace RegistryTests {
 			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
 			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
 			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
+			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);//API-SET, docs/specs/api-practice-settings.md, section 6
 			Assert.AreEqual(127,(int)AlertType.MaintenanceDueSoon);
 			Assert.AreEqual(126,(int)AlertType.MaintenanceOverdue);
 			Assert.AreEqual(119,(int)AlertType.InventoryLowStock);
@@ -142,13 +143,15 @@ namespace RegistryTests {
 			Assert.AreEqual(ForkEnums.FEATURE_RELEASE_CHANNEL,ForkEnums.GetFeature(DocumentMiscType.ForkRuntimeManifest));
 			Assert.AreEqual(ForkEnums.FEATURE_RELEASE_CHANNEL,ForkEnums.GetFeature(DocumentMiscType.ForkRuntimeSegment));
 			Assert.AreEqual(ForkEnums.FEATURE_IMAGING,ForkEnums.GetFeature(EnumPermType.ImageAdjustPresets));
-			foreach(EnumPermType permType in new[] { EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,EnumPermType.AnalyticsDrillDown }) {
+			foreach(EnumPermType permType in new[] { EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,EnumPermType.AnalyticsDrillDown,
+				EnumPermType.PatientServicesSetup })
+			{
 				Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(permType),permType.ToString());
 			}
 			//CH-API: the clearinghouse connection to the API, from the OpenPMS API's tinyint range.
 			Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(EclaimsCommBridge.OpenPmsApi));
 			Assert.AreEqual(111,(int)EclaimsCommBridge.OpenPmsApi);
-			Assert.AreEqual(21,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
+			Assert.AreEqual(22,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
 		}
 
 		[TestMethod]

@@ -1986,3 +1986,20 @@ Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The
   The other five parts' sorting is in the design's section 2.4, for the owner's review.
 - The other five parts' sorting (design section 2.4), asked as cards for front desk devices, speech and communication: "Yes, as designed"
   to each. The design is decided; API-SET-1 is next.
+
+## The program's UX designed as a whole (2026-12-07)
+
+The owner, 2026-12-07, after the API-SET placements were decided: "Overall rule: approach ux holistically. Don't make it an addon to opendental. Find opportunities to consolidate when makes sense."
+
+Recorded as CLAUDE.md "One program, designed as a whole" and [ui-organization.md](../specs/ui-organization.md) rule U12; rule U11 (Open
+Dental's elements stay unless staff ask, 2026-12-02) now lets a design consolidate Open Dental's elements too, with the owner's approval.
+Applied first to API-SET ([api-practice-settings.md](../specs/api-practice-settings.md), section 4), the same day, on three cards:
+
+- Patient forms, offered one window (Setup > eForms extended with the due rules and the settings) or the two decided earlier: "1 is good.
+  You can keep the name as eforms. Question: forms are data in OD, not part of the schema. Minor age maps to fields in the form. How are we
+  modeling this?"
+- Online booking and the patient app: "Beside their work (Recommended)": online booking stays in Setup > Appointments, the patient app's
+  settings become a tab of Setup > eForms, and Setup > OpenPMS API > Practice settings goes.
+- Minors, after the answer that the minor age is the practice's rule about the signer, not part of a form: "Link to the form
+  (Recommended)": the eForm designer gets a built-in condition "Patient is a minor", and fields marked as the signer's name and relationship
+  supply the signature's signer (design section 4.1).
