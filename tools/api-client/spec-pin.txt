@@ -5,8 +5,9 @@
 # text sent by PatNum or Phone is filed, and placed calls by Phone and PatNum; MAINT-API-1 moved it to main with routine maintenance's 26
 # operations (round 2, the item setup and the work days, then the Pass/Fail values' wording); CH-API moved it to main with the clearinghouse's
 # operations (docs/specs/clearinghouse-openpms-api.md); HELD-CLAIMS moved it to main with the held deliveries and the payers'
-# ElectronicClaims (docs/specs/held-claims.md). Move the pin to the first tag's commit in a package of its own.
+# ElectronicClaims (docs/specs/held-claims.md); API-PIN3 moved it to main with the settings catalog, Patient Services Setup and the
+# scheduling releases (docs/specs/api-practice-settings.md, docs/specs/scheduling-releases.md). Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=51454e31f299000e86bffde164adcfd0f698d028
+commit=aec6844155616711ccce3ab5258bb040acb1eecc
 version=1.0.0-draft
-bundle-sha256=c7f29420f8578dc58c85f24be3b5f21f0f97f88a00bf63e79cf92b645b9f0261
+bundle-sha256=bd58531abd8638a878bcfeed57b0615993e58e1774cd2765ef48ba4478623ea2

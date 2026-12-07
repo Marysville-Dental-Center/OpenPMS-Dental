@@ -10,6 +10,10 @@ is done and what is left.
 deprecated, and `PatientServicesSetup` in place of `EServicesSetup` on the forms and scheduling rules and the patient part's settings. The
 API's implementation design, every entry with its kind and default: OpenPMS-Dental-API-Service `docs/settings-catalog.md` (bb7c2f5).
 
+**The specification pin** (API-PIN3): `tools/api-client/spec-pin.txt` moved from `51454e3` to OpenPMS-Dental-API `aec6844` (the settings
+catalog and the scheduling releases), the generated client regenerated; only its header changed, since no operation the program calls
+changed. OpenPmsApiTests and NoHqTests pass as before.
+
 **The permission Patient Services Setup** (design section 6):
 
 - `EnumPermType.PatientServicesSetup` = 10206 in the OpenPMS API range ([FORK-ENUMS.md](FORK-ENUMS.md)), described "Patient Services
