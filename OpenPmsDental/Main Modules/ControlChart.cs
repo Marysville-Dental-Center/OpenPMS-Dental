@@ -9674,6 +9674,26 @@ namespace OpenPmsDental {
 		#endregion Methods - Private - Tab Movements
 
 		#region Methods - Private - Tab Planned
+		///<summary>The Planned Appts grid's columns; with isSchedulingShown (SREL-1, an API address) the Scheduling column after them, the note taking what
+		///is left. The grid is in BeginUpdate.</summary>
+		private void FillPlannedColumns(bool isSchedulingShown) {
+			gridPlanned.Columns.Clear();
+			GridColumn col;
+			col=new GridColumn(Lan.g("TablePlannedAppts","#"),25,HorizontalAlignment.Center);
+			gridPlanned.Columns.Add(col);
+			col=new GridColumn(Lan.g("TablePlannedAppts","Min"),35);
+			gridPlanned.Columns.Add(col);
+			col=new GridColumn(Lan.g("TablePlannedAppts","Procedures"),isSchedulingShown ? 140 : 175);
+			gridPlanned.Columns.Add(col);
+			col=isSchedulingShown ? new GridColumn(Lan.g("TablePlannedAppts","Note"),60) { IsWidthDynamic=true } : new GridColumn(Lan.g("TablePlannedAppts","Note"),175);
+			gridPlanned.Columns.Add(col);
+			col=new GridColumn(Lan.g("TablePlannedAppts","DateSched"),80);
+			gridPlanned.Columns.Add(col);
+			if(isSchedulingShown) {
+				gridPlanned.Columns.Add(new GridColumn(Lan.g("TablePlannedAppts","Scheduling"),115));
+			}
+		}
+
 		private void FillPlanned() {
 			if(IsPatientNull()) {
 				//clear patient data, might be left over if login sessions changed
@@ -9705,18 +9725,8 @@ namespace OpenPmsDental {
 			}
 			//Fill grid
 			gridPlanned.BeginUpdate();
-			gridPlanned.Columns.Clear();
-			GridColumn col;
-			col=new GridColumn(Lan.g("TablePlannedAppts","#"),25,HorizontalAlignment.Center);
-			gridPlanned.Columns.Add(col);
-			col=new GridColumn(Lan.g("TablePlannedAppts","Min"),35);
-			gridPlanned.Columns.Add(col);
-			col=new GridColumn(Lan.g("TablePlannedAppts","Procedures"),175);
-			gridPlanned.Columns.Add(col);
-			col=new GridColumn(Lan.g("TablePlannedAppts","Note"),175);
-			gridPlanned.Columns.Add(col);
-			col=new GridColumn(Lan.g("TablePlannedAppts","DateSched"),80);
-			gridPlanned.Columns.Add(col);
+			bool isSchedulingShown=SchedulingReleases_IsShown();//SREL-1: the Scheduling column, with an API address
+			FillPlannedColumns(isSchedulingShown);
 			gridPlanned.ListGridRows.Clear();
 			GridRow row;
 			_tablePlannedAll=Pd.TablePlannedAppts;
@@ -9768,6 +9778,9 @@ namespace OpenPmsDental {
 				else {//scheduled, complete and ASAP
 					row.Cells.Add(_tablePlannedAll.Rows[i]["dateSched"].ToString());
 				}
+				if(isSchedulingShown) {
+					row.Cells.Add("");//SREL-1: filled when the API answers (SchedulingReleases_FillColumnAsync)
+				}
 				row.ColorText=Color.FromArgb(PIn.Int(_tablePlannedAll.Rows[i]["colorText"].ToString()));
 				row.ColorBackG=Color.FromArgb(PIn.Int(_tablePlannedAll.Rows[i]["colorBackG"].ToString()));
 				row.Tag=PIn.Long(_tablePlannedAll.Rows[i]["AptNum"].ToString());
@@ -9779,6 +9792,7 @@ namespace OpenPmsDental {
 					gridPlanned.SetSelected(i,true);
 				}
 			}
+			SchedulingReleases_AfterFillPlanned();//SREL-1
 		}
 
 		///<summary>Sets item orders appropriately. Does not reorder list, and does not repaint/refill grid.</summary>

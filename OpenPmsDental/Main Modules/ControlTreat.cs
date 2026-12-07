@@ -146,6 +146,7 @@ namespace OpenPmsDental{
 			if(Programs.UsingEcwTightOrFullMode()) {
 				butPlannedAppt.Visible=false;
 			}
+			SchedulingReleases_MakeButton();//SREL-1: Plan + Release, with an API address
 		}
 
 		///<summary>Called every time local data is changed from any workstation.  Refreshes priority lists and lays out the toolbar.</summary>
@@ -2800,6 +2801,11 @@ namespace OpenPmsDental{
 		}
 		
 		private void butPlannedAppt_Click(object sender,EventArgs e) {
+			CreatePlannedAppt(isOpenAtScheduling:false);
+		}
+
+		///<summary>Plan Appt; with isOpenAtScheduling (SREL-1, Plan + Release) the new planned appointment's window opens at its Scheduling tab.</summary>
+		private void CreatePlannedAppt(bool isOpenAtScheduling) {
 			if(PatientCur==null) {
 				MsgBox.Show(this,"Please select a Patient.");
 				return;
@@ -2825,7 +2831,7 @@ namespace OpenPmsDental{
 				MsgBox.Show("The selected procedure(s) are already attached to Planned Appointment(s). Procedure(s) must be detached from Planned Appointment(s) before a new Planned Appointment can be created");
 				return;
 			}
-			AppointmentL.CreatePlannedAppt(PatientCur,itemOrder,listProcNumsSelected);
+			AppointmentL.CreatePlannedAppt(PatientCur,itemOrder,listProcNumsSelected,isOpenAtScheduling);
 		}
 
 		private void dateTimeTP_OnLeave(object sender,EventArgs e) {

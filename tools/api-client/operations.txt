@@ -147,3 +147,11 @@ sendClearinghouseDelivery
 listClearinghousePayers
 getClearinghousePayer
 updateClearinghousePayer
+# SREL-1 (docs/specs/scheduling-releases.md): scheduling releases of planned appointments.
+listSchedulingReleases
+createSchedulingRelease
+getSchedulingRelease
+updateSchedulingRelease
+withdrawSchedulingRelease
+listSchedulingReleaseSlots
+previewSchedulingReleaseSlots

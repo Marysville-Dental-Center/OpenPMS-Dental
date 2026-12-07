@@ -2826,6 +2826,9 @@
     <Compile Update="UI\Voice\FormMsgBox.Designer.cs">
       <DependentUpon>FormMsgBox.cs</DependentUpon>
     </Compile>
+    <Compile Update="User Controls\UserControlSchedulingRelease.Designer.cs">
+      <DependentUpon>UserControlSchedulingRelease.cs</DependentUpon>
+    </Compile>
     <Compile Update="User Controls\ContrFamilyEcw.Designer.cs">
       <DependentUpon>ContrFamilyEcw.cs</DependentUpon>
     </Compile>

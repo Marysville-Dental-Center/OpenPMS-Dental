@@ -20,3 +20,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   sends faxes), and the claims that failed with their reason. Each payer's **Send Claims
   Automatically** (Setup > Family/Insurance > Clearinghouses > Payers) lets its claims go on their own once the practice trusts it.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#held-claims), [design](../specs/held-claims.md).)
+- **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
+  provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
+  open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's
+  Planned Appts tab shows each release, Treatment Plan's **Plan + Release** makes the planned appointment and opens its release, and the
+  Planned Appointment Tracker's **Released** box lists the open releases for staff.
+  ([How-to](../how-to/release-a-planned-appointment.md), [design](../specs/scheduling-releases.md).)

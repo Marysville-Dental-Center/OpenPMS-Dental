@@ -59,6 +59,7 @@ namespace OpenPmsDental{
 				comboClinic.IncludeAll=false;
 			}
 			LayoutMenu();
+			SchedulingReleases_MakeFilter();//SREL-1: Released, with an API address
 			InitDateRange();
 			RefreshAptList();
 			Cursor=Cursors.Default;
@@ -118,8 +119,8 @@ namespace OpenPmsDental{
 			}
 		}
 
-		private void FillGrid(){
-			gridMain.BeginUpdate();
+		///<summary>The grid's columns (SREL-1: the Notes column gives the release while Released is ticked). The grid is in BeginUpdate.</summary>
+		private void FillGridColumns() {
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g(this,"Patient"),140);
 			gridMain.Columns.Add(col);
@@ -131,8 +132,13 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Procedures"),150);
 			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Notes"),195);
+			col=new GridColumn(SchedulingReleases_GetHeading(),195);//SREL-1: the release while Released is ticked
 			gridMain.Columns.Add(col);
+		}
+
+		private void FillGrid(){
+			gridMain.BeginUpdate();
+			FillGridColumns();
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			List<Patient> listPatients=null;
@@ -170,7 +176,7 @@ namespace OpenPmsDental{
 					row.Cells.Add(prov==null?Lan.g(this,"INVALID"):prov.Abbr);
 				}
 				row.Cells.Add(_listAppointmentsPlanned[i].ProcDescript);
-				row.Cells.Add(_listAppointmentsPlanned[i].Note);
+				row.Cells.Add(SchedulingReleases_GetText(_listAppointmentsPlanned[i]));
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
@@ -200,6 +206,7 @@ namespace OpenPmsDental{
 			long clinicNum=PrefC.HasClinicsEnabled ? comboClinic.ClinicNumSelected : -1;
 			_listAppointmentsPlanned=Appointments.RefreshPlannedTracker(order,provNum,siteNum,clinicNum,codeRangeFilter.StartRange,
 				codeRangeFilter.EndRange,dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo());
+			SchedulingReleases_Filter();//SREL-1: with Released ticked, only those with an open release
 		}
 
 		private void grid_MouseUp(object sender,MouseEventArgs e) {

@@ -460,6 +460,7 @@ namespace OpenPmsDental{
 			textNote.Focus();
 			textNote.SelectionStart = 0;
 			_isOnLoad=false;
+			Scheduling_Load();//SREL-1: a planned appointment's Scheduling tab, with an API address
 			Plugins.HookAddCode(this,"FormApptEdit.Load_End",_patient,butText);
 			Plugins.HookAddCode(this,"FormApptEdit.Load_end2",_appointment);//Lower casing the code area (_end) is the newer pattern for this.
 			Plugins.HookAddCode(this,"FormApptEdit.Load_end3",_appointment,_patient);
@@ -2763,6 +2764,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			#endregion
+			if(!Scheduling_IsValidToSave()) {//SREL-1: the release's values are checked before anything is saved
+				return;
+			}
 			if(!UpdateListAndDB(isClosing: true, doCreateSecLog: true, doInsertHL7: true)) {
 				return;
 			}
@@ -2792,6 +2796,7 @@ namespace OpenPmsDental{
 				}
 			}
 			Plugins.HookAddCode(this,"FormApptEdit.butOK_Click_end",_appointment,_appointmentOld,_patient);
+			Scheduling_SaveAfterAppointment();//SREL-1: the release, after the appointment is saved
 			DialogResult=DialogResult.OK;
 			if(!this.Modal) {
 				Close();

@@ -42,6 +42,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Track routine maintenance](track-routine-maintenance.md) | A board of the office's maintenance routines, what is due, and a record of each time one is done |
 | [Turn on the softphone](turn-on-the-softphone.md) | The office's calls placed and answered at the workstation, every workstation ringing on an incoming call |
 | [See who is calling](see-who-is-calling.md) | The caller's chart or CRM contact on the incoming-call notice and in the softphone window, and the calls placed and answered recorded in the CRM |
+| [Release a planned appointment for scheduling](release-a-planned-appointment.md) | A planned visit booked online by the patient within the provider's options, or scheduled by staff with an urgency, and the releases followed in the tracker |
 | [Call a number from any window](call-a-number-from-any-window.md) | A click on a phone number anywhere in the program places the call through the softphone |
 
 ## Writing a guide

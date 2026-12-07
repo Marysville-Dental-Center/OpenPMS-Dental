@@ -144,10 +144,11 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 A provider decides how a planned visit gets scheduled: the patient books it online from the provider's options, once the treatment plan is
 signed, or staff schedule it with the provider's preferences; routine work can be released automatically by procedure code. The OpenPMS
 API keeps the releases and sends the messages; the program is where providers and staff make and follow them
-([specs/scheduling-releases.md](specs/scheduling-releases.md)). Status: designed 2026-12-07; the API's specification is written.
+([specs/scheduling-releases.md](specs/scheduling-releases.md)). Status: SREL-1 built 2026-12-07 (in the next version); the API's
+specification is written, its implementation is built by the API's own repository.
 
-- **SREL-1** (planned): the Scheduling group in a planned appointment's window, the Chart's Scheduling column, Treatment Plan's
-  **Create Planned Appt and Release...**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
+- **SREL-1** (done, [port note](port-notes/SREL-1.md)): the Scheduling tab in a planned appointment's window, the Chart's Scheduling
+  column, Treatment Plan's **Plan + Release**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
 - **SREL-2** (planned): each provider's defaults in the provider's window, and the Releases tab of the online booking rule set window
   (with API-SET-3).
 
@@ -242,6 +243,9 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   OpenPMS API, with Send Claims, Get Reports and eligibility as before; its gallery approved by the owner on 2026-12-07.
 - **Held claims, each sent by a person** ([HELD-CLAIMS](port-notes/HELD-CLAIMS.md), owner, 2026-12-06): Held Claims in Insurance Claims and
   each payer's Send Claims Automatically; its gallery approved by the owner on 2026-12-07.
+- **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
+  whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
+  gallery awaits the owner.
 
 ## Released in 0.3.1
 

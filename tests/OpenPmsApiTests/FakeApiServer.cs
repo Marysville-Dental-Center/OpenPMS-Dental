@@ -90,6 +90,8 @@ namespace OpenPmsApi.Tests {
 		public FakeCommApi? Comm { get; set; }
 		///<summary>CH-API: the clearinghouse part this server serves, or null (none).</summary>
 		public FakeClearinghouseApi? Clearinghouse { get; set; }
+		///<summary>SREL-1: the scheduling releases part this server serves, or null (none).</summary>
+		public FakeSchedulingApi? Scheduling { get; set; }
 
 		///<summary>The UserNum the session's token belongs to (the createAuthSession request's), for the communication part's permission checks.
 		///</summary>
@@ -262,6 +264,9 @@ namespace OpenPmsApi.Tests {
 				if(Clearinghouse!=null) {
 					systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());
 				}
+				if(Scheduling!=null) {
+					systemCapabilities.Parts.Add(FakeSchedulingApi.MakePart());
+				}
 				if(FrontDesk.IsServed) {
 					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());
 				}
@@ -293,6 +298,10 @@ namespace OpenPmsApi.Tests {
 			//CH-API: the clearinghouse part, when a test gave the server one (FakeClearinghouseApi).
 			if(Clearinghouse!=null && path.StartsWith("/clearinghouse/",StringComparison.Ordinal)) {
 				return Clearinghouse.Answer(recordedRequest,method,path);
+			}
+			//SREL-1: the scheduling releases part, when a test gave the server one (FakeSchedulingApi).
+			if(Scheduling!=null && path.StartsWith("/scheduling/",StringComparison.Ordinal)) {
+				return Scheduling.Answer(recordedRequest,method,path);
 			}
 			//CRM-1: the communication part, when a test gave the server one (FakeCommApi).
 			if(Comm!=null && path.StartsWith("/comm/",StringComparison.Ordinal)) {

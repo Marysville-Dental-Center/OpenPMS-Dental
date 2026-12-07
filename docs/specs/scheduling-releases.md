@@ -1,7 +1,10 @@
 # Scheduling releases: the provider decides how a planned visit gets scheduled (SREL)
 
-Status (2026-12-07): design, the owner's choices of 2026-12-07 included (section 7); packages SREL-1 and SREL-2, not built. The API's part
-is specified (OpenPMS-Dental-API `16c5154`, `/scheduling/releases`, tag `SchedulingReleases`; `aec6844`, urgency and priority); the API's
+Status (2026-12-07): SREL-1 built ([port note](../port-notes/SREL-1.md); how-to
+[release-a-planned-appointment.md](../how-to/release-a-planned-appointment.md)); SREL-2 not built. The owner's choices of 2026-12-07 are in
+section 7. The API's part
+is specified (OpenPMS-Dental-API `16c5154`, `/scheduling/releases`, tag `SchedulingReleases`; `aec6844`, urgency and priority; `b72c4c7`, the
+preview of the options); the API's
 implementation is built by its own repository. This document is the program's part, written under the rule that the program is designed as
 a whole ([ui-organization.md](ui-organization.md) U12).
 
@@ -28,7 +31,7 @@ The release is an instruction about one planned appointment, so it is edited **i
 
 | Part | Home | Other entries (each opens the same home) |
 |---|---|---|
-| Making and changing a release | **The appointment window of a planned appointment** (`FormApptEdit`, "Edit Planned Appointment"): a **Scheduling** group | Chart > Planned Appts: the new **Scheduling** column, and a right-click **Scheduling...** that opens the window at the group (U5). Treatment Plan > **Create Planned Appt**: a second choice, **Create Planned Appt and Release...**, opening the new planned appointment's window at the group |
+| Making and changing a release | **The appointment window of a planned appointment** (`FormApptEdit`, "Edit Planned Appointment"): a **Scheduling** tab beside the Comm Log | Chart > Planned Appts: the new **Scheduling** column, and a right-click **Scheduling...** that opens the window at the tab (U5). Treatment Plan: **Plan + Release** under **Plan Appt**, opening the new planned appointment's window at the tab |
 | Following releases (staff) | **Lists > Planned Appointment Tracker**, a **Released** filter | - |
 | A provider's defaults | **The provider's edit window** (Lists > Providers > Edit), an **Online scheduling releases** group (owner, 2026-12-07: "In the provider's window") | - |
 | The practice's settings and automatic rules | **Setup > Appointments > Online Scheduling**, the rule set window's **Releases** tab | - |
@@ -39,39 +42,50 @@ read-only. A save without `AppointmentCreate` says which permission is missing.
 
 ## 3. The appointment window's Scheduling group
 
-Shown only for a planned appointment. It takes the space a planned appointment leaves unused (the status row and the fields of a visit that
-has a time), so the window keeps its size; the exact layout is fixed by the gallery at 100% and 150% (UI-12 grid rules).
+Shown only for a planned appointment, as a **Scheduling** tab beside the **Comm Log** in the Comm Log's place: the Comm Log becomes the
+first tab, its **Show Automated Comm** box at the tab row's right end, so the window keeps its size and the release sits with the patient's
+other contact about the visit; the layout is fixed by the gallery at 100% and 150% (UI-12 grid rules). Opened from the Chart's
+**Scheduling...** or Treatment Plan's **Plan + Release**, the window opens at the Scheduling tab.
 
 - **How it gets scheduled:** *Not released* (today's behaviour) / *Patient books online* / *Staff schedule it*. A new release is pre-filled
   from the provider's preset (section 5).
-- *Patient books online*: **Options**, a small grid (dates from and to, days, from and to), empty meaning "Any time in the provider's
-  schedule"; **Operatories**; **Earliest** and **Latest** date; **After visit** (one of the patient's other planned or scheduled
+- *Patient books online*: **Options**, a small grid (dates from and to, days, from and to) with **Add** and **Remove**, empty meaning
+  "Any time in the provider's schedule"; **Operatories**; **Earliest** and **Latest** date; **After visit** (one of the patient's other planned or scheduled
   appointments) with at least and at most days; **Note to patient**; **Note to staff**; **Notify the patient now** (checked). A line
-  under the options gives how many open times they offer in the next three weeks (`listSchedulingReleaseSlots`), refreshed when they change,
+  under the options gives how many open times they offer in the next three weeks (`previewSchedulingReleaseSlots`, OpenPMS-Dental-API
+  `b72c4c7`, which takes the options as typed, before saving and before the plan is signed), refreshed when they change,
   so a provider sees at once when they are too tight. A line says when the plan is not signed yet, or the prior visit not scheduled.
 - *Staff schedule it*: **Urgency** (Routine, Soon, ASAP, By date), the needs, **Note to staff**, **Notify the patient** (the rule set's
   default). **Urgency is the appointment's priority** (owner, 2026-12-07: "One concept"): the window's existing **ASAP** box follows it
   (Soon and ASAP tick it, Routine and By date clear it) and ticking ASAP sets the urgency to ASAP; the API sets the planned appointment's
   `Priority` the same way, so Open Dental's **ASAP List** shows the urgent ones.
 - **State**, for a release already made: *Online until Jan 30*, *Waiting for signature*, *Waiting for prior visit*, *Options all taken*,
-  *Staff - ASAP*, *Booked Jan 12*, *Auto: Fillings*. For an exhausted release, **New options** and **Hand to staff**
-  (`withdrawSchedulingRelease` with `HandToStaff`); **Withdraw** for any open one.
-- **Saving:** the window's OK saves the appointment as today, then creates or updates the release (`createSchedulingRelease`,
-  `updateSchedulingRelease` with `If-Match`). A release the API refuses (`409`, `412`, `422`) shows the API's message and keeps the window open
-  with what was typed; the appointment's own changes are saved already, and the message says so. Cancel changes nothing.
+  *Staff - ASAP*, *Booked Jan 12*, *Auto: Fillings*. For an exhausted release, new options are typed into the grid (saving updates the
+  release, which opens again) or **Hand to staff** (`withdrawSchedulingRelease` with `HandToStaff`); **Withdraw** for any open one. Both
+  apply when the window is saved, as everything else in it does (the state line says *Withdrawn when the appointment is saved*), so Cancel
+  undoes them. Changing *Patient books online* to *Staff schedule it* hands the release to staff; any other change of mode withdraws the
+  release and makes the new one.
+- **Saving:** the window's OK first checks what was typed (dates, times, lengths of the notes; a message names the field and the window
+  stays open), saves the appointment as today, then creates or updates the release (`createSchedulingRelease`, `updateSchedulingRelease`
+  with `If-Match`, each with an `Idempotency-Key`). A release the API refuses (`409`, `412`, `422`) or cannot be reached shows the API's
+  message and says that the appointment is saved and the release is not; the window then closes as saved (for a new planned appointment
+  Cancel would delete it); opening the planned appointment again tries once more. Cancel changes nothing.
 - The logic (the group's values to the request, the state line, the urgency and ASAP rule) is in business classes, testable without a
   window.
 
 ## 4. The Chart, Treatment Plan and the tracker
 
-- **Chart > Planned Appts:** a **Scheduling** column after the existing ones, with the state line of section 3 (blank when not released),
-  read with one `listSchedulingReleases` call for the patient when the tab fills. Double-clicking a row opens the appointment window as
-  today; the right-click **Scheduling...** opens it at the group.
-- **Treatment Plan:** **Create Planned Appt** keeps its click; its drop-down adds **Create Planned Appt and Release...**, which makes the
-  planned appointment as today and opens its window at the Scheduling group.
-- **Planned Appointment Tracker:** a **Released** filter (with an API address) listing the planned appointments with an open release:
-  mode, state (exhausted first), urgency, latest date, the provider's preferences and the patient's preferred times. Scheduling a row works as
-  today; the API closes the release when the appointment is scheduled.
+- **Chart > Planned Appts:** a **Scheduling** column after the existing ones (the Note column takes the width that is left), with the state
+  line of section 3 (blank when not released), read in the background with one `listSchedulingReleases` call for the patient when the tab
+  fills, so the tab shows at once. Double-clicking a row opens the appointment window as today; the right-click **Scheduling...** opens it at
+  the Scheduling tab.
+- **Treatment Plan:** **Plan Appt** keeps its click; **Plan + Release** under it makes the planned appointment as Plan Appt does and opens
+  its window at the Scheduling tab. With the button the column's buttons close up (Refresh moves into the free row above), so the two
+  planning buttons sit together. A button rather than a drop-down on Plan Appt: the choice stays in sight, as the column's other choices are.
+- **Planned Appointment Tracker:** a **Released** box under **Refresh** (with an API address) keeps the planned appointments with an open
+  release, options all taken first, then waiting, then open (the chosen order within each), and the **Notes** column becomes **Release**: the
+  state line (mode, state, urgency), a staff release's needs (parts of day, an assistant, with the next hygiene visit, the latest date) and
+  the note to staff. Scheduling a row works as today; the API closes the release when the appointment is scheduled.
 
 ## 5. The provider's preset and the practice's settings
 

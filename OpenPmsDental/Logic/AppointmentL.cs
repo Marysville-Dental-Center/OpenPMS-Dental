@@ -413,7 +413,8 @@ namespace OpenPmsDental{
 		}
 
 		///<summary></summary>
-		public static PlannedApptStatus CreatePlannedAppt(Patient patient,int itemOrder,List<long> listPreSelectedProcNums=null) {
+		///<param name="isOpenAtScheduling">SREL-1: the window opens at the planned appointment's Scheduling tab (Treatment Plan's Plan + Release).</param>
+		public static PlannedApptStatus CreatePlannedAppt(Patient patient,int itemOrder,List<long> listPreSelectedProcNums=null,bool isOpenAtScheduling=false) {
 			if(patient==null) {
 				MsgBox.Show("Appointments","Error creating planned appointment.  No patient is currently selected.");
 				return PlannedApptStatus.Failure;
@@ -449,6 +450,7 @@ namespace OpenPmsDental{
 			Appointments.Insert(appointment);
 			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listPreSelectedProcNums);
 			formApptEdit.IsNew=true;
+			formApptEdit.IsOpenAtScheduling=isOpenAtScheduling;
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK){
 				return PlannedApptStatus.FillGridNeeded;
