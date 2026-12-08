@@ -39,7 +39,8 @@ OpenPMS-Dental-API-Service `4b2bb39` (not yet deployed); the tests here run agai
 - Gallery G-SREL-1: the appointment window (Comm Log tab, Patient books online, Staff schedule it), the Chart's Planned Appts tab,
   Treatment Plan and the tracker, before and after, with fictional rows (`OPMS_UI_SREL_GALLERY_STATE`, `SchedulingReleaseGallery`), at 100%
   and 150%, audited before the owner sees it (the options grid's title band and End column, the new controls' fonts at 150%, the Chart's
-  Note column, the planning buttons kept together, the Released box's font). It awaits the owner's approval.
+  Note column, the planning buttons kept together, the Released box's font). Redrawn at 101d0a89a and approved by the owner on 2026-12-08
+  (12 pictures; `approved.tsv`, G-SREL-1).
 
 ## Not in this package
 

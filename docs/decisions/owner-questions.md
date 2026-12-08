@@ -2058,3 +2058,7 @@ The owner approved gallery G-API-SET-2 on 2026-12-08: "Approve" (42 pictures at 
 Edit Due Rule and the Forms tab's Due when column, drawn at 78b0889b5; the eForm designer's "Patient is a minor" and "Used as", the field
 picker and Fill eForm for a minor and an adult, drawn at 2276300a3; `approved.tsv`). The choices the design left open, listed in
 [API-SET-2](../port-notes/API-SET-2.md), were shown with it; the approval names the pictures only.
+
+The owner approved gallery G-SREL-1 on 2026-12-08: "G-SREL-1: approved" (12 pictures at 100% and 150%, redrawn at 101d0a89a: the
+appointment window's Scheduling tab for a planned appointment, the Chart's Scheduling column, Treatment Plan's Plan + Release and the tracker's
+Released filter; [SREL-1](../port-notes/SREL-1.md); `approved.tsv`).
