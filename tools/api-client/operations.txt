@@ -154,3 +154,9 @@ getSettingValues
 updateSettingValues
 listSpeechReviewAssistants
 setSpeechReviewAssistants
+# API-SET-2 (docs/specs/api-practice-settings.md, sections 4.1 and 5): the forms' due rules, in Setup > eForms' Due Rules tab.
+listFormsRules
+createFormsRule
+getFormsRule
+updateFormsRule
+deleteFormsRule

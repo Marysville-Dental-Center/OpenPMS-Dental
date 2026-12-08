@@ -7,8 +7,9 @@
 # operations (docs/specs/clearinghouse-openpms-api.md); HELD-CLAIMS moved it to main with the held deliveries and the payers'
 # ElectronicClaims (docs/specs/held-claims.md); API-PIN3 moved it to main with the settings catalog, Patient Services Setup and the
 # scheduling releases (docs/specs/api-practice-settings.md, docs/specs/scheduling-releases.md); SREL-1 to main with the release
-# preview. Move the pin to the first tag's commit in a package of its own.
+# preview; API-SET-2 to main with minors in the form (docs/specs/api-practice-settings.md, section 4.1). Move the pin to the first
+# tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=b72c4c78ff1970a8bde56bd1d0659fd16df23ce7
+commit=e0a021fa4f0fe4a01d3c1302940eb6434c8b7c77
 version=1.0.0-draft
-bundle-sha256=046fbc28f4171948967a1e9c6ed6ed2f9b19856177448036fca5310e6ee33c57
+bundle-sha256=33a7f14bf1f259c7e29d9c63d1fca0e13d63520969cacfece16e780b9efde2a8

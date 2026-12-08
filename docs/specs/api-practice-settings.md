@@ -158,8 +158,15 @@ which the API applies to every form with a signature box. The owner decided on 2
   (reserved names), as the consent fields use names.
 - A form without such fields keeps the API's own prompt for the signer. In the office, the program's own fill window resolves the condition
   the same way.
-- The specification describes both reserved names (forms part); the API resolves the condition when it serves a form for a patient and takes
-  the signer from the marked fields. Built with API-SET-2.
+- The specification describes both reserved names (forms part, OpenPMS-Dental-API e0a021f); the API resolves the condition when it serves
+  a form for a patient and takes the signer from the marked fields (OpenPMS-Dental-API-Service's design `docs/forms-minors.md`, 213388b).
+  Built with API-SET-2. The names:
+  - `ConditionalParent` = **`{PatientIsMinor}`** (its `ConditionalValue` stored empty). The designer refuses `{PatientIsMinor}` as a
+    field's label, so no field is its parent; the API serves such a field for a minor only, with no condition, and leaves it out for anyone
+    else (never required, shown or stored for an adult).
+  - `ReportableName` = **`SignerName`** or **`SignerRelationship`** on a text field (compared without regard to case), served with
+    `UsedAs`; its answer is the signature's signer when the signing request leaves that one empty, and a value the request sends is
+    kept. The designer's "Used as" sets the name; the program's fill window, once both are on a minor's form, does not ask again.
 
 ## 5. The rule lists (forms due rules, booking rule sets)
 
