@@ -32,6 +32,8 @@ namespace OpenPmsApi.Tests {
 						WpfControls.UI.Button butCall=(WpfControls.UI.Button)typeof(FrmCrmContact).GetField("butCall",FLAGS_C2C)!.GetValue(frmCrmContact)!;
 						Assert.AreEqual(isEnabled,butCall.IsEnabled,clickToCall+" "+state);
 						StringAssert.StartsWith(butCall.ToolTipText,toolTip,clickToCall+" "+state);
+						//WPF's ToolTip: a Window here (WpfControls.UI.ToolTip) crashed on hover, "Window must be the root of the tree".
+						Assert.IsInstanceOfType(butCall.ToolTip,typeof(System.Windows.Controls.ToolTip),clickToCall+" "+state);
 					}
 					finally {
 						Environment.SetEnvironmentVariable("OPMS_CRM1_CLICKTOCALL",null);

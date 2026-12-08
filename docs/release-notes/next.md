@@ -37,3 +37,6 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 - **Removed: importing prescription templates from a file.** Rx Setup no longer has **Import...** (added in 0.3). A practice's reference
   data, its prescription templates included, is kept as reviewed SQL and applied to the database outside the program; Rx Setup's Add New
   and editing are unchanged. ([Owner decision](../decisions/owner-questions.md#rx-setups-import-removed-2026-12-07).)
+- **Fixed: CRM contact window stopping the program when placing a call** (staff report): resting the mouse on the Call button
+  (or Send, Picture or Add to Open PMS) stopped the program with "Window must be the root of the tree". A button's tooltip is now
+  an ordinary tooltip, as WPF expects.

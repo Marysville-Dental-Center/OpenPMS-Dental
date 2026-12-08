@@ -309,13 +309,14 @@ How to use the Button control:
 
 		public string ToolTipText{
 			get{
-				if(this.ToolTip is ToolTip toolTip){
-					return toolTip.Content.ToString();
+				//WPF's ToolTip, not WpfControls.UI.ToolTip: that one is a Window, and WPF throws "Window must be the root of the tree" when it shows.
+				if(this.ToolTip is System.Windows.Controls.ToolTip toolTip){
+					return toolTip.Content?.ToString();
 				}
 				return null;
 			}
 			set{
-				ToolTip toolTip=new ToolTip();
+				System.Windows.Controls.ToolTip toolTip=new System.Windows.Controls.ToolTip();
 				toolTip.Content=value;
 				this.ToolTip=toolTip;
 			}
