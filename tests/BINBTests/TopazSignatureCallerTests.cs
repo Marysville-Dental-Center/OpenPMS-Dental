@@ -85,8 +85,9 @@ namespace BINBTests {
 					"The call at "+match.Index+" is first in its try: "+textBetween);
 				Assert.IsTrue(listTryBlocks.Exists(x => x.Item1.Contains("FillFieldsFromControls();")),"The try's first catch is "+CATCH_HELPER);
 			}
-			Assert.AreEqual(4,countCalls,"Print, Save Image, the resize handler and the save (update this test if that changed).");
-			Assert.AreEqual(4,listTryBlocks.FindAll(x => x.Item1.Contains("FillFieldsFromControls();")).Count,"Each call has its own try.");
+			//API-SET-2: the fifth is the minor age read (ReadMinorAgeAsync), which refreshes the fields when the practice's age changes the answer.
+			Assert.AreEqual(5,countCalls,"Print, Save Image, the resize handler, the save and the minor age read (update this test if that changed).");
+			Assert.AreEqual(5,listTryBlocks.FindAll(x => x.Item1.Contains("FillFieldsFromControls();")).Count,"Each call has its own try.");
 			string textSave=GetMethodText(sourceFrm,"private void TryToSaveData() {");
 			string textCatchSave=AssertInHelperTry(textSave,"ctrlEFormFill.CheckTopazSignaturesReachable();","return;","FrmEFormFillEdit.TryToSaveData");
 			StringAssert.Contains(textCatchSave,"_wasError=true;");

@@ -456,22 +456,24 @@ namespace OpenPmsDental {
 			DateTime dateFilled)
 		{
 			long eFormNum=EFormCur.EFormNum;
-			try{
-				int minorAge=await System.Threading.Tasks.Task.Run(()=>EFormMinorRules.ReadMinorAge(funcRead,
-					line=>ODException.SwallowAnyException(()=>Logger.WriteLine("EForm "+eFormNum+": "+line,"EFormMinor"))));
-				if(EFormCur.PatNum!=patNum || !IsLoaded){
-					return;
-				}
-				EnumEFormPatientMinor eFormPatientMinor=EFormMinorRules.Resolve(dateBirth,dateFilled,minorAge);
-				if(EFormCur.ListEFormFields.Exists(x=>x.PatientMinor!=eFormPatientMinor)){
-					EFormMinorRules.SetPatientMinor(EFormCur.ListEFormFields,eFormPatientMinor);
-					ctrlEFormFill.FillFieldsFromControls();
-					ctrlEFormFill.SetVisibilities(ctrlEFormFill.GetPageShowing(),forceRefresh:true);
-				}
+			int minorAge=await System.Threading.Tasks.Task.Run(()=>EFormMinorRules.ReadMinorAge(funcRead,
+				line=>ODException.SwallowAnyException(()=>Logger.WriteLine("EForm "+eFormNum+": "+line,"EFormMinor"))));
+			if(EFormCur.PatNum!=patNum || !IsLoaded){
+				return;
 			}
-			catch(Helper32Exception ex){
+			EnumEFormPatientMinor eFormPatientMinor=EFormMinorRules.Resolve(dateBirth,dateFilled,minorAge);
+			if(!EFormCur.ListEFormFields.Exists(x=>x.PatientMinor!=eFormPatientMinor)){
+				return;
+			}
+			EFormMinorRules.SetPatientMinor(EFormCur.ListEFormFields,eFormPatientMinor);
+			try {
+				ctrlEFormFill.FillFieldsFromControls();
+			}
+			catch(Helper32Exception ex) {
 				ex.DoNothing();//a lost Topaz signature: the box already says so, and a save says it again (as SetCtrlWidth)
+				return;
 			}
+			ctrlEFormFill.SetVisibilities(ctrlEFormFill.GetPageShowing(),forceRefresh:true);
 		}
 
 		#endregion Methods - private
