@@ -40,7 +40,7 @@ namespace OpenPmsDental {
 		private void FrmEFormFieldPicker_Load(object sender, EventArgs e) {
 			Lang.F(this);
 			if(IsMultiple){
-				labelSelect.Text="Select the field below which will be the parent responsible for showing or hiding the fields. Only check boxes and radio buttons are available";
+				labelSelect.Text="Select the field below which will be the parent responsible for showing or hiding the fields. Only check boxes and radio buttons are available. Patient is a minor shows the fields only for a patient younger than the minor age.";
 			}
 			groupParentValue.Visible=IsMultiple;
 			//API-SET-2: the built-in condition comes first; it names no field, so it is always there and never a duplicate.

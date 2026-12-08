@@ -164,6 +164,35 @@ namespace EFormTests {
 			Assert.AreEqual(3,EFormMinorRules.ClearHiddenByMinorRule(listEFormFields));
 			CollectionAssert.AreEqual(new[] { "X","Pollen","","","" },listEFormFields.Select(x => x.ValueString).ToArray());
 		}
+		///<summary>The cascade, as the API service leaves fields out (OpenPMS-Dental-API-Service 2d7ad8a): for an adult, a grandchild of a
+		///{PatientIsMinor} field (a child of its child, matched on its parent's English label cut to 255 characters) is hidden, never required and
+		///stored empty, its row kept; for a minor the chain is ordinary conditional logic.</summary>
+		[TestMethod]
+		public void Cascade_GrandchildOfAMinorOnlyField_HiddenNotRequiredStoredEmptyForAnAdult() {
+			string labelChildLong="The parent or guardian will sign below for the patient "+new string('x',260);
+			EFormField eFormFieldMinor=Field(EnumEFormFieldType.CheckBox,"Guardian present","X",EFormMinorRules.PatientIsMinor);
+			EFormField eFormFieldChild=Field(EnumEFormFieldType.CheckBox,labelChildLong,"X","Guardian present","X");
+			EFormField eFormFieldGrandchild=Field(EnumEFormFieldType.TextField,"Guardian's phone","(555)555-0102",labelChildLong.Substring(0,255),"X");
+			eFormFieldGrandchild.IsRequired=true;
+			EFormField eFormFieldOther=Field(EnumEFormFieldType.TextField,"Patient name","Alex Sample");
+			List<EFormField> listEFormFields=new List<EFormField> { eFormFieldOther,eFormFieldMinor,eFormFieldChild,eFormFieldGrandchild };
+			//A minor: the chain is shown, and the grandchild is required.
+			EFormMinorRules.SetPatientMinor(listEFormFields,EnumEFormPatientMinor.Minor);
+			EFormFields.SetIsHiddenConditFlags(listEFormFields);
+			Assert.IsFalse(eFormFieldGrandchild.IsHiddenCondit,"The grandchild matches its parent's label cut to 255 characters.");
+			eFormFieldGrandchild.ValueString="";
+			StringAssert.Contains(EForms.ValidateRequired(new EForm { ListEFormFields=listEFormFields },false).ErrorMsg,"Guardian's phone");
+			//An adult: all three hidden, nothing required, the answers emptied, the rows kept.
+			eFormFieldGrandchild.ValueString="(555)555-0102";
+			EFormMinorRules.SetPatientMinor(listEFormFields,EnumEFormPatientMinor.NotMinor);
+			EFormFields.SetIsHiddenConditFlags(listEFormFields);
+			CollectionAssert.AreEqual(new[] { false,true,true,true },listEFormFields.Select(x => x.IsHiddenCondit).ToArray());
+			CollectionAssert.AreEqual(new[] { eFormFieldMinor,eFormFieldChild,eFormFieldGrandchild },EFormMinorRules.GetHiddenByMinorRule(listEFormFields));
+			Assert.AreEqual(3,EFormMinorRules.ClearHiddenByMinorRule(listEFormFields));
+			Assert.AreEqual(4,listEFormFields.Count,"The rows are kept, stored empty.");
+			CollectionAssert.AreEqual(new[] { "Alex Sample","","","" },listEFormFields.Select(x => x.ValueString).ToArray());
+			Assert.AreEqual("",EForms.ValidateRequired(new EForm { ListEFormFields=listEFormFields },false).ErrorMsg,"Never required for an adult.");
+		}
 		#endregion Resolving the condition
 
 		#region Used as

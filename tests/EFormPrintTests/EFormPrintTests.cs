@@ -138,23 +138,36 @@ namespace EFormPrintTests {
 			AddField(eFormDef,EnumEFormFieldType.TextField,"Patient name");
 			AddField(eFormDef,EnumEFormFieldType.TextField,"Parent or guardian's name",conditionalParent:EFormMinorRules.PatientIsMinor);
 			AddField(eFormDef,EnumEFormFieldType.TextField,"Relationship to the patient",conditionalParent:EFormMinorRules.PatientIsMinor);
+			//The cascade (the API service's rule): a minor-only check box, its child check box and that one's child, the grandchild.
+			AddField(eFormDef,EnumEFormFieldType.CheckBox,"Guardian present",conditionalParent:EFormMinorRules.PatientIsMinor);
+			AddField(eFormDef,EnumEFormFieldType.CheckBox,"Guardian has other children here",conditionalParent:"Guardian present",conditionalValue:"X");
+			AddField(eFormDef,EnumEFormFieldType.TextField,"Their names",conditionalParent:"Guardian has other children here",conditionalValue:"X");
 			AddField(eFormDef,EnumEFormFieldType.SigBox,"Signature");
 			PrintResult printResultAdult=StaRunner.Run(() => {
 				EForm eForm=MakeEForm(eFormDef);
 				EFormMinorRules.SetPatientMinor(eForm.ListEFormFields,EnumEFormPatientMinor.NotMinor);
+				CheckBoxes(eForm);
 				return PrintThroughFill(eForm);
 			});
 			Assert.IsNull(printResultAdult.Exception,"Printing for an adult threw: "+printResultAdult.Exception);
-			Assert.AreEqual(2,printResultAdult.CountRowsZeroHeight,"The guardian's two rows are hidden for an adult.");
+			Assert.AreEqual(5,printResultAdult.CountRowsZeroHeight,"The guardian's five rows, the grandchild's too, are hidden for an adult.");
 			Assert.IsTrue(printResultAdult.CountImages>=printResultAdult.CountRowsDrawable,"Every visible row is drawn (a signature box draws its label and its image).");
 			PrintResult printResultMinor=StaRunner.Run(() => {
 				EForm eForm=MakeEForm(eFormDef);
 				EFormMinorRules.SetPatientMinor(eForm.ListEFormFields,EnumEFormPatientMinor.Minor);
+				CheckBoxes(eForm);
 				return PrintThroughFill(eForm);
 			});
 			Assert.IsNull(printResultMinor.Exception,"Printing for a minor threw: "+printResultMinor.Exception);
-			Assert.AreEqual(0,printResultMinor.CountRowsZeroHeight,"Nothing is hidden for a minor.");
-			Assert.AreEqual(printResultAdult.CountRowsDrawable+2,printResultMinor.CountRowsDrawable);
+			Assert.AreEqual(0,printResultMinor.CountRowsZeroHeight,"Nothing is hidden for a minor with both boxes checked.");
+			Assert.AreEqual(printResultAdult.CountRowsDrawable+5,printResultMinor.CountRowsDrawable);
+		}
+
+		///<summary>Checks every check box of the form, so their conditional children would show.</summary>
+		private static void CheckBoxes(EForm eForm) {
+			foreach(EFormField eFormField in eForm.ListEFormFields.FindAll(x => x.FieldType==EnumEFormFieldType.CheckBox)) {
+				eFormField.ValueString="X";
+			}
 		}
 		#endregion Hidden and empty fields
 

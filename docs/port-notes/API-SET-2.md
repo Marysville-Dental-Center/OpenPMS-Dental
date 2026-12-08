@@ -21,7 +21,7 @@ forms part of the settings catalog.
 **The designer:** every field editor that offers a conditional parent (text, label, date, check box, radio buttons, signature box,
 medication list, patient list, Ins Pick) keeps Open Dental's boxes through `WpfControls.EFormConditionBoxes`. The parent picker
 (`FrmEFormFieldPicker`) lists **Patient is a minor** first and returns `{PatientIsMinor}` with no value, also for Set Condition and the page
-condition; the editor shows it as "Patient is a minor" with the value box and its Pick unavailable, and saves an empty `ConditionalValue`.
+condition (its instruction, now across the window, adds that Patient is a minor shows the field only for a patient younger than the minor age); the editor shows it as "Patient is a minor" with the value box and its Pick unavailable, and saves an empty `ConditionalValue`.
 "Patient is a minor" typed by hand is the condition unless a field of the form has that label (Open Dental's meaning kept). The parent check
 of the text and radio button editors accepts the condition. Every editor refuses `{PatientIsMinor}` as its label (for the label field its
 text, for the medication list its title), saying it is the built-in condition's name. The designer marks the condition's fields "(cnd)" as
@@ -41,11 +41,12 @@ not known is not a minor (the API's rule: only a patient known to be younger see
 answers of the fields the condition hides are emptied before the form is stored. The program's fill and sign path never asks for the signer's
 name or relationship, so nothing is asked again; the "Used as" answers are stored like any other.
 
-**Tests:** EFormTests `EFormMinorTests` (13: the reserved name never a label, label refusal, parent text, the parent check, resolution for a
+**Tests:** EFormTests `EFormMinorTests` (14: the reserved name never a label, label refusal, parent text, the parent check, resolution for a
 minor, an adult, no birth date, a birthday on the day and 29 February, when the age is needed, hidden flags with children, required, stored
-empty, Used as round trip and case, the minor age from the catalog and the default); OpenPmsApiTests `EFormMinorsGallery` (the layout audit
+empty, the cascade to a grandchild matched on its parent's label cut to 255 characters (hidden, not required, stored empty, row kept), Used as round trip and case, the minor age from the catalog and the default); OpenPmsApiTests `EFormMinorsGallery` (the layout audit
 of every state, the text field editor's Used as and condition saved as the reserved names, the signature box editor, the picker);
-EFormPrintTests `MinorOnlyFields_HiddenForAnAdult_PrintLikeHiddenConditionalFields`.
+EFormPrintTests `MinorOnlyFields_HiddenForAnAdult_PrintLikeHiddenConditionalFields` (with a child and a grandchild). The cascade is the API
+service's (OpenPMS-Dental-API-Service 2d7ad8a).
 
 **The pictures:** gallery G-API-SET-2-B (`OPMS_APISET2_GALLERY`: the text field editor plain, used as the signer's name and relationship with
 "Patient is a minor", the signature box editor with it, the picker, the picker with it selected, Fill eForm for a minor and for an adult; 100%

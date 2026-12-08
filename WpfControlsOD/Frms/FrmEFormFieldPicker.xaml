@@ -10,7 +10,7 @@
              Text="EForm Field Picker" MinMaxBoxes="False">
 	<Grid Background="#FFFCFDFE" >
 		<ui:Button x:Name="butSave" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,10,10" Text="OK" Click="butSave_Click" />
-		<ui:Label x:Name="labelSelect" Height="65" Margin="25,10,0,0" Text="Select the field below which will be the parent responsible for showing or hiding this field. Only check boxes, radio buttons, and dates are available. For an Age condition, pick the Birthdate field." Width="289" HAlign="Left" VAlign="Bottom" />
+		<ui:Label x:Name="labelSelect" Height="65" Margin="25,10,0,0" Text="Select the field below which will be the parent responsible for showing or hiding this field. Only check boxes, radio buttons, and dates are available. For an Age condition, pick the Birthdate field. Patient is a minor shows this field only for a patient younger than the minor age." Width="735" HAlign="Left" VAlign="Bottom" />
 		<ui:ListBox x:Name="listBoxFieldLabels" Width="270" Height="470" Margin="25,80,0,0"/>
 		<ui:Label Height="55" Margin="330,230,0,0" Text="The fields below are not available to use because they are not unique. Change them to be unique if you need to use them." Width="270" HAlign="Left" VAlign="Bottom" />
 		<ui:ListBox x:Name="listBoxDups" Width="270" Height="255" Margin="330,290,0,0"/>
