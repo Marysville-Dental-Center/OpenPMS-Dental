@@ -63,7 +63,8 @@ changed. OpenPmsApiTests and NoHqTests pass as before.
 
 ## The pictures (2026-12-07)
 
-Gallery G-API-SET-1, made on a connected desktop: before at 63d0886bd (the commit before part 2), after at this change; the
+Gallery G-API-SET-1, approved by the owner on 2026-12-07 (its 112 pictures in `tests/WindowChecksTests/UiApproved/approved.tsv`),
+made on a connected desktop: before at 63d0886bd (the commit before part 2), after at 5ffd5b798; the
 OpenPmsApiTests galleries (`OPMS_APISET1_GALLERY`, `OPMS_CRM1_GALLERY`, `OPMS_API1_GALLERY`, `OPMS_API2_GALLERY`). The how-to's three
 screenshots are in. The audit before the owner's review found and fixed three faults:
 

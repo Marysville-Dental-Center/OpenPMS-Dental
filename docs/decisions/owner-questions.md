@@ -2049,3 +2049,7 @@ Asked after part 2 (a685a0f00) was built:
   (OpenPMS-Dental-API-Service's catalog design, f9e1d49, for that repository to build); the program follows the catalog.
 - Setup > eForms on a computer without an OpenPMS API address: "No tabs (Recommended)": the window is Open Dental's list of forms, and the
   Settings and Patient App tabs appear only with an address, as built.
+
+The owner approved its gallery G-API-SET-1 on 2026-12-07: "Approve" (112 pictures at 100% and 150%, drawn at 5ffd5b798: Setup > eForms'
+tabs and Edit Setting, the windows that read the settings catalog, and the CRM and Workflow grids' wrapped rows no longer cut;
+`approved.tsv`).
