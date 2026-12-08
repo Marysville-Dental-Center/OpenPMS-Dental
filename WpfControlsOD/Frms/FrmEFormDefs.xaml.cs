@@ -29,12 +29,24 @@ namespace OpenPmsDental {
 		private readonly List<EFormDef> _listEFormDefsPreloaded;
 		private ApiSettingsTab _apiSettingsTabForms;
 		private ApiSettingsTab _apiSettingsTabPatientApp;
+		///<summary>API-SET-2: the Due Rules tab; null without it.</summary>
+		private FormsRulesTab _formsRulesTab;
+		///<summary>API-SET-2: the due rules as last read, for the Forms tab's Due when column; null until read, or without the tab.</summary>
+		private OpenPmsDentalBusiness.Api.Forms.FormsRulesRead _formsRulesRead;
 		///<summary>The window's size with the Settings and Patient App tabs (one grid of settings beside its buttons).</summary>
 		private const double WIDTH_WITH_TABS=900;
 		private const double HEIGHT_WITH_TABS=520;
 
 		///<summary></summary>
-		public FrmEFormDefs():this(ApiSettingsWindowData.ForThisComputer(),null) {
+		public FrmEFormDefs():this(WithFormsRules(ApiSettingsWindowData.ForThisComputer()),null) {
+		}
+
+		///<summary>API-SET-2: the Due Rules tab's reads and records, for this window only (the other settings windows have no due rules).</summary>
+		private static ApiSettingsWindowData WithFormsRules(ApiSettingsWindowData apiSettingsWindowData) {
+			if(apiSettingsWindowData!=null) {
+				apiSettingsWindowData.FormsRules=FormsRulesWindowData.ForThisComputer(apiSettingsWindowData.Address);
+			}
+			return apiSettingsWindowData;
 		}
 
 		///<summary>API-SET-1: apiSettingsWindowData null shows the list of forms only, as Open Dental's window; listEFormDefsPreloaded: the gallery's
@@ -68,7 +80,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>API-SET-1: with an OpenPMS API address, the list of forms becomes the Forms tab, beside Settings (part Forms) and Patient App (part
-		///PatientMe), each drawn from the API's settings catalog; the window grows to hold them.</summary>
+		///PatientMe), each drawn from the API's settings catalog; the window grows to hold them. API-SET-2: and Due Rules, the forms due rules, whose
+		///summary of each form is the Forms tab's Due when column.</summary>
 		private async System.Threading.Tasks.Task ShowApiTabsAsync() {
 			gridRoot.Children.Remove(gridForms);
 			tabForms.Content=gridForms;
@@ -82,7 +95,36 @@ namespace OpenPmsDental {
 				labelSettingsMessage,labelSettingsNote,butEditSetting,butSaveSettings,butReloadSettings,"Saving needs Patient Services Setup.");
 			_apiSettingsTabPatientApp=new ApiSettingsTab(this,OpenPmsDentalBusiness.Api.ApiSettingsParts.PatientMe,_apiSettingsWindowData,gridPatientApp,
 				labelPatientAppMessage,labelPatientAppNote,butEditPatientApp,butSavePatientApp,butReloadPatientApp,"Saving needs Patient Services Setup.");
-			await System.Threading.Tasks.Task.WhenAll(_apiSettingsTabForms.LoadAsync(),_apiSettingsTabPatientApp.LoadAsync());
+			System.Threading.Tasks.Task taskDueRules=System.Threading.Tasks.Task.CompletedTask;
+			if(_apiSettingsWindowData.FormsRules==null) {
+				tabControl.Items.Remove(tabDueRules);
+			}
+			else {
+				_formsRulesTab=new FormsRulesTab(this,_apiSettingsWindowData.FormsRules,_apiSettingsWindowData.FuncIsAuthorized,gridDueRules,labelDueRulesMessage,
+					labelDueRulesNote,new[] { butAddRule,butEditRule,butDeleteRule,butUpRule,butDownRule },butReloadRules,FormsRulesRead_Changed,
+					GetEFormDefNumSelected);
+				taskDueRules=_formsRulesTab.LoadAsync();
+			}
+			await System.Threading.Tasks.Task.WhenAll(_apiSettingsTabForms.LoadAsync(),_apiSettingsTabPatientApp.LoadAsync(),taskDueRules);
+		}
+
+		///<summary>API-SET-2: the due rules were read: the Forms tab's Due when column shows them (or goes when they are not served).</summary>
+		private void FormsRulesRead_Changed(OpenPmsDentalBusiness.Api.Forms.FormsRulesRead formsRulesRead) {
+			_formsRulesRead=formsRulesRead;
+			int indexSelected=gridMain.GetSelectedIndex();
+			FillGrid();
+			if(indexSelected>=0 && indexSelected<gridMain.ListGridRows.Count) {
+				gridMain.SetSelected(indexSelected);
+			}
+		}
+
+		///<summary>The form selected in the Forms tab (a new due rule's form), or 0.</summary>
+		private long GetEFormDefNumSelected() {
+			int index=gridMain.GetSelectedIndex();
+			if(index<0 || index>=_listEFormDefs.Count) {
+				return 0;
+			}
+			return _listEFormDefs[index].EFormDefNum;
 		}
 
 		///<summary>The gallery: shows a tab.</summary>
@@ -90,9 +132,19 @@ namespace OpenPmsDental {
 			tabControl.SelectedIndex=index;
 		}
 
+		///<summary>The gallery: shows a tab by its page's name ("tabDueRules").</summary>
+		public void SelectTab(string name) {
+			for(int i=0;i<tabControl.Items.Count;i++) {
+				if(tabControl.Items[i] is TabPage tabPage && tabPage.Name==name) {
+					tabControl.SelectedIndex=i;
+					return;
+				}
+			}
+		}
+
 		private void FrmEFormDefs_FormClosing(object sender,System.ComponentModel.CancelEventArgs e) {
 			ApiSettingsTab[] arrayTabs=new[] { _apiSettingsTabForms,_apiSettingsTabPatientApp }.Where(x => x!=null).ToArray();
-			if(arrayTabs.Any(x => x.IsBusy)) {
+			if(arrayTabs.Any(x => x.IsBusy) || (_formsRulesTab!=null && _formsRulesTab.IsBusy)) {
 				e.Cancel=true;
 				return;
 			}
@@ -118,13 +170,22 @@ namespace OpenPmsDental {
 			_listEFormDefs=_listEFormDefsPreloaded??EFormDefs.GetDeepCopy();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
-			GridColumn gridColumn=new GridColumn(Lang.g(this,"Description"),130);
-			gridColumn.IsWidthDynamic=true;
+			//API-SET-2: with the due rules read, each form's rules in a Due when column (blank for a form no rule makes due).
+			bool hasDueWhen=_formsRulesRead!=null && _formsRulesRead.IsServed;
+			GridColumn gridColumn=new GridColumn(Lang.g(this,"Description"),hasDueWhen ? 260 : 130);
+			gridColumn.IsWidthDynamic=!hasDueWhen;
 			gridMain.Columns.Add(gridColumn);
+			if(hasDueWhen) {
+				gridMain.Columns.Add(new GridColumn("Due when",300) { IsWidthDynamic=true });
+			}
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<_listEFormDefs.Count;i++){
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(_listEFormDefs[i].Description);
+				if(hasDueWhen) {
+					gridRow.Cells.Add(OpenPmsDentalBusiness.Api.Forms.FormsRuleLogic.GetDueWhenOfForm(_formsRulesRead.Rules,_listEFormDefs[i].EFormDefNum,
+						_apiSettingsWindowData.FormsRules.Choices));
+				}
 				//gridRow.Tag=;//not needed
 				gridMain.ListGridRows.Add(gridRow);
 			}

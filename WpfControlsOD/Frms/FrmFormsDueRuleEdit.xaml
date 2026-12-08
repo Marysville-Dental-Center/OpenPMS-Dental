@@ -1,0 +1,74 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmFormsDueRuleEdit"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="860" Height="456"
+             Text="Edit Due Rule" MinMaxBoxes="False">
+	<Grid>
+		<ui:Label x:Name="labelForm" Width="132" Height="23" Margin="8,8,0,0" Text="Form" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboForm" Width="274" Height="23" Margin="146,8,0,0" />
+		<ui:Label x:Name="labelFormValue" Width="274" Height="23" Margin="146,8,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelClinic" Width="132" Height="23" Margin="8,35,0,0" Text="Clinic" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboClinic" Width="274" Height="23" Margin="146,35,0,0" />
+		<ui:Label x:Name="labelHowOften" Width="132" Height="23" Margin="8,62,0,0" Text="How often" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboFrequency" Width="164" Height="23" Margin="146,62,0,0" />
+		<ui:TextBox x:Name="textIntervalDays" Width="56" Height="23" Margin="316,62,0,0" MaxLength="4" />
+		<ui:Label x:Name="labelDays" Width="42" Height="23" Margin="378,62,0,0" Text="days" VAlign="Center" />
+		<ui:Label x:Name="labelAges" Width="132" Height="23" Margin="8,89,0,0" Text="Ages" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textMinAge" Width="48" Height="23" Margin="146,89,0,0" MaxLength="3" />
+		<ui:Label x:Name="labelAgesTo" Width="20" Height="23" Margin="198,89,0,0" Text="to" HAlign="Center" VAlign="Center" />
+		<ui:TextBox x:Name="textMaxAge" Width="48" Height="23" Margin="222,89,0,0" MaxLength="3" />
+		<ui:Label x:Name="labelAgesHint" Width="144" Height="23" Margin="276,89,0,0" Text="blank: no bound" VAlign="Center" />
+		<ui:CheckBox x:Name="checkRequired" Width="274" Height="18" Margin="146,118,0,0" Text="Required before the visit" CheckAlign="MiddleLeft" />
+		<ui:CheckBox x:Name="checkStaffPresent" Width="274" Height="18" Margin="146,140,0,0" Text="Only with staff present" CheckAlign="MiddleLeft" />
+		<ui:GroupBox x:Name="groupTask" Width="412" Height="244" Margin="8,164,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="When signed">
+			<ui:CheckBox x:Name="checkTask" Width="396" Height="18" Margin="8,22,0,0" Text="File a task for staff" CheckAlign="MiddleLeft" />
+			<ui:Label x:Name="labelTaskList" Width="118" Height="23" Margin="8,44,0,0" Text="Task list" HAlign="Right" VAlign="Center" />
+			<ui:ComboBox x:Name="comboTaskList" Width="272" Height="23" Margin="132,44,0,0" />
+			<ui:Label x:Name="labelPriority" Width="118" Height="23" Margin="8,71,0,0" Text="Priority" HAlign="Right" VAlign="Center" />
+			<ui:ComboBox x:Name="comboPriority" Width="272" Height="23" Margin="132,71,0,0" />
+			<ui:Label x:Name="labelTaskText" Width="118" Height="23" Margin="8,98,0,0" Text="Text" HAlign="Right" VAlign="Center" />
+			<ui:TextBox x:Name="textTaskText" Width="272" Height="46" Margin="132,98,0,0" IsMultiline="True" MaxLength="1000" />
+			<ui:Label x:Name="labelIncludeFields" Width="118" Height="23" Margin="8,148,0,0" Text="Answers named" HAlign="Right" VAlign="Center" />
+			<ui:ListBox x:Name="listIncludeFields" Width="272" Height="88" Margin="132,148,0,0" SelectionMode="CheckBoxes" />
+			<ui:Label x:Name="labelNoAnswers" Width="272" Height="40" Margin="132,148,0,0" Text="The form has no field with a reportable name for the task to name." IsWrap="True" />
+		</ui:GroupBox>
+		<ui:GroupBox x:Name="groupDueFor" Width="424" Height="400" Margin="428,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Due for">
+			<ui:ComboBox x:Name="comboTrigger" Width="408" Height="23" Margin="8,22,0,0" />
+			<ui:Label x:Name="labelTriggerValue" Width="408" Height="23" Margin="8,22,0,0" Text="" VAlign="Center" />
+			<ui:Panel x:Name="panelPatient" Width="410" Height="342" Margin="7,52,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+				<ui:Label x:Name="labelPatientNote" Width="408" Height="40" Margin="0,0,0,0" Text="Every patient within the ages set is asked for the form, as often as set." IsWrap="True" />
+			</ui:Panel>
+			<ui:Panel x:Name="panelAppointment" Width="410" Height="342" Margin="7,52,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+				<ui:RadioButton x:Name="radioEveryVisit" Width="408" Height="18" Margin="0,0,0,0" Text="Before every visit" CheckAlign="MiddleLeft" />
+				<ui:RadioButton x:Name="radioAppointmentTypes" Width="408" Height="18" Margin="0,22,0,0" Text="Before visits of these appointment types:" CheckAlign="MiddleLeft" />
+				<ui:ListBox x:Name="listAppointmentTypes" Width="408" Height="200" Margin="0,46,0,0" SelectionMode="CheckBoxes" />
+			</ui:Panel>
+			<ui:Panel x:Name="panelTreatment" Width="410" Height="342" Margin="7,52,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+				<ui:Label x:Name="labelCodes" Width="408" Height="18" Margin="0,0,0,0" Text="Procedure codes, one range a line" VAlign="Center" />
+				<ui:TextBox x:Name="textCodes" Width="408" Height="140" Margin="0,20,0,0" IsMultiline="True" MaxLength="4000" />
+				<ui:Label x:Name="labelCodesHint" Width="408" Height="80" Margin="0,166,0,0" Text="From-To (D2330-D2335), or one code. The form is due while a planned procedure's code is in a range, until a copy is signed on or after that procedure's planned date." IsWrap="True" />
+			</ui:Panel>
+			<ui:Panel x:Name="panelDiscountPlan" Width="410" Height="342" Margin="7,52,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+				<ui:RadioButton x:Name="radioAnyPlan" Width="408" Height="18" Margin="0,0,0,0" Text="Joining any discount plan" CheckAlign="MiddleLeft" />
+				<ui:RadioButton x:Name="radioThesePlans" Width="408" Height="18" Margin="0,22,0,0" Text="Joining one of these plans:" CheckAlign="MiddleLeft" />
+				<ui:ListBox x:Name="listPlans" Width="408" Height="88" Margin="0,46,0,0" SelectionMode="CheckBoxes" />
+				<ui:Label x:Name="labelExclude" Width="408" Height="18" Margin="0,140,0,0" Text="Never ask members of" VAlign="Center" />
+				<ui:ListBox x:Name="listExclude" Width="408" Height="64" Margin="0,160,0,0" SelectionMode="CheckBoxes" />
+				<ui:Label x:Name="labelJoined" Width="120" Height="23" Margin="0,230,0,0" Text="Joined on or after" HAlign="Right" VAlign="Center" />
+				<ui:TextVDate x:Name="textJoined" Width="100" Height="23" Margin="126,230,0,0" />
+				<ui:Label x:Name="labelJoinedHint" Width="176" Height="23" Margin="232,230,0,0" Text="blank: any date" VAlign="Center" />
+				<ui:Label x:Name="labelUndated" Width="120" Height="23" Margin="0,257,0,0" Text="Undated after #" HAlign="Right" VAlign="Center" />
+				<ui:TextBox x:Name="textUndated" Width="100" Height="23" Margin="126,257,0,0" MaxLength="19" />
+				<ui:Label x:Name="labelUndatedHint" Width="282" Height="54" Margin="126,284,0,0" Text="Members with no start date count when their membership number is above this (needs a date above). Blank: they never count." IsWrap="True" />
+			</ui:Panel>
+		</ui:GroupBox>
+		<ui:Label x:Name="labelNote" Width="672" Height="24" Margin="8,0,0,8" VerticalAlignment="Bottom" Text="A saved rule keeps its form and what makes it due: to change them, delete the rule and add another." VAlign="Center" />
+		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" IsPrimary="True" Click="butOK_Click" />
+		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
+	</Grid>
+</local:FrmODBase>

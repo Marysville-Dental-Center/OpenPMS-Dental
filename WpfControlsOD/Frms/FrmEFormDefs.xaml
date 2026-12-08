@@ -20,6 +20,19 @@
 		</Grid>
 		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,8" Visibility="Collapsed">
 			<ui:TabPage x:Name="tabForms" Header="Forms" />
+			<ui:TabPage x:Name="tabDueRules" Header="Due Rules">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Grid x:Name="gridDueRules" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="When each form is due, kept by the OpenPMS API" />
+					<ui:Label x:Name="labelDueRulesMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
+					<ui:Label x:Name="labelDueRulesNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,8" Text="" VAlign="Center" />
+					<ui:Button x:Name="butAddRule" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Add..." Icon="Add" />
+					<ui:Button x:Name="butEditRule" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,40,8,0" Text="_Edit..." />
+					<ui:Button x:Name="butDeleteRule" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,72,8,0" Text="_Delete" Icon="DeleteX" />
+					<ui:Button x:Name="butUpRule" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,112,8,0" Text="_Up" Icon="Up" />
+					<ui:Button x:Name="butDownRule" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,144,8,0" Text="Do_wn" Icon="Down" />
+					<ui:Button x:Name="butReloadRules" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="Re_load" />
+				</ui:Panel>
+			</ui:TabPage>
 			<ui:TabPage x:Name="tabSettings" Header="Settings">
 				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 					<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="Patient forms settings, kept by the OpenPMS API" />

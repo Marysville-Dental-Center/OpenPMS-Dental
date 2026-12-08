@@ -31,6 +31,8 @@ namespace OpenPmsDental {
 		public Func<EnumPermType,bool> FuncIsAuthorized { get; set; }=x => false;
 		///<summary>The gallery's fictional sections by part, shown when the window opens without reading (null in the program).</summary>
 		public Dictionary<string,ApiSettingsSection>? SectionsPreloaded { get; set; }
+		///<summary>API-SET-2: Setup > eForms' Due Rules tab (the forms due rules; set by Setup > eForms, which alone shows them); null shows no such tab.</summary>
+		public FormsRulesWindowData? FormsRules { get; set; }
 
 		///<summary>The OpenPMS API of this computer and the signed-in user's session; null without an API address.</summary>
 		public static ApiSettingsWindowData? ForThisComputer() {

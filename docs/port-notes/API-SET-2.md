@@ -1,5 +1,73 @@
 # API-SET-2: forms' due rules and minors in the form
 
+Package API-SET-2 of [api-practice-settings.md](../specs/api-practice-settings.md) (section 7): Setup > eForms' **Due Rules** tab and the
+Forms tab's **Due when** column (section 5), and minors in the form (section 4.1). This note says what is done and what is left.
+
+## Part 0: the client
+
+The specification pin moved to OpenPMS-Dental-API `e0a021f` (minors in the form); `tools/api-client/operations.txt` gained
+`listFormsRules`, `createFormsRule`, `getFormsRule`, `updateFormsRule` and `deleteFormsRule`, and the generated client was regenerated
+(8401c63d2).
+
+## Due rules
+
+**Logic** (`OpenPmsDentalBusiness/Api/Forms/FormsRuleLogic.cs`, testable without a window or a database):
+
+- `FormsRuleDraft` is the edit window's rows; `FromRule`, `ToCreate` (only the chosen trigger's fields) and `ToUpdate` (only the fields
+  changed, a cleared field sent as JSON `null`; nothing when nothing changed; a saved rule's form and trigger never change).
+- `Check` says each problem in the window's words before anything is sent: no form, days out of 0 to 3650, ages out of 0 to 150 or reversed,
+  no appointment type or plan checked, a plan both due and never asked, procedure code ranges (one a line, `From-To` or one code, `to`
+  for codes with their own hyphen, the same length, not backwards, known codes, at most 100), an undated cut-off without a date, a task
+  without a task list, at most 20 answers named.
+- `GetMissingPermission`: saving needs **Patient Services Setup**, checked before the request so the click says what is missing.
+- `GetSaveProblem`: a `409` or `422` as the API's message, each field by the window's label.
+- The texts: `GetWhenText` ("Before visits of New Patient Exam, each visit", "Planned treatment D2740-D2799, once", "Every patient, every
+  365 days"), `GetAgesText`, `GetClinicText`, and `GetDueWhenOfForm` for the Forms tab's column.
+- The order: `GetItemOrderNew` puts a new rule last; `GetOrderChanges` makes Up and Down trade two neighbours' `ItemOrder`, or numbers
+  every rule by its place when orders are missing or shared.
+
+**Client** (`FormsRulesClient.cs`): served when the capabilities list the five operations; a part turned off or a server without them says
+so in staff words and the other tabs work. The list is read page by page (100 a page, at most 1000 rules). The list carries no `ETag`, so
+an edit, a delete and each rule Up and Down change first read the rule again (`getFormsRule`), and a rule whose `DateTStamp` differs from
+the list's is refused as changed elsewhere; `PUT` and `DELETE` send the read's `ETag` in `If-Match`; `412` reads the list again and says
+so; `createFormsRule` sends an idempotency key.
+
+**Windows:**
+
+- **Setup > eForms > Due Rules** (`FrmEFormDefs`, `FormsRulesView.cs`): the grid (form, due when, ages, clinic with clinics, before visit,
+  staff only), Add, Edit (or a double-click), Delete (asked first), Up, Down, Reload; shown only with an API address, and when the API does
+  not serve the rules the tab says why. Opening needs Setup, as the window always has.
+- **Edit Due Rule** (`FrmFormsDueRuleEdit`): Form, Clinic (with clinics), How often (once, each visit, every so many days), Ages, Required
+  before the visit, Only with staff present; **Due for** shows only the chosen trigger's rows (every patient; appointment types or every
+  visit; procedure code ranges; discount plans or any, plans never asked, joined on or after, the undated cut-off); **When signed** files
+  a task (task list, priority, text, the answers named, from the form's fields' reportable names). A saved rule's form and trigger are shown,
+  not offered. A `409` or `422` keeps the window open with what was typed; a `412` closes it and reads the list again. Hidden records are
+  offered only when the rule names them; a record this computer does not have is kept by its number.
+- **Due when** column in the Forms tab, only while the API serves the rules.
+
+**Tests** (OpenPmsApiTests): `FormsRulesTests` (list page by page, not served and turned off, each trigger's JSON both ways, update with
+`If-Match` and cleared fields, `412`, `422` by the window's labels, `409`, `403`, delete, Up and Down, the order rules, the checks, the code
+ranges, the texts, the permission, the field labels, the forms' reportable names) against the fake API's `FakeFormsRulesApi`;
+`EFormsWindowGallery` (the tab and the column only when served, the edit window's rows per trigger and their round trip, the layout audit
+of every new state, the gallery and the how-to pictures).
+
+**Decided here** (not in the design; for the owner's review):
+
+- The undated cut-off is typed as a number with a hint; a button for the newest membership number would read the database, which a new
+  feature does not.
+- The Due when column shows only while the API serves the rules, not merely with an API address.
+- A new rule's form is the one selected in the Forms tab.
+- The note under the grid says only that Up and Down set the order; what the order means is the API's.
+
+**How-to:** [set up patient forms and the Patient App](../how-to/set-up-patient-forms-and-the-patient-app.md), "Make a form due".
+[ui-organization.md](../specs/ui-organization.md) #43; `entry-points.tsv` `forms-due-rules`.
+
+## The pictures of the due rules
+
+Gallery G-API-SET-2-A awaits the owner: `OPMS_APISET1_GALLERY` draws `eforms-duerules`, `eforms-duerules-notserved`, `eforms-forms` (the Due
+when column), and `duerule-new`, `duerule-appointment`, `duerule-treatment`, `duerule-discountplan`, `duerule-interval-noclinics`, at 100% and
+150%. The how-to's three screenshots are in.
+
 ## Minors in the form
 
 Design: [api-practice-settings.md](../specs/api-practice-settings.md) section 4.1 (the owner, 2026-12-07, "Link to the form"); the

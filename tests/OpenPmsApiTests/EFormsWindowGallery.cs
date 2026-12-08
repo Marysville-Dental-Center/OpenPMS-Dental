@@ -2,6 +2,8 @@
 // tabs, and of Edit Setting on the entries those tabs add (a number with its unit, a choice, a list of problems, a derived entry's message). The real
 // windows with fictional forms and the fake API's catalog, no network and no database. The audit runs everywhere; the pictures are opt-in
 // (OPMS_APISET1_GALLERY: <window>-<state>-<100|150>.png; OPMS_UI_DOC_SCREENSHOTS: the how-to pictures) and need a connected desktop.
+// API-SET-2 (section 5): the Due Rules tab (its rules, and the reason when the API does not serve them), the Forms tab's Due when column, and Edit
+// Due Rule for a new rule and for each trigger (with and without clinics, with a task when signed).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -12,6 +14,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Forms;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -20,6 +23,8 @@ namespace OpenPmsApi.Tests {
 		private static readonly string[] _arrayStates={
 			"eforms-noapi","eforms-forms","eforms-settings","eforms-settings-changed","eforms-patientapp","eforms-patientapp-off","eforms-notanswering",
 			"setting-integer","setting-choice","setting-referencelist",
+			"eforms-duerules","eforms-duerules-notserved",
+			"duerule-new","duerule-appointment","duerule-treatment","duerule-discountplan","duerule-interval-noclinics",
 		};
 
 		[TestMethod]
@@ -58,6 +63,9 @@ namespace OpenPmsApi.Tests {
 				WpfGalleryKit.Render(CreateWindow("eforms-settings"),Path.Combine(folder!,"howto-eforms-settings.png"),1f);
 				WpfGalleryKit.Render(CreateWindow("eforms-patientapp"),Path.Combine(folder!,"howto-eforms-patient-app.png"),1f);
 				WpfGalleryKit.Render(CreateWindow("setting-referencelist"),Path.Combine(folder!,"howto-eforms-edit-setting.png"),1f);
+				WpfGalleryKit.Render(CreateWindow("eforms-duerules"),Path.Combine(folder!,"howto-eforms-due-rules.png"),1f);
+				WpfGalleryKit.Render(CreateWindow("duerule-treatment"),Path.Combine(folder!,"howto-eforms-edit-due-rule.png"),1f);
+				WpfGalleryKit.Render(CreateWindow("eforms-forms"),Path.Combine(folder!,"howto-eforms-due-when.png"),1f);
 			});
 		}
 
@@ -82,10 +90,10 @@ namespace OpenPmsApi.Tests {
 			WpfGalleryKit.RunSta(() => {
 				FrmEFormDefs frmEFormDefsNoApi=(FrmEFormDefs)CreateWindow("eforms-noapi");
 				Assert.IsFalse(Field<WpfControls.UI.TabControl>(frmEFormDefsNoApi,"tabControl").Visible,"No tabs without an API address.");
-				Assert.AreEqual(4,Field<WpfControls.UI.Grid>(frmEFormDefsNoApi,"gridMain").ListGridRows.Count);
+				Assert.AreEqual(GetForms().Count,Field<WpfControls.UI.Grid>(frmEFormDefsNoApi,"gridMain").ListGridRows.Count);
 				FrmEFormDefs frmEFormDefs=(FrmEFormDefs)CreateWindow("eforms-settings");
 				Assert.IsTrue(Field<WpfControls.UI.TabControl>(frmEFormDefs,"tabControl").Visible);
-				Assert.AreEqual(4,Field<WpfControls.UI.Grid>(frmEFormDefs,"gridMain").ListGridRows.Count,"The forms, now in the Forms tab.");
+				Assert.AreEqual(GetForms().Count,Field<WpfControls.UI.Grid>(frmEFormDefs,"gridMain").ListGridRows.Count,"The forms, now in the Forms tab.");
 				List<string> listSettings=GetCells(Field<WpfControls.UI.Grid>(frmEFormDefs,"gridSettings"));
 				CollectionAssert.Contains(listSettings,"Patients younger than this need a guardian's signature");
 				CollectionAssert.Contains(listSettings,"Signed treatment plans");
@@ -96,6 +104,77 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(Field<WpfControls.UI.Grid>(frmEFormDefsOff,"gridPatientApp").Visible);
 				StringAssert.Contains(Field<WpfControls.UI.Label>(frmEFormDefsOff,"labelPatientAppMessage").Text,"turned off");
 				Assert.IsTrue(Field<WpfControls.UI.Grid>(frmEFormDefsOff,"gridSettings").Visible,"The other tab is unaffected.");
+			});
+		}
+
+		///<summary>API-SET-2: the Due Rules tab and the Forms tab's Due when column come with the due rules; when the API does not serve them the tab
+		///says why and the Forms tab is Open Dental's list; without an API address there is neither.</summary>
+		[TestMethod]
+		public void DueRules_TabAndDueWhenColumn_OnlyWhenServed() {
+			WpfGalleryKit.RunSta(() => {
+				FrmEFormDefs frmEFormDefs=(FrmEFormDefs)CreateWindow("eforms-duerules");
+				WpfControls.UI.TabControl tabControl=Field<WpfControls.UI.TabControl>(frmEFormDefs,"tabControl");
+				CollectionAssert.AreEqual(new[] { "Forms","Due Rules","Settings","Patient App" },
+					tabControl.Items.Cast<System.Windows.Controls.TabItem>().Select(x => x.Header.ToString()).ToList());
+				WpfControls.UI.Grid gridDueRules=Field<WpfControls.UI.Grid>(frmEFormDefs,"gridDueRules");
+				Assert.IsTrue(gridDueRules.Visible);
+				Assert.AreEqual(GetRules().Count,gridDueRules.ListGridRows.Count);
+				CollectionAssert.AreEqual(new[] { "Form","Due when","Ages","Clinic","Before visit","Staff only" },
+					Enumerable.Range(0,gridDueRules.Columns.Count).Select(x => gridDueRules.Columns[x].Heading).ToList());
+				List<string> listCells=GetCells(gridDueRules);
+				CollectionAssert.Contains(listCells,"Planned treatment D2740-D2799, D6010-D6199, once");
+				CollectionAssert.Contains(listCells,"North");
+				WpfControls.UI.Grid gridMain=Field<WpfControls.UI.Grid>(frmEFormDefs,"gridMain");
+				Assert.AreEqual(2,gridMain.Columns.Count);
+				Assert.AreEqual("Due when",gridMain.Columns[1].Heading);
+				Assert.AreEqual("Every patient, every 365 days; Before visits of New Patient Exam, each visit",gridMain.ListGridRows[1].Cells[1].Text);
+				Assert.AreEqual("",gridMain.ListGridRows.Single(x => x.Cells[0].Text=="Emergency Contact").Cells[1].Text,"A form no rule makes due: blank.");
+				FrmEFormDefs frmEFormDefsNotServed=(FrmEFormDefs)CreateWindow("eforms-duerules-notserved");
+				Assert.IsFalse(Field<WpfControls.UI.Grid>(frmEFormDefsNotServed,"gridDueRules").Visible);
+				Assert.IsFalse(Field<WpfControls.UI.Button>(frmEFormDefsNotServed,"butAddRule").Visible);
+				StringAssert.Contains(Field<WpfControls.UI.Label>(frmEFormDefsNotServed,"labelDueRulesMessage").Text,"does not offer the forms' due rules");
+				WpfControls.UI.Grid gridMainNotServed=Field<WpfControls.UI.Grid>(frmEFormDefsNotServed,"gridMain");
+				Assert.AreEqual(1,gridMainNotServed.Columns.Count,"No Due when column without the rules.");
+				Assert.AreEqual(GetForms().Count,gridMainNotServed.ListGridRows.Count,"The forms are listed as ever.");
+				FrmEFormDefs frmEFormDefsNoApi=(FrmEFormDefs)CreateWindow("eforms-noapi");
+				Assert.AreEqual(1,Field<WpfControls.UI.Grid>(frmEFormDefsNoApi,"gridMain").Columns.Count);
+				FrmEFormDefs frmEFormDefsNoRules=new FrmEFormDefs(CreateData("eforms-settings",hasFormsRules:false),GetForms());
+				WpfGalleryKit.RaiseLoad(frmEFormDefsNoRules);
+				Assert.IsFalse(Field<WpfControls.UI.TabControl>(frmEFormDefsNoRules,"tabControl").Items.Cast<object>()
+					.Any(x => x is WpfControls.UI.TabPage tabPage && tabPage.Name=="tabDueRules"),"No Due Rules tab without its data.");
+			});
+		}
+
+		///<summary>API-SET-2: Edit Due Rule shows only the chosen trigger's rows; a saved rule's form and trigger are shown, not offered; its rows read back
+		///as the rule (each trigger); a new rule's trigger can be chosen.</summary>
+		[TestMethod]
+		public void DueRuleEdit_OnlyTheTriggersRows_SavedRuleReadBack() {
+			WpfGalleryKit.RunSta(() => {
+				FormsRuleChoices formsRuleChoices=GetChoices(hasClinics:true);
+				foreach(FormsRule formsRule in GetRules()) {
+					FrmFormsDueRuleEdit frmFormsDueRuleEdit=new FrmFormsDueRuleEdit(formsRuleChoices,formsRule,0,null,x => true);
+					WpfGalleryKit.RaiseLoad(frmFormsDueRuleEdit);
+					Assert.IsFalse(Field<WpfControls.UI.ComboBox>(frmFormsDueRuleEdit,"comboForm").Visible);
+					Assert.IsTrue(Field<WpfControls.UI.Label>(frmFormsDueRuleEdit,"labelFormValue").Visible);
+					Assert.IsFalse(Field<WpfControls.UI.ComboBox>(frmFormsDueRuleEdit,"comboTrigger").Visible);
+					foreach(string trigger in FormsTriggers.All) {
+						Assert.AreEqual(trigger==formsRule.Trigger,Field<WpfControls.UI.Panel>(frmFormsDueRuleEdit,"panel"+trigger).Visibility
+							==System.Windows.Visibility.Visible,formsRule.Trigger+": the panel of "+trigger);
+					}
+					FormsRuleUpdate? formsRuleUpdate=FormsRuleLogic.ToUpdate(frmFormsDueRuleEdit.GetDraftShown(),formsRuleChoices,formsRule,
+						out List<string> listNullFields);
+					Assert.IsNull(formsRuleUpdate,formsRule.Trigger+": the rows read back as the rule, so OK sends nothing.");
+					Assert.AreEqual(0,listNullFields.Count);
+				}
+				FrmFormsDueRuleEdit frmFormsDueRuleEditNew=new FrmFormsDueRuleEdit(formsRuleChoices,null,3,null,x => true);
+				WpfGalleryKit.RaiseLoad(frmFormsDueRuleEditNew);
+				Assert.IsTrue(Field<WpfControls.UI.ComboBox>(frmFormsDueRuleEditNew,"comboForm").Visible);
+				Assert.AreEqual(3,frmFormsDueRuleEditNew.GetDraftShown().EFormDefNum,"The form selected in the Forms tab.");
+				Assert.AreEqual(FormsTriggers.Patient,frmFormsDueRuleEditNew.GetDraftShown().Trigger);
+				Assert.IsTrue(frmFormsDueRuleEditNew.GetDraftShown().RequiredBeforeVisit);
+				FrmFormsDueRuleEdit frmFormsDueRuleEditNoClinics=new FrmFormsDueRuleEdit(GetChoices(hasClinics:false),null,1,null,x => true);
+				WpfGalleryKit.RaiseLoad(frmFormsDueRuleEditNoClinics);
+				Assert.IsFalse(Field<WpfControls.UI.ComboBox>(frmFormsDueRuleEditNoClinics,"comboClinic").Visible);
 			});
 		}
 
@@ -126,10 +205,49 @@ namespace OpenPmsApi.Tests {
 				new EFormDef { EFormDefNum=2,Description="Medical History",FormType=EnumEFormType.MedicalHistory },
 				new EFormDef { EFormDefNum=3,Description="Consent for Treatment",FormType=EnumEFormType.Consent },
 				new EFormDef { EFormDefNum=4,Description="Financial Policy",FormType=EnumEFormType.PatientForm },
+				new EFormDef { EFormDefNum=5,Description="Discount Plan Agreement",FormType=EnumEFormType.Consent },
+				new EFormDef { EFormDefNum=6,Description="Emergency Contact",FormType=EnumEFormType.PatientForm },
 			};
 		}
 
-		private static ApiSettingsWindowData CreateData(string state) {
+		///<summary>API-SET-2: the practice's records the due rules name (fictional), the forms' with their reportable names.</summary>
+		private static FormsRuleChoices GetChoices(bool hasClinics) {
+			FormsRuleChoices formsRuleChoices=FormsRulesTests.Choices(hasClinics);
+			formsRuleChoices.Forms.Add(new FormsRuleForm(6,"Emergency Contact"));
+			return formsRuleChoices;
+		}
+
+		///<summary>API-SET-2: the gallery's due rules, one or more of each trigger (fictional).</summary>
+		private static List<FormsRule> GetRules() {
+			DateTimeOffset dateTimeOffset=new DateTimeOffset(2026,12,1,9,0,0,TimeSpan.FromHours(-8));
+			List<FormsRule> listRules=new List<FormsRule> {
+				new FormsRule { RuleNum=201,EFormDefNum=1,Trigger=FormsTriggers.Patient,Frequency=FormsFrequencies.Once,RequiredBeforeVisit=true,
+					StaffPresentOnly=false },
+				new FormsRule { RuleNum=202,EFormDefNum=2,Trigger=FormsTriggers.Patient,Frequency=FormsFrequencies.Interval,IntervalDays=365,
+					RequiredBeforeVisit=true,StaffPresentOnly=false },
+				new FormsRule { RuleNum=203,EFormDefNum=2,Trigger=FormsTriggers.Appointment,Frequency=FormsFrequencies.EachVisit,
+					AppointmentTypeNums=new List<long> { 8 },RequiredBeforeVisit=true,StaffPresentOnly=false },
+				new FormsRule { RuleNum=204,EFormDefNum=3,Trigger=FormsTriggers.Treatment,Frequency=FormsFrequencies.Once,ClinicNum=1,
+					CodeRanges=new List<FormsCodeRange> { new FormsCodeRange { From="D2740",To="D2799" },new FormsCodeRange { From="D6010",To="D6199" } },
+					RequiredBeforeVisit=true,StaffPresentOnly=true },
+				new FormsRule { RuleNum=205,EFormDefNum=4,Trigger=FormsTriggers.Patient,Frequency=FormsFrequencies.Once,MinAge=18,RequiredBeforeVisit=false,
+					StaffPresentOnly=false },
+				new FormsRule { RuleNum=206,EFormDefNum=5,Trigger=FormsTriggers.DiscountPlan,Frequency=FormsFrequencies.Once,DiscountPlanNums=null,
+					ExcludeDiscountPlanNums=new List<long> { 4 },JoinedSince=new DateOnly(2026,1,1),UndatedSubsAfter=41,RequiredBeforeVisit=true,
+					StaffPresentOnly=false,OnSigned=new FormsOnSigned { TaskListNum=21,PriorityDefNum=31,Text="Enroll the patient in the chosen plan.",
+					IncludeFields=new List<string> { "PlanChoice","PaymentChoice" } } },
+			};
+			for(int i=0;i<listRules.Count;i++) {
+				listRules[i].ItemOrder=i;
+				listRules[i].StoredAs="Api";
+				listRules[i].DateTStamp=dateTimeOffset.AddMinutes(i);
+				listRules[i].CodeRanges??=new List<FormsCodeRange>();
+				listRules[i].ExcludeDiscountPlanNums??=new List<long>();
+			}
+			return listRules;
+		}
+
+		private static ApiSettingsWindowData CreateData(string state,bool hasFormsRules=true) {
 			FakeSettingsApi fakeSettingsApi=new FakeSettingsApi();
 			ApiSettingsWindowData apiSettingsWindowData=new ApiSettingsWindowData();
 			apiSettingsWindowData.Address="pms.example.com:8443";
@@ -143,10 +261,18 @@ namespace OpenPmsApi.Tests {
 				apiSettingsWindowData.SectionsPreloaded[ApiSettingsParts.PatientMe]=ApiSettingsSection.NotServed(ApiSettingsParts.PatientMe,
 					"The OpenPMS API at pms.example.com:8443 has the patient app part turned off.");
 			}
+			if(hasFormsRules) {
+				apiSettingsWindowData.FormsRules=new FormsRulesWindowData { Choices=GetChoices(hasClinics:true),Preloaded=new FormsRulesRead { Rules=GetRules() } };
+			}
+			if(state=="eforms-duerules-notserved") {
+				apiSettingsWindowData.FormsRules!.Preloaded=FormsRulesRead.NotServed("The OpenPMS API at pms.example.com:8443 does not offer the forms' due "
+					+"rules this version of Open PMS edits. The other tabs work as before.");
+			}
 			if(state=="eforms-notanswering") {
 				string message="The OpenPMS API at pms.example.com:8443 is not answering. Try again later; the forms can be edited meanwhile.";
 				apiSettingsWindowData.SectionsPreloaded[ApiSettingsParts.Forms]=ApiSettingsSection.NotServed(ApiSettingsParts.Forms,message);
 				apiSettingsWindowData.SectionsPreloaded[ApiSettingsParts.PatientMe]=ApiSettingsSection.NotServed(ApiSettingsParts.PatientMe,message);
+				apiSettingsWindowData.FormsRules!.Preloaded=FormsRulesRead.NotServed(message);
 			}
 			return apiSettingsWindowData;
 		}
@@ -162,9 +288,22 @@ namespace OpenPmsApi.Tests {
 					apiSettingsTab.Editor!.SetValue("Forms.MinorsSignRemotely","true");
 					typeof(ApiSettingsTab).GetMethod("Fill",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(apiSettingsTab,null);
 				}
-				frmEFormDefs.SelectTab(state.StartsWith("eforms-settings",StringComparison.Ordinal) || state=="eforms-notanswering" ? 1
-					: state.StartsWith("eforms-patientapp",StringComparison.Ordinal) ? 2 : 0);
+				frmEFormDefs.SelectTab(state.StartsWith("eforms-settings",StringComparison.Ordinal) || state=="eforms-notanswering" ? "tabSettings"
+					: state.StartsWith("eforms-patientapp",StringComparison.Ordinal) ? "tabPatientApp"
+					: state.StartsWith("eforms-duerules",StringComparison.Ordinal) ? "tabDueRules" : "tabForms");
 				return frmEFormDefs;
+			}
+			if(state.StartsWith("duerule-",StringComparison.Ordinal)) {
+				List<FormsRule> listRules=GetRules();
+				FormsRule? formsRule=state=="duerule-appointment" ? listRules.Single(x => x.RuleNum==203)
+					: state=="duerule-treatment" ? listRules.Single(x => x.RuleNum==204)
+					: state=="duerule-discountplan" ? listRules.Single(x => x.RuleNum==206)
+					: state=="duerule-interval-noclinics" ? listRules.Single(x => x.RuleNum==202)
+					: null;
+				FrmFormsDueRuleEdit frmFormsDueRuleEdit=new FrmFormsDueRuleEdit(GetChoices(hasClinics:state!="duerule-interval-noclinics"),formsRule,1,null,
+					x => true);
+				WpfGalleryKit.RaiseLoad(frmFormsDueRuleEdit);
+				return frmFormsDueRuleEdit;
 			}
 			string part=state=="setting-integer" ? ApiSettingsParts.Forms : ApiSettingsParts.PatientMe;
 			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(new FakeSettingsApi().MakeSection(part),GetReferences());

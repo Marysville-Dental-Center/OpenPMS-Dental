@@ -109,6 +109,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>API-SET-1: the settings catalog (FakeSettingsApi), served unless a test turns it off; maintenance's work days are kept by
 		///FakeMaintenanceApi (Weekdays, WeekdaysVersion).</summary>
 		public FakeSettingsApi Settings { get; }=new FakeSettingsApi();
+		///<summary>API-SET-2: the forms due rules (FakeFormsRulesApi), served unless a test turns them off.</summary>
+		public FakeFormsRulesApi FormsRules { get; }=new FakeFormsRulesApi();
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -281,11 +283,16 @@ namespace OpenPmsApi.Tests {
 					systemCapabilities.Parts.AddRange(ListPartsExtra);
 				}
 				Settings.AddToCapabilities(systemCapabilities);
+				FormsRules.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
 			if(path.StartsWith("/settings/",StringComparison.Ordinal) || path=="/speech/reviewassistants") {
 				return Settings.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//API-SET-2: the forms due rules (FakeFormsRulesApi).
+			if(path.StartsWith("/forms/rules",StringComparison.Ordinal)) {
+				return FormsRules.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
