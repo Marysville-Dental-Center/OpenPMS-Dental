@@ -129,6 +129,33 @@ namespace EFormPrintTests {
 			Assert.IsNull(printResult.Exception,"Printing an eForm with a page of hidden fields threw: "+printResult.Exception);
 			Assert.AreEqual(printResult.CountRowsDrawable,printResult.CountImages);
 		}
+		///<summary>API-SET-2: fields only a minor's guardian sees (the built-in condition "Patient is a minor") print like any hidden conditional field
+		///for an adult (their rows have no height and are not drawn), and are drawn for a minor.</summary>
+		[TestMethod]
+		public void MinorOnlyFields_HiddenForAnAdult_PrintLikeHiddenConditionalFields() {
+			EFormPrintDb.Begin();
+			EFormDef eFormDef=MakeDef("Synthetic consent");
+			AddField(eFormDef,EnumEFormFieldType.TextField,"Patient name");
+			AddField(eFormDef,EnumEFormFieldType.TextField,"Parent or guardian's name",conditionalParent:EFormMinorRules.PatientIsMinor);
+			AddField(eFormDef,EnumEFormFieldType.TextField,"Relationship to the patient",conditionalParent:EFormMinorRules.PatientIsMinor);
+			AddField(eFormDef,EnumEFormFieldType.SigBox,"Signature");
+			PrintResult printResultAdult=StaRunner.Run(() => {
+				EForm eForm=MakeEForm(eFormDef);
+				EFormMinorRules.SetPatientMinor(eForm.ListEFormFields,EnumEFormPatientMinor.NotMinor);
+				return PrintThroughFill(eForm);
+			});
+			Assert.IsNull(printResultAdult.Exception,"Printing for an adult threw: "+printResultAdult.Exception);
+			Assert.AreEqual(2,printResultAdult.CountRowsZeroHeight,"The guardian's two rows are hidden for an adult.");
+			Assert.IsTrue(printResultAdult.CountImages>=printResultAdult.CountRowsDrawable,"Every visible row is drawn (a signature box draws its label and its image).");
+			PrintResult printResultMinor=StaRunner.Run(() => {
+				EForm eForm=MakeEForm(eFormDef);
+				EFormMinorRules.SetPatientMinor(eForm.ListEFormFields,EnumEFormPatientMinor.Minor);
+				return PrintThroughFill(eForm);
+			});
+			Assert.IsNull(printResultMinor.Exception,"Printing for a minor threw: "+printResultMinor.Exception);
+			Assert.AreEqual(0,printResultMinor.CountRowsZeroHeight,"Nothing is hidden for a minor.");
+			Assert.AreEqual(printResultAdult.CountRowsDrawable+2,printResultMinor.CountRowsDrawable);
+		}
 		#endregion Hidden and empty fields
 
 		#region Graphics.DrawFrameworkElement

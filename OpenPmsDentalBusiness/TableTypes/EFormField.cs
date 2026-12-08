@@ -114,6 +114,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>During setup, we need to keep track of this because we don't take action on it until the user clicks Save. Although if the user just added it, we will immediately delete so that if they click Cancel, we don't end up with orphans.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool IsDeleted;
+		///<summary>API-SET-2: whether the patient this form is filled for is a minor, for a field whose ConditionalParent is the built-in condition
+		///{PatientIsMinor} (EFormMinorRules). The fill window sets it on every field; SetIsHiddenConditFlags reads it. NotResolved shows such a field.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public EnumEFormPatientMinor PatientMinor;
 
 		public EFormField() {
 			DbLink="";

@@ -32,6 +32,9 @@ namespace OpenPmsDental {
 		///Dental 25.1). When null, the children can only be viewed.</summary>
 		public Func<EFormField,bool> FuncEditField;
 
+		///<summary>API-SET-2: the Conditional Logic boxes, with the built-in condition "Patient is a minor".</summary>
+		private EFormConditionBoxes _eFormConditionBoxes;
+
 		///<summary></summary>
 		public FrmEFormRadioButtonsEdit() {
 			InitializeComponent();
@@ -160,8 +163,9 @@ namespace OpenPmsDental {
 				_listVisDbLangs.Add(visDbLang);
 			}
 			FillGrid();
-			textCondParent.Text=EFormFieldCur.ConditionalParent;
-			textCondValue.Text=EFormL.ConvertCondDbToVis(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
+			//API-SET-2: the boxes also offer the built-in condition "Patient is a minor" (EFormConditionBoxes).
+			_eFormConditionBoxes=new EFormConditionBoxes(textCondParent,textCondValue,butPickValue);
+			_eFormConditionBoxes.Load(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
 			List<EFormField> listEFormFieldsChildren=ListEFormFields.FindAll(
 				x=>x.ConditionalParent==EFormFieldCur.ValueLabel.Substring(0,Math.Min(EFormFieldCur.ValueLabel.Length,255))
 				&& x.ConditionalParent!="" //for a new radiobutton, ValueLabel might be blank
@@ -556,11 +560,11 @@ Any or all items are allowed to have no label by leaving that value in the first
 			if(frmEFormFieldPicker.IsDialogCancel){
 				return;
 			}
-			textCondParent.Text=frmEFormFieldPicker.ParentSelected;
+			_eFormConditionBoxes.SetPicked(frmEFormFieldPicker.ParentSelected);
 		}
 
 		private void butPickValue_Click(object sender,EventArgs e) {
-			textCondValue.Text=EFormL.PickCondValues(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			_eFormConditionBoxes.PickValue();
 		}
 
 		private void FrmEFormRadioButtonsEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -597,6 +601,12 @@ Any or all items are allowed to have no label by leaving that value in the first
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
+			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
+			if(labelProblem!=""){
+				MsgBox.Show(labelProblem);
+				return;
+			}
 			AskChangeLabelToMatch();
 			if(_listVisDbLangs.Count<2){
 				MsgBox.Show("Must have at least two items in pick list.");
@@ -623,7 +633,7 @@ Any or all items are allowed to have no label by leaving that value in the first
 			}
 			//If the parent is a radiobutton, they have to select a value.
 			EFormField eFormField=null;
-			if(textCondParent.Text!=""){
+			if(textCondParent.Text!="" && !_eFormConditionBoxes.IsPatientIsMinor()){//API-SET-2: the built-in condition has no value to select
 				eFormField=ListEFormFields.Find(x=>x.ValueLabel==textCondParent.Text);
 			}
 			if(eFormField!=null && eFormField.FieldType==EnumEFormFieldType.RadioButtons) {
@@ -742,8 +752,8 @@ Any or all items are allowed to have no label by leaving that value in the first
 				EFormFieldCur.PickListVis+=_listVisDbLangs[i].Vis;
 				EFormFieldCur.PickListDb+=_listVisDbLangs[i].Db;
 			}
-			EFormFieldCur.ConditionalParent=textCondParent.Text;
-			EFormFieldCur.ConditionalValue=EFormL.ConvertCondVisToDb(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			EFormFieldCur.ConditionalParent=_eFormConditionBoxes.GetConditionalParent();
+			EFormFieldCur.ConditionalValue=_eFormConditionBoxes.GetConditionalValue();
 			IsChangedLanCache|=LanguagePats.SyncRadioButtonTranslations(EFormFieldCur);//Ensures translations are in sync with PickListVis.
 			//not saved to db here. That happens when clicking Save in parent window.
 			IsDialogOK=true;

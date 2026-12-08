@@ -1801,8 +1801,7 @@ namespace OpenPmsDental {
 			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}
@@ -1874,8 +1873,7 @@ namespace OpenPmsDental {
 			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}
@@ -1924,8 +1922,7 @@ namespace OpenPmsDental {
 			FlowDocument flowDocument=EFormFields.DeserializeFlowDocument(xmlString);
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}
@@ -2070,8 +2067,7 @@ namespace OpenPmsDental {
 			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}
@@ -2367,8 +2363,7 @@ namespace OpenPmsDental {
 				label.Inlines.Add(runConditP);
 			}
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				Run runCondit=new Run(" (cnd)");
 				runCondit.Foreground=Brushes.Red;
@@ -2528,8 +2523,7 @@ namespace OpenPmsDental {
 			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}
@@ -2682,8 +2676,7 @@ namespace OpenPmsDental {
 			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}
@@ -2818,8 +2811,7 @@ namespace OpenPmsDental {
 			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
-				&& eFormField.ConditionalParent!=""
-				&& ListEFormFields.Exists(x=>x.ValueLabel==eFormField.ConditionalParent))
+				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
 			{
 				isConditionalChild=true;
 			}

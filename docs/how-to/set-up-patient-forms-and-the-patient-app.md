@@ -36,4 +36,25 @@ shows them and changes them in **Setup > eForms**, beside the forms themselves.
 - A setting a newer server has and this version does not know is shown and left as it is. If the server does not offer a part, or has it
   turned off, the tab says so; the Forms tab always works.
 
-Reference: [practice settings kept by the OpenPMS API](../specs/api-practice-settings.md), sections 2 to 4.
+## Fields only a minor's guardian sees
+
+A form can have its own part for a minor's parent or guardian: their name, their relationship to the patient, anything only they answer.
+Those fields show only when the patient is younger than the minor age on the day the form is filled. For an adult they are hidden, never
+required, and saved empty.
+
+1. Open **Setup** > **eForms**, open the form and double-click a field (or add one).
+2. Under **Conditional Logic**, click **Pick** beside the parent field and choose **Patient is a minor**, the first in the list. It has no
+   value to pick. Fields shown by another field's answer work as before. No field may be labelled `{PatientIsMinor}`, the condition's stored
+   name.
+3. For the guardian's name and relationship, use text fields and set **Used as** to **Signer's name** or **Signer's relationship**. It fills in
+   the Reportable Name (`SignerName`, `SignerRelationship`), and typing either name there sets the choice. On the patient's own device these
+   answers are the signer under the signature, so the guardian is not asked again.
+4. Click **Save** in the field, then save the form.
+
+![Edit TextBox: a guardian's name, used as the signer's name, shown only for a minor](../screenshots/howto-eforms-minor-field.png)
+
+In the **Fill eForm** window the fields follow the patient's birth date on the form's date; **Change Pat** works it out again. A patient with
+no birth date counts as an adult. The minor age is the **Settings** tab's minor age; without an OpenPMS API address, or while the API does
+not answer, it is 18. Fill eForm does not ask who signs: the answers are saved with the form like any other.
+
+Reference: [practice settings kept by the OpenPMS API](../specs/api-practice-settings.md), sections 2 to 4 (minors in the form: 4.1).

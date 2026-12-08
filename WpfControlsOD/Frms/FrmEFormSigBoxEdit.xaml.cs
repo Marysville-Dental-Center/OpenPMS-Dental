@@ -25,6 +25,9 @@ namespace OpenPmsDental {
 		///<summary>We don't fire off a signal to update the language cache on other computers until we hit Save in the form window. So each edit window has this variable to keep track of whether there are any new translations. This bubbles up to the parent.</summary>
 		public bool IsChangedLanCache;
 
+		///<summary>API-SET-2: the Conditional Logic boxes, with the built-in condition "Patient is a minor".</summary>
+		private EFormConditionBoxes _eFormConditionBoxes;
+
 		///<summary></summary>
 		public FrmEFormSigBoxEdit() {
 			InitializeComponent();
@@ -53,8 +56,9 @@ namespace OpenPmsDental {
 			else{
 				textSpaceBelow.Text=EFormFieldCur.SpaceBelow.ToString();
 			}
-			textCondParent.Text=EFormFieldCur.ConditionalParent;
-			textCondValue.Text=EFormL.ConvertCondDbToVis(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
+			//API-SET-2: the boxes also offer the built-in condition "Patient is a minor" (EFormConditionBoxes).
+			_eFormConditionBoxes=new EFormConditionBoxes(textCondParent,textCondValue,butPickValue);
+			_eFormConditionBoxes.Load(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -72,11 +76,11 @@ namespace OpenPmsDental {
 			if(frmEFormFieldPicker.IsDialogCancel){
 				return;
 			}
-			textCondParent.Text=frmEFormFieldPicker.ParentSelected;
+			_eFormConditionBoxes.SetPicked(frmEFormFieldPicker.ParentSelected);
 		}
 
 		private void butPickValue_Click(object sender,EventArgs e) {
-			textCondValue.Text=EFormL.PickCondValues(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			_eFormConditionBoxes.PickValue();
 		}
 
 		private void FrmEFormSigBoxEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -86,6 +90,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
+			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
+			if(labelProblem!=""){
+				MsgBox.Show(labelProblem);
+				return;
+			}
 			if(!textVIntFontScale.IsValid()) {
 				MsgBox.Show("Please fix entry errors first.");
 				return;
@@ -121,8 +131,8 @@ namespace OpenPmsDental {
 			}
 			EFormFieldCur.FontScale=textVIntFontScale.Value;
 			EFormFieldCur.SpaceBelow=spaceBelow;
-			EFormFieldCur.ConditionalParent=textCondParent.Text;
-			EFormFieldCur.ConditionalValue=EFormL.ConvertCondVisToDb(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			EFormFieldCur.ConditionalParent=_eFormConditionBoxes.GetConditionalParent();
+			EFormFieldCur.ConditionalValue=_eFormConditionBoxes.GetConditionalValue();
 			//not saved to db here. That happens when clicking Save in parent window.
 			IsDialogOK=true;
 		}

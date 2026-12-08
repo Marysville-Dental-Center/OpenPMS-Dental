@@ -76,11 +76,18 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Sets IsHiddenCondit on every field from the conditional logic: a child shows only when its parent (named by ConditionalParent, the
 		///parent's English label) has the value in ConditionalValue. Children of hidden parents are hidden too. Comparisons use the English label and
-		///pick list, so a translated form behaves like the English one. Used when filling, validating required fields and auto-importing.</summary>
+		///pick list, so a translated form behaves like the English one. Used when filling, validating required fields and auto-importing.
+		///API-SET-2: a field with the built-in condition {PatientIsMinor} is hidden, with its children, when its PatientMinor is NotMinor.</summary>
 		public static void SetIsHiddenConditFlags(List<EFormField> listEFormFields){
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listEFormFields.Count;i++) {
 				listEFormFields[i].IsHiddenCondit=false;
+			}
+			for(int i=0;i<listEFormFields.Count;i++) {
+				if(EFormMinorRules.IsHiddenByMinorRule(listEFormFields[i])) {
+					listEFormFields[i].IsHiddenCondit=true;
+					SetConditFlagChildren(listEFormFields[i],listEFormFields,0);//its children hide with it
+				}
 			}
 			for(int i=0;i<listEFormFields.Count;i++) {
 				SetConditFlagChildren(listEFormFields[i],listEFormFields,0);
@@ -95,6 +102,9 @@ namespace OpenPmsDentalBusiness{
 			if(labelParent==""){
 				//this field can't be used as a parent to hide anything right now because it has no value set.
 				return;
+			}
+			if(EFormMinorRules.IsReservedLabel(labelParent)){
+				return;//API-SET-2: {PatientIsMinor} is the built-in condition, never a field's label (one imported with it is not a parent)
 			}
 			if(!eFormFieldParent.FieldType.In(EnumEFormFieldType.CheckBox,EnumEFormFieldType.RadioButtons,EnumEFormFieldType.DateField,EnumEFormFieldType.InsPick)){
 				//only these types can be parents. Ins Pick (Open Dental 25.2) shows its insurance fields when the answer is New.

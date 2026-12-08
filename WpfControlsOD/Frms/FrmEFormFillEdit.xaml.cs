@@ -13,6 +13,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using WpfControls.UI;
 using CodeBase;
 using OpenPmsDental.Drawing;
@@ -57,6 +58,7 @@ namespace OpenPmsDental {
 			ctrlEFormFill.SpaceBelowEachField=EFormCur.SpaceBelowEachField;
 			ctrlEFormFill.SpaceToRightEachField=EFormCur.SpaceToRightEachField;
 			ctrlEFormFill.Zoom=GetZoom();
+			ResolvePatientMinor(isPatientChanged:false);//API-SET-2: before the layout, so a field only a minor's guardian sees is hidden for an adult
 			ctrlEFormFill.RefreshLayout();
 			_maskedSSNOld=EFormCur.ListEFormFields.Find(x=>x.DbLink=="SSN")?.ValueString;//null is ok
 			textDescription.Text=EFormCur.Description;
@@ -153,6 +155,8 @@ namespace OpenPmsDental {
 			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,frmPatientSelect.PatNumSelected,Lang.g(this,"eForm with ID")+" "+EFormCur.EFormNum+" "+Lang.g(this,"moved from PatNum")+" "+EFormCur.PatNum);
 			EFormCur.PatNum=frmPatientSelect.PatNumSelected;
 			ctrlEFormFill.PatNum=EFormCur.PatNum;
+			ResolvePatientMinor(isPatientChanged:true);//API-SET-2: the new patient may be a minor or not
+			ctrlEFormFill.SetVisibilities(ctrlEFormFill.GetPageShowing(),forceRefresh:true);
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -300,6 +304,8 @@ namespace OpenPmsDental {
 				_wasError=true;
 				return;
 			}
+			//API-SET-2: for a patient who is not a minor, the fields only a minor's guardian sees (and their children) are stored empty.
+			EFormMinorRules.ClearHiddenByMinorRule(EFormCur.ListEFormFields);
 			if(!EFormCur.IsNew && !Security.IsAuthorized(EnumPermType.EFormEdit,EFormCur.DateTimeShown)) {
 				_wasError=true;
 				return;
@@ -406,6 +412,65 @@ namespace OpenPmsDental {
 				if(notImported!=""){
 					MsgBox.Show(notImported);
 				}
+			}
+		}
+
+		///<summary>API-SET-2: works out the built-in condition "Patient is a minor" for a form with such fields: the form's patient, on the day the form
+		///is filled (its date). The patient's age decides alone below 1 and from 21, and an unknown birth date is not a minor; in between the practice's
+		///minor age (the forms settings' Forms.MinorAge) is read from the OpenPMS API on a background thread when this computer has an API address,
+		///18 until it answers and when it can't, and the fields are shown again if it changes the answer. Fields the caller already resolved are kept
+		///unless the patient changed. With no patient the condition is not resolved and the fields show.</summary>
+		private void ResolvePatientMinor(bool isPatientChanged){
+			List<EFormField> listEFormFields=EFormCur.ListEFormFields;
+			if(!EFormMinorRules.HasMinorFields(listEFormFields)){
+				return;
+			}
+			if(!isPatientChanged && listEFormFields.Exists(x=>x.PatientMinor!=EnumEFormPatientMinor.NotResolved)){
+				return;
+			}
+			Patient patient=null;
+			if(EFormCur.PatNum!=0){
+				patient=Patients.GetPat(EFormCur.PatNum);
+			}
+			if(patient==null){
+				EFormMinorRules.SetPatientMinor(listEFormFields,EnumEFormPatientMinor.NotResolved);
+				return;
+			}
+			DateTime dateFilled=EFormCur.DateTimeShown.Year<1880 ? DateTime.Today : EFormCur.DateTimeShown.Date;
+			DateTime dateBirth=patient.Birthdate;
+			EFormMinorRules.SetPatientMinor(listEFormFields,EFormMinorRules.Resolve(dateBirth,dateFilled,EFormMinorRules.MinorAgeDefault));
+			if(!EFormMinorRules.NeedsMinorAge(dateBirth,dateFilled)){
+				return;
+			}
+			ApiAddress apiAddress=ApiConnection.GetAddress();
+			if(apiAddress==null){
+				return;//no OpenPMS API on this computer: the specification's default, 18
+			}
+			string address=apiAddress.ToString();
+			Func<string,ApiSettingsSection> funcRead=part=>ApiSettingsClient.Read(ApiConnection.GetSession,ApiConnection.ETags,part,address);
+			_=ReadMinorAgeAsync(funcRead,EFormCur.PatNum,dateBirth,dateFilled);
+		}
+
+		///<summary>API-SET-2: reads the practice's minor age off the UI thread, then applies it if the form's patient is still the same.</summary>
+		private async System.Threading.Tasks.Task ReadMinorAgeAsync(Func<string,ApiSettingsSection> funcRead,long patNum,DateTime dateBirth,
+			DateTime dateFilled)
+		{
+			long eFormNum=EFormCur.EFormNum;
+			try{
+				int minorAge=await System.Threading.Tasks.Task.Run(()=>EFormMinorRules.ReadMinorAge(funcRead,
+					line=>ODException.SwallowAnyException(()=>Logger.WriteLine("EForm "+eFormNum+": "+line,"EFormMinor"))));
+				if(EFormCur.PatNum!=patNum || !IsLoaded){
+					return;
+				}
+				EnumEFormPatientMinor eFormPatientMinor=EFormMinorRules.Resolve(dateBirth,dateFilled,minorAge);
+				if(EFormCur.ListEFormFields.Exists(x=>x.PatientMinor!=eFormPatientMinor)){
+					EFormMinorRules.SetPatientMinor(EFormCur.ListEFormFields,eFormPatientMinor);
+					ctrlEFormFill.FillFieldsFromControls();
+					ctrlEFormFill.SetVisibilities(ctrlEFormFill.GetPageShowing(),forceRefresh:true);
+				}
+			}
+			catch(Helper32Exception ex){
+				ex.DoNothing();//a lost Topaz signature: the box already says so, and a save says it again (as SetCtrlWidth)
 			}
 		}
 

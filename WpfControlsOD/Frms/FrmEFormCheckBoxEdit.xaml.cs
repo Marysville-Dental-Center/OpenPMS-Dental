@@ -29,6 +29,9 @@ namespace OpenPmsDental {
 		///Dental 25.1). When null, the children can only be viewed.</summary>
 		public Func<EFormField,bool> FuncEditField;
 
+		///<summary>API-SET-2: the Conditional Logic boxes, with the built-in condition "Patient is a minor".</summary>
+		private EFormConditionBoxes _eFormConditionBoxes;
+
 		///<summary></summary>
 		public FrmEFormCheckBoxEdit() {
 			InitializeComponent();
@@ -114,8 +117,9 @@ namespace OpenPmsDental {
 			textVIntFontScale.Value=EFormFieldCur.FontScale;
 			textReportableName.Text=EFormFieldCur.ReportableName;
 			checkIsLocked.Checked=EFormFieldCur.IsLocked;
-			textCondParent.Text=EFormFieldCur.ConditionalParent;
-			textCondValue.Text=EFormL.ConvertCondDbToVis(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
+			//API-SET-2: the boxes also offer the built-in condition "Patient is a minor" (EFormConditionBoxes).
+			_eFormConditionBoxes=new EFormConditionBoxes(textCondParent,textCondValue,butPickValue);
+			_eFormConditionBoxes.Load(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
 			List<EFormField> listEFormFieldsChildren=ListEFormFields.FindAll(
 				x=>x.ConditionalParent==EFormFieldCur.ValueLabel.Substring(0,Math.Min(EFormFieldCur.ValueLabel.Length,255))
 				&& x.ConditionalParent!="" //for a new checkbox, ValueLabel might be blank
@@ -351,11 +355,11 @@ namespace OpenPmsDental {
 			if(frmEFormFieldPicker.IsDialogCancel){
 				return;
 			}
-			textCondParent.Text=frmEFormFieldPicker.ParentSelected;
+			_eFormConditionBoxes.SetPicked(frmEFormFieldPicker.ParentSelected);
 		}
 
 		private void butPickValue_Click(object sender,EventArgs e) {
-			textCondValue.Text=EFormL.PickCondValues(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			_eFormConditionBoxes.PickValue();
 		}
 
 		private void FrmEFormCheckBoxEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -365,6 +369,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
+			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
+			if(labelProblem!=""){
+				MsgBox.Show(labelProblem);
+				return;
+			}
 			AskChangeLabelToMatch();
 			if(!textVIntWidth.IsValid()
 				|| !textVIntMinWidth.IsValid()
@@ -469,9 +479,9 @@ namespace OpenPmsDental {
 			EFormFieldCur.FontScale=textVIntFontScale.Value;
 			EFormFieldCur.ReportableName=textReportableName.Text;
 			EFormFieldCur.IsLocked=checkIsLocked.Checked==true;
-			EFormFieldCur.ConditionalParent=textCondParent.Text;
+			EFormFieldCur.ConditionalParent=_eFormConditionBoxes.GetConditionalParent();
 			EFormField eFormFieldParent=ListEFormFields.Find(x=>x.ValueLabel==EFormFieldCur.ConditionalParent);
-			EFormFieldCur.ConditionalValue=EFormL.ConvertCondVisToDb(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			EFormFieldCur.ConditionalValue=_eFormConditionBoxes.GetConditionalValue();
 			//not saved to db here. That happens when clicking Save in parent window.
 			IsDialogOK=true;
 		}

@@ -25,6 +25,11 @@ namespace OpenPmsDental {
 		public string LanguageShowing="";
 		///<summary>We don't fire off a signal to update the language cache on other computers until we hit Save in the form window. So each edit window has this variable to keep track of whether there are any new translations. This bubbles up to the parent.</summary>
 		public bool IsChangedLanCache;
+		///<summary>API-SET-2: true while "Used as" writes the Reportable Name, so the box does not set the choice back.</summary>
+		private bool _isSettingUsedAs;
+
+		///<summary>API-SET-2: the Conditional Logic boxes, with the built-in condition "Patient is a minor".</summary>
+		private EFormConditionBoxes _eFormConditionBoxes;
 
 		///<summary></summary>
 		public FrmEFormTextBoxEdit() {
@@ -35,6 +40,32 @@ namespace OpenPmsDental {
 			checkIsWidthPercentage.Click+=CheckIsWidthPercentage_Click;
 			checkIsHorizStacking.Click+=CheckIsHorizStacking_Click;
 			checkAutoImport.Click+=CheckAutoImport_Click;
+			comboUsedAs.SelectionTrulyChanged+=ComboUsedAs_SelectionTrulyChanged;
+			textReportableName.TextChanged+=TextReportableName_TextChanged;
+		}
+
+		///<summary>API-SET-2: "Used as" sets the Reportable Name (SignerName or SignerRelationship; None clears a signer's name and keeps any other).
+		///</summary>
+		private void ComboUsedAs_SelectionTrulyChanged(object sender,EventArgs e) {
+			_isSettingUsedAs=true;
+			try{
+				textReportableName.Text=EFormMinorRules.GetReportableNameForUsedAs(comboUsedAs.GetSelected<EnumEFormSignerUse>(),textReportableName.Text);
+			}
+			finally{
+				_isSettingUsedAs=false;
+			}
+		}
+
+		///<summary>API-SET-2: either reserved name typed in the Reportable Name (any case) selects its "Used as"; any other name selects None.</summary>
+		private void TextReportableName_TextChanged(object sender,EventArgs e) {
+			if(_isSettingUsedAs){
+				return;
+			}
+			SetComboUsedAs();
+		}
+
+		private void SetComboUsedAs(){
+			comboUsedAs.SetSelectedEnum(EFormMinorRules.GetUsedAs(textReportableName.Text));
 		}
 
 		private void CheckAutoImport_Click(object sender,EventArgs e) {
@@ -140,9 +171,16 @@ namespace OpenPmsDental {
 			//groupLayout end
 			textVIntFontScale.Value=EFormFieldCur.FontScale;
 			textReportableName.Text=EFormFieldCur.ReportableName;
+			//API-SET-2: what the answer is used as, from the Reportable Name.
+			for(int i=0;i<3;i++){
+				EnumEFormSignerUse eFormSignerUse=(EnumEFormSignerUse)i;
+				comboUsedAs.Items.Add(EFormMinorRules.GetUsedAsText(eFormSignerUse),eFormSignerUse);
+			}
+			SetComboUsedAs();
 			checkIsLocked.Checked=EFormFieldCur.IsLocked;
-			textCondParent.Text=EFormFieldCur.ConditionalParent;
-			textCondValue.Text=EFormL.ConvertCondDbToVis(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
+			//API-SET-2: the boxes also offer the built-in condition "Patient is a minor" (EFormConditionBoxes).
+			_eFormConditionBoxes=new EFormConditionBoxes(textCondParent,textCondValue,butPickValue);
+			_eFormConditionBoxes.Load(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
 			textLabel.Focus();
 		}
 
@@ -196,11 +234,11 @@ namespace OpenPmsDental {
 			if(frmEFormFieldPicker.IsDialogCancel){
 				return;
 			}
-			textCondParent.Text=frmEFormFieldPicker.ParentSelected;
+			_eFormConditionBoxes.SetPicked(frmEFormFieldPicker.ParentSelected);
 		}
 
 		private void butPickValue_Click(object sender,EventArgs e) {
-			textCondValue.Text=EFormL.PickCondValues(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			_eFormConditionBoxes.PickValue();
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -228,6 +266,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
+			string labelProblem=EFormMinorRules.GetLabelProblem(textLabel.Text);
+			if(labelProblem!=""){
+				MsgBox.Show(labelProblem);
+				return;
+			}
 			if(!textVIntWidth.IsValid()
 				|| !textVIntMinWidth.IsValid()
 				|| !textVIntFontScale.IsValid())
@@ -236,9 +280,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			//If the parent is a radiobutton, they have to select a value.
-			EFormField eFormField=ListEFormFields.Find(x=>x.ValueLabel==textCondParent.Text);
-			if(!textCondParent.Text.IsNullOrEmpty() && eFormField is null){
-				MsgBox.Show("That parent field does not exist.");
+			//API-SET-2: the built-in condition "Patient is a minor" is a parent that exists, with no value to select.
+			EFormField eFormField=null;
+			if(!_eFormConditionBoxes.IsPatientIsMinor()){
+				eFormField=ListEFormFields.Find(x=>x.ValueLabel==textCondParent.Text);
+			}
+			if(_eFormConditionBoxes.GetParentProblem()!=""){
+				MsgBox.Show(_eFormConditionBoxes.GetParentProblem());
 				return;
 			}
 			if(eFormField!=null && eFormField.FieldType==EnumEFormFieldType.RadioButtons) {
@@ -319,9 +367,12 @@ namespace OpenPmsDental {
 			//groupLayout end
 			EFormFieldCur.FontScale=textVIntFontScale.Value;
 			EFormFieldCur.ReportableName=textReportableName.Text;
+			if(EFormMinorRules.GetUsedAs(textReportableName.Text)!=EnumEFormSignerUse.None){
+				EFormFieldCur.ReportableName=EFormMinorRules.ToReportableName(EFormMinorRules.GetUsedAs(textReportableName.Text));//API-SET-2: stored as the specification spells it
+			}
 			EFormFieldCur.IsLocked=checkIsLocked.Checked==true;
-			EFormFieldCur.ConditionalParent=textCondParent.Text;
-			EFormFieldCur.ConditionalValue=EFormL.ConvertCondVisToDb(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			EFormFieldCur.ConditionalParent=_eFormConditionBoxes.GetConditionalParent();
+			EFormFieldCur.ConditionalValue=_eFormConditionBoxes.GetConditionalValue();
 			//not saved to db here. That happens when clicking Save in parent window.
 			IsDialogOK=true;
 		}

@@ -34,6 +34,9 @@ namespace OpenPmsDental {
 		///<summary>Keeps track of which label is in use when translating languages. Defaults to textLabel</summary>
 		private TextRich _textRichCurrent;
 
+		///<summary>API-SET-2: the Conditional Logic boxes, with the built-in condition "Patient is a minor".</summary>
+		private EFormConditionBoxes _eFormConditionBoxes;
+
 		///<summary></summary>
 		public FrmEFormLabelEdit() {
 			InitializeComponent();
@@ -106,8 +109,9 @@ namespace OpenPmsDental {
 				textSpaceToRight.Text=EFormFieldCur.SpaceToRight.ToString();
 			}
 			//groupLayout end
-			textCondParent.Text=EFormFieldCur.ConditionalParent;
-			textCondValue.Text=EFormL.ConvertCondDbToVis(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
+			//API-SET-2: the boxes also offer the built-in condition "Patient is a minor" (EFormConditionBoxes).
+			_eFormConditionBoxes=new EFormConditionBoxes(textCondParent,textCondValue,butPickValue);
+			_eFormConditionBoxes.Load(ListEFormFields,EFormFieldCur.ConditionalParent,EFormFieldCur.ConditionalValue);
 			List<EnumStaticTextField> listStaticTextFields=Enum.GetValues(typeof(EnumStaticTextField))
 				.Cast<EnumStaticTextField>()
 				.Where(x => !SheetFields.IsStaticTextFieldObsolete(x))
@@ -377,14 +381,20 @@ namespace OpenPmsDental {
 			if(frmEFormFieldPicker.IsDialogCancel){
 				return;
 			}
-			textCondParent.Text=frmEFormFieldPicker.ParentSelected;
+			_eFormConditionBoxes.SetPicked(frmEFormFieldPicker.ParentSelected);
 		}
 
 		private void butPickValue_Click(object sender,EventArgs e) {
-			textCondValue.Text=EFormL.PickCondValues(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			_eFormConditionBoxes.PickValue();
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			//API-SET-2: {PatientIsMinor} is the built-in condition "Patient is a minor", so it is never a label.
+			string labelProblem=EFormMinorRules.GetLabelProblem(new System.Windows.Documents.TextRange(textLabel.richTextBox.Document.ContentStart,textLabel.richTextBox.Document.ContentEnd).Text);
+			if(labelProblem!=""){
+				MsgBox.Show(labelProblem);
+				return;
+			}
 			if(!textVIntWidth.IsValid()
 				|| !textVIntMinWidth.IsValid())
 			{
@@ -488,8 +498,8 @@ namespace OpenPmsDental {
 			EFormFieldCur.SpaceBelow=spaceBelow;
 			EFormFieldCur.SpaceToRight=spaceToRight;
 			//groupLayout end
-			EFormFieldCur.ConditionalParent=textCondParent.Text;
-			EFormFieldCur.ConditionalValue=EFormL.ConvertCondVisToDb(ListEFormFields,textCondParent.Text,textCondValue.Text);
+			EFormFieldCur.ConditionalParent=_eFormConditionBoxes.GetConditionalParent();
+			EFormFieldCur.ConditionalValue=_eFormConditionBoxes.GetConditionalValue();
 			//not saved to db here. That happens when clicking Save in parent window.
 			IsDialogOK=true;
 		}

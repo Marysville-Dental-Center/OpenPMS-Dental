@@ -43,6 +43,8 @@ namespace OpenPmsDental {
 				labelSelect.Text="Select the field below which will be the parent responsible for showing or hiding the fields. Only check boxes and radio buttons are available";
 			}
 			groupParentValue.Visible=IsMultiple;
+			//API-SET-2: the built-in condition comes first; it names no field, so it is always there and never a duplicate.
+			listBoxFieldLabels.Items.Add(EFormMinorRules.PatientIsMinorText,EFormMinorRules.PatientIsMinor);
 			_listStrings=new List<string>();
 			for(int i=0;i<ListEFormFields.Count;i++) {
 				if(!ListEFormFields[i].FieldType.In(
@@ -55,6 +57,9 @@ namespace OpenPmsDental {
 				}
 				if(ListEFormFields[i].ValueLabel==""){
 					continue;
+				}
+				if(EFormMinorRules.IsReservedLabel(ListEFormFields[i].ValueLabel)){
+					continue;//API-SET-2: the built-in condition's name, never a parent's label
 				}
 				string parent=ListEFormFields[i].ValueLabel;
 				if(parent.Length>255){
@@ -75,16 +80,16 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			if(_listStrings.Count==0){
-				MsgBox.Show("There are no suitable parent fields to pick from.");
-				//IsDialogCancel=true;//leave it open in case there are fields on the right
-				return;
-			}
+			//API-SET-2: "There are no suitable parent fields to pick from." is no longer said: the built-in condition is always there to pick.
 		}
 
 		private void butPickValue_Click(object sender,EventArgs e) {
 			if(listBoxFieldLabels.SelectedItem==null){
 				MsgBox.Show("Please select a parent at the left first.");
+				return;
+			}
+			if(EFormMinorRules.IsPatientIsMinor(listBoxFieldLabels.GetSelected<string>())){
+				MsgBox.Show("\""+EFormMinorRules.PatientIsMinorText+"\" has no value to pick: the fields show only for a patient younger than the minor age.");
 				return;
 			}
 			textCondValue.Text=EFormL.PickCondValues(ListEFormFields,listBoxFieldLabels.SelectedItem.ToString(),textCondValue.Text);
@@ -186,6 +191,12 @@ namespace OpenPmsDental {
 			//	return;
 			//}
 			string parent=listBoxFieldLabels.GetSelected<string>();
+			if(EFormMinorRules.IsPatientIsMinor(parent)){//API-SET-2: the built-in condition, stored with no value
+				ParentSelected=parent;
+				ValueSelected="";
+				IsDialogOK=true;
+				return;
+			}
 			if(_listStrings.Count(x=>x==parent)>1){//I don't think this is possible since listBoxFieldsLabels doesn't show duplicate labels as options to choose from.
 				MsgBox.Show("That label is used more than once. The parent field must have a unique label.");
 				return;

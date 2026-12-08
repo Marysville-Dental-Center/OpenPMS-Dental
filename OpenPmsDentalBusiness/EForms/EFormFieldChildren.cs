@@ -32,10 +32,11 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The text a child's ConditionalParent holds for a parent with this label: the label cut to 255 characters. Empty for a blank label,
-		///which can't be a parent.</summary>
+		///which can't be a parent. Empty too for the reserved name {PatientIsMinor} (API-SET-2): it is the built-in condition "Patient is a minor", never a
+		///label, so a field that carries it (imported) has no children and a rename never moves the condition's fields.</summary>
 		public static string GetParentKey(string labelParent) {
 			Meth.NoCheckMiddleTierRole();
-			if(string.IsNullOrEmpty(labelParent)) {
+			if(string.IsNullOrEmpty(labelParent) || EFormMinorRules.IsReservedLabel(labelParent)) {
 				return "";
 			}
 			return labelParent.Substring(0,Math.Min(labelParent.Length,MAX_LENGTH_PARENT));
