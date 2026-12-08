@@ -18,6 +18,10 @@ shows them and changes them in **Setup > eForms**, beside the forms themselves.
 3. Click **OK**, then **Save**. Changed settings are in bold until saved. If someone saved the same tab on another computer first, the save
    is refused: click **Reload** and make the change again.
 
+![Setup > eForms, the Settings tab](../screenshots/howto-eforms-settings.png)
+
+![Edit Setting on the problems listed as dental conditions](../screenshots/howto-eforms-edit-setting.png)
+
 ## What you see
 
 - **Settings tab:** the minor age (patients younger need a guardian's signature), whether a guardian may sign remotely, and the image
@@ -25,6 +29,8 @@ shows them and changes them in **Setup > eForms**, beside the forms themselves.
 - **Patient App tab:** visit feedback (which rating counts as positive, the task list for low ratings), registration (the placeholder
   carrier, how long a discount plan request stands) and the health history (how dental anxiety is charted, which problems count as dental
   conditions).
+
+  ![Setup > eForms, the Patient App tab](../screenshots/howto-eforms-patient-app.png)
 - A setting **set elsewhere** shows its value and where to change it (for example, the image category flagged for treatment plans, in Setup >
   Definitions). Values the API fixes are not listed.
 - A setting a newer server has and this version does not know is shown and left as it is. If the server does not offer a part, or has it

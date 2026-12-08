@@ -812,7 +812,8 @@ using WpfControls.UI;
 					textBlock.Measure(new Size(textBlock.Width,double.PositiveInfinity));//Measure only fills in the DesiredSize property.
 					if(textBlock.DesiredSize.Height>heightCell){
 						textBlock.Arrange(new Rect(textBlock.DesiredSize));
-						heightCell=textBlock.ActualHeight;
+						//Whole pixels plus the lower gridline's 1, as for a single line: truncated, the last line's descenders fell under the gridline.
+						heightCell=Math.Ceiling(textBlock.ActualHeight)+1;
 					}
 				}
 				if(heightCell>gridRow.State.HeightMain){

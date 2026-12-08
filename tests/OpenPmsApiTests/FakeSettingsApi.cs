@@ -146,7 +146,7 @@ namespace OpenPmsApi.Tests {
 			Add("PatientMe","Registration","PatientMe.Registration.DiscountPlanRequestDays","A request to join a discount plan stands for","Integer",
 				"Setting","365","PatientServicesSetup",x => { x.Minimum=1; x.Maximum=3650; x.Unit="days"; });
 			Add("PatientMe","Registration","PatientMe.Registration.PlaceholderCarrierNum","Carrier for an insurance company that matches none","Reference",
-				"Derived","12","",x => { x.ReferenceKind="Carrier"; x.DerivedFrom="made by the OpenPMS API on first need"; });
+				"Derived","12","",x => { x.ReferenceKind="Carrier"; x.DerivedFrom="Lists > Insurance Carriers, the carrier made for payers that match none"; });
 			Add("PatientMe","Health history","PatientMe.HealthHistory.DentalAnxietyChartedFrom","Chart dental anxiety from the answer","Choice","Setting",
 				"\"Tense\"","PatientServicesSetup",x => x.Choices=new List<SystemSettingChoicesItem> {
 					new SystemSettingChoicesItem { Value="Relaxed",Label="Relaxed" },new SystemSettingChoicesItem { Value="Uneasy",Label="Uneasy" },

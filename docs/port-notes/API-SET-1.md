@@ -61,9 +61,22 @@ changed. OpenPmsApiTests and NoHqTests pass as before.
   (`FakeSettingsApi` serves it; `ApiSettingsCatalogTests` checks that Workflow Setup alone does not save it).
 - **Setup > eForms without an API address** shows no tabs, as built.
 
+## The pictures (2026-12-07)
+
+Gallery G-API-SET-1, made on a connected desktop: before at 63d0886bd (the commit before part 2), after at this change; the
+OpenPmsApiTests galleries (`OPMS_APISET1_GALLERY`, `OPMS_CRM1_GALLERY`, `OPMS_API1_GALLERY`, `OPMS_API2_GALLERY`). The how-to's three
+screenshots are in. The audit before the owner's review found and fixed three faults:
+
+- **The galleries drew ui:Grid's dynamic-width column at its 20 DIP minimum** (a value two letters wide, wrapped letter by letter): the grid
+  fits that column 150 ms after its size changes, and `WpfGalleryKit.Render` drew before the timer ran. It now runs the dispatcher for
+  400 ms first, as the open window does; the program was right.
+- **ui:Grid cut the descenders of a wrapped row's last line** (g, p, y under the row's lower gridline), at 100% and 150%, in every WPF grid
+  with wrapped rows (the CRM's history and texts, these tabs, the Workflow window's templates): a wrapped row took its text's height
+  truncated, without the gridline's pixel a single line has. It now takes it rounded up plus 1, as a single line does.
+- **The fake catalog's placeholder carrier** named how the value is made in `DerivedFrom` ("made by the OpenPMS API on first need"), shown
+  as "set in made by ..."; the specification has `DerivedFrom` say where staff change it, so it now names Lists > Insurance Carriers. The
+  service's catalog design says the same entry is "made by the service on first need": its `DerivedFrom` must name a place too.
+
 ## Left
 
-- The gallery's and the how-to's pictures: WPF draws nothing on a disconnected desktop, so `EFormsWindowGallery` (`OPMS_APISET1_GALLERY`,
-  `OPMS_UI_DOC_SCREENSHOTS`) and the before pictures of the changed windows (Setup > CRM, Front Desk Devices' Settings, Edit Setting, the
-  Workflow window's Settings, Setup > eForms) are to be made on a connected desktop, then the how-to's screenshots added.
 - API-SET-2 (forms' due rules, minors in the form) and API-SET-3 (online scheduling) as the design says.

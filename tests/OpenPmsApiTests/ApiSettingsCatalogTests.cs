@@ -306,7 +306,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("[32,31]",apiSettingsEditorMe.GetChanges()["PatientMe.HealthHistory.DentalConditions"]!.ToJsonString());
 			Assert.AreNotEqual("",apiSettingsEditorMe.SetValue(apiSettingRowConditions.Key,"Bruxism"));
 			//A record this computer does not have is named by its kind and number.
-			Assert.AreEqual("Example Dental Plan (set in made by the OpenPMS API on first need)",
+			Assert.AreEqual("Example Dental Plan (set in Lists > Insurance Carriers, the carrier made for payers that match none)",
 				apiSettingsEditorMe.GetValueText(apiSettingsEditorMe.GetRow("PatientMe.Registration.PlaceholderCarrierNum")));
 			Assert.AreEqual("Task list 77",References().GetName("TaskList","",77));
 		}

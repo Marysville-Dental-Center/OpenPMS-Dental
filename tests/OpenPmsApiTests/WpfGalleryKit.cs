@@ -167,6 +167,18 @@ namespace OpenPmsApi.Tests {
 			return arrayPixels[(8*16+8)*4+3]>=128;
 		}
 
+		///<summary>Runs the current dispatcher, its timers included, for the time given.</summary>
+		private static void RunDispatcherFor(TimeSpan timeSpan) {
+			System.Windows.Threading.DispatcherFrame dispatcherFrame=new System.Windows.Threading.DispatcherFrame();
+			System.Windows.Threading.DispatcherTimer dispatcherTimer=new System.Windows.Threading.DispatcherTimer(timeSpan,
+				System.Windows.Threading.DispatcherPriority.Background,(sender,e) => {
+					((System.Windows.Threading.DispatcherTimer)sender!).Stop();
+					dispatcherFrame.Continue=false;
+				},System.Windows.Threading.Dispatcher.CurrentDispatcher);
+			dispatcherTimer.Start();
+			System.Windows.Threading.Dispatcher.PushFrame(dispatcherFrame);
+		}
+
 		///<summary>Draws the window off screen into a PNG at scale (1 = 100%, 1.5 = 150%).</summary>
 		public static void Render(System.Windows.FrameworkElement frm,string path,float scale) {
 			double width=frm.Width;
@@ -177,6 +189,9 @@ namespace OpenPmsApi.Tests {
 			System.Windows.Interop.HwndSource hwndSource=new System.Windows.Interop.HwndSource(hwndSourceParameters);
 			try {
 				hwndSource.RootVisual=frm;
+				LayOut(frm);
+				//ui:Grid fits its dynamic-width columns 150 ms after a size change (its sizing timer), as in the open window: let it run.
+				RunDispatcherFor(TimeSpan.FromMilliseconds(400));
 				LayOut(frm);
 				System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }),System.Windows.Threading.DispatcherPriority.ContextIdle);
 				System.Windows.Media.Imaging.RenderTargetBitmap renderTargetBitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(width*scale),
