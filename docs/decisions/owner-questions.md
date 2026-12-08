@@ -2053,3 +2053,8 @@ Asked after part 2 (a685a0f00) was built:
 The owner approved its gallery G-API-SET-1 on 2026-12-07: "Approve" (112 pictures at 100% and 150%, drawn at 5ffd5b798: Setup > eForms'
 tabs and Edit Setting, the windows that read the settings catalog, and the CRM and Workflow grids' wrapped rows no longer cut;
 `approved.tsv`).
+
+The owner approved gallery G-API-SET-2 on 2026-12-08: "Approve" (42 pictures at 100% and 150%: Setup > eForms' Due Rules tab,
+Edit Due Rule and the Forms tab's Due when column, drawn at 78b0889b5; the eForm designer's "Patient is a minor" and "Used as", the field
+picker and Fill eForm for a minor and an adult, drawn at 2276300a3; `approved.tsv`). The choices the design left open, listed in
+[API-SET-2](../port-notes/API-SET-2.md), were shown with it; the approval names the pictures only.

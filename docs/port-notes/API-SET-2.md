@@ -64,7 +64,7 @@ of every new state, the gallery and the how-to pictures).
 
 ## The pictures of the due rules
 
-Gallery G-API-SET-2-A awaits the owner: `OPMS_APISET1_GALLERY` draws `eforms-duerules`, `eforms-duerules-notserved`, `eforms-forms` (the Due
+Gallery G-API-SET-2 (its due-rules group), approved by the owner on 2026-12-08 (`approved.tsv`, after at 78b0889b5): `OPMS_APISET1_GALLERY` draws `eforms-duerules`, `eforms-duerules-notserved`, `eforms-forms` (the Due
 when column), and `duerule-new`, `duerule-appointment`, `duerule-treatment`, `duerule-discountplan`, `duerule-interval-noclinics`, at 100% and
 150%. The how-to's three screenshots are in.
 
@@ -116,8 +116,12 @@ of every state, the text field editor's Used as and condition saved as the reser
 EFormPrintTests `MinorOnlyFields_HiddenForAnAdult_PrintLikeHiddenConditionalFields` (with a child and a grandchild). The cascade is the API
 service's (OpenPMS-Dental-API-Service 2d7ad8a).
 
-**The pictures:** gallery G-API-SET-2-B (`OPMS_APISET2_GALLERY`: the text field editor plain, used as the signer's name and relationship with
+**The pictures:** gallery G-API-SET-2 (its minors group, approved by the owner on 2026-12-08; `approved.tsv`, after at 2276300a3; `OPMS_APISET2_GALLERY`: the text field editor plain, used as the signer's name and relationship with
 "Patient is a minor", the signature box editor with it, the picker, the picker with it selected, Fill eForm for a minor and for an adult; 100%
 and 150%), before at 8401c63d2 and after; the how-to's screenshot (`howto-eforms-minor-field.png`). The audit found one fault, Open Dental's:
 the text field editor's "... has the following value(s)" label overlapped its box by 1 px; it is 2 px narrower. The signature pad is not drawn
 off screen, before or after.
+
+**The Full run** on 78b0889b5 failed one test, BINBTests' S3a-14g check that each `FillFieldsFromControls()` in Fill eForm is first in
+a try of its own whose first catch is `Helper32Exception`: the minor age read called it inside a larger try. 24a6c7729 gives it its own; the
+check counts five such calls.
