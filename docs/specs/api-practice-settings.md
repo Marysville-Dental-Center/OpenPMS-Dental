@@ -1,7 +1,7 @@
 # Practice settings kept by the OpenPMS API: forms, online scheduling, patient self-service (API-SET)
 
-Status (2026-12-07): design, decided by the owner (section 7), the homes revised the same day under the rule that the program is designed
-as a whole (section 4; [ui-organization.md](ui-organization.md) U12); packages API-SET-1 to API-SET-3, API-SET-1 being built. It details
+Status (2026-12-08): design, decided by the owner (section 7), the homes revised the same day under the rule that the program is designed
+as a whole (section 4; [ui-organization.md](ui-organization.md) U12); packages API-SET-1 to API-SET-3, all three built ([API-SET-1](../port-notes/API-SET-1.md), [API-SET-2](../port-notes/API-SET-2.md), [API-SET-3](../port-notes/API-SET-3.md)). It details
 [openpms-api-mode.md](openpms-api-mode.md) section 3.10 (the owner, 2026-11-29: "The 8 PM–8 AM setting should be extracted as settings in
 openPMS. Apply this type of extraction in the future too.") against the specification the program is pinned to (OpenPMS-Dental-API
 `51454e3`), and applies the UI rules of 2026-12-02 ([ui-organization.md](ui-organization.md)), which came after section 3.10. The owner's
@@ -223,7 +223,7 @@ and rules:
    program, sections drawn from the catalog with the record pickers), every part moved to it (the existing screens rewired), the permission
    and its step, Setup > eForms' **Settings** and **Patient App** tabs, the Practice settings window removed. The largest of the three now.
 2. **API-SET-2**: Setup > eForms' **Due Rules** tab and the **Due when** column, and minors in the form (4.1).
-3. **API-SET-3**: **Online Scheduling** booking rule sets (the largest).
+3. **API-SET-3**: **Online Scheduling** booking rule sets (the largest). Built: [port note API-SET-3](../port-notes/API-SET-3.md).
 
 Each: a design check against this document, its operations in `tools/api-client/operations.txt`, tests against the fake API (read, save with
 `If-Match`, `412`, a part not served, each kind of entry, each rule kind's JSON), a before/after gallery at 100% and 150% for the owner, a

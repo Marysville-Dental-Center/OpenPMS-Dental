@@ -1,0 +1,21 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmSchedulingRules"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="940" Height="420"
+             Text="Online Scheduling">
+	<Grid>
+		<ui:Grid x:Name="gridRules" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,34" Title="Booking rule sets, kept by the OpenPMS API" />
+		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
+		<ui:Label x:Name="labelNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,8" Text="" VAlign="Center" />
+		<ui:Button x:Name="butAdd" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Add..." Icon="Add" />
+		<ui:Button x:Name="butEdit" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,40,8,0" Text="_Edit..." />
+		<ui:Button x:Name="butDelete" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,72,8,0" Text="_Delete" Icon="DeleteX" />
+		<ui:Button x:Name="butReload" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,40" Text="Re_load" />
+		<ui:Button x:Name="butClose" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
+	</Grid>
+</local:FrmODBase>

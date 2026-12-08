@@ -158,9 +158,14 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation GetFormsRule=new ApiOperation("getFormsRule","GET","/forms/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(FormsRule));
 		public static readonly ApiOperation UpdateFormsRule=new ApiOperation("updateFormsRule","PUT","/forms/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientServicesSetup",typeRequest:typeof(FormsRuleUpdate),typeResponse:typeof(FormsRule));
 		public static readonly ApiOperation DeleteFormsRule=new ApiOperation("deleteFormsRule","DELETE","/forms/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientServicesSetup",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListSchedulingRules=new ApiOperation("listSchedulingRules","GET","/scheduling/rules","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(SchedulingRuleList));
+		public static readonly ApiOperation CreateSchedulingRule=new ApiOperation("createSchedulingRule","POST","/scheduling/rules","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatientServicesSetup",typeRequest:typeof(SchedulingRuleCreate),typeResponse:typeof(SchedulingRule));
+		public static readonly ApiOperation GetSchedulingRule=new ApiOperation("getSchedulingRule","GET","/scheduling/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(SchedulingRule));
+		public static readonly ApiOperation UpdateSchedulingRule=new ApiOperation("updateSchedulingRule","PUT","/scheduling/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientServicesSetup",typeRequest:typeof(SchedulingRuleUpdate),typeResponse:typeof(SchedulingRule));
+		public static readonly ApiOperation DeleteSchedulingRule=new ApiOperation("deleteSchedulingRule","DELETE","/scheduling/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientServicesSetup",typeRequest:null,typeResponse:null);
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -204,6 +209,8 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(RunWorkflowJobRequest),new string[] {} },
 			{ typeof(SchedulingReleaseCreate),new string[] {"After","DateEarliest","DateLatest","NotePatient","NoteStaff","OperatoryNums","ProvNum","Windows"} },
 			{ typeof(SchedulingReleaseUpdate),new string[] {"After","NotePatient","NoteStaff"} },
+			{ typeof(SchedulingRuleCreate),new string[] {"BlockingBlockoutTypes","BusyOperatoryNums","ClinicNum","MaxFutureAppointments"} },
+			{ typeof(SchedulingRuleUpdate),new string[] {"BlockingBlockoutTypes","BusyOperatoryNums","ClinicNum","MaxFutureAppointments"} },
 			{ typeof(SendClearinghouseDeliveryRequest),new string[] {} },
 			{ typeof(SpeechReviewAssistantsUpdate),new string[] {} },
 			{ typeof(SystemSettingValuesUpdate),new string[] {} },
@@ -2651,6 +2658,70 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Note { get; set; }
 	}
 
+	public partial class SchedulingCancellationRule {
+		[JsonPropertyName("ExemptIfBookedInsideWindow")]
+		public bool? ExemptIfBookedInsideWindow { get; set; }
+		[JsonPropertyName("FeeMode")]
+		public string? FeeMode { get; set; }
+		[JsonPropertyName("FeeProcCode")]
+		public string? FeeProcCode { get; set; }
+		[JsonPropertyName("MoveInsideWindowIsLate")]
+		public bool? MoveInsideWindowIsLate { get; set; }
+		[JsonPropertyName("PatientMayCancel")]
+		public bool? PatientMayCancel { get; set; }
+		[JsonPropertyName("RecordOnTimeCancellation")]
+		public bool? RecordOnTimeCancellation { get; set; }
+		[JsonPropertyName("Window")]
+		public string? Window { get; set; }
+	}
+
+	public partial class SchedulingConfirmation {
+		[JsonPropertyName("Confirmed")]
+		public long? Confirmed { get; set; }
+		[JsonPropertyName("ExistingPatient")]
+		public long? ExistingPatient { get; set; }
+		[JsonPropertyName("Link")]
+		public long? Link { get; set; }
+		[JsonPropertyName("NewPatient")]
+		public long? NewPatient { get; set; }
+		[JsonPropertyName("Staff")]
+		public long? Staff { get; set; }
+	}
+
+	public partial class SchedulingDayRule {
+		[JsonPropertyName("Breaks")]
+		public List<SchedulingTimeRange>? Breaks { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Close")]
+		public string Close { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Day")]
+		public string Day { get; set; }="";
+		[JsonPropertyName("LatestStart")]
+		public string? LatestStart { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Open")]
+		public string Open { get; set; }="";
+	}
+
+	public partial class SchedulingLinkRules {
+		[JsonPropertyName("ConfirmValidDaysAfter")]
+		public int? ConfirmValidDaysAfter { get; set; }
+		[JsonPropertyName("LifetimeDays")]
+		public int? LifetimeDays { get; set; }
+	}
+
+	public partial class SchedulingPacking {
+		[JsonPropertyName("EmptyDayWallsOnly")]
+		public bool? EmptyDayWallsOnly { get; set; }
+		[JsonPropertyName("Enabled")]
+		public bool? Enabled { get; set; }
+		[JsonPropertyName("MaxDeadAir")]
+		public string? MaxDeadAir { get; set; }
+		[JsonPropertyName("MinUsableGap")]
+		public string? MinUsableGap { get; set; }
+	}
+
 	public partial class SchedulingRelease {
 		[JsonPropertyName("After")]
 		public SchedulingReleaseSequence? After { get; set; }
@@ -2729,6 +2800,30 @@ namespace OpenPmsDentalBusiness.Api {
 		public List<SchedulingReleaseWindow>? Windows { get; set; }
 	}
 
+	public partial class SchedulingReleaseAutoRule {
+		[JsonPropertyName("IsEnabled")]
+		public bool? IsEnabled { get; set; }
+		[JsonPropertyName("LatestDays")]
+		public int? LatestDays { get; set; }
+		[JsonPropertyName("MaxMinutes")]
+		public int? MaxMinutes { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Mode")]
+		public string Mode { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+		[JsonPropertyName("Preferences")]
+		public SchedulingReleasePreferences? Preferences { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ProcCodes")]
+		public List<string> ProcCodes { get; set; }=new List<string>();
+		[JsonPropertyName("UseProviderPreset")]
+		public bool? UseProviderPreset { get; set; }
+		[JsonPropertyName("Windows")]
+		public List<SchedulingReleaseWindowPattern>? Windows { get; set; }
+	}
+
 	public partial class SchedulingReleaseCreate {
 		[JsonPropertyName("After")]
 		public SchedulingReleaseSequence? After { get; set; }
@@ -2781,6 +2876,18 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool? WithNextRecall { get; set; }
 	}
 
+	public partial class SchedulingReleasePreset {
+		[JsonPropertyName("LatestDays")]
+		public int? LatestDays { get; set; }
+		[JsonPropertyName("OperatoryNums")]
+		public List<long>? OperatoryNums { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ProvNum")]
+		public long ProvNum { get; set; }
+		[JsonPropertyName("Windows")]
+		public List<SchedulingReleaseWindowPattern>? Windows { get; set; }
+	}
+
 	public partial class SchedulingReleasePreview {
 		[JsonRequired]
 		[JsonPropertyName("Count")]
@@ -2800,6 +2907,29 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("WaitingFor")]
 		public List<string> WaitingFor { get; set; }=new List<string>();
+	}
+
+	public partial class SchedulingReleaseRules {
+		[JsonPropertyName("AutoRules")]
+		public List<SchedulingReleaseAutoRule>? AutoRules { get; set; }
+		[JsonPropertyName("DefaultLatestDays")]
+		public int? DefaultLatestDays { get; set; }
+		[JsonPropertyName("Enabled")]
+		public bool? Enabled { get; set; }
+		[JsonPropertyName("ExhaustedTaskListNum")]
+		public long? ExhaustedTaskListNum { get; set; }
+		[JsonPropertyName("ExpiryStaffTask")]
+		public bool? ExpiryStaffTask { get; set; }
+		[JsonPropertyName("NotifyStaffSchedule")]
+		public bool? NotifyStaffSchedule { get; set; }
+		[JsonPropertyName("NotifyWaitingSignature")]
+		public bool? NotifyWaitingSignature { get; set; }
+		[JsonPropertyName("Presets")]
+		public List<SchedulingReleasePreset>? Presets { get; set; }
+		[JsonPropertyName("ReopenOnCancel")]
+		public bool? ReopenOnCancel { get; set; }
+		[JsonPropertyName("SoonDays")]
+		public int? SoonDays { get; set; }
 	}
 
 	public partial class SchedulingReleaseSequence {
@@ -2853,6 +2983,212 @@ namespace OpenPmsDentalBusiness.Api {
 		public string Start { get; set; }="";
 	}
 
+	public partial class SchedulingReleaseWindowPattern {
+		[JsonPropertyName("Days")]
+		public List<string>? Days { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("End")]
+		public string End { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Start")]
+		public string Start { get; set; }="";
+	}
+
+	public partial class SchedulingRequestRules {
+		[JsonPropertyName("Length")]
+		public string? Length { get; set; }
+		[JsonPropertyName("MaxPreferredTimes")]
+		public int? MaxPreferredTimes { get; set; }
+		[JsonPropertyName("ReasonTypes")]
+		public List<SchedulingRequestRulesReasonTypesItem>? ReasonTypes { get; set; }
+		[JsonPropertyName("RecallHoldDays")]
+		public int? RecallHoldDays { get; set; }
+		[JsonPropertyName("TaskListNum")]
+		public long? TaskListNum { get; set; }
+		[JsonPropertyName("TaskPriority")]
+		public long? TaskPriority { get; set; }
+	}
+
+	public partial class SchedulingRequestRulesReasonTypesItem {
+		[JsonRequired]
+		[JsonPropertyName("AppointmentTypeNum")]
+		public long AppointmentTypeNum { get; set; }
+		[JsonPropertyName("NeedsProcedures")]
+		public bool? NeedsProcedures { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Reason")]
+		public string Reason { get; set; }="";
+	}
+
+	public partial class SchedulingRule {
+		[JsonRequired]
+		[JsonPropertyName("Audiences")]
+		public List<string> Audiences { get; set; }=new List<string>();
+		[JsonPropertyName("BlockingBlockoutTypes")]
+		public List<long>? BlockingBlockoutTypes { get; set; }
+		[JsonPropertyName("BusyOperatoryNums")]
+		public List<long>? BusyOperatoryNums { get; set; }
+		[JsonPropertyName("Cancellation")]
+		public SchedulingCancellationRule? Cancellation { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("Confirmation")]
+		public SchedulingConfirmation? Confirmation { get; set; }
+		[JsonPropertyName("DateTStamp")]
+		public DateTimeOffset? DateTStamp { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Days")]
+		public List<SchedulingDayRule> Days { get; set; }=new List<SchedulingDayRule>();
+		[JsonRequired]
+		[JsonPropertyName("IsEnabled")]
+		public bool IsEnabled { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("LeadTime")]
+		public string LeadTime { get; set; }="";
+		[JsonPropertyName("Links")]
+		public SchedulingLinkRules? Links { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("MaxDaysAhead")]
+		public int MaxDaysAhead { get; set; }
+		[JsonPropertyName("MaxFutureAppointments")]
+		public int? MaxFutureAppointments { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("OperatoryNums")]
+		public List<long> OperatoryNums { get; set; }=new List<long>();
+		[JsonPropertyName("Packing")]
+		public SchedulingPacking? Packing { get; set; }
+		[JsonPropertyName("Releases")]
+		public SchedulingReleaseRules? Releases { get; set; }
+		[JsonPropertyName("Requests")]
+		public SchedulingRequestRules? Requests { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RuleNum")]
+		public long RuleNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("SlotStep")]
+		public string SlotStep { get; set; }="";
+		[JsonPropertyName("StaffTasks")]
+		public SchedulingStaffTasks? StaffTasks { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("VisitTypes")]
+		public List<SchedulingVisitTypeRule> VisitTypes { get; set; }=new List<SchedulingVisitTypeRule>();
+		[JsonPropertyName("Waitlist")]
+		public SchedulingWaitlistRules? Waitlist { get; set; }
+	}
+
+	public partial class SchedulingRuleCreate {
+		[JsonRequired]
+		[JsonPropertyName("Audiences")]
+		public List<string> Audiences { get; set; }=new List<string>();
+		[JsonPropertyName("BlockingBlockoutTypes")]
+		public List<long>? BlockingBlockoutTypes { get; set; }
+		[JsonPropertyName("BusyOperatoryNums")]
+		public List<long>? BusyOperatoryNums { get; set; }
+		[JsonPropertyName("Cancellation")]
+		public SchedulingCancellationRule? Cancellation { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("Confirmation")]
+		public SchedulingConfirmation? Confirmation { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Days")]
+		public List<SchedulingDayRule> Days { get; set; }=new List<SchedulingDayRule>();
+		[JsonPropertyName("IsEnabled")]
+		public bool? IsEnabled { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("LeadTime")]
+		public string LeadTime { get; set; }="";
+		[JsonPropertyName("Links")]
+		public SchedulingLinkRules? Links { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("MaxDaysAhead")]
+		public int MaxDaysAhead { get; set; }
+		[JsonPropertyName("MaxFutureAppointments")]
+		public int? MaxFutureAppointments { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Name")]
+		public string Name { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("OperatoryNums")]
+		public List<long> OperatoryNums { get; set; }=new List<long>();
+		[JsonPropertyName("Packing")]
+		public SchedulingPacking? Packing { get; set; }
+		[JsonPropertyName("Releases")]
+		public SchedulingReleaseRules? Releases { get; set; }
+		[JsonPropertyName("Requests")]
+		public SchedulingRequestRules? Requests { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("SlotStep")]
+		public string SlotStep { get; set; }="";
+		[JsonPropertyName("StaffTasks")]
+		public SchedulingStaffTasks? StaffTasks { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("VisitTypes")]
+		public List<SchedulingVisitTypeRule> VisitTypes { get; set; }=new List<SchedulingVisitTypeRule>();
+		[JsonPropertyName("Waitlist")]
+		public SchedulingWaitlistRules? Waitlist { get; set; }
+	}
+
+	public partial class SchedulingRuleList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<SchedulingRule> Items { get; set; }=new List<SchedulingRule>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class SchedulingRuleUpdate {
+		[JsonPropertyName("Audiences")]
+		public List<string>? Audiences { get; set; }
+		[JsonPropertyName("BlockingBlockoutTypes")]
+		public List<long>? BlockingBlockoutTypes { get; set; }
+		[JsonPropertyName("BusyOperatoryNums")]
+		public List<long>? BusyOperatoryNums { get; set; }
+		[JsonPropertyName("Cancellation")]
+		public SchedulingCancellationRule? Cancellation { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("Confirmation")]
+		public SchedulingConfirmation? Confirmation { get; set; }
+		[JsonPropertyName("Days")]
+		public List<SchedulingDayRule>? Days { get; set; }
+		[JsonPropertyName("IsEnabled")]
+		public bool? IsEnabled { get; set; }
+		[JsonPropertyName("LeadTime")]
+		public string? LeadTime { get; set; }
+		[JsonPropertyName("Links")]
+		public SchedulingLinkRules? Links { get; set; }
+		[JsonPropertyName("MaxDaysAhead")]
+		public int? MaxDaysAhead { get; set; }
+		[JsonPropertyName("MaxFutureAppointments")]
+		public int? MaxFutureAppointments { get; set; }
+		[JsonPropertyName("Name")]
+		public string? Name { get; set; }
+		[JsonPropertyName("OperatoryNums")]
+		public List<long>? OperatoryNums { get; set; }
+		[JsonPropertyName("Packing")]
+		public SchedulingPacking? Packing { get; set; }
+		[JsonPropertyName("Releases")]
+		public SchedulingReleaseRules? Releases { get; set; }
+		[JsonPropertyName("Requests")]
+		public SchedulingRequestRules? Requests { get; set; }
+		[JsonPropertyName("SlotStep")]
+		public string? SlotStep { get; set; }
+		[JsonPropertyName("StaffTasks")]
+		public SchedulingStaffTasks? StaffTasks { get; set; }
+		[JsonPropertyName("VisitTypes")]
+		public List<SchedulingVisitTypeRule>? VisitTypes { get; set; }
+		[JsonPropertyName("Waitlist")]
+		public SchedulingWaitlistRules? Waitlist { get; set; }
+	}
+
 	public partial class SchedulingSlot {
 		[JsonRequired]
 		[JsonPropertyName("DateTimeEnd")]
@@ -2868,6 +3204,76 @@ namespace OpenPmsDentalBusiness.Api {
 		public long OperatoryNum { get; set; }
 		[JsonPropertyName("ProvNum")]
 		public long? ProvNum { get; set; }
+	}
+
+	public partial class SchedulingStaffTasks {
+		[JsonPropertyName("Booked")]
+		public bool? Booked { get; set; }
+		[JsonPropertyName("BookedFromLink")]
+		public bool? BookedFromLink { get; set; }
+		[JsonPropertyName("BookedFromRelease")]
+		public bool? BookedFromRelease { get; set; }
+		[JsonPropertyName("Cancelled")]
+		public bool? Cancelled { get; set; }
+		[JsonPropertyName("TaskListNum")]
+		public long? TaskListNum { get; set; }
+		[JsonPropertyName("TaskLists")]
+		public SchedulingStaffTasksTaskLists? TaskLists { get; set; }
+		[JsonPropertyName("WaitlistJoined")]
+		public bool? WaitlistJoined { get; set; }
+	}
+
+	public partial class SchedulingStaffTasksTaskLists {
+		[JsonPropertyName("Booked")]
+		public long? Booked { get; set; }
+		[JsonPropertyName("BookedFromLink")]
+		public long? BookedFromLink { get; set; }
+		[JsonPropertyName("BookedFromRelease")]
+		public long? BookedFromRelease { get; set; }
+		[JsonPropertyName("Cancelled")]
+		public long? Cancelled { get; set; }
+		[JsonPropertyName("NewPatientBooked")]
+		public long? NewPatientBooked { get; set; }
+		[JsonPropertyName("WaitlistJoined")]
+		public long? WaitlistJoined { get; set; }
+	}
+
+	public partial class SchedulingTimeRange {
+		[JsonRequired]
+		[JsonPropertyName("End")]
+		public string End { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("Start")]
+		public string Start { get; set; }="";
+	}
+
+	public partial class SchedulingVisitTypeRule {
+		[JsonRequired]
+		[JsonPropertyName("AppointmentTypeNum")]
+		public long AppointmentTypeNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Audiences")]
+		public List<string> Audiences { get; set; }=new List<string>();
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonPropertyName("IsDefault")]
+		public bool? IsDefault { get; set; }
+		[JsonPropertyName("Label")]
+		public string? Label { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Mode")]
+		public string Mode { get; set; }="";
+		[JsonPropertyName("OperatoryNums")]
+		public List<long>? OperatoryNums { get; set; }
+		[JsonPropertyName("ProvNums")]
+		public List<long>? ProvNums { get; set; }
+	}
+
+	public partial class SchedulingWaitlistRules {
+		[JsonPropertyName("Enabled")]
+		public bool? Enabled { get; set; }
+		[JsonPropertyName("MinDaysOut")]
+		public int? MinDaysOut { get; set; }
 	}
 
 	public partial class SendClearinghouseDeliveryRequest {

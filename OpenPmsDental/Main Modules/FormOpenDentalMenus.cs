@@ -44,6 +44,8 @@ namespace OpenPmsDental{
 		///<summary>Only available if Late Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemLateCharges;
 		private MenuItemOD _menuItemNoAlerts;
+		///<summary>API-SET-3: Setup > Appointments > Online Scheduling, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		private MenuItemOD _menuItemOnlineScheduling;
 		private MenuItemOD _menuItemPatDashboards;
 		private MenuItemOD _menuItemPatPortalTransactions;
 		private MenuItemOD _menuItemPayloadMonitor;
@@ -242,6 +244,14 @@ namespace OpenPmsDental{
 			menuItemAppts.Add("Appointment Field Defs",menuItemApptFieldDefs_Click);
 			menuItemAppts.Add("Appointment Rules",menuItemApptRules_Click);
 			menuItemAppts.Add("Appointment Types",menuItemApptTypes_Click);
+			//API-SET-3: the online scheduling booking rule sets the OpenPMS API keeps, after Appointment Types (docs/specs/api-practice-settings.md,
+			//section 4; ui-organization.md #44): shown whenever this computer has an OpenPMS API address (U8), set again at each sign-in
+			//(RefreshMenuFrontDesk); the window says why when the API does not serve the rule sets.
+			_menuItemOnlineScheduling=new MenuItemOD("Online Scheduling",menuItemOnlineScheduling_Click);
+			bool hasApiAddress=false;
+			ODException.SwallowAnyException(() => hasApiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApiAddress);
+			menuItemAppts.Add(_menuItemOnlineScheduling);
 			menuItemAppts.Add("Appointment Views",menuItemApptViews_Click);
 			menuItemAppts.Add("Confirmations",menuItemConfirmations_Click);
 			menuItemAppts.Add("Insurance Verification",menuItemInsVerify_Click);

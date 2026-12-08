@@ -5,6 +5,7 @@
 // - after: MenuItemOD measures a changed text again, so "Phone" is as wide as its text.
 // Drawn at 100% and 150%. Opt-in: OPMS_MENU_BAR_GALLERY names the folder. Files menubar-<before|after>-<100|150>.png.
 // Gallery_MenuDropDowns draws the program's own drop-downs, for the review of their width (owner, 2026-12-05: "the box is wider than the text").
+// Gallery_SetupAppointments_OnlineScheduling draws Setup > Appointments with API-SET-3's Online Scheduling (OPMS_APISET3_GALLERY).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -117,6 +118,43 @@ namespace UiRefreshTests {
 					dropDown.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
 					bitmap.Save(Path.Combine(folder!,"dropdown-"+name+"-"+suffix+".png"),ImageFormat.Png);
 				}
+			}
+		}
+
+		///<summary>API-SET-3: Setup > Appointments as the program builds it (LayoutSubMenuAppts) on a computer with an OpenPMS API address, Online
+		///Scheduling after Appointment Types, at 100% and 150%. Opt-in: OPMS_APISET3_GALLERY names the folder; files menu-setup-appointments-<100|150>.png.
+		///</summary>
+		[TestMethod]
+		public void Gallery_SetupAppointments_OnlineScheduling() {
+			string? folder=Environment.GetEnvironmentVariable("OPMS_APISET3_GALLERY");
+			if(string.IsNullOrEmpty(folder)) {
+				Assert.Inconclusive("Opt-in: OPMS_APISET3_GALLERY names the folder for Online Scheduling's pictures.");
+			}
+			Directory.CreateDirectory(folder!);
+			foreach(float scale in new[] { 1f,1.5f }) {
+				object formOpenDental=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(OpenPmsDental.FormOpenDental));
+				using MenuOD menuOD=new MenuOD();
+				menuOD.LayoutManager=new OpenPmsDental.LayoutManagerForms();
+				menuOD.LayoutManager.SetScaleMS(scale);
+				menuOD.Font=new Font(UiTheme.FONT_FAMILY_TODAY,8.25f*scale);
+				menuOD.Size=new Size((int)(900*scale),(int)(24*scale));
+				using Form form=new Form();
+				form.Controls.Add(menuOD);
+				menuOD.CreateControl();
+				MenuItemOD menuItemAppts=new MenuItemOD("Appointments");
+				menuOD.Add(menuItemAppts);
+				typeof(OpenPmsDental.FormOpenDental).GetMethod("LayoutSubMenuAppts",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formOpenDental,new object[] { menuItemAppts });
+				//RefreshMenuFrontDesk on a computer with an OpenPMS API address.
+				MenuItemOD menuItemOnlineScheduling=(MenuItemOD)typeof(OpenPmsDental.FormOpenDental).GetField("_menuItemOnlineScheduling",
+					System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(formOpenDental)!;
+				menuItemOnlineScheduling.Available=true;
+				menuOD.EndUpdate();
+				ToolStripDropDown dropDown=menuItemAppts.DropDown;
+				dropDown.CreateControl();
+				using Bitmap bitmap=new Bitmap(Math.Max(1,dropDown.Width),Math.Max(1,dropDown.Height),PixelFormat.Format24bppRgb);
+				dropDown.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+				bitmap.Save(Path.Combine(folder!,"menu-setup-appointments-"+(scale==1f ? "100" : "150")+".png"),ImageFormat.Png);
 			}
 		}
 

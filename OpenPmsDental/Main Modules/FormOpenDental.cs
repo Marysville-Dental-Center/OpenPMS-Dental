@@ -4555,6 +4555,34 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Appointment Types");
 		}
 
+		///<summary>API-SET-3: Setup > Appointments > Online Scheduling, the booking rule sets the OpenPMS API keeps (docs/specs/api-practice-settings.md,
+		///sections 4 and 5). Opening needs Setup; saving needs Patient Services Setup, which the window checks at the click.</summary>
+		private void menuItemOnlineScheduling_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
+			OpenPmsDentalBusiness.Api.ApiAddress apiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress();
+			if(apiAddress==null) {
+				RefreshMenuFrontDesk();
+				return;
+			}
+			SchedulingRulesWindowData schedulingRulesWindowData=SchedulingRulesWindowData.ForThisComputer(apiAddress.ToString(),PickOnlineSchedulingFeeCode);
+			FrmSchedulingRules frmSchedulingRules=new FrmSchedulingRules(schedulingRulesWindowData,x => Security.IsAuthorized(x,true));
+			frmSchedulingRules.ShowDialog();
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Online Scheduling");
+		}
+
+		///<summary>API-SET-3: the late fee code of an online scheduling rule set, picked from the procedure codes; null on Cancel.</summary>
+		private string PickOnlineSchedulingFeeCode() {
+			using FormProcCodes formProcCodes=new FormProcCodes();
+			formProcCodes.IsSelectionMode=true;
+			formProcCodes.ShowDialog();
+			if(formProcCodes.DialogResult!=DialogResult.OK || formProcCodes.CodeNumSelected==0) {
+				return null;
+			}
+			return ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected);
+		}
+
 		private void menuItemApptViews_Click(object sender, System.EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)){
 				return;
@@ -4944,6 +4972,8 @@ namespace OpenPmsDental{
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
+			//API-SET-3: Setup > Appointments > Online Scheduling, by the address alone (U8); the click needs Setup.
+			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApi);
 		}
 
 		///<summary>API-1: File > Get a new PIN for the shared devices (3.8), for the signed-in user; the API makes the PIN and the window shows it once.</summary>

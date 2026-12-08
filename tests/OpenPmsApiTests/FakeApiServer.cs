@@ -111,6 +111,8 @@ namespace OpenPmsApi.Tests {
 		public FakeSettingsApi Settings { get; }=new FakeSettingsApi();
 		///<summary>API-SET-2: the forms due rules (FakeFormsRulesApi), served unless a test turns them off.</summary>
 		public FakeFormsRulesApi FormsRules { get; }=new FakeFormsRulesApi();
+		///<summary>API-SET-3: the online scheduling booking rule sets this server serves, or null (none).</summary>
+		public FakeSchedulingRulesApi? SchedulingRules { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -284,6 +286,7 @@ namespace OpenPmsApi.Tests {
 				}
 				Settings.AddToCapabilities(systemCapabilities);
 				FormsRules.AddToCapabilities(systemCapabilities);
+				SchedulingRules?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
@@ -317,6 +320,10 @@ namespace OpenPmsApi.Tests {
 			//CH-API: the clearinghouse part, when a test gave the server one (FakeClearinghouseApi).
 			if(Clearinghouse!=null && path.StartsWith("/clearinghouse/",StringComparison.Ordinal)) {
 				return Clearinghouse.Answer(recordedRequest,method,path);
+			}
+			//API-SET-3: the online scheduling rule sets, when a test gave the server them (FakeSchedulingRulesApi).
+			if(SchedulingRules!=null && path.StartsWith("/scheduling/rules",StringComparison.Ordinal)) {
+				return SchedulingRules.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			//SREL-1: the scheduling releases part, when a test gave the server one (FakeSchedulingApi).
 			if(Scheduling!=null && path.StartsWith("/scheduling/",StringComparison.Ordinal)) {

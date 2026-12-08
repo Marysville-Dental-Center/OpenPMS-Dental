@@ -1,0 +1,250 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmSchedulingRuleEdit"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="820" Height="600"
+             Text="Edit Rule Set" MinMaxBoxes="False">
+	<Grid>
+		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40">
+			<ui:TabPage x:Name="tabGeneral" Header="General">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Label x:Name="labelName" Width="150" Height="23" Margin="8,8,0,0" Text="Name" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textName" Width="300" Height="23" Margin="164,8,0,0" MaxLength="100" />
+					<ui:CheckBox x:Name="checkEnabled" Width="300" Height="18" Margin="164,37,0,0" Text="Enabled" CheckAlign="MiddleLeft" />
+					<ui:Label x:Name="labelClinic" Width="150" Height="23" Margin="8,59,0,0" Text="Clinic" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboClinic" Width="200" Height="23" Margin="164,59,0,0" />
+					<ui:Label x:Name="labelAudiences" Width="150" Height="23" Margin="8,86,0,0" Text="Who may book" HAlign="Right" VAlign="Center" />
+					<ui:CheckBox x:Name="checkExisting" Width="140" Height="18" Margin="164,89,0,0" Text="Existing patients" CheckAlign="MiddleLeft" />
+					<ui:CheckBox x:Name="checkNewPatients" Width="120" Height="18" Margin="310,89,0,0" Text="New patients" CheckAlign="MiddleLeft" />
+					<ui:CheckBox x:Name="checkLinks" Width="140" Height="18" Margin="436,89,0,0" Text="Links in messages" CheckAlign="MiddleLeft" />
+					<ui:CheckBox x:Name="checkStaff" Width="80" Height="18" Margin="582,89,0,0" Text="Staff" CheckAlign="MiddleLeft" />
+					<ui:GroupBox x:Name="groupOperatories" Width="252" Height="360" Margin="8,118,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Operatories that may be booked">
+						<ui:ListBox x:Name="listOperatories" Width="236" Height="330" Margin="8,22,0,0" SelectionMode="CheckBoxes" />
+					</ui:GroupBox>
+					<ui:GroupBox x:Name="groupBusy" Width="252" Height="360" Margin="268,118,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Appointments that block a time">
+						<ui:RadioButton x:Name="radioBusyOnlyBooked" Width="236" Height="18" Margin="8,22,0,0" Text="In their own operatory only" CheckAlign="MiddleLeft" />
+						<ui:RadioButton x:Name="radioBusyAlso" Width="236" Height="18" Margin="8,44,0,0" Text="Also in these operatories:" CheckAlign="MiddleLeft" />
+						<ui:ListBox x:Name="listBusy" Width="236" Height="286" Margin="8,66,0,0" SelectionMode="CheckBoxes" />
+					</ui:GroupBox>
+					<ui:GroupBox x:Name="groupBlockouts" Width="252" Height="360" Margin="528,118,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Blockouts that block a time">
+						<ui:RadioButton x:Name="radioEveryBlockout" Width="236" Height="18" Margin="8,22,0,0" Text="Every blockout" CheckAlign="MiddleLeft" />
+						<ui:RadioButton x:Name="radioTheseBlockouts" Width="236" Height="18" Margin="8,44,0,0" Text="Only these blockout types:" CheckAlign="MiddleLeft" />
+						<ui:ListBox x:Name="listBlockouts" Width="236" Height="286" Margin="8,66,0,0" SelectionMode="CheckBoxes" />
+					</ui:GroupBox>
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabVisitTypes" Header="Visit types">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Grid x:Name="gridVisitTypes" Width="292" Height="432" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Visit types offered" />
+					<ui:Button x:Name="butAddVisitType" Width="90" Height="24" Margin="8,448,0,0" Text="Add" Icon="Add" />
+					<ui:Button x:Name="butRemoveVisitType" Width="90" Height="24" Margin="104,448,0,0" Text="Remove" Icon="DeleteX" />
+					<ui:Label x:Name="labelVisitTypeNone" Width="472" Height="40" Margin="312,8,0,0" Text="Add a visit type, or select one to change it." IsWrap="True" />
+					<ui:Panel x:Name="panelVisitType" Width="472" Height="472" Margin="312,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+						<ui:Label x:Name="labelVtType" Width="130" Height="23" Margin="0,8,0,0" Text="Appointment type" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboVtType" Width="336" Height="23" Margin="136,8,0,0" />
+						<ui:Label x:Name="labelVtLabel" Width="130" Height="23" Margin="0,35,0,0" Text="Name patients see" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textVtLabel" Width="336" Height="23" Margin="136,35,0,0" MaxLength="100" />
+						<ui:Label x:Name="labelVtLabelHint" Width="336" Height="18" Margin="136,60,0,0" Text="Blank: the appointment type's name" VAlign="Center" />
+						<ui:Label x:Name="labelVtDescription" Width="130" Height="23" Margin="0,80,0,0" Text="Description" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textVtDescription" Width="336" Height="46" Margin="136,80,0,0" IsMultiline="True" MaxLength="500" />
+						<ui:Label x:Name="labelVtAudiences" Width="130" Height="23" Margin="0,131,0,0" Text="Who may book" HAlign="Right" VAlign="Center" />
+						<ui:CheckBox x:Name="checkVtExisting" Width="160" Height="18" Margin="136,134,0,0" Text="Existing patients" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkVtNewPatients" Width="160" Height="18" Margin="304,134,0,0" Text="New patients" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkVtLinks" Width="160" Height="18" Margin="136,156,0,0" Text="Links in messages" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkVtStaff" Width="160" Height="18" Margin="304,156,0,0" Text="Staff" CheckAlign="MiddleLeft" />
+						<ui:Label x:Name="labelVtMode" Width="130" Height="23" Margin="0,178,0,0" Text="Patients may" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboVtMode" Width="200" Height="23" Margin="136,178,0,0" />
+						<ui:CheckBox x:Name="checkVtDefault" Width="336" Height="18" Margin="136,207,0,0" Text="Offered first" CheckAlign="MiddleLeft" />
+						<ui:GroupBox x:Name="groupVtOperatories" Width="232" Height="240" Margin="0,232,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Operatories">
+							<ui:RadioButton x:Name="radioVtAllOperatories" Width="216" Height="18" Margin="8,22,0,0" Text="All of the rule set's" CheckAlign="MiddleLeft" />
+							<ui:RadioButton x:Name="radioVtTheseOperatories" Width="216" Height="18" Margin="8,44,0,0" Text="Only these:" CheckAlign="MiddleLeft" />
+							<ui:ListBox x:Name="listVtOperatories" Width="216" Height="166" Margin="8,66,0,0" SelectionMode="CheckBoxes" />
+						</ui:GroupBox>
+						<ui:GroupBox x:Name="groupVtProviders" Width="232" Height="240" Margin="240,232,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Providers">
+							<ui:RadioButton x:Name="radioVtAnyProvider" Width="216" Height="18" Margin="8,22,0,0" Text="Any provider scheduled" CheckAlign="MiddleLeft" />
+							<ui:RadioButton x:Name="radioVtTheseProviders" Width="216" Height="18" Margin="8,44,0,0" Text="Only these:" CheckAlign="MiddleLeft" />
+							<ui:ListBox x:Name="listVtProviders" Width="216" Height="166" Margin="8,66,0,0" SelectionMode="CheckBoxes" />
+						</ui:GroupBox>
+					</ui:Panel>
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabHours" Header="Hours">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Label x:Name="labelHeadDay" Width="110" Height="18" Margin="8,8,0,0" Text="Open on" VAlign="Center" />
+					<ui:Label x:Name="labelHeadOpen" Width="64" Height="18" Margin="130,8,0,0" Text="Open" VAlign="Center" />
+					<ui:Label x:Name="labelHeadClose" Width="64" Height="18" Margin="200,8,0,0" Text="Close" VAlign="Center" />
+					<ui:Label x:Name="labelHeadLatest" Width="84" Height="18" Margin="270,8,0,0" Text="Latest start" VAlign="Center" />
+					<ui:Label x:Name="labelHeadBreaks" Width="420" Height="18" Margin="360,8,0,0" Text="Breaks" VAlign="Center" />
+					<ui:CheckBox x:Name="checkMonday" Width="110" Height="18" Margin="8,32,0,0" Text="Monday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenMonday" Width="64" Height="23" Margin="130,30,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseMonday" Width="64" Height="23" Margin="200,30,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestMonday" Width="84" Height="23" Margin="270,30,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksMonday" Width="420" Height="23" Margin="360,30,0,0" MaxLength="200" />
+					<ui:CheckBox x:Name="checkTuesday" Width="110" Height="18" Margin="8,59,0,0" Text="Tuesday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenTuesday" Width="64" Height="23" Margin="130,57,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseTuesday" Width="64" Height="23" Margin="200,57,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestTuesday" Width="84" Height="23" Margin="270,57,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksTuesday" Width="420" Height="23" Margin="360,57,0,0" MaxLength="200" />
+					<ui:CheckBox x:Name="checkWednesday" Width="110" Height="18" Margin="8,86,0,0" Text="Wednesday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenWednesday" Width="64" Height="23" Margin="130,84,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseWednesday" Width="64" Height="23" Margin="200,84,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestWednesday" Width="84" Height="23" Margin="270,84,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksWednesday" Width="420" Height="23" Margin="360,84,0,0" MaxLength="200" />
+					<ui:CheckBox x:Name="checkThursday" Width="110" Height="18" Margin="8,113,0,0" Text="Thursday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenThursday" Width="64" Height="23" Margin="130,111,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseThursday" Width="64" Height="23" Margin="200,111,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestThursday" Width="84" Height="23" Margin="270,111,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksThursday" Width="420" Height="23" Margin="360,111,0,0" MaxLength="200" />
+					<ui:CheckBox x:Name="checkFriday" Width="110" Height="18" Margin="8,140,0,0" Text="Friday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenFriday" Width="64" Height="23" Margin="130,138,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseFriday" Width="64" Height="23" Margin="200,138,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestFriday" Width="84" Height="23" Margin="270,138,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksFriday" Width="420" Height="23" Margin="360,138,0,0" MaxLength="200" />
+					<ui:CheckBox x:Name="checkSaturday" Width="110" Height="18" Margin="8,167,0,0" Text="Saturday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenSaturday" Width="64" Height="23" Margin="130,165,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseSaturday" Width="64" Height="23" Margin="200,165,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestSaturday" Width="84" Height="23" Margin="270,165,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksSaturday" Width="420" Height="23" Margin="360,165,0,0" MaxLength="200" />
+					<ui:CheckBox x:Name="checkSunday" Width="110" Height="18" Margin="8,194,0,0" Text="Sunday" CheckAlign="MiddleLeft" />
+					<ui:TextBox x:Name="textOpenSunday" Width="64" Height="23" Margin="130,192,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textCloseSunday" Width="64" Height="23" Margin="200,192,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textLatestSunday" Width="84" Height="23" Margin="270,192,0,0" MaxLength="5" />
+					<ui:TextBox x:Name="textBreaksSunday" Width="420" Height="23" Margin="360,192,0,0" MaxLength="200" />
+					<ui:Label x:Name="labelHoursHint" Width="772" Height="90" Margin="8,228,0,0" IsWrap="True" Text="Times are the practice's, HH:MM. No visit starts before Open, and every visit ends by Close. Latest start: no visit starts after it (blank: any time that ends by Close). Breaks: Start-End, separated by commas (12:00-13:00, 15:00-15:15); no part of a visit falls in a break. A day not checked is closed." />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabBooking" Header="Booking">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Label x:Name="labelSlotStep" Width="230" Height="23" Margin="8,8,0,0" Text="Times are offered every" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textSlotStep" Width="64" Height="23" Margin="244,8,0,0" MaxLength="6" />
+					<ui:Label x:Name="labelSlotStepUnit" Width="300" Height="23" Margin="314,8,0,0" Text="h:mm, from the hour" VAlign="Center" />
+					<ui:Label x:Name="labelLeadTime" Width="230" Height="23" Margin="8,35,0,0" Text="Least notice" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textLeadTime" Width="64" Height="23" Margin="244,35,0,0" MaxLength="6" />
+					<ui:Label x:Name="labelLeadTimeUnit" Width="300" Height="23" Margin="314,35,0,0" Text="h:mm before the visit" VAlign="Center" />
+					<ui:Label x:Name="labelMaxDaysAhead" Width="230" Height="23" Margin="8,62,0,0" Text="Last bookable day" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textMaxDaysAhead" Width="64" Height="23" Margin="244,62,0,0" MaxLength="3" />
+					<ui:Label x:Name="labelMaxDaysAheadUnit" Width="300" Height="23" Margin="314,62,0,0" Text="days ahead (1 to 730)" VAlign="Center" />
+					<ui:Label x:Name="labelMaxFuture" Width="230" Height="23" Margin="8,89,0,0" Text="Appointments a patient may hold" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textMaxFuture" Width="64" Height="23" Margin="244,89,0,0" MaxLength="3" />
+					<ui:Label x:Name="labelMaxFutureUnit" Width="300" Height="23" Margin="314,89,0,0" Text="at most, from today on (blank: no limit)" VAlign="Center" />
+					<ui:GroupBox x:Name="groupPacking" Width="772" Height="110" Margin="8,122,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Packing">
+						<ui:CheckBox x:Name="checkPacking" Width="740" Height="18" Margin="8,22,0,0" Text="Pack the day, so online bookings leave no gap too short to use" CheckAlign="MiddleLeft" />
+						<ui:Label x:Name="labelMaxDeadAir" Width="220" Height="23" Margin="8,46,0,0" Text="Gaps not allowed: from" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textMaxDeadAir" Width="64" Height="23" Margin="234,46,0,0" MaxLength="6" />
+						<ui:Label x:Name="labelMinUsableGap" Width="104" Height="23" Margin="302,46,0,0" Text="to shorter than" HAlign="Center" VAlign="Center" />
+						<ui:TextBox x:Name="textMinUsableGap" Width="64" Height="23" Margin="410,46,0,0" MaxLength="6" />
+						<ui:Label x:Name="labelGapUnit" Width="120" Height="23" Margin="480,46,0,0" Text="h:mm" VAlign="Center" />
+						<ui:CheckBox x:Name="checkWallsOnly" Width="740" Height="18" Margin="8,78,0,0" Text="On a day with no appointments, offer only times next to the day's start, a break or its end" CheckAlign="MiddleLeft" />
+					</ui:GroupBox>
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabStatuses" Header="Statuses">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Label x:Name="labelStatusesHead" Width="772" Height="36" Margin="8,8,0,0" IsWrap="True" Text="The confirmation status an online booking gets, by who booked it, and the one a patient's own confirmation sets: the practice's appointment confirmation statuses." />
+					<ui:Label x:Name="labelConfirmExisting" Width="250" Height="23" Margin="8,52,0,0" Text="Booked by an existing patient" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboConfirmExisting" Width="260" Height="23" Margin="264,52,0,0" />
+					<ui:Label x:Name="labelConfirmNew" Width="250" Height="23" Margin="8,79,0,0" Text="Booked by a new patient" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboConfirmNew" Width="260" Height="23" Margin="264,79,0,0" />
+					<ui:Label x:Name="labelConfirmLink" Width="250" Height="23" Margin="8,106,0,0" Text="Booked from a link in a message" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboConfirmLink" Width="260" Height="23" Margin="264,106,0,0" />
+					<ui:Label x:Name="labelConfirmStaff" Width="250" Height="23" Margin="8,133,0,0" Text="Booked by staff" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboConfirmStaff" Width="260" Height="23" Margin="264,133,0,0" />
+					<ui:Label x:Name="labelConfirmConfirmed" Width="250" Height="23" Margin="8,168,0,0" Text="When a patient confirms" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboConfirmConfirmed" Width="260" Height="23" Margin="264,168,0,0" />
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabCancellation" Header="Cancellation">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:CheckBox x:Name="checkMayCancel" Width="772" Height="18" Margin="8,8,0,0" Text="Patients may cancel online" CheckAlign="MiddleLeft" />
+					<ui:GroupBox x:Name="groupLate" Width="772" Height="124" Margin="8,34,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="A cancellation is late">
+						<ui:RadioButton x:Name="radioWindowPractice" Width="740" Height="18" Margin="8,22,0,0" Text="Less than the practice's broken appointment interval before the visit" CheckAlign="MiddleLeft" />
+						<ui:RadioButton x:Name="radioWindowOwn" Width="90" Height="18" Margin="8,47,0,0" Text="Less than" CheckAlign="MiddleLeft" />
+						<ui:TextBox x:Name="textWindow" Width="64" Height="23" Margin="102,44,0,0" MaxLength="6" />
+						<ui:Label x:Name="labelWindowUnit" Width="300" Height="23" Margin="172,44,0,0" Text="h:mm before the visit" VAlign="Center" />
+						<ui:CheckBox x:Name="checkExempt" Width="740" Height="18" Margin="8,74,0,0" Text="An appointment booked inside that time is never late" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkMoveLate" Width="740" Height="18" Margin="8,96,0,0" Text="Moving an appointment inside that time counts as late" CheckAlign="MiddleLeft" />
+					</ui:GroupBox>
+					<ui:GroupBox x:Name="groupFee" Width="772" Height="130" Margin="8,166,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Late fee">
+						<ui:Label x:Name="labelFeeCode" Width="120" Height="23" Margin="8,22,0,0" Text="Procedure code" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textFeeCode" Width="90" Height="23" Margin="134,22,0,0" MaxLength="15" />
+						<ui:Button x:Name="butPickFeeCode" Width="30" Height="23" Margin="230,22,0,0" Text="..." />
+						<ui:Label x:Name="labelFeeText" Width="486" Height="23" Margin="270,22,0,0" Text="" VAlign="Center" />
+						<ui:Label x:Name="labelFeeMode" Width="120" Height="23" Margin="8,49,0,0" Text="Charged as" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboFeeMode" Width="300" Height="23" Margin="134,49,0,0" />
+						<ui:Label x:Name="labelFeeHint" Width="740" Height="18" Margin="8,78,0,0" Text="A late cancellation has the code planned on the patient's account; blank: no late fee." VAlign="Center" />
+						<ui:CheckBox x:Name="checkRecordOnTime" Width="740" Height="18" Margin="8,100,0,0" Text="Record an on-time cancellation with the code, at no charge" CheckAlign="MiddleLeft" />
+					</ui:GroupBox>
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabRequests" Header="Requests and waitlist">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:GroupBox x:Name="groupRequests" Width="772" Height="330" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Requests for a time">
+						<ui:Label x:Name="labelReqTaskList" Width="130" Height="23" Margin="8,22,0,0" Text="Task list" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboReqTaskList" Width="214" Height="23" Margin="144,22,0,0" />
+						<ui:Label x:Name="labelReqPriority" Width="130" Height="23" Margin="8,49,0,0" Text="Priority" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboReqPriority" Width="214" Height="23" Margin="144,49,0,0" />
+						<ui:Label x:Name="labelReqLength" Width="130" Height="23" Margin="8,76,0,0" Text="Length checked" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textReqLength" Width="64" Height="23" Margin="144,76,0,0" MaxLength="6" />
+						<ui:Label x:Name="labelReqLengthUnit" Width="144" Height="23" Margin="214,76,0,0" Text="h:mm" VAlign="Center" />
+						<ui:Label x:Name="labelRecallHold" Width="130" Height="23" Margin="8,103,0,0" Text="Recall hold" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textRecallHold" Width="64" Height="23" Margin="144,103,0,0" MaxLength="3" />
+						<ui:Label x:Name="labelRecallHoldUnit" Width="144" Height="23" Margin="214,103,0,0" Text="days (0 to 365)" VAlign="Center" />
+						<ui:Label x:Name="labelReqHint" Width="350" Height="90" Margin="8,136,0,0" IsWrap="True" Text="A request always files a task in this list, since a person chooses the time. Preferred times are checked as visits of this length." />
+						<ui:Grid x:Name="gridReasons" Width="384" Height="160" Margin="372,22,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Reasons a patient may give" />
+						<ui:Label x:Name="labelReasonNone" Width="384" Height="40" Margin="372,188,0,0" Text="Add a reason, or select one to change it." IsWrap="True" />
+						<ui:Panel x:Name="panelReason" Width="384" Height="78" Margin="372,188,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+							<ui:Label x:Name="labelReason" Width="80" Height="23" Margin="0,0,0,0" Text="Reason" HAlign="Right" VAlign="Center" />
+							<ui:TextBox x:Name="textReason" Width="298" Height="23" Margin="86,0,0,0" MaxLength="100" />
+							<ui:Label x:Name="labelReasonType" Width="80" Height="23" Margin="0,27,0,0" Text="Visit type" HAlign="Right" VAlign="Center" />
+							<ui:ComboBox x:Name="comboReasonType" Width="298" Height="23" Margin="86,27,0,0" />
+							<ui:CheckBox x:Name="checkReasonProcs" Width="298" Height="18" Margin="86,56,0,0" Text="The patient picks planned procedures" CheckAlign="MiddleLeft" />
+						</ui:Panel>
+						<ui:Button x:Name="butAddReason" Width="90" Height="24" Margin="458,274,0,0" Text="Add" Icon="Add" />
+						<ui:Button x:Name="butRemoveReason" Width="90" Height="24" Margin="554,274,0,0" Text="Remove" Icon="DeleteX" />
+					</ui:GroupBox>
+					<ui:GroupBox x:Name="groupWaitlist" Width="772" Height="84" Margin="8,346,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Waitlist">
+						<ui:CheckBox x:Name="checkWaitlist" Width="740" Height="18" Margin="8,22,0,0" Text="Patients may ask for an earlier time" CheckAlign="MiddleLeft" />
+						<ui:Label x:Name="labelMinDaysOut" Width="300" Height="23" Margin="8,46,0,0" Text="Flag as ASAP only appointments more than" HAlign="Right" VAlign="Center" />
+						<ui:TextBox x:Name="textMinDaysOut" Width="64" Height="23" Margin="314,46,0,0" MaxLength="4" />
+						<ui:Label x:Name="labelMinDaysOutUnit" Width="100" Height="23" Margin="384,46,0,0" Text="days out" VAlign="Center" />
+					</ui:GroupBox>
+				</ui:Panel>
+			</ui:TabPage>
+			<ui:TabPage x:Name="tabStaffTasks" Header="Staff tasks">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Label x:Name="labelTasksHead" Width="772" Height="36" Margin="8,8,0,0" IsWrap="True" Text="A task for staff when a patient books, cancels or asks for an earlier time online. Only what patients do files a task: a booking or cancellation by staff files none." />
+					<ui:Label x:Name="labelTaskList" Width="130" Height="23" Margin="8,50,0,0" Text="Task list" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboTaskList" Width="240" Height="23" Margin="144,50,0,0" />
+					<ui:Label x:Name="labelTaskListHint" Width="388" Height="23" Margin="392,50,0,0" Text="None: a task is filed only in a list of its own" VAlign="Center" />
+					<ui:GroupBox x:Name="groupEvents" Width="372" Height="142" Margin="8,84,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="File a task when a patient">
+						<ui:CheckBox x:Name="checkTaskBooked" Width="340" Height="18" Margin="8,22,0,0" Text="Books a time" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkTaskCancelled" Width="340" Height="18" Margin="8,44,0,0" Text="Cancels" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkTaskLink" Width="340" Height="18" Margin="8,66,0,0" Text="Books from a link in a message" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkTaskWaitlist" Width="340" Height="18" Margin="8,88,0,0" Text="Asks for an earlier time" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkTaskRelease" Width="340" Height="18" Margin="8,110,0,0" Text="Books a visit a provider released" CheckAlign="MiddleLeft" />
+					</ui:GroupBox>
+					<ui:GroupBox x:Name="groupTaskLists" Width="392" Height="196" Margin="388,84,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="A task list of its own">
+						<ui:Label x:Name="labelListNewPatient" Width="160" Height="23" Margin="8,22,0,0" Text="A new patient books" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboListNewPatient" Width="202" Height="23" Margin="174,22,0,0" />
+						<ui:Label x:Name="labelListBooked" Width="160" Height="23" Margin="8,49,0,0" Text="A patient books" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboListBooked" Width="202" Height="23" Margin="174,49,0,0" />
+						<ui:Label x:Name="labelListLink" Width="160" Height="23" Margin="8,76,0,0" Text="Books from a link" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboListLink" Width="202" Height="23" Margin="174,76,0,0" />
+						<ui:Label x:Name="labelListCancelled" Width="160" Height="23" Margin="8,103,0,0" Text="Cancels" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboListCancelled" Width="202" Height="23" Margin="174,103,0,0" />
+						<ui:Label x:Name="labelListWaitlist" Width="160" Height="23" Margin="8,130,0,0" Text="Asks for an earlier time" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboListWaitlist" Width="202" Height="23" Margin="174,130,0,0" />
+						<ui:Label x:Name="labelListRelease" Width="160" Height="23" Margin="8,157,0,0" Text="Books a released visit" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboListRelease" Width="202" Height="23" Margin="174,157,0,0" />
+					</ui:GroupBox>
+				</ui:Panel>
+			</ui:TabPage>
+		</ui:TabControl>
+		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" IsPrimary="True" Click="butOK_Click" />
+		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
+	</Grid>
+</local:FrmODBase>
