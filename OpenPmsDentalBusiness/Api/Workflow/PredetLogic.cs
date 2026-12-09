@@ -189,6 +189,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(workflowPredetermination.DateSent!=null) {
 				text+=" on "+FormatDate(workflowPredetermination.DateSent.Value,culture);
 			}
+			if(workflowPredetermination.DateExpected!=null) {
+				text+="; the answer is expected about "+FormatDate(workflowPredetermination.DateExpected.Value,culture);
+			}
 			text+=". A sent predetermination is not changed here: right-click it to withdraw it.";
 			return text;
 		}

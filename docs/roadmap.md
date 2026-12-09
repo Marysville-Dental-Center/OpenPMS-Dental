@@ -143,11 +143,12 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 The provider decides in the Treatment Plan module which procedures get a predetermination; the program makes and sends each one with no
 staff step, and the OpenPMS API keeps the decisions, the payer's answers and the follow-up tasks
 ([specs/predetermination-decision.md](specs/predetermination-decision.md)). Status: PREDET-1 is in the API's specification; PREDET-2
-built 2026-12-08 (in the next version).
+and PREDET-3 built 2026-12-08 (in the next version).
 
 - **PREDET-2** (done, [port note](port-notes/PREDET-2.md)): the Predet column, Setup > Family / Insurance > Predeterminations, the
   preauthorization made and sent by the program, and the existing flags reading the decision.
-- **PREDET-3** (planned): the expected answer date and the appointment window's notes while the answer is out.
+- **PREDET-3** (done, [port note](port-notes/PREDET-3.md)): the expected answer date on the Sent cell and Edit Appointment's note while
+  the answer is out (booked before the expected date, the payer's figures, the lapse warning).
 
 ### Scheduling releases (SREL)
 
@@ -256,8 +257,9 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery awaits the owner.
-- **Predeterminations decided by the provider** ([PREDET-2](port-notes/PREDET-2.md), owner, 2026-12-06): the Treatment Plan module's
-  Predet column, the preauthorization made and sent by the program, and its setup window; its gallery awaits the owner.
+- **Predeterminations decided by the provider** ([PREDET-2](port-notes/PREDET-2.md), [PREDET-3](port-notes/PREDET-3.md), owner,
+  2026-12-06): the Treatment Plan module's Predet column, the preauthorization made and sent by the program, its setup window, and
+  Edit Appointment's note while the answer is out; its gallery awaits the owner.
 - **Rx Setup's import of prescription templates removed** (RX-IMPORT, added in 0.3; owner, 2026-12-07): no importers for a practice's
   reference data; such lists are kept as reviewed SQL and applied outside the product
   ([decision](decisions/owner-questions.md#rx-setups-import-removed-2026-12-07)).

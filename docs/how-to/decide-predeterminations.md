@@ -21,7 +21,7 @@ and each procedure's state, and files the follow-up tasks.
    - `?` (red): a code the patient's carrier or the practice lists for a predetermination, not decided yet.
    - ☑: a predetermination will be sent. ☐: none. Blank: not decided, not a listed code.
    - `Sent 12/06`, `$820.50 / $430` (the plan pays / the patient pays) and `Lapsed`, as the payer's answer comes in.
-   Rest the mouse on a cell to see more: when it was sent, the payer's notes, when the estimate lapses.
+   Rest the mouse on a cell to see more: when it was sent and when the answer is expected, the payer's notes, when the estimate lapses.
 2. Click a cell to tick it, or click a ticked one to untick it. To decide several at once, select their rows and press **Space**.
 3. Move on. Once the patient's decisions have been left alone for the quiet time (15 minutes unless changed), or as soon as you open
    another patient or leave the module, Open PMS makes one preauthorization for the patient's primary plan with the ticked procedures and
@@ -37,6 +37,23 @@ pick the task list; a task is filed for the person who calls the payer.
 
 The `[PreAuth]` marker in the Description column, the Chart's reminder and the appointment's PreAuth tag follow the decision: an unticked
 procedure is no longer flagged, and a ticked one shows **PreAuth on its way** in grey.
+
+## Booking while the answer is out
+
+![Edit Appointment's note: the predetermination expected about 12/13, and an answered one's figures](../screenshots/howto-predet-appt.png)
+
+A predetermination's answer can take a week or more. Book the appointment as usual: nothing is blocked. When the appointment holds
+treatment-planned procedures with a predetermination, **Edit Appointment** says what is known, above the appointment note:
+
+- Booked before the answer is expected: "Predetermination expected about 12/13: the patient's portion is an estimate until then." Tell
+  the patient; whether to wait is their choice.
+- Otherwise, while it is out: when it was sent and when the answer is expected.
+- Answered: what the plan pays and what the patient pays.
+- In red, first: the payer's estimate lapses before the visit, or has lapsed. Tick the procedure again in the Treatment Plan module for a
+  new predetermination, or book the visit earlier.
+
+The follow-up tasks (the patient's portion rose, no answer two working days before the visit) are filed by the OpenPMS API in the task
+list chosen below; the program files none.
 
 ## Set up the codes, the quiet time and the follow-up
 

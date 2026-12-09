@@ -39,7 +39,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   and sends it through the clearinghouse by itself once the provider moves on. The column then shows when it was sent and the payer's
   answer (plan pays / patient pays), and a sent one can be withdrawn with a task. The `[PreAuth]` marker, the Chart reminder and the
   appointment tag follow the decision. Deciding needs the new **Predetermination Decision** permission; the codes, the quiet time and
-  the follow-up tasks are set in Setup > Family / Insurance > **Predeterminations**.
+  the follow-up tasks are set in Setup > Family / Insurance > **Predeterminations**. While the answer is out, **Edit Appointment**
+  says when it is expected (booked before then, the patient's portion is an estimate), shows the payer's figures once answered, and warns
+  in red when the payer's estimate lapses before the visit.
   ([How-to](../how-to/decide-predeterminations.md), [design](../specs/predetermination-decision.md).)
 - **Removed: importing prescription templates from a file.** Rx Setup no longer has **Import...** (added in 0.3). A practice's reference
   data, its prescription templates included, is kept as reviewed SQL and applied to the database outside the program; Rx Setup's Add New

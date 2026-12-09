@@ -33,6 +33,7 @@ namespace UiRefreshTests {
 		public const string VARIABLE_FOLDER="OPMS_PREDET_GALLERY";
 		public const string WINDOW_TREAT="OpenPmsDental.ControlTreat";
 		public const string WINDOW_SETUP="OpenPmsDental.FormPredeterminationSetup";
+		public const string WINDOW_APPT="OpenPmsDental.FormApptEdit";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 		private const BindingFlags FLAGS_STATIC=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
 
@@ -57,6 +58,9 @@ namespace UiRefreshTests {
 			//PREDET-AFTER-START
 			if(window==WINDOW_SETUP && (state=="shown" || state=="notshown" || state=="noapi")) {
 				PrepareSetup(root,state);
+			}
+			if(window==WINDOW_APPT && (state=="appt-expected" || state=="appt-lapse")) {
+				PrepareAppt(root,state);
 			}
 			//PREDET-AFTER-END
 		}
@@ -157,6 +161,29 @@ namespace UiRefreshTests {
 				listTaskLists.Clear();
 			}
 			form.GetType().GetMethod("FillFollowUp",FLAGS)!.Invoke(form,new object[] { predetFollowUpRead,listTaskLists });
+		}
+		//PREDET-AFTER-END
+
+		//PREDET-AFTER-START
+		///<summary>PREDET-3: Edit Appointment's predetermination note, as the window shows it once the states are read: "appt-expected" a visit on
+		///12/10 with a crown sent 12/06 and expected about 12/13, and a buildup answered; "appt-lapse" a visit on 7/1/2027 after the answered
+		///estimate lapses (the warning first). Fictional codes and amounts.</summary>
+		private static void PrepareAppt(Control root,string state) {
+			Form? form=root as Form ?? root.FindForm();
+			if(form==null) {
+				return;
+			}
+			System.Globalization.CultureInfo culture=System.Globalization.CultureInfo.CurrentCulture;
+			WorkflowPredetermination workflowPredeterminationSent=new WorkflowPredetermination { PatNum=4,ProcNum=11,State=PredetLogic.STATE_SENT,
+				DateSent=new DateOnly(2026,12,6),DateExpected=new DateOnly(2026,12,13) };
+			WorkflowPredetermination workflowPredeterminationAnswered=new WorkflowPredetermination { PatNum=4,ProcNum=12,State=PredetLogic.STATE_ANSWERED,
+				PlanPays=155m,PatientPays=155m,DateLapses=new DateOnly(2027,6,12) };
+			PredetApptNote predetApptNote=state=="appt-expected"
+				? PredetApptNotes.GetNote(new DateTime(2026,12,10,9,0,0),new List<(string,WorkflowPredetermination?)> { ("D2740",workflowPredeterminationSent),
+					("D2950",workflowPredeterminationAnswered) },culture)
+				: PredetApptNotes.GetNote(new DateTime(2027,7,1,9,0,0),new List<(string,WorkflowPredetermination?)> { ("D2950",workflowPredeterminationAnswered) },
+					culture);
+			form.GetType().GetMethod("Predet_ShowNote",FLAGS)!.Invoke(form,new object[] { predetApptNote });
 		}
 		//PREDET-AFTER-END
 

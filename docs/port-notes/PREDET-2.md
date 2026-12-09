@@ -4,7 +4,7 @@ Package PREDET-2 of [predetermination-decision.md](../specs/predetermination-dec
 module's **Predet** column, **Setup > Family / Insurance > Predeterminations**, the program making and sending the preauthorization by
 itself, and the `[PreAuth]` marker, the Chart reminder and the appointment tag reading the decision (sections 2 to 4). The OpenPMS API's
 part (PREDET-1) is in its specification, pinned at OpenPMS-Dental-API `e0a021f`; this package does not change it. Section 5 is
-PREDET-3.
+[PREDET-3](PREDET-3.md).
 
 ## The client
 
