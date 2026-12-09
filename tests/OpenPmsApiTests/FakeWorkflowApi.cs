@@ -160,6 +160,17 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Seed
 
+		///<summary>PREDET-2: adds a job of a type (added to the job types when missing) with these settings; returns its JobNum.</summary>
+		public long AddJobForTest(string jobType,string name,string settingsJson) {
+			lock(_lock) {
+				if(!ListJobTypes.Any(x => x.JobType==jobType)) {
+					ListJobTypes.Add(new WorkflowJobType { JobType=jobType,Title=name,Description=name,Category="Scheduling",Availability="Available" });
+				}
+				AddJob(jobType,name,true,"Idle",settingsJson);
+				return _jobNumLast;
+			}
+		}
+
 		#region Changes behind the program's back
 		public void ChangeJobElsewhere(long jobNum) {
 			lock(_lock) {

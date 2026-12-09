@@ -163,9 +163,11 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation GetSchedulingRule=new ApiOperation("getSchedulingRule","GET","/scheduling/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(SchedulingRule));
 		public static readonly ApiOperation UpdateSchedulingRule=new ApiOperation("updateSchedulingRule","PUT","/scheduling/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientServicesSetup",typeRequest:typeof(SchedulingRuleUpdate),typeResponse:typeof(SchedulingRule));
 		public static readonly ApiOperation DeleteSchedulingRule=new ApiOperation("deleteSchedulingRule","DELETE","/scheduling/rules/{RuleNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientServicesSetup",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListWorkflowPredeterminations=new ApiOperation("listWorkflowPredeterminations","GET","/workflow/predeterminations","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule,AppointmentsModule",typeRequest:null,typeResponse:typeof(WorkflowPredeterminationList));
+		public static readonly ApiOperation DecideWorkflowPredeterminations=new ApiOperation("decideWorkflowPredeterminations","POST","/workflow/predeterminations/Decide","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PredeterminationDecide",typeRequest:typeof(WorkflowPredeterminationDecide),typeResponse:typeof(WorkflowPredeterminationList));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -220,6 +222,7 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(WorkflowCalendarUpdate),new string[] {} },
 			{ typeof(WorkflowJobCreate),new string[] {"ActsAsUserNum","ClinicNum"} },
 			{ typeof(WorkflowJobUpdate),new string[] {"ActsAsUserNum","ClinicNum"} },
+			{ typeof(WorkflowPredeterminationDecide),new string[] {} },
 			{ typeof(WorkflowPreviewRequest),new string[] {} },
 			{ typeof(WorkflowSendingUpdate),new string[] {"Reason"} },
 			{ typeof(WorkflowTemplateCreate),new string[] {"BodyHtml","JobNum","Step","Subject"} },
@@ -3767,6 +3770,75 @@ namespace OpenPmsDentalBusiness.Api {
 		public DateTimeOffset? StartAt { get; set; }
 		[JsonPropertyName("Trigger")]
 		public WorkflowTrigger? Trigger { get; set; }
+	}
+
+	public partial class WorkflowPredetermination {
+		[JsonRequired]
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateAnswered")]
+		public DateOnly? DateAnswered { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateExpected")]
+		public DateOnly? DateExpected { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateLapses")]
+		public DateOnly? DateLapses { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateSent")]
+		public DateOnly? DateSent { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTDecided")]
+		public DateTimeOffset? DateTDecided { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DecidedByUserNum")]
+		public long? DecidedByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Decision")]
+		public string? Decision { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatientPays")]
+		public decimal? PatientPays { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PayerNotes")]
+		public string? PayerNotes { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PlanPays")]
+		public decimal? PlanPays { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ProcNum")]
+		public long ProcNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+	}
+
+	public partial class WorkflowPredeterminationDecide {
+		[JsonRequired]
+		[JsonPropertyName("Decision")]
+		public string Decision { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ProcNums")]
+		public List<long> ProcNums { get; set; }=new List<long>();
+	}
+
+	public partial class WorkflowPredeterminationList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowPredetermination> Items { get; set; }=new List<WorkflowPredetermination>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
 	}
 
 	public partial class WorkflowPreview {

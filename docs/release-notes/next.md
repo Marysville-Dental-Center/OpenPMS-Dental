@@ -34,6 +34,13 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   Planned Appts tab shows each release, Treatment Plan's **Plan + Release** makes the planned appointment and opens its release, and the
   Planned Appointment Tracker's **Released** box lists the open releases for staff.
   ([How-to](../how-to/release-a-planned-appointment.md), [design](../specs/scheduling-releases.md).)
+- **Predeterminations decided by the provider.** With the OpenPMS API, the Treatment Plan module has a **Predet** column: the provider
+  ticks the procedures that need a predetermination (a click, or Space for the selected rows), and Open PMS makes the preauthorization
+  and sends it through the clearinghouse by itself once the provider moves on. The column then shows when it was sent and the payer's
+  answer (plan pays / patient pays), and a sent one can be withdrawn with a task. The `[PreAuth]` marker, the Chart reminder and the
+  appointment tag follow the decision. Deciding needs the new **Predetermination Decision** permission; the codes, the quiet time and
+  the follow-up tasks are set in Setup > Family / Insurance > **Predeterminations**.
+  ([How-to](../how-to/decide-predeterminations.md), [design](../specs/predetermination-decision.md).)
 - **Removed: importing prescription templates from a file.** Rx Setup no longer has **Import...** (added in 0.3). A practice's reference
   data, its prescription templates included, is kept as reviewed SQL and applied to the database outside the program; Rx Setup's Add New
   and editing are unchanged. ([Owner decision](../decisions/owner-questions.md#rx-setups-import-removed-2026-12-07).)

@@ -78,11 +78,13 @@ release channel keeps one block, 100 to 103, below every range; `ForkEnums.ListE
 | EnumPermType     | 10201 | CallRecordingListen   | OpenPMS API         |
 | EnumPermType     | 10202 | WorkflowSetup         | OpenPMS API         |
 | EnumPermType     | 10203 | AnalyticsDrillDown    | OpenPMS API         |
+| EnumPermType     | 10205 | PredeterminationDecide | OpenPMS API        |
 | EnumPermType     | 10206 | PatientServicesSetup  | OpenPMS API         |
 | AlertType        | 127   | MaintenanceDueSoon    | Routine maintenance |
 | AlertType        | 126   | MaintenanceOverdue    | Routine maintenance |
 | AlertType        | 119   | InventoryLowStock     | Inventory tracking  |
 | AlertType        | 118   | InventoryExpiring     | Inventory tracking  |
+| AlertType        | 111   | PredeterminationNotSent | OpenPMS API       |
 | FormType         | 127   | FormMaintenanceBoard  | Routine maintenance |
 | FormType         | 119   | FormSupplyInventory   | Inventory tracking  |
 | DocumentMiscType | 100   | ForkReleaseManifest   | Release channel     |

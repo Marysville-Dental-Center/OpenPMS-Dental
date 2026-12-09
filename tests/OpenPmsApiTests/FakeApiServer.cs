@@ -113,6 +113,8 @@ namespace OpenPmsApi.Tests {
 		public FakeFormsRulesApi FormsRules { get; }=new FakeFormsRulesApi();
 		///<summary>API-SET-3: the online scheduling booking rule sets this server serves, or null (none).</summary>
 		public FakeSchedulingRulesApi? SchedulingRules { get; set; }
+		///<summary>PREDET-2: the predeterminations this server serves, or null (none).</summary>
+		public FakePredeterminationsApi? Predeterminations { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -287,6 +289,7 @@ namespace OpenPmsApi.Tests {
 				Settings.AddToCapabilities(systemCapabilities);
 				FormsRules.AddToCapabilities(systemCapabilities);
 				SchedulingRules?.AddToCapabilities(systemCapabilities);
+				Predeterminations?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
@@ -296,6 +299,10 @@ namespace OpenPmsApi.Tests {
 			//API-SET-2: the forms due rules (FakeFormsRulesApi).
 			if(path.StartsWith("/forms/rules",StringComparison.Ordinal)) {
 				return FormsRules.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//PREDET-2: the predeterminations, when a test gave the server them (FakePredeterminationsApi), before the rest of /workflow/.
+			if(Predeterminations!=null && path.StartsWith("/workflow/predeterminations",StringComparison.Ordinal)) {
+				return Predeterminations.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";

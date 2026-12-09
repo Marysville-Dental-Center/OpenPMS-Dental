@@ -166,3 +166,7 @@ createSchedulingRule
 getSchedulingRule
 updateSchedulingRule
 deleteSchedulingRule
+# PREDET-2 (docs/specs/predetermination-decision.md, sections 2 and 3): the provider's predetermination decisions and each procedure's state, in the
+# Treatment Plan module's Predet column.
+listWorkflowPredeterminations
+decideWorkflowPredeterminations

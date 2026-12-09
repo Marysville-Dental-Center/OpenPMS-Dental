@@ -17,7 +17,7 @@ namespace RegistryTests {
 	[TestClass]
 	public class ApiPermissionTests {
 		private static readonly EnumPermType[] _arrayApiPerms={ EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,
-			EnumPermType.AnalyticsDrillDown,EnumPermType.PatientServicesSetup };
+			EnumPermType.AnalyticsDrillDown,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup };
 
 		[TestMethod]
 		public void Values_AreStable_InTheOpenPmsApiRange() {
@@ -26,7 +26,8 @@ namespace RegistryTests {
 			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
 			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
 			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
-			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);//10204 and 10205 are taken by the API's specification
+			Assert.AreEqual(10205,(int)EnumPermType.PredeterminationDecide);//PREDET-2; 10204 is taken by the API's specification (SpeechDictate)
+			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);
 			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API && !x.IsTinyInt);//CH-API added its tinyint range
 			Assert.IsFalse(range.IsTinyInt);
 			Assert.AreEqual(10200,range.First);
@@ -50,6 +51,7 @@ namespace RegistryTests {
 			Assert.AreEqual("Workflow Setup",EnumPermType.WorkflowSetup.GetDescription());
 			Assert.AreEqual("Analytics Drill Down",EnumPermType.AnalyticsDrillDown.GetDescription());
 			Assert.AreEqual("Patient Services Setup",EnumPermType.PatientServicesSetup.GetDescription());
+			Assert.AreEqual("Predetermination Decision",EnumPermType.PredeterminationDecide.GetDescription());
 			foreach(EnumPermType permType in _arrayApiPerms) {
 				Assert.IsFalse(GroupPermissions.IsReserved(permType),permType+" is not HQ-only: Set All grants it and the tree shows it.");
 				Assert.IsTrue(GroupPermissions.HasAuditTrail(permType),permType+" is not audit-trail-only and belongs in the audit trail filter.");
@@ -97,6 +99,9 @@ namespace RegistryTests {
 			//Main Menu > Setup: patient services between Dental School's last and Schedules, a child of Setup.
 			AssertFollows(listOrder,EnumPermType.AdminDentalEvaluations,EnumPermType.PatientServicesSetup);
 			AssertFollows(listOrder,EnumPermType.PatientServicesSetup,EnumPermType.Schedules);
+			//Treatment Plan module: the predetermination decision after Treatment Plan Sign, a child of the module (PREDET-2).
+			AssertFollows(listOrder,EnumPermType.TreatPlanSign,EnumPermType.PredeterminationDecide);
+			StringAssert.Contains(GetRegion(source,"Treat Plan Module"),"node2=SetNode(EnumPermType.PredeterminationDecide);");
 			StringAssert.Contains(source,"node3=SetNode(EnumPermType.PatientServicesSetup);\r\n\t\t\t\t\tnode2.Nodes.Add(node3);".Replace("\r\n",NewLineOf(source)));
 		}
 

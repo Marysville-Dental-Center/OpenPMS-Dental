@@ -51,7 +51,7 @@ namespace P262ClaimsTests {
 			Dictionary<string,int> dictExpected=new Dictionary<string,int>() {
 				{ "OpenPmsDentalBusiness/Db Multi Table/AccountModules.cs",1 },
 				{ "OpenPmsDentalBusiness/Data Interface/Claims.cs",2 },
-				{ "OpenPmsDental/Logic/PreAuthL.cs",1 },
+				{ "OpenPmsDentalBusiness/Data Interface/PreAuthClaims.cs",1 },//PREDET-2: the PreAuthorization button's rows, made without a window
 				{ "OpenPmsDental/Main Modules/ControlTreat.cs",1 },
 			};
 			//The billing provider's default claim form first, then the treating provider's (owner decision of 2026-11-07): each call passes both, after

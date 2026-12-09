@@ -1,6 +1,7 @@
 // The Chart module's preauthorization reminder (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): charting a treatment-planned procedure whose code one of the patient's carriers lists in carrier.PreAuthCodes pops up
 // one reminder per charting action, with "Create Preauth Now" and "Later". ControlChart.cs only gains one call at the end of AddProcedure and AddQuick.
+// PREDET-2 (docs/specs/predetermination-decision.md, section 2): a procedure the provider already decided in the Predet column is left out.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -46,7 +47,17 @@ namespace OpenPmsDental {
 			_timerPreAuthReminder.Start();
 		}
 
-		private void TimerPreAuthReminder_Tick(object sender,EventArgs e) {
+		private async void TimerPreAuthReminder_Tick(object sender,EventArgs e) {
+			try {
+				await PreAuthReminder_TickAsync();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				//The reminder is a help, never a stop: a failure shows none.
+				OpenPmsDentalBusiness.Api.ApiLog.Write("PREDET: the Chart's preauthorization reminder failed: "+ex.GetType().Name);
+			}
+		}
+
+		private async System.Threading.Tasks.Task PreAuthReminder_TickAsync() {
 			if(IsDisposed) {
 				_timerPreAuthReminder.Stop();
 				return;
@@ -61,7 +72,7 @@ namespace OpenPmsDental {
 			if(listProcNums.Count==0 || IsPatientNull() || Pd.PatNum!=patNum) {
 				return;
 			}
-			PreAuthReminder_Show(listProcNums);
+			await PreAuthReminder_Show(listProcNums);
 		}
 
 		///<summary>False while a modal dialog is open: a modal dialog (Windows Forms, WPF or message box) disables the main window.</summary>
@@ -76,8 +87,18 @@ namespace OpenPmsDental {
 		///<summary>Shows one reminder listing every charted procedure that still needs a preauthorization. "Create Preauth Now" creates the
 		///preauthorizations and opens each one in Edit Claim, as the Treatment Plan module's PreAuthorization button does; "Later" closes the reminder,
 		///and the procedures stay flagged in the Treatment Plan and Appointments modules.</summary>
-		private void PreAuthReminder_Show(List<long> listProcNums) {
+		private async System.Threading.Tasks.Task PreAuthReminder_Show(List<long> listProcNums) {
 			List<PreAuthNeed> listPreAuthNeeds=CarrierPreAuths.GetNeedsForProcNums(listProcNums);
+			if(listPreAuthNeeds.Count==0) {
+				return;
+			}
+			//PREDET-2: a procedure the provider already decided (ticked or declined in the Treatment Plan module's Predet column) is not reminded of.
+			long patNum=Pd.PatNum;
+			OpenPmsDentalBusiness.Api.Workflow.PredetRead predetRead=await PredetL.ReadAsync(patNum);
+			if(IsDisposed || IsPatientNull() || Pd.PatNum!=patNum) {
+				return;
+			}
+			listPreAuthNeeds=OpenPmsDentalBusiness.Api.Workflow.PredetLogic.FilterNeeds(listPreAuthNeeds,x => x.ProcNum,predetRead,isOnItsWayKept:false);
 			if(listPreAuthNeeds.Count==0) {
 				return;
 			}

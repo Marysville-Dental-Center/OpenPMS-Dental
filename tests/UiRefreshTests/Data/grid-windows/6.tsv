@@ -102,3 +102,4 @@ OpenPmsDental.FormPatientEmailShared	6	tool	UNIQUE-EMAIL (Patients Sharing an E-
 OpenPmsDental.FormClaimsHeld	6	tool	HELD-CLAIMS (Held Claims, new)
 OpenPmsDental.FormClearinghousePayers	6	tool	HELD-CLAIMS (Clearinghouse Payers, new)
 OpenPmsDental.UserControlSchedulingRelease	6	tool	SREL-1 (the appointment window's Scheduling tab, new)
+OpenPmsDental.FormPredeterminationSetup	6	tool	PREDET-2 (Predeterminations setup, new)

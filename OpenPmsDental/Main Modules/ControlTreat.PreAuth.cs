@@ -1,6 +1,7 @@
 // The Treatment Plan module's preauthorization flag (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): a procedure that one of the patient's carriers wants preauthorized (carrier.PreAuthCodes) is marked until a
-// preauthorization exists. ControlTreat.cs only gains one call at the end of FillMainDisplay.
+// preauthorization exists. ControlTreat.cs only gains one call at the end of FillMainDisplay. PREDET-2 (docs/specs/predetermination-decision.md,
+// section 2): the marker reads the provider's decision: none for a declined procedure, "[PreAuth on its way]" for a ticked one.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -9,6 +10,7 @@ using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public partial class ControlTreat {
@@ -46,10 +48,13 @@ namespace OpenPmsDental {
 			}
 			List<PreAuthNeed> listPreAuthNeeds=CarrierPreAuths.GetNeeds(listProcedures,_listPatPlans,_listInsSubs,_listInsPlans,
 				CarrierPreAuths.GetClaimProcsForNeeds(listProcNums));
+			//PREDET-2: the provider's decisions (the API's states, when read): a declined procedure needs none, a ticked one is on its way.
+			listPreAuthNeeds=PredetLogic.FilterNeeds(listPreAuthNeeds,x => x.ProcNum,GetPredetReadForPatient(),isOnItsWayKept:true);
 			if(listPreAuthNeeds.Count==0) {
 				return;
 			}
 			string marker=Lan.g(this,"[PreAuth]")+" ";
+			string markerOnItsWay=Lan.g(this,PredetLogic.MARKER_ON_ITS_WAY)+" ";
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
 				if(!(gridMain.ListGridRows[i].Tag is ProcTP procTP) || !listPreAuthNeeds.Any(x => x.ProcNum==procTP.ProcNumOrig)) {
 					continue;
@@ -58,6 +63,11 @@ namespace OpenPmsDental {
 					continue;
 				}
 				GridCell gridCell=gridMain.ListGridRows[i].Cells[idxColumn];
+				if(PredetLogic.GetPreAuthNeed(GetPredetReadForPatient()?.Find(procTP.ProcNumOrig))==PredetPreAuthNeed.OnItsWay) {
+					gridCell.Text=markerOnItsWay+gridCell.Text;//PREDET-2: ticked, the program makes and sends it
+					gridCell.ColorText=UiTheme.TextSecondary;
+					continue;
+				}
 				gridCell.Text=marker+gridCell.Text;
 				gridCell.ColorText=Color.Red;
 			}

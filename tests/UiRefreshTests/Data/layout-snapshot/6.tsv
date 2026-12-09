@@ -665,6 +665,30 @@ OpenPmsDental/Forms/FormPopupDisplay.designer.cs	textEditDate	94,62	148,23
 OpenPmsDental/Forms/FormPopupDisplay.designer.cs	label6	20,62	68,23	
 OpenPmsDental/Forms/FormPopupDisplay.designer.cs	textDescription	8,89	409,91	
 OpenPmsDental/Forms/FormPopupDisplay.designer.cs	.			425,240
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelExplain	8,8	512,48	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelCodes	8,64	226,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textCodes	240,64	246,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	butCodes	492,64	28,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelQuiet	8,91	226,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textQuiet	240,91	60,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelQuietUnit	306,91	214,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	groupFollowUp	8,126	512,232	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelTolerance	8,26	218,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textTolerance	232,26	80,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelDaysBefore	8,53	218,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textDaysBefore	232,53	60,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelDaysToAnswer	8,80	218,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textDaysToAnswer	232,80	60,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelAnswersMeasured	8,107	218,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textAnswersMeasured	232,107	60,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelAnswersNeeded	8,134	218,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	textAnswersNeeded	232,134	60,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelTaskList	8,161	218,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	comboTaskList	232,161	272,23	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	labelFollowUpStatus	8,192	496,32	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	butSave	364,370	75,24	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	butCancel	445,370	75,24	
+OpenPmsDental/Forms/FormPredeterminationSetup.Designer.cs	.			528,402
 OpenPmsDental/Forms/FormPrinterEdit.Designer.cs	butSave	493,241	75,24	
 OpenPmsDental/Forms/FormPrinterEdit.Designer.cs	checkPrompt	117,137	63,20	
 OpenPmsDental/Forms/FormPrinterEdit.Designer.cs	comboPrinter	117,62	280,23	

@@ -46,6 +46,8 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemNoAlerts;
 		///<summary>API-SET-3: Setup > Appointments > Online Scheduling, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemOnlineScheduling;
+		///<summary>PREDET-2: Setup > Family/Insurance > Predeterminations, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		private MenuItemOD _menuItemPredeterminations;
 		private MenuItemOD _menuItemPatDashboards;
 		private MenuItemOD _menuItemPatPortalTransactions;
 		private MenuItemOD _menuItemPayloadMonitor;
@@ -271,6 +273,13 @@ namespace OpenPmsDental{
 			menuItemFamIns.Add("Insurance Filing Codes",menuItemInsFilingCodes_Click);
 			menuItemFamIns.Add("Patient Field Defs",menuItemPatFieldDefs_Click);
 			menuItemFamIns.Add("Payer IDs",menuItemPayerIDs_Click);
+			//PREDET-2: the Predet column's candidate codes and quiet time, and the follow-up settings the OpenPMS API keeps
+			//(docs/specs/predetermination-decision.md, section 2; ui-organization.md #45): shown whenever this computer has an OpenPMS API address.
+			_menuItemPredeterminations=new MenuItemOD("Predeterminations",menuItemPredeterminations_Click);
+			bool hasApiAddressFamIns=false;
+			ODException.SwallowAnyException(() => hasApiAddressFamIns=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			_menuItemPredeterminations.Available=hasApiAddressFamIns;
+			menuItemFamIns.Add(_menuItemPredeterminations);
 		}
 
 		///<summary>Setup: Account</summary>

@@ -1,7 +1,8 @@
 # Predeterminations decided by the provider (PREDET)
 
 Status: **design, approved** by the owner 2026-12-06 ("looks good"), with a tolerance of $300. Owner decisions in
-[owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by the provider", 2026-12-06).
+[owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by the provider", 2026-12-06). PREDET-1 is in the
+OpenPMS API's specification; PREDET-2 is built ([port note PREDET-2](../port-notes/PREDET-2.md), in the next version).
 
 ## 1. Why
 

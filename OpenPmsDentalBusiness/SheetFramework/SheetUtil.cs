@@ -320,6 +320,8 @@ namespace OpenPmsDentalBusiness{
 					break;
 				case "TreatPlanMain":
 					retVal=DisplayFields.GetForCategory(DisplayFieldCategory.TreatmentPlanModule);
+					//PREDET-2: the Predet column is the module's live decisions, never on a printed or saved sheet.
+					retVal.RemoveAll(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.Predet);
 					break;
 				case "TreatPlanBenefitsFamily":
 					retVal.Add(new DisplayField { Category=DisplayFieldCategory.None,InternalName="BenefitName",Description="",ColumnWidth=150,ItemOrder=++i });

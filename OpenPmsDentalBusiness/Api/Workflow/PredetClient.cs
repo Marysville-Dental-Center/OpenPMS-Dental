@@ -1,0 +1,319 @@
+// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 and 5): the predetermination operations of the OpenPMS API for one signed-in
+// session: each procedure's state (listWorkflowPredeterminations) and the provider's decisions (decideWorkflowPredeterminations, permission
+// PredeterminationDecide), and the PredeterminationFollowUp job's settings (WorkflowPredeterminationSettings, through listWorkflowJobs, getWorkflowJob
+// and updateWorkflowJob with If-Match) for Setup > Family/Insurance > Predeterminations. Synchronous: the windows call it on a background thread.
+// The log gets operation names, numbers and status codes, never patient data.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace OpenPmsDentalBusiness.Api.Workflow {
+	///<summary>A patient's states as read for the module, or why they are not shown.</summary>
+	public sealed class PredetRead {
+		public long PatNum { get; set; }
+		public List<WorkflowPredetermination> Items { get; set; }=new List<WorkflowPredetermination>();
+		///<summary>Why the states are not shown ("" when they are), in staff words.</summary>
+		public string NotShownMessage { get; set; }="";
+
+		public bool IsShown {
+			get {
+				return NotShownMessage=="";
+			}
+		}
+
+		public WorkflowPredetermination? Find(long procNum) {
+			return Items.FirstOrDefault(x => x.ProcNum==procNum);
+		}
+	}
+
+	///<summary>The PredeterminationFollowUp job's settings as the setup window edits them (WorkflowPredeterminationSettings), with the
+	///specification's defaults for a value the job leaves out.</summary>
+	public sealed class PredetFollowUpSettings {
+		public const decimal TOLERANCE_DEFAULT=300;
+		public const int DAYS_BEFORE_DEFAULT=2;
+		public const int DAYS_TO_ANSWER_DEFAULT=7;
+		public const int ANSWERS_MEASURED_DEFAULT=20;
+		public const int ANSWERS_NEEDED_DEFAULT=5;
+		public decimal PortionRiseTolerance { get; set; }=TOLERANCE_DEFAULT;
+		public int DaysBeforeAppointment { get; set; }=DAYS_BEFORE_DEFAULT;
+		public int DefaultDaysToAnswer { get; set; }=DAYS_TO_ANSWER_DEFAULT;
+		public int AnswersMeasured { get; set; }=ANSWERS_MEASURED_DEFAULT;
+		public int AnswersNeeded { get; set; }=ANSWERS_NEEDED_DEFAULT;
+		///<summary>The task list the job files its tasks to; 0 for the front desk's (the patient settings' registration list).</summary>
+		public long TaskListNum { get; set; }
+		///<summary>The tasks' priority (a definition), or 0 for none; kept as read, the window does not edit it.</summary>
+		public long PriorityDefNum { get; set; }
+
+		///<summary>Reads the job's Settings object; a value missing or of the wrong type keeps the default.</summary>
+		public static PredetFollowUpSettings FromJson(JsonElement jsonElement) {
+			PredetFollowUpSettings settings=new PredetFollowUpSettings();
+			if(jsonElement.ValueKind!=JsonValueKind.Object) {
+				return settings;
+			}
+			if(jsonElement.TryGetProperty("PortionRiseTolerance",out JsonElement jsonTolerance) && jsonTolerance.ValueKind==JsonValueKind.Number
+				&& jsonTolerance.TryGetDecimal(out decimal tolerance))
+			{
+				settings.PortionRiseTolerance=tolerance;
+			}
+			settings.DaysBeforeAppointment=GetInt(jsonElement,"DaysBeforeAppointment",DAYS_BEFORE_DEFAULT);
+			settings.DefaultDaysToAnswer=GetInt(jsonElement,"DefaultDaysToAnswer",DAYS_TO_ANSWER_DEFAULT);
+			settings.AnswersMeasured=GetInt(jsonElement,"AnswersMeasured",ANSWERS_MEASURED_DEFAULT);
+			settings.AnswersNeeded=GetInt(jsonElement,"AnswersNeeded",ANSWERS_NEEDED_DEFAULT);
+			if(jsonElement.TryGetProperty("Task",out JsonElement jsonTask) && jsonTask.ValueKind==JsonValueKind.Object) {
+				if(jsonTask.TryGetProperty("TaskListNum",out JsonElement jsonList) && jsonList.ValueKind==JsonValueKind.Number) {
+					settings.TaskListNum=jsonList.GetInt64();
+				}
+				if(jsonTask.TryGetProperty("PriorityDefNum",out JsonElement jsonPriority) && jsonPriority.ValueKind==JsonValueKind.Number) {
+					settings.PriorityDefNum=jsonPriority.GetInt64();
+				}
+			}
+			return settings;
+		}
+
+		private static int GetInt(JsonElement jsonElement,string name,int valueDefault) {
+			if(jsonElement.TryGetProperty(name,out JsonElement jsonValue) && jsonValue.ValueKind==JsonValueKind.Number && jsonValue.TryGetInt32(out int value)) {
+				return value;
+			}
+			return valueDefault;
+		}
+
+		///<summary>The job's Settings object with these values: the values read (jsonElementRead) kept, each of this window's replaced, so a setting
+		///this version does not know is sent back as it was.</summary>
+		public JsonObject ToJson(JsonElement jsonElementRead) {
+			JsonObject jsonObject=jsonElementRead.ValueKind==JsonValueKind.Object ? JsonNode.Parse(jsonElementRead.GetRawText())!.AsObject() : new JsonObject();
+			jsonObject["PortionRiseTolerance"]=PortionRiseTolerance;
+			jsonObject["DaysBeforeAppointment"]=DaysBeforeAppointment;
+			jsonObject["DefaultDaysToAnswer"]=DefaultDaysToAnswer;
+			jsonObject["AnswersMeasured"]=AnswersMeasured;
+			jsonObject["AnswersNeeded"]=AnswersNeeded;
+			if(TaskListNum<=0) {
+				jsonObject["Task"]=null;
+			}
+			else {
+				JsonObject jsonObjectTask=new JsonObject { ["TaskListNum"]=TaskListNum };
+				jsonObjectTask["PriorityDefNum"]=PriorityDefNum>0 ? JsonValue.Create(PriorityDefNum) : null;
+				jsonObject["Task"]=jsonObjectTask;
+			}
+			return jsonObject;
+		}
+
+		///<summary>Each value against the specification's bounds, in the window's words; empty when all are in bounds.</summary>
+		public List<string> Check() {
+			List<string> listProblems=new List<string>();
+			if(PortionRiseTolerance<0 || PortionRiseTolerance>1000000) {
+				listProblems.Add("The tolerance is an amount of 0 or more.");
+			}
+			if(DaysBeforeAppointment<0 || DaysBeforeAppointment>30) {
+				listProblems.Add("The working days before the appointment are 0 to 30.");
+			}
+			if(DefaultDaysToAnswer<1 || DefaultDaysToAnswer>90) {
+				listProblems.Add("The days a payer takes until it has answered enough are 1 to 90.");
+			}
+			if(AnswersMeasured<1 || AnswersMeasured>200) {
+				listProblems.Add("The answers measured are 1 to 200.");
+			}
+			if(AnswersNeeded<1 || AnswersNeeded>200) {
+				listProblems.Add("The answers a payer needs are 1 to 200.");
+			}
+			return listProblems;
+		}
+	}
+
+	///<summary>The follow-up job as read for the setup window, or why its settings are not shown.</summary>
+	public sealed class PredetFollowUpRead {
+		public long JobNum { get; set; }
+		public string ETag { get; set; }="";
+		public JsonElement SettingsRead { get; set; }
+		public PredetFollowUpSettings Settings { get; set; }=new PredetFollowUpSettings();
+		public string NotShownMessage { get; set; }="";
+
+		public bool IsShown {
+			get {
+				return NotShownMessage=="";
+			}
+		}
+	}
+
+	public sealed class PredetClient {
+		public const string JOB_TYPE="PredeterminationFollowUp";
+		///<summary>The two operations the column needs: the server must list both for it to show states.</summary>
+		public static IReadOnlyList<string> OperationIds { get; }=Array.AsReadOnly(new[] { ApiOperations.ListWorkflowPredeterminations.OperationId,
+			ApiOperations.DecideWorkflowPredeterminations.OperationId });
+		private readonly Func<ApiSession> _funcSession;
+		private readonly Func<SystemCapabilities?> _funcCapabilities;
+
+		///<summary>funcSession: ApiConnection.GetSession in the program. funcCapabilities: what the server serves (ApiConnection.GetCapabilities, read
+		///when the session opened), null when not known: then the operations are tried. address: the API's, for messages.</summary>
+		public PredetClient(Func<ApiSession> funcSession,Func<SystemCapabilities?> funcCapabilities,string address) {
+			_funcSession=funcSession;
+			_funcCapabilities=funcCapabilities;
+			Address=address;
+		}
+
+		public string Address { get; }
+
+		#region Messages
+		public static string GetNotAnsweringMessage(string address) {
+			return "The OpenPMS API at "+address+" is not answering, so the predeterminations cannot be shown or decided. The rest of the module works.";
+		}
+
+		public static string GetNotServedMessage(string address) {
+			return "The OpenPMS API at "+address+" does not offer the predeterminations this version of Open PMS shows.";
+		}
+
+		///<summary>"" when the capabilities list both operations (or are not known), else why not.</summary>
+		public static string GetNotServedMessage(SystemCapabilities? systemCapabilities,string address) {
+			if(systemCapabilities==null) {
+				return "";
+			}
+			if(!ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) || !ApiRouting.IsServed(systemCapabilities,OperationIds)) {
+				return GetNotServedMessage(address);
+			}
+			return "";
+		}
+
+		///<summary>A failed read, in staff words: the API not answering, not set up on this computer, or its own message.</summary>
+		public static string GetReadFailureMessage(ApiException ex,string address) {
+			if(ex is ApiUnavailableException) {
+				return GetNotAnsweringMessage(address);
+			}
+			if(ex is ApiForbiddenException) {
+				return "You may not see predeterminations: that needs the Treatment Plan module permission.";
+			}
+			if(ex.Status==404) {
+				return GetNotServedMessage(address);
+			}
+			return "The predeterminations could not be read: "+ex.Message;
+		}
+
+		///<summary>A refused or failed decision, in staff words (403 the permission, 409 a predetermination already sent, 422 the API's words).</summary>
+		public static string GetDecideFailureMessage(ApiException ex,string address) {
+			if(ex is ApiUnavailableException) {
+				return "The OpenPMS API at "+address+" is not answering, so the decision was not saved. Try again when it is back.";
+			}
+			if(ex is ApiForbiddenException) {
+				return "The decision was not saved: deciding predeterminations needs the Predetermination Decision permission (Setup > Security).";
+			}
+			if(ex.Status==409) {
+				return "The decision was not saved: a predetermination already sent is not changed here. Right-click it and choose Withdraw to have it "
+					+"withdrawn with the payer.";
+			}
+			if(ex.Status==422) {
+				return "The decision was not saved: "+ex.Message;
+			}
+			return "The decision was not saved: "+ex.Message;
+		}
+		#endregion Messages
+
+		#region States and decisions
+		///<summary>The module's read: the patient's states, or why they are not shown. Never throws for the API's failures.</summary>
+		public PredetRead Read(long patNum) {
+			PredetRead predetRead=new PredetRead { PatNum=patNum };
+			string message=GetNotServedMessage(_funcCapabilities(),Address);
+			if(message!="") {
+				predetRead.NotShownMessage=message;
+				return predetRead;
+			}
+			try {
+				predetRead.Items=List(patNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the predeterminations could not be read: "+ex.ToLogLine());
+				predetRead.NotShownMessage=GetReadFailureMessage(ex,Address);
+			}
+			return predetRead;
+		}
+
+		///<summary>The patient's states (listWorkflowPredeterminations). Throws ApiException.</summary>
+		public List<WorkflowPredetermination> List(long patNum) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
+				new KeyValuePair<string,string>("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),
+			};
+			WorkflowPredeterminationList workflowPredeterminationList=_funcSession().Send<WorkflowPredeterminationList>(
+				new ApiCall(ApiOperations.ListWorkflowPredeterminations) { Query=listQuery }).Value!;
+			return workflowPredeterminationList.Items.Where(x => x!=null && x.PatNum==patNum).GroupBy(x => x.ProcNum).Select(x => x.First()).ToList();
+		}
+
+		///<summary>Records a decision for the procedures (decideWorkflowPredeterminations) and returns their new states. idempotencyKey: one per click,
+		///so a retry replays the first answer. Throws ApiException (403, 409, 422, the API not answering).</summary>
+		public List<WorkflowPredetermination> Decide(long patNum,List<long> listProcNums,string decision,string idempotencyKey) {
+			WorkflowPredeterminationDecide workflowPredeterminationDecide=new WorkflowPredeterminationDecide {
+				PatNum=patNum,ProcNums=listProcNums.Distinct().ToList(),Decision=decision };
+			WorkflowPredeterminationList workflowPredeterminationList=_funcSession().Send<WorkflowPredeterminationList>(
+				new ApiCall(ApiOperations.DecideWorkflowPredeterminations) { Body=workflowPredeterminationDecide,IdempotencyKey=idempotencyKey }).Value!;
+			ApiLog.Write("PREDET: "+listProcNums.Count.ToString(CultureInfo.InvariantCulture)+" procedure(s) decided "+decision+".");
+			return workflowPredeterminationList.Items.Where(x => x!=null).ToList();
+		}
+
+		///<summary>A key for one decision: the patient, the decision, the procedures and the moment, so a retry of the same click replays.</summary>
+		public static string MakeIdempotencyKey(long patNum,List<long> listProcNums,string decision,DateTimeOffset dateTimeClick) {
+			string procNums=string.Join(".",listProcNums.Distinct().OrderBy(x => x).Select(x => x.ToString(CultureInfo.InvariantCulture)));
+			byte[] arrayHash=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(procNums));
+			return "opms-predet-p"+patNum.ToString(CultureInfo.InvariantCulture)+"-"+decision.ToLowerInvariant()+"-"
+				+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant()+"-"+dateTimeClick.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+		}
+		#endregion States and decisions
+
+		#region The follow-up job's settings
+		///<summary>The PredeterminationFollowUp job and its settings, with its ETag; or why they are not shown (the API not answering, Workflow Setup
+		///missing, no such job). Never throws for the API's failures.</summary>
+		public PredetFollowUpRead ReadFollowUp() {
+			PredetFollowUpRead predetFollowUpRead=new PredetFollowUpRead();
+			try {
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("JobType",JOB_TYPE) };
+				WorkflowJobList workflowJobList=_funcSession().Send<WorkflowJobList>(new ApiCall(ApiOperations.ListWorkflowJobs) { Query=listQuery }).Value!;
+				WorkflowJob? workflowJob=workflowJobList.Items.Where(x => x!=null && x.JobType==JOB_TYPE).OrderBy(x => x.JobNum).FirstOrDefault();
+				if(workflowJob==null) {
+					predetFollowUpRead.NotShownMessage="The OpenPMS API at "+Address+" has no predetermination follow-up job yet. It makes one when it starts.";
+					return predetFollowUpRead;
+				}
+				ApiResponse<WorkflowJob> apiResponse=_funcSession().Send<WorkflowJob>(new ApiCall(ApiOperations.GetWorkflowJob) {
+					PathValues=new Dictionary<string,long> { { "JobNum",workflowJob.JobNum } } });
+				predetFollowUpRead.JobNum=workflowJob.JobNum;
+				predetFollowUpRead.ETag=apiResponse.ETag;
+				predetFollowUpRead.SettingsRead=apiResponse.Value!.Settings.Clone();
+				predetFollowUpRead.Settings=PredetFollowUpSettings.FromJson(apiResponse.Value!.Settings);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the follow-up job could not be read: "+ex.ToLogLine());
+				if(ex is ApiUnavailableException) {
+					predetFollowUpRead.NotShownMessage="The OpenPMS API at "+Address+" is not answering, so its predetermination settings cannot be shown.";
+				}
+				else if(ex is ApiForbiddenException) {
+					predetFollowUpRead.NotShownMessage="The API's predetermination settings need the Workflow Setup permission.";
+				}
+				else {
+					predetFollowUpRead.NotShownMessage="The API's predetermination settings could not be read: "+ex.Message;
+				}
+			}
+			return predetFollowUpRead;
+		}
+
+		///<summary>Saves the job's settings (updateWorkflowJob, Settings only, with If-Match). Throws ApiException; a 412 says the job changed
+		///elsewhere.</summary>
+		public PredetFollowUpRead SaveFollowUp(PredetFollowUpRead predetFollowUpRead,PredetFollowUpSettings predetFollowUpSettings) {
+			JsonObject jsonObjectBody=new JsonObject { ["Settings"]=predetFollowUpSettings.ToJson(predetFollowUpRead.SettingsRead) };
+			ApiResponse<WorkflowJob> apiResponse;
+			try {
+				apiResponse=_funcSession().Send<WorkflowJob>(new ApiCall(ApiOperations.UpdateWorkflowJob) {
+					PathValues=new Dictionary<string,long> { { "JobNum",predetFollowUpRead.JobNum } },
+					IfMatch=predetFollowUpRead.ETag,
+					Body=jsonObjectBody,
+				});
+			}
+			catch(ApiPreconditionFailedException ex) {
+				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,
+					"The predetermination settings were changed on another computer. Close this window and open it again to see the change.");
+			}
+			ApiLog.Write("PREDET: the follow-up job's settings were saved (job "+predetFollowUpRead.JobNum.ToString(CultureInfo.InvariantCulture)+").");
+			return new PredetFollowUpRead { JobNum=predetFollowUpRead.JobNum,ETag=apiResponse.ETag,SettingsRead=apiResponse.Value!.Settings.Clone(),
+				Settings=PredetFollowUpSettings.FromJson(apiResponse.Value!.Settings) };
+		}
+		#endregion The follow-up job's settings
+	}
+}

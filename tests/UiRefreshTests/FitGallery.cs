@@ -181,6 +181,7 @@ namespace UiRefreshTests {
 							ChApiGallery.Prepare(root,window);//CH-API: the clearinghouse window with OpenPMS API chosen, only when its gallery asks for it
 							HeldClaimsGallery.Prepare(root,window);//HELD-CLAIMS: the toolbar, Payers and the two new windows, only when its gallery asks for them
 							SchedulingReleaseGallery.Prepare(root,window);//SREL-1: a planned appointment's Scheduling tab, only when its gallery asks for it
+							PredetGallery.Prepare(root,window);//PREDET-2: the Predet column's states and the setup window, only when its gallery asks for them
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks

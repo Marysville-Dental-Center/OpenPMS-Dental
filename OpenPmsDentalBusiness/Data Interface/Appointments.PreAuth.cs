@@ -17,12 +17,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The ARGB appointment text back color (carrier.ApptTextBackColor) of the first carrier that wants the preauthorization, when that
 		///carrier has a color (black means none). Otherwise empty.</summary>
 		public const string PreAuthColorColumn="preAuthColor";
+		///<summary>PREDET-2: the procedures behind the flag, "procNum:code,..." (PredetLogic.FormatPreAuthProcs), so the Appointments module can read
+		///the provider's decisions for them (docs/specs/predetermination-decision.md, section 2).</summary>
+		public const string PreAuthProcsColumn="preAuthProcs";
 
 		///<summary>Adds the three preauthorization columns to the appointment data table and fills them. Runs no query unless a carrier has a
 		///preauthorization list. isPlanned: the rows are planned appointments, so procedures are found by PlannedAptNum.</summary>
 		private static void FillPreAuthFlags(DataTable table,bool isPlanned) {
 			Meth.NoCheckMiddleTierRole();
-			foreach(string columnName in new[] { PreAuthFlagColumn,PreAuthCodesColumn,PreAuthColorColumn }) {
+			foreach(string columnName in new[] { PreAuthFlagColumn,PreAuthCodesColumn,PreAuthColorColumn,PreAuthProcsColumn }) {
 				if(!table.Columns.Contains(columnName)) {
 					table.Columns.Add(columnName);
 				}
@@ -31,6 +34,7 @@ namespace OpenPmsDentalBusiness {
 				table.Rows[i][PreAuthFlagColumn]="";
 				table.Rows[i][PreAuthCodesColumn]="";
 				table.Rows[i][PreAuthColorColumn]="";
+				table.Rows[i][PreAuthProcsColumn]="";
 			}
 			if(table.Rows.Count==0 || !table.Columns.Contains("AptNum") || !CarrierPreAuths.IsInUse()) {
 				return;
@@ -51,6 +55,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				table.Rows[i][PreAuthFlagColumn]=Lans.g("Appointments","PreAuth");
 				table.Rows[i][PreAuthCodesColumn]=string.Join(",",listPreAuthNeedsApt.Select(x => x.ProcCode).Distinct(StringComparer.OrdinalIgnoreCase));
+				table.Rows[i][PreAuthProcsColumn]=Api.Workflow.PredetLogic.FormatPreAuthProcs(listPreAuthNeedsApt.Select(x => (x.ProcNum,x.ProcCode)).Distinct());
 				for(int n=0;n<listPreAuthNeedsApt.Count;n++) {
 					Color color=Carriers.GetCarrier(listPreAuthNeedsApt[n].CarrierNum).ApptTextBackColor;
 					if(IsCarrierColorSet(color)) {

@@ -448,6 +448,8 @@ namespace OpenPmsDental {
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.TreatPlanSign);
 				node.Nodes.Add(node2);
+				node2=SetNode(EnumPermType.PredeterminationDecide);//PREDET-2: the Predet column's decisions
+				node.Nodes.Add(node2);
 			treePermissions.Nodes.Add(node);
 			#endregion
 			#region Chart Module

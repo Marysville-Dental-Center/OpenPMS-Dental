@@ -35,23 +35,32 @@ namespace OpenPmsDentalBusiness.Eclaims
 		public static void SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance)
 		{
+			SendBatch(clearinghouseClin,queueItems,medType,formClaimFormItemEdit,fillRenaissance,x => MessageBox.Show(x),false);
+		}
+
+		///<summary>SendBatch with where its messages go: actionShow gets each one (Send Claims shows them in a message box). isAutomatic (PREDET-2, a
+		///predetermination the program sends by itself): the 837 file is named without asking and a missing sender is not shown. True when the claims
+		///were marked sent; false when the batch stopped, after its message.</summary>
+		public static bool SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
+			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic)
+		{
 			string messageText="";
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Canadian){
-				MessageBox.Show(Lans.g("Eclaims","Cannot send Canadian claims as part of Eclaims.SendBatch."));
-				return;
+				actionShow(Lans.g("Eclaims","Cannot send Canadian claims as part of Eclaims.SendBatch."));
+				return false;
 			}
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.BCBSGA) {
 				//The dial-up terminal was removed (BCBSGA-CUT): refused before the sender check, the batch number and the claim file; the claims stay
 				//unsent, as when the dial-up failed.
-				MessageBox.Show(Lans.g("Eclaims","The claims were not sent.")+"\r\n"+Lans.g("Eclaims",BCBSGA_NOT_AVAILABLE_MESSAGE));
-				return;
+				actionShow(Lans.g("Eclaims","The claims were not sent.")+"\r\n"+Lans.g("Eclaims",BCBSGA_NOT_AVAILABLE_MESSAGE));
+				return false;
 			}
 			//X12-SENDER: an X12 batch is refused before its batch number is taken when the practice is the sender and its TIN, name or telephone
 			//is missing. Open Dental Inc is never the sender.
 			if(clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
-				&& !x837Controller.CanMakeSender(clearinghouseClin,queueItems,false))
+				&& !x837Controller.CanMakeSender(clearinghouseClin,queueItems,isAutomatic))
 			{
-				return;
+				return false;
 			}
 			//get next batch number for this clearinghouse
 			int batchNum=Clearinghouses.GetNextBatchNumber(clearinghouseClin);
@@ -61,7 +70,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_5010_dental
 				|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837_5010_med_inst) 
 			{
-				messageText=x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,false);
+				messageText=x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic);
 			}
 			else if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance){
 				messageText=Renaissance.SendBatch(clearinghouseClin,queueItems,batchNum,formClaimFormItemEdit,fillRenaissance);
@@ -76,110 +85,110 @@ namespace OpenPmsDentalBusiness.Eclaims
 				messageText="";//(ElectronicClaimFormat.None does not get sent)
 			}
 			if(messageText==""){//if failed to create claim file properly,
-				return;//don't launch program or change claim status
+				return false;//don't launch program or change claim status
 			}
 			//----------------------------------------------------------------------------------------
 			//Launch Client Program for this clearinghouse if applicable
 			string ackOpenPmsApi="";//CH-API: the batch's acknowledgement, imported once the claims are marked sent.
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.None){
-				AttemptLaunch(clearinghouseClin,batchNum);
+				AttemptLaunch(clearinghouseClin,batchNum,actionShow);
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD){
 				if(!WebMD.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+WebMD.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+WebMD.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Renaissance){
-				AttemptLaunch(clearinghouseClin,batchNum);
+				AttemptLaunch(clearinghouseClin,batchNum,actionShow);
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect){
 				if(ClaimConnect.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show("Upload successful.");
+					actionShow("Upload successful.");
 				}
 				else {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+ClaimConnect.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+ClaimConnect.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.RECS){
 				if(!RECS.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show(Lans.g("Eclaims","Claim file created, but could not launch RECS client.")+"\r\n"+RECS.ErrorMessage);
+					actionShow(Lans.g("Eclaims","Claim file created, but could not launch RECS client.")+"\r\n"+RECS.ErrorMessage);
 					//continue;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Inmediata){
 				if(!Inmediata.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show(Lans.g("Eclaims","Claim file created, but could not launch Inmediata client.")+"\r\n"+Inmediata.ErrorMessage);
+					actionShow(Lans.g("Eclaims","Claim file created, but could not launch Inmediata client.")+"\r\n"+Inmediata.ErrorMessage);
 					//continue;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.AOS){ // added by SPK 7/13/05
 				if(!AOS.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show(Lans.g("Eclaims","Claim file created, but could not launch AOS Communicator.")+"\r\n"+AOS.ErrorMessage);
+					actionShow(Lans.g("Eclaims","Claim file created, but could not launch AOS Communicator.")+"\r\n"+AOS.ErrorMessage);
 					//continue;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.PostnTrack){
-				AttemptLaunch(clearinghouseClin,batchNum);
+				AttemptLaunch(clearinghouseClin,batchNum,actionShow);
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.MercuryDE){
 				if(!MercuryDE.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+MercuryDE.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+MercuryDE.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimX) {
 				if(!ClaimX.Launch(clearinghouseClin,batchNum)) {
-					MessageBox.Show(Lans.g("Eclaims","Claim file created, but encountered an error while launching ClaimX Client.")+":\r\n"+ClaimX.ErrorMessage);
+					actionShow(Lans.g("Eclaims","Claim file created, but encountered an error while launching ClaimX Client.")+":\r\n"+ClaimX.ErrorMessage);
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EmdeonMedical) {
 				if(!EmdeonMedical.Launch(clearinghouseClin,batchNum,medType)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+EmdeonMedical.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+EmdeonMedical.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.DentiCal) {
 				if(!DentiCal.Launch(clearinghouseClin,batchNum)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+DentiCal.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+DentiCal.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.NHS) {
 				if(!NHS.Launch(clearinghouseClin,batchNum)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+NHS.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+NHS.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EDS) {
 				if(!EDS.Launch(clearinghouseClin,messageText)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+EDS.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+EDS.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.EdsMedical) {
 				if(!EdsMedical.Launch(clearinghouseClin,messageText)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+EdsMedical.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+EdsMedical.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Ramq) {
 				if(!Ramq.Launch(clearinghouseClin,batchNum)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+Ramq.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+Ramq.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.Lantek) {
 				if(!Lantek.Launch(clearinghouseClin,batchNum)) {
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+Lantek.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+Lantek.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.VyneDental){
 				if(!VyneDental.Launch(clearinghouseClin,batchNum)){
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+VyneDental.ErrorMessage);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+VyneDental.ErrorMessage);
+					return false;
 				}
 			}
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
@@ -187,15 +196,15 @@ namespace OpenPmsDentalBusiness.Eclaims
 				if(!OpenPmsApiClearinghouse.SendBatch(OpenPmsApiClearinghouse.CreateClient(),clearinghouseClin,batchNum,messageText,out ackOpenPmsApi,
 					out string errorOpenPmsApi))
 				{
-					MessageBox.Show(Lans.g("Eclaims","Error sending.")+"\r\n"+errorOpenPmsApi);
-					return;
+					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+errorOpenPmsApi);
+					return false;
 				}
 			}
 			StringBuilder errorMessage=new StringBuilder();
 			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
 				&& errorMessage.Length > 0)
 			{
-				return;
+				return false;
 			}
 			//----------------------------------------------------------------------------------------
 			//finally, mark the claims sent. (only if not Canadian)
@@ -235,25 +244,26 @@ namespace OpenPmsDentalBusiness.Eclaims
 				//CH-API: the acknowledgement matches the batch's claims by batch number, so it is imported after they are marked sent.
 				OpenPmsApiClearinghouse.ImportAck(clearinghouseClin,ackOpenPmsApi,Security.CurUser.UserNum);
 			}
+			return true;
 		}
 
 		///<summary>If no comm bridge is selected for a clearinghouse, this launches any client program the user has entered.  We do not want to cause a rollback, so no return value.</summary>
-		private static void AttemptLaunch(Clearinghouse clearinghouseClin,int batchNum){ //called from Eclaims.cs. clinic-level clearinghouse passed in.
+		private static void AttemptLaunch(Clearinghouse clearinghouseClin,int batchNum,Action<string> actionShow){ //called from Eclaims.cs. clinic-level clearinghouse passed in.
 			if(clearinghouseClin.ClientProgram==""){
 				return;
 			}
 			if(!File.Exists(clearinghouseClin.ClientProgram)){
-				MessageBox.Show(clearinghouseClin.ClientProgram+" "+Lans.g("Eclaims","does not exist."));
+				actionShow(clearinghouseClin.ClientProgram+" "+Lans.g("Eclaims","does not exist."));
 				return;
 			}
 			try{
 				ODFileUtils.ProcessStart(clearinghouseClin.ClientProgram);
 			}
 			catch(ODException odEx) {
-				MessageBox.Show(odEx.Message);
+				actionShow(odEx.Message);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(Lans.g("Eclaims","Client program could not be started.  It may already be running. You must open your client program to finish sending claims."));
+				actionShow(Lans.g("Eclaims","Client program could not be started.  It may already be running. You must open your client program to finish sending claims."));
 				ex.DoNothing();
 			}
 		}

@@ -256,7 +256,7 @@ namespace OpenPmsDentalBusiness {
 		EConnectorCritical=54,
 		//This program's own values count down from 127: alertitem.Type, alertcategorylink.AlertType and alertsub.Type are tinyint(4), so 10000 and up
 		//do not fit, and Open Dental's own values count up from 0 (docs/port-notes/FORK-ENUMS.md, "tinyint enums"). 127 to 120: routine maintenance;
-		//119 to 112: inventory tracking.
+		//119 to 112: inventory tracking; 111 to 104: the OpenPMS API.
 		///<summary>127 - Routine maintenance (fork only): a maintenance item entered its reminder lead time. One per item and assigned user
 		///(UserNum), FKey the MaintItemNum. Raised and removed by MaintAlerts.Sync.</summary>
 		[Description("Maintenance Due Soon")]
@@ -273,6 +273,10 @@ namespace OpenPmsDentalBusiness {
 		///(InventoryTracking.KEY_EXPIRY_ALERT_DAYS), or has expired. FKey is the SupplyLotNum. Opens the Supply Inventory window.</summary>
 		[Description("Inventory Expiring")]
 		InventoryExpiring=118,
+		///<summary>111 - OpenPMS API (fork only, PREDET-2, docs/specs/predetermination-decision.md, section 3): a predetermination the provider ticked
+		///could not be made or sent by the program; the reason is the ItemValue. FKey is the PatNum. Raised and removed by PredetPreAuths.</summary>
+		[Description("Predetermination Not Sent")]
+		PredeterminationNotSent=111,
 	}
 
 	///<summary>Represents the urgency of the alert.  Also determines the color for the menu item in the main menu.</summary>

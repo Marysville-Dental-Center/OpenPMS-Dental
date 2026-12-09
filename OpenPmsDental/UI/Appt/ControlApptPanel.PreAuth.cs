@@ -5,6 +5,7 @@
 using System;
 using System.Data;
 using System.Drawing;
+using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental.UI {
@@ -17,11 +18,11 @@ namespace OpenPmsDental.UI {
 		private PointF DrawElementPreAuthFlag(Graphics g,PointF pointDraw,ApptViewStackBehavior stackBehavior,ApptViewAlignment align,DataRow dataRoww,
 			ApptViewItem apptViewItem,float widthAppt,float heightAppt,bool isNote)
 		{
-			string text=GetPreAuthValue(dataRoww,Appointments.PreAuthFlagColumn);
+			string text=GetPreAuthTag(dataRoww).Tag;//PREDET-2: reads the provider's decisions, in ControlApptPanel.Predet.cs
 			if(isNote || text=="") {
 				return pointDraw;//The next element draws where this one would have.
 			}
-			Color colorText=apptViewItem.ElementColor;
+			Color colorText=IsPreAuthTagOnItsWay(text) ? UiTheme.TextSecondary : apptViewItem.ElementColor;
 			Color colorBack=GetPreAuthCarrierColor(dataRoww);
 			if(_isPrinting && PrintColorBehavior==ApptPrintColorBehavior.Grayscale) {
 				colorText=DesaturateColor(colorText);
@@ -84,15 +85,22 @@ namespace OpenPmsDental.UI {
 		///<summary>Draws the PreAuthFlag bubble line, for example "PreAuth needed: D2740,D2950" in red, highlighted with the carrier's appointment text
 		///back color when it has one. Returns the new y. Draws nothing when no procedure needs a preauthorization.</summary>
 		private float DrawBubblePreAuthFlag(Graphics g,Font font,DataRow dataRow,float x,float y,int widthBubble) {
-			if(GetPreAuthValue(dataRow,Appointments.PreAuthFlagColumn)=="") {
+			(string Tag,string Codes) tag=GetPreAuthTag(dataRow);//PREDET-2: reads the provider's decisions
+			if(tag.Tag=="") {
 				return y;
 			}
-			string text=Lan.g(this,"PreAuth needed:")+" "+GetPreAuthValue(dataRow,Appointments.PreAuthCodesColumn);
+			bool isOnItsWay=IsPreAuthTagOnItsWay(tag.Tag);
+			string text=(isOnItsWay ? Lan.g(this,"PreAuth on its way:") : Lan.g(this,"PreAuth needed:"))+" "+tag.Codes;
 			float height=g.MeasureString(text,font,widthBubble-(int)x).Height;
 			Color colorBack=GetPreAuthCarrierColor(dataRow);
 			if(!colorBack.IsEmpty) {
 				using SolidBrush brushBack=new SolidBrush(colorBack);
 				g.FillRectangle(brushBack,x-2,y+1,widthBubble-(int)x+2,height);
+			}
+			if(isOnItsWay) {
+				using SolidBrush brushOnItsWay=new SolidBrush(UiTheme.TextSecondary);
+				g.DrawString(text,font,brushOnItsWay,new RectangleF(x,y,widthBubble-(int)x,height));
+				return y+height;
 			}
 			g.DrawString(text,font,Brushes.Red,new RectangleF(x,y,widthBubble-(int)x,height));
 			return y+height;

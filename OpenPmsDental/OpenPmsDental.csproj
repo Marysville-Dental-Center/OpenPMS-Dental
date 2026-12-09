@@ -1820,6 +1820,9 @@
     <Compile Update="Forms\FormPractice.designer.cs">
       <DependentUpon>FormPractice.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormPredeterminationSetup.Designer.cs">
+      <DependentUpon>FormPredeterminationSetup.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormPreAuthReminder.Designer.cs">
       <DependentUpon>FormPreAuthReminder.cs</DependentUpon>
     </Compile>

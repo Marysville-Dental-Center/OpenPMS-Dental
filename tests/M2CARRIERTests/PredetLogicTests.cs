@@ -1,0 +1,280 @@
+﻿// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 5): the Predet column's rules without a window or database: candidates, each
+// state's cell and hover text, what a click and Space decide, read-only cells, what the program makes and sends (PredetLogic.GetPlan), the
+// PreAuthorization button's checks (PreAuthClaims), Send Claims' checks for one automatic 837 (PredetPreAuths.GetSendProblem), the alert and task
+// texts, the quiet time, the follow-up settings' JSON and bounds, and the Appointments module's copy of the states. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
+
+namespace M2CARRIERTests {
+	[TestClass]
+	public class PredetLogicTests {
+		private static readonly CultureInfo _cultureUs=CultureInfo.GetCultureInfo("en-US");
+
+		#region Candidates and cells
+		[TestMethod]
+		public void Candidate_CarrierOrPracticeList_CodeOrRange() {
+			Assert.IsTrue(PredetLogic.IsCandidateCode("D2740","D2740",""));
+			Assert.IsTrue(PredetLogic.IsCandidateCode("D6058","","D2740,D6010-D6199"));
+			Assert.IsFalse(PredetLogic.IsCandidateCode("D1110","D2740","D6010-D6199"));
+			Assert.IsFalse(PredetLogic.IsCandidateCode("","D2740","D2740"));
+			Assert.IsFalse(PredetLogic.IsCandidateCode("D2740",null,null));
+		}
+
+		[TestMethod]
+		public void Primary_IsTheLowestOrdinalOfThePatient() {
+			List<PatPlan> listPatPlans=new List<PatPlan> { new PatPlan { PatPlanNum=2,PatNum=5,Ordinal=2 },new PatPlan { PatPlanNum=1,PatNum=5,Ordinal=1 },
+				new PatPlan { PatPlanNum=3,PatNum=6,Ordinal=1 } };
+			Assert.AreEqual(1,PredetLogic.GetPrimary(listPatPlans,5)!.PatPlanNum);
+			Assert.IsNull(PredetLogic.GetPrimary(listPatPlans,7));
+			Assert.IsNull(PredetLogic.GetPrimary(null,5));
+		}
+
+		[TestMethod]
+		public void Cells_EveryStateOfTheDesign() {
+			PredetCell predetCellBlank=PredetLogic.GetCell(false,null,_cultureUs);
+			Assert.AreEqual(PredetCellKind.None,predetCellBlank.Kind);
+			Assert.AreEqual("",predetCellBlank.Text);
+			Assert.IsTrue(predetCellBlank.IsToggleable,"A blank cell can be ticked: the provider may want any procedure priced.");
+			PredetCell predetCellCandidate=PredetLogic.GetCell(true,null,_cultureUs);
+			Assert.AreEqual("?",predetCellCandidate.Text);
+			Assert.IsTrue(predetCellCandidate.IsHighlighted);
+			Assert.AreEqual("☑",PredetLogic.GetCell(true,State(PredetLogic.STATE_WAITING),_cultureUs).Text);
+			Assert.AreEqual("☐",PredetLogic.GetCell(true,State(PredetLogic.STATE_DECLINED),_cultureUs).Text);
+			PredetCell predetCellSent=PredetLogic.GetCell(true,State(PredetLogic.STATE_SENT,x => x.DateSent=new DateOnly(2026,12,6)),_cultureUs);
+			Assert.AreEqual("Sent 12/06",predetCellSent.Text);
+			Assert.IsFalse(predetCellSent.IsToggleable);
+			StringAssert.Contains(predetCellSent.ToolTip,"12/6/2026");
+			Assert.AreEqual("Sent",PredetLogic.GetCell(true,State(PredetLogic.STATE_SENT),_cultureUs).Text);
+			PredetCell predetCellAnswered=PredetLogic.GetCell(true,State(PredetLogic.STATE_ANSWERED,x => { x.PlanPays=820.5m; x.PatientPays=430m; }),_cultureUs);
+			Assert.AreEqual("$820.50 / $430",predetCellAnswered.Text);
+			Assert.IsFalse(predetCellAnswered.IsToggleable);
+			Assert.AreEqual("? / ?",PredetLogic.GetCell(true,State(PredetLogic.STATE_ANSWERED),_cultureUs).Text);
+			PredetCell predetCellLapsed=PredetLogic.GetCell(true,State(PredetLogic.STATE_LAPSED,x => x.DateLapses=new DateOnly(2026,11,30)),_cultureUs);
+			Assert.AreEqual("Lapsed",predetCellLapsed.Text);
+			Assert.IsTrue(predetCellLapsed.IsToggleable);
+			StringAssert.Contains(predetCellLapsed.ToolTip,"11/30/2026");
+			PredetCell predetCellUnknown=PredetLogic.GetCell(true,State("Withdrawn"),_cultureUs);
+			Assert.AreEqual(PredetCellKind.Unavailable,predetCellUnknown.Kind);
+			Assert.IsFalse(predetCellUnknown.IsToggleable,"A state this version does not know is shown, never changed.");
+		}
+
+		[TestMethod]
+		public void MonthDay_InTheCulturesOrder() {
+			DateOnly date=new DateOnly(2026,12,6);
+			Assert.AreEqual("12/06",PredetLogic.FormatMonthDay(date,_cultureUs));
+			Assert.AreEqual("06/12",PredetLogic.FormatMonthDay(date,CultureInfo.GetCultureInfo("en-GB")));
+		}
+
+		[TestMethod]
+		public void ReadOnly_DropsTheClickSentences_AndSaysWhy() {
+			PredetCell predetCell=PredetLogic.MakeReadOnly(PredetLogic.GetCell(true,State(PredetLogic.STATE_WAITING),_cultureUs),"Saved plans are read-only.");
+			Assert.IsFalse(predetCell.IsToggleable);
+			Assert.IsFalse(predetCell.ToolTip.Contains("Click",StringComparison.Ordinal),predetCell.ToolTip);
+			StringAssert.EndsWith(predetCell.ToolTip,"Saved plans are read-only.");
+			Assert.AreEqual("",PredetLogic.MakeReadOnly(PredetLogic.GetCell(false,null,_cultureUs),"Why").ToolTip,"A blank read-only cell says nothing.");
+		}
+		#endregion Candidates and cells
+
+		#region Decisions
+		[TestMethod]
+		public void Click_BlankQuestionUntickedLapsedTick_TickedUnticks_OthersDoNothing() {
+			foreach(PredetCellKind predetCellKind in new[] { PredetCellKind.None,PredetCellKind.Candidate,PredetCellKind.No,PredetCellKind.Lapsed }) {
+				Assert.AreEqual(PredetLogic.DECISION_YES,PredetLogic.GetDecisionForClick(predetCellKind),predetCellKind.ToString());
+			}
+			Assert.AreEqual(PredetLogic.DECISION_NO,PredetLogic.GetDecisionForClick(PredetCellKind.Yes));
+			foreach(PredetCellKind predetCellKind in new[] { PredetCellKind.Sent,PredetCellKind.Answered,PredetCellKind.Unavailable }) {
+				Assert.IsNull(PredetLogic.GetDecisionForClick(predetCellKind),predetCellKind.ToString());
+			}
+		}
+
+		[TestMethod]
+		public void Space_OneDecisionForTheSelection() {
+			Assert.AreEqual(PredetLogic.DECISION_YES,PredetLogic.GetDecisionForSelection(new[] { PredetCellKind.Yes,PredetCellKind.Candidate,PredetCellKind.Sent }));
+			Assert.AreEqual(PredetLogic.DECISION_NO,PredetLogic.GetDecisionForSelection(new[] { PredetCellKind.Yes,PredetCellKind.Yes,PredetCellKind.Sent }));
+			Assert.IsNull(PredetLogic.GetDecisionForSelection(new[] { PredetCellKind.Sent,PredetCellKind.Answered }));
+			List<(long,PredetCellKind)> listCells=new List<(long,PredetCellKind)> { (1,PredetCellKind.Yes),(2,PredetCellKind.Candidate),(3,PredetCellKind.Sent),
+				(4,PredetCellKind.No) };
+			CollectionAssert.AreEqual(new long[] { 2,4 },PredetLogic.GetProcNumsForDecision(listCells,PredetLogic.DECISION_YES));
+			CollectionAssert.AreEqual(new long[] { 1 },PredetLogic.GetProcNumsForDecision(listCells,PredetLogic.DECISION_NO));
+		}
+
+		[TestMethod]
+		public void PreAuthNeed_ReadsTheDecision() {
+			Assert.AreEqual(PredetPreAuthNeed.Needed,PredetLogic.GetPreAuthNeed(null));
+			Assert.AreEqual(PredetPreAuthNeed.OnItsWay,PredetLogic.GetPreAuthNeed(State(PredetLogic.STATE_WAITING)));
+			foreach(string state in new[] { PredetLogic.STATE_DECLINED,PredetLogic.STATE_SENT,PredetLogic.STATE_ANSWERED,PredetLogic.STATE_LAPSED }) {
+				Assert.AreEqual(PredetPreAuthNeed.NotNeeded,PredetLogic.GetPreAuthNeed(State(state)),state);
+			}
+		}
+
+		[TestMethod]
+		public void PreAuthProcs_RoundTrip_AndBadEntriesSkipped() {
+			string text=PredetLogic.FormatPreAuthProcs(new[] { (11L,"D2740"),(12L,"D6010") });
+			Assert.AreEqual("11:D2740,12:D6010",text);
+			CollectionAssert.AreEqual(new[] { (11L,"D2740"),(12L,"D6010") },PredetLogic.ParsePreAuthProcs(text+",x:D1,:D2,-3:D3").ToArray());
+			Assert.AreEqual(0,PredetLogic.ParsePreAuthProcs(null).Count);
+		}
+		#endregion Decisions
+
+		#region What the program makes and sends
+		private const long PLAN_PRI=1001;
+
+		private static Procedure Proc(long procNum,ProcStat procStat=ProcStat.TP) {
+			return new Procedure { ProcNum=procNum,PatNum=5,ProcStatus=procStat };
+		}
+
+		[TestMethod]
+		public void Plan_WaitingAndRenewed_GoInANewPreauth_UnsentOnesAreSent_NothingTwice() {
+			PatPlan patPlan=new PatPlan { PatPlanNum=7,PatNum=5,InsSubNum=70,Ordinal=1 };
+			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> {
+				State(PredetLogic.STATE_WAITING,x => x.ProcNum=11),State(PredetLogic.STATE_WAITING,x => x.ProcNum=12),State(PredetLogic.STATE_WAITING,x => x.ProcNum=13),
+				State(PredetLogic.STATE_DECLINED,x => x.ProcNum=14),State(PredetLogic.STATE_WAITING,x => x.ProcNum=15),State(PredetLogic.STATE_WAITING,x => x.ProcNum=16) };
+			List<Procedure> listProcedures=new List<Procedure> { Proc(11),Proc(12,ProcStat.TPi),Proc(13),Proc(14),Proc(15,ProcStat.C),Proc(16),Proc(17) };
+			//13 is in an unsent preauth of the primary plan; 16 in a sent one (sent meanwhile); 17 lapsed and asked again (its preauth was received).
+			List<ClaimProc> listClaimProcs=new List<ClaimProc> {
+				new ClaimProc { ProcNum=13,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=900 },
+				new ClaimProc { ProcNum=16,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=901 },
+				new ClaimProc { ProcNum=17,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=902 } };
+			List<Claim> listClaims=new List<Claim> { new Claim { ClaimNum=900,ClaimType="PreAuth",ClaimStatus="W" },
+				new Claim { ClaimNum=901,ClaimType="PreAuth",ClaimStatus="S" },new Claim { ClaimNum=902,ClaimType="PreAuth",ClaimStatus="R" } };
+			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,new[] { 17L },listProcedures,patPlan,PLAN_PRI,listClaimProcs,listClaims);
+			Assert.AreEqual("",predetPlan.Reason);
+			CollectionAssert.AreEqual(new long[] { 11,12,17 },predetPlan.ListProcNumsToCreate);
+			CollectionAssert.AreEqual(new long[] { 900 },predetPlan.ListClaimNumsToSend);
+			Assert.AreEqual(70,predetPlan.InsSubNum);
+			Assert.AreEqual(PLAN_PRI,predetPlan.PlanNum);
+		}
+
+		[TestMethod]
+		public void Plan_NoInsurance_IsAReason_NothingWanted_IsEmpty() {
+			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> { State(PredetLogic.STATE_WAITING,x => x.ProcNum=11) };
+			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,Array.Empty<long>(),new List<Procedure> { Proc(11) },null,0,new List<ClaimProc>(),new List<Claim>());
+			Assert.AreEqual("The patient has no insurance plan.",predetPlan.Reason);
+			CollectionAssert.AreEqual(new long[] { 11 },predetPlan.ListProcNumsBlocked);
+			Assert.IsTrue(PredetLogic.GetPlan(new List<WorkflowPredetermination>(),Array.Empty<long>(),new List<Procedure>(),null,0,new List<ClaimProc>(),
+				new List<Claim>()).IsEmpty);
+		}
+
+		[TestMethod]
+		public void ButtonChecks_ClearinghouseAndProcedures() {
+			Assert.AreNotEqual("",PreAuthClaims.GetClearinghouseProblem(0,false,0));
+			Assert.AreNotEqual("",PreAuthClaims.GetClearinghouseProblem(5,true,0));
+			Assert.AreEqual("",PreAuthClaims.GetClearinghouseProblem(5,true,6));
+			Procedure procedure1=new Procedure { ProcNum=1,ClinicNum=1,ProcFee=100 };
+			Procedure procedure2=new Procedure { ProcNum=2,ClinicNum=2,ProcFee=100 };
+			Procedure procedureZero=new Procedure { ProcNum=3,ClinicNum=1,ProcFee=0 };
+			StringAssert.Contains(PreAuthClaims.GetProcedureProblem(new List<Procedure> { procedure1 },x => true,false,true,ClaimZeroDollarProcBehavior.Allow),
+				"Do not bill to ins");
+			StringAssert.Contains(PreAuthClaims.GetProcedureProblem(new List<Procedure> { procedure1,procedure2 },x => false,true,true,ClaimZeroDollarProcBehavior.Allow),
+				"same clinic");
+			Assert.AreEqual("",PreAuthClaims.GetProcedureProblem(new List<Procedure> { procedure1,procedure2 },x => false,false,true,ClaimZeroDollarProcBehavior.Allow));
+			StringAssert.Contains(PreAuthClaims.GetProcedureProblem(new List<Procedure> { procedureZero },x => false,false,true,ClaimZeroDollarProcBehavior.Block),"$0");
+			Assert.AreNotEqual("",PreAuthClaims.GetProcedureProblem(new List<Procedure>(),x => false,false,true,ClaimZeroDollarProcBehavior.Allow));
+		}
+
+		[TestMethod]
+		public void SendChecks_As837ForOneClaim() {
+			ClaimSendQueueItem claimSendQueueItem=new ClaimSendQueueItem { Ordinal=1,MissingData="" };
+			Assert.AreEqual("",PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem));
+			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.Renaissance,EnumClaimMedType.Dental,claimSendQueueItem),"not an 837");
+			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Medical,claimSendQueueItem),"type");
+			claimSendQueueItem.NoSendElect=NoSendElectType.NoSendElect;
+			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem),"no electronic");
+			claimSendQueueItem.NoSendElect=NoSendElectType.SendElect;
+			claimSendQueueItem.MissingData="Billing Provider NPI";
+			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem),
+				"Billing Provider NPI");
+		}
+
+		[TestMethod]
+		public void AlertAndTaskTexts_NumbersAndCodes() {
+			Assert.AreEqual("Predetermination not sent: Pat Example (#42)",PredetPreAuths.GetAlertDescription("Pat Example",42));
+			StringAssert.Contains(PredetPreAuths.GetAlertItemValue("No default dental clearinghouse defined."),"stays ticked");
+			string text=PredetPreAuths.GetWithdrawTaskText("D2740","3",new DateOnly(2026,12,6),501);
+			StringAssert.StartsWith(text,"Withdraw the predetermination of D2740 #3 with the payer");
+			StringAssert.Contains(text,"preauthorization 501");
+		}
+
+		[TestMethod]
+		public void QuietTime_DefaultAndBounds() {
+			Assert.AreEqual(15,PredetLogic.ParseQuietMinutes(null));
+			Assert.AreEqual(15,PredetLogic.ParseQuietMinutes("0"));
+			Assert.AreEqual(15,PredetLogic.ParseQuietMinutes("241"));
+			Assert.AreEqual(15,PredetLogic.ParseQuietMinutes("ten"));
+			Assert.AreEqual(1,PredetLogic.ParseQuietMinutes(" 1 "));
+			Assert.AreEqual(240,PredetLogic.ParseQuietMinutes("240"));
+		}
+		#endregion What the program makes and sends
+
+		#region The follow-up settings and the appointments' copy
+		[TestMethod]
+		public void FollowUpSettings_Json_Defaults_Bounds() {
+			JsonElement jsonElement=JsonDocument.Parse("{\"PortionRiseTolerance\":\"x\",\"DaysBeforeAppointment\":4,\"Task\":{\"TaskListNum\":21,\"PriorityDefNum\":null},"
+				+"\"Other\":1}").RootElement;
+			PredetFollowUpSettings predetFollowUpSettings=PredetFollowUpSettings.FromJson(jsonElement);
+			Assert.AreEqual(300m,predetFollowUpSettings.PortionRiseTolerance,"A value of the wrong type keeps the default.");
+			Assert.AreEqual(4,predetFollowUpSettings.DaysBeforeAppointment);
+			Assert.AreEqual(7,predetFollowUpSettings.DefaultDaysToAnswer);
+			Assert.AreEqual(21,predetFollowUpSettings.TaskListNum);
+			Assert.AreEqual(0,predetFollowUpSettings.Check().Count);
+			predetFollowUpSettings.TaskListNum=0;
+			JsonObject jsonObject=predetFollowUpSettings.ToJson(jsonElement);
+			Assert.AreEqual(1,jsonObject["Other"]!.GetValue<int>());
+			Assert.IsNull(jsonObject["Task"]);
+			Assert.IsTrue(jsonObject.ContainsKey("Task"),"No task list: Task is sent as null (the API's default list).");
+			predetFollowUpSettings.DaysBeforeAppointment=31;
+			predetFollowUpSettings.AnswersNeeded=0;
+			Assert.AreEqual(2,predetFollowUpSettings.Check().Count);
+		}
+
+		[TestMethod]
+		public void StatesCache_ReadOnce_ThenAgainAfterTheMaxAge() {
+			TimeProviderManual timeProvider=new TimeProviderManual(new DateTimeOffset(2026,12,6,10,0,0,TimeSpan.Zero));
+			PredetStatesCache predetStatesCache=new PredetStatesCache(timeProvider);
+			Assert.IsNull(predetStatesCache.Get(5));
+			Assert.IsTrue(predetStatesCache.StartRead(5));
+			Assert.IsFalse(predetStatesCache.StartRead(5),"Being read: not twice.");
+			predetStatesCache.Set(5,new PredetRead { PatNum=5 });
+			Assert.IsNotNull(predetStatesCache.Get(5));
+			Assert.IsFalse(predetStatesCache.StartRead(5));
+			timeProvider.Advance(PredetStatesCache.MaxAge+TimeSpan.FromSeconds(1));
+			Assert.IsNull(predetStatesCache.Get(5));
+			Assert.IsTrue(predetStatesCache.StartRead(5));
+			predetStatesCache.Set(5,null);
+			Assert.IsFalse(predetStatesCache.Get(5)!.IsShown,"A read that gave nothing is kept as not shown.");
+		}
+		#endregion The follow-up settings and the appointments' copy
+
+		private static WorkflowPredetermination State(string state,Action<WorkflowPredetermination>? actionMore=null) {
+			WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination { PatNum=5,ProcNum=1,State=state };
+			actionMore?.Invoke(workflowPredetermination);
+			return workflowPredetermination;
+		}
+
+		private sealed class TimeProviderManual:TimeProvider {
+			private DateTimeOffset _dateTimeNow;
+
+			public TimeProviderManual(DateTimeOffset dateTimeNow) {
+				_dateTimeNow=dateTimeNow;
+			}
+
+			public override DateTimeOffset GetUtcNow() {
+				return _dateTimeNow;
+			}
+
+			public void Advance(TimeSpan timeSpan) {
+				_dateTimeNow+=timeSpan;
+			}
+		}
+	}
+}

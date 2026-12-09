@@ -91,6 +91,7 @@ namespace OpenPmsDental{
 		public ControlTreat(){
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.Start);
 			InitializeComponent();// This call is required by the Windows.Forms Form Designer.
+			PredetInitialize();//PREDET-2: the Predet column's events, in ControlTreat.Predet.cs
 			ToolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-1: the list of icons (program links and plug-ins add to it)
 			Font=LayoutManagerForms.FontInitial;
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.End);
@@ -226,6 +227,7 @@ namespace OpenPmsDental{
 
 		///<summary></summary>
 		public void ModuleUnselected(){
+			PredetModuleUnselected();//PREDET-2: makes the decided predeterminations now, in ControlTreat.Predet.cs
 			UpdateTPNoteIfNeeded();//Handle this here because this happens before textNote_Leave() and we dont want anything nulled before saving;
 			_family=null;
 			PatientCur=null;
@@ -243,6 +245,7 @@ namespace OpenPmsDental{
 		}
 
 		private void RefreshModuleData(long patNum) {
+			PredetRefreshModuleData(patNum);//PREDET-2: reads the states again; another patient makes the last one's predeterminations now
 			UpdateTPNoteIfNeeded();
 			if(patNum==0) {
 				_family=null;
@@ -576,6 +579,7 @@ namespace OpenPmsDental{
 			else {
 				listDisplayFields.RemoveAll(x => x.InternalName=="Pri Ins" || x.InternalName=="Sec Ins" || x.InternalName=="Allowed");//If patient does have discount plan, don't show Pri or Sec Ins or allowed fee.
 			}
+			PredetFilterDisplayFields(listDisplayFields);//PREDET-2: the Predet column only with an OpenPMS API address
 			bool hasSalesTax=HasSalesTax(listDisplayFields);
 			//Changing to TreatPlan other than Active/Inactive.  CheckBox states have already been reset to user selections if changing to the Active/Inactive TreatPlan.
 			if(hasSelectedTpChanged && !_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus.In(TreatPlanStatus.Active,TreatPlanStatus.Inactive)) {
@@ -788,6 +792,9 @@ namespace OpenPmsDental{
 						case DisplayFields.InternalNames.TreatmentPlanModule.CatPercUCR:
 							row.Cells.Add(_listTpRowsMain[i].CatPercUCR.ToString("F"));
 							break;
+						case DisplayFields.InternalNames.TreatmentPlanModule.Predet:
+							row.Cells.Add("");//PREDET-2: filled by FillMainDisplayPredet
+							break;
 					}
 				}
 				if(_listTpRowsMain[i].ColorText!=null) {
@@ -803,6 +810,7 @@ namespace OpenPmsDental{
 				gridMain.ListGridRows.Add(row);
 			}
 			FillMainDisplayPreAuthFlags();//26.1 carrier preauth flags, in ControlTreat.PreAuth.cs.
+			FillMainDisplayPredet();//PREDET-2: the Predet column's cells, in ControlTreat.Predet.cs.
 			gridMain.EndUpdate();
 		}
 
@@ -819,6 +827,7 @@ namespace OpenPmsDental{
 			else {
 				listDisplayFields.RemoveAll(x => x.InternalName=="Pri Ins" || x.InternalName=="Sec Ins");//If patient does have discount plan, don't show Pri or Sec Ins.
 			}
+			listDisplayFields.RemoveAll(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.Predet);//PREDET-2: never printed
 			bool hasSalesTax=HasSalesTax(listDisplayFields);
 			for(int i=0;i<listDisplayFields.Count;i++) {
 				//Description, or else the internal name; a saved "Cat% UCR" row without a description shows the 25.4 wording (M2-TERM).

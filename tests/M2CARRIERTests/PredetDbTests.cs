@@ -1,0 +1,237 @@
+// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 4) on a scratch database (see ScratchDb): the PreAuthorization button's rows
+// made without a window (PreAuthClaims.Create), the program making and sending the predeterminations the provider ticked (PredetPreAuths.Run): a
+// check that stops it leaves no claim and raises one alert, a claim made once and sent (or its reason alerted), never a second claim for the same
+// procedures; the appointment table's procedures behind the PreAuth tag; and the program's two settings read with their defaults. Synthetic rows
+// only, made-up "Z" codes. Skipped (inconclusive) when the local MariaDB does not answer.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
+
+namespace M2CARRIERTests {
+	[TestClass]
+	public class PredetDbTests {
+		private static readonly string DB_NAME=ScratchDb.NewName();
+		private static string _skipReason;
+		private static readonly DateTime _date=new DateTime(2031,6,10);
+		private static long _opNum;
+		private static long _codeNumCrown;
+		private static long _codeNumBridge;
+		private static long _clearinghouseDefaultBefore;
+
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			try {
+				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+				ScratchDb.Create(DB_NAME);
+			}
+			catch(Exception ex) {
+				_skipReason="Could not build the scratch database: "+ex.GetBaseException().Message;
+				return;
+			}
+			_opNum=Operatories.Insert(new Operatory { OpName="PREDET Op",Abbrev="PRD",ItemOrder=91 });
+			_codeNumCrown=AddProcCode("Z7212","Synthetic crown");
+			_codeNumBridge=AddProcCode("Z7262","Synthetic bridge");
+			Cache.Refresh(InvalidType.Operatories,InvalidType.ProcCodes);
+			_clearinghouseDefaultBefore=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			if(_skipReason!=null || Environment.GetEnvironmentVariable("M2CARRIER_TEST_KEEP_DB")=="1") {
+				return;
+			}
+			try {
+				ScratchDb.Drop(DB_NAME);
+			}
+			catch(Exception) {
+				//Harmless to leave behind; the name is unique to this run.
+			}
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+			ScratchDb.Connect(DB_NAME);
+			Security.CurUser=new Userod { UserNum=1,UserName="predet" };
+			Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+			DataCore.NonQ("UPDATE carrier SET PreAuthCodes=''");
+			Carriers.RefreshCache();
+			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,_clearinghouseDefaultBefore);
+			Cache.Refresh(InvalidType.Prefs,InvalidType.ClearHouses);
+		}
+
+		#region Helpers
+		private static long AddProcCode(string procCode,string descript) {
+			return ProcedureCodes.Insert(new ProcedureCode { ProcCode=procCode,Descript=descript,AbbrDesc=procCode,ProcTime="/X/",
+				DefaultNote="",DefaultClaimNote="",DefaultTPNote="",AlternateCode1="",MedicalCode="",SubstitutionCode="",LaymanTerm="",
+				CanadaTimeUnits=1,BaseUnits=0,DrugNDC="",RevenueCodeDefault="",DiagnosticCodes="",PaintText="",TaxCode="" });
+		}
+
+		private static Patient AddInsuredPatient(string preAuthCodes,out InsPlan insPlan,out InsSub insSub) {
+			Carrier carrier=new Carrier { CarrierName="Synthetic Predet Dental",Address="",Address2="",City="",State="",Zip="",Phone="",ElectID="",
+				CDAnetVersion="",TIN="",PreAuthCodes=preAuthCodes,ApptTextBackColor=Color.Black };
+			Carriers.Insert(carrier);
+			Carriers.RefreshCache();
+			Patient patient=new Patient { LName="Predet",FName="Synthetic",PatStatus=PatientStatus.Patient,Birthdate=new DateTime(1980,2,3) };
+			Patients.Insert(patient,false);
+			insPlan=new InsPlan { CarrierNum=carrier.CarrierNum,GroupName="Synthetic Group",GroupNum="SG-2",PlanNote="",PlanType="",ClaimFormNum=0 };
+			InsPlans.Insert(insPlan);
+			insSub=new InsSub { PlanNum=insPlan.PlanNum,Subscriber=patient.PatNum,SubscriberID="SYN0002",SubscNote="",BenefitNotes="" };
+			InsSubs.Insert(insSub);
+			PatPlans.Insert(new PatPlan { PatNum=patient.PatNum,InsSubNum=insSub.InsSubNum,Ordinal=1,Relationship=Relat.Self,PatID="" });
+			return patient;
+		}
+
+		private static Procedure AddProc(long patNum,long codeNum,long aptNum=0) {
+			Procedure procedure=new Procedure { PatNum=patNum,CodeNum=codeNum,ProcStatus=ProcStat.TP,ProcDate=_date,DateTP=_date,ProcFee=900,ToothNum="3",
+				Surf="",ToothRange="",AptNum=aptNum,ProvNum=1,ClinicNum=0 };
+			procedure.ProcNum=OpenPmsDentalBusiness.Crud.ProcedureCrud.Insert(procedure);
+			return procedure;
+		}
+
+		private static long AddClearinghouse() {
+			Clearinghouse clearinghouse=new Clearinghouse { Description="Synthetic Predet clearinghouse",Eformat=ElectronicClaimFormat.x837D_5010_dental,
+				CommBridge=EclaimsCommBridge.None,ExportPath="",Payors="",ISA02="",ISA04="",ISA05="ZZ",SenderTIN="991234567",ISA07="ZZ",ISA08="SYNRECEIVER",
+				ISA15="T",GS03="SYNRECEIVER",SenderName="Synthetic Billing",SenderTelephone="5035550199",ISA16="",SeparatorData="",SeparatorSegment="",
+				Password="",ResponsePath="",ClientProgram="",LoginID="",LocationID="",IsClaimExportAllowed=false,IsEraDownloadAllowed=EraBehaviors.None };
+			Clearinghouses.Insert(clearinghouse);
+			clearinghouse.HqClearinghouseNum=clearinghouse.ClearinghouseNum;
+			Clearinghouses.Update(clearinghouse);
+			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,clearinghouse.ClearinghouseNum);
+			Cache.Refresh(InvalidType.Prefs,InvalidType.ClearHouses);
+			return clearinghouse.ClearinghouseNum;
+		}
+
+		private static List<WorkflowPredetermination> Waiting(Patient patient,params Procedure[] arrayProcedures) {
+			return arrayProcedures.Select(x => new WorkflowPredetermination { PatNum=patient.PatNum,ProcNum=x.ProcNum,State=PredetLogic.STATE_WAITING,
+				Decision=PredetLogic.DECISION_YES }).ToList();
+		}
+
+		private static List<Claim> GetPreAuths(long patNum) {
+			return Claims.Refresh(patNum).FindAll(x => x.ClaimType=="PreAuth");
+		}
+
+		private static List<AlertItem> GetAlerts(long patNum) {
+			return AlertItems.RefreshForType(AlertType.PredeterminationNotSent).FindAll(x => x.FKey==patNum);
+		}
+		#endregion Helpers
+
+		[TestMethod]
+		public void Create_MakesTheButtonsRows_WithoutAWindow() {
+			AddClearinghouse();
+			Patient patient=AddInsuredPatient("Z7212",out InsPlan insPlan,out InsSub insSub);
+			Procedure procedureCrown=AddProc(patient.PatNum,_codeNumCrown);
+			Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge);
+			PreAuthClaimResult preAuthClaimResult=PreAuthClaims.Create(patient,Patients.GetFamily(patient.PatNum),
+				new List<long> { procedureCrown.ProcNum,procedureBridge.ProcNum },insPlan.PlanNum,insSub.InsSubNum,x => true);
+			Assert.AreEqual("",preAuthClaimResult.Reason);
+			Assert.IsNotNull(preAuthClaimResult.Claim);
+			Claim claim=Claims.GetClaim(preAuthClaimResult.Claim.ClaimNum);
+			Assert.AreEqual("PreAuth",claim.ClaimType);
+			Assert.AreEqual("W",claim.ClaimStatus);
+			Assert.AreEqual(insPlan.PlanNum,claim.PlanNum);
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(claim.ClaimNum);
+			CollectionAssert.AreEquivalent(new[] { procedureCrown.ProcNum,procedureBridge.ProcNum },listClaimProcs.Select(x => x.ProcNum).ToList());
+			Assert.IsTrue(listClaimProcs.All(x => x.Status==ClaimProcStatus.Preauth));
+			Assert.AreEqual(0,CarrierPreAuths.GetNeedsForProcNums(new List<long> { procedureCrown.ProcNum }).Count,"The [PreAuth] flag clears as with the button.");
+		}
+
+		[TestMethod]
+		public void Run_ACheckThatStopsTheButton_LeavesNoClaim_AndOneAlert() {
+			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,0);
+			Cache.Refresh(InvalidType.Prefs);
+			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			Procedure procedure=AddProc(patient.PatNum,_codeNumCrown);
+			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
+			Assert.AreEqual(0,predetRunResult.ListClaimNumsCreated.Count);
+			StringAssert.Contains(predetRunResult.ListProblems.Single(),"clearinghouse");
+			Assert.AreEqual(0,GetPreAuths(patient.PatNum).Count);
+			List<AlertItem> listAlertItems=GetAlerts(patient.PatNum);
+			Assert.AreEqual(1,listAlertItems.Count);
+			StringAssert.StartsWith(listAlertItems[0].Description,PredetPreAuths.ALERT_DESCRIPTION_START);
+			StringAssert.Contains(listAlertItems[0].ItemValue,"clearinghouse");
+			//Tried again (the module opened again): the same reason is not alerted twice.
+			PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
+			Assert.AreEqual(1,GetAlerts(patient.PatNum).Count);
+		}
+
+		[TestMethod]
+		public void Run_MakesOneClaim_TriesToSendIt_AndNeverMakesASecond() {
+			AddClearinghouse();
+			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			Procedure procedureCrown=AddProc(patient.PatNum,_codeNumCrown);
+			Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge);
+			List<WorkflowPredetermination> listStates=Waiting(patient,procedureCrown,procedureBridge);
+			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,listStates,new List<long>());
+			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListProblems));
+			List<Claim> listClaims=GetPreAuths(patient.PatNum);
+			Assert.AreEqual(1,listClaims.Count);
+			Assert.AreEqual(2,ClaimProcs.RefreshForClaim(listClaims[0].ClaimNum).Count,"One preauthorization per patient and plan.");
+			//The synthetic practice lacks what an 837 needs (or the export folder): the claim waits in Send Claims and the reason is alerted.
+			if(predetRunResult.ListClaimNumsSent.Count==0) {
+				Assert.AreEqual("W",Claims.GetClaim(listClaims[0].ClaimNum).ClaimStatus);
+				Assert.AreEqual(1,GetAlerts(patient.PatNum).Count);
+			}
+			//Run again (the API still says Waiting until it is sent): the unsent claim is sent again, no second one is made.
+			PredetRunResult predetRunResultAgain=PredetPreAuths.Run(patient.PatNum,listStates,new List<long>());
+			Assert.AreEqual(0,predetRunResultAgain.ListClaimNumsCreated.Count);
+			Assert.AreEqual(1,GetPreAuths(patient.PatNum).Count);
+		}
+
+		[TestMethod]
+		public void Run_SentElsewhere_IsSkipped_RenewedLapsedOne_GetsANewClaim() {
+			AddClearinghouse();
+			Patient patient=AddInsuredPatient("Z7212",out InsPlan insPlan,out InsSub insSub);
+			Procedure procedure=AddProc(patient.PatNum,_codeNumCrown);
+			PreAuthClaimResult preAuthClaimResult=PreAuthClaims.Create(patient,Patients.GetFamily(patient.PatNum),new List<long> { procedure.ProcNum },
+				insPlan.PlanNum,insSub.InsSubNum,x => true);
+			DataCore.NonQ("UPDATE claim SET ClaimStatus='R' WHERE ClaimNum="+POut.Long(preAuthClaimResult.Claim.ClaimNum));
+			//Received long ago and lapsed: the provider ticks it again, the program makes a new one.
+			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,new List<WorkflowPredetermination>(),new List<long> { procedure.ProcNum });
+			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListProblems));
+			Assert.AreEqual(2,GetPreAuths(patient.PatNum).Count);
+		}
+
+		[TestMethod]
+		public void ApptTable_CarriesTheProceduresBehindTheTag() {
+			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			Appointment appointment=new Appointment { PatNum=patient.PatNum,AptStatus=ApptStatus.Scheduled,AptDateTime=_date.AddHours(9),Op=_opNum,
+				Pattern="XXXX",PatternSecondary="",ProvNum=1,ProcDescript="",Note="",ProvBarText="",ProcsColored="",ColorOverride=Color.Empty };
+			Appointments.Insert(appointment);
+			Procedure procedure=AddProc(patient.PatNum,_codeNumCrown,appointment.AptNum);
+			AddProc(patient.PatNum,_codeNumBridge,appointment.AptNum);
+			DataRow dataRow=Appointments.GetPeriodApptsTable(DateTime.MinValue,DateTime.MinValue,appointment.AptNum,false).Rows.Cast<DataRow>()
+				.Single(x => PIn.Long(x["AptNum"].ToString())==appointment.AptNum);
+			Assert.AreEqual("PreAuth",dataRow[Appointments.PreAuthFlagColumn].ToString());
+			Assert.AreEqual(procedure.ProcNum.ToString(CultureInfo.InvariantCulture)+":Z7212",dataRow[Appointments.PreAuthProcsColumn].ToString());
+			//Declined by the provider: the tag goes.
+			List<(long ProcNum,string ProcCode)> listProcs=PredetLogic.ParsePreAuthProcs(dataRow[Appointments.PreAuthProcsColumn].ToString());
+			WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination { PatNum=patient.PatNum,ProcNum=procedure.ProcNum,
+				State=PredetLogic.STATE_DECLINED };
+			Assert.AreEqual(("",""),PredetLogic.GetApptTag(listProcs,x => x==procedure.ProcNum ? workflowPredetermination : null,"PreAuth"));
+		}
+
+		[TestMethod]
+		public void Settings_DefaultsWithoutRows() {
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey IN ('"+PredetSettings.KEY_CANDIDATE_CODES+"','"+PredetSettings.KEY_QUIET_MINUTES+"')");
+			ForkSettings.ClearCache();
+			Assert.AreEqual("",PredetSettings.GetCandidateCodes());
+			Assert.AreEqual(15,PredetSettings.GetQuietMinutes());
+		}
+	}
+}

@@ -64,9 +64,10 @@ namespace BINBTests {
 
 		[TestMethod]
 		public void SendBatch_TakesNoTerminal_AndRefusesBcbsgaFirst() {
-			MethodInfo methodInfo=typeof(OpenPmsDentalBusiness.Eclaims.Eclaims).GetMethod("SendBatch");
-			Assert.IsNotNull(methodInfo);
-			Assert.IsFalse(methodInfo.GetParameters().Any(x => x.ParameterType.Name.Contains("Terminal")),"SendBatch no longer takes a terminal.");
+			//PREDET-2: SendBatch has a second overload (where its messages go, and whether the program sends by itself); neither takes a terminal.
+			List<MethodInfo> listMethodInfos=typeof(OpenPmsDentalBusiness.Eclaims.Eclaims).GetMethods().Where(x => x.Name=="SendBatch").ToList();
+			Assert.AreEqual(2,listMethodInfos.Count);
+			Assert.IsFalse(listMethodInfos.Any(x => x.GetParameters().Any(y => y.ParameterType.Name.Contains("Terminal"))),"SendBatch no longer takes a terminal.");
 			string source=TestPaths.ReadSource("OpenPmsDentalBusiness","Eclaims","Eclaims.cs");
 			int indexSendBatch=source.IndexOf("public static void SendBatch(");
 			int indexRefuse=source.IndexOf("if(clearinghouseClin.CommBridge==EclaimsCommBridge.BCBSGA) {",indexSendBatch);
@@ -75,8 +76,10 @@ namespace BINBTests {
 			Assert.IsTrue(indexSendBatch>0 && indexRefuse>indexSendBatch && indexRefuse<indexSender && indexSender<indexBatchNumber,
 				"A BCBSGA clearinghouse is refused before the sender check, the batch number and the claim file; its claims stay unsent.");
 			string refusal=source.Substring(indexRefuse,indexSender-indexRefuse);
-			StringAssert.Contains(refusal,"MessageBox.Show(Lans.g(\"Eclaims\",\"The claims were not sent.\")+\"\\r\\n\"+Lans.g(\"Eclaims\",BCBSGA_NOT_AVAILABLE_MESSAGE));");
-			StringAssert.Contains(refusal,"return;");
+			//PREDET-2: the refusal goes to actionShow, which Send Claims' overload makes a message box.
+			StringAssert.Contains(refusal,"actionShow(Lans.g(\"Eclaims\",\"The claims were not sent.\")+\"\\r\\n\"+Lans.g(\"Eclaims\",BCBSGA_NOT_AVAILABLE_MESSAGE));");
+			StringAssert.Contains(source,"x => MessageBox.Show(x),false);");
+			StringAssert.Contains(refusal,"return false;");//PREDET-2: SendBatch tells its caller whether the batch went
 			Assert.IsFalse(source.Contains("BCBSGA.Launch"));
 			StringAssert.Contains(OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE,"was removed from Open PMS - Dental.");
 			StringAssert.Contains(OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE,"Choose another Comm Bridge");

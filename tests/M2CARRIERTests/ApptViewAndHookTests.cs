@@ -70,7 +70,8 @@ namespace M2CARRIERTests {
 		public void Hooks_TreatmentPlanMarksRowsBeforeEndUpdate() {
 			string source=Source("OpenPmsDental","Main Modules","ControlTreat.cs");
 			Assert.AreEqual(1,Count(source,"FillMainDisplayPreAuthFlags();"));
-			Assert.IsTrue(Regex.IsMatch(source,@"FillMainDisplayPreAuthFlags\(\);[^\r\n]*\r?\n\s*gridMain\.EndUpdate\(\);"));
+			//PREDET-2: the Predet column's cells are filled after the flags (they read the same decisions), still before EndUpdate.
+			Assert.IsTrue(Regex.IsMatch(source,@"FillMainDisplayPreAuthFlags\(\);[^\r\n]*\r?\n\s*FillMainDisplayPredet\(\);[^\r\n]*\r?\n\s*gridMain\.EndUpdate\(\);"));
 		}
 
 		[TestMethod]

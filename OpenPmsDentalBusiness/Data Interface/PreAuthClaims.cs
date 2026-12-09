@@ -1,0 +1,202 @@
+// A preauthorization claim made the way the Treatment Plan module's PreAuthorization button makes it (ControlTreat.ToolBarMainPreAuth_Click): the
+// claim, a preauth claimproc and estimate per procedure, the codes' default claim notes. Shared by the Chart's "Create Preauth Now" (PreAuthL, which
+// then opens Edit Claim) and the predeterminations the program makes by itself (PREDET-2, docs/specs/predetermination-decision.md, section 3), which
+// open no window. The checks that stop the button come back as a reason; the one question the button asks ($0 procedures, Warn) goes to the caller.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using CodeBase;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>What PreAuthClaims.Create did: the claim, or the reason it made none; and the procedures left for another preauthorization (Canada:
+	///seven per preauthorization).</summary>
+	public sealed class PreAuthClaimResult {
+		public Claim? Claim { get; set; }
+		///<summary>Why no claim was made, in the button's words. "" when one was made, or when the caller's question was answered no.</summary>
+		public string Reason { get; set; }="";
+		///<summary>Procedures not put in this preauthorization (more than seven in Canada): they wait for the next.</summary>
+		public List<long> ListProcNumsLeft { get; set; }=new List<long>();
+		///<summary>True when the caller's question ($0 procedures) was answered no.</summary>
+		public bool IsCancelled { get; set; }
+	}
+
+	public static class PreAuthClaims {
+		public const int CANADA_MAX_PROCS=7;
+
+		///<summary>The reason the button would stop before it makes anything, from the practice's setup: "" when it would go on.</summary>
+		public static string GetClearinghouseProblem(long clearinghouseDefaultDent,bool isMedicalShown,long clearinghouseDefaultMed) {
+			if(clearinghouseDefaultDent==0) {
+				return Lans.g("ContrTreat","No default dental clearinghouse defined.");
+			}
+			if(isMedicalShown && clearinghouseDefaultMed==0) {
+				return Lans.g("ContrTreat","No default medical clearinghouse defined.");
+			}
+			return "";
+		}
+
+		///<summary>The button's checks of the procedures, in its order: "Do not bill to ins", the clinic (with clinics) and the place of service (with
+		///public health shown), then $0 procedures when the practice blocks them. "" when none stops it. Pure.</summary>
+		public static string GetProcedureProblem(List<Procedure> listProcedures,Func<Procedure,bool> funcIsNoBillIns,bool hasClinics,bool isPublicHealthHidden,
+			ClaimZeroDollarProcBehavior claimZeroDollarProcBehavior)
+		{
+			if(listProcedures.Count==0) {
+				return Lans.g("PreAuthL","The procedures are no longer treatment planned.");
+			}
+			if(listProcedures.Any(x => funcIsNoBillIns(x))) {
+				return Lans.g("ContrTreat","Not allowed to send procedures to insurance that are marked 'Do not bill to ins'.");
+			}
+			for(int i=1;i<listProcedures.Count;i++) {
+				if(hasClinics && listProcedures[0].ClinicNum!=listProcedures[i].ClinicNum) {
+					return Lans.g("ContrTreat","All procedures do not have the same clinic.");
+				}
+				if(!isPublicHealthHidden && listProcedures[i].PlaceService!=listProcedures[0].PlaceService) {
+					return Lans.g("ContrTreat","All procedures do not have the same place of service.");
+				}
+			}
+			if(claimZeroDollarProcBehavior==ClaimZeroDollarProcBehavior.Block && listProcedures.Any(x => CompareDouble.IsZero(x.ProcFee))) {
+				return Lans.g("ContrTreat","You can't make a claim for a $0 procedure.");
+			}
+			return "";
+		}
+
+		///<summary>Makes the preauthorization for the procedures and the patient's plan (PlanNum and InsSubNum) as the PreAuthorization button does,
+		///without opening Edit Claim: the claim (status W), a preauth claimproc for each procedure with the plan's estimate, the codes' default claim
+		///notes, then the estimates calculated. funcConfirm answers the button's one question (a $0 procedure when the practice warns); the program's own
+		///predeterminations answer yes. Stops with a reason where the button stops.</summary>
+		public static PreAuthClaimResult Create(Patient patient,Family family,List<long> listProcNums,long planNum,long insSubNum,Func<string,bool> funcConfirm) {
+			Meth.NoCheckMiddleTierRole();
+			PreAuthClaimResult preAuthClaimResult=new PreAuthClaimResult();
+			preAuthClaimResult.Reason=GetClearinghouseProblem(PrefC.GetLong(PrefName.ClearinghouseDefaultDent),PrefC.GetBool(PrefName.ShowFeatureMedicalInsurance),
+				PrefC.GetLong(PrefName.ClearinghouseDefaultMed));
+			if(preAuthClaimResult.Reason!="") {
+				return preAuthClaimResult;
+			}
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patient.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
+			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(patient.PatNum);
+			PatPlan? patPlan=listPatPlans.Find(x => x.InsSubNum==insSubNum);
+			InsSub? insSub=listInsSubs.Find(x => x.InsSubNum==insSubNum);
+			InsPlan? insPlan=InsPlans.GetPlan(planNum,listInsPlans);
+			if(patPlan==null || insSub==null || insPlan==null || insSub.PlanNum!=insPlan.PlanNum) {
+				preAuthClaimResult.Reason=Lans.g("PreAuthL","The insurance plan is no longer attached to the patient.");
+				return preAuthClaimResult;
+			}
+			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false)
+				.FindAll(x => x.ProcStatus.In(ProcStat.TP,ProcStat.TPi) && x.ProcNumLab==0);//Labs are attached through their parent procedure.
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && listProcedures.Count>CANADA_MAX_PROCS) {//Canada: seven procedures per preauthorization.
+				preAuthClaimResult.ListProcNumsLeft=listProcedures.Skip(CANADA_MAX_PROCS).Select(x => x.ProcNum).ToList();
+				listProcedures=listProcedures.Take(CANADA_MAX_PROCS).ToList();
+			}
+			ClaimZeroDollarProcBehavior claimZeroDollarProcBehavior=PIn.Enum<ClaimZeroDollarProcBehavior>(PrefC.GetInt(PrefName.ClaimZeroDollarProcBehavior));
+			preAuthClaimResult.Reason=GetProcedureProblem(listProcedures,x => Procedures.NoBillIns(x,listClaimProcs,insPlan.PlanNum),PrefC.HasClinicsEnabled,
+				PrefC.GetBool(PrefName.EasyHidePublicHealth),claimZeroDollarProcBehavior);
+			if(preAuthClaimResult.Reason!="") {
+				return preAuthClaimResult;
+			}
+			if(claimZeroDollarProcBehavior==ClaimZeroDollarProcBehavior.Warn && listProcedures.Any(x => CompareDouble.IsZero(x.ProcFee))
+				&& !funcConfirm(Lans.g("ContrTreat","You are about to make a claim that will include a $0 procedure.  Continue?")))
+			{
+				preAuthClaimResult.IsCancelled=true;
+				return preAuthClaimResult;
+			}
+			Claim claim=new Claim();
+			claim.PatNum=patient.PatNum;
+			claim.ClaimNote="";
+			claim.ClaimStatus="W";
+			claim.DateSent=DateTime.Today;
+			claim.DateSentOrig=DateTime.MinValue;
+			claim.PlanNum=insPlan.PlanNum;
+			claim.InsSubNum=insSub.InsSubNum;
+			claim.ClaimForm=insPlan.ClaimFormNum;
+			claim.MedType=EnumClaimMedType.Dental;
+			if(insPlan.IsMedical) {
+				claim.MedType=PrefC.GetBool(PrefName.ClaimMedTypeIsInstWhenInsPlanIsMedical) ? EnumClaimMedType.Institutional : EnumClaimMedType.Medical;
+			}
+			claim.ProvTreat=0;
+			for(int i=0;i<listProcedures.Count;i++) {
+				if(claim.ProvTreat==0) {//At least one provider is set.
+					claim.ProvTreat=listProcedures[i].ProvNum;
+				}
+				if(!Providers.GetIsSec(listProcedures[i].ProvNum)) {
+					claim.ProvTreat=listProcedures[i].ProvNum;
+				}
+				if(!claim.IsOrtho && PrefC.GetBool(PrefName.OrthoClaimMarkAsOrtho)) {
+					CovCat covCatOrtho=CovCats.GetFirstOrDefault(x => x.EbenefitCat==EbenefitCategory.Orthodontics,true);
+					string procCode=ProcedureCodes.GetStringProcCode(listProcedures[i].CodeNum,doThrowIfMissing:false);
+					if(covCatOrtho!=null && CovSpans.IsCodeInSpans(procCode,CovSpans.GetWhere(x => x.CovCatNum==covCatOrtho.CovCatNum))) {
+						claim.IsOrtho=true;
+					}
+				}
+			}
+			claim.ClinicNum=listProcedures[0].ClinicNum;
+			if(Providers.GetIsSec(claim.ProvTreat)) {
+				claim.ProvTreat=patient.PriProv;
+			}
+			claim.ProvBill=Providers.GetBillingProvNum(claim.ProvTreat,claim.ClinicNum);
+			Provider provider=Providers.GetProv(claim.ProvTreat);
+			if(provider!=null && provider.ProvNumBillingOverride!=0) {
+				claim.ProvBill=provider.ProvNumBillingOverride;
+			}
+			claim.ClaimForm=ClaimFormDefaults.GetClaimFormNumForNewClaim(claim.ProvBill,claim.ProvTreat,insPlan.ClaimFormNum);//26.2: the providers' default claim form
+			claim.EmployRelated=YN.No;
+			claim.ClaimType="PreAuth";
+			claim.AttachedFlags="Mail";
+			claim.PatRelat=patPlan.Relationship;
+			claim.PlaceService=listProcedures[0].PlaceService;
+			claim=Claims.GetClaim(Claims.Insert(claim));
+			List<ClaimProc> listClaimProcsNew=new List<ClaimProc>();
+			List<long> listCodeNumsNoted=new List<long>();//Codes whose default claim note is already on the claim.
+			for(int i=0;i<listProcedures.Count;i++) {
+				ClaimProc claimProcExisting=ClaimProcs.GetEstimate(listClaimProcs,listProcedures[i].ProcNum,insPlan.PlanNum,insSub.InsSubNum);
+				double insPayEst=0;
+				if(claimProcExisting!=null) {
+					insPayEst=claimProcExisting.InsPayEst;
+				}
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(listProcedures[i].CodeNum);
+				ClaimProc claimProc=new ClaimProc();
+				ClaimProcs.CreateEst(claimProc,listProcedures[i],insPlan,insSub,0,insPayEst,false,true);//Preauth estimate.
+				claimProc.ClaimNum=claim.ClaimNum;
+				claimProc.NoBillIns=(claimProcExisting!=null) ? claimProcExisting.NoBillIns : false;
+				if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && claimProcExisting!=null) {
+					claimProc.Percentage=claimProcExisting.Percentage;
+				}
+				claimProc.FeeBilled=listProcedures[i].ProcFee;
+				if(insPlan.UseAltCode && procedureCode.AlternateCode1!="") {
+					claimProc.CodeSent=procedureCode.AlternateCode1;
+				}
+				else if(insPlan.IsMedical && listProcedures[i].MedicalCode!="") {
+					claimProc.CodeSent=listProcedures[i].MedicalCode;
+				}
+				else {
+					claimProc.CodeSent=ProcedureCodes.GetStringProcCode(listProcedures[i].CodeNum);
+					if(claimProc.CodeSent.Length>5 && claimProc.CodeSent.Substring(0,1)=="D") {
+						claimProc.CodeSent=claimProc.CodeSent.Substring(0,5);
+					}
+					if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && claimProc.CodeSent.Length>5) {
+						claimProc.CodeSent=claimProc.CodeSent.Substring(0,5);
+					}
+				}
+				listClaimProcsNew.Add(claimProc);
+				if(!listCodeNumsNoted.Contains(procedureCode.CodeNum)) {
+					if(claim.ClaimNote.Length>0 && !string.IsNullOrEmpty(procedureCode.DefaultClaimNote)) {
+						claim.ClaimNote+="\n";
+					}
+					claim.ClaimNote+=procedureCode.DefaultClaimNote;
+					listCodeNumsNoted.Add(procedureCode.CodeNum);
+				}
+			}
+			for(int i=0;i<listClaimProcsNew.Count;i++) {
+				listClaimProcsNew[i].LineNumber=(byte)(i+1);
+				ClaimProcs.Insert(listClaimProcsNew[i]);
+			}
+			Claims.CalculateAndUpdate(Procedures.Refresh(patient.PatNum),listInsPlans,claim,listPatPlans,listBenefits,patient,listInsSubs);
+			preAuthClaimResult.Claim=claim;
+			return preAuthClaimResult;
+		}
+	}
+}

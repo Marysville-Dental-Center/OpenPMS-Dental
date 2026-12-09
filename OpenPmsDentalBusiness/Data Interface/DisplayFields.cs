@@ -352,6 +352,9 @@ namespace OpenPmsDentalBusiness {
 				#endregion ProcedureGroupNote
 				#region TreatmentPlanModule
 				case DisplayFieldCategory.TreatmentPlanModule:
+					//PREDET-2 (docs/specs/predetermination-decision.md, section 2): the provider's predetermination decisions, first. Shown only when this computer
+					//has an OpenPMS API address; never printed.
+					listDisplayFields.Add(new DisplayField(InternalNames.TreatmentPlanModule.Predet,92,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Done",50,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Priority",50,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Tth",40,displayFieldCategory));
@@ -833,6 +836,9 @@ namespace OpenPmsDentalBusiness {
 				#endregion ProcedureGroupNote
 				#region TreatmentPlanModule
 				case DisplayFieldCategory.TreatmentPlanModule:
+					//PREDET-2 (docs/specs/predetermination-decision.md, section 2): the provider's predetermination decisions, first. Shown only when this computer
+					//has an OpenPMS API address; never printed.
+					listDisplayFields.Add(new DisplayField(InternalNames.TreatmentPlanModule.Predet,92,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Done",50,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Priority",50,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Tth",40,displayFieldCategory));
@@ -1235,6 +1241,8 @@ namespace OpenPmsDentalBusiness {
 				public const string Fee="Fee";
 				public const string Appt="Appt";
 				public const string CatPercUCR="Cat% UCR";
+				///<summary>PREDET-2: the Predet column (fork only; docs/specs/predetermination-decision.md, section 2).</summary>
+				public const string Predet="Predet";
 			}
 			public class PlannedAppointmentEdit {
 				public const string Abbreviation="Abbreviation";
