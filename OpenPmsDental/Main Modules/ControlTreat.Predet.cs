@@ -355,8 +355,8 @@ namespace OpenPmsDental {
 			_=PredetRunAsync(predetRead.PatNum);
 		}
 
-		///<summary>Reads the patient's states again, then makes and sends its preauthorizations on a worker thread (PredetPreAuths.Run: every problem
-		///raises an alert). Shows the new states when the patient is still on screen.</summary>
+		///<summary>Reads the patient's states again, then makes and sends its preauthorizations on a worker thread (PredetPreAuths.RunAndReport: every
+		///problem is reported to the OpenPMS API, which raises its workflow alert, PREDET-4). Shows the new states when the patient is still on screen.</summary>
 		private async Task PredetRunAsync(long patNum) {
 			if(!_hashSetPredetRunning.Add(patNum)) {
 				return;
@@ -368,8 +368,8 @@ namespace OpenPmsDental {
 					return;
 				}
 				List<long> listProcNumsRenewed=_hashSetPredetRenewed.ToList();
-				PredetRunResult predetRunResult=await Task.Run(() => PredetPreAuths.Run(patNum,predetClient.List(patNum),listProcNumsRenewed));
-				if(predetRunResult.ListProblems.Count==0) {
+				PredetRunResult predetRunResult=await Task.Run(() => PredetPreAuths.RunAndReport(predetClient,patNum,listProcNumsRenewed,DateTimeOffset.Now));
+				if(predetRunResult.ListNotSent.Count==0) {
 					_hashSetPredetRenewed.ExceptWith(listProcNumsRenewed);
 				}
 				if(!predetRunResult.IsChanged || IsDisposed || PatientCur==null || PatientCur.PatNum!=patNum) {

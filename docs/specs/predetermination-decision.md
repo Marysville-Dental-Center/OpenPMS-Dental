@@ -1,9 +1,9 @@
 # Predeterminations decided by the provider (PREDET)
 
 Status: **design, approved** by the owner 2026-12-06 ("looks good"), with a tolerance of $300. Owner decisions in
-[owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by the provider", 2026-12-06). PREDET-1 is in the
-OpenPMS API's specification; PREDET-2 and PREDET-3 are built ([port note PREDET-2](../port-notes/PREDET-2.md),
-[port note PREDET-3](../port-notes/PREDET-3.md), in the next version).
+[owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by the provider", 2026-12-06 and 2026-12-09). PREDET-1
+is in the OpenPMS API's specification; PREDET-2, PREDET-3 and PREDET-4 are built ([port note PREDET-2](../port-notes/PREDET-2.md),
+[port note PREDET-3](../port-notes/PREDET-3.md), [port note PREDET-4](../port-notes/PREDET-4.md), in the next version).
 
 ## 1. Why
 
@@ -59,10 +59,45 @@ plans show the column read-only, as presented.
   preauthorization per patient and insurance plan for the ☑ procedures not yet in one (primary only; a secondary predetermination stays
   the PreAuthorization button's, by hand), with the rows the PreAuthorization button makes (`PreAuthL.CreatePreAuth`: the claim, a preauth
   claimproc and estimate per procedure, the codes' default claim notes), without opening Edit Claim. A check that would stop the button
-  (no clearinghouse, a "Do not bill to ins" procedure, mixed clinics) leaves the procedure ☑ and raises a workflow alert with the reason.
+  (no clearinghouse, a "Do not bill to ins" procedure, mixed clinics) leaves the procedure ☑ and raises a workflow alert with the reason
+  (below).
 - **Sent by the program** at once, as an 837 through the practice's default clearinghouse, as Send Claims would for that one claim. No
   one presses Send. A payer that takes no predeterminations online gets it by fax or mail, as the OpenPMS API's clearinghouse routes
   every claim.
+- **Not made or not sent: an OpenPMS API workflow alert** (PREDET-4). The owner's answer of 2026-12-09 ("API workflow alert", from the
+  options offered) supersedes PREDET-2's alert of the program's own (the Alerts menu, `AlertType.PredeterminationNotSent`, 111). The
+  program reports the fact and the API decides the alert: `reportWorkflowPredeterminationNotSent`
+  (`POST /workflow/predeterminations/ReportNotSent`, OpenPMS-Dental-API `07393ef`) with the patient, the primary plan (none when the
+  patient has none), the ☑ procedures, the preauthorization when one was made, and a reason from the specification's closed list
+  (`WorkflowPredeterminationNotSentReason`):
+
+  | Reason | The program's check |
+  |---|---|
+  | `NoInsurance` | No primary plan, or it was dropped before the claim was made |
+  | `NoClearinghouse` | No default dental clearinghouse (or medical, when medical insurance is shown), or the claim's clearinghouse is gone |
+  | `ClearinghouseNot837` | The clearinghouse's format is not an 837 |
+  | `DoNotBillToInsurance` | A procedure is marked "Do not bill to ins" |
+  | `MixedClinics`, `MixedPlacesOfService` | The procedures' clinics, or places of service, differ |
+  | `ZeroFee` | A $0 procedure, and the practice blocks claims for one |
+  | `ClaimTypeMismatch` | The claim's type against the clearinghouse's format |
+  | `NoElectronicClaims` | The carrier takes no electronic claims, or only primary ones |
+  | `Icd9Codes` | A procedure has ICD-9 codes (Send Claims asks about them) |
+  | `MissingInformation` | Send Claims' missing information |
+  | `PreauthorizationMissing` | The preauthorization was deleted, or is not in Send Claims |
+  | `SendFailed` | The send itself failed (the export folder, the connection, the sender's details) |
+  | `Other` | Anything else (a check that gave no reason) |
+
+  The report carries numbers and the reason only, never the program's message text, which can hold names (Send Claims' missing
+  information); `Detail` is at most the clearinghouse's number. The API raises one `PredeterminationNotSent` alert per patient and plan
+  (a repeat report counts as happened again), shown in the program's Workflow window and its toolbar count like every workflow alert,
+  and **clears it by itself** once none of its procedures is still waiting: sent or answered, decided No, or no longer treatment planned.
+  A procedure the program finds no longer treatment planned is not reported. **Who:** the report needs the Treatment Plan module
+  permission (`TPModule`): it runs under whichever user's session triggered the attempt, not only the provider's.
+- **When the API does not take the report** (not answering, or not serving the operation yet, which `/capabilities` says): the program
+  logs the reason with the numbers only and reports it again on its next attempt, which comes as a decision's retry does (the next time
+  the patient's Treatment Plan is read). A 404, 409 or 422 (the procedure is gone, no longer decided yes or already sent, or not the
+  patient's) is logged and not retried until the check stops it again. The program raises no alert of its own any more; the patient's
+  PREDET-2 alerts still in the Alerts menu are removed once its predeterminations are sent or reported.
 - **Once sent,** the cell no longer toggles; its menu offers "Withdraw", which files a task: a sent predetermination is withdrawn with the
   payer by a person.
 - **Answered:** the API's clearinghouse reads the payer's answer and returns it as an 835 for a predetermination (`CLP02` 25, each line's
@@ -108,3 +143,6 @@ The owner, 2026-12-06: "predeter can take up to a week or so, need to consider t
 2. **PREDET-2, the program:** the permission, the column, the setup window, creating and sending the preauthorization, the existing
    flags reading the decision; a how-to guide.
 3. **PREDET-3, scheduling** (section 5): the expected date and the appointment window's notes in the program; the tasks are PREDET-1's.
+4. **PREDET-4, the alert through the API** (section 3, the owner's answer of 2026-12-09): the report operation and the alert kind in the
+   specification, the API's build plan (OpenPMS-Dental-API-Service `docs/predeterminations.md`, built by the API's session), and the
+   program reporting instead of raising its own alert.

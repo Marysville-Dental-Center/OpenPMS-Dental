@@ -274,7 +274,9 @@ namespace OpenPmsDentalBusiness {
 		[Description("Inventory Expiring")]
 		InventoryExpiring=118,
 		///<summary>111 - OpenPMS API (fork only, PREDET-2, docs/specs/predetermination-decision.md, section 3): a predetermination the provider ticked
-		///could not be made or sent by the program; the reason is the ItemValue. FKey is the PatNum. Raised and removed by PredetPreAuths.</summary>
+		///could not be made or sent by the program; the reason is the ItemValue. FKey is the PatNum. No longer raised since PREDET-4 (the owner,
+		///2026-12-09: the OpenPMS API's workflow alert instead, PredetPreAuths reports it); kept because alertitem and alertcategorylink rows of
+		///databases that ran PREDET-2 hold it, which PredetPreAuths.ClearAlerts removes, and a fork value is never reused.</summary>
 		[Description("Predetermination Not Sent")]
 		PredeterminationNotSent=111,
 	}

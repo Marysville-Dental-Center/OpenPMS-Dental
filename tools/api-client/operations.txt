@@ -170,3 +170,6 @@ deleteSchedulingRule
 # Treatment Plan module's Predet column.
 listWorkflowPredeterminations
 decideWorkflowPredeterminations
+# PREDET-4 (docs/specs/predetermination-decision.md, section 3): the report of a predetermination the program could not make or send, from which
+# the API raises its workflow alert.
+reportWorkflowPredeterminationNotSent

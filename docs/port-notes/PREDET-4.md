@@ -1,0 +1,74 @@
+# PREDET-4: a predetermination not sent raises the OpenPMS API's workflow alert
+
+Package PREDET-4 of [predetermination-decision.md](../specs/predetermination-decision.md) (section 3, section 6 item 4). The owner,
+2026-12-09, choosing from the options offered on PREDET-2's question 1: "API workflow alert" ([owner-questions.md](../decisions/owner-questions.md),
+"Predeterminations decided by the provider"). It supersedes [PREDET-2](PREDET-2.md)'s alert of the program's own: the program reports what
+stopped a preauthorization, and the API decides and clears the alert.
+
+## Across the three repositories
+
+- **Specification** (OpenPMS-Dental-API `07393ef`): `reportWorkflowPredeterminationNotSent` (`POST /workflow/predeterminations/ReportNotSent`,
+  `x-permission` `[TPModule]`, `Idempotency-Key`), its body `WorkflowPredeterminationNotSent` (`PatNum`, `PlanNum` left out with
+  `NoInsurance`, `ProcNums`, `Reason`, `ClaimNum`, `Detail` of at most 200 characters, numbers only), the closed list
+  `WorkflowPredeterminationNotSentReason`, and the alert kind `PredeterminationNotSent`: one open alert per patient and plan (code
+  `predetermination_not_sent.<PatNum>.<PlanNum>`), a repeat report counted on it, resolved on its own once none of its procedures is still
+  waiting (sent or answered, decided No, or no longer treatment planned). `200` with the alert; `404` an unknown patient, procedure, plan or
+  claim; `409` a procedure not decided yes, or sent or answered; `422` not the patient's, not treatment planned, or a plan missing or not
+  the patient's. Its decision record has the 2026-12-09 row.
+- **The API's build plan** (OpenPMS-Dental-API-Service `84bb4f0`, `docs/predeterminations.md`, "PREDET-4"): the route, per-procedure marks
+  on its own predetermination table, the alert's text per reason, and when it clears (on listing or deciding the patient's
+  predeterminations and on every follow-up run). The API's own session builds it.
+- **The program** (this package): below.
+
+## The client
+
+`tools/api-client/operations.txt` gained `reportWorkflowPredeterminationNotSent`; `spec-pin.txt` moved to `07393ef` (the committed bundle's
+SHA-256); the generated client gained the operation and `WorkflowPredeterminationNotSent` only (`generate_api_client.py --check` passes).
+
+## What changed
+
+- **The reasons** (`OpenPmsDentalBusiness/Api/Workflow/PredetNotSent.cs`): `PredetReasons` (the specification's fourteen, and
+  `NotTreatmentPlanned`, which is never reported), `PredetCheck` (a check's reason and its own words), `PredetNotSent` (one report: the
+  patient, the primary plan or none, the procedures, the preauthorization when one was made, the clearinghouse's number; `ToBody` and a log
+  text of numbers only) and `PredetReportOutcome`.
+- **The checks give the reason:** `PreAuthClaims.GetClearinghouseCheck` and `GetProcedureCheck`, `PredetPreAuths.GetSendCheck` (the
+  string versions the button and the tests used are kept, as their `Text`); `PreAuthClaimResult.ReasonCode`, `PredetPlan.ReasonCode`;
+  `PredetPreAuths.Send` returns a `PredetCheck`, with `SendFailed` when the clearinghouse did not take it.
+- **`PredetPreAuths.Run`** no longer raises an alert: each problem becomes a `PredetNotSent` in `ListNotSent` (it replaces `ListProblems`),
+  naming the procedures the provider asked for that the preauthorization holds. A procedure no longer treatment planned is logged, not
+  reported. **`Report`** sends each one (`PredetClient.ReportNotSent`, one idempotency key per report and attempt), never throwing: the
+  outcome is `Reported`, `NotServed` (the capabilities do not list the operation; nothing is asked), `NotAnswering`, `Refused` (403, 404,
+  409, 422) or `Failed`, each logged with numbers and the reason. **`RunAndReport`** (what the module calls on its worker thread) reads the
+  states, runs, reports.
+- **Retry:** a report not taken is made again on the next attempt, as a decision's retry is: the next time the patient's Treatment Plan is
+  read, the waiting decision is run again and the same check stops it again. No queue is kept.
+- **The program's own alert** (`AlertType.PredeterminationNotSent`, 111) is no longer raised; `RaiseAlert`, its texts and the link to the
+  "All" alert category are removed. The value stays defined: databases that ran PREDET-2 hold alert rows and category links with it, and
+  a fork value is never reused (the "nothing is cut" rule keeps features; this one the owner replaced). `ClearAlerts` remains and removes a
+  patient's leftover alerts when a run has nothing left to report or every report was taken.
+- **The module** (`ControlTreat.Predet.cs`) calls `RunAndReport`; no UI change. The API's alert shows in the Workflow window and its
+  toolbar count, as every workflow alert ([use the Workflow window](../how-to/use-the-workflow-window.md)).
+
+## Decided here (for the owner's review)
+
+- **The report's permission is `TPModule`**: the run happens under whichever user's session opened the patient's Treatment Plan, not only a
+  provider's; a narrower one would leave the alert unraised for most users.
+- **No text of the program's goes to the API**: Send Claims' missing information can name people. `Detail` carries at most
+  "clearinghouse 3"; the API's alert text is its own, per reason.
+- **`NoInsurance` with no plan**: the API keys its alert as plan 0. A plan dropped while the claim was being made is `NoInsurance` too.
+- **A `PreauthorizationMissing` report names no claim** (the claim is gone; naming it would be a 404).
+- **Leftover program alerts** are removed by the program when the patient's predeterminations are sent or reported, not by a fork step
+  (rows of Open Dental's table are not changed by schema steps).
+
+## Tests
+
+- `M2CARRIERTests.PredetLogicTests` (19, no database; was 17): every check's reason (`Checks_GiveTheApisReason`), the report's body and log
+  text (`NotSent_Body_NumbersAndTheReasonOnly`), the no-insurance plan's reason; the alert texts' test became the task text's.
+- `M2CARRIERTests.PredetDbTests` (7, scratch database; was 6): a stopped run makes nothing, raises no program alert and gives the report
+  (twice, on two attempts); no insurance reported without a plan; a PREDET-2 alert removed once sent; a claim that cannot be sent gives
+  its claim, procedures and clearinghouse.
+- `OpenPmsApiTests.PredetReportTests` (6, fake API): every reason reported, one alert per patient and plan, a repeat counted; the same
+  attempt answered once, the next counted; not served (nothing asked, the column still shown) then reported on the next attempt;
+  capabilities unknown (tried); the API not answering; 404, 409 and 422 refused.
+- Updated: `OpenPmsApiTests.WorkflowApiTests` (30 workflow operations; the report's permission and key), `FakePredeterminationsApi` (the
+  report).

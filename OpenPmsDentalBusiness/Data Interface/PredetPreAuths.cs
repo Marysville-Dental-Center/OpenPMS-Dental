@@ -1,16 +1,16 @@
 // PREDET-2 (docs/specs/predetermination-decision.md, section 3): the predeterminations the program makes and sends by itself once the provider
 // said yes. One preauthorization per patient for the primary plan's ticked procedures not yet in one (PredetLogic.GetPlan), made with the
 // PreAuthorization button's rows (PreAuthClaims.Create) without opening Edit Claim, then sent at once as an 837, as Send Claims would send that one
-// claim (Eclaims.SendBatch, automatic). A check that would stop the button or Send Claims leaves the procedure ticked and raises an alert (the
-// Alerts menu, AlertType.PredeterminationNotSent) with the reason; the program tries again the next time the patient's Treatment Plan is read.
-// Withdraw files a task: a sent predetermination is withdrawn with the payer by a person. The log gets numbers only.
+// claim (Eclaims.SendBatch, automatic). A check that would stop the button or Send Claims leaves the procedure ticked; PREDET-4: the program reports
+// it to the OpenPMS API (reportWorkflowPredeterminationNotSent, with the specification's reason), which raises its workflow alert and clears it by
+// itself. The program raises no alert of its own any more (the owner, 2026-12-09) and tries again the next time the patient's Treatment Plan is
+// read, the report too. Withdraw files a task: a sent predetermination is withdrawn with the payer by a person. The log gets numbers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
@@ -21,8 +21,10 @@ namespace OpenPmsDentalBusiness {
 	public sealed class PredetRunResult {
 		public List<long> ListClaimNumsCreated { get; }=new List<long>();
 		public List<long> ListClaimNumsSent { get; }=new List<long>();
-		///<summary>Each reason nothing was made or sent, as the alert says it.</summary>
-		public List<string> ListProblems { get; }=new List<string>();
+		///<summary>Each predetermination not made or not sent, with the OpenPMS API's reason, to report (PREDET-4).</summary>
+		public List<PredetNotSent> ListNotSent { get; }=new List<PredetNotSent>();
+		///<summary>What became of each report, in ListNotSent's order (empty until Report).</summary>
+		public List<PredetReportOutcome> ListReportOutcomes { get; }=new List<PredetReportOutcome>();
 
 		public bool IsChanged {
 			get {
@@ -32,12 +34,23 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class PredetPreAuths {
-		public const string ALERT_DESCRIPTION_START="Predetermination not sent";
-
 		#region Run
+		///<summary>Reads the patient's states from the API, makes and sends its predeterminations (Run), then reports each one not made or not sent to
+		///the API (Report). When every report was taken, the patient's alerts of PREDET-2 still in the Alerts menu are removed: the API's alert now
+		///says it. Throws ApiException when the states cannot be read (nothing is made then). Needs the database; runs on the thread that calls it.</summary>
+		public static PredetRunResult RunAndReport(PredetClient predetClient,long patNum,List<long> listProcNumsRenewed,DateTimeOffset dateTimeAttempt) {
+			Meth.NoCheckMiddleTierRole();
+			PredetRunResult predetRunResult=Run(patNum,predetClient.List(patNum),listProcNumsRenewed);
+			Report(predetClient,predetRunResult,dateTimeAttempt);
+			if(predetRunResult.ListReportOutcomes.Count>0 && predetRunResult.ListReportOutcomes.All(x => x==PredetReportOutcome.Reported)) {
+				ClearAlerts(patNum);
+			}
+			return predetRunResult;
+		}
+
 		///<summary>Makes and sends the patient's predeterminations (design section 3): the plan from the API's states (listStates) and the procedures the
 		///provider asked for again after their estimate lapsed (listProcNumsRenewed), then each new preauthorization made and each unsent one sent.
-		///Every problem raises an alert. Needs the database; runs on the thread that calls it.</summary>
+		///Every problem goes in ListNotSent with its reason, to report; nothing is raised here. Needs the database; runs on the thread that calls it.</summary>
 		public static PredetRunResult Run(long patNum,List<WorkflowPredetermination> listStates,List<long> listProcNumsRenewed) {
 			Meth.NoCheckMiddleTierRole();
 			PredetRunResult predetRunResult=new PredetRunResult();
@@ -63,19 +76,27 @@ namespace OpenPmsDentalBusiness {
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums);
 			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,listProcNumsRenewed,listProcedures,patPlanPrimary,planNumPrimary,listClaimProcs,listClaims);
 			if(predetPlan.Reason!="") {
-				AddProblem(predetRunResult,patient,predetPlan.Reason);
+				AddNotSent(predetRunResult,patNum,0,predetPlan.ListProcNumsBlocked,new PredetCheck(predetPlan.ReasonCode,predetPlan.Reason),0);
 				return predetRunResult;
+			}
+			//The procedures each preauthorization to send holds that the provider asked for: what a report about it names.
+			Dictionary<long,List<long>> dictProcNumsByClaim=new Dictionary<long,List<long>>();
+			foreach(long claimNum in predetPlan.ListClaimNumsToSend) {
+				dictProcNumsByClaim[claimNum]=listClaimProcs.Where(x => x.ClaimNum==claimNum && listProcNumsWanted.Contains(x.ProcNum)).Select(x => x.ProcNum)
+					.Distinct().ToList();
 			}
 			List<long> listClaimNumsToSend=new List<long>(predetPlan.ListClaimNumsToSend);
 			if(predetPlan.ListProcNumsToCreate.Count>0) {
 				PreAuthClaimResult preAuthClaimResult=PreAuthClaims.Create(patient,family,predetPlan.ListProcNumsToCreate,predetPlan.PlanNum,predetPlan.InsSubNum,
 					x => true);//The provider's yes answers the button's $0 question.
 				if(preAuthClaimResult.Claim==null) {
-					AddProblem(predetRunResult,patient,preAuthClaimResult.Reason);
+					AddNotSent(predetRunResult,patNum,predetPlan.PlanNum,predetPlan.ListProcNumsToCreate,
+						new PredetCheck(preAuthClaimResult.ReasonCode,preAuthClaimResult.Reason),0);
 				}
 				else {
 					predetRunResult.ListClaimNumsCreated.Add(preAuthClaimResult.Claim.ClaimNum);
 					listClaimNumsToSend.Add(preAuthClaimResult.Claim.ClaimNum);
+					dictProcNumsByClaim[preAuthClaimResult.Claim.ClaimNum]=predetPlan.ListProcNumsToCreate.Except(preAuthClaimResult.ListProcNumsLeft).ToList();
 					SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patNum,"Predetermination made by Open PMS for the procedures the provider ticked in the "
 						+"Treatment Plan module.",preAuthClaimResult.Claim.ClaimNum,DateTime.MinValue);
 					Logger.WriteLine("PREDET: preauthorization "+preAuthClaimResult.Claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" made for patient "
@@ -83,25 +104,50 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			foreach(long claimNum in listClaimNumsToSend) {
-				string reason=Send(claimNum);
-				if(reason=="") {
+				PredetCheck predetCheck=Send(claimNum);
+				if(!predetCheck.IsProblem) {
 					predetRunResult.ListClaimNumsSent.Add(claimNum);
 					continue;
 				}
-				AddProblem(predetRunResult,patient,reason);
+				AddNotSent(predetRunResult,patNum,predetPlan.PlanNum,dictProcNumsByClaim.TryGetValue(claimNum,out List<long>? listProcNums) ? listProcNums
+					: new List<long>(),predetCheck,claimNum);
 			}
-			if(predetRunResult.ListProblems.Count==0) {
-				ClearAlerts(patNum);//Sent: an earlier alert of this patient is over.
+			if(predetRunResult.ListNotSent.Count==0) {
+				ClearAlerts(patNum);//Sent: a PREDET-2 alert of this patient still in the Alerts menu is over.
 			}
 			return predetRunResult;
 		}
 
-		private static void AddProblem(PredetRunResult predetRunResult,Patient patient,string reason) {
-			if(string.IsNullOrWhiteSpace(reason)) {
-				reason="The predetermination could not be made.";
+		///<summary>Adds what a check stopped, as the report says it: the reason (Other when the check gave none), the plan (none with NoInsurance), the
+		///preauthorization (none when it is the one missing). Procedures no longer treatment planned are not reported: nothing is left to ask the payer,
+		///and the API clears its alert by itself. The log gets the numbers and the reason, never the check's text.</summary>
+		private static void AddNotSent(PredetRunResult predetRunResult,long patNum,long planNum,List<long> listProcNums,PredetCheck predetCheck,long claimNum) {
+			string reason=predetCheck.Reason=="" ? PredetReasons.OTHER : predetCheck.Reason;
+			if(reason==PredetReasons.NOT_TREATMENT_PLANNED || listProcNums.Count==0) {
+				Logger.WriteLine("PREDET: nothing to make for patient "+patNum.ToString(CultureInfo.InvariantCulture)+": the procedures are no longer "
+					+"treatment planned.","OpenPmsApi");
+				return;
 			}
-			predetRunResult.ListProblems.Add(reason);
-			RaiseAlert(patient,reason);
+			PredetNotSent predetNotSent=new PredetNotSent {
+				PatNum=patNum,
+				PlanNum=reason==PredetReasons.NO_INSURANCE ? 0 : planNum,
+				ProcNums=listProcNums.Distinct().OrderBy(x => x).ToList(),
+				Reason=PredetReasons.IsReportable(reason) ? reason : PredetReasons.OTHER,
+				ClaimNum=reason==PredetReasons.PREAUTHORIZATION_MISSING ? 0 : claimNum,
+				ClearinghouseNum=predetCheck.ClearinghouseNum,
+			};
+			predetRunResult.ListNotSent.Add(predetNotSent);
+			Logger.WriteLine("PREDET: not made or not sent: "+predetNotSent.GetLogText(),"OpenPmsApi");
+		}
+
+		///<summary>Reports each predetermination the run could not make or send (ListNotSent) to the OpenPMS API, which raises its workflow alert or
+		///counts the open one again (PREDET-4); the outcomes go in ListReportOutcomes. One key per report and attempt (dateTimeAttempt). Never throws for the
+		///API's failures: a report not taken is logged and made again on the next attempt, since the check stops it again. No database.</summary>
+		public static void Report(PredetClient predetClient,PredetRunResult predetRunResult,DateTimeOffset dateTimeAttempt) {
+			predetRunResult.ListReportOutcomes.Clear();
+			foreach(PredetNotSent predetNotSent in predetRunResult.ListNotSent) {
+				predetRunResult.ListReportOutcomes.Add(predetClient.ReportNotSent(predetNotSent,PredetClient.MakeReportKey(predetNotSent,dateTimeAttempt)));
+			}
 		}
 		#endregion Run
 
@@ -109,46 +155,54 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The reason Send Claims would not send the claim electronically, or "": the format (an 837), electronic claims allowed for the carrier,
 		///the medical type against the format, ICD-9 codes (Send Claims asks first) and the missing information it lists. Pure.</summary>
 		public static string GetSendProblem(ElectronicClaimFormat electronicClaimFormat,EnumClaimMedType enumClaimMedType,ClaimSendQueueItem claimSendQueueItem) {
+			return GetSendCheck(electronicClaimFormat,enumClaimMedType,claimSendQueueItem).Text;
+		}
+
+		///<summary>GetSendProblem with the OpenPMS API's reason (PREDET-4). Pure.</summary>
+		public static PredetCheck GetSendCheck(ElectronicClaimFormat electronicClaimFormat,EnumClaimMedType enumClaimMedType,ClaimSendQueueItem claimSendQueueItem) {
 			if(!electronicClaimFormat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {
-				return "The clearinghouse's format is not an 837, so the predetermination is waiting in Send Claims to be sent by hand.";
+				return new PredetCheck(PredetReasons.CLEARINGHOUSE_NOT_837,
+					"The clearinghouse's format is not an 837, so the predetermination is waiting in Send Claims to be sent by hand.");
 			}
 			if(electronicClaimFormat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental) && enumClaimMedType!=EnumClaimMedType.Dental) {
-				return "The claim's type does not match the clearinghouse's format.";
+				return new PredetCheck(PredetReasons.CLAIM_TYPE_MISMATCH,"The claim's type does not match the clearinghouse's format.");
 			}
 			if(electronicClaimFormat==ElectronicClaimFormat.x837_5010_med_inst && enumClaimMedType==EnumClaimMedType.Dental) {
-				return "The claim's type does not match the clearinghouse's format.";
+				return new PredetCheck(PredetReasons.CLAIM_TYPE_MISMATCH,"The claim's type does not match the clearinghouse's format.");
 			}
 			if(claimSendQueueItem.NoSendElect==NoSendElectType.NoSendElect) {
-				return "The carrier takes no electronic claims: print the predetermination from Send Claims.";
+				return new PredetCheck(PredetReasons.NO_ELECTRONIC_CLAIMS,"The carrier takes no electronic claims: print the predetermination from Send Claims.");
 			}
 			if(claimSendQueueItem.NoSendElect==NoSendElectType.NoSendSecondaryElect && claimSendQueueItem.Ordinal!=1) {
-				return "The carrier takes only primary claims electronically: print the predetermination from Send Claims.";
+				return new PredetCheck(PredetReasons.NO_ELECTRONIC_CLAIMS,
+					"The carrier takes only primary claims electronically: print the predetermination from Send Claims.");
 			}
 			if(claimSendQueueItem.HasIcd9) {
-				return "A procedure has ICD-9 codes; send the predetermination from Send Claims, which asks whether to leave them out.";
+				return new PredetCheck(PredetReasons.ICD9_CODES,
+					"A procedure has ICD-9 codes; send the predetermination from Send Claims, which asks whether to leave them out.");
 			}
 			if(!string.IsNullOrEmpty(claimSendQueueItem.MissingData)) {
-				return "The predetermination is missing information: "+claimSendQueueItem.MissingData;
+				return new PredetCheck(PredetReasons.MISSING_INFORMATION,"The predetermination is missing information: "+claimSendQueueItem.MissingData);
 			}
-			return "";
+			return PredetCheck.None;
 		}
 
 		///<summary>Sends one preauthorization at once as an 837, as Send Claims would send that one claim: its clearinghouse (the payer's, else the
-		///practice's default dental clearinghouse) with the clinic's overrides, checked first, then marked sent. Returns "" when sent, else the reason
-		///(the claim stays waiting in Send Claims).</summary>
-		public static string Send(long claimNum) {
+		///practice's default dental clearinghouse) with the clinic's overrides, checked first, then marked sent. Returns None when sent (or sent
+		///already), else what stopped it with the API's reason (the claim stays waiting in Send Claims).</summary>
+		public static PredetCheck Send(long claimNum) {
 			Meth.NoCheckMiddleTierRole();
 			Claim? claim=Claims.GetClaim(claimNum);
 			if(claim==null || claim.ClaimType!="PreAuth") {
-				return "The preauthorization was deleted.";
+				return new PredetCheck(PredetReasons.PREAUTHORIZATION_MISSING,"The preauthorization was deleted.");
 			}
 			if(claim.ClaimStatus!="W") {
-				return "";//Sent already (another computer, or by hand).
+				return PredetCheck.None;//Sent already (another computer, or by hand).
 			}
 			long clinicNum=PrefC.HasClinicsEnabled ? claim.ClinicNum : 0;
 			ClaimSendQueueItem? claimSendQueueItem=Claims.GetQueueList(claimNum,0,0).FirstOrDefault();
 			if(claimSendQueueItem==null) {
-				return "The preauthorization is not in Send Claims.";
+				return new PredetCheck(PredetReasons.PREAUTHORIZATION_MISSING,"The preauthorization is not in Send Claims.");
 			}
 			long clearinghouseNumHq=claimSendQueueItem.ClearinghouseNum;
 			if(clearinghouseNumHq==0) {
@@ -156,14 +210,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			Clearinghouse? clearinghouseHq=Clearinghouses.GetClearinghouse(clearinghouseNumHq);
 			if(clearinghouseHq==null) {
-				return Lans.g("ContrTreat","No default dental clearinghouse defined.");
+				return new PredetCheck(PredetReasons.NO_CLEARINGHOUSE,Lans.g("ContrTreat","No default dental clearinghouse defined."));
 			}
 			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,clinicNum);
 			claimSendQueueItem.ClearinghouseNum=clearinghouseHq.ClearinghouseNum;
 			claimSendQueueItem=Eclaims.Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItem);
-			string problem=GetSendProblem(clearinghouseClin.Eformat,claim.MedType,claimSendQueueItem);
-			if(problem!="") {
-				return problem;
+			PredetCheck predetCheck=GetSendCheck(clearinghouseClin.Eformat,claim.MedType,claimSendQueueItem);
+			if(predetCheck.IsProblem) {
+				return new PredetCheck(predetCheck.Reason,predetCheck.Text,clearinghouseHq.ClearinghouseNum);
 			}
 			claimSendQueueItem.IsValid=true;
 			List<string> listMessages=new List<string>();
@@ -172,50 +226,18 @@ namespace OpenPmsDentalBusiness {
 			if(!isSent) {
 				Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" was not sent.","OpenPmsApi");
 				string reason=string.Join(" ",listMessages.Where(x => !string.IsNullOrWhiteSpace(x)));
-				return reason=="" ? "The clearinghouse could not take the predetermination (its export folder, or the practice's sender information)." : reason;
+				return new PredetCheck(PredetReasons.SEND_FAILED,reason=="" ? "The clearinghouse could not take the predetermination (its export folder, or the "
+					+"practice's sender information)." : reason,clearinghouseHq.ClearinghouseNum);
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,DateTime.MinValue);
 			Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" sent.","OpenPmsApi");
-			return "";
+			return PredetCheck.None;
 		}
 		#endregion Send
 
-		#region Alerts
-		///<summary>The alert's text for a patient: who, and the reason (shown with Show item value).</summary>
-		public static string GetAlertDescription(string patientName,long patNum) {
-			return ALERT_DESCRIPTION_START+": "+patientName+" (#"+patNum.ToString(CultureInfo.InvariantCulture)+")";
-		}
-
-		public static string GetAlertItemValue(string reason) {
-			return reason.Trim()+"\r\nThe procedure stays ticked in the Treatment Plan module. Once this is fixed, open the patient's Treatment Plan: Open PMS "
-				+"tries again.";
-		}
-
-		///<summary>Raises the alert for the patient, once per reason (an alert already open with the same text is kept), for every user who sees all
-		///alert types.</summary>
-		public static void RaiseAlert(Patient patient,string reason) {
-			Meth.NoCheckMiddleTierRole();
-			LinkAlertTypeIfMissing();
-			string description=GetAlertDescription(patient.GetNameFL(),patient.PatNum);
-			string itemValue=GetAlertItemValue(reason);
-			List<AlertItem> listAlertItems=AlertItems.RefreshForType(AlertType.PredeterminationNotSent);
-			if(listAlertItems.Any(x => x.FKey==patient.PatNum && x.Description==description && x.ItemValue==itemValue)) {
-				return;
-			}
-			AlertItem alertItem=new AlertItem();
-			alertItem.Type=AlertType.PredeterminationNotSent;
-			alertItem.Description=description;
-			alertItem.ItemValue=itemValue;
-			alertItem.FKey=patient.PatNum;
-			alertItem.ClinicNum=-1;//every clinic
-			alertItem.Severity=SeverityType.Medium;
-			alertItem.Actions=ActionType.MarkAsRead|ActionType.Delete|ActionType.ShowItemValue;
-			alertItem.FormToOpen=FormType.None;
-			AlertItems.Insert(alertItem);
-			Logger.WriteLine("PREDET: alert raised for patient "+patient.PatNum.ToString(CultureInfo.InvariantCulture)+".","OpenPmsApi");
-		}
-
-		///<summary>Removes the patient's alerts once its predeterminations went out.</summary>
+		#region Alerts of PREDET-2
+		///<summary>Removes the patient's alerts of PREDET-2 (AlertType.PredeterminationNotSent, 111) still in the Alerts menu, once its predeterminations
+		///went out or were reported to the API. PREDET-4 raises none: the OpenPMS API's workflow alert says it (the owner, 2026-12-09).</summary>
 		public static void ClearAlerts(long patNum) {
 			Meth.NoCheckMiddleTierRole();
 			List<AlertItem> listAlertItems=AlertItems.RefreshForType(AlertType.PredeterminationNotSent).FindAll(x => x.FKey==patNum);
@@ -223,26 +245,7 @@ namespace OpenPmsDentalBusiness {
 				AlertItems.Delete(listAlertItems.Select(x => x.AlertItemNum).ToList());
 			}
 		}
-
-		///<summary>Links the alert type to the "All" alert category (InternalName OdAllTypes), as every alert type is linked (AlertType's summary), so
-		///users who see all alerts see it; once. Public with its own Middle Tier call, as every database call here.</summary>
-		public static void LinkAlertTypeIfMissing() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod());
-				return;
-			}
-			long alertCategoryNum=PIn.Long(Db.GetScalar("SELECT AlertCategoryNum FROM alertcategory WHERE InternalName='OdAllTypes' AND IsHQCategory=1 "
-				+"ORDER BY AlertCategoryNum LIMIT 1"));
-			if(alertCategoryNum==0) {
-				return;
-			}
-			string where="WHERE AlertCategoryNum="+POut.Long(alertCategoryNum)+" AND AlertType="+POut.Int((int)AlertType.PredeterminationNotSent);
-			if(PIn.Long(Db.GetCount("SELECT COUNT(*) FROM alertcategorylink "+where))>0) {
-				return;
-			}
-			Crud.AlertCategoryLinkCrud.Insert(new AlertCategoryLink { AlertCategoryNum=alertCategoryNum,AlertType=AlertType.PredeterminationNotSent });
-		}
-		#endregion Alerts
+		#endregion Alerts of PREDET-2
 
 		#region Withdraw
 		///<summary>The withdraw task's text (numbers and codes, no notes).</summary>

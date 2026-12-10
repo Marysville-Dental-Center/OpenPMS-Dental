@@ -1,7 +1,7 @@
 // PREDET-2: the fake API's predeterminations (the specification's listWorkflowPredeterminations and decideWorkflowPredeterminations): the states
 // a test sets per procedure, a decision turning a procedure Waiting (yes) or Declined (no), 409 for a procedure in a sent preauthorization, 422 for
-// one a test marks as not treatment planned, 403 for users without PredeterminationDecide, and a replayed answer for a repeated idempotency key.
-// Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
+// one a test marks as not treatment planned, 403 for users without PredeterminationDecide, and a replayed answer for a repeated idempotency key;
+// PREDET-4: reportWorkflowPredeterminationNotSent (one alert per patient and plan, 404, 409, 422) while IsReportServed. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
 // gives the server one (FakeApiServer.Predeterminations).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -22,6 +22,12 @@ namespace OpenPmsApi.Tests {
 		///<summary>Procedures that are not TP or TPi (a decision on them is refused, 422).</summary>
 		public HashSet<long> ProcNumsNotPlanned { get; }=new HashSet<long>();
 		public bool IsServed { get; set; }=true;
+		///<summary>PREDET-4: whether reportWorkflowPredeterminationNotSent is served (listed in the capabilities and answered).</summary>
+		public bool IsReportServed { get; set; }=true;
+		///<summary>Procedures the API does not know (a report naming one is refused, 404).</summary>
+		public HashSet<long> ProcNumsUnknown { get; }=new HashSet<long>();
+		///<summary>The alerts the reports raised, in order.</summary>
+		public List<WorkflowAlert> ListAlerts { get; }=new List<WorkflowAlert>();
 		///<summary>Users the API refuses a decision to (403): they lack PredeterminationDecide.</summary>
 		public HashSet<long> UsersWithoutPermission { get; }=new HashSet<long>();
 		///<summary>Every request's "METHOD pathAndQuery Idempotency-Key".</summary>
@@ -36,8 +42,64 @@ namespace OpenPmsApi.Tests {
 				return;
 			}
 			SystemPart systemPart=new SystemPart { Name="predeterminations",Enabled=true };
-			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow/predeterminations",Since="1.0",Operations=PredetClient.OperationIds.ToList() });
+			List<string> listOperationIds=PredetClient.OperationIds.ToList();
+			if(IsReportServed) {
+				listOperationIds.Add(ApiOperations.ReportWorkflowPredeterminationNotSent.OperationId);
+			}
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow/predeterminations",Since="1.0",Operations=listOperationIds });
 			systemCapabilities.Parts.Add(systemPart);
+		}
+
+		///<summary>PREDET-4: the API's report of a predetermination not sent, as the specification says: 404 for a procedure the test marks unknown, 422
+		///for one not treatment planned or a plan missing without NoInsurance, 409 for one not decided yes or already sent or answered; else one open
+		///alert per patient and plan (code predetermination_not_sent.PatNum.PlanNum), a repeat counted on it, a repeated key answered once.</summary>
+		private (int,string,string,string,bool,bool) AnswerReport(RecordedRequest recordedRequest,string idempotencyKey) {
+			ListBodies.Add(recordedRequest.Body);
+			if(idempotencyKey!="" && _dictReplays.TryGetValue(idempotencyKey,out string? replay)) {
+				return (200,replay,"","application/json; charset=utf-8",false,false);
+			}
+			WorkflowPredeterminationNotSent workflowPredeterminationNotSent=JsonSerializer.Deserialize<WorkflowPredeterminationNotSent>(recordedRequest.Body,
+				ApiJson.Options)!;
+			if(!PredetReasons.IsReportable(workflowPredeterminationNotSent.Reason)) {
+				return FakeApiServer.Problem(422,"validation_failed","Reason is not one of the list.");
+			}
+			if(workflowPredeterminationNotSent.PlanNum==null && workflowPredeterminationNotSent.Reason!=PredetReasons.NO_INSURANCE) {
+				return FakeApiServer.Problem(422,"plan_required","PlanNum is required with this reason.");
+			}
+			foreach(long procNum in workflowPredeterminationNotSent.ProcNums) {
+				if(ProcNumsUnknown.Contains(procNum)) {
+					return FakeApiServer.Problem(404,"not_found","No such procedure.");
+				}
+				if(ProcNumsNotPlanned.Contains(procNum)) {
+					return FakeApiServer.Problem(422,"not_treatment_planned","Procedure "+procNum.ToString(CultureInfo.InvariantCulture)+" is not treatment planned.");
+				}
+				WorkflowPredetermination? workflowPredetermination=ListStates.FirstOrDefault(x => x.ProcNum==procNum);
+				if(workflowPredetermination==null || workflowPredetermination.Decision!=PredetLogic.DECISION_YES) {
+					return FakeApiServer.Problem(409,"not_decided_yes","Procedure "+procNum.ToString(CultureInfo.InvariantCulture)+" is not decided yes.");
+				}
+				if(workflowPredetermination.State==PredetLogic.STATE_SENT || workflowPredetermination.State==PredetLogic.STATE_ANSWERED) {
+					return FakeApiServer.Problem(409,"predetermination_sent","Procedure "+procNum.ToString(CultureInfo.InvariantCulture)+" was sent.");
+				}
+			}
+			string code="predetermination_not_sent."+workflowPredeterminationNotSent.PatNum.ToString(CultureInfo.InvariantCulture)+"."
+				+(workflowPredeterminationNotSent.PlanNum??0).ToString(CultureInfo.InvariantCulture);
+			WorkflowAlert? workflowAlert=ListAlerts.FirstOrDefault(x => x.Code==code && x.State!="Resolved");
+			if(workflowAlert==null) {
+				workflowAlert=new WorkflowAlert { AlertNum=ListAlerts.Count+1,Kind="PredeterminationNotSent",Severity="Warning",State="Open",
+					Title="A predetermination was not sent",Code=code,Occurrences=1,DateTimeRaised=DateTimeNow,DateTimeLastOccurred=DateTimeNow };
+				ListAlerts.Add(workflowAlert);
+			}
+			else {
+				workflowAlert.Occurrences++;
+				workflowAlert.State="Open";
+			}
+			workflowAlert.Detail=workflowPredeterminationNotSent.Reason;
+			(int,string,string,string,bool,bool) answer=(200,JsonSerializer.Serialize(workflowAlert,_jsonSerializerOptions),"","application/json; charset=utf-8",
+				false,false);
+			if(idempotencyKey!="") {
+				_dictReplays[idempotencyKey]=answer.Item2;
+			}
+			return answer;
 		}
 
 		public WorkflowPredetermination Set(long patNum,long procNum,string state,Action<WorkflowPredetermination>? actionMore=null) {
@@ -109,6 +171,9 @@ namespace OpenPmsApi.Tests {
 						_dictReplays[idempotencyKey]=answer.Item2;
 					}
 					return answer;
+				}
+				if(method=="POST" && path=="/workflow/predeterminations/ReportNotSent" && IsReportServed) {
+					return AnswerReport(recordedRequest,idempotencyKey);
 				}
 			}
 			return FakeApiServer.Problem(404,"not_found","No such path.");

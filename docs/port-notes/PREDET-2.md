@@ -78,7 +78,9 @@ The appointment table carries the flagged procedures (`preAuthProcs`, `ProcNum:c
 
 **The alert:** `AlertType.PredeterminationNotSent` (111, in the OpenPMS API's block of fork alert types), "Predetermination not sent:
 patient #42", its value the reason and that the procedures stay ticked; one per patient and reason; Mark as Read, Delete, Open. Linked to
-the practice's alert categories that show every alert type.
+the practice's alert categories that show every alert type. **Superseded by [PREDET-4](PREDET-4.md)** (the owner, 2026-12-09: "API
+workflow alert"): the program now reports the reason to the OpenPMS API, which raises the alert; value 111 stays defined but is no longer
+raised.
 
 **Setup > Family / Insurance > Predeterminations** (`FormPredeterminationSetup`, after Payer IDs, shown with an API address; Setup to open,
 a Setup security log entry): the candidate codes (checked as Edit Carrier's list, **...** picks from the procedure codes), the quiet time
@@ -92,7 +94,8 @@ API, without Workflow Setup or without the job, that part is read-only and says 
 - **Primary plan only**, as the design says; the candidates are the primary carrier's codes and the practice's.
 - **A cell shows only for a patient with insurance** and a treatment-planned procedure (or one with a state already).
 - **The $0 procedure warning proceeds** when the program makes the claim (the button asks; the practice's Block setting still stops it).
-- **The alert is the program's own alert type**, not a workflow alert: the API's specification has no operation to raise one (question 1).
+- **The alert is the program's own alert type**, not a workflow alert: the API's specification has no operation to raise one (question 1;
+  answered 2026-12-09, "API workflow alert": [PREDET-4](PREDET-4.md)).
 - **The clearinghouse** is the claim's (Send Claims' choice for its carrier), else the practice's default dental one; a format other than an
   837 is not sent and alerted, so the claim waits in Send Claims.
 - **Automatic creation does not check ClaimEdit**: it acts on the provider's decision, which the API checked.
@@ -110,7 +113,7 @@ API, without Workflow Setup or without the job, that part is read-only and says 
 ## The owner's answers (2026-12-09)
 
 1. **Workflow alerts:** "API workflow alert". The program's own alert (AlertType 111) is to be replaced by a report to the
-   OpenPMS API, which raises the workflow alert; a follow-up package builds it.
+   OpenPMS API, which raises the workflow alert; built in [PREDET-4](PREDET-4.md).
 2. **A secondary plan's predetermination:** "Primary only (Recommended)": it stays the PreAuthorization button's, by hand.
 
 Gallery G-PREDET (with PREDET-3's pictures) was approved by the owner on 2026-12-09 (`approved.tsv`, after at 59c25af5d).

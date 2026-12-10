@@ -1,7 +1,8 @@
 // A preauthorization claim made the way the Treatment Plan module's PreAuthorization button makes it (ControlTreat.ToolBarMainPreAuth_Click): the
 // claim, a preauth claimproc and estimate per procedure, the codes' default claim notes. Shared by the Chart's "Create Preauth Now" (PreAuthL, which
 // then opens Edit Claim) and the predeterminations the program makes by itself (PREDET-2, docs/specs/predetermination-decision.md, section 3), which
-// open no window. The checks that stop the button come back as a reason; the one question the button asks ($0 procedures, Warn) goes to the caller.
+// open no window. The checks that stop the button come back as a reason, with the OpenPMS API's reason code for the program's report of a
+// predetermination not sent (PREDET-4); the one question the button asks ($0 procedures, Warn) goes to the caller.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -9,6 +10,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>What PreAuthClaims.Create did: the claim, or the reason it made none; and the procedures left for another preauthorization (Canada:
@@ -17,6 +19,8 @@ namespace OpenPmsDentalBusiness {
 		public Claim? Claim { get; set; }
 		///<summary>Why no claim was made, in the button's words. "" when one was made, or when the caller's question was answered no.</summary>
 		public string Reason { get; set; }="";
+		///<summary>The same as the OpenPMS API's reason (PredetReasons, PREDET-4), for the predeterminations the program makes: "" when Reason is "".</summary>
+		public string ReasonCode { get; set; }="";
 		///<summary>Procedures not put in this preauthorization (more than seven in Canada): they wait for the next.</summary>
 		public List<long> ListProcNumsLeft { get; set; }=new List<long>();
 		///<summary>True when the caller's question ($0 procedures) was answered no.</summary>
@@ -28,13 +32,18 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The reason the button would stop before it makes anything, from the practice's setup: "" when it would go on.</summary>
 		public static string GetClearinghouseProblem(long clearinghouseDefaultDent,bool isMedicalShown,long clearinghouseDefaultMed) {
+			return GetClearinghouseCheck(clearinghouseDefaultDent,isMedicalShown,clearinghouseDefaultMed).Text;
+		}
+
+		///<summary>GetClearinghouseProblem with the OpenPMS API's reason (PREDET-4). Pure.</summary>
+		public static PredetCheck GetClearinghouseCheck(long clearinghouseDefaultDent,bool isMedicalShown,long clearinghouseDefaultMed) {
 			if(clearinghouseDefaultDent==0) {
-				return Lans.g("ContrTreat","No default dental clearinghouse defined.");
+				return new PredetCheck(PredetReasons.NO_CLEARINGHOUSE,Lans.g("ContrTreat","No default dental clearinghouse defined."));
 			}
 			if(isMedicalShown && clearinghouseDefaultMed==0) {
-				return Lans.g("ContrTreat","No default medical clearinghouse defined.");
+				return new PredetCheck(PredetReasons.NO_CLEARINGHOUSE,Lans.g("ContrTreat","No default medical clearinghouse defined."));
 			}
-			return "";
+			return PredetCheck.None;
 		}
 
 		///<summary>The button's checks of the procedures, in its order: "Do not bill to ins", the clinic (with clinics) and the place of service (with
@@ -42,24 +51,38 @@ namespace OpenPmsDentalBusiness {
 		public static string GetProcedureProblem(List<Procedure> listProcedures,Func<Procedure,bool> funcIsNoBillIns,bool hasClinics,bool isPublicHealthHidden,
 			ClaimZeroDollarProcBehavior claimZeroDollarProcBehavior)
 		{
+			return GetProcedureCheck(listProcedures,funcIsNoBillIns,hasClinics,isPublicHealthHidden,claimZeroDollarProcBehavior).Text;
+		}
+
+		///<summary>GetProcedureProblem with the OpenPMS API's reason (PREDET-4); no procedure left treatment planned is NOT_TREATMENT_PLANNED, which
+		///is not reported. Pure.</summary>
+		public static PredetCheck GetProcedureCheck(List<Procedure> listProcedures,Func<Procedure,bool> funcIsNoBillIns,bool hasClinics,bool isPublicHealthHidden,
+			ClaimZeroDollarProcBehavior claimZeroDollarProcBehavior)
+		{
 			if(listProcedures.Count==0) {
-				return Lans.g("PreAuthL","The procedures are no longer treatment planned.");
+				return new PredetCheck(PredetReasons.NOT_TREATMENT_PLANNED,Lans.g("PreAuthL","The procedures are no longer treatment planned."));
 			}
 			if(listProcedures.Any(x => funcIsNoBillIns(x))) {
-				return Lans.g("ContrTreat","Not allowed to send procedures to insurance that are marked 'Do not bill to ins'.");
+				return new PredetCheck(PredetReasons.DO_NOT_BILL_TO_INSURANCE,
+					Lans.g("ContrTreat","Not allowed to send procedures to insurance that are marked 'Do not bill to ins'."));
 			}
 			for(int i=1;i<listProcedures.Count;i++) {
 				if(hasClinics && listProcedures[0].ClinicNum!=listProcedures[i].ClinicNum) {
-					return Lans.g("ContrTreat","All procedures do not have the same clinic.");
+					return new PredetCheck(PredetReasons.MIXED_CLINICS,Lans.g("ContrTreat","All procedures do not have the same clinic."));
 				}
 				if(!isPublicHealthHidden && listProcedures[i].PlaceService!=listProcedures[0].PlaceService) {
-					return Lans.g("ContrTreat","All procedures do not have the same place of service.");
+					return new PredetCheck(PredetReasons.MIXED_PLACES_OF_SERVICE,Lans.g("ContrTreat","All procedures do not have the same place of service."));
 				}
 			}
 			if(claimZeroDollarProcBehavior==ClaimZeroDollarProcBehavior.Block && listProcedures.Any(x => CompareDouble.IsZero(x.ProcFee))) {
-				return Lans.g("ContrTreat","You can't make a claim for a $0 procedure.");
+				return new PredetCheck(PredetReasons.ZERO_FEE,Lans.g("ContrTreat","You can't make a claim for a $0 procedure."));
 			}
-			return "";
+			return PredetCheck.None;
+		}
+
+		private static void SetCheck(PreAuthClaimResult preAuthClaimResult,PredetCheck predetCheck) {
+			preAuthClaimResult.Reason=predetCheck.Text;
+			preAuthClaimResult.ReasonCode=predetCheck.Reason;
 		}
 
 		///<summary>Makes the preauthorization for the procedures and the patient's plan (PlanNum and InsSubNum) as the PreAuthorization button does,
@@ -69,8 +92,8 @@ namespace OpenPmsDentalBusiness {
 		public static PreAuthClaimResult Create(Patient patient,Family family,List<long> listProcNums,long planNum,long insSubNum,Func<string,bool> funcConfirm) {
 			Meth.NoCheckMiddleTierRole();
 			PreAuthClaimResult preAuthClaimResult=new PreAuthClaimResult();
-			preAuthClaimResult.Reason=GetClearinghouseProblem(PrefC.GetLong(PrefName.ClearinghouseDefaultDent),PrefC.GetBool(PrefName.ShowFeatureMedicalInsurance),
-				PrefC.GetLong(PrefName.ClearinghouseDefaultMed));
+			SetCheck(preAuthClaimResult,GetClearinghouseCheck(PrefC.GetLong(PrefName.ClearinghouseDefaultDent),PrefC.GetBool(PrefName.ShowFeatureMedicalInsurance),
+				PrefC.GetLong(PrefName.ClearinghouseDefaultMed)));
 			if(preAuthClaimResult.Reason!="") {
 				return preAuthClaimResult;
 			}
@@ -83,7 +106,7 @@ namespace OpenPmsDentalBusiness {
 			InsSub? insSub=listInsSubs.Find(x => x.InsSubNum==insSubNum);
 			InsPlan? insPlan=InsPlans.GetPlan(planNum,listInsPlans);
 			if(patPlan==null || insSub==null || insPlan==null || insSub.PlanNum!=insPlan.PlanNum) {
-				preAuthClaimResult.Reason=Lans.g("PreAuthL","The insurance plan is no longer attached to the patient.");
+				SetCheck(preAuthClaimResult,new PredetCheck(PredetReasons.NO_INSURANCE,Lans.g("PreAuthL","The insurance plan is no longer attached to the patient.")));
 				return preAuthClaimResult;
 			}
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false)
@@ -93,8 +116,8 @@ namespace OpenPmsDentalBusiness {
 				listProcedures=listProcedures.Take(CANADA_MAX_PROCS).ToList();
 			}
 			ClaimZeroDollarProcBehavior claimZeroDollarProcBehavior=PIn.Enum<ClaimZeroDollarProcBehavior>(PrefC.GetInt(PrefName.ClaimZeroDollarProcBehavior));
-			preAuthClaimResult.Reason=GetProcedureProblem(listProcedures,x => Procedures.NoBillIns(x,listClaimProcs,insPlan.PlanNum),PrefC.HasClinicsEnabled,
-				PrefC.GetBool(PrefName.EasyHidePublicHealth),claimZeroDollarProcBehavior);
+			SetCheck(preAuthClaimResult,GetProcedureCheck(listProcedures,x => Procedures.NoBillIns(x,listClaimProcs,insPlan.PlanNum),PrefC.HasClinicsEnabled,
+				PrefC.GetBool(PrefName.EasyHidePublicHealth),claimZeroDollarProcBehavior));
 			if(preAuthClaimResult.Reason!="") {
 				return preAuthClaimResult;
 			}

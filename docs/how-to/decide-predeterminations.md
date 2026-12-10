@@ -28,9 +28,10 @@ and each procedure's state, and files the follow-up tasks.
    sends it through the clearinghouse. The cell then shows **Sent**.
 
 If something stops it (no clearinghouse, a procedure marked "Do not bill to ins", procedures of different clinics), nothing is made, the
-procedures stay ticked, and an alert in the **Alerts** menu says why ("Predetermination not sent"). If the preauthorization is made but
-cannot be sent (missing claim data, a clearinghouse that does not send 837s), it waits in Send Claims and the alert says why. Fix the
-reason and open the patient again: the program sends it then.
+procedures stay ticked, and a **workflow alert** says why ("A predetermination was not sent", in the Workflow window and the **Workflow
+alerts** count on the toolbar; [use the Workflow window](use-the-workflow-window.md)). If the preauthorization is made but cannot be sent
+(missing claim data, a clearinghouse that does not send 837s), it waits in Send Claims and the alert says why. Fix the reason and open the
+patient again: the program sends it then, and the alert clears by itself. The alert names the patient and the procedures by number only.
 
 A sent predetermination is not changed in the column: to withdraw it, right-click its cell, choose **Withdraw Predetermination...** and
 pick the task list; a task is filed for the person who calls the payer.

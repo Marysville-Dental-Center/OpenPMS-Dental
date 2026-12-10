@@ -1,7 +1,8 @@
 // PREDET-2 (docs/specs/predetermination-decision.md, sections 2 and 5): the predetermination operations of the OpenPMS API for one signed-in
 // session: each procedure's state (listWorkflowPredeterminations) and the provider's decisions (decideWorkflowPredeterminations, permission
 // PredeterminationDecide), and the PredeterminationFollowUp job's settings (WorkflowPredeterminationSettings, through listWorkflowJobs, getWorkflowJob
-// and updateWorkflowJob with If-Match) for Setup > Family/Insurance > Predeterminations. Synchronous: the windows call it on a background thread.
+// and updateWorkflowJob with If-Match) for Setup > Family/Insurance > Predeterminations; PREDET-4: the report of a predetermination the program
+// could not make or send (reportWorkflowPredeterminationNotSent). Synchronous: the windows call it on a background thread.
 // The log gets operation names, numbers and status codes, never patient data.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -258,6 +259,58 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant()+"-"+dateTimeClick.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
 		}
 		#endregion States and decisions
+
+		#region Reports of predeterminations not sent
+		///<summary>True when the capabilities list reportWorkflowPredeterminationNotSent, or are not known (then it is tried). PREDET-4: the column
+		///does not need it, so a server that serves the column but not yet the report still shows the column.</summary>
+		public static bool IsReportServed(SystemCapabilities? systemCapabilities) {
+			if(systemCapabilities==null) {
+				return true;
+			}
+			return ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion)
+				&& ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ReportWorkflowPredeterminationNotSent.OperationId });
+		}
+
+		///<summary>Reports a predetermination the program could not make or send (reportWorkflowPredeterminationNotSent, PREDET-4): the API raises its
+		///workflow alert, or counts the open one again. Never throws for the API's failures: each outcome is logged with numbers only, and the program
+		///reports again on its next attempt (PredetPreAuths.Report).</summary>
+		public PredetReportOutcome ReportNotSent(PredetNotSent predetNotSent,string idempotencyKey) {
+			string logText=predetNotSent.GetLogText();
+			if(!IsReportServed(_funcCapabilities())) {
+				ApiLog.Write("PREDET: not sent ("+logText+"); the API does not serve the report yet, so it is reported again on the next attempt.");
+				return PredetReportOutcome.NotServed;
+			}
+			try {
+				WorkflowAlert? workflowAlert=_funcSession().Send<WorkflowAlert>(new ApiCall(ApiOperations.ReportWorkflowPredeterminationNotSent) {
+					Body=predetNotSent.ToBody(),IdempotencyKey=idempotencyKey }).Value;
+				ApiLog.Write("PREDET: not sent ("+logText+"); reported, workflow alert "
+					+(workflowAlert?.AlertNum.ToString(CultureInfo.InvariantCulture)??"-")+".");
+				return PredetReportOutcome.Reported;
+			}
+			catch(ApiUnavailableException ex) {
+				ApiLog.Write("PREDET: not sent ("+logText+"); the API is not answering, so it is reported again on the next attempt: "+ex.ToLogLine());
+				return PredetReportOutcome.NotAnswering;
+			}
+			catch(ApiException ex) when(ex.Status==403 || ex.Status==404 || ex.Status==409 || ex.Status==422) {
+				ApiLog.Write("PREDET: not sent ("+logText+"); the API refused the report: "+ex.ToLogLine());
+				return PredetReportOutcome.Refused;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: not sent ("+logText+"); the report failed, so it is reported again on the next attempt: "+ex.ToLogLine());
+				return PredetReportOutcome.Failed;
+			}
+		}
+
+		///<summary>A key for one report of one attempt: the patient, the plan, the reason, the procedures and the attempt's moment, so a retried request
+		///is answered once and the next attempt counts again.</summary>
+		public static string MakeReportKey(PredetNotSent predetNotSent,DateTimeOffset dateTimeAttempt) {
+			string procNums=string.Join(".",predetNotSent.ProcNums.Distinct().OrderBy(x => x).Select(x => x.ToString(CultureInfo.InvariantCulture)));
+			byte[] arrayHash=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(procNums));
+			return "opms-predet-ns-p"+predetNotSent.PatNum.ToString(CultureInfo.InvariantCulture)+"-"+predetNotSent.PlanNum.ToString(CultureInfo.InvariantCulture)
+				+"-"+predetNotSent.Reason.ToLowerInvariant()+"-"+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant()+"-"
+				+dateTimeAttempt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+		}
+		#endregion Reports of predeterminations not sent
 
 		#region The follow-up job's settings
 		///<summary>The PredeterminationFollowUp job and its settings, with its ETag; or why they are not shown (the API not answering, Workflow Setup

@@ -1,7 +1,8 @@
 ﻿// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 5): the Predet column's rules without a window or database: candidates, each
 // state's cell and hover text, what a click and Space decide, read-only cells, what the program makes and sends (PredetLogic.GetPlan), the
-// PreAuthorization button's checks (PreAuthClaims), Send Claims' checks for one automatic 837 (PredetPreAuths.GetSendProblem), the alert and task
-// texts, the quiet time, the follow-up settings' JSON and bounds, and the Appointments module's copy of the states. Synthetic data only.
+// PreAuthorization button's checks (PreAuthClaims), Send Claims' checks for one automatic 837 (PredetPreAuths.GetSendProblem), PREDET-4: each
+// check's reason for the OpenPMS API and the report's body; the task text, the quiet time, the follow-up settings' JSON and bounds, and the
+// Appointments module's copy of the states. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -160,6 +161,7 @@ namespace M2CARRIERTests {
 			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> { State(PredetLogic.STATE_WAITING,x => x.ProcNum=11) };
 			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,Array.Empty<long>(),new List<Procedure> { Proc(11) },null,0,new List<ClaimProc>(),new List<Claim>());
 			Assert.AreEqual("The patient has no insurance plan.",predetPlan.Reason);
+			Assert.AreEqual(PredetReasons.NO_INSURANCE,predetPlan.ReasonCode);
 			CollectionAssert.AreEqual(new long[] { 11 },predetPlan.ListProcNumsBlocked);
 			Assert.IsTrue(PredetLogic.GetPlan(new List<WorkflowPredetermination>(),Array.Empty<long>(),new List<Procedure>(),null,0,new List<ClaimProc>(),
 				new List<Claim>()).IsEmpty);
@@ -196,10 +198,70 @@ namespace M2CARRIERTests {
 				"Billing Provider NPI");
 		}
 
+		///<summary>PREDET-4: each check gives the OpenPMS API's reason with its own words, one of the specification's closed list; no procedure left is
+		///the one reason not reported.</summary>
 		[TestMethod]
-		public void AlertAndTaskTexts_NumbersAndCodes() {
-			Assert.AreEqual("Predetermination not sent: Pat Example (#42)",PredetPreAuths.GetAlertDescription("Pat Example",42));
-			StringAssert.Contains(PredetPreAuths.GetAlertItemValue("No default dental clearinghouse defined."),"stays ticked");
+		public void Checks_GiveTheApisReason() {
+			Assert.AreEqual(PredetReasons.NO_CLEARINGHOUSE,PreAuthClaims.GetClearinghouseCheck(0,false,0).Reason);
+			Assert.AreEqual(PredetReasons.NO_CLEARINGHOUSE,PreAuthClaims.GetClearinghouseCheck(5,true,0).Reason);
+			Assert.IsFalse(PreAuthClaims.GetClearinghouseCheck(5,true,6).IsProblem);
+			Procedure procedure1=new Procedure { ProcNum=1,ClinicNum=1,ProcFee=100,PlaceService=PlaceOfService.Office };
+			Procedure procedure2=new Procedure { ProcNum=2,ClinicNum=2,ProcFee=100,PlaceService=PlaceOfService.Office };
+			Procedure procedureHospital=new Procedure { ProcNum=4,ClinicNum=1,ProcFee=100,PlaceService=PlaceOfService.InpatHospital };
+			Procedure procedureZero=new Procedure { ProcNum=3,ClinicNum=1,ProcFee=0 };
+			Assert.AreEqual(PredetReasons.DO_NOT_BILL_TO_INSURANCE,
+				PreAuthClaims.GetProcedureCheck(new List<Procedure> { procedure1 },x => true,false,true,ClaimZeroDollarProcBehavior.Allow).Reason);
+			Assert.AreEqual(PredetReasons.MIXED_CLINICS,
+				PreAuthClaims.GetProcedureCheck(new List<Procedure> { procedure1,procedure2 },x => false,true,true,ClaimZeroDollarProcBehavior.Allow).Reason);
+			Assert.AreEqual(PredetReasons.MIXED_PLACES_OF_SERVICE,
+				PreAuthClaims.GetProcedureCheck(new List<Procedure> { procedure1,procedureHospital },x => false,false,false,ClaimZeroDollarProcBehavior.Allow).Reason);
+			Assert.AreEqual(PredetReasons.ZERO_FEE,
+				PreAuthClaims.GetProcedureCheck(new List<Procedure> { procedureZero },x => false,false,true,ClaimZeroDollarProcBehavior.Block).Reason);
+			PredetCheck predetCheckNone=PreAuthClaims.GetProcedureCheck(new List<Procedure>(),x => false,false,true,ClaimZeroDollarProcBehavior.Allow);
+			Assert.AreEqual(PredetReasons.NOT_TREATMENT_PLANNED,predetCheckNone.Reason);
+			Assert.IsFalse(PredetReasons.IsReportable(predetCheckNone.Reason),"Nothing to ask the payer: not reported.");
+			ClaimSendQueueItem claimSendQueueItem=new ClaimSendQueueItem { Ordinal=2,MissingData="" };
+			Assert.AreEqual(PredetReasons.CLEARINGHOUSE_NOT_837,PredetPreAuths.GetSendCheck(ElectronicClaimFormat.Renaissance,EnumClaimMedType.Dental,claimSendQueueItem).Reason);
+			Assert.AreEqual(PredetReasons.CLAIM_TYPE_MISMATCH,
+				PredetPreAuths.GetSendCheck(ElectronicClaimFormat.x837_5010_med_inst,EnumClaimMedType.Dental,claimSendQueueItem).Reason);
+			claimSendQueueItem.NoSendElect=NoSendElectType.NoSendSecondaryElect;
+			Assert.AreEqual(PredetReasons.NO_ELECTRONIC_CLAIMS,
+				PredetPreAuths.GetSendCheck(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem).Reason);
+			claimSendQueueItem.NoSendElect=NoSendElectType.SendElect;
+			claimSendQueueItem.HasIcd9=true;
+			Assert.AreEqual(PredetReasons.ICD9_CODES,PredetPreAuths.GetSendCheck(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem).Reason);
+			claimSendQueueItem.HasIcd9=false;
+			claimSendQueueItem.MissingData="Subscriber ID";
+			Assert.AreEqual(PredetReasons.MISSING_INFORMATION,
+				PredetPreAuths.GetSendCheck(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem).Reason);
+			Assert.AreEqual(14,PredetReasons.All.Count,"The specification's list.");
+			Assert.IsTrue(PredetReasons.All.All(PredetReasons.IsReportable));
+		}
+
+		///<summary>PREDET-4: the report's body carries numbers and the reason only: no plan with NoInsurance, the procedures once each, the
+		///clearinghouse's number as the only detail, an unknown reason as Other.</summary>
+		[TestMethod]
+		public void NotSent_Body_NumbersAndTheReasonOnly() {
+			PredetNotSent predetNotSent=new PredetNotSent { PatNum=42,PlanNum=7,ProcNums=new List<long> { 12,11,12 },Reason=PredetReasons.SEND_FAILED,ClaimNum=501,
+				ClearinghouseNum=3 };
+			WorkflowPredeterminationNotSent workflowPredeterminationNotSent=predetNotSent.ToBody();
+			Assert.AreEqual(42,workflowPredeterminationNotSent.PatNum);
+			Assert.AreEqual(7L,workflowPredeterminationNotSent.PlanNum);
+			CollectionAssert.AreEqual(new long[] { 11,12 },workflowPredeterminationNotSent.ProcNums);
+			Assert.AreEqual("SendFailed",workflowPredeterminationNotSent.Reason);
+			Assert.AreEqual(501L,workflowPredeterminationNotSent.ClaimNum);
+			Assert.AreEqual("clearinghouse 3",workflowPredeterminationNotSent.Detail);
+			Assert.AreEqual("patient 42, plan 7, procedure(s) 11,12, preauthorization 501: SendFailed",predetNotSent.GetLogText());
+			WorkflowPredeterminationNotSent workflowPredeterminationNoPlan=new PredetNotSent { PatNum=42,PlanNum=7,ProcNums=new List<long> { 11 },
+				Reason=PredetReasons.NO_INSURANCE }.ToBody();
+			Assert.IsNull(workflowPredeterminationNoPlan.PlanNum);
+			Assert.IsNull(workflowPredeterminationNoPlan.ClaimNum);
+			Assert.IsNull(workflowPredeterminationNoPlan.Detail);
+			Assert.AreEqual(PredetReasons.OTHER,new PredetNotSent { PatNum=42,ProcNums=new List<long> { 11 },Reason="Something new" }.ToBody().Reason);
+		}
+
+		[TestMethod]
+		public void TaskText_NumbersAndCodes() {
 			string text=PredetPreAuths.GetWithdrawTaskText("D2740","3",new DateOnly(2026,12,6),501);
 			StringAssert.StartsWith(text,"Withdraw the predetermination of D2740 #3 with the payer");
 			StringAssert.Contains(text,"preauthorization 501");

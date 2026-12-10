@@ -143,12 +143,16 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 The provider decides in the Treatment Plan module which procedures get a predetermination; the program makes and sends each one with no
 staff step, and the OpenPMS API keeps the decisions, the payer's answers and the follow-up tasks
 ([specs/predetermination-decision.md](specs/predetermination-decision.md)). Status: PREDET-1 is in the API's specification; PREDET-2
-and PREDET-3 built 2026-12-08 (in the next version).
+and PREDET-3 built 2026-12-08, PREDET-4 2026-12-09 (in the next version).
 
 - **PREDET-2** (done, [port note](port-notes/PREDET-2.md)): the Predet column, Setup > Family / Insurance > Predeterminations, the
   preauthorization made and sent by the program, and the existing flags reading the decision.
 - **PREDET-3** (done, [port note](port-notes/PREDET-3.md)): the expected answer date on the Sent cell and Edit Appointment's note while
   the answer is out (booked before the expected date, the payer's figures, the lapse warning).
+- **PREDET-4** (done, [port note](port-notes/PREDET-4.md); the owner, 2026-12-09: "API workflow alert"): a predetermination the program
+  cannot make or send is reported to the OpenPMS API (`reportWorkflowPredeterminationNotSent`, specification `07393ef`), which raises
+  and clears its workflow alert; the program's own alert is no longer raised. Left: the API's session builds the operation
+  (OpenPMS-Dental-API-Service `docs/predeterminations.md`, "PREDET-4"); until then the program logs each report and makes it again.
 
 ### Scheduling releases (SREL)
 

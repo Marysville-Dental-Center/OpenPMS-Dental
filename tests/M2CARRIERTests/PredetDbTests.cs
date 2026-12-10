@@ -1,7 +1,8 @@
 // PREDET-2 (docs/specs/predetermination-decision.md, sections 2 to 4) on a scratch database (see ScratchDb): the PreAuthorization button's rows
 // made without a window (PreAuthClaims.Create), the program making and sending the predeterminations the provider ticked (PredetPreAuths.Run): a
-// check that stops it leaves no claim and raises one alert, a claim made once and sent (or its reason alerted), never a second claim for the same
-// procedures; the appointment table's procedures behind the PreAuth tag; and the program's two settings read with their defaults. Synthetic rows
+// check that stops it leaves no claim and, since PREDET-4, raises no alert of the program's own but gives the OpenPMS API's report (the reason, the
+// plan or none, the procedures, the claim), a claim made once and sent (or its reason reported), never a second claim for the same procedures, an
+// alert of PREDET-2 removed once sent; the appointment table's procedures behind the PreAuth tag; and the program's two settings read with their defaults. Synthetic rows
 // only, made-up "Z" codes. Skipped (inconclusive) when the local MariaDB does not answer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -151,23 +152,61 @@ namespace M2CARRIERTests {
 			Assert.AreEqual(0,CarrierPreAuths.GetNeedsForProcNums(new List<long> { procedureCrown.ProcNum }).Count,"The [PreAuth] flag clears as with the button.");
 		}
 
+		///<summary>PREDET-4: a stopped run makes nothing and raises no alert of the program's own; it gives the API's report (the patient, the plan,
+		///the procedure, the reason), again on every attempt.</summary>
 		[TestMethod]
-		public void Run_ACheckThatStopsTheButton_LeavesNoClaim_AndOneAlert() {
+		public void Run_ACheckThatStopsTheButton_LeavesNoClaim_NoProgramAlert_AndAReportForTheApi() {
 			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,0);
 			Cache.Refresh(InvalidType.Prefs);
-			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			Patient patient=AddInsuredPatient("Z7212",out InsPlan insPlan,out _);
 			Procedure procedure=AddProc(patient.PatNum,_codeNumCrown);
 			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
 			Assert.AreEqual(0,predetRunResult.ListClaimNumsCreated.Count);
-			StringAssert.Contains(predetRunResult.ListProblems.Single(),"clearinghouse");
+			PredetNotSent predetNotSent=predetRunResult.ListNotSent.Single();
+			Assert.AreEqual(PredetReasons.NO_CLEARINGHOUSE,predetNotSent.Reason);
+			Assert.AreEqual(patient.PatNum,predetNotSent.PatNum);
+			Assert.AreEqual(insPlan.PlanNum,predetNotSent.PlanNum);
+			CollectionAssert.AreEqual(new[] { procedure.ProcNum },predetNotSent.ProcNums);
+			Assert.AreEqual(0,predetNotSent.ClaimNum);
 			Assert.AreEqual(0,GetPreAuths(patient.PatNum).Count);
-			List<AlertItem> listAlertItems=GetAlerts(patient.PatNum);
-			Assert.AreEqual(1,listAlertItems.Count);
-			StringAssert.StartsWith(listAlertItems[0].Description,PredetPreAuths.ALERT_DESCRIPTION_START);
-			StringAssert.Contains(listAlertItems[0].ItemValue,"clearinghouse");
-			//Tried again (the module opened again): the same reason is not alerted twice.
-			PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
+			Assert.AreEqual(0,GetAlerts(patient.PatNum).Count,"No alert of the program's own: the API raises it from the report.");
+			//Tried again (the module opened again): reported again, still no program alert.
+			PredetRunResult predetRunResultAgain=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
+			Assert.AreEqual(PredetReasons.NO_CLEARINGHOUSE,predetRunResultAgain.ListNotSent.Single().Reason);
+			Assert.AreEqual(0,GetAlerts(patient.PatNum).Count);
+		}
+
+		///<summary>PREDET-4: a patient without a plan is reported as NoInsurance, with no plan; an alert PREDET-2 raised before is removed once the
+		///predeterminations go out.</summary>
+		[TestMethod]
+		public void Run_NoInsurance_IsReportedWithoutAPlan_AndAPredet2AlertGoesOnceSent() {
+			Patient patientNoPlan=new Patient { LName="Predet",FName="Uninsured",PatStatus=PatientStatus.Patient,Birthdate=new DateTime(1981,4,5) };
+			Patients.Insert(patientNoPlan,false);
+			Procedure procedureNoPlan=AddProc(patientNoPlan.PatNum,_codeNumCrown);
+			PredetNotSent predetNotSent=PredetPreAuths.Run(patientNoPlan.PatNum,Waiting(patientNoPlan,procedureNoPlan),new List<long>()).ListNotSent.Single();
+			Assert.AreEqual(PredetReasons.NO_INSURANCE,predetNotSent.Reason);
+			Assert.AreEqual(0,predetNotSent.PlanNum);
+			Assert.IsNull(predetNotSent.ToBody().PlanNum);
+			//An alert of PREDET-2 left from before the upgrade: removed by a run with nothing left to report.
+			AddClearinghouse();
+			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			Procedure procedure=AddProc(patient.PatNum,_codeNumCrown);
+			AlertItems.Insert(new AlertItem { Type=AlertType.PredeterminationNotSent,Description="Predetermination not sent: synthetic",ItemValue="",
+				FKey=patient.PatNum,ClinicNum=-1,Severity=SeverityType.Medium,Actions=ActionType.MarkAsRead|ActionType.Delete,FormToOpen=FormType.None });
 			Assert.AreEqual(1,GetAlerts(patient.PatNum).Count);
+			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
+			if(predetRunResult.ListNotSent.Count==0) {
+				Assert.AreEqual(0,GetAlerts(patient.PatNum).Count);
+			}
+			else {
+				//The synthetic practice cannot send it (no export folder): the report waits for the API; the old alert stays until then.
+				Assert.AreNotEqual(PredetReasons.NO_INSURANCE,predetRunResult.ListNotSent[0].Reason);
+				Assert.AreEqual(predetRunResult.ListClaimNumsCreated.Single(),predetRunResult.ListNotSent[0].ClaimNum);
+				CollectionAssert.AreEqual(new[] { procedure.ProcNum },predetRunResult.ListNotSent[0].ProcNums);
+				Assert.AreEqual(1,GetAlerts(patient.PatNum).Count);
+				PredetPreAuths.ClearAlerts(patient.PatNum);
+				Assert.AreEqual(0,GetAlerts(patient.PatNum).Count);
+			}
 		}
 
 		[TestMethod]
@@ -178,14 +217,19 @@ namespace M2CARRIERTests {
 			Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge);
 			List<WorkflowPredetermination> listStates=Waiting(patient,procedureCrown,procedureBridge);
 			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,listStates,new List<long>());
-			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListProblems));
+			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListNotSent.Select(x => x.GetLogText())));
 			List<Claim> listClaims=GetPreAuths(patient.PatNum);
 			Assert.AreEqual(1,listClaims.Count);
 			Assert.AreEqual(2,ClaimProcs.RefreshForClaim(listClaims[0].ClaimNum).Count,"One preauthorization per patient and plan.");
-			//The synthetic practice lacks what an 837 needs (or the export folder): the claim waits in Send Claims and the reason is alerted.
+			//The synthetic practice lacks what an 837 needs (or the export folder): the claim waits in Send Claims and the reason is for the API's report.
 			if(predetRunResult.ListClaimNumsSent.Count==0) {
 				Assert.AreEqual("W",Claims.GetClaim(listClaims[0].ClaimNum).ClaimStatus);
-				Assert.AreEqual(1,GetAlerts(patient.PatNum).Count);
+				PredetNotSent predetNotSent=predetRunResult.ListNotSent.Single();
+				Assert.AreEqual(listClaims[0].ClaimNum,predetNotSent.ClaimNum);
+				CollectionAssert.AreEqual(new[] { procedureCrown.ProcNum,procedureBridge.ProcNum }.OrderBy(x => x).ToList(),predetNotSent.ProcNums);
+				Assert.IsTrue(PredetReasons.IsReportable(predetNotSent.Reason));
+				Assert.IsTrue(predetNotSent.ClearinghouseNum>0,"The clearinghouse it was sent through.");
+				Assert.AreEqual(0,GetAlerts(patient.PatNum).Count,"No alert of the program's own.");
 			}
 			//Run again (the API still says Waiting until it is sent): the unsent claim is sent again, no second one is made.
 			PredetRunResult predetRunResultAgain=PredetPreAuths.Run(patient.PatNum,listStates,new List<long>());
@@ -203,7 +247,7 @@ namespace M2CARRIERTests {
 			DataCore.NonQ("UPDATE claim SET ClaimStatus='R' WHERE ClaimNum="+POut.Long(preAuthClaimResult.Claim.ClaimNum));
 			//Received long ago and lapsed: the provider ticks it again, the program makes a new one.
 			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,new List<WorkflowPredetermination>(),new List<long> { procedure.ProcNum });
-			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListProblems));
+			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListNotSent.Select(x => x.GetLogText())));
 			Assert.AreEqual(2,GetPreAuths(patient.PatNum).Count);
 		}
 

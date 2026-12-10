@@ -360,6 +360,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 			if(patPlanPrimary==null || planNumPrimary==0) {
 				predetPlan.Reason="The patient has no insurance plan.";
+				predetPlan.ReasonCode=PredetReasons.NO_INSURANCE;
 				predetPlan.ListProcNumsBlocked=hashSetWanted.OrderBy(x => x).ToList();
 				return predetPlan;
 			}
@@ -418,6 +419,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public List<long> ListClaimNumsToSend { get; set; }=new List<long>();
 		///<summary>Why nothing can be made for ListProcNumsBlocked ("" when the plan has no problem).</summary>
 		public string Reason { get; set; }="";
+		///<summary>Reason as the OpenPMS API's reason (PredetReasons, PREDET-4); "" when there is none.</summary>
+		public string ReasonCode { get; set; }="";
 		public List<long> ListProcNumsBlocked { get; set; }=new List<long>();
 
 		public bool IsEmpty {

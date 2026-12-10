@@ -41,7 +41,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   appointment tag follow the decision. Deciding needs the new **Predetermination Decision** permission; the codes, the quiet time and
   the follow-up tasks are set in Setup > Family / Insurance > **Predeterminations**. While the answer is out, **Edit Appointment**
   says when it is expected (booked before then, the patient's portion is an estimate), shows the payer's figures once answered, and warns
-  in red when the payer's estimate lapses before the visit.
+  in red when the payer's estimate lapses before the visit. When something stops the preauthorization (no clearinghouse, a "Do not bill
+  to ins" procedure, a claim that cannot be sent), the OpenPMS API raises a workflow alert with the reason, shown in the Workflow window,
+  which clears by itself once the predetermination is sent.
   ([How-to](../how-to/decide-predeterminations.md), [design](../specs/predetermination-decision.md).)
 - **Removed: importing prescription templates from a file.** Rx Setup no longer has **Import...** (added in 0.3). A practice's reference
   data, its prescription templates included, is kept as reviewed SQL and applied to the database outside the program; Rx Setup's Add New
