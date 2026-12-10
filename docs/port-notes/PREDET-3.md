@@ -35,10 +35,10 @@ follow-up job's (PREDET-1); the program files none. Its settings are edited in t
 - **No entry-points row**: the note is part of Edit Appointment, not a way in; [ui-organization.md](../specs/ui-organization.md) #45
   gives its place.
 
-## Questions for the owner
+## The owner's answer (2026-12-09)
 
-1. **The figures on the schedule.** Should the appointment on the schedule (its tag or bubble) show the payer's figures once answered, or
-   is the appointment window's note enough?
+1. **The figures on the schedule:** "Window is enough (Recommended)": the appointment window's note shows them; the schedule's tag is
+   as built. Gallery G-PREDET was approved the same day (`approved.tsv`).
 
 ## Tests
 

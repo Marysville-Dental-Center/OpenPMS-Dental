@@ -1930,6 +1930,15 @@ note; a task when the patient's portion rises by more than a tolerance, proposed
 the appointment; a warning past the estimate's lapse date), the owner: "higher than 50, change to 300. looks good". Design: [specs/predetermination-decision.md](../specs/predetermination-decision.md)
 (package PREDET).
 
+On PREDET-2 and PREDET-3's questions (2026-12-09), the owner chose from the options offered:
+- A preauthorization the program cannot send: "API workflow alert" (not the program's own alert). The OpenPMS API raises it from the
+  program's report, as its other workflow alerts; this supersedes the program's own alert of PREDET-2.
+- A secondary plan: "Primary only (Recommended)": a secondary predetermination stays the PreAuthorization button's, by hand.
+- The payer's figures on the schedule: "Window is enough (Recommended)": the Treatment Plan's column and Edit Appointment show them.
+
+The owner approved gallery G-PREDET on 2026-12-09: "Approve" (34 pictures at 100% and 150%, drawn at 59c25af5d: the Predet column and its
+hover texts, Setup > Family / Insurance > Predeterminations, Edit Appointment's notes and tag; `approved.tsv`).
+
 ## The office CA from Group Policy by default (2026-12-06)
 
 The owner: "I think we can make openPMS more convient to setup. The default is use gpo for office cert, with an option to supply the

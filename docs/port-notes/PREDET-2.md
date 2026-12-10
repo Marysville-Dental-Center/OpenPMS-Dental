@@ -107,12 +107,13 @@ API, without Workflow Setup or without the job, that part is read-only and says 
 - **Two computers at once:** `Run` reads the database again before making anything, so a preauthorization made meanwhile is not made twice.
 - **The menu item shows only with an API address**, as Online Scheduling's.
 
-## Questions for the owner
+## The owner's answers (2026-12-09)
 
-1. **Workflow alerts.** The design says a stopped preauthorization "raises a workflow alert"; the API has no operation to create one, so
-   the program raises its own alert (Alerts menu). Should the API gain one, or is the program's alert right?
-2. **A secondary plan's predetermination** stays the PreAuthorization button's, by hand, as designed. Should a ticked procedure also make
-   the secondary's once the primary's answer is posted?
+1. **Workflow alerts:** "API workflow alert". The program's own alert (AlertType 111) is to be replaced by a report to the
+   OpenPMS API, which raises the workflow alert; a follow-up package builds it.
+2. **A secondary plan's predetermination:** "Primary only (Recommended)": it stays the PreAuthorization button's, by hand.
+
+Gallery G-PREDET (with PREDET-3's pictures) was approved by the owner on 2026-12-09 (`approved.tsv`, after at 59c25af5d).
 
 ## Tests
 
