@@ -15,35 +15,61 @@ namespace OpenPmsDentalBusiness
 		///<summary>In realtime mode, X12 limits the request to one patient.  We will always use the subscriber.  So all EB segments are for the subscriber.</summary>
 		public List<EB271> GetListEB(bool isInNetwork,bool isCoinsuranceInverted) {
 			List<EB271> retVal=new List<EB271>();
-			EB271 eb=null;
+			//CH-270: the benefits of the current EB segment: one, or one per service type when a 5010 EB03 repeats (35^23^24).
+			List<EB271> listEbsCurrent=null;
 			for(int i=0;i<Segments.Count;i++) {
 				//loop until we encounter the first EB
-				if(Segments[i].SegmentID!="EB" && eb==null) {
+				if(Segments[i].SegmentID!="EB" && listEbsCurrent==null) {
 					continue;
 				}
 				if(Segments[i].SegmentID=="EB") {
 					//add the previous eb
-					if(eb!=null) {
-						retVal.Add(eb);
+					if(listEbsCurrent!=null) {
+						retVal.AddRange(listEbsCurrent);
 					}
 					X12Segment hsdSeg=null;
 					if(Segments[i+1].SegmentID=="HSD") {
 						hsdSeg=Segments[i+1];
 					}
 					//then, start the next one
-					eb=new EB271(Segments[i],isInNetwork,isCoinsuranceInverted,hsdSeg);
+					listEbsCurrent=new List<EB271>();
+					foreach(X12Segment segmentEb in SplitServiceTypes(Segments[i])) {
+						listEbsCurrent.Add(new EB271(segmentEb,isInNetwork,isCoinsuranceInverted,hsdSeg));
+					}
 					continue;
 				}
 				else if(Segments[i].SegmentID=="SE") {//end of benefits
-					retVal.Add(eb);
+					retVal.AddRange(listEbsCurrent);
 					break;
 				}
 				else {//add to existing eb
-					eb.SupplementalSegments.Add(Segments[i]);
+					foreach(EB271 eb in listEbsCurrent) {
+						eb.SupplementalSegments.Add(Segments[i]);
+					}
 					continue;
 				}
 			}
 			return retVal;
+		}
+
+		///<summary>CH-270: an EB segment whose service type (EB03) repeats, as 5010 allows (35^23^24), as one EB segment per service type, each with
+		///the other elements as they are, so each is read as a 4010 EB is. Any other segment, and every 4010 segment, is returned alone.</summary>
+		public List<X12Segment> SplitServiceTypes(X12Segment segmentEb) {
+			string repetition=Separators?.Repetition??"";
+			if(repetition=="" || !segmentEb.Get(3).Contains(repetition)) {
+				return new List<X12Segment>() { segmentEb };
+			}
+			List<X12Segment> listSegments=new List<X12Segment>();
+			foreach(string serviceType in segmentEb.Get(3).Split(new[] { repetition },StringSplitOptions.RemoveEmptyEntries)) {
+				X12Segment segmentOne=new X12Segment(segmentEb);
+				segmentOne.Elements[3]=serviceType;
+				segmentOne.RawText=string.Join(Separators.Element,segmentOne.Elements);
+				listSegments.Add(segmentOne);
+			}
+			if(listSegments.Count==0) {
+				return new List<X12Segment>() { segmentEb };
+			}
+			return listSegments;
 		}
 
 		public string GetGroupNum() {

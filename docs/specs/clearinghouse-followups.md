@@ -233,6 +233,8 @@ connect, the timer skipping the API clearinghouse only while connected. No visua
 
 ## 8. CH-270: the program's 270 in 5010
 
+Status: **built** 2026-12-10 ([port note CH-270](../port-notes/CH-270.md)).
+
 An X12 change in the program only; the API reads both versions and answers in the request's.
 
 - `X270.GenerateMessageText` gains a 5010 writer for the **OpenPMS API connection** (`005010X279A1`): the 5010 interchange the 837 writes

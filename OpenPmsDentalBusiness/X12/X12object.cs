@@ -71,6 +71,11 @@ namespace OpenPmsDentalBusiness
 			Separators.Element=messageText.Substring(3,1);
 			Separators.Subelement=messageText.Substring(104,1);
 			Separators.Segment=messageText.Substring(105,1);
+			//CH-270: ISA11 is the repetition separator from 4020 on (5010: usually ^); in 4010 it is the standards identifier, a letter (U).
+			string isa11=messageText.Substring(82,1);
+			if(!char.IsLetterOrDigit(isa11[0]) && isa11!=Separators.Element && isa11!=Separators.Subelement && isa11!=Separators.Segment) {
+				Separators.Repetition=isa11;
+			}
 			string[] arrayRawSegments=messageText.Split(new string[] {Separators.Segment},StringSplitOptions.None);
 			FunctGroups=new List<X12FunctionalGroup>();
 			Segments=new List<X12Segment>();
@@ -490,6 +495,9 @@ namespace OpenPmsDentalBusiness
 		public string Element="*";
 		///<summary>usually :</summary>
 		public string Subelement=":";
+		///<summary>CH-270: the repetition separator of a 5010 interchange (ISA11, usually ^), or "" for 4010, whose ISA11 is the standards identifier
+		///U.</summary>
+		public string Repetition="";
 	}
 
 	#region Segments

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Linq;
@@ -21,6 +22,10 @@ namespace OpenPmsDentalBusiness
 			//taken when the practice's TIN, name or telephone is missing (Validate names them first).
 			X12Sender sender=X12Sender.GetSender(clearinghouseClin,clinic==null ? 0 : clinic.ClinicNum);
 			int batchNum=Clearinghouses.GetNextBatchNumber(clearinghouseClin);
+			if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				//CH-270: the OpenPMS API connection asks in 5010. Other connections keep the 4010 270 below, which they accept today.
+				return GenerateMessageText5010(clearinghouseClin,carrier,billProv,clinic,insPlan,subscriber,insSub,patForRequest,sender,batchNum,DateTime.Now);
+			}
 			string groupControlNumber=batchNum.ToString();//Must be unique within file.  We will use batchNum
 			int transactionNum=1;
 			StringBuilder strb=new StringBuilder();
@@ -325,6 +330,157 @@ IEA*1*000012145~";
 			*/
 
 			//return "ISA*00*          *00*          *30*AA0989922      *30*330989922      *030519*1608*U*00401*000012145*1*T*:~GS*HS*AA0989922*330989922*20030519*1608*12145*X*004010X092~ST*270*0001~BHT*0022*13*ASX012145WEB*20030519*1608~HL*1**20*1~NM1*PR*2*Metlife*****PI*65978~HL*2*1*21*1~NM1*1P*1*PROVLAST*PROVFIRST****XX*1234567893~REF*TJ*200384584~N3*JUNIT ROAD~N4*CHICAGO*IL*60602~PRV*PE*ZZ*1223G0001X~HL*3*2*22*0~TRN*1*12145*1AA0989922~NM1*IL*1*SUBLASTNAME*SUBFIRSTNAME****MI*123456789~DMG*D8*19750323~DTP*307*D8*20030519~EQ*30~SE*17*0001~GE*1*12145~IEA*1*000012145~";
+		}
+
+		///<summary>CH-270 (docs/specs/clearinghouse-followups.md, section 8): the 270 in 5010 (005010X279A1), for the OpenPMS API connection. The
+		///interchange is the 837 5010's (X12Generator.GetISA5010: ISA11 '^', ISA12 00501), the group's GS06 the batch number as in 4010 (a late 271 is
+		///matched by it), and ST03 the guide. Each segment is the 4010 writer's, changed where 5010 differs: the eligibility date's qualifier is 291
+		///(Plan) in place of 307; the trace (TRN) and the date (DTP) are at the patient's level only (2000C for the subscriber, 2000D for a
+		///dependent); the trace number is the batch number; the provider's taxonomy qualifier is PXC; names are up to 60 (last) and 35 (first)
+		///characters; a non-person provider has no first or middle name; the dependent is identified by name and birth date (2100D has no REF: the
+		///group number is the subscriber's, in 2100C, and only when the plan has one). The separators are '*', ':' and '~' as in the 4010 270.
+		///Validate first (Validate). The date and time are dateTimeNow's.</summary>
+		public static string GenerateMessageText5010(Clearinghouse clearinghouseClin,Carrier carrier,Provider billProv,Clinic clinic,InsPlan insPlan,
+			Patient subscriber,InsSub insSub,Patient patForRequest,X12Sender sender,int batchNum,DateTime dateTimeNow)
+		{
+			const string s="*";
+			const string isa16=":";
+			const string endSegment="~";
+			CultureInfo culture=CultureInfo.InvariantCulture;
+			bool isSubscriberRequest=(subscriber.PatNum==patForRequest.PatNum);
+			string groupControlNumber=batchNum.ToString(culture);
+			string transactionNum="0001";
+			string traceNumber=groupControlNumber;
+			string originatorId="1"+billProv.SSN;//TRN03: 1 and the provider's EIN (validated to be 9 digits).
+			string dateToday=dateTimeNow.ToString("yyyyMMdd",culture);
+			StringBuilder strb=new StringBuilder();
+			strb.AppendLine(X12Generator.GetISA5010(clearinghouseClin,sender,batchNum,dateTimeNow,s,isa16,endSegment)+endSegment);
+			strb.AppendLine("GS*HS*"//GS01: HS for 270 benefit inquiry
+				+X12Generator.GetGS02(sender)+"*"//GS02: Senders Code: the clearinghouse's Sender TIN, or the practice's TIN.
+				+X12Generator.SoutSeparated(clearinghouseClin.GS03,15,2,true,s,isa16,endSegment)+"*"//GS03: Application Receiver's Code, as the 837 5010.
+				+dateToday+"*"//GS04: today's date
+				+dateTimeNow.ToString("HHmm",culture)+"*"//GS05: current time
+				+groupControlNumber+"*"//GS06: Group control number: the batch number.
+				+"X*"//GS07: X
+				+"005010X279A1~");//GS08: Version
+			List<string> listSegments=new List<string>();
+			listSegments.Add("ST*270*"+transactionNum+"*005010X279A1");//ST01, ST02, ST03: the implementation guide.
+			listSegments.Add("BHT*0022*13*"//BHT01: 0022, BHT02: 13=request
+				+transactionNum+"*"//BHT03: reference identification.
+				+dateToday+"*"//BHT04: date
+				+dateTimeNow.ToString("HHmmss",culture));//BHT05: time
+			//2000A HL: Information Source
+			listSegments.Add("HL*1**20*1");
+			//2100A NM1: the payer.
+			listSegments.Add("NM1*PR*2*"//NM101: PR=Payer, NM102: 2=Non person
+				+Sout(carrier.CarrierName,60)+"*"//NM103: name.
+				+"****"//NM104-07 not used
+				+"PI*"//NM108: PI=Payor ID
+				+Sout(carrier.ElectID,80,2));//NM109: Payor ID. Validated to be at least 2 long.
+			//2000B HL: Information Receiver
+			listSegments.Add("HL*2*1*21*1");
+			//2100B NM1: the billing provider.
+			if(billProv.IsNotPerson) {
+				listSegments.Add("NM1*1P*2*"+Sout(billProv.LName,60)+"*****XX*"+Sout(billProv.NationalProvID,80));
+			}
+			else {
+				listSegments.Add("NM1*1P*1*"
+					+Sout(billProv.LName,60)+"*"//NM103: last name
+					+Sout(billProv.FName,35)+"*"//NM104: first name
+					+Sout(billProv.MI,25)+"*"//NM105: middle name
+					+"**"//NM106, NM107: not used
+					+"XX*"//NM108: XX=NPI
+					+Sout(billProv.NationalProvID,80));//NM109: NPI. Validated.
+			}
+			//2100B REF: the provider's TIN or SSN.
+			listSegments.Add("REF*"+(billProv.UsingTIN ? "TJ" : "SY")+"*"+Sout(billProv.SSN,50));
+			//2100B N3, N4: the provider's address, as the 4010 writer chooses it.
+			GetReceiverAddress(clinic,out string address,out string address2,out string city,out string state,out string zip);
+			listSegments.Add("N3*"+Sout(address,55)+(address2=="" ? "" : "*"+Sout(address2,55)));
+			listSegments.Add("N4*"+Sout(city,30)+"*"+Sout(state,2)+"*"+Sout(zip.Replace("-",""),15));
+			//2100B PRV: the provider's taxonomy.
+			listSegments.Add("PRV*PE*PXC*"+X12Generator.GetTaxonomy(billProv));
+			//2000C HL: Subscriber
+			listSegments.Add("HL*3*2*22*"+(isSubscriberRequest ? "0" : "1"));//HL04: 1 when a dependent level follows.
+			if(isSubscriberRequest) {
+				//2000C TRN: the trace, at the patient's level.
+				listSegments.Add("TRN*1*"+traceNumber+"*"+originatorId);
+			}
+			//2100C NM1: the subscriber.
+			listSegments.Add("NM1*IL*1*"
+				+Sout(subscriber.LName,60)+"*"
+				+Sout(subscriber.FName,35)+"*"
+				+Sout(subscriber.MiddleI,25)+"*"
+				+"**"//NM106, NM107: not used
+				+"MI*"//NM108: MI=Member ID
+				+Sout(insSub.SubscriberID.Replace("-",""),80));//NM109: validated to be at least 2 long.
+			if(!String.IsNullOrEmpty(insPlan.GroupNum)) {//Medicaid plans may have none.
+				//2100C REF: the group number.
+				listSegments.Add("REF*6P*"+Sout(insPlan.GroupNum,50));
+			}
+			//2100C DMG: the subscriber's birth date (no gender, as the 4010 writer).
+			listSegments.Add("DMG*D8*"+subscriber.Birthdate.ToString("yyyyMMdd",culture));
+			if(isSubscriberRequest) {
+				//2100C DTP: the date asked about, 291=Plan.
+				listSegments.Add("DTP*291*D8*"+dateToday);
+				//2110C EQ: 35=Dental Care, as the 4010 writer.
+				listSegments.Add("EQ*35");
+			}
+			else {
+				//2000D HL: Dependent
+				listSegments.Add("HL*4*3*23*0");
+				//2000D TRN: the trace, at the patient's level.
+				listSegments.Add("TRN*1*"+traceNumber+"*"+originatorId);
+				//2100D NM1: the dependent, by name.
+				listSegments.Add("NM1*03*1*"
+					+Sout(patForRequest.LName,60)+"*"
+					+Sout(patForRequest.FName,35)+"*"
+					+Sout(patForRequest.MiddleI,25));
+				//2100D DMG: the dependent's birth date.
+				listSegments.Add("DMG*D8*"+patForRequest.Birthdate.ToString("yyyyMMdd",culture));
+				//2100D DTP: the date asked about, 291=Plan.
+				listSegments.Add("DTP*291*D8*"+dateToday);
+				//2110D EQ: 35=Dental Care.
+				listSegments.Add("EQ*35");
+			}
+			listSegments.Add("SE*"+(listSegments.Count+1).ToString(culture)+"*"+transactionNum);//SE01: the segments from ST to SE.
+			foreach(string segment in listSegments) {
+				strb.AppendLine(TrimEmptyElements(segment)+endSegment);
+			}
+			strb.AppendLine("GE*1*"+groupControlNumber+endSegment);//GE01: one transaction set, GE02: GS06.
+			strb.AppendLine("IEA*1*"+batchNum.ToString(culture).PadLeft(9,'0')+endSegment);//IEA02: ISA13.
+			return strb.ToString();
+		}
+
+		///<summary>CH-270: the segment without the empty elements at its end (an empty middle name last), which X12 does not allow.</summary>
+		private static string TrimEmptyElements(string segment) {
+			return segment.TrimEnd('*');
+		}
+
+		///<summary>CH-270: the information receiver's address, as the 4010 writer chooses it: the billing address when claims use it, else the
+		///practice's without clinics, else the clinic's.</summary>
+		private static void GetReceiverAddress(Clinic clinic,out string address,out string address2,out string city,out string state,out string zip) {
+			if(PrefC.GetBool(PrefName.UseBillingAddressOnClaims)) {
+				address=PrefC.GetString(PrefName.PracticeBillingAddress);
+				address2=PrefC.GetString(PrefName.PracticeBillingAddress2);
+				city=PrefC.GetString(PrefName.PracticeBillingCity);
+				state=PrefC.GetString(PrefName.PracticeBillingST);
+				zip=PrefC.GetString(PrefName.PracticeBillingZip);
+			}
+			else if(clinic==null) {
+				address=PrefC.GetString(PrefName.PracticeAddress);
+				address2=PrefC.GetString(PrefName.PracticeAddress2);
+				city=PrefC.GetString(PrefName.PracticeCity);
+				state=PrefC.GetString(PrefName.PracticeST);
+				zip=PrefC.GetString(PrefName.PracticeZip);
+			}
+			else {
+				address=clinic.Address;
+				address2=clinic.Address2;
+				city=clinic.City;
+				state=clinic.State;
+				zip=clinic.Zip;
+			}
 		}
 
 		

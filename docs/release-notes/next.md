@@ -41,6 +41,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   one-time code, new terms, a sign-in that stopped working), its workflow alert gets **Respond...** in the Workflow window's Alerts:
   send what the site asked for (hidden, never kept), say it was done on the site, or dismiss it. Needs Claim Send.
   ([How-to](../how-to/use-the-workflow-window.md#answer-a-payers-site-that-needs-a-person), [design](../specs/clearinghouse-followups.md).)
+- **Eligibility in 5010 through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the eligibility request (270) is now sent in
+  the current X12 version, 5010, and its answer read in the same version; other clearinghouses keep the 4010 request they accept. Nothing
+  changes on screen. ([Design](../specs/clearinghouse-followups.md#8-ch-270-the-programs-270-in-5010).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

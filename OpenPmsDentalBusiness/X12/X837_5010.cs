@@ -49,23 +49,8 @@ namespace OpenPmsDentalBusiness
 			X12Sender sender=X12Sender.GetSender(clearinghouseClin,listQueueItems.Count==0 ? 0 : listQueueItems[0].ClinicNum);
 			//Interchange Control Header (Interchange number tracked separately from transactionNum)
 			//We set it to between 1 and 999 for simplicity
-			sw.Write("ISA"+s
-				+"00"+s//ISA01 2/2 Authorization Information Qualifier: 00=No Authorization Information Present (No meaningful information in ISA02).
-				+Sout(clearinghouseClin.ISA02,10,10)+s//ISA02 10/10 Authorization Information: Blank
-				+"00"+s//ISA03 2/2 Security Information Qualifier: 00=No Security Information Present (No meaningful information in ISA04).
-				+Sout(clearinghouseClin.ISA04,10,10)+s//ISA04 10/10 Security Information: Blank
-				+clearinghouseClin.ISA05+s//ISA05 2/2 Interchange ID Qualifier: ZZ=mutually defined. 30=TIN. Validated
-				+X12Generator.GetISA06(sender)+s//ISA06 15/15 Interchange Sender ID: Sender ID(TIN): the clearinghouse's Sender TIN, or the practice's TIN.
-				+clearinghouseClin.ISA07+s//ISA07 2/2 Interchange ID Qualifier: ZZ=mutually defined. 30=TIN. Validated
-				+Sout(clearinghouseClin.ISA08,15,15,true)+s//ISA08 15/15 Interchange Receiver ID: Validated to make sure length is at least 2.
-				+DateTime.Today.ToString("yyMMdd")+s//ISA09 6/6 Interchange Date: today's date.
-				+DateTime.Now.ToString("HHmm")+s//ISA10 4/4 Interchange Time: current time
-				+"^"+s//ISA11 1/1 Repetition Separator:
-				+"00501"+s//ISA12 5/5 Interchange Control Version Number:
-				+batchNum.ToString().PadLeft(9,'0')+s//ISA13 9/9 Interchange Control Number:
-				+"0"+s//ISA14 1/1 Acknowledgement Requested: 0=No Interchange Acknowledgment Requested.
-				+clearinghouseClin.ISA15+s//ISA15 1/1 Interchange Usage Indicator: T=Test, P=Production. Validated.
-				+isa16//ISA16 1/1 Component Element Separator:
+			//CH-270: the header is X12Generator.GetISA5010, which the 270 in 5010 writes too (ISA01 to ISA16 as they were here).
+			sw.Write(X12Generator.GetISA5010(clearinghouseClin,sender,batchNum,DateTime.Now,s,isa16,endSegment)
 				+endSegment);
 			//Just one functional group.
 			WriteFunctionalGroup(sw,listQueueItems,batchNum,clearinghouseClin,medType,sender);

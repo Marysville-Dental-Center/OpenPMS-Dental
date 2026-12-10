@@ -102,8 +102,9 @@ not yet do what `InsBatchVerifyCreateAdjustments` and `InsBatchVerifyChangeInsHi
 check (the connection is not in it), and `TryBatchPatInsVerify` does nothing, with one log line, while the default eligibility clearinghouse
 is the API, so the two never both write those tables.
 
-- The 270 the program writes today (4010, `004010X092A1`) goes to `requestClearinghouseEligibility` with `Prefer: wait=120` (the most the
-  API waits). Moving the program's 270 to 5010 is a separate package.
+- The 270 the program writes for this connection goes to `requestClearinghouseEligibility` with `Prefer: wait=120` (the most the
+  API waits). It was 4010 (`004010X092A1`) in this package; since [CH-270](../port-notes/CH-270.md) it is 5010 (`005010X279A1`) for this
+  connection, and the API answers in the request's version.
 - `200`: the 271 (or a 999 or TA1 for a 270 that could not be read) goes where an answer goes today.
 - `202`: the payer is slow. **From the insurance plan**, a progress window says "Waiting for the payer's answer" with **Cancel**; the program
   asks the inquiry's `x12` again at each `Retry-After` (kept between 1 and 60 seconds; 5 when the API names none) until the 271 comes or
