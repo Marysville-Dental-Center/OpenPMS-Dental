@@ -47,6 +47,11 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 - **Claim images through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the images attached in Edit Claim's Attachments
   tab go to the payer with the claim; Open PMS makes the attachment ID itself, and refuses a PDF or TIFF the API cannot print.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#attachments), [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments).)
+- **Changes from the OpenPMS API show at once.** When the API offers its event stream, the computer that retrieves claim reports picks
+  up each report as soon as the API has it, Claims to Send and Clearinghouse Payers show the API's changes while open, and **Workflow
+  alerts (n)** counts a new alert at once. The interval, Get Reports and Refresh stay for when the stream is down. Fixed with it: an
+  OpenPMS API clearinghouse with no report folder was never retrieved automatically.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#every-day), [design](../specs/clearinghouse-followups.md).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

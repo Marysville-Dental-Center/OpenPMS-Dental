@@ -4,6 +4,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>How the program signed the user in, for the API's audit log (createAuthSession's AuthMethod).</summary>
@@ -199,6 +201,29 @@ namespace OpenPmsDentalBusiness.Api {
 				apiCall.AccessToken=GetAccessToken();
 				return _apiTransport.SendForMedia(apiCall,mediaTypesAllowed);
 			}
+		}
+
+		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): opens the event stream (ApiTransport.OpenEventStreamAsync) with this
+		///session's token; a 401 refreshes once, as every call does. Throws ApiException (401 with MessageEnded once the session has ended). For
+		///ApiEventStream; on the stream's thread, never the UI thread (a refresh is network I/O).</summary>
+		public async Task<ApiEventConnection> OpenEventStreamAsync(string types,string lastEventId,TimeSpan readTimeout,CancellationToken cancellationToken) {
+			ApiCall apiCall=MakeEventStreamCall(types);
+			try {
+				return await _apiTransport.OpenEventStreamAsync(apiCall,lastEventId,readTimeout,cancellationToken).ConfigureAwait(false);
+			}
+			catch(ApiException ex) when(ex.Status==401) {
+				Refresh();
+				return await _apiTransport.OpenEventStreamAsync(MakeEventStreamCall(types),lastEventId,readTimeout,cancellationToken).ConfigureAwait(false);
+			}
+		}
+
+		private ApiCall MakeEventStreamCall(string types) {
+			ApiCall apiCall=new ApiCall(ApiOperations.StreamEvents);
+			if(types!="") {
+				apiCall.Query=new[] { new KeyValuePair<string,string>("Types",types) };
+			}
+			apiCall.AccessToken=GetAccessToken();
+			return apiCall;
 		}
 
 		///<summary>Ends the session (POST /auth/sessions/SignOut). The tokens are forgotten whatever the answer; a failure (the API down) is logged by the

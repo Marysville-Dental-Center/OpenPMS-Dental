@@ -7079,6 +7079,7 @@ namespace OpenPmsDental{
 			Clinics.LogOff();
 			//CRM-1: the CRM stops (its refresh, its windows, its buttons) before the session it uses ends (docs/specs/crm.md, 11.1).
 			StopCrm();
+			EndApiEvents();//API-EVENTS: the main window's subscriptions end before the session (and with it the stream)
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			EndWorkflow();//API-2: the Workflow window and the alert monitor end with the sign-in (3.7.1)
@@ -7317,6 +7318,7 @@ namespace OpenPmsDental{
 			catch { }
 			//CRM-1: the CRM stops before the session it uses ends (docs/specs/crm.md, 11.1).
 			StopCrm();
+			ODException.SwallowAnyException(EndApiEvents);//API-EVENTS
 			//API-0: sign out the user's OpenPMS API session, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			ODException.SwallowAnyException(EndWorkflow);//API-2 (3.7.1)

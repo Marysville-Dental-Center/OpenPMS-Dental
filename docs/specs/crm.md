@@ -727,7 +727,9 @@ as a `Source` member is the contact's `ReferralSource`, with `IsReferralSourceLi
    read serves reports. The Contacts tab's **Source** filter appears when the server's contacts carry `IsReferralSourceListed`, offers
    the sources seen, and sends `ReferralSource` (API-PIN2).
 3. **Events.** An event stream (Server-Sent Events) for staff clients. The refresh is behind one seam (`ICrmRefreshTrigger`): today a timer
-   (`PollingRefreshTrigger`, 11.5); an event-stream trigger replaces it, the timer kept as its fallback.
+   (`PollingRefreshTrigger`, 11.5); an event-stream trigger replaces it, the timer kept as its fallback. The stream's other half is built
+   (API-EVENTS, [clearinghouse-followups.md](clearinghouse-followups.md) section 7): the sign-in's `ApiEventStream`
+   (`ApiConnection.GetEvents`), where a trigger subscribes to `comm.*` with an `ApiEventRefresh`; the CRM's trigger is a package of its own.
 4. **Editing a note.** A note of one's own needs Communication Contacts only; another user's also Commlog Edit. The program already checks
    that (`CrmPermissions.CanEditNote`).
 5. **Calls and voicemails** get a `ContactName`. The Caller column uses it when present, else the caller ID name and the program's patient.

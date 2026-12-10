@@ -1,11 +1,13 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 3): the payers the OpenPMS API reaches, each with "Send claims automatically" (the payer's
 // ElectronicClaims, kept by the API). Opened from Setup > Family/Insurance > Clearinghouses. The API's calls run in a progress window, off the UI
 // thread; the logic is in OpenPmsApiClaimsToSend. CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): Add and Edit (and a double-click)
-// open Edit Payer, a payer's other settings and the payers the practice adds.
+// open Edit Payer, a payer's other settings and the payers the practice adds. API-EVENTS (section 7): while it is open and the OpenPMS API's event
+// stream runs, the payers are read again quietly on clearinghouse.payer.updated, the selection kept; Refresh stays.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -20,6 +22,9 @@ namespace OpenPmsDental {
 		private const int COLUMN_AUTOMATIC=4;
 		private ClearinghouseApiClient? _clearinghouseApiClient;
 		private List<ClearinghousePayerRow> _listRows=new List<ClearinghousePayerRow>();
+		///<summary>API-EVENTS: the read again on an event while the window is open; null when the stream does not run.</summary>
+		private ApiEventRefresh<int,List<ClearinghousePayerRow>>? _apiEventRefresh;
+		private ApiEventSubscription? _apiEventSubscription;
 
 		public FormClearinghousePayers() {
 			InitializeComponent();
@@ -30,6 +35,42 @@ namespace OpenPmsDental {
 
 		private void FormClearinghousePayers_Load(object sender,EventArgs e) {
 			RefreshRows();
+			StartEvents();
+		}
+
+		///<summary>API-EVENTS: subscribes while the window is open, when the sign-in's event stream runs; nothing otherwise (Refresh stays).</summary>
+		private void StartEvents() {
+			ApiEventStream? apiEventStream=ApiConnection.GetEvents();
+			if(apiEventStream==null) {
+				return;
+			}
+			ClearinghouseApiClient clearinghouseApiClient=GetClient();
+			_apiEventRefresh=new ApiEventRefresh<int,List<ClearinghousePayerRow>>("Clearinghouse Payers",
+				x => OpenPmsApiClearinghouseEvents.ReadPayerRows(clearinghouseApiClient,Carriers.GetName),ApplyEventRead,x => BeginInvoke(x));
+			_apiEventSubscription=apiEventStream.Subscribe(OpenPmsApiClearinghouseEvents.TypePayerUpdated,x => _apiEventRefresh?.Request(0),
+				() => _apiEventRefresh?.Request(0),x => BeginInvoke(x));
+			FormClosed+=(sender,e) => {
+				_apiEventSubscription?.Dispose();
+				_apiEventSubscription=null;
+				_apiEventRefresh?.Dispose();
+				_apiEventRefresh=null;
+			};
+		}
+
+		///<summary>On the UI thread: the payers read, with the selection kept.</summary>
+		private void ApplyEventRead(int state,List<ClearinghousePayerRow> listRows) {
+			if(IsDisposed) {
+				return;
+			}
+			int indexSelected=gridMain.GetSelectedIndex();
+			HashSet<long> hashSetPayerNums=new HashSet<long>();
+			if(indexSelected>-1 && gridMain.ListGridRows[indexSelected].Tag is ClearinghousePayerRow clearinghousePayerRowSelected) {
+				hashSetPayerNums.Add(clearinghousePayerRowSelected.PayerNum);
+			}
+			FillGrid(listRows);
+			foreach(int indexRow in OpenPmsApiClearinghouseEvents.GetIndicesToSelect(_listRows,hashSetPayerNums,x => x.PayerNum)) {
+				gridMain.SetSelected(indexRow,true);
+			}
 		}
 
 		private ClearinghouseApiClient GetClient() {

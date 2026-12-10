@@ -95,6 +95,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginVendorJobsThread",LogPath.Threads,() => BeginVendorJobsThread());
 					Logger.LogActionIfOverTimeLimit("BeginMaintenanceRemindersThread",LogPath.Threads,() => BeginMaintenanceRemindersThread());
 					Logger.LogActionIfOverTimeLimit("BeginWorkflowAlertsThread",LogPath.Threads,() => BeginWorkflowAlertsThread());
+					Logger.LogActionIfOverTimeLimit("BeginApiEventsThread",LogPath.Threads,() => BeginApiEventsThread());//API-EVENTS
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
 					return;
 				}
@@ -285,7 +286,9 @@ namespace OpenPmsDental {
 				if(claimReportComputer=="" || claimReportComputer!=Dns.GetHostName()) {
 					return;
 				}
-				Clearinghouses.RetrieveReportsAutomatic(false);//only run for the selected clinic, if clinics are enabled
+				//Only run for the selected clinic, if clinics are enabled. API-EVENTS: the OpenPMS API clearinghouse is skipped while the event stream
+				//retrieves its reports (FormOpenDentalEvents); the timer stays its fallback.
+				Clearinghouses.RetrieveReportsAutomatic(false,IsClaimReportSkipped);
 			});
 			odThread.AddExceptionHandler(ex => ex.DoNothing());
 			odThread.GroupName=FormODThreadNames.ClaimReport.GetDescription();

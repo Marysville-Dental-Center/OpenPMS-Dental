@@ -468,7 +468,9 @@ namespace OpenPmsDentalBusiness {
 			return abbr;
 		}
 
-		public static void RetrieveReportsAutomatic(bool isAllClinics) {
+		///<summary>The claim report timer's retrieval. funcIsSkipped (API-EVENTS, docs/specs/clearinghouse-followups.md, section 7): a clearinghouse
+		///the program's event stream retrieves for now (the OpenPMS API's, while the stream is connected), skipped; null skips none.</summary>
+		public static void RetrieveReportsAutomatic(bool isAllClinics,Func<Clearinghouse,bool> funcIsSkipped=null) {
 			Meth.NoCheckMiddleTierRole();
 			List<long> listClinicNums=new List<long>();
 			if(isAllClinics) {
@@ -487,6 +489,9 @@ namespace OpenPmsDentalBusiness {
 			long clearinghouseNumDefault=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
 			for(int i=0;i<listClearinghouses.Count;i++) {
 				Clearinghouse clearinghouseHq=listClearinghouses[i];
+				if(funcIsSkipped!=null && funcIsSkipped(clearinghouseHq)) {
+					continue;
+				}
 				Clearinghouse clearinghouseClin;
 				for(int j=0;j<listClinicNums.Count;j++) {
 					clearinghouseClin=OverrideFields(clearinghouseHq,listClinicNums[j]);
@@ -538,7 +543,9 @@ namespace OpenPmsDentalBusiness {
 		private static void RetrieveReportsAutomaticHelper(Clearinghouse clearinghouseClin,Clearinghouse clearinghouseHq,long clearinghouseNumDefault
 			,bool isTimeToRetrieve)
 		{
-			if(!Directory.Exists(clearinghouseClin.ResponsePath)) {
+			//API-EVENTS: the OpenPMS API's clearinghouse needs no folder (its reports are imported as they come, CH-API); before, one without a folder
+			//was never retrieved automatically.
+			if(!Directory.Exists(clearinghouseClin.ResponsePath) && clearinghouseClin.CommBridge!=EclaimsCommBridge.OpenPmsApi) {
 				return;
 			}
 			if(clearinghouseHq.ClearinghouseNum==clearinghouseNumDefault) {//If it's the default dental clearinghouse

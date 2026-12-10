@@ -115,6 +115,8 @@ namespace OpenPmsApi.Tests {
 		public FakeSchedulingRulesApi? SchedulingRules { get; set; }
 		///<summary>PREDET-2: the predeterminations this server serves, or null (none).</summary>
 		public FakePredeterminationsApi? Predeterminations { get; set; }
+		///<summary>API-EVENTS: the event stream (GET /events) this server serves, or null (none: 404).</summary>
+		public FakeEventsApi? Events { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -197,6 +199,14 @@ namespace OpenPmsApi.Tests {
 			recordedRequest.ClientThumbprint=x509Certificate2Client?.Thumbprint??"";
 			lock(_lock) {
 				_listRequests.Add(recordedRequest);
+			}
+			//API-EVENTS: the event stream stays open, written as the test sends events (FakeEventsApi); a request without a valid token answers 401 below.
+			FakeEventsApi? fakeEventsApi=Events;
+			if(fakeEventsApi!=null && recordedRequest.Method=="GET" && recordedRequest.PathAndQuery.Split('?')[0]=="/api/v1/events"
+				&& GetSessionOfToken(recordedRequest)!=0)
+			{
+				await fakeEventsApi.StreamAsync(httpContext,recordedRequest);
+				return;
 			}
 			(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=Answer(recordedRequest);
 			if(answer.isAbort) {
@@ -537,6 +547,7 @@ namespace OpenPmsApi.Tests {
 				return;
 			}
 			_isStopped=true;
+			Events?.EndAll();//API-EVENTS: the open streams end, so stopping does not wait for them
 			_webApplication.StopAsync().GetAwaiter().GetResult();
 		}
 

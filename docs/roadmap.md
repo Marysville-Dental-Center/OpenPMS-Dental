@@ -134,8 +134,7 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 - (The mailings to print: CH-MAIL; the payers' settings and payers the practice adds: CH-PAYERS; the interventions a person must
   handle: CH-INTERVENE; all done. Radiographs never go by fax, so that setting needs nothing.)
 - Claim attachments through the API.
-- The program's own 270 in 5010, and the API's events (reports and deliveries) in place of the timer and Refresh, once the program reads
-  the API's events.
+- (The program's own 270 in 5010: CH-270; the API's events in place of the timer and Refresh: API-EVENTS; both done.)
 
 Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,
 API-EVENTS, CH-270, CH-ATTACH and CH-RETRY, with questions for the owner ([specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)).
@@ -274,6 +273,9 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **A payer's site that needs a person** ([CH-INTERVENE](port-notes/CH-INTERVENE.md), owner, 2026-12-10): **Respond...** on the
   workflow alert opens Payer Site Needs a Person: send the code the site asked for, say it was done on the site, or dismiss it. Its
   pictures wait for a connected desktop.
+- **The API's event stream** ([API-EVENTS](port-notes/API-EVENTS.md), owner, 2026-12-10): one stream per sign-in for every area; claim
+  reports picked up as the API has them, Claims to Send, Clearinghouse Payers and Workflow alerts (n) read again as the API's events come;
+  the timers and Refresh stay as the fallback. No visual change.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery approved by the owner on 2026-12-08.

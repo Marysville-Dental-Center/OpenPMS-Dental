@@ -1,7 +1,9 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 2): the claims the OpenPMS API holds for a person to send, and the ones that failed, with
 // Send, Send by Mail and Send by Fax (HELD-FAX, section 7). CH-MAIL (docs/specs/clearinghouse-followups.md, section 4) renamed the window Claims to
 // Send and added To mail: the mailings to print, with Print, View, Mark Mailed and Cancel Mailing. Opened from Insurance Claims (Manage > Send
-// Claims). The API's calls run in a progress window, off the UI thread; the logic is in OpenPmsApiClaimsToSend.
+// Claims). The API's calls run in a progress window, off the UI thread; the logic is in OpenPmsApiClaimsToSend. API-EVENTS (section 7): while it is
+// open and the OpenPMS API's event stream runs, what is shown is read again quietly on clearinghouse.delivery.* (Held, Failed) and
+// clearinghouse.mailing.* (To mail), the selection kept; Refresh stays.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -24,6 +26,15 @@ namespace OpenPmsDental {
 		private ClearinghouseApiClient? _clearinghouseApiClient;
 		private List<HeldClaimRow> _listRows=new List<HeldClaimRow>();
 		private List<MailingRow> _listMailingRows=new List<MailingRow>();
+		///<summary>API-EVENTS: the read again on an event while the window is open; null when the stream does not run.</summary>
+		private ApiEventRefresh<int,ClaimsToSendRead>? _apiEventRefresh;
+		private readonly List<ApiEventSubscription> _listApiEventSubscriptions=new List<ApiEventSubscription>();
+
+		///<summary>API-EVENTS: what a read again found, for the view it was read for.</summary>
+		private sealed class ClaimsToSendRead {
+			public List<HeldClaimRow>? ListRows;
+			public List<MailingRow>? ListMailingRows;
+		}
 
 		///<summary>CH-MAIL: the clinic Insurance Claims shows, for To mail's filter; null for all (clinics off, or more than one shown).</summary>
 		public long? ClinicNum { get; set; }
@@ -45,6 +56,82 @@ namespace OpenPmsDental {
 
 		private void FormClaimsHeld_Load(object sender,EventArgs e) {
 			RefreshRows();
+			StartEvents();
+		}
+
+		///<summary>API-EVENTS: subscribes while the window is open, when the sign-in's event stream runs; nothing otherwise (Refresh stays).</summary>
+		private void StartEvents() {
+			ApiEventStream? apiEventStream=ApiConnection.GetEvents();
+			if(apiEventStream==null) {
+				return;
+			}
+			ClearinghouseApiClient clearinghouseApiClient=GetClient();
+			long? clinicNum=ClinicNum;
+			_apiEventRefresh=new ApiEventRefresh<int,ClaimsToSendRead>("Claims to Send",index => ReadForEvent(clearinghouseApiClient,clinicNum,index),
+				ApplyEventRead,x => BeginInvoke(x));
+			_listApiEventSubscriptions.Add(apiEventStream.Subscribe(OpenPmsApiClearinghouseEvents.PatternDeliveries,x => RequestEventRead(false),
+				() => RequestEventRead(false),x => BeginInvoke(x)));
+			_listApiEventSubscriptions.Add(apiEventStream.Subscribe(OpenPmsApiClearinghouseEvents.PatternMailings,x => RequestEventRead(true),
+				() => RequestEventRead(true),x => BeginInvoke(x)));
+			FormClosed+=(sender,e) => EndEvents();
+		}
+
+		///<summary>On the UI thread: a read again of what is shown, when the event is about it (deliveries for Held and Failed, mailings for To mail).
+		///</summary>
+		private void RequestEventRead(bool isMailEvent) {
+			if(IsDisposed || IsMailShown()!=isMailEvent) {
+				return;
+			}
+			_apiEventRefresh?.Request(comboShow.SelectedIndex);
+		}
+
+		///<summary>Off the UI thread: the rows of the view index; null when the API failed (logged; the grid keeps what it shows).</summary>
+		private static ClaimsToSendRead? ReadForEvent(ClearinghouseApiClient clearinghouseApiClient,long? clinicNum,int index) {
+			if(index==INDEX_MAIL) {
+				List<MailingRow>? listMailingRows=OpenPmsApiClearinghouseEvents.ReadMailingRows(clearinghouseApiClient,clinicNum,
+					OpenPmsApiClaimsToSend.GetPatientNamesFromDb,OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
+				return listMailingRows==null ? null : new ClaimsToSendRead { ListMailingRows=listMailingRows };
+			}
+			List<HeldClaimRow>? listRows=OpenPmsApiClearinghouseEvents.ReadHeldRows(clearinghouseApiClient,index==INDEX_FAILED,
+				OpenPmsApiClaimsToSend.GetPatientNamesFromDb,OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
+			return listRows==null ? null : new ClaimsToSendRead { ListRows=listRows };
+		}
+
+		///<summary>On the UI thread: the rows read, when the view is still the one they were read for, with the selection kept.</summary>
+		private void ApplyEventRead(int index,ClaimsToSendRead claimsToSendRead) {
+			if(IsDisposed || comboShow.SelectedIndex!=index) {
+				return;
+			}
+			if(claimsToSendRead.ListMailingRows!=null) {
+				HashSet<long> hashSetMailingNums=GetSelectedMailingRows().Select(x => x.MailingNum).ToHashSet();
+				FillMailingGrid(claimsToSendRead.ListMailingRows);
+				foreach(int indexRow in OpenPmsApiClearinghouseEvents.GetIndicesToSelect(_listMailingRows,hashSetMailingNums,x => x.MailingNum)) {
+					gridMain.SetSelected(indexRow,true);
+				}
+				return;
+			}
+			if(claimsToSendRead.ListRows==null) {
+				return;
+			}
+			int indexSelected=gridMain.GetSelectedIndex();
+			HashSet<long> hashSetDeliveryNums=new HashSet<long>();
+			if(indexSelected>-1 && gridMain.ListGridRows[indexSelected].Tag is HeldClaimRow heldClaimRowSelected) {
+				hashSetDeliveryNums.Add(heldClaimRowSelected.DeliveryNum);
+			}
+			FillGrid(claimsToSendRead.ListRows);
+			foreach(int indexRow in OpenPmsApiClearinghouseEvents.GetIndicesToSelect(_listRows,hashSetDeliveryNums,x => x.DeliveryNum)) {
+				gridMain.SetSelected(indexRow,true);
+			}
+			SetFaxButton();
+		}
+
+		private void EndEvents() {
+			foreach(ApiEventSubscription apiEventSubscription in _listApiEventSubscriptions) {
+				apiEventSubscription.Dispose();
+			}
+			_listApiEventSubscriptions.Clear();
+			_apiEventRefresh?.Dispose();
+			_apiEventRefresh=null;
 		}
 
 		private bool IsFailedShown() {

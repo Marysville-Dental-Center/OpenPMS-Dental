@@ -30,7 +30,9 @@ see [Claims to send](#claims-to-send).
 - **Send Claims** as before. The API's acknowledgement (999 or TA1) comes back at once and shows with the batch. If the API refuses the
   batch or cannot be reached, the claims stay unsent and the message says why.
 - **Get Reports** as before (or the automatic retrieval). Each report is imported as it comes; one that cannot be imported is tried again
-  next time.
+  next time. When the API offers its event stream, the computer that retrieves claim reports picks up each report as soon as the API has
+  it, without waiting for the interval; Claims to Send and Payers show the API's changes while they are open. **Refresh** and **Get
+  Reports** stay for when the stream is down.
 - **Eligibility** from the insurance plan (**Request** under **Request Electronic Benefits**): a window waits for the payer's answer, which usually takes
   under a minute. **Cancel** stops waiting; the answer then comes with the next Get Reports and is kept with the request in the plan's
   eligibility history.

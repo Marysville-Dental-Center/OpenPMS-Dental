@@ -14,6 +14,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
+using System.Threading.Tasks;
 using CodeBase;
 using DataConnectionBase;
 
@@ -166,6 +167,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public const int MaxAnswerBytes=16*1024*1024;
 		private const string MediaJson="application/json";
 		private const string MediaProblem="application/problem+json";
+		///<summary>API-EVENTS: the event stream's answer (streamEvents).</summary>
+		private const string MediaEventStream="text/event-stream";
 		///<summary>CH-API: X12 at the boundary (the clearinghouse).</summary>
 		public const string MediaX12="application/edi-x12";
 		///<summary>API-PIN2 (3.12): createAuthSession's 403 for a user the communication settings name as a service account (ExcludedUserNames).</summary>
@@ -676,6 +679,77 @@ namespace OpenPmsDentalBusiness.Api {
 				listNames.Add(nameShown);
 			}
 			return string.Join(", ",listNames);
+		}
+
+		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): opens the event stream (streamEvents) with the same TLS, certificate
+		///and token as every call: types (a comma-separated list of types and families) and lastEventId ("" for none, else the last EventNum, sent as
+		///Last-Event-ID). The answer's headers within DefaultTimeout; then the stream's lines are read with readTimeout and no overall limit. A failure
+		///status throws as for Send (a 401 for the session to refresh); a 200 that is not text/event-stream is refused as a whole. Not retried: the
+		///stream reconnects on its own schedule.</summary>
+		public async Task<ApiEventConnection> OpenEventStreamAsync(ApiCall apiCall,string lastEventId,TimeSpan readTimeout,CancellationToken cancellationToken) {
+			ApiOperation apiOperation=apiCall.Operation;
+			if(apiOperation.Method!="GET" || apiOperation.TypeResponse!=null || apiCall.Body!=null) {
+				throw new ArgumentException(apiOperation.OperationId+" is not an operation that answers with an event stream.",nameof(apiCall));
+			}
+			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
+				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
+			}
+			if(lastEventId!="" && !lastEventId.All(x => x>='0' && x<='9')) {
+				throw new ArgumentException("Last-Event-ID is an EventNum.",nameof(lastEventId));
+			}
+			Uri uri=BuildUri(apiCall);
+			using HttpRequestMessage httpRequestMessage=new HttpRequestMessage(HttpMethod.Get,uri);
+			httpRequestMessage.Version=System.Net.HttpVersion.Version11;
+			httpRequestMessage.VersionPolicy=HttpVersionPolicy.RequestVersionExact;
+			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaEventStream));
+			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaProblem));
+			if(apiOperation.NeedsToken) {
+				httpRequestMessage.Headers.Authorization=new AuthenticationHeaderValue("Bearer",apiCall.AccessToken);
+			}
+			if(lastEventId!="") {
+				httpRequestMessage.Headers.TryAddWithoutValidation("Last-Event-ID",lastEventId);
+			}
+			using CancellationTokenSource cancellationTokenSourceHeaders=new CancellationTokenSource(DefaultTimeout,_timeProvider);
+			using CancellationTokenSource cancellationTokenSourceLinked=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken,
+				cancellationTokenSourceHeaders.Token);
+			HttpResponseMessage httpResponseMessage;
+			try {
+				httpResponseMessage=await _httpClient.SendAsync(httpRequestMessage,HttpCompletionOption.ResponseHeadersRead,cancellationTokenSourceLinked.Token)
+					.ConfigureAwait(false);
+			}
+			catch(HttpRequestException ex) {
+				ApiConnectionFailedException apiConnectionFailedException=ConnectionFailed(apiOperation,ex);
+				throw Fail(new ApiUnavailableException(apiOperation.OperationId,apiConnectionFailedException.Message,ex));
+			}
+			catch(OperationCanceledException ex) when(!cancellationToken.IsCancellationRequested) {
+				throw Fail(new ApiUnavailableException(apiOperation.OperationId,"The OpenPMS API at "+Address+" did not answer within "
+					+(int)DefaultTimeout.TotalSeconds+" seconds.",ex));
+			}
+			int status=(int)httpResponseMessage.StatusCode;
+			string mediaType=httpResponseMessage.Content.Headers.ContentType?.MediaType??"";
+			if(status==200 && string.Equals(mediaType,MediaEventStream,StringComparison.OrdinalIgnoreCase)) {
+				try {
+					Stream stream=await httpResponseMessage.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+					return new ApiEventConnection(httpResponseMessage,stream,readTimeout,_timeProvider);
+				}
+				catch(Exception) {
+					httpResponseMessage.Dispose();
+					throw;
+				}
+			}
+			using(httpResponseMessage) {
+				byte[] arrayAnswer;
+				try {
+					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSourceLinked.Token,false);
+				}
+				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
+					throw Fail(new ApiUnavailableException(apiOperation.OperationId,"The OpenPMS API at "+Address+" stopped while answering.",ex));
+				}
+				//A failure status: problem details to an ApiException, as for every other call.
+				ReadAnswer<ApiEmpty>(apiCall,httpResponseMessage,arrayAnswer,"");
+				throw Fail(new ApiException(apiOperation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "+apiOperation.OperationId
+					+" is not an event stream."));
+			}
 		}
 
 		private ApiException Fail(ApiException apiException) {

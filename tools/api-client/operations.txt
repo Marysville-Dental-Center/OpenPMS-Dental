@@ -187,3 +187,5 @@ cancelClearinghouseMailing
 listClearinghouseInterventions
 getClearinghouseIntervention
 respondClearinghouseIntervention
+# API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the API's event stream (text/event-stream; no generated answer type).
+streamEvents

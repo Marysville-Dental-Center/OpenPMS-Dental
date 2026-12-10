@@ -24,6 +24,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private static ApiSession? _apiSession;
 		///<summary>What the server serves, read when the session opened (GET /capabilities); null when it could not be read.</summary>
 		private static SystemCapabilities? _systemCapabilities;
+		///<summary>API-EVENTS: this sign-in's event stream (GetEvents), ended with the session.</summary>
+		private static ApiEventStream? _apiEventStream;
 		public const string MessageSignedOut="The user signed out while the OpenPMS API session was being opened.";
 		///<summary>Counts the sign-ins' ends (EndSession), so a session opened outside the lock for a user who has since logged off is not kept.</summary>
 		private static long _generationSignIn;
@@ -157,6 +159,22 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the sign-in's event stream, made (not started) once this sign-in's
+		///session is open and its capabilities list streamEvents; null otherwise. Kept beside the session it uses and ended with it (EndSession).
+		///Never sends anything.</summary>
+		public static ApiEventStream? GetEvents() {
+			lock(_lock) {
+				if(_apiSession==null || !_apiSession.IsOpen || !ApiEventStream.IsServed(_systemCapabilities)) {
+					return null;
+				}
+				if(_apiEventStream==null) {
+					ApiSession apiSession=_apiSession;
+					_apiEventStream=new ApiEventStream(apiSession.OpenEventStreamAsync,TimeProvider.System);
+				}
+				return _apiEventStream;
+			}
+		}
+
 		///<summary>How the program signed the user in: the Windows sign-in when domain log-in is on and the user has a domain account, else its own.
 		///</summary>
 		public static ApiAuthMethod GetAuthMethod(Userod userod) {
@@ -176,12 +194,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///the tokens and the ETags whatever the answer. Never throws; does nothing when no session was opened.</summary>
 		public static void EndSession() {
 			ApiSession? apiSession;
+			ApiEventStream? apiEventStream;
 			lock(_lock) {
 				apiSession=_apiSession;
 				_apiSession=null;
 				_systemCapabilities=null;
+				apiEventStream=_apiEventStream;
+				_apiEventStream=null;
 				_generationSignIn++;
 			}
+			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();
 			if(apiSession==null) {
 				return;

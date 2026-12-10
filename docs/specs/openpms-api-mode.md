@@ -260,6 +260,13 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - **Cached tables** (preferences, definitions, providers, ...) in a routed area: the API's writes go through the same rules as the
   program's (proposal 5.5), signals to other workstations included, so the program's cache refresh keeps working. In the end state the
   program listens to `GET /api/v1/events` (Server-Sent Events) instead of polling the signal table; until then both work.
+- **The event stream** (API-EVENTS, [clearinghouse-followups.md](clearinghouse-followups.md) section 7): since API-EVENTS the program
+  reads `GET /api/v1/events` (`streamEvents`) whenever the API serves it: one stream per sign-in (`ApiEventStream`, kept beside the
+  session by `ApiConnection.GetEvents` and ended with it), `Types` the union of what is subscribed, resumed with `Last-Event-ID`, closed
+  while the user is inactive (3.5) and reopened at the next input. The transport's streaming call (`ApiTransport.OpenEventStreamAsync`)
+  uses the same TLS, certificate and token as every call, reads line by line with a read timeout of 45 seconds and no overall limit, and
+  refuses as a whole a line over 64 KiB or an event that is not a `SystemEvent`. Subscribers so far: the claim report retrieval, Claims
+  to Send, Clearinghouse Payers and Workflow alerts (n); the signal table's polling and every timer stay as the fallback.
 - **The security log:** the API writes its entries under the real user (proposal 6.3). For a routed write the adapter does not also write
   the entry the business method wrote, so nothing is logged twice; entries for what happens only in the program (opening a window, printing)
   stay the program's. Each area's package lists which entries move.
@@ -396,7 +403,8 @@ shown and read in UTC, marked "UTC", and the `HH:MM` fields (practice time, whic
 main window, on a thread of its own (`ODThread` "WorkflowAlerts", never the UI thread, and not inside `CheckAlerts`, whose worker also runs
 on the UI thread when it is called with `doRunOnThread: false`), at `AlertCheckFrequencySeconds` (Setup > Preferences > Main Window, "Check
 alerts every"; default 180 seconds, 0 = never), the setting the program already has for how often it checks for alerts, so there is no new
-setting and no schema change. **A poll is activity on the API session**, and 3.5 forbids keeping an idle session alive on a timer, so a poll
+setting and no schema change. (API-EVENTS: when the API serves its event stream, the count is also read at once on `workflow.alert.*`, so a
+payer's site waiting on a person shows without waiting for the interval; the interval stays as the fallback; 3.6.) **A poll is activity on the API session**, and 3.5 forbids keeping an idle session alive on a timer, so a poll
 (and the window's timed refresh) is skipped while the user has been inactive (`Security.DateTimeLastActivity`) longer than
 `AlertInactiveMinutes` (when set) or than the practice's log-off after inactivity (`SecurityLogOffAfterMinutes`, when set), or longer than 30
 minutes when neither is set. The session is opened on the first poll (the first use of 3.5; API-2 is the first package that opens it without
