@@ -1999,6 +1999,8 @@ Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The
   The other five parts' sorting is in the design's section 2.4, for the owner's review.
 - The other five parts' sorting (design section 2.4), asked as cards for front desk devices, speech and communication: "Yes, as designed"
   to each. The design is decided; API-SET-1 is next.
+- Gallery G-API-SET-3 (Setup > Appointments > Online Scheduling and Edit Rule Set's eight tabs, 32 pictures at 100% and 150%, drawn at
+  be9258daf): the owner, 2026-12-09: "Approval" (`approved.tsv`).
 
 ## The program's UX designed as a whole (2026-12-07)
 
@@ -2027,6 +2029,16 @@ program is designed as a whole ([scheduling-releases.md](../specs/scheduling-rel
 - A staff release's urgency and Open Dental's appointment priority (the ASAP List): "One concept (Recommended)". The API sets the planned
   appointment's priority from the urgency (OpenPMS-Dental-API `aec6844`).
 - Where a provider's defaults are set: "In the provider's window (Recommended)".
+- Gallery G-SREL-2 (the rule set's Releases tab and Edit Provider's Online Scheduling tab, 50 pictures at 100% and 150%, drawn at
+  009d72e63): the owner, 2026-12-09: "Approval" (`approved.tsv`). SREL-2's three questions (its port note) were not part of it.
+- SREL-2's three questions, asked as cards on 2026-12-09:
+  - A provider's defaults when several rule sets cover the provider: "One set, copied (Recommended)": the provider has one set of
+    defaults, and Save writes it into every rule set that covers the provider.
+  - A release made by hand and the provider's latest date: "Yes, the provider's (Recommended)": a release with no latest date takes
+    the provider's, else the rule set's, as automatic releases do.
+  - "Any time" for one release while the provider has defaults: "Add 'Any time' (Recommended)": the release gets a choice of any time
+    in the provider's schedule, overriding the defaults for that release.
+  Package SREL-3 builds the three (API specification, the service's design, the program).
 
 ## Parallel tracks (2026-12-07)
 

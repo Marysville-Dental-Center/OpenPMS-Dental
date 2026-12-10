@@ -52,6 +52,10 @@ against the fake API.
 
 ## Owner questions
 
+Answered on 2026-12-09 ([owner-questions.md](../decisions/owner-questions.md), "Scheduling releases in the program"): 1. one set of
+defaults per provider, written into every covering rule set; 2. yes, a release by hand takes the provider's latest date; 3. add "Any
+time" for one release. Package SREL-3 builds them; the questions as they were asked:
+
 1. **Which rule set's defaults a release takes** when more than one rule set covers the provider's clinic (one per audience, or one for
    the clinic and one for all clinics): the API's implementation does not say yet. Should the program offer one set of defaults per
    provider and write it to every rule set that covers the provider, instead of one row per rule set?
@@ -75,4 +79,4 @@ against the fake API.
   not served, a new provider, no API address), before and after, at 100% and 150% (`OPMS_APISET3_GALLERY`; FitGallery with
   `OPMS_UI_SREL2_GALLERY_STATE`, `ReleaseDefaultsGallery`), audited before the owner sees it (the automatic rule's panel 2 px wider than its
   group, the empty list's collapsing column). FitGallery draws the provider window's grids and lists at their 100% font in its 150%
-  pictures, before and after alike.
+  pictures, before and after alike. Approved by the owner on 2026-12-09 (`approved.tsv`, after at 009d72e63).

@@ -98,4 +98,7 @@ fault, fixed:
   it checked each control against the window only. `WpfGalleryKit.Audit` now also fails a control that runs past any element it is drawn
   in (but a scroll viewer's content), for every gallery that uses it; the other galleries pass it.
 
+The owner approved gallery G-API-SET-3 on 2026-12-09 (`approved.tsv`, after at be9258daf). SREL-2 redrew the rule set pictures with the
+Releases tab in the tab strip; those are approved with G-SREL-2.
+
 **How-to:** [set up online scheduling](../how-to/set-up-online-scheduling.md).
