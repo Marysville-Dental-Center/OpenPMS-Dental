@@ -130,10 +130,10 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 ([specs/clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md) section 7; [specs/held-claims.md](specs/held-claims.md),
 "Not in this package"):
 
-- Retrying a failed delivery from Held Claims (the API's `retryClearinghouseDelivery`), once staff trust the failure reasons.
+- Retrying a failed delivery from Claims to Send (the API's `retryClearinghouseDelivery`), once staff trust the failure reasons.
 - The payers' other settings in Clearinghouse Payers (fax number, address, channel order, radiographs by fax, tax ID) and payers the
   practice adds.
-- The mailings to print (claims sent by mail) and the interventions a person must handle, in the program.
+- The interventions a person must handle, in the program. (The mailings to print: CH-MAIL, done.)
 - Claim attachments through the API.
 - The program's own 270 in 5010, and the API's events (reports and deliveries) in place of the timer and Refresh, once the program reads
   the API's events.
@@ -264,6 +264,9 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   OpenPMS API, with Send Claims, Get Reports and eligibility as before; its gallery approved by the owner on 2026-12-07.
 - **Held claims, each sent by a person** ([HELD-CLAIMS](port-notes/HELD-CLAIMS.md), owner, 2026-12-06): Held Claims in Insurance Claims and
   each payer's Send Claims Automatically; its gallery approved by the owner on 2026-12-07.
+- **The claims to mail, printed in the program** ([CH-MAIL](port-notes/CH-MAIL.md), owner, 2026-12-10): Held Claims became Claims to Send,
+  with To mail: print the packets in a preview served from memory, mark them printed and mailed, view or cancel one; gallery G-CH-MAIL
+  awaits the owner.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery approved by the owner on 2026-12-08.

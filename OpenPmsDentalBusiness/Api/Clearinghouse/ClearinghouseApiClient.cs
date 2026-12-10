@@ -1,5 +1,7 @@
 // Claims, reports and eligibility through the OpenPMS API: the clearinghouse operations the program calls, X12 at the boundary. Package CH-API
-// (docs/specs/clearinghouse-openpms-api.md, section 2); held claims and the payers' ElectronicClaims, package HELD-CLAIMS (docs/specs/held-claims.md). The X12 is patient data: it is never logged, only operation names, numbers and statuses.
+// (docs/specs/clearinghouse-openpms-api.md, section 2); held claims and the payers' ElectronicClaims, package HELD-CLAIMS (docs/specs/held-claims.md); the
+// mailings to print, package CH-MAIL (docs/specs/clearinghouse-followups.md, section 4). The X12 and the mailings' PDFs are patient data: they are never
+// logged, only operation names, numbers and statuses.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -30,6 +32,21 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			+"OpenPMS API connection in the connection settings tool.";
 		public const string MessageNotServedPayers="The OpenPMS API does not offer the clearinghouse payers that this version of Open PMS uses. Check "
 			+"the OpenPMS API connection in the connection settings tool.";
+		///<summary>CH-MAIL (docs/specs/clearinghouse-followups.md, section 4): what Claims to Send's To mail calls.</summary>
+		public static IReadOnlyList<string> OperationIdsMailings { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.ListClearinghouseMailings.OperationId,ApiOperations.PrintClearinghouseMailings.OperationId,
+			ApiOperations.GetClearinghouseMailing.OperationId,ApiOperations.GetClearinghouseMailingDocument.OperationId,
+			ApiOperations.MarkClearinghouseMailingPrinted.OperationId,ApiOperations.MarkClearinghouseMailingMailed.OperationId,
+			ApiOperations.CancelClearinghouseMailing.OperationId });
+		public const string MessageNotServedMailings="The OpenPMS API does not offer the mailings to print that this version of Open PMS uses.";
+		///<summary>CH-MAIL: the mailings' PDFs (printClearinghouseMailings, getClearinghouseMailingDocument).</summary>
+		public const string MediaPdf="application/pdf";
+		///<summary>CH-MAIL: where the labels go in a print (printClearinghouseMailings' Labels).</summary>
+		public const string LabelsPacket="Packet";
+		public const string LabelsSheet="Sheet";
+		public const string LabelsNone="None";
+		///<summary>CH-MAIL: the most mailings one print asks for (the API takes 500; the query stays short).</summary>
+		public const int MaxMailingsPerPrint=100;
 		///<summary>The most deliveries or payers one list reads (pages of ReportPageSize).</summary>
 		public const int MaxListItems=2000;
 		///<summary>The delivery states and channels the program asks for or sends (the specification's ClearinghouseDeliveryState, ClearinghouseChannel).
@@ -246,6 +263,112 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				Body=new ClearinghousePayerUpdate { ElectronicClaims=isAutomatic ? ElectronicClaimsAutomatic : ElectronicClaimsHeld },
 			};
 			return _funcSession().Send<ClearinghousePayer>(apiCall).Value!;
+		}
+
+		///<summary>CH-MAIL: the mailings waiting to be printed or mailed (no State), oldest first, page by page, at most MaxListItems; clinicNum: only
+		///that clinic's (null: all).</summary>
+		public List<ClearinghouseMailing> ListMailings(long? clinicNum) {
+			CheckServed(OperationIdsMailings,MessageNotServedMailings);
+			List<ClearinghouseMailing> listMailings=new List<ClearinghouseMailing>();
+			for(int offset=0;offset<MaxListItems;offset+=ReportPageSize) {
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+				if(clinicNum!=null && clinicNum>0) {
+					listQuery.Add(new KeyValuePair<string,string>("ClinicNum",clinicNum.Value.ToString(CultureInfo.InvariantCulture)));
+				}
+				listQuery.Add(new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)));
+				listQuery.Add(new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)));
+				ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghouseMailings) { Query=listQuery };
+				ClearinghouseMailingList clearinghouseMailingList=_funcSession().Send<ClearinghouseMailingList>(apiCall).Value!;
+				listMailings.AddRange(clearinghouseMailingList.Items);
+				if(clearinghouseMailingList.Items.Count<ReportPageSize || string.IsNullOrEmpty(clearinghouseMailingList.Next)) {
+					break;
+				}
+			}
+			return listMailings.Take(MaxListItems).ToList();
+		}
+
+		///<summary>CH-MAIL: one PDF of the mailings (printClearinghouseMailings), each packet on new sheets, the labels as labels says (LabelsPacket,
+		///LabelsSheet, LabelsNone). At least one and at most MaxMailingsPerPrint mailings. Fetching marks nothing printed. The PDF stays in memory.
+		///</summary>
+		public byte[] PrintMailings(IReadOnlyList<long> listMailingNums,string labels) {
+			CheckServed(OperationIdsMailings,MessageNotServedMailings);
+			if(listMailingNums.Count==0 || listMailingNums.Count>MaxMailingsPerPrint || listMailingNums.Any(x => x<=0)) {
+				throw new ArgumentException("Between 1 and "+MaxMailingsPerPrint+" mailings are printed at once.",nameof(listMailingNums));
+			}
+			if(labels!=LabelsPacket && labels!=LabelsSheet && labels!=LabelsNone) {
+				throw new ArgumentException("Labels is Packet, Sheet or None.",nameof(labels));
+			}
+			ApiCall apiCall=new ApiCall(ApiOperations.PrintClearinghouseMailings) {
+				Query=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("MailingNums",string.Join(",",listMailingNums.Select(x => x.ToString(CultureInfo.InvariantCulture)))),
+					new KeyValuePair<string,string>("Labels",labels),
+				},
+				Timeout=TimeSpan.FromSeconds(120),
+			};
+			return ReadPdf(apiCall);
+		}
+
+		///<summary>CH-MAIL: one mailing's print-ready packet (getClearinghouseMailingDocument, Part Packet), in memory.</summary>
+		public byte[] GetMailingDocument(long mailingNum) {
+			CheckServed(OperationIdsMailings,MessageNotServedMailings);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetClearinghouseMailingDocument) {
+				PathValues=new Dictionary<string,long> { { "MailingNum",mailingNum } },
+				Query=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("Part","Packet") },
+				Timeout=TimeSpan.FromSeconds(120),
+			};
+			return ReadPdf(apiCall);
+		}
+
+		///<summary>CH-MAIL: a PDF answer, refused as a whole unless it is one (application/pdf, starting with %PDF-).</summary>
+		private byte[] ReadPdf(ApiCall apiCall) {
+			ApiMedia apiMedia=_funcSession().SendForMedia(apiCall,new[] { MediaPdf });
+			if(!IsPdf(apiMedia.Bytes)) {
+				throw new ApiException(apiCall.Operation.OperationId,apiMedia.Status,"invalid_answer","","The OpenPMS API's answer to "
+					+apiCall.Operation.OperationId+" is not a PDF.");
+			}
+			return apiMedia.Bytes;
+		}
+
+		///<summary>CH-MAIL: true when bytes start with a PDF header (%PDF-).</summary>
+		public static bool IsPdf(byte[] bytes) {
+			return bytes.Length>=5 && bytes[0]==(byte)'%' && bytes[1]==(byte)'P' && bytes[2]==(byte)'D' && bytes[3]==(byte)'F' && bytes[4]==(byte)'-';
+		}
+
+		///<summary>CH-MAIL: records that a mailing was printed (markClearinghouseMailingPrinted). idempotencyKey: one per mailing and action.</summary>
+		public ClearinghouseMailing MarkMailingPrinted(long mailingNum,string idempotencyKey) {
+			CheckServed(OperationIdsMailings,MessageNotServedMailings);
+			ApiCall apiCall=new ApiCall(ApiOperations.MarkClearinghouseMailingPrinted) {
+				PathValues=new Dictionary<string,long> { { "MailingNum",mailingNum } },
+				IdempotencyKey=idempotencyKey,
+			};
+			return _funcSession().Send<ClearinghouseMailing>(apiCall).Value!;
+		}
+
+		///<summary>CH-MAIL: records that a mailing went in the mail on dateMailed, with its tracking number (null: none; at most 100 characters)
+		///(markClearinghouseMailingMailed). A cancelled mailing is a 409.</summary>
+		public ClearinghouseMailing MarkMailingMailed(long mailingNum,DateTime dateMailed,string? trackingNumber,string idempotencyKey) {
+			CheckServed(OperationIdsMailings,MessageNotServedMailings);
+			ApiCall apiCall=new ApiCall(ApiOperations.MarkClearinghouseMailingMailed) {
+				PathValues=new Dictionary<string,long> { { "MailingNum",mailingNum } },
+				IdempotencyKey=idempotencyKey,
+				Body=new MarkClearinghouseMailingMailedRequest {
+					DateMailed=DateOnly.FromDateTime(dateMailed),
+					TrackingNumber=string.IsNullOrWhiteSpace(trackingNumber) ? null : trackingNumber!.Trim(),
+				},
+			};
+			return _funcSession().Send<ClearinghouseMailing>(apiCall).Value!;
+		}
+
+		///<summary>CH-MAIL: cancels a mailing that will not be sent, with the reason (at most 255 characters) (cancelClearinghouseMailing). A mailed one
+		///is a 409.</summary>
+		public ClearinghouseMailing CancelMailing(long mailingNum,string reason,string idempotencyKey) {
+			CheckServed(OperationIdsMailings,MessageNotServedMailings);
+			ApiCall apiCall=new ApiCall(ApiOperations.CancelClearinghouseMailing) {
+				PathValues=new Dictionary<string,long> { { "MailingNum",mailingNum } },
+				IdempotencyKey=idempotencyKey,
+				Body=new CancelClearinghouseMailingRequest { Reason=reason.Trim() },
+			};
+			return _funcSession().Send<ClearinghouseMailing>(apiCall).Value!;
 		}
 
 		///<summary>The inquiry an eligibility answer names: its Openpms-Inquiry header, else the number at the end of Location

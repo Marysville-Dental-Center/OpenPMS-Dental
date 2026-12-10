@@ -190,8 +190,8 @@ namespace CodeBase.Controls {
 			return true;
 		}
 
-		///<summary>The content type of a file by its extension: the page's html (UTF-8), the image types, and application/octet-stream for anything
-		///else.</summary>
+		///<summary>The content type of a file by its extension: the page's html (UTF-8), the image types, a PDF (ODWebView2.NavigateToPdf), and
+		///application/octet-stream for anything else.</summary>
 		public static string GetContentType(string fileName) {
 			string ext="";
 			try {
@@ -226,6 +226,8 @@ namespace CodeBase.Controls {
 					return "image/svg+xml";
 				case ".css":
 					return "text/css; charset=utf-8";
+				case ".pdf":
+					return "application/pdf";
 				default:
 					return "application/octet-stream";
 			}
@@ -366,6 +368,12 @@ namespace CodeBase.Controls {
 			Path=System.IO.Path.Combine(folder,WebView2PageStore.PageFileName);
 			Uri=new Uri(Path).AbsoluteUri;
 			_dictFiles=dictFiles;
+		}
+
+		///<summary>CH-MAIL: the file: address of one of the page's files (name, a plain file name), which the browser may navigate to instead of the
+		///page (ODWebView2.NavigateToPdf).</summary>
+		public string GetFileUri(string name) {
+			return new Uri(System.IO.Path.Combine(Folder,name)).AbsoluteUri;
 		}
 
 		///<summary>The names of the page's files, the page included.</summary>

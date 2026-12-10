@@ -83,7 +83,8 @@ changed the payer meanwhile) reloads the row and says so; nothing else of the pa
 `ClearinghouseApiClient` gains `ListDeliveries(state)`, `SendDelivery(deliveryNum,channel,key)`, `ListPayers()`, `GetPayer(payerNum)`
 (with its ETag) and `UpdatePayerElectronicClaims(payerNum,eTag,isAutomatic)`. Each window checks that the API serves its operations
 (`/capabilities`): Held Claims `listClearinghouseDeliveries` and `sendClearinghouseDelivery`; Clearinghouse Payers the three payer
-operations. The logic (rows, keys, answers to messages) is in a business class, `OpenPmsApiHeldClaims`, testable without a window. The
+operations. The logic (rows, keys, answers to messages) is in a business class, `OpenPmsApiHeldClaims` (renamed `OpenPmsApiClaimsToSend`
+by CH-MAIL, which also renamed the window Claims to Send), testable without a window. The
 specification pin moves to `51454e3` and the operations are added to `tools/api-client/operations.txt`.
 
 ## 5. Tests

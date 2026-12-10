@@ -3,7 +3,7 @@
 # designer/code: uses in designer files / 'new' in code (by name). styled: yes (in the new look, by the code named), keeps (Windows'
 # own or content, the reason given), n/a (draws nothing). coverage: the row of tests/UiRefreshTests/Data/coverage.tsv, or why none.
 type	drawn	designer	code	styled	by	coverage	fix_or_reason
-CodeBase.Controls.ODWebView2	own control	19	4	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	web content (section 1)
+CodeBase.Controls.ODWebView2	own control	20	4	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	web content (section 1)
 CodeBase.PrintPanel	own control	1	0	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a print surface: documents
 CodeBase.UiProgressRing	own control	2	0	yes	UiProgressRing (UI-LOAD)	CodeBase/UI/UiProgressRing	the busy indicator: an indeterminate Fluent ring in Accent, static when Windows' animations are off
 ODWebView2	own control	2	4	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	web content (section 1)
@@ -24,9 +24,9 @@ OpenPmsDental.SheetEditMobilePreviewPanel	own control	1	0	keeps		(outside covera
 OpenPmsDental.TableTimeBar	own control	3	0	yes	TableTimeBar.PaintModern (UI-13)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a framed column of 5-minute cells, filled cells Accent/AccentSubtle, cells, letters and slider steps at the window's scale (owner row 'Time pattern on the left looks odd')
 OpenPmsDental.TextBoxWiki	own control	1	0	yes	UiInputFrame (UI-12); UiScrollLook (UI-13)	CodeBase/UI/UiInputFrame	a rich text box: framed; scroll bars in the Fluent look
 OpenPmsDental.ToothChartTextBelowStrip	own control	1	0	yes	ToothChartTextBelowStrip (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
-OpenPmsDental.UI.Button	own control	2925	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
+OpenPmsDental.UI.Button	own control	2931	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
 OpenPmsDental.UI.CheckBox	own control	1267	4	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
-OpenPmsDental.UI.ComboBox	own control	564	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
+OpenPmsDental.UI.ComboBox	own control	565	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
 OpenPmsDental.UI.ComboBoxClinicPicker	own control	84	0	yes	ComboBoxClinicPicker (UI-4b)	OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	
 OpenPmsDental.UI.ControlApptPanel	own control	1	0	keeps		OpenPmsDental/UI/Appt/ControlApptPanel*	appointment-book content (UQ-8); its two scroll bars in the Fluent look (UiScrollLook, UI-13)
 OpenPmsDental.UI.ControlApptProvSlider	own control	1	0	yes	ControlApptProvSlider (UI-4c)	OpenPmsDental/UI/Appt/ControlApptProvSlider	the appointment edit window's time pattern
@@ -94,16 +94,16 @@ System.Windows.Forms.FontDialog	stock	1	0	keeps		(outside coverage.tsv: it lists
 System.Windows.Forms.GroupBox	stock	36	3	yes	UiGroupBoxLook (UI-PLAIN)	CodeBase/UI/UiLooks	the plain windows' group boxes (and the program's one hidden legacy group) drawn like UI.GroupBox: 6 px corners, 1 px Stroke, the title inside at the top left
 System.Windows.Forms.HScrollBar	stock	1	2	yes	UiScrollLook (UI-13)	CodeBase/UI/UiScrollLook	flat Surface track, StrokeStrong pill thumb, Fluent chevrons
 System.Windows.Forms.Integration.ElementHost	stock	10	1	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	hosts a WPF control: the WPF rows below
-System.Windows.Forms.Label	stock	4888	38	yes	UI-2a fonts; plain text in Text on the container	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a label draws its text only: the font tokens (UI-2a/UI-2b) and the grid (UI-12); a LightGray block label gets UiBlockLook, an ActiveCaption grid title UiCaptionLook (Accent, TextOnAccent, the title font) (UI-13)
+System.Windows.Forms.Label	stock	4889	38	yes	UI-2a fonts; plain text in Text on the container	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a label draws its text only: the font tokens (UI-2a/UI-2b) and the grid (UI-12); a LightGray block label gets UiBlockLook, an ActiveCaption grid title UiCaptionLook (Accent, TextOnAccent, the title font) (UI-13)
 System.Windows.Forms.LinkLabel	stock	2	4	yes	UiLooks.SetLinkLabelLook (UI-13)	CodeBase/UI/UiLooks	links in Accent
 System.Windows.Forms.ListBox	stock	11	1	yes	UiScrollLook (UI-13) scroll bars; UiBorderLook-free (Windows' flat list border)	CodeBase/UI/UiScrollLook	its scroll bars in the Fluent look; the items keep Windows' list (the program's own list is UI.ListBox)
 System.Windows.Forms.ListView	stock	5	0	yes	UiLooks.AttachExplorerTheme and UiScrollLook (UI-13)	CodeBase/UI/UiLooks	Windows 11's Explorer theme; scroll bars in the Fluent look
 System.Windows.Forms.MenuStrip	stock	2	0	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	the token renderer
-System.Windows.Forms.MessageBox	stock	0	1923	keeps		OpenPmsDental/UI/MessageBox	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
+System.Windows.Forms.MessageBox	stock	0	1929	keeps		OpenPmsDental/UI/MessageBox	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.NumericUpDown	stock	11	0	yes	UiInputFrame and UiUpDownLook (UI-12)	CodeBase/UI/UiUpDownLook	framed; its arrows as the combo box's chevrons
 System.Windows.Forms.OpenFileDialog	stock	4	42	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.PageSetupDialog	stock	1	0	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
-System.Windows.Forms.Panel	stock	102	10	yes	UiBorderLook (UI-13) for bordered panels; UiScrollLook (UI-13) for scrolling ones	CodeBase/UI/UiLooks	a 3-D or black border flat StrokeStrong; AutoScroll bars in the Fluent look; a thin dark childless panel (a divider) one 1 px Stroke line (UiSeparatorLook); a plain panel draws only its colour
+System.Windows.Forms.Panel	stock	104	10	yes	UiBorderLook (UI-13) for bordered panels; UiScrollLook (UI-13) for scrolling ones	CodeBase/UI/UiLooks	a 3-D or black border flat StrokeStrong; AutoScroll bars in the Fluent look; a thin dark childless panel (a divider) one 1 px Stroke line (UiSeparatorLook); a plain panel draws only its colour
 System.Windows.Forms.PictureBox	stock	18	1	yes	UiBorderLook (UI-13)	CodeBase/UI/UiLooks	a 3-D or black border flat StrokeStrong; the picture is content
 System.Windows.Forms.PrintDialog	stock	1	1	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.PrintPreviewControl	stock	6	1	yes	UiScrollLook (UI-13) scroll bars	CodeBase/UI/UiScrollLook	the pages are documents; the scroll bars in the Fluent look (the program's own is ODPrintPreviewControl, UI-4c)

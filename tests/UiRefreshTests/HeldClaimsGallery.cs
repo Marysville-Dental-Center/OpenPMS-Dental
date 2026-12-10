@@ -1,7 +1,8 @@
 // The gallery of HELD-CLAIMS (docs/specs/held-claims.md, section 5): Insurance Claims' toolbar with Held Claims, Clearinghouses with Payers, and
 // the two new windows, as FitGallery draws them. FitGallery runs no Load and has no database, so the state is filled here, only when
 // OPMS_UI_HELD_GALLERY_STATE is set: "before" draws the toolbar and Clearinghouses as they were (no API address) and the new windows empty;
-// "after" with an API address and fictional rows (Example names, EX claim numbers). Nothing is shown; no database.
+// "after" with an API address and fictional rows (Example names, EX claim numbers); CH-MAIL (docs/specs/clearinghouse-followups.md, section 4):
+// "mail" draws Claims to Send showing To mail with fictional mailings. Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -25,17 +26,17 @@ namespace UiRefreshTests {
 
 		public static void Prepare(Control root,string window) {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
-			if(state!="before" && state!="after") {
+			if(state!="before" && state!="after" && state!="mail") {
 				return;
 			}
-			bool isAfter=state=="after";
+			bool isAfter=state=="after" || state=="mail";
 			Form? form=root as Form ?? root.FindForm();
 			if(form==null) {
 				return;
 			}
 			switch(window) {
 				case WINDOW_CLAIMS_SEND:
-					Set(form,"_isHeldClaimsShown",isAfter);
+					Set(form,"_isClaimsToSendShown",isAfter);
 					Call(form,"LayoutToolBars");
 					break;
 				case WINDOW_CLEARINGHOUSES:
@@ -46,19 +47,33 @@ namespace UiRefreshTests {
 					}
 					break;
 				case WINDOW_HELD:
-					//The constructor's texts, which FitGallery's sample content replaces: Show's two states and the line over the grid.
+					//The constructor's texts, which FitGallery's sample content replaces: Show's three states, the labels' choices and the line over the grid.
 					OpenPmsDental.UI.ComboBox comboShow=(OpenPmsDental.UI.ComboBox)Get(form,"comboShow");
 					comboShow.Items.Clear();
 					comboShow.Items.Add("Held");
+					comboShow.Items.Add("To mail");
 					comboShow.Items.Add("Failed");
-					comboShow.SelectedIndex=0;
+					comboShow.SelectedIndex=state=="mail" ? 1 : 0;
+					OpenPmsDental.UI.ComboBox comboLabels=(OpenPmsDental.UI.ComboBox)Get(form,"comboLabels");
+					comboLabels.Items.Clear();
+					comboLabels.Items.Add("With each packet");
+					comboLabels.Items.Add("On a label sheet");
+					comboLabels.Items.Add("None");
+					comboLabels.SelectedIndex=0;
 					//The box's text at the body font at the scale, as LayoutManager scales it on a 150% screen (as ChApiGallery).
 					string textScale=Environment.GetEnvironmentVariable(FitGallery.VARIABLE_SCALE)??"";
 					if(textScale.Trim()!="") {
 						float scale=float.Parse(textScale.Trim(),CultureInfo.InvariantCulture);
 						comboShow.Font=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size*scale,UiTheme.FontBody.Style);
+						comboLabels.Font=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size*scale,UiTheme.FontBody.Style);
 					}
 					Call(form,"FillInfo");
+					if(state=="mail") {
+						//CH-MAIL: To mail with fictional mailings, the first one selected as staff would before Print or View.
+						Call(form,"FillMailingGrid",MakeMailingRows());
+						((OpenPmsDental.UI.GridOD)Get(form,"gridMain")).SetSelected(0,true);
+						break;
+					}
 					Call(form,"FillGrid",isAfter ? MakeHeldRows() : new List<HeldClaimRow>());
 					if(isAfter) {
 						//HELD-FAX: the first claim's payer takes faxes; selected, as staff would, so Send by Fax shows enabled.
@@ -68,7 +83,7 @@ namespace UiRefreshTests {
 					}
 					break;
 				case WINDOW_PAYERS:
-					((Control)Get(form,"labelSetting")).Text=OpenPmsApiHeldClaims.MessageSettingLine;
+					((Control)Get(form,"labelSetting")).Text=OpenPmsApiClaimsToSend.MessageSettingLine;
 					Call(form,"FillGrid",isAfter ? MakePayerRows() : new List<ClearinghousePayerRow>());
 					break;
 			}
@@ -83,6 +98,19 @@ namespace UiRefreshTests {
 					ClaimIdentifier="EX1002",How="Electronic, Mail",State="Held",IsHeld=true },
 				new HeldClaimRow { DeliveryNum=1,DateCreated=dateTime.AddDays(-1),PatientName="Test, Riley",CarrierName="Example Mutual",
 					ClaimIdentifier="EX1001",How="Electronic",State="Held",IsHeld=true },
+			};
+		}
+
+		///<summary>CH-MAIL: fictional mailings, oldest first as the API lists them.</summary>
+		private static List<MailingRow> MakeMailingRows() {
+			DateTime dateTime=new DateTime(2026,12,8,16,40,0);
+			return new List<MailingRow> {
+				new MailingRow { MailingNum=1,DateCreated=dateTime,PatientName="Sample, Jordan",CarrierName="Example Dental Plan",ClaimIdentifier="EX1002",
+					Packet="Claim form, images, label; 4 pages",State="Waiting" },
+				new MailingRow { MailingNum=2,DateCreated=dateTime.AddHours(17),PatientName="Test, Riley",CarrierName="Sample Benefits",ClaimIdentifier="EX1004",
+					Packet="Claim form, label; 2 pages",State="Waiting" },
+				new MailingRow { MailingNum=3,DateCreated=dateTime.AddHours(18),PatientName="Example, Casey",CarrierName="Example Mutual",ClaimIdentifier="EX1005",
+					Packet="Cover letter, images, label; 3 pages",State="Printed" },
 			};
 		}
 

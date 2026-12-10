@@ -22,7 +22,8 @@ Manage. There is no login or password to set: each computer uses its own connect
 6. **Save**. In the Clearinghouses list, select it and click **Dental** under **Set Default**, and **Eligibility** to use it for
    eligibility too.
 
-A claim to a payer the API reaches through the payer's website waits until a person sends it: see [Held claims](#held-claims).
+A claim to a payer the API reaches through the payer's website waits until a person sends it, and a claim sent by mail waits to be printed:
+see [Claims to send](#claims-to-send).
 
 ## Every day
 
@@ -36,18 +37,34 @@ A claim to a payer the API reaches through the payer's website waits until a per
 - **Batch insurance verification** is done by the API's own job; the program sends none of its own while the API is the eligibility
   clearinghouse.
 
-## Held claims
+## Claims to send
 
 Until the practice trusts how the API enters claims on a payer's website, each such claim waits for a person to send it.
 
-1. **Manage** > **Send Claims**, then **Held Claims** in the toolbar.
+1. **Manage** > **Send Claims**, then **Claims to Send** in the toolbar. **Show** is **Held**.
 2. Select a claim and click **Send** to send it the way the payer takes it, **Send by Mail** to have it printed with the day's
    mailings instead, or **Send by Fax** to fax it. Send by Fax is enabled when the payer has a claims fax number; it faxes once the
    OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
 3. **Show** > **Failed** lists the claims that could not be sent, with the reason. They are never sent again from here: read the reason,
    look for the claim on the payer's site first, and if it is not there send it another way (print it from Insurance Claims).
 
-![Held Claims: three fictional claims waiting for staff to send them](../screenshots/howto-held-claims.png)
+![Claims to Send showing Held: three fictional claims waiting for staff to send them](../screenshots/howto-held-claims.png)
+
+### Print the claims to mail
+
+A claim sent by mail (by the payer's choice, or with Send by Mail) waits in **To mail** until staff print and mail it.
+
+1. In Claims to Send, **Show** > **To mail**: each packet with what it holds and its pages, Waiting or Printed.
+2. Choose where the address labels go in **Labels** (**With each packet**, **On a label sheet** or **None**), then **Print**: the selected
+   packets, or every waiting one when none is selected. The packets open in the print preview; **Print...** prints them.
+3. Close the preview. Answer **Yes** to "Did every packet print?" to record them as printed (**No** leaves them waiting).
+4. After mailing, select the packets and click **Mark Mailed...**: the date (today) and, if there is one, the tracking number. Each claim
+   is then recorded as printed in its history, as Print in Insurance Claims does.
+
+**View** shows one packet again, to reprint it. **Cancel Mailing...** drops a packet that will not be mailed (for example, it was sent
+another way), with the reason.
+
+![Claims to Send showing To mail: three fictional packets, two waiting and one printed](../screenshots/howto-claims-to-mail.png)
 
 To let a payer's claims go on their own: **Setup** > **Family/Insurance** > **Clearinghouses** > **Payers**, and click the payer's
 **Send Claims Automatically** cell (an X means automatic). The column is empty for payers whose claims are not entered on their website.
@@ -55,4 +72,6 @@ To let a payer's claims go on their own: **Setup** > **Family/Insurance** > **Cl
 ![Clearinghouse Payers: one fictional payer set to send claims automatically](../screenshots/howto-clearinghouse-payers.png)
 
 Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md); held claims:
-[design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md), [port note HELD-FAX](../port-notes/HELD-FAX.md).
+[design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md), [port note HELD-FAX](../port-notes/HELD-FAX.md);
+the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-mailings-to-print-in-claims-to-send),
+[port note CH-MAIL](../port-notes/CH-MAIL.md).

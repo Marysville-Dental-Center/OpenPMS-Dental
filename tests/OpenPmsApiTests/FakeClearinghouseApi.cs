@@ -68,6 +68,10 @@ namespace OpenPmsApi.Tests {
 				if(answerHeld!=null) {
 					return answerHeld.Value;
 				}
+				(int,string,string,string,bool,bool)? answerMail=AnswerMail(recordedRequest,method,path,dictQuery);//CH-MAIL
+				if(answerMail!=null) {
+					return answerMail.Value;
+				}
 				if(method=="POST" && path=="/clearinghouse/batches") {
 					return SubmitBatch(recordedRequest);
 				}

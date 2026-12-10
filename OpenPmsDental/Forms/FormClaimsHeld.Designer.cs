@@ -27,11 +27,21 @@
 			this.comboShow = new OpenPmsDental.UI.ComboBox();
 			this.labelInfo = new System.Windows.Forms.Label();
 			this.gridMain = new OpenPmsDental.UI.GridOD();
+			this.panelSend = new System.Windows.Forms.Panel();
 			this.butSend = new OpenPmsDental.UI.Button();
 			this.butSendMail = new OpenPmsDental.UI.Button();
 			this.butSendFax = new OpenPmsDental.UI.Button();
+			this.panelMail = new System.Windows.Forms.Panel();
+			this.butPrint = new OpenPmsDental.UI.Button();
+			this.labelLabels = new System.Windows.Forms.Label();
+			this.comboLabels = new OpenPmsDental.UI.ComboBox();
+			this.butView = new OpenPmsDental.UI.Button();
+			this.butMarkMailed = new OpenPmsDental.UI.Button();
+			this.butCancelMailing = new OpenPmsDental.UI.Button();
 			this.butRefresh = new OpenPmsDental.UI.Button();
 			this.butClose = new OpenPmsDental.UI.Button();
+			this.panelSend.SuspendLayout();
+			this.panelMail.SuspendLayout();
 			this.SuspendLayout();
 			//
 			// labelShow
@@ -74,43 +84,118 @@
 			this.gridMain.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellDoubleClick);
 			this.gridMain.SelectionCommitted += new System.EventHandler(this.gridMain_SelectionCommitted);
 			//
+			// panelSend
+			//
+			this.panelSend.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.panelSend.Controls.Add(this.butSendFax);
+			this.panelSend.Controls.Add(this.butSendMail);
+			this.panelSend.Controls.Add(this.butSend);
+			this.panelSend.Location = new System.Drawing.Point(8, 488);
+			this.panelSend.Name = "panelSend";
+			this.panelSend.Size = new System.Drawing.Size(566, 24);
+			this.panelSend.TabIndex = 4;
+			//
 			// butSend
 			//
-			this.butSend.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butSend.Location = new System.Drawing.Point(8, 488);
+			this.butSend.Location = new System.Drawing.Point(0, 0);
 			this.butSend.Name = "butSend";
 			this.butSend.Size = new System.Drawing.Size(75, 24);
-			this.butSend.TabIndex = 4;
+			this.butSend.TabIndex = 0;
 			this.butSend.Text = "&Send";
 			this.butSend.Click += new System.EventHandler(this.butSend_Click);
 			//
 			// butSendMail
 			//
-			this.butSendMail.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butSendMail.Location = new System.Drawing.Point(89, 488);
+			this.butSendMail.Location = new System.Drawing.Point(81, 0);
 			this.butSendMail.Name = "butSendMail";
 			this.butSendMail.Size = new System.Drawing.Size(100, 24);
-			this.butSendMail.TabIndex = 5;
+			this.butSendMail.TabIndex = 1;
 			this.butSendMail.Text = "Send by &Mail";
 			this.butSendMail.Click += new System.EventHandler(this.butSendMail_Click);
 			//
 			// butSendFax
 			//
-			this.butSendFax.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butSendFax.Location = new System.Drawing.Point(195, 488);
+			this.butSendFax.Location = new System.Drawing.Point(187, 0);
 			this.butSendFax.Name = "butSendFax";
 			this.butSendFax.Size = new System.Drawing.Size(100, 24);
-			this.butSendFax.TabIndex = 6;
+			this.butSendFax.TabIndex = 2;
 			this.butSendFax.Text = "Send by &Fax";
 			this.butSendFax.Click += new System.EventHandler(this.butSendFax_Click);
 			//
+			// panelMail
+			//
+			this.panelMail.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.panelMail.Controls.Add(this.butCancelMailing);
+			this.panelMail.Controls.Add(this.butMarkMailed);
+			this.panelMail.Controls.Add(this.butView);
+			this.panelMail.Controls.Add(this.comboLabels);
+			this.panelMail.Controls.Add(this.labelLabels);
+			this.panelMail.Controls.Add(this.butPrint);
+			this.panelMail.Location = new System.Drawing.Point(8, 488);
+			this.panelMail.Name = "panelMail";
+			this.panelMail.Size = new System.Drawing.Size(566, 24);
+			this.panelMail.TabIndex = 5;
+			this.panelMail.Visible = false;
+			//
+			// butPrint
+			//
+			this.butPrint.Location = new System.Drawing.Point(0, 0);
+			this.butPrint.Name = "butPrint";
+			this.butPrint.Size = new System.Drawing.Size(75, 24);
+			this.butPrint.TabIndex = 0;
+			this.butPrint.Text = "&Print";
+			this.butPrint.Click += new System.EventHandler(this.butPrint_Click);
+			//
+			// labelLabels
+			//
+			this.labelLabels.Location = new System.Drawing.Point(81, 0);
+			this.labelLabels.Name = "labelLabels";
+			this.labelLabels.Size = new System.Drawing.Size(48, 24);
+			this.labelLabels.TabIndex = 1;
+			this.labelLabels.Text = "Labels";
+			this.labelLabels.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			//
+			// comboLabels
+			//
+			this.comboLabels.Location = new System.Drawing.Point(133, 0);
+			this.comboLabels.Name = "comboLabels";
+			this.comboLabels.Size = new System.Drawing.Size(130, 23);
+			this.comboLabels.TabIndex = 2;
+			//
+			// butView
+			//
+			this.butView.Location = new System.Drawing.Point(269, 0);
+			this.butView.Name = "butView";
+			this.butView.Size = new System.Drawing.Size(75, 24);
+			this.butView.TabIndex = 3;
+			this.butView.Text = "&View";
+			this.butView.Click += new System.EventHandler(this.butView_Click);
+			//
+			// butMarkMailed
+			//
+			this.butMarkMailed.Location = new System.Drawing.Point(350, 0);
+			this.butMarkMailed.Name = "butMarkMailed";
+			this.butMarkMailed.Size = new System.Drawing.Size(100, 24);
+			this.butMarkMailed.TabIndex = 4;
+			this.butMarkMailed.Text = "&Mark Mailed...";
+			this.butMarkMailed.Click += new System.EventHandler(this.butMarkMailed_Click);
+			//
+			// butCancelMailing
+			//
+			this.butCancelMailing.Location = new System.Drawing.Point(456, 0);
+			this.butCancelMailing.Name = "butCancelMailing";
+			this.butCancelMailing.Size = new System.Drawing.Size(110, 24);
+			this.butCancelMailing.TabIndex = 5;
+			this.butCancelMailing.Text = "Cance&l Mailing...";
+			this.butCancelMailing.Click += new System.EventHandler(this.butCancelMailing_Click);
+			//
 			// butRefresh
 			//
-			this.butRefresh.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butRefresh.Location = new System.Drawing.Point(301, 488);
+			this.butRefresh.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+			this.butRefresh.Location = new System.Drawing.Point(696, 488);
 			this.butRefresh.Name = "butRefresh";
 			this.butRefresh.Size = new System.Drawing.Size(75, 24);
-			this.butRefresh.TabIndex = 7;
+			this.butRefresh.TabIndex = 6;
 			this.butRefresh.Text = "&Refresh";
 			this.butRefresh.Click += new System.EventHandler(this.butRefresh_Click);
 			//
@@ -120,7 +205,7 @@
 			this.butClose.Location = new System.Drawing.Point(777, 488);
 			this.butClose.Name = "butClose";
 			this.butClose.Size = new System.Drawing.Size(75, 24);
-			this.butClose.TabIndex = 8;
+			this.butClose.TabIndex = 7;
 			this.butClose.Text = "Close";
 			this.butClose.Click += new System.EventHandler(this.butClose_Click);
 			//
@@ -129,16 +214,17 @@
 			this.ClientSize = new System.Drawing.Size(860, 520);
 			this.Controls.Add(this.butClose);
 			this.Controls.Add(this.butRefresh);
-			this.Controls.Add(this.butSendFax);
-			this.Controls.Add(this.butSendMail);
-			this.Controls.Add(this.butSend);
+			this.Controls.Add(this.panelMail);
+			this.Controls.Add(this.panelSend);
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.labelInfo);
 			this.Controls.Add(this.comboShow);
 			this.Controls.Add(this.labelShow);
 			this.Name = "FormClaimsHeld";
-			this.Text = "Held Claims";
+			this.Text = "Claims to Send";
 			this.Load += new System.EventHandler(this.FormClaimsHeld_Load);
+			this.panelSend.ResumeLayout(false);
+			this.panelMail.ResumeLayout(false);
 			this.ResumeLayout(false);
 
 		}
@@ -149,9 +235,17 @@
 		private OpenPmsDental.UI.ComboBox comboShow;
 		private System.Windows.Forms.Label labelInfo;
 		private OpenPmsDental.UI.GridOD gridMain;
+		private System.Windows.Forms.Panel panelSend;
 		private OpenPmsDental.UI.Button butSend;
 		private OpenPmsDental.UI.Button butSendMail;
 		private OpenPmsDental.UI.Button butSendFax;
+		private System.Windows.Forms.Panel panelMail;
+		private OpenPmsDental.UI.Button butPrint;
+		private System.Windows.Forms.Label labelLabels;
+		private OpenPmsDental.UI.ComboBox comboLabels;
+		private OpenPmsDental.UI.Button butView;
+		private OpenPmsDental.UI.Button butMarkMailed;
+		private OpenPmsDental.UI.Button butCancelMailing;
 		private OpenPmsDental.UI.Button butRefresh;
 		private OpenPmsDental.UI.Button butClose;
 	}

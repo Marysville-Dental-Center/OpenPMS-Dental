@@ -218,8 +218,10 @@ namespace OpenPmsApi.Tests {
 			}
 			if(answer.body!="") {
 				httpContext.Response.ContentType=answer.contentType;
-				if(answer.contentType.StartsWith("audio/",StringComparison.Ordinal) || answer.contentType.StartsWith("image/",StringComparison.Ordinal)) {
-					//CRM-1 and CRM-2: a media answer's bytes travel through the answer tuple as Base64.
+				if(answer.contentType.StartsWith("audio/",StringComparison.Ordinal) || answer.contentType.StartsWith("image/",StringComparison.Ordinal)
+					|| answer.contentType.StartsWith("application/pdf",StringComparison.Ordinal))
+				{
+					//CRM-1 and CRM-2: a media answer's bytes travel through the answer tuple as Base64 (CH-MAIL: a PDF too).
 					byte[] arrayBytes=Convert.FromBase64String(answer.body);
 					await httpContext.Response.Body.WriteAsync(arrayBytes,0,arrayBytes.Length);
 				}

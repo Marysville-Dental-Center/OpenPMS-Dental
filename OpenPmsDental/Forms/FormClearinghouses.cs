@@ -34,7 +34,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClearinghouses_Load(object sender, System.EventArgs e) {
-			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiHeldClaims.IsShown()) {
+			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimsToSend.IsShown()) {
 				MakeButPayers();
 			}
 			textReportComputerName.Text=PrefC.GetString(PrefName.ClaimReportComputerName);

@@ -1,6 +1,7 @@
 // Held claims, each sent by a person until a payer's automation is trusted, and each payer's "Send claims automatically": package HELD-CLAIMS
-// (docs/specs/held-claims.md). What the Held Claims and Clearinghouse Payers windows show and do, kept out of the windows so it is testable
-// without one; Send by Fax: HELD-FAX (section 7). The API sends numbers only (ClaimNum, PatNum, PayerNum, CarrierNums); names come from the practice database through the functions
+// (docs/specs/held-claims.md); CH-MAIL (docs/specs/clearinghouse-followups.md, section 4) renamed the window Claims to Send and this class
+// (OpenPmsApiHeldClaims before) and added the mailings to print (OpenPmsApiClaimsToSend.Mail.cs). What the Claims to Send and Clearinghouse Payers
+// windows show and do, kept out of the windows so it is testable without one; Send by Fax: HELD-FAX (section 7). The API sends numbers only (ClaimNum, PatNum, PayerNum, CarrierNums); names come from the practice database through the functions
 // the windows pass. The log gets delivery and payer numbers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -50,12 +51,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public bool IsSettingUsed;
 	}
 
-	public static class OpenPmsApiHeldClaims {
+	public static partial class OpenPmsApiClaimsToSend {
 		public const string MessageAlreadySent="This claim was already sent.";
 		public const string MessagePayerChanged="Someone changed this payer meanwhile. It was reloaded; set it again if you still want to.";
 		public const string MessageFailedInfo="A failed claim is not sent again from here: it may have reached the payer's site part way. Read its "
 			+"reason, look for the claim on the payer's site first, then send it another way if it is not there (a printed claim from Insurance Claims).";
-		public const string MessageSettingLine="Send claims automatically: otherwise each claim to the payer waits in Held Claims until someone sends it. "
+		public const string MessageSettingLine="Send claims automatically: otherwise each claim to the payer waits in Claims to Send until someone sends it. "
 			+"Click a payer's cell to change it. The setting applies only to payers whose claims are entered on their website.";
 		public const string MessageHeldInfo="Each claim here waits for someone to send it. Send sends it the way the payer takes it; Send by Mail prints it "
 			+"with the day's mailings instead; Send by Fax faxes it, for a payer that takes claims by fax.";
@@ -64,10 +65,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageFaxNotReady="The payer's fax channel cannot take claims now.";
 		public const string MessageNoFax="This payer has no fax channel for claims.";
 		public const string MessageSettingNotUsed="This payer's claims are not entered on its website, so the setting changes nothing for it.";
-		public const string MessageConfirmAutomatic="Send this payer's claims automatically, without staff sending each one from Held Claims?";
+		public const string MessageConfirmAutomatic="Send this payer's claims automatically, without staff sending each one from Claims to Send?";
 		public const string TransactionClaims837="Claims837";
 
-		///<summary>Held Claims' and Clearinghouse Payers' buttons are shown when this computer has an OpenPMS API address (ui-organization.md, U8).
+		///<summary>Claims to Send's and Clearinghouse Payers' buttons are shown when this computer has an OpenPMS API address (ui-organization.md, U8).
 		///</summary>
 		public static bool IsShown() {
 			return ApiConnection.GetAddress()!=null;

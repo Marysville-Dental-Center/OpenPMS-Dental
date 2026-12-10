@@ -11,7 +11,7 @@ for by the API's clearinghouse work on the owner's behalf (2026-12-06) and revie
 - **The client** (`Api/Clearinghouse/ClearinghouseApiClient`): `ListDeliveries(state)` and `ListPayers()` page by page (at most 2000),
   `SendDelivery`, `GetPayer` (with its ETag) and `UpdatePayerElectronicClaims` (If-Match, the one field). Each window's operations are
   checked in `/capabilities` on its own (`CheckServed(set,message)`), so an API without them says so and nothing is sent.
-- **The logic** (`Eclaims/OpenPmsApiHeldClaims`, no window needed): the rows (patient and carrier names from the practice database; the
+- **The logic** (`Eclaims/OpenPmsApiHeldClaims`, renamed `OpenPmsApiClaimsToSend` by [CH-MAIL](CH-MAIL.md); no window needed): the rows (patient and carrier names from the practice database; the
   API sends numbers only), the send key `opms-dlv{DeliveryNum}-{Electronic|Mail}` (a delivery leaves Held once: a retry replays, a later
   send gets `409 not_held`, shown as "This claim was already sent."), the API's words for `422 channel_unavailable`, and the payer setting
   read-then-update with a `412` reloading the row. Send on the delivery's own channel goes as the body `{}` (the transport sends a typed

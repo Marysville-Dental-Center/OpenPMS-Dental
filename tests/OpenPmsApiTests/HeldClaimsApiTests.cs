@@ -65,17 +65,17 @@ namespace OpenPmsApi.Tests {
 			List<ClearinghousePayer> listPayers=new List<ClearinghousePayer> {
 				MakePayerWithFax(3,"Ok"),MakePayerWithFax(4,"Disabled",detail),MakePayer(5,"Example Mutual",isSiteEntry:true),MakePayerWithFax(6,"Disabled") };
 			List<HeldClaimRow> listRows=new long[] { 3,4,5,6,99 }.Select(x => new HeldClaimRow { DeliveryNum=x,PayerNum=x,IsHeld=true }).ToList();
-			OpenPmsApiHeldClaims.SetFax(listRows,listPayers);
+			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
 			Assert.IsTrue(listRows[0].HasFax && listRows[0].IsFaxOk);
-			Assert.AreEqual("",OpenPmsApiHeldClaims.GetFaxRefusal(listRows[0]));
+			Assert.AreEqual("",OpenPmsApiClaimsToSend.GetFaxRefusal(listRows[0]));
 			Assert.IsTrue(listRows[1].HasFax,"A disabled fax channel enables the button; the click says why.");
 			Assert.IsFalse(listRows[1].IsFaxOk);
-			Assert.AreEqual(detail,OpenPmsApiHeldClaims.GetFaxRefusal(listRows[1]),"The API's words.");
+			Assert.AreEqual(detail,OpenPmsApiClaimsToSend.GetFaxRefusal(listRows[1]),"The API's words.");
 			Assert.IsFalse(listRows[2].HasFax,"No fax number: no Fax channel.");
-			Assert.AreEqual(OpenPmsApiHeldClaims.MessageNoFax,OpenPmsApiHeldClaims.GetFaxRefusal(listRows[2]));
-			Assert.AreEqual(OpenPmsApiHeldClaims.MessageFaxNotReady,OpenPmsApiHeldClaims.GetFaxRefusal(listRows[3]),"No detail written.");
+			Assert.AreEqual(OpenPmsApiClaimsToSend.MessageNoFax,OpenPmsApiClaimsToSend.GetFaxRefusal(listRows[2]));
+			Assert.AreEqual(OpenPmsApiClaimsToSend.MessageFaxNotReady,OpenPmsApiClaimsToSend.GetFaxRefusal(listRows[3]),"No detail written.");
 			Assert.IsFalse(listRows[4].HasFax,"A payer not listed.");
-			OpenPmsApiHeldClaims.SetFax(listRows,null);
+			OpenPmsApiClaimsToSend.SetFax(listRows,null);
 			Assert.IsFalse(listRows.Any(x => x.HasFax),"Payers not read: no claim offers fax.");
 		}
 
@@ -84,12 +84,12 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakePayerWithFax(3,"Ok"));
 			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(11,"Held"));
-			List<HeldClaimRow> listRows=OpenPmsApiHeldClaims.GetRows(rig.Client.ListDeliveries(ClearinghouseApiClient.StateHeld),
+			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(rig.Client.ListDeliveries(ClearinghouseApiClient.StateHeld),
 				x => new Dictionary<long,string>(),x => new Dictionary<long,string>());
-			OpenPmsApiHeldClaims.SetFax(listRows,rig.Client.ListPayers());
+			OpenPmsApiClaimsToSend.SetFax(listRows,rig.Client.ListPayers());
 			Assert.AreEqual(3,listRows.Single().PayerNum,"The delivery's payer.");
-			Assert.AreEqual("",OpenPmsApiHeldClaims.GetFaxRefusal(listRows.Single()));
-			Assert.IsTrue(OpenPmsApiHeldClaims.Send(rig.Client,11,ClearinghouseApiClient.ChannelFax,out string message),message);
+			Assert.AreEqual("",OpenPmsApiClaimsToSend.GetFaxRefusal(listRows.Single()));
+			Assert.IsTrue(OpenPmsApiClaimsToSend.Send(rig.Client,11,ClearinghouseApiClient.ChannelFax,out string message),message);
 			RecordedRequest recordedRequest=rig.GetRequests("/clearinghouse/deliveries/11/Send").Single();
 			using JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body);
 			Assert.AreEqual("Fax",jsonDocument.RootElement.GetProperty("Channel").GetString());
@@ -97,8 +97,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("opms-dlv11-Fax",recordedRequest.GetHeader("Idempotency-Key"));
 			Assert.AreEqual("Fax",rig.Fake.ListDeliveries[0].Parts[0].Channel);
 			Assert.AreEqual(0,rig.Client.ListDeliveries(ClearinghouseApiClient.StateHeld).Count,"A faxed claim leaves Held.");
-			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,11,ClearinghouseApiClient.ChannelMail,out string messageAfter));
-			Assert.AreEqual(OpenPmsApiHeldClaims.MessageAlreadySent,messageAfter);
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Send(rig.Client,11,ClearinghouseApiClient.ChannelMail,out string messageAfter));
+			Assert.AreEqual(OpenPmsApiClaimsToSend.MessageAlreadySent,messageAfter);
 		}
 
 		[TestMethod]
@@ -106,7 +106,7 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakePayerWithFax(3,"Disabled","Faxing is not turned on at this practice."));
 			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(12,"Held"));
-			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,12,ClearinghouseApiClient.ChannelFax,out string message));
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Send(rig.Client,12,ClearinghouseApiClient.ChannelFax,out string message));
 			StringAssert.Contains(message,"The payer cannot take this claim that way.");
 			Assert.AreEqual(0,rig.Fake.ListSends.Count);
 			Assert.AreEqual("Held",rig.Fake.ListDeliveries[0].State);
@@ -133,7 +133,7 @@ namespace OpenPmsApi.Tests {
 		public void Send_Electronic_SendsNoBody_WithOneKeyPerDeliveryAndChannel() {
 			using Rig rig=new Rig();
 			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(5,"Held"));
-			Assert.IsTrue(OpenPmsApiHeldClaims.Send(rig.Client,5,null,out string message),message);
+			Assert.IsTrue(OpenPmsApiClaimsToSend.Send(rig.Client,5,null,out string message),message);
 			RecordedRequest recordedRequest=rig.GetRequests("/clearinghouse/deliveries/5/Send").Single();
 			Assert.AreEqual("POST",recordedRequest.Method);
 			Assert.AreEqual("{}",recordedRequest.Body.Trim(),"Send on the delivery's own channel names no channel.");
@@ -146,7 +146,7 @@ namespace OpenPmsApi.Tests {
 		public void SendByMail_SendsChannelMail() {
 			using Rig rig=new Rig();
 			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(6,"Held"));
-			Assert.IsTrue(OpenPmsApiHeldClaims.Send(rig.Client,6,ClearinghouseApiClient.ChannelMail,out string message),message);
+			Assert.IsTrue(OpenPmsApiClaimsToSend.Send(rig.Client,6,ClearinghouseApiClient.ChannelMail,out string message),message);
 			RecordedRequest recordedRequest=rig.GetRequests("/clearinghouse/deliveries/6/Send").Single();
 			using JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body);
 			Assert.AreEqual("Mail",jsonDocument.RootElement.GetProperty("Channel").GetString());
@@ -159,12 +159,12 @@ namespace OpenPmsApi.Tests {
 		public void Send_Twice_IsReplayed_AndAnotherWayAfterIsAlreadySent() {
 			using Rig rig=new Rig();
 			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(7,"Held"));
-			Assert.IsTrue(OpenPmsApiHeldClaims.Send(rig.Client,7,null,out _));
-			Assert.IsTrue(OpenPmsApiHeldClaims.Send(rig.Client,7,null,out string messageAgain),"A retry with the same key replays the first answer: "
+			Assert.IsTrue(OpenPmsApiClaimsToSend.Send(rig.Client,7,null,out _));
+			Assert.IsTrue(OpenPmsApiClaimsToSend.Send(rig.Client,7,null,out string messageAgain),"A retry with the same key replays the first answer: "
 				+messageAgain);
 			Assert.AreEqual(1,rig.Fake.ListSends.Count,"Sent once.");
-			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,7,ClearinghouseApiClient.ChannelMail,out string message));
-			Assert.AreEqual(OpenPmsApiHeldClaims.MessageAlreadySent,message);
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Send(rig.Client,7,ClearinghouseApiClient.ChannelMail,out string message));
+			Assert.AreEqual(OpenPmsApiClaimsToSend.MessageAlreadySent,message);
 			Assert.AreEqual(1,rig.Fake.ListSends.Count);
 		}
 
@@ -173,7 +173,7 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(8,"Held"));
 			rig.Fake.HashSetChannelsUnavailable.Add("Mail");
-			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,8,ClearinghouseApiClient.ChannelMail,out string message));
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Send(rig.Client,8,ClearinghouseApiClient.ChannelMail,out string message));
 			StringAssert.Contains(message,"The payer cannot take this claim that way.");
 			Assert.IsFalse(message.Contains("Synthetic detail"),"The problem's detail is never shown.");
 			Assert.AreEqual("Held",rig.Fake.ListDeliveries[0].State);
@@ -186,7 +186,7 @@ namespace OpenPmsApi.Tests {
 			ClearinghouseApiNotServedException ex=Assert.ThrowsExactly<ClearinghouseApiNotServedException>(
 				() => rig.Client.ListDeliveries(ClearinghouseApiClient.StateHeld));
 			Assert.AreEqual(ClearinghouseApiClient.MessageNotServedDeliveries,ex.Message);
-			Assert.IsFalse(OpenPmsApiHeldClaims.Send(rig.Client,9,null,out string message));
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Send(rig.Client,9,null,out string message));
 			Assert.AreEqual(ClearinghouseApiClient.MessageNotServedDeliveries,message);
 			Assert.AreEqual(ClearinghouseApiClient.MessageNotServedPayers,
 				Assert.ThrowsExactly<ClearinghouseApiNotServedException>(() => rig.Client.ListPayers()).Message);
@@ -201,7 +201,7 @@ namespace OpenPmsApi.Tests {
 			clearinghouseDeliveryFailed.Parts[0].FailReason="Look for the claim on the payer's site before sending it again.";
 			ClearinghouseDelivery clearinghouseDeliveryHeld=FakeClearinghouseApi.MakeDelivery(11,"Held");
 			List<long> listPatNumsAsked=new List<long>();
-			List<HeldClaimRow> listRows=OpenPmsApiHeldClaims.GetRows(new List<ClearinghouseDelivery> { clearinghouseDeliveryFailed,clearinghouseDeliveryHeld },
+			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(new List<ClearinghouseDelivery> { clearinghouseDeliveryFailed,clearinghouseDeliveryHeld },
 				listPatNums => { listPatNumsAsked.AddRange(listPatNums); return listPatNums.ToDictionary(x => x,x => "Example, Patient"+x); },
 				listClaimNums => listClaimNums.ToDictionary(x => x,x => "Example Dental Plan"));
 			Assert.AreEqual(2,listRows.Count);
@@ -214,7 +214,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listRows[0].IsHeld,"Its mail part is still held.");
 			Assert.AreEqual("",listRows[1].Reason);
 			Assert.AreEqual("EX11",listRows[1].ClaimIdentifier);
-			Assert.AreEqual(0,OpenPmsApiHeldClaims.GetRows(new List<ClearinghouseDelivery>(),x => throw new AssertFailedException("No lookup."),
+			Assert.AreEqual(0,OpenPmsApiClaimsToSend.GetRows(new List<ClearinghouseDelivery>(),x => throw new AssertFailedException("No lookup."),
 				x => throw new AssertFailedException("No lookup.")).Count);
 		}
 
@@ -223,7 +223,7 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakePayer(2,"Example Mutual",isSiteEntry:false));
 			rig.Fake.ListPayers.Add(MakePayer(1,"Example Dental Plan",isSiteEntry:true,electronicClaims:"Automatic"));
-			List<ClearinghousePayerRow> listRows=OpenPmsApiHeldClaims.GetPayerRows(rig.Client.ListPayers(),x => "Carrier "+x);
+			List<ClearinghousePayerRow> listRows=OpenPmsApiClaimsToSend.GetPayerRows(rig.Client.ListPayers(),x => "Carrier "+x);
 			Assert.AreEqual("Example Dental Plan",listRows[0].Name);
 			Assert.IsTrue(listRows[0].IsSettingUsed);
 			Assert.IsTrue(listRows[0].IsAutomatic);
@@ -236,14 +236,14 @@ namespace OpenPmsApi.Tests {
 		public void SetAutomatic_SendsIfMatch_AndOnlyElectronicClaims() {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakePayer(1,"Example Dental Plan",isSiteEntry:true));
-			Assert.IsTrue(OpenPmsApiHeldClaims.SetAutomatic(rig.Client,1,true,out ClearinghousePayer? clearinghousePayer,out string message),message);
+			Assert.IsTrue(OpenPmsApiClaimsToSend.SetAutomatic(rig.Client,1,true,out ClearinghousePayer? clearinghousePayer,out string message),message);
 			Assert.AreEqual("Automatic",clearinghousePayer!.ElectronicClaims);
 			RecordedRequest recordedRequest=rig.GetRequests("/clearinghouse/payers/1").Single(x => x.Method=="PUT");
 			Assert.AreEqual("\"p1-1\"",recordedRequest.GetHeader("If-Match"));
 			using JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body);
 			Assert.AreEqual(1,jsonDocument.RootElement.EnumerateObject().Count(),"Nothing else of the payer is sent.");
 			Assert.AreEqual("Automatic",jsonDocument.RootElement.GetProperty("ElectronicClaims").GetString());
-			Assert.IsTrue(OpenPmsApiHeldClaims.SetAutomatic(rig.Client,1,false,out clearinghousePayer,out message),message);
+			Assert.IsTrue(OpenPmsApiClaimsToSend.SetAutomatic(rig.Client,1,false,out clearinghousePayer,out message),message);
 			Assert.AreEqual("Held",rig.Fake.ListPayers[0].ElectronicClaims);
 		}
 
@@ -252,8 +252,8 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakePayer(1,"Example Dental Plan",isSiteEntry:true));
 			rig.Fake.PayerNumChangedAfterRead=1;//someone else saves between this read and the update
-			Assert.IsFalse(OpenPmsApiHeldClaims.SetAutomatic(rig.Client,1,true,out ClearinghousePayer? clearinghousePayer,out string message));
-			Assert.AreEqual(OpenPmsApiHeldClaims.MessagePayerChanged,message);
+			Assert.IsFalse(OpenPmsApiClaimsToSend.SetAutomatic(rig.Client,1,true,out ClearinghousePayer? clearinghousePayer,out string message));
+			Assert.AreEqual(OpenPmsApiClaimsToSend.MessagePayerChanged,message);
 			Assert.IsNotNull(clearinghousePayer,"The row shows the payer as it is now.");
 			Assert.AreEqual("Held",rig.Fake.ListPayers[0].ElectronicClaims);
 		}

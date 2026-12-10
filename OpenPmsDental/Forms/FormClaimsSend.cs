@@ -79,7 +79,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listClearinghouses.Count;i++){
 				contextMenuEclaims.Items.Add(_listClearinghouses[i].Description,null,new EventHandler(menuItemClearinghouse_Click));
 			}
-			_isHeldClaimsShown=OpenPmsApiHeldClaims.IsShown();
+			_isClaimsToSendShown=OpenPmsApiClaimsToSend.IsShown();
 			LayoutToolBars();
 			if(!PrefC.HasClinicsEnabled) {
 				comboClinic.Visible=false;
@@ -197,8 +197,21 @@ namespace OpenPmsDental{
 		}
 
 		///<summary></summary>
-		///<summary>HELD-CLAIMS: Held Claims is on the toolbar when this computer has an OpenPMS API address (read in Load).</summary>
-		private bool _isHeldClaimsShown;
+		///<summary>HELD-CLAIMS: Claims to Send (Held Claims before CH-MAIL) is on the toolbar when this computer has an OpenPMS API address (read in
+		///Load).</summary>
+		private bool _isClaimsToSendShown;
+
+		///<summary>CH-MAIL: the one clinic the grid shows, when clinics are on; null when they are off or the grid shows more than one.</summary>
+		private long? GetClinicNumShown() {
+			if(!PrefC.HasClinicsEnabled) {
+				return null;
+			}
+			List<Clinic> listClinicsSelected=comboClinic.GetListSelected<Clinic>();
+			if(listClinicsSelected.Count!=1 || listClinicsSelected[0].ClinicNum<=0) {
+				return null;
+			}
+			return listClinicsSelected[0].ClinicNum;
+		}
 
 		public void LayoutToolBars(){
 			ToolBarMain.Buttons.Clear();
@@ -225,8 +238,8 @@ namespace OpenPmsDental{
 			else {
 				ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Get Reports"),EnumIcons.DocumentText,Lan.g(this,"Get Reports from Other Clearinghouses"),"Reports"));
 			}
-			if(_isHeldClaimsShown) {//HELD-CLAIMS (docs/specs/held-claims.md): the claims the OpenPMS API holds for staff to send
-				ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Held Claims"),-1,Lan.g(this,"Claims Waiting for Staff to Send Them"),"HeldClaims"));
+			if(_isClaimsToSendShown) {//HELD-CLAIMS (docs/specs/held-claims.md) and CH-MAIL: the claims the OpenPMS API holds for staff to send or mail
+				ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Claims to Send"),-1,Lan.g(this,"Claims Waiting for Staff to Send Them"),"ClaimsToSend"));
 			}
 			ToolBarMain.Buttons.Add(new ODToolBarButton(ODToolBarButtonStyle.Separator));
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Refresh"),-1,Lan.g(this,"Refresh the Grid"),"Refresh"));
@@ -517,8 +530,9 @@ namespace OpenPmsDental{
 				case "Reports":
 					toolBarButReports_Click();
 					break;
-				case "HeldClaims":
+				case "ClaimsToSend":
 					using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {
+						formClaimsHeld.ClinicNum=GetClinicNumShown();//CH-MAIL: To mail shows the clinic Insurance Claims shows
 						formClaimsHeld.ShowDialog();
 					}
 					break;

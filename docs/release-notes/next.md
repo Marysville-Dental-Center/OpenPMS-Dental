@@ -23,11 +23,16 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get
   Reports. Batch insurance verification is the API's own while it is the eligibility clearinghouse.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md), [design](../specs/clearinghouse-openpms-api.md).)
-- **Held claims.** A claim the OpenPMS API would enter on a payer's website waits until staff send it: **Held Claims** in Manage > Send
+- **Held claims.** A claim the OpenPMS API would enter on a payer's website waits until staff send it: **Held Claims** (now Claims to Send) in Manage > Send
   Claims lists them, with **Send**, **Send by Mail** and **Send by Fax** (for a payer that takes claims by fax, once the OpenPMS API
   sends faxes), and the claims that failed with their reason. Each payer's **Send Claims
   Automatically** (Setup > Family/Insurance > Clearinghouses > Payers) lets its claims go on their own once the practice trusts it.
-  ([How-to](../how-to/send-claims-through-the-openpms-api.md#held-claims), [design](../specs/held-claims.md).)
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#claims-to-send), [design](../specs/held-claims.md).)
+- **Claims to Send, and the claims to mail.** Held Claims is now **Claims to Send**, with **Show** > **To mail**: the claims the OpenPMS
+  API has ready to mail. **Print** opens the packets (with their address labels, on each packet or on a label sheet) in a print preview,
+  never saved to disk, then records them as printed; **Mark Mailed...** records the date and tracking number and the claim's history shows
+  it printed; **View** shows one again and **Cancel Mailing...** drops one that will not be mailed.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#print-the-claims-to-mail), [design](../specs/clearinghouse-followups.md).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

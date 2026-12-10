@@ -548,6 +548,31 @@ namespace CodeBase.Controls {
 			ShowDocument(pagePending);
 		}
 
+		///<summary>The name of the PDF NavigateToPdf shows, in its page's folder.</summary>
+		public const string PdfFileName="document.pdf";
+
+		///<summary>CH-MAIL (docs/specs/clearinghouse-followups.md, section 4): shows a PDF the program holds in memory (a packet of claims to mail from
+		///the OpenPMS API) in the browser's PDF viewer, as the Imaging module shows a PDF file, but never written to disk: the PDF is a file of an
+		///in-memory page (WebView2PageStore) that the control answers from memory, and the control stays on it as on a NavigateToHtml page.
+		///ShowPrintDialog prints it. Initializes the control first when needed, as NavigateToHtml. Never throws for a missing or failing runtime.
+		///</summary>
+		public void NavigateToPdf(byte[] pdf) {
+			if(IsDisposed) {
+				return;
+			}
+			PagePending pagePending=new PagePending();
+			pagePending.Html="";
+			pagePending.DictFiles=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase) { { PdfFileName,pdf??new byte[0] } };
+			pagePending.FileShown=PdfFileName;
+			pagePending.ListFoldersAllowed=new List<string>();
+			if(CoreWebView2==null) {
+				_pagePending=pagePending;
+				InitForDocument();
+				return;
+			}
+			ShowDocument(pagePending);
+		}
+
 		///<summary>Starts the initialization for NavigateToHtml, once. The pending page shows when initialization completes
 		///(CoreWebView2_InitializationCompleted), whoever started it.</summary>
 		private async void InitForDocument() {
@@ -582,7 +607,7 @@ namespace CodeBase.Controls {
 			WebView2Page pageOld=_page;
 			//In memory only. UTF-8 with a byte order mark, so the page reads as UTF-8 whatever its meta tags say.
 			_page=WebView2PageStore.AddPage(pagePending.Html,pagePending.DictFiles);
-			_uriDocument=_page.Uri;
+			_uriDocument=pagePending.FileShown==null ? _page.Uri : _page.GetFileUri(pagePending.FileShown);//CH-MAIL: NavigateToPdf's PDF
 			_hashSetUrisPage.Add(WebView2Policy.RemoveFragment(_uriDocument));
 			_isRemoteContentAllowed=pagePending.IsRemoteContentAllowed;
 			_listFoldersAllowed=new List<string>();
@@ -704,6 +729,8 @@ namespace CodeBase.Controls {
 			public IDictionary<string,byte[]> DictFiles;
 			public bool IsRemoteContentAllowed;
 			public List<string> ListFoldersAllowed;
+			///<summary>CH-MAIL: a file of DictFiles the control shows instead of the page (NavigateToPdf); null shows the page.</summary>
+			public string FileShown;
 		}
 	}
 

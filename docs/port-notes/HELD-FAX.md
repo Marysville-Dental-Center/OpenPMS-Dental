@@ -7,7 +7,7 @@ It follows [HELD-CLAIMS](HELD-CLAIMS.md). How-to: [Send claims and check eligibi
 
 ## Done
 
-- **The logic** (`Eclaims/OpenPmsApiHeldClaims`): each held row keeps its delivery's `PayerNum`; `SetFax` marks it from the payer's `Fax`
+- **The logic** (`Eclaims/OpenPmsApiHeldClaims`, renamed `OpenPmsApiClaimsToSend` by [CH-MAIL](CH-MAIL.md)): each held row keeps its delivery's `PayerNum`; `SetFax` marks it from the payer's `Fax`
   channel (a payer has at most one): `HasFax`, and `IsFaxOk` when the channel is `Ok` with `Claims837` (the API's own test). `GetFaxRefusal`
   gives what a click says instead of sending: the channel's `StateDetail` as the API wrote it (for example that faxing is not turned on at
   the practice), a general line when it wrote none, or that the payer has no fax channel. The send is `Send` with `ChannelFax`: the body

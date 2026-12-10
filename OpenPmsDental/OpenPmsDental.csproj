@@ -1511,6 +1511,9 @@
     <Compile Update="Forms\FormClaimsHeld.Designer.cs">
       <DependentUpon>FormClaimsHeld.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormPdfPreview.Designer.cs">
+      <DependentUpon>FormPdfPreview.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormClearinghousePayers.Designer.cs">
       <DependentUpon>FormClearinghousePayers.cs</DependentUpon>
     </Compile>

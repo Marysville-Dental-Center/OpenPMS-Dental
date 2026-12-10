@@ -171,10 +171,18 @@ OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	labelShow	8,8	40,23
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	comboShow	54,8	120,23	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	labelInfo	8,39	844,32	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	gridMain	8,79	844,397	
-OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSend	8,488	75,24	
-OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendMail	89,488	100,24	
-OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendFax	195,488	100,24	
-OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	301,488	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	panelSend	8,488	566,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSend	0,0	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendMail	81,0	100,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSendFax	187,0	100,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	panelMail	8,488	566,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butPrint	0,0	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	labelLabels	81,0	48,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	comboLabels	133,0	130,23	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butView	269,0	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butMarkMailed	350,0	100,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butCancelMailing	456,0	110,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	696,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butClose	777,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	.			860,520
 OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	labelSetting	8,8	844,32	
@@ -647,6 +655,10 @@ OpenPmsDental/Forms/FormPayorTypes.Designer.cs	label7	8,8	499,19
 OpenPmsDental/Forms/FormPayorTypes.Designer.cs	butAdd	619,29	75,24	
 OpenPmsDental/Forms/FormPayorTypes.Designer.cs	gridMain	8,29	603,234	
 OpenPmsDental/Forms/FormPayorTypes.Designer.cs	.			702,271
+OpenPmsDental/Forms/FormPdfPreview.Designer.cs	webViewPdf	8,8	844,668	
+OpenPmsDental/Forms/FormPdfPreview.Designer.cs	butPrint	8,688	75,24	
+OpenPmsDental/Forms/FormPdfPreview.Designer.cs	butClose	777,688	75,24	
+OpenPmsDental/Forms/FormPdfPreview.Designer.cs	.			860,720
 OpenPmsDental/Forms/FormPopupDisplay.designer.cs	groupBox1	350,34	276,109	
 OpenPmsDental/Forms/FormPopupDisplay.designer.cs	label3	174,25	94,18	
 OpenPmsDental/Forms/FormPopupDisplay.designer.cs	label2	174,52	94,18	

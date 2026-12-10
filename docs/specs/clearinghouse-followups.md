@@ -1,7 +1,8 @@
 # Clearinghouse follow-ups through the OpenPMS API (CH-MAIL, CH-PAYERS, CH-INTERVENE, API-EVENTS, CH-270, CH-ATTACH, CH-RETRY)
 
 Status (2026-12-10): **design decided**: the owner answered section 11 on 2026-12-10, the recommended option each time
-([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)): CH-RETRY waits; the others are built. The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
+([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)): CH-RETRY waits; the others are built.
+CH-MAIL built 2026-12-10 ([port note](../port-notes/CH-MAIL.md)). The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
 [CH-API](clearinghouse-openpms-api.md) (claims, reports and eligibility through the API) and [HELD-CLAIMS](held-claims.md) (held claims, Send
 by Fax), and takes the five items their "Not in this package" sections and the [roadmap](../roadmap.md) left. The questions of section 11
 go to the owner before any package is built; the packages that change an Open Dental window (CH-ATTACH) wait for the owner's approval.

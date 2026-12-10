@@ -1,6 +1,6 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 3): the payers the OpenPMS API reaches, each with "Send claims automatically" (the payer's
 // ElectronicClaims, kept by the API). Opened from Setup > Family/Insurance > Clearinghouses. The API's calls run in a progress window, off the UI
-// thread; the logic is in OpenPmsApiHeldClaims.
+// thread; the logic is in OpenPmsApiClaimsToSend.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -24,7 +24,7 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
-			labelSetting.Text=Lan.g(this,OpenPmsApiHeldClaims.MessageSettingLine);
+			labelSetting.Text=Lan.g(this,OpenPmsApiClaimsToSend.MessageSettingLine);
 		}
 
 		private void FormClearinghousePayers_Load(object sender,EventArgs e) {
@@ -32,7 +32,7 @@ namespace OpenPmsDental {
 		}
 
 		private ClearinghouseApiClient GetClient() {
-			_clearinghouseApiClient??=OpenPmsApiHeldClaims.CreateClient();
+			_clearinghouseApiClient??=OpenPmsApiClaimsToSend.CreateClient();
 			return _clearinghouseApiClient;
 		}
 
@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 			if(error!="") {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
-			FillGrid(OpenPmsApiHeldClaims.GetPayerRows(listPayers,Carriers.GetName));
+			FillGrid(OpenPmsApiClaimsToSend.GetPayerRows(listPayers,Carriers.GetName));
 		}
 
 		///<summary>Fills the grid with rows (the gallery passes its fictional rows here).</summary>
@@ -90,14 +90,14 @@ namespace OpenPmsDental {
 			}
 			ClearinghousePayerRow clearinghousePayerRow=(ClearinghousePayerRow)gridMain.ListGridRows[e.Row].Tag;
 			if(!clearinghousePayerRow.IsSettingUsed) {
-				MsgBox.Show(this,OpenPmsApiHeldClaims.MessageSettingNotUsed);
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSettingNotUsed);
 				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.CarrierEdit)) {
 				return;
 			}
 			bool isAutomatic=!clearinghousePayerRow.IsAutomatic;
-			if(isAutomatic && !MsgBox.Show(this,MsgBoxButtons.YesNo,OpenPmsApiHeldClaims.MessageConfirmAutomatic)) {
+			if(isAutomatic && !MsgBox.Show(this,MsgBoxButtons.YesNo,OpenPmsApiClaimsToSend.MessageConfirmAutomatic)) {
 				return;
 			}
 			bool isSaved=false;
@@ -106,12 +106,12 @@ namespace OpenPmsDental {
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Saving the payer in the OpenPMS API...");
 			progressWin.ActionMain=() => {
-				isSaved=OpenPmsApiHeldClaims.SetAutomatic(GetClient(),clearinghousePayerRow.PayerNum,isAutomatic,out clearinghousePayer,out message);
+				isSaved=OpenPmsApiClaimsToSend.SetAutomatic(GetClient(),clearinghousePayerRow.PayerNum,isAutomatic,out clearinghousePayer,out message);
 			};
 			progressWin.ShowDialog();
 			if(clearinghousePayer!=null) {
 				List<ClearinghousePayerRow> listRows=new List<ClearinghousePayerRow>(_listRows);
-				listRows[listRows.IndexOf(clearinghousePayerRow)]=OpenPmsApiHeldClaims.GetPayerRow(clearinghousePayer,Carriers.GetName);
+				listRows[listRows.IndexOf(clearinghousePayerRow)]=OpenPmsApiClaimsToSend.GetPayerRow(clearinghousePayer,Carriers.GetName);
 				FillGrid(listRows);
 			}
 			if(!isSaved && message!="") {

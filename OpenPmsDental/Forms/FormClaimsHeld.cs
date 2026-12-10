@@ -1,10 +1,12 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 2): the claims the OpenPMS API holds for a person to send, and the ones that failed, with
-// Send, Send by Mail and Send by Fax (HELD-FAX, section 7). Opened from Insurance Claims (Manage > Send Claims). The API's calls run in a progress window, off the UI thread; the
-// logic is in OpenPmsApiHeldClaims.
+// Send, Send by Mail and Send by Fax (HELD-FAX, section 7). CH-MAIL (docs/specs/clearinghouse-followups.md, section 4) renamed the window Claims to
+// Send and added To mail: the mailings to print, with Print, View, Mark Mailed and Cancel Mailing. Opened from Insurance Claims (Manage > Send
+// Claims). The API's calls run in a progress window, off the UI thread; the logic is in OpenPmsApiClaimsToSend.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -13,18 +15,31 @@ using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsDental {
-	///<summary>Held Claims: the deliveries held for staff (Show: Held) or failed (Show: Failed). Refreshed on opening and with Refresh.</summary>
+	///<summary>Claims to Send: the deliveries held for staff (Show: Held), the mailings to print (To mail), and the deliveries that failed (Failed).
+	///Refreshed on opening and with Refresh.</summary>
 	public partial class FormClaimsHeld:FormODBase {
+		private const int INDEX_HELD=0;
+		private const int INDEX_MAIL=1;
+		private const int INDEX_FAILED=2;
 		private ClearinghouseApiClient? _clearinghouseApiClient;
 		private List<HeldClaimRow> _listRows=new List<HeldClaimRow>();
+		private List<MailingRow> _listMailingRows=new List<MailingRow>();
+
+		///<summary>CH-MAIL: the clinic Insurance Claims shows, for To mail's filter; null for all (clinics off, or more than one shown).</summary>
+		public long? ClinicNum { get; set; }
 
 		public FormClaimsHeld() {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
 			comboShow.Items.Add(Lan.g(this,"Held"));
+			comboShow.Items.Add(Lan.g(this,"To mail"));
 			comboShow.Items.Add(Lan.g(this,"Failed"));
-			comboShow.SelectedIndex=0;
+			comboShow.SelectedIndex=INDEX_HELD;
+			comboLabels.Items.Add(Lan.g(this,"With each packet"));
+			comboLabels.Items.Add(Lan.g(this,"On a label sheet"));
+			comboLabels.Items.Add(Lan.g(this,"None"));
+			comboLabels.SelectedIndex=0;
 			FillInfo();
 		}
 
@@ -33,32 +48,50 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsFailedShown() {
-			return comboShow.SelectedIndex==1;
+			return comboShow.SelectedIndex==INDEX_FAILED;
+		}
+
+		private bool IsMailShown() {
+			return comboShow.SelectedIndex==INDEX_MAIL;
 		}
 
 		private ClearinghouseApiClient GetClient() {
-			_clearinghouseApiClient??=OpenPmsApiHeldClaims.CreateClient();
+			_clearinghouseApiClient??=OpenPmsApiClaimsToSend.CreateClient();
 			return _clearinghouseApiClient;
 		}
 
-		///<summary>The line over the grid and the buttons that apply to what is shown.</summary>
+		///<summary>The line over the grid and the buttons that apply to what is shown: the send buttons for Held (disabled for Failed), the mailing
+		///buttons for To mail.</summary>
 		private void FillInfo() {
 			bool isFailed=IsFailedShown();
-			labelInfo.Text=Lan.g(this,isFailed ? OpenPmsApiHeldClaims.MessageFailedInfo : OpenPmsApiHeldClaims.MessageHeldInfo);
+			bool isMail=IsMailShown();
+			if(isMail) {
+				labelInfo.Text=Lan.g(this,OpenPmsApiClaimsToSend.MessageMailInfo);
+			}
+			else {
+				labelInfo.Text=Lan.g(this,isFailed ? OpenPmsApiClaimsToSend.MessageFailedInfo : OpenPmsApiClaimsToSend.MessageHeldInfo);
+			}
+			panelSend.Visible=!isMail;
+			panelMail.Visible=isMail;
 			butSend.Enabled=!isFailed;
 			butSendMail.Enabled=!isFailed;
+			gridMain.SelectionMode=isMail ? GridSelectionMode.MultiExtended : GridSelectionMode.OneRow;
 			SetFaxButton();
 		}
 
 		///<summary>Send by Fax is enabled for a selected held claim whose payer has a fax channel; a click says why when it cannot take the claim.</summary>
 		private void SetFaxButton() {
 			int index=gridMain.GetSelectedIndex();
-			HeldClaimRow? heldClaimRow=index==-1 || IsFailedShown() ? null : gridMain.ListGridRows[index].Tag as HeldClaimRow;
+			HeldClaimRow? heldClaimRow=index==-1 || IsFailedShown() || IsMailShown() ? null : gridMain.ListGridRows[index].Tag as HeldClaimRow;
 			butSendFax.Enabled=heldClaimRow!=null && heldClaimRow.HasFax;
 		}
 
-		///<summary>Reads the deliveries in the chosen state from the API and fills the grid; a failure is shown and leaves the grid empty.</summary>
+		///<summary>Reads what is shown from the API and fills the grid; a failure is shown and leaves the grid empty.</summary>
 		private void RefreshRows() {
+			if(IsMailShown()) {
+				RefreshMailingRows();
+				return;
+			}
 			string state=IsFailedShown() ? ClearinghouseApiClient.StateFailed : ClearinghouseApiClient.StateHeld;
 			List<ClearinghouseDelivery> listDeliveries=new List<ClearinghouseDelivery>();
 			List<ClearinghousePayer>? listPayers=null;
@@ -90,16 +123,44 @@ namespace OpenPmsDental {
 			if(error!="") {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
-			List<HeldClaimRow> listRows=OpenPmsApiHeldClaims.GetRows(listDeliveries,OpenPmsApiHeldClaims.GetPatientNamesFromDb,
-				OpenPmsApiHeldClaims.GetCarrierNamesFromDb);
-			OpenPmsApiHeldClaims.SetFax(listRows,listPayers);
+			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(listDeliveries,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
+				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
+			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
 			FillGrid(listRows);
 		}
 
-		///<summary>Fills the grid with rows (the gallery passes its fictional rows here).</summary>
+		///<summary>CH-MAIL: reads the mailings waiting to be printed or mailed (the clinic's, when one is shown) and fills the grid. When the API does
+		///not offer them the message says so; Held and Failed work as before.</summary>
+		private void RefreshMailingRows() {
+			List<ClearinghouseMailing> listMailings=new List<ClearinghouseMailing>();
+			string error="";
+			long? clinicNum=ClinicNum;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the mailings from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				try {
+					listMailings=GetClient().ListMailings(clinicNum);
+				}
+				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+					error=OpenPmsApiClearinghouse.GetFailureMessage(ex);
+				}
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(error!="") {
+				MessageBox.Show(this,Lan.g(this,error));
+			}
+			FillMailingGrid(OpenPmsApiClaimsToSend.GetMailingRows(listMailings,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
+				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb));
+		}
+
+		///<summary>Fills the grid with held or failed claims (the gallery passes its fictional rows here).</summary>
 		private void FillGrid(List<HeldClaimRow> listRows) {
 			_listRows=listRows;
 			gridMain.BeginUpdate();
+			gridMain.Title=Lan.g(this,IsFailedShown() ? "Failed Claims" : "Held Claims");
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Date"),120));
 			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Patient"),150));
@@ -123,6 +184,33 @@ namespace OpenPmsDental {
 			}
 			gridMain.EndUpdate();
 			SetFaxButton();
+		}
+
+		///<summary>CH-MAIL: fills the grid with the mailings (the gallery passes its fictional rows here).</summary>
+		private void FillMailingGrid(List<MailingRow> listRows) {
+			_listMailingRows=listRows;
+			gridMain.BeginUpdate();
+			gridMain.Title=Lan.g(this,"Claims to Mail");
+			gridMain.Columns.Clear();
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Date"),120));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Patient"),150));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Carrier"),150));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Claim"),100));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Packet"),180){ IsWidthDynamic=true });
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"State"),70));
+			gridMain.ListGridRows.Clear();
+			foreach(MailingRow mailingRow in _listMailingRows) {
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add(mailingRow.DateCreated.Year<1880 ? "" : mailingRow.DateCreated.ToString("g"));
+				gridRow.Cells.Add(mailingRow.PatientName);
+				gridRow.Cells.Add(mailingRow.CarrierName);
+				gridRow.Cells.Add(mailingRow.ClaimIdentifier);
+				gridRow.Cells.Add(mailingRow.Packet);
+				gridRow.Cells.Add(mailingRow.State);
+				gridRow.Tag=mailingRow;
+				gridMain.ListGridRows.Add(gridRow);
+			}
+			gridMain.EndUpdate();
 		}
 
 		private void gridMain_SelectionCommitted(object? sender,EventArgs e) {
@@ -162,7 +250,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(channel==ClearinghouseApiClient.ChannelFax) {
-				string refusal=OpenPmsApiHeldClaims.GetFaxRefusal(heldClaimRow);
+				string refusal=OpenPmsApiClaimsToSend.GetFaxRefusal(heldClaimRow);
 				if(refusal!="") {
 					MessageBox.Show(this,Lan.g(this,refusal));//the channel's StateDetail as the API wrote it; nothing is sent
 					return;
@@ -173,17 +261,212 @@ namespace OpenPmsDental {
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Sending the claim through the OpenPMS API...");
 			progressWin.ActionMain=() => {
-				isSent=OpenPmsApiHeldClaims.Send(GetClient(),heldClaimRow.DeliveryNum,channel,out message);
+				isSent=OpenPmsApiClaimsToSend.Send(GetClient(),heldClaimRow.DeliveryNum,channel,out message);
 			};
 			progressWin.ShowDialog();
 			if(!isSent && message!="") {
 				MessageBox.Show(this,Lan.g(this,message));
 			}
 			else if(isSent && channel==ClearinghouseApiClient.ChannelMail) {
-				MsgBox.Show(this,OpenPmsApiHeldClaims.MessageSentByMail);
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSentByMail);
 			}
 			else if(isSent && channel==ClearinghouseApiClient.ChannelFax) {
-				MsgBox.Show(this,OpenPmsApiHeldClaims.MessageSentByFax);
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSentByFax);
+			}
+			RefreshRows();
+		}
+
+		///<summary>CH-MAIL: the mailing rows selected in the grid.</summary>
+		private List<MailingRow> GetSelectedMailingRows() {
+			return gridMain.SelectedIndices.Select(x => gridMain.ListGridRows[x].Tag).OfType<MailingRow>().ToList();
+		}
+
+		///<summary>CH-MAIL: where Print puts the labels, by the box beside it.</summary>
+		private string GetLabels() {
+			switch(comboLabels.SelectedIndex) {
+				case 1:
+					return ClearinghouseApiClient.LabelsSheet;
+				case 2:
+					return ClearinghouseApiClient.LabelsNone;
+				default:
+					return ClearinghouseApiClient.LabelsPacket;
+			}
+		}
+
+		///<summary>CH-MAIL: prints the selected mailings (every waiting one when none is selected) in the PDF preview, then asks whether every packet
+		///printed; Yes records them as printed.</summary>
+		private void butPrint_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			List<long> listMailingNums=OpenPmsApiClaimsToSend.GetMailingNumsToPrint(_listMailingRows,GetSelectedMailingRows());
+			if(listMailingNums.Count==0) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageNoneToPrint);
+				return;
+			}
+			string labels=GetLabels();
+			byte[] pdf=Array.Empty<byte>();
+			string message="";
+			bool isFetched=false;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the packets from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				isFetched=OpenPmsApiClaimsToSend.FetchPrint(GetClient(),listMailingNums,labels,out pdf,out message);
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(!isFetched) {
+				MessageBox.Show(this,Lan.g(this,message));
+				return;
+			}
+			ShowPdf(pdf,Lan.g(this,"Claims to Mail"));
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,OpenPmsApiClaimsToSend.MessageAskPrinted)) {
+				return;
+			}
+			int countMarked=0;
+			ProgressWin progressWinMark=new ProgressWin();
+			progressWinMark.StartingMessage=Lan.g(this,"Recording the packets as printed...");
+			progressWinMark.ActionMain=() => {
+				countMarked=OpenPmsApiClaimsToSend.MarkPrinted(GetClient(),listMailingNums,out message);
+			};
+			progressWinMark.ShowDialog();
+			if(message!="") {
+				MessageBox.Show(this,Lan.g(this,message));
+			}
+			RefreshRows();
+		}
+
+		///<summary>CH-MAIL: shows one mailing's packet again, to reprint it. Nothing is recorded.</summary>
+		private void butView_Click(object sender,EventArgs e) {
+			List<MailingRow> listRowsSelected=GetSelectedMailingRows();
+			if(listRowsSelected.Count!=1) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSelectOneMailing);
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			long mailingNum=listRowsSelected[0].MailingNum;
+			byte[] pdf=Array.Empty<byte>();
+			string message="";
+			bool isFetched=false;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the packet from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				isFetched=OpenPmsApiClaimsToSend.FetchDocument(GetClient(),mailingNum,out pdf,out message);
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(!isFetched) {
+				MessageBox.Show(this,Lan.g(this,message));
+				return;
+			}
+			ShowPdf(pdf,listRowsSelected[0].ClaimIdentifier);
+		}
+
+		///<summary>CH-MAIL: the program's PDF print preview, the PDF served from memory.</summary>
+		private void ShowPdf(byte[] pdf,string title) {
+			using FormPdfPreview formPdfPreview=new FormPdfPreview();
+			formPdfPreview.Pdf=pdf;
+			formPdfPreview.Text=Lan.g(this,"Print Preview")+(title=="" ? "" : " - "+title);
+			formPdfPreview.ShowDialog();
+		}
+
+		///<summary>CH-MAIL: records the selected mailings as mailed (the date, today by default, and an optional tracking number), and each claim as
+		///printed in its history.</summary>
+		private void butMarkMailed_Click(object sender,EventArgs e) {
+			List<MailingRow> listRowsSelected=GetSelectedMailingRows();
+			if(listRowsSelected.Count==0) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSelectMailing);
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			InputBox inputBox=new InputBox(MakeMarkMailedParams(DateTime.Today));
+			inputBox.Text=Lan.g(this,"Mark Mailed");
+			inputBox.ShowDialog();
+			if(inputBox.IsDialogCancel) {
+				return;
+			}
+			DateTime dateMailed=inputBox.DateResult.Year<1880 ? DateTime.Today : inputBox.DateResult;
+			string trackingNumber=inputBox.StringResult.Trim();
+			if(!OpenPmsApiClaimsToSend.IsTrackingValid(trackingNumber)) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageTrackingInvalid);
+				return;
+			}
+			string message="";
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Recording the mailings as mailed...");
+			progressWin.ActionMain=() => {
+				OpenPmsApiClaimsToSend.MarkMailed(GetClient(),listRowsSelected,dateMailed,trackingNumber,OpenPmsApiClaimsToSend.RecordClaimPrintedInDb,
+					out message);
+			};
+			progressWin.ShowDialog();
+			if(message!="") {
+				MessageBox.Show(this,Lan.g(this,message));//a cancelled mailing (409) and the rest, in the API's words
+			}
+			RefreshRows();
+		}
+
+		///<summary>CH-MAIL: Mark Mailed's fields: the date mailed and the tracking number (the gallery draws the same window).</summary>
+		public static List<InputBoxParam> MakeMarkMailedParams(DateTime dateDefault) {
+			InputBoxParam inputBoxParamDate=new InputBoxParam();
+			inputBoxParamDate.InputBoxType_=InputBoxType.ValidDate;
+			inputBoxParamDate.LabelText=Lans.g("FormClaimsHeld","Date mailed");
+			inputBoxParamDate.Text=dateDefault.ToShortDateString();
+			InputBoxParam inputBoxParamTracking=new InputBoxParam();
+			inputBoxParamTracking.InputBoxType_=InputBoxType.TextBox;
+			inputBoxParamTracking.LabelText=Lans.g("FormClaimsHeld","Tracking number (optional)");
+			inputBoxParamTracking.MaxLengthText=OpenPmsApiClaimsToSend.MaxTrackingLength;
+			return new List<InputBoxParam> { inputBoxParamDate,inputBoxParamTracking };
+		}
+
+		///<summary>CH-MAIL: Cancel Mailing's field: the reason (the gallery draws the same window).</summary>
+		public static List<InputBoxParam> MakeCancelMailingParams() {
+			InputBoxParam inputBoxParamReason=new InputBoxParam();
+			inputBoxParamReason.InputBoxType_=InputBoxType.TextBox;
+			inputBoxParamReason.LabelText=Lans.g("FormClaimsHeld","Why will this mailing not be sent? (for example: Sent another way)");
+			inputBoxParamReason.MaxLengthText=OpenPmsApiClaimsToSend.MaxCancelReasonLength;
+			return new List<InputBoxParam> { inputBoxParamReason };
+		}
+
+		///<summary>CH-MAIL: cancels one mailing that will not be mailed, with its reason, asked first.</summary>
+		private void butCancelMailing_Click(object sender,EventArgs e) {
+			List<MailingRow> listRowsSelected=GetSelectedMailingRows();
+			if(listRowsSelected.Count!=1) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSelectOneMailing);
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			InputBox inputBox=new InputBox(MakeCancelMailingParams());
+			inputBox.Text=Lan.g(this,"Cancel Mailing");
+			inputBox.ShowDialog();
+			if(inputBox.IsDialogCancel) {
+				return;
+			}
+			string reason=inputBox.StringResult.Trim();
+			if(!OpenPmsApiClaimsToSend.IsCancelReasonValid(reason)) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageReasonRequired);
+				return;
+			}
+			long mailingNum=listRowsSelected[0].MailingNum;
+			bool isCancelled=false;
+			string message="";
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Cancelling the mailing...");
+			progressWin.ActionMain=() => {
+				isCancelled=OpenPmsApiClaimsToSend.Cancel(GetClient(),mailingNum,reason,out message);
+			};
+			progressWin.ShowDialog();
+			if(!isCancelled && message!="") {
+				MessageBox.Show(this,Lan.g(this,message));//a mailed one (409) and the rest, in the API's words
 			}
 			RefreshRows();
 		}
@@ -192,8 +475,9 @@ namespace OpenPmsDental {
 			if(e.Row<0 || e.Row>=gridMain.ListGridRows.Count) {
 				return;
 			}
-			HeldClaimRow heldClaimRow=(HeldClaimRow)gridMain.ListGridRows[e.Row].Tag;
-			Claim? claim=heldClaimRow.ClaimNum==0 ? null : Claims.GetClaim(heldClaimRow.ClaimNum);
+			object tag=gridMain.ListGridRows[e.Row].Tag;
+			long claimNum=tag is MailingRow mailingRow ? mailingRow.ClaimNum : ((HeldClaimRow)tag).ClaimNum;
+			Claim? claim=claimNum==0 ? null : Claims.GetClaim(claimNum);
 			if(claim==null) {
 				MsgBox.Show(this,"The claim has been deleted.");
 				return;

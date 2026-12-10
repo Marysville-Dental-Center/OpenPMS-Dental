@@ -37,6 +37,9 @@ namespace OpenPmsApi.Tests {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsDeliveries);
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayers);
 			}
+			if(IsMailServed) {
+				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsMailings);//CH-MAIL
+			}
 			return systemPart;
 		}
 
