@@ -139,7 +139,8 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 
 Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,
 API-EVENTS, CH-270, CH-ATTACH and CH-RETRY, with questions for the owner ([specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)).
-Built: CH-270, the program's 270 in 5010 for the API connection, 2026-12-10 ([port note CH-270](port-notes/CH-270.md); in the next version).
+Built: CH-270, the program's 270 in 5010 for the API connection, 2026-12-10 ([port note CH-270](port-notes/CH-270.md); in the next version);
+CH-ATTACH, a claim's images sent with it through the API, 2026-12-10, its requirement warnings waiting for the service ([port note CH-ATTACH](port-notes/CH-ATTACH.md); in the next version).
 
 ### Predeterminations decided by the provider (PREDET)
 

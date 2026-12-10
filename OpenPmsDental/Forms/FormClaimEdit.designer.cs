@@ -991,7 +991,7 @@
 			this.tabControlAttach.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F);
 			this.tabControlAttach.Location = new System.Drawing.Point(8, 8);
 			this.tabControlAttach.Name = "tabControlAttach";
-			this.tabControlAttach.Size = new System.Drawing.Size(671, 266);
+			this.tabControlAttach.Size = new System.Drawing.Size(912, 266);
 			this.tabControlAttach.TabIndex = 152;
 			// 
 			// tabDXC
@@ -1201,7 +1201,7 @@
 			this.groupAttachedImages.Controls.Add(this.listAttachments);
 			this.groupAttachedImages.Location = new System.Drawing.Point(456, 8);
 			this.groupAttachedImages.Name = "groupAttachedImages";
-			this.groupAttachedImages.Size = new System.Drawing.Size(328, 227);
+			this.groupAttachedImages.Size = new System.Drawing.Size(440, 227);
 			this.groupAttachedImages.TabIndex = 150;
 			this.groupAttachedImages.Text = "Attached Images";
 			// 
@@ -1209,7 +1209,7 @@
 			// 
 			this.butExport.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.butExport.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.butExport.Location = new System.Drawing.Point(258, 57);
+			this.butExport.Location = new System.Drawing.Point(370, 57);
 			this.butExport.Name = "butExport";
 			this.butExport.Size = new System.Drawing.Size(62, 24);
 			this.butExport.TabIndex = 150;
@@ -1220,7 +1220,7 @@
 			// 
 			this.butAttachAdd.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.butAttachAdd.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.butAttachAdd.Location = new System.Drawing.Point(122, 57);
+			this.butAttachAdd.Location = new System.Drawing.Point(234, 57);
 			this.butAttachAdd.Name = "butAttachAdd";
 			this.butAttachAdd.Size = new System.Drawing.Size(62, 24);
 			this.butAttachAdd.TabIndex = 147;
@@ -1231,7 +1231,7 @@
 			// 
 			this.butAttachPerio.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.butAttachPerio.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.butAttachPerio.Location = new System.Drawing.Point(190, 57);
+			this.butAttachPerio.Location = new System.Drawing.Point(302, 57);
 			this.butAttachPerio.Name = "butAttachPerio";
 			this.butAttachPerio.Size = new System.Drawing.Size(62, 24);
 			this.butAttachPerio.TabIndex = 146;
@@ -1243,7 +1243,7 @@
 			this.labelAttachedImagesWillNotBeSent.ImeMode = System.Windows.Forms.ImeMode.NoControl;
 			this.labelAttachedImagesWillNotBeSent.Location = new System.Drawing.Point(8, 23);
 			this.labelAttachedImagesWillNotBeSent.Name = "labelAttachedImagesWillNotBeSent";
-			this.labelAttachedImagesWillNotBeSent.Size = new System.Drawing.Size(312, 32);
+			this.labelAttachedImagesWillNotBeSent.Size = new System.Drawing.Size(424, 32);
 			this.labelAttachedImagesWillNotBeSent.TabIndex = 151;
 			this.labelAttachedImagesWillNotBeSent.Text = "These images will NOT be automatically sent with an electronic claim.";
 			// 
@@ -1254,7 +1254,7 @@
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.listAttachments.Location = new System.Drawing.Point(8, 85);
 			this.listAttachments.Name = "listAttachments";
-			this.listAttachments.Size = new System.Drawing.Size(304, 69);
+			this.listAttachments.Size = new System.Drawing.Size(416, 69);
 			this.listAttachments.TabIndex = 149;
 			this.listAttachments.DoubleClick += new System.EventHandler(this.listAttachments_DoubleClick);
 			this.listAttachments.MouseDown += new System.Windows.Forms.MouseEventHandler(this.listAttachments_MouseDown);

@@ -44,6 +44,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 - **Eligibility in 5010 through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the eligibility request (270) is now sent in
   the current X12 version, 5010, and its answer read in the same version; other clearinghouses keep the 4010 request they accept. Nothing
   changes on screen. ([Design](../specs/clearinghouse-followups.md#8-ch-270-the-programs-270-in-5010).)
+- **Claim images through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the images attached in Edit Claim's Attachments
+  tab go to the payer with the claim; Open PMS makes the attachment ID itself, and refuses a PDF or TIFF the API cannot print.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#attachments), [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

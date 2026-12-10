@@ -221,7 +221,7 @@ OpenPmsDental/Forms/FormClaimEdit.designer.cs	label48	74,150	96,23
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	label49	46,177	124,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	tabAttachments	2,21	1144,282	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	panel1	3,3	1138,135	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	tabControlAttach	8,8	671,266	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	tabControlAttach	8,8	912,266	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	tabDXC	2,21	667,198	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelWorkflowMsg	8,8	263,27	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelDxcAttachmentState	8,37	650,40	
@@ -242,12 +242,12 @@ OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelOralImages	76,70	76,23
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	textAttachImages	158,70	40,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelRadiographs	72,43	80,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	textRadiographs	158,43	40,23	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	groupAttachedImages	456,8	328,227	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	butExport	258,57	62,24	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachAdd	122,57	62,24	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachPerio	190,57	62,24	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelAttachedImagesWillNotBeSent	8,23	312,32	
-OpenPmsDental/Forms/FormClaimEdit.designer.cs	listAttachments	8,85	304,69	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	groupAttachedImages	456,8	440,227	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	butExport	370,57	62,24	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachAdd	234,57	62,24	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachPerio	302,57	62,24	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelAttachedImagesWillNotBeSent	8,23	424,32	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	listAttachments	8,85	416,69	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	tabEDS	2,21	667,204	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butEDSClaimAttachment	8,67	113,24	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	textEDSAttachmentID	8,42	176,21	

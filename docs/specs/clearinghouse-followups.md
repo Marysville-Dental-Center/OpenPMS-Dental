@@ -252,6 +252,8 @@ section 5's line on the 4010 270; port note.
 
 ## 9. CH-ATTACH: claim attachments
 
+Status: **built** 2026-12-10 without the requirement warnings, which wait for the service ([port note CH-ATTACH](../port-notes/CH-ATTACH.md)).
+
 **What the API does already.** For a claim whose 837 has a `PWK` with `PWK02` `EL` (or `FT`), the service reads the images attached in the
 claim window (`claimattach`, the A to Z folder's `EmailAttachments`), checks them as the batch arrives, puts them in a mailed claim's
 packet or a faxed claim's own mailing (never faxed), and fails the claim, before any part goes, when a file is missing or cannot be printed

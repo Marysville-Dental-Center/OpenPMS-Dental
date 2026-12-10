@@ -1,0 +1,116 @@
+// CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9; docs/port-notes/CH-ATTACH.md): the 837's PWK for a claim sent through the OpenPMS
+// API. The fixture claim, with images attached in Edit Claim, counts or boxes, gets PWK*..*EL|BM***AC*OPMS<claim number> for the API connection
+// (the API sends its images with it), and none without anything attached whatever its stored attachment ID; Send Claims' checks (X837_5010.Validate)
+// warn about a file the API cannot print and never ask for an attachment ID. The same claims to another 5010 clearinghouse are written as before.
+// Each test puts the fixture claim back. Fictional file names only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Eclaims;
+
+namespace GoldenOutputTests {
+	[TestClass]
+	public class X837AttachGoldenTests {
+		private const int BATCH_NUM=7;
+		private Claim _claimOriginal=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			GoldenDb.Begin();
+			_claimOriginal=Claims.GetClaim(GoldenData.ClaimNum);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			if(_claimOriginal!=null) {
+				Claims.Update(_claimOriginal);//the fixture claim as it was, attachments too (the other golden tests read it)
+			}
+		}
+
+		private static Clearinghouse GetClearinghouse(bool isApi) {
+			Clearinghouse clearinghouse=Clearinghouses.OverrideFields(Clearinghouses.GetClearinghouse(GoldenData.ClearinghouseNum5010),0).Copy();
+			if(isApi) {
+				clearinghouse.CommBridge=EclaimsCommBridge.OpenPmsApi;
+			}
+			return clearinghouse;
+		}
+
+		private void SetClaim(string attachedFlags,string attachmentID,byte radiographs,params string[] arrayFileNames) {
+			Claim claim=_claimOriginal.Copy();
+			claim.AttachedFlags=attachedFlags;
+			claim.AttachmentID=attachmentID;
+			claim.Radiographs=radiographs;
+			claim.AttachedImages=0;
+			claim.AttachedModels=0;
+			claim.Attachments=arrayFileNames.Select((x,i) => new ClaimAttach { DisplayedFileName=x,ActualFileName=(100+i)+"_"+x }).ToList();
+			Claims.Update(claim);
+		}
+
+		private static string GenerateBatch(bool isApi) {
+			List<ClaimSendQueueItem> listQueueItems=Claims.GetQueueList(GoldenData.ClaimNum,0,0).ToList();
+			return x837Controller.GenerateBatch(GetClearinghouse(isApi),listQueueItems,BATCH_NUM,EnumClaimMedType.Dental);
+		}
+
+		private static ClaimSendQueueItem Validate(bool isApi) {
+			ClaimSendQueueItem queueItem=Claims.GetQueueList(GoldenData.ClaimNum,0,0).Single();
+			X837_5010.Validate(GetClearinghouse(isApi),queueItem);
+			return queueItem;
+		}
+
+		private static List<string> GetSegments(string batch,string id) {
+			return batch.Split(new[] { "\r\n" },StringSplitOptions.RemoveEmptyEntries).Where(x => x.StartsWith(id+"*",StringComparison.Ordinal)).ToList();
+		}
+
+		private static string Id => OpenPmsApiClaimAttachments.GetAttachmentId(GoldenData.ClaimNum);
+
+		///<summary>Images only, nothing else ticked and no attachment ID: the API connection writes the PWK with the program's ID, sent with the
+		///claim (EL); another 5010 clearinghouse writes none, as before.</summary>
+		[TestMethod]
+		public void Images_Api_PwkWithTheProgramsId_OtherConnection_None() {
+			SetClaim("Elect","",0,"bitewing-right.jpg","periapical-30.png");
+			CollectionAssert.AreEqual(new[] { "PWK*OZ*EL***AC*"+Id+"~" },GetSegments(GenerateBatch(isApi:true),"PWK"));
+			Assert.AreEqual(0,GetSegments(GenerateBatch(isApi:false),"PWK").Count);
+		}
+
+		///<summary>Radiographs counted and By Mail: the report type and transmission are Open Dental's (RB, BM); the ID is the program's, never "00".</summary>
+		[TestMethod]
+		public void RadiographsByMail_Api_RbBmWithTheProgramsId_OtherConnection_Unchanged() {
+			SetClaim("Mail","",2);
+			CollectionAssert.AreEqual(new[] { "PWK*RB*BM***AC*"+Id+"~" },GetSegments(GenerateBatch(isApi:true),"PWK"));
+			CollectionAssert.AreEqual(new[] { "PWK*RB*BM***AC*00~" },GetSegments(GenerateBatch(isApi:false),"PWK"));
+		}
+
+		///<summary>Nothing attached: no PWK for the API connection even with an attachment ID saved (the ID alone is no attachment), and the claim
+		///note does not start with it. Another 5010 clearinghouse still writes its PWK OZ for a typed ID.</summary>
+		[TestMethod]
+		public void NothingAttached_Api_NoPwk_EvenWithAStoredId() {
+			SetClaim("",Id,0);//no box, no count, no image
+			string batchApi=GenerateBatch(isApi:true);
+			Assert.AreEqual(0,GetSegments(batchApi,"PWK").Count);
+			Assert.IsFalse(GetSegments(batchApi,"NTE").Any(x => x.Contains(Id)),"the API's ID is not put in the claim note");
+			SetClaim("Elect","NEA#1234567",0);
+			CollectionAssert.AreEqual(new[] { "PWK*OZ*EL***AC*NEA#1234567~" },GetSegments(GenerateBatch(isApi:false),"PWK"));
+		}
+
+		///<summary>Send Claims' checks: for the API connection, a file it cannot print is a warning naming its kind (not the file), the ID is
+		///never missing and a stored ID without attachments is no error. Another 5010 clearinghouse checks as before.</summary>
+		[TestMethod]
+		public void Validate_Api_WarnsOfUnprintableFiles_NeverAsksForAnId() {
+			SetClaim("Elect","",0,"bitewing-right.jpg","Goldtest narrative.pdf");
+			ClaimSendQueueItem queueItemApi=Validate(isApi:true);
+			StringAssert.Contains(queueItemApi.Warnings,"Attached file the OpenPMS API cannot print (.pdf)");
+			Assert.IsFalse(queueItemApi.Warnings.Contains("Attachment ID missing"));
+			Assert.IsFalse(queueItemApi.Warnings.Contains("Goldtest"));
+			SetClaim("Elect","",2);
+			Assert.IsFalse(Validate(isApi:true).Warnings.Contains("Attachment ID missing"));
+			StringAssert.Contains(Validate(isApi:false).Warnings,"Attachment ID missing");
+			SetClaim("Mail",Id,0);//no box, no count, no image (blank and "Elect" count as paperwork in Open Dental's check, "Mail" alone does not)
+			Assert.IsFalse(Validate(isApi:true).MissingData.Contains("Attachment type missing"));
+			StringAssert.Contains(Validate(isApi:false).MissingData,"Attachment type missing");
+		}
+	}
+}

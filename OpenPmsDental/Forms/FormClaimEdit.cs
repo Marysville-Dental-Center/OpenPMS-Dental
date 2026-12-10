@@ -822,6 +822,9 @@ namespace OpenPmsDental{
 			else {
 				textAttachID.Text=_claim.AttachmentID;
 			}
+			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {//CH-ATTACH: the images go with the claim through the OpenPMS API.
+				Attach_ShowOpenPmsApi(_claim.ClaimNum,stringArrayFlags.Any(x => x=="Mail" || x=="Elect"));
+			}
 			FillDxcAttachmentState();
 			labelEdsValidationState.Text=EdsValidationL.GetEdsTabText(_claim,_clearinghouse);//Open Dental 26.1: the claim's last EDS validation
 			//medical/inst
@@ -2474,6 +2477,23 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): the attachments for a claim whose clearinghouse is the OpenPMS API.
+		///The NEA/Manual page is the one used (DentalXChange and EDS are other connections' services); the attachment ID is the program's own,
+		///shown read only; the Attached Images line says the images go with the claim; Electronically is chosen when the claim has saved neither
+		///By Mail nor Electronically, so the images go unless staff choose to mail them.</summary>
+		private void Attach_ShowOpenPmsApi(long claimNum,bool hasTransmissionFlag) {
+			tabDXC.Enabled=false;
+			tabEDS.Enabled=false;
+			tabControlAttach.SelectedTab=tabNEA;
+			textAttachID.Text=OpenPmsApiClaimAttachments.GetAttachmentId(claimNum);
+			textAttachID.ReadOnly=true;
+			label64.Text=Lan.g(this,OpenPmsApiClaimAttachments.TextAttachmentIdLabel);
+			labelAttachedImagesWillNotBeSent.Text=Lan.g(this,OpenPmsApiClaimAttachments.TextImagesGo);
+			if(!hasTransmissionFlag) {
+				radioAttachElect.Checked=true;
+			}
+		}
+
 		private void FillAttachments(){
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				listCanadianAttachments.Items.Clear();
@@ -2617,6 +2637,14 @@ namespace OpenPmsDental{
 			formImageSelectClaimAttach.ShowDialog();
 			if(formImageSelectClaimAttach.DialogResult!=DialogResult.OK){
 				return;
+			}
+			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {
+				//CH-ATTACH: the OpenPMS API prints the images with the claim; a file it cannot print (a PDF or TIFF) would fail the claim.
+				string refusal=OpenPmsApiClaimAttachments.GetRefusal(formImageSelectClaimAttach.ClaimAttachNew.ActualFileName);
+				if(refusal!="") {
+					MessageBox.Show(this,refusal);
+					return;
+				}
 			}
 			_claim.Attachments.Add(formImageSelectClaimAttach.ClaimAttachNew);
 			FillAttachments();
@@ -3613,7 +3641,7 @@ namespace OpenPmsDental{
 				if(radioAttachElect.Checked){
 					listStringFlags.Add("Elect");
 				}
-				if(textAttachID.Text!="") {
+				if(textAttachID.Text!="" && !OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {//CH-ATTACH: the API's ID is the program's own
 					listStringFlags.Add("Misc");
 				}
 				//Keeps Submitted (Open Dental 24.4), Unsup and any other keyword the check boxes do not manage.
@@ -3628,6 +3656,10 @@ namespace OpenPmsDental{
 			_claim.AttachmentID=textAttachID.Text;
 			if(!textEDSAttachmentID.Text.IsNullOrEmpty()) {
 				_claim.AttachmentID=textEDSAttachmentID.Text;
+			}
+			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {
+				//CH-ATTACH: the program's own ID, kept only while the claim has something attached (the 837 writer makes the same ID).
+				_claim.AttachmentID=OpenPmsApiClaimAttachments.HasAttachments(_claim) ? OpenPmsApiClaimAttachments.GetAttachmentId(_claim.ClaimNum) : "";
 			}
 			//Canadian---------------------------------------------------------------------------------
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA

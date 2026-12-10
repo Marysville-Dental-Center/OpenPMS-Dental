@@ -897,7 +897,15 @@ namespace OpenPmsDentalBusiness
 				if(claim.AttachedModels>0) {
 					pwk01="DA";//Dental Models
 				}
-				if(claim.AttachmentID!="" && pwk01.Trim()=="") {
+				bool isOpenPmsApi=OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin);
+				if(isOpenPmsApi) {
+					//CH-ATTACH: the images attached in Edit Claim go with the claim through the OpenPMS API; its attachment ID is the program's own and
+					//never makes a PWK by itself.
+					if(claim.Attachments!=null && claim.Attachments.Count>0 && pwk01.Trim()=="") {
+						pwk01="OZ";//Support Data for Claim
+					}
+				}
+				else if(claim.AttachmentID!="" && pwk01.Trim()=="") {
 					pwk01="OZ";
 				}
 				string pwk02="  ";
@@ -913,6 +921,9 @@ namespace OpenPmsDentalBusiness
 					}
 				}
 				string pwk06=claim.AttachmentID;
+				if(isOpenPmsApi) {
+					pwk06=OpenPmsApiClaimAttachments.GetAttachmentId(claim.ClaimNum);//CH-ATTACH: OPMS and the claim number.
+				}
 				if(pwk02=="BM" && pwk06=="") {//If By Mail is checked, they will typically leave attachment ID blank, but X12 requires a value, so we make one up.
 					pwk06="00";
 				}
@@ -1005,7 +1016,8 @@ namespace OpenPmsDentalBusiness
 				if(claim.AttachmentID!="" && !claim.ClaimNote.StartsWith(claim.AttachmentID)) {
 					//The AttachmentID is sent in the PWK segment.  There is no longer a need to send this information in the NTE segment anymore.
 					//Denti-Cal and ClaimConnect have asked us to remove the AttachmentID from the NTE segment, since the segment is very short.
-					if(!IsDentiCal(clearinghouseClin) && !IsClaimConnect(clearinghouseClin)) {
+					//CH-ATTACH: nor for the OpenPMS API, whose attachment ID is the program's own, in the PWK.
+					if(!IsDentiCal(clearinghouseClin) && !IsClaimConnect(clearinghouseClin) && !OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
 						note=claim.AttachmentID+" ";
 					}
 				}
@@ -3099,13 +3111,26 @@ namespace OpenPmsDentalBusiness
 			if(claim.Radiographs>0 || claim.AttachedImages>0 || claim.AttachedModels>0) {
 				pwkNeeded=true;
 			}
+			//CH-ATTACH: for the OpenPMS API the images in Edit Claim's list need the PWK too, and its attachment ID is the program's own.
+			bool isOpenPmsApi=OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin);
+			if(isOpenPmsApi) {
+				if(claim.Attachments!=null && claim.Attachments.Count>0) {
+					pwkNeeded=true;
+				}
+				string warningApi=OpenPmsApiClaimAttachments.GetWarning(claim.Attachments);
+				if(warningApi!="") {
+					if(warning!="")
+						warning+=",";
+					warning+=warningApi;
+				}
+			}
 			if(claim.AttachedFlags.Contains("Mail") && pwkNeeded) {
 				if(warning!="")
 					warning+=",";
 				warning+="Attachments set to Mail";
 			}
 			//Warning if any PWK segments are needed, and there is no ID code.
-			if(ClaimAttaches.IsAttachmentIdMissing(claim.AttachedFlags,claim.AttachmentID,pwkNeeded)) {//Not once the DentalXChange attachment was sent.
+			if(ClaimAttaches.IsAttachmentIdMissing(claim.AttachedFlags,claim.AttachmentID,pwkNeeded) && !isOpenPmsApi) {//CH-ATTACH: the API's ID is the program's, never missing. Not once the DentalXChange attachment was sent.
 				if(warning!="")
 					warning+=",";
 				warning+="Attachment ID missing";
@@ -3122,7 +3147,7 @@ namespace OpenPmsDentalBusiness
 				warning+="Payer does not support attachments";
 			}
 			//If Attachment ID # is present but no attachment flag, then sending is blocked.
-			if(!pwkNeeded && claim.AttachmentID!="") {
+			if(!pwkNeeded && claim.AttachmentID!="" && !isOpenPmsApi) {//CH-ATTACH: the API's ID never stands alone (the PWK needs an attachment)
 				Comma(strb);
 				strb.Append("Attachment type missing");
 			}

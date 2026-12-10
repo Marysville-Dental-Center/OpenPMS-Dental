@@ -37,6 +37,22 @@ see [Claims to send](#claims-to-send).
 - **Batch insurance verification** is done by the API's own job; the program sends none of its own while the API is the eligibility
   clearinghouse.
 
+## Attachments
+
+The images attached to a claim go to the payer with it.
+
+1. Open the claim, then the **Attachments** tab. Its **NEA/Manual** page is the one used; **DentalXChange** and **EDS** are greyed out.
+2. Under **Attached Images**, click **Add** and choose the images (JPEG, PNG, BMP or GIF). A PDF or TIFF is refused with the reason: the
+   API prints the images, and it cannot print those.
+3. Leave **Electronically** chosen. The **Attachment ID Number** is filled in by Open PMS (`OPMS` and the claim number); there is
+   nothing to type.
+4. **Save** and send the claim as usual. A faxed claim's images go by mail.
+
+Counts and boxes (radiographs, EoB, narrative, perio chart) are still sent separately, as the page says. **Send Claims** warns about a
+claim with a file attached that the API cannot print.
+
+![Edit Claim's Attachments tab for a fictional claim through the OpenPMS API: two images attached, the attachment ID made by Open PMS](../screenshots/howto-claim-attachments-openpms-api.png)
+
 ## Claims to send
 
 Until the practice trusts how the API enters claims on a payer's website, each such claim waits for a person to send it.
@@ -86,4 +102,5 @@ Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-AP
 [design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md), [port note HELD-FAX](../port-notes/HELD-FAX.md);
 the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-mailings-to-print-in-claims-to-send),
 [port note CH-MAIL](../port-notes/CH-MAIL.md); the payers: [design](../specs/clearinghouse-followups.md#5-ch-payers-the-payers-settings-and-payers-the-practice-adds),
-[port note CH-PAYERS](../port-notes/CH-PAYERS.md).
+[port note CH-PAYERS](../port-notes/CH-PAYERS.md);
+attachments: [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments), [port note CH-ATTACH](../port-notes/CH-ATTACH.md).
