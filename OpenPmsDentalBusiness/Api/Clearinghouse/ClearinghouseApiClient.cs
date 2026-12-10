@@ -43,6 +43,16 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			ApiOperations.MarkClearinghouseMailingPrinted.OperationId,ApiOperations.MarkClearinghouseMailingMailed.OperationId,
 			ApiOperations.CancelClearinghouseMailing.OperationId });
 		public const string MessageNotServedMailings="The OpenPMS API does not offer the mailings to print that this version of Open PMS uses.";
+		///<summary>CH-INTERVENE (docs/specs/clearinghouse-followups.md, section 6): what Payer Site Needs a Person calls.</summary>
+		public static IReadOnlyList<string> OperationIdsInterventions { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.GetClearinghouseIntervention.OperationId,ApiOperations.RespondClearinghouseIntervention.OperationId });
+		public const string MessageNotServedInterventions="The OpenPMS API does not offer the payer site requests that this version of Open PMS "
+			+"answers.";
+		///<summary>CH-INTERVENE: the list of interventions (listClearinghouseInterventions), its own set: no window needs it (an intervention is
+		///opened from its alert).</summary>
+		public static IReadOnlyList<string> OperationIdsInterventionsList { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.ListClearinghouseInterventions.OperationId });
+		public const string StateInterventionOpen="Open";
 		///<summary>CH-MAIL: the mailings' PDFs (printClearinghouseMailings, getClearinghouseMailingDocument).</summary>
 		public const string MediaPdf="application/pdf";
 		///<summary>CH-MAIL: where the labels go in a print (printClearinghouseMailings' Labels).</summary>
@@ -386,6 +396,50 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				Body=new CancelClearinghouseMailingRequest { Reason=reason.Trim() },
 			};
 			return _funcSession().Send<ClearinghouseMailing>(apiCall).Value!;
+		}
+
+		///<summary>CH-INTERVENE: the interventions in state (Open, Answered, Done, Dismissed, Expired; "" for all), open ones first, page by page,
+		///at most MaxListItems (listClearinghouseInterventions).</summary>
+		public List<ClearinghouseIntervention> ListInterventions(string state) {
+			CheckServed(OperationIdsInterventionsList,MessageNotServedInterventions);
+			List<ClearinghouseIntervention> listInterventions=new List<ClearinghouseIntervention>();
+			for(int offset=0;offset<MaxListItems;offset+=ReportPageSize) {
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+				if(state!="") {
+					listQuery.Add(new KeyValuePair<string,string>("State",state));
+				}
+				listQuery.Add(new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)));
+				listQuery.Add(new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)));
+				ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghouseInterventions) { Query=listQuery };
+				ClearinghouseInterventionList clearinghouseInterventionList=_funcSession().Send<ClearinghouseInterventionList>(apiCall).Value!;
+				listInterventions.AddRange(clearinghouseInterventionList.Items);
+				if(clearinghouseInterventionList.Items.Count<ReportPageSize || string.IsNullOrEmpty(clearinghouseInterventionList.Next)) {
+					break;
+				}
+			}
+			return listInterventions.Take(MaxListItems).ToList();
+		}
+
+		///<summary>CH-INTERVENE: one intervention, a request for a person to act on a payer's site (getClearinghouseIntervention).</summary>
+		public ClearinghouseIntervention GetIntervention(long interventionNum) {
+			CheckServed(OperationIdsInterventions,MessageNotServedInterventions);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetClearinghouseIntervention) {
+				PathValues=new Dictionary<string,long> { { "InterventionNum",interventionNum } },
+			};
+			return _funcSession().Send<ClearinghouseIntervention>(apiCall).Value!;
+		}
+
+		///<summary>CH-INTERVENE: answers an intervention with exactly one of Response (the code, passed on once and never stored), Done and Dismiss
+		///(respondClearinghouseIntervention). idempotencyKey: one per intervention. 409 when it is no longer waiting; 503 when the site worker cannot
+		///be reached (the intervention stays open).</summary>
+		public ClearinghouseIntervention RespondIntervention(long interventionNum,RespondClearinghouseInterventionRequest request,string idempotencyKey) {
+			CheckServed(OperationIdsInterventions,MessageNotServedInterventions);
+			ApiCall apiCall=new ApiCall(ApiOperations.RespondClearinghouseIntervention) {
+				PathValues=new Dictionary<string,long> { { "InterventionNum",interventionNum } },
+				IdempotencyKey=idempotencyKey,
+				Body=request,
+			};
+			return _funcSession().Send<ClearinghouseIntervention>(apiCall).Value!;
 		}
 
 		///<summary>The inquiry an eligibility answer names: its Openpms-Inquiry header, else the number at the end of Location

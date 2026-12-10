@@ -18,6 +18,7 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
+using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -25,6 +26,9 @@ namespace OpenPmsApi.Tests {
 		///<summary>The states drawn, each a window ready to be laid out.</summary>
 		private static readonly string[] _arrayStates={ "jobs","templates","settings-alert-task","settings-quiet-hours","settings-sending","settings-sending-not-offered",
 			"runs","history","alerts","alerts-no-setup","job-form","sequence-form","sequence-steps","preview","run-items","template-form","alert-note",
+			//CH-INTERVENE (clearinghouse-followups.md, section 6): Respond... on a payer site's alert, and Payer Site Needs a Person with and without
+			//a code box.
+			"alerts-respond","intervention-code","intervention-done",
 			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why.
 			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission" };
 
@@ -181,6 +185,15 @@ namespace OpenPmsApi.Tests {
 					WorkflowGalleryKit.RaiseLoad(frmWorkflowForm);
 					return frmWorkflowForm;
 				}
+				case "intervention-code":
+				case "intervention-done": {
+					InterventionView interventionView=OpenPmsApiInterventions.GetView(FakeClearinghouseApi.MakeIntervention(5,isCode:state=="intervention-code"),
+						"Example Dental Plan",DateTimeOffset.UtcNow);
+					FrmClearinghouseIntervention frmClearinghouseIntervention=new FrmClearinghouseIntervention(new InterventionWindowData { InterventionNum=5,
+						View=interventionView });
+					WorkflowGalleryKit.RaiseLoad(frmClearinghouseIntervention);
+					return frmClearinghouseIntervention;
+				}
 				case "alert-note": {
 					WorkflowForm workflowForm=new WorkflowForm(WorkflowForm.ParseSchema(WorkflowSchemas.GetNote(1000,"What was done")),null,workflowWindowContext.Time);
 					FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Acknowledge: The morning staff list failed",workflowForm,workflowWindowContext,false);
@@ -209,6 +222,17 @@ namespace OpenPmsApi.Tests {
 					break;
 				case "alerts":
 				case "alerts-no-setup":
+					frmWorkflow.ShowAlerts(workflowLoader.LoadAlerts());
+					frmWorkflow.SelectTab(WorkflowTab.Alerts);
+					break;
+				case "alerts-respond":
+					//CH-INTERVENE: a payer's site waits on a person; its alert, first and selected, enables Respond...
+					if(!workflowHarness.Server.Workflow.ListAlerts.Any(x => x.AlertNum==45)) {
+						workflowHarness.Server.Workflow.ListAlerts.Insert(0,new WorkflowAlert { AlertNum=45,Kind="NeedsPerson",Severity="Warning",State="Open",
+							Title="A payer's site needs a person: Example Dental Plan",Detail="Enter the code sent to the practice's registered phone.",
+							Source="clearinghouse",Resource="/clearinghouse/interventions/5",Occurrences=1,DateTimeRaised=DateTimeOffset.UtcNow.AddMinutes(-5),
+							DateTimeLastOccurred=DateTimeOffset.UtcNow.AddMinutes(-5) });
+					}
 					frmWorkflow.ShowAlerts(workflowLoader.LoadAlerts());
 					frmWorkflow.SelectTab(WorkflowTab.Alerts);
 					break;

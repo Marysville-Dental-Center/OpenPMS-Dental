@@ -37,6 +37,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   claims mailing address (the carrier's or its own), the order the ways to reach it are tried, its tax ID and notes, kept by the OpenPMS
   API; **Add** adds a payer the clearinghouse does not know, reached by fax or mail. Both need Carrier Edit.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/clearinghouse-followups.md).)
+- **A payer's site that needs a person.** When the OpenPMS API reaches a payer through its website and the site needs a person (a
+  one-time code, new terms, a sign-in that stopped working), its workflow alert gets **Respond...** in the Workflow window's Alerts:
+  send what the site asked for (hidden, never kept), say it was done on the site, or dismiss it. Needs Claim Send.
+  ([How-to](../how-to/use-the-workflow-window.md#answer-a-payers-site-that-needs-a-person), [design](../specs/clearinghouse-followups.md).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

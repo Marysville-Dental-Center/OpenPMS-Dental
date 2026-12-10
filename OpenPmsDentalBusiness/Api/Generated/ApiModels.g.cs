@@ -174,9 +174,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation MarkClearinghouseMailingPrinted=new ApiOperation("markClearinghouseMailingPrinted","POST","/clearinghouse/mailings/{MailingNum}/MarkPrinted","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimSend",typeRequest:null,typeResponse:typeof(ClearinghouseMailing));
 		public static readonly ApiOperation MarkClearinghouseMailingMailed=new ApiOperation("markClearinghouseMailingMailed","POST","/clearinghouse/mailings/{MailingNum}/MarkMailed","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimSend",typeRequest:typeof(MarkClearinghouseMailingMailedRequest),typeResponse:typeof(ClearinghouseMailing));
 		public static readonly ApiOperation CancelClearinghouseMailing=new ApiOperation("cancelClearinghouseMailing","POST","/clearinghouse/mailings/{MailingNum}/Cancel","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimSend",typeRequest:typeof(CancelClearinghouseMailingRequest),typeResponse:typeof(ClearinghouseMailing));
+		public static readonly ApiOperation ListClearinghouseInterventions=new ApiOperation("listClearinghouseInterventions","GET","/clearinghouse/interventions","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimSend",typeRequest:null,typeResponse:typeof(ClearinghouseInterventionList));
+		public static readonly ApiOperation GetClearinghouseIntervention=new ApiOperation("getClearinghouseIntervention","GET","/clearinghouse/interventions/{InterventionNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimSend",typeRequest:null,typeResponse:typeof(ClearinghouseIntervention));
+		public static readonly ApiOperation RespondClearinghouseIntervention=new ApiOperation("respondClearinghouseIntervention","POST","/clearinghouse/interventions/{InterventionNum}/Respond","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimSend",typeRequest:typeof(RespondClearinghouseInterventionRequest),typeResponse:typeof(ClearinghouseIntervention));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -220,6 +223,7 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(PutCommContactInInboxRequest),new string[] {} },
 			{ typeof(RefreshAuthSessionRequest),new string[] {} },
 			{ typeof(ResolveWorkflowAlertRequest),new string[] {} },
+			{ typeof(RespondClearinghouseInterventionRequest),new string[] {} },
 			{ typeof(RunWorkflowJobRequest),new string[] {} },
 			{ typeof(SchedulingReleaseCreate),new string[] {"After","DateEarliest","DateLatest","NotePatient","NoteStaff","OperatoryNums","ProvNum","Windows"} },
 			{ typeof(SchedulingReleaseUpdate),new string[] {"After","NotePatient","NoteStaff"} },
@@ -534,6 +538,50 @@ namespace OpenPmsDentalBusiness.Api {
 		public long? TransactionNum { get; set; }
 		[JsonPropertyName("Version")]
 		public string? Version { get; set; }
+	}
+
+	public partial class ClearinghouseIntervention {
+		[JsonPropertyName("AlertNum")]
+		public long? AlertNum { get; set; }
+		[JsonPropertyName("AnsweredByUserNum")]
+		public long? AnsweredByUserNum { get; set; }
+		[JsonPropertyName("DateTimeAnswered")]
+		public DateTimeOffset? DateTimeAnswered { get; set; }
+		[JsonPropertyName("DateTimeExpires")]
+		public DateTimeOffset? DateTimeExpires { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeRaised")]
+		public DateTimeOffset DateTimeRaised { get; set; }
+		[JsonPropertyName("ExpectsResponse")]
+		public bool? ExpectsResponse { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("InterventionNum")]
+		public long InterventionNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonPropertyName("PayerNum")]
+		public long? PayerNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Prompt")]
+		public string Prompt { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonPropertyName("WaitingItems")]
+		public int? WaitingItems { get; set; }
+	}
+
+	public partial class ClearinghouseInterventionList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<ClearinghouseIntervention> Items { get; set; }=new List<ClearinghouseIntervention>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
 	}
 
 	public partial class ClearinghouseMailing {
@@ -2753,6 +2801,15 @@ namespace OpenPmsDentalBusiness.Api {
 	public partial class ResolveWorkflowAlertRequest {
 		[JsonPropertyName("Note")]
 		public string? Note { get; set; }
+	}
+
+	public partial class RespondClearinghouseInterventionRequest {
+		[JsonPropertyName("Dismiss")]
+		public bool? Dismiss { get; set; }
+		[JsonPropertyName("Done")]
+		public bool? Done { get; set; }
+		[JsonPropertyName("Response")]
+		public string? Response { get; set; }
 	}
 
 	public partial class RunWorkflowJobRequest {

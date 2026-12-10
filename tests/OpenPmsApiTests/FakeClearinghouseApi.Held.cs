@@ -40,6 +40,10 @@ namespace OpenPmsApi.Tests {
 			if(IsHeldServed && IsPayerCreateServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayerCreate);//CH-PAYERS
 			}
+			if(IsInterventionsServed) {
+				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsInterventions);//CH-INTERVENE
+				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsInterventionsList);
+			}
 			if(IsMailServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsMailings);//CH-MAIL
 			}

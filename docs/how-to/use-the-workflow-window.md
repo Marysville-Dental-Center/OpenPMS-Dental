@@ -30,6 +30,23 @@ ended), the window says "Workflow isn't available", why, and what to do; once th
 4. **History** shows everything workflow did for one patient. Also from the Family module: right-click the patient grid, **Workflow
    history**.
 
+## Answer a payer's site that needs a person
+
+When the OpenPMS API reaches a payer through the payer's website and the site needs a person (a one-time code it did not receive itself,
+new terms to accept, a sign-in that stopped working), an alert says so on **Alerts**, and the work that depends on it waits. You need
+the **Claim Send** permission.
+
+1. On **Alerts**, select the alert and click **Respond...** (it is enabled only for such an alert). **Payer Site Needs a Person** shows
+   the payer, what the site asks for, how much work waits on it and when the request expires.
+2. Answer it one of three ways:
+   - **What the site asked for**: type the code (it is hidden as you type and never kept) and click **Send**.
+   - **Done on the site**: you did what the site needed on the payer's website yourself.
+   - **Dismiss...**: nobody can answer it; the work goes another way (fax or mail) or is tried later. You are asked first.
+3. The alert closes by itself once the work goes on. A request someone else already answered, or that expired, says so and closes.
+
+The design and the reference: [clearinghouse-followups.md](../specs/clearinghouse-followups.md#6-ch-intervene-a-payers-site-needs-a-person),
+[port note CH-INTERVENE](../port-notes/CH-INTERVENE.md).
+
 ## Turn a job on or off, or change it
 
 1. Open **Setup** > **Manage** > **Workflow**. The **Jobs** tab lists each job with its kind, whether it is on, its state and its last and next run.

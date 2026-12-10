@@ -183,3 +183,7 @@ getClearinghouseMailingDocument
 markClearinghouseMailingPrinted
 markClearinghouseMailingMailed
 cancelClearinghouseMailing
+# CH-INTERVENE (docs/specs/clearinghouse-followups.md, section 6): a payer's site that needs a person, answered from its workflow alert.
+listClearinghouseInterventions
+getClearinghouseIntervention
+respondClearinghouseIntervention

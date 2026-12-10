@@ -16,6 +16,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
+using OpenPmsDentalBusiness.Eclaims;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -149,6 +150,7 @@ namespace OpenPmsDental {
 			butAlertAcknowledge.IsEnabled=workflowAccess.CanActOnAlerts;
 			butAlertResolve.IsEnabled=workflowAccess.CanActOnAlerts;
 			butAlertJob.IsEnabled=workflowAccess.CanActOnAlerts && workflowAccess.IsJobsShown;
+			butAlertRespond.IsEnabled=false;//CH-INTERVENE: for an open alert of a payer's site that needs a person (ShowAlertDetail)
 			listSections.Items.Add(SectionSettings,SectionSettings);
 			listSections.Items.Add(SectionCalendar,SectionCalendar);
 			listSections.Items.Add(SectionSending,SectionSending);
@@ -369,6 +371,9 @@ namespace OpenPmsDental {
 		private void ShowAlertDetail() {
 			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
 			textAlertDetail.Text=workflowAlert==null ? "" : WorkflowView.GetAlertDetail(workflowAlert,_workflowWindowContext.Time,_workflowWindowContext.FuncUserName);
+			//CH-INTERVENE (clearinghouse-followups.md, section 6): Respond... for an alert whose Resource is an intervention, while it is not resolved.
+			butAlertRespond.IsEnabled=workflowAlert!=null && workflowAlert.State!="Resolved"
+				&& OpenPmsApiInterventions.GetInterventionNum(workflowAlert.Resource)>0;
 		}
 
 		public void ShowSettings(WorkflowSettingsData workflowSettingsData) {
@@ -1121,6 +1126,30 @@ namespace OpenPmsDental {
 				await RunAsync(x => x.LoadJobs(),ShowJobs);
 			}
 			await EditJobAsync(workflowAlert.JobNum.Value);
+		}
+
+		///<summary>CH-INTERVENE: opens Payer Site Needs a Person for the selected alert's intervention (Claim Send, the API's permission; Acknowledge
+		///and Resolve keep needing Workflow Setup), and reads the alerts again once it was answered.</summary>
+		private async void butAlertRespond_Click(object? sender,EventArgs e) {
+			try {
+				WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
+				long interventionNum=OpenPmsApiInterventions.GetInterventionNum(workflowAlert?.Resource);
+				if(workflowAlert==null || interventionNum==0) {
+					MsgBox.Show(this,"Select an alert of a payer's site that needs a person first.");
+					return;
+				}
+				if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+					return;
+				}
+				FrmClearinghouseIntervention frmClearinghouseIntervention=new FrmClearinghouseIntervention(InterventionWindowData.ForIntervention(interventionNum));
+				if(frmClearinghouseIntervention.ShowDialog()) {
+					await RunAsync(x => x.LoadAlerts(),ShowAlerts);
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("CH-INTERVENE: Respond failed: "+ex.GetType().Name);
+				MsgBox.Show(this,"The request could not be opened: "+ex.Message);
+			}
 		}
 		#endregion Alerts
 	}

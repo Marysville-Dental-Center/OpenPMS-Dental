@@ -72,6 +72,10 @@ namespace OpenPmsApi.Tests {
 				if(answerMail!=null) {
 					return answerMail.Value;
 				}
+				(int,string,string,string,bool,bool)? answerIntervention=AnswerIntervention(recordedRequest,method,path,dictQuery);//CH-INTERVENE
+				if(answerIntervention!=null) {
+					return answerIntervention.Value;
+				}
 				if(method=="POST" && path=="/clearinghouse/batches") {
 					return SubmitBatch(recordedRequest);
 				}

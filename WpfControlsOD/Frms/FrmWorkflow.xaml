@@ -50,6 +50,7 @@
 					<ui:Button x:Name="butAlertAcknowledge" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Acknowledge" Click="butAlertAcknowledge_Click" />
 					<ui:Button x:Name="butAlertResolve" Width="100" VerticalAlignment="Bottom" Height="24" Margin="116,0,0,8" Text="R_esolve" Click="butAlertResolve_Click" />
 					<ui:Button x:Name="butAlertJob" Width="100" VerticalAlignment="Bottom" Height="24" Margin="224,0,0,8" Text="Open _job" Click="butAlertJob_Click" />
+					<ui:Button x:Name="butAlertRespond" Width="100" VerticalAlignment="Bottom" Height="24" Margin="332,0,0,8" Text="Res_pond..." Click="butAlertRespond_Click" />
 				</ui:Panel>
 			</ui:TabPage>
 			<ui:TabPage x:Name="tabRuns" Header="Runs" >

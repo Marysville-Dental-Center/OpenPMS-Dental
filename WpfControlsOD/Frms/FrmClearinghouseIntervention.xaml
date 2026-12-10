@@ -1,0 +1,23 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmClearinghouseIntervention"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="560" Height="268"
+             Text="Payer Site Needs a Person" MinMaxBoxes="False">
+	<Grid>
+		<ui:Label x:Name="labelPayer" Width="544" Height="20" Margin="8,8,0,0" Text="(set on load)" VAlign="Center" />
+		<ui:Label x:Name="labelPrompt" Width="544" Height="54" Margin="8,32,0,0" Text="" IsWrap="True" />
+		<ui:Label x:Name="labelWaiting" Width="544" Height="20" Margin="8,90,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelExpires" Width="544" Height="20" Margin="8,114,0,0" Text="" VAlign="Center" />
+		<ui:Label x:Name="labelCode" Width="148" Height="24" Margin="8,146,0,0" Text="What the site asked for" HAlign="Right" VAlign="Center" />
+		<ui:TextPassword x:Name="textCode" Width="200" Height="24" Margin="162,146,0,0" />
+		<ui:Button x:Name="butSend" Width="75" Height="24" Margin="368,146,0,0" Text="_Send" IsPrimary="True" Click="butSend_Click" />
+		<ui:Button x:Name="butDone" Width="140" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Done on the site" Click="butDone_Click" />
+		<ui:Button x:Name="butDismiss" Width="100" VerticalAlignment="Bottom" Height="24" Margin="156,0,0,8" Text="D_ismiss..." Click="butDismiss_Click" />
+		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
+	</Grid>
+</local:FrmODBase>
