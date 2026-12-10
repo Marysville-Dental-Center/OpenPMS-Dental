@@ -139,6 +139,8 @@ sendClearinghouseDelivery
 listClearinghousePayers
 getClearinghousePayer
 updateClearinghousePayer
+# CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): payers the practice adds
+createClearinghousePayer
 # SREL-1 (docs/specs/scheduling-releases.md): scheduling releases of planned appointments.
 listSchedulingReleases
 createSchedulingRelease

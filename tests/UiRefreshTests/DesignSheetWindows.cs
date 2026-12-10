@@ -419,7 +419,8 @@ namespace UiRefreshTests {
 			if(IsGridPaintedAtDpi && control is OpenPmsDental.UI.GridOD) {
 				return true;
 			}
-			return control is OpenPmsDental.DashFamilyInsurance || control is OpenPmsDental.DashIndividualInsurance;
+			//CH-PAYERS: UI.ListBox draws its items in the body token's points (OnPaint), which a screen of the scale's dpi enlarges.
+			return control is OpenPmsDental.DashFamilyInsurance || control is OpenPmsDental.DashIndividualInsurance || control is OpenPmsDental.UI.ListBox;
 		}
 
 		///<summary>Paints the control through its OnPaintBackground and OnPaint into the picture with a Graphics of 96 x scale dpi, as Windows

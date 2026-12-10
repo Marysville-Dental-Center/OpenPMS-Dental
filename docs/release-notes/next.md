@@ -33,6 +33,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   never saved to disk, then records them as printed; **Mark Mailed...** records the date and tracking number and the claim's history shows
   it printed; **View** shows one again and **Cancel Mailing...** drops one that will not be mailed.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#print-the-claims-to-mail), [design](../specs/clearinghouse-followups.md).)
+- **Payers: Add and Edit.** In Setup > Family/Insurance > Clearinghouses > Payers, **Edit** sets a payer's carriers, claims fax number,
+  claims mailing address (the carrier's or its own), the order the ways to reach it are tried, its tax ID and notes, kept by the OpenPMS
+  API; **Add** adds a payer the clearinghouse does not know, reached by fax or mail. Both need Carrier Edit.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/clearinghouse-followups.md).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

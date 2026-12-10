@@ -66,12 +66,24 @@ another way), with the reason.
 
 ![Claims to Send showing To mail: three fictional packets, two waiting and one printed](../screenshots/howto-claims-to-mail.png)
 
-To let a payer's claims go on their own: **Setup** > **Family/Insurance** > **Clearinghouses** > **Payers**, and click the payer's
-**Send Claims Automatically** cell (an X means automatic). The column is empty for payers whose claims are not entered on their website.
+## Payers
 
-![Clearinghouse Payers: one fictional payer set to send claims automatically](../screenshots/howto-clearinghouse-payers.png)
+**Setup** > **Family/Insurance** > **Clearinghouses** > **Payers** lists the payers the OpenPMS API knows, with the ways it reaches each.
+Changing a payer needs the Carrier Edit permission.
+
+- To let a payer's claims go on their own, click its **Send Claims Automatically** cell (an X means automatic). The column is empty for
+  payers whose claims are not entered on their website.
+- **Edit** (or a double-click) opens the payer: its carriers (**Choose...**), the **Claims fax number** (ten digits), the **Claims mailing
+  address** (the carrier's, or one typed here), the **Channel order** (Up and Down: which way is tried first), the **Tax ID** and notes.
+  **Channels** shows each way to reach the payer as the API reports it. A payer the API made keeps its name and payer IDs.
+- **Add** adds a payer the clearinghouse does not know, reached by fax or mail: its name, payer IDs, carriers, fax number or address.
+
+![Clearinghouse Payers: fictional payers, one sending claims automatically](../screenshots/howto-clearinghouse-payers.png)
+
+![Edit Payer: a fictional payer the practice added, reached by fax and mail](../screenshots/howto-payer-edit.png)
 
 Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md); held claims:
 [design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md), [port note HELD-FAX](../port-notes/HELD-FAX.md);
 the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-mailings-to-print-in-claims-to-send),
-[port note CH-MAIL](../port-notes/CH-MAIL.md).
+[port note CH-MAIL](../port-notes/CH-MAIL.md); the payers: [design](../specs/clearinghouse-followups.md#5-ch-payers-the-payers-settings-and-payers-the-practice-adds),
+[port note CH-PAYERS](../port-notes/CH-PAYERS.md).

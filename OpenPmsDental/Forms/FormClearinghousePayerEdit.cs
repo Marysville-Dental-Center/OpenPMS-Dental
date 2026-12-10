@@ -1,0 +1,283 @@
+﻿// CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): Edit Payer, one clearinghouse payer's settings as the OpenPMS API keeps them, or a
+// payer the practice adds (Add Payer). Opened from Clearinghouse Payers. The API's calls run in a progress window, off the UI thread; the logic is
+// in OpenPmsApiPayers. Carrier Edit is checked before the window opens and again before Save.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
+using OpenPmsDentalBusiness.Eclaims;
+
+namespace OpenPmsDental {
+	///<summary>Edit Payer (PayerNum set: read on Load) or Add Payer (PayerNum 0). DialogResult OK once the API saved it; PayerSaved is the payer
+	///as saved.</summary>
+	public partial class FormClearinghousePayerEdit:FormODBase {
+		private ClearinghouseApiClient? _clearinghouseApiClient;
+		///<summary>The payer as read (the changes are what differs from it); a new PayerEdit for Add.</summary>
+		private PayerEdit _payerEditOriginal=OpenPmsApiPayers.MakeNew();
+		private string _eTag="";
+		private List<string>? _listOrderApi;
+		///<summary>Add's key, made when the window opens, so Save pressed again after a dropped connection replays.</summary>
+		private readonly string _keyCreate=OpenPmsApiPayers.MakeCreateKey();
+
+		///<summary>A carrier's name, and the first complete carrier address of carriers, from the practice database (the gallery, which has none,
+		///replaces them).</summary>
+		private Func<long,string> _funcCarrierName=Carriers.GetName;
+		private Func<List<long>,ClearinghouseAddress?> _funcCarrierAddress=GetCarrierAddressFromDb;
+
+		///<summary>The payer to edit; 0 to add one.</summary>
+		public long PayerNum { get; set; }
+		///<summary>The payer as the API saved it, after OK.</summary>
+		public ClearinghousePayer? PayerSaved { get; private set; }
+
+		public FormClearinghousePayerEdit() {
+			InitializeComponent();
+			InitializeLayoutManager();
+			Lan.F(this);
+		}
+
+		private bool IsCreate() {
+			return PayerNum==0;
+		}
+
+		private ClearinghouseApiClient GetClient() {
+			_clearinghouseApiClient??=OpenPmsApiClaimsToSend.CreateClient();
+			return _clearinghouseApiClient;
+		}
+
+		private void FormClearinghousePayerEdit_Load(object sender,EventArgs e) {
+			if(IsCreate()) {
+				Text=Lan.g(this,"Add Payer");
+				FillFields(_payerEditOriginal);
+				return;
+			}
+			if(!LoadPayer()) {
+				DialogResult=DialogResult.Cancel;
+				Close();
+			}
+		}
+
+		///<summary>Reads the payer and its ETag and fills the fields; false when it could not be read (said).</summary>
+		private bool LoadPayer() {
+			ClearinghousePayer? clearinghousePayer=null;
+			string eTag="";
+			string message="";
+			bool isLoaded=false;
+			long payerNum=PayerNum;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the payer from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				isLoaded=OpenPmsApiPayers.Load(GetClient(),payerNum,out clearinghousePayer,out eTag,out message);
+			};
+			progressWin.ShowDialog();
+			if(!isLoaded || clearinghousePayer==null) {
+				if(message!="") {
+					MessageBox.Show(this,Lan.g(this,message));
+				}
+				return false;
+			}
+			SetPayer(clearinghousePayer,eTag);
+			return true;
+		}
+
+		///<summary>Shows a payer as read (the gallery passes its fictional payer here).</summary>
+		private void SetPayer(ClearinghousePayer clearinghousePayer,string eTag) {
+			_eTag=eTag;
+			_listOrderApi=clearinghousePayer.ChannelOrder;
+			_payerEditOriginal=OpenPmsApiPayers.FromPayer(clearinghousePayer,_funcCarrierAddress(clearinghousePayer.CarrierNums??new List<long>()));
+			FillFields(_payerEditOriginal);
+		}
+
+		///<summary>The first of the carriers with a complete address, from the practice database, as the API uses it.</summary>
+		private static ClearinghouseAddress? GetCarrierAddressFromDb(List<long> listCarrierNums) {
+			foreach(long carrierNum in listCarrierNums) {
+				Carrier? carrier=Carriers.GetCarrier(carrierNum);
+				if(carrier==null || carrier.Address.Trim()=="" || carrier.City.Trim()=="" || carrier.State.Trim().Length!=2
+					|| !OpenPmsApiPayers.IsZipValid(carrier.Zip))
+				{
+					continue;
+				}
+				return new ClearinghouseAddress { Name=carrier.CarrierName,Address=carrier.Address,Address2=carrier.Address2,City=carrier.City,
+					State=carrier.State,Zip=carrier.Zip };
+			}
+			return null;
+		}
+
+		private void FillFields(PayerEdit payerEdit) {
+			textName.Text=payerEdit.Name;
+			textName.ReadOnly=!IsCreate();//the update has no name
+			textPayerIds.Text=string.Join(", ",payerEdit.ListPayerIds);
+			textPayerIds.ReadOnly=!payerEdit.IsPracticeAdded;//a payer the API made has the IDs of its carriers
+			FillCarriers(payerEdit.ListCarrierNums);
+			textFax.Text=FormatFax(payerEdit.FaxDigits);
+			checkCarrierAddress.Checked=payerEdit.IsCarrierAddress;
+			textAddress.Text=payerEdit.Address;
+			textAddress2.Text=payerEdit.Address2;
+			textCity.Text=payerEdit.City;
+			textState.Text=payerEdit.State;
+			textZip.Text=payerEdit.Zip;
+			FillOrder(payerEdit.ListChannelOrder,0);
+			textTaxId.Text=payerEdit.TaxId;
+			checkAutomatic.Checked=payerEdit.IsAutomatic;
+			checkAutomatic.Enabled=!IsCreate();//the create has no ElectronicClaims: set by Edit once the payer exists
+			textNotes.Text=payerEdit.Notes;
+			textChannels.Text=payerEdit.ListChannelLines.Count==0 ? Lan.g(this,"None yet: a payer is reached by fax or mail once it has a number or address.")
+				: string.Join(Environment.NewLine,payerEdit.ListChannelLines);
+			SetAddressFields();
+		}
+
+		private static string FormatFax(string digits) {
+			return digits.Length==10 ? digits.Substring(0,3)+"-"+digits.Substring(3,3)+"-"+digits.Substring(6) : digits;
+		}
+
+		private List<long> _listCarrierNums=new List<long>();
+
+		private void FillCarriers(List<long> listCarrierNums) {
+			_listCarrierNums=new List<long>(listCarrierNums);
+			textCarriers.Text=string.Join(", ",_listCarrierNums.Select(_funcCarrierName).Where(x => x!=""));
+			ClearinghouseAddress? addressCarrier=_funcCarrierAddress(_listCarrierNums);
+			labelCarrierAddress.Text=addressCarrier==null ? Lan.g(this,"No carrier has a complete address.")
+				: addressCarrier.Address+(string.IsNullOrWhiteSpace(addressCarrier.Address2) ? "" : ", "+addressCarrier.Address2)+", "+addressCarrier.City+", "
+					+addressCarrier.State+" "+addressCarrier.Zip;
+		}
+
+		///<summary>The channels in the practice's order, the API's offered ones.</summary>
+		private List<string> _listOrder=new List<string>();
+
+		private void FillOrder(List<string> listChannels,int indexSelected) {
+			_listOrder=new List<string>(listChannels);
+			listOrder.Items.Clear();
+			foreach(string channel in _listOrder) {
+				listOrder.Items.Add(Lan.g(this,channel),channel);
+			}
+			if(indexSelected>=0 && indexSelected<_listOrder.Count) {
+				listOrder.SelectedIndex=indexSelected;
+			}
+			//An order needs two channels: a new payer has none until the API offers its fax or mail (its order is set by Edit then).
+			butUp.Enabled=_listOrder.Count>1;
+			butDown.Enabled=_listOrder.Count>1;
+		}
+
+		private void SetAddressFields() {
+			bool isTyped=!checkCarrierAddress.Checked;
+			textAddress.Enabled=isTyped;
+			textAddress2.Enabled=isTyped;
+			textCity.Enabled=isTyped;
+			textState.Enabled=isTyped;
+			textZip.Enabled=isTyped;
+			labelCarrierAddress.Enabled=!isTyped;
+		}
+
+		private void checkCarrierAddress_Click(object? sender,EventArgs e) {
+			SetAddressFields();
+		}
+
+		private void butCarriers_Click(object sender,EventArgs e) {
+			using FormCarriers formCarriers=new FormCarriers();
+			formCarriers.IsMultiSelectMode=true;
+			formCarriers.ListCarrierNumsSelected=new List<long>(_listCarrierNums);
+			if(formCarriers.ShowDialog()!=DialogResult.OK) {
+				return;
+			}
+			FillCarriers(formCarriers.ListCarrierNumsSelected);
+		}
+
+		private void butUp_Click(object sender,EventArgs e) {
+			MoveOrder(-1);
+		}
+
+		private void butDown_Click(object sender,EventArgs e) {
+			MoveOrder(1);
+		}
+
+		private void MoveOrder(int step) {
+			int index=listOrder.SelectedIndex;
+			if(index<0) {
+				return;
+			}
+			OpenPmsApiPayers.MoveChannel(_listOrder,index,step);
+			FillOrder(new List<string>(_listOrder),Math.Max(0,Math.Min(_listOrder.Count-1,index+step)));
+		}
+
+		///<summary>The payer as typed.</summary>
+		private PayerEdit GetEdited(out bool isPayerIdsValid) {
+			PayerEdit payerEdit=_payerEditOriginal.Copy();
+			payerEdit.Name=textName.Text;
+			isPayerIdsValid=true;
+			if(payerEdit.IsPracticeAdded) {
+				isPayerIdsValid=OpenPmsApiPayers.TryParsePayerIds(textPayerIds.Text,out List<string> listPayerIds);
+				payerEdit.ListPayerIds=listPayerIds;
+			}
+			payerEdit.ListCarrierNums=new List<long>(_listCarrierNums);
+			payerEdit.FaxDigits=textFax.Text;
+			payerEdit.IsCarrierAddress=checkCarrierAddress.Checked;
+			payerEdit.Address=textAddress.Text;
+			payerEdit.Address2=textAddress2.Text;
+			payerEdit.City=textCity.Text;
+			payerEdit.State=textState.Text;
+			payerEdit.Zip=textZip.Text;
+			payerEdit.ListChannelOrder=new List<string>(_listOrder);
+			payerEdit.TaxId=textTaxId.Text;
+			payerEdit.IsAutomatic=checkAutomatic.Checked;
+			payerEdit.Notes=textNotes.Text;
+			return payerEdit;
+		}
+
+		private void butSave_Click(object sender,EventArgs e) {
+			PayerEdit payerEdit=GetEdited(out bool isPayerIdsValid);
+			if(!isPayerIdsValid) {
+				MsgBox.Show(this,OpenPmsApiPayers.MessagePayerIdsInvalid);
+				return;
+			}
+			string error=OpenPmsApiPayers.Validate(payerEdit,IsCreate());
+			if(error!="") {
+				MsgBox.Show(this,error);
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.CarrierEdit)) {
+				return;
+			}
+			if(payerEdit.IsAutomatic && !_payerEditOriginal.IsAutomatic
+				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,OpenPmsApiClaimsToSend.MessageConfirmAutomatic))
+			{
+				return;
+			}
+			bool isSaved=false;
+			bool isReloadNeeded=false;
+			ClearinghousePayer? clearinghousePayer=null;
+			string message="";
+			PayerEdit payerEditOriginal=_payerEditOriginal;
+			long payerNum=PayerNum;
+			string eTag=_eTag;
+			List<string>? listOrderApi=_listOrderApi;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Saving the payer in the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				if(payerNum==0) {
+					isSaved=OpenPmsApiPayers.Create(GetClient(),payerEdit,_keyCreate,out clearinghousePayer,out message);
+				}
+				else {
+					isSaved=OpenPmsApiPayers.Save(GetClient(),payerNum,eTag,payerEditOriginal,payerEdit,listOrderApi,out clearinghousePayer,
+						out isReloadNeeded,out message);
+				}
+			};
+			progressWin.ShowDialog();
+			if(!isSaved) {
+				if(message!="") {
+					MessageBox.Show(this,Lan.g(this,message));//409 and 422 in the API's words
+				}
+				if(isReloadNeeded) {
+					LoadPayer();//412: the payer as it is now
+				}
+				return;
+			}
+			PayerSaved=clearinghousePayer;
+			DialogResult=DialogResult.OK;
+		}
+	}
+}

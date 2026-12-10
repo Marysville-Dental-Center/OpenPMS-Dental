@@ -2,7 +2,8 @@
 // the two new windows, as FitGallery draws them. FitGallery runs no Load and has no database, so the state is filled here, only when
 // OPMS_UI_HELD_GALLERY_STATE is set: "before" draws the toolbar and Clearinghouses as they were (no API address) and the new windows empty;
 // "after" with an API address and fictional rows (Example names, EX claim numbers); CH-MAIL (docs/specs/clearinghouse-followups.md, section 4):
-// "mail" draws Claims to Send showing To mail with fictional mailings. Nothing is shown; no database.
+// "mail" draws Claims to Send showing To mail with fictional mailings; CH-PAYERS (section 5): "payer-api" draws Edit Payer with a payer the API
+// made, "payer-added" with one the practice added (fax and mail). Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -12,6 +13,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
 
 namespace UiRefreshTests {
@@ -22,11 +24,12 @@ namespace UiRefreshTests {
 		public const string WINDOW_CLEARINGHOUSES="OpenPmsDental.FormClearinghouses";
 		public const string WINDOW_HELD="OpenPmsDental.FormClaimsHeld";
 		public const string WINDOW_PAYERS="OpenPmsDental.FormClearinghousePayers";
+		public const string WINDOW_PAYER_EDIT="OpenPmsDental.FormClearinghousePayerEdit";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		public static void Prepare(Control root,string window) {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
-			if(state!="before" && state!="after" && state!="mail") {
+			if(state!="before" && state!="after" && state!="mail" && state!="payer-api" && state!="payer-added") {
 				return;
 			}
 			bool isAfter=state=="after" || state=="mail";
@@ -82,6 +85,20 @@ namespace UiRefreshTests {
 						Call(form,"SetFaxButton");
 					}
 					break;
+				case WINDOW_PAYER_EDIT:
+					//CH-PAYERS: a fictional payer, its carriers' names and address given here (no database).
+					Set(form,"_funcCarrierName",new Func<long,string>(x => x==51 ? "Example Dental Plan" : "Example Mutual"));
+					Set(form,"_funcCarrierAddress",new Func<List<long>,ClearinghouseAddress?>(x => x.Count==0 ? null
+						: new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",City="Springfield",State="ST",Zip="00010" }));
+					if(state=="payer-api" || state=="payer-added") {
+						Set(form,"<PayerNum>k__BackingField",state=="payer-api" ? 1L : 3L);
+						Call(form,"SetPayer",state=="payer-api" ? MakeApiPayer() : MakeAddedPayer(),"\"p1-1\"");
+					}
+					else {
+						form.Text="Add Payer";//PayerNum 0: a new payer
+						Call(form,"FillFields",OpenPmsApiPayers.MakeNew());
+					}
+					break;
 				case WINDOW_PAYERS:
 					((Control)Get(form,"labelSetting")).Text=OpenPmsApiClaimsToSend.MessageSettingLine;
 					Call(form,"FillGrid",isAfter ? MakePayerRows() : new List<ClearinghousePayerRow>());
@@ -112,6 +129,29 @@ namespace UiRefreshTests {
 				new MailingRow { MailingNum=3,DateCreated=dateTime.AddHours(18),PatientName="Example, Casey",CarrierName="Example Mutual",ClaimIdentifier="EX1005",
 					Packet="Cover letter, images, label; 3 pages",State="Printed" },
 			};
+		}
+
+		///<summary>CH-PAYERS: a payer the API made (electronic, its carrier's address for mail).</summary>
+		private static ClearinghousePayer MakeApiPayer() {
+			ClearinghousePayer clearinghousePayer=new ClearinghousePayer { PayerNum=1,Name="Example Dental Plan",PayerIds=new List<string> { "EX001","EX002" },
+				CarrierNums=new List<long> { 51 },ElectronicClaims="Held",IsPracticeAdded=false };
+			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Electronic",State="Ok",Transactions=new List<string> { "Claims837" } });
+			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Mail",State="Ok",Transactions=new List<string> { "Claims837" },
+				Address=new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",City="Springfield",State="ST",Zip="00010" } });
+			return clearinghousePayer;
+		}
+
+		///<summary>CH-PAYERS: a payer the practice added, reached by fax and mail at its own address.</summary>
+		private static ClearinghousePayer MakeAddedPayer() {
+			ClearinghousePayer clearinghousePayer=new ClearinghousePayer { PayerNum=3,Name="Sample Benefits",PayerIds=new List<string> { "EX200" },
+				CarrierNums=new List<long> { 53 },ElectronicClaims="Held",IsPracticeAdded=true,TaxId="000000001",Notes="Claims by fax; images by mail.",
+				ChannelOrder=new List<string> { "Fax","Mail","Electronic" } };
+			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Fax",State="Ok",FaxNumber="+15550100123",
+				Transactions=new List<string> { "Claims837","Attachments" } });
+			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Mail",State="Ok",Transactions=new List<string> { "Claims837" },
+				Address=new ClearinghouseAddress { Name="Sample Benefits",Address="100 Example Way",Address2="Claims Department",City="Example City",State="EX",
+					Zip="00020-0001" } });
+			return clearinghousePayer;
 		}
 
 		private static List<ClearinghousePayerRow> MakePayerRows() {

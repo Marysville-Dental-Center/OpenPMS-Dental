@@ -32,6 +32,10 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			+"OpenPMS API connection in the connection settings tool.";
 		public const string MessageNotServedPayers="The OpenPMS API does not offer the clearinghouse payers that this version of Open PMS uses. Check "
 			+"the OpenPMS API connection in the connection settings tool.";
+		///<summary>CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): Add Payer's own operation, which an API may not serve while it serves
+		///the rest of the payers.</summary>
+		public static IReadOnlyList<string> OperationIdsPayerCreate { get; }=Array.AsReadOnly(new[] { ApiOperations.CreateClearinghousePayer.OperationId });
+		public const string MessageNotServedPayerCreate="The OpenPMS API does not offer adding payers that this version of Open PMS uses.";
 		///<summary>CH-MAIL (docs/specs/clearinghouse-followups.md, section 4): what Claims to Send's To mail calls.</summary>
 		public static IReadOnlyList<string> OperationIdsMailings { get; }=Array.AsReadOnly(new[] {
 			ApiOperations.ListClearinghouseMailings.OperationId,ApiOperations.PrintClearinghouseMailings.OperationId,
@@ -253,14 +257,27 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			return _funcSession().Send<ClearinghousePayer>(apiCall);
 		}
 
-		///<summary>HELD-CLAIMS: sets the payer's ElectronicClaims (updateClearinghousePayer with If-Match), nothing else of it. A 412 throws ApiException:
-		///someone changed the payer since eTag was read.</summary>
-		public ClearinghousePayer UpdatePayerElectronicClaims(long payerNum,string eTag,bool isAutomatic) {
+		///<summary>CH-PAYERS (replacing HELD-CLAIMS' UpdatePayerElectronicClaims): changes the fields set in changes and clears those named in
+		///listNullFields (sent as null), nothing else of the payer (updateClearinghousePayer with If-Match). A 412 throws ApiException: someone changed
+		///the payer since eTag was read.</summary>
+		public ClearinghousePayer UpdatePayer(long payerNum,string eTag,ClearinghousePayerUpdate changes,IReadOnlyCollection<string>? listNullFields) {
 			CheckServed(OperationIdsPayers,MessageNotServedPayers);
 			ApiCall apiCall=new ApiCall(ApiOperations.UpdateClearinghousePayer) {
 				PathValues=new Dictionary<string,long> { { "PayerNum",payerNum } },
 				IfMatch=eTag,
-				Body=new ClearinghousePayerUpdate { ElectronicClaims=isAutomatic ? ElectronicClaimsAutomatic : ElectronicClaimsHeld },
+				Body=changes,
+				NullFields=listNullFields==null || listNullFields.Count==0 ? null : listNullFields,
+			};
+			return _funcSession().Send<ClearinghousePayer>(apiCall).Value!;
+		}
+
+		///<summary>CH-PAYERS: adds a payer the practice reaches by fax or mail (createClearinghousePayer). idempotencyKey: one per Add Payer window, so a
+		///second send after a dropped connection replays the first answer.</summary>
+		public ClearinghousePayer CreatePayer(ClearinghousePayerCreate clearinghousePayerCreate,string idempotencyKey) {
+			CheckServed(OperationIdsPayerCreate,MessageNotServedPayerCreate);
+			ApiCall apiCall=new ApiCall(ApiOperations.CreateClearinghousePayer) {
+				IdempotencyKey=idempotencyKey,
+				Body=clearinghousePayerCreate,
 			};
 			return _funcSession().Send<ClearinghousePayer>(apiCall).Value!;
 		}

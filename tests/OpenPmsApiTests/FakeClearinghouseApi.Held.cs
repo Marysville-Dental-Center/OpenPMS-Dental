@@ -37,6 +37,9 @@ namespace OpenPmsApi.Tests {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsDeliveries);
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayers);
 			}
+			if(IsHeldServed && IsPayerCreateServed) {
+				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayerCreate);//CH-PAYERS
+			}
 			if(IsMailServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsMailings);//CH-MAIL
 			}
@@ -74,6 +77,15 @@ namespace OpenPmsApi.Tests {
 			if(method=="POST" && arrayParts.Length==4 && arrayParts[1]=="deliveries" && arrayParts[3]=="Send" && long.TryParse(arrayParts[2],out long deliveryNum)) {
 				return SendDelivery(recordedRequest,deliveryNum);
 			}
+			if(path.StartsWith("/clearinghouse/payers",StringComparison.Ordinal) && IsPayersDropped) {
+				return (0,"","","",false,true);//CH-PAYERS: an API that does not answer
+			}
+			if(path.StartsWith("/clearinghouse/payers",StringComparison.Ordinal) && IsPayersForbidden) {
+				return FakeApiServer.Problem(403,"not_granted","Not permitted.");
+			}
+			if(method=="POST" && path=="/clearinghouse/payers") {
+				return CreatePayer(recordedRequest);//CH-PAYERS
+			}
 			if(method=="GET" && path=="/clearinghouse/payers") {
 				return Page(ListPayers,dictQuery,"/api/v1/clearinghouse/payers?",
 					(listItems,next) => new ClearinghousePayerList { Items=listItems,Next=next,ServerDateTime=DateTimeOffset.UtcNow });
@@ -100,10 +112,12 @@ namespace OpenPmsApi.Tests {
 					if(ifMatch!=GetPayerETag(payerNum)) {
 						return FakeApiServer.Problem(412,"precondition_failed","The payer changed.");
 					}
-					ClearinghousePayerUpdate? clearinghousePayerUpdate=JsonSerializer.Deserialize<ClearinghousePayerUpdate>(recordedRequest.Body,ApiJson.Options);
-					if(clearinghousePayerUpdate?.ElectronicClaims!=null) {
-						clearinghousePayer.ElectronicClaims=clearinghousePayerUpdate.ElectronicClaims;
+					//CH-PAYERS: every field of the update, a null clearing one, as the API's service takes them
+					(int,string,string,string,bool,bool)? problem=ApplyPayerUpdate(clearinghousePayer,JsonNode.Parse(recordedRequest.Body)!.AsObject());
+					if(problem!=null) {
+						return problem.Value;
 					}
+					ListPayerUpdates.Add((payerNum,recordedRequest.Body));
 					_dictPayerVersions[payerNum]=GetPayerVersion(payerNum)+1;
 					(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=FakeApiServer.Json(200,clearinghousePayer);
 					return (answer.status,answer.body,GetPayerETag(payerNum),answer.contentType,false,false);

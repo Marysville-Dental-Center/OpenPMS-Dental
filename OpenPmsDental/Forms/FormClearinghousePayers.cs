@@ -1,6 +1,7 @@
 ﻿// HELD-CLAIMS (docs/specs/held-claims.md, section 3): the payers the OpenPMS API reaches, each with "Send claims automatically" (the payer's
 // ElectronicClaims, kept by the API). Opened from Setup > Family/Insurance > Clearinghouses. The API's calls run in a progress window, off the UI
-// thread; the logic is in OpenPmsApiClaimsToSend.
+// thread; the logic is in OpenPmsApiClaimsToSend. CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): Add and Edit (and a double-click)
+// open Edit Payer, a payer's other settings and the payers the practice adds.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -116,6 +117,39 @@ namespace OpenPmsDental {
 			}
 			if(!isSaved && message!="") {
 				MessageBox.Show(this,Lan.g(this,message));
+			}
+		}
+
+		///<summary>CH-PAYERS: a double-click opens the payer, except on the setting's own column (a click there changes it).</summary>
+		private void gridMain_CellDoubleClick(object? sender,ODGridClickEventArgs e) {
+			if(e.Col==COLUMN_AUTOMATIC || e.Row<0 || e.Row>=gridMain.ListGridRows.Count) {
+				return;
+			}
+			EditPayer(((ClearinghousePayerRow)gridMain.ListGridRows[e.Row].Tag).PayerNum);
+		}
+
+		private void butEdit_Click(object sender,EventArgs e) {
+			int index=gridMain.GetSelectedIndex();
+			if(index==-1) {
+				MsgBox.Show(this,"Please select a payer first.");
+				return;
+			}
+			EditPayer(((ClearinghousePayerRow)gridMain.ListGridRows[index].Tag).PayerNum);
+		}
+
+		private void butAdd_Click(object sender,EventArgs e) {
+			EditPayer(0);
+		}
+
+		///<summary>CH-PAYERS: Edit Payer for the payer (0: Add Payer), Carrier Edit first; the list is read again after a save.</summary>
+		private void EditPayer(long payerNum) {
+			if(!Security.IsAuthorized(EnumPermType.CarrierEdit)) {
+				return;
+			}
+			using FormClearinghousePayerEdit formClearinghousePayerEdit=new FormClearinghousePayerEdit();
+			formClearinghousePayerEdit.PayerNum=payerNum;
+			if(formClearinghousePayerEdit.ShowDialog()==DialogResult.OK) {
+				RefreshRows();
 			}
 		}
 

@@ -202,7 +202,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			try {
 				ApiResponse<ClearinghousePayer> apiResponse=clearinghouseApiClient.GetPayer(payerNum);
 				clearinghousePayer=apiResponse.Value;
-				clearinghousePayer=clearinghouseApiClient.UpdatePayerElectronicClaims(payerNum,apiResponse.ETag,isAutomatic);
+				clearinghousePayer=clearinghouseApiClient.UpdatePayer(payerNum,apiResponse.ETag,new ClearinghousePayerUpdate {
+					ElectronicClaims=isAutomatic ? ClearinghouseApiClient.ElectronicClaimsAutomatic : ClearinghouseApiClient.ElectronicClaimsHeld },null);
 				ApiLog.Write("HELD-CLAIMS: payer "+payerNum.ToString(CultureInfo.InvariantCulture)+" set to "
 					+(isAutomatic ? ClearinghouseApiClient.ElectronicClaimsAutomatic : ClearinghouseApiClient.ElectronicClaimsHeld)+".");
 				return true;
