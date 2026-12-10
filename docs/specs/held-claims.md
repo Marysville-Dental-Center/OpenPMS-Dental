@@ -136,4 +136,5 @@ The program:
 ## Not in this package
 
 Retrying a failed delivery (`retryClearinghouseDelivery`), the payer's other settings (fax number, address, channel order, radiographs
-by fax, tax ID), payers the practice adds, the mailings to print, interventions, and the API's events.
+by fax, tax ID), payers the practice adds, the mailings to print, interventions, and the API's events. Their design:
+[clearinghouse-followups.md](clearinghouse-followups.md).

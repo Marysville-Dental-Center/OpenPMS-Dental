@@ -138,7 +138,8 @@ makes them automatic are their own package, [HELD-CLAIMS](held-claims.md), built
 
 Attachments (the API has `attachments`; the claim window's attachment tab stays with the connections that have it), the window for mailings
 to print and for interventions, claims held for a person to send through a payer's site, the program's 270 in 5010, and the event that would
-replace the report timer. Each is its own package when the API side is ready.
+replace the report timer. Each is its own package when the API side is ready; their design is
+[clearinghouse-followups.md](clearinghouse-followups.md).
 
 ## 8. Permissions
 

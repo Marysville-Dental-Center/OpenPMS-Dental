@@ -138,6 +138,9 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 - The program's own 270 in 5010, and the API's events (reports and deliveries) in place of the timer and Refresh, once the program reads
   the API's events.
 
+Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,
+API-EVENTS, CH-270, CH-ATTACH and CH-RETRY, with questions for the owner ([specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)).
+
 ### Predeterminations decided by the provider (PREDET)
 
 The provider decides in the Treatment Plan module which procedures get a predetermination; the program makes and sends each one with no
