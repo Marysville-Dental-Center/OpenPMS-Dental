@@ -1,6 +1,6 @@
 // API-1: what the front desk windows' gallery and layout audit share (as API-0's ApiSetupWindowGallery, generalised): an STA thread, the Frm's Load
-// raised, the window laid out without drawing it, a layout audit over every control of the window that is shown (inside the window, no two siblings
-// overlap, no label's, button's or check box's text cut), and drawing off screen (a hidden HwndSource, RenderTargetBitmap) at a scale.
+// raised, the window laid out without drawing it, a layout audit over every control of the window that is shown (inside the window and inside every
+// element it is drawn in, no two siblings overlap, no label's, button's or check box's text cut), and drawing off screen (a hidden HwndSource, RenderTargetBitmap) at a scale.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -99,6 +99,11 @@ namespace OpenPmsApi.Tests {
 				dictRects[element]=rect;
 				if(rect.Left<-0.5 || rect.Top<-0.5 || rect.Right>frm.Width+0.5 || rect.Bottom>frm.Height+0.5) {
 					listProblems.Add(element.Name+" is outside the window ("+rect+").");
+					continue;
+				}
+				string ancestorClipping=GetAncestorClipping(frm,element,rect);
+				if(ancestorClipping!="") {
+					listProblems.Add(element.Name+" is cut by "+ancestorClipping+".");
 				}
 			}
 			foreach(IGrouping<System.Windows.DependencyObject?,System.Windows.FrameworkElement> grouping in listElements.GroupBy(x => System.Windows.Media.VisualTreeHelper.GetParent(x))) {
@@ -140,6 +145,28 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 			return listProblems;
+		}
+
+		///<summary>"" when the control lies inside every element it is drawn in, up to the window; else the first one it runs past, named (or its type)
+		///with its rectangle, the control's own. A ui:Panel's or a group box's content is the area inside its border, so a control as wide as the panel
+		///loses its right border. The content of a scroll viewer may run past it (that is what scrolling is for): the walk stops there.</summary>
+		private static string GetAncestorClipping(System.Windows.FrameworkElement frm,System.Windows.FrameworkElement element,System.Windows.Rect rect) {
+			System.Windows.DependencyObject? dependencyObject=System.Windows.Media.VisualTreeHelper.GetParent(element);
+			while(dependencyObject!=null && dependencyObject!=frm) {
+				if(dependencyObject is System.Windows.Controls.ScrollViewer || dependencyObject is System.Windows.Controls.ScrollContentPresenter) {
+					return "";
+				}
+				if(dependencyObject is System.Windows.FrameworkElement ancestor && ancestor.ActualWidth>0 && ancestor.ActualHeight>0) {
+					System.Windows.Point point=ancestor.TranslatePoint(new System.Windows.Point(0,0),frm);
+					System.Windows.Rect rectAncestor=new System.Windows.Rect(point,new System.Windows.Size(ancestor.ActualWidth,ancestor.ActualHeight));
+					if(rect.Left<rectAncestor.Left-0.5 || rect.Top<rectAncestor.Top-0.5 || rect.Right>rectAncestor.Right+0.5 || rect.Bottom>rectAncestor.Bottom+0.5) {
+						string name=ancestor.Name!="" ? ancestor.Name : ancestor.GetType().Name;
+						return name+" ("+rectAncestor+"; the control "+rect+")";
+					}
+				}
+				dependencyObject=System.Windows.Media.VisualTreeHelper.GetParent(dependencyObject);
+			}
+			return "";
 		}
 
 		private static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent) {

@@ -87,9 +87,14 @@ says so; a create sends an idempotency key.
 `OPMS_APISET3_GALLERY` draws the list (`rules-list`, `rules-list-noclinics`, `rules-notserved`, `rules-notanswering`), Edit Rule Set
 (`rule-new`, `rule-general`, `rule-general-noclinics`, `rule-visittypes`, `rule-visittypes-second`, `rule-hours`, `rule-booking`,
 `rule-statuses`, `rule-cancellation`, `rule-requests`, `rule-stafftasks`) and Setup > Appointments (`menu-setup-appointments`), at 100% and
-150%. The menu's pictures are drawn and in the how-to. The WPF windows draw only on a connected desktop, and the session that built the
-package had none: their pictures and the how-to's other screenshots (`OPMS_UI_DOC_SCREENSHOTS`: the list, General, Visit types, Hours,
-Cancellation) are still to be drawn, looked at and fixed before the owner's review (gallery G-API-SET-3). The layout audit, which needs no
-desktop, finds no problem in any state.
+150%, 32 pictures, drawn on a connected desktop on 2026-12-09 for gallery G-API-SET-3; the how-to's six screenshots are in
+(`OPMS_UI_DOC_SCREENSHOTS`: the list, General, Visit types, Hours, Cancellation; the menu). The audit before the owner's review found one
+fault, fixed:
+
+- **The right-hand column of Visit types and of Requests and waitlist was cut at both scales**: the visit type's and the reason's boxes
+  ended exactly at the edge of their ui:Panel, whose content lies inside a 1-pixel border, so their right borders (and the bottom of the
+  Operatories and Providers groups) were cut off. The controls now end inside their column with a margin. The layout audit had missed it:
+  it checked each control against the window only. `WpfGalleryKit.Audit` now also fails a control that runs past any element it is drawn
+  in (but a scroll viewer's content), for every gallery that uses it; the other galleries pass it.
 
 **How-to:** [set up online scheduling](../how-to/set-up-online-scheduling.md).

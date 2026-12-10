@@ -19,6 +19,9 @@ Online Scheduling**.
 
 1. Open **Setup** > **Appointments** > **Online Scheduling**. The list shows each rule set's name, whether it is enabled, its clinic (with
    clinics), who may book and its open days.
+
+   ![Online Scheduling, the list of rule sets](../screenshots/howto-online-scheduling-list.png)
+
 2. Click **Add**, or select a rule set and click **Edit** (or double-click it).
 3. Fill in the tabs:
    - **General**: the name, **Enabled**, the clinic (with clinics), who may book (existing patients, new patients, links in messages,
@@ -41,6 +44,14 @@ Online Scheduling**.
    typed.
 
 If someone changed the rule set on another computer first, the save is refused and the list is read again: make the change again.
+
+![Edit Rule Set, the General tab](../screenshots/howto-online-scheduling-general.png)
+
+![Edit Rule Set, the Visit types tab](../screenshots/howto-online-scheduling-visit-types.png)
+
+![Edit Rule Set, the Hours tab](../screenshots/howto-online-scheduling-hours.png)
+
+![Edit Rule Set, the Cancellation tab](../screenshots/howto-online-scheduling-cancellation.png)
 
 ## Delete a rule set
 

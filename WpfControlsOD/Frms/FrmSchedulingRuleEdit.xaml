@@ -39,18 +39,18 @@
 			</ui:TabPage>
 			<ui:TabPage x:Name="tabVisitTypes" Header="Visit types">
 				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-					<ui:Grid x:Name="gridVisitTypes" Width="292" Height="432" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Visit types offered" />
+					<ui:Grid x:Name="gridVisitTypes" Width="284" Height="432" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Visit types offered" />
 					<ui:Button x:Name="butAddVisitType" Width="90" Height="24" Margin="8,448,0,0" Text="Add" Icon="Add" />
 					<ui:Button x:Name="butRemoveVisitType" Width="90" Height="24" Margin="104,448,0,0" Text="Remove" Icon="DeleteX" />
-					<ui:Label x:Name="labelVisitTypeNone" Width="472" Height="40" Margin="312,8,0,0" Text="Add a visit type, or select one to change it." IsWrap="True" />
-					<ui:Panel x:Name="panelVisitType" Width="472" Height="472" Margin="312,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+					<ui:Label x:Name="labelVisitTypeNone" Width="476" Height="40" Margin="304,8,0,0" Text="Add a visit type, or select one to change it." IsWrap="True" />
+					<ui:Panel x:Name="panelVisitType" Width="476" Height="476" Margin="304,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
 						<ui:Label x:Name="labelVtType" Width="130" Height="23" Margin="0,8,0,0" Text="Appointment type" HAlign="Right" VAlign="Center" />
-						<ui:ComboBox x:Name="comboVtType" Width="336" Height="23" Margin="136,8,0,0" />
+						<ui:ComboBox x:Name="comboVtType" Width="332" Height="23" Margin="136,8,0,0" />
 						<ui:Label x:Name="labelVtLabel" Width="130" Height="23" Margin="0,35,0,0" Text="Name patients see" HAlign="Right" VAlign="Center" />
-						<ui:TextBox x:Name="textVtLabel" Width="336" Height="23" Margin="136,35,0,0" MaxLength="100" />
-						<ui:Label x:Name="labelVtLabelHint" Width="336" Height="18" Margin="136,60,0,0" Text="Blank: the appointment type's name" VAlign="Center" />
+						<ui:TextBox x:Name="textVtLabel" Width="332" Height="23" Margin="136,35,0,0" MaxLength="100" />
+						<ui:Label x:Name="labelVtLabelHint" Width="332" Height="18" Margin="136,60,0,0" Text="Blank: the appointment type's name" VAlign="Center" />
 						<ui:Label x:Name="labelVtDescription" Width="130" Height="23" Margin="0,80,0,0" Text="Description" HAlign="Right" VAlign="Center" />
-						<ui:TextBox x:Name="textVtDescription" Width="336" Height="46" Margin="136,80,0,0" IsMultiline="True" MaxLength="500" />
+						<ui:TextBox x:Name="textVtDescription" Width="332" Height="46" Margin="136,80,0,0" IsMultiline="True" MaxLength="500" />
 						<ui:Label x:Name="labelVtAudiences" Width="130" Height="23" Margin="0,131,0,0" Text="Who may book" HAlign="Right" VAlign="Center" />
 						<ui:CheckBox x:Name="checkVtExisting" Width="160" Height="18" Margin="136,134,0,0" Text="Existing patients" CheckAlign="MiddleLeft" />
 						<ui:CheckBox x:Name="checkVtNewPatients" Width="160" Height="18" Margin="304,134,0,0" Text="New patients" CheckAlign="MiddleLeft" />
@@ -58,13 +58,13 @@
 						<ui:CheckBox x:Name="checkVtStaff" Width="160" Height="18" Margin="304,156,0,0" Text="Staff" CheckAlign="MiddleLeft" />
 						<ui:Label x:Name="labelVtMode" Width="130" Height="23" Margin="0,178,0,0" Text="Patients may" HAlign="Right" VAlign="Center" />
 						<ui:ComboBox x:Name="comboVtMode" Width="200" Height="23" Margin="136,178,0,0" />
-						<ui:CheckBox x:Name="checkVtDefault" Width="336" Height="18" Margin="136,207,0,0" Text="Offered first" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkVtDefault" Width="332" Height="18" Margin="136,207,0,0" Text="Offered first" CheckAlign="MiddleLeft" />
 						<ui:GroupBox x:Name="groupVtOperatories" Width="232" Height="240" Margin="0,232,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Operatories">
 							<ui:RadioButton x:Name="radioVtAllOperatories" Width="216" Height="18" Margin="8,22,0,0" Text="All of the rule set's" CheckAlign="MiddleLeft" />
 							<ui:RadioButton x:Name="radioVtTheseOperatories" Width="216" Height="18" Margin="8,44,0,0" Text="Only these:" CheckAlign="MiddleLeft" />
 							<ui:ListBox x:Name="listVtOperatories" Width="216" Height="166" Margin="8,66,0,0" SelectionMode="CheckBoxes" />
 						</ui:GroupBox>
-						<ui:GroupBox x:Name="groupVtProviders" Width="232" Height="240" Margin="240,232,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Providers">
+						<ui:GroupBox x:Name="groupVtProviders" Width="232" Height="240" Margin="236,232,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Providers">
 							<ui:RadioButton x:Name="radioVtAnyProvider" Width="216" Height="18" Margin="8,22,0,0" Text="Any provider scheduled" CheckAlign="MiddleLeft" />
 							<ui:RadioButton x:Name="radioVtTheseProviders" Width="216" Height="18" Margin="8,44,0,0" Text="Only these:" CheckAlign="MiddleLeft" />
 							<ui:ListBox x:Name="listVtProviders" Width="216" Height="166" Margin="8,66,0,0" SelectionMode="CheckBoxes" />
@@ -194,14 +194,14 @@
 						<ui:TextBox x:Name="textRecallHold" Width="64" Height="23" Margin="144,103,0,0" MaxLength="3" />
 						<ui:Label x:Name="labelRecallHoldUnit" Width="144" Height="23" Margin="214,103,0,0" Text="days (0 to 365)" VAlign="Center" />
 						<ui:Label x:Name="labelReqHint" Width="350" Height="90" Margin="8,136,0,0" IsWrap="True" Text="A request always files a task in this list, since a person chooses the time. Preferred times are checked as visits of this length." />
-						<ui:Grid x:Name="gridReasons" Width="384" Height="160" Margin="372,22,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Reasons a patient may give" />
-						<ui:Label x:Name="labelReasonNone" Width="384" Height="40" Margin="372,188,0,0" Text="Add a reason, or select one to change it." IsWrap="True" />
+						<ui:Grid x:Name="gridReasons" Width="380" Height="160" Margin="372,22,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Reasons a patient may give" />
+						<ui:Label x:Name="labelReasonNone" Width="380" Height="40" Margin="372,188,0,0" Text="Add a reason, or select one to change it." IsWrap="True" />
 						<ui:Panel x:Name="panelReason" Width="384" Height="78" Margin="372,188,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
 							<ui:Label x:Name="labelReason" Width="80" Height="23" Margin="0,0,0,0" Text="Reason" HAlign="Right" VAlign="Center" />
-							<ui:TextBox x:Name="textReason" Width="298" Height="23" Margin="86,0,0,0" MaxLength="100" />
+							<ui:TextBox x:Name="textReason" Width="294" Height="23" Margin="86,0,0,0" MaxLength="100" />
 							<ui:Label x:Name="labelReasonType" Width="80" Height="23" Margin="0,27,0,0" Text="Visit type" HAlign="Right" VAlign="Center" />
-							<ui:ComboBox x:Name="comboReasonType" Width="298" Height="23" Margin="86,27,0,0" />
-							<ui:CheckBox x:Name="checkReasonProcs" Width="298" Height="18" Margin="86,56,0,0" Text="The patient picks planned procedures" CheckAlign="MiddleLeft" />
+							<ui:ComboBox x:Name="comboReasonType" Width="294" Height="23" Margin="86,27,0,0" />
+							<ui:CheckBox x:Name="checkReasonProcs" Width="294" Height="18" Margin="86,56,0,0" Text="The patient picks planned procedures" CheckAlign="MiddleLeft" />
 						</ui:Panel>
 						<ui:Button x:Name="butAddReason" Width="90" Height="24" Margin="458,274,0,0" Text="Add" Icon="Add" />
 						<ui:Button x:Name="butRemoveReason" Width="90" Height="24" Margin="554,274,0,0" Text="Remove" Icon="DeleteX" />
