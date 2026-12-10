@@ -50,7 +50,8 @@ through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md), "Eve
 - **The read again is quiet:** an event's read shows no progress window and no message; a failure is logged and the window keeps its
   rows, so a stream that misbehaves never interrupts staff.
 - **The stream opens the API session at sign-in** whenever the computer has an API address (the alert poll opened it at its first poll
-  before); the session's idle rule is unchanged.
+  before); the session's idle rule is unchanged. The owner agreed on 2026-12-10: "Yes, at sign-in (Recommended)"
+  ([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)).
 - **The report retrieval uses the clinic shown at sign-in**, as the timer does.
 - **The CRM's refresh** stays on its timer: its trigger is a package of its own (crm.md 11.8), as the design says.
 

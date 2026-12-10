@@ -2000,6 +2000,10 @@ chose the recommended option each time:
 The owner approved gallery G-CH-ATTACH on 2026-12-10: "approve" (Edit Claim's Attachments tab for the API connection and another
 connection, 4 pictures at 100% and 150%, drawn at b998ed67c; `approved.tsv`).
 
+API-EVENTS opens the program's OpenPMS API session at sign-in on every computer with an API address, so that the event stream runs
+from the start (closed while the user is idle). Asked as a card on 2026-12-10, the owner: "Yes, at sign-in (Recommended)" (not only
+when something first needs the API).
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:
