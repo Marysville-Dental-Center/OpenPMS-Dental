@@ -1997,6 +1997,9 @@ chose the recommended option each time:
   attachments fill the attachment ID and their images go with the claim. This approves the change to that Open Dental window for
   that connection.
 
+The owner approved gallery G-CH-ATTACH on 2026-12-10: "approve" (Edit Claim's Attachments tab for the API connection and another
+connection, 4 pictures at 100% and 150%, drawn at b998ed67c; `approved.tsv`).
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:

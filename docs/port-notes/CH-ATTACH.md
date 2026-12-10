@@ -65,7 +65,8 @@ For a claim whose clearinghouse is the OpenPMS API (`CommBridge` `OpenPmsApi`); 
 G-CH-ATTACH: Edit Claim's Attachments tab on its NEA/Manual page with two fictional images and two radiographs, for another connection
 and for the API connection, before and after, at 100% and 150% (`FormClaimEdit#attach`, `OPMS_UI_CHATTACH_GALLERY_STATE`,
 `tests/UiRefreshTests/ClaimAttachGallery.cs`). The how-to's picture is the after picture for the API at 100%, cropped to the tab
-([how-to](../how-to/send-claims-through-the-openpms-api.md#attachments)).
+([how-to](../how-to/send-claims-through-the-openpms-api.md#attachments)). Approved by the owner on 2026-12-10 (`approved.tsv`, after at
+b998ed67c).
 
 No new UI element ([ui-organization.md](../specs/ui-organization.md)): the texts and states of Edit Claim's existing attachment controls
 change for this connection.
