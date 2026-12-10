@@ -67,4 +67,5 @@ None open. Two things the owner may want to know:
 - Gallery G-SREL-3: the provider's window at its Online Scheduling tab (every rule set holding the set, rule sets that differ, a set
   typed, one rule set not saved, without clinics, not served, a new provider) and a planned appointment's Scheduling tab (online with
   options, online any time, staff), before and after, at 100% and 150% (FitGallery with `OPMS_UI_SREL2_GALLERY_STATE`,
-  `ReleaseDefaultsGallery`, and `OPMS_UI_SREL_GALLERY_STATE`, `SchedulingReleaseGallery`).
+  `ReleaseDefaultsGallery`, and `OPMS_UI_SREL_GALLERY_STATE`, `SchedulingReleaseGallery`). Approved by the owner on 2026-12-10
+  (`approved.tsv`, after at b816a96bd).

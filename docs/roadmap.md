@@ -151,8 +151,8 @@ and PREDET-3 built 2026-12-08, PREDET-4 2026-12-09 (in the next version).
   the answer is out (booked before the expected date, the payer's figures, the lapse warning).
 - **PREDET-4** (done, [port note](port-notes/PREDET-4.md); the owner, 2026-12-09: "API workflow alert"): a predetermination the program
   cannot make or send is reported to the OpenPMS API (`reportWorkflowPredeterminationNotSent`, specification `07393ef`), which raises
-  and clears its workflow alert; the program's own alert is no longer raised. Left: the API's session builds the operation
-  (OpenPMS-Dental-API-Service `docs/predeterminations.md`, "PREDET-4"); until then the program logs each report and makes it again.
+  and clears its workflow alert; the program's own alert is no longer raised. The API's service has built the operation
+  (OpenPMS-Dental-API-Service `f686266`); until it is deployed the program logs each report and makes it again.
 
 ### Scheduling releases (SREL)
 
@@ -168,8 +168,7 @@ specification is written, its implementation is built by the API's own repositor
   online booking rule set window.
 - **SREL-3** (done, [port note](port-notes/SREL-3.md); the owner's answers of 2026-12-09): one set of defaults per provider written into
   every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
-  Left: the API's session builds `AnyTime` (OpenPMS-Dental-API-Service `docs/scheduling-releases.md`, "SREL-3"); until then the choice
-  is not offered.
+  The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
 
 ### CareCredit, rebuilt direct to Synchrony
 
@@ -264,16 +263,17 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   each payer's Send Claims Automatically; its gallery approved by the owner on 2026-12-07.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
-  gallery awaits the owner.
+  gallery approved by the owner on 2026-12-08.
 - **Releases set up, and each provider's defaults** ([SREL-2](port-notes/SREL-2.md)): the online booking rule set's Releases tab with its
   automatic releases, and an Online Scheduling tab in the provider's window for the provider's defaults; its gallery approved by the owner
   on 2026-12-09.
 - **One set of defaults per provider, and "any time"** ([SREL-3](port-notes/SREL-3.md), owner, 2026-12-09): the provider's defaults are
   one set written into every rule set that covers the provider; a release made by hand takes the provider's latest date; a release may
-  be booked any time in the provider's schedule; its gallery awaits the owner.
+  be booked any time in the provider's schedule; its gallery approved by the owner on 2026-12-10.
 - **Predeterminations decided by the provider** ([PREDET-2](port-notes/PREDET-2.md), [PREDET-3](port-notes/PREDET-3.md), owner,
   2026-12-06): the Treatment Plan module's Predet column, the preauthorization made and sent by the program, its setup window, and
-  Edit Appointment's note while the answer is out; its gallery awaits the owner.
+  Edit Appointment's note while the answer is out; its gallery approved by the owner on 2026-12-09. A preauthorization the program cannot
+  send raises the OpenPMS API's workflow alert ([PREDET-4](port-notes/PREDET-4.md)).
 - **Rx Setup's import of prescription templates removed** (RX-IMPORT, added in 0.3; owner, 2026-12-07): no importers for a practice's
   reference data; such lists are kept as reviewed SQL and applied outside the product
   ([decision](decisions/owner-questions.md#rx-setups-import-removed-2026-12-07)).

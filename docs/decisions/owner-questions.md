@@ -2039,6 +2039,8 @@ program is designed as a whole ([scheduling-releases.md](../specs/scheduling-rel
   - "Any time" for one release while the provider has defaults: "Add 'Any time' (Recommended)": the release gets a choice of any time
     in the provider's schedule, overriding the defaults for that release.
   Package SREL-3 builds the three (API specification, the service's design, the program).
+- Gallery G-SREL-3 (Edit Provider's one set of defaults in its states, Edit Appointment's "Patient books online, any time", 20 pictures
+  at 100% and 150%, drawn at b816a96bd): the owner, 2026-12-10: "Approve" (`approved.tsv`).
 
 ## Parallel tracks (2026-12-07)
 
