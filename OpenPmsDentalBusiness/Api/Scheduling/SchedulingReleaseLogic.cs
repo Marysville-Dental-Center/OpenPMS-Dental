@@ -18,9 +18,12 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		StaffSchedule,
 	}
 
-	///<summary>The Scheduling group's values. Windows empty means any time in the provider's schedule.</summary>
+	///<summary>The Scheduling group's values. Windows or operatories empty take the provider's defaults (the API's rule since SREL-2).</summary>
 	public sealed class SchedulingReleaseDraft {
 		public SchedulingReleaseChoice Choice;
+		///<summary>SREL-3 (owner, 2026-12-09: "Add 'Any time'"): PatientBooks at any time in the provider's schedule, in any operatory the provider is
+		///scheduled in, the provider's defaults set aside (the API's AnyTime); the windows and operatories are not sent.</summary>
+		public bool IsAnyTime;
 		public long ProvNum;
 		public List<long> ListOperatoryNums=new List<long>();
 		public List<SchedulingReleaseWindow> ListWindows=new List<SchedulingReleaseWindow>();
@@ -165,6 +168,7 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		public static SchedulingReleaseDraft ToDraft(SchedulingRelease schedulingRelease) {
 			return new SchedulingReleaseDraft {
 				Choice=schedulingRelease.Mode==ModeStaff ? SchedulingReleaseChoice.StaffSchedule : SchedulingReleaseChoice.PatientBooks,
+				IsAnyTime=schedulingRelease.Mode!=ModeStaff && schedulingRelease.AnyTime==true,
 				ProvNum=schedulingRelease.ProvNum??0,
 				ListOperatoryNums=schedulingRelease.OperatoryNums?.ToList()??new List<long>(),
 				ListWindows=schedulingRelease.Windows?.Select(CopyWindow).ToList()??new List<SchedulingReleaseWindow>(),
@@ -278,17 +282,19 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		}
 
 		///<summary>The request that makes the release. A value staff left empty is sent as null, so the server takes the provider's preset (operatories,
-		///windows) or its default (earliest tomorrow, latest from the rule set). Windows: only for PatientBooks; an empty list is sent as null too, the
-		///preset's windows, unless isAnyTime (the provider chose "any time in my schedule").</summary>
-		public static SchedulingReleaseCreate ToCreate(SchedulingReleaseDraft draft,long plannedAptNum,bool isAnyTime) {
+		///windows, latest date: SREL-3, owner 2026-12-09, a release by hand takes the provider's latest date) or its default (earliest tomorrow, latest from
+		///the rule set). Windows: only for PatientBooks; an empty list is sent as null too, the preset's windows. IsAnyTime (PatientBooks only): AnyTime,
+		///with no operatories and no windows; otherwise AnyTime is left out, so a server without it reads the request as before.</summary>
+		public static SchedulingReleaseCreate ToCreate(SchedulingReleaseDraft draft,long plannedAptNum) {
 			bool isSelf=draft.Choice==SchedulingReleaseChoice.PatientBooks;
+			bool isAnyTime=isSelf && draft.IsAnyTime;
 			return new SchedulingReleaseCreate {
 				PlannedAptNum=plannedAptNum,
 				Mode=isSelf ? ModeSelf : ModeStaff,
 				ProvNum=draft.ProvNum>0 ? draft.ProvNum : (long?)null,
-				OperatoryNums=draft.ListOperatoryNums.Count>0 ? draft.ListOperatoryNums.ToList() : null,
-				Windows=!isSelf ? null : draft.ListWindows.Count>0 ? draft.ListWindows.Select(CopyWindow).ToList()
-					: isAnyTime ? new List<SchedulingReleaseWindow>() : null,
+				OperatoryNums=!isAnyTime && draft.ListOperatoryNums.Count>0 ? draft.ListOperatoryNums.ToList() : null,
+				Windows=!isSelf || isAnyTime ? null : draft.ListWindows.Count>0 ? draft.ListWindows.Select(CopyWindow).ToList() : null,
+				AnyTime=isAnyTime ? true : (bool?)null,
 				DateEarliest=draft.DateEarliest==null ? (DateOnly?)null : ToDateOnly(draft.DateEarliest.Value),
 				DateLatest=draft.DateLatest==null ? (DateOnly?)null : ToDateOnly(draft.DateLatest.Value),
 				After=ToSequence(draft),
@@ -311,12 +317,20 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 				update.ProvNum=draft.ProvNum;
 				isChanged=true;
 			}
+			//SREL-3: any time on or off. On: the operatories and windows are not sent (the API clears them). Off: those typed are sent, and the API takes the
+			//provider's defaults for those left empty.
+			bool isSelf=draft.Choice==SchedulingReleaseChoice.PatientBooks;
+			bool isAnyTime=isSelf && draft.IsAnyTime;
+			if(isSelf && isAnyTime!=draftOld.IsAnyTime) {
+				update.AnyTime=isAnyTime;
+				isChanged=true;
+			}
 			//An update names at least one operatory (the API's rule); emptying the list keeps the release's operatories.
-			if(draft.ListOperatoryNums.Count>0 && !draft.ListOperatoryNums.OrderBy(x => x).SequenceEqual(draftOld.ListOperatoryNums.OrderBy(x => x))) {
+			if(!isAnyTime && draft.ListOperatoryNums.Count>0 && !draft.ListOperatoryNums.OrderBy(x => x).SequenceEqual(draftOld.ListOperatoryNums.OrderBy(x => x))) {
 				update.OperatoryNums=draft.ListOperatoryNums.ToList();
 				isChanged=true;
 			}
-			if(draft.Choice==SchedulingReleaseChoice.PatientBooks && !WindowsEqual(draft.ListWindows,draftOld.ListWindows)) {
+			if(isSelf && !isAnyTime && !WindowsEqual(draft.ListWindows,draftOld.ListWindows)) {
 				update.Windows=draft.ListWindows.Select(CopyWindow).ToList();
 				isChanged=true;
 			}

@@ -2,8 +2,8 @@
 // the Chart's Planned Appts tab, Treatment Plan's Plan + Release and the tracker's Released filter, as FitGallery draws them. FitGallery runs no Load
 // and has no database, so the state is filled here, only when OPMS_UI_SREL_GALLERY_STATE is set: "before" the Chart's tab and the tracker as they
 // were, with fictional rows; for the appointment window "comm" the Comm Log tab, "self" the Scheduling tab with a release the patient books online,
-// "staff" one staff schedule; for the other three any of those draws them with the release parts. Fictional appointments, operatories and notes
-// only. Nothing is shown; no database.
+// "staff" one staff schedule, "anytime" (SREL-3) one the patient books at any time in the provider's schedule; for the other three any of those
+// draws them with the release parts. Fictional appointments, operatories and notes only. Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -29,7 +29,7 @@ namespace UiRefreshTests {
 
 		public static void Prepare(Control root,string window) {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
-			bool isAfter=state=="comm" || state=="self" || state=="staff";
+			bool isAfter=state=="comm" || state=="self" || state=="staff" || state=="anytime";
 			if(window==WINDOW_CHART && (isAfter || state=="before")) {
 				PrepareChart(root,isAfter);
 				return;
@@ -70,7 +70,13 @@ namespace UiRefreshTests {
 			List<Operatory> listOperatories=new List<Operatory> {
 				new Operatory { OperatoryNum=1,Abbrev="OP1" },new Operatory { OperatoryNum=2,Abbrev="OP2" },new Operatory { OperatoryNum=3,Abbrev="HYG1" } };
 			userControl.Init(appointment,listAppointments,listOperatories);
-			userControl.Fill(state=="staff" ? MakeStaffRelease() : MakeSelfRelease(),"\"r1\"",isServed:true,"");
+			SchedulingRelease schedulingRelease=state=="staff" ? MakeStaffRelease() : MakeSelfRelease();
+			if(state=="anytime") {
+				schedulingRelease.AnyTime=true;
+				schedulingRelease.OperatoryNums=new List<long>();
+				schedulingRelease.Windows=new List<SchedulingReleaseWindow>();
+			}
+			userControl.Fill(schedulingRelease,"\"r1\"",isServed:true,"",isAnyTimeServed:true);
 			//Made after FitGallery's 150% font pass: the tabs' texts at the scale, as LayoutManager gives them on a 150% screen (as HeldClaimsGallery).
 			string textScale=Environment.GetEnvironmentVariable(FitGallery.VARIABLE_SCALE)??"";
 			if(textScale.Trim()!="") {
@@ -86,6 +92,9 @@ namespace UiRefreshTests {
 			}
 			if(state=="self") {
 				((Control)Get(userControl,"labelPreview")).Text="12 open times in the next 3 weeks.";
+			}
+			if(state=="anytime") {
+				((Control)Get(userControl,"labelPreview")).Text="46 open times in the next 3 weeks.";
 			}
 			if(state=="staff") {
 				((OpenPmsDental.UI.CheckBox)Get(form,"checkASAP")).Checked=true;//the urgency moves the box (one concept)

@@ -16,12 +16,19 @@ schedule it, with an urgency and the provider's needs. The release is part of th
 1. Open the planned appointment: in the Chart's **Planned Appts** tab, right-click it and choose **Scheduling...** (or double-click it and
    click the **Scheduling** tab beside **Comm Log**). For a new one, select the procedures in **Treatment Plan** and click
    **Plan + Release** under **Plan Appt**.
-2. In **Scheduling**, choose **Patient books online** or **Staff schedule it**.
+2. In **Scheduling**, choose **Patient books online**, **Patient books online, any time** or **Staff schedule it**.
 3. *Patient books online:* **Add** the options the patient may book in (dates, days of the week, start and end times). Set **Earliest**
    and **Latest**, the **Operatories**, and **After visit** with the days to wait if the visit must follow another one. The line under the
    options says how many open times they give in the next three weeks: if it is low, widen them. Leave the options or **Operatories**
    empty and the release takes the provider's defaults (below); with none, any time in the provider's schedule. A **Latest** left empty
-   is today plus the rule set's days. Once saved, the tab shows what the release got.
+   is today plus the provider's days (below), else the rule set's: the same rule as an automatic release. Once saved, the tab shows what
+   the release got.
+   *Patient books online, any time:* the patient may book any open time in the provider's schedule, in any operatory the provider works
+   in, until **Latest**; the provider's operatories and times are set aside for this release, and the options and **Operatories** are
+   cleared. Choose **Patient books online** again to go back to options. The choice is offered when the OpenPMS API offers it.
+
+   ![The Scheduling tab with Patient books online, any time: the options, Add, Remove and Operatories cleared and greyed, the open times line, the dates and the notes](../screenshots/howto-scheduling-release-anytime.png)
+
 4. *Staff schedule it:* choose the **Urgency** (Soon and ASAP tick the window's **ASAP** box, so the visit shows on the ASAP List) and
    the needs: parts of the day, an assistant, with the next hygiene visit, or **By** a date.
 5. Type a **Note to patient** or **Note to staff** if needed, leave **Notify the patient** ticked to send the notice now, and click
@@ -40,24 +47,26 @@ The **State** line then says where the release is: *Online until Apr 30*, *Waiti
 ## Set a provider's defaults
 
 A provider who releases much the same way each time keeps defaults: the operatories, the times (for example mornings Monday to
-Thursday) and how many days out a release stays open. A release made without operatories or times takes them, and so does an
-automatic release (the latest date too).
+Thursday) and how many days out a release stays open. A release made without operatories, times or a latest date takes them, whether
+it is made by hand or by an automatic rule. The provider has one set of defaults.
 
 1. Open **Lists** > **Providers**, select the provider and click **Edit**. With an OpenPMS API address the window has an **Online
    Scheduling** tab.
-2. The grid lists the online booking rule sets that cover the provider (with clinics: those for the provider's clinics and those for all
-   clinics; "(off)" after one not enabled). Select a rule set.
-3. Choose the **Operatories**, type the **Times** one per line, the days then the hours (`Mo-Th 08:00-12:00`, `Fr 08:00-11:00`; no days
-   for every day; empty for any time), and the **Latest date** in days (blank: the rule set's). Do the same in another rule set if the
-   provider works under it too.
-4. Click **Save**. The defaults are saved first, then the provider; saving them needs **Patient Services Setup**. If the API refuses
-   them, the window stays open with what you typed and nothing is saved. If someone changed the rule set on another computer meanwhile,
-   the tab shows what is saved there now: make the change again.
+2. Choose the **Operatories**, type the **Times** one per line, the days then the hours (`Mo-Th 08:00-12:00`, `Fr 08:00-11:00`; no days
+   for every day; empty for any time), and the **Latest date** in days (blank: the rule set's).
+3. The list below shows the online booking rule sets that cover the provider (with clinics: those for the provider's clinics and those
+   for all clinics; "(off)" after one not enabled), the defaults each holds now, and **Same** or **Different** from the set above. Each
+   rule set gets the operatories it offers (its own, else its clinic's). When they hold different defaults, the line above the list says
+   which; the set shows the first rule set's times and latest date until you change it.
+4. Click **Save**. The set is written into every rule set listed, then the provider is saved; saving needs **Patient Services Setup**.
+   Opening and saving a provider without changing the set writes nothing. If a rule set refuses it (or was changed on another computer
+   meanwhile), the others keep the set, the list marks that one **Not saved**, a message says why, and the window stays open with what
+   you typed: click **Save** again to try only the rule sets not saved.
 
 A new provider gets defaults after it is saved once: open it again. The rule set's own release settings (how long a release stays open,
 what Soon means, the messages, automatic releases) are on its **Releases** tab ([set up online scheduling](set-up-online-scheduling.md)).
 
-![The provider's window at its Online Scheduling tab: two rule sets covering the provider, the defaults in Main office: two operatories, mornings Monday to Thursday and Friday, 30 days](../screenshots/howto-release-defaults.png)
+![The provider's window at its Online Scheduling tab: one set of defaults (two operatories, mornings Monday to Thursday and Friday, 30 days) above the two rule sets covering the provider, each marked Different until Save](../screenshots/howto-release-defaults.png)
 
 ## Follow the releases (staff)
 

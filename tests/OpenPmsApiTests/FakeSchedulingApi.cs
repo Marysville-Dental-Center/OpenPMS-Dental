@@ -25,6 +25,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>Bodies the program sent, by "METHOD path".</summary>
 		public List<Tuple<string,string>> ListBodies { get; }=new List<Tuple<string,string>>();
 		public DateOnly Today { get; set; }=new DateOnly(2026,3,2);
+		///<summary>SREL-3: the capabilities list the feature AnyTime for /scheduling/releases (false: a server older than it).</summary>
+		public bool IsAnyTimeServed { get; set; }=true;
 
 		public static SystemPart MakePart(params string[] arrayExcept) {
 			SystemPart systemPart=new SystemPart { Name="scheduling",Enabled=true };
@@ -32,6 +34,20 @@ namespace OpenPmsApi.Tests {
 				Operations=SchedulingReleaseApiClient.OperationIds.Concat(new[] { ApiOperations.ListSchedulingReleaseSlots.OperationId })
 					.Except(arrayExcept).ToList() });
 			return systemPart;
+		}
+
+		///<summary>The part as this fake serves it: with the feature AnyTime when IsAnyTimeServed.</summary>
+		public SystemPart MakeServedPart() {
+			SystemPart systemPart=MakePart();
+			if(IsAnyTimeServed) {
+				systemPart.Resources[0].Features=new List<string> { SchedulingReleaseApiClient.FeatureAnyTime };
+			}
+			return systemPart;
+		}
+
+		///<summary>SREL-3, as the API checks AnyTime: only for a release the patient books, and with no operatories or windows.</summary>
+		private static bool IsAnyTimeRefused(bool? anyTime,string mode,List<long>? listOperatoryNums,List<SchedulingReleaseWindow>? listWindows) {
+			return anyTime==true && (mode!=SchedulingReleaseLogic.ModeSelf || (listOperatoryNums?.Count??0)>0 || (listWindows?.Count??0)>0);
 		}
 
 		///<summary>Adds a release as the API holds it, returning it.</summary>
@@ -107,11 +123,15 @@ namespace OpenPmsApi.Tests {
 					if(ListReleases.Any(x => x.PlannedAptNum==create.PlannedAptNum && SchedulingReleaseLogic.IsOpen(x))) {
 						return FakeApiServer.Problem(409,"release_exists","This planned appointment already has an open release.");
 					}
+					if(IsAnyTimeRefused(create.AnyTime,create.Mode,create.OperatoryNums,create.Windows)) {
+						return FakeApiServer.Problem(422,"not_allowed","Any time is for a release the patient books, without operatories or times.");
+					}
 					SchedulingRelease schedulingRelease=Add(create.PatNumOrZero(),create.PlannedAptNum,create.Mode,SchedulingReleaseLogic.StateOpen,
 						create.DateLatest??Today.AddDays(60),create.Preferences?.Urgency??"Routine");
 					schedulingRelease.ProvNum=create.ProvNum??3;
 					schedulingRelease.OperatoryNums=create.OperatoryNums;
 					schedulingRelease.Windows=create.Windows;
+					schedulingRelease.AnyTime=create.AnyTime==true;
 					schedulingRelease.DateEarliest=create.DateEarliest??Today.AddDays(1);
 					schedulingRelease.After=create.After;
 					schedulingRelease.NotePatient=create.NotePatient;
@@ -145,7 +165,20 @@ namespace OpenPmsApi.Tests {
 						SchedulingReleaseUpdate update=JsonSerializer.Deserialize<SchedulingReleaseUpdate>(recordedRequest.Body,ApiJson.Options)!;
 						using JsonDocument jsonDocument=JsonDocument.Parse(recordedRequest.Body);
 						bool IsNull(string name) => jsonDocument.RootElement.TryGetProperty(name,out JsonElement element) && element.ValueKind==JsonValueKind.Null;
+						if(IsAnyTimeRefused(update.AnyTime,schedulingRelease.Mode,update.OperatoryNums,update.Windows)
+							|| (update.AnyTime==null && schedulingRelease.AnyTime==true && (update.OperatoryNums!=null || update.Windows!=null)))
+						{
+							return FakeApiServer.Problem(422,"not_allowed","Any time is for a release the patient books, without operatories or times.");
+						}
 						schedulingRelease.ProvNum=update.ProvNum??schedulingRelease.ProvNum;
+						if(update.AnyTime==true) {
+							schedulingRelease.AnyTime=true;
+							schedulingRelease.OperatoryNums=new List<long>();
+							schedulingRelease.Windows=new List<SchedulingReleaseWindow>();
+						}
+						else if(update.AnyTime==false) {
+							schedulingRelease.AnyTime=false;
+						}
 						schedulingRelease.OperatoryNums=update.OperatoryNums??schedulingRelease.OperatoryNums;
 						schedulingRelease.Windows=update.Windows??schedulingRelease.Windows;
 						schedulingRelease.DateEarliest=update.DateEarliest??schedulingRelease.DateEarliest;

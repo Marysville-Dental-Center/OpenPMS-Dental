@@ -1,7 +1,8 @@
 ﻿// SREL-2 (docs/specs/scheduling-releases.md, sections 2 and 5): on a computer with an OpenPMS API address the provider's window has an Online
-// Scheduling tab, the group "Online scheduling releases" in it (UserControlReleaseDefaults): the provider's defaults for scheduling releases in each
-// online booking rule set that covers the provider. They are saved with the window's Save, before the provider: a refusal keeps the window open with
-// nothing of the provider saved. Saving them needs Patient Services Setup, checked first; the provider's own save is as it was.
+// Scheduling tab, the group "Online scheduling releases" in it (UserControlReleaseDefaults): the provider's defaults for scheduling releases, one set
+// (SREL-3) written into every online booking rule set that covers the provider. They are saved with the window's Save, before the provider: a refusal
+// keeps the window open with nothing of the provider saved. Saving them needs Patient Services Setup, checked first, only when there is something to
+// write; the provider's own save is as it was.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;

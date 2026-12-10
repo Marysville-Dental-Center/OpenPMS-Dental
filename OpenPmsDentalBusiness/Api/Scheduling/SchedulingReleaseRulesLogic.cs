@@ -3,8 +3,9 @@
 // stays open, what Soon means, the notices and tasks, where the exhaustion task goes, and the automatic rules (the codes they cover, patient books or
 // staff schedule, the provider's defaults or their own times, the latest date, the longest visit, staff's preferences). The provider's window: the
 // rule sets that cover the provider (SchedulingPresetRow) and the provider's defaults in each (Releases.Presets: operatories, times, latest date),
-// written back as the whole Releases part, the other providers' defaults kept as read. Times are typed "Mo-Fr 08:00-12:00", one per line or
-// separated by semicolons; codes "D1110, D2140-D2394". The rule sets are the practice's setup, not patient data.
+// written back as the whole Releases part, the other providers' defaults kept as read. SREL-3 (owner, 2026-12-09): the provider's window edits one
+// set of defaults and Save writes it into every rule set that covers the provider, each getting the chosen operatories it offers. Times are typed
+// "Mo-Fr 08:00-12:00", one per line or separated by semicolons; codes "D1110, D2140-D2394". The rule sets are the practice's setup, not patient data.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -57,12 +58,19 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		}
 	}
 
-	///<summary>One rule set that covers a provider, as the provider's window shows it: the rule set as read with its ETag, and the provider's defaults in
-	///it as typed.</summary>
+	///<summary>One rule set that covers a provider, as the provider's window lists it: the rule set as read (or as the API answered a save) with its
+	///ETag, and the provider's defaults saved in it. SREL-3: the window edits one set for the provider (SchedulingReleaseRulesLogic.GetSharedDraft) and
+	///Save writes it into every row.</summary>
 	public sealed class SchedulingPresetRow {
 		public SchedulingRule Rule { get; set; }=new SchedulingRule();
 		public string ETag { get; set; }="";
+		///<summary>The provider's defaults saved in the rule set (FromPreset of Rule's entry).</summary>
 		public SchedulingPresetDraft Draft { get; set; }=new SchedulingPresetDraft();
+		///<summary>SREL-3: the operatories the rule set offers to the defaults (SetOperatoriesOffered); null: not known, every operatory chosen is sent.
+		///</summary>
+		public List<long>? OperatoryNumsOffered { get; set; }
+		///<summary>SREL-3: why the last Save did not write the defaults into this rule set, in staff words ("" when it did or was not asked to).</summary>
+		public string Problem { get; set; }="";
 	}
 
 	///<summary>The rule sets covering a provider, or why they are not shown (NotServedMessage).</summary>
@@ -81,15 +89,16 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		}
 	}
 
-	///<summary>What saving the provider's defaults did: how many rule sets were saved, and the problem that stopped it ("" when every change was saved).
-	///</summary>
+	///<summary>What saving the provider's defaults did: how many rule sets were written, and those that were not, each with why ("" when every change was
+	///saved). SREL-3: a refusal in one rule set does not stop the others; the next Save tries the ones not saved again.</summary>
 	public sealed class SchedulingPresetSaveResult {
 		public int CountSaved { get; set; }
+		///<summary>One line per rule set not saved: "Rule set Main office: ..." ("" when every change was saved).</summary>
 		public string Problem { get; set; }="";
-		///<summary>A rule set had changed on another computer (412): it was read again and its row shows what is saved there.</summary>
+		///<summary>A rule set had changed on another computer (412): it was read again; the defaults typed are kept.</summary>
 		public bool IsChangedElsewhere { get; set; }
-		///<summary>The row the problem is on (-1: none).</summary>
-		public int IndexProblem { get; set; }=-1;
+		///<summary>The names of the rule sets not saved, in the list's order.</summary>
+		public List<string> ListNotSaved { get; set; }=new List<string>();
 	}
 
 	public static class SchedulingReleaseRulesLogic {
@@ -113,9 +122,10 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		public const string PartEvening="Evening";
 		public static IReadOnlyList<string> ListPartsOfDay { get; }=Array.AsReadOnly(new[] { PartMorning,PartAfternoon,PartEvening });
 		public static IReadOnlyList<string> ListModes { get; }=Array.AsReadOnly(new[] { SchedulingReleaseLogic.ModeSelf,SchedulingReleaseLogic.ModeStaff });
-		///<summary>A 412 on a provider's defaults, in staff words.</summary>
-		public const string MessagePresetChanged="was changed on another computer. Its defaults for this provider are read again and show what is saved "
-			+"there now; make your change again and save.";
+		///<summary>A 412 on a provider's defaults, in staff words (SREL-3: the defaults typed are kept).</summary>
+		public const string MessagePresetChanged="It was changed on another computer and is read again. Save again to write these defaults into it.";
+		///<summary>SREL-3: the API stopped answering during the save; the rule sets after it were not tried.</summary>
+		public const string MessagePresetNotReached="The OpenPMS API did not answer. Save again to try again.";
 		private static readonly string[] _arrayDayAbbrs={ "Mo","Tu","We","Th","Fr","Sa","Su" };
 		private static readonly Regex _regexWindow=new Regex(@"^(?<days>.*?)\s*(?<start>\d{1,2}:[0-5]\d)\s*[-–]\s*(?<end>\d{1,2}:[0-5]\d)$",
 			RegexOptions.CultureInvariant);
@@ -612,12 +622,154 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		///<summary>A refused save of the provider's defaults (409, 422, 403) as the window says it: the rule set's name, the API's message, and each field it
 		///names.</summary>
 		public static string GetPresetSaveProblem(ApiException apiException,SchedulingRule schedulingRule) {
-			List<string> listLines=new List<string> { "Rule set "+schedulingRule.Name+": "+apiException.Message };
+			return "Rule set "+schedulingRule.Name+": "+GetPresetRefusal(apiException);
+		}
+
+		///<summary>A refusal without the rule set's name: the API's message, then each field it names ("; " between).</summary>
+		public static string GetPresetRefusal(ApiException apiException) {
+			List<string> listParts=new List<string> { apiException.Message };
 			foreach(ApiFieldError apiFieldError in apiException.FieldErrors) {
-				listLines.Add(SchedulingRuleLogic.GetFieldLabel(apiFieldError.Field)+": "+apiFieldError.Message);
+				listParts.Add(SchedulingRuleLogic.GetFieldLabel(apiFieldError.Field)+": "+apiFieldError.Message);
 			}
-			return string.Join("\r\n",listLines);
+			return string.Join(" ",listParts.Select(x => x.Trim()).Where(x => x!="")
+				.Select(x => char.ToUpperInvariant(x[0])+x.Substring(1))
+				.Select(x => x.EndsWith(".",StringComparison.Ordinal) ? x : x+"."));
 		}
 		#endregion A provider's defaults
+
+		#region One set per provider (SREL-3)
+		//The owner, 2026-12-09: "One set, copied". The provider's window edits one set of defaults and Save writes it into every rule set that covers the
+		//provider; each rule set gets the chosen operatories it offers. Nothing is written until the set is changed, or a rule set the last Save could not
+		//write is tried again.
+
+		///<summary>The operatories a rule set offers to a provider's defaults: its own operatories, else those of its clinic (every operatory for a rule
+		///set of all clinics, or without clinics), and the ones its entry for the provider already names. listOperatories: the program's, not hidden.
+		///</summary>
+		public static List<long> GetOperatoriesOffered(SchedulingRule schedulingRule,SchedulingPresetDraft schedulingPresetDraftSaved,
+			IEnumerable<Operatory> listOperatories)
+		{
+			List<long> listOperatoryNums=(schedulingRule.OperatoryNums??new List<long>()).Distinct().ToList();
+			if(listOperatoryNums.Count==0) {
+				long clinicNum=schedulingRule.ClinicNum??0;
+				listOperatoryNums=listOperatories.Where(x => clinicNum<=0 || x.ClinicNum==0 || x.ClinicNum==clinicNum).Select(x => x.OperatoryNum).Distinct().ToList();
+			}
+			listOperatoryNums.AddRange(schedulingPresetDraftSaved.OperatoryNums.Where(x => !listOperatoryNums.Contains(x)).Distinct());
+			return listOperatoryNums;
+		}
+
+		///<summary>Sets every row's OperatoryNumsOffered (GetOperatoriesOffered).</summary>
+		public static void SetOperatoriesOffered(IEnumerable<SchedulingPresetRow> listRows,IEnumerable<Operatory> listOperatories) {
+			List<Operatory> list=listOperatories.ToList();
+			foreach(SchedulingPresetRow schedulingPresetRow in listRows) {
+				schedulingPresetRow.OperatoryNumsOffered=GetOperatoriesOffered(schedulingPresetRow.Rule,schedulingPresetRow.Draft,list);
+			}
+		}
+
+		///<summary>The operatories the window's list offers: every operatory a row offers, in the rows' order; the operatories of listOperatories when no
+		///row says (OperatoryNumsOffered null).</summary>
+		public static List<long> GetOperatoriesOfferedAll(IEnumerable<SchedulingPresetRow> listRows,IEnumerable<Operatory> listOperatories) {
+			List<SchedulingPresetRow> list=listRows.ToList();
+			if(list.Count==0 || list.Any(x => x.OperatoryNumsOffered==null)) {
+				return listOperatories.Select(x => x.OperatoryNum).Concat(list.SelectMany(x => x.Draft.OperatoryNums)).Distinct().ToList();
+			}
+			return list.SelectMany(x => x.OperatoryNumsOffered!).Distinct().ToList();
+		}
+
+		public static bool IsPresetEmpty(SchedulingPresetDraft schedulingPresetDraft) {
+			return ToPreset(schedulingPresetDraft,1)==null;
+		}
+
+		///<summary>The one set the window shows, from the rows as read: the operatories every rule set's entry names (each rule set holds those it offers),
+		///the times and latest date of the first rule set that has defaults (rowShown; null when none has).</summary>
+		public static SchedulingPresetDraft GetSharedDraft(IReadOnlyList<SchedulingPresetRow> listRows,out SchedulingPresetRow? rowShown) {
+			rowShown=listRows.FirstOrDefault(x => !IsPresetEmpty(x.Draft));
+			SchedulingPresetDraft schedulingPresetDraft=rowShown==null ? new SchedulingPresetDraft() : rowShown.Draft.Copy();
+			schedulingPresetDraft.OperatoryNums=listRows.SelectMany(x => x.Draft.OperatoryNums).Distinct().ToList();
+			return schedulingPresetDraft;
+		}
+
+		///<summary>What Save writes into one rule set: the set, with the chosen operatories that rule set offers.</summary>
+		public static SchedulingPresetDraft ForRule(SchedulingPresetDraft schedulingPresetDraftShared,SchedulingPresetRow schedulingPresetRow) {
+			SchedulingPresetDraft schedulingPresetDraft=schedulingPresetDraftShared.Copy();
+			if(schedulingPresetRow.OperatoryNumsOffered!=null) {
+				schedulingPresetDraft.OperatoryNums=schedulingPresetDraft.OperatoryNums.Where(schedulingPresetRow.OperatoryNumsOffered.Contains).ToList();
+			}
+			return schedulingPresetDraft;
+		}
+
+		///<summary>Whether the rule set holds what Save would write into it (the set is in it).</summary>
+		public static bool IsRowSame(SchedulingPresetDraft schedulingPresetDraftShared,SchedulingPresetRow schedulingPresetRow,long provNum) {
+			return !IsPresetChanged(ForRule(schedulingPresetDraftShared,schedulingPresetRow),schedulingPresetRow.Rule,provNum);
+		}
+
+		///<summary>Whether two sets are the same as sent (operatories in any order, times as parsed, latest days); times or days that cannot be read are
+		///compared as typed.</summary>
+		public static bool IsSameSet(SchedulingPresetDraft schedulingPresetDraft1,SchedulingPresetDraft schedulingPresetDraft2) {
+			if(CheckPreset(schedulingPresetDraft1)!="" || CheckPreset(schedulingPresetDraft2)!="") {
+				return schedulingPresetDraft1.OperatoryNums.Distinct().OrderBy(x => x).SequenceEqual(schedulingPresetDraft2.OperatoryNums.Distinct().OrderBy(x => x))
+					&& NormalizeTyped(schedulingPresetDraft1.WindowsText)==NormalizeTyped(schedulingPresetDraft2.WindowsText)
+					&& schedulingPresetDraft1.LatestDaysText.Trim()==schedulingPresetDraft2.LatestDaysText.Trim();
+			}
+			return JsonNode.DeepEquals(ToJsonNode(ToPreset(schedulingPresetDraft1,1)),ToJsonNode(ToPreset(schedulingPresetDraft2,1)));
+		}
+
+		private static string NormalizeTyped(string text) {
+			return string.Join("\n",(text??"").Split(new[] { ';','\r','\n' },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x!=""));
+		}
+
+		///<summary>Whether Save has anything to write: the set was changed from the one shown when read (isEdited), or a rule set the last Save could not
+		///write still differs. Rule sets that merely hold different defaults are not written until the set is changed.</summary>
+		public static bool IsSaveNeeded(SchedulingPresetDraft schedulingPresetDraftShared,IEnumerable<SchedulingPresetRow> listRows,long provNum,bool isEdited) {
+			List<SchedulingPresetRow> list=listRows.ToList();
+			if(isEdited) {
+				return list.Any(x => !IsRowSame(schedulingPresetDraftShared,x,provNum));
+			}
+			return list.Any(x => x.Problem!="" && !IsRowSame(schedulingPresetDraftShared,x,provNum));
+		}
+
+		///<summary>A rule set's state in the window's list: "Not saved" (the last Save could not write it), "Same" (it holds the set), "Different".</summary>
+		public static string GetRowStatusText(SchedulingPresetDraft schedulingPresetDraftShared,SchedulingPresetRow schedulingPresetRow,long provNum) {
+			if(schedulingPresetRow.Problem!="") {
+				return "Not saved";
+			}
+			return IsRowSame(schedulingPresetDraftShared,schedulingPresetRow,provNum) ? "Same" : "Different";
+		}
+
+		///<summary>The line between the set and the list: which rule sets were not saved and why; which hold different defaults (rowShown: the rule set
+		///whose times and latest date are shown); else where Save writes the set.</summary>
+		public static string GetSharedMessage(SchedulingPresetDraft schedulingPresetDraftShared,IReadOnlyList<SchedulingPresetRow> listRows,
+			SchedulingPresetRow? rowShown,long provNum,bool isEdited)
+		{
+			List<SchedulingPresetRow> listNotSaved=listRows.Where(x => x.Problem!="").ToList();
+			if(listNotSaved.Count>0) {
+				return "Not saved in "+string.Join(", ",listNotSaved.Select(x => x.Rule.Name))+" (the message after Save said why). "
+					+(listNotSaved.Count==listRows.Count ? "" : "The other rule sets hold these defaults. ")
+					+"Save again to try "+(listNotSaved.Count==1 ? "it" : "them")+" again.";
+			}
+			string where=listRows.Count==1 ? "the rule set below" : "every rule set below";
+			List<SchedulingPresetRow> listDifferent=listRows.Where(x => !IsRowSame(schedulingPresetDraftShared,x,provNum)).ToList();
+			if(isEdited) {
+				return listDifferent.Count==0 ? "These defaults are in "+where+"." : "Save writes these defaults into "+where+".";
+			}
+			if(listDifferent.Count==0) {
+				return listRows.Count==1 ? "The rule set below holds these defaults." : "Every rule set below holds these defaults.";
+			}
+			string shown=rowShown==null ? "" : " The times and latest date shown are those of "+rowShown.Rule.Name+".";
+			return "Different defaults in "+string.Join(", ",listDifferent.Select(x => x.Rule.Name))+"."+shown+" Change the defaults and Save to write one "
+				+"set into "+where+".";
+		}
+
+		///<summary>The words after the latest days box: blank takes the rule set's DefaultLatestDays ("each rule set's own" when they differ).</summary>
+		public static string GetLatestUnitText(IEnumerable<SchedulingPresetRow> listRows) {
+			List<int> listDays=listRows.Select(x => GetRuleLatestDays(x.Rule)).Distinct().ToList();
+			if(listDays.Count==0) {
+				return "days after the release is made (blank: the rule set's)";
+			}
+			if(listDays.Count==1) {
+				return "days after the release is made (blank: the rule set's "+listDays[0].ToString(CultureInfo.CurrentCulture)+")";
+			}
+			return "days after the release is made (blank: each rule set's own, "+string.Join(" or ",listDays.Select(x => x.ToString(CultureInfo.CurrentCulture)))+")";
+		}
+		#endregion One set per provider (SREL-3)
 	}
 }

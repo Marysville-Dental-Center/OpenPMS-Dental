@@ -1,8 +1,10 @@
 ﻿// SREL-2 (docs/specs/scheduling-releases.md, sections 2 and 5): the rule set window's Releases tab and each provider's defaults, against the fake API
 // (FakeSchedulingRulesApi) and without a server: the Releases part both ways, a create sending it whole, an update sending it only when changed (whole,
 // the automatic rules replaced whole, the providers' defaults carried back as read), the tab's checks, the days, times and codes typed, which rule sets
-// cover a provider, the provider's defaults read with ETags and saved (only the rule sets changed, the other providers' kept, If-Match), 412 (read
-// again), 409, 422 and 403 (what was typed kept), not served, the permission, and the tab only with an API address. Synthetic data only.
+// cover a provider, the provider's defaults read with ETags and saved, not served, the permission, and the tab only with an API address. SREL-3 (one
+// set per provider, owner 2026-12-09): the set read from rule sets that differ, written into every covering rule set with its own If-Match (the other
+// providers' kept), each rule set the operatories it offers, a refusal (412, 409, 422, 403) not stopping the others, and Save again trying only the
+// rule sets not saved. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -305,22 +307,32 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SavePresets_OnlyTheRuleSetsChanged_OthersProvidersKept_WithIfMatch() {
+		public void SavePresets_OneSet_IntoEveryRuleSet_OthersProvidersKept_WithIfMatch() {
 			using Rig rig=new Rig();
 			SchedulingRule schedulingRuleA=rig.Fake.Add("A weekdays",x => x.Releases=ReleasesFull());
 			SchedulingRule schedulingRuleB=rig.Fake.Add("B evenings");
 			List<SchedulingPresetRow> listRows=rig.Client.ReadPresets(ProvNum,false,new long[0]).Rows;
 			string eTagA=listRows[0].ETag;
-			//Nothing changed: nothing sent.
-			Assert.AreEqual(0,rig.Client.SavePresets(listRows,ProvNum).CountSaved);
-			Assert.AreEqual(0,rig.Puts().Count);
-			//Rule set A: the provider's times changed; B: defaults added.
-			listRows[0].Draft.WindowsText="Tu Th 13:00-17:00";
-			listRows[1].Draft.OperatoryNums=new List<long> { 4,3 };
-			listRows[1].Draft.LatestDaysText="20";
-			SchedulingPresetSaveResult schedulingPresetSaveResult=rig.Client.SavePresets(listRows,ProvNum);
+			//The one set: A's defaults (B has none); B differs, but nothing is written until the set is changed.
+			SchedulingPresetDraft schedulingPresetDraft=SchedulingReleaseRulesLogic.GetSharedDraft(listRows,out SchedulingPresetRow? rowShown);
+			Assert.AreSame(listRows[0],rowShown);
+			CollectionAssert.AreEqual(new long[] { 1,2 },schedulingPresetDraft.OperatoryNums);
+			Assert.AreEqual("Mo-Fr 08:00-12:00",schedulingPresetDraft.WindowsText);
+			Assert.AreEqual("30",schedulingPresetDraft.LatestDaysText);
+			Assert.AreEqual("Same",SchedulingReleaseRulesLogic.GetRowStatusText(schedulingPresetDraft,listRows[0],ProvNum));
+			Assert.AreEqual("Different",SchedulingReleaseRulesLogic.GetRowStatusText(schedulingPresetDraft,listRows[1],ProvNum));
+			Assert.IsFalse(SchedulingReleaseRulesLogic.IsSaveNeeded(schedulingPresetDraft,listRows,ProvNum,isEdited:false),"Opened and saved: nothing written.");
+			Assert.AreEqual("Different defaults in B evenings. The times and latest date shown are those of A weekdays. Change the defaults and Save to write "
+				+"one set into every rule set below.",SchedulingReleaseRulesLogic.GetSharedMessage(schedulingPresetDraft,listRows,rowShown,ProvNum,isEdited:false));
+			//The set changed: written into both rule sets, each with its own If-Match.
+			schedulingPresetDraft.WindowsText="Tu Th 13:00-17:00";
+			Assert.IsTrue(SchedulingReleaseRulesLogic.IsSaveNeeded(schedulingPresetDraft,listRows,ProvNum,isEdited:true));
+			Assert.AreEqual("Save writes these defaults into every rule set below.",
+				SchedulingReleaseRulesLogic.GetSharedMessage(schedulingPresetDraft,listRows,rowShown,ProvNum,isEdited:true));
+			SchedulingPresetSaveResult schedulingPresetSaveResult=rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum);
 			Assert.AreEqual("",schedulingPresetSaveResult.Problem);
 			Assert.AreEqual(2,schedulingPresetSaveResult.CountSaved);
+			Assert.AreEqual(0,schedulingPresetSaveResult.ListNotSaved.Count);
 			Assert.AreEqual(2,rig.Puts().Count);
 			RecordedRequest recordedRequestA=rig.Server.GetRequests().First(x => x.Method=="PUT");
 			Assert.AreEqual(eTagA,recordedRequestA.GetHeader("If-Match"));
@@ -330,65 +342,152 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,jsonObjectA["Releases"]!["AutoRules"]!.AsArray().Count);
 			Assert.AreEqual("[{\"LatestDays\":30,\"OperatoryNums\":[1,2],\"ProvNum\":3,\"Windows\":[{\"Days\":[\"Tuesday\",\"Thursday\"],\"End\":\"17:00\",\"Start\":\"13:00\"}]},"
 				+"{\"OperatoryNums\":[3],\"ProvNum\":4}]",jsonObjectA["Releases"]!["Presets"]!.ToJsonString(),"The provider's entry replaced in place, the other kept.");
-			SchedulingReleasePreset schedulingReleasePresetB=rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Single();
-			Assert.AreEqual("{\"LatestDays\":20,\"OperatoryNums\":[3,4],\"ProvNum\":3}",Json(schedulingReleasePresetB),"Added; no times: Windows left out.");
+			Assert.AreEqual("{\"LatestDays\":30,\"OperatoryNums\":[1,2],\"ProvNum\":3,\"Windows\":[{\"Days\":[\"Tuesday\",\"Thursday\"],\"End\":\"17:00\",\"Start\":\"13:00\"}]}",
+				Json(rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Single()),"The same set added to B.");
 			Assert.AreEqual(rig.Fake.GetETag(schedulingRuleA.RuleNum),listRows[0].ETag,"A row saved takes the new ETag.");
-			//Every default cleared: the provider's entry is taken out.
-			listRows[1].Draft=new SchedulingPresetDraft();
-			rig.Client.SavePresets(listRows,ProvNum);
+			Assert.IsTrue(listRows.All(x => SchedulingReleaseRulesLogic.GetRowStatusText(schedulingPresetDraft,x,ProvNum)=="Same"));
+			Assert.AreEqual("These defaults are in every rule set below.",
+				SchedulingReleaseRulesLogic.GetSharedMessage(schedulingPresetDraft,listRows,rowShown,ProvNum,isEdited:true));
+			//Saved again unchanged: nothing sent.
+			Assert.AreEqual(0,rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum).CountSaved);
+			Assert.AreEqual(2,rig.Puts().Count);
+			//Every default cleared: the provider's entry is taken out of both.
+			rig.Client.SavePresets(listRows,new SchedulingPresetDraft(),ProvNum);
+			Assert.AreEqual("[{\"OperatoryNums\":[3],\"ProvNum\":4}]",Json(rig.Fake.Get(schedulingRuleA.RuleNum).Releases!.Presets));
 			Assert.AreEqual(0,rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Count);
-			Assert.AreEqual(3,rig.Puts().Count);
+			Assert.AreEqual(4,rig.Puts().Count);
 		}
 
 		[TestMethod]
-		public void SavePresets_412_ReadAgain_ShowsWhatIsSaved() {
+		public void Presets_DifferingRuleSets_ReadAsOneSet() {
 			using Rig rig=new Rig();
-			SchedulingRule schedulingRule=rig.Fake.Add("Weekdays",x => x.Releases=ReleasesFull());
+			rig.Fake.Add("A weekdays",x => x.Releases=new SchedulingReleaseRules { Enabled=true,DefaultLatestDays=30,Presets=new List<SchedulingReleasePreset> {
+				new SchedulingReleasePreset { ProvNum=ProvNum,OperatoryNums=new List<long> { 1 },LatestDays=20,Windows=new List<SchedulingReleaseWindowPattern> {
+					new SchedulingReleaseWindowPattern { Days=new List<string> { "Tuesday" },Start="13:00",End="17:00" } } } } });
+			rig.Fake.Add("B evenings",x => x.Releases=new SchedulingReleaseRules { Enabled=true,DefaultLatestDays=60,Presets=new List<SchedulingReleasePreset> {
+				new SchedulingReleasePreset { ProvNum=ProvNum,OperatoryNums=new List<long> { 2 } } } });
 			List<SchedulingPresetRow> listRows=rig.Client.ReadPresets(ProvNum,false,new long[0]).Rows;
-			rig.Fake.ChangeElsewhere(schedulingRule.RuleNum);
-			listRows[0].Draft.LatestDaysText="15";
-			SchedulingPresetSaveResult schedulingPresetSaveResult=rig.Client.SavePresets(listRows,ProvNum);
-			Assert.IsTrue(schedulingPresetSaveResult.IsChangedElsewhere);
-			Assert.AreEqual(0,schedulingPresetSaveResult.IndexProblem);
-			Assert.AreEqual("The rule set Weekdays was changed on another computer. Its defaults for this provider are read again and show what is saved there "
-				+"now; make your change again and save.",schedulingPresetSaveResult.Problem);
-			Assert.AreEqual("30",listRows[0].Draft.LatestDaysText,"The row shows what is saved.");
-			Assert.AreEqual(rig.Fake.GetETag(schedulingRule.RuleNum),listRows[0].ETag);
-			Assert.AreEqual(30,rig.Fake.Get(schedulingRule.RuleNum).Releases!.Presets![0].LatestDays,"Nothing saved.");
-			//Typed again: saved with the new ETag.
-			listRows[0].Draft.LatestDaysText="15";
-			Assert.AreEqual("",rig.Client.SavePresets(listRows,ProvNum).Problem);
-			Assert.AreEqual(15,rig.Fake.Get(schedulingRule.RuleNum).Releases!.Presets![0].LatestDays);
+			SchedulingPresetDraft schedulingPresetDraft=SchedulingReleaseRulesLogic.GetSharedDraft(listRows,out SchedulingPresetRow? rowShown);
+			Assert.AreEqual("A weekdays",rowShown!.Rule.Name,"The times and latest date of the first rule set with defaults.");
+			CollectionAssert.AreEqual(new long[] { 1,2 },schedulingPresetDraft.OperatoryNums,"Every operatory a rule set's entry names.");
+			Assert.AreEqual("Tu 13:00-17:00",schedulingPresetDraft.WindowsText);
+			Assert.AreEqual("20",schedulingPresetDraft.LatestDaysText);
+			Assert.AreEqual("Different defaults in A weekdays, B evenings. The times and latest date shown are those of A weekdays. Change the defaults and Save "
+				+"to write one set into every rule set below.",SchedulingReleaseRulesLogic.GetSharedMessage(schedulingPresetDraft,listRows,rowShown,ProvNum,false));
+			Assert.AreEqual("days after the release is made (blank: each rule set's own, 30 or 60)",SchedulingReleaseRulesLogic.GetLatestUnitText(listRows));
+			Assert.AreEqual("days after the release is made (blank: the rule set's 30)",SchedulingReleaseRulesLogic.GetLatestUnitText(listRows.Take(1)));
+			Assert.IsTrue(SchedulingReleaseRulesLogic.IsSameSet(schedulingPresetDraft,new SchedulingPresetDraft { OperatoryNums=new List<long> { 2,1 },
+				WindowsText="Tu 13:00-17:00",LatestDaysText="20" }),"Operatories in any order.");
+			Assert.IsFalse(SchedulingReleaseRulesLogic.IsSameSet(schedulingPresetDraft,new SchedulingPresetDraft { OperatoryNums=new List<long> { 1,2 },
+				WindowsText="Tu 13:00-17:00",LatestDaysText="" }));
+			Assert.IsFalse(SchedulingReleaseRulesLogic.IsSameSet(schedulingPresetDraft,new SchedulingPresetDraft { OperatoryNums=new List<long> { 1,2 },
+				WindowsText="Tu 13:00",LatestDaysText="20" }),"Times that cannot be read: compared as typed.");
+			Assert.IsFalse(SchedulingReleaseRulesLogic.IsSaveNeeded(schedulingPresetDraft,listRows,ProvNum,isEdited:false));
+			Assert.AreEqual(0,rig.Puts().Count,"Read only.");
 		}
 
 		[TestMethod]
-		public void SavePresets_422_409_403_KeepWhatWasTyped_StopAtTheFirst() {
+		public void Presets_EachRuleSet_TheOperatoriesItOffers() {
+			List<Operatory> listOperatories=new List<Operatory> {
+				new Operatory { OperatoryNum=1,ClinicNum=1 },new Operatory { OperatoryNum=2,ClinicNum=1 },new Operatory { OperatoryNum=3,ClinicNum=2 },
+				new Operatory { OperatoryNum=4,ClinicNum=0 } };
+			SchedulingRule schedulingRuleOwn=new SchedulingRule { Name="Own",ClinicNum=1,OperatoryNums=new List<long> { 2,1 } };
+			SchedulingRule schedulingRuleClinic=new SchedulingRule { Name="Clinic 2",ClinicNum=2,OperatoryNums=new List<long>() };
+			SchedulingRule schedulingRuleAll=new SchedulingRule { Name="All",ClinicNum=null,OperatoryNums=new List<long>() };
+			CollectionAssert.AreEqual(new long[] { 2,1 },SchedulingReleaseRulesLogic.GetOperatoriesOffered(schedulingRuleOwn,new SchedulingPresetDraft(),listOperatories),
+				"Its own operatories.");
+			CollectionAssert.AreEqual(new long[] { 3,4 },SchedulingReleaseRulesLogic.GetOperatoriesOffered(schedulingRuleClinic,new SchedulingPresetDraft(),listOperatories),
+				"Its clinic's, and those of no clinic.");
+			CollectionAssert.AreEqual(new long[] { 1,2,3,4 },SchedulingReleaseRulesLogic.GetOperatoriesOffered(schedulingRuleAll,new SchedulingPresetDraft(),listOperatories),
+				"All clinics: every operatory.");
+			CollectionAssert.AreEqual(new long[] { 2,1,3 },SchedulingReleaseRulesLogic.GetOperatoriesOffered(schedulingRuleOwn,
+				new SchedulingPresetDraft { OperatoryNums=new List<long> { 3 } },listOperatories),"And those its entry names already.");
+			List<SchedulingPresetRow> listRows=new List<SchedulingPresetRow> {
+				new SchedulingPresetRow { Rule=schedulingRuleOwn },new SchedulingPresetRow { Rule=schedulingRuleClinic },new SchedulingPresetRow { Rule=schedulingRuleAll } };
+			SchedulingReleaseRulesLogic.SetOperatoriesOffered(listRows,listOperatories);
+			CollectionAssert.AreEqual(new long[] { 2,1,3,4 },SchedulingReleaseRulesLogic.GetOperatoriesOfferedAll(listRows,listOperatories),"The list offers each once.");
+			SchedulingPresetDraft schedulingPresetDraft=new SchedulingPresetDraft { OperatoryNums=new List<long> { 1,3 } };
+			CollectionAssert.AreEqual(new long[] { 1 },SchedulingReleaseRulesLogic.ForRule(schedulingPresetDraft,listRows[0]).OperatoryNums);
+			CollectionAssert.AreEqual(new long[] { 3 },SchedulingReleaseRulesLogic.ForRule(schedulingPresetDraft,listRows[1]).OperatoryNums);
+			CollectionAssert.AreEqual(new long[] { 1,3 },SchedulingReleaseRulesLogic.ForRule(schedulingPresetDraft,listRows[2]).OperatoryNums);
+			//Written through the API: each rule set gets those it offers.
 			using Rig rig=new Rig();
-			rig.Fake.Add("A weekdays");
+			SchedulingRule schedulingRuleA=rig.Fake.Add("A north");
+			SchedulingRule schedulingRuleB=rig.Fake.Add("B south",x => { x.ClinicNum=2; x.OperatoryNums=new List<long>(); });
+			List<SchedulingPresetRow> listRowsRead=rig.Client.ReadPresets(ProvNum,false,new long[0]).Rows;
+			SchedulingReleaseRulesLogic.SetOperatoriesOffered(listRowsRead,listOperatories);
+			Assert.AreEqual("",rig.Client.SavePresets(listRowsRead,new SchedulingPresetDraft { OperatoryNums=new List<long> { 1,3 },LatestDaysText="14" },ProvNum).Problem);
+			Assert.AreEqual("{\"LatestDays\":14,\"OperatoryNums\":[1],\"ProvNum\":3}",Json(rig.Fake.Get(schedulingRuleA.RuleNum).Releases!.Presets!.Single()));
+			Assert.AreEqual("{\"LatestDays\":14,\"OperatoryNums\":[3],\"ProvNum\":3}",Json(rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Single()));
+		}
+
+		[TestMethod]
+		public void SavePresets_PartialFailure_OthersSaved_RetryOnlyThoseNotSaved() {
+			using Rig rig=new Rig();
+			SchedulingRule schedulingRuleA=rig.Fake.Add("A weekdays");
+			SchedulingRule schedulingRuleB=rig.Fake.Add("B evenings");
+			SchedulingRule schedulingRuleC=rig.Fake.Add("C weekends");
+			List<SchedulingPresetRow> listRows=rig.Client.ReadPresets(ProvNum,false,new long[0]).Rows;
+			SchedulingPresetDraft schedulingPresetDraft=new SchedulingPresetDraft { OperatoryNums=new List<long> { 1 },LatestDaysText="15" };
+			//A: 409; B: changed on another computer (412); C: saved.
+			rig.Fake.ConflictNext="Another enabled rule set covers this clinic and these patients.";
+			rig.Fake.ChangeElsewhere(schedulingRuleB.RuleNum);
+			SchedulingPresetSaveResult schedulingPresetSaveResult=rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum);
+			Assert.AreEqual(1,schedulingPresetSaveResult.CountSaved);
+			Assert.IsTrue(schedulingPresetSaveResult.IsChangedElsewhere);
+			CollectionAssert.AreEqual(new[] { "A weekdays","B evenings" },schedulingPresetSaveResult.ListNotSaved);
+			Assert.AreEqual("Rule set A weekdays: Another enabled rule set covers this clinic and these patients.\r\n"
+				+"Rule set B evenings: It was changed on another computer and is read again. Save again to write these defaults into it.",
+				schedulingPresetSaveResult.Problem);
+			Assert.AreEqual(3,rig.Puts().Count,"A refusal does not stop the others.");
+			Assert.AreEqual(15,rig.Fake.Get(schedulingRuleC.RuleNum).Releases!.Presets!.Single().LatestDays);
+			Assert.AreEqual(0,rig.Fake.Get(schedulingRuleA.RuleNum).Releases!.Presets?.Count??0);
+			Assert.AreEqual(rig.Fake.GetETag(schedulingRuleB.RuleNum),listRows[1].ETag,"B read again.");
+			Assert.AreEqual(new[] { "Not saved","Not saved","Same" }.Aggregate((x,y) => x+","+y),
+				string.Join(",",listRows.Select(x => SchedulingReleaseRulesLogic.GetRowStatusText(schedulingPresetDraft,x,ProvNum))));
+			Assert.AreEqual("Not saved in A weekdays, B evenings (the message after Save said why). The other rule sets hold these defaults. Save again to try "
+				+"them again.",SchedulingReleaseRulesLogic.GetSharedMessage(schedulingPresetDraft,listRows,null,ProvNum,isEdited:true));
+			//Opened unchanged after a failure: still something to write.
+			Assert.IsTrue(SchedulingReleaseRulesLogic.IsSaveNeeded(schedulingPresetDraft,listRows,ProvNum,isEdited:false));
+			//Save again: only A and B are sent.
+			schedulingPresetSaveResult=rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum);
+			Assert.AreEqual("",schedulingPresetSaveResult.Problem);
+			Assert.AreEqual(2,schedulingPresetSaveResult.CountSaved);
+			CollectionAssert.AreEqual(new[] { "PUT /scheduling/rules/"+schedulingRuleA.RuleNum.ToString(CultureInfo.InvariantCulture),
+				"PUT /scheduling/rules/"+schedulingRuleB.RuleNum.ToString(CultureInfo.InvariantCulture) },rig.Puts().Skip(3).Select(x => x.Item1).ToList());
+			Assert.IsTrue(listRows.All(x => x.Problem==""));
+			Assert.IsFalse(SchedulingReleaseRulesLogic.IsSaveNeeded(schedulingPresetDraft,listRows,ProvNum,isEdited:true));
+		}
+
+		[TestMethod]
+		public void SavePresets_422_403_TheReasonPerRuleSet_OthersSaved() {
+			using Rig rig=new Rig();
+			SchedulingRule schedulingRuleA=rig.Fake.Add("A weekdays");
 			SchedulingRule schedulingRuleB=rig.Fake.Add("B evenings");
 			List<SchedulingPresetRow> listRows=rig.Client.ReadPresets(ProvNum,false,new long[0]).Rows;
-			//422: an operatory the API does not have; the next rule set is not sent.
-			listRows[0].Draft.OperatoryNums=new List<long> { 99 };
-			listRows[1].Draft.LatestDaysText="10";
-			SchedulingPresetSaveResult schedulingPresetSaveResult=rig.Client.SavePresets(listRows,ProvNum);
-			Assert.AreEqual(0,schedulingPresetSaveResult.IndexProblem);
+			//422: an operatory the API does not have, offered by A only.
+			listRows[0].OperatoryNumsOffered=new List<long> { 99,1 };
+			listRows[1].OperatoryNumsOffered=new List<long> { 1 };
+			SchedulingPresetDraft schedulingPresetDraft=new SchedulingPresetDraft { OperatoryNums=new List<long> { 99,1 },LatestDaysText="10" };
+			SchedulingPresetSaveResult schedulingPresetSaveResult=rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum);
 			Assert.IsFalse(schedulingPresetSaveResult.IsChangedElsewhere);
-			Assert.AreEqual("Rule set A weekdays: The rule set was not saved.\r\na provider's online scheduling defaults: No such operatory.",
+			Assert.AreEqual("Rule set A weekdays: The rule set was not saved. A provider's online scheduling defaults: No such operatory.",
 				schedulingPresetSaveResult.Problem);
-			CollectionAssert.AreEqual(new long[] { 99 },listRows[0].Draft.OperatoryNums,"What was typed is kept.");
-			Assert.AreEqual(1,rig.Puts().Count,"Stopped at the first refusal.");
-			Assert.AreEqual(0,rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets?.Count??0);
-			//409: the API's message as it is.
-			listRows[0].Draft.OperatoryNums=new List<long> { 1 };
-			rig.Fake.ConflictNext="Another enabled rule set covers this clinic and these patients.";
-			Assert.AreEqual("Rule set A weekdays: Another enabled rule set covers this clinic and these patients.",
-				rig.Client.SavePresets(listRows,ProvNum).Problem);
-			//403: the API checks the permission too.
+			Assert.AreEqual(1,schedulingPresetSaveResult.CountSaved,"B saved.");
+			Assert.AreEqual("{\"LatestDays\":10,\"OperatoryNums\":[1],\"ProvNum\":3}",Json(rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Single()));
+			Assert.AreEqual(0,rig.Fake.Get(schedulingRuleA.RuleNum).Releases!.Presets?.Count??0);
+			//403: the API checks the permission too; every rule set not saved says so.
+			schedulingPresetDraft.LatestDaysText="12";
 			rig.Fake.UsersWithoutPermission.Add(UserNum);
-			Assert.AreEqual("Rule set A weekdays: Not authorized for Patient Services Setup.",rig.Client.SavePresets(listRows,ProvNum).Problem);
+			schedulingPresetSaveResult=rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum);
+			Assert.AreEqual("Rule set A weekdays: Not authorized for Patient Services Setup.\r\nRule set B evenings: Not authorized for Patient Services Setup.",
+				schedulingPresetSaveResult.Problem);
+			Assert.AreEqual(0,schedulingPresetSaveResult.CountSaved);
 			rig.Fake.UsersWithoutPermission.Clear();
-			Assert.AreEqual("",rig.Client.SavePresets(listRows,ProvNum).Problem);
-			Assert.AreEqual(10,rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Single().LatestDays);
+			schedulingPresetDraft.OperatoryNums=new List<long> { 1 };
+			Assert.AreEqual("",rig.Client.SavePresets(listRows,schedulingPresetDraft,ProvNum).Problem);
+			Assert.AreEqual(12,rig.Fake.Get(schedulingRuleA.RuleNum).Releases!.Presets!.Single().LatestDays);
+			Assert.AreEqual(12,rig.Fake.Get(schedulingRuleB.RuleNum).Releases!.Presets!.Single().LatestDays);
 		}
 
 		[TestMethod]

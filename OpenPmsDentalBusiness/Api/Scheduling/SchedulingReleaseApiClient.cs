@@ -22,8 +22,15 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			ApiOperations.GetSchedulingRelease.OperationId,ApiOperations.UpdateSchedulingRelease.OperationId,
 			ApiOperations.WithdrawSchedulingRelease.OperationId,ApiOperations.PreviewSchedulingReleaseSlots.OperationId });
 
+		///<summary>SREL-3: the resource and the feature a server lists in its capabilities when it serves a release's AnyTime (OpenPMS-Dental-API a42e536).
+		///</summary>
+		public const string ResourcePath="/scheduling/releases";
+		public const string FeatureAnyTime="AnyTime";
+		public const string MessageAnyTimeNotServed="The OpenPMS API does not offer a release at any time in the provider's schedule. Choose Patient books "
+			+"online, or check the OpenPMS API's version.";
 		private readonly Func<ApiSession> _funcSession;
 		private bool? _isServed;
+		private bool _isAnyTimeServed;
 
 		public SchedulingReleaseApiClient(Func<ApiSession> funcSession) {
 			_funcSession=funcSession;
@@ -34,8 +41,15 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			if(_isServed==null) {
 				SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
 				_isServed=ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) && ApiRouting.IsServed(systemCapabilities,OperationIds);
+				_isAnyTimeServed=_isServed.Value && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureAnyTime);
 			}
 			return _isServed.Value;
+		}
+
+		///<summary>SREL-3: whether the server serves a release's AnyTime (the capabilities list the feature for /scheduling/releases; read with IsServed).
+		///</summary>
+		public bool IsAnyTimeServed() {
+			return IsServed() && _isAnyTimeServed;
 		}
 
 		private void CheckServed() {
@@ -159,12 +173,16 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			string eTag,long plannedAptNum,string keyBase)
 		{
 			SchedulingReleaseSave save=new SchedulingReleaseSave { Release=schedulingRelease,ETag=eTag };
+			//SREL-3: never sent to a server that would read the release without AnyTime (and so take the provider's defaults).
+			if(draft.Choice==SchedulingReleaseChoice.PatientBooks && draft.IsAnyTime && !client.IsAnyTimeServed()) {
+				throw new SchedulingReleaseNotServedException(SchedulingReleaseApiClient.MessageAnyTimeNotServed);
+			}
 			bool isOpen=schedulingRelease!=null && SchedulingReleaseLogic.IsOpen(schedulingRelease);
 			if(!isOpen) {
 				if(draft.Choice==SchedulingReleaseChoice.NotReleased) {
 					return save;
 				}
-				ApiResponse<SchedulingRelease> responseCreate=client.Create(SchedulingReleaseLogic.ToCreate(draft,plannedAptNum,isAnyTime:false),keyBase+"-c");
+				ApiResponse<SchedulingRelease> responseCreate=client.Create(SchedulingReleaseLogic.ToCreate(draft,plannedAptNum),keyBase+"-c");
 				return new SchedulingReleaseSave { Kind=SchedulingReleaseSaveKind.Created,Release=responseCreate.Value,ETag=responseCreate.ETag };
 			}
 			if(!SchedulingReleaseLogic.IsModeChange(draft,schedulingRelease!)) {
@@ -178,7 +196,7 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			bool isSelf=schedulingRelease!.Mode==SchedulingReleaseLogic.ModeSelf;
 			if(isSelf && draft.Choice==SchedulingReleaseChoice.StaffSchedule) {
 				//The API's own move: withdraws the self-schedule release and makes the staff one in one step.
-				SchedulingReleasePreferences preferences=SchedulingReleaseLogic.ToCreate(draft,plannedAptNum,isAnyTime:false).Preferences!;
+				SchedulingReleasePreferences preferences=SchedulingReleaseLogic.ToCreate(draft,plannedAptNum).Preferences!;
 				ApiResponse<SchedulingRelease> responseHand=client.Withdraw(schedulingRelease.ReleaseNum,eTag,handToStaff:true,preferences,
 					draft.NoteStaff=="" ? null : draft.NoteStaff,draft.Notify,keyBase+"-h");
 				return new SchedulingReleaseSave { Kind=SchedulingReleaseSaveKind.HandedToStaff,Release=responseHand.Value,ETag=responseHand.ETag };
@@ -188,7 +206,7 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			if(draft.Choice==SchedulingReleaseChoice.NotReleased) {
 				return new SchedulingReleaseSave { Kind=SchedulingReleaseSaveKind.Withdrawn,Release=responseWithdraw.Value,ETag=responseWithdraw.ETag };
 			}
-			ApiResponse<SchedulingRelease> responseNew=client.Create(SchedulingReleaseLogic.ToCreate(draft,plannedAptNum,isAnyTime:false),keyBase+"-c");
+			ApiResponse<SchedulingRelease> responseNew=client.Create(SchedulingReleaseLogic.ToCreate(draft,plannedAptNum),keyBase+"-c");
 			return new SchedulingReleaseSave { Kind=SchedulingReleaseSaveKind.Replaced,Release=responseNew.Value,ETag=responseNew.ETag };
 		}
 	}

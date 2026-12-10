@@ -1,8 +1,10 @@
 ﻿// SREL-2 (docs/specs/scheduling-releases.md, sections 2 and 5): the Online Scheduling tab of the provider's window, its group "Online scheduling
-// releases": the provider's defaults for a scheduling release (operatories, times, how many days out) in each online booking rule set that covers the
-// provider, one row per rule set. A release made without those values takes them (the OpenPMS API fills them in). The rule sets are read from the API
-// when the window opens; the window's Save sends the defaults that changed before it saves the provider (SchedulingRulesClient.SavePresets). The
-// logic is in SchedulingReleaseRulesLogic.
+// releases": the provider's defaults for a scheduling release (operatories, times, how many days out). A release made without those values takes them
+// (the OpenPMS API fills them in). SREL-3 (owner, 2026-12-09: "One set, copied"): one set for the provider, and under it the online booking rule sets
+// that cover the provider, each with the defaults it holds now and whether they are the set's; the window's Save writes the set into every one of them
+// (each the chosen operatories it offers) before it saves the provider (SchedulingRulesClient.SavePresets). Nothing is written until the set is changed,
+// or a rule set the last Save could not write is tried again. The rule sets are read from the API when the window opens. The logic is in
+// SchedulingReleaseRulesLogic.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -27,17 +29,20 @@ namespace OpenPmsDental {
 		private List<long> _listClinicNumsProv=new List<long>();
 		private List<ApiSettingChoice> _listClinics=new List<ApiSettingChoice>();
 		private List<Operatory> _listOperatories=new List<Operatory>();
-		///<summary>The rule sets as read (null until read, or when they cannot be shown); each row's Draft holds what is typed.</summary>
+		///<summary>The rule sets as read (null until read, or when they cannot be shown), each with the defaults saved in it.</summary>
 		private List<SchedulingPresetRow>? _listRows;
-		///<summary>The row shown below the grid (-1: none).</summary>
-		private int _indexRow=-1;
+		///<summary>The one set as shown when the rule sets were read (SchedulingReleaseRulesLogic.GetSharedDraft): the set is edited when what is typed
+		///differs from it.</summary>
+		private SchedulingPresetDraft _draftShown=new SchedulingPresetDraft();
+		///<summary>The rule set whose times and latest date the set shows (null: none has defaults).</summary>
+		private SchedulingPresetRow? _rowShown;
 		private bool _isFilling;
 		///<summary>For the tests and the gallery: the client to use instead of the program's API connection.</summary>
 		public SchedulingRulesClient? ClientOverride;
 
 		public UserControlReleaseDefaults() {
 			InitializeComponent();
-			foreach(Label label in new[] { labelTimesHint,labelLatestUnit }) {
+			foreach(Label label in new[] { labelTimesHint,labelLatestUnit,labelOpsHint }) {
 				label.ForeColor=UiTheme.TextSecondary;
 			}
 			ShowMessage("");
@@ -105,7 +110,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Fills the group from the rule sets read: the grid and the first row's defaults; why not, in the grid's place.</summary>
+		///<summary>Fills the group from the rule sets read: the one set (GetSharedDraft), the line and the list; why not, in their place.</summary>
 		public void Fill(SchedulingPresetsRead schedulingPresetsRead) {
 			if(!schedulingPresetsRead.IsServed) {
 				_listRows=null;
@@ -118,37 +123,87 @@ namespace OpenPmsDental {
 				return;
 			}
 			_listRows=schedulingPresetsRead.Rows;
-			_indexRow=0;
+			SchedulingReleaseRulesLogic.SetOperatoriesOffered(_listRows,_listOperatories);
+			_draftShown=SchedulingReleaseRulesLogic.GetSharedDraft(_listRows,out _rowShown);
 			ShowMessage("");
-			FillGrid();
-			ShowRow();
+			FillOperatories();
+			ShowDraft(_draftShown);
+			ShowState();
 		}
 
-		///<summary>message: shown in the grid's place, the editing controls hidden; "": the grid and the editing controls.</summary>
+		///<summary>message: shown in the place of the set and the list, which are hidden; "": the set and the list.</summary>
 		private void ShowMessage(string message) {
 			bool isMessage=message!="" || _listRows==null;
 			labelMessage.Text=message;
 			labelMessage.Visible=isMessage;
-			foreach(Control control in new Control[] { gridRules,labelEditing,labelOps,comboOps,labelTimes,textTimes,labelTimesHint,labelLatest,textLatest,
-				labelLatestUnit })
+			foreach(Control control in new Control[] { labelOps,comboOps,labelOpsHint,labelTimes,textTimes,labelTimesHint,labelLatest,textLatest,
+				labelLatestUnit,labelShared,gridRules })
 			{
 				control.Visible=!isMessage;
 			}
 		}
 
-		private void FillGrid() {
+		///<summary>The operatories the list offers: every one a covering rule set offers.</summary>
+		private void FillOperatories() {
 			if(_listRows==null) {
 				return;
 			}
+			comboOps.Items.Clear();
+			List<ApiSettingChoice> listChoices=GetOperatoryChoices();
+			foreach(long operatoryNum in SchedulingReleaseRulesLogic.GetOperatoriesOfferedAll(_listRows,_listOperatories)) {
+				comboOps.Items.Add(SchedulingRuleChoices.GetName(listChoices,operatoryNum,"Operatory"),operatoryNum);
+			}
+			labelLatestUnit.Text=Lan.g(this,SchedulingReleaseRulesLogic.GetLatestUnitText(_listRows));
+		}
+
+		///<summary>The set in the controls.</summary>
+		private void ShowDraft(SchedulingPresetDraft schedulingPresetDraft) {
+			_isFilling=true;
+			try {
+				for(int i=0;i<comboOps.Items.Count;i++) {
+					comboOps.SetSelected(i,comboOps.Items.GetObjectAt(i) is long operatoryNum && schedulingPresetDraft.OperatoryNums.Contains(operatoryNum));
+				}
+				textTimes.Text=schedulingPresetDraft.WindowsText;
+				textLatest.Text=schedulingPresetDraft.LatestDaysText;
+			}
+			finally {
+				_isFilling=false;
+			}
+		}
+
+		///<summary>The set as typed.</summary>
+		private SchedulingPresetDraft GetTyped() {
+			return new SchedulingPresetDraft {
+				OperatoryNums=comboOps.GetListSelected<long>(),
+				WindowsText=textTimes.Text,
+				LatestDaysText=textLatest.Text.Trim(),
+			};
+		}
+
+		///<summary>Whether the set typed differs from the one shown when the rule sets were read.</summary>
+		private bool IsEdited() {
+			return !SchedulingReleaseRulesLogic.IsSameSet(GetTyped(),_draftShown);
+		}
+
+		///<summary>The line between the set and the list, and the list: each rule set, the defaults it holds now and whether they are the set's.</summary>
+		private void ShowState() {
+			if(_listRows==null) {
+				return;
+			}
+			SchedulingPresetDraft schedulingPresetDraftTyped=GetTyped();
+			bool isTypedValid=SchedulingReleaseRulesLogic.CheckPreset(schedulingPresetDraftTyped)=="";
+			labelShared.Text=Lan.g(this,SchedulingReleaseRulesLogic.GetSharedMessage(isTypedValid ? schedulingPresetDraftTyped : _draftShown,_listRows,
+				_rowShown,_provNum,IsEdited()));
 			gridRules.BeginUpdate();
 			gridRules.Columns.Clear();
 			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Rule set"),150));
 			if(_hasClinics) {
-				gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Clinic"),110));
+				gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Clinic"),100));
 			}
-			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Operatories"),150));
+			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Operatories"),120));
 			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Times"),150) { IsWidthDynamic=true });
-			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Latest date"),110));
+			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Latest date"),100));
+			gridRules.Columns.Add(new GridColumn(Lan.g(gridRules.TranslationName,"Status"),80));
 			gridRules.ListGridRows.Clear();
 			foreach(SchedulingPresetRow schedulingPresetRow in _listRows) {
 				GridRow gridRow=new GridRow();
@@ -159,12 +214,12 @@ namespace OpenPmsDental {
 				gridRow.Cells.Add(SchedulingReleaseRulesLogic.GetOperatoriesText(schedulingPresetRow.Draft.OperatoryNums,GetOperatoryChoices()));
 				gridRow.Cells.Add(SchedulingReleaseRulesLogic.GetPresetWindowsText(schedulingPresetRow.Draft));
 				gridRow.Cells.Add(SchedulingReleaseRulesLogic.GetPresetLatestText(schedulingPresetRow.Draft,schedulingPresetRow.Rule));
+				gridRow.Cells.Add(Lan.g(gridRules.TranslationName,isTypedValid
+					? SchedulingReleaseRulesLogic.GetRowStatusText(schedulingPresetDraftTyped,schedulingPresetRow,_provNum)
+					: schedulingPresetRow.Problem!="" ? "Not saved" : ""));
 				gridRules.ListGridRows.Add(gridRow);
 			}
 			gridRules.EndUpdate();
-			if(_indexRow>=0 && _indexRow<_listRows.Count) {
-				gridRules.SetSelected(_indexRow,true);
-			}
 		}
 
 		private string GetClinicText(SchedulingRule schedulingRule) {
@@ -178,123 +233,57 @@ namespace OpenPmsDental {
 			return _listOperatories.Select(x => new ApiSettingChoice(x.OperatoryNum,x.Abbrev)).ToList();
 		}
 
-		///<summary>The operatories a rule set's defaults can name: the rule set's own operatories, else those of its clinic (every operatory for all
-		///clinics); the ones the defaults already name are kept.</summary>
-		private List<long> GetOperatoriesOffered(SchedulingPresetRow schedulingPresetRow) {
-			List<long> listOperatoryNums=(schedulingPresetRow.Rule.OperatoryNums??new List<long>()).ToList();
-			if(listOperatoryNums.Count==0) {
-				long clinicNum=schedulingPresetRow.Rule.ClinicNum??0;
-				listOperatoryNums=_listOperatories.Where(x => clinicNum<=0 || x.ClinicNum==0 || x.ClinicNum==clinicNum).Select(x => x.OperatoryNum).ToList();
-			}
-			listOperatoryNums.AddRange(schedulingPresetRow.Draft.OperatoryNums.Where(x => !listOperatoryNums.Contains(x)));
-			return listOperatoryNums;
-		}
-
-		///<summary>The defaults of the row at _indexRow in the controls under the grid.</summary>
-		private void ShowRow() {
-			if(_listRows==null || _indexRow<0 || _indexRow>=_listRows.Count) {
-				return;
-			}
-			_isFilling=true;
-			SchedulingPresetRow schedulingPresetRow=_listRows[_indexRow];
-			labelEditing.Text=Lan.g(this,"The defaults in the rule set")+" "+schedulingPresetRow.Rule.Name;
-			comboOps.Items.Clear();
-			List<ApiSettingChoice> listChoices=GetOperatoryChoices();
-			foreach(long operatoryNum in GetOperatoriesOffered(schedulingPresetRow)) {
-				comboOps.Items.Add(SchedulingRuleChoices.GetName(listChoices,operatoryNum,"Operatory"),operatoryNum);
-			}
-			for(int i=0;i<comboOps.Items.Count;i++) {
-				if(comboOps.Items.GetObjectAt(i) is long operatoryNum && schedulingPresetRow.Draft.OperatoryNums.Contains(operatoryNum)) {
-					comboOps.SetSelected(i,true);
-				}
-			}
-			textTimes.Text=schedulingPresetRow.Draft.WindowsText;
-			textLatest.Text=schedulingPresetRow.Draft.LatestDaysText;
-			labelLatestUnit.Text=Lan.g(this,"days after the release is made (blank: the rule set's")+" "
-				+SchedulingReleaseRulesLogic.GetRuleLatestDays(schedulingPresetRow.Rule).ToString(CultureInfo.CurrentCulture)+")";
-			_isFilling=false;
-		}
-
-		///<summary>The controls under the grid into the row they show.</summary>
-		private void StoreRow() {
-			if(_isFilling || _listRows==null || _indexRow<0 || _indexRow>=_listRows.Count) {
-				return;
-			}
-			SchedulingPresetDraft schedulingPresetDraft=_listRows[_indexRow].Draft;
-			schedulingPresetDraft.OperatoryNums=comboOps.GetListSelected<long>();
-			schedulingPresetDraft.WindowsText=textTimes.Text;
-			schedulingPresetDraft.LatestDaysText=textLatest.Text.Trim();
-		}
-
-		private void gridRules_SelectionCommitted(object? sender,EventArgs e) {
-			int index=gridRules.GetSelectedIndex();
-			if(index<0 || index==_indexRow) {
-				return;
-			}
-			StoreRow();
-			_indexRow=index;
-			FillGrid();
-			ShowRow();
-		}
-
 		private void Defaults_Changed(object? sender,EventArgs e) {
 			if(_isFilling) {
 				return;
 			}
-			StoreRow();
-			FillGrid();
+			ShowState();
 		}
 
-		///<summary>The gallery: types defaults into the row at index, as staff do.</summary>
-		public void SetRow(int index,SchedulingPresetDraft schedulingPresetDraft) {
+		///<summary>The gallery: types a set, as staff do.</summary>
+		public void SetDefaults(SchedulingPresetDraft schedulingPresetDraft) {
 			if(_listRows==null) {
 				return;
 			}
-			_listRows[index].Draft=schedulingPresetDraft;
-			_indexRow=index;
-			FillGrid();
-			ShowRow();
+			ShowDraft(schedulingPresetDraft);
+			ShowState();
 		}
 		#endregion Reading
 
 		#region Saving
-		///<summary>Whether any row's defaults differ from the rule set's as read.</summary>
+		///<summary>Whether Save has anything to write (SchedulingReleaseRulesLogic.IsSaveNeeded), or a set typed that cannot be sent (Check says why).
+		///</summary>
 		public bool IsChanged() {
-			StoreRow();
-			return _listRows!=null && _listRows.Any(x => SchedulingReleaseRulesLogic.CheckPreset(x.Draft)!=""
-				|| SchedulingReleaseRulesLogic.IsPresetChanged(x.Draft,x.Rule,_provNum));
+			if(_listRows==null) {
+				return false;
+			}
+			SchedulingPresetDraft schedulingPresetDraftTyped=GetTyped();
+			bool isEdited=IsEdited();
+			if(SchedulingReleaseRulesLogic.CheckPreset(schedulingPresetDraftTyped)!="") {
+				return isEdited;
+			}
+			return SchedulingReleaseRulesLogic.IsSaveNeeded(schedulingPresetDraftTyped,_listRows,_provNum,isEdited);
 		}
 
-		///<summary>"" when every row can be sent; else the first problem ("Rule set Main: times: ..."), its row shown.</summary>
+		///<summary>"" when the set can be sent; else its problem.</summary>
 		public string Check() {
-			StoreRow();
 			if(_listRows==null) {
 				return "";
 			}
-			for(int i=0;i<_listRows.Count;i++) {
-				string problem=SchedulingReleaseRulesLogic.CheckPreset(_listRows[i].Draft);
-				if(problem!="") {
-					SelectRow(i);
-					return Lan.g(this,"Rule set")+" "+_listRows[i].Rule.Name+": "+problem;
-				}
-			}
-			return "";
+			string problem=SchedulingReleaseRulesLogic.CheckPreset(GetTyped());
+			return problem=="" ? "" : Lan.g(this,"Online scheduling defaults")+": "+problem;
 		}
 
-		private void SelectRow(int index) {
-			_indexRow=index;
-			FillGrid();
-			ShowRow();
-		}
-
-		///<summary>The window's Save, before it saves the provider: sends the defaults that changed (Check passed). True when all were saved or nothing
-		///changed; false with the reason shown, the window staying open: a 412 shows what is saved now, other refusals keep what was typed.</summary>
+		///<summary>The window's Save, before it saves the provider: writes the set into every rule set that does not hold it (Check passed). True when all
+		///were saved or nothing was to be written; false with the reason shown, the window staying open: the rule sets not saved are marked, the set typed
+		///is kept, and the next Save tries them again.</summary>
 		public bool Save() {
-			if(_listRows==null || !IsChanged()) {
+			if(!IsChanged()) {
 				return true;
 			}
 			SchedulingRulesClient client=GetClient();
-			List<SchedulingPresetRow> listRows=_listRows;
+			List<SchedulingPresetRow> listRows=_listRows!;
+			SchedulingPresetDraft schedulingPresetDraftTyped=GetTyped();
 			long provNum=_provNum;
 			SchedulingPresetSaveResult? schedulingPresetSaveResult=null;
 			string failure="";
@@ -302,10 +291,10 @@ namespace OpenPmsDental {
 			progressWin.StartingMessage=Lan.g(this,"Saving the provider's online scheduling defaults...");
 			progressWin.ActionMain=() => {
 				try {
-					schedulingPresetSaveResult=client.SavePresets(listRows,provNum);
+					schedulingPresetSaveResult=client.SavePresets(listRows,schedulingPresetDraftTyped,provNum);
 				}
 				catch(Exception ex) when(ex is ApiException || ex is ApiConfigurationException) {
-					ApiLog.Write("SREL-2: the online scheduling defaults of provider "+provNum.ToString(CultureInfo.InvariantCulture)+" were not saved: "
+					ApiLog.Write("SREL-3: the online scheduling defaults of provider "+provNum.ToString(CultureInfo.InvariantCulture)+" were not saved: "
 						+(ex is ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
 					failure=ex.Message;
 				}
@@ -314,14 +303,19 @@ namespace OpenPmsDental {
 			if(failure=="" && schedulingPresetSaveResult!=null && schedulingPresetSaveResult.Problem=="") {
 				return true;
 			}
-			if(schedulingPresetSaveResult!=null && schedulingPresetSaveResult.IndexProblem>=0) {
-				failure=schedulingPresetSaveResult.Problem;
-				_indexRow=schedulingPresetSaveResult.IndexProblem;
+			ShowState();
+			string text=Lan.g(this,"The provider is not saved: its online scheduling defaults were not saved in every rule set.");
+			if(schedulingPresetSaveResult!=null && schedulingPresetSaveResult.Problem!="") {
+				text+="\r\n"+schedulingPresetSaveResult.Problem;
+				if(schedulingPresetSaveResult.CountSaved>0) {
+					text+="\r\n"+Lan.g(this,"The other rule sets were saved.");
+				}
+				text+="\r\n"+Lan.g(this,"Save again to try the rule sets not saved again.");
 			}
-			FillGrid();
-			ShowRow();
-			MessageBox.Show(this,Lan.g(this,"The provider is not saved: its online scheduling defaults were not saved.")+"\r\n"+failure,
-				Lan.g(this,"Online Scheduling"));
+			else {
+				text+="\r\n"+failure;
+			}
+			MessageBox.Show(this,text,Lan.g(this,"Online Scheduling"));
 			return false;
 		}
 		#endregion Saving

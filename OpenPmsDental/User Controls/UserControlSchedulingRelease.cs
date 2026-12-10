@@ -31,6 +31,14 @@ namespace OpenPmsDental {
 		///<summary>False until the release is read; also when the API does not offer releases or could not be read: then the tab is read only.</summary>
 		private bool _isEditable;
 		private bool _isFilling;
+		///<summary>SREL-3: the choices of how the visit gets scheduled; PatientBooksAnyTime is in the list only when the API serves a release's AnyTime.
+		///</summary>
+		private enum ChoiceItem {
+			NotReleased,
+			PatientBooks,
+			PatientBooksAnyTime,
+			StaffSchedule,
+		}
 		private readonly Timer _timerPreview=new Timer { Interval=600 };
 		private int _previewGeneration;
 		///<summary>Raised when the urgency moves the window's ASAP box (true: ASAP).</summary>
@@ -40,10 +48,7 @@ namespace OpenPmsDental {
 
 		public UserControlSchedulingRelease() {
 			InitializeComponent();
-			comboChoice.Items.Add(Lan.g(this,"Not released"),SchedulingReleaseChoice.NotReleased);
-			comboChoice.Items.Add(Lan.g(this,"Patient books online"),SchedulingReleaseChoice.PatientBooks);
-			comboChoice.Items.Add(Lan.g(this,"Staff schedule it"),SchedulingReleaseChoice.StaffSchedule);
-			comboChoice.SelectedIndex=0;
+			FillChoices(isAnyTimeShown:false);
 			for(int i=0;i<SchedulingReleaseLogic.ListUrgencies.Count;i++) {
 				comboUrgency.Items.Add(Lan.g(this,SchedulingReleaseLogic.GetUrgencyText(SchedulingReleaseLogic.ListUrgencies[i])),
 					SchedulingReleaseLogic.ListUrgencies[i]);
@@ -104,11 +109,12 @@ namespace OpenPmsDental {
 				long aptNum=_appointment.AptNum;
 				long patNum=_appointment.PatNum;
 				SchedulingReleaseApiClient client=GetClient();
-				(SchedulingRelease? release,string eTag,bool isServed,string error) result=await System.Threading.Tasks.Task.Run(() => Read(client,patNum,aptNum));
+				(SchedulingRelease? release,string eTag,bool isServed,bool isAnyTimeServed,string error) result=
+					await System.Threading.Tasks.Task.Run(() => Read(client,patNum,aptNum));
 				if(IsDisposed) {
 					return;
 				}
-				Fill(result.release,result.eTag,result.isServed,result.error);
+				Fill(result.release,result.eTag,result.isServed,result.error,result.isAnyTimeServed);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("SREL-1: the scheduling release could not be shown: "+ex.GetType().Name);
@@ -118,31 +124,35 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private static (SchedulingRelease?,string,bool,string) Read(SchedulingReleaseApiClient client,long patNum,long aptNum) {
+		private static (SchedulingRelease?,string,bool,bool,string) Read(SchedulingReleaseApiClient client,long patNum,long aptNum) {
 			try {
 				if(!client.IsServed()) {
-					return (null,"",false,SchedulingReleaseApiClient.MessageNotServed);
+					return (null,"",false,false,SchedulingReleaseApiClient.MessageNotServed);
 				}
+				bool isAnyTimeServed=client.IsAnyTimeServed();
 				SchedulingReleaseLogic.GetShownByPlannedApt(client.ListForPatient(patNum)).TryGetValue(aptNum,out SchedulingRelease? schedulingRelease);
 				if(schedulingRelease==null) {
-					return (null,"",true,"");
+					return (null,"",true,isAnyTimeServed,"");
 				}
 				ApiResponse<SchedulingRelease> response=client.Get(schedulingRelease.ReleaseNum);
-				return (response.Value,response.ETag,true,"");
+				return (response.Value,response.ETag,true,isAnyTimeServed,"");
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ApiConfigurationException || ex is SchedulingReleaseNotServedException) {
 				ApiLog.Write("SREL-1: the release of planned appointment "+aptNum.ToString(CultureInfo.InvariantCulture)+" could not be read: "
 					+ex.GetType().Name);
-				return (null,"",false,ex.Message);
+				return (null,"",false,false,ex.Message);
 			}
 		}
 
-		///<summary>Fills the tab from the release the API answered (null: not released). error: shown in the state line, and the tab is read only.</summary>
-		public void Fill(SchedulingRelease? schedulingRelease,string eTag,bool isServed,string error) {
+		///<summary>Fills the tab from the release the API answered (null: not released). error: shown in the state line, and the tab is read only.
+		///isAnyTimeServed (SREL-3): the API serves a release's AnyTime, so "Patient books online, any time" is offered; a release read with AnyTime shows
+		///it too.</summary>
+		public void Fill(SchedulingRelease? schedulingRelease,string eTag,bool isServed,string error,bool isAnyTimeServed=false) {
 			_schedulingRelease=schedulingRelease;
 			_eTag=eTag;
 			_isFilling=true;
 			try {
+				FillChoices(isAnyTimeServed || schedulingRelease?.AnyTime==true);
 				SchedulingReleaseDraft draft=schedulingRelease==null ? new SchedulingReleaseDraft { Notify=true }
 					: SchedulingReleaseLogic.IsOpen(schedulingRelease) ? SchedulingReleaseLogic.ToDraft(schedulingRelease)
 					: new SchedulingReleaseDraft { Notify=true };//a booked or expired release: a new one may be made
@@ -170,8 +180,58 @@ namespace OpenPmsDental {
 			return appointment==null ? (DateTime?)null : appointment.AptDateTime;
 		}
 
+		///<summary>The choices of how the visit gets scheduled; "Patient books online, any time" only when isAnyTimeShown. The choice made is kept.</summary>
+		private void FillChoices(bool isAnyTimeShown) {
+			ChoiceItem choiceItem=comboChoice.Items.Count==0 ? ChoiceItem.NotReleased : comboChoice.GetSelected<ChoiceItem>();
+			comboChoice.Items.Clear();
+			comboChoice.Items.Add(Lan.g(this,"Not released"),ChoiceItem.NotReleased);
+			comboChoice.Items.Add(Lan.g(this,"Patient books online"),ChoiceItem.PatientBooks);
+			if(isAnyTimeShown) {
+				comboChoice.Items.Add(Lan.g(this,"Patient books online, any time"),ChoiceItem.PatientBooksAnyTime);
+			}
+			comboChoice.Items.Add(Lan.g(this,"Staff schedule it"),ChoiceItem.StaffSchedule);
+			if(choiceItem==ChoiceItem.PatientBooksAnyTime && !isAnyTimeShown) {
+				choiceItem=ChoiceItem.PatientBooks;
+			}
+			comboChoice.SetSelectedEnum(choiceItem);
+		}
+
+		///<summary>How the visit gets scheduled, as chosen (any time is PatientBooks, IsAnyTimeChosen).</summary>
+		private SchedulingReleaseChoice GetChoice() {
+			switch(comboChoice.GetSelected<ChoiceItem>()) {
+				case ChoiceItem.PatientBooks:
+				case ChoiceItem.PatientBooksAnyTime:
+					return SchedulingReleaseChoice.PatientBooks;
+				case ChoiceItem.StaffSchedule:
+					return SchedulingReleaseChoice.StaffSchedule;
+				default:
+					return SchedulingReleaseChoice.NotReleased;
+			}
+		}
+
+		///<summary>SREL-3: "Patient books online, any time" is chosen.</summary>
+		private bool IsAnyTimeChosen() {
+			return comboChoice.GetSelected<ChoiceItem>()==ChoiceItem.PatientBooksAnyTime;
+		}
+
+		private void SetChoice(SchedulingReleaseChoice choice,bool isAnyTime) {
+			switch(choice) {
+				case SchedulingReleaseChoice.PatientBooks:
+					bool isAnyTimeOffered=Enumerable.Range(0,comboChoice.Items.Count).Any(x => comboChoice.Items.GetObjectAt(x) is ChoiceItem item
+						&& item==ChoiceItem.PatientBooksAnyTime);
+					comboChoice.SetSelectedEnum(isAnyTime && isAnyTimeOffered ? ChoiceItem.PatientBooksAnyTime : ChoiceItem.PatientBooks);
+					break;
+				case SchedulingReleaseChoice.StaffSchedule:
+					comboChoice.SetSelectedEnum(ChoiceItem.StaffSchedule);
+					break;
+				default:
+					comboChoice.SetSelectedEnum(ChoiceItem.NotReleased);
+					break;
+			}
+		}
+
 		private void FillDraft(SchedulingReleaseDraft draft) {
-			comboChoice.SetSelectedEnum(draft.Choice);
+			SetChoice(draft.Choice,draft.IsAnyTime);
 			FillOptions(draft.ListWindows);
 			textEarliest.Text=draft.DateEarliest==null ? "" : draft.DateEarliest.Value.ToShortDateString();
 			textLatest.Text=draft.DateLatest==null ? "" : draft.DateLatest.Value.ToShortDateString();
@@ -211,13 +271,26 @@ namespace OpenPmsDental {
 		}
 
 		private void ShowPanel() {
-			SchedulingReleaseChoice choice=comboChoice.GetSelected<SchedulingReleaseChoice>();
+			SchedulingReleaseChoice choice=GetChoice();
 			panelSelf.Visible=choice!=SchedulingReleaseChoice.StaffSchedule;
 			panelStaff.Visible=choice==SchedulingReleaseChoice.StaffSchedule;
 			bool isReleased=choice!=SchedulingReleaseChoice.NotReleased;
 			panelSelf.Enabled=_isEditable && isReleased;
 			textNoteStaff.Enabled=_isEditable && isReleased;
 			checkNotify.Enabled=_isEditable && isReleased;
+			//SREL-3: any time sets the options and operatories aside; they are cleared, so nothing hidden is sent.
+			bool isAnyTime=IsAnyTimeChosen();
+			if(isAnyTime) {
+				gridOptions.BeginUpdate();
+				gridOptions.ListGridRows.Clear();
+				gridOptions.EndUpdate();
+				for(int i=0;i<comboOps.Items.Count;i++) {
+					comboOps.SetSelected(i,false);
+				}
+			}
+			foreach(Control control in new Control[] { butAddOption,butRemoveOption,gridOptions,comboOps }) {
+				control.Enabled=!isAnyTime;
+			}
 		}
 		#endregion Reading
 
@@ -329,7 +402,7 @@ namespace OpenPmsDental {
 		#region Editing
 		private void comboChoice_SelectionChangeCommitted(object sender,EventArgs e) {
 			ShowPanel();
-			if(comboChoice.GetSelected<SchedulingReleaseChoice>()==SchedulingReleaseChoice.StaffSchedule) {
+			if(GetChoice()==SchedulingReleaseChoice.StaffSchedule) {
 				AsapChanged?.Invoke(SchedulingReleaseLogic.IsAsap(comboUrgency.GetSelected<string>()));
 			}
 			RequestPreview();
@@ -341,7 +414,7 @@ namespace OpenPmsDental {
 
 		///<summary>The window's ASAP box was ticked or cleared: for a staff release the urgency follows (one concept, owner 2026-12-07).</summary>
 		public void SetAsapFromBox(bool isAsap) {
-			if(comboChoice.GetSelected<SchedulingReleaseChoice>()!=SchedulingReleaseChoice.StaffSchedule) {
+			if(GetChoice()!=SchedulingReleaseChoice.StaffSchedule) {
 				return;
 			}
 			string urgency=SchedulingReleaseLogic.UrgencyAfterAsapBox(isAsap,comboUrgency.GetSelected<string>());
@@ -349,13 +422,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butWithdraw_Click(object sender,EventArgs e) {
-			comboChoice.SetSelectedEnum(SchedulingReleaseChoice.NotReleased);
+			SetChoice(SchedulingReleaseChoice.NotReleased,isAnyTime:false);
 			ShowPanel();
 			labelState.Text=Lan.g(this,"Withdrawn when the appointment is saved");
 		}
 
 		private void butHandToStaff_Click(object sender,EventArgs e) {
-			comboChoice.SetSelectedEnum(SchedulingReleaseChoice.StaffSchedule);
+			SetChoice(SchedulingReleaseChoice.StaffSchedule,isAnyTime:false);
 			ShowPanel();
 			AsapChanged?.Invoke(SchedulingReleaseLogic.IsAsap(comboUrgency.GetSelected<string>()));
 			labelState.Text=Lan.g(this,"Handed to staff when the appointment is saved");
@@ -367,16 +440,18 @@ namespace OpenPmsDental {
 
 		///<summary>The group's values. error: what cannot be read or is wrong ("" when they can be sent).</summary>
 		public SchedulingReleaseDraft GetDraft(out string error) {
-			SchedulingReleaseChoice choice=comboChoice.GetSelected<SchedulingReleaseChoice>();
+			SchedulingReleaseChoice choice=GetChoice();
 			bool isStaff=choice==SchedulingReleaseChoice.StaffSchedule;
+			bool isAnyTime=!isStaff && IsAnyTimeChosen();
 			error="";
-			List<SchedulingReleaseWindow> listWindows=isStaff ? new List<SchedulingReleaseWindow>() : GetOptions(out error);
+			List<SchedulingReleaseWindow> listWindows=isStaff || isAnyTime ? new List<SchedulingReleaseWindow>() : GetOptions(out error);
 			SchedulingReleaseDraft draft=new SchedulingReleaseDraft {
 				Choice=choice,
+				IsAnyTime=isAnyTime,
 				ProvNum=_schedulingRelease?.ProvNum??0,
 				ListWindows=listWindows,
 				ListOperatoryNums=isStaff ? (_schedulingRelease?.OperatoryNums?.ToList()??new List<long>())
-					: comboOps.GetListSelected<Operatory>().Select(x => x.OperatoryNum).ToList(),
+					: isAnyTime ? new List<long>() : comboOps.GetListSelected<Operatory>().Select(x => x.OperatoryNum).ToList(),
 				DateEarliest=isStaff || !textEarliest.IsValid() || textEarliest.Text=="" ? (DateTime?)null : textEarliest.Value,
 				DateLatest=ReadLatest(isStaff ? textStaffLatest : textLatest),
 				NotePatient=isStaff ? (_schedulingRelease?.NotePatient??"") : textNotePatient.Text,
@@ -427,7 +502,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_timerPreview.Stop();
-			if(!_isEditable || comboChoice.GetSelected<SchedulingReleaseChoice>()!=SchedulingReleaseChoice.PatientBooks) {
+			if(!_isEditable || GetChoice()!=SchedulingReleaseChoice.PatientBooks) {
 				labelPreview.Text="";
 				return;
 			}
@@ -448,7 +523,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				int generation=++_previewGeneration;
-				SchedulingReleaseCreate create=SchedulingReleaseLogic.ToCreate(draft,_appointment.AptNum,isAnyTime:false);
+				SchedulingReleaseCreate create=SchedulingReleaseLogic.ToCreate(draft,_appointment.AptNum);
 				SchedulingReleaseApiClient client=GetClient();
 				DateTime dateFrom=DateTime.Today.AddDays(1);
 				string text=await System.Threading.Tasks.Task.Run(() => {

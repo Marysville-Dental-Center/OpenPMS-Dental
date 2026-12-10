@@ -138,6 +138,24 @@ namespace OpenPmsDentalBusiness.Api {
 			return operationIds.All(x => hashSetOperations.Contains(x));
 		}
 
+		///<summary>SREL-3: whether the capabilities list the named addition (SystemPartResourcesItem.Features) for the resource at path, in a part that is
+		///not turned off. A server older than the addition lists no Features.</summary>
+		public static bool IsFeatureServed(SystemCapabilities systemCapabilities,string path,string feature) {
+			foreach(SystemPart systemPart in systemCapabilities.Parts) {
+				if(systemPart.Enabled==false) {
+					continue;
+				}
+				foreach(SystemPartResourcesItem systemPartResourcesItem in systemPart.Resources) {
+					if(string.Equals(systemPartResourcesItem.Path,path,StringComparison.Ordinal) && systemPartResourcesItem.Features!=null
+						&& systemPartResourcesItem.Features.Contains(feature,StringComparer.Ordinal))
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
 		///<summary>Every operationId the capabilities list, in the parts that are not turned off.</summary>
 		public static HashSet<string> GetOperationsListed(SystemCapabilities systemCapabilities) {
 			HashSet<string> hashSetOperations=new HashSet<string>(StringComparer.Ordinal);

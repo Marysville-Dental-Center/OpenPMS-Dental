@@ -278,7 +278,7 @@ namespace OpenPmsApi.Tests {
 					systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());
 				}
 				if(Scheduling!=null) {
-					systemCapabilities.Parts.Add(FakeSchedulingApi.MakePart());
+					systemCapabilities.Parts.Add(Scheduling.MakeServedPart());
 				}
 				if(FrontDesk.IsServed) {
 					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());

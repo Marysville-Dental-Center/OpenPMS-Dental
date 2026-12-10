@@ -47,7 +47,9 @@ Online Scheduling**.
      codes or ranges it covers (`D1110, D2140-D2394`), whether the patient books online or staff schedule it, the latest date in days
      (blank: the provider's, else the rule set's) and the longest visit in minutes. A rule the patient books uses the provider's defaults
      or its own times (`Mo-Fr 08:00-12:00; Sa 09:00-12:00`, blank for any time); one staff schedule has an urgency and staff's needs.
-     Each provider's own defaults are set in the provider's window ([set a provider's defaults](release-a-planned-appointment.md#set-a-providers-defaults)).
+     Each provider's own defaults are set in the provider's window, one set written into every rule set that covers the provider
+     ([set a provider's defaults](release-a-planned-appointment.md#set-a-providers-defaults)); a release made by hand without a latest
+     date takes the provider's days too, else this tab's.
 4. Click **OK**. The program checks the rows first and shows the tab with the problem. If the API refuses the rule set (for example,
    another enabled rule set already covers the same clinic and patients), its message is shown and the window stays open with what you
    typed.

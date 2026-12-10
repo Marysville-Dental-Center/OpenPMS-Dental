@@ -201,45 +201,87 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			return schedulingPresetsRead;
 		}
 
-		///<summary>The provider's window's Save: each row whose defaults changed is sent (the whole Releases part with If-Match), in order, until one is
-		///refused. A row saved takes the rule set as the API answered it; a 412 reads that rule set again and its row shows what is saved there (the defaults
-		///typed in it are lost, as the window says); a 409, 422 or 403 keeps what was typed. Rows that did not change send nothing. Throws ArgumentException
-		///when a row does not pass SchedulingReleaseRulesLogic.CheckPreset (the window checks first).</summary>
-		public SchedulingPresetSaveResult SavePresets(List<SchedulingPresetRow> listRows,long provNum) {
+		///<summary>The provider's window's Save (SREL-3: one set, owner 2026-12-09): the set is written into every row whose rule set does not hold it yet
+		///(SchedulingReleaseRulesLogic.ForRule: the chosen operatories it offers; the whole Releases part with that rule set's If-Match), in order. A refusal
+		///in one rule set does not stop the others: a row saved takes the rule set as the API answered it and its Problem is cleared; a 412 reads that rule
+		///set again (the set typed is kept, so the next Save writes it there); a 409, 422 or 403 keeps the row as it was; the API not answering marks that
+		///row and the ones after it that still differ, and stops. Each row not saved gets its Problem, so the next Save sends only what still differs. Throws
+		///ArgumentException when the set does not pass SchedulingReleaseRulesLogic.CheckPreset (the window checks first).</summary>
+		public SchedulingPresetSaveResult SavePresets(List<SchedulingPresetRow> listRows,SchedulingPresetDraft schedulingPresetDraftShared,long provNum) {
 			SchedulingPresetSaveResult schedulingPresetSaveResult=new SchedulingPresetSaveResult();
+			List<string> listProblems=new List<string>();
+			bool isUnreachable=false;
 			for(int i=0;i<listRows.Count;i++) {
 				SchedulingPresetRow schedulingPresetRow=listRows[i];
-				JsonObject? jsonObjectChanges=SchedulingReleaseRulesLogic.ToPresetUpdate(schedulingPresetRow.Draft,schedulingPresetRow.Rule,provNum);
+				JsonObject? jsonObjectChanges=SchedulingReleaseRulesLogic.ToPresetUpdate(SchedulingReleaseRulesLogic.ForRule(schedulingPresetDraftShared,schedulingPresetRow),
+					schedulingPresetRow.Rule,provNum);
 				if(jsonObjectChanges==null) {
+					schedulingPresetRow.Problem="";
 					continue;
 				}
-				try {
-					ApiResponse<SchedulingRule> apiResponse=Update(schedulingPresetRow.Rule.RuleNum,schedulingPresetRow.ETag,jsonObjectChanges);
-					schedulingPresetRow.Rule=apiResponse.Value!;
-					schedulingPresetRow.ETag=apiResponse.ETag;
-					schedulingPresetRow.Draft=SchedulingReleaseRulesLogic.FromPreset(SchedulingReleaseRulesLogic.GetPreset(apiResponse.Value!,provNum));
+				if(isUnreachable) {
+					schedulingPresetRow.Problem=SchedulingReleaseRulesLogic.MessagePresetNotReached;
+				}
+				else {
+					schedulingPresetRow.Problem=SaveOnePreset(schedulingPresetRow,jsonObjectChanges,provNum,schedulingPresetSaveResult,out isUnreachable);
+				}
+				if(schedulingPresetRow.Problem=="") {
 					schedulingPresetSaveResult.CountSaved++;
+					continue;
 				}
-				catch(ApiPreconditionFailedException ex) {
-					ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+schedulingPresetRow.Rule.RuleNum.ToString(CultureInfo.InvariantCulture)
-						+"): "+ex.ToLogLine());
-					ApiResponse<SchedulingRule> apiResponseAgain=Get(schedulingPresetRow.Rule.RuleNum);
-					string name=schedulingPresetRow.Rule.Name;
-					listRows[i]=SchedulingReleaseRulesLogic.ToRow(apiResponseAgain.Value!,apiResponseAgain.ETag,provNum);
-					schedulingPresetSaveResult.IsChangedElsewhere=true;
-					schedulingPresetSaveResult.IndexProblem=i;
-					schedulingPresetSaveResult.Problem="The rule set "+name+" "+SchedulingReleaseRulesLogic.MessagePresetChanged;
-					return schedulingPresetSaveResult;
-				}
-				catch(ApiException ex) {
-					ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+schedulingPresetRow.Rule.RuleNum.ToString(CultureInfo.InvariantCulture)
-						+"): "+ex.ToLogLine());
-					schedulingPresetSaveResult.IndexProblem=i;
-					schedulingPresetSaveResult.Problem=SchedulingReleaseRulesLogic.GetPresetSaveProblem(ex,schedulingPresetRow.Rule);
-					return schedulingPresetSaveResult;
-				}
+				schedulingPresetSaveResult.ListNotSaved.Add(schedulingPresetRow.Rule.Name);
+				listProblems.Add("Rule set "+schedulingPresetRow.Rule.Name+": "+schedulingPresetRow.Problem);
 			}
+			schedulingPresetSaveResult.Problem=string.Join("\r\n",listProblems);
 			return schedulingPresetSaveResult;
+		}
+
+		///<summary>Writes the provider's defaults into one rule set; "" when saved (the row takes the rule set as answered), else why not. isUnreachable:
+		///the API did not answer, so the rows after it are not tried.</summary>
+		private string SaveOnePreset(SchedulingPresetRow schedulingPresetRow,JsonObject jsonObjectChanges,long provNum,
+			SchedulingPresetSaveResult schedulingPresetSaveResult,out bool isUnreachable)
+		{
+			isUnreachable=false;
+			string ruleNum=schedulingPresetRow.Rule.RuleNum.ToString(CultureInfo.InvariantCulture);
+			try {
+				ApiResponse<SchedulingRule> apiResponse=Update(schedulingPresetRow.Rule.RuleNum,schedulingPresetRow.ETag,jsonObjectChanges);
+				SetRow(schedulingPresetRow,apiResponse,provNum);
+				return "";
+			}
+			catch(ApiPreconditionFailedException ex) {
+				ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+ruleNum+"): "+ex.ToLogLine());
+				schedulingPresetSaveResult.IsChangedElsewhere=true;
+				try {
+					SetRow(schedulingPresetRow,Get(schedulingPresetRow.Rule.RuleNum),provNum);
+				}
+				catch(ApiUnavailableException exAgain) {
+					ApiLog.Write("A rule set could not be read again (rule set "+ruleNum+"): "+exAgain.ToLogLine());
+					isUnreachable=true;
+				}
+				catch(ApiException exAgain) {
+					ApiLog.Write("A rule set could not be read again (rule set "+ruleNum+"): "+exAgain.ToLogLine());
+				}
+				return SchedulingReleaseRulesLogic.MessagePresetChanged;
+			}
+			catch(ApiUnavailableException ex) {
+				ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+ruleNum+"): "+ex.ToLogLine());
+				isUnreachable=true;
+				return SchedulingReleaseRulesLogic.MessagePresetNotReached;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+ruleNum+"): "+ex.ToLogLine());
+				return SchedulingReleaseRulesLogic.GetPresetRefusal(ex);
+			}
+		}
+
+		private static void SetRow(SchedulingPresetRow schedulingPresetRow,ApiResponse<SchedulingRule> apiResponse,long provNum) {
+			List<long>? listOffered=schedulingPresetRow.OperatoryNumsOffered;
+			schedulingPresetRow.Rule=apiResponse.Value!;
+			schedulingPresetRow.ETag=apiResponse.ETag;
+			schedulingPresetRow.Draft=SchedulingReleaseRulesLogic.FromPreset(SchedulingReleaseRulesLogic.GetPreset(apiResponse.Value!,provNum));
+			if(listOffered!=null) {
+				schedulingPresetRow.OperatoryNumsOffered=listOffered.Concat(schedulingPresetRow.Draft.OperatoryNums).Distinct().ToList();
+			}
 		}
 		#endregion A provider's defaults (SREL-2)
 	}

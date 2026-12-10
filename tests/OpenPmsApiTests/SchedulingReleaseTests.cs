@@ -1,6 +1,8 @@
 // SREL-1 (docs/specs/scheduling-releases.md; docs/port-notes/SREL-1.md): scheduling releases. The logic without a window (the state lines, the
 // urgency and ASAP rule, the group's values to the request, the checks) and the client against the fake API (create, update with If-Match, 412,
-// 422, null fields, withdraw and hand to staff, paging, the preview, a server without releases). Fictional numbers only.
+// 422, null fields, withdraw and hand to staff, paging, the preview, a server without releases). SREL-3 (owner, 2026-12-09): a release by hand
+// leaves the latest date to the API (the provider's, else the rule set's); "any time" sent, read, turned on and off, and offered only when the API's
+// capabilities list it. Fictional numbers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -169,25 +171,25 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ToCreate_EmptyValuesTakeThePreset_AnyTimeIsAnEmptyList_StaffSendsNoWindows() {
+		public void ToCreate_EmptyValuesTakeThePreset_StaffSendsNoWindows() {
 			SchedulingReleaseDraft draft=new SchedulingReleaseDraft { Choice=SchedulingReleaseChoice.PatientBooks };
-			SchedulingReleaseCreate create=SchedulingReleaseLogic.ToCreate(draft,40,isAnyTime:false);
+			SchedulingReleaseCreate create=SchedulingReleaseLogic.ToCreate(draft,40);
 			Assert.AreEqual("SelfSchedule",create.Mode);
 			Assert.AreEqual(40,create.PlannedAptNum);
 			Assert.IsNull(create.ProvNum,"The planned appointment's provider.");
 			Assert.IsNull(create.OperatoryNums,"The preset's operatories.");
 			Assert.IsNull(create.Windows,"The preset's windows.");
 			Assert.IsNull(create.DateEarliest,"Tomorrow.");
-			Assert.IsNull(create.DateLatest,"The rule set's default.");
+			Assert.IsNull(create.DateLatest,"The provider's latest date, else the rule set's (SREL-3).");
+			Assert.IsNull(create.AnyTime,"Left out: a server without it reads the request as before.");
 			Assert.IsNull(create.Preferences,"Only a staff release has preferences.");
 			Assert.IsNull(create.NotePatient);
 			Assert.AreEqual(true,create.Notify);
-			Assert.AreEqual(0,SchedulingReleaseLogic.ToCreate(draft,40,isAnyTime:true).Windows!.Count,"Any time in the provider's schedule.");
 			draft.ListWindows.Add(MakeWindow());
 			draft.AfterAptNum=41;
 			draft.AfterMinDays=14;
 			draft.ListOperatoryNums.Add(2);
-			create=SchedulingReleaseLogic.ToCreate(draft,40,isAnyTime:false);
+			create=SchedulingReleaseLogic.ToCreate(draft,40);
 			Assert.AreEqual("08:00",create.Windows!.Single().Start);
 			Assert.AreEqual(41,create.After!.AptNum);
 			Assert.AreEqual(14,create.After.MinDays);
@@ -196,7 +198,7 @@ namespace OpenPmsApi.Tests {
 			draft.Urgency="Soon";
 			draft.ListPartsOfDay.Add("Morning");
 			draft.NeedsAssistant=true;
-			create=SchedulingReleaseLogic.ToCreate(draft,40,isAnyTime:false);
+			create=SchedulingReleaseLogic.ToCreate(draft,40);
 			Assert.AreEqual("StaffSchedule",create.Mode);
 			Assert.IsNull(create.Windows,"Windows are SelfSchedule only.");
 			Assert.AreEqual("Soon",create.Preferences!.Urgency);
@@ -270,6 +272,46 @@ namespace OpenPmsApi.Tests {
 				CultureInfo.CurrentCulture=cultureOld;
 			}
 		}
+
+		[TestMethod]
+		public void AnyTime_ToCreate_ToUpdate_ToDraft() {
+			SchedulingReleaseDraft draft=new SchedulingReleaseDraft { Choice=SchedulingReleaseChoice.PatientBooks,IsAnyTime=true };
+			draft.ListWindows.Add(MakeWindow());
+			draft.ListOperatoryNums.Add(2);
+			SchedulingReleaseCreate create=SchedulingReleaseLogic.ToCreate(draft,40);
+			Assert.AreEqual(true,create.AnyTime);
+			Assert.IsNull(create.OperatoryNums,"Any time: no operatories sent.");
+			Assert.IsNull(create.Windows,"Any time: no windows sent.");
+			draft.Choice=SchedulingReleaseChoice.StaffSchedule;
+			Assert.IsNull(SchedulingReleaseLogic.ToCreate(draft,40).AnyTime,"Only a release the patient books.");
+			//Read back: the choice is any time.
+			SchedulingRelease schedulingRelease=MakeRelease("SelfSchedule","Open");
+			schedulingRelease.AnyTime=true;
+			schedulingRelease.OperatoryNums=new List<long>();
+			SchedulingReleaseDraft draftRead=SchedulingReleaseLogic.ToDraft(schedulingRelease);
+			Assert.IsTrue(draftRead.IsAnyTime);
+			Assert.IsNull(SchedulingReleaseLogic.ToUpdate(draftRead,schedulingRelease,out _),"Unchanged: nothing sent.");
+			Assert.IsFalse(SchedulingReleaseLogic.ToDraft(MakeRelease("SelfSchedule","Open")).IsAnyTime,"A server without AnyTime: not any time.");
+			//Turned off, with times: AnyTime false and the times.
+			draftRead.IsAnyTime=false;
+			draftRead.ListWindows.Add(MakeWindow());
+			SchedulingReleaseUpdate update=SchedulingReleaseLogic.ToUpdate(draftRead,schedulingRelease,out _)!;
+			Assert.AreEqual(false,update.AnyTime);
+			Assert.AreEqual(1,update.Windows!.Count);
+			Assert.IsFalse(SchedulingReleaseLogic.IsModeChange(draftRead,schedulingRelease),"Between the online choices: an update, not a new release.");
+			//Turned on: AnyTime true, nothing else of the options.
+			SchedulingRelease releaseTimes=MakeRelease("SelfSchedule","Open");
+			releaseTimes.Windows!.Add(MakeWindow());
+			releaseTimes.OperatoryNums=new List<long> { 2 };
+			SchedulingReleaseDraft draftOn=SchedulingReleaseLogic.ToDraft(releaseTimes);
+			draftOn.IsAnyTime=true;
+			draftOn.ListWindows.Clear();
+			draftOn.ListOperatoryNums.Clear();
+			update=SchedulingReleaseLogic.ToUpdate(draftOn,releaseTimes,out _)!;
+			Assert.AreEqual(true,update.AnyTime);
+			Assert.IsNull(update.Windows);
+			Assert.IsNull(update.OperatoryNums);
+		}
 		#endregion Logic
 
 		#region Client
@@ -277,7 +319,7 @@ namespace OpenPmsApi.Tests {
 		public void Create_ThenUpdateWithIfMatch_TheApiSetsThePriorityFromTheUrgency() {
 			using Rig rig=new Rig();
 			SchedulingReleaseDraft draft=new SchedulingReleaseDraft { Choice=SchedulingReleaseChoice.StaffSchedule,Urgency="Soon",NoteStaff="Mornings only." };
-			ApiResponse<SchedulingRelease> response=rig.Client.Create(SchedulingReleaseLogic.ToCreate(draft,40,false),"key-40-1");
+			ApiResponse<SchedulingRelease> response=rig.Client.Create(SchedulingReleaseLogic.ToCreate(draft,40),"key-40-1");
 			SchedulingRelease schedulingRelease=response.Value!;
 			Assert.AreEqual(201,response.Status);
 			Assert.AreEqual("StaffSchedule",schedulingRelease.Mode);
@@ -358,7 +400,7 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.ListPreviewWaitingFor.Add("Signature");
 			SchedulingReleaseDraft draft=new SchedulingReleaseDraft { Choice=SchedulingReleaseChoice.PatientBooks };
 			draft.ListWindows.Add(MakeWindow());
-			SchedulingReleasePreview preview=rig.Client.Preview(SchedulingReleaseLogic.ToCreate(draft,40,false),_today,SchedulingReleaseLogic.PreviewDays);
+			SchedulingReleasePreview preview=rig.Client.Preview(SchedulingReleaseLogic.ToCreate(draft,40),_today,SchedulingReleaseLogic.PreviewDays);
 			Assert.AreEqual(0,preview.Count);
 			Assert.AreEqual(new DateOnly(2026,3,22),preview.To);
 			CollectionAssert.AreEqual(new[] { "Signature" },preview.WaitingFor);
@@ -406,6 +448,56 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(rig.Client.IsServed());
 			SchedulingReleaseNotServedException exception=Assert.ThrowsExactly<SchedulingReleaseNotServedException>(() => rig.Client.ListForPatient(4));
 			Assert.AreEqual(SchedulingReleaseApiClient.MessageNotServed,exception.Message);
+		}
+
+		[TestMethod]
+		public void AnyTime_Served_SentReadAndTurnedOff() {
+			using Rig rig=new Rig();
+			Assert.IsTrue(rig.Client.IsAnyTimeServed(),"The capabilities list the feature AnyTime for /scheduling/releases.");
+			SchedulingReleaseDraft draft=new SchedulingReleaseDraft { Choice=SchedulingReleaseChoice.PatientBooks,IsAnyTime=true };
+			SchedulingReleaseSave save=SchedulingReleaseSave.Run(rig.Client,draft,null,"",40,"k1");
+			Assert.AreEqual(SchedulingReleaseSaveKind.Created,save.Kind);
+			Assert.AreEqual(true,save.Release!.AnyTime);
+			using(JsonDocument jsonDocument=JsonDocument.Parse(rig.Fake.ListBodies.Last(x => x.Item1=="POST /scheduling/releases").Item2)) {
+				Assert.IsTrue(jsonDocument.RootElement.GetProperty("AnyTime").GetBoolean());
+				Assert.IsFalse(jsonDocument.RootElement.TryGetProperty("Windows",out _));
+				Assert.IsFalse(jsonDocument.RootElement.TryGetProperty("OperatoryNums",out _));
+			}
+			draft=SchedulingReleaseLogic.ToDraft(save.Release);
+			Assert.IsTrue(draft.IsAnyTime,"Read back as any time.");
+			Assert.AreEqual(SchedulingReleaseSaveKind.Nothing,SchedulingReleaseSave.Run(rig.Client,draft,save.Release,save.ETag,40,"k2").Kind);
+			draft.IsAnyTime=false;
+			draft.ListWindows.Add(MakeWindow());
+			save=SchedulingReleaseSave.Run(rig.Client,draft,save.Release,save.ETag,40,"k3");
+			Assert.AreEqual(SchedulingReleaseSaveKind.Updated,save.Kind,"The same release, updated.");
+			Assert.AreEqual(false,save.Release!.AnyTime);
+			Assert.AreEqual(1,save.Release.Windows!.Count);
+		}
+
+		[TestMethod]
+		public void AnyTime_NotListed_NotOffered_AndNeverSent() {
+			using Rig rig=new Rig();
+			rig.Fake.IsAnyTimeServed=false;
+			Assert.IsTrue(rig.Client.IsServed());
+			Assert.IsFalse(rig.Client.IsAnyTimeServed(),"A server older than AnyTime: the choice is not offered.");
+			SchedulingReleaseDraft draft=new SchedulingReleaseDraft { Choice=SchedulingReleaseChoice.PatientBooks,IsAnyTime=true };
+			SchedulingReleaseNotServedException exception=Assert.ThrowsExactly<SchedulingReleaseNotServedException>(
+				() => SchedulingReleaseSave.Run(rig.Client,draft,null,"",40,"k1"));
+			Assert.AreEqual(SchedulingReleaseApiClient.MessageAnyTimeNotServed,exception.Message);
+			Assert.AreEqual(0,rig.Fake.ListReleases.Count,"Nothing sent.");
+			draft.IsAnyTime=false;
+			Assert.AreEqual(SchedulingReleaseSaveKind.Created,SchedulingReleaseSave.Run(rig.Client,draft,null,"",40,"k2").Kind,"The other choices work as before.");
+			using JsonDocument jsonDocument=JsonDocument.Parse(rig.Fake.ListBodies.Last(x => x.Item1=="POST /scheduling/releases").Item2);
+			Assert.IsFalse(jsonDocument.RootElement.TryGetProperty("AnyTime",out _),"Left out.");
+			SystemCapabilities systemCapabilities=new SystemCapabilities();
+			SystemPart systemPart=FakeSchedulingApi.MakePart();
+			systemPart.Resources[0].Features=new List<string> { "AnyTime" };
+			systemPart.Enabled=false;
+			systemCapabilities.Parts.Add(systemPart);
+			Assert.IsFalse(ApiRouting.IsFeatureServed(systemCapabilities,"/scheduling/releases","AnyTime"),"A part turned off.");
+			systemPart.Enabled=true;
+			Assert.IsTrue(ApiRouting.IsFeatureServed(systemCapabilities,"/scheduling/releases","AnyTime"));
+			Assert.IsFalse(ApiRouting.IsFeatureServed(systemCapabilities,"/scheduling/rules","AnyTime"),"Listed for another resource.");
 		}
 		#endregion Client
 	}

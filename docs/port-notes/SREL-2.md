@@ -1,5 +1,9 @@
 # SREL-2: the providers' defaults and the rule set's Releases tab (built)
 
+Since SREL-3 ([port note](SREL-3.md), owner 2026-12-09): the provider's tab edits one set of defaults and Save writes it into every
+covering rule set (not one row per rule set, as below); a release made by hand takes the provider's latest date; a release may be "any
+time" in the provider's schedule.
+
 Design: [scheduling-releases.md](../specs/scheduling-releases.md), sections 2 and 5, the program's side of the OpenPMS API's
 `SchedulingRule.Releases` (OpenPMS-Dental-API `16c5154`, already in the generated client: `getSchedulingRule`, `updateSchedulingRule`,
 `SchedulingReleaseRules`, `SchedulingReleasePreset`, `SchedulingReleaseAutoRule`). The rule set window is API-SET-3's

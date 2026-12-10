@@ -166,6 +166,10 @@ specification is written, its implementation is built by the API's own repositor
   column, Treatment Plan's **Plan + Release**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
 - **SREL-2** (done, [port note](port-notes/SREL-2.md)): each provider's defaults in the provider's window, and the Releases tab of the
   online booking rule set window.
+- **SREL-3** (done, [port note](port-notes/SREL-3.md); the owner's answers of 2026-12-09): one set of defaults per provider written into
+  every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
+  Left: the API's session builds `AnyTime` (OpenPMS-Dental-API-Service `docs/scheduling-releases.md`, "SREL-3"); until then the choice
+  is not offered.
 
 ### CareCredit, rebuilt direct to Synchrony
 
@@ -262,7 +266,11 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery awaits the owner.
 - **Releases set up, and each provider's defaults** ([SREL-2](port-notes/SREL-2.md)): the online booking rule set's Releases tab with its
-  automatic releases, and an Online Scheduling tab in the provider's window for the provider's defaults; its gallery awaits the owner.
+  automatic releases, and an Online Scheduling tab in the provider's window for the provider's defaults; its gallery approved by the owner
+  on 2026-12-09.
+- **One set of defaults per provider, and "any time"** ([SREL-3](port-notes/SREL-3.md), owner, 2026-12-09): the provider's defaults are
+  one set written into every rule set that covers the provider; a release made by hand takes the provider's latest date; a release may
+  be booked any time in the provider's schedule; its gallery awaits the owner.
 - **Predeterminations decided by the provider** ([PREDET-2](port-notes/PREDET-2.md), [PREDET-3](port-notes/PREDET-3.md), owner,
   2026-12-06): the Treatment Plan module's Predet column, the preauthorization made and sent by the program, its setup window, and
   Edit Appointment's note while the answer is out; its gallery awaits the owner.
