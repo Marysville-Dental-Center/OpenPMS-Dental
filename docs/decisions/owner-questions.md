@@ -1980,6 +1980,23 @@ The owner approved its gallery G-HELD-CLAIMS on 2026-12-07: "approve gallery" (e
 Send by Fax in Held Claims (package HELD-FAX, [held-claims.md](../specs/held-claims.md) section 7): the owner approved its gallery
 G-HELD-FAX on 2026-12-07: "Gallery approve" (Held Claims at 100% and 150%, drawn at 420b80e1e; `approved.tsv`).
 
+## Clearinghouse follow-ups (2026-12-10)
+
+The owner: "Finish clearinghouse follow-ups". Design: [specs/clearinghouse-followups.md](../specs/clearinghouse-followups.md) (packages
+CH-MAIL, CH-PAYERS, CH-INTERVENE, API-EVENTS, CH-270, CH-ATTACH, CH-RETRY). Its five questions, asked as cards on 2026-12-10; the owner
+chose the recommended option each time:
+
+- Retrying a failed claim from the program: "Later (Recommended)": Failed stays read only until staff have seen real failures and
+  trust the reasons; CH-RETRY waits for the owner's word.
+- Where the claims to mail are printed: "One window (Recommended)": Held Claims becomes Claims to Send, showing Held, To mail and
+  Failed.
+- Where a payer's site that needs a person is answered: "From the alert (Recommended)": Respond... on the workflow alert in the
+  Workflow window.
+- Payers the practice adds: "Allowed (Recommended)": Add in Clearinghouse Payers, with the Carrier Edit permission.
+- Claim attachments through the API: "Claim window (Recommended)": for the OpenPMS API connection only, the claim window's
+  attachments fill the attachment ID and their images go with the claim. This approves the change to that Open Dental window for
+  that connection.
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:

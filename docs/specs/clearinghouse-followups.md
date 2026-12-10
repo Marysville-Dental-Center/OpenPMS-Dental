@@ -1,6 +1,7 @@
 # Clearinghouse follow-ups through the OpenPMS API (CH-MAIL, CH-PAYERS, CH-INTERVENE, API-EVENTS, CH-270, CH-ATTACH, CH-RETRY)
 
-Status (2026-12-10): **design, for review**; nothing built. The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
+Status (2026-12-10): **design decided**: the owner answered section 11 on 2026-12-10, the recommended option each time
+([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)): CH-RETRY waits; the others are built. The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
 [CH-API](clearinghouse-openpms-api.md) (claims, reports and eligibility through the API) and [HELD-CLAIMS](held-claims.md) (held claims, Send
 by Fax), and takes the five items their "Not in this package" sections and the [roadmap](../roadmap.md) left. The questions of section 11
 go to the owner before any package is built; the packages that change an Open Dental window (CH-ATTACH) wait for the owner's approval.
@@ -295,7 +296,8 @@ Built only when the owner says staff trust the failure reasons (question 1) and 
 
 ## 11. Questions for the owner
 
-Each can be asked as a card.
+Answered on 2026-12-10, the recommended option each time: 1. later; 2. one window, Claims to Send; 3. from the alert; 4. allowed;
+5. the claim window. The questions as they were asked:
 
 1. **Retrying a failed claim from the program.** A claim the API could not deliver is listed under Failed with the reason; today staff
    look on the payer's site and send it another way by hand. Entering claims on payers' sites is new, so its failure reasons are not
