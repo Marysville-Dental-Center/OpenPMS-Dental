@@ -2829,6 +2829,9 @@
     <Compile Update="User Controls\UserControlSchedulingRelease.Designer.cs">
       <DependentUpon>UserControlSchedulingRelease.cs</DependentUpon>
     </Compile>
+    <Compile Update="User Controls\UserControlReleaseDefaults.Designer.cs">
+      <DependentUpon>UserControlReleaseDefaults.cs</DependentUpon>
+    </Compile>
     <Compile Update="User Controls\ContrFamilyEcw.Designer.cs">
       <DependentUpon>ContrFamilyEcw.cs</DependentUpon>
     </Compile>

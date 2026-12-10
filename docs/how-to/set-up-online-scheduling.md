@@ -39,6 +39,15 @@ Online Scheduling**.
    - **Requests and waitlist**: the task list and priority for requests, the length used to check preferred times, the recall hold, the
      reasons a patient may give (each booked as a visit type), and the waitlist.
    - **Staff tasks**: which events file a task, the task list, and a task list of its own for any kind of event.
+   - **Releases**: how the rule set treats [scheduling releases](release-a-planned-appointment.md): whether providers' releases are on,
+     how many days a release stays open (1 to 365), what **Soon** means in days, where the task goes when a provider with no user of
+     their own runs out of options, the messages and tasks (tell the patient of a staff release, tell them once when a release waits for
+     their signature, a task when a release expires unbooked, open a booked release again when its visit is cancelled), and the
+     **automatic releases**: rules that release routine work with no one deciding. **Add** a rule, give it a name and the procedure
+     codes or ranges it covers (`D1110, D2140-D2394`), whether the patient books online or staff schedule it, the latest date in days
+     (blank: the provider's, else the rule set's) and the longest visit in minutes. A rule the patient books uses the provider's defaults
+     or its own times (`Mo-Fr 08:00-12:00; Sa 09:00-12:00`, blank for any time); one staff schedule has an urgency and staff's needs.
+     Each provider's own defaults are set in the provider's window ([set a provider's defaults](release-a-planned-appointment.md#set-a-providers-defaults)).
 4. Click **OK**. The program checks the rows first and shows the tab with the problem. If the API refuses the rule set (for example,
    another enabled rule set already covers the same clinic and patients), its message is shown and the window stays open with what you
    typed.
@@ -52,6 +61,8 @@ If someone changed the rule set on another computer first, the save is refused a
 ![Edit Rule Set, the Hours tab](../screenshots/howto-online-scheduling-hours.png)
 
 ![Edit Rule Set, the Cancellation tab](../screenshots/howto-online-scheduling-cancellation.png)
+
+![Edit Rule Set, the Releases tab: releases on, open 60 days, Soon within 10 days, three automatic rules, the first using the provider's defaults](../screenshots/howto-online-scheduling-releases.png)
 
 ## Delete a rule set
 

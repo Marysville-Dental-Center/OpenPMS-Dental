@@ -2,7 +2,8 @@
 // (listSchedulingRules, getSchedulingRule, createSchedulingRule, updateSchedulingRule, deleteSchedulingRule), and the saves Setup > Appointments >
 // Online Scheduling makes with them: a rule set created, changed (only the fields changed, with If-Match) or deleted (with If-Match). The list
 // carries no ETag, so an edit and a delete first read the rule set (getSchedulingRule, its ETag) and refuse as a 412 when the one read is newer than
-// the one listed. A 412 is worded for the rule sets: the window reads the list again. The rule sets are the practice's setup, not patient data; only
+// the one listed. A 412 is worded for the rule sets: the window reads the list again. SREL-2: the provider's window reads the rule sets that cover a
+// provider and saves the provider's defaults in each (ReadPresets, SavePresets). The rule sets are the practice's setup, not patient data; only
 // operation names and numbers are logged.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -182,5 +183,64 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			Delete(schedulingRuleListed.RuleNum,apiResponse.ETag);
 		}
 		#endregion The window's saves
+
+		#region A provider's defaults (SREL-2)
+		///<summary>The provider's window: the capabilities, then (when served) each rule set that covers the provider (SchedulingReleaseRulesLogic
+		///.CoversProvider), read again for its ETag, with the provider's defaults in it. Throws ApiException when the API cannot be reached.</summary>
+		public SchedulingPresetsRead ReadPresets(long provNum,bool hasClinics,IReadOnlyCollection<long> listClinicNumsProv) {
+			SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+			string message=GetNotServedMessage(systemCapabilities,Address);
+			if(message!="") {
+				return SchedulingPresetsRead.NotServed(message);
+			}
+			SchedulingPresetsRead schedulingPresetsRead=new SchedulingPresetsRead();
+			foreach(SchedulingRule schedulingRuleListed in SchedulingReleaseRulesLogic.GetRulesForProvider(List(),hasClinics,listClinicNumsProv)) {
+				ApiResponse<SchedulingRule> apiResponse=Get(schedulingRuleListed.RuleNum);
+				schedulingPresetsRead.Rows.Add(SchedulingReleaseRulesLogic.ToRow(apiResponse.Value!,apiResponse.ETag,provNum));
+			}
+			return schedulingPresetsRead;
+		}
+
+		///<summary>The provider's window's Save: each row whose defaults changed is sent (the whole Releases part with If-Match), in order, until one is
+		///refused. A row saved takes the rule set as the API answered it; a 412 reads that rule set again and its row shows what is saved there (the defaults
+		///typed in it are lost, as the window says); a 409, 422 or 403 keeps what was typed. Rows that did not change send nothing. Throws ArgumentException
+		///when a row does not pass SchedulingReleaseRulesLogic.CheckPreset (the window checks first).</summary>
+		public SchedulingPresetSaveResult SavePresets(List<SchedulingPresetRow> listRows,long provNum) {
+			SchedulingPresetSaveResult schedulingPresetSaveResult=new SchedulingPresetSaveResult();
+			for(int i=0;i<listRows.Count;i++) {
+				SchedulingPresetRow schedulingPresetRow=listRows[i];
+				JsonObject? jsonObjectChanges=SchedulingReleaseRulesLogic.ToPresetUpdate(schedulingPresetRow.Draft,schedulingPresetRow.Rule,provNum);
+				if(jsonObjectChanges==null) {
+					continue;
+				}
+				try {
+					ApiResponse<SchedulingRule> apiResponse=Update(schedulingPresetRow.Rule.RuleNum,schedulingPresetRow.ETag,jsonObjectChanges);
+					schedulingPresetRow.Rule=apiResponse.Value!;
+					schedulingPresetRow.ETag=apiResponse.ETag;
+					schedulingPresetRow.Draft=SchedulingReleaseRulesLogic.FromPreset(SchedulingReleaseRulesLogic.GetPreset(apiResponse.Value!,provNum));
+					schedulingPresetSaveResult.CountSaved++;
+				}
+				catch(ApiPreconditionFailedException ex) {
+					ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+schedulingPresetRow.Rule.RuleNum.ToString(CultureInfo.InvariantCulture)
+						+"): "+ex.ToLogLine());
+					ApiResponse<SchedulingRule> apiResponseAgain=Get(schedulingPresetRow.Rule.RuleNum);
+					string name=schedulingPresetRow.Rule.Name;
+					listRows[i]=SchedulingReleaseRulesLogic.ToRow(apiResponseAgain.Value!,apiResponseAgain.ETag,provNum);
+					schedulingPresetSaveResult.IsChangedElsewhere=true;
+					schedulingPresetSaveResult.IndexProblem=i;
+					schedulingPresetSaveResult.Problem="The rule set "+name+" "+SchedulingReleaseRulesLogic.MessagePresetChanged;
+					return schedulingPresetSaveResult;
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("A provider's online scheduling defaults were not saved (rule set "+schedulingPresetRow.Rule.RuleNum.ToString(CultureInfo.InvariantCulture)
+						+"): "+ex.ToLogLine());
+					schedulingPresetSaveResult.IndexProblem=i;
+					schedulingPresetSaveResult.Problem=SchedulingReleaseRulesLogic.GetPresetSaveProblem(ex,schedulingPresetRow.Rule);
+					return schedulingPresetSaveResult;
+				}
+			}
+			return schedulingPresetSaveResult;
+		}
+		#endregion A provider's defaults (SREL-2)
 	}
 }

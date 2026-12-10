@@ -34,6 +34,12 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   Planned Appts tab shows each release, Treatment Plan's **Plan + Release** makes the planned appointment and opens its release, and the
   Planned Appointment Tracker's **Released** box lists the open releases for staff.
   ([How-to](../how-to/release-a-planned-appointment.md), [design](../specs/scheduling-releases.md).)
+- **Release settings and each provider's defaults.** The online booking rule set's window (Setup > Appointments > Online Scheduling) has a
+  **Releases** tab: releases on or off, how long a release stays open, what Soon means, the messages and tasks, and **automatic releases**
+  that release routine work by procedure code with no one deciding. The provider's window (Lists > Providers) has an **Online Scheduling**
+  tab for the provider's defaults (operatories, times, days out) in each rule set; a release made without them takes them. Saving needs
+  Patient Services Setup. ([How-to](../how-to/release-a-planned-appointment.md#set-a-providers-defaults),
+  [design](../specs/scheduling-releases.md).)
 - **Predeterminations decided by the provider.** With the OpenPMS API, the Treatment Plan module has a **Predet** column: the provider
   ticks the procedures that need a predetermination (a click, or Space for the selected rows), and Open PMS makes the preauthorization
   and sends it through the clearinghouse by itself once the provider moves on. The column then shows when it was sent and the payer's

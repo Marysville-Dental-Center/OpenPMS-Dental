@@ -19,7 +19,8 @@ operations, the nullable fields of the create and update bodies, and the `Schedu
   the API applies its defaults (21 days, 3 days after, 3 preferred times). An update compares the rows with the rule set as read, field by
   field (`FieldsEdited`: every field of `SchedulingRuleUpdate` but `Links` and `Releases`), and sends only the fields changed; a list or a
   part (`Cancellation`, `Requests`, `StaffTasks` and the others) is sent whole, its cleared members as JSON `null`; `Requests` carries
-  the rule set's own `MaxPreferredTimes` back. Nothing changed sends nothing. `Links` and `Releases` are never sent.
+  the rule set's own `MaxPreferredTimes` back. Nothing changed sends nothing. `Links` and `Releases` are never sent. (Since
+  [SREL-2](SREL-2.md) the window has a Releases tab: `Releases` is sent whole on a create, and on an update when the tab changed.)
 - **Times.** Durations are typed `h:mm` (`0:30`, `24:00`, up to `999:59`) and sent as the specification's `HH:MM:SS`; times of day are
   `HH:MM` (`8:00` is read as `08:00`; close up to `24:00`); breaks are `12:00-13:00`, separated by commas, semicolons or lines.
 - `Check` names each problem and the tab it is on before anything is sent: the name; the operatories, visit types and open days of an

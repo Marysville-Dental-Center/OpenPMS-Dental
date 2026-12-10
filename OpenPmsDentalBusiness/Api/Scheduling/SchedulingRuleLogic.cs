@@ -3,8 +3,9 @@
 // to the rows of the window's eight tabs (a draft) and back, the checks before sending (in the window's words, with the tab they are on), the draft to
 // the JSON sent (createSchedulingRule; updateSchedulingRule with only the fields changed, a list or a part sent whole, a cleared value sent as null),
 // the grid's texts (who may book, the open days, the clinic), the permission a save needs and a refusal's message by the window's labels. The window
-// never shows or sends Links and Releases (Releases is the scheduling releases' tab, SREL-2) or Requests.MaxPreferredTimes (constants, design 2.3);
-// an update that sends Requests carries the rule set's own MaxPreferredTimes back. The practice's records are SchedulingRuleChoices.
+// never shows or sends Links or Requests.MaxPreferredTimes (constants, design 2.3); an update that sends Requests carries the rule set's own
+// MaxPreferredTimes back. SREL-2 added the Releases tab (SchedulingReleaseRulesLogic): Releases is sent whole when it changed, the providers' defaults
+// (Releases.Presets) carried back as read. The practice's records are SchedulingRuleChoices.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -88,7 +89,10 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		public const string Cancellation="Cancellation";
 		public const string Requests="Requests and waitlist";
 		public const string StaffTasks="Staff tasks";
-		public static IReadOnlyList<string> All { get; }=Array.AsReadOnly(new[] { General,VisitTypes,Hours,Booking,Statuses,Cancellation,Requests,StaffTasks });
+		///<summary>SREL-2: how the rule set treats scheduling releases (docs/specs/scheduling-releases.md, section 5).</summary>
+		public const string Releases="Releases";
+		public static IReadOnlyList<string> All { get; }=Array.AsReadOnly(new[] { General,VisitTypes,Hours,Booking,Statuses,Cancellation,Requests,StaffTasks,
+			Releases });
 	}
 
 	///<summary>One weekday's row of the Hours tab, as typed.</summary>
@@ -210,6 +214,19 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		public long TaskListCancelled;
 		public long TaskListWaitlistJoined;
 		public long TaskListBookedFromRelease;
+		//Releases (SREL-2; SchedulingReleaseRulesLogic): the specification's defaults until read
+		public bool ReleasesEnabled;
+		public string DefaultLatestDaysText=SchedulingReleaseRulesLogic.DefaultLatestDays.ToString(CultureInfo.InvariantCulture);
+		public string SoonDaysText=SchedulingReleaseRulesLogic.DefaultSoonDays.ToString(CultureInfo.InvariantCulture);
+		public bool ReopenOnCancel=true;
+		public bool NotifyStaffSchedule=true;
+		public bool NotifyWaitingSignature=true;
+		public bool ExpiryStaffTask=true;
+		///<summary>Where the exhaustion task goes for a provider with no user of their own (0: the Staff tasks tab's task list).</summary>
+		public long ExhaustedTaskListNum;
+		public List<SchedulingAutoRuleDraft> AutoRules=new List<SchedulingAutoRuleDraft>();
+		///<summary>The providers' defaults as read: not edited in this window (each provider's window edits its own), sent back unchanged.</summary>
+		public List<SchedulingReleasePreset> Presets=new List<SchedulingReleasePreset>();
 
 		///<summary>The weekday's row (Days holds all seven once made by SchedulingRuleLogic).</summary>
 		public SchedulingDayDraft GetDay(string day) {
@@ -302,16 +319,17 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		private static readonly Regex _regexDuration=new Regex(@"^(\d{1,3}):([0-5]\d)$",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexApiDuration=new Regex(@"^(\d{1,3}):([0-5]\d):([0-5]\d)$",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexTimeOfDay=new Regex(@"^(\d{1,2}):([0-5]\d)$",RegexOptions.CultureInvariant);
-		///<summary>The fields updateSchedulingRule takes that the window edits, in the specification's order; never Links or Releases.</summary>
+		///<summary>The fields updateSchedulingRule takes that the window edits, in the specification's order; never Links. Releases since SREL-2.</summary>
 		public static IReadOnlyList<string> FieldsEdited { get; }=Array.AsReadOnly(new[] { "Name","IsEnabled","ClinicNum","Audiences","OperatoryNums",
 			"BusyOperatoryNums","BlockingBlockoutTypes","VisitTypes","Days","SlotStep","LeadTime","MaxDaysAhead","MaxFutureAppointments","Packing",
-			"Confirmation","Cancellation","Requests","Waitlist","StaffTasks" });
+			"Confirmation","Cancellation","Requests","Waitlist","StaffTasks","Releases" });
 		///<summary>The members of a part sent whole that may be null: written as null when they are, so a part replaces the one the API has.</summary>
 		private static readonly Dictionary<string,string[]> _dictPartNullables=new Dictionary<string,string[]>(StringComparer.Ordinal) {
 			{ "Confirmation",new[] { "ExistingPatient","NewPatient","Link","Staff","Confirmed" } },
 			{ "Cancellation",new[] { "Window","FeeProcCode" } },
 			{ "Requests",new[] { "TaskListNum","TaskPriority" } },
 			{ "StaffTasks",new[] { "TaskListNum" } },
+			{ "Releases",new[] { "ExhaustedTaskListNum" } },
 		};
 		private static readonly string[] _arrayTaskListKinds={ "NewPatientBooked","Booked","BookedFromLink","Cancelled","WaitlistJoined","BookedFromRelease" };
 
@@ -516,6 +534,7 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			schedulingRuleDraft.TaskListCancelled=schedulingStaffTasksTaskLists.Cancelled??0;
 			schedulingRuleDraft.TaskListWaitlistJoined=schedulingStaffTasksTaskLists.WaitlistJoined??0;
 			schedulingRuleDraft.TaskListBookedFromRelease=schedulingStaffTasksTaskLists.BookedFromRelease??0;
+			SchedulingReleaseRulesLogic.LoadReleases(schedulingRuleDraft,schedulingRule.Releases);
 			return schedulingRuleDraft;
 		}
 		#endregion Rule and draft
@@ -552,6 +571,11 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			problem=CheckRequests(schedulingRuleDraft);
 			if(problem!="") {
 				return SchedulingRuleTabs.Requests+": "+problem;
+			}
+			tab=SchedulingRuleTabs.Releases;
+			problem=SchedulingReleaseRulesLogic.CheckReleases(schedulingRuleDraft,schedulingRuleChoices);
+			if(problem!="") {
+				return SchedulingRuleTabs.Releases+": "+problem;
 			}
 			tab="";
 			return "";
@@ -793,14 +817,32 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 				case "Requests": return SchedulingRuleTabs.Requests+(member=="ReasonTypes" ? ", reasons" : ", requests");
 				case "Waitlist": return SchedulingRuleTabs.Requests+", waitlist";
 				case "StaffTasks": return SchedulingRuleTabs.StaffTasks;
+				case "Releases": return GetReleasesLabel(arrayParts.Length>1 ? arrayParts[1] : "");
 			}
 			return field??"";
+		}
+
+		///<summary>The Releases tab's label for a member the API names ("AutoRules[1]" is "Releases, automatic rule 2"; "Presets[0]" a provider's
+		///defaults, kept in the provider's window).</summary>
+		private static string GetReleasesLabel(string member) {
+			Match matchIndex=Regex.Match(member,@"^(?<name>\w+)\[(?<index>\d+)\]$",RegexOptions.CultureInvariant);
+			string name=matchIndex.Success ? matchIndex.Groups["name"].Value : member;
+			string row=matchIndex.Success && int.TryParse(matchIndex.Groups["index"].Value,NumberStyles.None,CultureInfo.InvariantCulture,out int index)
+				? " "+(index+1).ToString(CultureInfo.CurrentCulture) : "";
+			switch(name) {
+				case "DefaultLatestDays": return SchedulingRuleTabs.Releases+", stays open for";
+				case "SoonDays": return SchedulingRuleTabs.Releases+", Soon means";
+				case "ExhaustedTaskListNum": return SchedulingRuleTabs.Releases+", options all taken task list";
+				case "AutoRules": return SchedulingRuleTabs.Releases+", automatic rule"+row;
+				case "Presets": return "a provider's online scheduling defaults";
+			}
+			return SchedulingRuleTabs.Releases;
 		}
 		#endregion Checks
 
 		#region The JSON sent
-		///<summary>createSchedulingRule's body: every row of the window; no Links, Releases or Requests.MaxPreferredTimes (the API's defaults). Throws
-		///ArgumentException when Check finds a problem.</summary>
+		///<summary>createSchedulingRule's body: every row of the window, the Releases tab's too (SREL-2); no Links or Requests.MaxPreferredTimes (the API's
+		///defaults). Throws ArgumentException when Check finds a problem.</summary>
 		public static SchedulingRuleCreate ToCreate(SchedulingRuleDraft schedulingRuleDraft,SchedulingRuleChoices schedulingRuleChoices) {
 			string problem=Check(schedulingRuleDraft,schedulingRuleChoices);
 			if(problem!="") {
@@ -810,8 +852,8 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		}
 
 		///<summary>updateSchedulingRule's body: only the fields whose rows changed since the rule set was read (schedulingRuleOld), a list or a part
-		///(Packing, Cancellation ...) sent whole, a cleared value as null; null when nothing changed. Never Links or Releases; Requests carries the rule set's
-		///own MaxPreferredTimes. Throws ArgumentException when Check finds a problem.</summary>
+		///(Packing, Cancellation, Releases ...) sent whole, a cleared value as null; null when nothing changed. Never Links; Requests carries the rule set's
+		///own MaxPreferredTimes, Releases the providers' defaults as read. Throws ArgumentException when Check finds a problem.</summary>
 		public static JsonObject? ToUpdate(SchedulingRuleDraft schedulingRuleDraft,SchedulingRuleChoices schedulingRuleChoices,SchedulingRule schedulingRuleOld) {
 			string problem=Check(schedulingRuleDraft,schedulingRuleChoices);
 			if(problem!="") {
@@ -954,6 +996,7 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 					BookedFromRelease=ToNum(schedulingRuleDraft.TaskListBookedFromRelease),
 				},
 			};
+			schedulingRuleCreate.Releases=SchedulingReleaseRulesLogic.BuildReleases(schedulingRuleDraft);
 			return schedulingRuleCreate;
 		}
 

@@ -164,8 +164,8 @@ specification is written, its implementation is built by the API's own repositor
 
 - **SREL-1** (done, [port note](port-notes/SREL-1.md)): the Scheduling tab in a planned appointment's window, the Chart's Scheduling
   column, Treatment Plan's **Plan + Release**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
-- **SREL-2** (planned): each provider's defaults in the provider's window, and the Releases tab of the online booking rule set window
-  (with API-SET-3).
+- **SREL-2** (done, [port note](port-notes/SREL-2.md)): each provider's defaults in the provider's window, and the Releases tab of the
+  online booking rule set window.
 
 ### CareCredit, rebuilt direct to Synchrony
 
@@ -261,6 +261,8 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery awaits the owner.
+- **Releases set up, and each provider's defaults** ([SREL-2](port-notes/SREL-2.md)): the online booking rule set's Releases tab with its
+  automatic releases, and an Online Scheduling tab in the provider's window for the provider's defaults; its gallery awaits the owner.
 - **Predeterminations decided by the provider** ([PREDET-2](port-notes/PREDET-2.md), [PREDET-3](port-notes/PREDET-3.md), owner,
   2026-12-06): the Treatment Plan module's Predet column, the preauthorization made and sent by the program, its setup window, and
   Edit Appointment's note while the answer is out; its gallery awaits the owner.

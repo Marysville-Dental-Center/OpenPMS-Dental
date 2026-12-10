@@ -6,8 +6,12 @@
 // confirmation sets), Cancellation (patients may cancel, the late window, the late fee code and how it is charged, on-time cancellations recorded),
 // Requests and waitlist (task list and priority, the length checked, recall hold, the reasons a patient gives with their visit types; the waitlist) and
 // Staff tasks (the events that file a task, the task list, a list per kind). Records are picked from the practice's lists, hidden ones offered only when
-// the rule set names them. The rows become a SchedulingRuleDraft; SchedulingRuleLogic checks it (the tab with the problem is shown) and makes the JSON;
-// the save runs on a background thread, and a refusal (409, 422) keeps the window open with what was typed.
+// the rule set names them. SREL-2 (docs/specs/scheduling-releases.md, section 5) added Releases: releases on or off, how long a release stays open,
+// what Soon means, where the exhaustion task goes, the messages and tasks, and the automatic rules (a list, the selected rule's details beside it:
+// codes, patient books or staff schedule, the provider's defaults or its own times, latest date, longest visit, staff's preferences); the providers'
+// own defaults are edited in the provider's window and kept here as read. The rows become a SchedulingRuleDraft; SchedulingRuleLogic checks it (the
+// tab with the problem is shown) and makes the JSON; the save runs on a background thread, and a refusal (409, 422) keeps the window open with what
+// was typed.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -44,6 +48,9 @@ namespace OpenPmsDental {
 		///<summary>The reasons as edited; the one shown is _indexReason (-1: none).</summary>
 		private List<SchedulingReasonDraft> _listReasons=new List<SchedulingReasonDraft>();
 		private int _indexReason=-1;
+		///<summary>The automatic release rules as edited; the one shown is _indexAutoRule (-1: none).</summary>
+		private List<SchedulingAutoRuleDraft> _listAutoRules=new List<SchedulingAutoRuleDraft>();
+		private int _indexAutoRule=-1;
 
 		///<summary>The rule set as the API has it after OK (null on Cancel).</summary>
 		public SchedulingRule? RuleSaved { get; private set; }
@@ -96,12 +103,20 @@ namespace OpenPmsDental {
 			FillReasons();
 		}
 
+		///<summary>The gallery: selects the automatic rule at index of the Releases tab, as a click on its row does.</summary>
+		public void SelectAutoRule(int index) {
+			StoreAutoRule();
+			_indexAutoRule=index;
+			FillAutoRules();
+		}
+
 		private void FrmSchedulingRuleEdit_Load(object? sender,EventArgs e) {
 			Lang.F(this);
 			Text=_schedulingRuleOld==null ? "Add Rule Set" : "Edit Rule Set";
 			foreach(Label label in new[] { labelVtLabelHint,labelVisitTypeNone,labelHoursHint,labelSlotStepUnit,labelLeadTimeUnit,labelMaxDaysAheadUnit,
 				labelMaxFutureUnit,labelGapUnit,labelStatusesHead,labelWindowUnit,labelFeeText,labelFeeHint,labelReqLengthUnit,labelRecallHoldUnit,labelReqHint,
-				labelReasonNone,labelMinDaysOutUnit,labelTasksHead,labelTaskListHint })
+				labelReasonNone,labelMinDaysOutUnit,labelTasksHead,labelTaskListHint,labelRelLatestUnit,labelRelSoonUnit,labelRelExhaustedHint,labelRelAutoHead,
+				labelAutoRuleNone,labelArCodesHint,labelArLatestUnit,labelArMaxUnit,labelArTimesHint })
 			{
 				label.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			}
@@ -123,6 +138,8 @@ namespace OpenPmsDental {
 			_listReasons=schedulingRuleDraft.Reasons.Select(x => x.Copy()).ToList();
 			LoadRequests(schedulingRuleDraft);
 			LoadStaffTasks(schedulingRuleDraft);
+			_listAutoRules=schedulingRuleDraft.AutoRules.Select(x => x.Copy()).ToList();
+			LoadReleases(schedulingRuleDraft);
 		}
 
 		#region Filling the controls
@@ -581,12 +598,159 @@ namespace OpenPmsDental {
 			FillCombo(comboListWaitlist,listTaskLists,schedulingRuleDraft.TaskListWaitlistJoined,textAbove,"Task list");
 			FillCombo(comboListRelease,listTaskLists,schedulingRuleDraft.TaskListBookedFromRelease,textAbove,"Task list");
 		}
+
+		private void LoadReleases(SchedulingRuleDraft schedulingRuleDraft) {
+			checkRelEnabled.Checked=schedulingRuleDraft.ReleasesEnabled;
+			textRelLatest.Text=schedulingRuleDraft.DefaultLatestDaysText;
+			textRelSoon.Text=schedulingRuleDraft.SoonDaysText;
+			FillCombo(comboRelExhausted,_schedulingRuleChoices.TaskLists,schedulingRuleDraft.ExhaustedTaskListNum,"None","Task list");
+			checkRelNotifyStaff.Checked=schedulingRuleDraft.NotifyStaffSchedule;
+			checkRelNotifyWaiting.Checked=schedulingRuleDraft.NotifyWaitingSignature;
+			checkRelExpiryTask.Checked=schedulingRuleDraft.ExpiryStaffTask;
+			checkRelReopen.Checked=schedulingRuleDraft.ReopenOnCancel;
+			foreach(string mode in SchedulingReleaseRulesLogic.ListModes.Concat(_listAutoRules.Select(x => x.Mode)
+				.Where(x => !SchedulingReleaseRulesLogic.ListModes.Contains(x)).Distinct()))
+			{
+				comboArMode.Items.Add(SchedulingReleaseRulesLogic.GetModeText(mode),mode);
+			}
+			foreach(string urgency in SchedulingReleaseLogic.ListUrgencies) {
+				comboArUrgency.Items.Add(SchedulingReleaseLogic.GetUrgencyText(urgency),urgency);
+			}
+			gridAutoRules.SelectionCommitted+=(o,args) => {
+				StoreAutoRule();
+				_indexAutoRule=gridAutoRules.GetSelectedIndex();
+				FillAutoRules();
+			};
+			butAddAutoRule.Click+=(o,args) => AddAutoRule();
+			butRemoveAutoRule.Click+=(o,args) => RemoveAutoRule();
+			comboArMode.SelectionChangeCommitted+=(o,args) => EnableAutoRule();
+			checkArPreset.Click+=(o,args) => EnableAutoRule();
+			_indexAutoRule=_listAutoRules.Count>0 ? 0 : -1;
+			FillAutoRules();
+		}
+
+		///<summary>The automatic rules' grid, the one at _indexAutoRule selected and shown on the right.</summary>
+		private void FillAutoRules() {
+			gridAutoRules.BeginUpdate();
+			gridAutoRules.Columns.Clear();
+			gridAutoRules.Columns.Add(new GridColumn("Rule",134));//fixed widths: a dynamic column collapses while the list is empty
+			gridAutoRules.Columns.Add(new GridColumn("On",30,HorizontalAlignment.Center));
+			gridAutoRules.Columns.Add(new GridColumn("Scheduling",116));
+			gridAutoRules.ListGridRows.Clear();
+			foreach(SchedulingAutoRuleDraft schedulingAutoRuleDraft in _listAutoRules) {
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add(schedulingAutoRuleDraft.Name);
+				gridRow.Cells.Add(schedulingAutoRuleDraft.IsEnabled ? "X" : "");
+				gridRow.Cells.Add(SchedulingReleaseRulesLogic.GetAutoRuleHowText(schedulingAutoRuleDraft));
+				gridAutoRules.ListGridRows.Add(gridRow);
+			}
+			gridAutoRules.EndUpdate();
+			if(_indexAutoRule>=_listAutoRules.Count) {
+				_indexAutoRule=_listAutoRules.Count-1;
+			}
+			if(_indexAutoRule>=0) {
+				gridAutoRules.SetSelected(_indexAutoRule);
+			}
+			ShowAutoRule();
+		}
+
+		///<summary>The automatic rule at _indexAutoRule in the controls on the right; none: the hint in their place.</summary>
+		private void ShowAutoRule() {
+			bool isShown=_indexAutoRule>=0;
+			panelAutoRule.Visibility=isShown ? Visibility.Visible : Visibility.Collapsed;
+			labelAutoRuleNone.Visible=!isShown;
+			butRemoveAutoRule.IsEnabled=isShown;
+			if(!isShown) {
+				return;
+			}
+			SchedulingAutoRuleDraft schedulingAutoRuleDraft=_listAutoRules[_indexAutoRule];
+			textArName.Text=schedulingAutoRuleDraft.Name;
+			checkArEnabled.Checked=schedulingAutoRuleDraft.IsEnabled;
+			textArCodes.Text=schedulingAutoRuleDraft.ProcCodesText;
+			comboArMode.SelectedIndex=-1;
+			for(int i=0;i<comboArMode.Items.Count;i++) {
+				if(comboArMode.Items.GetObjectAt(i) as string==schedulingAutoRuleDraft.Mode) {
+					comboArMode.SelectedIndex=i;
+				}
+			}
+			textArLatest.Text=schedulingAutoRuleDraft.LatestDaysText;
+			textArMax.Text=schedulingAutoRuleDraft.MaxMinutesText;
+			checkArPreset.Checked=schedulingAutoRuleDraft.UseProviderPreset;
+			textArTimes.Text=schedulingAutoRuleDraft.WindowsText;
+			comboArUrgency.SelectedIndex=Math.Max(0,SchedulingReleaseLogic.ListUrgencies.ToList().IndexOf(schedulingAutoRuleDraft.Urgency));
+			checkArMorning.Checked=schedulingAutoRuleDraft.PartsOfDay.Contains(SchedulingReleaseRulesLogic.PartMorning);
+			checkArAfternoon.Checked=schedulingAutoRuleDraft.PartsOfDay.Contains(SchedulingReleaseRulesLogic.PartAfternoon);
+			checkArEvening.Checked=schedulingAutoRuleDraft.PartsOfDay.Contains(SchedulingReleaseRulesLogic.PartEvening);
+			checkArAssistant.Checked=schedulingAutoRuleDraft.NeedsAssistant;
+			checkArRecall.Checked=schedulingAutoRuleDraft.WithNextRecall;
+			EnableAutoRule();
+		}
+
+		///<summary>A rule the patient books shows its times (editable unless from the provider's defaults); one staff schedule shows staff's preferences.
+		///</summary>
+		private void EnableAutoRule() {
+			bool isStaff=comboArMode.GetSelected<string>()==SchedulingReleaseLogic.ModeStaff;
+			panelArSelf.Visibility=isStaff ? Visibility.Collapsed : Visibility.Visible;
+			panelArStaff.Visibility=isStaff ? Visibility.Visible : Visibility.Collapsed;
+			bool isOwnTimes=checkArPreset.Checked!=true;
+			labelArTimes.IsEnabled=isOwnTimes;
+			textArTimes.IsEnabled=isOwnTimes;
+			labelArTimesHint.IsEnabled=isOwnTimes;
+		}
+
+		///<summary>The controls on the right into the automatic rule they show. The parts of the day this build does not know are kept as read.</summary>
+		private void StoreAutoRule() {
+			if(_indexAutoRule<0 || _indexAutoRule>=_listAutoRules.Count) {
+				return;
+			}
+			SchedulingAutoRuleDraft schedulingAutoRuleDraft=_listAutoRules[_indexAutoRule];
+			schedulingAutoRuleDraft.Name=textArName.Text;
+			schedulingAutoRuleDraft.IsEnabled=checkArEnabled.Checked==true;
+			schedulingAutoRuleDraft.ProcCodesText=textArCodes.Text;
+			schedulingAutoRuleDraft.Mode=comboArMode.GetSelected<string>()??schedulingAutoRuleDraft.Mode;
+			schedulingAutoRuleDraft.LatestDaysText=textArLatest.Text;
+			schedulingAutoRuleDraft.MaxMinutesText=textArMax.Text;
+			schedulingAutoRuleDraft.UseProviderPreset=checkArPreset.Checked==true;
+			schedulingAutoRuleDraft.WindowsText=textArTimes.Text;
+			schedulingAutoRuleDraft.Urgency=comboArUrgency.GetSelected<string>()??schedulingAutoRuleDraft.Urgency;
+			List<string> listParts=schedulingAutoRuleDraft.PartsOfDay.Where(x => !SchedulingReleaseRulesLogic.ListPartsOfDay.Contains(x)).ToList();
+			if(checkArMorning.Checked==true) {
+				listParts.Add(SchedulingReleaseRulesLogic.PartMorning);
+			}
+			if(checkArAfternoon.Checked==true) {
+				listParts.Add(SchedulingReleaseRulesLogic.PartAfternoon);
+			}
+			if(checkArEvening.Checked==true) {
+				listParts.Add(SchedulingReleaseRulesLogic.PartEvening);
+			}
+			schedulingAutoRuleDraft.PartsOfDay=listParts;
+			schedulingAutoRuleDraft.NeedsAssistant=checkArAssistant.Checked==true;
+			schedulingAutoRuleDraft.WithNextRecall=checkArRecall.Checked==true;
+		}
+
+		///<summary>A new automatic rule (SchedulingReleaseRulesLogic.NewAutoRule), selected to be filled in.</summary>
+		private void AddAutoRule() {
+			StoreAutoRule();
+			_listAutoRules.Add(SchedulingReleaseRulesLogic.NewAutoRule());
+			_indexAutoRule=_listAutoRules.Count-1;
+			FillAutoRules();
+		}
+
+		private void RemoveAutoRule() {
+			if(_indexAutoRule<0 || _indexAutoRule>=_listAutoRules.Count) {
+				return;
+			}
+			_listAutoRules.RemoveAt(_indexAutoRule);
+			_indexAutoRule=Math.Min(_indexAutoRule,_listAutoRules.Count-1);
+			FillAutoRules();
+		}
 		#endregion Filling the controls
 
 		///<summary>The rows of every tab as a draft (the visit type and the reason shown stored first).</summary>
 		private SchedulingRuleDraft GetDraft() {
 			StoreVisitType();
 			StoreReason();
+			StoreAutoRule();
 			SchedulingRuleDraft schedulingRuleDraft=new SchedulingRuleDraft();
 			//General
 			schedulingRuleDraft.Name=textName.Text;
@@ -658,6 +822,17 @@ namespace OpenPmsDental {
 			schedulingRuleDraft.TaskListCancelled=GetNum(comboListCancelled);
 			schedulingRuleDraft.TaskListWaitlistJoined=GetNum(comboListWaitlist);
 			schedulingRuleDraft.TaskListBookedFromRelease=GetNum(comboListRelease);
+			//Releases (the providers' defaults as read: each provider's window edits its own)
+			schedulingRuleDraft.ReleasesEnabled=checkRelEnabled.Checked==true;
+			schedulingRuleDraft.DefaultLatestDaysText=textRelLatest.Text;
+			schedulingRuleDraft.SoonDaysText=textRelSoon.Text;
+			schedulingRuleDraft.ExhaustedTaskListNum=GetNum(comboRelExhausted);
+			schedulingRuleDraft.NotifyStaffSchedule=checkRelNotifyStaff.Checked==true;
+			schedulingRuleDraft.NotifyWaitingSignature=checkRelNotifyWaiting.Checked==true;
+			schedulingRuleDraft.ExpiryStaffTask=checkRelExpiryTask.Checked==true;
+			schedulingRuleDraft.ReopenOnCancel=checkRelReopen.Checked==true;
+			schedulingRuleDraft.AutoRules=_listAutoRules.Select(x => x.Copy()).ToList();
+			schedulingRuleDraft.Presets=_schedulingRuleDraft.Presets.ToList();
 			return schedulingRuleDraft;
 		}
 

@@ -1,6 +1,7 @@
 // API-SET-3 (docs/specs/api-practice-settings.md, sections 4 and 5): the gallery and the layout audit of Setup > Appointments > Online Scheduling (the
 // list of rule sets with and without clinics, the reason in its place when the API does not serve them or does not answer) and of its Edit Rule Set
-// window at each of its eight tabs (a new rule set, a saved one with and without clinics, a hidden record it names). The real windows with fictional
+// window at each of its tabs (a new rule set, a saved one with and without clinics, a hidden record it names; SREL-2's Releases tab with an automatic
+// rule the patient books, one staff schedule, one with its own times, and a new rule set's). The real windows with fictional
 // rule sets and records, no network and no database. The audit runs everywhere; the pictures are opt-in (OPMS_APISET3_GALLERY:
 // <window>-<state>-<100|150>.png; OPMS_UI_DOC_SCREENSHOTS: the how-to pictures) and need a connected desktop.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -21,7 +22,7 @@ namespace OpenPmsApi.Tests {
 		private static readonly string[] _arrayStates={
 			"rules-list","rules-list-noclinics","rules-notserved","rules-notanswering",
 			"rule-new","rule-general","rule-general-noclinics","rule-visittypes","rule-visittypes-second","rule-hours","rule-booking","rule-statuses",
-			"rule-cancellation","rule-requests","rule-stafftasks",
+			"rule-cancellation","rule-requests","rule-stafftasks","rule-releases","rule-releases-staff","rule-releases-owntimes","rule-releases-new",
 		};
 
 		[TestMethod]
@@ -62,6 +63,7 @@ namespace OpenPmsApi.Tests {
 				WpfGalleryKit.Render(CreateWindow("rule-visittypes"),Path.Combine(folder!,"howto-online-scheduling-visit-types.png"),1f);
 				WpfGalleryKit.Render(CreateWindow("rule-hours"),Path.Combine(folder!,"howto-online-scheduling-hours.png"),1f);
 				WpfGalleryKit.Render(CreateWindow("rule-cancellation"),Path.Combine(folder!,"howto-online-scheduling-cancellation.png"),1f);
+				WpfGalleryKit.Render(CreateWindow("rule-releases"),Path.Combine(folder!,"howto-online-scheduling-releases.png"),1f);
 			});
 		}
 
@@ -108,10 +110,10 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
-		///<summary>Edit Rule Set: the eight tabs of the design; every tab's rows read back as the rule set, so OK sends nothing; without clinics no clinic
+		///<summary>Edit Rule Set: the tabs of the design (SREL-2's Releases last); every tab's rows read back as the rule set, so OK sends nothing; without clinics no clinic
 		///row; a hidden record the rule set names is offered, marked; a new rule set's rows are its defaults.</summary>
 		[TestMethod]
-		public void Edit_EightTabs_RowsReadBackAsTheRuleSet_HiddenMarked() {
+		public void Edit_EveryTab_RowsReadBackAsTheRuleSet_HiddenMarked() {
 			WpfGalleryKit.RunSta(() => {
 				SchedulingRuleChoices schedulingRuleChoices=SchedulingRulesTests.Choices(hasClinics:true);
 				FrmSchedulingRuleEdit frmSchedulingRuleEdit=(FrmSchedulingRuleEdit)CreateWindow("rule-general");
@@ -173,6 +175,40 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>SREL-2, the Releases tab: the rules listed with how they are scheduled; Add shows a new rule to fill in, a rule typed is kept when another
+		///is selected, Remove takes it; a staff rule shows staff's preferences instead of the times; the rows read back as the rule set.</summary>
+		[TestMethod]
+		public void Edit_Releases_AutoRules_AddSelectRemove() {
+			WpfGalleryKit.RunSta(() => {
+				FrmSchedulingRuleEdit frmSchedulingRuleEdit=(FrmSchedulingRuleEdit)CreateWindow("rule-releases");
+				WpfControls.UI.Grid gridAutoRules=Field<WpfControls.UI.Grid>(frmSchedulingRuleEdit,"gridAutoRules");
+				CollectionAssert.AreEqual(new[] { "Online, defaults","Staff, Soon","Online, own times" },
+					gridAutoRules.ListGridRows.Select(x => x.Cells[2].Text).ToList());
+				Assert.AreEqual("",gridAutoRules.ListGridRows[1].Cells[1].Text,"The crowns rule is off.");
+				Assert.AreEqual(System.Windows.Visibility.Visible,Field<WpfControls.UI.Panel>(frmSchedulingRuleEdit,"panelArSelf").Visibility);
+				Assert.AreEqual(System.Windows.Visibility.Collapsed,Field<WpfControls.UI.Panel>(frmSchedulingRuleEdit,"panelArStaff").Visibility);
+				Field<WpfControls.UI.TextBox>(frmSchedulingRuleEdit,"textArName").Text="Fillings, one surface";
+				frmSchedulingRuleEdit.SelectAutoRule(1);
+				Assert.AreEqual(System.Windows.Visibility.Visible,Field<WpfControls.UI.Panel>(frmSchedulingRuleEdit,"panelArStaff").Visibility);
+				Assert.AreEqual("D2740, D2750",Field<WpfControls.UI.TextBox>(frmSchedulingRuleEdit,"textArCodes").Text);
+				Invoke(frmSchedulingRuleEdit,"AddAutoRule");
+				SchedulingRuleDraft schedulingRuleDraft=frmSchedulingRuleEdit.GetDraftShown();
+				Assert.AreEqual(4,schedulingRuleDraft.AutoRules.Count);
+				Assert.AreEqual("Fillings, one surface",schedulingRuleDraft.AutoRules[0].Name);
+				Assert.AreEqual("Releases: automatic rule 4: type a name for the rule.",
+					SchedulingRuleLogic.Check(schedulingRuleDraft,SchedulingRulesTests.Choices(),out string tab));
+				Assert.AreEqual(SchedulingRuleTabs.Releases,tab);
+				Invoke(frmSchedulingRuleEdit,"RemoveAutoRule");
+				Assert.AreEqual(3,frmSchedulingRuleEdit.GetDraftShown().AutoRules.Count);
+				FrmSchedulingRuleEdit frmNew=(FrmSchedulingRuleEdit)CreateWindow("rule-releases-new");
+				SchedulingRuleDraft schedulingRuleDraftNew=frmNew.GetDraftShown();
+				Assert.IsFalse(schedulingRuleDraftNew.ReleasesEnabled);
+				Assert.AreEqual("45",schedulingRuleDraftNew.DefaultLatestDaysText);
+				Assert.AreEqual(0,schedulingRuleDraftNew.AutoRules.Count);
+				Assert.IsTrue(Field<WpfControls.UI.Label>(frmNew,"labelAutoRuleNone").Visible);
+			});
+		}
+
 		///<summary>What a button's click runs (the window's private method of that name).</summary>
 		private static void Invoke(object instance,string method) {
 			instance.GetType().GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(instance,null);
@@ -186,6 +222,12 @@ namespace OpenPmsApi.Tests {
 		private static SchedulingRule GetRuleShown() {
 			SchedulingRule schedulingRule=SchedulingRulesTests.RuleFull();
 			schedulingRule.OperatoryNums=new List<long> { 1,2,3,5 };
+			schedulingRule.Releases=SchedulingReleaseRulesTests.ReleasesFull();
+			schedulingRule.Releases.AutoRules!.Add(new SchedulingReleaseAutoRule { Name="Cleanings on Saturdays",IsEnabled=true,
+				ProcCodes=new List<string> { "D1110","D1120" },Mode=SchedulingReleaseLogic.ModeSelf,UseProviderPreset=false,MaxMinutes=60,
+				Windows=new List<SchedulingReleaseWindowPattern> { new SchedulingReleaseWindowPattern { Days=new List<string> { "Saturday" },Start="09:00",End="12:00" } },
+				Preferences=new SchedulingReleasePreferences { Urgency=SchedulingReleaseLogic.UrgencyRoutine,PartsOfDay=new List<string>(),WithNextRecall=false,
+					NeedsAssistant=false } });
 			return schedulingRule;
 		}
 
@@ -222,7 +264,7 @@ namespace OpenPmsApi.Tests {
 				WpfGalleryKit.RaiseLoad(frmSchedulingRules);
 				return frmSchedulingRules;
 			}
-			SchedulingRule? schedulingRule=state=="rule-new" ? null : GetRuleShown();
+			SchedulingRule? schedulingRule=state=="rule-new" || state=="rule-releases-new" ? null : GetRuleShown();
 			FrmSchedulingRuleEdit frmSchedulingRuleEdit=new FrmSchedulingRuleEdit(schedulingRuleChoices,schedulingRule,null,x => true,
 				state=="rule-cancellation" ? () => "D9987" : (Func<string?>?)null);
 			WpfGalleryKit.RaiseLoad(frmSchedulingRuleEdit);
@@ -233,10 +275,17 @@ namespace OpenPmsApi.Tests {
 				: state=="rule-cancellation" ? SchedulingRuleTabs.Cancellation
 				: state=="rule-requests" ? SchedulingRuleTabs.Requests
 				: state=="rule-stafftasks" ? SchedulingRuleTabs.StaffTasks
+				: state.StartsWith("rule-releases",StringComparison.Ordinal) ? SchedulingRuleTabs.Releases
 				: SchedulingRuleTabs.General;
 			frmSchedulingRuleEdit.SelectTab(tab);
 			if(state=="rule-visittypes-second") {
 				frmSchedulingRuleEdit.SelectVisitType(1);
+			}
+			if(state=="rule-releases-staff") {
+				frmSchedulingRuleEdit.SelectAutoRule(1);
+			}
+			if(state=="rule-releases-owntimes") {
+				frmSchedulingRuleEdit.SelectAutoRule(2);
 			}
 			return frmSchedulingRuleEdit;
 		}

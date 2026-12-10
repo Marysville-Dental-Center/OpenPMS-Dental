@@ -45,4 +45,4 @@ OpenPMS-Dental-API-Service `4b2bb39` (not yet deployed); the tests here run agai
 ## Not in this package
 
 SREL-2: the provider's preset group in the provider's window, and the Releases tab with API-SET-3's rule set window (design, section 5).
-Until then a provider's preset is kept only in the API's rule set; a new release's empty values take it there.
+Built since: [SREL-2](SREL-2.md).

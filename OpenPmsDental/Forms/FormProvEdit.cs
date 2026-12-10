@@ -235,6 +235,7 @@ namespace OpenPmsDental{
 				this.DisableAllExcept();
 				//Make the cancel button the only thing the user can click on.
 			}
+			ReleaseDefaults_Load();//SREL-2: the Online Scheduling tab, with an OpenPMS API address
 			if(PrefC.HasClinicsEnabled) {
 				_listProviderClinicLinks=ProviderClinicLinks.GetForProvider(ProviderCur.ProvNum);
 				//If there are no ProviderClinicLinks, then the provider is associated to all clinics.
@@ -558,6 +559,9 @@ namespace OpenPmsDental{
 			ProviderCur.ProvNumBillingOverride=comboProv.GetSelectedProvNum();
 			if(comboClaimForm.SelectedIndex!=-1) {
 				ProviderCur.ClaimFormNum=comboClaimForm.GetSelected<long>();//26.2: overrides the plan's claim form on new claims
+			}
+			if(!ReleaseDefaults_Save()) {//SREL-2: the provider's online scheduling defaults, sent before anything of the provider is saved
+				return;
 			}
 			if(IsNew) {
 				long provNum=Providers.Insert(ProviderCur);

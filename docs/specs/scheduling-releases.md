@@ -1,7 +1,9 @@
 # Scheduling releases: the provider decides how a planned visit gets scheduled (SREL)
 
-Status (2026-12-07): SREL-1 built ([port note](../port-notes/SREL-1.md); how-to
-[release-a-planned-appointment.md](../how-to/release-a-planned-appointment.md)); SREL-2 not built. The owner's choices of 2026-12-07 are in
+Status (2026-12-09): SREL-1 built ([port note](../port-notes/SREL-1.md); how-to
+[release-a-planned-appointment.md](../how-to/release-a-planned-appointment.md)); SREL-2 built ([port note](../port-notes/SREL-2.md); how-tos
+[a provider's defaults](../how-to/release-a-planned-appointment.md#set-a-providers-defaults) and
+[set-up-online-scheduling.md](../how-to/set-up-online-scheduling.md)), its owner questions in its port note. The owner's choices of 2026-12-07 are in
 section 7. The API's part
 is specified (OpenPMS-Dental-API `16c5154`, `/scheduling/releases`, tag `SchedulingReleases`; `aec6844`, urgency and priority; `b72c4c7`, the
 preview of the options); the API's

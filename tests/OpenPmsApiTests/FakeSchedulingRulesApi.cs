@@ -1,7 +1,8 @@
 // API-SET-3: the fake API's online scheduling booking rule sets (docs/specs/api-practice-settings.md, section 5; the specification's SchedulingRules
 // operations): list paged by Offset and Limit; create (422 for an appointment type or a late fee code that does not exist, each field in the problem's
 // errors; 409 once when a test asks); get with an ETag; update with If-Match (412 when changed elsewhere), each field sent replacing the one held (a
-// list or a part whole, a null clearing it); delete with If-Match; PatientServicesSetup on every save (403 for the users a test names). Listed in the
+// list or a part whole, a null clearing it); delete with If-Match; PatientServicesSetup on every save (403 for the users a test names). SREL-2: a
+// provider's defaults naming an operatory that does not exist are refused (422, Releases.Presets[i].OperatoryNums). Listed in the
 // capabilities' "scheduling" part while IsServed. In memory, synthetic data only. Served by FakeApiServer for /scheduling/rules when a test gives the
 // server one (FakeApiServer.SchedulingRules).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -26,6 +27,8 @@ namespace OpenPmsApi.Tests {
 		public HashSet<long> AppointmentTypeNums { get; }=new HashSet<long> { 8,9,10,11,12 };
 		///<summary>The procedure codes that exist; a late fee code naming another is refused (422).</summary>
 		public HashSet<string> ProcCodes { get; }=new HashSet<string>(StringComparer.Ordinal) { "D9986","D9987" };
+		///<summary>SREL-2: the operatories that exist; a provider's defaults naming another are refused (422).</summary>
+		public HashSet<long> OperatoryNums { get; }=new HashSet<long> { 1,2,3,4 };
 		///<summary>Whether the capabilities list the five operations (a "scheduling" part).</summary>
 		public bool IsServed { get; set; }=true;
 		///<summary>The capabilities' "scheduling" part's Enabled.</summary>
@@ -169,6 +172,7 @@ namespace OpenPmsApi.Tests {
 					schedulingRuleNew.RuleNum=++_numLast;
 					//The API's defaults for what the program never sends.
 					schedulingRuleNew.Links??=new SchedulingLinkRules { LifetimeDays=21,ConfirmValidDaysAfter=3 };
+					schedulingRuleNew.Releases??=new SchedulingReleaseRules();
 					if(schedulingRuleNew.Requests!=null) {
 						schedulingRuleNew.Requests.MaxPreferredTimes??=3;
 					}
@@ -233,6 +237,13 @@ namespace OpenPmsApi.Tests {
 			string? feeProcCode=schedulingRule.Cancellation?.FeeProcCode;
 			if(feeProcCode!=null && !ProcCodes.Contains(feeProcCode)) {
 				listFieldErrors.Add(new FieldError { Field="Cancellation.FeeProcCode",Code="proc_code_not_found",Message="No such procedure code." });
+			}
+			List<SchedulingReleasePreset> listPresets=schedulingRule.Releases?.Presets??new List<SchedulingReleasePreset>();
+			for(int i=0;i<listPresets.Count;i++) {
+				if((listPresets[i].OperatoryNums??new List<long>()).Any(x => !OperatoryNums.Contains(x))) {
+					listFieldErrors.Add(new FieldError { Field="Releases.Presets["+i.ToString(CultureInfo.InvariantCulture)+"].OperatoryNums",
+						Code="operatory_not_found",Message="No such operatory." });
+				}
 			}
 			return listFieldErrors;
 		}

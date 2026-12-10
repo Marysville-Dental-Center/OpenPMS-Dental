@@ -1,7 +1,8 @@
 // API-SET-3 (docs/specs/api-practice-settings.md, sections 2.3, 4 and 5): Setup > Appointments > Online Scheduling against the fake API
-// (FakeSchedulingRulesApi) and without a server: the list read by name and page by page, a part not served or turned off, a create's JSON (no Links,
-// Releases or Requests.MaxPreferredTimes), an update sending only the fields changed with If-Match (a list or a part whole, a cleared value as null,
-// never Links or Releases, Requests carrying the rule set's own MaxPreferredTimes), 412, 409, 422 (each field by the window's tab and label), 403,
+// (FakeSchedulingRulesApi) and without a server: the list read by name and page by page, a part not served or turned off, a create's JSON (no Links
+// or Requests.MaxPreferredTimes; the Releases tab's part whole since SREL-2), an update sending only the fields changed with If-Match (a list or a part
+// whole, a cleared value as null, never Links, Requests carrying the rule set's own MaxPreferredTimes), 412, 409, 422 (each field by the window's tab
+// and label), 403,
 // delete with If-Match, each tab's JSON both ways, the checks before sending (and the tab they are on), the times, the grid's texts, the permission,
 // and the menu entry only with an API address. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -130,7 +131,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Create_EveryTab_TheJsonSent_NoLinksReleasesOrMaxPreferredTimes_AndReadBack() {
+		public void Create_EveryTab_TheJsonSent_NoLinksOrMaxPreferredTimes_AndReadBack() {
 			using Rig rig=new Rig();
 			SchedulingRuleChoices schedulingRuleChoices=Choices();
 			SchedulingRuleDraft schedulingRuleDraft=NewDraftValid(" Weekday booking ");
@@ -155,13 +156,14 @@ namespace OpenPmsApi.Tests {
 				+"\"Day\":\"Wednesday\",\"Open\":\"08:00\"},{\"Close\":\"17:00\",\"Day\":\"Thursday\",\"Open\":\"08:00\"},{\"Close\":\"14:00\",\"Day\":\"Friday\","
 				+"\"Open\":\"08:00\"}],\"IsEnabled\":true,\"LeadTime\":\"01:00:00\",\"MaxDaysAhead\":90,\"MaxFutureAppointments\":2,\"Name\":\"Weekday booking\","
 				+"\"OperatoryNums\":[1,2],\"Packing\":{\"EmptyDayWallsOnly\":false,\"Enabled\":false,\"MaxDeadAir\":\"00:30:00\",\"MinUsableGap\":\"01:00:00\"},"
+				+"\"Releases\":{\"AutoRules\":[],\"DefaultLatestDays\":45,\"Enabled\":false,\"ExpiryStaffTask\":true,\"NotifyStaffSchedule\":true,"
+				+"\"NotifyWaitingSignature\":true,\"Presets\":[],\"ReopenOnCancel\":true,\"SoonDays\":14},"
 				+"\"Requests\":{\"Length\":\"01:00:00\",\"ReasonTypes\":[{\"AppointmentTypeNum\":11,\"NeedsProcedures\":false,\"Reason\":\"Toothache\"}],"
 				+"\"RecallHoldDays\":30},\"SlotStep\":\"00:30:00\",\"StaffTasks\":{\"Booked\":true,\"BookedFromLink\":true,\"BookedFromRelease\":true,\"Cancelled\":true,"
 				+"\"TaskListNum\":21,\"TaskLists\":{\"NewPatientBooked\":22},\"WaitlistJoined\":true},\"VisitTypes\":[{\"AppointmentTypeNum\":9,"
 				+"\"Audiences\":[\"ExistingPatient\"],\"IsDefault\":true,\"Mode\":\"Book\"}],\"Waitlist\":{\"Enabled\":true,\"MinDaysOut\":7}}",rig.BodyLast("POST"));
 			JsonObject jsonObjectSent=rig.BodyLastObject("POST");
 			Assert.IsFalse(jsonObjectSent.ContainsKey("Links"));
-			Assert.IsFalse(jsonObjectSent.ContainsKey("Releases"));
 			Assert.IsFalse(jsonObjectSent["Requests"]!.AsObject().ContainsKey("MaxPreferredTimes"),"A constant: the API's default.");
 			//Read back: the rows are what was typed; the API's defaults for the constants are not shown and a read-back sends nothing.
 			SchedulingRule schedulingRuleBack=rig.Client.Read().Rules.Single();
@@ -218,7 +220,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Update_ListsAndPartsSentWhole_NeverLinksOrReleases_RequestsKeepMaxPreferredTimes() {
+		public void Update_ListsAndPartsSentWhole_NeverLinks_ReleasesOnlyChanged_RequestsKeepMaxPreferredTimes() {
 			using Rig rig=new Rig();
 			SchedulingRule schedulingRuleSeed=rig.Fake.Add("Weekdays",x => x.Requests!.MaxPreferredTimes=5);
 			ApiResponse<SchedulingRule> apiResponse=rig.Client.Get(schedulingRuleSeed.RuleNum);
@@ -240,13 +242,13 @@ namespace OpenPmsApi.Tests {
 				+"\"RecallHoldDays\":14,\"TaskListNum\":21,\"TaskPriority\":null,\"MaxPreferredTimes\":5}",jsonObjectSent["Requests"]!.ToJsonString(),
 				"The part whole, its null members written, and the rule set's own MaxPreferredTimes carried back.");
 			Assert.IsFalse(jsonObjectSent.ContainsKey("Links"));
-			Assert.IsFalse(jsonObjectSent.ContainsKey("Releases"));
+			Assert.IsFalse(jsonObjectSent.ContainsKey("Releases"),"The Releases tab not changed: not sent.");
 			SchedulingRule schedulingRuleStored=rig.Fake.Get(schedulingRuleSeed.RuleNum);
 			Assert.AreEqual(5,schedulingRuleStored.Requests!.MaxPreferredTimes);
 			Assert.AreEqual(14,schedulingRuleStored.Requests.RecallHoldDays);
 			Assert.AreEqual(21,schedulingRuleStored.Links!.LifetimeDays);
 			Assert.AreEqual(30,schedulingRuleStored.Releases!.DefaultLatestDays);
-			//Every tab changed at once: still never Links or Releases.
+			//Every tab but Releases changed at once: still never Links, and Releases not sent.
 			ApiResponse<SchedulingRule> apiResponse2=rig.Client.Get(schedulingRuleSeed.RuleNum);
 			SchedulingRuleDraft schedulingRuleDraft2=SchedulingRuleLogic.FromRule(apiResponse2.Value!);
 			schedulingRuleDraft2.IsEnabled=false;
@@ -746,11 +748,11 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(SchedulingRuleLogic.IsMenuShown(hasAddress:false));
 		}
 
-		///<summary>The window edits every field of the specification's update but Links and Releases (design 2.3; the Releases tab is SREL-2's).</summary>
+		///<summary>The window edits every field of the specification's update but Links (design 2.3); Releases since SREL-2.</summary>
 		[TestMethod]
-		public void FieldsEdited_EveryUpdateFieldButLinksAndReleases() {
+		public void FieldsEdited_EveryUpdateFieldButLinks() {
 			List<string> listUpdate=typeof(SchedulingRuleUpdate).GetProperties().Select(x => x.Name).ToList();
-			CollectionAssert.AreEquivalent(listUpdate.Except(new[] { "Links","Releases" }).ToList(),SchedulingRuleLogic.FieldsEdited.ToList());
+			CollectionAssert.AreEquivalent(listUpdate.Except(new[] { "Links" }).ToList(),SchedulingRuleLogic.FieldsEdited.ToList());
 		}
 		#endregion Checks, times, texts
 	}

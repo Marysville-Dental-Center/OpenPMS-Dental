@@ -1124,6 +1124,20 @@ OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizOperatory.Design
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizOperatory.Designer.cs	butAdvanced	705,180	82,26	
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizOperatory.Designer.cs	label4	705,114	217,62	
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizOperatory.Designer.cs	.		930,530	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	groupReleases	8,8	850,392	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelIntro	8,22	834,32	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelMessage	8,58	834,46	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	gridRules	8,58	834,124	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelEditing	8,190	834,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelOps	8,217	104,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	comboOps	118,217	320,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelTimes	8,244	104,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	textTimes	118,244	320,104	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelTimesHint	446,244	396,104	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelLatest	8,356	104,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	textLatest	118,356	48,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	labelLatestUnit	172,356	670,23	
+OpenPmsDental/User Controls/UserControlReleaseDefaults.Designer.cs	.		866,408	
 OpenPmsDental/User Controls/UserControlSchedulingRelease.Designer.cs	labelChoice	8,8	110,23	
 OpenPmsDental/User Controls/UserControlSchedulingRelease.Designer.cs	comboChoice	124,8	302,23	
 OpenPmsDental/User Controls/UserControlSchedulingRelease.Designer.cs	labelStateCaption	8,35	110,23	

@@ -243,6 +243,65 @@
 					</ui:GroupBox>
 				</ui:Panel>
 			</ui:TabPage>
+			<ui:TabPage x:Name="tabReleases" Header="Releases">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:CheckBox x:Name="checkRelEnabled" Width="772" Height="18" Margin="8,8,0,0" Text="Providers' releases are on (off: releases can be made, but offer no times and send nothing)" CheckAlign="MiddleLeft" />
+					<ui:Label x:Name="labelRelLatest" Width="170" Height="23" Margin="8,32,0,0" Text="A release stays open for" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textRelLatest" Width="50" Height="23" Margin="184,32,0,0" MaxLength="3" />
+					<ui:Label x:Name="labelRelLatestUnit" Width="146" Height="23" Margin="240,32,0,0" Text="days (1 to 365)" VAlign="Center" />
+					<ui:Label x:Name="labelRelSoon" Width="170" Height="23" Margin="8,59,0,0" Text="Soon means within" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textRelSoon" Width="50" Height="23" Margin="184,59,0,0" MaxLength="2" />
+					<ui:Label x:Name="labelRelSoonUnit" Width="146" Height="23" Margin="240,59,0,0" Text="days (1 to 90)" VAlign="Center" />
+					<ui:Label x:Name="labelRelExhausted" Width="170" Height="23" Margin="8,86,0,0" Text="Options all taken: task in" HAlign="Right" VAlign="Center" />
+					<ui:ComboBox x:Name="comboRelExhausted" Width="202" Height="23" Margin="184,86,0,0" />
+					<ui:Label x:Name="labelRelExhaustedHint" Width="202" Height="36" Margin="184,111,0,0" IsWrap="True" Text="For a provider with no user; None: the Staff tasks tab's list" />
+					<ui:GroupBox x:Name="groupRelNotices" Width="384" Height="114" Margin="396,30,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Messages and tasks">
+						<ui:CheckBox x:Name="checkRelNotifyStaff" Width="368" Height="18" Margin="8,22,0,0" Text="Tell the patient of a staff release, inviting their times" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkRelNotifyWaiting" Width="368" Height="18" Margin="8,44,0,0" Text="Tell the patient once when a release waits for their signature" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkRelExpiryTask" Width="368" Height="18" Margin="8,66,0,0" Text="A task to call the patient when a release expires unbooked" CheckAlign="MiddleLeft" />
+						<ui:CheckBox x:Name="checkRelReopen" Width="368" Height="18" Margin="8,88,0,0" Text="Open a booked release again when its visit is cancelled" CheckAlign="MiddleLeft" />
+					</ui:GroupBox>
+					<ui:GroupBox x:Name="groupRelAuto" Width="772" Height="318" Margin="8,152,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Automatic releases">
+						<ui:Label x:Name="labelRelAutoHead" Width="756" Height="32" Margin="8,20,0,0" IsWrap="True" Text="A rule releases routine work with no one deciding: a planned appointment, or signed treatment no appointment holds, whose procedures the rule's codes all cover, is released with the rule's values." />
+						<ui:Grid x:Name="gridAutoRules" Width="300" Height="220" Margin="8,56,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Rules" />
+						<ui:Button x:Name="butAddAutoRule" Width="90" Height="24" Margin="8,284,0,0" Text="Add" Icon="Add" />
+						<ui:Button x:Name="butRemoveAutoRule" Width="90" Height="24" Margin="104,284,0,0" Text="Remove" Icon="DeleteX" />
+						<ui:Label x:Name="labelAutoRuleNone" Width="448" Height="40" Margin="316,56,0,0" Text="Add a rule, or select one to change it." IsWrap="True" />
+						<ui:Panel x:Name="panelAutoRule" Width="446" Height="246" Margin="316,56,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+							<ui:Label x:Name="labelArName" Width="104" Height="23" Margin="0,0,0,0" Text="Name" HAlign="Right" VAlign="Center" />
+							<ui:TextBox x:Name="textArName" Width="236" Height="23" Margin="110,0,0,0" MaxLength="60" />
+							<ui:CheckBox x:Name="checkArEnabled" Width="86" Height="18" Margin="354,3,0,0" Text="On" CheckAlign="MiddleLeft" />
+							<ui:Label x:Name="labelArCodes" Width="104" Height="23" Margin="0,27,0,0" Text="Codes" HAlign="Right" VAlign="Center" />
+							<ui:TextBox x:Name="textArCodes" Width="330" Height="23" Margin="110,27,0,0" MaxLength="500" />
+							<ui:Label x:Name="labelArCodesHint" Width="330" Height="18" Margin="110,51,0,0" Text="Codes or ranges: D1110, D2140-D2394" VAlign="Center" />
+							<ui:Label x:Name="labelArMode" Width="104" Height="23" Margin="0,71,0,0" Text="Scheduling" HAlign="Right" VAlign="Center" />
+							<ui:ComboBox x:Name="comboArMode" Width="200" Height="23" Margin="110,71,0,0" />
+							<ui:Label x:Name="labelArLatest" Width="104" Height="23" Margin="0,98,0,0" Text="Latest date" HAlign="Right" VAlign="Center" />
+							<ui:TextBox x:Name="textArLatest" Width="50" Height="23" Margin="110,98,0,0" MaxLength="3" />
+							<ui:Label x:Name="labelArLatestUnit" Width="274" Height="23" Margin="166,98,0,0" Text="days (blank: the provider's, else the rule set's)" VAlign="Center" />
+							<ui:Label x:Name="labelArMax" Width="104" Height="23" Margin="0,125,0,0" Text="Longest visit" HAlign="Right" VAlign="Center" />
+							<ui:TextBox x:Name="textArMax" Width="50" Height="23" Margin="110,125,0,0" MaxLength="3" />
+							<ui:Label x:Name="labelArMaxUnit" Width="274" Height="23" Margin="166,125,0,0" Text="minutes (10 to 600)" VAlign="Center" />
+							<ui:Panel x:Name="panelArSelf" Width="442" Height="94" Margin="0,150,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+								<ui:CheckBox x:Name="checkArPreset" Width="330" Height="18" Margin="110,2,0,0" Text="Times and operatories from the provider's defaults" CheckAlign="MiddleLeft" />
+								<ui:Label x:Name="labelArTimes" Width="104" Height="23" Margin="0,25,0,0" Text="Times" HAlign="Right" VAlign="Center" />
+								<ui:TextBox x:Name="textArTimes" Width="330" Height="23" Margin="110,25,0,0" MaxLength="500" />
+								<ui:Label x:Name="labelArTimesHint" Width="330" Height="36" Margin="110,50,0,0" IsWrap="True" Text="Mo-Fr 08:00-12:00; Sa 09:00-12:00 (blank: any time in the provider's schedule)" />
+							</ui:Panel>
+							<ui:Panel x:Name="panelArStaff" Width="442" Height="94" Margin="0,150,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+								<ui:Label x:Name="labelArUrgency" Width="104" Height="23" Margin="0,0,0,0" Text="Urgency" HAlign="Right" VAlign="Center" />
+								<ui:ComboBox x:Name="comboArUrgency" Width="150" Height="23" Margin="110,0,0,0" />
+								<ui:Label x:Name="labelArParts" Width="104" Height="23" Margin="0,27,0,0" Text="Only" HAlign="Right" VAlign="Center" />
+								<ui:CheckBox x:Name="checkArMorning" Width="100" Height="18" Margin="110,30,0,0" Text="Mornings" CheckAlign="MiddleLeft" />
+								<ui:CheckBox x:Name="checkArAfternoon" Width="110" Height="18" Margin="214,30,0,0" Text="Afternoons" CheckAlign="MiddleLeft" />
+								<ui:CheckBox x:Name="checkArEvening" Width="106" Height="18" Margin="328,30,0,0" Text="Evenings" CheckAlign="MiddleLeft" />
+								<ui:CheckBox x:Name="checkArAssistant" Width="330" Height="18" Margin="110,52,0,0" Text="Needs an assistant" CheckAlign="MiddleLeft" />
+								<ui:CheckBox x:Name="checkArRecall" Width="330" Height="18" Margin="110,74,0,0" Text="With the next hygiene visit where possible" CheckAlign="MiddleLeft" />
+							</ui:Panel>
+						</ui:Panel>
+					</ui:GroupBox>
+				</ui:Panel>
+			</ui:TabPage>
 		</ui:TabControl>
 		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" IsPrimary="True" Click="butOK_Click" />
 		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
