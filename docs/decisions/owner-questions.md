@@ -2143,3 +2143,27 @@ picker and Fill eForm for a minor and an adult, drawn at 2276300a3; `approved.ts
 The owner approved gallery G-SREL-1 on 2026-12-08: "G-SREL-1: approved" (12 pictures at 100% and 150%, redrawn at 101d0a89a: the
 appointment window's Scheduling tab for a planned appointment, the Chart's Scheduling column, Treatment Plan's Plan + Release and the tracker's
 Released filter; [SREL-1](../port-notes/SREL-1.md); `approved.tsv`).
+
+## FB-3: the staff's second round (2026-12-11)
+
+The requests are quoted in [fb3-revisions.md](../specs/fb3-revisions.md), with the owner's words. The owner first asked for pictures:
+"do not build yet, just give me a gallery of the changes first." Answers on the way, as cards and in words:
+
+- Recall in the Family module: "move the recall table under the family members."
+- What Procedure Info keeps once notes are typed only in group notes: "everyhting it used to do, besides notes".
+- Where the second module goes beside the narrower Family: "Right, as today (Recommended)".
+- The Chart's layout: a new layout was proposed (the tooth chart above, wider; answered "New default, old ones selectable (Recommended)")
+  and then replaced on seeing its mock: "Keep as it was before, but allow the tooth chart itselt to be resized with a cursor in the lower
+  right corner of the tooth chart. If the tooth chart is large, then the procedure buttons area and the procedure notes are moved to the
+  right to make room for the bigger tooth chart. if a user selects to open anohter module on the same screen, the tooth chart goes back to
+  it's original size." Then: "the window #2 (with procedure buttons) should be the same width as the procedure notes below."
+- Edit Procedure Button: "make sure the window is big enough to contain all information. no overlapping boxes and text, etc"
+- "does it autosave when getting out of the group note?": answered that leaving the row, the patient or the module saves, as do closing
+  and log off; a click on the tooth chart, the toolbar, Enter Treatment or Images keeps the draft; Ctrl+Enter saves and Esc drops it.
+  Saving on every click outside the note was offered; the design keeps the rule as built.
+
+The owner approved the gallery of FB-3a to FB-3f on 2026-12-11: "looks good, build it". The calls the design made, shown with the mocks
+and approved with them, are in its section 12: visits are Tx Plan's priorities in list order, the missing ones added; the double-click
+setting removed; default notes kept on completion and Procedure Info's Auto Note prompt gone; the tooth chart never smaller than today
+and remembered per user; Delete only from the active plan, Chart's Delete asking Yes/No the same way; a button's visits counted after the
+patient's highest treatment-planned visit, a code without one using Chart's Priority box.

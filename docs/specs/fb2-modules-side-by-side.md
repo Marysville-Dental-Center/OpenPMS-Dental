@@ -342,6 +342,9 @@ narrow layout for every module and still breaks the layout grid; C answers one p
 
 ### 5.11 The right side of the main window (round 2)
 
+FB-3c ([fb3-revisions.md](fb3-revisions.md), section 4, 2026-12-11) narrows the Family module: Recall under Family Members and Insurance
+Plans as wide as its plans, so Family's natural width is 600 px at 100% instead of 900.
+
 Section 4 set option B (a split main window) aside because modules cut at half width. Staff's round 2 answers that: most modules lay
 out at a fixed natural width (the Account module uses about 990 of 1440 pixels at 100%, Family's insurance column is fixed), so on a wide
 screen the right part of the main window is empty, and a second module fits there without cutting the first. The owner chose this
