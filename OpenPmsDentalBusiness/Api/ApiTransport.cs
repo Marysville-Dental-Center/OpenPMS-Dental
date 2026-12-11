@@ -46,6 +46,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? IdempotencyKey { get; set; }
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
 		public TimeSpan? Timeout { get; set; }
+		///<summary>Sent as Openpms-Background: true, so the API serves it without counting it as the session's activity: a request the program makes
+		///on its own, without the user's input (the event stream's reconnect after a drop). Used by OpenEventStreamAsync.</summary>
+		public bool IsBackground { get; set; }
 		///<summary>Failure statuses the operation answers with its own schema, read as an answer (getHealth's 503 with a SystemHealth).</summary>
 		public IReadOnlyCollection<int>? StatusesAsAnswer { get; set; }
 		///<summary>False: never sent twice, not even when the connection failed (the sign-out at log off).</summary>
@@ -169,6 +172,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private const string MediaProblem="application/problem+json";
 		///<summary>API-EVENTS: the event stream's answer (streamEvents).</summary>
 		private const string MediaEventStream="text/event-stream";
+		///<summary>A request the API serves without counting it as the session's activity (the specification's session rules).</summary>
+		public const string HeaderBackground="Openpms-Background";
 		///<summary>CH-API: X12 at the boundary (the clearinghouse).</summary>
 		public const string MediaX12="application/edi-x12";
 		///<summary>API-PIN2 (3.12): createAuthSession's 403 for a user the communication settings name as a service account (ExcludedUserNames).</summary>
@@ -708,6 +713,9 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			if(lastEventId!="") {
 				httpRequestMessage.Headers.TryAddWithoutValidation("Last-Event-ID",lastEventId);
+			}
+			if(apiCall.IsBackground) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderBackground,"true");
 			}
 			using CancellationTokenSource cancellationTokenSourceHeaders=new CancellationTokenSource(DefaultTimeout,_timeProvider);
 			using CancellationTokenSource cancellationTokenSourceLinked=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken,

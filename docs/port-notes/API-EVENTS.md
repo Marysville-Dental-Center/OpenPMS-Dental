@@ -53,6 +53,10 @@ through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md), "Eve
   before); the session's idle rule is unchanged. The owner agreed on 2026-12-10: "Yes, at sign-in (Recommended)"
   ([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)).
 - **The report retrieval uses the clinic shown at sign-in**, as the timer does.
+- **A reconnect without input is background** (2026-12-10, from the API service's answer: an open stream counts as activity only when it is
+  opened): the first open and the reopen at the user's input count as the session's activity; every other open (after a drop, the API
+  closing the stream, a subscriber's new pattern) sends `Openpms-Background: true` (`ApiCall.IsBackground`), so a reconnect never keeps an
+  idle session open (`Stream_ResumesAfterADropWithLastEventId`, `Stream_ClosesWhileIdleAndReopens`).
 - **The CRM's refresh** stays on its timer: its trigger is a package of its own (crm.md 11.8), as the design says.
 
 ## Tests

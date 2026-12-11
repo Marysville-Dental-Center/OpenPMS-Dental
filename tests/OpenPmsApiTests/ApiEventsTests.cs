@@ -182,7 +182,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Backoff_IsTheDesignsSchedule() {
-			ApiEventStream apiEventStream=new ApiEventStream((a,b,c,d) => throw new InvalidOperationException(),TimeProvider.System,x => { });
+			ApiEventStream apiEventStream=new ApiEventStream((a,b,c,d,e) => throw new InvalidOperationException(),TimeProvider.System,x => { });
 			List<int> listSeconds=Enumerable.Range(0,8).Select(x => (int)apiEventStream.GetBackoff(x).TotalSeconds).ToList();
 			CollectionAssert.AreEqual(new[] { 1,2,5,10,30,60,60,60 },listSeconds);
 			Assert.AreEqual(ApiEventStreamState.Off,apiEventStream.State);
@@ -232,12 +232,15 @@ namespace OpenPmsApi.Tests {
 			harness.Events.Drop();
 			Assert.IsTrue(harness.Events.WaitForConnection(2,_timeSpanWait),"reconnected after the drop");
 			Assert.AreEqual("7",harness.Events.GetConnections()[1].LastEventId);
+			Assert.AreEqual("",harness.Events.GetConnections()[0].Background,"The first open follows the sign-in: it counts as activity.");
+			Assert.AreEqual("true",harness.Events.GetConnections()[1].Background,"A reconnect without input never keeps the session active.");
 			harness.Events.Send(8,"clearinghouse.report.available","/clearinghouse/reports/3",3);
 			WaitUntil(() => received.GetEventNums().Count==2,"event 8");
 			//The API closing the stream (its token expired) reconnects too, with the last id.
 			harness.Events.Close();
 			Assert.IsTrue(harness.Events.WaitForConnection(3,_timeSpanWait),"reconnected after the close");
 			Assert.AreEqual("8",harness.Events.GetConnections()[2].LastEventId);
+			Assert.AreEqual("true",harness.Events.GetConnections()[2].Background);
 			StringAssert.Contains(harness.GetLog(),"Events: the connection dropped");
 		}
 
@@ -294,6 +297,7 @@ namespace OpenPmsApi.Tests {
 			Volatile.Write(ref isActive,true);
 			Assert.IsTrue(harness.Events.WaitForConnection(2,_timeSpanWait),"reopened at the next input");
 			Assert.AreEqual("3",harness.Events.GetConnections()[1].LastEventId);
+			Assert.AreEqual("",harness.Events.GetConnections()[1].Background,"The reopen at the user's input counts as activity.");
 		}
 
 		[TestMethod]

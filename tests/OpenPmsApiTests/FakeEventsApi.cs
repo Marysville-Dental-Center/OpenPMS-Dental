@@ -26,6 +26,8 @@ namespace OpenPmsApi.Tests {
 		public sealed class FakeEventConnection {
 			public string Types="";
 			public string LastEventId="";
+			///<summary>The request's Openpms-Background header ("" when not sent).</summary>
+			public string Background="";
 			internal readonly Channel<string?> Channel=System.Threading.Channels.Channel.CreateUnbounded<string?>();
 			internal bool IsDrop;
 			///<summary>Set when the client closed the connection.</summary>
@@ -119,6 +121,7 @@ namespace OpenPmsApi.Tests {
 			FakeEventConnection fakeEventConnection=new FakeEventConnection();
 			fakeEventConnection.Types=httpContext.Request.Query["Types"].ToString();
 			fakeEventConnection.LastEventId=recordedRequest.GetHeader("Last-Event-ID");
+			fakeEventConnection.Background=recordedRequest.GetHeader("Openpms-Background");
 			httpContext.Response.StatusCode=200;
 			httpContext.Response.ContentType="text/event-stream";
 			httpContext.Response.Headers["Cache-Control"]="no-store";

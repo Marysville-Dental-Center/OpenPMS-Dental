@@ -150,7 +150,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string OperationId="streamEvents";
 		public const string WhyInactive="The user is inactive; the stream is reopened at the next input.";
 		private readonly object _lock=new object();
-		private readonly Func<string,string,TimeSpan,CancellationToken,Task<ApiEventConnection>> _funcOpen;
+		private readonly Func<string,string,TimeSpan,bool,CancellationToken,Task<ApiEventConnection>> _funcOpen;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
 		private readonly ApiEventStreamOptions _apiEventStreamOptions;
@@ -168,10 +168,15 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool _isStopped;
 		///<summary>The current attempt got as far as an open stream (the next wait starts again from the first).</summary>
 		private bool _isConnectedThisAttempt;
+		///<summary>The next open follows the user's input (the first open, or the reopen after the user was inactive): it counts as the session's
+		///activity. Every other open (after a drop, the API closing the stream, a subscriber's new pattern) is made without input and is sent as
+		///background (Openpms-Background: true), so a reconnect never keeps an idle session open. Only the loop's task uses it.</summary>
+		private bool _isNextOpenOnInput=true;
 
-		///<summary>funcOpen(types,lastEventId,readTimeout,cancellationToken) opens the stream (ApiSession.OpenEventStreamAsync: the session's token, a
-		///401 refreshed once); it throws ApiException when the API refuses.</summary>
-		public ApiEventStream(Func<string,string,TimeSpan,CancellationToken,Task<ApiEventConnection>> funcOpen,TimeProvider timeProvider,
+		///<summary>funcOpen(types,lastEventId,readTimeout,isBackground,cancellationToken) opens the stream (ApiSession.OpenEventStreamAsync: the
+		///session's token, a 401 refreshed once; isBackground: not counted as the session's activity); it throws ApiException when the API refuses.
+		///</summary>
+		public ApiEventStream(Func<string,string,TimeSpan,bool,CancellationToken,Task<ApiEventConnection>> funcOpen,TimeProvider timeProvider,
 			Action<string>? actionLog=null,ApiEventStreamOptions? apiEventStreamOptions=null)
 		{
 			_funcOpen=funcOpen;
@@ -294,6 +299,7 @@ namespace OpenPmsDentalBusiness.Api {
 			while(!cancellationToken.IsCancellationRequested) {
 				if(!IsActive()) {
 					SetState(ApiEventStreamState.NotConnected,WhyInactive);
+					_isNextOpenOnInput=true;//the next open is the one at the user's next input
 					if(!await DelayAsync(_apiEventStreamOptions.IdleCheck,cancellationToken).ConfigureAwait(false)) {
 						break;
 					}
@@ -309,8 +315,10 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				bool isReconnectAtOnce=false;
 				_isConnectedThisAttempt=false;
+				bool isBackground=!_isNextOpenOnInput;
+				_isNextOpenOnInput=false;
 				try {
-					isReconnectAtOnce=await ReadStreamAsync(types,cancellationToken).ConfigureAwait(false);
+					isReconnectAtOnce=await ReadStreamAsync(types,isBackground,cancellationToken).ConfigureAwait(false);
 				}
 				catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
 					break;
@@ -354,13 +362,13 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>One connection: open, read events until it ends. True when the loop goes on at once (a subscriber's new pattern: reconnect now;
 		///the user inactive: the loop waits for input), false when the API closed the stream (reconnect after the first wait).</summary>
-		private async Task<bool> ReadStreamAsync(string types,CancellationToken cancellationToken) {
+		private async Task<bool> ReadStreamAsync(string types,bool isBackground,CancellationToken cancellationToken) {
 			string lastEventId;
 			lock(_lock) {
 				lastEventId=_eventNumLast>0 ? _eventNumLast.ToString(CultureInfo.InvariantCulture) : "";
 			}
 			using CancellationTokenSource cancellationTokenSourceConnection=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-			using ApiEventConnection apiEventConnection=await _funcOpen(types,lastEventId,_apiEventStreamOptions.ReadTimeout,cancellationTokenSourceConnection.Token)
+			using ApiEventConnection apiEventConnection=await _funcOpen(types,lastEventId,_apiEventStreamOptions.ReadTimeout,isBackground,cancellationTokenSourceConnection.Token)
 				.ConfigureAwait(false);
 			List<ApiEventSubscription> listRereadOnConnect;
 			lock(_lock) {
