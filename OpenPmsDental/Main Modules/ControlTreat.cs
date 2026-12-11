@@ -54,6 +54,8 @@ namespace OpenPmsDental{
 		private List<Procedure> _listProceduresTP;
 		///<summary>A list of all ProcTP objects for this patient.</summary>
 		private List<ProcTP> _listProcTPs;
+		///<summary>Open PMS (TP-DECLINE): the declines of the patient's plans, by the declined plan's TreatPlanNum.</summary>
+		private Dictionary<long,TreatPlanDecline> _dictTreatPlanDeclines;
 		///<summary>A list of all ProcTP objects for the selected tp.</summary>
 		private List<ProcTP> _listProcTPsSelect;
 		///<summary>Only used for printing graphical chart prior to v17.  Null unless prepping for printing.</summary>
@@ -500,6 +502,9 @@ namespace OpenPmsDental{
 			if(doRefreshData || _listProcTPs==null) {
 				_listProcTPs=ProcTPs.Refresh(PatientCur.PatNum);
 			}
+			if(doRefreshData || _dictTreatPlanDeclines==null) {
+				_dictTreatPlanDeclines=TreatPlanDeclines.GetForPat(PatientCur.PatNum);//Open PMS (TP-DECLINE): the options the patient declined
+			}
 			if(doRefreshData) {
 				_tpModuleData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(PatientCur.PatNum);
 			}
@@ -518,6 +523,9 @@ namespace OpenPmsDental{
 				str=treatPlan.Heading;
 				if(treatPlan.ResponsParty!=0){
 					str+="\r\n"+Lan.g(this,"Responsible Party: ")+Patients.GetLim(treatPlan.ResponsParty).GetNameLF();
+				}
+				if(_dictTreatPlanDeclines.TryGetValue(treatPlan.TreatPlanNum,out TreatPlanDecline treatPlanDecline)) {//Open PMS (TP-DECLINE)
+					str+="\r\n"+TreatPlanDeclines.GetLabel(treatPlan,treatPlanDecline,_listTreatPlans);
 				}
 				row.Cells.Add(str);
 				if(string.IsNullOrEmpty(treatPlan.Signature)) {
@@ -2347,6 +2355,13 @@ namespace OpenPmsDental{
 		private void ToolBarMainSign_Click() {
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus!=TreatPlanStatus.Saved) {
 				MsgBox.Show(this,"You may only sign a saved TP, not an Active or Inactive TP.");
+				return;
+			}
+			//Open PMS (TP-DECLINE, docs/specs/declined-treatment-plans.md): an option the patient declined by signing another is never signed.
+			if(_dictTreatPlanDeclines!=null && _dictTreatPlanDeclines.TryGetValue(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum,
+				out TreatPlanDecline treatPlanDecline))
+			{
+				MsgBox.Show(TreatPlanDeclines.GetSignRefusal(treatPlanDecline,_listTreatPlans));
 				return;
 			}
 			//string patFolder=ImageStore.GetPatientFolder(PatCur,ImageStore.GetPreferredAtoZpath());

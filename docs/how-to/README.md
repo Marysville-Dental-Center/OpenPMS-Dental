@@ -34,6 +34,7 @@ reference when you need more. The screenshots show fictional data only.
 | Guide | What you get |
 |---|---|
 | [Type notes in Progress Notes](type-notes-in-progress-notes.md) | Procedure and group notes typed in their row of the Chart, and several notes signed at once |
+| [See which treatment options a patient declined](see-declined-treatment-options.md) | The saved plans a patient declined by signing another option, labelled in the Treatment Plan module |
 | [Find a patient by a claim number](find-a-patient-by-claim-number.md) | The payer's claim number, or the one Open PMS sent, typed in Select Patient's Claim Number |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |
 | [Work in a window beside the program](work-in-a-window-beside-the-program.md) | Perio Chart, Edit Patient, Commlog and other records kept open while you use the rest of the program |

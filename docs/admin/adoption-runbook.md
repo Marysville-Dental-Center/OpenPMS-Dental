@@ -859,6 +859,9 @@ person reads them all):
   step 4's row check prints it under "Fork tables:", empty;
 - this program's own table of record locks (step 2026120301, a SQL step, FB-2d-1 part C): `TableAdded` for `forkrecordlock` (0 rows: Edit
   Claim writes a claim's hold while the window is open); step 4's row check prints it under "Fork tables:", empty;
+- this program's own table of declined treatment plans (step 2026121001, a SQL step, TP-DECLINE): `TableAdded` for `treatplandecline` (0
+  rows: the OpenPMS API writes a row when a patient signs one of several saved options); step 4's row check prints it under "Fork tables:",
+  empty;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no
