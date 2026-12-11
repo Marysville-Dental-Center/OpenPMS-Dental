@@ -134,6 +134,11 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 - (The mailings to print: CH-MAIL; the payers' settings and payers the practice adds: CH-PAYERS; the interventions a person must
   handle: CH-INTERVENE; all done. Radiographs never go by fax, so that setting needs nothing.)
 - Claim attachments through the API.
+- **The payer's claim number kept on the claim** (owner, 2026-12-10, asked whether the program should keep it when it imports
+  a 277CA: "Yes, plan it"). The 277 import (`Etranss` and `X277`) matches each claim and sets its sent record's ack code, but
+  leaves the payer's claim control number (`REF*1K`, which the API puts in the 277CA it makes when a payer's site takes a
+  claim) only in the 277 itself, seen when someone opens it. Keep it on the claim (which field, `OrigRefNum` or one of its own,
+  is for the design), shown on the claim and searchable, so a claim is found in the payer's records and the other way round.
 - (The program's own 270 in 5010: CH-270; the API's events in place of the timer and Refresh: API-EVENTS; both done.)
 
 Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,

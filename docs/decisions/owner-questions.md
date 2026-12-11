@@ -2013,6 +2013,9 @@ The owner approved galleries G-CH-INTERVENE (the Workflow window's Alerts tab wi
 without the code box; 8 pictures at 100% and 150%) and G-CH-MAIL-2 (the Mark Mailed and Cancel Mailing prompts and the print preview
 with a packet; 6 pictures), both drawn at ccaa24a4b, on 2026-12-10: "approve both" (`approved.tsv`).
 
+Asked on 2026-12-10 whether the program should keep the payer's claim number (`REF*1K`) on the claim when it imports a 277CA, rather
+than only in the 277, the owner: "Yes, plan it" ([roadmap](../roadmap.md), "The clearinghouse through the OpenPMS API: what follows").
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:
