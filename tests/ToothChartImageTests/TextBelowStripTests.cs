@@ -158,7 +158,10 @@ namespace ToothChartImageTests {
 				"textTextBelow.Visible=_isTextBelowSliderPlaced && textTextBelow.HasText;");
 			StringAssert.Contains(SourceText.GetMethod(code,"private void FillTextBelow(List<DataRow> listDataRows) {"),"SetTextBelowVisible();");
 			string layoutControls=SourceText.GetMethod(code,"public void LayoutControls() {");
-			SourceText.AssertInOrder(layoutControls,"LayoutControls","_sheetLayoutController.ReloadSheetLayout(","LayoutTextBelowAfterSheet(");
+			//FB-3b: the part after the sheet layout is LayoutAfterSheet (also run while the tooth chart's grip is dragged), which places the strip after
+			//the tooth chart's size has moved the slider.
+			SourceText.AssertInOrder(layoutControls,"LayoutControls","_sheetLayoutController.ReloadSheetLayout(","LayoutAfterSheet(");
+			SourceText.AssertInOrder(SourceText.GetMethod(code,"private void LayoutAfterSheet("),"LayoutAfterSheet","ToothChart_ApplySize();","LayoutTextBelowAfterSheet(");
 		}
 
 		[TestMethod]

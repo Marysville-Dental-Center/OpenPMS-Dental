@@ -129,7 +129,7 @@ namespace CodeBase {
 			TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,e.TextRectangle,color,e.TextFormat);
 			//FB-3f: a drop-down item with a submenu ends in ">" (docs/specs/fb3-revisions.md, section 7). Drawn with the item's text, not its shortcut.
 			if(IsSubmenuItem(e.Item) && e.Text==e.Item.Text) {
-				DrawSubmenuMark(e.Graphics,e.Item,e.TextFont,color,GetScale(e.Item.Owner));
+				DrawSubmenuMark(e.Graphics,e.Item,e.TextFont,color,GetScale(e.Item.Owner),e.TextRectangle);
 			}
 		}
 
@@ -157,8 +157,13 @@ namespace CodeBase {
 
 		///<summary>FB-3f: ">" ("<" right to left) in the item's font and text colour, in the box at its edge. The program draws it rather than Windows
 		///Forms' arrow, whose rectangle comes from the drop-down's own layout and can fall outside an item whose width the program set.</summary>
-		private static void DrawSubmenuMark(Graphics g,ToolStripItem toolStripItem,Font font,Color color,float scale) {
+		private static void DrawSubmenuMark(Graphics g,ToolStripItem toolStripItem,Font font,Color color,float scale,Rectangle rectangleText) {
 			Rectangle rectangle=GetSubmenuMarkBounds(toolStripItem,scale);
+			//On the item text's own line: the text is drawn in its text rectangle, which need not be centred in the item.
+			if(rectangleText.Height>0) {
+				rectangle.Y=rectangleText.Y;
+				rectangle.Height=rectangleText.Height;
+			}
 			string mark=toolStripItem.RightToLeft==RightToLeft.Yes ? "<" : ">";
 			TextRenderer.DrawText(g,mark,font,rectangle,color,
 				TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);

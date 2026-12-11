@@ -98,9 +98,9 @@ namespace UiRefreshTests {
 			}
 			File.WriteAllLines(Path.Combine(folder,"fb2a-screenshots-failed.txt"),listFailed);
 			Assert.IsTrue(listSaved.Count>0,"No picture made: "+string.Join("; ",listFailed));
-			//The how-to guides' pictures (docs/how-to: type notes in Progress Notes, enter a claim payment), under docs/screenshots' names.
-			foreach((string from,string to) in new[] { ("fb2a-chart-note-in-row","howto-note-in-row"),("fb2a-group-note-in-row","howto-group-note-in-row"),
-				("fb2a-sign-note","howto-sign-notes"),("fb2a-claim-typing","howto-claim-payment") })
+			//The how-to guides' pictures (docs/how-to: type notes in Progress Notes, enter a claim payment), under docs/screenshots' names. Since FB-3a
+			//notes are typed only in group notes, and the group note's picture is FB3Gallery's.
+			foreach((string from,string to) in new[] { ("fb2a-sign-note","howto-sign-notes"),("fb2a-claim-typing","howto-claim-payment") })
 			{
 				string pathFrom=Path.Combine(folder,from+".png");
 				if(File.Exists(pathFrom)) {
@@ -225,7 +225,7 @@ namespace UiRefreshTests {
 
 		///<summary>A group note over the procedures, as the Chart's Group Note item makes it (EC, the group code, one item per procedure), with a
 		///note an assistant typed. Returns its ProcNum.</summary>
-		private static long InsertGroupNote(List<Procedure> listProcedures) {
+		internal static long InsertGroupNote(List<Procedure> listProcedures) {
 			Procedure procedureGroup=new Procedure {
 				PatNum=listProcedures[0].PatNum,
 				ProcStatus=ProcStat.EC,

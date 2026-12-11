@@ -33,7 +33,10 @@ reference when you need more. The screenshots show fictional data only.
 
 | Guide | What you get |
 |---|---|
-| [Type notes in Progress Notes](type-notes-in-progress-notes.md) | Procedure and group notes typed in their row of the Chart, and several notes signed at once |
+| [Type notes in Progress Notes](type-notes-in-progress-notes.md) | A visit's group note typed in its row of the Chart, and several notes signed at once |
+| [Resize the tooth chart](resize-the-tooth-chart.md) | The Chart's tooth chart dragged larger from its corner, the rest of the module making room, kept per user |
+| [Delete procedures from the treatment plan](delete-procedures-from-the-treatment-plan.md) | Selected planned procedures deleted in the Treatment Plan module with one Yes |
+| [Set visits on procedure buttons](set-visits-on-procedure-buttons.md) | A button's codes given visits, so plans made with several buttons come out in visit order |
 | [See which treatment options a patient declined](see-declined-treatment-options.md) | The saved plans a patient declined by signing another option, labelled in the Treatment Plan module |
 | [Find a patient by a claim number](find-a-patient-by-claim-number.md) | The payer's claim number, or the one Open PMS sent, typed in Select Patient's Claim Number |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |

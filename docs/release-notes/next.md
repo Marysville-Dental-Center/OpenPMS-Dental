@@ -90,6 +90,21 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   to ins" procedure, a claim that cannot be sent), the OpenPMS API raises a workflow alert with the reason, shown in the Workflow window,
   which clears by itself once the predetermination is sent.
   ([How-to](../how-to/decide-predeterminations.md), [design](../specs/predetermination-decision.md).)
+- **Notes are typed in group notes** (staff request). A click in a group note's note line puts the cursor exactly there without moving the
+  list, and the box is just the note's lines. A procedure's own note is no longer typed in the list: its double-click opens Procedure
+  Info, whose note is read-only, and **Group Note** is second on the right-click menu, for one procedure or several. The setting
+  "Double-click a procedure to edit its note" is gone. ([How-to](../how-to/type-notes-in-progress-notes.md), [design](../specs/fb3-revisions.md#2-fb-3a-chart-notes-are-group-notes).)
+- **The tooth chart resizable** (staff request). Drag the grip at the tooth chart's lower right corner to make it larger; treatment entry
+  and Progress Notes move right and the parts under it move down. The size is kept per user; it goes back to the usual size while a
+  module is shown beside Chart. Treatment entry is now as wide as Progress Notes. ([How-to](../how-to/resize-the-tooth-chart.md).)
+- **The Family module narrower** (staff request). Recall is under Family Members, with its Notes in the rest of the width; Insurance Plans
+  is as wide as its plans; beside another module, Family needs 600 px. ([Design](../specs/fb3-revisions.md#4-fb-3c-the-family-module).)
+- **Delete in the Treatment Plan module** (staff request). Select planned procedures and click **Delete** or press the Delete key; Yes is
+  the default. The Chart's Delete asks the same Yes/No question. ([How-to](../how-to/delete-procedures-from-the-treatment-plan.md).)
+- **Visits on procedure buttons** (staff request). Edit Procedure Button shows each code's abbreviation and a Visit; a plan made with
+  several buttons continues the visits (an implant at 1 to 4, then a crown at 5 and 6), as Tx Plan priorities. A new fork table keeps the
+  visits (fork migration step 2026121101). ([How-to](../how-to/set-visits-on-procedure-buttons.md).)
+- **">" on menu items with a submenu** (staff request), in Setup and every other menu.
 - **Removed: importing prescription templates from a file.** Rx Setup no longer has **Import...** (added in 0.3). A practice's reference
   data, its prescription templates included, is kept as reviewed SQL and applied to the database outside the program; Rx Setup's Add New
   and editing are unchanged. ([Owner decision](../decisions/owner-questions.md#rx-setups-import-removed-2026-12-07).)

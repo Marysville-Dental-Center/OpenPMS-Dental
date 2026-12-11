@@ -38,9 +38,10 @@ owner on 2026-12-02. Built in the steps of the design's section 10; each step is
 - `OpenPmsDental/Forms/FormSignNotes.cs` (new): "Sign n notes as: user", Change User..., the notes with what Sign does to each ("Will be
   signed" or the reason it is skipped), one signature box (mouse or the signature pad), Sign and Cancel. `ProcNoteEditing.Sign` signs each.
   On the layout grid (`grid-windows/6.tsv`; the signature box's own buttons in `grid-known/6.tsv` as for every window with it).
-- Settings (`OpenPmsDentalBusiness/Data Interface/ChartNoteSettings.cs`, the program's settings table): `ChartDoubleClickEditsNote`, on by
-  default; `GroupNoteShowSecondSignature`, off by default, which hides Group Note's second signature box (`FormProcGroup`). Both on Setup >
-  Preferences, Chart - Procedures, group Chart Notes.
+- Settings (`OpenPmsDentalBusiness/Data Interface/ChartNoteSettings.cs`, the program's settings table): `GroupNoteShowSecondSignature`, off
+  by default, which hides Group Note's second signature box (`FormProcGroup`), on Setup > Preferences, Chart - Procedures, group Chart Notes.
+  The double-click setting `ChartDoubleClickEditsNote` was removed by FB-3a ([port note FB-3](FB-3.md)): a procedure's double-click opens
+  Procedure Info, and notes are typed only in group notes.
 
 ## FB-2a.4: ClaimPayEntry
 

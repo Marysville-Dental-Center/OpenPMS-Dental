@@ -309,6 +309,10 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **Rx Setup's import of prescription templates removed** (RX-IMPORT, added in 0.3; owner, 2026-12-07): no importers for a practice's
   reference data; such lists are kept as reviewed SQL and applied outside the product
   ([decision](decisions/owner-questions.md#rx-setups-import-removed-2026-12-07)).
+- **Staff feedback FB-3** ([port note FB-3](port-notes/FB-3.md), owner, 2026-12-11): notes typed only in group notes, the tooth chart
+  resizable, a narrower Family module, Delete in the Treatment Plan module, visits on procedure buttons and ">" on menu items with a
+  submenu; how-to: [notes](how-to/type-notes-in-progress-notes.md), [tooth chart](how-to/resize-the-tooth-chart.md),
+  [deleting](how-to/delete-procedures-from-the-treatment-plan.md), [visits](how-to/set-visits-on-procedure-buttons.md).
 
 ## Released in 0.3.1
 

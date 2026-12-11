@@ -60,6 +60,19 @@ namespace FB2Tests {
 		}
 
 		[TestMethod]
+		public void StripAlongTheFoot_FixedToTheBottomOnly_StaysAndDoesNotLimitTheChart() {
+			//The image tabs: under the chart and wider than it, 20 px high, fixed to the bottom only (less than the least height of 100).
+			ToothChartPart partImageTabs=new ToothChartPart { Bounds=new Rectangle(0,880,1086,20),IsAnchoredBottom=true,IsAnchoredTop=false,HeightMinimum=100 };
+			Assert.AreEqual(EnumToothChartPartPlace.Below,ToothChartResize.GetPlace(_rectangleChart,partImageTabs.Bounds),"under it by its bounds");
+			Assert.AreEqual(EnumToothChartPartPlace.Other,ToothChartResize.GetPlace(_rectangleChart,partImageTabs),"but it stays");
+			List<ToothChartPart> listParts=GetParts();
+			listParts.Add(partImageTabs);
+			Assert.AreEqual(1+389/307.0,ToothChartResize.GetRatioMaximum(_rectangleChart,listParts,new Size(1700,900)),1e-9,"the maximum as without it");
+			Size sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.2);
+			Assert.AreEqual(partImageTabs.Bounds,ToothChartResize.GetPartBounds(_rectangleChart,partImageTabs,sizeChart));
+		}
+
+		[TestMethod]
 		public void Clamp_NeverSmallerThanToday_NorLargerThanTheRoom() {
 			Assert.AreEqual(1,ToothChartResize.Clamp(0.5,2));
 			Assert.AreEqual(2,ToothChartResize.Clamp(2.5,2));

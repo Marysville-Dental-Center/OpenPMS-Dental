@@ -1,6 +1,6 @@
 # FB-3: chart notes, the tooth chart, Family, Tx Plan deletion, visits on procedure buttons, submenu marks
 
-Package **FB-3**, the staff's second round of requests after FB-2. **Date:** 2026-12-11. **Status:** approved; being built (section 11).
+Package **FB-3**, the staff's second round of requests after FB-2. **Date:** 2026-12-11. **Status:** approved and built (section 11; [port note FB-3](../port-notes/FB-3.md)).
 The owner reviewed the mocks below as a gallery and approved them on 2026-12-11: "looks good, build it". The owner's words and the
 answers given on the way are in [owner-questions.md](../decisions/owner-questions.md), "FB-3".
 
@@ -149,7 +149,9 @@ corner.
 - **What moves:** the parts right of the tooth chart (treatment entry with the procedure buttons, Progress Notes, the treatment plans grid
   in Show Treatment Plans) move right by as much as the chart grew, unchanged inside. The parts under it in its column (the date slider, the
   treatment notes, Patient Info) move down by as much as it grew and are as wide as it; a part fixed to the bottom of the module (Patient
-  Info) keeps its bottom and gets shorter, and scrolls.
+  Info) keeps its bottom and gets shorter, and scrolls. As built: a part the layout fills down to the module's foot counts as fixed to the
+  bottom whatever its anchor (Patient Info is anchored to the top and sized to the foot by the sheet); a docked part (the image tabs along
+  the foot) and a part fixed to the bottom only stay where they are; the date slider follows its panel's width.
 - **Limits:** never smaller than today's size; it grows until the rightmost part reaches the module's right edge, and while the part under it
   fixed to the bottom keeps at least 100 px (at 100%). It works the same at 150%: the size is kept as a ratio of the layout's own size.
 - **Remembered per user,** in the local file beside the module window layouts (FB-2c 5.8), one line per user; not in the database.
@@ -175,10 +177,10 @@ corner.
 
 - **Select** procedures in the Procedures grid: a click, Ctrl+click or Shift+click.
 - **Delete:** a **Delete** button between Save TP and Refresh, or the Delete key in the grid. Only the **active** plan's procedures are
-  deleted: a saved plan is a record and does not change. With a saved plan shown, or no procedure selected, the button is disabled and its
-  tooltip says why.
+  deleted: a saved plan is a record and does not change. The button is always shown and enabled; with a saved plan shown, or no procedure
+  selected, it says why in a message and deletes nothing (as built: a disabled button cannot show a tooltip in Windows Forms).
 - **The question:** "Delete n procedures from the treatment plan?" (one procedure: "Delete D2740 Crown, ceramic from the treatment plan?"),
-  **Yes** and **No**, Yes the default: Enter deletes, Esc or No keeps them.
+  **Yes** and **No**, Yes the default: Enter deletes, No keeps them (a Yes/No question has no Cancel, so Esc does not answer it).
 - **The checks are Chart's Delete's** for treatment-planned procedures: the Procedure Delete permission at the procedure's entry date; not
   every procedure of a pre-authorization; no payment split on it; not part of an ortho case; an appointment type's required procedure, and,
   with "Appointments require procedures", an appointment's last procedure, are not deleted. A procedure refused is skipped, and a message
@@ -269,7 +271,7 @@ already doing the job, no new window):
   Preferences.
 - **Attention count, shortcut, new module:** none (U4, U5, U6); the Delete key is the grid's ordinary key.
 - **Names** (U7): "Group Note", "Auto Note...", "Edit Auto Note", "Append...", "Unsaved", "Delete", "Visit", "Visit of selected:".
-- **Visibility** (U8): Delete is shown and disabled with its reason when it cannot act.
+- **Visibility** (U8): Delete is always shown; when it cannot act it says why in a message.
 - **Open Dental's elements** (U11): the double-click, Procedure Info's note, Family's layout, the button window's codes list and the menu
   arrow change because staff asked, with this design approved (CLAUDE.md, UI, 2026-12-02).
 
@@ -280,7 +282,7 @@ already doing the job, no new window):
 | Chart module (`ControlChart`) | A group note opened by a click in its middle (the list not moved, the box exactly its lines); Unsaved in the Signed column; the right-click menu on a procedure and on a group note; the tooth chart at today's size with its grip, dragged larger, at its largest; Chart with a module beside it |
 | Procedure Info (`FormProcEdit`) | A treatment-planned and a completed procedure: the note read-only |
 | Family module (`ControlFamily`) | One plan, two plans, a discount plan; Family with Account beside it |
-| Tx Plan module (`ControlTreat`) | Two procedures selected; the question; a saved plan with Delete disabled |
+| Tx Plan module (`ControlTreat`) | Two procedures selected, with Delete beside Save TP |
 | Edit Procedure Button (`FormProcButtonEdit`) | Codes with abbreviations and visits; Visit of selected |
 | Setup > Preferences, Chart - Procedures | Without the double-click setting |
 | Menus | Setup with its submenus; a right-click menu with a submenu |
@@ -289,12 +291,13 @@ Every window stays on the layout grid ([port note UI-12](../port-notes/UI-12.md)
 or 150%; fonts and colours from `UiTheme`. The galleries are audited and fixed before the owner sees them, then published as an artifact;
 approvals go to [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
-Logic is kept out of the windows, in `#nullable enable` files, and tested without a window where it can be (a new assembly **FB3Tests**,
-`[assembly: DoNotParallelize]` for its scratch databases):
+Logic is kept out of the windows, in `#nullable enable` files, and tested without a window where it can be (in **FB2Tests**, the FB-2 test
+assembly, `[assembly: DoNotParallelize]` for its scratch database; no new assembly):
 
 - **`ToothChartResize`** (`OpenPmsDental`): from the layout's rectangles, the tooth chart's and the module's, and the user's ratio, the new
   rectangles; the limits; the per-user file's reading and writing (bad lines skipped).
-- **`NoteRowCaret`** (`OpenPmsDental`): the box's height from the note's lines; the character under a click.
+- **The note box** (`ControlChart.NoteInRow`): its height from the note's lines and the character under a click are measured by the box
+  itself (the rich text box's character positions), so they are drawn in the gallery rather than tested without a window.
 - **`FamilyLayout`** (`OpenPmsDental`): the Insurance Plans width for n plans; the Recall columns with Notes taking the rest.
 - **`TreatPlanProcDelete`** (`OpenPmsDentalBusiness`): which selected procedures may be deleted and why (each check of section 5), the
   deletion and its log entries; tested on a scratch database.

@@ -1,31 +1,34 @@
 # Type notes in Progress Notes
 
-Write a procedure's note, or a group note, right in the Chart module's Progress Notes list, without opening the procedure; then sign
-several notes at once.
+Write a visit's note as a group note right in the Chart module's Progress Notes list, then sign several notes at once. Notes are typed
+only in group notes: a group note covers one procedure or several.
 
-![A procedure's note open for typing in its row of Progress Notes](../screenshots/howto-note-in-row.png)
+![A group note opened by a click in its note line, Unsaved in the Signed column](../screenshots/howto-group-note-in-row.png)
 
-## Type a note
+## Make a group note
 
-1. In the **Chart** module, open the note of a procedure in Progress Notes: **double-click** its row, click its **note line**, or select
-   the row and press **Enter** or **F2**.
-2. Type. The row grows to the whole note; the list scrolls, the box never does. **Auto Note...** under the box puts an auto note in at the
-   cursor; **Edit Auto Note** fills in a note's `[[prompts]]`.
-3. **Ctrl+Enter** saves, and so does clicking another row, another patient or another module. **Esc** puts the note back as it was.
-   "Unsaved" shows until it is saved.
+1. In the **Chart** module, select the procedures of the visit in Progress Notes (one, or several with Ctrl+click or Shift+click).
+2. Right-click and choose **Group Note** (second on the menu, under Edit Procedure...). The new note opens for typing in its row.
+   **Esc** removes it.
 
-A note you may not edit shows why when you point at its row. A locked note opens read-only with **Append...**.
+## Type in a group note
 
-## Group notes
+1. **Click** where you want to type in the group note's note line: the cursor goes exactly there, and the list does not move. A
+   double-click does the same; **Enter** or **F2** puts the cursor at the end.
+2. Type. The box is as tall as the note's lines and grows a line when needed. Right-click the row for **Auto Note...** and, while the note
+   has `[[prompts]]`, **Edit Auto Note**.
+3. **Ctrl+Enter** saves, and so does clicking another row, another patient or another module, or closing. **Esc** puts the note back as it
+   was. The Signed column says **Unsaved** until it is saved. Clicking the tooth chart, the toolbar or Enter Treatment keeps the note
+   unsaved.
 
-A group note (one note for several procedures) is typed in its row the same way, with the Group Note window's rules.
+A note you may not edit shows why when you point at its row. A locked group note opens read-only, with **Append...** on its right-click menu.
+Typing in a signed group note clears its signatures; the program asks first and alerts the signers. The date, provider, procedures and the
+second signature stay in the Group Note window: right-click the row and choose **Edit Procedure...**.
 
-![A group note open for typing in its row](../screenshots/howto-group-note-in-row.png)
+## Procedures
 
-- To make one, select the procedures, right-click and choose **Group Note**: the new note opens for typing in its row. **Esc** removes it.
-- Typing in a signed group note clears its signatures; the program asks first and alerts the signers.
-- The date, provider, the procedures it covers and a second signature (co-signer) stay in the Group Note window: right-click the row and
-  choose **Edit Procedure...**.
+A click on a procedure only selects it; a **double-click** opens **Procedure Info**, which does everything except notes: its note is shown
+read-only. A procedure's existing note still shows under its row, and **Sign Note...** still signs it.
 
 ## Sign notes
 
@@ -38,11 +41,10 @@ A group note (one note for several procedures) is typed in its row the same way,
 
 ## Settings
 
-**Setup** > **Preferences** > **Chart - Procedures**, group **Chart Notes**:
-
-- **Double-click a procedure to edit its note in Progress Notes** (on by default). Off: a double-click opens the procedure, as before.
-- **Group notes: show a second signature box (co-signer)** (off by default).
+**Setup** > **Preferences** > **Chart - Procedures**, group **Chart Notes**: **Group notes: show a second signature box (co-signer)** (off
+by default).
 
 ## More
 
-The full design: [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), sections 3 and 3.6.
+The design: [fb3-revisions.md](../specs/fb3-revisions.md), section 2 (group notes), after
+[fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), sections 3 and 3.6.

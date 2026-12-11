@@ -236,7 +236,7 @@ namespace UiRefreshTests {
 
 		///<summary>The main window's module area sizeArea (pixels at the scale): the left module filling it, then the right one moved beside it by
 		///ModuleSideHost as FormOpenDental moves it, at the widths ModuleWindowRules gives, with the chooser; both drawn.</summary>
-		private static Bitmap DrawRightSide(EnumModuleType moduleLeft,UserControl controlLeft,Action<UserControl> actionLeft,
+		internal static Bitmap DrawRightSide(EnumModuleType moduleLeft,UserControl controlLeft,Action<UserControl> actionLeft,
 			EnumModuleType moduleRight,UserControl controlRight,Action<UserControl> actionRight,Size sizeArea,float scale)
 		{
 			using HostFormOD hostFormOD=new HostFormOD(sizeArea);

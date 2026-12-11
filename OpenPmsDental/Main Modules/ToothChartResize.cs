@@ -11,6 +11,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using CodeBase;
 
 namespace OpenPmsDental {
 	///<summary>Where a part of the Chart module is from the tooth chart: right of it, under it in its column, or elsewhere (not moved).</summary>
@@ -25,6 +26,9 @@ namespace OpenPmsDental {
 		public Rectangle Bounds;
 		///<summary>Fixed to the module's bottom (its anchor): keeps its bottom when moved down, and gets shorter.</summary>
 		public bool IsAnchoredBottom;
+		///<summary>Fixed to the module's top (its anchor). A part under the chart fixed to the bottom only (a strip along the module's foot, like
+		///the image tabs) keeps its place: the chart's growth never reaches it.</summary>
+		public bool IsAnchoredTop=true;
 		///<summary>The least height a part fixed to the bottom keeps; the tooth chart stops growing there.</summary>
 		public int HeightMinimum;
 	}
@@ -46,6 +50,15 @@ namespace OpenPmsDental {
 			return EnumToothChartPartPlace.Other;
 		}
 
+		///<summary>Where the part goes: its place by its bounds, except that a part under the chart fixed to the bottom only stays (Other).</summary>
+		public static EnumToothChartPartPlace GetPlace(Rectangle rectangleChart,ToothChartPart part) {
+			EnumToothChartPartPlace place=GetPlace(rectangleChart,part.Bounds);
+			if(place==EnumToothChartPartPlace.Below && part.IsAnchoredBottom && !part.IsAnchoredTop) {
+				return EnumToothChartPartPlace.Other;
+			}
+			return place;
+		}
+
 		///<summary>The tooth chart's size at a ratio of the layout's size, its proportions kept.</summary>
 		public static Size GetChartSize(Size sizeLayout,double ratio) {
 			return new Size((int)Math.Round(sizeLayout.Width*ratio),(int)Math.Round(sizeLayout.Height*ratio));
@@ -60,7 +73,7 @@ namespace OpenPmsDental {
 			double ratioMax=RATIO_MAXIMUM;
 			ratioMax=Math.Min(ratioMax,1+(sizeModule.Height-rectangleChart.Bottom)/(double)rectangleChart.Height);
 			foreach(ToothChartPart part in listParts) {
-				switch(GetPlace(rectangleChart,part.Bounds)) {
+				switch(GetPlace(rectangleChart,part)) {
 					case EnumToothChartPartPlace.Right:
 						ratioMax=Math.Min(ratioMax,1+(sizeModule.Width-part.Bounds.Right)/(double)rectangleChart.Width);
 						break;
@@ -90,7 +103,7 @@ namespace OpenPmsDental {
 			int dx=sizeChart.Width-rectangleChart.Width;
 			int dy=sizeChart.Height-rectangleChart.Height;
 			Rectangle rectangle=part.Bounds;
-			switch(GetPlace(rectangleChart,part.Bounds)) {
+			switch(GetPlace(rectangleChart,part)) {
 				case EnumToothChartPartPlace.Right:
 					rectangle.X+=dx;
 					return rectangle;
@@ -149,7 +162,7 @@ namespace OpenPmsDental {
 		public static string Format(IDictionary<long,double> dictRatios) {
 			StringBuilder stringBuilder=new StringBuilder();
 			foreach(KeyValuePair<long,double> pair in dictRatios.OrderBy(x => x.Key)) {
-				stringBuilder.Append(pair.Key.ToString(CultureInfo.InvariantCulture)+","+pair.Value.ToString("0.####",CultureInfo.InvariantCulture)+"\r\n");
+				stringBuilder.Append(pair.Key.ToString(CultureInfo.InvariantCulture)+","+pair.Value.ToStringNetFx("0.####",CultureInfo.InvariantCulture)+"\r\n");
 			}
 			return stringBuilder.ToString();
 		}

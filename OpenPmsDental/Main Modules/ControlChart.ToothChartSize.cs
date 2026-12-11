@@ -49,25 +49,38 @@ namespace OpenPmsDental {
 			_listToothChartParts.Clear();
 			_rectangleToothChartLayout=Rectangle.Empty;
 			if(!dictionaryStringControl.TryGetValue("toothChart",out Control controlChart) || controlChart!=toothChartWrapper
-				|| toothChartWrapper.Parent!=this || !toothChartWrapper.Visible)
+				|| toothChartWrapper.Parent!=this || !ToothChart_IsShown(toothChartWrapper))
 			{
 				return;
 			}
 			_rectangleToothChartLayout=toothChartWrapper.Bounds;
 			int heightMinimum=LayoutManager.Scale(ToothChartResize.HEIGHT_BOTTOM_PART_MINIMUM_96);
 			foreach(Control control in dictionaryStringControl.Values) {
-				if(control==null || control==toothChartWrapper || control.Parent!=this || !control.Visible) {
+				//A docked control (the image tabs along the foot) is placed by its docking, never moved by the chart.
+				if(control==null || control==toothChartWrapper || control.Parent!=this || control.Dock!=DockStyle.None || !ToothChart_IsShown(control)) {
 					continue;
 				}
 				ToothChartPart part=new ToothChartPart {
 					Bounds=control.Bounds,
-					IsAnchoredBottom=(control.Anchor & AnchorStyles.Bottom)==AnchorStyles.Bottom,
+					//The sheet layout fills a part down to the module's foot by its size (Patient Info: anchored Top only, its bottom the module's):
+					//such a part keeps its bottom too, as one fixed to the bottom.
+					IsAnchoredBottom=(control.Anchor & AnchorStyles.Bottom)==AnchorStyles.Bottom || control.Bottom>=ClientSize.Height-LayoutManager.Scale(4),
+					IsAnchoredTop=(control.Anchor & AnchorStyles.Top)==AnchorStyles.Top,
 					HeightMinimum=Math.Max(heightMinimum,control.MinimumSize.Height),
 				};
-				if(ToothChartResize.GetPlace(_rectangleToothChartLayout,part.Bounds)!=EnumToothChartPartPlace.Other) {
+				if(ToothChartResize.GetPlace(_rectangleToothChartLayout,part)!=EnumToothChartPartPlace.Other) {
 					_listToothChartParts.Add((control,part));
 				}
 			}
+		}
+
+		///<summary>Whether the layout shows the control. Control.Visible is false for every control while the module itself is hidden (laid out
+		///before it is shown, or drawn off screen), so then the sheet layout's own record answers.</summary>
+		private bool ToothChart_IsShown(Control control) {
+			if(Visible) {
+				return control.Visible;
+			}
+			return _sheetLayoutController.IsShownByLayout(control);
 		}
 
 		///<summary>The tooth chart at the user's ratio (or its layout size while held), within the room the module has, and its neighbours moved;
@@ -89,6 +102,14 @@ namespace OpenPmsDental {
 				Rectangle rectangle=ToothChartResize.GetPartBounds(_rectangleToothChartLayout,part,sizeChart);
 				if(control.Bounds!=rectangle) {
 					LayoutManager.Move(control,rectangle);
+				}
+			}
+			//The date slider is anchored left only in its panel: its length follows the panel as wide as the chart (the designer's 5 px at its right),
+			//never shorter than its designer length.
+			if(trackToothProcDates.Parent==panelToothTrackBar) {
+				int widthTrack=Math.Max(LayoutManager.Scale(329),panelToothTrackBar.ClientSize.Width-trackToothProcDates.Left-LayoutManager.Scale(5));
+				if(trackToothProcDates.Width!=widthTrack) {
+					LayoutManager.MoveWidth(trackToothProcDates,widthTrack);
 				}
 			}
 			ToothChart_PlaceGrip();
@@ -143,6 +164,9 @@ namespace OpenPmsDental {
 			if(e.Button!=MouseButtons.Left || e.Clicks>1) {
 				return;
 			}
+			//The module may have been resized since its last layout (its anchors moved the parts): lay out again so the drag starts from the
+			//places the layout gives now.
+			LayoutControls();
 			_isToothChartDragging=true;
 		}
 
@@ -179,7 +203,7 @@ namespace OpenPmsDental {
 		///<summary>Treatment entry as wide as Progress Notes under it, when it is right above it at the same left edge (the standard layout); the Or
 		///Single Click panel takes the added width. Holds at today's size too (section 3).</summary>
 		private void LayoutTreatmentEntryWidth() {
-			if(tabControlProc.Parent!=this || panelGridProg.Parent!=this || !tabControlProc.Visible || !panelGridProg.Visible) {
+			if(tabControlProc.Parent!=this || panelGridProg.Parent!=this || !ToothChart_IsShown(tabControlProc) || !ToothChart_IsShown(panelGridProg)) {
 				return;
 			}
 			if(Math.Abs(tabControlProc.Left-panelGridProg.Left)>LayoutManager.Scale(2) || tabControlProc.Top>=panelGridProg.Top) {

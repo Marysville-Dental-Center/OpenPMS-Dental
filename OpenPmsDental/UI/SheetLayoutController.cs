@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 		private SheetTypeEnum _sheetType;
 		///<summary>Used when there are controls that are not part of they dynamic framework but still need to show.  Controls in list will affect the dynamic controls fill logic based on their position and visibility.</summary>
 		private List<Control> _listControlsStatic;
+		///<summary>FB-3b: the dynamic controls the last layout placed and showed.</summary>
+		private List<Control> _listControlsDynamicShown=new List<Control>();
 		///<summary>The currently logged in UserOd.UserNum.</summary>
 		private long _userNumCur;
 		///<summary>Only set true when user has been logged off, after a layout is finished this is always set back to false.</summary>
@@ -112,6 +114,12 @@ namespace OpenPmsDental {
 			return def;
 		}
 		
+		///<summary>FB-3b: whether the last layout showed the control: a control of its sheet, or one of the static controls. Unlike Control.Visible,
+		///true while the hosting control itself is hidden (a module laid out before it is shown).</summary>
+		public bool IsShownByLayout(Control control) {
+			return _listControlsDynamicShown.Contains(control) || _listControlsStatic.Contains(control);
+		}
+
 		///<summary>Uses the given sheetDef to set the location, size, and anchors for dynamic controls.  Usually only called from outside base DynamicLayoutControl when UI is switching to a different layout sheetDef.  Set isUserSelection true in order to save the current layout to the user's preference override.</summary>
 		public void InitLayoutForSheetDef(SheetDef sheetDef,SheetFieldLayoutMode sheetFieldLayoutMode,Dictionary<string,Control> dictionaryControls,
 			bool isForcedRefresh=false,bool isUserSelection=false)
@@ -144,6 +152,7 @@ namespace OpenPmsDental {
 				control.Visible=true;
 				listControlsDynamic.Add(control);
 			}
+			_listControlsDynamicShown=listControlsDynamic;
 			RefreshGridVerticalSpace(sheetFieldLayoutMode,dictionaryControls,listSheetFieldDefs);
 			RefreshGridHorizontalSpace(sheetFieldLayoutMode,dictionaryControls);
 			_listControlsStatic.ForEach(x => x.BringToFront());

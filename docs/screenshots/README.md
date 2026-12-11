@@ -59,6 +59,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-predet-appt.png` | Edit Appointment's foot of the middle column with the predetermination note: a fictional crown expected about 12/13 and an answered buildup's figures (PREDET-3) | FitGallery (`FormApptEdit`, `OPMS_UI_PREDET_GALLERY_STATE=appt-expected`, PredetGallery), its 100% picture cropped to the middle column's foot |
 | `howto-predet-setup.png` | Setup > Family / Insurance > Predeterminations with fictional candidate codes and the follow-up settings read from the OpenPMS API (PREDET-2) | FitGallery (`FormPredeterminationSetup`, `OPMS_UI_PREDET_GALLERY_STATE=shown`, PredetGallery), its 100% picture |
 | `howto-unique-email-shared.png`, `howto-unique-email-patient-edit.png` | Patients Sharing an E-mail Address as the update shows it, with fictional patients at example.com; Edit Patient's e-mail and phone box with Phones same for entire family | UniqueEmailGallery (`OPMS_UNIQUE_EMAIL_GALLERY`: `ue-FormPatientEmailShared-upgrade-100.png`, and `ue-FormPatientEdit-after-100.png` cut to the box) |
+| `howto-group-note-in-row.png`, `howto-tooth-chart-resize.png`, `howto-tp-delete.png`, `howto-button-visits.png`, `howto-tp-visits.png` | A fictional patient's group note opened by a click in its note line (Unsaved in Signed); the tooth chart dragged larger with its grip, treatment entry and Progress Notes moved right; the Treatment Plan module with two procedures selected and Delete beside Save TP; Edit Procedure Button for an implant with its codes' visits; the plan an implant (visits 1 to 4) and a crown (5 and 6) make (gallery G-FB3) | FB3Gallery (`OPMS_FB3_GALLERY`, the `-100` pictures) |
 
 The project site shows the module and window pictures above (`site/screenshots/`, the same files) and three of the new features that have
 no copy here: `crm-inbox.png` (the CRM inbox's Needs attention, drawn by CrmWindowGallery's `Gallery_Crm_At100And150` with
@@ -104,7 +105,11 @@ $env:OPMS_UI_DOC_SCREENSHOTS = "$env:TEMP\doc-screenshots"; $env:OPMS_SOFTPHONE_
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Targeted -Include SoftphoneTests -Platform x64
 ```
 
-**FB2aScreenshots** (`tests/UiRefreshTests/FB2aScreenshots.cs`, `OPMS_FB2A_SCREENSHOTS` names the folder) draws FB-2a's features in use on a fictional practice: the Chart module's Progress Notes with a note open in its row, a group note open in its row (short and long), Sign Note, and Edit Claim with a payment being typed. It reaches FB-2a's parts by name, so the same file built on an older commit draws the before pictures of a gallery.
+**FB2aScreenshots** (`tests/UiRefreshTests/FB2aScreenshots.cs`, `OPMS_FB2A_SCREENSHOTS` names the folder) draws FB-2a's features in use on a fictional practice: the Chart module's Progress Notes with a note open in its row, a group note open in its row (short and long; since FB-3a the how-to's group note picture is FB3Gallery's), Sign Note, and Edit Claim with a payment being typed. It reaches FB-2a's parts by name, so the same file built on an older commit draws the before pictures of a gallery.
+
+**FB3Gallery** (`tests/UiRefreshTests/FB3Gallery.cs`, `OPMS_FB3_GALLERY` names the folder) draws FB-3's windows at 100% and 150% on the same
+fictional practice, and copies five of its 100% pictures under the how-to names above. It too reaches FB-3's parts by name, so built on the
+commit before FB-3 it draws the before pictures.
 
 Every new feature's how-to guide gets its pictures from one of these tests: add the window there, with fictional data, rather than a
 screen capture of a real office.
