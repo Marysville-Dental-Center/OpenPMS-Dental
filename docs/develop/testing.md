@@ -50,4 +50,13 @@ runs everything.
 
 `python -I tools/check_doc_links.py` checks every link of the Markdown files and of the project site (`site/index.html`): a relative link
 must name a file of the repository and a `#fragment` a heading of the file it points to. The Docs workflow (`.github/workflows/docs.yml`)
-runs it on every push to `main` that changes a document. `--external` also fetches the web addresses (slow; not part of the routine check).
+runs it on every push to `main` and every pull request. `--external` also fetches the web addresses (slow; not part of the routine check).
+
+## Text encoding
+
+`python -I tools/check_utf8.py --check` checks that every tracked text file is UTF-8 ([specs/utf8-everywhere.md](../specs/utf8-everywhere.md)):
+a file that does not decode as strict UTF-8, a UTF-16 file, a `.resx` file reference read in another encoding than `utf-8`, and a
+PowerShell script with non-ASCII text but no UTF-8 byte order mark fail it, unless the script's allow-list names the file with its reason.
+Without `--check` it reports every such byte with its line and whether it sits in a C# string, a comment or elsewhere; `--convert PATH...`
+rewrites files from Windows-1252 or UTF-16 as UTF-8, keeping the line ends and the byte order mark. The Docs workflow runs the check on
+every push to `main` and every pull request. Save new files as UTF-8.
