@@ -2015,7 +2015,7 @@ without the code box; 8 pictures at 100% and 150%) and G-CH-MAIL-2 (the Mark Mai
 with a packet; 6 pictures), both drawn at ccaa24a4b, on 2026-12-10: "approve both" (`approved.tsv`).
 
 The owner approved gallery G-CH-CLAIMSEARCH (Select Patient with the new Claim Number box, empty and with a number typed; 4 pictures at
-100% and 150%, drawn at 3ee36f4fb) on 2026-12-10: "approve" (`approved.tsv`).
+100% and 150%, drawn at 4aa3c6362) on 2026-12-10: "approve" (`approved.tsv`).
 
 **New areas go through the API; existing areas move to it whole, 2026-12-10** (a standing rule, in the common rules and CLAUDE.md). Asked
 whether the payer's claim number from a 277 or an ERA (CH-PAYERNUM, written to `claim.OrigRefNum` by the import) breaks "New features
