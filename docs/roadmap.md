@@ -143,7 +143,8 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
   is for the design), shown on the claim and searchable, so a claim is found in the payer's records and the other way round.
   **Built** ([CH-PAYERNUM](port-notes/CH-PAYERNUM.md), design [payer-claim-number.md](specs/payer-claim-number.md)): kept in
   `OrigRefNum` (no schema change; Edit Claim shows it as Original Reference Num, and a correction sends it), from a matched 277's `REF*1K`
-  and an attached ERA claim's `CLP07`, filling an empty number only. Still to do: finding a claim by that number (a search).
+  and an attached ERA claim's `CLP07`, filling an empty number only. Found by that number, or the claim identifier, in Select Patient's **Claim Number**
+  ([CH-CLAIMSEARCH](port-notes/CH-CLAIMSEARCH.md), design [find-patient-by-claim-number.md](specs/find-patient-by-claim-number.md)).
 - (The program's own 270 in 5010: CH-270; the API's events in place of the timer and Refresh: API-EVENTS; both done.)
 
 Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,
@@ -290,6 +291,8 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **The payer's claim number kept on the claim** ([CH-PAYERNUM](port-notes/CH-PAYERNUM.md), owner, 2026-12-10): a matched 277's
   `REF*1K` and an attached ERA claim's `CLP07` fill the claim's empty Original Reference Num; the 277 import's patient names read the
   right way round. No visual change.
+- **A patient found by a claim number** ([CH-CLAIMSEARCH](port-notes/CH-CLAIMSEARCH.md), owner, 2026-12-10): Select Patient's
+  **Claim Number** finds the patient by the payer's claim number or the claim identifier. Gallery G-CH-CLAIMSEARCH.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery approved by the owner on 2026-12-08.

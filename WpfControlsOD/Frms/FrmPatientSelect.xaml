@@ -21,6 +21,8 @@
             <ui:Button x:Name="butOnScreenKeyboard" Width="90" Height="23" Margin="166,10,0,0" Text="Keyboard" Click="butOnScreenKeyboard_Click" />
             <ui:TextBox x:Name="textInvoiceNumber" Width="90" Height="20" Margin="166,295,0,0" TabIndexOD="12" />
             <ui:Label x:Name="labelInvoiceNumber" Width="156" Height="17" Margin="11,296,0,0" Text="Invoice Number" HAlign="Right" VAlign="Center" />
+            <ui:TextBox x:Name="textClaimNumber" Width="90" Height="20" Margin="166,315,0,0" TabIndexOD="13" />
+            <ui:Label x:Name="labelClaimNumber" Width="156" Height="17" Margin="11,316,0,0" Text="Claim Number" HAlign="Right" VAlign="Center" />
             <ui:CheckBox x:Name="checkShowMerged" Width="236" Height="17" Margin="11,477,0,0" Text="Show Merged Patients" CheckAlign="MiddleLeft" />
             <ui:TextBox x:Name="textRegKey" Width="90" Height="20" Margin="166,335,0,0" TabIndexOD="14" />
             <ui:Label x:Name="labelRegKey" Width="156" Height="17" Margin="11,336,0,0" Text="RegKey" HAlign="Right" VAlign="Center" />

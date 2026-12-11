@@ -81,6 +81,7 @@ namespace OpenPmsDental {
 			_filterControlsAndAction.AddControl(checkShowInactive);
 			_filterControlsAndAction.AddControl(textLName);
 			_filterControlsAndAction.AddControl(textInvoiceNumber);
+			_filterControlsAndAction.AddControl(textClaimNumber);//Open PMS (CH-CLAIMSEARCH)
 			_filterControlsAndAction.AddControl(textRegKey);
 			_filterControlsAndAction.AddControl(textCountry);
 			_filterControlsAndAction.AddControl(textEmail);
@@ -105,6 +106,7 @@ namespace OpenPmsDental {
 			//keydown
 			textLName.KeyDown+=textbox_KeyDown;
 			textInvoiceNumber.KeyDown+=textbox_KeyDown;
+			textClaimNumber.KeyDown+=textbox_KeyDown;
 			textRegKey.KeyDown+=textbox_KeyDown;
 			textCountry.KeyDown+=textbox_KeyDown;
 			textEmail.KeyDown+=textbox_KeyDown;
@@ -526,11 +528,14 @@ namespace OpenPmsDental {
 			Dispatcher.Invoke(()=>RegKey=PIn.String(textRegKey.Text));
 			string InvoiceNum="";
 			Dispatcher.Invoke(()=>InvoiceNum=PIn.String(textInvoiceNumber.Text));
+			string claimNumber="";
+			Dispatcher.Invoke(()=>claimNumber=PIn.String(textClaimNumber.Text));
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(_doLimitOnePage,LastName,FirstName,Phone,Address,
 				checkShowInactive.Checked==false,City,State,SSN,PatNum,ChartNum,billingType,
 				checkGuarantors.Checked==true,checkShowArchived.Checked==true,dateBirth,siteNum,SubID,Email,
 				Country,RegKey,clinicNums,"",InvoiceNum,ListPatNumsExplicit,PatNumInitial,doShowMerged,
 				hasSpecialty,hasNextLastVisit,false,_filterControlsAndAction.PageNum);
+			ptTableSearchParams.SetClaimNumber(claimNumber);//Open PMS (CH-CLAIMSEARCH): the payer's claim number or the claim identifier
 			tablePats=Patients.GetPtDataTable(ptTableSearchParams);
 			if(ListPatNumsExplicit != null && ListPatNumsExplicit.Count>0) {
 				ListPatNumsExplicit=new List<long>();//clear the list so the patient select window isn't stuck on these patients

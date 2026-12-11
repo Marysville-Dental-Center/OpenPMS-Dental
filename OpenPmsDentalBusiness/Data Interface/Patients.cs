@@ -1907,6 +1907,10 @@ namespace OpenPmsDentalBusiness {
 				AND patient.Email LIKE '%{ptSearchArgs.Email}%'")//LIKE is case insensitive in mysql.
 				+(string.IsNullOrEmpty(ptSearchArgs.Country)?"":$@"
 				AND patient.Country LIKE '%{ptSearchArgs.Country}%'")//LIKE is case insensitive in mysql.
+				//Open PMS (CH-CLAIMSEARCH): a claim whose payer's claim number or claim identifier is exactly the value (= ignores case in MySQL).
+				+(string.IsNullOrEmpty(ptSearchArgs.ClaimNumber)?"":$@"
+				AND patient.PatNum IN (SELECT claim.PatNum FROM claim
+					WHERE claim.OrigRefNum='{ptSearchArgs.ClaimNumber}' OR claim.ClaimIdentifier='{ptSearchArgs.ClaimNumber}')")
 				+(ptSearchArgs.BillingType==0?"":$@"
 				AND patient.BillingType={SOut.Long(ptSearchArgs.BillingType)}")
 				+(!ptSearchArgs.GuarOnly?"":$@"
@@ -5965,6 +5969,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Used in CEMT because we don't have access to ClinicNums</summary>
 		public string ClinicName;
 		public string InvoiceNumber="";
+		///<summary>Open PMS (CH-CLAIMSEARCH, docs/specs/find-patient-by-claim-number.md): a patient with a claim whose payer's claim number
+		///(claim.OrigRefNum) or claim identifier (claim.ClaimIdentifier) is exactly this. Trimmed and SOut'd; set through SetClaimNumber.</summary>
+		public string ClaimNumber="";
 		public long InitialPatNum;
 		public bool ShowMerged;
 		public bool HasSpecialty;
@@ -6014,6 +6021,11 @@ namespace OpenPmsDentalBusiness {
 			PageNum=pageNum;//int
 		}
 
+		///<summary>Open PMS (CH-CLAIMSEARCH): sets ClaimNumber, trimmed and SOut'd as the other search values are.</summary>
+		public void SetClaimNumber(string claimNumber) {
+			ClaimNumber=SOut.String((claimNumber??"").Trim());
+		}
+
 		///<summary></summary>
 		public PtTableSearchParams Copy() {
 			PtTableSearchParams retval=(PtTableSearchParams)MemberwiseClone();
@@ -6050,6 +6062,7 @@ namespace OpenPmsDentalBusiness {
 				|| ClinicNums!=pTSPOther.ClinicNums
 				|| ClinicName!=pTSPOther.ClinicName
 				|| InvoiceNumber!=pTSPOther.InvoiceNumber
+				|| ClaimNumber!=pTSPOther.ClaimNumber
 				|| InitialPatNum!=pTSPOther.InitialPatNum
 				|| ShowMerged!=pTSPOther.ShowMerged
 				|| HasSpecialty!=pTSPOther.HasSpecialty

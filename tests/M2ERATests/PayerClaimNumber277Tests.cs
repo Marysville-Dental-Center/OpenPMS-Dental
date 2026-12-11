@@ -139,6 +139,42 @@ namespace M2ERATests {
 			Assert.AreEqual("SYNTYPED2",Claims.GetClaim(claim2.ClaimNum).OrigRefNum,"A number staff typed is kept.");
 		}
 
+		[TestMethod]
+		public void SelectPatient_ByClaimNumber_FindsThePatientByThePayersNumberOrTheClaimIdentifier() {
+			EraDb.Begin();
+			Claim claim=CreateSentClaim(("Z0120",55));
+			Claim claimOther=CreateSentClaim(("Z0220",65));
+			claim.OrigRefNum="SYNPAYER4711X";
+			Claims.Update(claim);
+			Patient patient=Patients.GetPat(claim.PatNum);
+			CollectionAssert.AreEqual(new[] { claim.PatNum },SearchByClaimNumber("SYNPAYER4711X"),"The payer's claim number.");
+			CollectionAssert.AreEqual(new[] { claim.PatNum },SearchByClaimNumber("  synpayer4711x "),"Any letter case, spaces around it.");
+			CollectionAssert.AreEqual(new[] { claimOther.PatNum },SearchByClaimNumber(claimOther.ClaimIdentifier),"The claim identifier.");
+			CollectionAssert.AreEqual(new[] { claim.PatNum },SearchByClaimNumber("SYNPAYER4711X",patient.LName),"Combined with Last Name.");
+			Assert.AreEqual(0,SearchByClaimNumber("SYNPAYER4711X","Nobody").Count,"Combined with a Last Name that does not match.");
+			Assert.AreEqual(0,SearchByClaimNumber("SYNPAYER47").Count,"Not by part of a number.");
+			Assert.AreEqual(0,SearchByClaimNumber("SYNNOSUCH1").Count);
+			Assert.AreEqual(0,SearchByClaimNumber("SYN' OR '1'='1").Count,"A quote finds nothing and breaks nothing.");
+		}
+
+		[TestMethod]
+		public void SelectPatient_ClaimNumberIsPartOfTheSearchArguments() {
+			PtTableSearchParams paramsA=new PtTableSearchParams(false,"Sample","","","",false,"","","","","",0,false,false,DateTime.MinValue,0,"","","","","",
+				"","");
+			PtTableSearchParams paramsB=paramsA.Copy();
+			Assert.AreEqual(paramsA,paramsB);
+			paramsB.SetClaimNumber(" SYN1 ");
+			Assert.AreEqual("SYN1",paramsB.ClaimNumber);
+			Assert.AreNotEqual(paramsA,paramsB,"A changed claim number searches again.");
+		}
+
+		private static List<long> SearchByClaimNumber(string claimNumber,string lName="") {
+			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,lName,"","","",false,"","","","","",0,false,false,DateTime.MinValue,0,
+				"","","","","","","");
+			ptTableSearchParams.SetClaimNumber(claimNumber);
+			return Patients.GetPtDataTable(ptTableSearchParams).Select().Select(x => PIn.Long(x["PatNum"].ToString())).ToList();
+		}
+
 		private static void Import277(params Status277[] arrayStatuses) {
 			Etranss.ProcessIncomingReport(DateTime.Now,0,Build277(arrayStatuses),0);
 		}
