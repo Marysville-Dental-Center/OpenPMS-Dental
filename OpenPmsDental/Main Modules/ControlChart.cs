@@ -2174,7 +2174,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridProg_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(NoteRow_DoubleClick(e.Row)) {//FB-2a: a procedure's note opens for typing in its row (setting, Chart - Procedures)
+			if(NoteRow_DoubleClick(e.Row)) {//FB-3a: a group note opens in its row at the click; a procedure opens Procedure Info below
 				return;
 			}
 			OpenProgNotesRow(e.Row);
@@ -2380,7 +2380,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridProg_KeyDown(object sender,KeyEventArgs e) {
-			if(NoteRow_GridKeyDown(e)) {//FB-2a: Enter or F2 opens a procedure's note in its row
+			if(NoteRow_GridKeyDown(e)) {//FB-3a: Enter or F2 opens a group note in its row
 				return;
 			}
 			if(e.KeyCode==Keys.Delete || e.KeyCode==Keys.Back) {
@@ -6863,6 +6863,7 @@ namespace OpenPmsDental {
 						row.Cells.Add(dataRow["user"].ToString());
 						break;
 					case "Signed":
+						_indexColumnSigned=row.Cells.Count;//FB-3a: where Unsaved goes while a draft is held
 						row.Cells.Add(NoteRow_GetSignedText(dataRow));//FB-2a: "Unsigned" or the signer(s)
 						break;
 					case "Priority":

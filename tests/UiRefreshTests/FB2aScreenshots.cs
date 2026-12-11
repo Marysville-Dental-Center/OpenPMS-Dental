@@ -185,7 +185,7 @@ namespace UiRefreshTests {
 						return;
 					}
 					int rowIndex=(int)typeof(ControlChart).GetMethod("NoteRow_FindRowIndex",FLAGS).Invoke(controlChart,new object[] { procNumOpen });
-					methodInfoOpen.Invoke(controlChart,new object[] { rowIndex });
+					InvokeOpen(methodInfoOpen,controlChart,rowIndex);
 					DocScreenshots.Settle();
 					if(typeof(ControlChart).GetField("_textNoteRow",FLAGS).GetValue(controlChart) is Control textNoteRow) {
 						textNoteRow.Text="Adult prophy. Light plaque, no calculus. OHI given; patient to floss nightly.";
@@ -207,6 +207,13 @@ namespace UiRefreshTests {
 			splitContainer.Panel2Collapsed=true;
 			typeof(FormOpenDental).GetField("splitContainer",FLAGS).SetValue(formOpenDental,splitContainer);
 			typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).SetValue(null,formOpenDental);
+		}
+
+		///<summary>NoteRow_Open(rowIndex), its other parameters left at their defaults (FB-3a added the click point).</summary>
+		internal static void InvokeOpen(MethodInfo methodInfoOpen,ControlChart controlChart,int rowIndex) {
+			object[] arrayArgs=new object[methodInfoOpen.GetParameters().Length];
+			arrayArgs[0]=rowIndex;
+			methodInfoOpen.Invoke(controlChart,arrayArgs);
 		}
 
 		internal static void OnPageChanged(object sender,OpenPmsDental.UI.ODGridPageEventArgs e) {
@@ -260,7 +267,7 @@ namespace UiRefreshTests {
 						OpenPmsDental.UI.GridOld grid=(OpenPmsDental.UI.GridOld)gridProg;
 						grid.SetAll(false);
 						grid.SetSelected(rowGroup,true);
-						typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS).Invoke(controlChart,new object[] { rowGroup });
+						InvokeOpen(typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS),controlChart,rowGroup);
 						Control textNoteRow=(Control)typeof(ControlChart).GetField("_textNoteRow",FLAGS).GetValue(controlChart);
 						textNoteRow.Text=mode==1 ? "Recall visit. Exam and adult prophy. BP 118/76. No changes to medical history; next recall in 6 months."
 							: string.Join("\r\n",new[] { "Recall visit. Exam and adult prophy.","BP 118/76, pulse 72. No changes to medical history.",

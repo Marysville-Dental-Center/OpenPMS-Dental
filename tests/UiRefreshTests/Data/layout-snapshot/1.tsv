@@ -2332,6 +2332,7 @@ OpenPmsDental/Main Modules/ControlTreat.designer.cs	userControlFamIns	799,406	19
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	butPlannedAppt	630,161	90,23	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	butRefresh	630,134	90,23	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	butSaveTP	630,56	90,23	
+OpenPmsDental/Main Modules/ControlTreat.designer.cs	butDeleteProcs	630,83	90,23	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	butNewTP	630,29	90,23	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	butInsRem	917,386	75,16	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	ToolBarMain	0,0	1195,25	

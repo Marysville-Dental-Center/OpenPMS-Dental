@@ -40,7 +40,6 @@ namespace OpenPmsDental {
 			this.checkNotesProviderSigOnly = new OpenPmsDental.UI.CheckBox();
 			this.checkProcNoteConcurrencyMerge = new OpenPmsDental.UI.CheckBox();
 			this.groupChartNotes = new OpenPmsDental.UI.GroupBox();
-			this.checkDoubleClickEditsNote = new OpenPmsDental.UI.CheckBox();
 			this.checkGroupNoteSecondSignature = new OpenPmsDental.UI.CheckBox();
 			this.groupBoxProcedures.SuspendLayout();
 			this.groupProcNotes.SuspendLayout();
@@ -210,27 +209,17 @@ namespace OpenPmsDental {
 			// 
 			// groupChartNotes
 			// 
-			this.groupChartNotes.Controls.Add(this.checkDoubleClickEditsNote);
 			this.groupChartNotes.Controls.Add(this.checkGroupNoteSecondSignature);
 			this.groupChartNotes.Location = new System.Drawing.Point(8, 369);
 			this.groupChartNotes.Name = "groupChartNotes";
-			this.groupChartNotes.Size = new System.Drawing.Size(478, 75);
+			this.groupChartNotes.Size = new System.Drawing.Size(478, 51);
 			this.groupChartNotes.TabIndex = 241;
 			this.groupChartNotes.Text = "Chart Notes";
-			// 
-			// checkDoubleClickEditsNote
-			// 
-			this.checkDoubleClickEditsNote.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkDoubleClickEditsNote.Location = new System.Drawing.Point(8, 23);
-			this.checkDoubleClickEditsNote.Name = "checkDoubleClickEditsNote";
-			this.checkDoubleClickEditsNote.Size = new System.Drawing.Size(462, 20);
-			this.checkDoubleClickEditsNote.TabIndex = 0;
-			this.checkDoubleClickEditsNote.Text = "Double-click a procedure to edit its note in Progress Notes";
 			// 
 			// checkGroupNoteSecondSignature
 			// 
 			this.checkGroupNoteSecondSignature.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkGroupNoteSecondSignature.Location = new System.Drawing.Point(8, 47);
+			this.checkGroupNoteSecondSignature.Location = new System.Drawing.Point(8, 23);
 			this.checkGroupNoteSecondSignature.Name = "checkGroupNoteSecondSignature";
 			this.checkGroupNoteSecondSignature.Size = new System.Drawing.Size(462, 20);
 			this.checkGroupNoteSecondSignature.TabIndex = 1;
@@ -269,7 +258,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkProcProvChangesCp;
 		private OpenPmsDental.UI.CheckBox checkProcNoteSigsBlocked;
 		private UI.GroupBox groupChartNotes;
-		private OpenPmsDental.UI.CheckBox checkDoubleClickEditsNote;
 		private OpenPmsDental.UI.CheckBox checkGroupNoteSecondSignature;
 	}
 }

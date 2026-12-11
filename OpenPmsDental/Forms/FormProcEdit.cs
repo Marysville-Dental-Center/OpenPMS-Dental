@@ -637,7 +637,22 @@ namespace OpenPmsDental {
 			textUser.Text=Userods.GetName(_procedure.UserNum);//might be blank. Will change automatically if user changes note or alters sig.
 			string keyData=Procedures.GetSignatureKeyData(_procedure);
 			signatureBoxWrapper.FillSignature(_procedure.SigIsTopaz,keyData,_procedure.Signature);
+			MakeNoteReadOnly();//FB-3a
 			Plugins.HookAddCode(this,"FormProcEdit.FillControlsOnStartup_end",_procedure,_procedureOld);
+		}
+
+		///<summary>FB-3a (docs/specs/fb3-revisions.md, section 2.2): notes are typed only in group notes, in the Chart's Progress Notes, so here
+		///the note is read-only: no typing, Auto Note, Edit Auto Note, Append or signature. The rest of the window is as it was; the code's
+		///default note is still filled in when the procedure is set complete. The note's user stays shown.</summary>
+		private void MakeNoteReadOnly() {
+			textNotes.ReadOnly=true;
+			buttonUseAutoNote.Visible=false;
+			butEditAutoNote.Visible=false;
+			butAppend.Visible=false;
+			butChangeUser.Visible=false;
+			signatureBoxWrapper.Visible=false;
+			label15.Visible=false;//"Signature / Initials"
+			labelPermAlert.Visible=false;
 		}
 
 		///<summary>Inventory tracking: the Materials used panel for this procedure, with the lots it used (implants are traced by lot). Works on the
@@ -647,10 +662,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcEdit_Shown(object sender,EventArgs e) {
-			//Prompt users for auto notes if they have the preference set.
-			if(PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {//Replace [[text]] sections within the note with AutoNotes.
-				PromptForAutoNotes();
-			}
+			//FB-3a: the note is read-only here (MakeNoteReadOnly), so the Auto Note prompts (ProcPromptForAutoNote) are not asked.
 			//Scroll to the end of the note for procedures for today (or completed today).
 			if(_procedure.DateEntryC.Date==DateTime.Today) {
 				textNotes.Select(textNotes.Text.Length,0);

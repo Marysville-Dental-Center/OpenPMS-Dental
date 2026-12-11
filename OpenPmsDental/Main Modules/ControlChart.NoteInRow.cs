@@ -1,6 +1,10 @@
 // FB-2a (docs/specs/fb2-chart-notes-and-claims.md, sections 3.2 to 3.4): a procedure's note typed in its own row of the Progress Notes list,
 // the new right-click items (Edit Procedure..., Open..., Auto Note..., Add Procedure..., Sign Note...) and the Signed column's text. The rules are
 // ProcNoteEditing's (OpenPmsDentalBusiness); this file holds the window part only. ControlChart.cs calls in with one-line hooks.
+// FB-3a (docs/specs/fb3-revisions.md, section 2): only group notes are typed in their row; a procedure's click only selects it and its
+// double-click opens Procedure Info. A click opens the group note with the cursor where it landed and the list still; the box is exactly the
+// note's lines, with no strip under it: Auto Note..., Edit Auto Note and Append... are on the right-click menu, the hint is the box's tooltip,
+// and the Signed column says Unsaved while a draft is held.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -23,22 +27,22 @@ namespace OpenPmsDental {
 		///<summary>The procedure to open again after the Progress Notes refill (FillProgNotes), 0 for none.</summary>
 		private long _procNumNoteReopen;
 		private ODtextBox _textNoteRow;
-		private Panel _panelNoteRow;
-		private UI.Button _butNoteAutoNote;
-		private UI.Button _butNoteEditAutoNote;
-		private UI.Button _butNoteAppend;
-		private Label _labelNoteHint;
-		private Label _labelNoteUnsaved;
 		private Font _fontNoteRow;
+		///<summary>The refusal shown over a row whose note cannot be typed.</summary>
 		private ToolTip _toolTipNoteRow;
-		///<summary>Which of the strip's buttons are shown. Kept here because a button's Visible reads false while the strip itself is hidden (on
-		///the first open the layout runs before the strip shows), which laid the hint over the buttons.</summary>
-		private readonly Dictionary<UI.Button,bool> _dictNoteButtonShown=new Dictionary<UI.Button,bool>();
+		///<summary>FB-3a: the box's own tooltip, "Ctrl+Enter saves, Esc reverts" (the strip's hint before).</summary>
+		private ToolTip _toolTipNoteHint;
 		///<summary>True while the note box's text is set by code, so TextChanged does not take it for typing.</summary>
 		private bool _isNoteRowSetting;
+		///<summary>FB-3a: true while the box opens at a click, so placing the cursor there never scrolls the list.</summary>
+		private bool _isNoteRowOpening;
+		///<summary>FB-3a: the Signed column's index in the last fill, -1 when the view has none (its cell says Unsaved while a draft is held).</summary>
+		private int _indexColumnSigned=-1;
 		private ToolStripSeparator _menuItemNoteSeparator;
 		private ToolStripMenuItem _menuItemNoteEditProc;
 		private ToolStripMenuItem _menuItemNoteAutoNote;
+		private ToolStripMenuItem _menuItemNoteEditAutoNote;
+		private ToolStripMenuItem _menuItemNoteAppend;
 		private ToolStripMenuItem _menuItemNoteAddProc;
 		private ToolStripMenuItem _menuItemNoteSign;
 
@@ -79,20 +83,24 @@ namespace OpenPmsDental {
 			}
 			_menuItemNoteEditProc=new ToolStripMenuItem(Lan.g(this,"Edit Procedure..."),null,menuItemNoteEditProc_Click);
 			_menuItemNoteAutoNote=new ToolStripMenuItem(Lan.g(this,"Auto Note..."),null,menuItemNoteAutoNote_Click);
+			_menuItemNoteEditAutoNote=new ToolStripMenuItem(Lan.g(this,"Edit Auto Note"),null,menuItemNoteEditAutoNote_Click);
+			_menuItemNoteAppend=new ToolStripMenuItem(Lan.g(this,"Append..."),null,menuItemNoteAppend_Click);
 			_menuItemNoteAddProc=new ToolStripMenuItem(Lan.g(this,"Add Procedure..."),null,menuItemNoteAddProc_Click);
 			_menuItemNoteSign=new ToolStripMenuItem(Lan.g(this,"Sign Note..."),null,menuItemNoteSign_Click);
 			_menuItemNoteSeparator=new ToolStripSeparator();
-			menuProgRight.Items.Insert(0,_menuItemNoteSeparator);
-			menuProgRight.Items.Insert(0,_menuItemNoteSign);
-			menuProgRight.Items.Insert(0,_menuItemNoteAddProc);
-			menuProgRight.Items.Insert(0,_menuItemNoteAutoNote);
-			menuProgRight.Items.Insert(0,_menuItemNoteEditProc);
+			//FB-3a: every note is a group note, so Group Note moves up from Open Dental's items to under Edit Procedure... (2.3).
+			menuProgRight.Items.Remove(menuItemGroupSelected);
+			ToolStripItem[] arrayItemsTop=new ToolStripItem[] { _menuItemNoteEditProc,menuItemGroupSelected,_menuItemNoteAutoNote,
+				_menuItemNoteEditAutoNote,_menuItemNoteAppend,_menuItemNoteAddProc,_menuItemNoteSign,_menuItemNoteSeparator };
+			for(int i=0;i<arrayItemsTop.Length;i++) {
+				menuProgRight.Items.Insert(i,arrayItemsTop[i]);
+			}
 			Disposed+=(sender,e) => NoteRow_DisposeControls();
 		}
 
-		///<summary>Shows the FB-2a items that apply to the selection (3.3). Edit Procedure... (Open... for other row types) for one row; Auto Note...
-		///for one procedure row whose note may be edited; Add Procedure... with a patient; Sign Note... for users who may sign notes, enabled when the
-		///selection holds a procedure note.</summary>
+		///<summary>Shows the FB-2a items that apply to the selection (3.3). Edit Procedure... (Open... for other row types) for one row; FB-3a: Auto
+		///Note... for one group note row, Edit Auto Note while its note has prompts, Append... for a locked one; Add Procedure... with a patient; Sign
+		///Note... for users who may sign notes, enabled when the selection holds a procedure note.</summary>
 		private void NoteRow_MenuPopup() {
 			if(_menuItemNoteEditProc==null) {
 				return;
@@ -101,11 +109,19 @@ namespace OpenPmsDental {
 			int[] arraySelected=gridProg.SelectedIndices;
 			bool isOneRow=hasPatient && arraySelected.Length==1;
 			bool isOneProc=isOneRow && NoteRow_GetProcNum(arraySelected[0])!=0;
+			bool isOneGroupNote=isOneRow && NoteRow_IsGroupNoteRow(arraySelected[0]);
+			bool isLocked=isOneGroupNote && gridProg.ListGridRows[arraySelected[0]].Tag is DataRow dataRowLocked
+				&& PIn.Bool(dataRowLocked["IsLocked"].ToString());
 			_menuItemNoteEditProc.Visible=isOneRow;
 			_menuItemNoteEditProc.Text=isOneProc ? Lan.g(this,"Edit Procedure...") : Lan.g(this,"Open...");
 			_menuItemNoteEditProc.Enabled=!(isOneProc && checkAudit.Checked);
-			_menuItemNoteAutoNote.Visible=isOneProc;
+			_menuItemNoteAutoNote.Visible=isOneGroupNote && !isLocked;
 			_menuItemNoteAutoNote.Enabled=!checkAudit.Checked;
+			string noteNow=isOneGroupNote ? NoteRow_GetNoteShown(arraySelected[0]) : "";
+			_menuItemNoteEditAutoNote.Visible=isOneGroupNote && !isLocked && ProcNoteEditing.HasAutoNotePrompts(noteNow);
+			_menuItemNoteEditAutoNote.Enabled=!checkAudit.Checked;
+			_menuItemNoteAppend.Visible=isLocked;
+			_menuItemNoteAppend.Enabled=!checkAudit.Checked;
 			_menuItemNoteAddProc.Visible=hasPatient;
 			_menuItemNoteAddProc.Enabled=!checkAudit.Checked;
 			_menuItemNoteSign.Visible=hasPatient && Userods.CanUserSignNote();
@@ -130,6 +146,22 @@ namespace OpenPmsDental {
 				return;
 			}
 			NoteRow_InsertAutoNote();
+		}
+
+		private void menuItemNoteEditAutoNote_Click(object sender,EventArgs e) {
+			int[] arraySelected=gridProg.SelectedIndices;
+			if(arraySelected.Length!=1 || !NoteRow_Open(arraySelected[0])) {
+				return;
+			}
+			NoteRow_EditAutoNote();
+		}
+
+		private void menuItemNoteAppend_Click(object sender,EventArgs e) {
+			int[] arraySelected=gridProg.SelectedIndices;
+			if(arraySelected.Length!=1 || !NoteRow_Open(arraySelected[0])) {
+				return;
+			}
+			NoteRow_Append();
 		}
 
 		private void menuItemNoteAddProc_Click(object sender,EventArgs e) {
@@ -165,6 +197,24 @@ namespace OpenPmsDental {
 				return 0;
 			}
 			return procNum;
+		}
+
+		///<summary>FB-3a: a group note row, the only kind whose note is typed in the list (2.3).</summary>
+		private bool NoteRow_IsGroupNoteRow(int rowIndex) {
+			if(NoteRow_GetProcNum(rowIndex)==0) {
+				return false;
+			}
+			DataRow dataRow=(DataRow)gridProg.ListGridRows[rowIndex].Tag;
+			return dataRow["ProcCode"].ToString()==ProcedureCodes.GroupProcCode;
+		}
+
+		///<summary>The row's note as it stands: its unsaved draft, else the note the list shows.</summary>
+		private string NoteRow_GetNoteShown(int rowIndex) {
+			long procNum=NoteRow_GetProcNum(rowIndex);
+			if(procNum!=0 && _dictNoteDrafts.TryGetValue(procNum,out string draft)) {
+				return draft;
+			}
+			return gridProg.ListGridRows[rowIndex].Tag is DataRow dataRow ? dataRow["note"].ToString() : "";
 		}
 
 		///<summary>The ProcNums of the selected procedure and group note rows (Sign Note).</summary>
@@ -204,6 +254,9 @@ namespace OpenPmsDental {
 		///<summary>The Signed column (3.2, 3.6): for a procedure's or a group note's note, "Unsigned" or the signer's name (a group note's two
 		///signers both); other rows as before.</summary>
 		private string NoteRow_GetSignedText(DataRow dataRow) {
+			if(ChartModules.GetRowType(dataRow,out long procNum)==ProgNotesRowType.Proc && _dictNoteDrafts.ContainsKey(procNum)) {
+				return Lan.g(this,"Unsaved");//FB-3a: the strip's "Unsaved" moved to the Signed column
+			}
 			string signature=dataRow["signature"].ToString();
 			if(dataRow["ProcNum"].ToString()=="0" || dataRow["note"].ToString()=="") {
 				return signature;
@@ -213,20 +266,21 @@ namespace OpenPmsDental {
 		#endregion Rows
 
 		#region Hooks from ControlChart.cs
-		///<summary>The double-click on a procedure row opens its note in the row when the setting says so (3.3). True when handled.</summary>
+		///<summary>FB-3a (2.2, 2.3): a double-click on a group note opens it in its row at the click; on a procedure it is not handled here, so
+		///Procedure Info opens (OpenProgNotesRow), whatever its status. True when handled.</summary>
 		private bool NoteRow_DoubleClick(int rowIndex) {
-			if(!ChartNoteSettings.IsDoubleClickEditsNote() || checkAudit.Checked) {
+			if(checkAudit.Checked || !NoteRow_IsGroupNoteRow(rowIndex)) {
 				return false;
 			}
-			if(NoteRow_GetProcNum(rowIndex)==0) {
-				return false;
+			if(_noteInRow!=null && NoteRow_FindRowIndex(_noteInRow.ProcNum)==rowIndex) {
+				return true;//already open from the first click, the cursor where it landed
 			}
-			NoteRow_Open(rowIndex);
+			NoteRow_Open(rowIndex,gridProg.PointToClient(Cursor.Position));
 			return true;
 		}
 
-		///<summary>A click in another row first saves the open note (3.2); a click on a procedure row's note line opens its note. Called from
-		///gridProg_MouseDown, before the grid selects the row.</summary>
+		///<summary>A click in another row first saves the open note (3.2); FB-3a: a click on a group note row's note line opens it with the cursor
+		///where it landed (a procedure's only selects it). Called from gridProg_MouseDown, before the grid selects the row.</summary>
 		private void NoteRow_GridMouseDown(MouseEventArgs e) {
 			if(e.Button!=MouseButtons.Left) {
 				return;
@@ -240,22 +294,23 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			if(rowIndex<0 || NoteRow_GetProcNum(rowIndex)==0 || checkAudit.Checked) {
+			if(rowIndex<0 || !NoteRow_IsGroupNoteRow(rowIndex) || checkAudit.Checked) {
 				return;
 			}
 			Rectangle rectangleNote=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
 			if(rectangleNote.Height>0 && rectangleNote.Contains(e.Location)) {
-				BeginInvoke((Action)(() => NoteRow_Open(rowIndex)));
+				Point pointClick=e.Location;
+				BeginInvoke((Action)(() => NoteRow_Open(rowIndex,pointClick)));
 			}
 		}
 
-		///<summary>Enter or F2 on one selected procedure row opens its note. True when handled.</summary>
+		///<summary>Enter or F2 on one selected group note row opens its note, the cursor at its end. True when handled.</summary>
 		private bool NoteRow_GridKeyDown(KeyEventArgs e) {
 			if(e.KeyCode!=Keys.Enter && e.KeyCode!=Keys.F2) {
 				return false;
 			}
 			int[] arraySelected=gridProg.SelectedIndices;
-			if(arraySelected.Length!=1 || checkAudit.Checked || NoteRow_GetProcNum(arraySelected[0])==0) {
+			if(arraySelected.Length!=1 || checkAudit.Checked || !NoteRow_IsGroupNoteRow(arraySelected[0])) {
 				return false;
 			}
 			NoteRow_Open(arraySelected[0]);
@@ -264,6 +319,7 @@ namespace OpenPmsDental {
 
 		///<summary>Before the Progress Notes refill: the open note closes, its draft kept, to open again after the fill (NoteRow_AfterFill).</summary>
 		private void NoteRow_BeforeFill() {
+			_indexColumnSigned=-1;//set again by the fill when the view has a Signed column
 			if(_noteInRow==null) {
 				return;
 			}
@@ -301,11 +357,13 @@ namespace OpenPmsDental {
 		#endregion Hooks from ControlChart.cs
 
 		#region Open, layout, close
-		///<summary>Opens the note of the procedure row for typing in the row (3.2): loaded fresh with its newest note; a draft held for it comes
-		///back. A note that cannot be edited shows why in a tooltip; a locked one opens read-only with Append.... True when the box is open.</summary>
-		private bool NoteRow_Open(int rowIndex) {
+		///<summary>Opens the note of the group note row for typing in the row (3.2, FB-3a 2.3): loaded fresh with its newest note; a draft held for
+		///it comes back. A note that cannot be edited shows why in a tooltip; a locked one opens read-only (Append... on the menu). pointClick, in
+		///the list's client coordinates: the cursor goes to the character there and the list does not move; without it the cursor goes to the end.
+		///True when the box is open.</summary>
+		private bool NoteRow_Open(int rowIndex,Point? pointClick=null) {
 			long procNum=NoteRow_GetProcNum(rowIndex);
-			if(procNum==0 || IsPatientNull()) {
+			if(procNum==0 || IsPatientNull() || !NoteRow_IsGroupNoteRow(rowIndex)) {
 				return false;
 			}
 			if(_noteInRow!=null) {
@@ -359,16 +417,25 @@ namespace OpenPmsDental {
 			_isNoteRowSetting=false;
 			_textNoteRow.ReadOnly=!check.CanEdit;
 			_textNoteRow.BackColor=check.CanEdit ? UiTheme.Surface : UiTheme.SurfaceSubtle;
-			NoteRow_ShowButton(_butNoteAutoNote,check.CanEdit);
-			NoteRow_ShowButton(_butNoteAppend,check.State==ProcNoteEditState.Locked);
-			_labelNoteHint.Text=check.CanEdit ? Lan.g(this,"Ctrl+Enter saves, Esc reverts") : check.Reason;
+			_toolTipNoteHint.SetToolTip(_textNoteRow,check.CanEdit ? Lan.g(this,"Ctrl+Enter saves, Esc reverts") : check.Reason);
 			NoteRow_UpdateState();
 			NoteRow_Layout();
-			_textNoteRow.Visible=true;
-			_panelNoteRow.Visible=true;
-			_textNoteRow.Focus();
-			_textNoteRow.Select(_textNoteRow.TextLength,0);
-			NoteRow_KeepCaretVisible();
+			_isNoteRowOpening=true;
+			try {
+				_textNoteRow.Visible=true;
+				_textNoteRow.Focus();
+				int indexCaret=_textNoteRow.TextLength;
+				if(pointClick.HasValue) {
+					indexCaret=NoteRow_GetCaretIndexAt(new Point(pointClick.Value.X-_textNoteRow.Left,pointClick.Value.Y-_textNoteRow.Top));
+				}
+				_textNoteRow.Select(indexCaret,0);
+			}
+			finally {
+				_isNoteRowOpening=false;
+			}
+			if(!pointClick.HasValue) {
+				NoteRow_KeepCaretVisible();//from the keyboard or the menu: the end of the note in view; at a click the list stays as it was
+			}
 			if(check.CanEdit && PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
 				NoteRow_PromptForAutoNotes();//the user put the cursor in the note, so the prompts come now (3.2, Auto Notes)
 			}
@@ -384,7 +451,7 @@ namespace OpenPmsDental {
 			_toolTipNoteRow.Show(reason,gridProg,point,LayoutManager.Scale(4000));
 		}
 
-		///<summary>Creates the note box and its strip once, as children of the grid, in the theme's font and colours.</summary>
+		///<summary>Creates the note box once, as a child of the grid, in the theme's font and colours. FB-3a: no strip under it.</summary>
 		private void NoteRow_CreateControls() {
 			if(_textNoteRow!=null) {
 				return;
@@ -402,32 +469,25 @@ namespace OpenPmsDental {
 			_textNoteRow.KeyDown+=textNoteRow_KeyDown;
 			_textNoteRow.SelectionChanged+=(sender,e) => NoteRow_KeepCaretVisible();
 			_textNoteRow.MouseWheel+=NoteRow_MouseWheel;
-			_panelNoteRow=new Panel();
-			_panelNoteRow.BackColor=UiTheme.SurfaceSubtle;
-			_panelNoteRow.Visible=false;
-			_panelNoteRow.MouseWheel+=NoteRow_MouseWheel;
-			_butNoteAutoNote=new UI.Button { Text=Lan.g(this,"Auto Note...") };
-			_butNoteAutoNote.Click+=(sender,e) => NoteRow_InsertAutoNote();
-			_butNoteEditAutoNote=new UI.Button { Text=Lan.g(this,"Edit Auto Note") };
-			_butNoteEditAutoNote.Click+=(sender,e) => NoteRow_EditAutoNote();
-			_butNoteAppend=new UI.Button { Text=Lan.g(this,"Append...") };
-			_butNoteAppend.Click+=(sender,e) => NoteRow_Append();
-			_labelNoteHint=new Label { AutoSize=false,TextAlign=ContentAlignment.MiddleLeft,ForeColor=UiTheme.TextSecondary,Font=_fontNoteRow };
-			_labelNoteUnsaved=new Label { AutoSize=false,TextAlign=ContentAlignment.MiddleRight,ForeColor=UiTheme.Warning,Font=_fontNoteRow,
-				Text=Lan.g(this,"Unsaved") };
-			_panelNoteRow.Controls.Add(_butNoteAutoNote);
-			_panelNoteRow.Controls.Add(_butNoteEditAutoNote);
-			_panelNoteRow.Controls.Add(_butNoteAppend);
-			_panelNoteRow.Controls.Add(_labelNoteHint);
-			_panelNoteRow.Controls.Add(_labelNoteUnsaved);
+			_toolTipNoteHint=new ToolTip();
 			gridProg.Controls.Add(_textNoteRow);
-			gridProg.Controls.Add(_panelNoteRow);
 			gridProg.Resize+=(sender,e) => NoteRow_Layout();
 			gridProg.VertScrollChanged+=(sender,e) => NoteRow_PlaceControls();
 		}
 
-		///<summary>Gives the row the height of the whole note plus the strip, however long the note (the box never scrolls; the list does), and lays
-		///the box and the strip over the row's note span.</summary>
+		///<summary>The box's bounds over the row's note span, inside the list's visible width (the note span runs past it when the columns are wider
+		///than the list); its height is the row's note area. Empty when the row is not found.</summary>
+		private Rectangle NoteRow_GetBoxBounds(int rowIndex) {
+			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			int rightVisible=gridProg.ClientSize.Width-SystemInformation.VerticalScrollBarWidth;
+			if(rectangle.Right>rightVisible) {
+				rectangle.Width=Math.Max(LayoutManager.Scale(100),rightVisible-rectangle.Left);
+			}
+			return rectangle;
+		}
+
+		///<summary>FB-3a: gives the row's note area the height of the note's own lines in the box, no more (no blank line, no strip), however long
+		///the note (the box never scrolls; the list does), and lays the box over it.</summary>
 		private void NoteRow_Layout() {
 			if(_noteInRow==null || _textNoteRow==null) {
 				return;
@@ -437,17 +497,64 @@ namespace OpenPmsDental {
 				NoteRow_Close();
 				return;
 			}
-			int heightStrip=LayoutManager.Scale(26);
-			Rectangle rectangleWidth=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
-			int widthText=Math.Max(LayoutManager.Scale(100),rectangleWidth.Width-LayoutManager.Scale(20));
-			Size sizeText=TextRenderer.MeasureText(_textNoteRow.Text+"\r\n ",_fontNoteRow,new Size(widthText,int.MaxValue),TextFormatFlags.WordBreak);
-			int heightWanted=sizeText.Height+LayoutManager.Scale(8)+heightStrip;
-			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],heightWanted);
+			Rectangle rectangleBox=NoteRow_GetBoxBounds(rowIndex);
+			if(_textNoteRow.Width!=rectangleBox.Width) {
+				_textNoteRow.Width=rectangleBox.Width;//the lines wrap at the box's width before they are measured
+			}
+			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],NoteRow_GetBoxHeight());
 			NoteRow_PlaceControls();
 		}
 
-		///<summary>Lays the box and the strip over the row's note span where the row is now (after a scroll too), clipped to the list's rows area so
-		///they never cover the title, the headers or the scroll bars.</summary>
+		///<summary>FB-3a: the box's height for its text: the top of the line after the last character, plus one line and the borders. An empty note
+		///is one line. Measured by the box itself (its handle is made if needed), so the height is exactly its wrapped lines.</summary>
+		private int NoteRow_GetBoxHeight() {
+			IntPtr handle=_textNoteRow.Handle;//made now if the box was never shown, so it can measure
+			int heightLine=_fontNoteRow.Height;
+			int topFirst=Math.Max(0,_textNoteRow.GetPositionFromCharIndex(0).Y);
+			int topLast=topFirst;
+			if(_textNoteRow.TextLength>0) {
+				topLast=Math.Max(topFirst,_textNoteRow.GetPositionFromCharIndex(_textNoteRow.TextLength).Y);
+				if(handle!=IntPtr.Zero && _textNoteRow.Text.EndsWith("\n",StringComparison.Ordinal)) {
+					//a note ending in a new line: its empty last line is where the cursor goes, so it counts
+					topLast=Math.Max(topLast,_textNoteRow.GetPositionFromCharIndex(_textNoteRow.TextLength-1).Y+heightLine);
+				}
+			}
+			int heightBorders=2*SystemInformation.BorderSize.Height;
+			return topLast+heightLine+topFirst+heightBorders;
+		}
+
+		///<summary>FB-3a: the cursor index for a click at point (in the box's coordinates): the character the click is on, after it when the click is
+		///on its right half, and the end of the line when the click is past it.</summary>
+		private int NoteRow_GetCaretIndexAt(Point point) {
+			if(_textNoteRow.TextLength==0) {
+				return 0;
+			}
+			int index=_textNoteRow.GetCharIndexFromPosition(point);
+			index=Math.Max(0,Math.Min(index,_textNoteRow.TextLength));
+			if(index>=_textNoteRow.TextLength) {
+				return _textNoteRow.TextLength;
+			}
+			char character=_textNoteRow.Text[index];
+			if(character=='\r' || character=='\n') {
+				return index;//past the end of its line: the line's end
+			}
+			Point pointChar=_textNoteRow.GetPositionFromCharIndex(index);
+			int widthChar=TextRenderer.MeasureText(character.ToString(),_fontNoteRow,new Size(int.MaxValue,int.MaxValue),
+				TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix).Width;
+			if(index+1<=_textNoteRow.TextLength) {
+				Point pointNext=_textNoteRow.GetPositionFromCharIndex(Math.Min(index+1,_textNoteRow.TextLength));
+				if(pointNext.Y==pointChar.Y && pointNext.X>pointChar.X) {
+					widthChar=pointNext.X-pointChar.X;
+				}
+			}
+			if(point.X>pointChar.X+widthChar/2) {
+				return index+1;
+			}
+			return index;
+		}
+
+		///<summary>Lays the box over the row's note span where the row is now (after a scroll too), clipped to the list's rows area so it never
+		///covers the title, the headers or the scroll bars.</summary>
 		private void NoteRow_PlaceControls() {
 			if(_noteInRow==null || _textNoteRow==null) {
 				return;
@@ -456,31 +563,9 @@ namespace OpenPmsDental {
 			if(rowIndex<0) {
 				return;
 			}
-			int heightStrip=LayoutManager.Scale(26);
-			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
-			//Inside the list's visible width: the note span runs past it when the columns are wider than the list.
-			int rightVisible=gridProg.ClientSize.Width-SystemInformation.VerticalScrollBarWidth;
-			if(rectangle.Right>rightVisible) {
-				rectangle.Width=Math.Max(LayoutManager.Scale(100),rightVisible-rectangle.Left);
-			}
-			_textNoteRow.Bounds=new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,Math.Max(heightStrip,rectangle.Height-heightStrip));
-			_panelNoteRow.Bounds=new Rectangle(rectangle.Left,_textNoteRow.Bottom,rectangle.Width,heightStrip);
-			int margin=LayoutManager.Scale(2);
-			int x=margin;
-			foreach(UI.Button button in new[] { _butNoteAutoNote,_butNoteEditAutoNote,_butNoteAppend }) {
-				if(!_dictNoteButtonShown.TryGetValue(button,out bool isShown) || !isShown) {
-					continue;
-				}
-				int widthButton=TextRenderer.MeasureText(button.Text,_fontNoteRow).Width+LayoutManager.Scale(16);
-				button.Bounds=new Rectangle(x,margin,widthButton,heightStrip-2*margin);
-				x+=widthButton+margin;
-			}
-			int widthUnsaved=TextRenderer.MeasureText(_labelNoteUnsaved.Text,_fontNoteRow).Width+LayoutManager.Scale(8);
-			_labelNoteUnsaved.Bounds=new Rectangle(_panelNoteRow.Width-widthUnsaved-margin,0,widthUnsaved,heightStrip);
-			_labelNoteHint.Bounds=new Rectangle(x+margin,0,Math.Max(0,_labelNoteUnsaved.Left-x-2*margin),heightStrip);
-			Rectangle rectangleRows=gridProg.GetRowsArea();
-			NoteRow_ClipTo(_textNoteRow,rectangleRows);
-			NoteRow_ClipTo(_panelNoteRow,rectangleRows);
+			Rectangle rectangle=NoteRow_GetBoxBounds(rowIndex);
+			_textNoteRow.Bounds=new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,Math.Max(_fontNoteRow.Height,rectangle.Height));
+			NoteRow_ClipTo(_textNoteRow,gridProg.GetRowsArea());
 		}
 
 		///<summary>Shows only the part of control inside the list's rows area (its Region; the old one is disposed).</summary>
@@ -492,48 +577,47 @@ namespace OpenPmsDental {
 			regionOld?.Dispose();
 		}
 
-		///<summary>Scrolls the Progress Notes list so the line with the cursor is in view (on the last line, the strip under it too).</summary>
+		///<summary>Scrolls the Progress Notes list so the line with the cursor is in view, only as far as needed. FB-3a: never while the box opens
+		///at a click, so the list does not move.</summary>
 		private void NoteRow_KeepCaretVisible() {
-			if(_noteInRow==null || _textNoteRow==null || !_textNoteRow.Visible) {
+			if(_isNoteRowOpening || _noteInRow==null || _textNoteRow==null || !_textNoteRow.Visible) {
 				return;
 			}
 			int indexChar=Math.Min(_textNoteRow.SelectionStart,Math.Max(0,_textNoteRow.TextLength-1));
 			int topCaret=_textNoteRow.Top+_textNoteRow.GetPositionFromCharIndex(indexChar).Y;
 			int bottomCaret=topCaret+_fontNoteRow.Height;
-			if(_textNoteRow.GetLineFromCharIndex(_textNoteRow.SelectionStart)>=_textNoteRow.GetLineFromCharIndex(_textNoteRow.TextLength)) {
-				bottomCaret=_panelNoteRow.Bottom;//the last line: the strip under it in view too
-			}
 			Rectangle rectangleRows=gridProg.GetRowsArea();
-			int margin=LayoutManager.Scale(4);
-			if(bottomCaret+margin>rectangleRows.Bottom) {
-				gridProg.ScrollValue+=bottomCaret+margin-rectangleRows.Bottom;
+			if(bottomCaret>rectangleRows.Bottom) {
+				gridProg.ScrollValue+=bottomCaret-rectangleRows.Bottom;
 			}
-			else if(topCaret-margin<rectangleRows.Top) {
-				gridProg.ScrollValue-=rectangleRows.Top-(topCaret-margin);
+			else if(topCaret<rectangleRows.Top) {
+				gridProg.ScrollValue-=rectangleRows.Top-topCaret;
 			}
 		}
 
-		///<summary>The wheel over the box or the strip scrolls the list, as over its rows (the box has no scroll of its own).</summary>
+		///<summary>The wheel over the box scrolls the list, as over its rows (the box has no scroll of its own).</summary>
 		private void NoteRow_MouseWheel(object sender,MouseEventArgs e) {
 			int linesPerNotch=Math.Max(1,SystemInformation.MouseWheelScrollLines);
 			gridProg.ScrollValue-=e.Delta*linesPerNotch*_fontNoteRow.Height/120;
 		}
 
-		private void NoteRow_ShowButton(UI.Button button,bool isShown) {
-			button.Visible=isShown;
-			_dictNoteButtonShown[button]=isShown;
-		}
-
-		///<summary>Shows Unsaved and Edit Auto Note as the draft says.</summary>
+		///<summary>FB-3a: the Signed column's cell says Unsaved while a draft is held, else what the fill put there (NoteRow_GetSignedText).</summary>
 		private void NoteRow_UpdateState() {
-			if(_noteInRow==null) {
+			if(_noteInRow==null || _indexColumnSigned<0) {
 				return;
 			}
-			_labelNoteUnsaved.Visible=_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum);
-			bool isEditAutoNoteVisible=_noteInRow.Check.CanEdit && ProcNoteEditing.HasAutoNotePrompts(_textNoteRow.Text);
-			if(!_dictNoteButtonShown.TryGetValue(_butNoteEditAutoNote,out bool isShown) || isShown!=isEditAutoNoteVisible) {
-				NoteRow_ShowButton(_butNoteEditAutoNote,isEditAutoNoteVisible);
-				NoteRow_Layout();
+			int rowIndex=NoteRow_FindRowIndex(_noteInRow.ProcNum);
+			if(rowIndex<0 || !(gridProg.ListGridRows[rowIndex].Tag is DataRow dataRow)) {
+				return;
+			}
+			GridRow gridRow=gridProg.ListGridRows[rowIndex];
+			if(_indexColumnSigned>=gridRow.Cells.Count) {
+				return;
+			}
+			string text=NoteRow_GetSignedText(dataRow);
+			if(gridRow.Cells[_indexColumnSigned].Text!=text) {
+				gridRow.Cells[_indexColumnSigned].Text=text;
+				gridProg.Invalidate();
 			}
 		}
 
@@ -545,7 +629,6 @@ namespace OpenPmsDental {
 			_noteInRow=null;
 			bool hadFocus=_textNoteRow.ContainsFocus;
 			_textNoteRow.Visible=false;
-			_panelNoteRow.Visible=false;
 			gridProg.SetRowNoteEditing(null,0);
 			if(hadFocus && gridProg.CanFocus) {
 				gridProg.Focus();
@@ -564,9 +647,9 @@ namespace OpenPmsDental {
 
 		private void NoteRow_DisposeControls() {
 			_toolTipNoteRow?.Dispose();
+			_toolTipNoteHint?.Dispose();
 			_fontNoteRow?.Dispose();
-			_textNoteRow?.Region?.Dispose();//the clip regions of NoteRow_ClipTo
-			_panelNoteRow?.Region?.Dispose();
+			_textNoteRow?.Region?.Dispose();//the clip region of NoteRow_ClipTo
 		}
 		#endregion Open, layout, close
 
