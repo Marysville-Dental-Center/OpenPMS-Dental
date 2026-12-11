@@ -78,8 +78,10 @@ is published in the [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Ce
 2026-11-26 for a Rust Middle Tier carrying the Middle Tier's messages: that protocol calls any business method by name, sends the user's
 password in every request and checks no permissions on the server, so it is neither extended nor written again.
 
-- **New features take the API path** (owner, 2026-11-30, a standing rule): every new feature goes through the OpenPMS API, never the
-  database directly, so the program becomes a thin client over time.
+- **New areas take the API path; existing areas move to it whole** (owner, 2026-11-30, qualified 2026-12-10, a standing rule): a whole new
+  area of the business (equipment maintenance, the CRM) reads and writes through the OpenPMS API from the start; an addition to an existing
+  area follows that area's path (claims are on the database path today), so no area is split, and an area moves to the API whole, in one
+  release. The program becomes a thin client over time.
 - **An "API" mode in the program**, next to the direct and Middle Tier modes. At the point every business method already passes through,
   a method whose endpoint the server lists in its capabilities goes to the API; every other method runs against the database as today.
   The methods that write a table move together, so each table has one writer at a time.

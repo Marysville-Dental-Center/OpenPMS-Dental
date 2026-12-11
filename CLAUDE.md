@@ -20,8 +20,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
   native libraries the program builds as GitHub dependencies, the project's official repository at a release tag pinned by its commit SHA,
   fetched into the offline package folder at build time. The libraries already built from source (PDFsharp, WeCantSpell.Hunspell) stay
   git submodules of their GitHub repositories. No third-party source is committed.
-- **New features take the API path** (owner, 2026-11-30): a new feature reads and writes through the OpenPMS API, never the database
-  directly, so the program becomes a thin client over time.
+- **New areas take the API path; additions follow their area** (owner, 2026-11-30 and 2026-12-10; the common rule below): a whole new
+  area reads and writes through the OpenPMS API; an addition to an existing area stays on its path (claims: the database) until it moves whole.
 - **A new feature's API part is written from here** (owner, 2026-12-04): its operations go into the specification repository
   (OpenPMS-Dental-API, by its own rules), and a design for building them into the API's implementation repository; that repository's own
   session builds it (no Rust toolchain here).

@@ -1569,7 +1569,8 @@ Scribing:
 - **Release 0.2, 2026-11-30:** "Yes, after the fix (Recommended)": a tag `v0.2` on `main`, built from the tag (no release branch).
 - **New features take the API path, 2026-11-30** (a standing rule; the owner asked for it to be paraphrased here): for every new feature from
   now on, the program chooses the OpenPMS API over the direct database path, which is how it becomes a thin client over time. In
-  CLAUDE.md ("New features take the API path") and the roadmap.
+  CLAUDE.md ("New features take the API path") and the roadmap. Qualified on 2026-12-10 (below: "New areas go through the API;
+  existing areas move to it whole").
 - **Release 0.2 published without the elevated install test, 2026-11-30:** "publish without the test". `tools/Test-Installer.ps1` was not
   run for 0.2; the setup was built from the tag `v0.2` on GitHub and its SHA-256 checked against `SHA256SUMS.txt` before publishing.
 - **Docs pictures for 0.2 approved, 2026-11-30:** "approve the gallery": the redrawn connection settings and adoption how-to pictures, and
@@ -2012,6 +2013,13 @@ Mailed and Cancel Mailing prompts were not in G-CH-MAIL (drawn on a connected de
 The owner approved galleries G-CH-INTERVENE (the Workflow window's Alerts tab with Respond..., and Payer Site Needs a Person with and
 without the code box; 8 pictures at 100% and 150%) and G-CH-MAIL-2 (the Mark Mailed and Cancel Mailing prompts and the print preview
 with a packet; 6 pictures), both drawn at ccaa24a4b, on 2026-12-10: "approve both" (`approved.tsv`).
+
+**New areas go through the API; existing areas move to it whole, 2026-12-10** (a standing rule, in the common rules and CLAUDE.md). Asked
+whether the payer's claim number from a 277 or an ERA (CH-PAYERNUM, written to `claim.OrigRefNum` by the import) breaks "New features
+take the API path", the owner: "I want to keep it consistent. I don't want some parts of the claim business logic going via the API and
+some via the db." And: "If it's adding a whole new area. It's going via API, crm, maintenance." So a whole new area reads and writes
+through the OpenPMS API from the start; an addition to an existing area follows that area's path (claims are on the database path, so
+CH-PAYERNUM stays as built); an area moves to the API whole, in one release. This qualifies the 2026-11-30 rule.
 
 Asked on 2026-12-10 whether the program should keep the payer's claim number (`REF*1K`) on the claim when it imports a 277CA, rather
 than only in the 277, the owner: "Yes, plan it" ([roadmap](../roadmap.md), "The clearinghouse through the OpenPMS API: what follows").

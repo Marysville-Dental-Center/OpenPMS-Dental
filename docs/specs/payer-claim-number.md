@@ -17,6 +17,8 @@ for a correction, replacement or void: the 837 sends it as `REF*F8` (`X837_5010`
 ## The change
 
 The payer's number goes into `claim.OrigRefNum`, the field the program already has for it. No schema change and no change to the OpenPMS API.
+Claims are an existing area still on the database path, so this addition stays on it (owner, 2026-12-10: an addition follows its area's
+path; the area moves to the API whole; [owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)).
 
 - **From a 277:** every claim status the import matches to a claim (`Etranss.ProcessIncomingReport`), whether matched by the claim identifier
   (`TRN02`) or, when `TRN02` is not the claim's (a payer's unsolicited status carries its own number there), by the patient, the member number,
