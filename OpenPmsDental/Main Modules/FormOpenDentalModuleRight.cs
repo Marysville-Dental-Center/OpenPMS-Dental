@@ -138,7 +138,14 @@ namespace OpenPmsDental {
 				_moduleRight=EnumModuleType.None;
 				moduleBar.SetPlace(moduleType,EnumModulePlace.Main);
 			}
+			ModuleRight_HoldToothChart();
 			ModuleRight_LayOutLeft();
+		}
+
+		///<summary>FB-3b: while a second module is shown beside Chart, the tooth chart is its layout size (docs/specs/fb3-revisions.md, section 3).</summary>
+		private void ModuleRight_HoldToothChart() {
+			bool isBesideChart=_moduleRight!=EnumModuleType.None && (_moduleRight==EnumModuleType.Chart || moduleBar.SelectedModule==EnumModuleType.Chart);
+			controlChart?.ToothChart_SetHeld(isBesideChart);
 		}
 
 		///<summary>The widths kept as the user set them within the limits, and both modules laid out.</summary>
@@ -150,6 +157,7 @@ namespace OpenPmsDental {
 				ModuleRight_Release();
 				return;
 			}
+			ModuleRight_HoldToothChart();
 			_moduleSideHost.SetWidthRight96(widthRight96);
 			ModuleWindows_LayOutModule(_moduleRight);
 			ModuleRight_LayOutLeft();

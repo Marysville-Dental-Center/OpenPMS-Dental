@@ -1805,7 +1805,8 @@ namespace OpenPmsDental {
 		private void tabControlProc_Resize(object sender,EventArgs e) {
 			//Couldn't get this to work if used listViewButtons_Resize.
 			//Hscroll was visible until clicked.
-			columnHeader1.Width=LayoutManager.Scale(_columnHeaderDefaultSize);
+			//FB-3b: the buttons list takes treatment entry's added width (LayoutTreatmentEntryWidth)
+			columnHeader1.Width=Math.Max(LayoutManager.Scale(_columnHeaderDefaultSize),listViewButtons.Width-LayoutManager.Scale(10));
 		}
 		#endregion
 
@@ -8412,6 +8413,14 @@ namespace OpenPmsDental {
 				LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));//The controls were just moved around programmatically by the sheetLayoutController.
 				//This will also pick up any change in anchor and move that over to the LayoutManager
 			}
+			LayoutTreatmentEntryWidth();//FB-3b: treatment entry as wide as Progress Notes
+			ToothChart_CaptureLayout(dictionaryStringControl);//FB-3b
+			LayoutAfterSheet(sheetFieldLayoutMode,dictionaryStringControl);
+		}
+
+		///<summary>What LayoutControls does after the sheet layout placed the controls; also while the tooth chart's grip is dragged (FB-3b).</summary>
+		private void LayoutAfterSheet(SheetFieldLayoutMode sheetFieldLayoutMode,Dictionary<string,Control> dictionaryStringControl) {
+			ToothChart_ApplySize();//FB-3b: the user's tooth chart size, its neighbours moved
 			LayoutTextBelowAfterSheet(sheetFieldLayoutMode,dictionaryStringControl);
 			//float fontSize=gridProg.Font.Size;
 			if(checkShowOrtho.Checked){

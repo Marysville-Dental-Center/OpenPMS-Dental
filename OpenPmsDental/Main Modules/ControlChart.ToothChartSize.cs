@@ -1,0 +1,266 @@
+// FB-3b (docs/specs/fb3-revisions.md, section 3): the tooth chart resized from a grip at its lower right corner, and treatment entry as wide as
+// Progress Notes under it. The Chart's layout (the sheet) places the parts as today; then the tooth chart takes the user's ratio of its layout
+// size and its neighbours move (ToothChartResize, tested without a window). The ratio is kept per user in ToothChartSize.txt beside the module
+// window layouts (FB-2c 5.8). While a second module is shown beside Chart (FB-2c 5.11) the tooth chart is its layout size and the grip hidden.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+
+namespace OpenPmsDental {
+	public partial class ControlChart {
+		#region Fields - tooth chart size
+		///<summary>The grip at the tooth chart's lower right corner; made once, a child of the module.</summary>
+		private Panel _panelToothChartGrip;
+		private ToolTip _toolTipToothChartGrip;
+		///<summary>The tooth chart's bounds as the layout placed it, before the user's size; empty when the layout has no tooth chart in the module.</summary>
+		private Rectangle _rectangleToothChartLayout;
+		///<summary>The other parts of the module as the layout placed them, with what ToothChartResize needs of each.</summary>
+		private readonly List<(Control control,ToothChartPart part)> _listToothChartParts=new List<(Control control,ToothChartPart part)>();
+		///<summary>The layout's controls by sheet field name, kept for laying out again while the grip is dragged.</summary>
+		private Dictionary<string,Control> _dictLayoutControls;
+		///<summary>The user's ratio of the layout size (1: today's size), read for _userNumToothChart.</summary>
+		private double _ratioToothChart=1;
+		private long _userNumToothChart;
+		///<summary>True while a second module is shown beside Chart: the tooth chart is its layout size and the grip is hidden.</summary>
+		private bool _isToothChartHeld;
+		private bool _isToothChartDragging;
+		#endregion Fields - tooth chart size
+
+		///<summary>Called by the main window when a second module is shown beside Chart or no longer is (FB-2c 5.11).</summary>
+		public void ToothChart_SetHeld(bool isHeld) {
+			if(_isToothChartHeld==isHeld) {
+				return;
+			}
+			_isToothChartHeld=isHeld;
+			if(Visible && IsHandleCreated && _dictLayoutControls!=null) {
+				LayoutControls();
+			}
+		}
+
+		///<summary>After the sheet layout placed the controls: keeps the tooth chart's place and its neighbours', so the user's size is laid out
+		///from them (now and while the grip is dragged).</summary>
+		private void ToothChart_CaptureLayout(Dictionary<string,Control> dictionaryStringControl) {
+			_dictLayoutControls=dictionaryStringControl;
+			_listToothChartParts.Clear();
+			_rectangleToothChartLayout=Rectangle.Empty;
+			if(!dictionaryStringControl.TryGetValue("toothChart",out Control controlChart) || controlChart!=toothChartWrapper
+				|| toothChartWrapper.Parent!=this || !toothChartWrapper.Visible)
+			{
+				return;
+			}
+			_rectangleToothChartLayout=toothChartWrapper.Bounds;
+			int heightMinimum=LayoutManager.Scale(ToothChartResize.HEIGHT_BOTTOM_PART_MINIMUM_96);
+			foreach(Control control in dictionaryStringControl.Values) {
+				if(control==null || control==toothChartWrapper || control.Parent!=this || !control.Visible) {
+					continue;
+				}
+				ToothChartPart part=new ToothChartPart {
+					Bounds=control.Bounds,
+					IsAnchoredBottom=(control.Anchor & AnchorStyles.Bottom)==AnchorStyles.Bottom,
+					HeightMinimum=Math.Max(heightMinimum,control.MinimumSize.Height),
+				};
+				if(ToothChartResize.GetPlace(_rectangleToothChartLayout,part.Bounds)!=EnumToothChartPartPlace.Other) {
+					_listToothChartParts.Add((control,part));
+				}
+			}
+		}
+
+		///<summary>The tooth chart at the user's ratio (or its layout size while held), within the room the module has, and its neighbours moved;
+		///then the grip at its corner.</summary>
+		private void ToothChart_ApplySize() {
+			if(_rectangleToothChartLayout.IsEmpty) {
+				_panelToothChartGrip?.Hide();
+				return;
+			}
+			ToothChart_ReadRatioIfNewUser();
+			double ratio=1;
+			if(!_isToothChartHeld) {
+				List<ToothChartPart> listParts=_listToothChartParts.ConvertAll(x => x.part);
+				ratio=ToothChartResize.Clamp(_ratioToothChart,ToothChartResize.GetRatioMaximum(_rectangleToothChartLayout,listParts,ClientSize));
+			}
+			Size sizeChart=ToothChartResize.GetChartSize(_rectangleToothChartLayout.Size,ratio);
+			LayoutManager.Move(toothChartWrapper,new Rectangle(_rectangleToothChartLayout.Location,sizeChart));
+			foreach((Control control,ToothChartPart part) in _listToothChartParts) {
+				Rectangle rectangle=ToothChartResize.GetPartBounds(_rectangleToothChartLayout,part,sizeChart);
+				if(control.Bounds!=rectangle) {
+					LayoutManager.Move(control,rectangle);
+				}
+			}
+			ToothChart_PlaceGrip();
+		}
+
+		private void ToothChart_PlaceGrip() {
+			if(_isToothChartHeld || _rectangleToothChartLayout.IsEmpty) {
+				_panelToothChartGrip?.Hide();
+				return;
+			}
+			ToothChart_CreateGrip();
+			int size=LayoutManager.Scale(12);
+			_panelToothChartGrip.Bounds=new Rectangle(toothChartWrapper.Right-size,toothChartWrapper.Bottom-size,size,size);
+			_panelToothChartGrip.Visible=true;
+			_panelToothChartGrip.BringToFront();
+		}
+
+		private void ToothChart_CreateGrip() {
+			if(_panelToothChartGrip!=null) {
+				return;
+			}
+			_panelToothChartGrip=new Panel();
+			_panelToothChartGrip.Name="panelToothChartGrip";
+			_panelToothChartGrip.BackColor=UiTheme.Surface;
+			_panelToothChartGrip.Cursor=Cursors.SizeNWSE;
+			_panelToothChartGrip.Paint+=panelToothChartGrip_Paint;
+			_panelToothChartGrip.MouseDown+=panelToothChartGrip_MouseDown;
+			_panelToothChartGrip.MouseMove+=panelToothChartGrip_MouseMove;
+			_panelToothChartGrip.MouseUp+=panelToothChartGrip_MouseUp;
+			_panelToothChartGrip.DoubleClick+=panelToothChartGrip_DoubleClick;
+			_toolTipToothChartGrip=new ToolTip();
+			_toolTipToothChartGrip.SetToolTip(_panelToothChartGrip,Lan.g(this,"Drag to resize the tooth chart. Double-click for its usual size."));
+			Controls.Add(_panelToothChartGrip);
+		}
+
+		///<summary>Six dots on the diagonal, as a window's size grip.</summary>
+		private void panelToothChartGrip_Paint(object sender,PaintEventArgs e) {
+			int size=_panelToothChartGrip.ClientSize.Width;
+			int dot=Math.Max(2,size/6);
+			int step=dot+Math.Max(1,dot/2);
+			using SolidBrush solidBrush=new SolidBrush(UiTheme.StrokeStrong);
+			for(int row=0;row<3;row++) {
+				for(int col=0;col<3-row;col++) {
+					int x=size-step*(col+1);
+					int y=size-step*(row+1);
+					e.Graphics.FillRectangle(solidBrush,x+(step-dot)/2,y+(step-dot)/2,dot,dot);
+				}
+			}
+		}
+
+		private void panelToothChartGrip_MouseDown(object sender,MouseEventArgs e) {
+			if(e.Button!=MouseButtons.Left || e.Clicks>1) {
+				return;
+			}
+			_isToothChartDragging=true;
+		}
+
+		private void panelToothChartGrip_MouseMove(object sender,MouseEventArgs e) {
+			if(!_isToothChartDragging || e.Button!=MouseButtons.Left) {
+				return;
+			}
+			Point pointCorner=PointToClient(_panelToothChartGrip.PointToScreen(e.Location));
+			List<ToothChartPart> listParts=_listToothChartParts.ConvertAll(x => x.part);
+			double ratioMaximum=ToothChartResize.GetRatioMaximum(_rectangleToothChartLayout,listParts,ClientSize);
+			double ratio=ToothChartResize.Clamp(ToothChartResize.GetRatioForCorner(_rectangleToothChartLayout,pointCorner),ratioMaximum);
+			if(Math.Abs(ratio-Math.Min(_ratioToothChart,ratioMaximum))<0.002) {
+				return;
+			}
+			_ratioToothChart=ratio;
+			LayoutAfterSheet(LayoutSheet_GetMode(),_dictLayoutControls);
+		}
+
+		private void panelToothChartGrip_MouseUp(object sender,MouseEventArgs e) {
+			if(!_isToothChartDragging) {
+				return;
+			}
+			_isToothChartDragging=false;
+			ToothChart_WriteRatio();
+		}
+
+		private void panelToothChartGrip_DoubleClick(object sender,EventArgs e) {
+			_isToothChartDragging=false;
+			_ratioToothChart=1;
+			LayoutAfterSheet(LayoutSheet_GetMode(),_dictLayoutControls);
+			ToothChart_WriteRatio();
+		}
+
+		///<summary>Treatment entry as wide as Progress Notes under it, when it is right above it at the same left edge (the standard layout); the Or
+		///Single Click panel takes the added width. Holds at today's size too (section 3).</summary>
+		private void LayoutTreatmentEntryWidth() {
+			if(tabControlProc.Parent!=this || panelGridProg.Parent!=this || !tabControlProc.Visible || !panelGridProg.Visible) {
+				return;
+			}
+			if(Math.Abs(tabControlProc.Left-panelGridProg.Left)>LayoutManager.Scale(2) || tabControlProc.Top>=panelGridProg.Top) {
+				return;
+			}
+			int widthLayout=LayoutManager.Scale(524);//the treatment entry's own width (the sheet's ChartModuleTabs)
+			if(panelGridProg.Width<=widthLayout || tabControlProc.Width==panelGridProg.Width) {
+				ToothChart_SetButtonsWidth(Math.Max(0,tabControlProc.Width-widthLayout));
+				return;
+			}
+			LayoutManager.MoveWidth(tabControlProc,panelGridProg.Width);
+			ToothChart_SetButtonsWidth(tabControlProc.Width-widthLayout);
+		}
+
+		///<summary>The Or Single Click label, the procedure buttons and the quick buttons at their designer width plus the added width.</summary>
+		private void ToothChart_SetButtonsWidth(int widthAdded) {
+			int width=LayoutManager.Scale(168)+widthAdded;
+			if(listViewButtons.Width==width) {
+				return;
+			}
+			LayoutManager.MoveWidth(label13,width);
+			LayoutManager.MoveWidth(listViewButtons,width);
+			LayoutManager.MoveWidth(panelQuickButtons,width);
+			columnHeader1.Width=Math.Max(LayoutManager.Scale(_columnHeaderDefaultSize),listViewButtons.Width-LayoutManager.Scale(10));
+		}
+
+		#region The file
+		private static string ToothChart_GetFilePath() {
+			string folderAppData=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+			if(string.IsNullOrEmpty(folderAppData)) {
+				folderAppData=Path.GetTempPath();
+			}
+			return Path.Combine(folderAppData,ProgramNames.LocalAppDataFolderName,ToothChartResize.FILE_NAME);
+		}
+
+		private void ToothChart_ReadRatioIfNewUser() {
+			long userNum=Security.CurUser?.UserNum??0;
+			if(userNum==_userNumToothChart) {
+				return;
+			}
+			_userNumToothChart=userNum;
+			_ratioToothChart=userNum==0 ? 1 : ToothChartResize.Get(ToothChart_ReadFile(),userNum);
+		}
+
+		private static Dictionary<long,double> ToothChart_ReadFile() {
+			string path=ToothChart_GetFilePath();
+			try {
+				if(!File.Exists(path) || new FileInfo(path).Length>1_000_000) {
+					return new Dictionary<long,double>();
+				}
+				List<string> listProblems=new List<string>();
+				Dictionary<long,double> dictRatios=ToothChartResize.Parse(File.ReadAllText(path),listProblems);
+				foreach(string problem in listProblems) {
+					Logger.WriteLine("FB-3b: "+ToothChartResize.FILE_NAME+": "+problem+", skipped","ModuleWindows");
+				}
+				return dictRatios;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				Logger.WriteLine("FB-3b: "+ToothChartResize.FILE_NAME+" was not read: "+ex.GetType().Name,"ModuleWindows");
+				return new Dictionary<long,double>();
+			}
+		}
+
+		///<summary>Keeps the user's ratio, as far as the module allowed it when the grip was let go.</summary>
+		private void ToothChart_WriteRatio() {
+			if(_userNumToothChart==0) {
+				return;
+			}
+			List<ToothChartPart> listParts=_listToothChartParts.ConvertAll(x => x.part);
+			double ratio=ToothChartResize.Clamp(_ratioToothChart,ToothChartResize.GetRatioMaximum(_rectangleToothChartLayout,listParts,ClientSize));
+			_ratioToothChart=ratio;
+			string path=ToothChart_GetFilePath();
+			try {
+				Dictionary<long,double> dictRatios=ToothChartResize.Put(ToothChart_ReadFile(),_userNumToothChart,ratio);
+				Directory.CreateDirectory(Path.GetDirectoryName(path));
+				File.WriteAllText(path,ToothChartResize.Format(dictRatios));
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				Logger.WriteLine("FB-3b: "+ToothChartResize.FILE_NAME+" was not written: "+ex.GetType().Name,"ModuleWindows");
+			}
+		}
+		#endregion The file
+	}
+}
