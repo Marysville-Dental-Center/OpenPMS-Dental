@@ -1,7 +1,7 @@
 // Declined treatment plans (docs/specs/declined-treatment-plans.md; package TP-DECLINE; owner, 2026-12-10: "I still want a record of rejected
 // options"). The OpenPMS API records in treatplandecline each saved plan the patient declined by signing another; the program only reads the
-// table: the Treatment Plan module labels a declined plan and refuses to sign it. The labels are made here, out of the module, so they are
-// testable without a window or a database.
+// table: the Treatment Plan module shows a declined plan in its own columns (TreatPlanListGrid) and refuses to sign it. The texts are made here,
+// out of the module, so they are testable without a window or a database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -46,29 +46,14 @@ namespace OpenPmsDentalBusiness {
 			return dictDeclines;
 		}
 
-		///<summary>The second line of a declined plan's Heading in the plan list: "Declined 12/10/2026, chose Option B" for an unsigned plan, "Signed
-		///12/1/2026, later declined 12/10/2026, chose Option B" for a signed one. The chosen plan's heading is left out when it is not among the
-		///patient's plans (deleted). Dates in the user's culture: a person reads them.</summary>
-		public static string GetLabel(TreatPlan treatPlan,TreatPlanDecline treatPlanDecline,IEnumerable<TreatPlan> listTreatPlansOfPat) {
-			string chosen=listTreatPlansOfPat.FirstOrDefault(x => x.TreatPlanNum==treatPlanDecline.TreatPlanNumChosen)?.Heading??"";
-			string declined=treatPlanDecline.DateTDeclined.ToShortDateString();
-			string label;
-			if(string.IsNullOrEmpty(treatPlan.Signature)) {
-				label=Lans.g("TreatPlanDeclines","Declined")+" "+declined;
-			}
-			else {
-				string signed=treatPlan.DateTSigned.Year>1880 ? " "+treatPlan.DateTSigned.ToShortDateString() : "";
-				label=Lans.g("TreatPlanDeclines","Signed")+signed+", "+Lans.g("TreatPlanDeclines","later declined")+" "+declined;
-			}
-			if(chosen!="") {
-				label+=", "+Lans.g("TreatPlanDeclines","chose")+" "+chosen;
-			}
-			return label;
+		///<summary>The heading of the plan the patient chose instead: the plan list's Chose column and Sign's refusal. "" when that plan is gone.</summary>
+		public static string GetChosenHeading(TreatPlanDecline treatPlanDecline,IEnumerable<TreatPlan> listTreatPlansOfPat) {
+			return listTreatPlansOfPat.FirstOrDefault(x => x.TreatPlanNum==treatPlanDecline.TreatPlanNumChosen)?.Heading??"";
 		}
 
 		///<summary>Sign's refusal for a declined plan.</summary>
 		public static string GetSignRefusal(TreatPlanDecline treatPlanDecline,IEnumerable<TreatPlan> listTreatPlansOfPat) {
-			string chosen=listTreatPlansOfPat.FirstOrDefault(x => x.TreatPlanNum==treatPlanDecline.TreatPlanNumChosen)?.Heading??"";
+			string chosen=GetChosenHeading(treatPlanDecline,listTreatPlansOfPat);
 			return Lans.g("TreatPlanDeclines","The patient declined this plan on")+" "+treatPlanDecline.DateTDeclined.ToShortDateString()
 				+(chosen=="" ? "" : " "+Lans.g("TreatPlanDeclines","and chose")+" "+chosen)+". "
 				+Lans.g("TreatPlanDeclines","To offer it again, save the option again.");

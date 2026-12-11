@@ -2049,6 +2049,17 @@ Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The
 - Gallery G-API-SET-3 (Setup > Appointments > Online Scheduling and Edit Rule Set's eight tabs, 32 pictures at 100% and 150%, drawn at
   be9258daf): the owner, 2026-12-09: "Approval" (`approved.tsv`).
 
+## Declined treatment plans: their own columns (2026-12-11)
+
+Asked whether a declined plan is a state or text in its heading (it is a record of its own, `treatplandecline`; the first build showed it as
+a second line under the heading), the owner answered on 2026-12-11: "Have it as its own column. Same for other data too instead of jamming
+everything to the heading". The Treatment Plan module's plan list shows the decline in its own Declined and Chose columns and the responsible
+party, which Open Dental added under the heading, in a Resp Party column; a column shows only when the patient's plans have its data, and
+the list scrolls sideways when there are more than Open Dental's four ([declined-treatment-plans.md](../specs/declined-treatment-plans.md)).
+The same day, seeing the gallery: "You can make the section wider too": the plan list is 200 px wider (626 instead of 426 at 100%), and the
+buttons, the Show/Sort/Printing tabs and Pre Authorizations beside it move 200 px right, into the module's empty space (the module's design
+width, 1195, is unchanged).
+
 ## The program's UX designed as a whole (2026-12-07)
 
 The owner, 2026-12-07, after the API-SET placements were decided: "Overall rule: approach ux holistically. Don't make it an addon to opendental. Find opportunities to consolidate when makes sense."

@@ -472,17 +472,9 @@ namespace OpenPmsDental{
 
 		private void FillPlans(bool doRefreshData=true){
 			gridPlans.BeginUpdate();
-			gridPlans.Columns.Clear();
-			GridColumn col=new GridColumn(Lan.g("TableTPList","Date"),70);
-			gridPlans.Columns.Add(col);
-			col=new GridColumn(Lan.g("TableTPList","Status"),50);
-			gridPlans.Columns.Add(col);
-			col=new GridColumn(Lan.g("TableTPList","Heading"),165);
-			gridPlans.Columns.Add(col);
-			col=new GridColumn(Lan.g("TableTPList","Signed"),50,HorizontalAlignment.Center);
-			gridPlans.Columns.Add(col);
 			gridPlans.ListGridRows.Clear();
 			if(PatientCur==null){
+				SetPlanColumns(new List<TreatPlan>(),new Dictionary<long,TreatPlanDecline>());
 				gridPlans.EndUpdate();
 				return;
 			}
@@ -508,37 +500,28 @@ namespace OpenPmsDental{
 			if(doRefreshData) {
 				_tpModuleData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(PatientCur.PatNum);
 			}
-			OpenPmsDental.UI.GridRow row;
-			//row=new ODGridRow();
-			//row.Cells.Add("");//date empty
-			//row.Cells.Add("");//date empty
-			//row.Cells.Add(Lan.g(this,"Current Treatment Plans"));
-			//gridPlans.Rows.Add(row);
-			string str;
+			//Open PMS (owner, 2026-12-11): each kind of data in its own column (TreatPlanListGrid): the declines (TP-DECLINE) and the responsible
+			//party, which Open Dental added under the heading.
+			SetPlanColumns(_listTreatPlans,_dictTreatPlanDeclines);
 			for(int i=0;i<_listTreatPlans.Count;i++){
-				row=new GridRow();
 				TreatPlan treatPlan=_listTreatPlans[i];
-				row.Cells.Add(treatPlan.TPStatus==TreatPlanStatus.Saved? treatPlan.DateTP.ToShortDateString():"");
-				row.Cells.Add(treatPlan.TPStatus.ToString());
-				str=treatPlan.Heading;
-				if(treatPlan.ResponsParty!=0){
-					str+="\r\n"+Lan.g(this,"Responsible Party: ")+Patients.GetLim(treatPlan.ResponsParty).GetNameLF();
-				}
-				if(_dictTreatPlanDeclines.TryGetValue(treatPlan.TreatPlanNum,out TreatPlanDecline treatPlanDecline)) {//Open PMS (TP-DECLINE)
-					str+="\r\n"+TreatPlanDeclines.GetLabel(treatPlan,treatPlanDecline,_listTreatPlans);
-				}
-				row.Cells.Add(str);
-				if(string.IsNullOrEmpty(treatPlan.Signature)) {
-					row.Cells.Add("");
-				}
-				else{
-					row.Cells.Add("X");
-				}
+				GridRow row=new GridRow(TreatPlanListGrid.GetCells(treatPlan,_listTreatPlans,_dictTreatPlanDeclines,
+					x => Patients.GetLim(x).GetNameLF()).ToArray());
 				row.Tag=treatPlan;
 				gridPlans.ListGridRows.Add(row);
 			}
 			gridPlans.EndUpdate();
 			gridPlans.SetSelected(0,true);
+		}
+
+		///<summary>The plan list's columns for these plans; the list scrolls sideways when they are more than Open Dental's.</summary>
+		private void SetPlanColumns(List<TreatPlan> listTreatPlans,Dictionary<long,TreatPlanDecline> dictTreatPlanDeclines) {
+			List<GridColumn> listGridColumns=TreatPlanListGrid.GetColumns(listTreatPlans,dictTreatPlanDeclines);
+			gridPlans.Columns.Clear();
+			foreach(GridColumn gridColumn in listGridColumns) {
+				gridPlans.Columns.Add(gridColumn);
+			}
+			gridPlans.HScrollVisible=TreatPlanListGrid.NeedsHorizontalScroll(listGridColumns);
 		}
 
 		private void FillMain() {

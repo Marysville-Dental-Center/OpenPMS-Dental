@@ -59,8 +59,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   and a correction, replacement or void sends it. A number the claim already has is never replaced. Fixed with it: a 277 that did not
   carry the claim's own identifier never found the claim by the patient's name. ([Design](../specs/payer-claim-number.md).)
 - **Declined treatment options.** When the provider saves several treatment plans as options and the patient signs one in the patient
-  portal or on the tablet, the Treatment Plan module labels the others as declined, with the date and the option chosen; nothing is
-  deleted, and a declined option cannot be signed. ([How-to](../how-to/see-declined-treatment-options.md).)
+  portal or on the tablet, the Treatment Plan module shows the others as declined, in their own Declined and Chose columns; nothing is
+  deleted, and a declined option cannot be signed. A plan's responsible party moved from under its heading to a Resp Party column.
+  ([How-to](../how-to/see-declined-treatment-options.md).)
 - **Find a patient by a claim number.** **Select Patient** has a **Claim Number** box: type the payer's claim number from a letter or
   website, or the claim number Open PMS sent, and the patient is found. ([How-to](../how-to/find-a-patient-by-claim-number.md).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the

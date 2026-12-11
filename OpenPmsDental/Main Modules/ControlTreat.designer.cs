@@ -117,7 +117,7 @@ namespace OpenPmsDental {
 			// 
 			this.gridPreAuth.ContextMenuStrip = this.contextMenuPreAuthGrid;
 			this.gridPreAuth.DoAddGridItemsToContextMenuStrip = true;
-			this.gridPreAuth.Location = new System.Drawing.Point(694, 29);
+			this.gridPreAuth.Location = new System.Drawing.Point(894, 29);
 			this.gridPreAuth.Name = "gridPreAuth";
 			this.gridPreAuth.Size = new System.Drawing.Size(298, 155);
 			this.gridPreAuth.TabIndex = 62;
@@ -159,7 +159,7 @@ namespace OpenPmsDental {
 			// 
 			this.gridPlans.Location = new System.Drawing.Point(0, 29);
 			this.gridPlans.Name = "gridPlans";
-			this.gridPlans.Size = new System.Drawing.Size(426, 155);
+			this.gridPlans.Size = new System.Drawing.Size(626, 155);
 			this.gridPlans.TabIndex = 60;
 			this.gridPlans.Title = "Treatment Plans";
 			this.gridPlans.TranslationName = "TableTPList";
@@ -180,7 +180,7 @@ namespace OpenPmsDental {
 			this.tabControlShowSort.Controls.Add(this.tabPageShow);
 			this.tabControlShowSort.Controls.Add(this.tabPageSort);
 			this.tabControlShowSort.Controls.Add(this.tabPagePrint);
-			this.tabControlShowSort.Location = new System.Drawing.Point(524, 29);
+			this.tabControlShowSort.Location = new System.Drawing.Point(724, 29);
 			this.tabControlShowSort.Name = "tabControlShowSort";
 			this.tabControlShowSort.Size = new System.Drawing.Size(166, 155);
 			this.tabControlShowSort.TabIndex = 73;
@@ -369,7 +369,7 @@ namespace OpenPmsDental {
 			// 
 			this.butPlannedAppt.Icon = OpenPmsDental.UI.EnumIcons.Add;
 			this.butPlannedAppt.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butPlannedAppt.Location = new System.Drawing.Point(430, 161);
+			this.butPlannedAppt.Location = new System.Drawing.Point(630, 161);
 			this.butPlannedAppt.Name = "butPlannedAppt";
 			this.butPlannedAppt.Size = new System.Drawing.Size(90, 23);
 			this.butPlannedAppt.TabIndex = 75;
@@ -379,7 +379,7 @@ namespace OpenPmsDental {
 			// butRefresh
 			// 
 			this.butRefresh.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butRefresh.Location = new System.Drawing.Point(430, 134);
+			this.butRefresh.Location = new System.Drawing.Point(630, 134);
 			this.butRefresh.Name = "butRefresh";
 			this.butRefresh.Size = new System.Drawing.Size(90, 23);
 			this.butRefresh.TabIndex = 72;
@@ -390,7 +390,7 @@ namespace OpenPmsDental {
 			// 
 			this.butSaveTP.Image = OpenPmsDental.UI.IconLibrary.GetBitmap(OpenPmsDental.UI.EnumIcons.Copy,22,22);
 			this.butSaveTP.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butSaveTP.Location = new System.Drawing.Point(430, 56);
+			this.butSaveTP.Location = new System.Drawing.Point(630, 56);
 			this.butSaveTP.Name = "butSaveTP";
 			this.butSaveTP.Size = new System.Drawing.Size(90, 23);
 			this.butSaveTP.TabIndex = 70;
@@ -401,7 +401,7 @@ namespace OpenPmsDental {
 			// 
 			this.butNewTP.Icon = OpenPmsDental.UI.EnumIcons.Add;
 			this.butNewTP.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butNewTP.Location = new System.Drawing.Point(430, 29);
+			this.butNewTP.Location = new System.Drawing.Point(630, 29);
 			this.butNewTP.Name = "butNewTP";
 			this.butNewTP.Size = new System.Drawing.Size(90, 23);
 			this.butNewTP.TabIndex = 69;
