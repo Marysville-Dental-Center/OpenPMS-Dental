@@ -1,9 +1,9 @@
 """FormProcButtonEdit on the grid (UI-12 slice 3, mode hand: the planner left Group for multiple visits at 12 and the two list captions at
 two heights). Main's arrangement on the grid's numbers: Description and Category on one field column, Group for multiple visits on the
-column with its note under it; the procedure code and auto code lists under the note on the lists (centred over them), their captions, one
-top and height, the order buttons between them centred on the lists; Add and Delete under the code list on the bottom bar. The right column
-at the right edge: Image (20x20) with the picture, Clear and Import on the Category row, the image list under its caption; Save at the bottom
-right."""
+column with its note under it; the procedure code grid (FB-3e: Code, Abbreviation and Visit) and the auto code list under the note on the
+lists (centred over them), their captions, one top and height, the order buttons between them centred on the lists; Add and Delete under
+the code grid on the bottom bar, and Visit of selected (FB-3e) after them, its box at the grid's right edge. The right column at the right
+edge: Image (20x20) with the picture, Clear and Import on the Category row, the image list under its caption; Save at the bottom right."""
 
 PAD = 8
 GAP = 8
@@ -33,7 +33,7 @@ def layout(h):
     h.text_align("label8", "TopLeft")
     y += nh + GAP
     # The two lists and the order buttons.
-    la, lb_ = h.n("listADA"), h.n("listAutoCodes")
+    la, lb_ = h.n("gridCodes"), h.n("listAutoCodes")
     xa = PAD
     xb_ = xa + la.nw + GAP
     xc = xb_ + 33 + GAP
@@ -46,7 +46,7 @@ def layout(h):
     lh = by - GAP - ly
     h.set("label2", xa, y, la.nw, 17)
     h.text_align("label2", "BottomLeft")
-    h.set("listADA", xa, ly, la.nw, lh)
+    h.set("gridCodes", xa, ly, la.nw, lh)
     h.set("label3", xc, y, lb_.nw, 17)
     h.text_align("label3", "BottomLeft")
     h.set("listAutoCodes", xc, ly, lb_.nw, lh)
@@ -55,6 +55,10 @@ def layout(h):
     h.set("butDown", xb_, mid + 2, 33, 26)
     h.set("butAdd", xa, by, 75, 24)
     h.set("butDelete", xa + 75 + 6, by, 75, 24)
+    xv = xa + 75 + 6 + 75 + 8
+    h.set("comboVisitOfSelected", xa + la.nw - 60, by, 60, 24)
+    h.set("labelVisitOfSelected", xv, by, xa + la.nw - 60 - 6 - xv, 24)
+    h.text_align("labelVisitOfSelected", "MiddleRight")
     # The right column.
     lv = h.n("listView")
     RC = R - lv.nw

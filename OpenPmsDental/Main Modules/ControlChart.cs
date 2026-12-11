@@ -8566,10 +8566,7 @@ namespace OpenPmsDental {
 				return;//cancelled insert
 			}
 			if(procedure.ProcStatus==ProcStat.TP || procedure.ProcStatus==ProcStat.TPi) {//Now that a procedure is selected, attach it to the correct TP or TPi
-				long priorityNum=0;
-				if(comboPriority.SelectedIndex!=0) {
-					priorityNum=comboPriority.GetSelectedDefNum();
-				}
+				long priorityNum=GetPriorityNumForNew();//FB-3e: a button visit's priority, else the Priority box
 				if(gridTreatPlans.GetSelectedIndex()>=0) {
 					List<long> listTpNums=gridTreatPlans.SelectedIndices.Select(x => _listTreatPlans[x].TreatPlanNum).ToList();
 					ChartModules.AttachProcToTPs(procedure,_listTreatPlans,listTpNums,Pd,priorityNum);
@@ -8600,10 +8597,7 @@ namespace OpenPmsDental {
 					return false;
 				}
 			}
-			long priorityNum=0;
-			if(comboPriority.SelectedIndex!=0) {
-				priorityNum=comboPriority.GetSelectedDefNum();
-			}
+			long priorityNum=GetPriorityNumForNew();//FB-3e: a button visit's priority, else the Priority box
 			long diagnosisNum=0;
 			if(listDx.SelectedIndex!=-1) {
 				diagnosisNum=listDx.GetSelected<Def>().DefNum;
@@ -9227,7 +9221,10 @@ namespace OpenPmsDental {
 			}
 			Procedure procedure=null;
 			_listProceduresCharted=new List<Procedure>();
+			long[] arrayPriorityNumsVisit=ButtonVisits_GetPriorities(procButton,listCodeNums);//FB-3e: each code's visit as a priority
+			try {
 			for(int i=0;i<listCodeNums.Count;i++) {
+				_priorityNumVisit=arrayPriorityNumsVisit[i];//FB-3e
 				//needs to loop at least once, regardless of whether any teeth are selected.
 				for(int n=0;n==0 || n<_toothChartRelay.SelectedTeeth.Count;n++) {
 					isValid=true;
@@ -9364,6 +9361,10 @@ namespace OpenPmsDental {
 					listProcCodes.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode);
 				}//n selected teeth
 			}//end Part 1 checking for ProcCodes, now will check for AutoCodes
+			}
+			finally {
+				_priorityNumVisit=0;//FB-3e: the Auto Codes and every other entry take the Priority box
+			}
 			for(int i=0;i<listAutoCodeNums.Count;i++) {
 				for(int n=0;n==0 || n<_toothChartRelay.SelectedTeeth.Count;n++) {
 					isValid=true;

@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using CodeBase;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -16,6 +17,8 @@ namespace OpenPmsDental{
 		///<summary>Deep copy of all AutoCode items in the cache that are not hidden (short).</summary>
 		private List<AutoCode> _listAutoCodesShortDeep;
 		private List<Def> _listDefsProcButtonCat;
+		///<summary>FB-3e: the button's procedure codes in order, each with its visit (0: none); the grid shows them.</summary>
+		private List<ProcButtonCodeVisit> _listCodeVisits=new List<ProcButtonCodeVisit>();
 
 		///<summary></summary>
 		public FormProcButtonEdit(ProcButton procButton){
@@ -47,12 +50,14 @@ namespace OpenPmsDental{
 			}
 			pictureBox.Image=PIn.Bitmap(_procButton.ButtonImage);
 			checkMultiVisit.Checked=_procButton.IsMultiVisit;
-			long[] longArrayCodeNum=ProcButtonItems.GetCodeNumListForButton(_procButton.ProcButtonNum).ToArray();
 			long[] longArrayAuto=ProcButtonItems.GetAutoListForButton(_procButton.ProcButtonNum).ToArray();
-			listADA.Items.Clear();
-			for(int i=0;i<longArrayCodeNum.Length;i++) {
-				listADA.Items.Add(ProcedureCodes.GetStringProcCode(longArrayCodeNum[i]));
+			//FB-3e: the codes with their abbreviations and visits (docs/specs/fb3-revisions.md, section 6.1)
+			_listCodeVisits=IsNew ? new List<ProcButtonCodeVisit>() : ProcButtonItemVisits.GetCodeVisitsForButton(_procButton.ProcButtonNum);
+			comboVisitOfSelected.Items.Add("");
+			for(int i=1;i<=ProcButtonVisits.VISIT_OF_SELECTED_MAXIMUM;i++) {
+				comboVisitOfSelected.Items.Add(i.ToString());
 			}
+			FillGridCodes();
 			listAutoCodes.Items.Clear();
 			_listAutoCodesShortDeep=AutoCodes.GetListDeep(true);
 			for(int i=0;i<_listAutoCodesShortDeep.Count;i++) {
@@ -101,26 +106,78 @@ namespace OpenPmsDental{
 			listView.SelectedIndices.Clear();
 		}
 
-		private void butUp_Click(object sender,EventArgs e) {
-			if(listADA.SelectedIndex<1) { //Handles none selected, and top selected
+		///<summary>FB-3e: Code, Abbreviation and Visit (typed in its cell); the selection is kept by index.</summary>
+		private void FillGridCodes(params int[] arraySelect) {
+			gridCodes.BeginUpdate();
+			gridCodes.Columns.Clear();
+			gridCodes.Columns.Add(new GridColumn(Lan.g("TableProcButtonCodes","Code"),70));
+			gridCodes.Columns.Add(new GridColumn(Lan.g("TableProcButtonCodes","Abbreviation"),180){ IsWidthDynamic=true });
+			gridCodes.Columns.Add(new GridColumn(Lan.g("TableProcButtonCodes","Visit"),60,HorizontalAlignment.Center){ IsEditable=true });
+			gridCodes.ListGridRows.Clear();
+			for(int i=0;i<_listCodeVisits.Count;i++) {
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(_listCodeVisits[i].CodeNum);
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add(procedureCode.ProcCode);
+				gridRow.Cells.Add(procedureCode.AbbrDesc);
+				gridRow.Cells.Add(_listCodeVisits[i].Visit>0 ? _listCodeVisits[i].Visit.ToString() : "");
+				gridRow.Tag=_listCodeVisits[i];
+				gridCodes.ListGridRows.Add(gridRow);
+			}
+			gridCodes.EndUpdate();
+			foreach(int index in arraySelect) {
+				if(index>=0 && index<gridCodes.ListGridRows.Count) {
+					gridCodes.SetSelected(index,true);
+				}
+			}
+		}
+
+		///<summary>FB-3e: a visit typed in its cell: blank or 1 to 99; anything else is refused and the cell shows the visit it had again (no
+		///message while the grid moves between cells).</summary>
+		private void gridCodes_CellLeave(object sender,ODGridClickEventArgs e) {
+			if(e.Row<0 || e.Row>=_listCodeVisits.Count) {
 				return;
 			}
-			string selectedProcCode=listADA.GetStringSelectedItems();
-			string movingProcCode=listADA.Items.GetTextShowingAt(listADA.SelectedIndex-1);
-			listADA.Items.SetValue(listADA.SelectedIndex,movingProcCode);
-			listADA.Items.SetValue(listADA.SelectedIndex-1,selectedProcCode);
-			listADA.SelectedIndex=listADA.SelectedIndex-1;
+			string text=gridCodes.ListGridRows[e.Row].Cells[2].Text;
+			int? visit=ProcButtonVisits.ParseVisit(text);
+			if(visit!=null) {
+				_listCodeVisits[e.Row].Visit=visit.Value;
+			}
+			gridCodes.ListGridRows[e.Row].Cells[2].Text=_listCodeVisits[e.Row].Visit>0 ? _listCodeVisits[e.Row].Visit.ToString() : "";
+			gridCodes.Invalidate();
+		}
+
+		///<summary>FB-3e: the visit for every selected code at once (blank, 1 to 20).</summary>
+		private void comboVisitOfSelected_SelectionChangeCommitted(object sender,EventArgs e) {
+			int[] arraySelected=gridCodes.SelectedIndices;
+			if(arraySelected.Length==0) {
+				MsgBox.Show(this,"Select the codes first.");
+				return;
+			}
+			int visit=comboVisitOfSelected.SelectedIndex<=0 ? 0 : comboVisitOfSelected.SelectedIndex;
+			foreach(int index in arraySelected) {
+				_listCodeVisits[index].Visit=visit;
+			}
+			FillGridCodes(arraySelected);
+		}
+
+		private void butUp_Click(object sender,EventArgs e) {
+			int[] arraySelected=gridCodes.SelectedIndices;
+			if(arraySelected.Length!=1 || arraySelected[0]<1) { //Handles none or several selected, and top selected
+				return;
+			}
+			int index=arraySelected[0];
+			(_listCodeVisits[index-1],_listCodeVisits[index])=(_listCodeVisits[index],_listCodeVisits[index-1]);
+			FillGridCodes(index-1);
 		}
 
 		private void butDown_Click(object sender,EventArgs e) {
-			if(listADA.SelectedIndex==-1 || listADA.SelectedIndex==listADA.Items.Count-1) { //Handles none selected, and top selected
+			int[] arraySelected=gridCodes.SelectedIndices;
+			if(arraySelected.Length!=1 || arraySelected[0]==_listCodeVisits.Count-1) { //Handles none or several selected, and bottom selected
 				return;
 			}
-			string selectedProcCode=listADA.GetStringSelectedItems();
-			string movingProcCode=listADA.Items.GetTextShowingAt(listADA.SelectedIndex+1);
-			listADA.Items.SetValue(listADA.SelectedIndex,movingProcCode);
-			listADA.Items.SetValue(listADA.SelectedIndex+1,selectedProcCode);
-			listADA.SelectedIndex=listADA.SelectedIndex+1;
+			int index=arraySelected[0];
+			(_listCodeVisits[index+1],_listCodeVisits[index])=(_listCodeVisits[index],_listCodeVisits[index+1]);
+			FillGridCodes(index+1);
 		}
 
 		private void butClear_Click(object sender,EventArgs e) {
@@ -132,16 +189,21 @@ namespace OpenPmsDental{
 			formProcCodes.IsSelectionMode=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.Cancel){
-				listADA.Items.Add(ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected));  
+				_listCodeVisits.Add(new ProcButtonCodeVisit { CodeNum=formProcCodes.CodeNumSelected });
+				FillGridCodes(_listCodeVisits.Count-1);
 			}
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
-			if(listADA.SelectedIndex < 0){
+			int[] arraySelected=gridCodes.SelectedIndices;
+			if(arraySelected.Length==0){
 				MessageBox.Show(Lan.g(this,"Please select an item first."));
 				return;
 			}
-			listADA.Items.RemoveAt(listADA.SelectedIndex);
+			for(int i=arraySelected.Length-1;i>=0;i--) {
+				_listCodeVisits.RemoveAt(arraySelected[i]);
+			}
+			FillGridCodes();
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
@@ -149,7 +211,7 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"You must type in a description."));
 				return; 
 			}
-			if(listADA.Items.Count==0  && listAutoCodes.SelectedIndices.Count==0){
+			if(_listCodeVisits.Count==0  && listAutoCodes.SelectedIndices.Count==0){
 				MessageBox.Show(Lan.g(this,"You must pick at least one Auto Code or Procedure Code."));
 				return;
 			}
@@ -181,13 +243,18 @@ namespace OpenPmsDental{
 			}
 			ProcButtonItems.DeleteAllForButton(_procButton.ProcButtonNum);
 			ProcButtonItem procButtonItem;
-			for(int i=0;i<listADA.Items.Count;i++){
+			List<ProcButtonItemVisit> listVisits=new List<ProcButtonItemVisit>();//FB-3e
+			for(int i=0;i<_listCodeVisits.Count;i++){
 				procButtonItem=new ProcButtonItem();
 				procButtonItem.ProcButtonNum=_procButton.ProcButtonNum;
-				procButtonItem.CodeNum=ProcedureCodes.GetCodeNum(listADA.Items.GetTextShowingAt(i));
+				procButtonItem.CodeNum=_listCodeVisits[i].CodeNum;
 				procButtonItem.ItemOrder=i+1;//not i++, that would mess up the itteration.
 				ProcButtonItems.Insert(procButtonItem);
+				if(_listCodeVisits[i].Visit>0) {
+					listVisits.Add(new ProcButtonItemVisit { ProcButtonItemNum=procButtonItem.ProcButtonItemNum,Visit=_listCodeVisits[i].Visit });
+				}
 			}
+			ProcButtonItemVisits.InsertMany(listVisits);
 			for(int i=0;i<listAutoCodes.SelectedIndices.Count;i++){
 				procButtonItem=new ProcButtonItem();
 				procButtonItem.ProcButtonNum=_procButton.ProcButtonNum;

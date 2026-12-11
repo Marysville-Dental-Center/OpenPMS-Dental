@@ -30,7 +30,9 @@ namespace OpenPmsDental {
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.label2 = new System.Windows.Forms.Label();
 			this.label3 = new System.Windows.Forms.Label();
-			this.listADA = new OpenPmsDental.UI.ListBox();
+			this.gridCodes = new OpenPmsDental.UI.GridOD();
+			this.labelVisitOfSelected = new System.Windows.Forms.Label();
+			this.comboVisitOfSelected = new OpenPmsDental.UI.ComboBox();
 			this.label4 = new System.Windows.Forms.Label();
 			this.butAdd = new OpenPmsDental.UI.Button();
 			this.butDelete = new OpenPmsDental.UI.Button();
@@ -52,7 +54,7 @@ namespace OpenPmsDental {
 			// 
 			// listAutoCodes
 			// 
-			this.listAutoCodes.Location = new System.Drawing.Point(217, 166);
+			this.listAutoCodes.Location = new System.Drawing.Point(397, 166);
 			this.listAutoCodes.Name = "listAutoCodes";
 			this.listAutoCodes.SelectionMode = OpenPmsDental.UI.SelectionMode.MultiExtended;
 			this.listAutoCodes.Size = new System.Drawing.Size(158, 339);
@@ -77,7 +79,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(704, 517);
+			this.butSave.Location = new System.Drawing.Point(789, 517);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 26;
@@ -95,19 +97,41 @@ namespace OpenPmsDental {
 			// 
 			// label3
 			// 
-			this.label3.Location = new System.Drawing.Point(217, 147);
+			this.label3.Location = new System.Drawing.Point(397, 147);
 			this.label3.Name = "label3";
 			this.label3.Size = new System.Drawing.Size(158, 17);
 			this.label3.TabIndex = 31;
 			this.label3.Text = "Highlight Auto Codes";
 			this.label3.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
 			// 
-			// listADA
+			// gridCodes
 			// 
-			this.listADA.Location = new System.Drawing.Point(8, 166);
-			this.listADA.Name = "listADA";
-			this.listADA.Size = new System.Drawing.Size(160, 339);
-			this.listADA.TabIndex = 32;
+			this.gridCodes.EditableInMultiSelect = true;
+			this.gridCodes.Location = new System.Drawing.Point(8, 166);
+			this.gridCodes.Name = "gridCodes";
+			this.gridCodes.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
+			this.gridCodes.Size = new System.Drawing.Size(340, 339);
+			this.gridCodes.TabIndex = 32;
+			this.gridCodes.Title = "";
+			this.gridCodes.TranslationName = "TableProcButtonCodes";
+			this.gridCodes.CellLeave += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridCodes_CellLeave);
+			// 
+			// labelVisitOfSelected
+			// 
+			this.labelVisitOfSelected.Location = new System.Drawing.Point(172, 517);
+			this.labelVisitOfSelected.Name = "labelVisitOfSelected";
+			this.labelVisitOfSelected.Size = new System.Drawing.Size(110, 24);
+			this.labelVisitOfSelected.TabIndex = 52;
+			this.labelVisitOfSelected.Text = "Visit of selected:";
+			this.labelVisitOfSelected.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// comboVisitOfSelected
+			// 
+			this.comboVisitOfSelected.Location = new System.Drawing.Point(288, 517);
+			this.comboVisitOfSelected.Name = "comboVisitOfSelected";
+			this.comboVisitOfSelected.Size = new System.Drawing.Size(60, 24);
+			this.comboVisitOfSelected.TabIndex = 53;
+			this.comboVisitOfSelected.SelectionChangeCommitted += new System.EventHandler(this.comboVisitOfSelected_SelectionChangeCommitted);
 			// 
 			// label4
 			// 
@@ -160,7 +184,7 @@ namespace OpenPmsDental {
 			// pictureBox
 			// 
 			this.pictureBox.BackColor = System.Drawing.SystemColors.Window;
-			this.pictureBox.Location = new System.Drawing.Point(577, 36);
+			this.pictureBox.Location = new System.Drawing.Point(662, 36);
 			this.pictureBox.Name = "pictureBox";
 			this.pictureBox.Size = new System.Drawing.Size(20, 20);
 			this.pictureBox.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
@@ -169,7 +193,7 @@ namespace OpenPmsDental {
 			// 
 			// label6
 			// 
-			this.label6.Location = new System.Drawing.Point(487, 35);
+			this.label6.Location = new System.Drawing.Point(572, 35);
 			this.label6.Name = "label6";
 			this.label6.Size = new System.Drawing.Size(84, 23);
 			this.label6.TabIndex = 41;
@@ -179,7 +203,7 @@ namespace OpenPmsDental {
 			// butImport
 			// 
 			this.butImport.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butImport.Location = new System.Drawing.Point(684, 35);
+			this.butImport.Location = new System.Drawing.Point(769, 35);
 			this.butImport.Name = "butImport";
 			this.butImport.Size = new System.Drawing.Size(75, 23);
 			this.butImport.TabIndex = 42;
@@ -190,7 +214,7 @@ namespace OpenPmsDental {
 			// 
 			this.butClear.Icon = OpenPmsDental.UI.EnumIcons.DeleteX;
 			this.butClear.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butClear.Location = new System.Drawing.Point(603, 35);
+			this.butClear.Location = new System.Drawing.Point(688, 35);
 			this.butClear.Name = "butClear";
 			this.butClear.Size = new System.Drawing.Size(75, 23);
 			this.butClear.TabIndex = 43;
@@ -201,7 +225,7 @@ namespace OpenPmsDental {
 			// 
 			this.listView.Activation = System.Windows.Forms.ItemActivation.OneClick;
 			this.listView.HideSelection = false;
-			this.listView.Location = new System.Drawing.Point(487, 81);
+			this.listView.Location = new System.Drawing.Point(572, 81);
 			this.listView.Name = "listView";
 			this.listView.Size = new System.Drawing.Size(292, 141);
 			this.listView.SmallImageList = this.imageList;
@@ -224,7 +248,7 @@ namespace OpenPmsDental {
 			// 
 			// label7
 			// 
-			this.label7.Location = new System.Drawing.Point(487, 62);
+			this.label7.Location = new System.Drawing.Point(572, 62);
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(292, 17);
 			this.label7.TabIndex = 45;
@@ -243,7 +267,7 @@ namespace OpenPmsDental {
 			// butDown
 			// 
 			this.butDown.Icon = OpenPmsDental.UI.EnumIcons.Down;
-			this.butDown.Location = new System.Drawing.Point(176, 339);
+			this.butDown.Location = new System.Drawing.Point(356, 339);
 			this.butDown.Name = "butDown";
 			this.butDown.Size = new System.Drawing.Size(33, 26);
 			this.butDown.TabIndex = 49;
@@ -252,7 +276,7 @@ namespace OpenPmsDental {
 			// butUp
 			// 
 			this.butUp.Icon = OpenPmsDental.UI.EnumIcons.Up;
-			this.butUp.Location = new System.Drawing.Point(176, 309);
+			this.butUp.Location = new System.Drawing.Point(356, 309);
 			this.butUp.Name = "butUp";
 			this.butUp.Size = new System.Drawing.Size(33, 26);
 			this.butUp.TabIndex = 50;
@@ -270,7 +294,7 @@ namespace OpenPmsDental {
 			// FormProcButtonEdit
 			// 
 			this.AcceptButton = this.butSave;
-			this.ClientSize = new System.Drawing.Size(787, 549);
+			this.ClientSize = new System.Drawing.Size(872, 549);
 			this.Controls.Add(this.label8);
 			this.Controls.Add(this.butDown);
 			this.Controls.Add(this.butUp);
@@ -286,7 +310,9 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.butAdd);
 			this.Controls.Add(this.butDelete);
 			this.Controls.Add(this.label4);
-			this.Controls.Add(this.listADA);
+			this.Controls.Add(this.comboVisitOfSelected);
+			this.Controls.Add(this.labelVisitOfSelected);
+			this.Controls.Add(this.gridCodes);
 			this.Controls.Add(this.label3);
 			this.Controls.Add(this.label2);
 			this.Controls.Add(this.butSave);
@@ -313,7 +339,9 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.Button butSave;
 		private System.Windows.Forms.Label label2;
 		private System.Windows.Forms.Label label3;
-		private OpenPmsDental.UI.ListBox listADA;
+		private OpenPmsDental.UI.GridOD gridCodes;
+		private System.Windows.Forms.Label labelVisitOfSelected;
+		private OpenPmsDental.UI.ComboBox comboVisitOfSelected;
 		private OpenPmsDental.UI.Button butAdd;
 		private OpenPmsDental.UI.Button butDelete;
 		private System.Windows.Forms.Label label4;

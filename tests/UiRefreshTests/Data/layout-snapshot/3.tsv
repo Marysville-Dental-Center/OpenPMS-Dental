@@ -1030,29 +1030,31 @@ OpenPmsDental/Forms/FormPayPeriodManager.designer.cs	gridMain	296,8	346,511
 OpenPmsDental/Forms/FormPayPeriodManager.designer.cs	butSave	567,527	75,24	
 OpenPmsDental/Forms/FormPayPeriodManager.designer.cs	butGenerate	202,511	86,24	
 OpenPmsDental/Forms/FormPayPeriodManager.designer.cs	.			650,559
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	listAutoCodes	217,166	158,339	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	listAutoCodes	397,166	158,339	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label1	8,8	72,23	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	textDescript	86,8	316,23	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butSave	704,517	75,24	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butSave	789,517	75,24	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label2	8,147	160,17	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label3	217,147	158,17	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	listADA	8,166	160,339	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label3	397,147	158,17	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	gridCodes	8,166	340,339	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	labelVisitOfSelected	172,517	110,24	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	comboVisitOfSelected	288,517	60,24	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label4	8,126	367,17	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butAdd	8,517	75,24	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butDelete	89,517	75,24	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label5	8,35	72,23	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	comboCategory	86,35	215,23	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	pictureBox	577,36	20,20	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label6	487,35	84,23	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butImport	684,35	75,23	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butClear	603,35	75,23	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	listView	487,81	292,141	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label7	487,62	292,17	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	pictureBox	662,36	20,20	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label6	572,35	84,23	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butImport	769,35	75,23	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butClear	688,35	75,23	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	listView	572,81	292,141	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label7	572,62	292,17	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	checkMultiVisit	86,62	153,20	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butDown	176,339	33,26	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butUp	176,309	33,26	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butDown	356,339	33,26	
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	butUp	356,309	33,26	
 OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	label8	86,84	316,34	
-OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	.			787,549
+OpenPmsDental/Forms/FormProcButtonEdit.designer.cs	.			872,549
 OpenPmsDental/Forms/FormSecurity.designer.cs	userControlSecurityUserGroup	8,32	969,484	
 OpenPmsDental/Forms/FormSecurity.designer.cs	menuMain	0,0	984,24	
 OpenPmsDental/Forms/FormSecurity.designer.cs	.			985,696

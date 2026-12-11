@@ -89,6 +89,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),item);
 				return;
 			}
+			ProcButtonItemVisits.DeleteForItem(item.ProcButtonItemNum);//FB-3e: its visit, in the fork table
 			string command="DELETE FROM procbuttonitem WHERE ProcButtonItemNum = '"+POut.Long(item.ProcButtonItemNum)+"'";
 			Db.NonQ(command);
 		}
@@ -117,6 +118,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procButtonNum);
 				return;
 			}
+			ProcButtonItemVisits.DeleteForButton(procButtonNum);//FB-3e: their visits, in the fork table
 			string command= "DELETE from procbuttonitem WHERE procbuttonnum = '"+POut.Long(procButtonNum)+"'";
 			Db.NonQ(command);
 		}

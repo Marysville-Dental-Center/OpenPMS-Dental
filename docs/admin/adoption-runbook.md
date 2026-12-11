@@ -862,6 +862,8 @@ person reads them all):
 - this program's own table of declined treatment plans (step 2026121001, a SQL step, TP-DECLINE): `TableAdded` for `treatplandecline` (0
   rows: the OpenPMS API writes a row when a patient signs one of several saved options); step 4's row check prints it under "Fork tables:",
   empty;
+- this program's own table of procedure button visits (step 2026121101, a SQL step, FB-3e): `TableAdded` for `procbuttonitemvisit` (0
+  rows: Edit Procedure Button writes a row for each button code given a visit); step 4's row check prints it under "Fork tables:", empty;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no

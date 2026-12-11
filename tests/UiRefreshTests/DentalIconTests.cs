@@ -461,10 +461,11 @@ namespace UiRefreshTests {
 			foreach(ProcButtonPicture procButtonPicture in listBefore) {
 				StringAssert.Contains(procButtonsCs,"'"+procButtonPicture.PictureBefore+"'",procButtonPicture.Description+": SetToDefault's insert as in Open Dental.");
 			}
-			//2. No fork migration step and no convert script touches a procedure button's picture.
+			//2. No fork migration step and no convert script touches a procedure button's picture. The procbutton table by its own name (FB-3e's
+			//procbuttonitemvisit, the visits of the buttons' codes, is another table and holds no picture).
 			foreach(string path in Directory.GetFiles(Path.Combine(root,"OpenPmsDentalBusiness","Misc","ForkMigrations"),"*.cs",SearchOption.AllDirectories)) {
 				string code=File.ReadAllText(path);
-				Assert.IsFalse(Regex.IsMatch(code,"procbutton",RegexOptions.IgnoreCase),path+" names the procbutton table: an office's rows must not change.");
+				Assert.IsFalse(Regex.IsMatch(code,@"\bprocbutton\b",RegexOptions.IgnoreCase),path+" names the procbutton table: an office's rows must not change.");
 				Assert.IsFalse(code.Contains("GetProcButtonPicture"),path+" uses the new pictures.");
 			}
 			//3. The new pictures are only in db/init/new-database.sql: no source file holds one, and only the init file's maker calls the renderer.
