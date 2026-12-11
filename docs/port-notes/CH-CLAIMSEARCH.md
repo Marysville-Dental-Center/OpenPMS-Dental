@@ -21,4 +21,5 @@ payer's claim number on the claim. Claims are on the database path, so the searc
 ## Gallery
 
 G-CH-CLAIMSEARCH (`ClaimSearchGallery`, `OPMS_CLAIMSEARCH_GALLERY`): Select Patient empty and with a number typed, at 100% and 150%. The
-before pictures are from a build without the box (the number state then has no box to type in).
+before pictures are from a build without the box (the number state then has no box to type in). Approved by the owner on 2026-12-10
+([owner-questions.md](../decisions/owner-questions.md)).

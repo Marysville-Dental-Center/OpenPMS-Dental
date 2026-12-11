@@ -292,7 +292,7 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   `REF*1K` and an attached ERA claim's `CLP07` fill the claim's empty Original Reference Num; the 277 import's patient names read the
   right way round. No visual change.
 - **A patient found by a claim number** ([CH-CLAIMSEARCH](port-notes/CH-CLAIMSEARCH.md), owner, 2026-12-10): Select Patient's
-  **Claim Number** finds the patient by the payer's claim number or the claim identifier. Gallery G-CH-CLAIMSEARCH.
+  **Claim Number** finds the patient by the payer's claim number or the claim identifier. Gallery G-CH-CLAIMSEARCH approved.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery approved by the owner on 2026-12-08.

@@ -2014,6 +2014,9 @@ The owner approved galleries G-CH-INTERVENE (the Workflow window's Alerts tab wi
 without the code box; 8 pictures at 100% and 150%) and G-CH-MAIL-2 (the Mark Mailed and Cancel Mailing prompts and the print preview
 with a packet; 6 pictures), both drawn at ccaa24a4b, on 2026-12-10: "approve both" (`approved.tsv`).
 
+The owner approved gallery G-CH-CLAIMSEARCH (Select Patient with the new Claim Number box, empty and with a number typed; 4 pictures at
+100% and 150%, drawn at 3ee36f4fb) on 2026-12-10: "approve" (`approved.tsv`).
+
 **New areas go through the API; existing areas move to it whole, 2026-12-10** (a standing rule, in the common rules and CLAUDE.md). Asked
 whether the payer's claim number from a 277 or an ERA (CH-PAYERNUM, written to `claim.OrigRefNum` by the import) breaks "New features
 take the API path", the owner: "I want to keep it consistent. I don't want some parts of the claim business logic going via the API and
