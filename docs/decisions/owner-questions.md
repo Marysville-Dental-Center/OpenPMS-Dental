@@ -2004,6 +2004,11 @@ API-EVENTS opens the program's OpenPMS API session at sign-in on every computer 
 from the start (closed while the user is idle). Asked as a card on 2026-12-10, the owner: "Yes, at sign-in (Recommended)" (not only
 when something first needs the API).
 
+The owner approved galleries G-CH-MAIL (Insurance Claims, Claims to Send showing Held and To mail, Clearinghouse Payers; 8 pictures at
+100% and 150%, drawn at d215fbd0f; they replace those of G-HELD-CLAIMS and G-HELD-FAX for these windows) and G-CH-PAYERS (Clearinghouse
+Payers and Edit Payer; 8 pictures, drawn at 18a929af5) on 2026-12-10: "approve both" (`approved.tsv`). The print preview and the Mark
+Mailed and Cancel Mailing prompts were not in G-CH-MAIL (drawn on a connected desktop later).
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:

@@ -54,6 +54,8 @@ Claims to Send is one window with Held, To mail and Failed). The API's operation
   (`FormClaimsHeld-ToMail`), Clearinghouse Payers (its line now names Claims to Send) and the PDF preview (its frame: WebView2 draws the
   PDF only at run time). The renamed button and moved Refresh change pictures the owner approved in G-HELD-CLAIMS and G-HELD-FAX, so they
   are in it for approval again. The Mark Mailed and Cancel Mailing input boxes are WPF windows, drawn only on a connected desktop.
+  Approved by the owner on 2026-12-10 (`approved.tsv`, 8 pictures at d215fbd0f); the PDF preview, drawn blank, was left out, and it and
+  the input boxes go to the owner when drawn.
 
 ## Not in this package
 

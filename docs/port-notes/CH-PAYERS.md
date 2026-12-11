@@ -54,6 +54,7 @@ Send Claims Automatically) and [CH-MAIL](CH-MAIL.md). How-to: [Send claims and c
   (`FormClearinghousePayerEdit`), for a payer the API made (`-ApiPayer`, electronic with the carrier's address) and for a payer the
   practice added (`-AddedPayer`, fax and mail). Edit Payer is new: no before picture. The gallery now paints `UI.ListBox` at the scale's
   dpi, as a screen of that scale does (`DesignSheetWindows.IsPaintedAtDpi`); before, its items stayed at 96 dpi in 150% pictures.
+  Approved by the owner on 2026-12-10 (`approved.tsv`, after at 18a929af5).
 
 ## Not in this package
 
