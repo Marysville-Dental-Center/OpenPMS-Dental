@@ -44,6 +44,8 @@ the **Claim Send** permission.
    - **Dismiss...**: nobody can answer it; the work goes another way (fax or mail) or is tried later. You are asked first.
 3. The alert closes by itself once the work goes on. A request someone else already answered, or that expired, says so and closes.
 
+![Payer Site Needs a Person, asking for a code](../screenshots/howto-workflow-intervention.png)
+
 The design and the reference: [clearinghouse-followups.md](../specs/clearinghouse-followups.md#6-ch-intervene-a-payers-site-needs-a-person),
 [port note CH-INTERVENE](../port-notes/CH-INTERVENE.md).
 
