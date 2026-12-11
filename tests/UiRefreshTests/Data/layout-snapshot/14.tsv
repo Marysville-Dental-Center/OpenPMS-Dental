@@ -163,14 +163,14 @@ OpenPmsDental/Forms/FormWikiEdit.designer.cs	ToolBarMain	0,0	944,25
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	textContent	8,58	460,507	
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	.			944,573
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridSuperFam	0,0	329,285	
-OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridRecall	588,29	351,100	
+OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridRecall	104,133	480,100	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridFamily	104,29	480,100	
-OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridPat	0,133	252,575	
-OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridIns	256,133	683,575	
+OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridPat	0,237	252,471	
+OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridIns	256,237	337,471	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridPatientClones	0,0		
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	pictureBoxPat	0,29	100,100	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	toolBarMain	0,0	939,25	
-OpenPmsDental/Main Modules/ControlFamily.designer.cs	splitContainerSuperClones	256,133	329,575	
+OpenPmsDental/Main Modules/ControlFamily.designer.cs	splitContainerSuperClones	256,237	329,471	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	splitterPanel1	0,0	329,285	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	splitterPanel2	0,289	329,290	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	.		939,708	

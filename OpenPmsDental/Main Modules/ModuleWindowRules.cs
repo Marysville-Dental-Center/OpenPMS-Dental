@@ -115,7 +115,7 @@ namespace OpenPmsDental {
 		public static int GetSideMinimumWidth96(EnumModuleType moduleType) {
 			switch(moduleType) {
 				case EnumModuleType.Appointments: return 900;
-				case EnumModuleType.Family: return 900;//narrower, the Recall grid's Notes column is cut (gallery audit)
+				case EnumModuleType.Family: return 600;//FB-3c: Recall under Family Members, Insurance Plans as wide as its plans
 				case EnumModuleType.Account: return 960;
 				case EnumModuleType.TreatPlan: return 995;
 				case EnumModuleType.Chart: return 1240;

@@ -101,10 +101,10 @@ namespace BSHELLTests {
 
 		[TestMethod]
 		public void RightSide_Widths_LeftNatural_SplitterKept_NothingCut() {
-			//Family 900 and Account 960 beside it in a module area of 1869 (a 1920 screen at 100%, less the module bar): both fit.
+			//Family 600 (FB-3c) and Account 960 beside it in a module area of 1869 (a 1920 screen at 100%, less the module bar): both fit.
 			Assert.IsTrue(ModuleWindowRules.TryGetSideWidths(1869,EnumModuleType.Family,EnumModuleType.Account,0,out int widthLeft,out int widthRight));
-			Assert.AreEqual(900,widthLeft);
-			Assert.AreEqual(1869-ModuleSideHostWidth()-900,widthRight);
+			Assert.AreEqual(600,widthLeft);
+			Assert.AreEqual(1869-ModuleSideHostWidth()-600,widthRight);
 			Assert.IsTrue(ModuleWindowRules.TryGetSideWidths(1869,EnumModuleType.Family,EnumModuleType.Account,902,out widthLeft,out widthRight),"the splitter's place");
 			Assert.AreEqual(902,widthLeft);
 			Assert.IsTrue(ModuleWindowRules.TryGetSideWidths(1869,EnumModuleType.Family,EnumModuleType.Account,1500,out widthLeft,out widthRight));

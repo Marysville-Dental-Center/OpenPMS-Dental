@@ -1670,7 +1670,8 @@ namespace OpenPmsDental{
 
 		#region Methods - Private - Layout
 		///<summary>UI-12 slice 14: the insurance grid beside the super family and clones pane when it is shown (UiGrid.ROW_GAP after it, the gap
-		///between the module's parts), else in its place; to the module's right edge.</summary>
+		///between the module's parts), else in its place. FB-3c: as wide as its plans (FamilyLayout), not the module; where the module is
+		///narrower, to its right edge, and the grid scrolls sideways.</summary>
 		private void LayoutSuperClones(bool isPaneShown) {
 			if(isPaneShown) {
 				LayoutManager.MoveLocation(gridIns,new Point(splitContainerSuperClones.Right+LayoutManager.Scale(UiGrid.ROW_GAP),gridIns.Top));
@@ -1678,7 +1679,17 @@ namespace OpenPmsDental{
 			else {
 				LayoutManager.MoveLocation(gridIns,splitContainerSuperClones.Location);
 			}
-			LayoutManager.MoveWidth(gridIns,Width-gridIns.Left);
+			int widthPlans=LayoutManager.Scale(FamilyLayout.GetInsuranceWidth96(gridIns.Columns.Select(x => x.ColWidth),SystemInformation.VerticalScrollBarWidth));
+			int widthRoom=Width-gridIns.Left;
+			LayoutManager.MoveWidth(gridIns,widthRoom>=LayoutManager.Scale(FamilyLayout.WIDTH_INSURANCE_MINIMUM_96) ? Math.Min(widthPlans,widthRoom) : widthPlans);
+		}
+
+		///<summary>FB-3c: Insurance Plans keeps to the module's width as the module is resized (it is no longer anchored to the right edge).</summary>
+		protected override void OnResize(EventArgs e) {
+			base.OnResize(e);
+			if(IsHandleCreated && gridIns!=null) {
+				LayoutSuperClones(splitContainerSuperClones.Visible);
+			}
 		}
 		#endregion Methods - Private - Layout
 
@@ -1698,8 +1709,7 @@ namespace OpenPmsDental{
 				}
 			}
 			width+=23;//for v scroll*/
-			int widthAvail=Width-gridRecall.Left;
-			LayoutManager.MoveWidth(gridRecall,widthAvail);
+			//FB-3c: Recall is under Family Members, as wide as it (the designer's place); its Notes column takes the rest of the width.
 			/*if(LayoutManager.Scale(width)>widthAvail){
 				gridRecall.HScrollVisible=true;
 			}
@@ -1708,13 +1718,15 @@ namespace OpenPmsDental{
 			}*/
 			gridRecall.Columns.Clear();
 			GridColumn col;
+			int indexRest=FamilyLayout.GetRecallRestColumn(listDisplayFieldsRecall.ConvertAll(x => x.InternalName));//FB-3c
 			for(int i=0;i<listDisplayFieldsRecall.Count;i++) {
 				if(listDisplayFieldsRecall[i].Description=="") {
 					col=new GridColumn(listDisplayFieldsRecall[i].InternalName,listDisplayFieldsRecall[i].ColumnWidth);
-					gridRecall.Columns.Add(col);
-					continue;
 				}
-				col=new GridColumn(listDisplayFieldsRecall[i].Description,listDisplayFieldsRecall[i].ColumnWidth);
+				else {
+					col=new GridColumn(listDisplayFieldsRecall[i].Description,listDisplayFieldsRecall[i].ColumnWidth);
+				}
+				col.IsWidthDynamic=i==indexRest;
 				gridRecall.Columns.Add(col);
 			}
 			gridRecall.ListGridRows.Clear();

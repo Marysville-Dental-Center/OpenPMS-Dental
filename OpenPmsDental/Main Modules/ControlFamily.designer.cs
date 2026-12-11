@@ -84,11 +84,9 @@ namespace OpenPmsDental {
 			// 
 			// gridRecall
 			// 
-			this.gridRecall.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-			this.gridRecall.Location = new System.Drawing.Point(588, 29);
+			this.gridRecall.Location = new System.Drawing.Point(104, 133);
 			this.gridRecall.Name = "gridRecall";
-			this.gridRecall.Size = new System.Drawing.Size(351, 100);
+			this.gridRecall.Size = new System.Drawing.Size(480, 100);
 			this.gridRecall.TabIndex = 32;
 			this.gridRecall.Title = "Recall";
 			this.gridRecall.TranslationName = "TableRecall";
@@ -112,10 +110,10 @@ namespace OpenPmsDental {
 			// 
 			this.gridPat.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left)));
-			this.gridPat.Location = new System.Drawing.Point(0, 133);
+			this.gridPat.Location = new System.Drawing.Point(0, 237);
 			this.gridPat.Name = "gridPat";
 			this.gridPat.SelectionMode = OpenPmsDental.UI.GridSelectionMode.None;
-			this.gridPat.Size = new System.Drawing.Size(252, 575);
+			this.gridPat.Size = new System.Drawing.Size(252, 471);
 			this.gridPat.TabIndex = 30;
 			this.gridPat.Title = "Patient Information";
 			this.gridPat.TranslationName = "TablePatient";
@@ -125,14 +123,13 @@ namespace OpenPmsDental {
 			// 
 			// gridIns
 			// 
-			this.gridIns.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
-            | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
+			this.gridIns.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left)));
 			this.gridIns.HScrollVisible = true;
-			this.gridIns.Location = new System.Drawing.Point(256, 133);
+			this.gridIns.Location = new System.Drawing.Point(256, 237);
 			this.gridIns.Name = "gridIns";
 			this.gridIns.SelectionMode = OpenPmsDental.UI.GridSelectionMode.None;
-			this.gridIns.Size = new System.Drawing.Size(683, 575);
+			this.gridIns.Size = new System.Drawing.Size(337, 471);
 			this.gridIns.TabIndex = 29;
 			this.gridIns.Title = "Insurance Plans";
 			this.gridIns.TranslationName = "TableCoverage";
@@ -176,14 +173,14 @@ namespace OpenPmsDental {
 			this.splitContainerSuperClones.Controls.Add(this.splitterPanel2);
 			this.splitContainerSuperClones.Cursor = System.Windows.Forms.Cursors.Default;
 			this.splitContainerSuperClones.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F);
-			this.splitContainerSuperClones.Location = new System.Drawing.Point(256, 133);
+			this.splitContainerSuperClones.Location = new System.Drawing.Point(256, 237);
 			this.splitContainerSuperClones.Name = "splitContainerSuperClones";
 			this.splitContainerSuperClones.Orientation = System.Windows.Forms.Orientation.Horizontal;
 			this.splitContainerSuperClones.Panel1 = this.splitterPanel1;
 			this.splitContainerSuperClones.Panel1MinSize = 25;
 			this.splitContainerSuperClones.Panel2 = this.splitterPanel2;
 			this.splitContainerSuperClones.Panel2MinSize = 25;
-			this.splitContainerSuperClones.Size = new System.Drawing.Size(329, 575);
+			this.splitContainerSuperClones.Size = new System.Drawing.Size(329, 471);
 			this.splitContainerSuperClones.SplitterDistance = 285;
 			this.splitContainerSuperClones.TabIndex = 35;
 			// 
