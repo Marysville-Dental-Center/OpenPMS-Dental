@@ -210,6 +210,8 @@ namespace OpenPmsDentalBusiness{
 			attach.ClpSegmentIndex=claimPaid.ClpSegmentIndex;
 			Etrans835Attaches.Insert(attach);
 			ClaimProcs.UpdateEtrans835AttachNum(listClaimProcNumsLinked,attach.Etrans835AttachNum);//M2-ERA (26.1)
+			//Open PMS: the ERA claim's payer claim number (CLP07) fills the claim's empty OrigRefNum (PayerClaimNumbers).
+			PayerClaimNumbers.Take(claimNum,"",claimPaid.PayerControlNumber,"835");
 			claimPaid.ClaimNum=claimNum;
 			claimPaid.IsAttachedToClaim=true;
 			if(canModifyList) {

@@ -624,18 +624,23 @@ namespace OpenPmsDentalBusiness{
 					List<string> listClaimIdentifiers=x277.GetClaimTrackingNumbers();
 					//Dictionary to run one update command per ack code for many claims.
 					Dictionary <string,List<X12ClaimMatch>> dictClaimMatchesByAck=new Dictionary<string,List<X12ClaimMatch>>();
+					//Open PMS: the payer's claim number (REF*1K) of each claim status, saved on the matched claim below (PayerClaimNumbers).
+					Dictionary<X12ClaimMatch,string> dictPayerClaimNumByMatch=new Dictionary<X12ClaimMatch,string>();
 					for(int i=0;i<listClaimIdentifiers.Count;i++) {
 						X12ClaimMatch claimMatch=new X12ClaimMatch();
 						claimMatch.ClaimIdentifier=listClaimIdentifiers[i];
 						string[] arrayClaimInfo=x277.GetClaimInfo(claimMatch.ClaimIdentifier);
-						claimMatch.PatFname=PIn.String(arrayClaimInfo[0]);
-						claimMatch.PatLname=PIn.String(arrayClaimInfo[1]);
+						//Open PMS: GetClaimInfo gives NM103 (last name) first and NM104 (first name) second; they were stored the other way round, so a
+						//277 whose TRN02 is not the claim's identifier never matched by name and member number.
+						claimMatch.PatLname=PIn.String(arrayClaimInfo[0]);
+						claimMatch.PatFname=PIn.String(arrayClaimInfo[1]);
 						claimMatch.DateServiceStart=PIn.DateT(arrayClaimInfo[6]);
 						claimMatch.DateServiceEnd=PIn.DateT(arrayClaimInfo[7]);
 						claimMatch.ClaimFee=PIn.Double(arrayClaimInfo[9]);
 						claimMatch.SubscriberId=PIn.String(arrayClaimInfo[10]);
 						claimMatch.EtransNum=etrans.EtransNum;
 						string ack=arrayClaimInfo[3];
+						dictPayerClaimNumByMatch[claimMatch]=arrayClaimInfo[4];
 						if(!dictClaimMatchesByAck.ContainsKey(ack)) {
 							dictClaimMatchesByAck.Add(ack,new List<X12ClaimMatch>());
 						}
@@ -644,6 +649,10 @@ namespace OpenPmsDentalBusiness{
 					foreach(string ack in dictClaimMatchesByAck.Keys) {
 						List <long> listClaimNums=Claims.GetClaimFromX12(dictClaimMatchesByAck[ack]);
 						if(listClaimNums!=null) {
+							//Open PMS: listClaimNums lines up with the matches (0: no claim). Save each matched claim's payer claim number.
+							for(int m=0;m<listClaimNums.Count;m++) {
+								PayerClaimNumbers.Take(listClaimNums[m],ack,dictPayerClaimNumByMatch[dictClaimMatchesByAck[ack][m]],"277");
+							}
 							listClaimNums=listClaimNums.Where(x => x!=0).ToList();
 							if(listClaimNums.Count > 0) {
 								//Locate the latest etrans entries for the claims based on DateTimeTrans with EType of ClaimSent or Claim_Ren and update the AckCode and AckEtransNum.
