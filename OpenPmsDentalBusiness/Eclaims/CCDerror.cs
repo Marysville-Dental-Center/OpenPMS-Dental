@@ -224,7 +224,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 101:
 					return "Invalid Subscriber's Middle Initial";
 				case 102:
-					return "Invalid Patient’s Middle Initial";
+					return "Invalid Patientâ€™s Middle Initial";
 				case 103:
 					return "Missing/Invalid Primary Dependant Code";
 				case 104:
@@ -310,9 +310,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 144:
 					return "Missing / Invalid Attachment File Date";
 				case 145:
-					return "Submitted Claim’s Predetermination number indicates claim must be made manually";
+					return "Submitted Claimâ€™s Predetermination number indicates claim must be made manually";
 				case 146:
-					return "Submitted Claim’s Predetermination number has expired";
+					return "Submitted Claimâ€™s Predetermination number has expired";
 				case 147:
 					return "Overage dependant is not a student or disabled";
 				case 148:
@@ -322,7 +322,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 150:
 					return "Lab bill is not allowed";
 				case 151:
-					return "Patient’s name / birth year does not match our files";
+					return "Patientâ€™s name / birth year does not match our files";
 				case 152:
 					return "Lab bill must be submitted on the same line as the associated professional fee";
 				case 153:
@@ -343,29 +343,29 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				default:
 					break;
 				case 1:
-					return "Préfixe de la transaction absent ou invalide";
+					return "PrÃ©fixe de la transaction absent ou invalide";
 				case 2:
-					return "Numéro de demande de prestations ou de transaction du cabinet absent ou invalide";
+					return "NumÃ©ro de demande de prestations ou de transaction du cabinet absent ou invalide";
 				case 3:
-					return "Numéro de version absent ou invalide";
+					return "NumÃ©ro de version absent ou invalide";
 				case 4:
 					return "Code de la transaction absent ou invalide";
 				case 5:
-					return "Numéro de l'assureur absent ou invalide";
+					return "NumÃ©ro de l'assureur absent ou invalide";
 				case 6:
-					return "Numéro du logiciel dentaire absent ou invalide";
+					return "NumÃ©ro du logiciel dentaire absent ou invalide";
 				case 7:
-					return "Numéro du dentiste attribué par l'ADC absent ou invalide";
+					return "NumÃ©ro du dentiste attribuÃ© par l'ADC absent ou invalide";
 				case 8:
-					return "Numéro du cabinet attribué par l'ADC absent ou invalide";
+					return "NumÃ©ro du cabinet attribuÃ© par l'ADC absent ou invalide";
 				case 9:
-					return "Numéro de police ou régime (premier assureur) absent ou invalide";
+					return "NumÃ©ro de police ou rÃ©gime (premier assureur) absent ou invalide";
 				case 10:
-					return "Numéro de section ou de division absent ou invalide";
+					return "NumÃ©ro de section ou de division absent ou invalide";
 				case 11:
-					return "Numéro du titulaire de l'assurance absent ou invalide";
+					return "NumÃ©ro du titulaire de l'assurance absent ou invalide";
 				case 12:
-					return "Code indiquant lien de parenté patient-titulaire absent ou invalide";
+					return "Code indiquant lien de parentÃ© patient-titulaire absent ou invalide";
 				case 13:
 					return "Sexe du patient absent ou invalide";
 				case 14:
@@ -373,15 +373,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 15:
 					return "Nom de famille du patient absent ou invalide";
 				case 16:
-					return "Prénom du patient absent ou invalide";
+					return "PrÃ©nom du patient absent ou invalide";
 				case 17:
-					return "Code indiquant exception quant à l'admissibilité absent ou invalide";
+					return "Code indiquant exception quant Ã  l'admissibilitÃ© absent ou invalide";
 				case 18:
-					return "Nom de l'établissement scolaire absent";
+					return "Nom de l'Ã©tablissement scolaire absent";
 				case 19:
 					return "Nom de famille du titulaire de l'assurance absent ou non conforme au dossier";
 				case 20:
-					return "Prénom du titulaire de l'assurance absent ou non conforme au dossier";
+					return "PrÃ©nom du titulaire de l'assurance absent ou non conforme au dossier";
 				case 21:
 					return "Adresse du titulaire de l'assurance absente";
 				case 22:
@@ -389,111 +389,111 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 23:
 					return "Code postal du titulaire de l'assurance absent ou invalide";
 				case 24:
-					return "Langue première du titulaire de l'assurance invalide";
+					return "Langue premiÃ¨re du titulaire de l'assurance invalide";
 				case 25:
 					return "Date de naissance du titulaire de l'assurance absente ou invalide";
 				case 26:
-					return "Numéro du second assureur invalide";
+					return "NumÃ©ro du second assureur invalide";
 				case 27:
-					return "Numéro de police ou régime (second assureur) absent ou invalide";
+					return "NumÃ©ro de police ou rÃ©gime (second assureur) absent ou invalide";
 				case 28:
-					return "Numéro de division ou section (second assureur) absent ou invalide";
+					return "NumÃ©ro de division ou section (second assureur) absent ou invalide";
 				case 29:
-					return "Numéro du titulaire (second assureur) absent ou invalide";
+					return "NumÃ©ro du titulaire (second assureur) absent ou invalide";
 				case 30:
 					return "Date de naissance du titulaire (second assureur) absente ou invalide";
 				case 31:
-					return "Demande doit d'abord être soumise au second assureur (second assureur = premier assureur)";
+					return "Demande doit d'abord Ãªtre soumise au second assureur (second assureur = premier assureur)";
 				case 32:
 					return "Destinataire du paiement absent ou invalide";
 				case 33:
 					return "Date de l'accident invalide";
 				case 34:
-					return "Nombre d'actes exécutés absent ou invalide";
+					return "Nombre d'actes exÃ©cutÃ©s absent ou invalide";
 				case 35:
 					return "Code de l'acte absent ou invalide";
 				case 36:
-					return "Date à laquelle l'acte a été exécuté absente ou invalide";
+					return "Date Ã  laquelle l'acte a Ã©tÃ© exÃ©cutÃ© absente ou invalide";
 				case 37:
-					return "Numéro de dent international, sextant, quadrant ou site absent ou invalide";
+					return "NumÃ©ro de dent international, sextant, quadrant ou site absent ou invalide";
 				case 38:
 					return "Surface de la dent absente ou invalide";
 				case 39:
 					return "Date de la mise en bouche initiale au maxillaire invalide";
 				case 40:
-					return "Réponse absente ou invalide : Le traitement est-il requis en vue de soins d'orthodontie ?";
+					return "RÃ©ponse absente ou invalide : Le traitement est-il requis en vue de soins d'orthodontie ?";
 				case 41:
-					return "Honoraires demandés par le dentiste absents ou invalides";
+					return "Honoraires demandÃ©s par le dentiste absents ou invalides";
 				case 42:
 					return "Frais de laboratoire absents ou invalides";
 				case 43:
-					return "Unité de temps absente ou invalide";
+					return "UnitÃ© de temps absente ou invalide";
 				case 44:
-					return "Longueur du message indiquée non identique à longueur du message reçu";
+					return "Longueur du message indiquÃ©e non identique Ã  longueur du message reÃ§u";
 				case 45:
-					return "Indicateur de courrier électronique ou d'informations supplémentaires absent ou invalide";
+					return "Indicateur de courrier Ã©lectronique ou d'informations supplÃ©mentaires absent ou invalide";
 				case 46:
-					return "Numéro de référence de la demande de prestations absent ou invalide";
+					return "NumÃ©ro de rÃ©fÃ©rence de la demande de prestations absent ou invalide";
 				case 47:
-					return "Dentiste n'a pas accès au réseau CDAnet";
+					return "Dentiste n'a pas accÃ¨s au rÃ©seau CDAnet";
 				case 48:
 					return "Veuillez soumettre demande manuellement";
 				case 49:
-					return "Pas de réponse en suspens provenant du réseau demandée";
+					return "Pas de rÃ©ponse en suspens provenant du rÃ©seau demandÃ©e";
 				case 50:
-					return "Numéro de ligne de l'acte absent ou invalide";
+					return "NumÃ©ro de ligne de l'acte absent ou invalide";
 				case 51:
-					return "Numéro du plan de traitement introuvable";
+					return "NumÃ©ro du plan de traitement introuvable";
 				case 52:
 					return "Demande de prestations ou plan de traitement doit contenir au moins un acte";
 				case 53:
 					return "Province du titulaire de l'assurance absente ou invalide";
 				case 54:
-					return "Numéro du titulaire sur Refus non conforme à demande originale";
+					return "NumÃ©ro du titulaire sur Refus non conforme Ã  demande originale";
 				case 55:
 					return "Annulation ne concerne pas transaction du jour";
 				case 56:
-					return "Code de spécialité du dentiste non conforme au dossier";
+					return "Code de spÃ©cialitÃ© du dentiste non conforme au dossier";
 				case 57:
-					return "Réponse absente ou invalide : S'agit-il de la mise en bouche initiale au maxillaire ?";
+					return "RÃ©ponse absente ou invalide : S'agit-il de la mise en bouche initiale au maxillaire ?";
 				case 58:
-					return "Nombre d'actes non conforme au nombre indiqué";
+					return "Nombre d'actes non conforme au nombre indiquÃ©";
 				case 59:
-					return "Logiciel dentaire du cabinet non autorisé à transmettre transactions au CDAnet";
+					return "Logiciel dentaire du cabinet non autorisÃ© Ã  transmettre transactions au CDAnet";
 				case 60:
-					return "Annulation ne peut être acceptée maintenant - Réessayer plus tard aujourd'hui";
+					return "Annulation ne peut Ãªtre acceptÃ©e maintenant - RÃ©essayer plus tard aujourd'hui";
 				case 61:
-					return "Erreur du réseau - Veuillez recommencer";
+					return "Erreur du rÃ©seau - Veuillez recommencer";
 				case 62:
-					return "Numéro du dentiste destinataire du paiement absent ou invalide";
+					return "NumÃ©ro du dentiste destinataire du paiement absent ou invalide";
 				case 63:
-					return "Numéro du cabinet destinataire du paiement absent ou invalide";
+					return "NumÃ©ro du cabinet destinataire du paiement absent ou invalide";
 				case 64:
-					return "Dentiste ayant adressé (référé) patient absent ou invalide";
+					return "Dentiste ayant adressÃ© (rÃ©fÃ©rÃ©) patient absent ou invalide";
 				case 65:
 					return "Code indiquant motif de la recommandation absent ou invalide";
 				case 66:
-					return "Indicateur d'un régime de soins absent ou invalide";
+					return "Indicateur d'un rÃ©gime de soins absent ou invalide";
 				case 67:
-					return "Champs se rapportant au régime NNSA absents";
+					return "Champs se rapportant au rÃ©gime NNSA absents";
 				case 68:
-					return "Numéro de la bande absent ou invalide";
+					return "NumÃ©ro de la bande absent ou invalide";
 				case 69:
-					return "Numéro de la famille absent ou invalide";
+					return "NumÃ©ro de la famille absent ou invalide";
 				case 70:
 					return "Odontogramme des dents manquantes absent ou invalide";
 				case 71:
-					return "Code indiquant parenté patient-titulaire (second assureur) absent ou invalide";
+					return "Code indiquant parentÃ© patient-titulaire (second assureur) absent ou invalide";
 				case 72:
 					return "Code indiquant type d'acte absent ou invalide";
 				case 73:
-					return "Série de dents absente ou invalide";
+					return "SÃ©rie de dents absente ou invalide";
 				case 74:
-					return "Date à laquelle l'acte a été exécuté est une date ultérieure";
+					return "Date Ã  laquelle l'acte a Ã©tÃ© exÃ©cutÃ© est une date ultÃ©rieure";
 				case 75:
-					return "Date à laquelle l'acte a été exécuté est au-delà d'un an";
+					return "Date Ã  laquelle l'acte a Ã©tÃ© exÃ©cutÃ© est au-delÃ  d'un an";
 				case 76:
-					return "Groupe non accepté par l'EDI";
+					return "Groupe non acceptÃ© par l'EDI";
 				case 77:
 					return "Type d'acte non couvert par l'assureur";
 				case 78:
@@ -503,39 +503,39 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 80:
 					return "Compteur des transactions par assureur absent ou invalide";
 				case 81:
-					return "Date d'admissibilité invalide";
+					return "Date d'admissibilitÃ© invalide";
 				case 82:
-					return "Numéro de séquence ou version de la carte invalide";
+					return "NumÃ©ro de sÃ©quence ou version de la carte invalide";
 				case 83:
 					return "Nom de famille du titulaire (second assureur) absent ou invalide";
 				case 84:
-					return "Prénom du titulaire (second assureur) absent ou invalide";
+					return "PrÃ©nom du titulaire (second assureur) absent ou invalide";
 				case 85:
-					return "Lettre initiale du second prénom du titulaire (second assureur) invalide";
+					return "Lettre initiale du second prÃ©nom du titulaire (second assureur) invalide";
 				case 86:
-					return "Première ligne de l'adresse du titulaire (second assureur) absente";
+					return "PremiÃ¨re ligne de l'adresse du titulaire (second assureur) absente";
 				case 87:
 					return "Ville du titulaire (second assureur) absente";
 				case 88:
-					return "Province ou État du titulaire (second assureur) absent";
+					return "Province ou Ã‰tat du titulaire (second assureur) absent";
 				case 89:
 					return "Code postal ou zip du titulaire (second assureur) invalide";
 				case 90:
-					return "Réponse absente ou invalide : S'agit-il de la mise en bouche initiale à la mandibule ?";
+					return "RÃ©ponse absente ou invalide : S'agit-il de la mise en bouche initiale Ã  la mandibule ?";
 				case 91:
-					return "Date de la mise en bouche initiale à la mandibule absente ou invalide";
+					return "Date de la mise en bouche initiale Ã  la mandibule absente ou invalide";
 				case 92:
-					return "Matériau de la prothèse au maxillaire absent ou invalide";
+					return "MatÃ©riau de la prothÃ¨se au maxillaire absent ou invalide";
 				case 93:
-					return "Matériau de la prothèse à la mandibule absent ou invalide";
+					return "MatÃ©riau de la prothÃ¨se Ã  la mandibule absent ou invalide";
 				case 94:
 					return "Nombre de dents extraites absent ou invalide";
 				case 95:
-					return "Numéro de la dent extraite absent ou invalide";
+					return "NumÃ©ro de la dent extraite absent ou invalide";
 				case 96:
 					return "Date de l'extraction absente ou invalide";
 				case 97:
-					return "Décalage du rapprochement invalide";
+					return "DÃ©calage du rapprochement invalide";
 				case 98:
 					return "Code pour frais de laboratoire absent ou invalide";
 				case 99:
@@ -543,25 +543,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 100:
 					return "Chiffrement invalide";
 				case 101:
-					return "Initiale du second prénom du titulaire invalide";
+					return "Initiale du second prÃ©nom du titulaire invalide";
 				case 102:
-					return "Initiale du second prénom du patient invalide";
+					return "Initiale du second prÃ©nom du patient invalide";
 				case 103:
-					return "Code de la personne à charge (première assurance) absent ou invalide";
+					return "Code de la personne Ã  charge (premiÃ¨re assurance) absent ou invalide";
 				case 104:
-					return "Code de la personne à charge (seconde assurance) absent ou invalide";
+					return "Code de la personne Ã  charge (seconde assurance) absent ou invalide";
 				case 105:
-					return "Numéro de séquence/version de la carte (seconde assurance) absent ou invalide";
+					return "NumÃ©ro de sÃ©quence/version de la carte (seconde assurance) absent ou invalide";
 				case 106:
 					return "Langue de titulaire (seconde assurance) absente ou invalide";
 				case 107:
-					return "Indicateur de régime (seconde assurance) absente ou invalide";
+					return "Indicateur de rÃ©gime (seconde assurance) absente ou invalide";
 				case 108:
 					return "Champs portant sur la seconde assurance absents";
 				case 109:
-					return "Numéro de séquence (seconde assurance) absent ou invalide";
+					return "NumÃ©ro de sÃ©quence (seconde assurance) absent ou invalide";
 				case 110:
-					return "Indicateur de Plan de traitement d’orthodontie absent ou invalide";
+					return "Indicateur de Plan de traitement dâ€™orthodontie absent ou invalide";
 				case 111:
 					return "Tarif du premier examen absent ou invalide";
 				case 112:
@@ -571,35 +571,35 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 114:
 					return "Mode de paiement absent ou invalide";
 				case 115:
-					return "Durée du traitement absente ou invalide";
+					return "DurÃ©e du traitement absente ou invalide";
 				case 116:
-					return "Nombre prévu de paiements absent ou invalide";
+					return "Nombre prÃ©vu de paiements absent ou invalide";
 				case 117:
-					return "Montant prévue du paiement absent ou invalide";
+					return "Montant prÃ©vue du paiement absent ou invalide";
 				case 118:
 					return "Code des frais de laboratoire #2 absent ou invalide";
 				case 119:
 					return "Frais de laboratoire #2 absents ou invalide";
 				case 120:
-					return "Début prévue de traitement";
+					return "DÃ©but prÃ©vue de traitement";
 				case 121:
-					return "Détail des prestations (première assurance) modifié, différent de l’original";
+					return "DÃ©tail des prestations (premiÃ¨re assurance) modifiÃ©, diffÃ©rent de lâ€™original";
 				case 122:
 					return "Date plus disponible";
 				case 123:
-					return "Numéro de page du rapprochement absent ou invalide";
+					return "NumÃ©ro de page du rapprochement absent ou invalide";
 				case 124:
-					return "Transaction non acceptée par l’assureur";
+					return "Transaction non acceptÃ©e par lâ€™assureur";
 				case 125:
-					return "Version de transaction non acceptée";
+					return "Version de transaction non acceptÃ©e";
 				case 126:
 					return "Code diagnostique absent ou invalide";
 				case 127:
 					return "Code institutionnelle absent ou invalide";
 				case 128:
-					return "Numéro de page du plan de traitement courant absent ou invalide";
+					return "NumÃ©ro de page du plan de traitement courant absent ou invalide";
 				case 129:
-					return "Numéro de page du dernier plan de traitement absent ou invalide";
+					return "NumÃ©ro de page du dernier plan de traitement absent ou invalide";
 				case 130:
 					return "Nombre du plan du dossier gouvernemental absent ou invalide";
 				case 131:
@@ -611,11 +611,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case 134:
 					return "";
 				case 997:
-					return "Dernière transaction illisible";
+					return "DerniÃ¨re transaction illisible";
 				case 998:
 					return "Pour usage futur par l'ADC";
 				case 999:
-					return "Erreur du système central - Veuillez recommencer manuellement";
+					return "Erreur du systÃ¨me central - Veuillez recommencer manuellement";
 			}
 			return "CODE D'ERREUR INCONNU";//UNKNOWN ERROR
 		}

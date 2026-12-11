@@ -74,8 +74,8 @@ namespace fyiReporting.RDL
 						//filtered out.)
 						
 						//Like uses the same special characters as the
-						//Visual Basic LIKE operator (e.g. “?” to
-						//represent a single character and “*” to
+						//Visual Basic LIKE operator (e.g. â€œ?â€ to
+						//represent a single character and â€œ*â€ to
 						//represent any series of characers). See
 						//http://msdn.microsoft.com/library/enus/vblr7/html/vaoprlike.asp.	
 			bool _FilterOperatorSingleRow;	// false for Top/Bottom N and Percent; otherwise true

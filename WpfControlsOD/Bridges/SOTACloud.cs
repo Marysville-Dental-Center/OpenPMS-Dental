@@ -78,7 +78,7 @@ namespace OpenPmsDental.Bridges{
 			}
 		}
 
-		///<summary>Strips out characters that SOTACloud considers invalid for patient names. If the string contains characters such as "é", "-", or " ",
+		///<summary>Strips out characters that SOTACloud considers invalid for patient names. If the string contains characters such as "Ã©", "-", or " ",
 		///this method will escape them to ensure that the final URL is still valid.</summary>
 		private static string CleanPatientName(string name) {
 			string retVal=name.Replace("&","");

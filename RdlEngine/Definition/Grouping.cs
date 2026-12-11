@@ -71,14 +71,14 @@ namespace fyiReporting.RDL
 						//recursive hierarchy (see
 						//ToggleItem)
 						//If filters on the group eliminate a group
-						// instanceís parent, it is instead treated as a
-						// child of the parentís parent.
+						// instance‚Äôs parent, it is instead treated as a
+						// child of the parent‚Äôs parent.
 		string _DataElementName;	// The name to use for the data element for
 									// instances of this group.
 									// Default: Name of the group
 		string _DataCollectionName;	// The name to use for the data element for
 						// the collection of all instances of this group.
-						// Default: ìDataElementName_Collectionî
+						// Default: ‚ÄúDataElementName_Collection‚Äù
 		DataElementOutputEnum _DataElementOutput;	// Indicates whether the group should appear
 						// in a data rendering.  Default: Output
 		List<Textbox> _HideDuplicates;	// holds any textboxes that use this as a hideduplicate scope

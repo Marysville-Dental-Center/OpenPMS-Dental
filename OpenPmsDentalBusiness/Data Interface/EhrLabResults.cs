@@ -175,7 +175,7 @@ namespace OpenPmsDentalBusiness{
 			retVal.Add("Colorado");//CO
 			retVal.Add("Connecticut");//CT
 			retVal.Add("Delaware");//DE
-			retVal.Add("District of Columbia");//DC
+			retVal.Add("District ofÂ Columbia");//DC
 			retVal.Add("Florida");//FL
 			retVal.Add("Georgia");//GA
 			retVal.Add("Hawaii");//HI

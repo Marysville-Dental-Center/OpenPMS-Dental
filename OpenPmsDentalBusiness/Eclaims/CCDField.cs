@@ -349,7 +349,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			{
 				case "A01":
 					fieldName="Transaction Prefix";
-					frenchFieldName="Préfixe de transaction";
+					frenchFieldName="PrÃ©fixe de transaction";
 					format="A/N"; 
 					lengthRequirement=new ConstLengthRequirement(12);
 					break;
@@ -376,13 +376,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "A05":
 					fieldName="Carrier Identification Number";
-					frenchFieldName="Numéro d'identification de porteur";
+					frenchFieldName="NumÃ©ro d'identification de porteur";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "A06":
 					fieldName="Software System ID";
-					frenchFieldName="Système logiciel identification";
+					frenchFieldName="SystÃ¨me logiciel identification";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					break;
@@ -455,7 +455,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "C07":
 					fieldName="Patient's First Name";
-					frenchFieldName="Le prénom du patient";
+					frenchFieldName="Le prÃ©nom du patient";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(15);
 					break;
@@ -467,14 +467,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "C09":
 					fieldName="Eligibility Exception Code";
-					frenchFieldName="Code d'exception d'acceptabilité";
+					frenchFieldName="Code d'exception d'acceptabilitÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,3));
 					break;
 				case "C10":
 					fieldName="Name of School";
-					frenchFieldName="Nom d'école";
+					frenchFieldName="Nom d'Ã©cole";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(25);
 					break;
@@ -486,49 +486,49 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "D01":
 					fieldName="Subscriber's Birthday";
-					frenchFieldName="L'anniversaire de l'abonné";
+					frenchFieldName="L'anniversaire de l'abonnÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
 				case "D02":
 					fieldName="Subscriber's Last Name";
-					frenchFieldName="Le dernier nom de l'abonné";
+					frenchFieldName="Le dernier nom de l'abonnÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(25);
 					break;
 				case "D03":
 					fieldName="Subscriber's First Name";
-					frenchFieldName="Le prénom de l'abonné";
+					frenchFieldName="Le prÃ©nom de l'abonnÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(15);
 					break;
 				case "D04":
 					fieldName="Subscriber's Middle Initial";
-					frenchFieldName="L'initiale moyenne de l'abonné";
+					frenchFieldName="L'initiale moyenne de l'abonnÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1); 
 					break;
 				case "D05":
 					fieldName="Subscriber's Address Line 1";
-					frenchFieldName="Ligne 1 de l'adresse de l'abonné";
+					frenchFieldName="Ligne 1 de l'adresse de l'abonnÃ©";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(30);
 					break;
 				case "D06":
 					fieldName="Subscriber's Address Line 2";
-					frenchFieldName="Ligne 2 de l'adresse de l'abonné";
+					frenchFieldName="Ligne 2 de l'adresse de l'abonnÃ©";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(30);
 					break;
 				case "D07":
 					fieldName="Subscriber's City";
-					frenchFieldName="La ville de l'abonné";
+					frenchFieldName="La ville de l'abonnÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(20);
 					break;
 				case "D08":
 					fieldName="Subscriber's Province/State Code";
-					frenchFieldName="Code de la province/état de l'abonné";
+					frenchFieldName="Code de la province/Ã©tat de l'abonnÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(2);
 					//Includes US states and Canadian provinces.
@@ -551,7 +551,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						//Traditional Canadian province codes which somehow made it into our application, but we are going to leave them because they are probably harmless.
 						"LB",//Newfoundland and Labrador - This appeared in Canada Post publications (e.g., The Canadian Postal Code Directory) for the mainland section of the province of Newfoundland and Labrador.
 						"NF",//Newfoundland and Labrador - Nfld. and later NF (the two-letter abbreviation used before the province's name changed to Newfoundland and Labrador) and T.-N. (French version, for Terre-Neuve)
-						"PQ",//Quebec	- Que. and P.Q. (French version, for Province du Québec); later, PQ evolved from P.Q. as the first two-letter non-punctuated abbreviation.
+						"PQ",//Quebec	- Que. and P.Q. (French version, for Province du QuÃ©bec); later, PQ evolved from P.Q. as the first two-letter non-punctuated abbreviation.
 						//US state codes.
 						"AK","AL","AR","AZ","CA","CO","CT","DC","DE","FL",
 						"GA","HI","IA","ID","IL","IN","KS","KY","LA","MA",
@@ -561,13 +561,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "D09":
 					fieldName="Subscriber's Postal/ZIP Code";
-					frenchFieldName="Code du Postal/ZIP de l'abonné";
+					frenchFieldName="Code du Postal/ZIP de l'abonnÃ©";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "D10":
 					fieldName="Language of the Insured";
-					frenchFieldName="Langue des assurés";
+					frenchFieldName="Langue des assurÃ©s";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {"E","F"}));
@@ -586,14 +586,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "E03":
 					fieldName="Secondary Plan Subscriber ID";
-					frenchFieldName="Identification secondaire d'abonné de plan";
+					frenchFieldName="Identification secondaire d'abonnÃ© de plan";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(11);
 					break;
 				case "E04":
 					//Spouse/Significant Other Birtday
 					fieldName="Secondary Subscriber's Birthday";
-					frenchFieldName="L'anniversaire de l'abonné secondaire";
+					frenchFieldName="L'anniversaire de l'abonnÃ© secondaire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
@@ -612,7 +612,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F01":
 					fieldName="Payee Code";
-					frenchFieldName="Code de bénéficiaire";
+					frenchFieldName="Code de bÃ©nÃ©ficiaire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,2));
@@ -625,7 +625,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F03":
 					fieldName="Predetermination Number";
-					frenchFieldName="Nombre de prédétermination";
+					frenchFieldName="Nombre de prÃ©dÃ©termination";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(14);
 					break;
@@ -644,21 +644,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F06":
 					fieldName="Number of Procedures Performed";
-					frenchFieldName="Nombre de procédures exécutées";
+					frenchFieldName="Nombre de procÃ©dures exÃ©cutÃ©es";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,7));
 					break;
 				case "F07":
 					fieldName="Procedure Line Number";
-					frenchFieldName="Ligne nombre de procédé";
+					frenchFieldName="Ligne nombre de procÃ©dÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,7));
 					break;
 				case "F08":
 					fieldName="Procedure Code";
-					frenchFieldName="Code de procédé";
+					frenchFieldName="Code de procÃ©dÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
@@ -670,7 +670,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F10":
 					fieldName="International Tooth,Sextant, Quad or Arch";
-					frenchFieldName="Dent, sextant, quadruple ou voûte international";
+					frenchFieldName="Dent, sextant, quadruple ou voÃ»te international";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
@@ -683,19 +683,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F12":
 					fieldName="Dentist's Fee Claimed";
-					frenchFieldName="Les honoraires du dentiste réclamés";
+					frenchFieldName="Les honoraires du dentiste rÃ©clamÃ©s";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "F13":
 					fieldName="Lab Procedure Fee # 1";
-					frenchFieldName="Honoraires # 1 de procédé de laboratoire";
+					frenchFieldName="Honoraires # 1 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "F14":
 					fieldName="Unit of Time";
-					frenchFieldName="Unité de temps";
+					frenchFieldName="UnitÃ© de temps";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(4);
 					break;
@@ -709,7 +709,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case "G01":
 					//Transaction Reference Number
 					fieldName="CARRIER CLAIM NO";
-					frenchFieldName="NO DE RÉFÉRENCE DE TRANSACTION";
+					frenchFieldName="NO DE RÃ‰FÃ‰RENCE DE TRANSACTION";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(14);
 					break;
@@ -722,7 +722,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G03":
 					fieldName="Expected Payment Date";
-					frenchFieldName="Date prévue de paiement";
+					frenchFieldName="Date prÃ©vue de paiement";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
@@ -734,7 +734,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G05":
 					fieldName="Response Status";
-					frenchFieldName="Statut de réponse";
+					frenchFieldName="Statut de rÃ©ponse";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {"A","E","R","H","B","C","N","M","X"}));
@@ -749,7 +749,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case "G07":
 					//Disposition message
 					fieldName="DISPOSITION";
-					frenchFieldName="SPÉCIFICATIONS";
+					frenchFieldName="SPÃ‰CIFICATIONS";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(75);
 					break;
@@ -768,7 +768,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G10":
 					fieldName="Number of Carrier Issued Procedure Codes";
-					frenchFieldName="Le nombre de porteur a publié des codes de procédé";
+					frenchFieldName="Le nombre de porteur a publiÃ© des codes de procÃ©dÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,6));
@@ -782,57 +782,57 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G12":
 					fieldName="Eligible Amount";
-					frenchFieldName="Quantité éligible";
+					frenchFieldName="QuantitÃ© Ã©ligible";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G13":
 					fieldName="Deductible Amount";
-					frenchFieldName="Quantité déductible";
+					frenchFieldName="QuantitÃ© dÃ©ductible";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "G14":
 					fieldName="Eligible Percentage";
-					frenchFieldName="Pourcentage éligible";
+					frenchFieldName="Pourcentage Ã©ligible";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					valueRequirements.Add(new RangeValueRequirement(0,100));
 					break;
 				case "G15":
 					fieldName="Benefit Amount for the Procedure";
-					frenchFieldName="Quantité d'avantage pour le procédé";
+					frenchFieldName="QuantitÃ© d'avantage pour le procÃ©dÃ©";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G16":
 					fieldName="Explanation Note Number 1";
-					frenchFieldName="Note numéro 1 d'explication";
+					frenchFieldName="Note numÃ©ro 1 d'explication";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
 				case "G17":
 					fieldName="Explanation Note Number 2";
-					frenchFieldName="Note numéro 2 d'explication";
+					frenchFieldName="Note numÃ©ro 2 d'explication";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
 				case "G18":
 					fieldName="Reference to Line Number of the Submitted Procedure";
-					frenchFieldName="Référence à la ligne nombre du procédé soumis";
+					frenchFieldName="RÃ©fÃ©rence Ã  la ligne nombre du procÃ©dÃ© soumis";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(7);
 					valueRequirements.Add(new RegexValueRequirement("^[0-7]+$"));
 					break;
 				case "G19":
 					fieldName="Additional Procedure Code";
-					frenchFieldName="Code additionnel de procédé";
+					frenchFieldName="Code additionnel de procÃ©dÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "G20":
 					fieldName="Eligible Amount for the Additional Procedure";
-					frenchFieldName="Quantité éligible pour le procédé additionnel";
+					frenchFieldName="QuantitÃ© Ã©ligible pour le procÃ©dÃ© additionnel";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -844,26 +844,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G22":
 					fieldName="Eligible Percentage";
-					frenchFieldName="Pourcentage éligible";
+					frenchFieldName="Pourcentage Ã©ligible";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					valueRequirements.Add(new RangeValueRequirement(0,100));
 					break;
 				case "G23":
 					fieldName="Benefit Amount for the Additional Procedure";
-					frenchFieldName="Quantité d'avantage pour le procédé additionnel";
+					frenchFieldName="QuantitÃ© d'avantage pour le procÃ©dÃ© additionnel";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G24":
 					fieldName="Explanation Note Number 1 for the Additional Procedure";
-					frenchFieldName="Note d'explication numéro 1 pour le procédé additionnel";
+					frenchFieldName="Note d'explication numÃ©ro 1 pour le procÃ©dÃ© additionnel";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
 				case "G25":
 					fieldName="Explanation Note Number 2 for the Additional Procedure";
-					frenchFieldName="Note d'explication numéro 2 pour le procédé additionnel";
+					frenchFieldName="Note d'explication numÃ©ro 2 pour le procÃ©dÃ© additionnel";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
@@ -875,20 +875,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G27":
 					fieldName="Language of the Insured";
-					frenchFieldName="Langue des assurés";
+					frenchFieldName="Langue des assurÃ©s";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {"E","F"}));
 					break;
 				case "G28":
 					fieldName="Total Benefit Amount";
-					frenchFieldName="Quantité totale d'avantage";
+					frenchFieldName="QuantitÃ© totale d'avantage";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(7);
 					break;
 				case "G29":
 					fieldName="Deductible amount unallocated";
-					frenchFieldName="La quantité déductible a désassigné";
+					frenchFieldName="La quantitÃ© dÃ©ductible a dÃ©sassignÃ©";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -925,7 +925,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				//Traditional Canadian province codes which somehow made it into our application, but we are going to leave them because they are probably harmless.
 				"LB",//Newfoundland and Labrador - This appeared in Canada Post publications (e.g., The Canadian Postal Code Directory) for the mainland section of the province of Newfoundland and Labrador.
 				"NF",//Newfoundland and Labrador - Nfld. and later NF (the two-letter abbreviation used before the province's name changed to Newfoundland and Labrador) and T.-N. (French version, for Terre-Neuve)
-				"PQ",//Quebec	- Que. and P.Q. (French version, for Province du Québec); later, PQ evolved from P.Q. as the first two-letter non-punctuated abbreviation.
+				"PQ",//Quebec	- Que. and P.Q. (French version, for Province du QuÃ©bec); later, PQ evolved from P.Q. as the first two-letter non-punctuated abbreviation.
 				//US state codes.
 				"AK","AL","AR","AZ","CA","CO","CT","DC","DE","FL",
 				"GA","HI","IA","ID","IL","IN","KS","KY","LA","MA",
@@ -939,7 +939,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			{
 				case "A01":
 					fieldName="Transaction Prefix";
-					frenchFieldName="Préfixe de transaction";
+					frenchFieldName="PrÃ©fixe de transaction";
 					format="A/N"; 
 					lengthRequirement=new ConstLengthRequirement(12);
 					break;
@@ -967,13 +967,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "A05":
 					fieldName="Carrier Identification Number";
-					frenchFieldName="Numéro d'identification de porteur";
+					frenchFieldName="NumÃ©ro d'identification de porteur";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "A06":
 					fieldName="Software System ID";
-					frenchFieldName="Système logiciel identification";
+					frenchFieldName="SystÃ¨me logiciel identification";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					break;
@@ -992,7 +992,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					fieldName="Materials Forwarded";
-					frenchFieldName="Les matériaux ont expédié";
+					frenchFieldName="Les matÃ©riaux ont expÃ©diÃ©";
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {" ","E","C","M","X","I","A","B","D","F","G",
 						"H","J","K","L","N","O","P","Q","R","T","U"}));
 					break;
@@ -1004,14 +1004,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "A10"://Not in version 2.
 					fieldName="Encryption Method";
-					frenchFieldName="Méthode de chiffrage";
+					frenchFieldName="MÃ©thode de chiffrage";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,3));
 					break;
 				case "A11"://Not in version 2.
 					fieldName="Mailbox Indicator";
-					frenchFieldName="Indicateur de boîte aux lettres";
+					frenchFieldName="Indicateur de boÃ®te aux lettres";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {"Y","O","N"}));
@@ -1044,26 +1044,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "B05"://Not in version 2.
 					fieldName="Referring Provider Number";
-					frenchFieldName="Référence du nombre de fournisseur";
+					frenchFieldName="RÃ©fÃ©rence du nombre de fournisseur";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(10);
 					break;
 				case "B06"://Not in version 2.
 					fieldName="Referral Reason Code";
-					frenchFieldName="Code complémentaire de référence";
+					frenchFieldName="Code complÃ©mentaire de rÃ©fÃ©rence";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					valueRequirements.Add(new RangeValueRequirement(0,13));
 					break;
 				case "B07"://Not in version 2.
 					fieldName="Receiving Provider Number";
-					frenchFieldName="Réception du nombre de fournisseur";
+					frenchFieldName="RÃ©ception du nombre de fournisseur";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(9);
 					break;
 				case "B08"://Not in version 2.
 					fieldName="Receiving Office Number";
-					frenchFieldName="Réception du nombre d'Office";
+					frenchFieldName="RÃ©ception du nombre d'Office";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(4);
 					break;
@@ -1109,7 +1109,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "C07":
 					fieldName="Patient's First Name";
-					frenchFieldName="Le prénom du patient";
+					frenchFieldName="Le prÃ©nom du patient";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(15);
 					break;
@@ -1121,14 +1121,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "C09":
 					fieldName="Eligibility Exception Code";
-					frenchFieldName="Code d'exception d'acceptabilité";
+					frenchFieldName="Code d'exception d'acceptabilitÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,4));
 					break;
 				case "C10":
 					fieldName="Name of School";
-					frenchFieldName="Nom d'école";
+					frenchFieldName="Nom d'Ã©cole";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(25);
 					break;
@@ -1165,13 +1165,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "C16"://Not in version 2.
 					fieldName="Eligibility Date";
-					frenchFieldName="Date d'acceptabilité";
+					frenchFieldName="Date d'acceptabilitÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
 				case "C17"://Not in version 2.
 					fieldName="Primary Dependant Code";
-					frenchFieldName="Code dépendant primaire";
+					frenchFieldName="Code dÃ©pendant primaire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
@@ -1192,62 +1192,62 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "D01":
 					fieldName="Subscriber's Birthday";
-					frenchFieldName="L'anniversaire de l'abonné";
+					frenchFieldName="L'anniversaire de l'abonnÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
 				case "D02":
 					fieldName="Subscriber's Last Name";
-					frenchFieldName="Le dernier nom de l'abonné";
+					frenchFieldName="Le dernier nom de l'abonnÃ©";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(25);
 					break;
 				case "D03":
 					fieldName="Subscriber's First Name";
-					frenchFieldName="Le prénom de l'abonné";
+					frenchFieldName="Le prÃ©nom de l'abonnÃ©";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(15);
 					break;
 				case "D04":
 					fieldName="Subscriber's Middle Initial";
-					frenchFieldName="L'initiale moyenne de l'abonné";
+					frenchFieldName="L'initiale moyenne de l'abonnÃ©";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(1); 
 					break;
 				case "D05":
 					fieldName="Subscriber's Address Line 1";
-					frenchFieldName="Ligne 1 de l'adresse de l'abonné";
+					frenchFieldName="Ligne 1 de l'adresse de l'abonnÃ©";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(30);
 					break;
 				case "D06":
 					fieldName="Subscriber's Address Line 2";
-					frenchFieldName="Ligne 2 de l'adresse de l'abonné";
+					frenchFieldName="Ligne 2 de l'adresse de l'abonnÃ©";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(30);
 					break;
 				case "D07":
 					fieldName="Subscriber's City";
-					frenchFieldName="La ville de l'abonné";
+					frenchFieldName="La ville de l'abonnÃ©";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(20);
 					break;
 				case "D08":
 					fieldName="Subscriber's Province/State Code";
-					frenchFieldName="Code de la province/état de l'abonné";
+					frenchFieldName="Code de la province/Ã©tat de l'abonnÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(2);
 					valueRequirements.Add(new DiscreteValueRequirement(stateCodes));
 					break;
 				case "D09":
 					fieldName="Subscriber's Postal/ZIP Code";
-					frenchFieldName="Code du Postal/ZIP de l'abonné";
+					frenchFieldName="Code du Postal/ZIP de l'abonnÃ©";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(9);
 					break;
 				case "D10":
 					fieldName="Language of the Insured";
-					frenchFieldName="Langue des assurés";
+					frenchFieldName="Langue des assurÃ©s";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(languageCodes));
@@ -1273,13 +1273,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "E03":
 					fieldName="Secondary Plan Subscriber ID";
-					frenchFieldName="Identification secondaire d'abonné de plan";
+					frenchFieldName="Identification secondaire d'abonnÃ© de plan";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(12);
 					break;
 				case "E04":
 					fieldName="Secondary Subscriber's Birthday";
-					frenchFieldName="L'anniversaire de l'abonné secondaire";
+					frenchFieldName="L'anniversaire de l'abonnÃ© secondaire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
@@ -1304,50 +1304,50 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "E08"://Not in version 2.
 					fieldName="Secondary Subscriber's Last Name";
-					frenchFieldName="Le dernier nom de l'abonné secondaire";
+					frenchFieldName="Le dernier nom de l'abonnÃ© secondaire";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(25);
 					break;
 				case "E09"://Not in version 2.
 					fieldName="Secondary Subscriber's First Name";
-					frenchFieldName="Le prénom de l'abonné secondaire";
+					frenchFieldName="Le prÃ©nom de l'abonnÃ© secondaire";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(15);
 					break;
 				case "E10"://Not in version 2.
 					fieldName="Secondary Subscriber's Middle Initial";
-					frenchFieldName="L'initiale moyenne de l'abonné secondaire";
+					frenchFieldName="L'initiale moyenne de l'abonnÃ© secondaire";
 					format="AE";
 					lengthRequirement=new ConstLengthRequirement(1);
 					break;
 				case "E11"://Not in version 2.
 					fieldName="Secondary Subscriber's Address Line 1";
-					frenchFieldName="Ligne 1 de l'adresse de l'abonné secondaire";
+					frenchFieldName="Ligne 1 de l'adresse de l'abonnÃ© secondaire";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(30);
 					break;
 				case "E12"://Not in version 2.
 					fieldName="Secondary Subscriber's Address Line 2";
-					frenchFieldName="Ligne 2 de l'adresse de l'abonné secondaire";
+					frenchFieldName="Ligne 2 de l'adresse de l'abonnÃ© secondaire";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(30);
 					break;
 				case "E13"://Not in version 2.
 					fieldName="Secondary Subscriber's City";
-					frenchFieldName="La ville de l'abonné secondaire";
+					frenchFieldName="La ville de l'abonnÃ© secondaire";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(20);
 					break;
 				case "E14"://Not in version 2.
 					fieldName="Secondary Subscriber's Province/State Code";
-					frenchFieldName="Code de la province/état de l'abonné secondaire";
+					frenchFieldName="Code de la province/Ã©tat de l'abonnÃ© secondaire";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(2);
 					valueRequirements.Add(new DiscreteValueRequirement(stateCodes));
 					break;
 				case "E15"://Not in version 2.
 					fieldName="Secondary Subscriber's Postal/ZIP Code";
-					frenchFieldName="Code du Postal/ZIP de l'abonné secondaire";
+					frenchFieldName="Code du Postal/ZIP de l'abonnÃ© secondaire";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(9);
 					break;
@@ -1360,7 +1360,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "E17"://Not in version 2.
 					fieldName="Secondary Dependant Code";
-					frenchFieldName="Code dépendant secondaire";
+					frenchFieldName="Code dÃ©pendant secondaire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2); 
 					break;
@@ -1388,7 +1388,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F01":
 					fieldName="Payee Code";
-					frenchFieldName="Code de bénéficiaire";
+					frenchFieldName="Code de bÃ©nÃ©ficiaire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,4));
@@ -1401,7 +1401,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F03":
 					fieldName="Predetermination Number";
-					frenchFieldName="Nombre de prédétermination";
+					frenchFieldName="Nombre de prÃ©dÃ©termination";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(14);
 					break;
@@ -1420,21 +1420,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F06":
 					fieldName="Number of Procedures Performed";
-					frenchFieldName="Nombre de procédures exécutées";
+					frenchFieldName="Nombre de procÃ©dures exÃ©cutÃ©es";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,7));
 					break;
 				case "F07":
 					fieldName="Procedure Line Number";
-					frenchFieldName="Ligne nombre de procédé";
+					frenchFieldName="Ligne nombre de procÃ©dÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,7));
 					break;
 				case "F08":
 					fieldName="Procedure Code";
-					frenchFieldName="Code de procédé";
+					frenchFieldName="Code de procÃ©dÃ©";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
@@ -1446,7 +1446,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F10":
 					fieldName="International Tooth,Sextant, Quad or Arch";
-					frenchFieldName="Dent, sextant, quadruple ou voûte international";
+					frenchFieldName="Dent, sextant, quadruple ou voÃ»te international";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
@@ -1459,13 +1459,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F12":
 					fieldName="Dentist's Fee Claimed";
-					frenchFieldName="Les honoraires du dentiste réclamés";
+					frenchFieldName="Les honoraires du dentiste rÃ©clamÃ©s";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "F13":
 					fieldName="Lab Procedure Fee # 1";
-					frenchFieldName="Honoraires # 1 de procédé de laboratoire";
+					frenchFieldName="Honoraires # 1 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -1480,7 +1480,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F16"://Not in version 2.
 					fieldName="Procedure Type Codes";
-					frenchFieldName="Type codes de procédé";
+					frenchFieldName="Type codes de procÃ©dÃ©";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(5);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {"A    ","B    ","C    ","E    ","L    ","S    ","X    "}));
@@ -1493,7 +1493,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F18"://Not in version 2.
 					fieldName="Is this an Initial Placement Lower";
-					frenchFieldName="Est c'un premier placement inférieur";
+					frenchFieldName="Est c'un premier placement infÃ©rieur";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] { "Y","O","N","X" }));
@@ -1506,14 +1506,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F20"://Not in version 2.
 					fieldName="Maxillary Prosthesis Material";
-					frenchFieldName="Matériel maxillaire de prothèse";
+					frenchFieldName="MatÃ©riel maxillaire de prothÃ¨se";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,6));//This field is optional.  Is set to 0 when not used.
 					break;
 				case "F21"://Not in version 2.
 					fieldName="Mandibular Prosthesis Material";
-					frenchFieldName="Matériel mandibulaire de prothèse";
+					frenchFieldName="MatÃ©riel mandibulaire de prothÃ¨se";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,6));//This field is optional.  Is set to 0 when not used.
@@ -1571,55 +1571,55 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F30"://Not in version 2.
 					fieldName="Treatment Duration";
-					frenchFieldName="Durée de traitement";
+					frenchFieldName="DurÃ©e de traitement";
 					format="N";
 					lengthRequirement=new ConstLengthWhenOtherFieldHasValue("F25","1",2);
 					break;
 				case "F31"://Not in version 2.
 					fieldName="Number of Anticipated Payments";
-					frenchFieldName="Nombre de paiements prévus";
+					frenchFieldName="Nombre de paiements prÃ©vus";
 					format="N";
 					lengthRequirement=new ConstLengthWhenOtherFieldHasValue("F25","1",2);
 					break;
 				case "F32"://Not in version 2.
 					fieldName="Anticipated Payment Amount";
-					frenchFieldName="Quantité prévue de paiement";
+					frenchFieldName="QuantitÃ© prÃ©vue de paiement";
 					format="D";
 					lengthRequirement=new ConstLengthWhenOtherFieldHasValue("F25","1",6);
 					break;
 				case "F33"://Not in version 2.
 					fieldName="Reconciliation Date";
-					frenchFieldName="Date de réconciliation";
+					frenchFieldName="Date de rÃ©conciliation";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
 				case "F34"://Not in version 2.
 					fieldName="Lab Procedure Code # 1";
-					frenchFieldName="Code # 1 de procédé de laboratoire";
+					frenchFieldName="Code # 1 de procÃ©dÃ© de laboratoire";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "F35"://Not in version 2.
 					fieldName="Lab Procedure Code # 2";
-					frenchFieldName="Code # 2 de procédé de laboratoire";
+					frenchFieldName="Code # 2 de procÃ©dÃ© de laboratoire";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "F36"://Not in version 2.
 					fieldName="Lab Procedure Fee # 2";
-					frenchFieldName="Honoraires # 2 de procédé de laboratoire";
+					frenchFieldName="Honoraires # 2 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "F37"://Not in version 2.
 					fieldName="Estimated Treatment Start Date";
-					frenchFieldName="Date estimée de début de traitement";
+					frenchFieldName="Date estimÃ©e de dÃ©but de traitement";
 					format="N";
 					lengthRequirement=new ConstLengthWhenOtherFieldHasValue("F25","1",8);
 					break;
 				case "F38"://Not in version 2.
 					fieldName="Current Reconciliation Page Number";
-					frenchFieldName="Numéro de page courant de réconciliation";
+					frenchFieldName="NumÃ©ro de page courant de rÃ©conciliation";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,9));
@@ -1632,7 +1632,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F40"://Not in version 2.
 					fieldName="Institution Code";
-					frenchFieldName="Code d'établissement";
+					frenchFieldName="Code d'Ã©tablissement";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -1644,7 +1644,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "F42"://Not in version 2.
 					fieldName="Original Transaction Reference Number";
-					frenchFieldName="Numéro de référence original de transaction";
+					frenchFieldName="NumÃ©ro de rÃ©fÃ©rence original de transaction";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(14);
 					break;
@@ -1696,19 +1696,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case "G01":
 					//Transaction Reference Number
 					fieldName="CARRIER CLAIM NO";
-					frenchFieldName="NO DE RÉFÉRENCE DE TRANSACTION";
+					frenchFieldName="NO DE RÃ‰FÃ‰RENCE DE TRANSACTION";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(14);
 					break;
 				case "G02":
 					fieldName="Eligible Amount for Lab Procedure Code #2";
-					frenchFieldName="Quantité éligible pour le code #2 de procédé de laboratoire";
+					frenchFieldName="QuantitÃ© Ã©ligible pour le code #2 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G03":
 					fieldName="Expected Payment Date";
-					frenchFieldName="Date prévue de paiement";
+					frenchFieldName="Date prÃ©vue de paiement";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(8);
 					break;
@@ -1720,7 +1720,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G05":
 					fieldName="Response Status";
-					frenchFieldName="Statut de réponse";
+					frenchFieldName="Statut de rÃ©ponse";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string[] {"A","E","R","H","B","C","N","M","X"}));
@@ -1735,7 +1735,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case "G07":
 					//Disposition message
 					fieldName="DISPOSITION";
-					frenchFieldName="SPÉCIFICATIONS";
+					frenchFieldName="SPÃ‰CIFICATIONS";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(75);
 					break;
@@ -1749,7 +1749,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					//break;
 				case "G10":
 					fieldName="Number of Carrier Issued Procedure Codes";
-					frenchFieldName="Le nombre de porteur a publié des codes de procédé";
+					frenchFieldName="Le nombre de porteur a publiÃ© des codes de procÃ©dÃ©";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(0,6));
@@ -1763,57 +1763,57 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G12":
 					fieldName="Eligible Amount";
-					frenchFieldName="Quantité éligible";
+					frenchFieldName="QuantitÃ© Ã©ligible";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G13":
 					fieldName="Deductible Amount";
-					frenchFieldName="Quantité déductible";
+					frenchFieldName="QuantitÃ© dÃ©ductible";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "G14":
 					fieldName="Eligible Percentage";
-					frenchFieldName="Pourcentage éligible";
+					frenchFieldName="Pourcentage Ã©ligible";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					valueRequirements.Add(new RangeValueRequirement(0,100));
 					break;
 				case "G15":
 					fieldName="Benefit Amount for the Procedure";
-					frenchFieldName="Quantité d'avantage pour le procédé";
+					frenchFieldName="QuantitÃ© d'avantage pour le procÃ©dÃ©";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G16":
 					fieldName="Explanation Note Number 1";
-					frenchFieldName="Note numéro 1 d'explication";
+					frenchFieldName="Note numÃ©ro 1 d'explication";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
 				case "G17":
 					fieldName="Explanation Note Number 2";
-					frenchFieldName="Note numéro 2 d'explication";
+					frenchFieldName="Note numÃ©ro 2 d'explication";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
 				case "G18":
 					fieldName="Reference to Line Number of the Submitted Procedure";
-					frenchFieldName="Référence à la ligne nombre du procédé soumis";
+					frenchFieldName="RÃ©fÃ©rence Ã  la ligne nombre du procÃ©dÃ© soumis";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(7);
 					valueRequirements.Add(new RegexValueRequirement("^[0-7]+$"));
 					break;
 				case "G19":
 					fieldName="Additional Procedure Code";
-					frenchFieldName="Code additionnel de procédé";
+					frenchFieldName="Code additionnel de procÃ©dÃ©";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "G20":
 					fieldName="Eligible Amount for the Additional Procedure";
-					frenchFieldName="Quantité éligible pour le procédé additionnel";
+					frenchFieldName="QuantitÃ© Ã©ligible pour le procÃ©dÃ© additionnel";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -1825,26 +1825,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G22":
 					fieldName="Eligible Percentage";
-					frenchFieldName="Pourcentage éligible";
+					frenchFieldName="Pourcentage Ã©ligible";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					valueRequirements.Add(new RangeValueRequirement(0,100));
 					break;
 				case "G23":
 					fieldName="Benefit Amount for the Additional Procedure";
-					frenchFieldName="Quantité d'avantage pour le procédé additionnel";
+					frenchFieldName="QuantitÃ© d'avantage pour le procÃ©dÃ© additionnel";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G24":
 					fieldName="Explanation Note Number 1 for the Additional Procedure";
-					frenchFieldName="Note d'explication numéro 1 pour le procédé additionnel";
+					frenchFieldName="Note d'explication numÃ©ro 1 pour le procÃ©dÃ© additionnel";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
 				case "G25":
 					fieldName="Explanation Note Number 2 for the Additional Procedure";
-					frenchFieldName="Note d'explication numéro 2 pour le procédé additionnel";
+					frenchFieldName="Note d'explication numÃ©ro 2 pour le procÃ©dÃ© additionnel";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(2);
 					break;
@@ -1856,20 +1856,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G27":
 					fieldName="Language of the Insured";
-					frenchFieldName="Langue des assurés";
+					frenchFieldName="Langue des assurÃ©s";
 					format="A";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new DiscreteValueRequirement(new string [3] {"A","E","F"}));
 					break;
 				case "G28":
 					fieldName="Total Benefit Amount";
-					frenchFieldName="Quantité totale d'avantage";
+					frenchFieldName="QuantitÃ© totale d'avantage";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(7);
 					break;
 				case "G29":
 					fieldName="Deductible amount unallocated";
-					frenchFieldName="La quantité déductible a désassigné";
+					frenchFieldName="La quantitÃ© dÃ©ductible a dÃ©sassignÃ©";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -1900,7 +1900,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G34"://Not in version 2.
 					fieldName="PAYMENT REFERENCE";
-					frenchFieldName="RÉFÉRENCE DE PAIEMENT";
+					frenchFieldName="RÃ‰FÃ‰RENCE DE PAIEMENT";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(10);
 					break;
@@ -1912,13 +1912,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G36"://Not in version 2.
 					fieldName="PAYMENT AMOUNT";
-					frenchFieldName="QUANTITÉ DE PAIEMENT";
+					frenchFieldName="QUANTITÃ‰ DE PAIEMENT";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(7);
 					break;
 				case "G37"://Not in version 2.
 					fieldName="Payment Detail Count";
-					frenchFieldName="Compte de détail de paiement";
+					frenchFieldName="Compte de dÃ©tail de paiement";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					valueRequirements.Add(new RangeValueRequirement(0,250));
@@ -1957,13 +1957,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G43"://Not in version 2.
 					fieldName="Eligible Amount for Lab Procedure Code # 1";
-					frenchFieldName="Quantité éligible pour le code # 1 de procédé de laboratoire";
+					frenchFieldName="QuantitÃ© Ã©ligible pour le code # 1 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G44"://Not in version 2.
 					fieldName="Eligible Lab Amount for the Additional Procedure";
-					frenchFieldName="Quantité éligible de laboratoire pour le procédé additionnel";
+					frenchFieldName="QuantitÃ© Ã©ligible de laboratoire pour le procÃ©dÃ© additionnel";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
@@ -1975,13 +1975,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G46"://Not in version 2.
 					fieldName="Current Predetermination Page Number";
-					frenchFieldName="Numéro de page courant de prédétermination";
+					frenchFieldName="NumÃ©ro de page courant de prÃ©dÃ©termination";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					break;
 				case "G47"://Not in version 2.
 					fieldName="Last Predetermination Page Number";
-					frenchFieldName="Numéro de page courant de prédétermination";
+					frenchFieldName="NumÃ©ro de page courant de prÃ©dÃ©termination";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					break;
@@ -2001,7 +2001,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case "G50"://Not in version 2.
 					//E-mail from
 					fieldName="FROM";
-					frenchFieldName="EXPÉDITEUR";
+					frenchFieldName="EXPÃ‰DITEUR";
 					format="AE/N";
 					lengthRequirement=new ConstLengthRequirement(60);
 					break;
@@ -2027,7 +2027,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case "G54"://Not in version 2.
 					//Email reference number
 					fieldName="REFERENCE";
-					frenchFieldName="RÉFÉRENCE";
+					frenchFieldName="RÃ‰FÃ‰RENCE";
 					format="A/N";
 					lengthRequirement=new ConstLengthRequirement(10);
 					break;
@@ -2039,43 +2039,43 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case "G56"://Not in version 2.
 					fieldName="Deductible Amount for Lab Procedure Code # 1";
-					frenchFieldName="Quantité déductible pour le code # 1 de procédé de laboratoire";
+					frenchFieldName="QuantitÃ© dÃ©ductible pour le code # 1 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "G57"://Not in version 2.
 					fieldName="Eligible Percentage for Lab Procedure # 1";
-					frenchFieldName="Pourcentage éligible pour le procédé # 1 de laboratoire";
+					frenchFieldName="Pourcentage Ã©ligible pour le procÃ©dÃ© # 1 de laboratoire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					break;
 				case "G58"://Not in version 2.
 					fieldName="Benefit Amount for Lab Procedure Code #1";
-					frenchFieldName="Quantité d'avantage pour le code #1 de procédé de laboratoire";
+					frenchFieldName="QuantitÃ© d'avantage pour le code #1 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G59"://Not in version 2.
 					fieldName="Deductible Amount for Lab Procedure Code # 2";
-					frenchFieldName="Quantité déductible pour le code # 2 de procédé de laboratoire";
+					frenchFieldName="QuantitÃ© dÃ©ductible pour le code # 2 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(5);
 					break;
 				case "G60"://Not in version 2.
 					fieldName="Eligible Percentage for Lab Procedure Code # 2";
-					frenchFieldName="Pourcentage éligible pour le code # 2 de procédé de laboratoire";
+					frenchFieldName="Pourcentage Ã©ligible pour le code # 2 de procÃ©dÃ© de laboratoire";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(3);
 					break;
 				case "G61"://Not in version 2.
 					fieldName="Benefit Amount for Lab Procedure Code # 2";
-					frenchFieldName="Bénéficier la quantité pour le code # 2 de procédé de laboratoire";
+					frenchFieldName="BÃ©nÃ©ficier la quantitÃ© pour le code # 2 de procÃ©dÃ© de laboratoire";
 					format="D";
 					lengthRequirement=new ConstLengthRequirement(6);
 					break;
 				case "G62"://Not in version 2.
 					fieldName="Last Reconciliation Page Number";
-					frenchFieldName="Dernier numéro de page de réconciliation";
+					frenchFieldName="Dernier numÃ©ro de page de rÃ©conciliation";
 					format="N";
 					lengthRequirement=new ConstLengthRequirement(1);
 					valueRequirements.Add(new RangeValueRequirement(1,9));

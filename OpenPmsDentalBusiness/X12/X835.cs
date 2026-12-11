@@ -2196,7 +2196,7 @@ namespace OpenPmsDentalBusiness {
 				return "Discontinued or reduced service.";
 			}
 			if(code=="204") {
-				return "This service/equipment/drug is not covered under the patientís current benefit plan.";
+				return "This service/equipment/drug is not covered under the patient‚Äôs current benefit plan.";
 			}
 			if(code=="205") {
 				return "Pharmacy discount card processing fee";
@@ -2485,14 +2485,14 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="M49") { return "Missing/incomplete/invalid value code(s) or amount(s)."; }
 			else if(code=="M50") { return "Missing/incomplete/invalid revenue code(s)."; }
 			else if(code=="M51") { return "Missing/incomplete/invalid procedure code(s)."; }
-			else if(code=="M52") { return "Missing/incomplete/invalid ìfromî date(s) of service."; }
+			else if(code=="M52") { return "Missing/incomplete/invalid ‚Äúfrom‚Äù date(s) of service."; }
 			else if(code=="M53") { return "Missing/incomplete/invalid days or units of service."; }
 			else if(code=="M54") { return "Missing/incomplete/invalid total charges."; }
 			else if(code=="M55") { return "We do not pay for self-administered anti-emetic drugs that are not administered with a covered oral anti-cancer drug."; }
 			else if(code=="M56") { return "Missing/incomplete/invalid payer identifier."; }
 			else if(code=="M57") { return "Missing/incomplete/invalid provider identifier."; }
 			else if(code=="M58") { return "Missing/incomplete/invalid claim information. Resubmit claim after corrections."; }
-			else if(code=="M59") { return "Missing/incomplete/invalid ìtoî date(s) of service."; }
+			else if(code=="M59") { return "Missing/incomplete/invalid ‚Äúto‚Äù date(s) of service."; }
 			else if(code=="M60") { return "Missing Certificate of Medical Necessity."; }
 			else if(code=="M61") { return "We cannot pay for this as the approval period for the FDA clinical trial has expired."; }
 			else if(code=="M62") { return "Missing/incomplete/invalid treatment authorization code."; }
@@ -2561,7 +2561,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="M125") { return "Missing/incomplete/invalid information on the period of time for which the service/supply/equipment will be needed."; }
 			else if(code=="M126") { return "Missing/incomplete/invalid individual lab codes included in the test."; }
 			else if(code=="M127") { return "Missing patient medical record for this service."; }
-			else if(code=="M128") { return "Missing/incomplete/invalid date of the patientís last physician visit."; }
+			else if(code=="M128") { return "Missing/incomplete/invalid date of the patient‚Äôs last physician visit."; }
 			else if(code=="M129") { return "Missing/incomplete/invalid indicator of x-ray availability for review."; }
 			else if(code=="M130") { return "Missing invoice or statement certifying the actual cost of the lens, less discounts, and/or the type of intraocular lens used."; }
 			else if(code=="M131") { return "Missing physician financial relationship form."; }
@@ -2573,7 +2573,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="M137") { return "Part B coinsurance under a demonstration project or pilot program."; }
 			else if(code=="M138") { return "Patient identified as a demonstration participant but the patient was not enrolled in the demonstration at the time services were rendered. Coverage is limited to demonstration participants."; }
 			else if(code=="M139") { return "Denied services exceed the coverage limit for the demonstration."; }
-			else if(code=="M140") { return "Service not covered until after the patientís 50th birthday, i.e., no coverage prior to the day after the 50th birthday"; }
+			else if(code=="M140") { return "Service not covered until after the patient‚Äôs 50th birthday, i.e., no coverage prior to the day after the 50th birthday"; }
 			else if(code=="M141") { return "Missing physician certified plan of care."; }
 			else if(code=="M142") { return "Missing American Diabetes Association Certificate of Recognition."; }
 			else if(code=="M143") { return "The provider must update license information with the payer."; }
@@ -2654,7 +2654,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="MA74") { return "This payment replaces an earlier payment for this claim that was either lost, damaged or returned."; }
 			else if(code=="MA75") { return "Missing/incomplete/invalid patient or authorized representative signature."; }
 			else if(code=="MA76") { return "Missing/incomplete/invalid provider identifier for home health agency or hospice when physician is performing care plan oversight services."; }
-			else if(code=="MA77") { return "Alert: The patient overpaid you. You must issue the patient a refund within 30 days for the difference between the patientís payment less the total of our and other payer payments and the amount shown as patient portion on this notice."; }
+			else if(code=="MA77") { return "Alert: The patient overpaid you. You must issue the patient a refund within 30 days for the difference between the patient‚Äôs payment less the total of our and other payer payments and the amount shown as patient portion on this notice."; }
 			else if(code=="MA78") { return "The patient overpaid you. You must issue the patient a refund within 30 days for the difference between our allowed amount total and the amount paid by the patient."; }
 			else if(code=="MA79") { return "Billed in excess of interim rate."; }
 			else if(code=="MA80") { return "Informational notice. No payment issued for this claim with this notice. Payment issued to the hospital by its intermediary for all services for this encounter under a demonstration project."; }
@@ -2671,7 +2671,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="MA91") { return "This determination is the result of the appeal you filed."; }
 			else if(code=="MA92") { return "Missing plan information for other insurance."; }
 			else if(code=="MA93") { return "Non-PIP (Periodic Interim Payment) claim."; }
-			else if(code=="MA94") { return "Did not enter the statement ìAttending physician not hospice employeeî on the claim form to certify that the rendering physician is not an employee of the hospice."; }
+			else if(code=="MA94") { return "Did not enter the statement ‚ÄúAttending physician not hospice employee‚Äù on the claim form to certify that the rendering physician is not an employee of the hospice."; }
 			else if(code=="MA95") { return "A not otherwise classified or unlisted procedure code(s) was billed but a narrative description of the procedure was not entered on the claim. Refer to item 19 on the HCFA-1500."; }
 			else if(code=="MA96") { return "Claim rejected. Coded as a Medicare Managed Care Demonstration but patient is not enrolled in a Medicare managed care plan."; }
 			else if(code=="MA97") { return "Missing/incomplete/invalid Medicare Managed Care Demonstration contract number or clinical trial registry number."; }
@@ -2747,7 +2747,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N33") { return "No record of health check prior to initiation of treatment."; }
 			else if(code=="N34") { return "Incorrect claim form/format for this service."; }
 			else if(code=="N35") { return "Program integrity/utilization review decision."; }
-			else if(code=="N36") { return "Claim must meet primary payerís processing requirements before we can consider payment."; }
+			else if(code=="N36") { return "Claim must meet primary payer‚Äôs processing requirements before we can consider payment."; }
 			else if(code=="N37") { return "Missing/incomplete/invalid tooth number/letter."; }
 			else if(code=="N38") { return "Missing/incomplete/invalid place of service."; }
 			else if(code=="N39") { return "Procedure code is not compatible with tooth number/letter."; }
@@ -2755,7 +2755,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N41") { return "Authorization request denied."; }
 			else if(code=="N42") { return "No record of mental health assessment."; }
 			else if(code=="N43") { return "Bed hold or leave days exceeded."; }
-			else if(code=="N44") { return "Payerís share of regulatory surcharges, assessments, allowances or health care-related taxes paid directly to the regulatory authority."; }
+			else if(code=="N44") { return "Payer‚Äôs share of regulatory surcharges, assessments, allowances or health care-related taxes paid directly to the regulatory authority."; }
 			else if(code=="N45") { return "Payment based on authorized amount."; }
 			else if(code=="N46") { return "Missing/incomplete/invalid admission hour."; }
 			else if(code=="N47") { return "Claim conflicts with another inpatient stay."; }
@@ -2775,10 +2775,10 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N61") { return "Rebill services on separate claims."; }
 			else if(code=="N62") { return "Dates of service span multiple rate periods. Resubmit separate claims."; }
 			else if(code=="N63") { return "Rebill services on separate claim lines."; }
-			else if(code=="N64") { return "The ìfromî and ìtoî dates must be different."; }
+			else if(code=="N64") { return "The ‚Äúfrom‚Äù and ‚Äúto‚Äù dates must be different."; }
 			else if(code=="N65") { return "Procedure code or procedure rate count cannot be determined, or was not on file, for the date of service/provider."; }
 			else if(code=="N66") { return "Missing/incomplete/invalid documentation."; }
-			else if(code=="N67") { return "Professional provider services not paid separately. Included in facility payment under a demonstration project. Apply to that facility for payment, or resubmit your claim if: the facility notifies you the patient was excluded from this demonstration; or if you furnished these services in another location on the date of the patientís admission or discharge from a demonstration hospital. If services were furnished in a facility not involved in the demonstration on the same date the patient was discharged from or admitted to a demonstration facility, you must report the provider ID number for the non-demonstration facility on the new claim."; }
+			else if(code=="N67") { return "Professional provider services not paid separately. Included in facility payment under a demonstration project. Apply to that facility for payment, or resubmit your claim if: the facility notifies you the patient was excluded from this demonstration; or if you furnished these services in another location on the date of the patient‚Äôs admission or discharge from a demonstration hospital. If services were furnished in a facility not involved in the demonstration on the same date the patient was discharged from or admitted to a demonstration facility, you must report the provider ID number for the non-demonstration facility on the new claim."; }
 			else if(code=="N68") { return "Prior payment being cancelled as we were subsequently notified this patient was covered by a demonstration project in this site of service. Professional services were included in the payment made to the facility. You must contact the facility for your payment. Prior payment made to you by the patient or another insurer for this claim must be refunded to the payer within 30 days."; }
 			else if(code=="N69") { return "PPS (Prospective Payment System) code changed by claims processing system."; }
 			else if(code=="N70") { return "Consolidated billing and payment applies."; }
@@ -2827,8 +2827,8 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N113") { return "Only one initial visit is covered per physician, group practice or provider."; }
 			else if(code=="N114") { return "During the transition to the Ambulance Fee Schedule, payment is based on the lesser of a blended amount calculated using a percentage of the reasonable charge/cost and fee schedule amounts, or the submitted charge for the service. You will be notified yearly what the percentages for the blended payment calculation will be."; }
 			else if(code=="N115") { return "This decision was based on a Local Coverage Determination (LCD). An LCD provides a guide to assist in determining whether a particular item or service is covered. A copy of this policy is available at www.cms.gov/mcd, or if you do not have web access, you may contact the contractor to request a copy of the LCD."; }
-			else if(code=="N116") { return "This payment is being made conditionally because the service was provided in the home, and it is possible that the patient is under a home health episode of care. When a patient is treated under a home health episode of care, consolidated billing requires that certain therapy services and supplies, such as this, be included in the home health agencyís (HHAís) payment. This payment will need to be recouped from you if we establish that the patient is concurrently receiving treatment under an HHA episode of care."; }
-			else if(code=="N117") { return "This service is paid only once in a patientís lifetime."; }
+			else if(code=="N116") { return "This payment is being made conditionally because the service was provided in the home, and it is possible that the patient is under a home health episode of care. When a patient is treated under a home health episode of care, consolidated billing requires that certain therapy services and supplies, such as this, be included in the home health agency‚Äôs (HHA‚Äôs) payment. This payment will need to be recouped from you if we establish that the patient is concurrently receiving treatment under an HHA episode of care."; }
+			else if(code=="N117") { return "This service is paid only once in a patient‚Äôs lifetime."; }
 			else if(code=="N118") { return "This service is not paid if billed more than once every 28 days."; }
 			else if(code=="N119") { return "This service is not paid if billed once every 28 days, and the patient has spent 5 or more consecutive days in any inpatient or Skilled /nursing Facility (SNF) within those 28 days."; }
 			else if(code=="N120") { return "Payment is subject to home health prospective payment system partial episode payment adjustment. Patient was transferred/discharged/readmitted during payment episode."; }
@@ -2836,7 +2836,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N122") { return "Add-on code cannot be billed by itself."; }
 			else if(code=="N123") { return "This is a split service and represents a portion of the units from the originally submitted service."; }
 			else if(code=="N124") { return "Payment has been denied for the/made only for a less extensive service/item because the information furnished does not substantiate the need for the (more extensive) service/item. The patient is liable for the charges for this service/item as you informed the patient in writing before the service/item was furnished that we would not pay for it, and the patient agreed to pay."; }
-			else if(code=="N125") { return "Payment has been (denied for the/made only for a less extensive) service/item because the information furnished does not substantiate the need for the (more extensive) service/item. If you have collected any amount from the patient, you must refund that amount to the patient within 30 days of receiving this notice. The requirements for a refund are in ß1834(a)(18) of the Social Security Act (and in ßß1834(j)(4) and 1879(h) by cross-reference to ß1834(a)(18)). Section 1834(a)(18)(B) specifies that suppliers which knowingly and willfully fail to make appropriate refunds may be subject to civil money penalties and/or exclusion from the Medicare program. If you have any questions about this notice, please contact this office."; }
+			else if(code=="N125") { return "Payment has been (denied for the/made only for a less extensive) service/item because the information furnished does not substantiate the need for the (more extensive) service/item. If you have collected any amount from the patient, you must refund that amount to the patient within 30 days of receiving this notice. The requirements for a refund are in ¬ß1834(a)(18) of the Social Security Act (and in ¬ß¬ß1834(j)(4) and 1879(h) by cross-reference to ¬ß1834(a)(18)). Section 1834(a)(18)(B) specifies that suppliers which knowingly and willfully fail to make appropriate refunds may be subject to civil money penalties and/or exclusion from the Medicare program. If you have any questions about this notice, please contact this office."; }
 			else if(code=="N126") { return "Social Security Records indicate that this individual has been deported. This payer does not cover items and services furnished to individuals who have been deported."; }
 			else if(code=="N127") { return "This is a misdirected claim/service for a United Mine Workers of America (UMWA) beneficiary. Please submit claims to them."; }
 			else if(code=="N128") { return "This amount represents the prior to coverage portion of the allowance."; }
@@ -2888,7 +2888,7 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N174") { return "This is not a covered service/procedure/ equipment/bed, however patient liability is limited to amounts shown in the adjustments under group 'PR'."; }
 			else if(code=="N175") { return "Missing review organization approval."; }
 			else if(code=="N176") { return "Services provided aboard a ship are covered only when the ship is of United States registry and is in United States waters. In addition, a doctor licensed to practice in the United States must provide the service."; }
-			else if(code=="N177") { return "Alert: We did not send this claim to patientís other insurer. They have indicated no additional payment can be made."; }
+			else if(code=="N177") { return "Alert: We did not send this claim to patient‚Äôs other insurer. They have indicated no additional payment can be made."; }
 			else if(code=="N178") { return "Missing pre-operative images/visual field results."; }
 			else if(code=="N179") { return "Additional information has been requested from the member. The charges will be reconsidered upon receipt of that information."; }
 			else if(code=="N180") { return "This item or service does not meet the criteria for the category under which it was billed."; }
@@ -3217,11 +3217,11 @@ namespace OpenPmsDentalBusiness {
 			else if(code=="N503") { return "Missing Work Status Report."; }
 			else if(code=="N504") { return "Incomplete/invalid Work Status Report."; }
 			else if(code=="N505") { return "Alert: This response includes only services that could be estimated in real time. No estimate will be provided for the services that could not be estimated in real time."; }
-			else if(code=="N506") { return "Alert: This is an estimate of the memberís liability based on the information available at the time the estimate was processed. Actual coverage and member liability amounts will be determined when the claim is processed. This is not a pre-authorization or a guarantee of payment."; }
+			else if(code=="N506") { return "Alert: This is an estimate of the member‚Äôs liability based on the information available at the time the estimate was processed. Actual coverage and member liability amounts will be determined when the claim is processed. This is not a pre-authorization or a guarantee of payment."; }
 			else if(code=="N507") { return "Plan distance requirements have not been met."; }
 			else if(code=="N508") { return "Alert: This real time claim adjudication response represents the member responsibility to the provider for services reported. The member will receive an Explanation of Benefits electronically or in the mail. Contact the insurer if there are any questions."; }
-			else if(code=="N509") { return "Alert: A current inquiry shows the memberís Consumer Spending Account contains sufficient funds to cover the member liability for this claim/service. Actual payment from the Consumer Spending Account will depend on the availability of funds and determination of eligible services at the time of payment processing."; }
-			else if(code=="N510") { return "Alert: A current inquiry shows the memberís Consumer Spending Account does not contain sufficient funds to cover the member's liability for this claim/service. Actual payment from the Consumer Spending Account will depend on the availability of funds and determination of eligible services at the time of payment processing."; }
+			else if(code=="N509") { return "Alert: A current inquiry shows the member‚Äôs Consumer Spending Account contains sufficient funds to cover the member liability for this claim/service. Actual payment from the Consumer Spending Account will depend on the availability of funds and determination of eligible services at the time of payment processing."; }
+			else if(code=="N510") { return "Alert: A current inquiry shows the member‚Äôs Consumer Spending Account does not contain sufficient funds to cover the member's liability for this claim/service. Actual payment from the Consumer Spending Account will depend on the availability of funds and determination of eligible services at the time of payment processing."; }
 			else if(code=="N511") { return "Alert: Information on the availability of Consumer Spending Account funds to cover the member liability on this claim/service is not available at this time."; }
 			else if(code=="N512") { return "Alert: This is the initial remit of a non-NCPDP claim originally submitted real-time without change to the adjudication."; }
 			else if(code=="N513") { return "Alert: This is the initial remit of a non-NCPDP claim originally submitted real-time with a change to the adjudication."; }

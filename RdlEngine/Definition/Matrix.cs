@@ -57,7 +57,7 @@ namespace fyiReporting.RDL
 									// appear to the left of the row headers
 									// (right of the row headers for RTL
 									// matrixes). Default is 0.
-		string _CellDataElementName;	// The name to use for the cell element. Default: ìCellî
+		string _CellDataElementName;	// The name to use for the cell element. Default: ‚ÄúCell‚Äù
 		MatrixCellDataElementOutputEnum _CellDataElementOutput; // Indicates whether the cell contents
 									//should appear in a data rendering.  Default is Output.
 		static string nullterminal = '\ufffe'.ToString();

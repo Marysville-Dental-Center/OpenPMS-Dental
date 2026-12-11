@@ -147,7 +147,7 @@ namespace OpenPmsDental{
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(368, 48);
 			this.label7.TabIndex = 100;
-			this.label7.Text = "Use this option carefully. It really will block the ability of the server to upda" +
+			this.label7.Text = "Use this option carefully.Â It really will block the ability of the server to upda" +
     "te database versions, and it\'s possible that this could prevent startup of the p" +
     "rogram in certain situations.";
 			// 

@@ -12,7 +12,7 @@ namespace M2ERATests {
 	[TestClass]
 	public class HookSourceTests {
 		private static string ReadSource(string relativePath) {
-			return File.ReadAllText(TestDb.FindRepoFile(relativePath),Encoding.GetEncoding(1252));
+			return File.ReadAllText(TestDb.FindRepoFile(relativePath),Encoding.UTF8);//Every source file is UTF-8 (docs/specs/utf8-everywhere.md).
 		}
 
 		private static string GetMethodBody(string source,string signatureStart) {

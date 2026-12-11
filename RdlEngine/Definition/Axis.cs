@@ -53,7 +53,7 @@ namespace fyiReporting.RDL
 		// If omitted, uses the default behavior for the chart type.
 		bool _Interlaced;	// If this property is true then strip lines are drawn
 		//every other grid line interval for the axis. If grid
-		//lines are not used for the axis then the axis’ tick
+		//lines are not used for the axis then the axisâ€™ tick
 		//marks or labels are used to determine the
 		//interlaced strip lines interval.
 		//Defaults to False.

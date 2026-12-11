@@ -52,10 +52,10 @@ namespace fyiReporting.RDL
 		string _DetailDataElementName;	//The name to use for the data element
 									// for instances of this group. Ignored if
 									// there is a grouping defined for the details.
-									// Default: “Details”
+									// Default: â€œDetailsâ€
 		string _DetailDataCollectionName;	// The name to use for the data element
 											// for the collection of all instances of this group.
-											// Default: “Details_Collection”
+											// Default: â€œDetails_Collectionâ€
 		DataElementOutputEnum _DetailDataElementOutput;	// Indicates whether the details should appear in a data rendering.
 	
 		internal Table(ReportDefn r, ReportLink p, XmlNode xNode):base(r,p,xNode)

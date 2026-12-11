@@ -79,8 +79,8 @@ namespace fyiReporting.RDL
 		//							report for use in expressions.
 		Classes _Classes;		// Classes 0-1 Element Classes to instantiate during report initialization
 		string _DataTransform;	// The location to a transformation to apply
-		// to a report data rendering. This can be a full folder path (e.g. ì/xsl/xfrm.xslî),
-		// relative path (e.g. ìxfrm.xslî).
+		// to a report data rendering. This can be a full folder path (e.g. ‚Äú/xsl/xfrm.xsl‚Äù),
+		// relative path (e.g. ‚Äúxfrm.xsl‚Äù).
 		string _DataSchema;		// The schema or namespace to use for a report data rendering.
 		string _DataElementName;	// Name of a top level element that
 		//		represents the report data. Default: Report.

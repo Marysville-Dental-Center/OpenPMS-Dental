@@ -1806,7 +1806,7 @@ namespace OpenPmsDentalBusiness {
 			regexp=SOut.String(regexp);//just escape necessary characters here one time
 			//Replaces spaces and punctation with wildcards because users should be able to type the following example and match certain addresses:
 			//Search term: "4145 S Court St" should match "4145 S. Court St." in the database.
-			string strAddress=Regex.Replace(ptSearchArgs.Address, @"[°\-.,:;_""'/\\)(#\s&]","%");
+			string strAddress=Regex.Replace(ptSearchArgs.Address, @"[Â°\-.,:;_""'/\\)(#\s&]","%");
 			string phDigitsTrimmed=phonedigits.TrimStart('0','1');
 			//a single digit search is faster using REGEXP, so only use the phonenumber table if the pref is set and the phDigitsTrimmed length>1
 			bool usePhonenumTable=PrefC.GetBool(PrefName.PatientPhoneUsePhonenumberTable) && phDigitsTrimmed.Length>0;
@@ -3454,11 +3454,11 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),lName,fName,birthdate,isPreferredMatch,isExactMatch,clinicNum);
 			}
 			//B47528, starting in iOS 11, the iOS keyboard has the Smart Punctuation feature. It enters a curly single quote when the single quote key is pressed.
-			//This is counter to the straight single quote that the vast majority of operating systems use. So, when an iOS user enters "O’Brien",
+			//This is counter to the straight single quote that the vast majority of operating systems use. So, when an iOS user enters "Oâ€™Brien",
 			//it will fail to match "O'Brien" in the DB. It is also possible for the name in the DB to contain a curly quote.
 			//To avoid both problems, we replace all curly single quotes with straight quotes for both sides of all name comparisons in the query.
-			lName=lName.Replace("‘","'").Replace("’","'");
-			fName=fName.Replace("‘","'").Replace("’","'");
+			lName=lName.Replace("â€˜","'").Replace("â€™","'");
+			fName=fName.Replace("â€˜","'").Replace("â€™","'");
 			List<string> listColumns=new List<string>(){ "LName","FName" };
 			string nameFilter="";
 			for(int i=0;i<listColumns.Count;i++) {
@@ -3467,16 +3467,16 @@ namespace OpenPmsDentalBusiness {
 				string normalizedSqlName=listColumns[i];
 				nameFilter+=" AND ";
 				if(normalizedName.Contains("'")) {
-					normalizedSqlName=$"REPLACE(REPLACE({listColumns[i]},'‘','\\''),'’','\\'')";
+					normalizedSqlName=$"REPLACE(REPLACE({listColumns[i]},'â€˜','\\''),'â€™','\\'')";
 				}
 				if(isPreferredMatch && !isLNameColumn) {
 					string preferredColumn="Preferred";
 					if(normalizedName.Contains("'")) {
-						preferredColumn="REPLACE(REPLACE(Preferred,'‘','\\''),'’','\\'')";
+						preferredColumn="REPLACE(REPLACE(Preferred,'â€˜','\\''),'â€™','\\'')";
 					}
 					if(isExactMatch) {
 						//Name without apostrophe:	AND (FName='fName' OR Preferred='fName')
-						//Name with apostrophe:		AND (REPLACE(REPLACE(FName,'‘','\\''),'’','\\'')='fName') OR (REPLACE(REPLACE(Preferred,'‘','\\''),'’','\\'')='fName')
+						//Name with apostrophe:		AND (REPLACE(REPLACE(FName,'â€˜','\\''),'â€™','\\'')='fName') OR (REPLACE(REPLACE(Preferred,'â€˜','\\''),'â€™','\\'')='fName')
 						nameFilter+=$"({normalizedSqlName}='{POut.String(normalizedName)}' OR {preferredColumn}='{POut.String(normalizedName)}')";
 					}
 					else {
@@ -3486,7 +3486,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(isExactMatch || isLNameColumn) {//Always use exact match for last name.
 					//Name without apostrophe:	AND listColumns[i]='normalizedName'
-					//Name with apostrophe:		AND REPLACE(REPLACE(listColumns[i],'‘','\\''),'’','\\'')='normalizedName'
+					//Name with apostrophe:		AND REPLACE(REPLACE(listColumns[i],'â€˜','\\''),'â€™','\\'')='normalizedName'
 					nameFilter+=$"{normalizedSqlName}='{POut.String(normalizedName)}'";
 				}
 				else {

@@ -744,7 +744,7 @@ namespace OpenPmsDentalBusiness{
 				case EhrMeasureType.ElectronicCopyAccess:
 					return "More than 50% of all unique patients seen by the EP during the EHR reporting period are provided timely (available to the patient within 4 business days after the information is available to the EP) online access to their health information.";
 				case EhrMeasureType.TimelyAccess:
-					return "More than 10% of all unique patients seen by the Provider are provided timely (available to the patient within four business days of being updated in the certified EHR technology) electronic access to their health information subject to the Provider’s discretion to withhold certain information.";
+					return "More than 10% of all unique patients seen by the Provider are provided timely (available to the patient within four business days of being updated in the certified EHR technology) electronic access to their health information subject to the Providerâ€™s discretion to withhold certain information.";
 				case EhrMeasureType.ProvOrderEntry:
 					return "More than 30% of unique patients with at least one medication in their medication list seen by the Provider have at least one medication order entered using CPOE.";
 				case EhrMeasureType.CPOE_MedOrdersOnly:

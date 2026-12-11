@@ -442,27 +442,27 @@ namespace OpenPmsDentalBusiness
 					return "R";
 				case "R5":  //Request for additional information/more specific detail-Additional information as a follow up to a previous request is needed. The original information was received but is inadequate. More specific/detailed information is requested.
 					return "R";
-				case "R6":  //Requests for additional information – Regulatory requirements
+				case "R6":  //Requests for additional information â€“ Regulatory requirements
 					return "R";
-				case "R7":  //Requests for additional information – Confirm care is consistent with Health Plan policy coverage
+				case "R7":  //Requests for additional information â€“ Confirm care is consistent with Health Plan policy coverage
 					return "R";
-				case "R8":  //Requests for additional information – Confirm care is consistent with health plan coverage exceptions
+				case "R8":  //Requests for additional information â€“ Confirm care is consistent with health plan coverage exceptions
 					return "R";
-				case "R9":  //Requests for additional information – Determination of medical necessity
+				case "R9":  //Requests for additional information â€“ Determination of medical necessity
 					return "R";
-				case "R10": //Requests for additional information – Support a filed grievance or appeal
+				case "R10": //Requests for additional information â€“ Support a filed grievance or appeal
 					return "R";
-				case "R11": //Requests for additional information – Pre-payment review of claims
+				case "R11": //Requests for additional information â€“ Pre-payment review of claims
 					return "R";
-				case "R12": //Requests for additional information – Clarification or justification of use for specified procedure code
+				case "R12": //Requests for additional information â€“ Clarification or justification of use for specified procedure code
 					return "R";
-				case "R13": //Requests for additional information – Original documents submitted are not readable. Used only for subsequent request(s).
+				case "R13": //Requests for additional information â€“ Original documents submitted are not readable. Used only for subsequent request(s).
 					return "R";
-				case "R14": //Requests for additional information – Original documents received are not what was requested. Used only for subsequent request(s).
+				case "R14": //Requests for additional information â€“ Original documents received are not what was requested. Used only for subsequent request(s).
 					return "R";
-				case "R15": //Requests for additional information – Workers Compensation coverage determination.
+				case "R15": //Requests for additional information â€“ Workers Compensation coverage determination.
 					return "R";
-				case "R16": //Requests for additional information – Eligibility determination
+				case "R16": //Requests for additional information â€“ Eligibility determination
 					return "R";
 				case "R17": //Replacement of a Prior Request. Used to indicate that the current attachment request replaces a prior attachment request.
 					return "R";
@@ -1827,7 +1827,7 @@ namespace OpenPmsDentalBusiness
 				case "13":
 					return "Contracted Service Provider";
 				case "17":
-					return "Consultant’s Office";
+					return "Consultantâ€™s Office";
 				case "1E":
 					return "Health Maintenance Organization (HMO)";
 				case "1G":
@@ -1901,23 +1901,23 @@ namespace OpenPmsDentalBusiness
 				case "3I":
 					return "Other Specialty Facility";
 				case "3J":
-					return "Children’s General Facility";
+					return "Childrenâ€™s General Facility";
 				case "3K":
-					return "Children’s Hospital Unit of an Institution";
+					return "Childrenâ€™s Hospital Unit of an Institution";
 				case "3L":
-					return "Children’s Psychiatric Facility";
+					return "Childrenâ€™s Psychiatric Facility";
 				case "3M":
-					return "Children’s Tuberculosis and Other Respiratory Diseases Facility";
+					return "Childrenâ€™s Tuberculosis and Other Respiratory Diseases Facility";
 				case "3N":
-					return "Children’s Eye, Ear, Nose and Throat Facility";
+					return "Childrenâ€™s Eye, Ear, Nose and Throat Facility";
 				case "3O":
-					return "Children’s Rehabilitiaion Facility";
+					return "Childrenâ€™s Rehabilitiaion Facility";
 				case "3P":
-					return "Children’s Orthopedic Facility";
+					return "Childrenâ€™s Orthopedic Facility";
 				case "3Q":
-					return "Children’s Chronic Disease Facility";
+					return "Childrenâ€™s Chronic Disease Facility";
 				case "3R":
-					return "Children’s Other Specialty Facility";
+					return "Childrenâ€™s Other Specialty Facility";
 				case "3S":
 					return "Institution for Mental Retardation";
 				case "3T":
@@ -1965,7 +1965,7 @@ namespace OpenPmsDentalBusiness
 				case "4M":
 					return "Adult Day Care Program Facility";
 				case "4N":
-					return "Alzheimer’s Diagnostic/Assessment Services";
+					return "Alzheimerâ€™s Diagnostic/Assessment Services";
 				case "4O":
 					return "Comprehensive Geriatric Assessment Facility";
 				case "4P":
@@ -2079,7 +2079,7 @@ namespace OpenPmsDentalBusiness
 				case "6R":
 					return "Speech Therapy Services";
 				case "6S":
-					return "Women’s Health Center/Services";
+					return "Womenâ€™s Health Center/Services";
 				case "6U":
 					return "Cardiac Rehabilitation Program Facility";
 				case "6V":
@@ -2107,7 +2107,7 @@ namespace OpenPmsDentalBusiness
 				case "82":
 					return "Rendering Provider";
 				case "84":
-					return "Subscriber’s Employer";
+					return "Subscriberâ€™s Employer";
 				case "85":
 					return "Billing Provider";
 				case "87":

@@ -35,8 +35,8 @@ namespace fyiReporting.RDL
 		Expression _InitialState;	//(Boolean)
 					//A Boolean expression, the value of which
 					//determines the initial state of the toggle image.
-					//True = ìexpandedî (i.e. a minus sign). False =
-					//ìcollapsedî (i.e. a plus sign)		
+					//True = ‚Äúexpanded‚Äù (i.e. a minus sign). False =
+					//‚Äúcollapsed‚Äù (i.e. a plus sign)		
 	
 		internal ToggleImage(ReportDefn r, ReportLink p, XmlNode xNode) : base(r, p)
 		{

@@ -59,7 +59,7 @@ namespace fyiReporting.RDL
 		Expression _FontWeight;		//(Enum FontWeight) Thickness of the font
 		Expression _Format;			//(string) .NET Framework formatting string1
 		//	Note: Locale-dependent currency
-		//	formatting (format code ìCî) is based on
+		//	formatting (format code ‚ÄúC‚Äù) is based on
 		//	the language setting for the report item
 		//	Locale-dependent date formatting is
 		//	supported and should be based on the

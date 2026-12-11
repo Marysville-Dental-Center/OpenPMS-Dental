@@ -45,10 +45,10 @@ namespace ReportTests {
 		private const int TIMEOUT_MS=180000;
 
 		///<summary>The report definition as the program embeds it: OpenPmsDental\Resources\fileName (Properties\Resources.resx reads these files as
-		///Windows-1252 text).</summary>
+		///UTF-8 text, docs/specs/utf8-everywhere.md).</summary>
 		public static string ReadProgramReport(string fileName) {
 			string path=ForkMigrationTests.TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Resources",fileName));
-			return File.ReadAllText(path,Encoding.GetEncoding(1252));
+			return File.ReadAllText(path,Encoding.UTF8);
 		}
 
 		///<summary>Parses, runs and builds the pages with the engine API, as RdlViewer does. arrayParameterValues are typed into the ODR parameter

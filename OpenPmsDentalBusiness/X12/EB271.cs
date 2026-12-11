@@ -781,12 +781,12 @@ namespace OpenPmsDentalBusiness
 			//------------------------------------------------------------------------------------------------------
 			EB04=new Dictionary<string,string>();
 			EB04.Add("12","Medicare Secondary Working Aged Beneficiary or Spouse with Employer Group Health Plan");
-			EB04.Add("13","Medicare Secondary End-Stage Renal Disease Beneficiary in the 12 month coordination period with an employer’s group health plan");
+			EB04.Add("13","Medicare Secondary End-Stage Renal Disease Beneficiary in the 12 month coordination period with an employerâ€™s group health plan");
 			EB04.Add("14","Medicare Secondary, No-fault Insurance including Auto is Primary");
-			EB04.Add("15","Medicare Secondary Worker’s Compensation");
+			EB04.Add("15","Medicare Secondary Workerâ€™s Compensation");
 			EB04.Add("16","Medicare Secondary Public Health Service (PHS)or Other Federal Agency");
 			EB04.Add("41","Medicare Secondary Black Lung");
-			EB04.Add("42","Medicare Secondary Veteran’s Administration");
+			EB04.Add("42","Medicare Secondary Veteranâ€™s Administration");
 			EB04.Add("43","Medicare Secondary Disabled Beneficiary Under Age 65 with Large Group Health Plan (LGHP)");
 			EB04.Add("47","Medicare Secondary, Other Liability Insurance is Primary");
 			EB04.Add("AP","Auto Insurance Policy");

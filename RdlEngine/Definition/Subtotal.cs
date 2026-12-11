@@ -48,7 +48,7 @@ namespace fyiReporting.RDL
 							// should appear before (left/above) or after
 							// (right/below) the detail columns/rows.
 		string _DataElementName;	// The name to use for this subtotal.
-									//  Default: “Total”
+									//  Default: â€œTotalâ€
 		DataElementOutputEnum _DataElementOutput;	// Indicates whether the subtotal should appear in a data rendering.
 									// Default: NoOutput
 	

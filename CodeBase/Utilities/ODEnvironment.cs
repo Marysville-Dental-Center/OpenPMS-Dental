@@ -51,8 +51,8 @@ namespace CodeBase {
 		///<summary>Indicates if the current device is a Windows Tablet PC. This means that all of the following are true:
 		///There is an integrated digitizer, either pen or touch, on the system. The Tablet PC optional component is installed. This component contains 
 		///features such as Tablet PC Input Panel and Windows Journal. The computer is licensed to use the optional component. Premium versions of 
-		///Windows Vista—such as Windows Vista Home Premium, Windows Vista Small Business, Windows Vista Professional, Windows Vista Enterprise, and 
-		///Windows Vista Ultimate—are licensed to use the optional component. Tablet PC Input Service is running. Tablet PC Input Service is a new 
+		///Windows Vistaâ€”such as Windows Vista Home Premium, Windows Vista Small Business, Windows Vista Professional, Windows Vista Enterprise, and 
+		///Windows Vista Ultimateâ€”are licensed to use the optional component. Tablet PC Input Service is running. Tablet PC Input Service is a new 
 		///service for Windows Vista that controls Tablet PC input.
 		///See https://docs.microsoft.com/en-us/windows/desktop/tablet/determining-whether-a-pc-is-a-tablet-pc for details.</summary>
 		private static bool IsTabletPC {

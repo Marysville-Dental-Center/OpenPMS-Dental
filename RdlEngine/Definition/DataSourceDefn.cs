@@ -42,8 +42,8 @@ namespace fyiReporting.RDL
 							// source should be executed in a single transaction.
 		ConnectionProperties _ConnectionProperties;	//Information about how to connect to the data source
 		string _DataSourceReference;	//The full path (e.g.
-							// ì/salesreports/salesdatabaseî) or relative path
-							// (e.g. ìsalesdatabaseî) to a data source
+							// ‚Äú/salesreports/salesdatabase‚Äù) or relative path
+							// (e.g. ‚Äúsalesdatabase‚Äù) to a data source
 							// reference. Relative paths start in the same
 							// location as the report.		
 		[NonSerialized] IDbConnection _ParseConnection;	// while parsing we sometimes need to connect

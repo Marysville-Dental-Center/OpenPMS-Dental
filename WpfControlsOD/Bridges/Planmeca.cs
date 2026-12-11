@@ -16,7 +16,7 @@ namespace OpenPmsDental.Bridges{
 		///<summary>Launches the program using the patient.Cur data.</summary>
 		public static void SendData(Program ProgramCur, Patient pat){
 			string path=Programs.GetProgramPath(ProgramCur);
-			//DxStart.exe ”PatientID” ”FamilyName” ”FirstName” ”BirthDate”
+			//DxStart.exe â€PatientIDâ€ â€FamilyNameâ€ â€FirstNameâ€ â€BirthDateâ€
 			List<ProgramProperty> ForProgram=ProgramProperties.GetForProgram(ProgramCur.ProgramNum);
 			if(pat==null){
 				MessageBox.Show("Please select a patient first");

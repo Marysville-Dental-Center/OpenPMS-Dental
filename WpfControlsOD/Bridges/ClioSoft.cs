@@ -17,7 +17,7 @@ namespace OpenPmsDental.Bridges{
 		}
 
 		///<summary>Launches the program using a combination of command line characters and the patient.Cur data. 
-		///Arguments: ClioSoft.exe ì-Id;FirstName;LastName;DateOfBirth;SocialSecurityNumber;î
+		///Arguments: ClioSoft.exe ‚Äú-Id;FirstName;LastName;DateOfBirth;SocialSecurityNumber;‚Äù
 		///Only Id, FirstName and LastName are required.
 		///Example 1: ClioSoft.exe "-100;Jim;Jones;01/02/2000;123-456-789;"
 		///Example 2: ClioSoft.exe "-200;Jane;Smith;;;"</summary>

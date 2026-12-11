@@ -35,8 +35,8 @@ namespace fyiReporting.RDL
 	[Serializable]
 	internal class Subreport : ReportItem
 	{
-		string _ReportName;		// The full path (e.g. ì/salesreports/orderdetailsî) or
-								// relative path (e.g. ìorderdetailsî) to a subreport.
+		string _ReportName;		// The full path (e.g. ‚Äú/salesreports/orderdetails‚Äù) or
+								// relative path (e.g. ‚Äúorderdetails‚Äù) to a subreport.
 								// Relative paths start in the same folder as the current
 								// Report output formats unable to support FitProportional or Clip should output as Fit instead.
 								// (parent) report.

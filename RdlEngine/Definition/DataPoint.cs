@@ -44,7 +44,7 @@ namespace fyiReporting.RDL
 									//	this data point.
 									//	Default: Name of corresponding static
 									//	series or category. If there is no static
-									//	series or categories, “Value”
+									//	series or categories, â€œValueâ€
 		DataElementOutputEnum _DataElementOutput;	// Indicates whether the data point should
 									// appear in a data rendering.
 	

@@ -55,7 +55,7 @@ namespace fyiReporting.RDL
 							// If no Collation is specified, the application
 							// should attempt to derive the collation setting by
 							// querying the data provider.
-							// Defaults to the application’s locale settings if
+							// Defaults to the applicationâ€™s locale settings if
 							// the data provider does not support that method
 							// or returns an unsupported or invalid value
 		TrueFalseAutoEnum _AccentSensitivity;	// Indicates whether the data is accent sensitive

@@ -34,7 +34,7 @@ namespace fyiReporting.RDL
 		Output,		// Indicates the item should appear in the output
 		NoOutput,	// Indicates the item should not appear in the output
 		ContentsOnly,	// Indicates the item should not appear in the XML, but its contents should be
-						// rendered as if they were in this item’s
+						// rendered as if they were in this itemâ€™s
 						// container. Only applies to Lists.
 		Auto		// (Default): Will behave as NoOutput for
 					// Textboxes with constant values,

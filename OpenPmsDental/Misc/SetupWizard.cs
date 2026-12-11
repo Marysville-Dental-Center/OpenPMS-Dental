@@ -413,7 +413,7 @@ namespace OpenPmsDental {
 
 			public override string GetDescript {
 				get {
-					return "The Employee list is used to set up User profiles in Security and to set up Schedules.  This list also determines who can use the Time Clock.";
+					return "The Employee list is used to set up User profiles in Security and to set up Schedules.Â  This list also determines who can use the Time Clock.";
 				}
 			}
 

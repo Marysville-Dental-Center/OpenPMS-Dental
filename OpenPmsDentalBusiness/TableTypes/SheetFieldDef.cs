@@ -22,9 +22,9 @@ namespace OpenPmsDentalBusiness{
 		public SheetFieldType FieldType;
 		/// <summary>FieldName is used differently for different FieldTypes. 
 		/// <para>For OutputText, each sheet typically has a main datatable type. For example statements correspond to the statment table. See SheetFieldsAvailable.GetList() for available values.</para>
-		/// <para>     If the output field exactly matches a column from the main table this will be the &lt;ColumnName>. For example, "FName" on patient Forms.</para>
-		/// <para>     If the output field exactly matches a column from a different table this will be the &lt;tablename>.&lt;ColumnName>. For example, appt.Note on Routing Slips.</para>
-		/// <para>     If the output field is not a database column it must start with a lowercase letter. For example, "statementReceiptInvoice" on Statements.</para>
+		/// <para>Â Â Â Â Â If the output field exactly matches a column from the main table this will be the &lt;ColumnName>. For example, "FName" on patient Forms.</para>
+		/// <para>Â Â Â Â Â If the output field exactly matches a column from a different table this will be the &lt;tablename>.&lt;ColumnName>. For example, appt.Note on Routing Slips.</para>
+		/// <para>Â Â Â Â Â If the output field is not a database column it must start with a lowercase letter. For example, "statementReceiptInvoice" on Statements.</para>
 		/// <para>For InputField, these are hardcoded to correspond to DB fields, for example "FName" corresponsds to patient.FName. See SheetFieldsAvailable.GetList() for available values.</para>
 		/// <para>For Image, this file name with extention, for example "image1.jpg". Some image names are handled specially, for example "Patient Info.gif". Images are stored in &lt;imagefolder>\SheetImages\image1.jpg.</para>
 		/// <para>For CheckBox, this groups checkboxes together so that only one per group can be checked.</para>
