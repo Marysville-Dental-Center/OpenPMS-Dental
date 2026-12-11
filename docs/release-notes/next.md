@@ -52,6 +52,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   alerts (n)** counts a new alert at once. The interval, Get Reports and Refresh stay for when the stream is down. Fixed with it: an
   OpenPMS API clearinghouse with no report folder was never retrieved automatically.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#every-day), [design](../specs/clearinghouse-followups.md).)
+- **The payer's claim number on the claim.** When a claim acknowledgement or status (277) or an ERA from any clearinghouse names the
+  payer's claim number, Open PMS puts it in the claim's **Original Reference Num** (Edit Claim), where staff typed it by hand before,
+  and a correction, replacement or void sends it. A number the claim already has is never replaced. Fixed with it: a 277 that did not
+  carry the claim's own identifier never found the claim by the patient's name. ([Design](../specs/payer-claim-number.md).)
 - **Scheduling releases.** With the OpenPMS API, a planned appointment's window has a **Scheduling** tab beside the Comm Log, where the
   provider decides how the visit gets scheduled: the patient books it online within the options the provider gives (with a count of the
   open times they leave in the next three weeks), or staff schedule it with an urgency that is also the appointment's ASAP. The Chart's

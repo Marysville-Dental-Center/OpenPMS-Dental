@@ -275,17 +275,21 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **Held claims, each sent by a person** ([HELD-CLAIMS](port-notes/HELD-CLAIMS.md), owner, 2026-12-06): Held Claims in Insurance Claims and
   each payer's Send Claims Automatically; its gallery approved by the owner on 2026-12-07.
 - **The claims to mail, printed in the program** ([CH-MAIL](port-notes/CH-MAIL.md), owner, 2026-12-10): Held Claims became Claims to Send,
-  with To mail: print the packets in a preview served from memory, mark them printed and mailed, view or cancel one; gallery G-CH-MAIL
-  awaits the owner.
+  with To mail: print the packets in a preview served from memory, mark them printed and mailed, view or cancel one; galleries G-CH-MAIL
+  and G-CH-MAIL-2 approved by the owner on 2026-12-10.
 - **The payers' settings, and payers the practice adds** ([CH-PAYERS](port-notes/CH-PAYERS.md), owner, 2026-12-10): Clearinghouse
   Payers gains Add and Edit; Edit Payer sets a payer's carriers, claims fax number, mailing address, channel order, tax ID and notes in
-  the OpenPMS API; gallery G-CH-PAYERS awaits the owner.
+  the OpenPMS API; gallery G-CH-PAYERS approved by the owner on 2026-12-10.
 - **A payer's site that needs a person** ([CH-INTERVENE](port-notes/CH-INTERVENE.md), owner, 2026-12-10): **Respond...** on the
-  workflow alert opens Payer Site Needs a Person: send the code the site asked for, say it was done on the site, or dismiss it. Its
-  pictures wait for a connected desktop.
+  workflow alert opens Payer Site Needs a Person: send the code the site asked for, say it was done on the site, or dismiss it; gallery
+  G-CH-INTERVENE approved by the owner on 2026-12-10.
 - **The API's event stream** ([API-EVENTS](port-notes/API-EVENTS.md), owner, 2026-12-10): one stream per sign-in for every area; claim
   reports picked up as the API has them, Claims to Send, Clearinghouse Payers and Workflow alerts (n) read again as the API's events come;
-  the timers and Refresh stay as the fallback. No visual change.
+  the timers and Refresh stay as the fallback; a reconnect without the user's input is background (not the session's activity). No
+  visual change.
+- **The payer's claim number kept on the claim** ([CH-PAYERNUM](port-notes/CH-PAYERNUM.md), owner, 2026-12-10): a matched 277's
+  `REF*1K` and an attached ERA claim's `CLP07` fill the claim's empty Original Reference Num; the 277 import's patient names read the
+  right way round. No visual change.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery approved by the owner on 2026-12-08.
