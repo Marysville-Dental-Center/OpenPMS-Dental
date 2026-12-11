@@ -59,6 +59,7 @@ namespace OpenPmsDental {
 			this.butPlannedAppt = new OpenPmsDental.UI.Button();
 			this.butRefresh = new OpenPmsDental.UI.Button();
 			this.butSaveTP = new OpenPmsDental.UI.Button();
+			this.butDeleteProcs = new OpenPmsDental.UI.Button();
 			this.butNewTP = new OpenPmsDental.UI.Button();
 			this.butInsRem = new OpenPmsDental.UI.Button();
 			this.ToolBarMain = new OpenPmsDental.UI.ToolBarOD();
@@ -103,6 +104,7 @@ namespace OpenPmsDental {
 			this.gridMain.TranslationName = "TableTP";
 			this.gridMain.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellDoubleClick);
 			this.gridMain.CellClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellClick);
+			this.gridMain.KeyDown += new System.Windows.Forms.KeyEventHandler(this.gridMain_KeyDown);
 			// 
 			// gridPrint
 			// 
@@ -397,6 +399,17 @@ namespace OpenPmsDental {
 			this.butSaveTP.Text = "Save TP";
 			this.butSaveTP.Click += new System.EventHandler(this.butSaveTP_Click);
 			// 
+			// butDeleteProcs
+			// 
+			this.butDeleteProcs.Icon = OpenPmsDental.UI.EnumIcons.DeleteX;
+			this.butDeleteProcs.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.butDeleteProcs.Location = new System.Drawing.Point(630, 83);
+			this.butDeleteProcs.Name = "butDeleteProcs";
+			this.butDeleteProcs.Size = new System.Drawing.Size(90, 23);
+			this.butDeleteProcs.TabIndex = 71;
+			this.butDeleteProcs.Text = "Delete";
+			this.butDeleteProcs.Click += new System.EventHandler(this.butDeleteProcs_Click);
+			// 
 			// butNewTP
 			// 
 			this.butNewTP.Icon = OpenPmsDental.UI.EnumIcons.Add;
@@ -470,6 +483,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.butRefresh);
 			this.Controls.Add(this.dateTimeTP);
 			this.Controls.Add(this.butSaveTP);
+			this.Controls.Add(this.butDeleteProcs);
 			this.Controls.Add(this.butNewTP);
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.listSetPr);
@@ -516,6 +530,7 @@ namespace OpenPmsDental {
 		private UI.Button butInsRem;
 		private UI.Button butNewTP;
 		private UI.Button butSaveTP;
+		private UI.Button butDeleteProcs;
 		private System.Windows.Forms.ContextMenuStrip contextMenuPreAuthGrid;
 		private System.Windows.Forms.ToolStripMenuItem menuItemSnipAttachment;
 		private System.Windows.Forms.ToolStripMenuItem menuItemSelectImage;

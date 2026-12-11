@@ -8807,8 +8807,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please select an item first."));
 				return;
 			}
-			if(MessageBox.Show(Lan.g(this,"Delete Selected Item(s)?"),"",MessageBoxButtons.OKCancel)
-				!=DialogResult.OK) {
+			//FB-3d (docs/specs/fb3-revisions.md, section 5): Yes and No, Yes the default, as Tx Plan's Delete asks.
+			string question=listDataRowsSelected.Count==1 ? Lan.g(this,"Delete the selected item?")
+				: Lan.g(this,"Delete the")+" "+listDataRowsSelected.Count+" "+Lan.g(this,"selected items?");
+			if(!MsgBox.Show(MsgBoxButtons.YesNo,question)) {
 				return;
 			}
 			int countSkippedSecurity=0;

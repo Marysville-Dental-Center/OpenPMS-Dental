@@ -2802,6 +2802,62 @@ namespace OpenPmsDental{
 			formInsRemain.ShowDialog();
 		}
 
+		///<summary>FB-3d (docs/specs/fb3-revisions.md, section 5): Delete beside Save TP deletes the selected procedures of the active plan.</summary>
+		private void butDeleteProcs_Click(object sender,EventArgs e) {
+			DeleteSelectedProcs();
+		}
+
+		///<summary>FB-3d: the Delete key in the Procedures grid does what the Delete button does.</summary>
+		private void gridMain_KeyDown(object sender,KeyEventArgs e) {
+			if(e.KeyCode!=Keys.Delete || e.Modifiers!=Keys.None) {
+				return;
+			}
+			e.Handled=true;
+			e.SuppressKeyPress=true;
+			DeleteSelectedProcs();
+		}
+
+		///<summary>FB-3d: asks "Delete n procedures from the treatment plan?" (Yes the default, so Enter deletes) and deletes those that pass the Chart's
+		///checks (TreatPlanProcDelete). Only the active plan: a saved plan is a record. When it cannot act it says why.</summary>
+		private void DeleteSelectedProcs() {
+			if(PatientCur==null || gridPlans.SelectedIndices.Length==0) {
+				return;
+			}
+			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
+			if(treatPlan.TPStatus!=TreatPlanStatus.Active) {
+				MsgBox.Show(this,"Procedures are deleted from the active treatment plan. A saved plan is a record and does not change.");
+				return;
+			}
+			List<long> listProcNums=gridMain.SelectedTags<ProcTP>().Where(x => x!=null && x.ProcNumOrig!=0).Select(x => x.ProcNumOrig).Distinct().ToList();
+			if(listProcNums.Count==0) {
+				MsgBox.Show(this,"Select the procedures to delete first.");
+				return;
+			}
+			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);
+			if(listProcedures.Count==0) {
+				return;
+			}
+			if(!MsgBox.Show(MsgBoxButtons.YesNo,TreatPlanProcDelete.GetQuestion(listProcedures))) {
+				return;
+			}
+			TpDeleteResult result=TreatPlanProcDelete.Delete(PatientCur.PatNum,listProcNums);
+			if(result.Refusal!="") {
+				MsgBox.Show(result.Refusal);
+				return;
+			}
+			long treatPlanNum=treatPlan.TreatPlanNum;
+			ModuleSelected(PatientCur.PatNum);
+			int indexPlan=_listTreatPlans.FindIndex(x => x.TreatPlanNum==treatPlanNum);
+			if(indexPlan>=0) {
+				gridPlans.SetSelected(indexPlan,true);
+				FillMain();
+			}
+			string skipped=TreatPlanProcDelete.GetSkippedMessage(result);
+			if(skipped!="") {
+				MsgBox.Show(skipped);
+			}
+		}
+
 		private void butRefresh_Click(object sender,EventArgs e) {
 			//Update all unscheduled procs and claimprocs on the active TP to use the currently selected date as the ProcDate
 			RefreshModuleScreen();
