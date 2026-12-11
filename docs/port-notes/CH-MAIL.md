@@ -58,7 +58,8 @@ Claims to Send is one window with Held, To mail and Failed). The API's operation
   (`OPMS_UI_HELD_GALLERY_STATE=mail`) the browser's PDF viewer shows a synthetic packet in a borderless window off the screen, at the
   picture's scale, and its picture is drawn where the viewer is.
   Approved by the owner on 2026-12-10 (`approved.tsv`, 8 pictures at d215fbd0f); the PDF preview, then drawn blank, was left out.
-  The preview with the PDF and the two input boxes, drawn since, go to the owner.
+  The preview with the PDF and the two input boxes, drawn since, were approved by the owner on 2026-12-10 as G-CH-MAIL-2
+  (`approved.tsv`, 6 pictures at ccaa24a4b).
 
 ## Not in this package
 

@@ -2009,6 +2009,10 @@ The owner approved galleries G-CH-MAIL (Insurance Claims, Claims to Send showing
 Payers and Edit Payer; 8 pictures, drawn at 18a929af5) on 2026-12-10: "approve both" (`approved.tsv`). The print preview and the Mark
 Mailed and Cancel Mailing prompts were not in G-CH-MAIL (drawn on a connected desktop later).
 
+The owner approved galleries G-CH-INTERVENE (the Workflow window's Alerts tab with Respond..., and Payer Site Needs a Person with and
+without the code box; 8 pictures at 100% and 150%) and G-CH-MAIL-2 (the Mark Mailed and Cancel Mailing prompts and the print preview
+with a packet; 6 pictures), both drawn at ccaa24a4b, on 2026-12-10: "approve both" (`approved.tsv`).
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:

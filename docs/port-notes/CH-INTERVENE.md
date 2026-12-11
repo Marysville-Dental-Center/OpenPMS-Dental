@@ -54,4 +54,5 @@ site's alert selected and Respond... (`workflow-alerts-respond`), the Alerts tab
 (`workflow-alerts`), and Payer Site Needs a Person with the code box (`workflow-intervention-code`) and without it
 (`workflow-intervention-done`). The before pictures are the two Alerts states drawn from the tree before this package, with the same alert
 added to its gallery for the picture. The alert and the window are drawn at a fixed moment, so the pictures do not change between drawings.
-The how-to's screenshot is `howto-workflow-intervention.png` (`HowToScreenshots_Workflow`).
+The how-to's screenshot is `howto-workflow-intervention.png` (`HowToScreenshots_Workflow`). Approved by the owner on 2026-12-10
+(`approved.tsv`, 8 pictures at ccaa24a4b).
