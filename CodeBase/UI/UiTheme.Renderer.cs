@@ -127,6 +127,41 @@ namespace CodeBase {
 				color=UiTheme.GetColor(EnumUiColor.Text);
 			}
 			TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,e.TextRectangle,color,e.TextFormat);
+			//FB-3f: a drop-down item with a submenu ends in ">" (docs/specs/fb3-revisions.md, section 7). Drawn with the item's text, not its shortcut.
+			if(IsSubmenuItem(e.Item) && e.Text==e.Item.Text) {
+				DrawSubmenuMark(e.Graphics,e.Item,e.TextFont,color,GetScale(e.Item.Owner));
+			}
+		}
+
+		///<summary>FB-3f: a menu item in a drop-down that opens a submenu.</summary>
+		public static bool IsSubmenuItem(ToolStripItem toolStripItem) {
+			ToolStripMenuItem toolStripMenuItem=toolStripItem as ToolStripMenuItem;
+			return toolStripMenuItem!=null && toolStripMenuItem.IsOnDropDown && toolStripMenuItem.HasDropDownItems;
+		}
+
+		///<summary>The width at 96 dpi of the box at an item's right edge that holds its submenu mark (inside MenuOD's WIDTH_DROPDOWN_RIGHT_ARROW).</summary>
+		public const int WIDTH_SUBMENU_MARK=20;
+		///<summary>The gap at 96 dpi between the mark's box and the item's right edge.</summary>
+		public const int INSET_SUBMENU_MARK=4;
+
+		///<summary>FB-3f: the box of an item's submenu mark, at its right edge (left edge when the item is right to left), in the item's coordinates.</summary>
+		public static Rectangle GetSubmenuMarkBounds(ToolStripItem toolStripItem,float scale) {
+			int width=UiTheme.ScaleI(WIDTH_SUBMENU_MARK,scale);
+			int inset=UiTheme.ScaleI(INSET_SUBMENU_MARK,scale);
+			int x=toolStripItem.Width-inset-width;
+			if(toolStripItem.RightToLeft==RightToLeft.Yes) {
+				x=inset;
+			}
+			return new Rectangle(x,0,width,toolStripItem.Height);
+		}
+
+		///<summary>FB-3f: ">" ("<" right to left) in the item's font and text colour, in the box at its edge. The program draws it rather than Windows
+		///Forms' arrow, whose rectangle comes from the drop-down's own layout and can fall outside an item whose width the program set.</summary>
+		private static void DrawSubmenuMark(Graphics g,ToolStripItem toolStripItem,Font font,Color color,float scale) {
+			Rectangle rectangle=GetSubmenuMarkBounds(toolStripItem,scale);
+			string mark=toolStripItem.RightToLeft==RightToLeft.Yes ? "<" : ">";
+			TextRenderer.DrawText(g,mark,font,rectangle,color,
+				TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
 		}
 
 		protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) {
@@ -188,6 +223,9 @@ namespace CodeBase {
 		}
 
 		protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) {
+			if(IsSubmenuItem(e.Item) && (e.Direction==ArrowDirection.Right || e.Direction==ArrowDirection.Left)) {
+				return;//FB-3f: the item's ">" is drawn with its text (OnRenderItemText)
+			}
 			UiGlyph uiGlyph=UiGlyph.ChevronDown;
 			switch(e.Direction) {
 				case ArrowDirection.Right:

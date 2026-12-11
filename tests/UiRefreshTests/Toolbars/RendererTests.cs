@@ -244,6 +244,65 @@ namespace UiRefreshTests.Toolbars {
 			});
 		}
 
+		///<summary>FB-3f (docs/specs/fb3-revisions.md, section 7): an item that opens a submenu ends in ">" at its right edge, in a drop-down that sizes
+		///itself and in one whose items the program sized (as MenuOD does), where Windows Forms' own arrow rectangle can fall outside the item.</summary>
+		[TestMethod]
+		public void SubmenuItem_EndsInAMark_AtItsRightEdge_AutoSizedOrSizedByTheProgram() {
+			StaRunnerHelpers.RunSta(() => {
+				UiTheme.InitWinForms();
+				foreach(bool isSizedByProgram in new[] { false,true }) {
+					using(ContextMenuStrip contextMenuStrip=new ContextMenuStrip()) {
+						ToolStripMenuItem toolStripMenuItemPlain=new ToolStripMenuItem("Plain item");
+						ToolStripMenuItem toolStripMenuItemSub=new ToolStripMenuItem("Family / Insurance");
+						toolStripMenuItemSub.DropDownItems.Add(new ToolStripMenuItem("Insurance Plans"));
+						contextMenuStrip.Items.Add(toolStripMenuItemPlain);
+						contextMenuStrip.Items.Add(toolStripMenuItemSub);
+						contextMenuStrip.PerformLayout();
+						Size size=contextMenuStrip.GetPreferredSize(Size.Empty);
+						if(isSizedByProgram) {
+							//MenuOD's way: no auto size, every item the program's width, here narrower than Windows Forms' own layout.
+							int width=TextRenderer.MeasureText("Family / Insurance",contextMenuStrip.Font).Width+40+30;
+							contextMenuStrip.AutoSize=false;
+							foreach(ToolStripItem toolStripItem in contextMenuStrip.Items) {
+								toolStripItem.AutoSize=false;
+								toolStripItem.Width=width;
+							}
+							size=new Size(width+2,size.Height);
+						}
+						contextMenuStrip.Size=size;
+						contextMenuStrip.CreateControl();
+						using(Bitmap bitmap=new Bitmap(size.Width,size.Height,PixelFormat.Format24bppRgb)) {
+							contextMenuStrip.DrawToBitmap(bitmap,new Rectangle(0,0,size.Width,size.Height));
+							Rectangle rectangleMark=GetSubmenuMarkOnStrip(toolStripMenuItemSub);
+							Rectangle rectanglePlain=GetSubmenuMarkOnStrip(toolStripMenuItemPlain);
+							int countMark=CountDark(bitmap,rectangleMark);
+							Assert.IsTrue(countMark>=4,"The submenu item's \">\" is drawn at its right edge ("+countMark+" dark pixels, sized by the program: "+isSizedByProgram+").");
+							Assert.AreEqual(0,CountDark(bitmap,rectanglePlain),"An item without a submenu has no mark (sized by the program: "+isSizedByProgram+").");
+						}
+					}
+				}
+			});
+		}
+
+		private static Rectangle GetSubmenuMarkOnStrip(ToolStripItem toolStripItem) {
+			Rectangle rectangle=UiToolStripRenderer.GetSubmenuMarkBounds(toolStripItem,toolStripItem.Owner.DeviceDpi/96f);
+			rectangle.Offset(toolStripItem.Bounds.Location);
+			return rectangle;
+		}
+
+		private static int CountDark(Bitmap bitmap,Rectangle rectangle) {
+			int count=0;
+			for(int x=Math.Max(0,rectangle.Left);x<Math.Min(bitmap.Width,rectangle.Right);x++) {
+				for(int y=Math.Max(0,rectangle.Top);y<Math.Min(bitmap.Height,rectangle.Bottom);y++) {
+					Color color=bitmap.GetPixel(x,y);
+					if(color.R<120 && color.G<120 && color.B<120) {
+						count++;
+					}
+				}
+			}
+			return count;
+		}
+
 		[TestMethod]
 		public void MenuStripAndToolStrip_DrawInTheTokens() {
 			//A disconnected session reports a screen of 0 bits per pixel; Windows Forms then counts the display as low resolution (8 bits or less:
