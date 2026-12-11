@@ -51,11 +51,14 @@ Claims to Send is one window with Held, To mail and Failed). The API's operation
   mailing; not served (no call; Held still works); `403`; the API not answering (nothing recorded). `HeldClaimsApiTests` (13) pass
   unchanged. `412` does not apply: the mailing operations take no `If-Match`.
 - Gallery G-CH-MAIL, 100% and 150%: Insurance Claims (`FormClaimsSend`), Claims to Send showing Held (`FormClaimsHeld`) and To mail
-  (`FormClaimsHeld-ToMail`), Clearinghouse Payers (its line now names Claims to Send) and the PDF preview (its frame: WebView2 draws the
-  PDF only at run time). The renamed button and moved Refresh change pictures the owner approved in G-HELD-CLAIMS and G-HELD-FAX, so they
-  are in it for approval again. The Mark Mailed and Cancel Mailing input boxes are WPF windows, drawn only on a connected desktop.
-  Approved by the owner on 2026-12-10 (`approved.tsv`, 8 pictures at d215fbd0f); the PDF preview, drawn blank, was left out, and it and
-  the input boxes go to the owner when drawn.
+  (`FormClaimsHeld-ToMail`), Clearinghouse Payers (its line now names Claims to Send) and the PDF preview. The renamed button and moved
+  Refresh change pictures the owner approved in G-HELD-CLAIMS and G-HELD-FAX, so they are in it for approval again. `ClaimsToSendGallery`
+  (UiRefreshTests) draws what FitGallery cannot: the Mark Mailed and Cancel Mailing input boxes (WPF, `OPMS_CHMAIL_GALLERY`, a connected
+  desktop), and the PDF in the preview. WebView2 draws on its own surface, which printing a window leaves blank, so for the preview
+  (`OPMS_UI_HELD_GALLERY_STATE=mail`) the browser's PDF viewer shows a synthetic packet in a borderless window off the screen, at the
+  picture's scale, and its picture is drawn where the viewer is.
+  Approved by the owner on 2026-12-10 (`approved.tsv`, 8 pictures at d215fbd0f); the PDF preview, then drawn blank, was left out.
+  The preview with the PDF and the two input boxes, drawn since, go to the owner.
 
 ## Not in this package
 

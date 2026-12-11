@@ -3,7 +3,8 @@
 // OPMS_UI_HELD_GALLERY_STATE is set: "before" draws the toolbar and Clearinghouses as they were (no API address) and the new windows empty;
 // "after" with an API address and fictional rows (Example names, EX claim numbers); CH-MAIL (docs/specs/clearinghouse-followups.md, section 4):
 // "mail" draws Claims to Send showing To mail with fictional mailings; CH-PAYERS (section 5): "payer-api" draws Edit Payer with a payer the API
-// made, "payer-added" with one the practice added (fax and mail). Nothing is shown; no database.
+// made, "payer-added" with one the practice added (fax and mail); "mail" also draws Print Preview with a synthetic packet in the browser's PDF
+// viewer (ClaimsToSendGallery.ShowPdfPicture). Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -25,6 +26,7 @@ namespace UiRefreshTests {
 		public const string WINDOW_HELD="OpenPmsDental.FormClaimsHeld";
 		public const string WINDOW_PAYERS="OpenPmsDental.FormClearinghousePayers";
 		public const string WINDOW_PAYER_EDIT="OpenPmsDental.FormClearinghousePayerEdit";
+		public const string WINDOW_PDF_PREVIEW="OpenPmsDental.FormPdfPreview";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		public static void Prepare(Control root,string window) {
@@ -97,6 +99,11 @@ namespace UiRefreshTests {
 					else {
 						form.Text="Add Payer";//PayerNum 0: a new payer
 						Call(form,"FillFields",OpenPmsApiPayers.MakeNew());
+					}
+					break;
+				case WINDOW_PDF_PREVIEW:
+					if(state=="mail") {
+						ClaimsToSendGallery.ShowPdfPicture(form);
 					}
 					break;
 				case WINDOW_PAYERS:

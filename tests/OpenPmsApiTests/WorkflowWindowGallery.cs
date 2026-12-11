@@ -31,6 +31,9 @@ namespace OpenPmsApi.Tests {
 			"alerts-respond","intervention-code","intervention-done",
 			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why.
 			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission" };
+		///<summary>CH-INTERVENE: the moment the payer site's alert and window are drawn at, fixed so that the pictures do not change from one drawing
+		///to the next (8:15 AM in the practice's time zone, the morning of the fake API's other alerts).</summary>
+		private static readonly DateTimeOffset _dateTimeNow=new DateTimeOffset(2026,11,28,16,15,0,TimeSpan.Zero);
 
 		[TestMethod]
 		public void LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut() {
@@ -82,6 +85,8 @@ namespace OpenPmsApi.Tests {
 				WorkflowGalleryKit.ThrowIfNotDrawing();
 				WorkflowGalleryKit.Render(CreateWindow("jobs",workflowHarness),Path.Combine(folder!,"howto-workflow-jobs.png"),1f);
 				WorkflowGalleryKit.Render(CreateWindow("job-form",workflowHarness),Path.Combine(folder!,"howto-workflow-job-form.png"),1f);
+				//CH-INTERVENE: Payer Site Needs a Person, asking for a code.
+				WorkflowGalleryKit.Render(CreateWindow("intervention-code",workflowHarness),Path.Combine(folder!,"howto-workflow-intervention.png"),1f);
 			});
 		}
 
@@ -187,8 +192,10 @@ namespace OpenPmsApi.Tests {
 				}
 				case "intervention-code":
 				case "intervention-done": {
-					InterventionView interventionView=OpenPmsApiInterventions.GetView(FakeClearinghouseApi.MakeIntervention(5,isCode:state=="intervention-code"),
-						"Example Dental Plan",DateTimeOffset.UtcNow);
+					ClearinghouseIntervention clearinghouseIntervention=FakeClearinghouseApi.MakeIntervention(5,isCode:state=="intervention-code");
+					clearinghouseIntervention.DateTimeRaised=_dateTimeNow.AddMinutes(-5);
+					clearinghouseIntervention.DateTimeExpires=_dateTimeNow.AddMinutes(25);
+					InterventionView interventionView=OpenPmsApiInterventions.GetView(clearinghouseIntervention,"Example Dental Plan",_dateTimeNow);
 					FrmClearinghouseIntervention frmClearinghouseIntervention=new FrmClearinghouseIntervention(new InterventionWindowData { InterventionNum=5,
 						View=interventionView });
 					WorkflowGalleryKit.RaiseLoad(frmClearinghouseIntervention);
@@ -230,8 +237,8 @@ namespace OpenPmsApi.Tests {
 					if(!workflowHarness.Server.Workflow.ListAlerts.Any(x => x.AlertNum==45)) {
 						workflowHarness.Server.Workflow.ListAlerts.Insert(0,new WorkflowAlert { AlertNum=45,Kind="NeedsPerson",Severity="Warning",State="Open",
 							Title="A payer's site needs a person: Example Dental Plan",Detail="Enter the code sent to the practice's registered phone.",
-							Source="clearinghouse",Resource="/clearinghouse/interventions/5",Occurrences=1,DateTimeRaised=DateTimeOffset.UtcNow.AddMinutes(-5),
-							DateTimeLastOccurred=DateTimeOffset.UtcNow.AddMinutes(-5) });
+							Source="clearinghouse",Resource="/clearinghouse/interventions/5",Occurrences=1,DateTimeRaised=_dateTimeNow.AddMinutes(-5),
+							DateTimeLastOccurred=_dateTimeNow.AddMinutes(-5) });
 					}
 					frmWorkflow.ShowAlerts(workflowLoader.LoadAlerts());
 					frmWorkflow.SelectTab(WorkflowTab.Alerts);
