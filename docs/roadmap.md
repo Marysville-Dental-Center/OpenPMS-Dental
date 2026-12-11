@@ -139,6 +139,9 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
   leaves the payer's claim control number (`REF*1K`, which the API puts in the 277CA it makes when a payer's site takes a
   claim) only in the 277 itself, seen when someone opens it. Keep it on the claim (which field, `OrigRefNum` or one of its own,
   is for the design), shown on the claim and searchable, so a claim is found in the payer's records and the other way round.
+  **Built** ([CH-PAYERNUM](port-notes/CH-PAYERNUM.md), design [payer-claim-number.md](specs/payer-claim-number.md)): kept in
+  `OrigRefNum` (no schema change; Edit Claim shows it as Original Reference Num, and a correction sends it), from a matched 277's `REF*1K`
+  and an attached ERA claim's `CLP07`, filling an empty number only. Still to do: finding a claim by that number (a search).
 - (The program's own 270 in 5010: CH-270; the API's events in place of the timer and Refresh: API-EVENTS; both done.)
 
 Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,
