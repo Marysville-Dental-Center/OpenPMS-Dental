@@ -45,7 +45,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   the current X12 version, 5010, and its answer read in the same version; other clearinghouses keep the 4010 request they accept. Nothing
   changes on screen. ([Design](../specs/clearinghouse-followups.md#8-ch-270-the-programs-270-in-5010).)
 - **Claim images through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the images attached in Edit Claim's Attachments
-  tab go to the payer with the claim; Open PMS makes the attachment ID itself, and refuses a PDF or TIFF the API cannot print.
+  tab go to the payer with the claim; Open PMS makes the attachment ID itself, and refuses a PDF or TIFF the API cannot print. Send
+  Claims warns when a payer requires an attachment for the claim's procedures (radiographs, a narrative, perio charts) that the claim does
+  not show; the warning never stops the send.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#attachments), [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments).)
 - **Changes from the OpenPMS API show at once.** When the API offers its event stream, the computer that retrieves claim reports picks
   up each report as soon as the API has it, Claims to Send and Clearinghouse Payers show the API's changes while open, and **Workflow

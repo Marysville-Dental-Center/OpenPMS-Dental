@@ -1,4 +1,4 @@
-# CH-ATTACH: claim images through the OpenPMS API (built, without the requirement warnings)
+# CH-ATTACH: claim images through the OpenPMS API (built)
 
 Design: [clearinghouse-followups.md](../specs/clearinghouse-followups.md), section 9, decided by the owner on 2026-12-10 ("Claim window",
 question 5: the claim window stays the one place a claim's images are attached, and changes for the API connection only). It follows
@@ -39,16 +39,31 @@ For a claim whose clearinghouse is the OpenPMS API (`CommBridge` `OpenPmsApi`); 
 - **The page's first line stays** ("The attachments indicated here must be sent separately."): it is still true of the counts and boxes,
   which describe what the practice sends itself.
 
+## The requirement warnings (2026-12-10, after the service built the operation)
+
+- **The client:** `getClearinghousePayerAttachmentRequirements` added to `tools/api-client/operations.txt` and `ApiModels.g.cs`
+  regenerated at the same specification pin (the operation was already in it); `ClearinghouseApiClient.GetAttachmentRequirements`, with its
+  own served check (an API without it gives no warning).
+- **The rules** (`OpenPmsDentalBusiness/Eclaims/OpenPmsApiAttachmentRequirements.cs`, new): the report types a claim shows (EoB `EB`, Perio
+  Chart `P6`, Narrative box or narrative text `03`, Misc Support Data, images in the list or an image count `OZ`, an image count `XP`,
+  radiographs `RB`, models `DA`); the API payer of the claim's carrier (the payer listing the CarrierNum, else its electronic ID, ignoring
+  case); the warning ("Payer requires radiographs for D2740/D2750; a narrative for D2750"), required types only, never the recommended ones
+  or the note; one call per payer and code set (codes sent upper case, sorted); a refusal, an unreachable API or an API without the
+  operation ends the checks with the warnings found so far, logged with IDs only.
+- **Send Claims** (`FormClaimsSend.ValidateClaims`): for the API connection, the claims that passed validation get the warning appended to
+  their Warnings, after XConnect's place in the same loop; never a Missing Info, never blocking the send.
+- No visual change: text in the existing Warnings column, so no gallery.
+
 ## Left
 
-- **The requirement warnings:** the report types a payer requires for the claim's codes, from the service's
-  `getClearinghousePayerAttachmentRequirements`, which the service has not built. They go into the same Warnings column once it is served
-  (and need the operation in the generated API client, which this package did not change). The payer's `AttachmentLimits` would then
-  replace the fixed list of printable kinds.
+- The payer's `AttachmentLimits` could replace the fixed list of printable kinds; not served yet.
 - Images bound for a payer's site wait for the service (its C3); the API fails such a claim with its reason today.
 
 ## Tests
 
+- `OpenPmsApiTests` `AttachmentRequirementsTests` (5): the types a claim shows, the payer found by carrier then ID, the warning's words, the
+  calls to the fake API (one per payer and code set, the query `ProcCodes=D1110%2CD2740`, a payer the API does not know, a claim without
+  codes), and an API without the operation, refusing or failing.
 - `OpenPmsApiTests` `ClaimAttachmentsTests` (6): the connection test, the ID in two cultures, the printable kinds in any case (PDF, TIFF,
   TGA, EMF, no extension and empty names refused), the refusal's reason for each kind, the warning naming kinds and never files, and when a
   claim has something attached.

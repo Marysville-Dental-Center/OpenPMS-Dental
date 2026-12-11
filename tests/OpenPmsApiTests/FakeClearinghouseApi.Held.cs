@@ -29,6 +29,10 @@ namespace OpenPmsApi.Tests {
 		public List<ClearinghousePayer> ListPayers { get; }=new List<ClearinghousePayer>();
 		///<summary>A payer someone else changes right after the next time it is read (its ETag moves on): the 412 case. 0 for none.</summary>
 		public long PayerNumChangedAfterRead { get; set; }
+		///<summary>CH-ATTACH: False leaves getClearinghousePayerAttachmentRequirements out of the capabilities. The requirements by payer and code
+		///(upper case): the report types required; a code with none gets empty lists, as the API's service answers.</summary>
+		public bool IsAttachmentRequirementsServed { get; set; }=true;
+		public Dictionary<(long payerNum,string procCode),List<string>> DictRequired { get; }=new Dictionary<(long,string),List<string>>();
 
 		///<summary>The clearinghouse part of the capabilities, with the held-claims and payer operations unless IsHeldServed is false.</summary>
 		public SystemPart MakeServedPart() {
@@ -47,7 +51,28 @@ namespace OpenPmsApi.Tests {
 			if(IsMailServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsMailings);//CH-MAIL
 			}
+			if(IsHeldServed && IsAttachmentRequirementsServed) {
+				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsAttachmentRequirements);//CH-ATTACH
+			}
 			return systemPart;
+		}
+
+		///<summary>CH-ATTACH: the answer of getClearinghousePayerAttachmentRequirements as the API's service gives it: 404 for an unknown payer, 400
+		///for missing or blank codes; one item per code, deduplicated ignoring case, in the order asked.</summary>
+		private (int,string,string,string,bool,bool) AnswerAttachmentRequirements(long payerNum,Dictionary<string,string> dictQuery) {
+			if(!ListPayers.Any(x => x.PayerNum==payerNum)) {
+				return FakeApiServer.Problem(404,"not_found","No such payer.");
+			}
+			string[] arrayCodes=Uri.UnescapeDataString(dictQuery.GetValueOrDefault("ProcCodes","")).Split(',');
+			if(arrayCodes.Length==0 || arrayCodes.Any(x => x.Trim()=="")) {
+				return FakeApiServer.Problem(400,"invalid","ProcCodes must name at least one code, none blank.");
+			}
+			GetClearinghousePayerAttachmentRequirementsResponse response=new GetClearinghousePayerAttachmentRequirementsResponse();
+			foreach(string code in arrayCodes.Distinct(StringComparer.OrdinalIgnoreCase)) {
+				response.Items.Add(new GetClearinghousePayerAttachmentRequirementsResponseItemsItem { ProcCode=code,
+					Required=DictRequired.GetValueOrDefault((payerNum,code.ToUpperInvariant()),new List<string>()).ToList(),Recommended=new List<string>() });
+			}
+			return FakeApiServer.Json(200,response);
 		}
 
 		///<summary>A fictional delivery: one part per channel, each in partState (a Failed part gets failReason).</summary>
@@ -93,6 +118,11 @@ namespace OpenPmsApi.Tests {
 			if(method=="GET" && path=="/clearinghouse/payers") {
 				return Page(ListPayers,dictQuery,"/api/v1/clearinghouse/payers?",
 					(listItems,next) => new ClearinghousePayerList { Items=listItems,Next=next,ServerDateTime=DateTimeOffset.UtcNow });
+			}
+			if(method=="GET" && arrayParts.Length==4 && arrayParts[1]=="payers" && arrayParts[3]=="AttachmentRequirements"
+				&& long.TryParse(arrayParts[2],out long payerNumRequirements))
+			{
+				return AnswerAttachmentRequirements(payerNumRequirements,dictQuery);//CH-ATTACH
 			}
 			if(arrayParts.Length==3 && arrayParts[1]=="payers" && long.TryParse(arrayParts[2],out long payerNum)) {
 				ClearinghousePayer? clearinghousePayer=ListPayers.FirstOrDefault(x => x.PayerNum==payerNum);

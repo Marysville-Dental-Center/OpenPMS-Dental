@@ -189,3 +189,5 @@ getClearinghouseIntervention
 respondClearinghouseIntervention
 # API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the API's event stream (text/event-stream; no generated answer type).
 streamEvents
+# CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): the report types a payer requires for the claim's procedure codes, as Send Claims warnings.
+getClearinghousePayerAttachmentRequirements

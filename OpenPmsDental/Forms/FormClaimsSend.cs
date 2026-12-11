@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 
@@ -930,6 +931,19 @@ namespace OpenPmsDental{
 				}
 				if(listClaimSendQueueItemsToValidate[i].MissingData=="") {
 					listClaimSendQueueItemsToValidate[i].IsValid=true;
+				}
+			}
+			//CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): for the OpenPMS API, the report types each payer requires for the claim's codes
+			//that the claim does not show, as warnings (never blocking the send).
+			if(OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
+				List<Claim> listClaimsValid=listClaims.FindAll(x => listClaimSendQueueItemsToValidate.Exists(y => y.ClaimNum==x.ClaimNum && y.IsValid));
+				ClearinghouseApiClient clearinghouseApiClient=OpenPmsApiClaimsToSend.CreateClient();
+				Dictionary<long,string> dictWarnings=OpenPmsApiAttachmentRequirements.GetWarnings(OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaimsValid),
+					clearinghouseApiClient.ListPayers,clearinghouseApiClient.GetAttachmentRequirements);
+				foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItemsToValidate) {
+					if(dictWarnings.TryGetValue(claimSendQueueItem.ClaimNum,out string warningRequirements)) {
+						claimSendQueueItem.Warnings+=(claimSendQueueItem.Warnings==""?"":", ")+warningRequirements;
+					}
 				}
 			}
 			//Push any changes made to the ClaimSendQueueItems passed in to _arrayQueueAll 

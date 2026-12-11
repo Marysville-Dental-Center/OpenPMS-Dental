@@ -42,6 +42,11 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			ApiOperations.GetClearinghouseMailing.OperationId,ApiOperations.GetClearinghouseMailingDocument.OperationId,
 			ApiOperations.MarkClearinghouseMailingPrinted.OperationId,ApiOperations.MarkClearinghouseMailingMailed.OperationId,
 			ApiOperations.CancelClearinghouseMailing.OperationId });
+		///<summary>CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): the report types a payer requires for procedure codes, which Send
+		///Claims' checks ask for (getClearinghousePayerAttachmentRequirements).</summary>
+		public static IReadOnlyList<string> OperationIdsAttachmentRequirements { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.GetClearinghousePayerAttachmentRequirements.OperationId });
+		public const string MessageNotServedAttachmentRequirements="The OpenPMS API does not offer the payers' attachment requirements.";
 		public const string MessageNotServedMailings="The OpenPMS API does not offer the mailings to print that this version of Open PMS uses.";
 		///<summary>CH-INTERVENE (docs/specs/clearinghouse-followups.md, section 6): what Payer Site Needs a Person calls.</summary>
 		public static IReadOnlyList<string> OperationIdsInterventions { get; }=Array.AsReadOnly(new[] {
@@ -256,6 +261,17 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				}
 			}
 			return listPayers.Take(MaxListItems).ToList();
+		}
+
+		///<summary>CH-ATTACH: for each procedure code, the report types the payer requires and recommends (getClearinghousePayerAttachmentRequirements):
+		///one item per code asked, in the order asked; a code with no rule has empty lists. listProcCodes: at least one, none blank.</summary>
+		public List<GetClearinghousePayerAttachmentRequirementsResponseItemsItem> GetAttachmentRequirements(long payerNum,IReadOnlyCollection<string> listProcCodes) {
+			CheckServed(OperationIdsAttachmentRequirements,MessageNotServedAttachmentRequirements);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetClearinghousePayerAttachmentRequirements) {
+				PathValues=new Dictionary<string,long> { { "PayerNum",payerNum } },
+				Query=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("ProcCodes",string.Join(",",listProcCodes)) },
+			};
+			return _funcSession().Send<GetClearinghousePayerAttachmentRequirementsResponse>(apiCall).Value!.Items;
 		}
 
 		///<summary>HELD-CLAIMS: one payer with its ETag (getClearinghousePayer).</summary>

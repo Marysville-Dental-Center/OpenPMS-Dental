@@ -51,7 +51,10 @@ The images attached to a claim go to the payer with it.
 4. **Save** and send the claim as usual. A faxed claim's images go by mail.
 
 Counts and boxes (radiographs, EoB, narrative, perio chart) are still sent separately, as the page says. **Send Claims** warns about a
-claim with a file attached that the API cannot print.
+claim with a file attached that the API cannot print, and, in its **Warnings** column, about what the payer requires for the claim's
+procedures that the claim does not show, e.g. "Payer requires radiographs for D2740". Add what is missing (the images, a count, a box or
+the narrative) and validate again, or send it as it is: a warning never stops the send. The requirements are the ones the practice keeps
+for its payers in the OpenPMS API; a payer with none gives no warning.
 
 ![Edit Claim's Attachments tab for a fictional claim through the OpenPMS API: two images attached, the attachment ID made by Open PMS](../screenshots/howto-claim-attachments-openpms-api.png)
 

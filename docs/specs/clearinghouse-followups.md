@@ -39,7 +39,7 @@ regenerate the API client (all but CH-270) run one at a time (CLAUDE.md, "Parall
 | 3 | **CH-INTERVENE** | 3, interventions | A payer's site that needs a person (a code, terms to accept) answered from the Workflow window's alert | Built |
 | 4 | **API-EVENTS** | 5, events | Reports imported and windows refreshed as the API's events come, one stream every area can use | Built |
 | 5 | **CH-270** | 5, the 270 | Eligibility asked in 5010 through the API | Takes 4010 and 5010 |
-| 6 | **CH-ATTACH** | 4 | The claim window's images sent with the claim through the API; the payer's required attachments as warnings | Partly: requirements not built |
+| 6 | **CH-ATTACH** | 4 | The claim window's images sent with the claim through the API; the payer's required attachments as warnings | Built |
 | 7 | **CH-RETRY** | 1 | **Retry** of a failed delivery, after the owner says staff trust the failure reasons | Not built |
 
 Why this order: a claim to a payer reached only by mail waits in the API's mailings and nobody can print it from the program today; a
@@ -56,7 +56,7 @@ CH-RETRY comes last by the roadmap's condition and because the service has not b
 | `retryClearinghouseDelivery` | ClaimSend | **Not built** | CH-RETRY |
 | `listClearinghousePayers`, `getClearinghousePayer`, `updateClearinghousePayer` | list, get: ClaimSend, ClaimView, InsuranceVerification; update: CarrierEdit | Built (the program uses them for `ElectronicClaims`) | CH-PAYERS |
 | `createClearinghousePayer` | CarrierEdit | Built (`IsPracticeAdded`) | CH-PAYERS |
-| `getClearinghousePayerAttachmentRequirements` | ClaimSend, ClaimView | **Not built** | CH-ATTACH |
+| `getClearinghousePayerAttachmentRequirements` | ClaimSend, ClaimView | Built (the program uses it for Send Claims' warnings; requirements are practice-kept data, empty until added) | CH-ATTACH |
 | `listClearinghouseMailings`, `printClearinghouseMailings`, `getClearinghouseMailing`, `getClearinghouseMailingDocument`, `markClearinghouseMailingPrinted`, `markClearinghouseMailingMailed`, `cancelClearinghouseMailing` | ClaimSend | Built (packets drawn on the practice's claim form, labels, the audit of each print) | CH-MAIL |
 | `listClearinghouseInterventions`, `getClearinghouseIntervention`, `respondClearinghouseIntervention` | ClaimSend | Built (the `NeedsPerson` alert's `Resource` names the intervention) | CH-INTERVENE |
 | `listClearinghouseAttachments`, `createClearinghouseAttachment`, `getClearinghouseAttachment`, `updateClearinghouseAttachment`, `deleteClearinghouseAttachment`, `addClearinghouseAttachmentImage`, `getClearinghouseAttachmentImage`, `deleteClearinghouseAttachmentImage`, `submitClearinghouseAttachment` | ClaimSend (reads: or ClaimView) | **Not built.** Instead the service reads the images attached in the claim window (`claimattach`) for a claim whose 837 says they go with it (`PWK02` `EL` or `FT`), prints them in a mailed claim's packet or a faxed claim's own mailing, and fails a claim whose images are bound for a payer's site (it does not hand them to its site worker yet) | CH-ATTACH (not used, section 9) |
@@ -252,7 +252,7 @@ section 5's line on the 4010 270; port note.
 
 ## 9. CH-ATTACH: claim attachments
 
-Status: **built** 2026-12-10 without the requirement warnings, which wait for the service ([port note CH-ATTACH](../port-notes/CH-ATTACH.md)).
+Status: **built** 2026-12-10; the requirement warnings the same day, once the service served them ([port note CH-ATTACH](../port-notes/CH-ATTACH.md)).
 
 **What the API does already.** For a claim whose 837 has a `PWK` with `PWK02` `EL` (or `FT`), the service reads the images attached in the
 claim window (`claimattach`, the A to Z folder's `EmailAttachments`), checks them as the batch arrives, puts them in a mailed claim's
