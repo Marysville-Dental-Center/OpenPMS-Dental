@@ -83,6 +83,15 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Waiting for signature and prior visit",SchedulingReleaseLogic.GetStateText(releaseWaiting,funcDate));
 				releaseWaiting.WaitingFor.Remove("Signature");
 				Assert.AreEqual("Waiting for prior visit",SchedulingReleaseLogic.GetStateText(releaseWaiting,funcDate));
+				releaseWaiting.WaitingFor.Add("SavedPlan");//TP-DECLINE: no open or chosen treatment option holds a procedure
+				Assert.AreEqual("Waiting for a saved plan and prior visit",SchedulingReleaseLogic.GetStateText(releaseWaiting,funcDate));
+				releaseWaiting.WaitingFor.Remove("PriorVisit");
+				Assert.AreEqual("Waiting for a saved plan",SchedulingReleaseLogic.GetStateText(releaseWaiting,funcDate));
+				releaseWaiting.WaitingFor.Add("Signature");
+				releaseWaiting.WaitingFor.Add("PriorVisit");
+				Assert.AreEqual("Waiting for a saved plan, signature and prior visit",SchedulingReleaseLogic.GetStateText(releaseWaiting,funcDate));
+				releaseWaiting.WaitingFor.Clear();
+				Assert.AreEqual("Waiting for signature",SchedulingReleaseLogic.GetStateText(releaseWaiting,funcDate),"No reason given: signature, as before.");
 				Assert.AreEqual("Options all taken",SchedulingReleaseLogic.GetStateText(MakeRelease("SelfSchedule","Exhausted"),funcDate));
 				Assert.AreEqual("Staff - ASAP",SchedulingReleaseLogic.GetStateText(MakeRelease("StaffSchedule","Open","Asap"),funcDate));
 				Assert.AreEqual("Staff - By date",SchedulingReleaseLogic.GetStateText(MakeRelease("StaffSchedule","Open","ByDate"),funcDate));

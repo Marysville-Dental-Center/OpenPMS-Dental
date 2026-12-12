@@ -72,7 +72,8 @@ other contact about the visit; the layout is fixed by the gallery at 100% and 15
   default). **Urgency is the appointment's priority** (owner, 2026-12-07: "One concept"): the window's existing **ASAP** box follows it
   (Soon and ASAP tick it, Routine and By date clear it) and ticking ASAP sets the urgency to ASAP; the API sets the planned appointment's
   `Priority` the same way, so Open Dental's **ASAP List** shows the urgent ones.
-- **State**, for a release already made: *Online until Jan 30*, *Waiting for signature*, *Waiting for prior visit*, *Options all taken*,
+- **State**, for a release already made: *Online until Jan 30*, *Waiting for a saved plan* (no open or chosen treatment option holds its procedures;
+  [declined treatment plans](declined-treatment-plans.md)), *Waiting for signature*, *Waiting for prior visit*, *Options all taken*,
   *Staff - ASAP*, *Booked Jan 12*, *Auto: Fillings*. For an exhausted release, new options are typed into the grid (saving updates the
   release, which opens again) or **Hand to staff** (`withdrawSchedulingRelease` with `HandToStaff`); **Withdraw** for any open one. Both
   apply when the window is saved, as everything else in it does (the state line says *Withdrawn when the appointment is saved*), so Cancel

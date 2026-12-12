@@ -34,7 +34,7 @@ schedule it, with an urgency and the provider's needs. The release is part of th
 5. Type a **Note to patient** or **Note to staff** if needed, leave **Notify the patient** ticked to send the notice now, and click
    **Save**.
 
-The **State** line then says where the release is: *Online until Apr 30*, *Waiting for signature*, *Options all taken*, *Staff - ASAP*,
+The **State** line then says where the release is: *Online until Apr 30*, *Waiting for a saved plan*, *Waiting for signature*, *Options all taken*, *Staff - ASAP*,
 *Booked Mar 12*. The Chart's **Scheduling** column shows the same line for each planned appointment.
 
 ## Change or end a release

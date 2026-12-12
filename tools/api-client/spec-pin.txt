@@ -9,9 +9,10 @@
 # scheduling releases (docs/specs/api-practice-settings.md, docs/specs/scheduling-releases.md); SREL-1 to main with the release
 # preview; API-SET-2 to main with minors in the form (docs/specs/api-practice-settings.md, section 4.1); PREDET-4 to main with the
 # report of a predetermination the program could not send (docs/specs/predetermination-decision.md, section 3); SREL-3 to main with a
-# release's AnyTime and the capabilities' Features (docs/specs/scheduling-releases.md). Move the pin to the first tag's commit in a
+# release's AnyTime and the capabilities' Features (docs/specs/scheduling-releases.md); TP-DECLINE to main with treatment options (a
+# release waiting for a saved plan, the declines in the patient's plans; docs/specs/declined-treatment-plans.md). Move the pin to the first tag's commit in a
 # package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=a42e5363d9d0216b544453171597583e02a3a563
+commit=62d19555412445b88b9c4f259d86d7724fdfef17
 version=1.0.0-draft
-bundle-sha256=45706b8e52d5419f60985a27129ddf0914161686242fee96324575446f426d5d
+bundle-sha256=193f477cb8a85a1bfe93b321eb5c73ec5fcac1a067f51be8246dbad68a21f0ff

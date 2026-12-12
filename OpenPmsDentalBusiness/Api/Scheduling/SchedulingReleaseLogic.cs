@@ -53,6 +53,9 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		public const string StateWithdrawn="Withdrawn";
 		public const string WaitingSignature="Signature";
 		public const string WaitingPriorVisit="PriorVisit";
+		///<summary>A procedure is on no open or chosen treatment option: the provider has not saved one yet, or it is on declined options only
+		///(TP-DECLINE; the API's spec 62d1955).</summary>
+		public const string WaitingSavedPlan="SavedPlan";
 		public const string UrgencyRoutine="Routine";
 		public const string UrgencySoon="Soon";
 		public const string UrgencyAsap="Asap";
@@ -114,7 +117,7 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			return dict;
 		}
 
-		///<summary>The state line of the Chart's column and the group: "Online until Jan 30", "Waiting for signature", "Waiting for prior visit",
+		///<summary>The state line of the Chart's column and the group: "Online until Jan 30", "Waiting for a saved plan", "Waiting for signature", "Waiting for prior visit",
 		///"Options all taken", "Staff - ASAP", "Booked Jan 12", "Expired Jan 30"; an automatic release is prefixed "Auto: Fillings, ". funcGetAptDate
 		///gives a booked appointment's date (null when not found). Dates in the current culture: a person reads them.</summary>
 		public static string GetStateText(SchedulingRelease? schedulingRelease,Func<long,DateTime?> funcGetAptDate) {
@@ -124,11 +127,23 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 			string text;
 			switch(schedulingRelease.State) {
 				case StateWaiting:
-					bool isSignature=schedulingRelease.WaitingFor.Contains(WaitingSignature);
-					bool isPrior=schedulingRelease.WaitingFor.Contains(WaitingPriorVisit);
-					text=isSignature && isPrior ? "Waiting for signature and prior visit"
-						: isPrior ? "Waiting for prior visit"
-						: "Waiting for signature";
+					//What the release waits for, in the order it comes: a saved plan, its signature, the prior visit. An unknown reason or none reads
+					//as signature, as before.
+					List<string> listWaits=new List<string>();
+					if(schedulingRelease.WaitingFor.Contains(WaitingSavedPlan)) {
+						listWaits.Add("a saved plan");
+					}
+					if(schedulingRelease.WaitingFor.Contains(WaitingSignature)) {
+						listWaits.Add("signature");
+					}
+					if(schedulingRelease.WaitingFor.Contains(WaitingPriorVisit)) {
+						listWaits.Add("prior visit");
+					}
+					if(listWaits.Count==0) {
+						listWaits.Add("signature");
+					}
+					text="Waiting for "+(listWaits.Count==1 ? listWaits[0]
+						: string.Join(", ",listWaits.Take(listWaits.Count-1))+" and "+listWaits[listWaits.Count-1]);
 					break;
 				case StateExhausted:
 					text="Options all taken";
