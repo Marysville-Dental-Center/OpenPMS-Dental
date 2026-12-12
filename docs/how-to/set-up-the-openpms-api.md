@@ -44,7 +44,7 @@ Once a user has signed in and the program has an API session, **Help** > **About
 
 ## Parts of the program that use the API
 
-Some parts of the program read and write their data only through the OpenPMS API (now: routine maintenance). The release that moves a part
+Some parts of the program read and write their data only through the OpenPMS API (now: routine maintenance, e-mail and the communication opt-outs, recalls, statements and aging, and Merge Patients). The release that moves a part
 to the API uses it on every computer from then on; there is nothing to turn on.
 
 1. Before updating the computers to such a release, update the OpenPMS API to the release that serves that part (its release notes list

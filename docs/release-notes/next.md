@@ -171,6 +171,18 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   Desk card charges, refunds, voids and saved cards stay in the program. Database Maintenance's Family Balance no longer asks for a fixed
   password; Security Admin is the check. Without an API that runs a job, its window says so and runs nothing.
   ([How-to](../how-to/run-billing-charges-through-the-openpms-api.md), [design](../specs/od-service-jobs-api.md#7-billing-jobs-repeating-payment-plan-and-recurring-charges-the-family-balancer-automatic-era-posting).)
+- **Statements and aging through the OpenPMS API.** Statements, their documents, e-statement accounts, dunning messages and every aging
+  run now go through the API, on every computer (fork migration step 2026121240). Create List and Send work as before, with a progress
+  window and Cancel in place of Pause; the API e-mails from the clinic's or practice's statement address and sends the electronic ones; the
+  mail and in-person statements come back as one print batch, printed from a preview, and **Print Batches** in the Billing List reopens one
+  that waits. Print and Preview show the API's PDF, drawn from the practice's layouts. Electronic Billing's sign-ins are kept in the
+  API's key store and never shown again. Preferences > Account - General no longer has **Clear aging lock**. Statements sent from the
+  Billing List now record what they billed, as statements printed one at a time always did, so **Late Charges** may now reach them.
+  ([How-to](../how-to/send-statements-and-age-accounts.md), [design](../specs/scheduled-processes-api.md#4-statements).)
+- **Merge Patients through the OpenPMS API.** Tools > Misc Tools > Merge Patients asks its questions as before, the patient fields
+  included, then the API does the merge and moves the image files; the window says when files stayed on the merged chart. The recalls
+  stay on the merged chart, as before, and the kept chart's recalls are brought up to date. The EHR record now moves to the kept patient
+  when only the merged one had it (Open Dental meant to move it but did not). ([How-to](../how-to/send-statements-and-age-accounts.md#merge-patients).)
 - **Notes are typed in group notes** (staff request). A click in a group note's note line puts the cursor exactly there without moving the
   list, and the box is just the note's lines. A procedure's own note is no longer typed in the list: its double-click opens Procedure
   Info, whose note is read-only, and **Group Note** is second on the right-click menu, for one procedure or several. The setting

@@ -167,7 +167,8 @@ computes or checks them.
   runs them; the window says so (INSCHECK-TIME). The OpenPMS API runs both itself, and the API part of Ins Verify Batch's Create
   Adjustments and Change Ins History is written now, all in one design (owner, 2026-12-11 and 2026-12-12;
   [specs/scheduled-processes-api.md](specs/scheduled-processes-api.md)). The HIE export follows the
-  same rule: periodic work runs in the API, never on a program computer (owner, 2026-12-12).
+  same rule: periodic work runs in the API, never on a program computer (owner, 2026-12-12). The statements area, aging and Merge Patients
+  go through the API on the program's side: **built** (SP-STMT, [port note](port-notes/SP-STMT.md)); the API's side is its session's.
 - **The program's other periodic jobs move to the OpenPMS API** (owner, 2026-12-12: "One design, after SP (Recommended)"; "Close gaps
   from open Dental's service"; design: [specs/od-service-jobs-api.md](specs/od-service-jobs-api.md)): one design places each as an API
   job, with an order, built after the Scheduled Processes packages. Today on every program computer: the

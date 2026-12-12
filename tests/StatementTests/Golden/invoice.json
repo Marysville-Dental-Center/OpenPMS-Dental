@@ -1,0 +1,242 @@
+{
+  "source": "OpenPmsDentalBusiness.AccountModules.GetStatementDataSet",
+  "tables": [
+    {
+      "name": "account",
+      "columns": [
+        "AdjNum",
+        "AbbrDesc",
+        "balance",
+        "balanceDouble",
+        "charges",
+        "chargesDouble",
+        "ClaimNum",
+        "ClaimPaymentNum",
+        "clinic",
+        "ClinicNum",
+        "colorText",
+        "credits",
+        "creditsDouble",
+        "date",
+        "DateTime",
+        "dateTimeSort",
+        "description",
+        "InvoiceNum",
+        "IsTransfer",
+        "patient",
+        "PatNum",
+        "paymentsOnObj",
+        "PayNum",
+        "PayPlanNum",
+        "PayPlanChargeNum",
+        "ProcCode",
+        "ProcNum",
+        "ProcNumLab",
+        "procsOnObj",
+        "adjustsOnObj",
+        "prov",
+        "signed",
+        "StatementNum",
+        "ToothNum",
+        "ToothRange",
+        "tth",
+        "SuperFamily"
+      ],
+      "rows": [
+        {
+          "AdjNum": "7",
+          "AbbrDesc": "",
+          "balance": "75.00",
+          "balanceDouble": "75",
+          "charges": "75.00",
+          "chargesDouble": "75",
+          "ClaimNum": "0",
+          "ClaimPaymentNum": "0",
+          "clinic": "",
+          "ClinicNum": "0",
+          "colorText": "-16777031",
+          "credits": "",
+          "creditsDouble": "0",
+          "date": "06/30/2026",
+          "DateTime": "2026-06-30 00:00:00",
+          "dateTimeSort": "2026-12-12 15:42:44",
+          "description": "Professional Discount",
+          "InvoiceNum": null,
+          "IsTransfer": null,
+          "patient": "Casey",
+          "PatNum": "5",
+          "paymentsOnObj": null,
+          "PayNum": "0",
+          "PayPlanNum": "0",
+          "PayPlanChargeNum": "0",
+          "ProcCode": "Adjust",
+          "ProcNum": "0",
+          "ProcNumLab": "",
+          "procsOnObj": "0",
+          "adjustsOnObj": "",
+          "prov": "",
+          "signed": "",
+          "StatementNum": "0",
+          "ToothNum": "",
+          "ToothRange": "",
+          "tth": "",
+          "SuperFamily": null
+        }
+      ]
+    },
+    {
+      "name": "appts",
+      "columns": [
+        "descript",
+        "PatNum"
+      ],
+      "rows": []
+    },
+    {
+      "name": "dynamicPayPlan",
+      "columns": [
+        "AdjNum",
+        "AbbrDesc",
+        "balance",
+        "balanceDouble",
+        "charges",
+        "chargesDouble",
+        "ClaimNum",
+        "ClaimPaymentNum",
+        "clinic",
+        "ClinicNum",
+        "colorText",
+        "credits",
+        "creditsDouble",
+        "date",
+        "DateTime",
+        "dateTimeSort",
+        "description",
+        "InvoiceNum",
+        "IsTransfer",
+        "patient",
+        "PatNum",
+        "paymentsOnObj",
+        "PayNum",
+        "PayPlanNum",
+        "PayPlanChargeNum",
+        "ProcCode",
+        "ProcNum",
+        "ProcNumLab",
+        "procsOnObj",
+        "adjustsOnObj",
+        "prov",
+        "signed",
+        "StatementNum",
+        "ToothNum",
+        "ToothRange",
+        "tth",
+        "SuperFamily"
+      ],
+      "rows": []
+    },
+    {
+      "name": "misc",
+      "columns": [
+        "descript",
+        "value"
+      ],
+      "rows": [
+        {
+          "descript": "FamFinancial",
+          "value": ""
+        },
+        {
+          "descript": "patientPayPlanDue",
+          "value": "0.00"
+        },
+        {
+          "descript": "dynamicPayPlanDue",
+          "value": "0.00"
+        },
+        {
+          "descript": "payPlanDue",
+          "value": "0.00"
+        },
+        {
+          "descript": "balanceForward",
+          "value": "0.00"
+        },
+        {
+          "descript": "patInsEst",
+          "value": "0"
+        },
+        {
+          "descript": "unearnedIncome",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "patient",
+      "columns": [
+        "balance",
+        "balanceDouble",
+        "name",
+        "PatNum"
+      ],
+      "rows": [
+        {
+          "balance": "75.00",
+          "balanceDouble": "75",
+          "name": "Duneport, Casey",
+          "PatNum": "5"
+        },
+        {
+          "balance": "75.00",
+          "balanceDouble": "75",
+          "name": "Entire Family",
+          "PatNum": "5"
+        }
+      ]
+    },
+    {
+      "name": "payplan",
+      "columns": [
+        "AdjNum",
+        "AbbrDesc",
+        "balance",
+        "balanceDouble",
+        "charges",
+        "chargesDouble",
+        "ClaimNum",
+        "ClaimPaymentNum",
+        "clinic",
+        "ClinicNum",
+        "colorText",
+        "credits",
+        "creditsDouble",
+        "date",
+        "DateTime",
+        "dateTimeSort",
+        "description",
+        "InvoiceNum",
+        "IsTransfer",
+        "patient",
+        "PatNum",
+        "paymentsOnObj",
+        "PayNum",
+        "PayPlanNum",
+        "PayPlanChargeNum",
+        "ProcCode",
+        "ProcNum",
+        "ProcNumLab",
+        "procsOnObj",
+        "adjustsOnObj",
+        "prov",
+        "signed",
+        "StatementNum",
+        "ToothNum",
+        "ToothRange",
+        "tth",
+        "SuperFamily"
+      ],
+      "rows": []
+    }
+  ]
+}

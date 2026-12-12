@@ -1,0 +1,281 @@
+{
+  "source": "OpenPmsDentalBusiness.AccountModules.GetStatementDataSet",
+  "tables": [
+    {
+      "name": "account4",
+      "columns": [
+        "AdjNum",
+        "AbbrDesc",
+        "balance",
+        "balanceDouble",
+        "charges",
+        "chargesDouble",
+        "ClaimNum",
+        "ClaimPaymentNum",
+        "clinic",
+        "ClinicNum",
+        "colorText",
+        "credits",
+        "creditsDouble",
+        "date",
+        "DateTime",
+        "dateTimeSort",
+        "description",
+        "InvoiceNum",
+        "IsTransfer",
+        "patient",
+        "PatNum",
+        "paymentsOnObj",
+        "PayNum",
+        "PayPlanNum",
+        "PayPlanChargeNum",
+        "ProcCode",
+        "ProcNum",
+        "ProcNumLab",
+        "procsOnObj",
+        "adjustsOnObj",
+        "prov",
+        "signed",
+        "StatementNum",
+        "ToothNum",
+        "ToothRange",
+        "tth",
+        "SuperFamily"
+      ],
+      "rows": [
+        {
+          "AdjNum": "6",
+          "AbbrDesc": "",
+          "balance": "40.00",
+          "balanceDouble": "40",
+          "charges": "40.00",
+          "chargesDouble": "40",
+          "ClaimNum": "0",
+          "ClaimPaymentNum": "0",
+          "clinic": "",
+          "ClinicNum": "0",
+          "colorText": "-16777031",
+          "credits": "",
+          "creditsDouble": "0",
+          "date": "02/02/2026",
+          "DateTime": "2026-02-02 00:00:00",
+          "dateTimeSort": "2026-12-12 15:42:44",
+          "description": "Professional Discount",
+          "InvoiceNum": null,
+          "IsTransfer": null,
+          "patient": "Morgan",
+          "PatNum": "4",
+          "paymentsOnObj": null,
+          "PayNum": "0",
+          "PayPlanNum": "0",
+          "PayPlanChargeNum": "0",
+          "ProcCode": "Adjust",
+          "ProcNum": "0",
+          "ProcNumLab": "",
+          "procsOnObj": "0",
+          "adjustsOnObj": "",
+          "prov": "",
+          "signed": "",
+          "StatementNum": "0",
+          "ToothNum": "",
+          "ToothRange": "",
+          "tth": "",
+          "SuperFamily": null
+        },
+        {
+          "AdjNum": "0",
+          "AbbrDesc": "",
+          "balance": "-60.00",
+          "balanceDouble": "-60",
+          "charges": "",
+          "chargesDouble": "0",
+          "ClaimNum": "0",
+          "ClaimPaymentNum": "0",
+          "clinic": "",
+          "ClinicNum": "0",
+          "colorText": "-16744448",
+          "credits": "100.00",
+          "creditsDouble": "100",
+          "date": "02/09/2026",
+          "DateTime": "2026-02-09 00:00:00",
+          "dateTimeSort": "2026-12-12 15:42:44",
+          "description": "Check $100.00",
+          "InvoiceNum": null,
+          "IsTransfer": null,
+          "patient": "Morgan",
+          "PatNum": "4",
+          "paymentsOnObj": "3",
+          "PayNum": "3",
+          "PayPlanNum": "0",
+          "PayPlanChargeNum": "0",
+          "ProcCode": "Pay",
+          "ProcNum": "0",
+          "ProcNumLab": "",
+          "procsOnObj": "",
+          "adjustsOnObj": "",
+          "prov": "",
+          "signed": "",
+          "StatementNum": "0",
+          "ToothNum": "",
+          "ToothRange": "",
+          "tth": "",
+          "SuperFamily": null
+        }
+      ]
+    },
+    {
+      "name": "appts",
+      "columns": [
+        "descript",
+        "PatNum"
+      ],
+      "rows": []
+    },
+    {
+      "name": "dynamicPayPlan",
+      "columns": [
+        "AdjNum",
+        "AbbrDesc",
+        "balance",
+        "balanceDouble",
+        "charges",
+        "chargesDouble",
+        "ClaimNum",
+        "ClaimPaymentNum",
+        "clinic",
+        "ClinicNum",
+        "colorText",
+        "credits",
+        "creditsDouble",
+        "date",
+        "DateTime",
+        "dateTimeSort",
+        "description",
+        "InvoiceNum",
+        "IsTransfer",
+        "patient",
+        "PatNum",
+        "paymentsOnObj",
+        "PayNum",
+        "PayPlanNum",
+        "PayPlanChargeNum",
+        "ProcCode",
+        "ProcNum",
+        "ProcNumLab",
+        "procsOnObj",
+        "adjustsOnObj",
+        "prov",
+        "signed",
+        "StatementNum",
+        "ToothNum",
+        "ToothRange",
+        "tth",
+        "SuperFamily"
+      ],
+      "rows": []
+    },
+    {
+      "name": "misc",
+      "columns": [
+        "descript",
+        "value"
+      ],
+      "rows": [
+        {
+          "descript": "FamFinancial",
+          "value": ""
+        },
+        {
+          "descript": "patientPayPlanDue",
+          "value": "0.00"
+        },
+        {
+          "descript": "dynamicPayPlanDue",
+          "value": "0.00"
+        },
+        {
+          "descript": "payPlanDue",
+          "value": "0.00"
+        },
+        {
+          "descript": "balanceForward",
+          "value": "0.00"
+        },
+        {
+          "descript": "patInsEst",
+          "value": "0"
+        },
+        {
+          "descript": "unearnedIncome",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "patient",
+      "columns": [
+        "balance",
+        "balanceDouble",
+        "name",
+        "PatNum"
+      ],
+      "rows": [
+        {
+          "balance": "-60.00",
+          "balanceDouble": "-60",
+          "name": "Copperline, Morgan",
+          "PatNum": "4"
+        },
+        {
+          "balance": "-60.00",
+          "balanceDouble": "-60",
+          "name": "Entire Family",
+          "PatNum": "4"
+        }
+      ]
+    },
+    {
+      "name": "payplan",
+      "columns": [
+        "AdjNum",
+        "AbbrDesc",
+        "balance",
+        "balanceDouble",
+        "charges",
+        "chargesDouble",
+        "ClaimNum",
+        "ClaimPaymentNum",
+        "clinic",
+        "ClinicNum",
+        "colorText",
+        "credits",
+        "creditsDouble",
+        "date",
+        "DateTime",
+        "dateTimeSort",
+        "description",
+        "InvoiceNum",
+        "IsTransfer",
+        "patient",
+        "PatNum",
+        "paymentsOnObj",
+        "PayNum",
+        "PayPlanNum",
+        "PayPlanChargeNum",
+        "ProcCode",
+        "ProcNum",
+        "ProcNumLab",
+        "procsOnObj",
+        "adjustsOnObj",
+        "prov",
+        "signed",
+        "StatementNum",
+        "ToothNum",
+        "ToothRange",
+        "tth",
+        "SuperFamily"
+      ],
+      "rows": []
+    }
+  ]
+}
