@@ -222,6 +222,8 @@ using OpenPmsDental.UI;
 		private Point _pointActionPressed=new Point(-1,-1);
 		///<summary>The cell buttons' tool tip, made on first use.</summary>
 		private ToolTip _toolTipAction;
+		///<summary>CH-DELIVERY: the cell under the mouse whose tool tip FuncGetCellToolTip gave (column, row), or (-1,-1).</summary>
+		private Point _pointToolTipCell=new Point(-1,-1);
 		private const int WM_CONTEXTMENU=0x007B;
 		#endregion Fields - Private
 
@@ -641,6 +643,12 @@ using OpenPmsDental.UI;
 		[Browsable(false)]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Func<GridRow,int,GridCellAction> FuncGetCellAction { get; set; }
+
+		///<summary>CH-DELIVERY (docs/specs/consistency-fixes.md, section 1): a cell's tool tip, asked per row and column as the mouse moves onto it;
+		///null or "" for none. A cell's button (FuncGetCellAction) under the mouse shows its own tool tip instead.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Func<GridRow,int,string> FuncGetCellToolTip { get; set; }
 
 		///<summary>Click to call (CRM-3c): adds a provider of extra items for the row's right-click menu (row, column of the click; the focused row
 		///when the menu is opened from the keyboard). Each time the menu opens, the items go after the window's own items and before Copy Cell
@@ -2557,8 +2565,9 @@ using OpenPmsDental.UI;
 		protected override void OnMouseLeave(EventArgs e) {
 			base.OnMouseLeave(e);
 			_hoverRow=-1;
-			if(_pointActionHover.X!=-1) {
+			if(_pointActionHover.X!=-1 || _pointToolTipCell.X!=-1) {
 				_pointActionHover=new Point(-1,-1);
+				_pointToolTipCell=new Point(-1,-1);
 				_toolTipAction?.SetToolTip(this,"");
 			}
 			Invalidate();
@@ -2580,6 +2589,21 @@ using OpenPmsDental.UI;
 			return new Point(col,row);
 		}
 
+		///<summary>CH-DELIVERY: the cell at point (column, row) when FuncGetCellToolTip gives it a tool tip, or (-1,-1).</summary>
+		private Point HitTestCellToolTip(Point point) {
+			if(FuncGetCellToolTip==null) {
+				return new Point(-1,-1);
+			}
+			int row=PointToRow(point.Y);
+			int col=PointToCol(point.X);
+			if(row<0 || row>=ListGridRows.Count || col<0 || col>=Columns.Count || col>=ListGridRows[row].Cells.Count
+				|| string.IsNullOrEmpty(FuncGetCellToolTip(ListGridRows[row],col)))
+			{
+				return new Point(-1,-1);
+			}
+			return new Point(col,row);
+		}
+
 		///<summary>The button of a cell in client coordinates: a square of the row's height at the cell's right end, inside its gridlines.</summary>
 		private Rectangle GetCellActionRectangle(int row,int col) {
 			GridRow gridRow=ListGridRows[row];
@@ -2592,13 +2616,18 @@ using OpenPmsDental.UI;
 		///<summary>Click to call (CRM-3c): the hovered button and its tool tip.</summary>
 		private void UpdateCellActionHover(Point point) {
 			Point pointHit=HitTestCellAction(point);
-			if(pointHit==_pointActionHover) {
+			Point pointCell=pointHit.X==-1 ? HitTestCellToolTip(point) : new Point(-1,-1);//CH-DELIVERY: a cell's own tool tip
+			if(pointHit==_pointActionHover && pointCell==_pointToolTipCell) {
 				return;
 			}
 			_pointActionHover=pointHit;
+			_pointToolTipCell=pointCell;
 			string toolTipText="";
 			if(pointHit.X!=-1) {
 				toolTipText=FuncGetCellAction(ListGridRows[pointHit.Y],pointHit.X)?.ToolTipText??"";
+			}
+			else if(pointCell.X!=-1) {
+				toolTipText=FuncGetCellToolTip(ListGridRows[pointCell.Y],pointCell.X)??"";
 			}
 			if(_toolTipAction==null && toolTipText!="") {
 				_toolTipAction=new ToolTip();

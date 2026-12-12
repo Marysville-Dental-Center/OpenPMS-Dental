@@ -231,6 +231,19 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			return listDeliveries.Take(MaxListItems).ToList();
 		}
 
+		///<summary>CH-DELIVERY (docs/specs/consistency-fixes.md, section 1): the claim's newest delivery, whatever its state (listClearinghouseDeliveries
+		///with ClaimNum, newest first, Limit=1); null when the API has none for the claim.</summary>
+		public ClearinghouseDelivery? GetNewestDelivery(long claimNum) {
+			CheckServed(OperationIdsDeliveries,MessageNotServedDeliveries);
+			ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghouseDeliveries) {
+				Query=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("ClaimNum",claimNum.ToString(CultureInfo.InvariantCulture)),
+					new KeyValuePair<string,string>("Limit","1"),
+				},
+			};
+			return _funcSession().Send<ClearinghouseDeliveryList>(apiCall).Value!.Items.FirstOrDefault();
+		}
+
 		///<summary>HELD-CLAIMS: sends a held delivery (sendClearinghouseDelivery), on its electronic channel (channel null: the body {}, no Channel) or by
 		///mail (ChannelMail). idempotencyKey: one per delivery and channel, so a retry replays the first answer.</summary>
 		public ClearinghouseDelivery SendDelivery(long deliveryNum,string? channel,string idempotencyKey) {

@@ -68,6 +68,13 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   payer's claim number, Open PMS puts it in the claim's **Original Reference Num** (Edit Claim), where staff typed it by hand before,
   and a correction, replacement or void sends it. A number the claim already has is never replaced. Fixed with it: a 277 that did not
   carry the claim's own identifier never found the claim by the patient's name. ([Design](../specs/payer-claim-number.md).)
+- **A claim's delivery in Edit Claim and the outstanding claims.** With the OpenPMS API as the clearinghouse, Edit Claim's **Delivery**
+  row says where a sent claim is: held in Claims to Send, failed (with the reason), to mail, sending, delivered, mailed or cancelled, with
+  **Claims to Send** to open the list holding it and **Send Again** on a failed claim, which asks first and puts the claim back to Waiting
+  to Send. Setting a held, to-mail or sending claim back to Waiting to Send, Resend and Send ask first, so the payer does not get two
+  copies. Outstanding Insurance Claims has a **Delivery** column (Held, Failed, To mail). Fixed with it: Claims to Send's advice for a
+  failed claim (print it from Insurance Claims) did not work for a claim marked Sent; a failed claim sent again since shows **Sent again**.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#a-claims-delivery), [design](../specs/consistency-fixes.md#1-f1-a-claims-delivery-state-in-edit-claim-and-the-outstanding-claims-ch-delivery).)
 - **Initial or Replacement kept on the procedures.** A crown, bridge or denture marked Initial or Replacement in Edit Claim's **Crown,
   Bridge, or Denture** box is now saved on each of the claim's prostheses, so the electronic claim no longer asks again for what was chosen
   on the claim; the paper claim prints what the procedures say. **No** is offered only for a claim without one. A claim made before this

@@ -435,6 +435,10 @@ OpenPmsDental/Forms/FormClaimEdit.designer.cs	butViewEra	8,444	94,23
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butPickProvTreat	556,116	23,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butPickProvBill	556,89	23,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butResend	210,116	51,23	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelDelivery	22,170	88,23	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelDeliveryState	116,170	463,23	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	butClaimsToSend	116,197	108,23	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	butSendAgain	230,197	88,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	textDateSent	116,116	88,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelDateSent	46,116	64,23	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	comboClaimForm	400,62	150,23	

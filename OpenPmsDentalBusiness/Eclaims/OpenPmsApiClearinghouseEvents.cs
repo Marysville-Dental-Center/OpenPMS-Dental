@@ -85,6 +85,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(listDeliveries,funcPatientNames,funcCarrierNames);
 			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
+			if(isFailed) {
+				OpenPmsApiClaimDelivery.ReadSentAgain(clearinghouseApiClient,listRows);//CH-DELIVERY: a claim sent again since
+			}
 			return listRows;
 		}
 

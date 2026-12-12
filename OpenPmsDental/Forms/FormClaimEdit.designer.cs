@@ -298,6 +298,10 @@
 			this.butPickProvTreat = new OpenPmsDental.UI.Button();
 			this.butPickProvBill = new OpenPmsDental.UI.Button();
 			this.butResend = new OpenPmsDental.UI.Button();
+			this.labelDelivery = new System.Windows.Forms.Label();
+			this.labelDeliveryState = new System.Windows.Forms.Label();
+			this.butClaimsToSend = new OpenPmsDental.UI.Button();
+			this.butSendAgain = new OpenPmsDental.UI.Button();
 			this.textDateSent = new OpenPmsDental.ValidDate();
 			this.labelDateSent = new System.Windows.Forms.Label();
 			this.comboClaimForm = new OpenPmsDental.UI.ComboBox();
@@ -3114,6 +3118,46 @@
 			this.butResend.Text = "Resend";
 			this.butResend.Click += new System.EventHandler(this.butResend_Click);
 			// 
+			// labelDelivery
+			// 
+			this.labelDelivery.Location = new System.Drawing.Point(22, 170);
+			this.labelDelivery.Name = "labelDelivery";
+			this.labelDelivery.Size = new System.Drawing.Size(88, 23);
+			this.labelDelivery.TabIndex = 169;
+			this.labelDelivery.Text = "Delivery";
+			this.labelDelivery.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.labelDelivery.Visible = false;
+			// 
+			// labelDeliveryState
+			// 
+			this.labelDeliveryState.AutoEllipsis = true;
+			this.labelDeliveryState.Location = new System.Drawing.Point(116, 170);
+			this.labelDeliveryState.Name = "labelDeliveryState";
+			this.labelDeliveryState.Size = new System.Drawing.Size(463, 23);
+			this.labelDeliveryState.TabIndex = 170;
+			this.labelDeliveryState.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelDeliveryState.Visible = false;
+			// 
+			// butClaimsToSend
+			// 
+			this.butClaimsToSend.Location = new System.Drawing.Point(116, 197);
+			this.butClaimsToSend.Name = "butClaimsToSend";
+			this.butClaimsToSend.Size = new System.Drawing.Size(108, 23);
+			this.butClaimsToSend.TabIndex = 171;
+			this.butClaimsToSend.Text = "Claims to Send";
+			this.butClaimsToSend.Visible = false;
+			this.butClaimsToSend.Click += new System.EventHandler(this.butClaimsToSend_Click);
+			// 
+			// butSendAgain
+			// 
+			this.butSendAgain.Location = new System.Drawing.Point(230, 197);
+			this.butSendAgain.Name = "butSendAgain";
+			this.butSendAgain.Size = new System.Drawing.Size(88, 23);
+			this.butSendAgain.TabIndex = 172;
+			this.butSendAgain.Text = "Send Again";
+			this.butSendAgain.Visible = false;
+			this.butSendAgain.Click += new System.EventHandler(this.butSendAgain_Click);
+			// 
 			// textDateSent
 			// 
 			this.textDateSent.AutoSize = false;
@@ -3771,6 +3815,10 @@
 			this.Controls.Add(this.butPickProvTreat);
 			this.Controls.Add(this.butPickProvBill);
 			this.Controls.Add(this.butResend);
+			this.Controls.Add(this.labelDelivery);
+			this.Controls.Add(this.labelDeliveryState);
+			this.Controls.Add(this.butClaimsToSend);
+			this.Controls.Add(this.butSendAgain);
 			this.Controls.Add(this.textDateSent);
 			this.Controls.Add(this.labelDateSent);
 			this.Controls.Add(this.comboClaimForm);
@@ -4055,6 +4103,10 @@
 		private UI.Button butReverse;
 		private UI.Button butViewEra;
 		private UI.Button butResend;
+		private System.Windows.Forms.Label labelDelivery;
+		private System.Windows.Forms.Label labelDeliveryState;
+		private UI.Button butClaimsToSend;
+		private UI.Button butSendAgain;
 		private UI.Button butPickProvBill;
 		private UI.Button butPickProvTreat;
 		private UI.Button butPickOrderProvReferral;

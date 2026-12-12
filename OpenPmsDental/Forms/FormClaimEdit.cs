@@ -408,6 +408,7 @@ namespace OpenPmsDental{
 				contextAdjust.Items.Remove(menuItemAddAdj);
 			}
 			Lock_Init(isReadOnlyAlready:_isNotAuthorized || _isClinicHidden);//FB-2d-1 part C: one person at a time
+			Delivery_Init();//CH-DELIVERY: the Delivery row of a claim sent through the OpenPMS API, read off the UI thread
 		}
 
 		private void SetBounds(){
@@ -485,6 +486,7 @@ namespace OpenPmsDental{
 					comboClaimStatus.SelectedIndex=_listClaimStatuses.IndexOf(claimStatus);//put it back to previous selection
 				}
 			}
+			Delivery_CheckStatusChange();//CH-DELIVERY: Sent to Waiting to Send asks first while the claim is held, waiting to be mailed or being sent
 		}
 
 		private void butPickOrderProvInternal_Click(object sender,EventArgs e) {
@@ -2940,6 +2942,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
 				return;
 			}
+			if(!Delivery_CanResend()) {//CH-DELIVERY: a claim held, waiting to be mailed or being sent at the OpenPMS API asks first
+				return;
+			}
 			//Check provider terms here instead of SendClaim or ClaimIsValid as we only want to check 
 			//provider term dates when sending claims for the first time.
 			if(!CheckProviderTerm()) {
@@ -3209,6 +3214,9 @@ namespace OpenPmsDental{
 
 		private void butResend_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			if(!Delivery_CanResend()) {//CH-DELIVERY: a claim held, waiting to be mailed or being sent at the OpenPMS API asks first
 				return;
 			}
 			using FormClaimResend formClaimResend=new FormClaimResend();
@@ -4285,6 +4293,7 @@ namespace OpenPmsDental{
 			else {//save for all except Delete
 				SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+_patient.LName+","+_patient.FName,
 					_claim.ClaimNum,dateTimeClaimSecEdit);
+				Delivery_LogOnSave(dateTimeClaimSecEdit);//CH-DELIVERY: Send Again's line
 			}
 			bool receivedAsNoPay=ReceiveAsNoPaymentIfNeeded();
 			//Claim is flagged as Received and the user entered payment information while the window was open.

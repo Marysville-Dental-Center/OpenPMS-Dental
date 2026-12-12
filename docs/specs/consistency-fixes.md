@@ -1,6 +1,6 @@
 # The consistency audit's fixes: delivery state, payer values, the insurance check's time, one alert list, one payer list
 
-Status (2026-12-11): **design, decided** (the owner's answers in section 7), not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
+Status (2026-12-11): **design, decided** (the owner's answers in section 7); CH-DELIVERY (section 1) built ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md)), the others not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
 ([owner-questions.md](../decisions/owner-questions.md#the-consistency-audit-eight-answers-2026-12-11)): "all recommended for the fixes".
 The findings needing no decision (F3, F5) are fixed already and F8 needs no change; F4's answer (the [PreAuth] marker keeps a code only
 the secondary carrier lists) is a change of its own. This document is F1, F2, F6, F9 and F10.
@@ -101,6 +101,8 @@ Failed. A filter for each claim's newest delivery would make that one call (ques
   `OutstandingInsReport` (available and default).
 - `OpenPmsApiClaimsToSend.cs`: `MessageFailedInfo` and the Sent again state.
 - The how-to's Failed line, its "Claims to send" section, the release notes.
+
+**Built** (2026-12-11): [port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), with where the build differs from this section.
 
 **Tests.** `tests/OpenPmsApiTests` (`HeldClaimsApiTests`, `FakeClearinghouseApi.Held.cs`): each state's text, a failed part's reason
 bounded, the newest delivery by `ClaimNum`, the guard's question per state, Cancel Mailing's body and key, the outstanding cells from the

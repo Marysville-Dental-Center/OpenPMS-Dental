@@ -184,6 +184,7 @@ namespace UiRefreshTests {
 							PredetGallery.Prepare(root,window);//PREDET-2: the Predet column's states and the setup window, only when its gallery asks for them
 							ReleaseDefaultsGallery.Prepare(root,window);//SREL-2: the provider's Online Scheduling tab, only when its gallery asks for it
 							ClaimAttachGallery.Prepare(root,window);//CH-ATTACH: Edit Claim's NEA/Manual attachments, only when its gallery asks for them
+							ClaimDeliveryGallery.Prepare(root,window,state);//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (states delivery*)
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks
@@ -728,6 +729,12 @@ namespace UiRefreshTests {
 			if(window==ClaimAttachGallery.WINDOW && state=="attach") {
 				SelectTabPage(root,"tabControlMain","tabAttachments");
 				SelectTabPage(root,"tabControlAttach","tabNEA");
+				return root;
+			}
+			//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (ClaimDeliveryGallery fills them after the font pass).
+			if((window==ClaimDeliveryGallery.WINDOW_CLAIM || window==ClaimDeliveryGallery.WINDOW_OUTSTANDING || window==ClaimDeliveryGallery.WINDOW_HELD)
+				&& state.StartsWith("delivery",StringComparison.Ordinal))
+			{
 				return root;
 			}
 			if(window=="OpenPmsDental.FormRpUnearnedIncome" && state=="lineitem") {

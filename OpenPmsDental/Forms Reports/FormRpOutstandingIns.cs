@@ -28,6 +28,11 @@ namespace OpenPmsDental {
 		private List<ClaimTracking> _listNewClaimTrackings=new List<ClaimTracking>();
 		private List<ClaimTracking> _listOldClaimTrackings=new List<ClaimTracking>();
 		private bool _hasFormLoaded;
+		///<summary>CH-DELIVERY (docs/specs/consistency-fixes.md, section 1): the Delivery field's cells of the last fill, by ClaimNum (only the claims
+		///sent through the OpenPMS API that are held, failed, to mail or unknown).</summary>
+		private Dictionary<long,OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell> _dictDeliveryCells=new Dictionary<long,OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell>();
+		///<summary>CH-DELIVERY: the Delivery column's index in the grid; -1 when the field is not shown.</summary>
+		private int _indexColumnDelivery=-1;
 		#endregion
 
 		public FormRpOutstandingIns() {
@@ -37,6 +42,7 @@ namespace OpenPmsDental {
 			ClickToCall.AddToField(textCarrierPhone,CallKind.Carrier);
 			gridMain.ContextMenuStrip=rightClickMenu;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;
+			gridMain.FuncGetCellToolTip=GetDeliveryToolTip;//CH-DELIVERY: why a delivery is Unknown
 			Lan.F(this);
 		}
 
@@ -143,6 +149,8 @@ namespace OpenPmsDental {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			List<DisplayField> listDisplayFields = DisplayFields.GetForCategory(DisplayFieldCategory.OutstandingInsReport);
+			_indexColumnDelivery=listDisplayFields.FindIndex(x => x.InternalName==OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.FieldDelivery);
+			bool isDeliveryShown=_indexColumnDelivery>=0;
 			foreach(DisplayField fieldCur in listDisplayFields) {
 				HorizontalAlignment textAlign=HorizontalAlignment.Left;
 				GridSortingStrategy sortingStrat = GridSortingStrategy.StringCompare;
@@ -190,6 +198,11 @@ namespace OpenPmsDental {
 					//If it's not on load don't do this check as the user manually set filters.
 					isIgnoreCustomChecked=false;
 				}
+				//CH-DELIVERY: the claims' deliveries at the OpenPMS API, once per fill, only when the field is shown
+				_dictDeliveryCells=isDeliveryShown
+					? OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.ReadOutstandingCellsFromDb(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimsToSend.CreateClient,
+						listOustandingInsClaims.Select(x => x.ClaimNum).ToList())
+					: new Dictionary<long,OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell>();
 				listRows=GetGridRows(listOustandingInsClaims,listDisplayFields,isIgnoreCustomChecked);
 			};
 			try{
@@ -340,6 +353,10 @@ namespace OpenPmsDental {
 						case "PatDOB":
 							row.Cells.Add(claimCur.PatDOB.ToShortDateString());
 							break;
+						case OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.FieldDelivery://CH-DELIVERY: Held, Failed, To mail, Unknown; blank otherwise
+							row.Cells.Add(_dictDeliveryCells.TryGetValue(claimCur.ClaimNum,out OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell deliveryCell)
+								? Lan.g(this,deliveryCell.Text) : "");
+							break;
 						default:
 							row.Cells.Add(Lan.g(this,"MISSING"));
 							break;
@@ -352,6 +369,16 @@ namespace OpenPmsDental {
 			return listRows;
 		}
 		
+		///<summary>CH-DELIVERY: the Delivery cell's tool tip (why it is Unknown); "" for every other cell.</summary>
+		private string GetDeliveryToolTip(GridRow gridRow,int indexColumn) {
+			if(indexColumn!=_indexColumnDelivery || !(gridRow.Tag is RpOutstandingIns.OutstandingInsClaim outstandingInsClaim)
+				|| !_dictDeliveryCells.TryGetValue(outstandingInsClaim.ClaimNum,out OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell deliveryCell))
+			{
+				return "";
+			}
+			return deliveryCell.ToolTip;
+		}
+
 		private void butRefresh_Click(object sender,EventArgs e) {
 			Plugins.HookAddCode(this,"FormRpOutstandingIns.butRefresh_begin");
 			FillGrid();

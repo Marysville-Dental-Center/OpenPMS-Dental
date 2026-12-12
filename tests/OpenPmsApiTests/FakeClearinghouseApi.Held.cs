@@ -21,7 +21,12 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>False: the capabilities leave out the held-claims and payer operations (an API older than them).</summary>
 		public bool IsHeldServed { get; set; }=true;
+		///<summary>Newest first, as the API lists them (the tests add them in that order).</summary>
 		public List<ClearinghouseDelivery> ListDeliveries { get; }=new List<ClearinghouseDelivery>();
+		///<summary>CH-DELIVERY: True: the delivery list answers 403 not_granted (a user with neither Claim Send nor Claim View at the API).</summary>
+		public bool IsDeliveriesForbidden { get; set; }
+		///<summary>CH-DELIVERY: True: the delivery list drops the connection (an API that is not answering).</summary>
+		public bool IsDeliveriesDropped { get; set; }
 		///<summary>Each send the fake carried out (not the replays): the delivery, the channel asked for ("" for none) and the key.</summary>
 		public List<(long deliveryNum,string channel,string key)> ListSends { get; }=new List<(long,string,string)>();
 		///<summary>The channels Send refuses with 422 channel_unavailable (Fax: also unless the payer's Fax channel is Ok with Claims837).</summary>
@@ -99,8 +104,17 @@ namespace OpenPmsApi.Tests {
 		private (int,string,string,string,bool,bool)? AnswerHeld(RecordedRequest recordedRequest,string method,string path,Dictionary<string,string> dictQuery) {
 			string[] arrayParts=path.Split('/',StringSplitOptions.RemoveEmptyEntries);
 			if(method=="GET" && path=="/clearinghouse/deliveries") {
+				if(IsDeliveriesDropped) {
+					return (0,"","","",false,true);
+				}
+				if(IsDeliveriesForbidden) {
+					return FakeApiServer.Problem(403,"not_granted","Not permitted.");
+				}
 				string state=dictQuery.GetValueOrDefault("State","");
-				return Page(ListDeliveries.Where(x => state=="" || x.State==state).ToList(),dictQuery,"/api/v1/clearinghouse/deliveries?State="+state,
+				string claimNum=dictQuery.GetValueOrDefault("ClaimNum","");//CH-DELIVERY: one claim's deliveries, newest first
+				return Page(ListDeliveries.Where(x => state=="" || x.State==state)
+					.Where(x => claimNum=="" || x.ClaimNum?.ToString(CultureInfo.InvariantCulture)==claimNum).ToList(),dictQuery,
+					"/api/v1/clearinghouse/deliveries?State="+state+"&ClaimNum="+claimNum,
 					(listItems,next) => new ClearinghouseDeliveryList { Items=listItems,Next=next,ServerDateTime=DateTimeOffset.UtcNow });
 			}
 			if(method=="POST" && arrayParts.Length==4 && arrayParts[1]=="deliveries" && arrayParts[3]=="Send" && long.TryParse(arrayParts[2],out long deliveryNum)) {

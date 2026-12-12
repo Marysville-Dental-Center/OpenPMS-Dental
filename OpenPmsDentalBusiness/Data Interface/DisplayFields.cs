@@ -519,6 +519,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					listDisplayFields.Add(new DisplayField("DateService",75,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("DateSent",70,displayFieldCategory));
+					listDisplayFields.Add(new DisplayField(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.FieldDelivery,70,displayFieldCategory));//CH-DELIVERY: the claim's delivery at the OpenPMS API (Held, Failed, To mail)
 					listDisplayFields.Add(new DisplayField("DateSentOrig",83,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("TrackStat",100,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("DateStat",70,displayFieldCategory));
@@ -1013,6 +1014,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					listDisplayFields.Add(new DisplayField("DateService",75,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("DateSent",70,displayFieldCategory));
+					listDisplayFields.Add(new DisplayField(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.FieldDelivery,70,displayFieldCategory));//CH-DELIVERY: the claim's delivery at the OpenPMS API (Held, Failed, To mail)
 					listDisplayFields.Add(new DisplayField("DateSentOrig",83,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("TrackStat",100,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("DateStat",70,displayFieldCategory));

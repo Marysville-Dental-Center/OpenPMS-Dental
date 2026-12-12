@@ -3,7 +3,8 @@
 // Send and added To mail: the mailings to print, with Print, View, Mark Mailed and Cancel Mailing. Opened from Insurance Claims (Manage > Send
 // Claims). The API's calls run in a progress window, off the UI thread; the logic is in OpenPmsApiClaimsToSend. API-EVENTS (section 7): while it is
 // open and the OpenPMS API's event stream runs, what is shown is read again quietly on clearinghouse.delivery.* (Held, Failed) and
-// clearinghouse.mailing.* (To mail), the selection kept; Refresh stays.
+// clearinghouse.mailing.* (To mail), the selection kept; Refresh stays. CH-DELIVERY (docs/specs/consistency-fixes.md, section 1): Failed shows Sent
+// again for a claim sent again since, and Edit Claim's Claims to Send opens the window on the view holding the claim (ViewStart).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -38,6 +39,8 @@ namespace OpenPmsDental {
 
 		///<summary>CH-MAIL: the clinic Insurance Claims shows, for To mail's filter; null for all (clinics off, or more than one shown).</summary>
 		public long? ClinicNum { get; set; }
+		///<summary>CH-DELIVERY: the view shown on opening (Edit Claim's Claims to Send opens the one holding the claim); Held by default.</summary>
+		public ClaimsToSendView ViewStart { get; set; }=ClaimsToSendView.Held;
 
 		public FormClaimsHeld() {
 			InitializeComponent();
@@ -55,6 +58,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimsHeld_Load(object sender,EventArgs e) {
+			if(ViewStart!=ClaimsToSendView.Held) {
+				comboShow.SelectedIndex=(int)ViewStart;//ClaimsToSendView is in the order of the Show box
+				FillInfo();
+			}
 			RefreshRows();
 			StartEvents();
 		}
@@ -182,6 +189,7 @@ namespace OpenPmsDental {
 			string state=IsFailedShown() ? ClearinghouseApiClient.StateFailed : ClearinghouseApiClient.StateHeld;
 			List<ClearinghouseDelivery> listDeliveries=new List<ClearinghouseDelivery>();
 			List<ClearinghousePayer>? listPayers=null;
+			Dictionary<long,ClearinghouseDelivery?> dictNewest=new Dictionary<long,ClearinghouseDelivery?>();
 			string error="";
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Reading the claims from the OpenPMS API...");
@@ -193,7 +201,12 @@ namespace OpenPmsDental {
 					error=OpenPmsApiClearinghouse.GetFailureMessage(ex);
 					return;
 				}
-				if(state!=ClearinghouseApiClient.StateHeld || listDeliveries.Count==0) {
+				if(state==ClearinghouseApiClient.StateFailed) {
+					//CH-DELIVERY: each failed claim's newest delivery, so a claim sent again since shows Sent again
+					dictNewest=OpenPmsApiClaimDelivery.ReadNewest(GetClient(),listDeliveries.Select(x => x.ClaimNum??0).ToList());
+					return;
+				}
+				if(listDeliveries.Count==0) {
 					return;
 				}
 				try {
@@ -213,6 +226,7 @@ namespace OpenPmsDental {
 			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(listDeliveries,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
 				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
 			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
+			OpenPmsApiClaimDelivery.ApplySentAgain(listRows,dictNewest);
 			FillGrid(listRows);
 		}
 

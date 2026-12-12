@@ -66,8 +66,10 @@ Until the practice trusts how the API enters claims on a payer's website, each s
 2. Select a claim and click **Send** to send it the way the payer takes it, **Send by Mail** to have it printed with the day's
    mailings instead, or **Send by Fax** to fax it. Send by Fax is enabled when the payer has a claims fax number; it faxes once the
    OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
-3. **Show** > **Failed** lists the claims that could not be sent, with the reason. They are never sent again from here: read the reason,
-   look for the claim on the payer's site first, and if it is not there send it another way (print it from Insurance Claims).
+3. **Show** > **Failed** lists the claims that could not be sent, with the reason. A failed claim may have reached the payer's site part
+   way: look for it there first. If it is not there, open the claim (double-click) and press **Send Again** (see
+   [A claim's delivery](#a-claims-delivery)); it is then in Insurance Claims, to send again or print. A failed claim sent again since
+   shows **Sent again** in the State column.
 
 ![Claims to Send showing Held: three fictional claims waiting for staff to send them](../screenshots/howto-held-claims.png)
 
@@ -86,6 +88,27 @@ A claim sent by mail (by the payer's choice, or with Send by Mail) waits in **To
 another way), with the reason.
 
 ![Claims to Send showing To mail: three fictional packets, two waiting and one printed](../screenshots/howto-claims-to-mail.png)
+
+## A claim's delivery
+
+A claim sent through the OpenPMS API shows **Sent** as soon as the API takes it; the API then delivers it, holds it for a person, queues
+it for mail, or fails it. **Edit Claim** shows where it is in its **Delivery** row, under Date Sent: **Held**, **Failed** with the reason,
+**To mail**, **Sending**, **Delivered** (with the payer's reference when there is one), **Mailed** or **Cancelled**. Seeing it needs the
+Claim Send or Claim View permission.
+
+- **Claims to Send** (for a held, failed or to-mail claim) opens that window on the list holding the claim.
+- **Send Again** (on a failed claim; Claim Send permission) quotes the reason and asks first: if the claim is on the payer's site already,
+  do not send it again. **Yes** sets Claim Status to Waiting to Send; click **Save**, then send or print the claim from Insurance Claims as
+  usual. The security log records which delivery failed.
+- Changing Claim Status from Sent to Waiting to Send, **Resend** and **Send** ask first while the claim is held, waiting to be mailed or
+  being sent, so the payer does not get two copies: for a held claim **Yes** opens Claims to Send and **No** changes it anyway; for a claim
+  to mail **Yes** cancels the mailing and goes on.
+
+**Outstanding Insurance Claims** (**Reports** > **Standard**, or **Outstanding Claims** in Send Claims) has a **Delivery** column: **Held**, **Failed**, **To mail**, or **Unknown** when the
+API did not answer (hover over the cell for why); blank otherwise. A practice that chose its own columns adds it in **Setup** >
+**Display Fields** > **Outstanding Ins Report**.
+
+![Edit Claim of a fictional claim whose delivery failed: the Delivery row with the reason, Claims to Send and Send Again](../screenshots/howto-claim-delivery-failed.png)
 
 ## Payers
 
@@ -108,4 +131,6 @@ Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-AP
 the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-mailings-to-print-in-claims-to-send),
 [port note CH-MAIL](../port-notes/CH-MAIL.md); the payers: [design](../specs/clearinghouse-followups.md#5-ch-payers-the-payers-settings-and-payers-the-practice-adds),
 [port note CH-PAYERS](../port-notes/CH-PAYERS.md);
-attachments: [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments), [port note CH-ATTACH](../port-notes/CH-ATTACH.md).
+attachments: [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments), [port note CH-ATTACH](../port-notes/CH-ATTACH.md);
+a claim's delivery: [design](../specs/consistency-fixes.md#1-f1-a-claims-delivery-state-in-edit-claim-and-the-outstanding-claims-ch-delivery),
+[port note CH-DELIVERY](../port-notes/CH-DELIVERY.md).

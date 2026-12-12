@@ -54,8 +54,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	public static partial class OpenPmsApiClaimsToSend {
 		public const string MessageAlreadySent="This claim was already sent.";
 		public const string MessagePayerChanged="Someone changed this payer meanwhile. It was reloaded; set it again if you still want to.";
-		public const string MessageFailedInfo="A failed claim is not sent again from here: it may have reached the payer's site part way. Read its "
-			+"reason, look for the claim on the payer's site first, then send it another way if it is not there (a printed claim from Insurance Claims).";
+		public const string MessageFailedInfo="A failed claim may have reached the payer's site part way: look for it there first. If it is not there, open the "
+			+"claim (double-click) and press Send Again; it is then in Insurance Claims to send again or print. Sent again: the claim was sent again since.";
 		public const string MessageSettingLine="Send claims automatically: otherwise each claim to the payer waits in Claims to Send until someone sends it. "
 			+"Click a payer's cell to change it. The setting applies only to payers whose claims are entered on their website.";
 		public const string MessageHeldInfo="Each claim here waits for someone to send it. Send sends it the way the payer takes it; Send by Mail prints it "
