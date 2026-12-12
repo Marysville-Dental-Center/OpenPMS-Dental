@@ -58,6 +58,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   payer's claim number, Open PMS puts it in the claim's **Original Reference Num** (Edit Claim), where staff typed it by hand before,
   and a correction, replacement or void sends it. A number the claim already has is never replaced. Fixed with it: a 277 that did not
   carry the claim's own identifier never found the claim by the patient's name. ([Design](../specs/payer-claim-number.md).)
+- **Initial or Replacement kept on the procedures.** A crown, bridge or denture marked Initial or Replacement in Edit Claim's **Crown,
+  Bridge, or Denture** box is now saved on each of the claim's prostheses, so the electronic claim no longer asks again for what was chosen
+  on the claim; the paper claim prints what the procedures say. **No** is offered only for a claim without one. A claim made before this
+  sends as it was chosen. ([How-to](../how-to/choose-initial-or-replacement-on-a-claim.md), [design](../specs/claim-prosthesis-choice.md).)
 - **Declined treatment options.** When the provider saves several treatment plans as options and the patient signs one in the patient
   portal or on the tablet, the Treatment Plan module shows the others as declined, in their own Declined and Chose columns; nothing is
   deleted, and a declined option cannot be signed. A plan's responsible party moved from under its heading to a Resp Party column.

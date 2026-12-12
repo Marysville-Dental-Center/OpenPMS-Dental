@@ -2176,3 +2176,12 @@ After the build, the owner asked to rename group notes (2026-12-11): 'Replace th
 the rename should go (it reaches the menu, the window, the Progress Notes row, Preferences, Security's permission, alerts and Database
 Maintenance, and the `~GRP~` code's own description is a row of Open Dental's table, which the program may not change), the owner answered:
 "don't change it then, keep as is". Group notes keep the name "Group Note".
+
+## A claim's Initial or Replacement: one record (2026-12-11)
+
+Reported by the owner: "When a claim has a crown/bridge/denture, I need to select of its initial or replacement. I already selected initial,
+but it still says I need to select initial or replacement." Edit Claim kept the choice on the claim, which the paper form prints, while the
+electronic claim reads each procedure's own. Asked whether one should copy the other: "having 2 places is a problem. Can the 2 always be
+insync?" Offered the procedure or the claim as the one record, the owner answered: "can we converge to electric claim only? it's the same
+prodcure. paper or electric is just the mechanism of how it's sent". The procedure's choice is the only record; Edit Claim shows and sets it
+for the claim's prostheses, and the paper form prints what they say ([claim-prosthesis-choice.md](../specs/claim-prosthesis-choice.md)).

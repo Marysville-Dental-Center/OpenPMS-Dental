@@ -28,6 +28,12 @@ namespace OpenPmsDental{
 		private List<ClaimProc> _listClaimProcs;
 		/// <summary>List of all procedures for this patient.  Used to get descriptions, etc.</summary>
 		private List<Procedure> _listProcedures;
+		///<summary>Open PMS (CLAIM-PROSTH): the claim's own box as stored, and what Edit Claim showed (Prosth_Fill), so saving writes the procedures
+		///only when the person chose.</summary>
+		private string _prosthCodeStored="";
+		private DateTime _prosthDatePriorStored=DateTime.MinValue;
+		private string _prosthCodeShown="";
+		private string _prosthDateTextShown="";
 		private Patient _patient;
 		private Family _family;
 		private List <InsPlan> _listInsPlans;
@@ -876,6 +882,9 @@ namespace OpenPmsDental{
 			checkIsOutsideLab.Checked=_claim.IsOutsideLab;
 			FillGrids(false);
 			FillAttachments();
+			if(Prosth_IsOffered()) {
+				Prosth_Fill(Prosth_GetValue());//Open PMS (CLAIM-PROSTH): after FillGrids, which reads the claim's procedures
+			}
 		}
 
 		///<summary>If valCodeIdx>listClaimValCodes.Count then nothing will happen, otherwise it will fill the text boxes with appropriate values
@@ -2429,6 +2438,83 @@ namespace OpenPmsDental{
 			formPayment.ShowDialog();
 		}
 
+		#region Open PMS (CLAIM-PROSTH): Initial or Replacement kept on the procedures
+		///<summary>True where Edit Claim shows Crown, Bridge, or Denture (not in Canada, which has its own fields, nor for a medical clinic).
+		///Read from the same conditions as Load, not from Visible, which is false until the window is shown.</summary>
+		private bool Prosth_IsOffered() {
+			return !CultureInfo.CurrentCulture.Name.EndsWith("CA") && !Clinics.IsMedicalPracticeOrClinic(comboClinic.ClinicNumSelected);
+		}
+
+		///<summary>The claim's value worked out from its procedures (a claim made before this counts its own box for a procedure with none).</summary>
+		private ClaimProsthesisValue Prosth_GetValue() {
+			return ClaimProsthesis.GetValue(_claim,ClaimProsthesis.GetProcsOnClaim(_listClaimProcsForClaim,_listProcedures),x => ProcedureCodes.GetProcCode(x));
+		}
+
+		///<summary>Shows the value: No only for a claim without a prosthesis procedure, Initial and Replacement only for one with; none checked
+		///while a prosthesis procedure has no choice. Remembers what was shown, so saving writes the procedures only when the person chose.</summary>
+		private void Prosth_Fill(ClaimProsthesisValue claimProsthesisValue) {
+			_prosthCodeStored=_claim.IsProsthesis;
+			_prosthDatePriorStored=_claim.PriorDate;
+			radioProsthN.Enabled=!claimProsthesisValue.HasProsthesis;
+			radioProsthI.Enabled=claimProsthesisValue.HasProsthesis;
+			radioProsthR.Enabled=claimProsthesisValue.HasProsthesis;
+			radioProsthN.Checked=claimProsthesisValue.Code==ClaimProsthesis.CODE_NO;
+			radioProsthI.Checked=claimProsthesisValue.Code==ClaimProsthesis.CODE_INITIAL;
+			radioProsthR.Checked=claimProsthesisValue.Code==ClaimProsthesis.CODE_REPLACEMENT;
+			textPriorDate.Text=claimProsthesisValue.Code==ClaimProsthesis.CODE_REPLACEMENT && claimProsthesisValue.DatePrior.Year>1880
+				? claimProsthesisValue.DatePrior.ToShortDateString() : "";
+			_claim.IsProsthesis=claimProsthesisValue.Code;
+			_prosthCodeShown=claimProsthesisValue.Code;
+			_prosthDateTextShown=textPriorDate.Text;
+		}
+
+		///<summary>Writes the choice to the claim's prosthesis procedures: what the person chose here (Initial or Replacement to every one; a new
+		///Prior Date alone to the replacements), or else, for a claim made before this, its own box to the procedures with no choice of their own.
+		///Then the claim's own columns take the value worked out from the procedures, so a report reading them agrees.</summary>
+		private void Prosth_Update() {
+			if(!Prosth_IsOffered()) {
+				return;
+			}
+			List<Procedure> listProcs=ClaimProsthesis.GetProcsOnClaim(_listClaimProcsForClaim,_listProcedures);
+			bool isCodeChosen=_claim.IsProsthesis!=_prosthCodeShown;
+			bool isDateChosen=textPriorDate.Text!=_prosthDateTextShown;
+			List<(Procedure procedureNew,Procedure procedureOld)> listChanges;
+			if(isCodeChosen) {
+				listChanges=ClaimProsthesis.GetChanges(listProcs,x => ProcedureCodes.GetProcCode(x),_claim.IsProsthesis,PIn.Date(textPriorDate.Text),isBlankOnly:false);
+			}
+			else if(isDateChosen && _claim.IsProsthesis==ClaimProsthesis.CODE_REPLACEMENT) {
+				Claim claimStored=_claim.Copy();
+				claimStored.IsProsthesis=_prosthCodeStored;
+				claimStored.PriorDate=_prosthDatePriorStored;
+				List<Procedure> listReplacements=listProcs.FindAll(x => ClaimProsthesis.ForClaim(x,claimStored).Prosthesis==ClaimProsthesis.CODE_REPLACEMENT);
+				listChanges=ClaimProsthesis.GetChanges(listReplacements,x => ProcedureCodes.GetProcCode(x),ClaimProsthesis.CODE_REPLACEMENT,PIn.Date(textPriorDate.Text),
+					isBlankOnly:false);
+			}
+			else {
+				listChanges=ClaimProsthesis.GetChanges(listProcs,x => ProcedureCodes.GetProcCode(x),_prosthCodeStored,_prosthDatePriorStored,isBlankOnly:true);
+			}
+			foreach((Procedure procedureNew,Procedure procedureOld) in listChanges) {
+				Procedures.Update(procedureNew,procedureOld);
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,procedureNew.PatNum,Lan.g(this,"Edit Claim set the procedure's Prosthesis Replacement")
+					+" ("+ProcedureCodes.GetStringProcCode(procedureNew.CodeNum)+"): "+procedureNew.Prosthesis
+					+(procedureNew.DateOriginalProsth.Year>1880 ? " "+procedureNew.DateOriginalProsth.ToShortDateString() : ""),procedureNew.ProcNum,
+					procedureOld.DateTStamp);
+				int index=_listProcedures.FindIndex(x => x.ProcNum==procedureNew.ProcNum);
+				if(index>=0) {
+					_listProcedures[index]=procedureNew;
+				}
+			}
+			ClaimProsthesisValue claimProsthesisValue=ClaimProsthesis.GetValue(null,ClaimProsthesis.GetProcsOnClaim(_listClaimProcsForClaim,_listProcedures),
+				x => ProcedureCodes.GetProcCode(x));
+			_claim.IsProsthesis=claimProsthesisValue.Code;
+			_claim.PriorDate=claimProsthesisValue.Code==ClaimProsthesis.CODE_REPLACEMENT ? claimProsthesisValue.DatePrior : DateTime.MinValue;
+			_prosthCodeStored=_claim.IsProsthesis;
+			_prosthDatePriorStored=_claim.PriorDate;
+			_prosthCodeShown=_claim.IsProsthesis;
+			_prosthDateTextShown=textPriorDate.Text;
+		}
+		#endregion Open PMS (CLAIM-PROSTH)
+
 		private void radioProsthN_Click(object sender, System.EventArgs e) {
 			_claim.IsProsthesis="N";
 		}
@@ -3583,6 +3669,7 @@ namespace OpenPmsDental{
 			_claim.PreAuthString=textPredeterm.Text;
 			//isprosthesis handled earlier
 			_claim.PriorDate=PIn.Date(textPriorDate.Text);
+			Prosth_Update();//Open PMS (CLAIM-PROSTH): the choice is written to the claim's procedures, the only record of it
 			_claim.ReasonUnderPaid=textReasonUnder.Text;
 			_claim.ClaimNote=textNote.Text;
 			//ispreauth

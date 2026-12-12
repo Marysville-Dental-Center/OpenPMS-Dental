@@ -39,6 +39,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set visits on procedure buttons](set-visits-on-procedure-buttons.md) | A button's codes given visits, so plans made with several buttons come out in visit order |
 | [See which treatment options a patient declined](see-declined-treatment-options.md) | The saved plans a patient declined by signing another option, labelled in the Treatment Plan module |
 | [Find a patient by a claim number](find-a-patient-by-claim-number.md) | The payer's claim number, or the one Open PMS sent, typed in Select Patient's Claim Number |
+| [Choose Initial or Replacement on a claim](choose-initial-or-replacement-on-a-claim.md) | A crown, bridge or denture marked Initial or Replacement in Edit Claim, kept on its procedures for the paper and electronic claim |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |
 | [Work in a window beside the program](work-in-a-window-beside-the-program.md) | Perio Chart, Edit Patient, Commlog and other records kept open while you use the rest of the program |
 | [See two modules at once](see-two-modules-at-once.md) | A module in its own window beside the main window, both on the current patient |

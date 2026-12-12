@@ -121,7 +121,8 @@ password in every request and checks no permissions on the server, so it is neit
   **Status:** API-SET-1 built ([port note](port-notes/API-SET-1.md), [how-to](how-to/set-up-patient-forms-and-the-patient-app.md)): the
   catalog, Setup > CRM, Front Desk Devices, the Workflow window's Settings and maintenance's work days moved to it, Setup > eForms'
   **Settings** and **Patient App** tabs, the permission Patient Services Setup, and the unused Setup > OpenPMS API > Practice settings
-  window removed. Next: API-SET-2 (forms' due rules, minors in the form), API-SET-3 (online scheduling's booking rule sets).
+  window removed. API-SET-2 (forms' due rules, minors in the form; [port note](port-notes/API-SET-2.md)) and API-SET-3 (online
+  scheduling's booking rule sets; [port note](port-notes/API-SET-3.md)) built too.
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

@@ -1596,6 +1596,7 @@ namespace OpenPmsDentalBusiness
 					#region Service Line
 					proc=Procedures.GetProcFromList(procList,claimProcs[j].ProcNum);
 					procCode=ProcedureCodes.GetProcCode(proc.CodeNum);
+					proc=ClaimProsthesis.ForClaim(proc,procCode,claim);//Open PMS (CLAIM-PROSTH): a prosthesis with no choice of its own takes the claim's (a claim made before the choice moved to the procedures)
 					//2400 LX: Service Line Number.
 					sw.Write("LX"+s+(j+1).ToString());//LX01 1/6 Assigned Number:
 					EndSegment(sw);
@@ -3237,6 +3238,7 @@ namespace OpenPmsDentalBusiness
 				string p="proc"+(i+1).ToString()+"-";
 				proc=Procedures.GetProcFromList(procList,claimProcs[i].ProcNum);
 				procCode=ProcedureCodes.GetProcCode(proc.CodeNum);
+				proc=ClaimProsthesis.ForClaim(proc,procCode,claim);//Open PMS (CLAIM-PROSTH): a prosthesis with no choice of its own takes the claim's (a claim made before the choice moved to the procedures)
 				if(ProcMultiVisits.IsProcInProcess(proc.ProcNum)) {
 					//The UI blocks claims from being created with In Process procedures attached.
 					//However, it is possible to create a claim when the procedures are complete,
@@ -3327,11 +3329,11 @@ namespace OpenPmsDentalBusiness
 					if(procCode.IsProsth) {
 						if(proc.Prosthesis=="") {//they didn't enter whether Initial or Replacement
 							Comma(strb);
-							strb.Append("procedure "+procCode.ProcCode+" must indicate prosthesis Initial or Replacement");
+							strb.Append(ClaimProsthesis.GetMessageMissing(procCode));
 						}
 						if(proc.Prosthesis=="R"	&& proc.DateOriginalProsth.Year<1880) {//if a replacement, they didn't enter a date
 							Comma(strb);
-							strb.Append("procedure "+procCode.ProcCode+" must indicate prosthesis Original Date");
+							strb.Append(ClaimProsthesis.GetMessageMissingDate(procCode));
 						}
 					}
 				}

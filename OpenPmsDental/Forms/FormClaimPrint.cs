@@ -41,6 +41,9 @@ namespace OpenPmsDental{
 		private List<ClaimProc> _listClaimProcsForPat;
 		///<summary>All procedures for the patient.</summary>
 		private List<Procedure> _listProcedures;
+		///<summary>Open PMS (CLAIM-PROSTH): the claim's Initial or Replacement worked out from its procedures; null until the claim's procedures
+		///are read, when the claim's own box is printed.</summary>
+		private ClaimProsthesisValue _claimProsthesisValue;
 		///<summary></summary>
 		private List <InsPlan> _listInsPlans;
 		//private InsPlan[] MedPlanList;
@@ -371,6 +374,9 @@ namespace OpenPmsDental{
 			//List<ClaimProc> ClaimProcList=ClaimProcs.Refresh(PatCur.PatNum);
 			_listClaimProcsForPat=ClaimProcs.Refresh(_claim.PatNum);
 			_listClaimProcsForClaim=ClaimProcs.RefreshForClaim(_claim.ClaimNum);
+			//Open PMS (CLAIM-PROSTH): the claim's Initial or Replacement, worked out from its procedures, the only record of it.
+			_claimProsthesisValue=ClaimProsthesis.GetValue(_claim,ClaimProsthesis.GetProcsOnClaim(_listClaimProcsForClaim,_listProcedures),
+				x => ProcedureCodes.GetProcCode(x));
 			//Customers were sometimes getting supplemental payments to show up before a received claim proc. This would cause the FeeBilled to show as $0.
 			_listClaimProcsForClaim=_listClaimProcsForClaim.OrderBy(x => x.LineNumber)
 				.ThenBy(x => x.Status==ClaimProcStatus.Supplemental).ToList();//Put Supplementals on the bottom since they don't have the FeeBilled set.
@@ -1498,7 +1504,7 @@ namespace OpenPmsDental{
 					#endregion Ortho
 					#region Prosth
 					case "IsNotProsth":
-						if(_claim.IsProsthesis=="N") {
+						if(GetProsthesisCode()=="N") {
 							_stringArrayDisplay[i]="X";
 						}
 						break;
@@ -1512,12 +1518,12 @@ namespace OpenPmsDental{
 						{ 
 							_stringArrayDisplay[i]="X";
 						}
-						else if(_claim.IsProsthesis=="I") {
+						else if(GetProsthesisCode()=="I") {
 							_stringArrayDisplay[i]="X";
 						}
 						break;
 					case "IsNotReplacementProsth":
-						if(_claim.IsProsthesis!="R") {//=='I'nitial or 'N'o
+						if(GetProsthesisCode()!="R") {//=='I'nitial or 'N'o
 							_stringArrayDisplay[i]="X";
 						}
 						break;
@@ -1531,17 +1537,17 @@ namespace OpenPmsDental{
 						{ 
 							_stringArrayDisplay[i]="X";
 						}
-						else if(_claim.IsProsthesis=="R") {
+						else if(GetProsthesisCode()=="R") {
 							_stringArrayDisplay[i]="X";
 						}
 						break;
 					case "DatePriorProsthPlaced":
-						if(_claim.PriorDate.Year > 1860){
+						if(GetProsthesisDatePrior().Year > 1860){
 							if(ClaimFormCur.Items[i].FormatString=="") {
-								_stringArrayDisplay[i]=_claim.PriorDate.ToShortDateString();
+								_stringArrayDisplay[i]=GetProsthesisDatePrior().ToShortDateString();
 							}
 							else {
-								_stringArrayDisplay[i]=_claim.PriorDate.ToString(ClaimFormCur.Items[i].FormatString);
+								_stringArrayDisplay[i]=GetProsthesisDatePrior().ToString(ClaimFormCur.Items[i].FormatString);
 							}
 						}
 						break;
@@ -4982,5 +4988,17 @@ namespace OpenPmsDental{
 			//Close();
 		}
 
+		///<summary>Open PMS (CLAIM-PROSTH): "N", "I", "R" or "" as worked out from the claim's procedures; the claim's own box before they are read.</summary>
+		private string GetProsthesisCode() {
+			return _claimProsthesisValue==null ? _claim.IsProsthesis : _claimProsthesisValue.Code;
+		}
+
+		///<summary>Open PMS (CLAIM-PROSTH): the replacements' original date as worked out from the claim's procedures.</summary>
+		private DateTime GetProsthesisDatePrior() {
+			if(_claimProsthesisValue==null) {
+				return _claim.PriorDate;
+			}
+			return _claimProsthesisValue.Code=="R" ? _claimProsthesisValue.DatePrior : DateTime.MinValue;
+		}
 	}
 }
