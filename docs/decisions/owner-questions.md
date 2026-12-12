@@ -2243,3 +2243,10 @@ DASH-THEME with its own gallery.
 The owner approved gallery G-PREDET-F4 (one rule for a predetermination's need; the Chart reminder names the practice's predetermination
 list when a procedure is there by it; [predetermination-decision.md](../specs/predetermination-decision.md) section 7): "approve F4". The
 approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Gallery G-CH-DELIVERY approved (2026-12-11)
+
+The owner approved gallery G-CH-DELIVERY (consistency fix F1: Edit Claim's Delivery row with Claims to Send and Send Again, the questions
+before resending a claim the API still holds, Outstanding Insurance Claims' Delivery column, Claims to Send's corrected Failed line;
+[CH-DELIVERY](../port-notes/CH-DELIVERY.md)): "G-CH-DELIVERY approve". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
