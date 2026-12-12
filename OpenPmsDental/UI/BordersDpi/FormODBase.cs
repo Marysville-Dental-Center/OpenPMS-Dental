@@ -815,6 +815,12 @@ namespace OpenPmsDental {
 			return framePaintArgs;
 		}
 
+		///<summary>DASH-THEME (docs/specs/dash-theme.md): the colours of an ordinary window's frame from the office's Misc Colors, as this class
+		///paints them; the plain windows the program shows (UiPlainFrame.FuncGetWindowColors: the dashboard's, the progress windows) take them too.</summary>
+		public static FrameColors GetWindowFrameColors(){
+			return FramePainter.GetColors(EnumFrameLook.Window,_colorBorder,_colorBorderOutline,_colorBorderText);
+		}
+
 		///<summary>Takes one of the 3 border colors at a time: the office's Misc Colors item, kept as it is. FramePainter gives the token for an item
 		///that holds Open Dental's stock value, and the office's colour for one it changed (UI-3, section 6).</summary>
 		protected void SetBorderColor(DefCatMiscColors defCatMiscColors,Color color){

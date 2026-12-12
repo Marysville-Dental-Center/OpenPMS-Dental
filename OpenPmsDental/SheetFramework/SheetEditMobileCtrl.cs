@@ -948,6 +948,7 @@ namespace OpenPmsDental {
 			this.Location=new Point(0,0);
 			this.Dock=DockStyle.Fill;
 			_formFloat.Controls.Add(this);
+			CodeBase.UiPlainWindow.Attach(_formFloat);//DASH-THEME: the look and title bar of the program's windows (docs/specs/dash-theme.md)
 			_formFloat.FormClosing+=new FormClosingEventHandler((sender1,e1) => {
 				_formFloat.Controls.Remove(this);
 				_formFloat=null;

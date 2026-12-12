@@ -88,7 +88,7 @@ namespace OpenPmsDentalGraph {
 				using(Brush brushText=new SolidBrush(legendItem.IsEnabled ? this.ForeColor : Color.FromArgb(100,this.ForeColor))) {
 					leftBoxPx+=PaddingPx;
 					SizeF sizeText=e.Graphics.MeasureString(legendItem.ItemName,this.Font);
-					using(Brush hoverBox=new SolidBrush(legendItem.Hovered?Color.LightCoral:panelDraw.BackColor)) {
+					using(Brush hoverBox=new SolidBrush(legendItem.Hovered?UiTheme.GetColor(EnumUiColor.SubtleHover):panelDraw.BackColor)) {
 						if(legendItem.Hovered) {
 							e.Graphics.FillRectangle(hoverBox,leftBoxPx-2,topPx-2,boxEdgePx+4,boxEdgePx+4);
 						}
@@ -119,7 +119,7 @@ namespace OpenPmsDentalGraph {
 				using(Brush brushText=new SolidBrush(legendItem.IsEnabled ? this.ForeColor : Color.FromArgb(100,this.ForeColor))) {
 					topPx+=PaddingPx;
 					SizeF size=e.Graphics.MeasureString(legendItem.ItemName,this.Font);
-					using(Brush hoverBox = new SolidBrush(legendItem.Hovered ? Color.LightCoral : panelDraw.BackColor)) {
+					using(Brush hoverBox = new SolidBrush(legendItem.Hovered ? UiTheme.GetColor(EnumUiColor.SubtleHover) : panelDraw.BackColor)) {
 						if(legendItem.Hovered) {
 							e.Graphics.FillRectangle(hoverBox,leftBoxPx-2,topPx-2,boxEdgePx+4,boxEdgePx+4);
 						}

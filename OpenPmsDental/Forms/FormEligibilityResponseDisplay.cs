@@ -198,6 +198,7 @@ namespace OpenPmsDental {
 			printPreviewDialog.Document = MyPrintDocument;
 			printPreviewDialog.PrintPreviewControl.Zoom = 1.0;
 			((Form)printPreviewDialog).WindowState = FormWindowState.Maximized;
+			CodeBase.UiPlainWindow.Attach(printPreviewDialog);//DASH-THEME: the look and title bar of the program's windows (docs/specs/dash-theme.md)
 			printPreviewDialog.ShowDialog();
 		}
 

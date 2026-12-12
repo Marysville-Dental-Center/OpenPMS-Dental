@@ -914,8 +914,6 @@ OpenPmsDentalGraph/Dashboard/DashboardCellCtrl.Designer.cs	butDrag	BackColor	Sys
 OpenPmsDentalGraph/Dashboard/DashboardCellCtrl.Designer.cs	butEdit	BackColor	SystemColors.Control	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Dashboard/DashboardCellCtrl.Designer.cs	butPrintPreview	BackColor	SystemColors.Control	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Dashboard/DashboardCellCtrl.Designer.cs	butRefresh	BackColor	SystemColors.Control	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
-OpenPmsDentalGraph/Dashboard/DashboardCellCtrl.cs	this	BackColor	Color.Red	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
-OpenPmsDentalGraph/Dashboard/DashboardCellCtrl.cs	this	BackColor	SystemColors.Control	2	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Dashboard/DashboardPanelCtrl.Designer.cs	dashboardCell	BackColor	SystemColors.Control	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Dashboard/DashboardTabCtrl.Designer.cs	butPrintPage	BackColor	SystemColors.Control	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Dashboard/DashboardTabCtrl.cs	(initializer)	BackColor	SystemColors.Control	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token

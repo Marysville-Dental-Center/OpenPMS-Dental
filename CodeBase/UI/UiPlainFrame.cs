@@ -85,6 +85,11 @@ namespace CodeBase {
 		///<summary>For the gallery harness, whose exe is the test host: the program icon to show instead of IconProgram's. Null: IconProgram's.
 		///</summary>
 		public static Icon IconProgramForTest;
+		///<summary>DASH-THEME (docs/specs/dash-theme.md): the colours of the window frame. Set by the program (LayoutManagerForms.SetLooksScale):
+		///the office's Misc Colors item by item, as FormODBase paints its windows, so a plain window inside the program (the dashboard's, the
+		///progress windows, the message box) has the title bar of every other window. Null in the plain exes, which have no office colours: the
+		///stock colours (the tokens).</summary>
+		public static Func<FrameColors> FuncGetWindowColors;
 		///<summary>The program icon once read (IconProgram).</summary>
 		private static Icon _iconProgram;
 		private static bool _isIconProgramRead;
@@ -278,19 +283,25 @@ namespace CodeBase {
 			return framePaintArgs;
 		}
 
+		///<summary>The colours the frame paints with: the program's (FuncGetWindowColors: the office's Misc Colors) when it set them, else the stock
+		///colours (UiFramePainter.GetWindowColorsStock).</summary>
+		public static FrameColors GetWindowColors() {
+			return FuncGetWindowColors?.Invoke()??UiFramePainter.GetWindowColorsStock();
+		}
+
 		///<summary>The title band in the window's client coordinates: its whole width, the band's height from the top.</summary>
 		public static Rectangle GetTitleBarRectangle(Form form) {
 			return new Rectangle(0,0,form.ClientSize.Width,GetHeightTitleBar(form));
 		}
 
 		///<summary>Paints the title band into g (the window's client coordinates): FormODBase's frame from UiFramePainter, clipped to the band. The
-		///stock colours (the tokens; a plain window has no office Misc Colors).</summary>
+		///colours of GetWindowColors (DASH-THEME: the office's Misc Colors inside the program, else the stock colours).</summary>
 		public static void PaintTitleBar(Form form,Graphics g) {
 			System.Drawing.Drawing2D.GraphicsState graphicsState=g.Save();
 			try {
 				g.SetClip(GetTitleBarRectangle(form),System.Drawing.Drawing2D.CombineMode.Intersect);
 				g.TranslateTransform(-1,-1);
-				UiFramePainter.Paint(g,GetFramePaintArgs(form),UiFramePainter.GetWindowColorsStock());
+				UiFramePainter.Paint(g,GetFramePaintArgs(form),GetWindowColors());
 			}
 			finally {
 				g.Restore(graphicsState);
@@ -564,7 +575,7 @@ namespace CodeBase {
 						AssignHandle(_form.Handle);
 					}
 					IsOn=true;
-					UiFramePainter.ApplyDwmCorners(_form.Handle,false,UiFramePainter.GetWindowColorsStock().Outline);
+					UiFramePainter.ApplyDwmCorners(_form.Handle,false,GetWindowColors().Outline);
 					SetWindowPos(_form.Handle,IntPtr.Zero,0,0,0,0,SWP_FRAMECHANGED|SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
 				}
 				catch(Exception) {

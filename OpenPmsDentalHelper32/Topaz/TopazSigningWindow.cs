@@ -50,6 +50,7 @@ namespace OpenPmsDentalHelper32.Topaz {
 			Controls.Add(_butCancel);
 			AcceptButton=_butOk;
 			CancelButton=_butCancel;
+			CodeBase.UiPlainWindow.Attach(this);//DASH-THEME: the look of the program's windows (docs/specs/dash-theme.md); the pad's control is content
 		}
 
 		private static Button NewButton(string text,string name) {

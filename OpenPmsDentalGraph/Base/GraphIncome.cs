@@ -109,6 +109,7 @@ namespace OpenPmsDentalGraph {
 		public GraphIncome() {
 			InitializeComponent();			
 			ChartNumberText.Attach(chart1);//the number labels as the .NET Framework wrote them (S3b-FMT, decision 24)
+			ChartLook.Apply(chart1);//DASH-THEME: the chart in the program's look (docs/specs/dash-theme.md)
 			comboGroupBy.SetDataToEnums<IntervalType>(false,false,(int)IntervalType.Years,(int)IntervalType.Weeks);
 			comboGroupBy.SelectedIndex=2;
 		}

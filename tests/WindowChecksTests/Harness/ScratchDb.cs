@@ -175,6 +175,9 @@ namespace WindowChecksTests {
 				command.ExecuteNonQuery();
 				//No computer of the copy overrides the A to Z folder.
 				Exec(connection,"UPDATE computerpref SET AtoZpath=''");
+				//The monthly Backup Reminder (FormOpenDental's start-up, a dialog nothing answers) waits for no one once the dump is a month old:
+				//the copy says it was answered today.
+				Exec(connection,"UPDATE preference SET ValueString=DATE_FORMAT(CURDATE(),'%Y-%m-%d') WHERE PrefName='BackupReminderLastDateRun'");
 			}
 		}
 

@@ -48,9 +48,17 @@ namespace ImagingDeviceManager.UI {
 			_controller.Changed+=RefreshFromController;
 			FormClosed+=(sender,e) => _controller.Changed-=RefreshFromController;
 			RefreshFromController();
+			CaptureWindowLook.Attach(this);//DASH-THEME: the look of the program's windows when the program set it
 		}
 
 		protected override bool ShowWithoutActivation => true;
+
+		///<summary>DASH-THEME: the program's frame (CaptureWindowLook) takes the window at Load and makes it taller by its title band; laid out
+		///again then, so the window stays at the bottom right of the work area.</summary>
+		protected override void OnLoad(EventArgs e) {
+			base.OnLoad(e);
+			LayoutControls();
+		}
 
 		public Button ButtonCancel => _butCancel;
 
@@ -93,11 +101,12 @@ namespace ImagingDeviceManager.UI {
 		///<summary>Sizes the window to its text and keeps it at the bottom right of the work area.</summary>
 		private void LayoutControls() {
 			TextFormatFlags textFormatFlags=TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl;
-			int y=MarginPx;
+			//DASH-THEME: below the program's title band when the window has it (the frame adds the band's height to Padding.Top at Load).
+			int y=Padding.Top+MarginPx;
 			Size sizeMessage=TextRenderer.MeasureText(_labelMessage.Text,Font,new Size(WidthTextPx,0),textFormatFlags);
 			_labelMessage.Bounds=new Rectangle(MarginPx,y,WidthTextPx,sizeMessage.Height+2);
 			y=_labelMessage.Bottom+MarginPx/2;
-			if(_labelUnassigned.Visible) {
+			if(_controller.UnassignedText!=null) {//DASH-THEME: the controller's state, not Visible, which is false until the window shows
 				Size sizeUnassigned=TextRenderer.MeasureText(_labelUnassigned.Text,Font,new Size(WidthTextPx,0),textFormatFlags);
 				_labelUnassigned.Bounds=new Rectangle(MarginPx,y,WidthTextPx,sizeUnassigned.Height+2);
 				y=_labelUnassigned.Bottom+MarginPx/2;

@@ -143,3 +143,8 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 - **Fixed: CRM contact window stopping the program when placing a call** (staff report): resting the mouse on the Call button
   (or Send, Picture or Add to Open PMS) stopped the program with "Window must be the root of the tree". A button's tooltip is now
   an ordinary tooltip, as WPF expects.
+- **Every window in the new look** (owner report). Graphic Reports' charts (Edit Cell, the dashboard's cells) draw in the program's fonts
+  and colours, each cell with one thin frame, and the print windows' preview in the program's grey; printed and exported charts are
+  unchanged. The imaging capture notice and acquisition status window, the Topaz signing window, the camera windows, the mobile sheet
+  preview and Eligibility Response's print preview have the program's title bar and controls, and the dashboard's and other small windows
+  take the office's title bar colours. ([Design](../specs/dash-theme.md).)

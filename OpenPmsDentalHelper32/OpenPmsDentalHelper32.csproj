@@ -100,4 +100,86 @@
       <Link>ImagingCapture\Metadata\JsonReader.cs</Link>
     </Compile>
   </ItemGroup>
+  <!--
+    DASH-THEME (docs/specs/dash-theme.md): the Topaz signing window calls CodeBase.UiPlainWindow.Attach, the look of the program's windows
+    (the window background token, the program's buttons, its title bar). The helper references no project of this repository, so the shared
+    looks, the theme and the painters they draw with are linked files, as the update copier links them (UpdateFileCopier.csproj).
+  -->
+  <ItemGroup>
+    <Compile Include="..\CodeBase\UI\UiTheme.cs">
+      <Link>CodeBase\UI\UiTheme.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTheme.Colors.cs">
+      <Link>CodeBase\UI\UiTheme.Colors.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTheme.Gdi.cs">
+      <Link>CodeBase\UI\UiTheme.Gdi.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTheme.Metrics.cs">
+      <Link>CodeBase\UI\UiTheme.Metrics.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTheme.Fonts.cs">
+      <Link>CodeBase\UI\UiTheme.Fonts.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTheme.Renderer.cs">
+      <Link>CodeBase\UI\UiTheme.Renderer.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\Icons\UiIcons.cs">
+      <Link>CodeBase\UI\Icons\UiIcons.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\Icons\UiIcons.Gdi.cs">
+      <Link>CodeBase\UI\Icons\UiIcons.Gdi.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\Icons\IconData.g.cs">
+      <Link>CodeBase\UI\Icons\IconData.g.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiControlPaint.cs">
+      <Link>CodeBase\UI\UiControlPaint.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiScrollPaint.cs">
+      <Link>CodeBase\UI\UiScrollPaint.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiSliderPaint.cs">
+      <Link>CodeBase\UI\UiSliderPaint.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiListPaint.cs">
+      <Link>CodeBase\UI\UiListPaint.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiInputFrame.cs">
+      <Link>CodeBase\UI\UiInputFrame.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiDateDropLook.cs">
+      <Link>CodeBase\UI\UiDateDropLook.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiLooks.cs">
+      <Link>CodeBase\UI\UiLooks.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiRadioLook.cs">
+      <Link>CodeBase\UI\UiRadioLook.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiScrollLook.cs">
+      <Link>CodeBase\UI\UiScrollLook.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTrackBarLook.cs">
+      <Link>CodeBase\UI\UiTrackBarLook.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiUpDownLook.cs">
+      <Link>CodeBase\UI\UiUpDownLook.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTabPaint.cs">
+      <Link>CodeBase\UI\UiTabPaint.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiTabLook.cs">
+      <Link>CodeBase\UI\UiTabLook.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiPlainWindow.cs">
+      <Link>CodeBase\UI\UiPlainWindow.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiFramePainter.cs">
+      <Link>CodeBase\UI\UiFramePainter.cs</Link>
+    </Compile>
+    <Compile Include="..\CodeBase\UI\UiPlainFrame.cs">
+      <Link>CodeBase\UI\UiPlainFrame.cs</Link>
+    </Compile>
+  </ItemGroup>
 </Project>

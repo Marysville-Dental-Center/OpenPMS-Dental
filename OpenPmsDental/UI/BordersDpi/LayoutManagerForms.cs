@@ -174,6 +174,11 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 			UiLooks.FuncGetZoom=GetZoomOfLooks;
 			//UI-11-final: the report viewer's dialogs (its messages and data source pass phrase) in the look of the plain windows.
 			fyiReporting.RdlViewer.RdlViewer.ActionAttachLook=form => UiPlainWindow.Attach(form);
+			//DASH-THEME: the plain windows the program shows (the dashboard's, the progress windows) in the title bar colours of its own windows (the
+			//office's Misc Colors), set once like the hooks above.
+			UiPlainFrame.FuncGetWindowColors=FormODBase.GetWindowFrameColors;
+			//DASH-THEME: the capture notice and the acquisition status window of the imaging device library in the look of the plain windows.
+			ImagingDeviceManager.UI.CaptureWindowLook.ActionAttach=form => UiPlainWindow.Attach(form);
 			//UI-CAL: the stock date pickers' drop-down is the program's calendar.
 			UiDateDropLook.FuncCreateCalendar=CreateDropCalendar;
 		}

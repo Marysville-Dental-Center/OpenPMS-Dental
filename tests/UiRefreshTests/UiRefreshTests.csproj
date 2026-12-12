@@ -38,6 +38,8 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <!-- The program's windows and UserControls are built in this test process, never shown. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <!-- DASH-THEME: the graph library's windows and its chart look (ChartLook), built by name in the gallery and the tests. -->
+    <ProjectReference Include="..\..\OpenPmsDentalGraph\OpenPmsDentalGraph.csproj" />
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
 </Project>

@@ -85,6 +85,13 @@ namespace CodeBase {
 			}
 			//UI-PLAIN-2 fix round: an MDI window's client area (the report designer's main window) in the background token, not Windows' AppWorkspace
 			//grey, and flat, without Windows' sunken 3D edge.
+			//DASH-THEME (docs/specs/dash-theme.md): a stock print preview's area around the pages (Windows' AppWorkspace grey, the graph's print
+			//windows) in the token the program's own preview (ODPrintPreviewControl) has there.
+			if(control is System.Windows.Forms.PrintPreviewControl printPreviewControl
+				&& printPreviewControl.BackColor.ToArgb()==SystemColors.AppWorkspace.ToArgb())
+			{
+				printPreviewControl.BackColor=UiTheme.SubtlePressed;
+			}
 			if(control is MdiClient mdiClient) {
 				if(mdiClient.BackColor.ToArgb()==SystemColors.AppWorkspace.ToArgb()) {
 					mdiClient.BackColor=UiTheme.Surface;

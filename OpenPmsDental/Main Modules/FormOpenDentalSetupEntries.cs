@@ -61,6 +61,7 @@ namespace OpenPmsDental {
 				form.BeginInvoke((Action)controlCameraSession.OpenSettingsForSetup);
 			};
 			form.Controls.Add(controlCameraSession);
+			CodeBase.UiPlainWindow.Attach(form);//DASH-THEME: the look and title bar of the program's windows (docs/specs/dash-theme.md)
 			_formCameraSetup=form;
 			form.Show(this);
 		}

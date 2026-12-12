@@ -165,7 +165,7 @@ namespace OpenPmsDentalGraph {
 		}
 
 		private void DashboardCell_DragDrop(object sender,DragEventArgs e) {			
-			this.BackColor=SystemColors.Control;
+			this.BackColor=CodeBase.UiTheme.Surface;//DASH-THEME: the window background token, as UiPlainWindow set it
 			_dockedControl=GetDroppedControl(e);
 			_hasUnsavedChanges=true;
 		}
@@ -175,11 +175,11 @@ namespace OpenPmsDentalGraph {
 				return;
 			}
 			e.Effect=DragDropEffects.All;
-			this.BackColor=Color.Red;
+			this.BackColor=CodeBase.UiTheme.GetColor(CodeBase.EnumUiColor.AccentSubtle);//DASH-THEME: the drop target in the selection token (was red)
 		}
 
 		private void DashboardCell_DragLeave(object sender,EventArgs e) {
-			this.BackColor=SystemColors.Control;
+			this.BackColor=CodeBase.UiTheme.Surface;//DASH-THEME: the window background token, as UiPlainWindow set it
 		}
 
 		public bool CanDrop(DragEventArgs e) {
@@ -341,7 +341,7 @@ namespace OpenPmsDentalGraph {
 			}
 			int thickness = 4;
 			int halfThickness = thickness/2;
-			using(Pen p = new Pen(Color.Red,thickness)) {
+			using(Pen p = new Pen(CodeBase.UiTheme.GetColor(CodeBase.EnumUiColor.Danger),thickness)) {//DASH-THEME: the cell a delete button would remove, in the Danger token (was red)
 				e.Graphics.DrawRectangle(p,new Rectangle(halfThickness,halfThickness,this.ClientSize.Width-thickness,this.ClientSize.Height-thickness));
 			}
 		}

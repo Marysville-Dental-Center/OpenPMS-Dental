@@ -81,8 +81,8 @@ LOOKS = {
     "System.Windows.Forms.ToolStripSeparator": ("yes", "UiToolStripRenderer (UI-6)", NO_COVERAGE, "a menu separator: the token renderer draws it"),
     "System.Windows.Forms.ToolTip": ("keeps", "", NO_COVERAGE, "a component, not a control: Windows 11 draws its themed tooltip (rounded, flat); the program's own is ToolTipOD (UI-4a)"),
     "System.Windows.Forms.ErrorProvider": ("keeps", "", NO_COVERAGE, "Windows' error icon beside a field (a component)"),
-    "System.Windows.Forms.PrintPreviewControl": ("yes", "UiScrollLook (UI-13) scroll bars", "CodeBase/UI/UiScrollLook", "the pages are documents; the scroll bars in the Fluent look (the program's own is ODPrintPreviewControl, UI-4c)"),
-    "System.Windows.Forms.PrintPreviewDialog": ("keeps", "", NO_COVERAGE, WINDOWS_LOOK),
+    "System.Windows.Forms.PrintPreviewControl": ("yes", "UiScrollLook (UI-13) scroll bars; UiPlainWindow (DASH-THEME) the area around the pages", "CodeBase/UI/UiScrollLook", "the pages are documents; the scroll bars in the Fluent look, the area around the pages SubtlePressed as in the program's own ODPrintPreviewControl (UI-4c)"),
+    "System.Windows.Forms.PrintPreviewDialog": ("yes", "UiPlainWindow.Attach (DASH-THEME)", NO_COVERAGE, "a Windows Forms window, not a Windows dialog: the one the program opens (Eligibility Response's print preview) takes the plain windows' look and title bar; the three designer ones are never opened (ThemeCoverageTests)"),
     "System.Windows.Forms.Integration.ElementHost": ("n/a", "", NO_COVERAGE, "hosts a WPF control: the WPF rows below"),
     "System.Windows.Forms.ColorDialog": ("keeps", "", NO_COVERAGE, WINDOWS_LOOK),
     "System.Windows.Forms.FontDialog": ("keeps", "", NO_COVERAGE, WINDOWS_LOOK),
@@ -105,9 +105,9 @@ LOOKS = {
     "System.ComponentModel.Container": ("n/a", "", NO_COVERAGE, NONVISUAL),
     "System.ComponentModel.BackgroundWorker": ("n/a", "", NO_COVERAGE, NONVISUAL),
     "System.Drawing.Printing.PrintDocument": ("n/a", "", NO_COVERAGE, NONVISUAL),
-    "System.Windows.Forms.DataVisualization.Charting.Chart": ("keeps", "", NO_COVERAGE, "the graph library's charts (GraphQuantityOverTime, GraphIncome): content (section 1: reports and graphs), drawn by the chart library in the graph's own colours"),
+    "System.Windows.Forms.DataVisualization.Charting.Chart": ("yes", "ChartLook (DASH-THEME)", NO_COVERAGE, "the graph library's charts (GraphQuantityOverTime, GraphIncome) on screen: titles, axes, grid lines and background in the tokens; the series' colours are the data's, and printed copies keep the chart's own look (UQ-5)"),
     # ---- the graph library (UI-PLAIN) -------------------------------------------------------------------------------------------------------
-    "OpenPmsDentalGraph.Legend": ("keeps", "", NO_COVERAGE, "the graph's legend: chart content (the series' colour keys); its four scroll buttons are stock buttons in the program's look (UiButtonLook)"),
+    "OpenPmsDentalGraph.Legend": ("keeps", "", NO_COVERAGE, "the graph's legend: chart content (the series' colour keys), its hover in the SubtleHover token (DASH-THEME); its four scroll buttons are stock buttons in the program's look (UiButtonLook)"),
     "OpenPmsDentalGraph.Legend.PanelNoFlicker": ("keeps", "", NO_COVERAGE, "the legend's drawing surface: chart content"),
     # ---- the program's own controls -----------------------------------------------------------------------------------------------------
     "OpenPmsDental.UI.Button": ("yes", "UI.Button (UI-4a)", "OpenPmsDental/UI/Button", ""),

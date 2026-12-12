@@ -203,7 +203,7 @@ FormFrame and the tests call; their pixels are unchanged (FrameTests green; Plai
   moves down too, one it takes off moves back;
 - the band is painted on the window's surface (its Paint event) by UiFramePainter with FormODBase's numbers: the band 26 px, the space
   right of the close button 15 px, the 8.25 pt title in the title font token, the icon, the Fluent caption glyphs, the token colours (a plain
-  window has no office Misc Colors). The icon is the window's own where Windows showed one (none on a dialog frame or tool window);
+  program has no office Misc Colors; since DASH-THEME a plain window inside the program takes the office's, `UiPlainFrame.FuncGetWindowColors`). The icon is the window's own where Windows showed one (none on a dialog frame or tool window);
 - WM_NCHITTEST: the band is HTCAPTION (Windows drags, snaps, maximizes on a double-click, shows the system menu on a right-click), its top
   5 px and left 5 px and corner the resize edges on a resizable window that is not maximized (FormODBase's PanelBorders_MouseDown), the
   caption buttons HTCLOSE, HTMAXBUTTON (Windows 11's snap layouts) and HTMINBUTTON at the painter's hit areas; Windows answers for the
@@ -294,8 +294,9 @@ the gallery makes every handle and lays the window out as its Load does before i
 - The merged MDI system menu shows the report window's own icon (MDIChild.resx, the report designer's icon, kept by BrandingTests).
 - In the program the report designer's dialogs open at their AutoScale size (about 1.3 times the designer's under Segoe UI 9); the gallery
   draws them at the designer's size at 100%, as slice 13 did (it runs no OnLoad).
-- The print preview area of FormPrintImage and FormPrintSettings (the graph's print windows) is the stock PrintPreviewControl's
-  AppWorkspace grey, as before; not part of this round.
+- The print preview area of FormPrintImage and FormPrintSettings (the graph's print windows) was the stock PrintPreviewControl's
+  AppWorkspace grey in this round; DASH-THEME gives it the SubtlePressed token, and the charts the program's look
+  ([DASH-THEME.md](DASH-THEME.md)).
 - At 150% the gallery scales the report designer's window but not its 16 px toolbar pictures or the merged report buttons (the harness is
   a 96 dpi process); the band between the report's tabs and the status strip in `RdlDesigner-report` is the MDI area below the report window
   as the harness sizes the never-shown window.

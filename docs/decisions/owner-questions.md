@@ -2260,3 +2260,11 @@ Setup's Payer IDs opens Clearinghouse Payers, with a Search box, a Medicaid colu
 Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' line for other clearinghouses;
 [PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Every window in the new look (2026-12-11)
+
+The owner reported: "edit cell window style doesn't match the theme" (Graphic Reports, a cell's Edit Cell window), then asked: "are there
+more that didn't get to the new theme? fix all of them". So every window staff can see gets the program's look: the graph library's charts
+on screen (printouts unchanged), the imaging capture windows, the Topaz signing window and the windows made inline; a test fails for a new
+window without the look. The windows found and how each gets the look: [dash-theme.md](../specs/dash-theme.md),
+[port note DASH-THEME](../port-notes/DASH-THEME.md).

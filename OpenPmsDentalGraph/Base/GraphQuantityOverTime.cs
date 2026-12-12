@@ -174,8 +174,9 @@ namespace OpenPmsDentalGraph {
 		[Description("Gets or sets the Chart Title's Font")]
 		[Category("Graph")]
 		public System.Drawing.Font TitleFont {
-			get { return chart1.Titles["ChartTitle"].Font; }
-			set { chart1.Titles["ChartTitle"].Font=value; }
+			//DASH-THEME: the screen shows the title token (ChartLook); the font set here is the printed copies'.
+			get { return ChartLook.GetTitleFont(chart1,"ChartTitle"); }
+			set { ChartLook.SetTitleFont(chart1,"ChartTitle",value); }
 		}
 		
 		[Description("Controls the 'Display' combo box. Change value type used on y-axis.")]
@@ -313,6 +314,7 @@ namespace OpenPmsDentalGraph {
 		public GraphQuantityOverTime() {
 			InitializeComponent();
 			ChartNumberText.Attach(chart1);//the number labels as the .NET Framework wrote them (S3b-FMT, decision 24)
+			ChartLook.Apply(chart1);//DASH-THEME: the chart in the program's look on screen, its printouts as before (docs/specs/dash-theme.md)
 			comboChartType.SetDataToEnumsPrimitive<SeriesChartType>(
 				new List<SeriesChartType>(new SeriesChartType[] { SeriesChartType.StackedArea,SeriesChartType.StackedColumn,SeriesChartType.Column,SeriesChartType.Line }));
 			comboGroupBy.SetDataToEnumsPrimitive<IntervalType>((int)IntervalType.Years,(int)IntervalType.Days);

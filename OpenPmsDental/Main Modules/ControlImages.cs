@@ -3118,6 +3118,7 @@ namespace OpenPmsDental{
 			Controls.Remove(controlCameraSession);
 			controlCameraSession.Dock=DockStyle.Fill;
 			form.Controls.Add(controlCameraSession);
+			UiPlainWindow.Attach(form);//DASH-THEME: the look and title bar of the program's windows (docs/specs/dash-theme.md)
 			_formCameraFullScreen=form;
 			form.Show(FindForm());
 			controlCameraSession.Focus();

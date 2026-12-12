@@ -219,6 +219,10 @@ namespace OpenPmsDentalGraph {
 			_onGetSeriesColorOverride=onGetSeriesColor;
 			_onGetODGraphPointsArgs=onGetODGraphPointsArgs;
 			graph.GetRawData=OnGraphGetRawData;
+			//DASH-THEME (docs/specs/dash-theme.md): the cell's and the graph's two borders (one inside the other, a heavy double line in the
+			//program's look) taken off: the dashboard's grid lines frame each cell, and the Edit Cell window frames its one graph.
+			BorderStyle=BorderStyle.None;
+			graph.BorderStyle=BorderStyle.None;
 		}
 		#endregion
 

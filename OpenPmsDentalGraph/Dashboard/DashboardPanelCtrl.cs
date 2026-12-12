@@ -159,6 +159,35 @@ namespace OpenPmsDentalGraph {
 		public DashboardPanelCtrl(DashboardLayout dbItem=null) {
 			InitializeComponent();
 			_dbItem=dbItem;
+			tableLayoutPanel.Paint+=TableLayoutPanel_Paint;
+		}
+
+		///<summary>DASH-THEME (docs/specs/dash-theme.md): the grid lines between the cells (CellBorderStyle Single, Windows' dark grey) drawn
+		///again over themselves in the program's line colour (the Stroke token), at the places the table keeps for them.</summary>
+		private void TableLayoutPanel_Paint(object sender,PaintEventArgs e) {
+			if(tableLayoutPanel.CellBorderStyle!=TableLayoutPanelCellBorderStyle.Single) {
+				return;
+			}
+			int[] arrayWidths=tableLayoutPanel.GetColumnWidths();
+			int[] arrayHeights=tableLayoutPanel.GetRowHeights();
+			int widthAll=arrayWidths.Sum()+arrayWidths.Length;
+			int heightAll=arrayHeights.Sum()+arrayHeights.Length;
+			using(Pen pen=new Pen(CodeBase.UiTheme.Stroke)) {
+				int x=0;
+				for(int i=0;i<=arrayWidths.Length;i++) {
+					e.Graphics.DrawLine(pen,x,0,x,heightAll);
+					if(i<arrayWidths.Length) {
+						x+=arrayWidths[i]+1;
+					}
+				}
+				int y=0;
+				for(int i=0;i<=arrayHeights.Length;i++) {
+					e.Graphics.DrawLine(pen,0,y,widthAll,y);
+					if(i<arrayHeights.Length) {
+						y+=arrayHeights[i]+1;
+					}
+				}
+			}
 		}
 
 		#region Public Methods

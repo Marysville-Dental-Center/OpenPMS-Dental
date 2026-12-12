@@ -98,6 +98,7 @@ namespace OpenPmsDentalGraph {
 						chartCur.Serializer.Save(ms);
 						chartResult.Serializer.Load(ms); //now we have a copy of the chart that we can manipulate without affecting the parent chart.
 					}
+					ChartLook.ApplyPrintLook(chartCur,chartResult);//DASH-THEME: the printout as before, not the screen's look
 					chartResult.Width=chartWidth;
 					chartResult.Height=chartHeight;
 					chartResult.DrawToBitmap(bmp,new Rectangle(((col*chartWidth)+((col)*CHART_SPACING)),((row*chartHeight)+((row)*CHART_SPACING)),chartWidth,chartHeight));

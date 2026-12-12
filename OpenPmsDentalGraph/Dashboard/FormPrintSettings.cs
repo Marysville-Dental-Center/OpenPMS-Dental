@@ -32,6 +32,7 @@ namespace OpenPmsDentalGraph {
 				chart.Serializer.Save(ms);
 				_chartCur.Serializer.Load(ms); //now we have a copy of the chart that we can manipulate without affecting the parent chart.
 			}
+			ChartLook.ApplyPrintLook(chart,_chartCur);//DASH-THEME: the printout as before, not the screen's look
 			_legend=legend.PrintCopy();
 			InitializeComponent();
 			UiPlainWindow.Attach(this);//UI-PLAIN: the look of the program's windows (docs/port-notes/UI-PLAIN.md)

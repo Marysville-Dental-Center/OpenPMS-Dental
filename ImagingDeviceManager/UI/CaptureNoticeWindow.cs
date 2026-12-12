@@ -46,6 +46,7 @@ namespace ImagingDeviceManager.UI {
 			CancelButton=butOK;
 			ClientSize=new Size(TextWidthPx+2*MarginPx,butOK.Bottom+MarginPx);
 			ResumeLayout(false);
+			CaptureWindowLook.Attach(this);//DASH-THEME: the look of the program's windows when the program set it
 		}
 
 		protected override bool ShowWithoutActivation => true;
