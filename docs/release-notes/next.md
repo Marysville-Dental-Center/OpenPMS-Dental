@@ -111,7 +111,8 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   and sends it through the clearinghouse by itself once the provider moves on. The column then shows when it was sent and the payer's
   answer (plan pays / patient pays), and a sent one can be withdrawn with a task. The `[PreAuth]` marker, the Chart reminder and the
   appointment tag follow the decision and count the same codes as the column, the practice's own list included; a code only a secondary
-  carrier lists is still marked `[PreAuth]` (its predetermination is made by hand). Deciding needs the new **Predetermination Decision** permission; the codes, the quiet time and
+  carrier lists is still marked `[PreAuth]` (its predetermination is made by hand). A procedure that only treatment options the patient
+  declined hold shows `Declined` with the date in the column, is not flagged, and gets no predetermination. Deciding needs the new **Predetermination Decision** permission; the codes, the quiet time and
   the follow-up tasks are set in Setup > Family / Insurance > **Predeterminations**. While the answer is out, **Edit Appointment**
   says when it is expected (booked before then, the patient's portion is an estimate), shows the payer's figures once answered, and warns
   in red when the payer's estimate lapses before the visit. When something stops the preauthorization (no clearinghouse, a "Do not bill

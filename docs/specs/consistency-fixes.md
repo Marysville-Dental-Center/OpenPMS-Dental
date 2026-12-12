@@ -8,7 +8,7 @@ the secondary carrier lists) is a change of its own. This document is F1, F2, F6
 It follows the clearinghouse designs ([CH-API](clearinghouse-openpms-api.md), [HELD-CLAIMS](held-claims.md),
 [follow-ups](clearinghouse-followups.md)), the workflow design ([API mode](openpms-api-mode.md) 3.7) and the UI rules
 ([ui-organization.md](ui-organization.md), U1 to U12). The API's text referred to is the specification OpenPMS-Dental-API `62d1955`, the
-commit the program is pinned to (`tools/api-client/spec-pin.txt`).
+commit the program was pinned to when this was written (`tools/api-client/spec-pin.txt`; F7 moved the pin to `0c97d67`).
 
 The rules applied throughout: claims are a database area, so the claim row stays the program's and everything about it stays on the
 database path (owner, 2026-12-10); a value has one home and other components derive from it (common rules, "one authoritative home"); one

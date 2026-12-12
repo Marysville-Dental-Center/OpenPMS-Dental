@@ -21,6 +21,9 @@ and each procedure's state, and files the follow-up tasks.
    - `?` (red): a code the patient's carrier or the practice lists for a predetermination, not decided yet.
    - ☑: a predetermination will be sent. ☐: none. Blank: not decided, not a listed code.
    - `Sent 12/06`, `$820.50 / $430` (the plan pays / the patient pays) and `Lapsed`, as the payer's answer comes in.
+   - `Declined 12/10`: the patient chose another treatment option on that day, and only the options they declined hold this procedure.
+     It cannot be changed and no predetermination is sent for it. If the provider saves the option again, the procedure counts again,
+     with the earlier tick or untick ([see declined treatment options](see-declined-treatment-options.md)).
    Rest the mouse on a cell to see more: when it was sent and when the answer is expected, the payer's notes, when the estimate lapses.
 2. Click a cell to tick it, or click a ticked one to untick it. To decide several at once, select their rows and press **Space**.
 3. Move on. Once the patient's decisions have been left alone for the quiet time (15 minutes unless changed), or as soon as you open
@@ -37,7 +40,7 @@ A sent predetermination is not changed in the column: to withdraw it, right-clic
 pick the task list; a task is filed for the person who calls the payer.
 
 The `[PreAuth]` marker in the Description column, the Chart's reminder and the appointment's PreAuth tag follow the decision: an unticked
-procedure is no longer flagged, and a ticked one shows **PreAuth on its way** in grey. They flag the same codes as the column's `?`,
+procedure is no longer flagged, nor is one only declined options hold, and a ticked one shows **PreAuth on its way** in grey. They flag the same codes as the column's `?`,
 the practice's list included, and also a code only a secondary carrier lists: that predetermination is made by hand, with the
 PreAuthorization button ([one rule](../specs/predetermination-decision.md#7-one-rule-for-needs-a-predetermination)).
 

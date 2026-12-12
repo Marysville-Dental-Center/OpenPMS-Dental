@@ -50,6 +50,14 @@ procedures overlap C's), if it has no row yet.
 - **Sign** refuses a declined plan: "The patient declined this plan on <date> and chose <heading>. To offer it again, save the option again."
 - A declined plan opens, prints and e-mails as before.
 
+## Predeterminations
+
+A procedure that only declined options hold (on at least one declined saved plan and on no saved plan without a decline, and still TP or
+TPi) gets no predetermination: the OpenPMS API's state `DeclinedOption` (specification `0c97d67`) and the program's own rule
+(`TreatPlanDeclines.GetDeclinedOnly`) agree. The Predet column shows it read-only as `Declined <date>`, and the program never puts it
+in a preauthorization it makes or reports it not sent ([predetermination-decision.md](predetermination-decision.md), section 8,
+consistency audit F7).
+
 ## Not in this package
 
 - Reopening a declined plan in the program (it would make the program a second writer of the API's record; the re-save route meets "allow

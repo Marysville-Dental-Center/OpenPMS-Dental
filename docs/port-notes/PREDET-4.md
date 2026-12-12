@@ -94,3 +94,46 @@ with the owner's answer of 2026-12-11 (a code only the secondary carrier lists s
 Tests: `M2CARRIERTests.PredetLogicTests` (+4: the listing, the candidates, the needs without and with the states),
 `M2CARRIERTests.PredetDbTests` (+1: the appointment table and the reminder's read with a practice's code),
 `UiRefreshTests.PreAuthReminderGallery` (opt-in, the gallery's pictures).
+
+## Follow-up: a procedure only declined treatment options hold (2026-12-11)
+
+The consistency audit's finding F7: predeterminations took every TP or TPi procedure as still planned, so after the patient signed option
+B the implant the provider ticked on option A was still made and sent, and still reminded of. The API's session answered with a new state
+(specification OpenPMS-Dental-API `0c97d67`, service `15be56c`); the program's side follows
+([design section 8](../specs/predetermination-decision.md#8-a-procedure-only-declined-treatment-options-hold-declinedoption)).
+
+**The pin** moved from `62d1955` to `0c97d67` (`tools/api-client/spec-pin.txt`, the committed bundle's SHA-256; regenerated from the
+bundle at that commit with `generate_api_client.py --spec`, then `--check`). `ApiModels.g.cs` changed in its pin lines only: enums stay
+strings, so `DeclinedOption` needs no generated change. Every change of the specification between the two commits, checked:
+
+- `f6c2a50` Forms: a consent's Treatment rule counts, for a patient's client and the front desk schedule's `FormsDue`, only treatment on a
+  saved option not declined. Wording only, no field; the program reads neither (staff's `listFormsDue` is unchanged). Compatible.
+- `0c97d67` Predeterminations: `WorkflowPredeterminationState` gains `DeclinedOption`; `reportWorkflowPredeterminationNotSent` answers
+  `409 declined_option` for such a procedure; the `PredeterminationNotSent` alert resolves when only such procedures remain; the
+  `PredeterminationFollowUp` job files no "not back" task for one. Additive; handled below. An API before it keeps saying `Waiting`, and the
+  program's own rule leaves the procedure out all the same.
+
+**What changed:**
+
+- **The rule** (`TreatPlanDeclines.GetDeclinedOnly`, pure, and `GetDeclinedOnlyForPat`, one query when the patient declined anything):
+  the API's words, a procedure TP or TPi on at least one saved plan with a `treatplandecline` row and on no saved plan without one, with
+  the latest decline's date.
+- **The state** (`PredetLogic.STATE_DECLINED_OPTION`, `PredetCellKind.DeclinedOption`): `GetCell` shows `Declined 12/10`, read-only, not
+  highlighted, with its hover text; an undecided procedure no list names stays blank and read-only; a lapsed estimate on a declined option
+  is not asked for again. `GetPreAuthNeed` counts it as not needed (the marker, the Chart reminder and its Create Preauth Now, the
+  appointment tag).
+- **The read** (`PredetL.ReadAsync`): with the states, the patient's declined-only procedures (`PredetRead.DeclinedOnly`);
+  `PredetRead.Find` applies the rule to the API's state (`PredetLogic.ApplyDeclinedOnly`: Sent, Answered and Lapsed keep theirs), so
+  an undecided candidate the API does not list is treated as a decided one is.
+- **Made, sent, reported** (`PredetPreAuths.Run`, `PredetLogic.GetPlan`): a declined-only procedure is left out of the preauthorization
+  and of the report, whatever the API's state or a renewal says (`PredetPlan.ListProcNumsDeclinedOnly`). `PredetClient.ReportNotSent`
+  takes `409 declined_option` as `PredetReportOutcome.DeclinedOption`: logged, not shown, and counted as done (the patient's PREDET-2
+  alerts are cleared as on a report taken).
+- **The module** (`ControlTreat.Predet.cs`): the cell's date, and the run after a read starts only for a procedure still Waiting by the
+  rule. Without an API address nothing changes.
+
+Tests: `M2CARRIERTests.PredetLogicTests` (+4: the cell, the rule applied to each state, the needs with and without the states, the plan),
+`M2CARRIERTests.PredetDbTests` (+1: a run leaves the declined-only crown out of the claim and the report), `BTPTests.TreatPlanDeclineTests`
+(+2: the rule in the API's words, and on the scratch database), `OpenPmsApiTests.PredetReportTests` (+2: `409 declined_option` expected,
+`DeclinedOption` listed and decided against the fake API; `FakePredeterminationsApi` answers both). Gallery G-PREDET-F7 (`PredetGallery`,
+states `f7-before` and `f7-after`, and the hover texts): the Treatment Plan module on a declined option, at 100% and 150%.

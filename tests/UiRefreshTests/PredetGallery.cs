@@ -3,7 +3,9 @@
 // PreAuth tag and bubble line, and Edit Appointment's notes about the expected answer and the lapse. FitGallery runs no Load and has no database,
 // so the module and the setup window are filled here, only when OPMS_UI_PREDET_GALLERY_STATE is set; the menu, the tag and the notes are drawn by
 // the opt-in test methods below (OPMS_PREDET_GALLERY names their folder). The before pictures are drawn by the same file on a copy of main, with
-// the parts between the PREDET-AFTER markers taken out. Fictional patients, codes and amounts only. Nothing is shown; no database.
+// the parts between the PREDET-AFTER markers taken out. F7 (section 8): the states "f7-before" and "f7-after" draw a declined option's procedures
+// (before: "?" and ticked with their markers; after: "Declined 12/10"), and the hover texts include the declined option's. Fictional patients,
+// codes and amounts only. Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -53,6 +55,10 @@ namespace UiRefreshTests {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
 			if(window==WINDOW_TREAT && (state=="before" || state=="after" || state=="notshown")) {
 				PrepareTreat(root,state);
+				return;
+			}
+			if(window==WINDOW_TREAT && (state=="f7-before" || state=="f7-after")) {
+				PrepareTreatDeclinedOption(root,state=="f7-after");
 				return;
 			}
 			//PREDET-AFTER-START
@@ -130,7 +136,85 @@ namespace UiRefreshTests {
 			gridMain.EndUpdate();
 		}
 
-
+		///<summary>F7 (design section 8): the module on option A, the Inactive plan the patient declined on 12/10 by signing option B. Before, the
+		///implant the provider ticked is "[PreAuth on its way]" and the abutment crown a "?" candidate with "[PreAuth]"; after, both show "Declined
+		///12/10" (PredetLogic.GetCell from the states the program reads), read-only and without a marker. The extraction is no candidate: blank in
+		///both. Fictional codes and amounts.</summary>
+		private static void PrepareTreatDeclinedOption(Control root,bool isAfter) {
+			string[][] arrayRows={
+				new[] { "D6010","19","Implant body - endosteal","2,400.00","1,200.00","1,200.00","ticked" },
+				new[] { "D6058","19","Abutment supported crown","1,250.00","625.00","625.00","candidate" },
+				new[] { "D7140","19","Extraction, erupted tooth","180.00","144.00","36.00","" },
+			};
+			DateTime dateDeclined=new DateTime(2026,12,10,14,5,0);
+			System.Globalization.CultureInfo culture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
+			GridOD gridMain=(GridOD)Get(root,"gridMain");
+			gridMain.BeginUpdate();
+			gridMain.Columns.Clear();
+			gridMain.Columns.Add(new GridColumn("Predet",92,HorizontalAlignment.Center));
+			gridMain.Columns.Add(new GridColumn("Done",50));
+			gridMain.Columns.Add(new GridColumn("Priority",50));
+			gridMain.Columns.Add(new GridColumn("Tth",40));
+			gridMain.Columns.Add(new GridColumn("Surf",46));
+			gridMain.Columns.Add(new GridColumn("Code",50));
+			gridMain.Columns.Add(new GridColumn("Sub",28));
+			gridMain.Columns.Add(new GridColumn("Description",189));
+			gridMain.Columns.Add(new GridColumn("Fee",52,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn("Allowed",53,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn("Pri Ins",52,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn("Sec Ins",52,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn("DPlan",50,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn("Discount",56,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn("Pat",52,HorizontalAlignment.Right));
+			gridMain.ListGridRows.Clear();
+			gridMain.Title="Procedures";
+			long procNum=21;
+			foreach(string[] arrayRow in arrayRows) {
+				GridRow gridRow=new GridRow();
+				GridCell gridCellPredet=new GridCell("");
+				GridCell gridCellDescript=new GridCell(arrayRow[2]);
+				if(!isAfter && arrayRow[6]=="ticked") {
+					gridCellPredet.Text="☑";
+					gridCellDescript.Text="[PreAuth on its way] "+gridCellDescript.Text;
+					gridCellDescript.ColorText=UiTheme.TextSecondary;
+				}
+				else if(!isAfter && arrayRow[6]=="candidate") {
+					gridCellPredet.Text="?";
+					gridCellPredet.ColorText=UiTheme.Danger;
+					gridCellDescript.Text="[PreAuth] "+gridCellDescript.Text;
+					gridCellDescript.ColorText=Color.Red;
+				}
+				//PREDET-AFTER-START
+				else if(isAfter) {
+					PredetRead predetRead=new PredetRead { PatNum=4 };
+					if(arrayRow[6]=="ticked") {
+						predetRead.Items.Add(new WorkflowPredetermination { PatNum=4,ProcNum=procNum,State=PredetLogic.STATE_WAITING,Decision=PredetLogic.DECISION_YES });
+					}
+					predetRead.DeclinedOnly[procNum]=dateDeclined;
+					PredetCell predetCell=PredetLogic.GetCell(arrayRow[6]!="",predetRead.Find(procNum),culture,predetRead.GetDateDeclinedOnly(procNum));
+					gridCellPredet.Text=predetCell.Text;
+				}
+				//PREDET-AFTER-END
+				gridRow.Cells.Add(gridCellPredet);
+				gridRow.Cells.Add("");
+				gridRow.Cells.Add("");
+				gridRow.Cells.Add(arrayRow[1]);
+				gridRow.Cells.Add("");
+				gridRow.Cells.Add(arrayRow[0]);
+				gridRow.Cells.Add("");
+				gridRow.Cells.Add(gridCellDescript);
+				gridRow.Cells.Add(arrayRow[3]);
+				gridRow.Cells.Add(arrayRow[3]);
+				gridRow.Cells.Add(arrayRow[4]);
+				gridRow.Cells.Add("0.00");
+				gridRow.Cells.Add("");
+				gridRow.Cells.Add("0.00");
+				gridRow.Cells.Add(arrayRow[5]);
+				gridMain.ListGridRows.Add(gridRow);
+				procNum++;
+			}
+			gridMain.EndUpdate();
+		}
 
 		//PREDET-AFTER-START
 		///<summary>The setup window as Load leaves it: "shown" the follow-up job's settings read (one task list chosen), "notshown" the API does not
@@ -269,6 +353,11 @@ namespace UiRefreshTests {
 					culture).ToolTip),
 				("lapsed",PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=16,State=PredetLogic.STATE_LAPSED,DateLapses=new DateOnly(2026,11,30) },
 					culture).ToolTip),
+				//F7 (design section 8): only declined treatment options hold the procedure; a lapsed estimate there is not asked for again.
+				("declinedoption",PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=21,State=PredetLogic.STATE_DECLINED_OPTION,
+					Decision=PredetLogic.DECISION_YES },culture,new DateTime(2026,12,10,14,5,0)).ToolTip),
+				("lapsed-declinedoption",PredetLogic.GetCell(true,new WorkflowPredetermination { PatNum=4,ProcNum=16,State=PredetLogic.STATE_LAPSED,
+					DateLapses=new DateOnly(2026,11,30) },culture,new DateTime(2026,12,10,14,5,0)).ToolTip),
 				("notshown",PredetLogic.GetUnavailableCell("The OpenPMS API at api.example.com did not answer, so the predeterminations are not shown.").ToolTip),
 			};
 			foreach((string Name,string Text) hover in listHovers) {

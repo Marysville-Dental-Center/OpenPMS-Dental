@@ -3,6 +3,8 @@
 // the payer's figures, Lapsed) from the OpenPMS API's state, what a click or Space decides, what the [PreAuth] marker, the Chart reminder and the
 // appointment tag make of a decision, and which procedures the program puts in a preauthorization by itself. Section 7 (consistency audit F4): the
 // one rule for which procedures need a predetermination (GetListing, GetNeeds), shared by the column, the marker, the reminder and the tag.
+// Section 8 (consistency audit F7): a procedure that only treatment options the patient declined hold is the OpenPMS API's DeclinedOption (the rule
+// is TreatPlanDeclines.GetDeclinedOnly, applied to the API's states by ApplyDeclinedOnly): no candidate, shown read-only, never made or sent.
 // Patient data never goes to the log.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -31,6 +33,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Lapsed,
 		///<summary>The state could not be read (the API not answering, or not offering predeterminations).</summary>
 		Unavailable,
+		///<summary>Only treatment options the patient declined hold the procedure (the API's DeclinedOption, design section 8): read-only, never
+		///sent, whatever the provider decided.</summary>
+		DeclinedOption,
 	}
 
 	///<summary>One cell of the Predet column.</summary>
@@ -75,6 +80,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string STATE_SENT="Sent";
 		public const string STATE_ANSWERED="Answered";
 		public const string STATE_LAPSED="Lapsed";
+		///<summary>Only treatment options the patient declined hold the procedure (specification 0c97d67, design section 8).</summary>
+		public const string STATE_DECLINED_OPTION="DeclinedOption";
 		public const string DECISION_YES="Yes";
 		public const string DECISION_NO="No";
 		///<summary>The two boxes (U+2611, U+2610).</summary>
@@ -82,6 +89,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TEXT_NO="☐";
 		public const string TEXT_CANDIDATE="?";
 		public const string TEXT_UNAVAILABLE="—";
+		///<summary>The DeclinedOption cell's text, followed by the decline's month and day ("Declined 12/10"), as Sent is.</summary>
+		public const string TEXT_DECLINED_OPTION="Declined";
 		///<summary>The marker in front of the Description of a procedure the provider said yes to (design section 2, "shown as on its way").</summary>
 		public const string MARKER_ON_ITS_WAY="[PreAuth on its way]";
 		///<summary>The appointment tag for the same.</summary>
@@ -121,10 +130,22 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		#endregion Candidates
 
 		#region Cells
-		///<summary>The cell for a procedure: from the API's state when it has one, else "?" for a candidate and blank otherwise.</summary>
-		public static PredetCell GetCell(bool isCandidate,WorkflowPredetermination? workflowPredetermination,CultureInfo culture) {
+		///<summary>The cell for a procedure: from the API's state when it has one, else "?" for a candidate and blank otherwise. dateDeclinedOnly
+		///(design section 8): when only options the patient declined hold the procedure, the latest of those declines (null otherwise): the
+		///DeclinedOption cell shows it, and a lapsed estimate is then not asked for again.</summary>
+		public static PredetCell GetCell(bool isCandidate,WorkflowPredetermination? workflowPredetermination,CultureInfo culture,DateTime? dateDeclinedOnly=null) {
 			PredetCell predetCell=new PredetCell();
 			string state=workflowPredetermination?.State??"";
+			if(workflowPredetermination!=null && state==STATE_DECLINED_OPTION) {
+				if(!isCandidate && string.IsNullOrEmpty(workflowPredetermination.Decision)) {
+					predetCell.Kind=PredetCellKind.None;//Undecided and no candidate: blank, and nothing to decide on a declined option.
+					return predetCell;
+				}
+				predetCell.Kind=PredetCellKind.DeclinedOption;
+				predetCell.Text=TEXT_DECLINED_OPTION+(dateDeclinedOnly==null ? "" : " "+FormatMonthDay(DateOnly.FromDateTime(dateDeclinedOnly.Value),culture));
+				predetCell.ToolTip=GetDeclinedOptionToolTip(workflowPredetermination,dateDeclinedOnly,culture);
+				return predetCell;
+			}
 			if(workflowPredetermination==null || state=="") {
 				if(!isCandidate) {
 					predetCell.Kind=PredetCellKind.None;
@@ -165,11 +186,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case STATE_LAPSED:
 					predetCell.Kind=PredetCellKind.Lapsed;
 					predetCell.Text="Lapsed";
+					predetCell.ToolTip=workflowPredetermination.DateLapses==null ? "The payer's estimate lapsed."
+						: "The payer's estimate lapsed on "+FormatDate(workflowPredetermination.DateLapses.Value,culture)+".";
+					if(dateDeclinedOnly!=null) {
+						//Section 8: sent before the patient chose, so it keeps its state; no new one for a declined option.
+						predetCell.ToolTip+=" Only treatment options the patient declined hold this procedure, so no new predetermination is sent.";
+						break;
+					}
 					predetCell.IsHighlighted=true;
 					predetCell.IsToggleable=true;
-					predetCell.ToolTip=(workflowPredetermination.DateLapses==null ? "The payer's estimate lapsed."
-						: "The payer's estimate lapsed on "+FormatDate(workflowPredetermination.DateLapses.Value,culture)+".")
-						+" Click to send a new predetermination.";
+					predetCell.ToolTip+=" Click to send a new predetermination.";
 					break;
 				default:
 					//A state this version does not know (the specification adds values within v1): shown as read, never changed from here.
@@ -201,6 +227,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The cell of a procedure when the states could not be read: the reason on hover.</summary>
 		public static PredetCell GetUnavailableCell(string reason) {
 			return new PredetCell { Kind=PredetCellKind.Unavailable,Text=TEXT_UNAVAILABLE,ToolTip=reason };
+		}
+
+		///<summary>The DeclinedOption cell's hover text (design section 8): when the patient declined the options that hold the procedure, that no
+		///predetermination is sent, and when it counts again.</summary>
+		public static string GetDeclinedOptionToolTip(WorkflowPredetermination workflowPredetermination,DateTime? dateDeclinedOnly,CultureInfo culture) {
+			string text="The patient declined the treatment options that hold this procedure";
+			if(dateDeclinedOnly!=null) {
+				text+=" on "+FormatDate(DateOnly.FromDateTime(dateDeclinedOnly.Value),culture);
+			}
+			text+=", so no predetermination is sent for it. It counts again once a saved option the patient has not declined holds it";
+			if(!string.IsNullOrEmpty(workflowPredetermination.Decision)) {
+				text+=", with the provider's decision kept";
+			}
+			return text+".";
 		}
 
 		///<summary>The Sent cell's hover text: when it was sent (PREDET-3 adds when the answer is expected).</summary>
@@ -292,7 +332,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>What the [PreAuth] marker, the Chart reminder and the appointment tag make of the API's state of a procedure the carrier lists:
-		///no decision is needed as before, yes is on its way, no (and any state past yes) is not needed.</summary>
+		///no decision is needed as before, yes is on its way, no (and any state past yes) is not needed; so is a procedure only declined options hold
+		///(DeclinedOption, design section 8), whatever the provider decided.</summary>
 		public static PredetPreAuthNeed GetPreAuthNeed(WorkflowPredetermination? workflowPredetermination) {
 			string state=workflowPredetermination?.State??"";
 			if(state=="") {
@@ -301,7 +342,33 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(state==STATE_WAITING) {
 				return PredetPreAuthNeed.OnItsWay;
 			}
-			return PredetPreAuthNeed.NotNeeded;
+			return PredetPreAuthNeed.NotNeeded;//Declined, Sent, Answered, Lapsed, DeclinedOption, and a state this version does not know.
+		}
+
+		///<summary>The API's state of a procedure with the one rule of design section 8 applied (the API's own rule, specification 0c97d67): when
+		///only options the patient declined hold the procedure (isDeclinedOnly, from TreatPlanDeclines.GetDeclinedOnly), it is DeclinedOption,
+		///undecided too (the API lists only decided procedures), unless its predetermination went out before the patient chose (Sent, Answered,
+		///Lapsed keep their state). The decision is kept on the copy. Otherwise the API's state as read (null when it has none). Pure.</summary>
+		public static WorkflowPredetermination? ApplyDeclinedOnly(WorkflowPredetermination? workflowPredetermination,long patNum,long procNum,bool isDeclinedOnly) {
+			if(!isDeclinedOnly) {
+				return workflowPredetermination;
+			}
+			string state=workflowPredetermination?.State??"";
+			if(state==STATE_SENT || state==STATE_ANSWERED || state==STATE_LAPSED || state==STATE_DECLINED_OPTION) {
+				return workflowPredetermination;
+			}
+			if(workflowPredetermination==null) {
+				return new WorkflowPredetermination { PatNum=patNum,ProcNum=procNum,State=STATE_DECLINED_OPTION };
+			}
+			return new WorkflowPredetermination {
+				PatNum=workflowPredetermination.PatNum,
+				ProcNum=workflowPredetermination.ProcNum,
+				ClaimNum=workflowPredetermination.ClaimNum,
+				Decision=workflowPredetermination.Decision,
+				DateTDecided=workflowPredetermination.DateTDecided,
+				DecidedByUserNum=workflowPredetermination.DecidedByUserNum,
+				State=STATE_DECLINED_OPTION,
+			};
 		}
 
 		///<summary>The needs (the [PreAuth] marker's, the Chart reminder's) the decisions leave: with no states (no API address, or the API not
@@ -383,13 +450,18 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>Which procedures the program puts in a new preauthorization and which waiting claims it sends (design section 3), for one patient:
 		///each procedure the API has as Waiting (or the provider asked again after it lapsed, listProcNumsRenewed) that is still treatment planned and
 		///in no unsent preauth claim of the primary plan goes into a new one; an unsent (W) preauth claim of the primary plan that holds such a procedure
-		///is sent. Pure.</summary>
+		///is sent. Design section 8: a procedure only declined options hold (listProcNumsDeclinedOnly, TreatPlanDeclines.GetDeclinedOnly; the API says
+		///DeclinedOption) is never put in one, sent, or reported, whatever the API's state or a renewal says. Pure.</summary>
 		public static PredetPlan GetPlan(List<WorkflowPredetermination> listStates,IEnumerable<long> listProcNumsRenewed,List<Procedure> listProcedures,
-			PatPlan? patPlanPrimary,long planNumPrimary,List<ClaimProc> listClaimProcs,List<Claim> listClaims)
+			PatPlan? patPlanPrimary,long planNumPrimary,List<ClaimProc> listClaimProcs,List<Claim> listClaims,IEnumerable<long>? listProcNumsDeclinedOnly=null)
 		{
 			PredetPlan predetPlan=new PredetPlan();
 			HashSet<long> hashSetWanted=new HashSet<long>(listStates.Where(x => x.State==STATE_WAITING).Select(x => x.ProcNum));
 			hashSetWanted.UnionWith(listProcNumsRenewed);
+			if(listProcNumsDeclinedOnly!=null) {
+				predetPlan.ListProcNumsDeclinedOnly=hashSetWanted.Intersect(listProcNumsDeclinedOnly).OrderBy(x => x).ToList();
+				hashSetWanted.ExceptWith(predetPlan.ListProcNumsDeclinedOnly);
+			}
 			if(hashSetWanted.Count==0) {
 				return predetPlan;
 			}
@@ -457,6 +529,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>Reason as the OpenPMS API's reason (PredetReasons, PREDET-4); "" when there is none.</summary>
 		public string ReasonCode { get; set; }="";
 		public List<long> ListProcNumsBlocked { get; set; }=new List<long>();
+		///<summary>Procedures the API or the provider asked for that only declined options hold (design section 8): left out, not reported.</summary>
+		public List<long> ListProcNumsDeclinedOnly { get; set; }=new List<long>();
 
 		public bool IsEmpty {
 			get {

@@ -125,5 +125,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Refused,
 		///<summary>Any other failure: logged; reported again on the next attempt.</summary>
 		Failed,
+		///<summary>The API answered 409 declined_option: only treatment options the patient declined hold a procedure of the report (design section
+		///8), so there is nothing to report. Expected: logged, never shown, and counts as done.</summary>
+		DeclinedOption,
 	}
 }

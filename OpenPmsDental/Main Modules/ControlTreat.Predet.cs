@@ -3,6 +3,7 @@
 // the provider's decision through the API (permission PredeterminationDecide); after the quiet time, or at once when the provider moves to another
 // patient or leaves the module, the program makes and sends the preauthorization (PredetPreAuths). Sent cells offer Withdraw, which files a task.
 // Without an API address the column is hidden and the module is Open Dental's. ControlTreat.cs only gains the calls marked PREDET-2.
+// Section 8 (F7): a procedure only declined treatment options hold shows "Declined <date>" read-only and is never made or sent.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -141,7 +142,9 @@ namespace OpenPmsDental {
 					}
 					else {
 						bool isCandidate=PredetLogic.IsCandidateCode(procTP.ProcCode,carrierCodes,practiceCodes);
-						predetCell=PredetLogic.GetCell(isCandidate,workflowPredetermination,CultureInfo.CurrentCulture);
+						//Section 8 (F7): Find reads a procedure only declined options hold as DeclinedOption; its cell is read-only and dated.
+						predetCell=PredetLogic.GetCell(isCandidate,workflowPredetermination,CultureInfo.CurrentCulture,
+							predetRead.GetDateDeclinedOnly(procTP.ProcNumOrig));
 						if(!isCurrentPlan) {
 							PredetLogic.MakeReadOnly(predetCell,Lan.g(this,"A saved treatment plan shows the decisions read-only."));
 						}
@@ -348,7 +351,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			DateTimeOffset dateTimeDue=DateTimeOffset.Now.AddMinutes(-PredetSettings.GetQuietMinutes());
-			bool isDue=predetRead.Items.Any(x => x.State==PredetLogic.STATE_WAITING && (x.DateTDecided==null || x.DateTDecided<=dateTimeDue));
+			bool isDue=predetRead.Items.Any(x => predetRead.Find(x.ProcNum)?.State==PredetLogic.STATE_WAITING && (x.DateTDecided==null || x.DateTDecided<=dateTimeDue));
 			if(!isDue) {
 				return;
 			}

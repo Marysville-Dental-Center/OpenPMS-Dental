@@ -5,6 +5,8 @@
 // it to the OpenPMS API (reportWorkflowPredeterminationNotSent, with the specification's reason), which raises its workflow alert and clears it by
 // itself. The program raises no alert of its own any more (the owner, 2026-12-09) and tries again the next time the patient's Treatment Plan is
 // read, the report too. Withdraw files a task: a sent predetermination is withdrawn with the payer by a person. The log gets numbers only.
+// Section 8 (F7): a procedure only treatment options the patient declined hold (TreatPlanDeclines.GetDeclinedOnlyForPat) is never made, sent or
+// reported; the API's 409 declined_option to a report is expected.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -42,7 +44,9 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			PredetRunResult predetRunResult=Run(patNum,predetClient.List(patNum),listProcNumsRenewed);
 			Report(predetClient,predetRunResult,dateTimeAttempt);
-			if(predetRunResult.ListReportOutcomes.Count>0 && predetRunResult.ListReportOutcomes.All(x => x==PredetReportOutcome.Reported)) {
+			if(predetRunResult.ListReportOutcomes.Count>0
+				&& predetRunResult.ListReportOutcomes.All(x => x==PredetReportOutcome.Reported || x==PredetReportOutcome.DeclinedOption))
+			{
 				ClearAlerts(patNum);
 			}
 			return predetRunResult;
@@ -62,6 +66,17 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNumsWanted.Count==0) {
 				return predetRunResult;
 			}
+			//Design section 8 (F7): a procedure only treatment options the patient declined hold is never made, sent or reported, whatever the API's
+			//state says (an API before specification 0c97d67 still says Waiting) or a renewal asks; the API's own rule is the same.
+			Dictionary<long,DateTime> dictDeclinedOnly=TreatPlanDeclines.GetDeclinedOnlyForPat(patNum);
+			int countDeclinedOnly=listProcNumsWanted.RemoveAll(x => dictDeclinedOnly.ContainsKey(x));
+			if(countDeclinedOnly>0) {
+				Logger.WriteLine("PREDET: "+countDeclinedOnly.ToString(CultureInfo.InvariantCulture)+" procedure(s) of patient "
+					+patNum.ToString(CultureInfo.InvariantCulture)+" left out: only declined treatment options hold them.","OpenPmsApi");
+			}
+			if(listProcNumsWanted.Count==0) {
+				return predetRunResult;
+			}
 			Family family=Patients.GetFamily(patNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
 			PatPlan? patPlanPrimary=PredetLogic.GetPrimary(listPatPlans,patNum);
@@ -74,7 +89,8 @@ namespace OpenPmsDentalBusiness {
 			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(patNum);
 			List<long> listClaimNums=listClaimProcs.Where(x => x.Status==ClaimProcStatus.Preauth && x.ClaimNum!=0).Select(x => x.ClaimNum).Distinct().ToList();
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums);
-			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,listProcNumsRenewed,listProcedures,patPlanPrimary,planNumPrimary,listClaimProcs,listClaims);
+			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,listProcNumsRenewed,listProcedures,patPlanPrimary,planNumPrimary,listClaimProcs,listClaims,
+				dictDeclinedOnly.Keys);
 			if(predetPlan.Reason!="") {
 				AddNotSent(predetRunResult,patNum,0,predetPlan.ListProcNumsBlocked,new PredetCheck(predetPlan.ReasonCode,predetPlan.Reason),0);
 				return predetRunResult;

@@ -25,13 +25,20 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The patient's states read on a worker thread; null when there is no API address. Never throws for the API's failures (the read
-		///says why it is not shown).</summary>
+		///says why it is not shown). Design section 8 (F7): with the states, the procedures only declined treatment options hold, from the database
+		///(PredetRead.DeclinedOnly), so the column, the marker, the reminder and the tag read them as the API's DeclinedOption.</summary>
 		public static Task<PredetRead?> ReadAsync(long patNum) {
 			PredetClient? predetClient=CreateClient();
 			if(predetClient==null || patNum<=0) {
 				return Task.FromResult<PredetRead?>(null);
 			}
-			return Task.Run<PredetRead?>(() => predetClient.Read(patNum));
+			return Task.Run<PredetRead?>(() => {
+				PredetRead predetRead=predetClient.Read(patNum);
+				if(predetRead.IsShown) {
+					predetRead.DeclinedOnly=TreatPlanDeclines.GetDeclinedOnlyForPat(patNum);
+				}
+				return predetRead;
+			});
 		}
 	}
 }

@@ -4,6 +4,8 @@ Status: **design, approved** by the owner 2026-12-06 ("looks good"), with a tole
 [owner-questions.md](../decisions/owner-questions.md) ("Predeterminations decided by the provider", 2026-12-06 and 2026-12-09). PREDET-1
 is in the OpenPMS API's specification; PREDET-2, PREDET-3 and PREDET-4 are built ([port note PREDET-2](../port-notes/PREDET-2.md),
 [port note PREDET-3](../port-notes/PREDET-3.md), [port note PREDET-4](../port-notes/PREDET-4.md), in the next version).
+Section 7 (one rule for the need) and section 8 (a procedure only declined treatment options hold) are the consistency audit's fixes F4
+and F7, built as follow-ups in [port note PREDET-4](../port-notes/PREDET-4.md).
 
 ## 1. Why
 
@@ -36,6 +38,7 @@ plans show the column read-only, as presented.
 | `Sent 12/06` | Sent; the answer is expected around the date shown on hover (section 5). |
 | `$820 / $430` | Answered: plan pays / patient pays, from the payer's answer; the treatment plan's estimate uses it. Hover: the payer's notes and the date the estimate lapses. |
 | `Lapsed` | The payer's estimate lapsed before the procedure was done. Clicking it again sends a new one. |
+| `Declined 12/10` | Only treatment options the patient declined (on the date shown) hold the procedure: read-only, never sent (section 8). |
 
 - **Clicking** a blank, `?` or ☐ cell makes it ☑; clicking ☑ makes it ☐. Space does the same on the selected rows, so several
   procedures are decided at once. Nothing opens.
@@ -179,3 +182,44 @@ One rule, in the business layer (`PredetLogic`, testable without a window or dat
   unchanged.
 
 The `[PreAuth]` marker has no hover text, so it does not name the secondary carrier; the Chart reminder's Carrier and Plan columns do.
+
+## 8. A procedure only declined treatment options hold (DeclinedOption)
+
+The consistency audit of 2026-12-11 (finding F7) found predeterminations blind to declined treatment options
+([declined-treatment-plans.md](declined-treatment-plans.md)): when the provider saved option A (an implant) and option B (a bridge) and the
+patient signed B, option A's source plan became Inactive and its procedures TPi, which still counted as treatment planned. A ticked implant
+was still made and sent, and the Chart kept reminding about it. The audit's fix needed no owner decision for the program, only the API
+side's answer on whether a decline changes a predetermination; the owner approved the audit's recommended fixes on 2026-12-11 ("all
+recommended for the fixes", [owner-questions.md](../decisions/owner-questions.md), "The consistency audit: eight answers"). The API's
+session answered with a new state in the specification (OpenPMS-Dental-API `0c97d67`, built by the service in `15be56c`).
+
+**The rule** (the API's words): a procedure is held only by declined options when it is TP or TPi, its ProcNum appears as
+`proctp.ProcNumOrig` on at least one saved plan (TPStatus 0) that has a `treatplandecline` row, and on no saved plan without one. A
+procedure on no saved plan never is. The program has the same rule in one business function, `TreatPlanDeclines.GetDeclinedOnly` (read
+for a patient by `GetDeclinedOnlyForPat`), which also gives the latest of those declines' dates.
+
+**The state** `DeclinedOption` (`WorkflowPredeterminationState`): not sent, and only declined options hold the procedure. The API orders
+the states so that `Sent`, `Answered` and `Lapsed` come first (a predetermination sent before the patient chose keeps its state), then
+`DeclinedOption` whatever the provider decided, then `Waiting` or `Declined`. The provider's decision is kept: the state returns to
+`Waiting` or `Declined` once an open or chosen option holds the procedure again (the provider saves the option again). The API answers a
+report of one not sent with `409 declined_option`, its `PredeterminationNotSent` alert clears when only such procedures remain, and its
+follow-up job files no "not back" task for one. A decision for one is still taken and answered `DeclinedOption`.
+
+**What the program does** (only with the OpenPMS API's states; without an API address, or with the API not answering, nothing changes:
+Open Dental's rule, section 7):
+
+- **Not a candidate:** `PredetLogic.GetNeeds` treats `DeclinedOption` as not needed, as it does No and Sent, so the `[PreAuth]` marker,
+  the Chart reminder (and its Create Preauth Now) and the appointment tag leave it out.
+- **Shown read-only as declined:** the Predet cell shows `Declined 12/10` (the decline's month and day, as Sent does; `Declined` when
+  the date is not known yet), not highlighted, not changed by a click or Space; on hover: "The patient declined the treatment options that
+  hold this procedure on 12/10/2026, so no predetermination is sent for it. It counts again once a saved option the patient has not
+  declined holds it, with the provider's decision kept." An undecided procedure of a declined option that no list names stays blank, and
+  is not decided either. A lapsed estimate on a declined option stays `Lapsed` but is not asked for again (read-only).
+- **Never made, sent or reported:** `PredetPreAuths.Run` and `PredetLogic.GetPlan` leave such a procedure out of the preauthorization the
+  program makes and of the report, whatever the API's state says (an API before `0c97d67` still says Waiting) or a renewal asks; a `409
+  declined_option` to a report is expected (`PredetReportOutcome.DeclinedOption`): logged, never shown, and it counts as done.
+- **The local rule and the API agree:** the program reads the declines from the practice database with the states
+  (`PredetRead.DeclinedOnly`), and `PredetRead.Find` applies the rule to the API's state (`PredetLogic.ApplyDeclinedOnly`), so an
+  undecided candidate (which the API does not list) is treated the same as a decided one.
+- **Not changed:** the PreAuthorization button and Edit Claim stay a person's choice of procedures (Open Dental's); an unsent
+  preauthorization made before the patient chose is sent as it was made when another procedure on it is ticked.

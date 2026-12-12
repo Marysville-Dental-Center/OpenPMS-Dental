@@ -252,6 +252,47 @@ namespace M2CARRIERTests {
 			Assert.AreEqual(2,GetPreAuths(patient.PatNum).Count);
 		}
 
+		///<summary>Design section 8 (F7): the patient signed option B; the crown only option A held is never put in a preauthorization or reported,
+		///even when the API (one before specification 0c97d67) still says Waiting; the bridge, on the chosen option, is made as before.</summary>
+		[TestMethod]
+		public void Run_AProcedureOnlyDeclinedOptionsHold_IsNeverMadeOrReported() {
+			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,0);
+			Cache.Refresh(InvalidType.Prefs);
+			Patient patient=AddInsuredPatient("Z7212,Z7262",out _,out _);
+			Procedure procedureCrown=AddProc(patient.PatNum,_codeNumCrown);
+			Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge);
+			long treatPlanNumA=AddSavedOption(patient.PatNum,"Option A: crown",procedureCrown);
+			long treatPlanNumB=AddSavedOption(patient.PatNum,"Option B: bridge",procedureBridge);
+			DataCore.NonQ("INSERT INTO treatplandecline (TreatPlanNum,TreatPlanNumChosen,DateTDeclined) VALUES ("+POut.Long(treatPlanNumA)+","
+				+POut.Long(treatPlanNumB)+",'2031-06-09 10:00:00')");
+			//Only the crown wanted: nothing to make, nothing to report (the API would answer 409 declined_option).
+			PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedureCrown),new List<long> { procedureCrown.ProcNum });
+			Assert.AreEqual(0,predetRunResult.ListClaimNumsCreated.Count);
+			Assert.AreEqual(0,predetRunResult.ListNotSent.Count);
+			Assert.AreEqual(0,GetPreAuths(patient.PatNum).Count);
+			//Both wanted, no clearinghouse: the report names the bridge only.
+			predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedureCrown,procedureBridge),new List<long>());
+			CollectionAssert.AreEqual(new[] { procedureBridge.ProcNum },predetRunResult.ListNotSent.Single().ProcNums);
+			//With a clearinghouse: one preauthorization, the bridge alone.
+			AddClearinghouse();
+			predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedureCrown,procedureBridge),new List<long>());
+			Assert.AreEqual(1,predetRunResult.ListClaimNumsCreated.Count,string.Join(" | ",predetRunResult.ListNotSent.Select(x => x.GetLogText())));
+			CollectionAssert.AreEqual(new[] { procedureBridge.ProcNum },ClaimProcs.RefreshForClaim(predetRunResult.ListClaimNumsCreated[0]).Select(x => x.ProcNum)
+				.Distinct().ToList());
+			Assert.IsTrue(predetRunResult.ListNotSent.All(x => !x.ProcNums.Contains(procedureCrown.ProcNum)));
+		}
+
+		///<summary>A saved option holding the procedures (a proctp row each), as the Treatment Plan module saves one.</summary>
+		private static long AddSavedOption(long patNum,string heading,params Procedure[] arrayProcedures) {
+			long treatPlanNum=TreatPlans.Insert(new TreatPlan { PatNum=patNum,Heading=heading,TPStatus=TreatPlanStatus.Saved,DateTP=_date,Note="",
+				Signature="",SignaturePractice="" });
+			for(int i=0;i<arrayProcedures.Length;i++) {
+				ProcTPs.Insert(new ProcTP { TreatPlanNum=treatPlanNum,PatNum=patNum,ProcNumOrig=arrayProcedures[i].ProcNum,ItemOrder=i,ProcCode="",Descript="",
+					ToothNumTP=arrayProcedures[i].ToothNum,Surf="",Prognosis="",Dx="",FeeAmt=arrayProcedures[i].ProcFee,ProcAbbr="" });
+			}
+			return treatPlanNum;
+		}
+
 		[TestMethod]
 		public void ApptTable_CarriesTheProceduresBehindTheTag() {
 			Patient patient=AddInsuredPatient("Z7212",out _,out _);

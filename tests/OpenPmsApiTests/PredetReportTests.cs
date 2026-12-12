@@ -1,7 +1,8 @@
 ﻿// PREDET-4 (docs/specs/predetermination-decision.md, section 3): the report of a predetermination the program could not make or send, against the
 // fake API (FakePredeterminationsApi): each reason reported and turned into one workflow alert per patient and plan, a repeat counted on it; the
 // operation not served yet (nothing asked, reported on the next attempt once it is), the API not answering, the same attempt's key answered once
-// and the next attempt counted again; 404, 409 and 422 refused and logged; the column still shown by a server without the report. Synthetic data only.
+// and the next attempt counted again; 404, 409 and 422 refused and logged; the column still shown by a server without the report. F7: 409
+// declined_option expected, and DeclinedOption listed and decided. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -183,6 +184,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(predetNotSentNoPlan,"k11"),"A plan is required with this reason: 422.");
 			Assert.AreEqual(0,rig.Fake.ListAlerts.Count,"Nothing raised on a refusal.");
 			Assert.AreEqual(PredetReportOutcome.Reported,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,11),"k11b"));
+		}
+
+		///<summary>F7 (design section 8, specification 0c97d67): a procedure only declined treatment options hold is 409 declined_option to a report:
+		///expected, its own outcome (not a refusal), nothing raised.</summary>
+		[TestMethod]
+		public void Report_DeclinedOption_409_IsExpected() {
+			using Rig rig=new Rig();
+			rig.Waiting(11);
+			rig.Fake.ProcNumsDeclinedOnly.Add(11);
+			PredetRunResult predetRunResult=RunResult(NotSent(PredetReasons.NO_CLEARINGHOUSE,11));
+			PredetPreAuths.Report(rig.Client,predetRunResult,_dateTimeAttempt);
+			Assert.AreEqual(PredetReportOutcome.DeclinedOption,predetRunResult.ListReportOutcomes.Single());
+			Assert.AreEqual(1,rig.CountReportCalls());
+			Assert.AreEqual(0,rig.Fake.ListAlerts.Count);
+			//Another 409 is still a refusal.
+			rig.Fake.Set(PatNum,12,PredetLogic.STATE_DECLINED,x => x.Decision=PredetLogic.DECISION_NO);
+			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,12),"k12"));
+		}
+
+		///<summary>F7: the API lists DeclinedOption and still takes a decision for it, answering DeclinedOption; the program shows it read-only, keeps
+		///the decision, and counts it as no need.</summary>
+		[TestMethod]
+		public void ListAndDecide_DeclinedOption_ShownReadOnly_DecisionKept() {
+			using Rig rig=new Rig();
+			rig.Fake.Set(PatNum,11,PredetLogic.STATE_DECLINED_OPTION,x => x.Decision=PredetLogic.DECISION_YES);
+			rig.Fake.ProcNumsDeclinedOnly.Add(11);
+			PredetRead predetRead=rig.Client.Read(PatNum);
+			Assert.IsTrue(predetRead.IsShown);
+			WorkflowPredetermination workflowPredetermination=predetRead.Find(11)!;
+			Assert.AreEqual(PredetLogic.STATE_DECLINED_OPTION,workflowPredetermination.State);
+			Assert.AreEqual(PredetLogic.DECISION_YES,workflowPredetermination.Decision);
+			PredetCell predetCell=PredetLogic.GetCell(true,workflowPredetermination,System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+			Assert.AreEqual(PredetCellKind.DeclinedOption,predetCell.Kind);
+			Assert.IsFalse(predetCell.IsToggleable);
+			Assert.AreEqual(PredetPreAuthNeed.NotNeeded,PredetLogic.GetPreAuthNeed(workflowPredetermination));
+			List<WorkflowPredetermination> listStates=rig.Client.Decide(PatNum,new List<long> { 11 },PredetLogic.DECISION_NO,"k-decide-11");
+			Assert.AreEqual(PredetLogic.STATE_DECLINED_OPTION,listStates.Single().State,"Still accepted; the answer is DeclinedOption.");
+			Assert.AreEqual(PredetLogic.DECISION_NO,listStates.Single().Decision);
 		}
 	}
 }

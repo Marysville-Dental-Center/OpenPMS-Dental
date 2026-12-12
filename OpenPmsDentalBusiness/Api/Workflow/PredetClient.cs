@@ -27,8 +27,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 		}
 
+		///<summary>The patient's procedures that only treatment options it declined hold, with the latest of those declines (design section 8;
+		///TreatPlanDeclines.GetDeclinedOnlyForPat, read from the database with the states). Empty when not read.</summary>
+		public Dictionary<long,DateTime> DeclinedOnly { get; set; }=new Dictionary<long,DateTime>();
+
+		///<summary>The procedure's state as the API keeps it (Items), with design section 8's rule applied (PredetLogic.ApplyDeclinedOnly): a
+		///procedure only declined options hold is DeclinedOption unless its predetermination went out before. Null when there is neither.</summary>
 		public WorkflowPredetermination? Find(long procNum) {
-			return Items.FirstOrDefault(x => x.ProcNum==procNum);
+			return PredetLogic.ApplyDeclinedOnly(Items.FirstOrDefault(x => x.ProcNum==procNum),PatNum,procNum,DeclinedOnly.ContainsKey(procNum));
+		}
+
+		///<summary>The latest decline of the options that hold the procedure when only declined options hold it (design section 8), else null.</summary>
+		public DateTime? GetDateDeclinedOnly(long procNum) {
+			return DeclinedOnly.TryGetValue(procNum,out DateTime dateDeclined) ? dateDeclined : (DateTime?)null;
 		}
 	}
 
@@ -261,6 +272,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		#endregion States and decisions
 
 		#region Reports of predeterminations not sent
+		///<summary>The 409's code when a procedure of the report is one only declined treatment options hold (DeclinedOption, specification
+		///0c97d67).</summary>
+		public const string CODE_DECLINED_OPTION="declined_option";
+
 		///<summary>True when the capabilities list reportWorkflowPredeterminationNotSent, or are not known (then it is tried). PREDET-4: the column
 		///does not need it, so a server that serves the column but not yet the report still shows the column.</summary>
 		public static bool IsReportServed(SystemCapabilities? systemCapabilities) {
@@ -290,6 +305,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			catch(ApiUnavailableException ex) {
 				ApiLog.Write("PREDET: not sent ("+logText+"); the API is not answering, so it is reported again on the next attempt: "+ex.ToLogLine());
 				return PredetReportOutcome.NotAnswering;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_DECLINED_OPTION) {
+				//Design section 8: only declined options hold a procedure of it, so there is nothing to report; expected, not a failure.
+				ApiLog.Write("PREDET: not sent ("+logText+"); not reported: only treatment options the patient declined hold a procedure of it ("
+					+ex.ToLogLine()+").");
+				return PredetReportOutcome.DeclinedOption;
 			}
 			catch(ApiException ex) when(ex.Status==403 || ex.Status==404 || ex.Status==409 || ex.Status==422) {
 				ApiLog.Write("PREDET: not sent ("+logText+"); the API refused the report: "+ex.ToLogLine());

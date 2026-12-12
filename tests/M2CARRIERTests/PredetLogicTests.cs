@@ -228,6 +228,98 @@ namespace M2CARRIERTests {
 		}
 		#endregion One rule for the need
 
+		#region Held only by declined options (section 8, F7)
+		private static readonly DateTime _dateDeclined=new DateTime(2026,12,10,14,5,0);
+
+		[TestMethod]
+		public void DeclinedOption_TheApisState_ReadOnlyDated_NotACandidate() {
+			//The API's DeclinedOption: shown as declined with the decline's date, read-only, whatever the provider decided.
+			PredetCell predetCell=PredetLogic.GetCell(true,State(PredetLogic.STATE_DECLINED_OPTION,x => x.Decision=PredetLogic.DECISION_YES),_cultureUs,_dateDeclined);
+			Assert.AreEqual(PredetCellKind.DeclinedOption,predetCell.Kind);
+			Assert.AreEqual("Declined 12/10",predetCell.Text);
+			Assert.IsFalse(predetCell.IsToggleable);
+			Assert.IsFalse(predetCell.IsHighlighted,"No candidate: not highlighted as one.");
+			Assert.AreEqual("The patient declined the treatment options that hold this procedure on 12/10/2026, so no predetermination is sent for it. "
+				+"It counts again once a saved option the patient has not declined holds it, with the provider's decision kept.",predetCell.ToolTip);
+			Assert.IsNull(PredetLogic.GetDecisionForClick(PredetCellKind.DeclinedOption),"A click changes nothing.");
+			Assert.IsNull(PredetLogic.GetDecisionForSelection(new[] { PredetCellKind.DeclinedOption }),"Space changes nothing.");
+			Assert.AreEqual(PredetLogic.DECISION_YES,PredetLogic.GetDecisionForSelection(new[] { PredetCellKind.DeclinedOption,PredetCellKind.Candidate }));
+			Assert.AreEqual(PredetPreAuthNeed.NotNeeded,PredetLogic.GetPreAuthNeed(State(PredetLogic.STATE_DECLINED_OPTION)),"Like No and Sent: not needed.");
+			//The API says so but the program has not read the declines (another computer's moment): "Declined" without a date.
+			Assert.AreEqual("Declined",PredetLogic.GetCell(true,State(PredetLogic.STATE_DECLINED_OPTION),_cultureUs).Text);
+			//Undecided and no candidate code: blank, and nothing to decide.
+			PredetCell predetCellBlank=PredetLogic.GetCell(false,State(PredetLogic.STATE_DECLINED_OPTION),_cultureUs,_dateDeclined);
+			Assert.AreEqual(PredetCellKind.None,predetCellBlank.Kind);
+			Assert.AreEqual("",predetCellBlank.Text);
+			Assert.IsFalse(predetCellBlank.IsToggleable);
+		}
+
+		[TestMethod]
+		public void DeclinedOnly_ReadAsDeclinedOption_UnlessSentBeforeThePatientChose() {
+			//Procedures 11 to 16, all held only by declined options; 17 also by an open option.
+			PredetRead predetRead=Read((11,PredetLogic.STATE_WAITING),(12,PredetLogic.STATE_DECLINED),(13,PredetLogic.STATE_SENT),(14,PredetLogic.STATE_ANSWERED),
+				(15,PredetLogic.STATE_LAPSED),(17,PredetLogic.STATE_WAITING));
+			predetRead.Items.Single(x => x.ProcNum==11).Decision=PredetLogic.DECISION_YES;
+			foreach(long procNum in new long[] { 11,12,13,14,15,16 }) {
+				predetRead.DeclinedOnly[procNum]=_dateDeclined;
+			}
+			Assert.AreEqual(PredetLogic.STATE_DECLINED_OPTION,predetRead.Find(11)!.State,"Waiting: the API answers DeclinedOption");
+			Assert.AreEqual(PredetLogic.DECISION_YES,predetRead.Find(11)!.Decision,"The provider's decision is kept.");
+			Assert.AreEqual(PredetLogic.STATE_WAITING,predetRead.Items.Single(x => x.ProcNum==11).State,"The read itself is not changed.");
+			Assert.AreEqual(PredetLogic.STATE_DECLINED_OPTION,predetRead.Find(12)!.State,"Declined (No)");
+			Assert.AreEqual(PredetLogic.STATE_SENT,predetRead.Find(13)!.State,"Sent before the patient chose keeps its state.");
+			Assert.AreEqual(PredetLogic.STATE_ANSWERED,predetRead.Find(14)!.State);
+			Assert.AreEqual(PredetLogic.STATE_LAPSED,predetRead.Find(15)!.State);
+			Assert.AreEqual(PredetLogic.STATE_DECLINED_OPTION,predetRead.Find(16)!.State,"Undecided: no candidate either.");
+			Assert.AreEqual(PredetLogic.STATE_WAITING,predetRead.Find(17)!.State,"An open or chosen option holds it: unchanged.");
+			Assert.IsNull(predetRead.Find(18),"Neither a state nor a decline.");
+			Assert.AreEqual(_dateDeclined,predetRead.GetDateDeclinedOnly(16));
+			Assert.IsNull(predetRead.GetDateDeclinedOnly(17));
+			//A lapsed estimate on a declined option is not asked for again.
+			PredetCell predetCellLapsed=PredetLogic.GetCell(true,predetRead.Find(15),_cultureUs,predetRead.GetDateDeclinedOnly(15));
+			Assert.AreEqual("Lapsed",predetCellLapsed.Text);
+			Assert.IsFalse(predetCellLapsed.IsToggleable);
+			StringAssert.Contains(predetCellLapsed.ToolTip,"Only treatment options the patient declined hold this procedure");
+			//The marker, the reminder and the tag: none needed or on its way.
+			Assert.AreEqual(PredetPreAuthNeed.NotNeeded,PredetLogic.GetPreAuthNeed(predetRead.Find(11)));
+			Assert.AreEqual(PredetPreAuthNeed.NotNeeded,PredetLogic.GetPreAuthNeed(predetRead.Find(16)));
+			Assert.AreEqual(("",""),PredetLogic.GetApptTag(PredetLogic.ParsePreAuthProcs("11:D6010,16:D2740"),predetRead.Find,"PreAuth"));
+			Assert.AreEqual((PredetLogic.TAG_ON_ITS_WAY,"D2950"),PredetLogic.GetApptTag(PredetLogic.ParsePreAuthProcs("16:D2740,17:D2950"),predetRead.Find,"PreAuth"));
+		}
+
+		[TestMethod]
+		public void Needs_WithTheStates_ADeclinedOnlyCandidateIsNotNeeded_WithoutThemOpenDentalsRule() {
+			List<PreAuthNeed> listCandidates=GetCandidates(CODES_PRACTICE);
+			PredetRead predetRead=Read();
+			predetRead.DeclinedOnly[11]=_dateDeclined;
+			CollectionAssert.AreEqual(new long[] { 12,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:true)),"Marker");
+			CollectionAssert.AreEqual(new long[] { 12,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:false)),"Reminder");
+			//Without the states (no API address, or the API not answering): Open Dental's rule, unchanged.
+			CollectionAssert.AreEqual(new long[] { 11,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,null,isOnItsWayKept:true)));
+			PredetRead predetReadNotShown=new PredetRead { PatNum=5,NotShownMessage="The OpenPMS API is not answering." };
+			predetReadNotShown.DeclinedOnly[11]=_dateDeclined;
+			CollectionAssert.AreEqual(new long[] { 11,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetReadNotShown,isOnItsWayKept:true)));
+		}
+
+		[TestMethod]
+		public void Plan_DeclinedOnly_NeverMadeSentOrReported() {
+			PatPlan patPlan=new PatPlan { PatPlanNum=7,PatNum=5,InsSubNum=70,Ordinal=1 };
+			//An API before specification 0c97d67 still says Waiting for 11; 12 lapsed and the provider asked again; 13 is held by an open option too.
+			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> {
+				State(PredetLogic.STATE_WAITING,x => x.ProcNum=11),State(PredetLogic.STATE_WAITING,x => x.ProcNum=13) };
+			List<Procedure> listProcedures=new List<Procedure> { Proc(11,ProcStat.TPi),Proc(12,ProcStat.TPi),Proc(13) };
+			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,new[] { 12L },listProcedures,patPlan,PLAN_PRI,new List<ClaimProc>(),new List<Claim>(),
+				new long[] { 11,12 });
+			CollectionAssert.AreEqual(new long[] { 13 },predetPlan.ListProcNumsToCreate);
+			CollectionAssert.AreEqual(new long[] { 11,12 },predetPlan.ListProcNumsDeclinedOnly);
+			//Only declined-only ones wanted and no insurance: nothing to report (the API would answer 409 declined_option).
+			PredetPlan predetPlanNoIns=PredetLogic.GetPlan(new List<WorkflowPredetermination> { State(PredetLogic.STATE_WAITING,x => x.ProcNum=11) },
+				Array.Empty<long>(),listProcedures,null,0,new List<ClaimProc>(),new List<Claim>(),new long[] { 11 });
+			Assert.IsTrue(predetPlanNoIns.IsEmpty);
+			Assert.AreEqual(0,predetPlanNoIns.ListProcNumsBlocked.Count);
+		}
+		#endregion Held only by declined options (section 8, F7)
+
 		#region What the program makes and sends
 		private const long PLAN_PRI=1001;
 

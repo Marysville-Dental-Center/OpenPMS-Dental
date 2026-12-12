@@ -1,7 +1,8 @@
 // PREDET-2: the fake API's predeterminations (the specification's listWorkflowPredeterminations and decideWorkflowPredeterminations): the states
 // a test sets per procedure, a decision turning a procedure Waiting (yes) or Declined (no), 409 for a procedure in a sent preauthorization, 422 for
 // one a test marks as not treatment planned, 403 for users without PredeterminationDecide, and a replayed answer for a repeated idempotency key;
-// PREDET-4: reportWorkflowPredeterminationNotSent (one alert per patient and plan, 404, 409, 422) while IsReportServed. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
+// PREDET-4: reportWorkflowPredeterminationNotSent (one alert per patient and plan, 404, 409, 422) while IsReportServed. F7 (specification 0c97d67):
+// a procedure a test marks as held only by declined treatment options is decided as DeclinedOption, and its report is 409 declined_option. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
 // gives the server one (FakeApiServer.Predeterminations).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -24,6 +25,9 @@ namespace OpenPmsApi.Tests {
 		public bool IsServed { get; set; }=true;
 		///<summary>PREDET-4: whether reportWorkflowPredeterminationNotSent is served (listed in the capabilities and answered).</summary>
 		public bool IsReportServed { get; set; }=true;
+		///<summary>F7: procedures only treatment options the patient declined hold (DeclinedOption): a decision is kept and answered DeclinedOption; a
+		///report naming one is 409 declined_option.</summary>
+		public HashSet<long> ProcNumsDeclinedOnly { get; }=new HashSet<long>();
 		///<summary>Procedures the API does not know (a report naming one is refused, 404).</summary>
 		public HashSet<long> ProcNumsUnknown { get; }=new HashSet<long>();
 		///<summary>The alerts the reports raised, in order.</summary>
@@ -74,6 +78,12 @@ namespace OpenPmsApi.Tests {
 					return FakeApiServer.Problem(422,"not_treatment_planned","Procedure "+procNum.ToString(CultureInfo.InvariantCulture)+" is not treatment planned.");
 				}
 				WorkflowPredetermination? workflowPredetermination=ListStates.FirstOrDefault(x => x.ProcNum==procNum);
+				if(ProcNumsDeclinedOnly.Contains(procNum) && workflowPredetermination?.State!=PredetLogic.STATE_SENT
+					&& workflowPredetermination?.State!=PredetLogic.STATE_ANSWERED && workflowPredetermination?.State!=PredetLogic.STATE_LAPSED)
+				{
+					return FakeApiServer.Problem(409,PredetClient.CODE_DECLINED_OPTION,"Procedure "+procNum.ToString(CultureInfo.InvariantCulture)
+						+" is held only by treatment options the patient declined.");
+				}
 				if(workflowPredetermination==null || workflowPredetermination.Decision!=PredetLogic.DECISION_YES) {
 					return FakeApiServer.Problem(409,"not_decided_yes","Procedure "+procNum.ToString(CultureInfo.InvariantCulture)+" is not decided yes.");
 				}
@@ -161,7 +171,8 @@ namespace OpenPmsApi.Tests {
 						WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination {
 							PatNum=workflowPredeterminationDecide.PatNum,ProcNum=procNum,Decision=workflowPredeterminationDecide.Decision,DecidedByUserNum=userNum,
 							DateTDecided=DateTimeNow,
-							State=workflowPredeterminationDecide.Decision==PredetLogic.DECISION_YES ? PredetLogic.STATE_WAITING : PredetLogic.STATE_DECLINED };
+							State=ProcNumsDeclinedOnly.Contains(procNum) ? PredetLogic.STATE_DECLINED_OPTION
+								: workflowPredeterminationDecide.Decision==PredetLogic.DECISION_YES ? PredetLogic.STATE_WAITING : PredetLogic.STATE_DECLINED };
 						ListStates.RemoveAll(x => x.ProcNum==procNum);
 						ListStates.Add(workflowPredetermination);
 						workflowPredeterminationList.Items.Add(workflowPredetermination);
