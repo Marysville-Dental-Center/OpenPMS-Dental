@@ -2383,3 +2383,13 @@ Writing OS-ALERTS' API part ([od-service-jobs-api.md](../specs/od-service-jobs-a
 Also in the specification, as written: the checks' values (4 hours, 5 seconds, 24 hours, 6 failures, 50%) are the jobs' settings; the
 clock check runs from the API's host against the database server's time; radiology orders raise one alert per user linked to the
 provider; these alerts resolve themselves when their condition goes, and a person's resolve re-arms them, as deleting them did.
+
+## CareCredit's connection and two OS-DATA answers (2026-12-12)
+
+- **CareCredit** ([od-service-jobs-api.md](../specs/od-service-jobs-api.md) section 5): the staff screens called Synchrony from the
+  program with the credentials, which the decided design puts in the API's key store. The owner: "Whole connection in API
+  (Recommended)": the API is the only component that talks to Synchrony; the program asks it for the pages and opens them.
+- **Claim snapshots** (OS-DATA; specification `437b82d`, service design `4832ff5`): Preferences hid the trigger and time unless the
+  trigger was already Service, with Enabled read-only. The owner: "Always show them (Recommended)".
+- **The HIE export's Medicaid-only filter** checked the carriers of all queued patients at once. The owner: "Each patient's own plans
+  (Recommended)".

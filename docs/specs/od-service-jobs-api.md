@@ -112,8 +112,11 @@ Each is off until the practice turns it on, with its credentials in the API's ke
 
 - **Podium:** a `PodiumInvitations` job every 5 minutes: invitations for appointments set complete, arrived or dismissed, as the program
   does; the commlog line as today. One copy of the rule, in the API; the program's thread and "use service" box retire.
-- **CareCredit:** the poll (every minute) and the daily QuickScreen batch become API jobs; the vendor job host's lease and the session
-  poller retire. Payments CareCredit returns are billing writes: section 7's answer applies.
+- **CareCredit:** the whole Synchrony connection moves to the API (the owner, 2026-12-12: "Whole connection in API (Recommended)"): the
+  API holds the credentials, gets the token, builds the prefilled hosted pages (QuickScreen, Apply, Lookup, Purchase, Refund, the admin
+  and report pages, the Self-Service link) for the program to open, pulls the results back, and runs the poll (every minute) and the daily
+  QuickScreen batch as jobs; the vendor job host's lease and the session poller retire, and no credential reaches a practice computer.
+  Payments CareCredit returns are billing writes: section 7's answer applies.
 - **PaySimple ACH status:** an hourly job updating the ACH payments' status (a billing table's status field) and alerting on returns.
 - **Transworld:** a `TransworldSync` job at the send time and repeat interval: builds the update messages (payments, adjustments, charges
   of guarantors placed with Transworld) from the manual and the program's message builders, uploads them by SFTP per clinic, writes
