@@ -2268,3 +2268,23 @@ more that didn't get to the new theme? fix all of them". So every window staff c
 on screen (printouts unchanged), the imaging capture windows, the Topaz signing window and the windows made inline; a test fails for a new
 window without the look. The windows found and how each gets the look: [dash-theme.md](../specs/dash-theme.md),
 [port note DASH-THEME](../port-notes/DASH-THEME.md).
+
+## Galleries G-DASH-THEME, G-PREDET-F7, G-ALERTS-ONE, G-CH-PAYERCARRIER, G-INSCHECK-TIME and G-CH-PAYERCARRIER-2 approved (2026-12-12)
+
+The owner approved six galleries at once: "Approve all".
+
+- **G-DASH-THEME:** every shown window in the program's look, the dashboard's charts in the theme's tokens, printouts unchanged
+  ([DASH-THEME](../port-notes/DASH-THEME.md)).
+- **G-PREDET-F7:** consistency fix F7, procedures only declined treatment options hold need no predetermination; the Predet cell
+  shows "Declined" ([predetermination-decision.md](../specs/predetermination-decision.md)).
+- **G-ALERTS-ONE:** consistency fix F9, one alert list in the Alerts menu, program and workflow alerts together
+  ([ALERTS-ONE](../port-notes/ALERTS-ONE.md)). The Workflow window's Alerts tab is gone, so its six pictures (workflow-alerts,
+  workflow-alerts-no-setup and workflow-alerts-respond, at 100% and 150%) were removed from approved.tsv.
+- **G-CH-PAYERCARRIER:** consistency fix F2, Edit Payer shows the address and tax ID its carriers give, read only, with Edit Carrier
+  buttons; Edit Carrier's Tax ID box and payer line ([CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md)).
+- **G-INSCHECK-TIME:** consistency fix F6, the insurance check runs at the Scheduled Processes times; Workflow Setup shows a
+  practice job's schedule read only ([INSCHECK-TIME](../port-notes/INSCHECK-TIME.md)).
+- **G-CH-PAYERCARRIER-2:** Edit Payer shows the address and tax ID in use as the OpenPMS API gives them, with notes for carriers not
+  saved yet and for an older API ([CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md)).
+
+The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
