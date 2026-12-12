@@ -2483,3 +2483,10 @@ SP-INS reads the dates in a payer's eligibility answer (EB13 procedure codes) in
 when its code was exactly that row's History Proc Code, so lines for D0274, D0330, D0150, D1120, sealants and fluoride were skipped. The
 owner: "Match the row's code group (Recommended)": a line also counts for a row whose code group includes its code; a code in no history
 row's group is still skipped with its reason.
+
+## Testing parallel tracks: one full run for the batch (2026-12-12)
+
+Seven tracks of one batch each ran the whole test run (`-Mode Full`) behind the one machine-wide test lock, so they queued for hours. The
+owner: "each track runs only its build and related suites, with one full run after they all land. Make this the standing rule". Each
+track's gate is its build and the suites its change affects; the lead runs one full run over `main` after the batch's tracks have
+landed (CLAUDE.md, "Fast iterations").

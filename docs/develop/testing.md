@@ -33,7 +33,8 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 - **Pictures compared, not just code.** The tooth chart and the windows are drawn and compared with pictures the owner approved
   (`tests/WindowChecksTests/UiApproved/`).
 - **Every change is checked in full before it merges.** Each change is a small package: its own tests, an independent review, and then
-  a full build and run of the 19 main suites on `main` before it is pushed.
+  a full build and run of the 19 main suites on `main` before it is pushed. Work split into parallel tracks is checked differently:
+  each track runs its build and the suites its change affects, and one `Full` run covers `main` once all the tracks have landed.
 
 Run them with `tools/run-tests.ps1` (MariaDB 10.11 on `127.0.0.1:3306`, user `root`, blank password; see the [README](../../README.md)):
 
