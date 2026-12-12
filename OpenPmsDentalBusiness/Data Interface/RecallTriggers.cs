@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness{
@@ -61,11 +62,14 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary></summary>
+		///<summary>A test on a database only (fixtures; the program writes triggers with SetForType, through the OpenPMS API).</summary>
 		public static long Insert(RecallTrigger trigger) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				trigger.RecallTriggerNum=Meth.GetLong(MethodBase.GetCurrentMethod(),trigger);
 				return trigger.RecallTriggerNum;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				throw new ApplicationException("Recall triggers are written through the OpenPMS API (RecallTriggers.SetForType).");
 			}
 			return Crud.RecallTriggerCrud.Insert(trigger);
 		}
@@ -85,9 +89,15 @@ namespace OpenPmsDentalBusiness{
 			return GetWhere(x => x.RecallTypeNum==recallTypeNum);
 		}
 
+		///<summary>The type's triggers become exactly these. SP-RECALL: through the OpenPMS API (setRecallTypeTriggers, one transaction), which writes
+		///the refresh signal. Directly only for a test on a database (ApiRouting.FuncIsRoutedOverride).</summary>
 		public static void SetForType(long recallTypeNum,List<RecallTrigger> triggerList) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallTypeNum,triggerList);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				Api.ApiRecalls.SetTriggers(recallTypeNum,triggerList.Select(x => x.CodeNum));
 				return;
 			}
 			string command="DELETE FROM recalltrigger WHERE RecallTypeNum="+POut.Long(recallTypeNum);

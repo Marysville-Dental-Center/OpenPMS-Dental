@@ -129,7 +129,6 @@ namespace FORKSETTests {
 				Assert.IsNull(EhrValueSetImport.GetRelease());
 				Assert.IsFalse(InventoryTracking.IsEnabled());
 				Assert.AreEqual(30,InventoryTracking.GetExpiryAlertDays());
-				Assert.IsFalse(RecallProphyPerioSwitch.IsOn());
 				Assert.AreEqual(0,ReplicationDelay.GetSignalLookbackMs());
 				Assert.IsFalse(RpProcNote.GetAllNoNotesDefault());
 				Assert.IsFalse(StatementAutoSend.IsSetupSavedHere());
@@ -145,7 +144,6 @@ namespace FORKSETTests {
 				WriteRow(EhrValueSetImport.KEY_RELEASE,"{\"Label\":\"Synthetic release\"}");
 				WriteRow(InventoryTracking.KEY_ENABLED,"1");
 				WriteRow(InventoryTracking.KEY_EXPIRY_ALERT_DAYS,"45");
-				WriteRow(RecallProphyPerioSwitch.KEY_NAME,"1");
 				WriteRow(ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS,"3000");
 				WriteRow(RpProcNote.KEY_ALL_NO_NOTES,"1");
 				WriteRow(StatementAutoSend.KEY_SETUP_SAVED,"1");
@@ -160,7 +158,6 @@ namespace FORKSETTests {
 				Assert.AreEqual("Synthetic release",EhrValueSetImport.GetRelease().Label);
 				Assert.IsTrue(InventoryTracking.IsEnabled());
 				Assert.AreEqual(45,InventoryTracking.GetExpiryAlertDays());
-				Assert.IsTrue(RecallProphyPerioSwitch.IsOn());
 				Assert.AreEqual(3000,ReplicationDelay.GetSignalLookbackMs());
 				Assert.IsTrue(RpProcNote.GetAllNoNotesDefault());
 				Assert.IsTrue(StatementAutoSend.IsSetupSavedHere());
@@ -183,7 +180,6 @@ namespace FORKSETTests {
 				Assert.IsTrue(PatientSelectedAudit.SetEnabled(true));
 				Assert.IsTrue(DxcPartnerIdentity.Save("Synthetic Partner","SYNTHETIC-0001"));
 				Assert.AreEqual(0,InventoryTracking.SaveSettings(false,45),"Off: nothing granted.");
-				Assert.IsTrue(RecallProphyPerioSwitch.Save(true));
 				Assert.IsTrue(ReplicationDelay.SaveSettings(0,3000));
 				Assert.IsTrue(RpProcNote.SetAllNoNotesDefault(true));
 				Assert.IsTrue(StatementAutoSend.SetSetupSavedHere());
@@ -191,8 +187,10 @@ namespace FORKSETTests {
 				Assert.IsTrue(ToothChartExtractionGraphic.Save(false));
 				Assert.IsTrue(WikiStaticExport.SaveSettings(@"C:\Synthetic\WikiReadOnly",isAutoExport:false));
 				Assert.IsTrue(StatementInserterBarcode.SetEnabled(true));
-				//Each in forksetting, none in preference.
-				foreach(ForkSettingKey forkSettingKey in ForkSettingKeys.ListKeys.Where(x => x.Key!=EhrValueSetImport.KEY_RELEASE)) {
+				//Each in forksetting, none in preference. SP-RECALL: the OpenPMS API writes the automatic Prophy and Perio switch's row.
+				foreach(ForkSettingKey forkSettingKey in ForkSettingKeys.ListKeys.Where(x => x.Key!=EhrValueSetImport.KEY_RELEASE
+					&& x.Key!=RecallProphyPerioSwitch.KEY_NAME))
+				{
 					Assert.IsNotNull(ForksetDb.Scalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+forkSettingKey.Key+"'"),forkSettingKey.Key);
 					Assert.AreEqual("0",ForksetDb.Scalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+forkSettingKey.PrefNameBefore+"'"),
 						forkSettingKey.PrefNameBefore);
@@ -204,7 +202,6 @@ namespace FORKSETTests {
 					"The identity is never in the audit trail.");
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Inventory expiry alert: 30 days to 45 days; Inventory tracking: Off").Count,
 					"A row written with the value a missing row reads as shows the value once.");
-				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Automatically switch between Prophy and Perio recall: Off to On").Count);
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Write delay for signals: 0 ms to 3000 ms").Count);
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Incomplete Procedures report, include all procedures with no notes: Off to On").Count);
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Statement Send Setup saved in this program: No to Yes").Count);
@@ -228,7 +225,6 @@ namespace FORKSETTests {
 				Assert.ThrowsExactly<ApplicationException>(() => PatientSelectedAudit.SetEnabled(true),"Global Security Settings needs Security Admin.");
 				Assert.ThrowsExactly<ApplicationException>(() => StatementInserterBarcode.SetEnabled(true),"Billing Defaults needs Billing.");
 				ForksetDb.LogInWith(EnumPermType.SecurityAdmin);
-				Assert.ThrowsExactly<ApplicationException>(() => RecallProphyPerioSwitch.Save(true));
 				//Inventory checks Setup before it links the alert types or grants anything.
 				long countLinks=long.Parse(ForksetDb.Scalar("SELECT COUNT(*) FROM alertcategorylink"));
 				long countGrants=long.Parse(ForksetDb.Scalar("SELECT COUNT(*) FROM grouppermission"));

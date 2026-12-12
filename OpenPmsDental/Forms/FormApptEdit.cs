@@ -2894,8 +2894,7 @@ namespace OpenPmsDental{
 				ODEvent.Fire(ODEventType.AppointmentEdited,_appointment);
 			}
 			//Synch the recalls for this patient.  This is necessary in case the date of the appointment has change or has been deleted entirely.
-			Recalls.Synch(_appointment.PatNum);
-			Recalls.SynchScheduledApptFull(_appointment.PatNum);
+			Recalls.Synch(_appointment.PatNum);//SP-RECALL: the OpenPMS API's synchRecalls also sets the scheduled dates
 		}
 	
 

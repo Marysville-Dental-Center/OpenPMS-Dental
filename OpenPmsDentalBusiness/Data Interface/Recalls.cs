@@ -18,29 +18,6 @@ namespace OpenPmsDentalBusiness {
 
 	///<summary></summary>
 	public class Recalls {
-		#region Recall Sync All Patient Variables
-		///<summary>Queue to hold batches for FIFO processing.  A batch is a dictionary of PatNum keys linked to PatBatchData objects, which hold the
-		///pat's list of current recalls, dictionary of last proc dates for recall trigger procs, and dictionary of scheduled recall dates.  One thread
-		///fills the queue with db data while the main thread processes the batches of pat data.  The queue will have at most two batches in it at any
-		///given time.  If the queue contains 2 batches already, the filling thread will wait for the main thread to remove a batch from the front of the
-		///queue before adding another batch to the rear of the queue.
-		///Make sure to use _lockObjQueueBatchData when manipulating this queue.</summary>
-		private static Queue<Dictionary<long,PatBatchData>> _queueBatchData;
-		///<summary>Lock object to keep the queue thread safe.</summary>
-		private static object _lockObjQueueBatchData=new object();
-		///<summary>False until the filling thread has added the last batch of data to the queue.  Once true AND the queue is empty, the main thread is
-		///finished as well.</summary>
-		private static bool _isQueueBatchThreadDone;
-		private static bool _isQueueBatchThreadDone2;
-		///<summary>Number of PatNums the filling thread uses for each batch of data.  The processing takes longer than filling, so we can keep this
-		///number relatively small to reduce total program memory consumption.</summary>
-		private const int BATCH_SIZE=10000;
-		private static int _totalPatCount;
-		private static List<long> _listPatNumMaxPerGroup;
-		///<summary>If this thread is not null then SynchAllPatients() is in the middle of running.</summary>
-		private static ODThread _odThreadQueueData;
-		#endregion Recall Sync All Patient Variables
-
 		#region Test Variables
 		///<summary>Should only be used for testing. Set to true to run all the actions of Web Sched Recall synchronously.</summary>
 		public static bool RunWebSchedSynchronously;
@@ -722,621 +699,102 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
-		///<summary></summary>
+		///<summary>SP-RECALL: through the OpenPMS API (createRecall), which writes the security log entry. Directly only for a test on a database
+		///(ApiRouting.FuncIsRoutedOverride): the program has no direct mode for recalls.</summary>
 		public static long Insert(Recall recall) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				recall.RecallNum=Meth.GetLong(MethodBase.GetCurrentMethod(),recall);
 				return recall.RecallNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				return Api.ApiRecalls.Insert(recall);
+			}
 			return Crud.RecallCrud.Insert(recall);
 		}
 
-		///<summary></summary>
+		///<summary>SP-RECALL: through the OpenPMS API (updateRecall), which writes the security log entry.</summary>
 		public static void Update(Recall recall) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),recall);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				Api.ApiRecalls.Update(recall);
+				return;
+			}
 			Crud.RecallCrud.Update(recall);
 		}
 
-		///<summary>Returns true if it was updated</summary>
+		///<summary>Returns true if it was updated. SP-RECALL: through the OpenPMS API when anything changed.</summary>
 		public static bool Update(Recall recall,Recall recallOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),recall,recallOld);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				if(!Crud.RecallCrud.UpdateComparison(recall,recallOld)) {
+					return false;
+				}
+				Api.ApiRecalls.Update(recall);
+				return true;
+			}
 			return Crud.RecallCrud.Update(recall,recallOld);
 		}
 
-		///<summary></summary>
+		///<summary>SP-RECALL: through the OpenPMS API (deleteRecall), which writes the security log entry.</summary>
 		public static void Delete(Recall recall) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),recall);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				Api.ApiRecalls.Delete(recall.RecallNum);
 				return;
 			}
 			string command= "DELETE from recall WHERE RecallNum = "+POut.Long(recall.RecallNum);
 			Db.NonQ(command);
 		}
 
-		///<summary>Returns false if the synch is in the process of running.</summary>
-		public static bool SynchAllPatients(bool doThrowException=false) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),doThrowException);
+		///<summary>Recalls for Patient's Set Perio and Set Prophy: the recall becomes the other special type with that type's default interval, and the
+		///patient's recalls are synced. SP-RECALL: the OpenPMS API's switchRecallType (422 when the special types are not set up, 409 when the patient
+		///already has a recall of the type), which writes the security log entry. Throws ApiException.</summary>
+		public static void SwitchType(long recallNum,long recallTypeNumTarget) {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsRuleRouted()) {
+				return;
 			}
-			if(DataConnection.DBtype==DatabaseType.Oracle) {
-				throw new ApplicationException("SynchAllPatients is not Oracle compatible, please call support.");
-			}
-			if(_odThreadQueueData!=null) {
-				return false;
-			}
-			Stopwatch s=new Stopwatch();
-			int threadWaitCount=0;
-			if(ODBuild.IsDebug()) {		
-				s.Start();
-			}
-			_odThreadQueueData=new ODThread(QueueDataBatches);
-			_odThreadQueueData.AddExceptionHandler(new ODThread.ExceptionDelegate((Exception ex) => {
-				_isQueueBatchThreadDone=true;
-			}));
-			_odThreadQueueData.Name="RecallSyncQueueDataThread";
-			_isQueueBatchThreadDone=false;
-			ODThread odThreadQueueData2=new ODThread(QueueDataBatches);
-			odThreadQueueData2.AddExceptionHandler(new ODThread.ExceptionDelegate((Exception ex) => {
-				_isQueueBatchThreadDone2=true;
-			}));
-			odThreadQueueData2.Name="RecallSyncQueueDataThread2";
-			_isQueueBatchThreadDone2=false;
-			#region Get Global Parameters
-			//Get all of the PatNum milestones which will allow the threads to get "full" batches based on BATCH_SIZE.
-			_listPatNumMaxPerGroup=Patients.GetPatNumMaxForGroups(BATCH_SIZE,new List<PatientStatus>() { PatientStatus.Patient });
-			if(_listPatNumMaxPerGroup.Count==0) {//not likely to happen, this would mean there are 0 patients in the db, nothing to do
-				_odThreadQueueData=null;
-				return true;
-			}
-			//reverse so that the last group, the partial group, is handled first in order to get an accurate count of pats processed for progress bar
-			_listPatNumMaxPerGroup.Reverse();
-			//last group of pats could be partial group, that count will be added to total in QueueDataBatches once we gather data for that partial group.
-			//Setting this now prevents a possible divide by zero error in the progress bar and will be updated later to include the partial group count.
-			_totalPatCount=(_listPatNumMaxPerGroup.Count-1)*BATCH_SIZE;
-			long prophyTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialProphy);
-			long perioTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialPerio);
-			string command="SELECT recalltype.RecallTypeNum,recalltype.DefaultInterval,recalltrigger.CodeNum "
-				+"FROM recalltype "
-				+"INNER JOIN recalltrigger ON recalltype.RecallTypeNum=recalltrigger.RecallTypeNum";
-			DataTable tableRecallTriggers=Db.GetTable(command);
-			if(tableRecallTriggers.Rows.Count==0) {//no recall triggers, nothing to do
-				_odThreadQueueData=null;
-				return true;
-			}
-			//make dictionary of RecallTypeNum key to DefaultInterval value
-			Dictionary<long,Interval> dictRecallInterval=tableRecallTriggers.Select()
-				.GroupBy(x => PIn.Long(x["RecallTypeNum"].ToString()))
-				.ToDictionary(x => x.Key,x => new Interval(PIn.Int(x.First()["DefaultInterval"].ToString())));
-			//dictionary of RecallTypeNum key to list of trigger procedure CodeNums
-			Dictionary<long,List<long>> dictRecallCodes=tableRecallTriggers.Select()
-				.GroupBy(x => PIn.Long(x["RecallTypeNum"].ToString()))
-				.ToDictionary(x => x.Key,x => x.Select(y => PIn.Long(y["CodeNum"].ToString())).ToList());
-			List<long> listSpecialCodes=dictRecallCodes.Where(x => x.Key.In(prophyTypeNum,perioTypeNum)).SelectMany(x => x.Value).ToList();
-			#endregion Get Global Parameters
-			#region Start Batch Data Thread
-			lock(_lockObjQueueBatchData) {
-				_queueBatchData=new Queue<Dictionary<long,PatBatchData>>();
-			}
-			//Start two threads that will try and fill _queueBatchData as fast as they can.
-			_odThreadQueueData.Start(true);
-			odThreadQueueData2.Start(true);
-			#endregion Start Batch Data Thread
-			int patProcessedCount=0;
-			Dictionary<long,PatBatchData> dictPatBatchData=new Dictionary<long,PatBatchData>();
-			//The main thread will be responsible for processing the data that the two threads above have queued up.
-			#region Process Batches of Data
-			try {
-				while(!_isQueueBatchThreadDone || !_isQueueBatchThreadDone2 || _queueBatchData.Count>0) {//if batch thread is done and queue is empty, loop is finished
-					//queueBatchThread must not be finished gathering batches but the queue is empty, give the batch thread time to catch up
-					if(_queueBatchData.Count==0) {
-						if(ODBuild.IsDebug()) {
-							if(patProcessedCount>0) {
-								threadWaitCount++;
-							}
-						}
-						continue;
-					}
-					try {
-						lock(_lockObjQueueBatchData) {
-							dictPatBatchData=_queueBatchData.Dequeue();
-						}
-					}
-					catch(Exception ex) {//queue must be empty even though we just checked it before entering the while loop, just loop again and wait if necessary
-						ex.DoNothing();
-						continue;
-					}
-					//not likely to happen, this is checked when filling the queue, but just in case
-					if(dictPatBatchData==null || dictPatBatchData.Count==0) {
-						continue;
-					}
-					List<Action> listActions=new List<Action>();
-					List<Recall> listRecallsForInsert=new List<Recall>();
-					object lockObjListRecallsForInsert=new object();
-					#region Create List of Actions to Update Patient Recalls
-					int curBatchCount=0;
-					object lockSecurityLogList=new object();
-					List<long> listSecurityLogPatNums=new List<long>();
-					foreach(KeyValuePair<long,PatBatchData> patToUpdate in dictPatBatchData) {
-						listActions.Add(new Action(() => {
-							++patProcessedCount;
-							//Only fire a few progress events so that the program doesn't slow down due to the UI updating.
-							//Updating too infrequently will cause the main thread to spin too fast.  Mod 5 is a good throttle.
-							if(++curBatchCount%5==0 || curBatchCount==dictPatBatchData.Count) {
-								ODEvent.Fire(ODEventType.RecallSync,new ProgressBarHelper(
-									Lans.g("Recalls","Recalls Completed")+" "+patProcessedCount+"/"+_totalPatCount+" - "
-										+Math.Floor(((double)patProcessedCount/_totalPatCount)*100).ToStringNetFx()+"%",
-									Math.Floor(((double)patProcessedCount/_totalPatCount)*100).ToStringNetFx()+"%",
-									patProcessedCount,
-									_totalPatCount,
-									ProgBarStyle.Blocks,
-									progressBarEventType:ProgBarEventType.Header
-								));
-							}
-							#region SynchPatient
-							PatBatchData patBatchData=patToUpdate.Value;
-							//guaranteed to be at least one row for each patient, isPerio will be the same value for all rows for the patient
-							bool isPerio=patBatchData.ListRecalls.Any(x => x.RecallTypeNum==perioTypeNum);
-							//could be DateTime.MinValue if no procs have been completed that match the CodeNums assigned to any recall "special type" triggers.
-							DateTime dateMaxSpecialType=patBatchData.DictLastProcDates.Where(x => listSpecialCodes.Contains(x.Key))
-								.Select(x => x.Value).DefaultIfEmpty(DateTime.MinValue).Max();
-							//Loop through all of the recall trigger types and take actions needed for any recall triggers that apply to this patient.
-							foreach(KeyValuePair<long,List<long>> kvp in dictRecallCodes) {
-								bool isProphySpecialType=(kvp.Key==prophyTypeNum);
-								bool isPerioSpecialType=(kvp.Key==perioTypeNum);
-								//Skip this recall type if it does not match this patient's recall "special type" (assume there is only one).
-								//E.g. This patient is flagged as a perio patient (isPerio = 1) so we need to skip the special prophy type.
-								if((isPerio && isProphySpecialType) || (!isPerio && isPerioSpecialType)) {
-									continue;
-								}
-								Interval defaultInterval;
-								if(!dictRecallInterval.TryGetValue(kvp.Key,out defaultInterval)) {
-									defaultInterval=new Interval();
-								}
-								DateTime datePrev=DateTime.MinValue;
-								//For special recall types only, we need to get the most recent proc date.
-								if((isProphySpecialType || isPerioSpecialType) && dateMaxSpecialType.Year>1880) {
-									datePrev=dateMaxSpecialType;
-								}
-								else {
-									//Default datePrev to the most recent proc date for all trigger codes for this recall type for this patient
-									datePrev=kvp.Value.Where(x => patBatchData.DictLastProcDates.ContainsKey(x))
-										.Select(x => patBatchData.DictLastProcDates[x]).DefaultIfEmpty(DateTime.MinValue).Max();
-								}
-								//At this point, we know that action may be needed for this particular recall type.
-								//We will either update recalls, create new recalls, or do nothing for this patient and the particular recall type.
-								Recall recallCur=patBatchData.ListRecalls.FirstOrDefault(x => x.RecallTypeNum==kvp.Key);
-								if(recallCur==null) {//if there is no existing recall,
-									if(isProphySpecialType || isPerioSpecialType || datePrev.Year>1880) {//for other types, if date is not minVal, then add a recall
-										//add a recall
-										recallCur=new Recall();
-										recallCur.RecallTypeNum=kvp.Key;
-										recallCur.PatNum=patToUpdate.Key;
-										recallCur.DatePrevious=datePrev;//will be min val for prophy/perio with no previous procs
-										recallCur.RecallInterval=defaultInterval;
-										if(datePrev.Year<1880) {
-											recallCur.DateDueCalc=DateTime.MinValue;
-										}
-										else {
-											recallCur.DateDueCalc=datePrev+recallCur.RecallInterval;
-										}
-										recallCur.DateDue=recallCur.DateDueCalc;
-										DateTime dateSched;
-										if(!patBatchData.DictRecallTypesSched.TryGetValue(recallCur.RecallTypeNum,out dateSched)) {
-											dateSched=DateTime.MinValue;
-										}
-										recallCur.DateScheduled=dateSched;
-										lock(lockObjListRecallsForInsert) {
-											listRecallsForInsert.Add(recallCur.Copy());
-										}
-										patBatchData.ListRecalls.Add(recallCur.Copy());//add to pat recall list so we don't add a duplicate for this recalltype for each trigger
-									}
-								}
-								else {//alter the existing recall
-									Recall recallOld=recallCur.Copy();
-									if(!recallCur.IsDisabled
-										&& recallCur.DisableUntilBalance==0
-										&& recallCur.DisableUntilDate.Year<1880
-										&& datePrev.Year>1880 //this protects recalls that were manually added as part of a conversion
-										&& datePrev != recallCur.DatePrevious) //if datePrevious has changed, reset
-									{
-										recallCur.RecallStatus=0;
-										recallCur.Note="";
-										recallCur.DateDue=recallCur.DateDueCalc;//now it is allowed to be changed in the steps below
-									}
-									if(datePrev.Year<1880) {//if no previous date
-										recallCur.DatePrevious=DateTime.MinValue;
-										if(recallCur.DateDue==recallCur.DateDueCalc) {//user did not enter a DateDue
-											recallCur.DateDue=DateTime.MinValue;
-										}
-										recallCur.DateDueCalc=DateTime.MinValue;
-									}
-									else {//if previous date is a valid date
-										recallCur.DatePrevious=datePrev;
-										if(recallCur.IsDisabled) {//if the existing recall is disabled 
-											recallCur.DateDue=DateTime.MinValue;//DateDue is always blank
-										}
-										else {//but if not disabled
-											if(recallCur.DateDue==recallCur.DateDueCalc//if user did not enter a DateDue
-												|| recallCur.DateDue.Year<1880)//or DateDue was blank
-											{
-												recallCur.DateDue=recallCur.DatePrevious+recallCur.RecallInterval;//set same as DateDueCalc
-											}
-										}
-										recallCur.DateDueCalc=recallCur.DatePrevious+recallCur.RecallInterval;
-									}
-									DateTime dateSched;
-									if(!patBatchData.DictRecallTypesSched.TryGetValue(recallCur.RecallTypeNum,out dateSched)) {
-										dateSched=DateTime.MinValue;
-									}
-									recallCur.DateScheduled=dateSched;
-									if(recallCur.RecallNum>0 //we could be modifying the recall we added in a previous loop that has not been inserted into the db yet
-										&& Recalls.Update(recallCur,recallOld)) 
-									{
-										lock(lockSecurityLogList) {
-											listSecurityLogPatNums.Add(recallCur.PatNum);
-										}										
-									}
-								}
-							}
-							#endregion SynchPatient
-						}));
-					}
-					#endregion Create List of Actions to Update Patient Recalls
-					ODThread.RunParallel(listActions,TimeSpan.FromMinutes(10));//each group of actions gets X minutes.
-					SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,listSecurityLogPatNums,"Recall updated by Recall Sync for all patients.");
-					#region Insert New Recalls
-					if(listRecallsForInsert.Count==0) {
-						continue;
-					}
-					ODEvent.Fire(ODEventType.RecallSync,new ProgressBarHelper(
-						Lans.g("Recalls","Recalls Completed")+" "+patProcessedCount+"/"+_totalPatCount+" - "
-							+Math.Floor(((double)patProcessedCount/_totalPatCount)*100).ToStringNetFx()+"% - "
-							+Lans.g("Recalls","Inserting Recalls")+": "+listRecallsForInsert.Count,
-						Math.Floor(((double)patProcessedCount/_totalPatCount)*100).ToStringNetFx()+"%",
-						patProcessedCount,
-						_totalPatCount,
-						ProgBarStyle.Blocks,
-						progressBarEventType:ProgBarEventType.Header
-					));
-					Crud.RecallCrud.InsertMany(listRecallsForInsert);
-					#endregion Insert New Recalls
-				}
-			}
-			catch(Exception ex) {
-				if(doThrowException) {
-					throw;
-				}
-				ex.DoNothing();
-			}
-			finally {
-				_odThreadQueueData?.QuitAsync();
-				odThreadQueueData2?.QuitAsync();
-				_odThreadQueueData=null;
-			}
-			#endregion Process Batches of Data
-			if(ODBuild.IsDebug()) {
-				s.Stop();
-				Console.WriteLine("Runtime: "+s.Elapsed.Minutes+" min "+(s.Elapsed.TotalSeconds-(s.Elapsed.Minutes*60)).ToStringNetFx()+" sec, Main Thread wait count: "+threadWaitCount);
-			}
-			return true;
+			Api.ApiRecalls.SwitchType(recallNum,recallTypeNumTarget);
 		}
 
-		///<summary>Run method of SynchAllPatients threads.  This method expects only certain threads to call it which are named specifically.
-		///This method also expects _listPatNumMaxPerGroup to be filled prior to invoking and will manipulate _queueBatchData as it executes.</summary>
-		private static void QueueDataBatches(ODThread odThread) {
-			Meth.NoCheckMiddleTierRole();//Private method.
-			try {
-				int count=_listPatNumMaxPerGroup.Count;
-				int minIndex=0;
-				//Potentially cut up the entire list of patNum groups to determine which batches each thread will be responsible for.
-				if(odThread.Name=="RecallSyncQueueDataThread") {
-					if(count>1) {//only if 2 or more batches will we share the work with the second thread, otherwise this thread will handle 0 or 1 batch
-						count=count/2;
-					}
-				}
-				else {
-					if(count<2) {//0 or 1 batch, the first thread will handle it
-						return;
-					}
-					minIndex=count/2;
-				}
-				//At this point, the current thread knows how many batches to make.
-				for(int i=minIndex;i<count;i++) {
-					#region Get Dictionaries and Lists For Batch
-					//Get all patients in this batch's PatNum range and their most recent proc date where the codeNums are in the trigger codeNums.
-					string command="SELECT patient.PatNum,COALESCE(procedurelog.CodeNum,0) codeNum,"
-						+"COALESCE(MAX(procedurelog.ProcDate),"+POut.Date(DateTime.MinValue)+") lastProcDate "
-						+"FROM patient "
-						//The inner join will eliminate patients who do not have any completed procedures.
-						//The extra rows created by inner join will be collapsed away because we group by the other procedurelog result from the left join.
-						//We considered a where exists, but that's probably about the same performance.
-						+"INNER JOIN procedurelog procedurelogComplete ON patient.PatNum=procedurelogComplete.PatNum "
-							+"AND procedurelogComplete.ProcStatus IN("+POut.Int((int)ProcStat.C)+","+POut.Int((int)ProcStat.EC)+","+POut.Int((int)ProcStat.EO)+") "
-						+"LEFT JOIN procedurelog ON patient.PatNum=procedurelog.PatNum "
-							+"AND procedurelog.ProcStatus IN("+POut.Int((int)ProcStat.C)+","+POut.Int((int)ProcStat.EC)+","+POut.Int((int)ProcStat.EO)+") "
-							+"AND procedurelog.CodeNum IN(SELECT CodeNum FROM recalltrigger) "
-						+"WHERE patient.PatStatus="+POut.Int((int)PatientStatus.Patient)+" "
-						//if _listPatNumMaxPerGroup.Count==1, PatNum ranges won't be restricted
-						+(i<_listPatNumMaxPerGroup.Count-1?("AND patient.PatNum>"+_listPatNumMaxPerGroup[i+1]+" "):"")
-						+(i>0?("AND patient.PatNum<="+_listPatNumMaxPerGroup[i]+" "):"")
-						+"GROUP BY patient.PatNum,procedurelog.CodeNum "
-						+"ORDER BY patient.PatNum";
-					Dictionary<long,PatBatchData> dictPatBatch=Db.GetTable(command).Select()
-						.GroupBy(x => PIn.Long(x["PatNum"].ToString()))
-						.ToDictionary(x => x.Key,x => new PatBatchData() {
-							DictLastProcDates=x.ToDictionary(y => PIn.Long(y["codeNum"].ToString()),y => PIn.Date(y["lastProcDate"].ToString()))
-						});
-					//not likely to happen, this would mean no patients with PatStatus=0 in the range of PatNums
-					if(dictPatBatch==null || dictPatBatch.Count==0) {
-						continue;
-					}
-					if(i==0) {
-						_totalPatCount=((_listPatNumMaxPerGroup.Count-1)*BATCH_SIZE)+dictPatBatch.Count;//last group of pats is first processed, possibly partial
-					}
-					//Get any existing recalls for the patients in the batch.  These are going to be patient recalls that we will potentially Update.
-					command="SELECT recall.* "
-						+"FROM recall "
-						+"WHERE recall.RecallTypeNum IN(SELECT RecallTypeNum FROM recalltrigger)"
-						//if _listPatNumMaxPerGroup.Count==1, PatNum ranges won't be restricted
-						+(i<_listPatNumMaxPerGroup.Count-1?(" AND recall.PatNum>"+_listPatNumMaxPerGroup[i+1]):"")
-						+(i>0?(" AND recall.PatNum<="+_listPatNumMaxPerGroup[i]):"");
-					Crud.RecallCrud.SelectMany(command)
-						.GroupBy(x => x.PatNum)
-						.Where(x => dictPatBatch.ContainsKey(x.Key)).ToList()
-						.ForEach(x => dictPatBatch[x.Key].ListRecalls=x.ToList());
-					//Get the closest future scheduled date for the trigger codes.
-					command="SELECT procedurelog.PatNum,recalltrigger.RecallTypeNum,MIN("+DbHelper.DtimeToDate("appointment.AptDateTime")+") AS aptDate "
-						+"FROM procedurelog "
-						+"INNER JOIN recalltrigger ON procedurelog.CodeNum=recalltrigger.CodeNum "
-						+"INNER JOIN appointment USE INDEX (StatusDate) ON appointment.AptNum=procedurelog.AptNum "
-							+"AND appointment.AptStatus="+POut.Int((int)ApptStatus.Scheduled)+" "
-							+"AND appointment.AptDateTime > "+DbHelper.Curdate()+" ";
-					if(_listPatNumMaxPerGroup.Count>1) {//if only one group, just include all PatNums
-						command+="WHERE "+(i<_listPatNumMaxPerGroup.Count-1?("procedurelog.PatNum>"+_listPatNumMaxPerGroup[i+1]+" "+(i>0?"AND ":"")):"")
-						+(i>0?("procedurelog.PatNum<="+_listPatNumMaxPerGroup[i]+" "):"");
-					}
-					command+="GROUP BY procedurelog.PatNum,recalltrigger.RecallTypeNum";
-					Db.GetTable(command).Select()
-						.GroupBy(x => PIn.Long(x["PatNum"].ToString()))
-						.Where(x => dictPatBatch.ContainsKey(x.Key)).ToList()
-						.ForEach(x => x.ToList()
-							.ForEach(y => dictPatBatch[x.Key].DictRecallTypesSched[PIn.Long(y["RecallTypeNum"].ToString())]=PIn.Date(y["aptDate"].ToString())));
-					#endregion Get Dictionaries and Lists For Batch
-					lock(_lockObjQueueBatchData) {
-						_queueBatchData.Enqueue(dictPatBatch);
-					}
-				}
-			}
-			catch(Exception ex) {
-				ex.DoNothing();//if error happens, just swallow the error and kill the thread
-			}
-			finally {//always make sure to notify the main thread that the thread is done so the main thread doesn't wait for eternity
-				if(odThread.Name=="RecallSyncQueueDataThread") {
-					_isQueueBatchThreadDone=true;
-				}
-				else {
-					_isQueueBatchThreadDone2=true;
-				}
-			}
+		///<summary>SP-RECALL: whether the recall rule runs here, through the OpenPMS API: always in the program (or ApiAreaUnavailableException); false
+		///only for a test on a database (ApiRouting.FuncIsRoutedOverride), which then gets no recall rule at all: the program keeps none of its own.</summary>
+		private static bool IsRuleRouted() {
+			return Api.ApiRouting.IsRouted(Api.ApiArea.Recalls);
 		}
 
-		///<summary>Synchronizes all recalls for one patient. 
-		///If datePrevious has changed, then it completely deletes the old status and note information and sets a new DatePrevious and dateDueCalc.  
-		///Also updates dateDue to match dateDueCalc if not disabled.  Creates any recalls as necessary.  
-		///Recalls will never get automatically deleted except when all triggers are removed.  Otherwise, the dateDueCalc just gets cleared.</summary>
+		///<summary>SP-RECALL: Recall Sync for all patients is the OpenPMS API's RecallSync job (synchAllRecalls). Throws ApiException (409
+		///run_in_progress, job_disabled).</summary>
+		public static Api.RecallSynchProgress SynchAllPatients() {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsRuleRouted()) {
+				throw new ApplicationException("Recall Sync for all patients runs only in the OpenPMS API.");
+			}
+			return Api.ApiRecalls.SynchAll();
+		}
+
+		///<summary>Synchronizes all recalls for one patient: SP-RECALL, the OpenPMS API's one recall rule (synchRecalls), which adds the recalls the
+		///patient's completed procedures call for, recalculates their dates (a due date set by hand kept), switches Prophy and Perio when the practice
+		///turned it on, and sets the scheduled dates. Called after the program's own writes the rule reads: a refusal is logged, not thrown
+		///(ApiRecalls.TryAfterWrite), and the recalls follow at the patient's next change or the API's nightly Recall Sync.</summary>
 		public static void Synch(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
-			Patient pat=Patients.GetPat(patNum);
-			if(pat.PatStatus!=PatientStatus.Patient) {//do not calculate recall if patient is not an active patient.
-				return;
-			}
-			List<RecallType> typeListActive=RecallTypes.GetActive();
-			List<RecallType> typeList=new List<RecallType>(typeListActive);
-			string command="SELECT * FROM recall WHERE PatNum="+POut.Long(patNum);
-			List<Recall> recallList=Crud.RecallCrud.SelectMany(command);
-			//Open Dental 26.2: when the office turned it on, a newly completed procedure may switch the Prophy or Perio recall (in place in recallList).
-			RecallSwitchDecision recallSwitchDecision=RecallProphyPerioSwitch.SwitchIfNeeded(patNum,recallList);
-			//determine if this patient is a perio patient.
-			bool isPerio=recallSwitchDecision.Outcome==EnumRecallSwitchOutcome.PerioCreated;//no Prophy or Perio recall yet, and perio procedures decide
-			for(int i=0;i<recallList.Count;i++){
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==recallList[i].RecallTypeNum){
-					isPerio=true;
-					break;
+			Api.ApiRecalls.TryAfterWrite(() => {
+				if(IsRuleRouted()) {
+					Api.ApiRecalls.Synch(patNum);
 				}
-			}
-			//remove types from the list which do not apply to this patient.
-			for(int i=0;i<typeList.Count;i++){//it's ok to not go backwards because we immediately break.
-				if(isPerio) {
-					if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==typeList[i].RecallTypeNum) {
-						typeList.RemoveAt(i);
-						break;
-					}
-				}
-				else {
-					if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==typeList[i].RecallTypeNum) {
-						typeList.RemoveAt(i);
-						break;
-					}
-				}
-			}
-			//get previous dates for all types at once.
-			//Because of the inner join, this will not include recall types with no trigger.
-			command="SELECT RecallTypeNum,MAX(ProcDate) procDate_ "
-				+"FROM procedurelog,recalltrigger "
-				+"WHERE PatNum="+POut.Long(patNum)
-				+" AND procedurelog.CodeNum=recalltrigger.CodeNum "
-				+"AND (";
-			if(typeListActive.Count>0) {//This will include both prophy and perio, regardless of whether this is a prophy or perio patient.
-				for(int i=0;i<typeListActive.Count;i++) {
-					if(i>0) {
-						command+=" OR";
-					}
-					command+=" RecallTypeNum="+POut.Long(typeListActive[i].RecallTypeNum);
-				}
-			} 
-			else {
-				command+=" RecallTypeNum=0";//Effectively forces an empty result set, without changing the returned table structure.
-			}
-			command+=") AND (ProcStatus = "+POut.Long((int)ProcStat.C)+" "
-				+"OR ProcStatus = "+POut.Long((int)ProcStat.EC)+" "
-				+"OR ProcStatus = "+POut.Long((int)ProcStat.EO)+") "
-				+"GROUP BY RecallTypeNum";
-			DataTable tableDates=Db.GetTable(command);
-			if(tableDates.Rows.Count==0) {//This patient has no trigger procedures, so do not add/update their recalls.
-				return;
-			}
-			//Go through the type list and either update recalls, or create new recalls.
-			//Recalls that are no longer active because their type has no triggers will be ignored.
-			//It is assumed that there are no duplicate recall types for a patient.
-			DateTime prevDate;
-			Recall matchingRecall;
-			Recall recallNew;
-			DateTime prevDateProphy=DateTime.MinValue;
-			DateTime dateProphyTesting;
-			for(int i=0;i<typeListActive.Count;i++) {
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)!=typeListActive[i].RecallTypeNum
-					&& PrefC.GetLong(PrefName.RecallTypeSpecialPerio)!=typeListActive[i].RecallTypeNum) 
-				{
-					//we are only working with prophy and perio in this loop.
-					continue;
-				}
-				for(int d=0;d<tableDates.Rows.Count;d++) {//procs for patient
-					if(tableDates.Rows[d]["RecallTypeNum"].ToString()==typeListActive[i].RecallTypeNum.ToString()) {
-						dateProphyTesting=PIn.Date(tableDates.Rows[d]["procDate_"].ToString());
-						//but patient could have both perio and prophy.
-						//So must test to see if the date is newer
-						if(dateProphyTesting>prevDateProphy) {
-							prevDateProphy=dateProphyTesting;
-						}
-						break;
-					}
-				}
-			}
-			for(int i=0;i<typeList.Count;i++){//active types for this patient.
-				if(RecallTriggers.GetForType(typeList[i].RecallTypeNum).Count==0) {
-					//if no triggers for this recall type, then skip it.  Don't try to add or alter.
-					continue;
-				}
-				//set prevDate:
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==typeList[i].RecallTypeNum
-					|| PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==typeList[i].RecallTypeNum) 
-				{
-					prevDate=prevDateProphy;
-				}
-				else {
-					prevDate=DateTime.MinValue;
-					for(int d=0;d<tableDates.Rows.Count;d++) {//procs for patient
-						if(tableDates.Rows[d]["RecallTypeNum"].ToString()==typeList[i].RecallTypeNum.ToString()) {
-							prevDate=PIn.Date(tableDates.Rows[d]["procDate_"].ToString());
-							break;
-						}
-					}
-				}
-				matchingRecall=null;
-				for(int r=0;r<recallList.Count;r++){//recalls for patient
-					if(recallList[r].RecallTypeNum==typeList[i].RecallTypeNum){
-						matchingRecall=recallList[r];
-						break;
-					}
-				}
-				if(matchingRecall==null){//if there is no existing recall,
-					if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==typeList[i].RecallTypeNum
-						|| PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==typeList[i].RecallTypeNum
-						|| prevDate.Year>1880)//for other types, if date is not minVal, then add a recall
-					{
-						//add a recall
-						recallNew=new Recall();
-						recallNew.RecallTypeNum=typeList[i].RecallTypeNum;
-						recallNew.PatNum=patNum;
-						recallNew.DatePrevious=prevDate;//will be min val for prophy/perio with no previous procs
-						recallNew.RecallInterval=typeList[i].DefaultInterval;
-						if(prevDate.Year<1880) {
-							recallNew.DateDueCalc=DateTime.MinValue;
-						}
-						else {
-							recallNew.DateDueCalc=prevDate+recallNew.RecallInterval;
-						}
-						recallNew.DateDue=recallNew.DateDueCalc;
-						Recalls.Insert(recallNew);
-						SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,recallNew.PatNum,"Recall added by Recall Sync.");
-						if(recallSwitchDecision.Outcome==EnumRecallSwitchOutcome.PerioCreated && recallNew.RecallTypeNum==recallSwitchDecision.RecallTypeNumTarget) {
-							SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,recallNew.PatNum,RecallProphyPerioSwitch.GetLogText(recallSwitchDecision));
-						}
-					}
-				}
-				else{//alter the existing recall
-					Recall recallOld=matchingRecall.Copy();
-					if(!matchingRecall.IsDisabled
-						&& matchingRecall.DisableUntilBalance==0
-						&& matchingRecall.DisableUntilDate.Year<1880
-						&& prevDate.Year>1880//this protects recalls that were manually added as part of a conversion
-						&& prevDate != matchingRecall.DatePrevious) 
-					{//if datePrevious has changed, reset
-						matchingRecall.RecallStatus=0;
-						matchingRecall.Note="";
-						matchingRecall.DateDue=matchingRecall.DateDueCalc;//now it is allowed to be changed in the steps below
-					}
-					if(prevDate.Year<1880){//if no previous date
-						matchingRecall.DatePrevious=DateTime.MinValue;
-						if(matchingRecall.DateDue==matchingRecall.DateDueCalc){//user did not enter a DateDue
-							matchingRecall.DateDue=DateTime.MinValue;
-						}
-						matchingRecall.DateDueCalc=DateTime.MinValue;
-						if(Recalls.Update(matchingRecall,recallOld)) {
-							SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,matchingRecall.PatNum,"Recall updated by Recall Sync.");
-						}
-					}
-					else{//if previous date is a valid date
-						matchingRecall.DatePrevious=prevDate;
-						if(matchingRecall.IsDisabled){//if the existing recall is disabled 
-							matchingRecall.DateDue=DateTime.MinValue;//DateDue is always blank
-						}
-						else{//but if not disabled
-							if(matchingRecall.DateDue==matchingRecall.DateDueCalc//if user did not enter a DateDue
-								|| matchingRecall.DateDue.Year<1880)//or DateDue was blank
-							{
-								matchingRecall.DateDue=matchingRecall.DatePrevious+matchingRecall.RecallInterval;//set same as DateDueCalc
-							}
-						}
-						matchingRecall.DateDueCalc=matchingRecall.DatePrevious+matchingRecall.RecallInterval;
-						if(Recalls.Update(matchingRecall,recallOld)) {
-							SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,matchingRecall.PatNum,"Recall updated by Recall Sync.");
-						}
-					}
-				}
-			}
-			//now, we need to loop through all the inactive recall types and clear the DateDueCalc
-			//We don't do this anymore. User must explicitly delete recalls, either one-by-one, or from the recall type window.
-			/*
-			List<RecallType> typeListInactive=RecallTypes.GetInactive();
-			for(int i=0;i<typeListInactive.Count;i++){
-				matchingRecall=null;
-				for(int r=0;r<recallList.Count;r++){
-					if(recallList[r].RecallTypeNum==typeListInactive[i].RecallTypeNum){
-						matchingRecall=recallList[r];
-					}
-				}
-				if(matchingRecall==null){//if there is no existing recall,
-					continue;
-				}
-				Recalls.Delete(matchingRecall);//we'll just delete it
-				//There is an existing recall, so alter it if certain conditions are met
-				//matchingRecall.DatePrevious=DateTime.MinValue;
-				//if(matchingRecall.DateDue==matchingRecall.DateDueCalc){//if user did not enter a DateDue
-					//we can safely alter the DateDue
-				//	matchingRecall.DateDue=DateTime.MinValue;
-				//}
-				//matchingRecall.DateDueCalc=DateTime.MinValue;
-				//Recalls.Update(matchingRecall);
-			}*/
+			},"The recall sync",patNum);
 		}
 
 		/// <summary>Returns true if the patNum has a past due recall in the list that matches the types.</summary>
@@ -1352,77 +810,40 @@ namespace OpenPmsDentalBusiness {
 				.Any();
 		}
 
-		///<summary>Synchronizes DateScheduled column in recall table for one patient.  
-		///This must be used instead of lazy synch in RecallsForPatient, when deleting an appointment, when sending to unscheduled list, setting an appointment complete, etc.  
-		///This is fast, but it would be inefficient to call it too much.</summary>
+		///<summary>Synchronizes the DateScheduled of the patient's recalls with their appointments: SP-RECALL, the OpenPMS API's
+		///synchRecallsScheduled. Called after appointment changes (deleting one, sending it to the unscheduled list, setting it complete, etc.): a
+		///refusal is logged, not thrown.</summary>
 		public static void SynchScheduledApptFull(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
-			Patient pat=Patients.GetPat(patNum);
-			if(pat.PatStatus==PatientStatus.Archived) {//do not calculate recall if patient is archived.
-				return;
-			}
-			//Clear out DateScheduled column for this pat before changing
-			string command="UPDATE recall "
-				+"SET recall.DateScheduled="+POut.Date(DateTime.MinValue)+" "
-				+"WHERE recall.PatNum="+POut.Long(patNum);
-			Db.NonQ(command);
-			//Get table of future appointments dates with recall type for this patient, where a procedure is attached that is a recall trigger procedure
-			command="SELECT recalltrigger.RecallTypeNum,MIN("+DbHelper.DtimeToDate("appointment.AptDateTime")+") AS AptDateTime "
-				+"FROM procedurelog "
-				+"INNER JOIN recalltrigger ON procedurelog.CodeNum=recalltrigger.CodeNum "
-				+"INNER JOIN recall ON recalltrigger.RecallTypeNum=recall.RecallTypeNum "
-					+"AND recall.PatNum="+POut.Long(patNum)+" "
-				+"INNER JOIN appointment ON appointment.AptNum=procedurelog.AptNum "
-					+"AND appointment.PatNum="+POut.Long(patNum)+" "
-					+"AND appointment.AptStatus="+POut.Int((int)ApptStatus.Scheduled)+" "
-					+"AND appointment.AptDateTime > "+DbHelper.Curdate()+" "//early this morning
-				+"WHERE procedurelog.PatNum="+POut.Long(patNum)+" "
-				+"GROUP BY recalltrigger.RecallTypeNum";
-			DataTable table=Db.GetTable(command);
-			//Update the recalls for this patient with DATE(AptDateTime) where there is a future appointment with recall proc on it
-			for(int i=0;i<table.Rows.Count;i++) {
-				if(table.Rows[i]["RecallTypeNum"].ToString()=="") {
-					continue;
+			Api.ApiRecalls.TryAfterWrite(() => {
+				if(IsRuleRouted()) {
+					Api.ApiRecalls.SynchScheduled(patNum);
 				}
-				command=@"UPDATE recall	SET recall.DateScheduled="+POut.Date(PIn.Date(table.Rows[i]["AptDateTime"].ToString()))+" " 
-					+"WHERE recall.RecallTypeNum="+POut.Long(PIn.Long(table.Rows[i]["RecallTypeNum"].ToString()))+" "
-					+"AND recall.PatNum="+POut.Long(patNum)+" ";
-				Db.NonQ(command);
-			}
+			},"The scheduled dates' sync",patNum);
 		}
 
-		///<summary>Updates RecallInterval and DueDate for all patients that have the recallTypeNum and defaultIntervalOld to use the defaultIntervalNew.</summary>
-		public static void UpdateDefaultIntervalForPatients(long recallTypeNum,Interval defaultIntervalOld,Interval defaultIntervalNew) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallTypeNum,defaultIntervalOld,defaultIntervalNew);
-				return;
+		///<summary>Gives the recall type's new default interval to the enabled recalls of the type that had defaultIntervalOld (a due date set by hand is
+		///kept): SP-RECALL, the OpenPMS API's applyRecallTypeInterval, after the type was saved with its new interval. Throws ApiException. Returns how
+		///many recalls changed.</summary>
+		public static int UpdateDefaultIntervalForPatients(long recallTypeNum,Interval defaultIntervalOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsRuleRouted()) {
+				return 0;
 			}
-			string command="SELECT * FROM recall WHERE IsDisabled=0 AND RecallTypeNum="+POut.Long(recallTypeNum)+" AND RecallInterval="+POut.Int(defaultIntervalOld.ToInt());
-			List<Recall> recallList=Crud.RecallCrud.SelectMany(command);
-			for(int i=0;i<recallList.Count;i++) {
-				if(recallList[i].DateDue!=recallList[i].DateDueCalc) {//User entered a DueDate.
-					//Don't change the DateDue since user already overrode it
-				}
-				else{
-					recallList[i].DateDue=recallList[i].DatePrevious+defaultIntervalNew;
-				}
-				recallList[i].DateDueCalc=recallList[i].DatePrevious+defaultIntervalNew;
-				recallList[i].RecallInterval=defaultIntervalNew;
-				Update(recallList[i]);
-				SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,recallList[i].PatNum,"Recall interval updated to Recall Type default interval.");
-			}
+			return Api.ApiRecalls.ApplyInterval(recallTypeNum,defaultIntervalOld);
 		}
 
-		public static void DeleteAllOfType(long recallTypeNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallTypeNum);
-				return;
+		///<summary>Deletes every recall of a recall type that has no triggers: SP-RECALL, the OpenPMS API's deleteRecallTypeRecalls, which writes the
+		///security log entry. Throws ApiException (409 recall_type_has_triggers). Returns how many were deleted.</summary>
+		public static int DeleteAllOfType(long recallTypeNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsRuleRouted()) {
+				return 0;
 			}
-			string command="DELETE FROM recall WHERE RecallTypeNum= "+POut.Long(recallTypeNum);
-			Db.NonQ(command);
+			return Api.ApiRecalls.DeleteRecallsOfType(recallTypeNum);
 		}
 
 		///<summary>Shared table structure for Recalls and Reactivations, be careful when making changes.</summary>
@@ -1629,37 +1050,17 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetTable(command);
 		}
 
-		/// <summary></summary>
+		///<summary>SP-RECALL: the OpenPMS API's setRecallStatus, which combines the e-mailed and texted statuses as the recall list always did (an
+		///e-mailed recall texted becomes e-mailed and texted; a text that failed after the e-mail keeps e-mailed). Throws ApiException.</summary>
 		public static void UpdateStatus(long recallNum,long newStatus) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallNum,newStatus);
 				return;
 			}
-			Recall recall=GetRecall(recallNum);
-			long statusEmailed=PrefC.GetLong(PrefName.RecallStatusEmailed);
-			long statusTexted=PrefC.GetLong(PrefName.RecallStatusTexted);
-			long statusTextedEmailed=PrefC.GetLong(PrefName.RecallStatusEmailedTexted);
-			List<long> listRecallStatuses=new List<long> { statusEmailed,statusTexted,statusTextedEmailed,0 };
-			if(recall is null || newStatus==recall.RecallStatus) {
-				return;//No update required.
+			if(!IsRuleRouted()) {
+				return;
 			}
-			//We may be updating a Recall that already has been Texted or Emailed to TextedEmailed.
-			if(listRecallStatuses.Contains(newStatus)) {
-				if(recall.RecallStatus==statusTextedEmailed) {
-					return;//Already both
-				}
-				else if(newStatus==0 && recall.RecallStatus==statusEmailed) {//Text failed, but email already successful.
-					return;//Don't overwrite a successful Emailed.
-				}
-				else if((newStatus==statusEmailed && recall.RecallStatus==statusTexted) || //Adding Emailed to Texted
-				 (newStatus==statusTexted && recall.RecallStatus==statusEmailed)) //Adding Texted to Emailed
-				{
-					newStatus=statusTextedEmailed;
-				}
-			}
-			string command="UPDATE recall SET RecallStatus="+newStatus.ToString()
-				+" WHERE RecallNum="+recallNum.ToString();
-			Db.NonQ(command);
+			Api.ApiRecalls.SetStatus(recallNum,newStatus);
 		}
 
 		public static int GetCountForType(long recallTypeNum) {
@@ -1773,18 +1174,6 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		
-		///<summary>List of recalls, dictionary of last completed dates for recall code nums, and dictionary of next scheduled dates for recall types for
-		///one patient.  This will be added to a dictionary with key=PatNum for the patient whose data this represents.</summary>
-		///[Serializable] //Change dicts to serializable dicts if this needs to be serialized
-		private class PatBatchData {
-			public List<Recall> ListRecalls=new List<Recall>();
-			///<summary>CodeNum to a last completed date.</summary>
-			public Dictionary<long,DateTime> DictLastProcDates=new Dictionary<long, DateTime>();
-			///<summary>RecallTypeNum to scheduled date.</summary>
-			public Dictionary<long,DateTime> DictRecallTypesSched=new Dictionary<long, DateTime>();
-		}
-
-
 		public class RecallRecent {
 			public long PatNum;
 			///<summary>May be 0 if this is from a commlog.</summary>

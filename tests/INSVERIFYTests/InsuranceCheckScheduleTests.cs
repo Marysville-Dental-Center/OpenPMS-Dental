@@ -1,7 +1,8 @@
 // INSCHECK-TIME (docs/specs/consistency-fixes.md, section 3; docs/port-notes/INSCHECK-TIME.md): what Scheduled Processes says about the OpenPMS
 // API's insurance check (InsuranceCheckSchedule.GetView) in each case: the API not the eligibility clearinghouse, no address on this computer, the
 // API not reached, an older service without the feature PracticeSchedule, no Ins Verify Batch row, two rows with the job's last run, no Workflow
-// Setup, no job, the job off, and the two batch verification features. No database, no window; fictional values only.
+// Setup, no job, the job off, and the two batch verification features. SP-RECALL: Recall Sync's line is RecallSyncSchedule's
+// (RecallSyncScheduleTests). No database, no window; fictional values only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -61,14 +62,14 @@ namespace INSVERIFYTests {
 		public void NoAddress_NotReached_AndAnOlderService_SayWhy_AndNothingElseChanges() {
 			List<ScheduledProcess> listRows=Rows(ScheduledActionEnum.InsVerifyBatch,ScheduledActionEnum.RecallSync);
 			InsuranceCheckScheduleView insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,false,null,null,listRows,false);
-			Assert.AreEqual(InsuranceCheckSchedule.TextNoAddress+Environment.NewLine+InsuranceCheckSchedule.TextOthers,insuranceCheckScheduleView.Text);
+			Assert.AreEqual(InsuranceCheckSchedule.TextNoAddress,insuranceCheckScheduleView.Text);
 			AssertNothingElseChanges(insuranceCheckScheduleView);
 			insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,null,null,listRows,false);
-			Assert.AreEqual(InsuranceCheckSchedule.TextNotReached+Environment.NewLine+InsuranceCheckSchedule.TextOthers,insuranceCheckScheduleView.Text);
+			Assert.AreEqual(InsuranceCheckSchedule.TextNotReached,insuranceCheckScheduleView.Text);
 			AssertNothingElseChanges(insuranceCheckScheduleView);
 			//The service before the specification's 0f4313d lists no PracticeSchedule: its own schedule, the line only.
 			insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,Capabilities(),Job(true),listRows,true);
-			Assert.AreEqual(InsuranceCheckSchedule.TextOwnSchedule+Environment.NewLine+InsuranceCheckSchedule.TextOthers,insuranceCheckScheduleView.Text);
+			Assert.AreEqual(InsuranceCheckSchedule.TextOwnSchedule,insuranceCheckScheduleView.Text);
 			AssertNothingElseChanges(insuranceCheckScheduleView);
 			Assert.IsFalse(InsuranceCheckSchedule.IsServed(Capabilities()));
 			Assert.IsFalse(InsuranceCheckSchedule.IsServed(null));
@@ -79,7 +80,7 @@ namespace INSVERIFYTests {
 			List<ScheduledProcess> listRows=Rows(ScheduledActionEnum.InsVerifyBatch,ScheduledActionEnum.InsVerifyBatch,ScheduledActionEnum.Statements);
 			InsuranceCheckScheduleView insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,Capabilities(InsuranceCheckSchedule.FeaturePracticeSchedule),
 				Job(true),listRows,true);
-			Assert.AreEqual(InsuranceCheckSchedule.TextServed+Environment.NewLine+InsuranceCheckSchedule.TextOthers,insuranceCheckScheduleView.Text);
+			Assert.AreEqual(InsuranceCheckSchedule.TextServed,insuranceCheckScheduleView.Text);
 			Assert.IsTrue(insuranceCheckScheduleView.IsLastRunFromApi);
 			Assert.AreEqual(WorkflowTime.FromZoneName("America/Los_Angeles").Format(_dateTimeLastRun),insuranceCheckScheduleView.LastRunText,
 				"the API job's last run, in practice time");
@@ -94,7 +95,7 @@ namespace INSVERIFYTests {
 			//A Recall Sync row is not a time of the insurance check.
 			InsuranceCheckScheduleView insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,Capabilities(InsuranceCheckSchedule.FeaturePracticeSchedule),
 				Job(true),Rows(ScheduledActionEnum.RecallSync),true);
-			Assert.AreEqual(InsuranceCheckSchedule.TextNoTime+Environment.NewLine+InsuranceCheckSchedule.TextOthers,insuranceCheckScheduleView.Text);
+			Assert.AreEqual(InsuranceCheckSchedule.TextNoTime,insuranceCheckScheduleView.Text);
 			insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,Capabilities(InsuranceCheckSchedule.FeaturePracticeSchedule),Job(true),
 				new List<ScheduledProcess>(),true);
 			StringAssert.StartsWith(insuranceCheckScheduleView.Text,InsuranceCheckSchedule.TextNoTime);
@@ -105,7 +106,7 @@ namespace INSVERIFYTests {
 			List<ScheduledProcess> listRows=Rows(ScheduledActionEnum.InsVerifyBatch);
 			SystemCapabilities systemCapabilities=Capabilities(InsuranceCheckSchedule.FeaturePracticeSchedule);
 			InsuranceCheckScheduleView insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,systemCapabilities,null,listRows,false);
-			Assert.AreEqual(InsuranceCheckSchedule.TextServed+" "+InsuranceCheckSchedule.TextLastRunInSetup+Environment.NewLine+InsuranceCheckSchedule.TextOthers,
+			Assert.AreEqual(InsuranceCheckSchedule.TextServed+" "+InsuranceCheckSchedule.TextLastRunInSetup,
 				insuranceCheckScheduleView.Text);
 			Assert.IsTrue(insuranceCheckScheduleView.IsLastRunFromApi);
 			Assert.AreEqual("",insuranceCheckScheduleView.LastRunText,"not read: blank, never the program's own column");

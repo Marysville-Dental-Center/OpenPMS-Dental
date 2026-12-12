@@ -52,22 +52,22 @@ namespace P262MiscTests {
 			string designer=Read("OpenPmsDental","Forms","FormRecallTypes.designer.cs");
 			StringAssert.Contains(designer,"this.Controls.Add(this.checkAutoSwitchProphyPerio);");
 			StringAssert.Contains(designer,"checkAutoSwitchProphyPerio_Click");
+			//SP-RECALL: the OpenPMS API keeps the setting (Recalls.SwitchProphyPerio) and writes the audit entry.
 			string source=Read("OpenPmsDental","Forms","FormRecallTypes.cs");
-			StringAssert.Contains(source,"checkAutoSwitchProphyPerio.Checked=RecallProphyPerioSwitch.IsOn();");
-			StringAssert.Contains(source,"RecallProphyPerioSwitch.Save(isOnNew)");
-			//FORKSET-2: the one writer of the program's settings checks Setup, writes the audit entry and the preference signal.
-			string business=Read("OpenPmsDentalBusiness","Logic","RecallProphyPerioSwitch.cs");
-			StringAssert.Contains(business,"ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_NAME,SettingValue=POut.Bool(isOn) } },EnumPermType.Setup,\"\")");
+			StringAssert.Contains(source,"checkAutoSwitchProphyPerio.Checked=ApiRecalls.GetSwitchProphyPerio();");
+			StringAssert.Contains(source,"ApiRecalls.SaveSwitchProphyPerio(isOnNew);");
+			string business=Read("OpenPmsDentalBusiness","Api","ApiRecalls.cs");
+			StringAssert.Contains(business,"public const string KeySwitchProphyPerio=\"Recalls.SwitchProphyPerio\";");
 		}
 
 		[TestMethod]
-		public void RecallSync_CallsTheSwitchBeforeChoosingTheType() {
+		public void RecallSync_IsTheApisRule() {
+			//SP-RECALL: the one-patient sync, with the switch, is the OpenPMS API's synchRecalls; the program keeps no copy of the rule.
 			string source=Read("OpenPmsDentalBusiness","Data Interface","Recalls.cs");
 			int idxSynch=source.IndexOf("public static void Synch(long patNum)");
-			int idxSwitch=source.IndexOf("RecallProphyPerioSwitch.SwitchIfNeeded(patNum,recallList);",idxSynch);
-			int idxIsPerio=source.IndexOf("bool isPerio=",idxSynch);
-			Assert.IsTrue(idxSynch>0 && idxSwitch>idxSynch && idxSwitch<idxIsPerio);
-			Assert.AreEqual(1,Regex.Matches(source,"RecallProphyPerioSwitch\\.SwitchIfNeeded").Count,"Only the one-patient sync switches; Synch All does not.");
+			Assert.IsTrue(idxSynch>0);
+			Assert.IsTrue(source.IndexOf("Api.ApiRecalls.Synch(patNum);",idxSynch)>idxSynch);
+			Assert.AreEqual(0,Regex.Matches(source,"SwitchIfNeeded|QueueDataBatches|PatBatchData").Count,"No recall rule left in the program.");
 		}
 
 		[TestMethod]

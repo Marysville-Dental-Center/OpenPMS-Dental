@@ -365,8 +365,6 @@ OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	checkP
 OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	checkProcButtons	Size	1259,20	682,34	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	checkApptProcsQuickAdd	Location	12,219	8,297	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	checkApptProcsQuickAdd	Size	775,20	682,34	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	checkRecallTypes	Location	12,243	8,335	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	checkRecallTypes	Size	545,20	682,20	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormProcTools.designer.cs	OpenPmsDental.FormProcTools	butRun	Location	603,426	608,426	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormPatListResultsEHR2014.Designer.cs	OpenPmsDental.FormPatListResultsEHR2014	.	ClientSize	886,383	886,370	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormPatListResultsEHR2014.Designer.cs	OpenPmsDental.FormPatListResultsEHR2014	butPrint	Location	795,8	803,339	by hand (layout script): on the grid

@@ -1362,8 +1362,7 @@ namespace OpenPmsDental {
 				if(HieClinics.IsEnabled()) {
 					HieQueues.Insert(new HieQueue(Pd.PatNum));
 				}
-				Recalls.Synch(Pd.PatNum);
-				Recalls.SynchScheduledApptFull(Pd.PatNum);
+				Recalls.Synch(Pd.PatNum);//SP-RECALL: the OpenPMS API's synchRecalls also sets the scheduled dates
 				ModuleSelected(Pd.PatNum);
 				return;
 			}

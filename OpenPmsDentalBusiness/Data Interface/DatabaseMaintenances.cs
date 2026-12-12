@@ -9684,40 +9684,43 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
+		///<summary>SP-RECALL (owner, 2026-12-12, "Move them to API (Recommended)"): the OpenPMS API's repairRecallsWithMissingType, which counts the
+		///recalls whose recall type is missing and, in Fix, adds a temporary recall type for each missing number. The log lines are the program's.
+		///</summary>
 		[DbmMethodAttr(IsReplicationUnsafe=true)]
 		public static string RecallsWithInvalidRecallType(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
-			string command=@"SELECT recall.RecallTypeNum 
-				FROM recall 
-				LEFT JOIN recalltype ON recalltype.RecallTypeNum=recall.RecallTypeNum 
-				WHERE recalltype.RecallTypeNum IS NULL";
-			List<long> listRecallTypeNums=Db.GetListLong(command);
+			if(dbmMode!=DbmMode.Check && dbmMode!=DbmMode.Fix) {
+				return "";
+			}
+			Api.RepairRecallsWithMissingTypeResponse response;
+			try {
+				if(!Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+					return "";//A test on a database only: the program has no direct mode for recalls.
+				}
+				response=Api.ApiRecalls.RepairMissingTypes(isFix:dbmMode==DbmMode.Fix);
+			}
+			catch(Api.ApiException ex) {
+				return GetRecallRepairRefusedLine("Recalls with invalid recall types",ex);
+			}
+			return GetLogRecallsWithInvalidRecallType(verbose,dbmMode,response.RecallsFound,response.RecallTypesAdded);
+		}
+
+		///<summary>The program's log lines of RecallsWithInvalidRecallType, from the API's counts.</summary>
+		public static string GetLogRecallsWithInvalidRecallType(bool verbose,DbmMode dbmMode,int numFound,int numTypesAdded) {
 			string log="";
 			switch(dbmMode) {
 				case DbmMode.Check:
-					int numFound=listRecallTypeNums.Count;
 					if(numFound>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Recalls found with invalid recall types:")+" "+numFound+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
-					//Inserting temporary recall types so that the recalls are no longer orphaned
-					int numberFixed=listRecallTypeNums.Count;
-					listRecallTypeNums=listRecallTypeNums.Distinct().ToList();
-					for(int i = 0;i<listRecallTypeNums.Count;i++) {
-						command="INSERT INTO recalltype (RecallTypeNum,Description,DefaultInterval,TimePattern,Procedures) VALUES ("
-							+POut.Long(listRecallTypeNums[i])+",'Temporary Recall "+POut.Int(i+1)+"',0,'','')";
-						Db.NonQ(command);
-					}
-					int numberFixedTypes=listRecallTypeNums.Count;
-					if(numberFixedTypes > 0) {
-						Signalods.SetInvalid(InvalidType.RecallTypes);
-					}
-					if(numberFixed > 0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Recalls fixed with invalid recall types:")+" "+numberFixed+". "
-							+Lans.g("FormDatabaseMaintenance","Temporary recall types added:")+" "+numberFixedTypes+". "
+					if(numFound > 0 || verbose) {
+						log+=Lans.g("FormDatabaseMaintenance","Recalls fixed with invalid recall types:")+" "+numFound+". "
+							+Lans.g("FormDatabaseMaintenance","Temporary recall types added:")+" "+numTypesAdded+". "
 							+Lans.g("FormDatabaseMaintenance","Go to Setup | Appointments | Recall Types "
 								+"to either rename them or remove all recalls from these recall types.")+"\r\n";
 					}
@@ -9726,34 +9729,52 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
+		///<summary>SP-RECALL: the OpenPMS API's repairRecallTriggersWithBadCode, which counts the recall triggers whose procedure code is missing and, in
+		///Fix, deletes them. The log lines are the program's.</summary>
 		[DbmMethodAttr(IsReplicationUnsafe=true)]
 		public static string RecallTriggerDeleteBadCodeNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode!=DbmMode.Check && dbmMode!=DbmMode.Fix) {
+				return "";
+			}
+			Api.RepairRecallTriggersWithBadCodeResponse response;
+			try {
+				if(!Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+					return "";//A test on a database only: the program has no direct mode for recalls.
+				}
+				response=Api.ApiRecalls.RepairTriggers(isFix:dbmMode==DbmMode.Fix);
+			}
+			catch(Api.ApiException ex) {
+				return GetRecallRepairRefusedLine("Recall triggers with bad codenum",ex);
+			}
+			return GetLogRecallTriggerDeleteBadCodeNum(verbose,dbmMode,response.TriggersFound,response.TriggersDeleted);
+		}
+
+		///<summary>The program's log lines of RecallTriggerDeleteBadCodeNum, from the API's counts.</summary>
+		public static string GetLogRecallTriggerDeleteBadCodeNum(bool verbose,DbmMode dbmMode,int numFound,int numDeleted) {
 			string log="";
-			string command;
 			switch(dbmMode) {
 				case DbmMode.Check:
-					command="SELECT COUNT(*) FROM recalltrigger WHERE NOT EXISTS (SELECT * FROM procedurecode WHERE procedurecode.CodeNum=recalltrigger.CodeNum)";
-					int numFound=PIn.Int(Db.GetCount(command));
 					if(numFound>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Recall triggers found with bad codenum: ")+numFound+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
-					command=@"DELETE FROM recalltrigger
-						WHERE NOT EXISTS (SELECT * FROM procedurecode WHERE procedurecode.CodeNum=recalltrigger.CodeNum)";
-					int numberFixed=(int)Db.NonQ(command);
-					if(numberFixed>0) {
-						Signalods.SetInvalid(InvalidType.RecallTypes);
-					}
-					if(numberFixed>0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Recall triggers deleted due to bad codenum: ")+numberFixed.ToString()+"\r\n";
+					if(numDeleted>0 || verbose) {
+						log+=Lans.g("FormDatabaseMaintenance","Recall triggers deleted due to bad codenum: ")+numDeleted.ToString()+"\r\n";
 					}
 					break;
 			}
 			return log;
+		}
+
+		///<summary>The line Database Maintenance shows when the OpenPMS API cannot run a recall check: what, and the API's message (no patient data).
+		///</summary>
+		public static string GetRecallRepairRefusedLine(string what,Api.ApiException ex) {
+			Api.ApiLog.Write("SP-RECALL: Database Maintenance, "+what+": "+ex.ToLogLine());
+			return Lans.g("FormDatabaseMaintenance",what)+": "+Lans.g("FormDatabaseMaintenance","not checked:")+" "+ex.Message+"\r\n";
 		}
 
 		[DbmMethodAttr]

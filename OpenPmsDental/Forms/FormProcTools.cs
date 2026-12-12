@@ -38,14 +38,12 @@ namespace OpenPmsDental{
 				checkAutocodes.Enabled=false;
 				checkProcButtons.Enabled=false;
 				if(CultureInfo.CurrentCulture.Name.EndsWith("US")) {
-					checkRecallTypes.Enabled=false;
 					checkApptProcsQuickAdd.Enabled=false;
 				}
 			}
 			//Procedure codes (CDT and CDA) and their descriptions come from the procedurecode table. No code text ships with this program: the D Codes
 			//(CDA Codes in Canada) option reads a licensed code file that the office supplies.
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				checkRecallTypes.Text="Recall Types - Resets the recall types and triggers to default. Replaces any T Codes with CDA Codes.";
 				checkCodeImport.Text=Lan.g(this,"CDA Codes - Add any missing CDA codes from a licensed code file that you supply. Existing codes are not changed.");
 			}
 			if(ODBuild.IsTrial()) {
@@ -171,7 +169,6 @@ namespace OpenPmsDental{
 			checkAutocodes.Checked=false;
 			checkProcButtons.Checked=false;
 			checkApptProcsQuickAdd.Checked=false;
-			checkRecallTypes.Checked=false;
 		}
 
 		private void butRun_Click(object sender,EventArgs e) {
@@ -181,8 +178,7 @@ namespace OpenPmsDental{
 				&& !checkCodeGroups.Checked
 				&& !checkAutocodes.Checked
 				&& !checkProcButtons.Checked 
-				&& !checkApptProcsQuickAdd.Checked 
-				&& !checkRecallTypes.Checked)
+				&& !checkApptProcsQuickAdd.Checked)
 			{
 				MsgBox.Show(this,"Please select at least one tool first.");
 				return;
@@ -289,25 +285,8 @@ namespace OpenPmsDental{
 				}
 			}
 			#endregion
-			#region Recall Types
-			if(checkRecallTypes.Checked) {
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete all patient recalls for recall types which were manually added, and resets recall types that were modified. Continue?")) 
-				{  
-					checkRecallTypes.Checked=false;
-				}
-				else {
-					if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-						RecallTypes.SetToDefaultCA();
-					}
-					else {//USA
-						RecallTypes.SetToDefault();
-					}
-					Changed=true;
-					DataValid.SetInvalid(InvalidType.RecallTypes,InvalidType.Prefs);				
-					SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,0,"Recall types set to default.");
-				}
-			}
-			#endregion
+			//SP-RECALL: the Recall Types reset is removed (owner, 2026-12-12, "Remove it (Recommended)"): recall types are the practice's reference
+			//data, kept as reviewed SQL, and the OpenPMS API is the one writer of recall types and triggers (docs/port-notes/SP-RECALL.md).
 			#region T Codes
 			if(checkTcodes.Checked){//Even though this is first in the interface, we need to run it last, since other regions need the T codes above.
 				ProcedureCodes.TcodesClear();

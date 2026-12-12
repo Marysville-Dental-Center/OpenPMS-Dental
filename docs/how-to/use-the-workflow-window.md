@@ -79,7 +79,23 @@ them; Workflow Setup turns it on or off and **Run now** runs it at once. With no
 workflow alert in the **Alerts** window says the time is missing until one is added. Scheduled Processes says which times the API uses and
 shows the job's last run beside them; **Create Adjustments** and **Change Ins History** are greyed there while the API does not do them.
 
-![Scheduled Processes with the OpenPMS API running Ins Verify Batch](../screenshots/howto-scheduled-processes-openpms-api.png)
+![Scheduled Processes with the OpenPMS API running Ins Verify Batch and Recall Sync](../screenshots/howto-scheduled-processes-openpms-api.png)
+
+### Recall Sync runs in the OpenPMS API
+
+The OpenPMS API keeps every patient's recalls: it adds and recalculates them after each completed procedure or appointment change, and its
+**Recall Sync** job goes over every patient daily at the **Recall Sync** times of **Scheduled Processes**, which says so and shows the job's
+last run (Workflow Setup turns it on or off; its form shows those times read only, as the insurance check's). To run it now:
+
+1. Open **Setup** > **Appointments** > **Recall Types**.
+2. Click **Sync**. The line beside it follows the run ("Recall Sync: 1,250 of 5,000 patients (25%), ..."); you can close the window, the run
+   goes on. A run already going (from another computer, or the scheduled one) is followed, not started again.
+
+**Automatically switch between the Prophy and Perio recall** is a setting of the API, saved when you click it. When the API cannot be used,
+Sync and that box are greyed and recalls cannot be changed until it can; procedures and appointments are still saved, and their recalls
+follow at the next Recall Sync.
+
+![Recall Types following a Recall Sync run](../screenshots/howto-recall-types-sync.png)
 
 ## The other setup tabs
 
@@ -89,4 +105,5 @@ shows the job's last run beside them; **Create Adjustments** and **Change Ins Hi
 
 Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.7 and 3.7.1; [where UI elements go](../specs/ui-organization.md),
 4.2; [API-2](../port-notes/API-2.md), [UI-ORG-1](../port-notes/UI-ORG-1.md), [ALERTS-ONE](../port-notes/ALERTS-ONE.md)
-([consistency-fixes.md](../specs/consistency-fixes.md) section 4), [INSCHECK-TIME](../port-notes/INSCHECK-TIME.md) (section 3).
+([consistency-fixes.md](../specs/consistency-fixes.md) section 4), [INSCHECK-TIME](../port-notes/INSCHECK-TIME.md) (section 3),
+[SP-RECALL](../port-notes/SP-RECALL.md) ([scheduled-processes-api.md](../specs/scheduled-processes-api.md) sections 3 and 6).

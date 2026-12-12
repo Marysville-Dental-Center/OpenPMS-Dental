@@ -224,9 +224,28 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation RunEmailMaintenance=new ApiOperation("runEmailMaintenance","POST","/emailmessages/Maintenance","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(RunEmailMaintenanceRequest),typeResponse:typeof(RunEmailMaintenanceResponse));
 		public static readonly ApiOperation GetPatientCommOptOuts=new ApiOperation("getPatientCommOptOuts","GET","/patients/{PatNum}/CommOptOuts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule,ChartModule,AccountModule,TPModule",typeRequest:null,typeResponse:typeof(PatientCommOptOuts));
 		public static readonly ApiOperation UpdatePatientCommOptOuts=new ApiOperation("updatePatientCommOptOuts","PUT","/patients/{PatNum}/CommOptOuts","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"PatientEdit",typeRequest:typeof(PatientCommOptOutsUpdate),typeResponse:typeof(PatientCommOptOuts));
+		public static readonly ApiOperation SynchRecalls=new ApiOperation("synchRecalls","POST","/recalls/Synch","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RecallEdit,AppointmentsModule",typeRequest:typeof(SynchRecallsRequest),typeResponse:typeof(RecallList));
+		public static readonly ApiOperation SynchRecallsScheduled=new ApiOperation("synchRecallsScheduled","POST","/recalls/SynchScheduled","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RecallEdit,AppointmentsModule",typeRequest:typeof(SynchRecallsScheduledRequest),typeResponse:typeof(RecallList));
+		public static readonly ApiOperation ApplyPatientStatusToRecalls=new ApiOperation("applyPatientStatusToRecalls","POST","/recalls/PatientStatus","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PatientEdit,RecallEdit,AppointmentsModule",typeRequest:typeof(ApplyPatientStatusToRecallsRequest),typeResponse:typeof(RecallList));
+		public static readonly ApiOperation SynchAllRecalls=new ApiOperation("synchAllRecalls","POST","/recalls/SynchAll","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:null,typeResponse:typeof(RecallSynchProgress));
+		public static readonly ApiOperation GetRecallSynchProgress=new ApiOperation("getRecallSynchProgress","GET","/recalls/SynchAll","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Setup",typeRequest:null,typeResponse:typeof(RecallSynchProgress));
+		public static readonly ApiOperation GetRecall=new ApiOperation("getRecall","GET","/recalls/{RecallNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,FamilyModule",typeRequest:null,typeResponse:typeof(Recall));
+		public static readonly ApiOperation CreateRecall=new ApiOperation("createRecall","POST","/recalls","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RecallEdit",typeRequest:typeof(RecallCreate),typeResponse:typeof(Recall));
+		public static readonly ApiOperation UpdateRecall=new ApiOperation("updateRecall","PUT","/recalls/{RecallNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RecallEdit",typeRequest:typeof(RecallUpdate),typeResponse:typeof(Recall));
+		public static readonly ApiOperation DeleteRecall=new ApiOperation("deleteRecall","DELETE","/recalls/{RecallNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"RecallEdit",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation SetRecallStatus=new ApiOperation("setRecallStatus","POST","/recalls/{RecallNum}/Status","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RecallEdit",typeRequest:typeof(SetRecallStatusRequest),typeResponse:typeof(Recall));
+		public static readonly ApiOperation SwitchRecallType=new ApiOperation("switchRecallType","POST","/recalls/{RecallNum}/SwitchType","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"RecallEdit",typeRequest:typeof(SwitchRecallTypeRequest),typeResponse:typeof(Recall));
+		public static readonly ApiOperation GetRecallType=new ApiOperation("getRecallType","GET","/recalltypes/{RecallTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(RecallType));
+		public static readonly ApiOperation CreateRecallType=new ApiOperation("createRecallType","POST","/recalltypes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(RecallTypeCreate),typeResponse:typeof(RecallType));
+		public static readonly ApiOperation UpdateRecallType=new ApiOperation("updateRecallType","PUT","/recalltypes/{RecallTypeNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(RecallTypeUpdate),typeResponse:typeof(RecallType));
+		public static readonly ApiOperation SetRecallTypeTriggers=new ApiOperation("setRecallTypeTriggers","POST","/recalltypes/{RecallTypeNum}/Triggers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(SetRecallTypeTriggersRequest),typeResponse:typeof(RecallTriggerList));
+		public static readonly ApiOperation ApplyRecallTypeInterval=new ApiOperation("applyRecallTypeInterval","POST","/recalltypes/{RecallTypeNum}/ApplyInterval","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(ApplyRecallTypeIntervalRequest),typeResponse:typeof(ApplyRecallTypeIntervalResponse));
+		public static readonly ApiOperation DeleteRecallTypeRecalls=new ApiOperation("deleteRecallTypeRecalls","POST","/recalltypes/{RecallTypeNum}/DeleteRecalls","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"SecurityAdmin",typeRequest:null,typeResponse:typeof(DeleteRecallTypeRecallsResponse));
+		public static readonly ApiOperation RepairRecallsWithMissingType=new ApiOperation("repairRecallsWithMissingType","POST","/recalltypes/RepairMissing","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(RepairRecallsWithMissingTypeRequest),typeResponse:typeof(RepairRecallsWithMissingTypeResponse));
+		public static readonly ApiOperation RepairRecallTriggersWithBadCode=new ApiOperation("repairRecallTriggersWithBadCode","POST","/recalltypes/RepairTriggers","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(RepairRecallTriggersWithBadCodeRequest),typeResponse:typeof(RepairRecallTriggersWithBadCodeResponse));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention,StreamEvents,GetClearinghousePayerAttachmentRequirements,GetEmailAddress,CreateEmailAddress,UpdateEmailAddress,DeleteEmailAddress,SetEmailAddressPassword,StartEmailAddressSignIn,GetEmailAddressSignIn,CompleteEmailAddressSignIn,SignOutEmailAddress,ListEmailAddressCertificates,ImportEmailAddressCertificate,ListEmailTrustAnchors,ImportEmailTrustAnchor,GetEmailTrust,TrustEmailCorrespondent,ListEmailOAuthClients,SetEmailOAuthClientSecret,AllocateEmailAttach,GetEmailAttach,CreateEmailAttach,DeleteEmailAttach,GetEmailAutograph,CreateEmailAutograph,UpdateEmailAutograph,DeleteEmailAutograph,GetEmailTemplate,CreateEmailTemplate,UpdateEmailTemplate,DeleteEmailTemplate,GetEmailMessage,CreateEmailMessage,UpdateEmailMessage,DeleteEmailMessage,SendEmailMessage,CheckEmailRecipients,ReceiveEmailMessages,SetEmailMessageRead,SetEmailMessagePatient,SetEmailMessageAttachments,DecryptEmailMessage,ReprocessEmailMessage,DeleteEmailMessagesBefore,RunEmailMaintenance,GetPatientCommOptOuts,UpdatePatientCommOptOuts };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention,StreamEvents,GetClearinghousePayerAttachmentRequirements,GetEmailAddress,CreateEmailAddress,UpdateEmailAddress,DeleteEmailAddress,SetEmailAddressPassword,StartEmailAddressSignIn,GetEmailAddressSignIn,CompleteEmailAddressSignIn,SignOutEmailAddress,ListEmailAddressCertificates,ImportEmailAddressCertificate,ListEmailTrustAnchors,ImportEmailTrustAnchor,GetEmailTrust,TrustEmailCorrespondent,ListEmailOAuthClients,SetEmailOAuthClientSecret,AllocateEmailAttach,GetEmailAttach,CreateEmailAttach,DeleteEmailAttach,GetEmailAutograph,CreateEmailAutograph,UpdateEmailAutograph,DeleteEmailAutograph,GetEmailTemplate,CreateEmailTemplate,UpdateEmailTemplate,DeleteEmailTemplate,GetEmailMessage,CreateEmailMessage,UpdateEmailMessage,DeleteEmailMessage,SendEmailMessage,CheckEmailRecipients,ReceiveEmailMessages,SetEmailMessageRead,SetEmailMessagePatient,SetEmailMessageAttachments,DecryptEmailMessage,ReprocessEmailMessage,DeleteEmailMessagesBefore,RunEmailMaintenance,GetPatientCommOptOuts,UpdatePatientCommOptOuts,SynchRecalls,SynchRecallsScheduled,ApplyPatientStatusToRecalls,SynchAllRecalls,GetRecallSynchProgress,GetRecall,CreateRecall,UpdateRecall,DeleteRecall,SetRecallStatus,SwitchRecallType,GetRecallType,CreateRecallType,UpdateRecallType,SetRecallTypeTriggers,ApplyRecallTypeInterval,DeleteRecallTypeRecalls,RepairRecallsWithMissingType,RepairRecallTriggersWithBadCode };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -235,6 +254,8 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(AcknowledgeClearinghouseReportRequest),new string[] {"EtransNum"} },
 			{ typeof(AcknowledgeWorkflowAlertRequest),new string[] {} },
 			{ typeof(AllocateEmailAttachRequest),new string[] {} },
+			{ typeof(ApplyPatientStatusToRecallsRequest),new string[] {} },
+			{ typeof(ApplyRecallTypeIntervalRequest),new string[] {} },
 			{ typeof(AssignCommCallNumberRequest),new string[] {} },
 			{ typeof(AssignFrontdeskPinRequest),new string[] {} },
 			{ typeof(CancelClearinghouseMailingRequest),new string[] {} },
@@ -287,8 +308,14 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(MergeCommContactsRequest),new string[] {} },
 			{ typeof(PatientCommOptOutsUpdate),new string[] {} },
 			{ typeof(PutCommContactInInboxRequest),new string[] {} },
+			{ typeof(RecallCreate),new string[] {"DateDue","DisableUntilDate","PatNum","RecallStatus","RecallTypeNum"} },
+			{ typeof(RecallTypeCreate),new string[] {} },
+			{ typeof(RecallTypeUpdate),new string[] {} },
+			{ typeof(RecallUpdate),new string[] {"DateDue","DisableUntilDate","PatNum","RecallStatus","RecallTypeNum"} },
 			{ typeof(ReceiveEmailMessagesRequest),new string[] {} },
 			{ typeof(RefreshAuthSessionRequest),new string[] {} },
+			{ typeof(RepairRecallTriggersWithBadCodeRequest),new string[] {} },
+			{ typeof(RepairRecallsWithMissingTypeRequest),new string[] {} },
 			{ typeof(ResolveWorkflowAlertRequest),new string[] {} },
 			{ typeof(RespondClearinghouseInterventionRequest),new string[] {} },
 			{ typeof(RunEmailMaintenanceRequest),new string[] {} },
@@ -303,7 +330,12 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(SetEmailMessagePatientRequest),new string[] {} },
 			{ typeof(SetEmailMessageReadRequest),new string[] {} },
 			{ typeof(SetEmailOAuthClientSecretRequest),new string[] {} },
+			{ typeof(SetRecallStatusRequest),new string[] {"RecallStatus"} },
+			{ typeof(SetRecallTypeTriggersRequest),new string[] {} },
 			{ typeof(SpeechReviewAssistantsUpdate),new string[] {} },
+			{ typeof(SwitchRecallTypeRequest),new string[] {"RecallTypeNum"} },
+			{ typeof(SynchRecallsRequest),new string[] {} },
+			{ typeof(SynchRecallsScheduledRequest),new string[] {} },
 			{ typeof(SystemSettingValuesUpdate),new string[] {} },
 			{ typeof(TrustEmailCorrespondentRequest),new string[] {"Address","EmailAttachNum"} },
 			{ typeof(UpdateCommNoteRequest),new string[] {} },
@@ -341,6 +373,30 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("DisplayedFileName")]
 		public string DisplayedFileName { get; set; }="";
+	}
+
+	public partial class ApplyPatientStatusToRecallsRequest {
+		[JsonRequired]
+		[JsonPropertyName("From")]
+		public string From { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatStatusBefore")]
+		public string PatStatusBefore { get; set; }="";
+	}
+
+	public partial class ApplyRecallTypeIntervalRequest {
+		[JsonRequired]
+		[JsonPropertyName("IntervalBefore")]
+		public Interval IntervalBefore { get; set; }=new Interval();
+	}
+
+	public partial class ApplyRecallTypeIntervalResponse {
+		[JsonRequired]
+		[JsonPropertyName("RecallsChanged")]
+		public int RecallsChanged { get; set; }
 	}
 
 	public partial class AssignCommCallNumberRequest {
@@ -2021,6 +2077,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public long Deleted { get; set; }
 	}
 
+	public partial class DeleteRecallTypeRecallsResponse {
+		[JsonRequired]
+		[JsonPropertyName("RecallsDeleted")]
+		public int RecallsDeleted { get; set; }
+	}
+
 	public partial class EmailAddress {
 		[JsonPropertyName("AuthenticationType")]
 		public string? AuthenticationType { get; set; }
@@ -2970,6 +3032,17 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool? DryRun { get; set; }
 	}
 
+	public partial class Interval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
 	public partial class LinkCommContactPatientRequest {
 		[JsonRequired]
 		[JsonPropertyName("PatNum")]
@@ -3529,6 +3602,263 @@ namespace OpenPmsDentalBusiness.Api {
 		public string Note { get; set; }="";
 	}
 
+	public partial class Recall {
+		[JsonPropertyName("DateDue")]
+		public DateOnly? DateDue { get; set; }
+		[JsonPropertyName("DateDueCalc")]
+		public DateOnly? DateDueCalc { get; set; }
+		[JsonPropertyName("DatePrevious")]
+		public DateOnly? DatePrevious { get; set; }
+		[JsonPropertyName("DateScheduled")]
+		public DateOnly? DateScheduled { get; set; }
+		[JsonPropertyName("DateTStamp")]
+		public DateTimeOffset? DateTStamp { get; set; }
+		[JsonPropertyName("DisableUntilBalance")]
+		public decimal? DisableUntilBalance { get; set; }
+		[JsonPropertyName("DisableUntilDate")]
+		public DateOnly? DisableUntilDate { get; set; }
+		[JsonPropertyName("IsDisabled")]
+		public bool? IsDisabled { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Priority")]
+		public string? Priority { get; set; }
+		[JsonPropertyName("RecallInterval")]
+		public RecallRecallInterval? RecallInterval { get; set; }
+		[JsonPropertyName("RecallNum")]
+		public long? RecallNum { get; set; }
+		[JsonPropertyName("RecallStatus")]
+		public long? RecallStatus { get; set; }
+		[JsonPropertyName("RecallTypeNum")]
+		public long? RecallTypeNum { get; set; }
+		[JsonPropertyName("TimePatternOverride")]
+		public string? TimePatternOverride { get; set; }
+	}
+
+	public partial class RecallCreate {
+		[JsonPropertyName("DateDue")]
+		public DateOnly? DateDue { get; set; }
+		[JsonPropertyName("DisableUntilBalance")]
+		public decimal? DisableUntilBalance { get; set; }
+		[JsonPropertyName("DisableUntilDate")]
+		public DateOnly? DisableUntilDate { get; set; }
+		[JsonPropertyName("IsDisabled")]
+		public bool? IsDisabled { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Priority")]
+		public string? Priority { get; set; }
+		[JsonPropertyName("RecallInterval")]
+		public RecallCreateRecallInterval? RecallInterval { get; set; }
+		[JsonPropertyName("RecallStatus")]
+		public long? RecallStatus { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RecallTypeNum")]
+		public long? RecallTypeNum { get; set; }
+		[JsonPropertyName("TimePatternOverride")]
+		public string? TimePatternOverride { get; set; }
+	}
+
+	public partial class RecallCreateRecallInterval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
+	public partial class RecallList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<Recall> Items { get; set; }=new List<Recall>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class RecallRecallInterval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
+	public partial class RecallSynchProgress {
+		[JsonPropertyName("DateTimeEnd")]
+		public DateTimeOffset? DateTimeEnd { get; set; }
+		[JsonPropertyName("DateTimeStart")]
+		public DateTimeOffset? DateTimeStart { get; set; }
+		[JsonPropertyName("JobNum")]
+		public long? JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatientsDone")]
+		public int PatientsDone { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatientsFailed")]
+		public int PatientsFailed { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatientsTotal")]
+		public int PatientsTotal { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RecallsAdded")]
+		public int RecallsAdded { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RecallsChanged")]
+		public int RecallsChanged { get; set; }
+		[JsonPropertyName("RunNum")]
+		public long? RunNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+	}
+
+	public partial class RecallTrigger {
+		[JsonPropertyName("CodeNum")]
+		public long? CodeNum { get; set; }
+		[JsonPropertyName("RecallTriggerNum")]
+		public long? RecallTriggerNum { get; set; }
+		[JsonPropertyName("RecallTypeNum")]
+		public long? RecallTypeNum { get; set; }
+	}
+
+	public partial class RecallTriggerList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<RecallTrigger> Items { get; set; }=new List<RecallTrigger>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class RecallType {
+		[JsonPropertyName("AppendToSpecial")]
+		public bool? AppendToSpecial { get; set; }
+		[JsonPropertyName("DefaultInterval")]
+		public RecallTypeDefaultInterval? DefaultInterval { get; set; }
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonPropertyName("Procedures")]
+		public string? Procedures { get; set; }
+		[JsonPropertyName("RecallTypeNum")]
+		public long? RecallTypeNum { get; set; }
+		[JsonPropertyName("TimePattern")]
+		public string? TimePattern { get; set; }
+	}
+
+	public partial class RecallTypeCreate {
+		[JsonPropertyName("AppendToSpecial")]
+		public bool? AppendToSpecial { get; set; }
+		[JsonPropertyName("DefaultInterval")]
+		public RecallTypeCreateDefaultInterval? DefaultInterval { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Description")]
+		public string Description { get; set; }="";
+		[JsonPropertyName("Procedures")]
+		public string? Procedures { get; set; }
+		[JsonPropertyName("TimePattern")]
+		public string? TimePattern { get; set; }
+	}
+
+	public partial class RecallTypeCreateDefaultInterval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
+	public partial class RecallTypeDefaultInterval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
+	public partial class RecallTypeUpdate {
+		[JsonPropertyName("AppendToSpecial")]
+		public bool? AppendToSpecial { get; set; }
+		[JsonPropertyName("DefaultInterval")]
+		public RecallTypeUpdateDefaultInterval? DefaultInterval { get; set; }
+		[JsonPropertyName("Description")]
+		public string? Description { get; set; }
+		[JsonPropertyName("Procedures")]
+		public string? Procedures { get; set; }
+		[JsonPropertyName("TimePattern")]
+		public string? TimePattern { get; set; }
+	}
+
+	public partial class RecallTypeUpdateDefaultInterval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
+	public partial class RecallUpdate {
+		[JsonPropertyName("DateDue")]
+		public DateOnly? DateDue { get; set; }
+		[JsonPropertyName("DisableUntilBalance")]
+		public decimal? DisableUntilBalance { get; set; }
+		[JsonPropertyName("DisableUntilDate")]
+		public DateOnly? DisableUntilDate { get; set; }
+		[JsonPropertyName("IsDisabled")]
+		public bool? IsDisabled { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("Priority")]
+		public string? Priority { get; set; }
+		[JsonPropertyName("RecallInterval")]
+		public RecallUpdateRecallInterval? RecallInterval { get; set; }
+		[JsonPropertyName("RecallStatus")]
+		public long? RecallStatus { get; set; }
+		[JsonPropertyName("RecallTypeNum")]
+		public long? RecallTypeNum { get; set; }
+		[JsonPropertyName("TimePatternOverride")]
+		public string? TimePatternOverride { get; set; }
+	}
+
+	public partial class RecallUpdateRecallInterval {
+		[JsonPropertyName("Days")]
+		public int? Days { get; set; }
+		[JsonPropertyName("Months")]
+		public int? Months { get; set; }
+		[JsonPropertyName("Weeks")]
+		public int? Weeks { get; set; }
+		[JsonPropertyName("Years")]
+		public int? Years { get; set; }
+	}
+
 	public partial class ReceiveEmailMessagesRequest {
 		[JsonRequired]
 		[JsonPropertyName("EmailAddressNum")]
@@ -3541,6 +3871,36 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("RefreshToken")]
 		public string RefreshToken { get; set; }="";
+	}
+
+	public partial class RepairRecallTriggersWithBadCodeRequest {
+		[JsonRequired]
+		[JsonPropertyName("Mode")]
+		public string Mode { get; set; }="";
+	}
+
+	public partial class RepairRecallTriggersWithBadCodeResponse {
+		[JsonRequired]
+		[JsonPropertyName("TriggersDeleted")]
+		public int TriggersDeleted { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("TriggersFound")]
+		public int TriggersFound { get; set; }
+	}
+
+	public partial class RepairRecallsWithMissingTypeRequest {
+		[JsonRequired]
+		[JsonPropertyName("Mode")]
+		public string Mode { get; set; }="";
+	}
+
+	public partial class RepairRecallsWithMissingTypeResponse {
+		[JsonRequired]
+		[JsonPropertyName("RecallTypesAdded")]
+		public int RecallTypesAdded { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RecallsFound")]
+		public int RecallsFound { get; set; }
 	}
 
 	public partial class ResolveWorkflowAlertRequest {
@@ -4242,6 +4602,21 @@ namespace OpenPmsDentalBusiness.Api {
 		public string Provider { get; set; }="";
 	}
 
+	public partial class SetRecallStatusRequest {
+		[JsonPropertyName("CommlogMode")]
+		public string? CommlogMode { get; set; }
+		[JsonPropertyName("CommlogNote")]
+		public string? CommlogNote { get; set; }
+		[JsonPropertyName("RecallStatus")]
+		public long? RecallStatus { get; set; }
+	}
+
+	public partial class SetRecallTypeTriggersRequest {
+		[JsonRequired]
+		[JsonPropertyName("CodeNums")]
+		public List<long> CodeNums { get; set; }=new List<long>();
+	}
+
 	public partial class SpeechReviewAssistant {
 		[JsonRequired]
 		[JsonPropertyName("ProvNums")]
@@ -4267,6 +4642,23 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("Items")]
 		public List<SpeechReviewAssistant> Items { get; set; }=new List<SpeechReviewAssistant>();
+	}
+
+	public partial class SwitchRecallTypeRequest {
+		[JsonPropertyName("RecallTypeNum")]
+		public long? RecallTypeNum { get; set; }
+	}
+
+	public partial class SynchRecallsRequest {
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+	}
+
+	public partial class SynchRecallsScheduledRequest {
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
 	}
 
 	public partial class SystemCapabilities {

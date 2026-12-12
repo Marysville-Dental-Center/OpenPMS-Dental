@@ -119,6 +119,8 @@ namespace OpenPmsApi.Tests {
 		public FakePredeterminationsApi? Predeterminations { get; set; }
 		///<summary>API-EVENTS: the event stream (GET /events) this server serves, or null (none: 404).</summary>
 		public FakeEventsApi? Events { get; set; }
+		///<summary>SP-RECALL: the recalls area (FakeRecallsApi), served when a test adds FakeRecallsApi.MakePart to ListPartsExtra.</summary>
+		public FakeRecallsApi Recalls { get; }=new FakeRecallsApi();
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -329,6 +331,10 @@ namespace OpenPmsApi.Tests {
 			if(path.StartsWith("/maint",StringComparison.Ordinal)) {
 				string queryMaint=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
 				FakeAnswer fakeAnswer=Maintenance.Answer(method,path,queryMaint,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
+				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
+			}
+			if(path.StartsWith("/recalls",StringComparison.Ordinal) || path.StartsWith("/recalltypes",StringComparison.Ordinal)) {
+				FakeAnswer fakeAnswer=Recalls.Answer(method,path,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
 				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
 			}
 			if(path.StartsWith("/frontdesk/",StringComparison.Ordinal)) {

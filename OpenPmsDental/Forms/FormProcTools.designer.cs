@@ -43,7 +43,6 @@ namespace OpenPmsDental {
 			this.label5 = new System.Windows.Forms.Label();
 			this.checkProcButtons = new OpenPmsDental.UI.CheckBox();
 			this.checkApptProcsQuickAdd = new OpenPmsDental.UI.CheckBox();
-			this.checkRecallTypes = new OpenPmsDental.UI.CheckBox();
 			this.butRun = new OpenPmsDental.UI.Button();
 			this.labelLineOne = new System.Windows.Forms.Label();
 			this.labelLineTwo = new System.Windows.Forms.Label();
@@ -120,15 +119,6 @@ namespace OpenPmsDental {
 			this.checkApptProcsQuickAdd.Text = "Appt Procs Quick Add - This is the list of procedures that you pick from within t" +
     "he Edit Appointment window. This resets the list to default.";
 			// 
-			// checkRecallTypes
-			// 
-			this.checkRecallTypes.Location = new System.Drawing.Point(8, 335);
-			this.checkRecallTypes.Name = "checkRecallTypes";
-			this.checkRecallTypes.Size = new System.Drawing.Size(682, 20);
-			this.checkRecallTypes.TabIndex = 52;
-			this.checkRecallTypes.Text = "Recall Types - Resets the recall types and triggers to default. Replaces any T co" +
-    "des with D codes.";
-			// 
 			// butRun
 			// 
 			this.butRun.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
@@ -162,7 +152,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.checkCodeImport);
 			this.Controls.Add(this.labelLineTwo);
 			this.Controls.Add(this.labelLineOne);
-			this.Controls.Add(this.checkRecallTypes);
 			this.Controls.Add(this.checkApptProcsQuickAdd);
 			this.Controls.Add(this.butRun);
 			this.Controls.Add(this.checkProcButtons);
@@ -187,7 +176,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkProcButtons;
 		private OpenPmsDental.UI.Button butRun;
 		private OpenPmsDental.UI.CheckBox checkApptProcsQuickAdd;
-		private OpenPmsDental.UI.CheckBox checkRecallTypes;
 		private Label labelLineOne;
 		private Label labelLineTwo;
 		private OpenPmsDental.UI.CheckBox checkCodeImport;

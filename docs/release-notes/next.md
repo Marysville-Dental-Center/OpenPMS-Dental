@@ -84,8 +84,16 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   daily at the **Ins Verify Batch** times of **Setup** > **Advanced Setup** > **Scheduled Processes**, which says so and shows the check's
   last run; **Create Adjustments** and **Change Ins History** are greyed there while the API does not do them. The check's form in Workflow
   Setup shows those times read only, with **Scheduled Processes...**; with no time set it runs only with Run now, and a workflow alert says
-  so. Scheduled Processes also says that Open PMS does not run Recall Sync or Statements.
+  so. Scheduled Processes also says that Open PMS does not run Statements.
   ([How-to](../how-to/use-the-workflow-window.md#the-insurance-check-runs-at-the-practices-times), [design](../specs/consistency-fixes.md#3-f6-the-insurance-check-at-the-time-set-in-scheduled-processes-inscheck-time).)
+- **Recalls kept by the OpenPMS API.** Every computer now changes recalls, recall types and their triggers through the OpenPMS API,
+  which keeps the one recall rule: after a completed procedure or an appointment change it adds and recalculates the patient's recalls, and
+  its **Recall Sync** job goes over every patient daily at the **Recall Sync** times of **Scheduled Processes** (which says so and shows its
+  last run). **Sync** in **Recall Types** runs that job now and shows its progress; **Automatically switch between the Prophy and Perio
+  recall** is the API's setting. Database Maintenance's two recall checks are done by the API. The program needs the API for recalls: when
+  it cannot be used, recall changes are refused with the reason. **Removed:** Procedure Code Tools' **Recall Types** reset (recall types are
+  the practice's own list). Needs the OpenPMS API version that serves the recalls area, with its database grants applied.
+  ([How-to](../how-to/use-the-workflow-window.md#recall-sync-runs-in-the-openpms-api), [design](../specs/scheduled-processes-api.md#3-recall-sync).)
 - **Eligibility in 5010 through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the eligibility request (270) is now sent in
   the current X12 version, 5010, and its answer read in the same version; other clearinghouses keep the 4010 request they accept. Nothing
   changes on screen. ([Design](../specs/clearinghouse-followups.md#8-ch-270-the-programs-270-in-5010).)

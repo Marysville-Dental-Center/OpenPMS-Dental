@@ -25,7 +25,7 @@ OpenPmsDental.TableTimeBar	own control	3	0	yes	TableTimeBar.PaintModern (UI-13)	
 OpenPmsDental.TextBoxWiki	own control	1	0	yes	UiInputFrame (UI-12); UiScrollLook (UI-13)	CodeBase/UI/UiInputFrame	a rich text box: framed; scroll bars in the Fluent look
 OpenPmsDental.ToothChartTextBelowStrip	own control	1	0	yes	ToothChartTextBelowStrip (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
 OpenPmsDental.UI.Button	own control	2948	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
-OpenPmsDental.UI.CheckBox	own control	1268	4	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
+OpenPmsDental.UI.CheckBox	own control	1267	4	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
 OpenPmsDental.UI.ComboBox	own control	566	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
 OpenPmsDental.UI.ComboBoxClinicPicker	own control	84	0	yes	ComboBoxClinicPicker (UI-4b)	OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	
 OpenPmsDental.UI.ControlApptPanel	own control	1	0	keeps		OpenPmsDental/UI/Appt/ControlApptPanel*	appointment-book content (UQ-8); its two scroll bars in the Fluent look (UiScrollLook, UI-13)
@@ -99,7 +99,7 @@ System.Windows.Forms.LinkLabel	stock	2	4	yes	UiLooks.SetLinkLabelLook (UI-13)	Co
 System.Windows.Forms.ListBox	stock	11	1	yes	UiScrollLook (UI-13) scroll bars; UiBorderLook-free (Windows' flat list border)	CodeBase/UI/UiScrollLook	its scroll bars in the Fluent look; the items keep Windows' list (the program's own list is UI.ListBox)
 System.Windows.Forms.ListView	stock	5	0	yes	UiLooks.AttachExplorerTheme and UiScrollLook (UI-13)	CodeBase/UI/UiLooks	Windows 11's Explorer theme; scroll bars in the Fluent look
 System.Windows.Forms.MenuStrip	stock	2	0	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	the token renderer
-System.Windows.Forms.MessageBox	stock	0	1949	keeps		OpenPmsDental/UI/MessageBox	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
+System.Windows.Forms.MessageBox	stock	0	1963	keeps		OpenPmsDental/UI/MessageBox	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.NumericUpDown	stock	11	0	yes	UiInputFrame and UiUpDownLook (UI-12)	CodeBase/UI/UiUpDownLook	framed; its arrows as the combo box's chevrons
 System.Windows.Forms.OpenFileDialog	stock	4	42	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)
 System.Windows.Forms.PageSetupDialog	stock	1	0	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	keeps Windows' own look (docs/specs/ui-refresh-plan.md section 1: the Windows dialogs and message boxes)

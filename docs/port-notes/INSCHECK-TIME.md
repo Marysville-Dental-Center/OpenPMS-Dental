@@ -22,7 +22,7 @@ How-to: [See and set up the practice's workflow](../how-to/use-the-workflow-wind
   practice time (blank when it has not run); **Create Adjustments** and **Change Ins History** are greyed while the API does not list
   `InsBatchVerifyCreateAdjustments` and `InsBatchVerifyChangeInsHist`, with "The OpenPMS API does not create adjustments or change insurance
   history yet." under the group (each comes back with its feature). Every case ends with "Open PMS does not run Recall Sync or Statements."
-  (question 5). Add, Edit and Delete of rows are unchanged; the edit window (action, Daily, time) offers only what the job honours.
+  (question 5); since [SP-RECALL](SP-RECALL.md) that second line is Recall Sync's own (`RecallSyncSchedule`). Add, Edit and Delete of rows are unchanged; the edit window (action, Daily, time) offers only what the job honours.
 - **The job form** (`FrmWorkflow`, `FrmWorkflowForm`, WpfControlsOD): a job whose `TriggerFrom` is `Practice` gets no trigger or schedule
   editor; a line under the fields gives its schedule ("Schedule: daily at 5:00 AM and 1:00 PM (practice time), the Ins Verify Batch times in
   Setup > Advanced Setup > Scheduled Processes.", or that no time is set and the job runs only with Run now), with **Scheduled Processes...**
@@ -68,7 +68,7 @@ How-to: [See and set up the practice's workflow](../how-to/use-the-workflow-wind
 ## Not done
 
 - **Create Adjustments and Change Ins History** are not done by the API's job (A3): the program greys them until the API lists their features.
-- **Recall Sync and Statements** are still run by nothing; where they belong is a roadmap item.
+- **Statements** are still run by nothing (SP-STMT); Recall Sync is the OpenPMS API's job since [SP-RECALL](SP-RECALL.md).
 
 ## Tests
 

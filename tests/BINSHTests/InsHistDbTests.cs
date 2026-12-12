@@ -1,6 +1,7 @@
 // Two Insurance History dates per row (Open Dental 25.1) and editing or removing them (25.2) against a scratch database: the procedures and
-// claimprocs that saving creates, moves and deletes, completed procedures left alone, the security log, recall due dates and the note for a date
-// that is saved but not shown. From Open Dental 26.1 (M2-HIST) the rows are code groups marked Show In History, so each test sets up its own
+// claimprocs that saving creates, moves and deletes, completed procedures left alone, the security log and the note for a date that is saved but
+// not shown. The recall that follows an insurance history date is the OpenPMS API's rule since SP-RECALL; its test moved to the API's service
+// (OpenPMS-Dental-API-Service docs/recalls-area.md, section 9). From Open Dental 26.1 (M2-HIST) the rows are code groups marked Show In History, so each test sets up its own
 // groups instead of the InsHist*Codes preferences. Synthetic data only (made-up Z codes).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -237,33 +238,6 @@ namespace BINSHTests {
 			ProcedureT.CreateProcedure(patient,CODE_PROPHY,ProcStat.EO,"",0,new DateTime(2026,2,1));//Charted in the Chart: no InsHist claimproc.
 			Assert.AreEqual(0,InsHistDates.GetProcsForInsSub(patient.PatNum,insSub.InsSubNum,out List<ClaimProc> _).Count);
 			Assert.AreEqual(1,InsHistDates.GetProcsForInsSub(patient.PatNum,insSubOther.InsSubNum,out List<ClaimProc> _).Count);
-		}
-
-		[TestMethod]
-		public void Recall_FollowsTheMostRecentDateAndRecalculatesAfterRemove() {
-			RecallType recallType=RecallTypeT.CreateRecallType("BINSH recall "+Guid.NewGuid().ToString("N").Substring(0,6),CODE_PROPHY);
-			RecallTriggers.RefreshCache();
-			try {
-				Patient patient=CreatePatientWithPlan(out InsSub insSub);
-				InsHistDates.ApplyActions(patient,insSub,new List<InsHistAction> {
-					Insert(_categoryProphy,new DateTime(2025,3,1)),
-					Insert(_categoryProphy,new DateTime(2025,9,1)),
-				},new List<ClaimProc>());
-				Recall recall=Recalls.GetList(patient.PatNum).Single(x => x.RecallTypeNum==recallType.RecallTypeNum);
-				Assert.AreEqual(new DateTime(2025,9,1),recall.DatePrevious,"Recall follows the most recent date.");
-				List<Procedure> listShown=GetShown(patient,insSub,_categoryProphy);
-				InsHistDates.GetProcsForInsSub(patient.PatNum,insSub.InsSubNum,out List<ClaimProc> listClaimProcs);
-				InsHistDates.ApplyActions(patient,insSub,new List<InsHistAction> {
-					new InsHistAction { InsHistCategory=_categoryProphy,ActionType=InsHistActionType.Remove,Procedure=listShown[0] },
-				},listClaimProcs);
-				recall=Recalls.GetList(patient.PatNum).Single(x => x.RecallTypeNum==recallType.RecallTypeNum);
-				Assert.AreEqual(new DateTime(2025,3,1),recall.DatePrevious,"Removing the most recent date recalculates the recall.");
-			}
-			finally {
-				//Without a trigger the recall type is inactive, so the other tests' patients get no recalls from it.
-				DataCore.NonQ("DELETE FROM recalltrigger WHERE RecallTypeNum="+POut.Long(recallType.RecallTypeNum));
-				RecallTriggers.RefreshCache();
-			}
 		}
 	}
 }

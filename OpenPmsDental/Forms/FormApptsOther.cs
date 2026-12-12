@@ -256,8 +256,7 @@ namespace OpenPmsDental {
 				if(HieClinics.IsEnabled()) {
 					HieQueues.Insert(new HieQueue(_patient.PatNum));
 				}
-				Recalls.Synch(appointment.PatNum);
-				Recalls.SynchScheduledApptFull(appointment.PatNum);
+				Recalls.Synch(appointment.PatNum);//SP-RECALL: the OpenPMS API's synchRecalls also sets the scheduled dates
 				DialogResult=DialogResult.OK;
 				return;
 			}
@@ -501,8 +500,8 @@ namespace OpenPmsDental {
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
 							Patient patOld=_patient.Copy();
 							_patient.PatStatus=PatientStatus.Prospective;
-							Patients.UpdateRecalls(_patient,patOld,"Appointment Module, Patient appointment created in prospective operatory");
 							Patients.Update(_patient,patOld);
+							Patients.UpdateRecalls(_patient,patOld,"Appointment Module, Patient appointment created in prospective operatory");//SP-RECALL: after the save (the API reads the status)
 							string logEntry=Lan.g(this,"Patient's status changed from ")+patOld.PatStatus.GetDescription()+Lan.g(this," to ")
 								+_patient.PatStatus.GetDescription()+Lan.g(this," by making an appointment from the Other Appointments window.");
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
@@ -512,8 +511,8 @@ namespace OpenPmsDental {
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will change from Prospective to Patient.")) {
 							Patient patientOld=_patient.Copy();
 							_patient.PatStatus=PatientStatus.Patient;
-							Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Prospective Patient appointment created in non-prospective operatory");
 							Patients.Update(_patient,patientOld);
+							Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Prospective Patient appointment created in non-prospective operatory");//SP-RECALL: after the save (the API reads the status)
 							string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
 								+_patient.PatStatus.GetDescription()+Lan.g(this," by making an appointment from the Other Appointments window.");
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);

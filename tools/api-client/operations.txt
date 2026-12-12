@@ -239,3 +239,25 @@ runEmailMaintenance
 # OS-OPTOUT (with OS-EMAIL): the chart's communication opt-outs, CommOptOutArea on /patients.
 getPatientCommOptOuts
 updatePatientCommOptOuts
+# SP-RECALL (docs/specs/scheduled-processes-api.md, section 3): the recalls area, written only through the API (feature RecallsArea on /recalls):
+# the one recall rule after the program's own writes, the recall windows' writes, the recall types and their triggers, the Recall Types window's
+# Sync and its progress, and Database Maintenance's two recall repairs.
+synchRecalls
+synchRecallsScheduled
+applyPatientStatusToRecalls
+synchAllRecalls
+getRecallSynchProgress
+getRecall
+createRecall
+updateRecall
+deleteRecall
+setRecallStatus
+switchRecallType
+getRecallType
+createRecallType
+updateRecallType
+setRecallTypeTriggers
+applyRecallTypeInterval
+deleteRecallTypeRecalls
+repairRecallsWithMissingType
+repairRecallTriggersWithBadCode

@@ -1522,13 +1522,7 @@ namespace OpenPmsDental{
 					Popups.MoveForDeletePat(_patient);
 					_patient.SuperFamily=0;
 					Patients.Update(_patient,patientOld);
-					for(int i=0;i<_listRecalls.Count;i++) {
-						if(_listRecalls[i].PatNum==_patient.PatNum) {
-							_listRecalls[i].IsDisabled=true;
-							_listRecalls[i].DateDue=DateTime.MinValue;
-							Recalls.Update(_listRecalls[i]);
-						}
-					}
+					Patients.UpdateRecalls(_patient,patientOld,"Family Module");//SP-RECALL: the OpenPMS API disables the deleted patient's recalls
 					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patientOld.PatNum,"Patient deleted");
 					GlobalFormOpenDental.PatientSelected(new Patient(),false);
 					ModuleSelected(0);
@@ -1552,14 +1546,7 @@ namespace OpenPmsDental{
 			_patient.Guarantor=_patient.PatNum;
 			_patient.SuperFamily=0;
 			Patients.Update(_patient,patientOld);
-			for(int i=0;i<_listRecalls.Count;i++) {
-				if(_listRecalls[i].PatNum!=_patient.PatNum) {
-					continue;
-				}
-				_listRecalls[i].IsDisabled=true;
-				_listRecalls[i].DateDue=DateTime.MinValue;
-				Recalls.Update(_listRecalls[i]);
-			}
+			Patients.UpdateRecalls(_patient,patientOld,"Family Module");//SP-RECALL: the OpenPMS API disables the deleted patient's recalls
 			SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patientOld.PatNum,"Patient deleted");
 			ModuleSelected(patientOld.Guarantor);//Sets PatCur to PatOld guarantor.
 			GlobalFormOpenDental.PatientSelected(_patient,false);//PatCur is now the Guarantor.

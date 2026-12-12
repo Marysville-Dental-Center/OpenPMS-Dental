@@ -81,9 +81,9 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Routing_TheAreasOfThisBuild_RoutedWithoutASwitch_NotServedByTheFake() {
-			//MAINT-API-1: the first area; OS-EMAIL: e-mail and the chart's communication opt-outs.
-			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut },Enum.GetValues(typeof(ApiArea)));
-			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut },ApiRouting.AreasInThisBuild.ToList());
+			//MAINT-API-1: the first area; OS-EMAIL: e-mail and the chart's communication opt-outs; SP-RECALL: recalls.
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls },Enum.GetValues(typeof(ApiArea)));
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls },ApiRouting.AreasInThisBuild.ToList());
 			//MAINT-API-2 (owner, 2026-12-05): routed with its release, no switch; a test process has no API address, so maintenance is unavailable,
 			//never direct.
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NO_ADDRESS,

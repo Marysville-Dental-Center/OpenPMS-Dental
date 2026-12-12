@@ -12,7 +12,8 @@ namespace OpenPmsApi.Tests {
 	public class ApiAreaTests {
 		private const string ADDRESS="api.example.com:8443";
 
-		///<summary>Capabilities that list every maintenance operation in an enabled part, besides the fake's own.</summary>
+		///<summary>Capabilities that list every maintenance operation in an enabled part, besides the fake's own, and (SP-RECALL) the recalls area
+		///with its feature RecallsArea and the settings operations it uses.</summary>
 		private static SystemCapabilities CapabilitiesServingMaintenance() {
 			SystemCapabilities systemCapabilities=FakeApiServer.MakeCapabilities();
 			SystemPart systemPart=new SystemPart { Name="maintenance",Enabled=true };
@@ -27,6 +28,11 @@ namespace OpenPmsApi.Tests {
 		public static SystemCapabilities CapabilitiesServingEveryArea() {
 			SystemCapabilities systemCapabilities=CapabilitiesServingMaintenance();
 			systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
+			systemCapabilities.Parts.Add(FakeRecallsApi.MakePart());//SP-RECALL: the recall operations with RecallsArea on /recalls
+			SystemPart systemPartSettings=new SystemPart { Name="system",Enabled=true };
+			systemPartSettings.Resources.Add(new SystemPartResourcesItem { Path="/settings",Since="1.0",
+				Operations=new System.Collections.Generic.List<string> { "getSettingValues","updateSettingValues" } });
+			systemCapabilities.Parts.Add(systemPartSettings);
 			return systemCapabilities;
 		}
 
@@ -37,7 +43,7 @@ namespace OpenPmsApi.Tests {
 			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
 				Assert.IsTrue(ApiRouting.IsRouted(apiArea,true,CapabilitiesServingEveryArea,apiFailFast,ADDRESS),apiArea.ToString());
 			}
-			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut },
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls },
 				ApiRouting.GetAreasServed(CapabilitiesServingEveryArea()).ToList());
 		}
 
@@ -108,7 +114,7 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,() => systemCapabilitiesV2,
 				apiFailFast,ADDRESS),"Another major version: not served.");
 			SystemCapabilities systemCapabilitiesPartOff=CapabilitiesServingMaintenance();
-			systemCapabilitiesPartOff.Parts.Last().Enabled=false;
+			systemCapabilitiesPartOff.Parts.Single(x => x.Name=="maintenance").Enabled=false;
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,() => systemCapabilitiesPartOff,
 				apiFailFast,ADDRESS),"Its part turned off on the server: not served.");
 		}

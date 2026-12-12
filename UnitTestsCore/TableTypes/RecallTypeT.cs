@@ -7,7 +7,8 @@ using OpenPmsDentalBusiness;
 namespace UnitTestsCore {
 	public class RecallTypeT {
 
-		///<summary>Inserts a new RecallType and refreshes that cache. Also inserts a new RecallTrigger.</summary>
+		///<summary>Inserts a new RecallType and refreshes that cache. Also inserts a new RecallTrigger. Writes the rows directly (SP-RECALL: the
+		///program writes them through the OpenPMS API; a test's fixture writes its scratch database).</summary>
 		public static RecallType CreateRecallType(string description="Cleaning",string procedures="D1110,D0150",string timePattern="///X///",
 			Interval defaultInterval=default(Interval)) 
 		{
@@ -21,11 +22,11 @@ namespace UnitTestsCore {
 			recallType.Description=description;
 			recallType.Procedures=procedures;
 			recallType.TimePattern=timePattern;
-			RecallTypes.Insert(recallType);
+			OpenPmsDentalBusiness.Crud.RecallTypeCrud.Insert(recallType);
 			RecallTypes.RefreshCache();
 			foreach(string procStr in procedures.Split(',')) {
 				ProcedureCode procCode=ProcedureCodeT.CreateProcCode(procStr);
-				RecallTriggers.Insert(new RecallTrigger {
+				OpenPmsDentalBusiness.Crud.RecallTriggerCrud.Insert(new RecallTrigger {
 					CodeNum=procCode.CodeNum,
 					RecallTypeNum=recallType.RecallTypeNum
 				});

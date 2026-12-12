@@ -152,8 +152,8 @@ namespace OpenPmsDental {
 				Patient patient=patientOld.Copy();
 				listPatNums.Add(patient.PatNum);
 				patient.PatStatus=_patientStatusTo;
-				Patients.UpdateRecalls(patient,patientOld,"Patient Status Tool");
 				Patients.Update(patient,patientOld);
+				Patients.UpdateRecalls(patient,patientOld,"Patient Status Tool");//SP-RECALL: after the save (the API reads the status)
 				stringBuilder.AppendLine(
 					Lans.g(this,"Patient")+" "+POut.Long(patient.PatNum)+": "+patient.GetNameLF()+" "
 					+Lans.g(this,"patient status changed from")+" "+patientStatusFrom+" "

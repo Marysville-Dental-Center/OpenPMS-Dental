@@ -375,6 +375,7 @@ namespace OpenPmsDental {
 			workflowWindowContext.FuncIsInactive=workflowAlertMonitor.IsInactive;
 			//INSCHECK-TIME (consistency-fixes.md, section 3): the insurance check's times are Scheduled Processes' Ins Verify Batch rows.
 			workflowWindowContext.IsPracticeScheduleServed=InsuranceCheckSchedule.IsServed(systemCapabilities);
+			workflowWindowContext.IsRecallSyncServed=RecallSyncSchedule.IsServed(systemCapabilities);//SP-RECALL: and Recall Sync's, its Recall Sync rows
 			workflowWindowContext.ActionOpenScheduledProcesses=() => MenuItemScheduledProcesses_Click(this,EventArgs.Empty);
 			return workflowWindowContext;
 		}

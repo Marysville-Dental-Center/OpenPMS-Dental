@@ -43,11 +43,12 @@ namespace OpenPmsDental {
 			// 
 			// label1
 			// 
-			this.label1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.label1.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
 			this.label1.Location = new System.Drawing.Point(175, 300);
 			this.label1.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.label1.Name = "label1";
-			this.label1.Size = new System.Drawing.Size(337, 24);
+			this.label1.Size = new System.Drawing.Size(704, 24);
 			this.label1.TabIndex = 17;
 			this.label1.Text = "Forces a resynchronization of recall for all patients.";
 			// 
@@ -110,6 +111,7 @@ namespace OpenPmsDental {
 			this.ShowInTaskbar = false;
 			this.Text = "Recall Types";
 			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormRecallTypes_FormClosing);
+			this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.FormRecallTypes_FormClosed);
 			this.Load += new System.EventHandler(this.FormRecallTypes_Load);
 			this.ResumeLayout(false);
 

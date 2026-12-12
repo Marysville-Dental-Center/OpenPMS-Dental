@@ -21,6 +21,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>OS-OPTOUT (with OS-EMAIL): the chart's communication opt-outs, commoptout (OpenPMS-Dental-API-Service docs/comm-optouts-area.md,
 		///section 10). Served when the capabilities list the feature CommOptOutArea on /patients and both its operations.</summary>
 		CommOptOut,
+		///<summary>SP-RECALL: the recalls area, recall, recalltype and recalltrigger and the automatic Prophy and Perio switch
+		///(docs/specs/scheduled-processes-api.md, section 3): every write goes through the API, which keeps the one recall rule.</summary>
+		Recalls,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -31,7 +34,7 @@ namespace OpenPmsDentalBusiness.Api {
 	///area's tables itself.</summary>
 	public static class ApiRouting {
 		///<summary>The areas this build has, in their order.</summary>
-		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut };
+		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls };
 
 		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
 		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
@@ -98,7 +101,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>How staff read the area's name in a sentence.</summary>
 		///<summary>The level of the fork schema step that came with the release that routed the area (2026120510 for maintenance, which also
-		///removes the switch rows of before). A computer on an earlier release finds that level unknown and stops at the version guard
+		///removes the switch rows of before; 2026121231 for recalls). A computer on an earlier release finds that level unknown and stops at the version guard
 		///(ForkVersionGuard, NeedsNewerBuild), so it never writes a routed area's tables itself. A test checks that each area's step exists.</summary>
 		public static string GetStepLevel(ApiArea apiArea) {
 			switch(apiArea) {
@@ -109,6 +112,8 @@ namespace OpenPmsDentalBusiness.Api {
 					//OS-EMAIL routes the e-mail area and the opt-outs in the release that also brings 2026121101 (the procedure button visits,
 					//unreleased until then): a computer on an earlier release stops at the version guard, so it never writes those tables itself.
 					return "2026121101";
+				case ApiArea.Recalls:
+					return "2026121231";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
 			}
@@ -122,6 +127,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "e-mail";
 				case ApiArea.CommOptOut:
 					return "communication opt-outs";
+				case ApiArea.Recalls:
+					return "the recalls area";//"The recalls area works through the OpenPMS API, ..." 
 				default:
 					return apiArea.ToString();
 			}
@@ -137,6 +144,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return Email.EmailApiClient.OperationIds;
 				case ApiArea.CommOptOut:
 					return Email.PatientCommOptOutsApi.OperationIds;
+				case ApiArea.Recalls:
+					return ApiRecalls.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -150,6 +159,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (Email.EmailApiClient.ResourcePath,Email.EmailApiClient.FeatureEmailArea);
 				case ApiArea.CommOptOut:
 					return (Email.PatientCommOptOutsApi.ResourcePath,Email.PatientCommOptOutsApi.FeatureCommOptOutArea);
+				case ApiArea.Recalls://SP-RECALL: RecallsArea on /recalls, listed only once the API does every recall write the program does
+					return (ApiRecalls.ResourcePath,ApiRecalls.FeatureRecallsArea);
 				default:
 					return null;
 			}

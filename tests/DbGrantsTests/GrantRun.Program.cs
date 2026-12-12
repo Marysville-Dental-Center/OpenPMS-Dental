@@ -262,7 +262,7 @@ namespace DbGrantsTests {
 
 		#region Work tables, user queries and schema helpers
 		///<summary>The statements the spec's evidence names beyond the modules: work tables (CREATE and DROP TABLE), TRUNCATE (A/R dashboard,
-		///recall triggers, family aging), user queries with a temporary table and an index on it, cancelling a running user query (KILL QUERY of
+		///family aging), user queries with a temporary table and an index on it, cancelling a running user query (KILL QUERY of
 		///the account's own connection), the fork migration context's helpers and the large-table helper (RENAME TABLE) on a table of the run,
 		///the redundant index tool, the mixed storage engine conversion, the replication question.</summary>
 		private void RunWorkTablesAndHelpers() {
@@ -270,7 +270,6 @@ namespace DbGrantsTests {
 			Report.Allowed("DatabaseMaintenances.ClearOldEtransMessageText (the Etrans tool): DROP TABLE IF EXISTS, CREATE TABLE ... SELECT of a work "
 				+"table, ALTER TABLE ADD INDEX on it, DELETE, DROP TABLE, OPTIMIZE TABLE",DatabaseMaintenances.ClearOldEtransMessageText);
 			Report.Allowed("DashboardARs.Truncate (TRUNCATE dashboardar)",DashboardARs.Truncate);
-			Report.Allowed("RecallTypes.SetToDefaultCA (DELETE, INSERT, TRUNCATE recalltrigger)",RecallTypes.SetToDefaultCA);
 			Report.Allowed("Ledgers.ComputeAging for two families (TRUNCATE TABLE famaging, INSERT, UPDATE patient)",
 				() => Ledgers.ComputeAging(new List<long> { _patient.PatNum,_patient2.PatNum },DateTime.Today));
 			Report.Allowed("A user query (DataConnectionCancelable): CREATE TEMPORARY TABLE, CREATE INDEX on it, SELECT, DROP TEMPORARY TABLE",

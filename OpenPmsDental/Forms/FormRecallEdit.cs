@@ -131,9 +131,13 @@ namespace OpenPmsDental{
 			else if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this recall?")) {
 				return;
 			}
-			Recalls.Delete(RecallCur);
-			SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,RecallCur.PatNum
-				,"Recall deleted with type '"+RecallTypes.GetSpecialTypeStr(RecallCur.RecallTypeNum)+"' and interval '"+RecallCur.RecallInterval+"'");
+			try {
+				Recalls.Delete(RecallCur);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the API cannot be used now, or the recall changed on another computer (412)
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -190,8 +194,13 @@ namespace OpenPmsDental{
 				//	MsgBox.Show(this,"Recall cannot be saved if all values are still default.");
 				//	return;
 				//}
-				Recalls.Insert(RecallCur);
-				SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,RecallCur.PatNum,"Recall added from the Edit Recall window.");
+				try {
+					Recalls.Insert(RecallCur);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
 				DialogResult=DialogResult.OK;
 				return;
 			}
@@ -204,8 +213,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			else{*/
-			Recalls.Update(RecallCur);
-			SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,RecallCur.PatNum,"Recall edited from the Edit Recall window.");
+			try {
+				Recalls.Update(RecallCur);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the API cannot be used now, or the recall changed on another computer (412)
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			//}
 			//Recalls.Synch(PatCur.PatNum,RecallCur);//This was moved up into FormRecallsPat.FillGrid.  This is the only way to access a recall.
 			DialogResult=DialogResult.OK;

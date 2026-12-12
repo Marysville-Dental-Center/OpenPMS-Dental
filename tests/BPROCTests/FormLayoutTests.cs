@@ -154,7 +154,7 @@ namespace BPROCTests {
 				StringAssert.StartsWith(checkCodeGroups.Text,"Code Groups");
 				//Every option has its own row.
 				List<Control> listChecks=formProcTools.Controls.Cast<Control>().Where(x => x.Name.StartsWith("check")).ToList();
-				Assert.AreEqual(8,listChecks.Count);
+				Assert.AreEqual(7,listChecks.Count,"SP-RECALL removed the Recall Types reset (owner, 2026-12-12).");
 				Assert.AreEqual(listChecks.Count,listChecks.Select(x => x.Top).Distinct().Count(),"No two options overlap.");
 			});
 			string code=ReadSource("FormProcTools.cs");

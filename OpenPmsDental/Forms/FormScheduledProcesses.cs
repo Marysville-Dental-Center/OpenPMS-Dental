@@ -15,6 +15,11 @@ namespace OpenPmsDental {
 		private InsuranceCheckScheduleView _insuranceCheckScheduleView=new InsuranceCheckScheduleView();
 		///<summary>What was read from the API; null until read (or when nothing is read: the API is not the eligibility clearinghouse).</summary>
 		private InsuranceCheckRead _insuranceCheckRead;
+		//SP-RECALL (docs/specs/scheduled-processes-api.md, section 6): the OpenPMS API's RecallSync job runs at the Recall Sync rows' times once it
+		//lists the feature RecallSync; its line and the rows' last run come from RecallSyncSchedule.GetView.
+		private RecallSyncScheduleView _recallSyncScheduleView=RecallSyncSchedule.GetView(null,null,new List<ScheduledProcess>(),false);
+		///<summary>What was read from the API about Recall Sync; null until read (or when there is no address).</summary>
+		private RecallSyncRead _recallSyncRead;
 		private bool _isApiEligibility;
 		private bool _hasApiAddress;
 
@@ -62,6 +67,9 @@ namespace OpenPmsDental {
 				if(_insuranceCheckScheduleView.IsLastRunFromApi && listScheduledProcesses[i].ScheduledAction==ScheduledActionEnum.InsVerifyBatch) {
 					row.Cells.Add(_insuranceCheckScheduleView.LastRunText);
 				}
+				else if(_recallSyncScheduleView.IsLastRunFromApi && listScheduledProcesses[i].ScheduledAction==ScheduledActionEnum.RecallSync) {
+					row.Cells.Add(_recallSyncScheduleView.LastRunText);
+				}
 				else if(listScheduledProcesses[i].LastRanDateTime.Year > 1880) {
 					row.Cells.Add(listScheduledProcesses[i].LastRanDateTime.ToString());
 				}
@@ -74,12 +82,12 @@ namespace OpenPmsDental {
 			gridMain.EndUpdate();
 		}
 
-		///<summary>INSCHECK-TIME: the line from local facts; with the API as the eligibility clearinghouse and an address on this computer, the API's
-		///capabilities and the insurance check job are read off the UI thread first.</summary>
+		///<summary>INSCHECK-TIME: the line from local facts; with an address on this computer, the API's capabilities, the insurance check job (with the
+		///API as the eligibility clearinghouse) and the Recall Sync job (SP-RECALL) are read off the UI thread first.</summary>
 		private void InsCheck_Init() {
 			_isApiEligibility=Clearinghouses.GetDefaultEligibility()?.CommBridge==EclaimsCommBridge.OpenPmsApi;
 			_hasApiAddress=ApiConnection.GetAddress()!=null;
-			if(!_isApiEligibility || !_hasApiAddress) {
+			if(!_hasApiAddress) {
 				InsCheck_Show();
 				return;
 			}
@@ -88,17 +96,23 @@ namespace OpenPmsDental {
 			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
 			bool isSecurityAdmin=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
 			Func<EnumPermType,bool> funcIsAuthorized=x => (x==EnumPermType.WorkflowSetup && isWorkflowSetup) || (x==EnumPermType.SecurityAdmin && isSecurityAdmin);
-			System.Threading.Tasks.Task.Run(() => InsuranceCheckSchedule.Read(ApiConnection.GetSession,ApiConnection.GetCapabilities,funcIsAuthorized)).ContinueWith(task => {
+			bool isApiEligibility=_isApiEligibility;
+			System.Threading.Tasks.Task.Run(() => (
+				Ins:isApiEligibility ? InsuranceCheckSchedule.Read(ApiConnection.GetSession,ApiConnection.GetCapabilities,funcIsAuthorized) : null,
+				Recall:RecallSyncSchedule.Read(ApiConnection.GetSession,ApiConnection.GetCapabilities,funcIsAuthorized)
+			)).ContinueWith(task => {
 				if(task.IsFaulted) {
 					ApiLog.Write("INSCHECK-TIME: Scheduled Processes could not read the OpenPMS API: "+task.Exception?.GetBaseException().GetType().Name);
 				}
-				InsuranceCheckRead insuranceCheckRead=task.IsFaulted ? new InsuranceCheckRead() : task.Result;
+				InsuranceCheckRead insuranceCheckRead=task.IsFaulted ? new InsuranceCheckRead() : task.Result.Ins;
+				RecallSyncRead recallSyncRead=task.IsFaulted ? new RecallSyncRead() : task.Result.Recall;
 				if(IsDisposed || !IsHandleCreated) {
 					return;
 				}
 				try {
 					BeginInvoke(() => {
 						_insuranceCheckRead=insuranceCheckRead;
+						_recallSyncRead=recallSyncRead;
 						InsCheck_Show();
 					});
 				}
@@ -113,15 +127,22 @@ namespace OpenPmsDental {
 			if(IsDisposed) {
 				return;
 			}
+			SetRecallSyncView(RecallSyncSchedule.GetView(_recallSyncRead?.Capabilities,_recallSyncRead?.Job,_listScheduledProcesses,
+				_recallSyncRead?.IsJobRead??false));
 			ShowView(InsuranceCheckSchedule.GetView(_isApiEligibility,_hasApiAddress,_insuranceCheckRead?.Capabilities,_insuranceCheckRead?.Job,
 				_listScheduledProcesses,_insuranceCheckRead?.IsJobRead??false));
 		}
 
-		///<summary>On the UI thread: the line, the boxes the API does not do (disabled, their values kept) with the note under them, the rows' last run.
-		///The gallery passes its states here.</summary>
+		///<summary>SP-RECALL: the Recall Sync line and its rows' last run, drawn by the next ShowView. The gallery passes its states here.</summary>
+		private void SetRecallSyncView(RecallSyncScheduleView recallSyncScheduleView) {
+			_recallSyncScheduleView=recallSyncScheduleView;
+		}
+
+		///<summary>On the UI thread: the lines (Ins Verify Batch's, then Recall Sync's), the boxes the API does not do (disabled, their values kept)
+		///with the note under them, the rows' last run. The gallery passes its states here.</summary>
 		private void ShowView(InsuranceCheckScheduleView insuranceCheckScheduleView) {
 			_insuranceCheckScheduleView=insuranceCheckScheduleView;
-			labelInsCheck.Text=insuranceCheckScheduleView.Text;
+			labelInsCheck.Text=insuranceCheckScheduleView.Text+Environment.NewLine+_recallSyncScheduleView.Text;
 			checkCreateAdjustments.Enabled=insuranceCheckScheduleView.IsCreateAdjustmentsEnabled;
 			checkChangeInsHist.Enabled=insuranceCheckScheduleView.IsChangeInsHistEnabled;
 			labelBoxesNote.Text=insuranceCheckScheduleView.BoxesNote;

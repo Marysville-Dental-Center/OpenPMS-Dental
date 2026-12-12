@@ -226,8 +226,8 @@ namespace OpenPmsDental {
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
 						Patient patientOld=_patient.Copy();
 						_patient.PatStatus=PatientStatus.Prospective;
-						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, New Patient appointment created in prospective operatory");
 						Patients.Update(_patient,patientOld);
+						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, New Patient appointment created in prospective operatory");//SP-RECALL: after the save (the API reads the status)
 						string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
 							+_patient.PatStatus.GetDescription()+Lan.g(this," by creating an appointment in a prospective operatory.");
 						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
@@ -1661,8 +1661,8 @@ namespace OpenPmsDental {
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
 						Patient patientOld=_patient.Copy();
 						_patient.PatStatus=PatientStatus.Prospective;
-						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Appointment moved to prospective operatory");
 						Patients.Update(_patient,patientOld);
+						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Appointment moved to prospective operatory");//SP-RECALL: after the save (the API reads the status)
 						string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
 							+_patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment to a prospective operatory.");
 						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
@@ -1673,8 +1673,8 @@ namespace OpenPmsDental {
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will change from Prospective to Patient.")) {
 						Patient patientOld=_patient.Copy();
 						_patient.PatStatus=PatientStatus.Patient;
-						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Appointment moved from prospective operatory");
 						Patients.Update(_patient,patientOld);
+						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Appointment moved from prospective operatory");//SP-RECALL: after the save (the API reads the status)
 						string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
 							+_patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment from a prospective operatory.");
 						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
@@ -4250,8 +4250,8 @@ namespace OpenPmsDental {
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
 							Patient patientOld=patient.Copy();
 							patient.PatStatus=PatientStatus.Prospective;
-							Patients.UpdateRecalls(patient,patientOld,"Appointment Module, Appointment moved to prospective operatory");
 							Patients.Update(patient,patientOld);
+							Patients.UpdateRecalls(patient,patientOld,"Appointment Module, Appointment moved to prospective operatory");//SP-RECALL: after the save (the API reads the status)
 							string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
 								+patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment to a prospective operatory.");
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,logEntry);
@@ -4262,8 +4262,8 @@ namespace OpenPmsDental {
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will change from Prospective to Patient.")) {
 							Patient patientOld=patient.Copy();
 							patient.PatStatus=PatientStatus.Patient;
-							Patients.UpdateRecalls(patient,patientOld,"Appointment Module, Appointment moved from prospective operatory");
 							Patients.Update(patient,patientOld);
+							Patients.UpdateRecalls(patient,patientOld,"Appointment Module, Appointment moved from prospective operatory");//SP-RECALL: after the save (the API reads the status)
 							string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
 								+patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment from a prospective operatory.");
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,logEntry);

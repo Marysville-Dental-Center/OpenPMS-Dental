@@ -7,7 +7,8 @@ using OpenPmsDentalBusiness;
 namespace UnitTestsCore {
 	public class RecallT {
 
-		///<summary></summary>
+		///<summary>Writes the row directly (SP-RECALL: the program writes recalls through the OpenPMS API; a test's fixture writes its scratch
+		///database).</summary>
 		public static Recall CreateRecall(long patNum,long recallTypeNum,DateTime dateDue,Interval recallInterval,long recallStatus=0,
 			DateTime dateScheduled=new DateTime(),DateTime dateDueCalc=new DateTime(),DateTime datePrevious=new DateTime(),string note="",
 			bool isDisabled=false,double disableUntilBalance=0,DateTime disableUntilDate=new DateTime(),RecallPriority priority=RecallPriority.Normal,
@@ -28,7 +29,7 @@ namespace UnitTestsCore {
 			recall.DateScheduled=dateScheduled;
 			recall.Priority=priority;
 			recall.TimePatternOverride=timePatternOverride;
-			Recalls.Insert(recall);
+			OpenPmsDentalBusiness.Crud.RecallCrud.Insert(recall);
 			return recall;
 		}
 		

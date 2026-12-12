@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Scheduling;
 using OpenPmsDentalBusiness.Softphone;
+using Recall=OpenPmsDentalBusiness.Recall;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -476,10 +477,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<Recall> listRecallsSelected=gridRecalls.SelectedIndices.Select(x => (Recall)gridRecalls.ListGridRows[x].Tag).ToList();
-			for(int i=0;i<listRecallsSelected.Count;i++) {
-				listRecallsSelected[i].Priority=RecallPriority.Normal;
-				Recalls.Update(listRecallsSelected[i]);
-				SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,listRecallsSelected[i].PatNum,"Recall priority set to Normal from the ASAP List.");
+			try {
+				for(int i=0;i<listRecallsSelected.Count;i++) {
+					listRecallsSelected[i].Priority=RecallPriority.Normal;
+					Recalls.Update(listRecallsSelected[i]);//SP-RECALL: the OpenPMS API's updateRecall, which writes the security log entry
+				}
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
 			}
 			FillGridRecalls();
 		}

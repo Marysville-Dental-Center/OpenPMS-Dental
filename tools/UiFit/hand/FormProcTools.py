@@ -24,6 +24,6 @@ def layout(h):
     h.set("labelLineOne", 8, y + 2, R - 8, 2)
     h.set("labelLineTwo", 8, y + 16, R - 8, 2)
     y += 16 + 2 + 6
-    for n in ("checkAutocodes", "checkCodeGroups", "checkProcButtons", "checkApptProcsQuickAdd", "checkRecallTypes"):
+    for n in ("checkAutocodes", "checkCodeGroups", "checkProcButtons", "checkApptProcsQuickAdd"):
         y = chk(n, y)
     s.bar(h, right_=("butRun",))

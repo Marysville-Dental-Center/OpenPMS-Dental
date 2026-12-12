@@ -1148,14 +1148,29 @@ namespace OpenPmsDental {
 				}
 			}
 			listPatRowTagsSent=listPatRowTagsSent??_grid.SelectedTags<PatRowTag>();
+			int countStatusNotSet=0;
+			string messageStatusNotSet="";
 			for(int i=0;i<listPatRowTagsSent.Count;i++) {
 				Commlogs.InsertForRecallOrReactivation(listPatRowTagsSent[i].PatNum,commItemMode,listPatRowTagsSent[i].NumReminders,status,commItemTypeAuto);
 				if(commItemTypeAuto==CommItemTypeAuto.RECALL) { //RECALL
-					Recalls.UpdateStatus(listPatRowTagsSent[i].PriKeyNum,status);
+					try {
+						Recalls.UpdateStatus(listPatRowTagsSent[i].PriKeyNum,status);//SP-RECALL: the OpenPMS API's setRecallStatus
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the commlog is made; the recall's status waits for the next send
+						OpenPmsDentalBusiness.Api.ApiLog.Write("SP-RECALL: the status of recall "+listPatRowTagsSent[i].PriKeyNum.ToString(System.Globalization.CultureInfo.InvariantCulture)
+							+" was not set: "+ex.ToLogLine());
+						countStatusNotSet++;
+						messageStatusNotSet=ex.Message;
+					}
 					continue;
 				}
 				//REACTIVATION
 				Reactivations.UpdateStatus(listPatRowTagsSent[i].PriKeyNum,status);
+			}
+			if(countStatusNotSet>0) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,Lan.g(this,"The commlogs were made, but the status of this many recalls was not set:")+" "+countStatusNotSet
+					+"\r\n"+messageStatusNotSet);
 			}
 		}
 
@@ -1329,7 +1344,14 @@ namespace OpenPmsDental {
 			if(comboSetStatusRecalls.SelectedIndex>0){//not None or no selection
 				newStatus=comboSetStatusRecalls.GetSelected<Def>().DefNum;
 			}
-			gridRecalls.SelectedTags<PatRowTag>().ForEach(x => Recalls.UpdateStatus(x.PriKeyNum,newStatus));
+			try {
+				gridRecalls.SelectedTags<PatRowTag>().ForEach(x => Recalls.UpdateStatus(x.PriKeyNum,newStatus));//SP-RECALL: the OpenPMS API's setRecallStatus
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				FillCurGrid();
+				return;
+			}
 			CommCreate(CommItemTypeAuto.RECALL,doIncludeNote:true);
 		}
 

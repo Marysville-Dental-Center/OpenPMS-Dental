@@ -47,19 +47,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TextServed="The OpenPMS API runs Ins Verify Batch at the times set here (Workflow Setup turns it on or off).";
 		public const string TextNoTime="No time is set: the OpenPMS API runs no insurance check until one is added.";
 		public const string TextOwnSchedule="The OpenPMS API runs Ins Verify Batch on its own schedule (Setup > Manage > Workflow).";
-		public const string TextNotApi="Open PMS does not run these processes itself. With the OpenPMS API as the eligibility clearinghouse, the API runs "
-			+"Ins Verify Batch.";
+		public const string TextNotApi="Open PMS does not run Ins Verify Batch itself. With the OpenPMS API as the eligibility clearinghouse, the API "
+			+"runs it.";
 		public const string TextNoAddress="The OpenPMS API runs Ins Verify Batch. This computer has no OpenPMS API address, so its schedule and last run "
 			+"are not shown here.";
 		public const string TextNotReached="The OpenPMS API runs Ins Verify Batch. It could not be reached, so its schedule and last run are not shown here.";
 		public const string TextReading="Reading the OpenPMS API's insurance check...";
-		public const string TextOthers="Open PMS does not run Recall Sync or Statements.";
 		public const string TextLastRunInSetup="Workflow Setup shows its last run.";
 		public const string TextNoJob="Workflow Setup has no insurance check yet: add one there.";
 		public const string TextJobOff="The insurance check is off in Workflow Setup.";
 		///<summary>The job form's line when the times are not known (a new job, or a schedule this build does not read).</summary>
 		public const string TextScheduleFromPractice="Schedule: the Ins Verify Batch times in "+PathScheduledProcesses+".";
-		public const string TextTriggerFromPractice="This job runs at the Ins Verify Batch times in "+PathScheduledProcesses+": change them there.";
+		///<summary>SP-RECALL: any job whose schedule is the practice's (the insurance check, Recall Sync).</summary>
+		public const string TextTriggerFromPractice="This job runs at the times of its action in "+PathScheduledProcesses+": change them there.";
 
 		#region Scheduled Processes
 		///<summary>Whether the API takes the insurance check's times from Scheduled Processes (feature PracticeSchedule on /workflow/jobs).</summary>
@@ -67,10 +67,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeaturePracticeSchedule);
 		}
 
-		///<summary>What Scheduled Processes shows. isApiEligibility: the OpenPMS API is the default eligibility clearinghouse; hasAddress: this computer
-		///has an API address; systemCapabilities: as read (null: not reached); job: the InsuranceCheck job (null: none, or not read); listRows: the
-		///window's rows; isJobRead: the user may list the jobs and they were read. Local facts only when the API is not the eligibility clearinghouse.
-		///</summary>
+		///<summary>What Scheduled Processes shows about Ins Verify Batch (SP-RECALL: RecallSyncSchedule says the rest). isApiEligibility: the OpenPMS
+		///API is the default eligibility clearinghouse; hasAddress: this computer has an API address; systemCapabilities: as read (null: not reached);
+		///job: the InsuranceCheck job (null: none, or not read); listRows: the window's rows; isJobRead: the user may list the jobs and they were read.
+		///Local facts only when the API is not the eligibility clearinghouse.</summary>
 		public static InsuranceCheckScheduleView GetView(bool isApiEligibility,bool hasAddress,SystemCapabilities? systemCapabilities,WorkflowJob? job,
 			IEnumerable<ScheduledProcess> listRows,bool isJobRead)
 		{
@@ -114,7 +114,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				insuranceCheckScheduleView.BoxesNote=GetBoxesNote(insuranceCheckScheduleView.IsCreateAdjustmentsEnabled,
 					insuranceCheckScheduleView.IsChangeInsHistEnabled);
 			}
-			listLines.Add(TextOthers);
 			insuranceCheckScheduleView.Text=string.Join(Environment.NewLine,listLines);
 			return insuranceCheckScheduleView;
 		}
@@ -171,12 +170,24 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>For a new job of a type: a job of the type already says Practice, or the API serves the practice's schedule and the type is the
-		///insurance check (the specification names it the one job whose schedule is the practice's).</summary>
-		public static bool IsTypeFromPractice(string jobType,IEnumerable<WorkflowJob> enumerableJobs,bool isPracticeScheduleServed) {
+		///insurance check, or (SP-RECALL) the API runs Recall Sync (feature RecallSync) and the type is RecallSync: the specification names these the
+		///jobs whose schedule is the practice's.</summary>
+		public static bool IsTypeFromPractice(string jobType,IEnumerable<WorkflowJob> enumerableJobs,bool isPracticeScheduleServed,bool isRecallSyncServed=false) {
 			if(enumerableJobs.Any(x => x.JobType==jobType && IsTriggerFromPractice(x))) {
 				return true;
 			}
-			return isPracticeScheduleServed && jobType==JobType;
+			return (isPracticeScheduleServed && jobType==JobType) || (isRecallSyncServed && jobType==RecallSyncSchedule.JobType);
+		}
+
+		///<summary>The Scheduled Processes action whose times a practice job runs at, as the window names it: Recall Sync for RecallSync, else Ins
+		///Verify Batch.</summary>
+		public static string GetActionName(string? jobType) {
+			return jobType==RecallSyncSchedule.JobType ? RecallSyncSchedule.ActionName : "Ins Verify Batch";
+		}
+
+		///<summary>The job form's line for a new job whose schedule is the practice's.</summary>
+		public static string GetTextScheduleFromPractice(string? jobType) {
+			return "Schedule: the "+GetActionName(jobType)+" times in "+PathScheduledProcesses+".";
 		}
 
 		///<summary>The only Trigger the API takes for such a job: {"Kind":"Schedule"} (anything else is 422 trigger_from_practice).</summary>
@@ -203,11 +214,18 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			jsonObjectValue.Remove("Trigger");
 		}
 
-		///<summary>The read-only schedule line of the job form: the derived times (practice time, the user's short time), or that none is set.</summary>
+		///<summary>The read-only schedule line of the insurance check's job form: the derived times (practice time, the user's short time), or that none
+		///is set.</summary>
 		public static string GetJobScheduleText(WorkflowTrigger? workflowTrigger) {
+			return GetScheduleText(JobType,workflowTrigger);
+		}
+
+		///<summary>SP-RECALL: the read-only schedule line of the job form of any job whose schedule is the practice's, naming its action.</summary>
+		public static string GetScheduleText(string? jobType,WorkflowTrigger? workflowTrigger) {
+			string actionName=GetActionName(jobType);
 			WorkflowSchedule? workflowSchedule=workflowTrigger?.Schedule;
 			if(workflowSchedule==null) {
-				return "Schedule: no time is set in "+PathScheduledProcesses+" (Ins Verify Batch), so the job runs only with Run now.";
+				return "Schedule: no time is set in "+PathScheduledProcesses+" ("+actionName+"), so the job runs only with Run now.";
 			}
 			List<string> listTimes=new List<string>();
 			foreach(string time in (workflowSchedule.Times??new List<string>()).Take(MaxTimesShown)) {
@@ -220,9 +238,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				listTimes.Add(dateTime.ToString("t",CultureInfo.CurrentCulture));
 			}
 			if(workflowSchedule.Kind!="Daily" || listTimes.Count==0) {
-				return TextScheduleFromPractice;
+				return GetTextScheduleFromPractice(jobType);
 			}
-			return "Schedule: daily at "+JoinWords(listTimes)+" (practice time), the Ins Verify Batch times in "+PathScheduledProcesses+".";
+			return "Schedule: daily at "+JoinWords(listTimes)+" (practice time), the "+actionName+" times in "+PathScheduledProcesses+".";
 		}
 
 		///<summary>"a", "a and b", "a, b and c".</summary>

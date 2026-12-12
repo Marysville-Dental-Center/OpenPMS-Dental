@@ -277,8 +277,13 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you absolutely sure you want to delete all recalls of this type?")) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,0,"Recall type deleted with description '"+RecallTypeCur.Description+"'");
-			Recalls.DeleteAllOfType(RecallTypeCur.RecallTypeNum);
+			try {
+				Recalls.DeleteAllOfType(RecallTypeCur.RecallTypeNum);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			_countForType=Recalls.GetCountForType(RecallTypeCur.RecallTypeNum);
 			MsgBox.Show(this,"Done.");
 
@@ -336,6 +341,7 @@ namespace OpenPmsDental{
 				RecallTypeCur.Procedures="";
 			}
 			//otherwise, already taken care of.i
+			//SP-RECALL: the type and its triggers through the OpenPMS API, which writes the security log entries and the refresh signal.
 			if(RecallTypeCur.IsNew) {
 				try {
 					RecallTypes.Insert(RecallTypeCur);
@@ -344,10 +350,8 @@ namespace OpenPmsDental{
 					MessageBox.Show(ex.Message);
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,0,"Recall type added '"+RecallTypeCur.Description+"'");
 			}
 			else {
-				SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,0,"Recall type having description '"+RecallTypeCur.Description+"' edited");
 				try {
 					RecallTypes.Update(RecallTypeCur);
 				}
@@ -356,7 +360,13 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			RecallTriggers.SetForType(RecallTypeCur.RecallTypeNum,_listRecallTriggers);
+			try {
+				RecallTriggers.SetForType(RecallTypeCur.RecallTypeNum,_listRecallTriggers);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			//The combo for special type is allowed to be changed by user.  But since the field is in the pref table instead of in the RecallType table, there's extra work involved in saving the selection.
 			if(comboSpecial.SelectedIndex==0){//none:  If this recall type is now not any special type
 				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){//and it used to be the special prophy type
@@ -420,7 +430,12 @@ namespace OpenPmsDental{
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Default interval has been changed.  "
 					+"Please note that this change will not affect patients with intervals that were set manually.\r\n"
 					+"Reset all other current patient intervals of this type?")) {
-					Recalls.UpdateDefaultIntervalForPatients(RecallTypeCur.RecallTypeNum,_intervalDefaultlOld,RecallTypeCur.DefaultInterval);
+					try {
+						Recalls.UpdateDefaultIntervalForPatients(RecallTypeCur.RecallTypeNum,_intervalDefaultlOld);//SP-RECALL: the OpenPMS API's applyRecallTypeInterval
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						MessageBox.Show(this,Lan.g(this,"The recall type was saved; the patients' intervals were not reset:")+" "+ex.Message);
+					}
 				}
 			}
 			if(ListTools.TryCompareList(_listDefsCur, _listDefsOld)) {

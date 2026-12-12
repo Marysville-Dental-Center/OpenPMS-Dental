@@ -623,7 +623,7 @@ namespace UiRefreshTests {
 				DateDue=datePrevious.AddMonths(6),
 				RecallInterval=new Interval(0,0,6,0),
 			};
-			Recalls.Insert(recall);
+			OpenPmsDentalBusiness.Crud.RecallCrud.Insert(recall);//SP-RECALL: the screenshots' scratch database; the program writes through the API
 		}
 
 		private static void InsertCommlog(Patient patient,DateTime dateTime,CommItemMode commItemMode,string note) {

@@ -75,7 +75,9 @@ unavailable, never direct ("Every computer, API required"). This replaces the of
 
 The server's capabilities never make a routed area direct again. **Served** means: the server's `GET /api/v1/capabilities` lists, in a part
 that is not turned off (`Enabled` not `false`), a resource with every `operationId` the area's adapters use (a resource that lists no
-`Operations` serves none), at an `x-since` this build supports. The API is updated to a release that serves an area before the computers
+`Operations` serves none), at an `x-since` this build supports, and, for an area that names a feature (`ApiRouting.GetFeature`: `EmailArea`
+on `/emailmessages`, `CommOptOutArea` on `/patients`, OS-EMAIL; `RecallsArea` on `/recalls`, SP-RECALL), that feature listed on its resource, so an API that lists the operations before
+it keeps the whole area is not taken for one that does. The API is updated to a release that serves an area before the computers
 get the release that routes it; after sign-in the program reads the capabilities, and a routed area the server does not serve (or cannot be asked, the API down) is **unavailable**
 with a message, like an area whose server is down (3.3): never a second writer. The same check serves the API-owned features (Front Desk
 Devices, Workflow Alerts), which have no `ApiArea` (`ApiRouting.IsServed(capabilities, operationIds)`).

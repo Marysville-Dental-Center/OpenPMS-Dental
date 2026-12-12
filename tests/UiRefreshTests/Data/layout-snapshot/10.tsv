@@ -166,7 +166,6 @@ OpenPmsDental/Forms/FormProcTools.designer.cs	checkCodeGroups	8,221	682,34
 OpenPmsDental/Forms/FormProcTools.designer.cs	label5	8,8	682,47	
 OpenPmsDental/Forms/FormProcTools.designer.cs	checkProcButtons	8,259	682,34	
 OpenPmsDental/Forms/FormProcTools.designer.cs	checkApptProcsQuickAdd	8,297	682,34	
-OpenPmsDental/Forms/FormProcTools.designer.cs	checkRecallTypes	8,335	682,20	
 OpenPmsDental/Forms/FormProcTools.designer.cs	butRun	608,426	82,26	
 OpenPmsDental/Forms/FormProcTools.designer.cs	labelLineOne	8,161	682,2	
 OpenPmsDental/Forms/FormProcTools.designer.cs	labelLineTwo	8,175	682,2	
@@ -215,7 +214,7 @@ OpenPmsDental/Forms/FormRadOrderList.designer.cs	butSelected	13,23	75,24
 OpenPmsDental/Forms/FormRadOrderList.designer.cs	butAll	13,51	75,24	
 OpenPmsDental/Forms/FormRadOrderList.designer.cs	groupBox1	867,42	99,83	
 OpenPmsDental/Forms/FormRadOrderList.designer.cs	.			974,696
-OpenPmsDental/Forms/FormRecallTypes.designer.cs	label1	175,300	337,24	
+OpenPmsDental/Forms/FormRecallTypes.designer.cs	label1	175,300	704,24	
 OpenPmsDental/Forms/FormRecallTypes.designer.cs	butSynch	94,300	75,24	
 OpenPmsDental/Forms/FormRecallTypes.designer.cs	gridMain	8,8	871,280	
 OpenPmsDental/Forms/FormRecallTypes.designer.cs	butAdd	8,300	80,24	

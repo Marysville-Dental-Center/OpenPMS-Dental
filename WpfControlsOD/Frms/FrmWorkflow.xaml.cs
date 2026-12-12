@@ -571,7 +571,7 @@ namespace OpenPmsDental {
 				//INSCHECK-TIME (consistency-fixes.md, section 3): a job whose schedule is the practice's gets no schedule of its own; it is created with
 				//the only Trigger the API takes for it.
 				bool isTriggerFromPractice=InsuranceCheckSchedule.IsTypeFromPractice(workflowJobType.JobType,_workflowJobsData.ListJobs,
-					_workflowWindowContext.IsPracticeScheduleServed);
+					_workflowWindowContext.IsPracticeScheduleServed,_workflowWindowContext.IsRecallSyncServed);
 				if(isTriggerFromPractice) {
 					InsuranceCheckSchedule.RemoveTrigger(jsonObjectSchema,jsonObjectValue);
 				}
@@ -579,7 +579,7 @@ namespace OpenPmsDental {
 				WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
 				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("New job: "+WorkflowView.Clean(workflowJobType.Title,100),workflowForm,_workflowWindowContext,false);
 				if(isTriggerFromPractice) {
-					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.TextScheduleFromPractice;
+					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.GetTextScheduleFromPractice(workflowJobType.JobType);
 					frmWorkflowForm.ActionSchedule=_workflowWindowContext.ActionOpenScheduledProcesses;
 				}
 				WorkflowLoader? workflowLoader=_workflowLoader;
@@ -645,7 +645,7 @@ namespace OpenPmsDental {
 				bool isReadOnly=!workflowAccess.CanEditJobs;
 				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Job: "+WorkflowView.Clean(workflowJob.Name,100),workflowForm,_workflowWindowContext,isReadOnly);
 				if(isTriggerFromPractice) {
-					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.GetJobScheduleText(workflowJob.Trigger);
+					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.GetScheduleText(workflowJob.JobType,workflowJob.Trigger);
 					frmWorkflowForm.ActionSchedule=_workflowWindowContext.ActionOpenScheduledProcesses;
 				}
 				WorkflowLoader workflowLoader=_workflowLoader!;

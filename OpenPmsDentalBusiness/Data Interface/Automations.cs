@@ -353,12 +353,13 @@ namespace OpenPmsDentalBusiness{
 								}
 								break;
 						}
-						//Re-activate or disable recalls depending on the the status that the patient is changing to.
-						Patients.UpdateRecalls(pat,patOld,"ChangePatStatus automation");
 						if(Patients.Update(pat,patOld)) {
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patNum,"Patient status changed from "+patOld.PatStatus.GetDescription()+
 								" to "+listAutomations[i].PatStatus.GetDescription()+" through ChangePatStatus automation.");
 						}
+						//Re-activate or disable recalls depending on the the status that the patient is changing to. SP-RECALL: after the save, since the
+						//OpenPMS API reads the status.
+						Patients.UpdateRecalls(pat,patOld,"ChangePatStatus automation");
 						didAutomationHappen=true;
 						#endregion ChangePatStatus
 						continue;

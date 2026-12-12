@@ -38,8 +38,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			Recalls.Synch(PatNum);
-			Recalls.SynchScheduledApptFull(PatNum);
+			Recalls.Synch(PatNum);//SP-RECALL: the OpenPMS API's synchRecalls, which also sets the scheduled dates
 			_listRecalls=Recalls.GetList(PatNum);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -147,42 +146,32 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Prophy and Perio special recall types are not setup properly.  They must both exist, and they must both have a trigger.");
 				return;
 			}
-			if(_isPerio){
-				//change the perio types to prophy
-				for(int i=0;i<_listRecalls.Count;i++){
-					if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==_listRecalls[i].RecallTypeNum){
-						_listRecalls[i].RecallTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialProphy);
-						_listRecalls[i].RecallInterval=RecallTypes.GetInterval(PrefC.GetLong(PrefName.RecallTypeSpecialProphy));
-						//previous date will be reset below in synch, but probably won't change since similar triggers.
-						Recalls.Update(_listRecalls[i]);
-						SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,_listRecalls[i].PatNum,"Recall changed to Prophy from the Recalls for Patient window.");
-						break;
+			//SP-RECALL: the OpenPMS API switches the recall (type, the type's interval, the patient's sync) and writes the security log entries.
+			try {
+				if(_isPerio){
+					//change the perio types to prophy
+					Recall recallPerio=_listRecalls.Find(x => x.RecallTypeNum==PrefC.GetLong(PrefName.RecallTypeSpecialPerio));
+					if(recallPerio!=null) {
+						Recalls.SwitchType(recallPerio.RecallNum,PrefC.GetLong(PrefName.RecallTypeSpecialProphy));
 					}
+					FillGrid();
+					return;
 				}
-				FillGrid();
-				return;
-			}
-			bool isFound=false;
-			//change any prophy types to perio
-			for(int i=0;i<_listRecalls.Count;i++){
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==_listRecalls[i].RecallTypeNum){
-					_listRecalls[i].RecallTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialPerio);
-					_listRecalls[i].RecallInterval=RecallTypes.GetInterval(PrefC.GetLong(PrefName.RecallTypeSpecialPerio));
-					//previous date will be reset below in synch, but probably won't change since similar triggers.
-					Recalls.Update(_listRecalls[i]);
-					SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,_listRecalls[i].PatNum,"Recall changed to Perio from the Recalls for Patient window.");
-					isFound=true;
-					break;
+				//change any prophy types to perio
+				Recall recallProphy=_listRecalls.Find(x => x.RecallTypeNum==PrefC.GetLong(PrefName.RecallTypeSpecialProphy));
+				if(recallProphy!=null) {
+					Recalls.SwitchType(recallProphy.RecallNum,PrefC.GetLong(PrefName.RecallTypeSpecialPerio));
+				}
+				else {//if none found, then add a perio
+					Recall recall=new Recall();
+					recall.PatNum=PatNum;
+					recall.RecallInterval=RecallTypes.GetInterval(PrefC.GetLong(PrefName.RecallTypeSpecialPerio));
+					recall.RecallTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialPerio);
+					Recalls.Insert(recall);
 				}
 			}
-			//if none found, then add a perio
-			if(!isFound){
-				Recall recall=new Recall();
-				recall.PatNum=PatNum;
-				recall.RecallInterval=RecallTypes.GetInterval(PrefC.GetLong(PrefName.RecallTypeSpecialPerio));
-				recall.RecallTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialPerio);
-				Recalls.Insert(recall);
-				SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,recall.PatNum,"Perio recall added from the Recalls for Patient window.");
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the API cannot be used now, or it refused the switch
+				MessageBox.Show(this,ex.Message);
 			}
 			FillGrid();
 		}

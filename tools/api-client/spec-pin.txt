@@ -17,7 +17,8 @@
 # differ (AddressInUse, AddressCarrierNum, TaxIdCarrierNum, AddressesDiffer, TaxIdsDiffer; docs/port-notes/CH-PAYERCARRIER.md, F2b).
 # OS-EMAIL to main with the e-mail area (EmailArea on /emailmessages: sending, receiving, sign-in, credentials, Direct certificates, the
 # purpose rule for bulk e-mail to patients; docs/specs/od-service-jobs-api.md, section 6), and the chart's communication opt-outs
-# (CommOptOutArea on /patients, OS-OPTOUT).
+# (CommOptOutArea on /patients, OS-OPTOUT); SP-RECALL's operations (the recalls area, feature RecallsArea, the RecallSync job and Database
+# Maintenance's two recall repairs, specification 192424f; docs/specs/scheduled-processes-api.md, section 3) are in the same commit.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
 commit=4a164562d0799776151543c5b05be63b8aee6d5e

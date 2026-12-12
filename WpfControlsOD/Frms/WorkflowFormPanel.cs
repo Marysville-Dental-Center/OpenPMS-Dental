@@ -51,6 +51,9 @@ namespace OpenPmsDental {
 		///<summary>INSCHECK-TIME (consistency-fixes.md, section 3): the API takes the insurance check's times from Scheduled Processes (feature
 		///PracticeSchedule), so a new insurance check job gets no schedule of its own.</summary>
 		public bool IsPracticeScheduleServed { get; set; }
+		///<summary>SP-RECALL: the API runs Recall Sync at Scheduled Processes' Recall Sync times (feature RecallSync), so a new Recall Sync job gets no
+		///schedule of its own.</summary>
+		public bool IsRecallSyncServed { get; set; }
 		///<summary>INSCHECK-TIME: opens the program's Scheduled Processes (the job form's button for a job whose schedule is the practice's); null:
 		///no button.</summary>
 		public Action? ActionOpenScheduledProcesses { get; set; }

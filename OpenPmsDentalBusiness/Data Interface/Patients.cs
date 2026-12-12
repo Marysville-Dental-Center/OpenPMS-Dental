@@ -2810,42 +2810,20 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Does not udpate the patient in the database. Takes the new patient data and old patient data. If the new patient status  is 
-		///archived, deceased, inactive, nonpatient, or prospective, disable all recalls for this patient. If the new patient status is patient
-		///and the old patient status is different, re-active any previously disabled recalls attached to the patient.</summary>
+		///<summary>Applies a patient's new status to their recalls, after the patient was saved (SP-RECALL: the OpenPMS API's
+		///applyPatientStatusToRecalls reads the status now). If the new status is archived, deceased, inactive, nonpatient, prospective or deleted, the
+		///recalls are disabled; if it became patient from another status, disabled recalls are enabled again and the patient's recalls synced. The
+		///API writes the security log entries ("Recall disabled from the "+sender+"."). A refusal is logged, not thrown: the patient is saved.</summary>
 		public static void UpdateRecalls(Patient patNew, Patient patOld,string sender) {
-			//if patient is inactive, deceased, etc., then disable any recalls
-			if(patNew.PatStatus==PatientStatus.Archived
-				|| patNew.PatStatus==PatientStatus.Deceased
-				|| patNew.PatStatus==PatientStatus.Inactive
-				|| patNew.PatStatus==PatientStatus.NonPatient
-				|| patNew.PatStatus==PatientStatus.Prospective)
-			{
-				List<Recall> recalls=Recalls.GetList(patNew.PatNum);
-				for(int i=0;i<recalls.Count;i++){
-					if(!recalls[i].IsDisabled || recalls[i].DateDue.Year > 1880) {
-						recalls[i].IsDisabled=true;
-						recalls[i].DateDue=DateTime.MinValue;
-						Recalls.Update(recalls[i]);
-						SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,recalls[i].PatNum,"Recall disabled from the "+sender+".");
-					}
-				}
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.ApiRecalls.IsPatientStatusApplied(patNew.PatStatus,patOld.PatStatus)) {
+				return;
 			}
-			//if patient was re-activated, then re-enable any recalls
-			else if(patNew.PatStatus!=patOld.PatStatus && patNew.PatStatus==PatientStatus.Patient) {//if changed patstatus, and new status is Patient
-				List<Recall> recalls=Recalls.GetList(patNew.PatNum);
-				if(recalls.Count==0) {
-					return; //This patient does not have any recalls to 're-activate'.
+			Api.ApiRecalls.TryAfterWrite(() => {
+				if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+					Api.ApiRecalls.ApplyPatientStatus(patNew.PatNum,patOld.PatStatus,sender);
 				}
-				for(int i=0;i<recalls.Count;i++) {
-					if(recalls[i].IsDisabled) {
-						recalls[i].IsDisabled=false;
-						Recalls.Update(recalls[i]);
-						SecurityLogs.MakeLogEntry(EnumPermType.RecallEdit,recalls[i].PatNum,"Recall re-enabled from the "+sender+".");
-					}
-				}
-				Recalls.Synch(patNew.PatNum);
-			}
+			},"Applying the patient's status to the recalls",patNew.PatNum);
 		}
 
 		
