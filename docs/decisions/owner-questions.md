@@ -2468,3 +2468,10 @@ OS-BILLING.
 Writing OS-BILLING's API part ([od-service-jobs-api.md](../specs/od-service-jobs-api.md) section 7): a recurring card charge whose
 processor answer is lost and cannot be looked up. The owner: "Wait for a person (Recommended)": never retried; an alert asks staff to
 check the processor and resolve it in the Recurring Charges window.
+
+## Change Ins History: which history row a payer's line updates (2026-12-12)
+
+SP-INS reads the dates in a payer's eligibility answer (EB13 procedure codes) into Insurance History. As built, a line updated a row only
+when its code was exactly that row's History Proc Code, so lines for D0274, D0330, D0150, D1120, sealants and fluoride were skipped. The
+owner: "Match the row's code group (Recommended)": a line also counts for a row whose code group includes its code; a code in no history
+row's group is still skipped with its reason.
