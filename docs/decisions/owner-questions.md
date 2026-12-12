@@ -2229,3 +2229,11 @@ The design [consistency-fixes.md](../specs/consistency-fixes.md) asked five ques
 4. F2: when a payer's typed address or tax ID gives way to its carriers', one workflow alert per payer shows the dropped values.
 5. Scheduled Processes says that Open PMS does not run its Recall Sync and Statements rows (part of INSCHECK-TIME), and the roadmap gets an
    item for where those jobs belong.
+
+## Gallery G-UI-EDGE approved; the Dashboard windows' look (2026-12-11)
+
+The owner approved gallery G-UI-EDGE (the layout rule's fixes: Payment's charge, treatment plan and split grids, Dashboard Edit Cell's
+print preview button, the Chart's eCW panel; [UI-EDGE](../port-notes/UI-EDGE.md)): "approve everything else". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv). The owner added: "edit cell window style doesn't match the theme";
+the Dashboard's own windows (Edit Cell and its siblings) are plain Windows forms without the program's look, to be fixed as package
+DASH-THEME with its own gallery.
