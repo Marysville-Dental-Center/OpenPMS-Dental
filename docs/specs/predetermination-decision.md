@@ -50,7 +50,8 @@ plans show the column read-only, as presented.
   which stays in the program until the API has its billing engine (the API's decisions of 2026-11-28); and no API feature becomes a staff
   task because of that rule, so the program makes and sends it by itself (section 3).
 - The `[PreAuth]` marker in the Description column, the Chart reminder and the appointment tag read the decision: a ☐ procedure no longer
-  "needs" a preauthorization, a ☑ one is shown as on its way.
+  "needs" a preauthorization, a ☑ one is shown as on its way. Which procedures they count is section 7's one rule, the column's codes
+  included.
 
 ## 3. After yes: created, sent and posted with no staff step
 
@@ -146,3 +147,35 @@ The owner, 2026-12-06: "predeter can take up to a week or so, need to consider t
 4. **PREDET-4, the alert through the API** (section 3, the owner's answer of 2026-12-09): the report operation and the alert kind in the
    specification, the API's build plan (OpenPMS-Dental-API-Service `docs/predeterminations.md`, built by the API's session), and the
    program reporting instead of raising its own alert.
+
+## 7. One rule for "needs a predetermination"
+
+The consistency audit of 2026-12-11 (finding F4) found the need worked out two ways: the Predet column counted the primary carrier's list
+or the practice's list, primary plan only, while the `[PreAuth]` marker, the Chart reminder and the appointment tag started from the
+carriers' lists of every plan and then read the decisions. A code only the practice lists showed `?` in the column but no marker, no
+reminder and no tag, and once ticked never showed as on its way. The owner, asked whether the marker should still show a code only the
+secondary carrier lists (a secondary predetermination is made by hand), answered with the recommendation: "all recommended for the fixes"
+([owner-questions.md](../decisions/owner-questions.md), "The consistency audit: eight answers"): it still shows it, as Open Dental does.
+
+One rule, in the business layer (`PredetLogic`, testable without a window or database), used by all four places:
+
+- **Listed** (`PredetLogic.GetListing`), per procedure and insurance plan: the plan's carrier lists the code (`carrier.PreAuthCodes`); for
+  the patient's **primary** plan (the lowest ordinal) the practice's list (Setup > Family / Insurance > Predeterminations) counts too. Any
+  other plan counts by its carrier's list only: its predetermination is made by hand (the PreAuthorization button), never by the program.
+  The column's `?` is the primary plan's test.
+- **A candidate** (`CarrierPreAuths.GetNeeds`): a TP or TPi procedure (not a Canadian lab procedure), listed for the plan, with no
+  preauthorization for that plan yet (sent or not) and not marked Do Not Bill Ins for it. An entry only the practice's list makes is
+  marked so (`PreAuthNeed.IsPracticeListOnly`).
+- **Needed** (`PredetLogic.GetNeeds`): without the OpenPMS API's states (no API address, the API not answering, or not offering
+  predeterminations) the candidates the carriers list, every plan: Open Dental's rule, unchanged; the practice's list is not read. With
+  the states, every candidate, read through the procedure's decision: none, needed (`[PreAuth]`, the reminder, the tag); ☑ (Waiting), on
+  its way (the marker and the tag; the reminder leaves it out); ☐, sent, answered or lapsed, not needed. The decision is the procedure's,
+  so it applies to a secondary-only code too.
+- **The appointment tag** (`Appointments.FillPreAuthFlags`, in the data table): the flag and codes columns stay Open Dental's needs; the
+  procedures column (`preAuthProcs`) lists every candidate, the practice's included, so with the states the Appointments module shows
+  "PreAuth" or "PreAuth on its way" for a procedure only the practice lists.
+- **The Chart reminder's sentence** names the practice's list when a procedure in it is there only by that list: "The patient's
+  insurance carrier or the practice's predetermination list wants a preauthorization for these procedures: ..."; otherwise it is
+  unchanged.
+
+The `[PreAuth]` marker has no hover text, so it does not name the secondary carrier; the Chart reminder's Carrier and Plan columns do.

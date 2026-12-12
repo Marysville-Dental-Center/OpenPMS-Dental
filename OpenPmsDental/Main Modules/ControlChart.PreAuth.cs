@@ -2,6 +2,7 @@
 // docs/specs/port-backlog.md): charting a treatment-planned procedure whose code one of the patient's carriers lists in carrier.PreAuthCodes pops up
 // one reminder per charting action, with "Create Preauth Now" and "Later". ControlChart.cs only gains one call at the end of AddProcedure and AddQuick.
 // PREDET-2 (docs/specs/predetermination-decision.md, section 2): a procedure the provider already decided in the Predet column is left out.
+// Section 7 (F4): with the decisions shown, a code the practice's list names is reminded of too (PredetLogic.GetNeeds).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ namespace OpenPmsDental {
 		///no carrier has a preauthorization list. The procedure's status is read again when the reminder is built, because the edit window can change
 		///it.</summary>
 		private void PreAuthReminder_Queue(Procedure procedure) {
-			if(procedure==null || procedure.ProcNum==0 || IsPatientNull() || !CarrierPreAuths.IsInUse()) {
+			if(procedure==null || procedure.ProcNum==0 || IsPatientNull() || (!CarrierPreAuths.IsInUse() && !IsPredetPracticeListCounted())) {
 				return;
 			}
 			if(_patNumPreAuthPending!=Pd.PatNum) {
@@ -75,6 +76,12 @@ namespace OpenPmsDental {
 			await PreAuthReminder_Show(listProcNums);
 		}
 
+		///<summary>True when the practice's list (Setup > Predeterminations) can make a reminder: this computer has an OpenPMS API address and the
+		///list is not empty (design section 7).</summary>
+		private static bool IsPredetPracticeListCounted() {
+			return OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null && !string.IsNullOrWhiteSpace(PredetSettings.GetCandidateCodes());
+		}
+
 		///<summary>False while a modal dialog is open: a modal dialog (Windows Forms, WPF or message box) disables the main window.</summary>
 		private bool IsMainWindowEnabled() {
 			Form form=FindForm();
@@ -88,8 +95,11 @@ namespace OpenPmsDental {
 		///preauthorizations and opens each one in Edit Claim, as the Treatment Plan module's PreAuthorization button does; "Later" closes the reminder,
 		///and the procedures stay flagged in the Treatment Plan and Appointments modules.</summary>
 		private async System.Threading.Tasks.Task PreAuthReminder_Show(List<long> listProcNums) {
-			List<PreAuthNeed> listPreAuthNeeds=CarrierPreAuths.GetNeedsForProcNums(listProcNums);
-			if(listPreAuthNeeds.Count==0) {
+			//F4 (design section 7): with an API address the practice's list gives candidates too; PredetLogic.GetNeeds keeps them only when the
+			//states are shown.
+			List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeedsForProcNums(listProcNums,
+				isPracticeListCounted:OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			if(listCandidates.Count==0) {
 				return;
 			}
 			//PREDET-2: a procedure the provider already decided (ticked or declined in the Treatment Plan module's Predet column) is not reminded of.
@@ -98,7 +108,7 @@ namespace OpenPmsDental {
 			if(IsDisposed || IsPatientNull() || Pd.PatNum!=patNum) {
 				return;
 			}
-			listPreAuthNeeds=OpenPmsDentalBusiness.Api.Workflow.PredetLogic.FilterNeeds(listPreAuthNeeds,x => x.ProcNum,predetRead,isOnItsWayKept:false);
+			List<PreAuthNeed> listPreAuthNeeds=OpenPmsDentalBusiness.Api.Workflow.PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:false);
 			if(listPreAuthNeeds.Count==0) {
 				return;
 			}

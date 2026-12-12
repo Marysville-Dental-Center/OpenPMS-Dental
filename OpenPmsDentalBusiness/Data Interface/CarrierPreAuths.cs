@@ -143,6 +143,18 @@ namespace OpenPmsDentalBusiness {
 			List<InsPlan> listInsPlans,List<ClaimProc> listClaimProcs,Func<long,Carrier> funcGetCarrier,Func<long,string> funcGetProcCode)
 		{
 			Meth.NoCheckMiddleTierRole();
+			return GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,listClaimProcs,funcGetCarrier,funcGetProcCode,"");
+		}
+
+		///<summary>GetNeeds with the practice's list (PredetSettings, Setup > Predeterminations; "" for none): in (2) the patient's primary plan (the
+		///lowest ordinal) also counts a code the practice lists, and that entry is marked IsPracticeListOnly when its carrier does not list it
+		///(docs/specs/predetermination-decision.md, section 7, PredetLogic.GetListing). These are candidates: PredetLogic.GetNeeds keeps the
+		///practice's entries only while the OpenPMS API's predetermination states are shown. Pure, as above.</summary>
+		public static List<PreAuthNeed> GetNeeds(List<Procedure> listProcedures,List<PatPlan> listPatPlans,List<InsSub> listInsSubs,
+			List<InsPlan> listInsPlans,List<ClaimProc> listClaimProcs,Func<long,Carrier> funcGetCarrier,Func<long,string> funcGetProcCode,
+			string practiceCodes)
+		{
+			Meth.NoCheckMiddleTierRole();
 			List<PreAuthNeed> listPreAuthNeeds=new List<PreAuthNeed>();
 			if(listProcedures.IsNullOrEmpty() || listPatPlans.IsNullOrEmpty() || listInsSubs.IsNullOrEmpty() || listInsPlans.IsNullOrEmpty()) {
 				return listPreAuthNeeds;
@@ -175,7 +187,9 @@ namespace OpenPmsDentalBusiness {
 						continue;//The same plan through a second subscription.
 					}
 					Carrier carrier=funcGetCarrier(insPlan.CarrierNum);
-					if(!DoesCarrierRequire(carrier,procCode)) {
+					//The carrier's list, every plan (Open Dental's rule); the practice's list too for the primary plan (p==0: the lowest ordinal).
+					Api.Workflow.PredetListing predetListing=Api.Workflow.PredetLogic.GetListing(procCode,carrier?.PreAuthCodes,practiceCodes,isPrimary:p==0);
+					if(predetListing==Api.Workflow.PredetListing.None) {
 						continue;
 					}
 					if(listClaimProcs.Any(x => x.ProcNum==procedure.ProcNum && x.PlanNum==insPlan.PlanNum && x.Status==ClaimProcStatus.Preauth)) {
@@ -197,8 +211,9 @@ namespace OpenPmsDentalBusiness {
 					preAuthNeed.Ordinal=listPatPlansPat[p].Ordinal;
 					preAuthNeed.InsSubNum=insSub.InsSubNum;
 					preAuthNeed.PlanNum=insPlan.PlanNum;
-					preAuthNeed.CarrierNum=carrier.CarrierNum;
-					preAuthNeed.CarrierName=carrier.CarrierName??"";
+					preAuthNeed.CarrierNum=carrier?.CarrierNum??insPlan.CarrierNum;
+					preAuthNeed.CarrierName=carrier?.CarrierName??"";
+					preAuthNeed.IsPracticeListOnly=predetListing==Api.Workflow.PredetListing.PracticeOnly;
 					listPreAuthNeeds.Add(preAuthNeed);
 				}
 			}
@@ -210,43 +225,56 @@ namespace OpenPmsDentalBusiness {
 			List<InsPlan> listInsPlans,List<ClaimProc> listClaimProcs)
 		{
 			Meth.NoCheckMiddleTierRole();
+			return GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,listClaimProcs,"");
+		}
+
+		///<summary>GetNeeds with the practice's list ("" for none) and the carrier and procedure code caches.</summary>
+		public static List<PreAuthNeed> GetNeeds(List<Procedure> listProcedures,List<PatPlan> listPatPlans,List<InsSub> listInsSubs,
+			List<InsPlan> listInsPlans,List<ClaimProc> listClaimProcs,string practiceCodes)
+		{
+			Meth.NoCheckMiddleTierRole();
 			return GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,listClaimProcs,
 				x => Carriers.GetCarrier(x),
-				x => ProcedureCodes.GetStringProcCode(x,doThrowIfMissing:false));
+				x => ProcedureCodes.GetStringProcCode(x,doThrowIfMissing:false),
+				practiceCodes);
 		}
 		#endregion Matching
 
 		#region Database
 		///<summary>The procedures passed in (by ProcNum) that still need a preauthorization, read fresh from the database: the procedures, the
-		///patients' plans and the preauth and estimate claimprocs. Empty when no carrier has a list.</summary>
-		public static List<PreAuthNeed> GetNeedsForProcNums(List<long> listProcNums) {
+		///patients' plans and the preauth and estimate claimprocs. Empty when no carrier has a list. isPracticeListCounted: the practice's list is
+		///read too and its entries are candidates for PredetLogic.GetNeeds (design section 7); false gives Open Dental's needs.</summary>
+		public static List<PreAuthNeed> GetNeedsForProcNums(List<long> listProcNums,bool isPracticeListCounted=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<PreAuthNeed>>(MethodBase.GetCurrentMethod(),listProcNums);
+				return Meth.GetObject<List<PreAuthNeed>>(MethodBase.GetCurrentMethod(),listProcNums,isPracticeListCounted);
 			}
-			if(listProcNums.IsNullOrEmpty() || !IsInUse()) {
+			string practiceCodes=isPracticeListCounted ? PredetSettings.GetCandidateCodes() : "";
+			if(listProcNums.IsNullOrEmpty() || (!IsInUse() && string.IsNullOrWhiteSpace(practiceCodes))) {
 				return new List<PreAuthNeed>();
 			}
 			string command="SELECT ProcNum,PatNum,AptNum,PlannedAptNum,CodeNum,ProcStatus,ProcNumLab,ToothNum,Surf FROM procedurelog "
 				+"WHERE ProcNum IN("+string.Join(",",listProcNums.Distinct().Select(x => POut.Long(x)))+") "
 				+"AND ProcStatus IN("+POut.Int((int)ProcStat.TP)+","+POut.Int((int)ProcStat.TPi)+")";
-			return GetNeedsForProcedureTable(Db.GetTable(command));
+			return GetNeedsForProcedureTable(Db.GetTable(command),practiceCodes);
 		}
 
 		///<summary>The procedures attached to the appointments passed in (by AptNum, or by PlannedAptNum when isPlanned) that still need a
-		///preauthorization. Empty when no carrier has a list. Used for the PreAuthFlag appointment element and bubble field.</summary>
-		public static List<PreAuthNeed> GetNeedsForAppointments(List<long> listAptNums,bool isPlanned) {
+		///preauthorization. Empty when no carrier has a list. Used for the PreAuthFlag appointment element and bubble field. isPracticeListCounted:
+		///as GetNeedsForProcNums.</summary>
+		public static List<PreAuthNeed> GetNeedsForAppointments(List<long> listAptNums,bool isPlanned,bool isPracticeListCounted=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<PreAuthNeed>>(MethodBase.GetCurrentMethod(),listAptNums,isPlanned);
+				return Meth.GetObject<List<PreAuthNeed>>(MethodBase.GetCurrentMethod(),listAptNums,isPlanned,isPracticeListCounted);
 			}
 			listAptNums=(listAptNums??new List<long>()).FindAll(x => x>0).Distinct().ToList();
-			if(listAptNums.Count==0 || !IsInUse()) {
+			string practiceCodes=isPracticeListCounted ? PredetSettings.GetCandidateCodes() : "";
+			if(listAptNums.Count==0 || (!IsInUse() && string.IsNullOrWhiteSpace(practiceCodes))) {
 				return new List<PreAuthNeed>();
 			}
 			string columnApt=isPlanned ? "PlannedAptNum" : "AptNum";
 			string command="SELECT ProcNum,PatNum,AptNum,PlannedAptNum,CodeNum,ProcStatus,ProcNumLab,ToothNum,Surf FROM procedurelog "
 				+"WHERE "+columnApt+" IN("+string.Join(",",listAptNums.Select(x => POut.Long(x)))+") "
 				+"AND ProcStatus IN("+POut.Int((int)ProcStat.TP)+","+POut.Int((int)ProcStat.TPi)+")";
-			return GetNeedsForProcedureTable(Db.GetTable(command));
+			return GetNeedsForProcedureTable(Db.GetTable(command),practiceCodes);
 		}
 
 		///<summary>The preauth claimprocs, and the estimates marked Do Not Bill Ins, of the procedures passed in: all GetNeeds reads from claimproc.</summary>
@@ -276,7 +304,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Reads the patients' plans and the claimprocs for the procedure rows and applies GetNeeds. The table has the columns of the two
 		///procedurelog queries above.</summary>
-		private static List<PreAuthNeed> GetNeedsForProcedureTable(DataTable tableProcs) {
+		private static List<PreAuthNeed> GetNeedsForProcedureTable(DataTable tableProcs,string practiceCodes) {
 			List<Procedure> listProcedures=new List<Procedure>();
 			for(int i=0;i<tableProcs.Rows.Count;i++) {
 				Procedure procedure=new Procedure();
@@ -329,7 +357,7 @@ namespace OpenPmsDentalBusiness {
 				return new List<PreAuthNeed>();
 			}
 			List<ClaimProc> listClaimProcs=GetClaimProcsForNeeds(listProcedures.Select(x => x.ProcNum).ToList());
-			return GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,listClaimProcs);
+			return GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,listClaimProcs,practiceCodes);
 		}
 
 		///<summary>Carrier Combine (FormCarrierCombine): the carrier that is kept takes the union of its own list and the lists of the carriers combined
@@ -399,5 +427,9 @@ namespace OpenPmsDentalBusiness {
 		public long PlanNum;
 		public long CarrierNum;
 		public string CarrierName="";
+		///<summary>Only the practice's list (Setup > Predeterminations) makes this entry, for the patient's primary plan; its carrier does not list
+		///the code (docs/specs/predetermination-decision.md, section 7). Counted only while the OpenPMS API's predetermination states are shown
+		///(PredetLogic.GetNeeds); Open Dental's rule leaves it out.</summary>
+		public bool IsPracticeListOnly;
 	}
 }

@@ -1,5 +1,6 @@
 // The Chart module's preauthorization reminder window (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): lists the charted procedures that the patient's carriers want preauthorized, with "Create Preauth Now" and "Later".
+// With the OpenPMS API's decisions shown, also those the practice's predetermination list names (docs/specs/predetermination-decision.md, section 7).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -22,7 +23,11 @@ namespace OpenPmsDental {
 
 		private void FormPreAuthReminder_Load(object sender,EventArgs e) {
 			List<string> listCarrierNames=_listPreAuthNeeds.Select(x => x.CarrierName).Distinct().ToList();
-			labelExplain.Text=Lan.g(this,"The patient's insurance carrier wants a preauthorization for these procedures:")+" "+string.Join(", ",listCarrierNames)+".";
+			//F4 (docs/specs/predetermination-decision.md, section 7): a procedure only the practice's list names is said so.
+			string explain=_listPreAuthNeeds.Any(x => x.IsPracticeListOnly)
+				? Lan.g(this,"The patient's insurance carrier or the practice's predetermination list wants a preauthorization for these procedures:")
+				: Lan.g(this,"The patient's insurance carrier wants a preauthorization for these procedures:");
+			labelExplain.Text=explain+" "+string.Join(", ",listCarrierNames)+".";
 			FillGrid();
 		}
 

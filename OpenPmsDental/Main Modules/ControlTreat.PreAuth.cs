@@ -1,7 +1,8 @@
 // The Treatment Plan module's preauthorization flag (Open Dental 26.1, feature v26_1-lists-carrier-preauth-flags, package M2-CARRIER in
 // docs/specs/port-backlog.md): a procedure that one of the patient's carriers wants preauthorized (carrier.PreAuthCodes) is marked until a
 // preauthorization exists. ControlTreat.cs only gains one call at the end of FillMainDisplay. PREDET-2 (docs/specs/predetermination-decision.md,
-// section 2): the marker reads the provider's decision: none for a declined procedure, "[PreAuth on its way]" for a ticked one.
+// section 2): the marker reads the provider's decision: none for a declined procedure, "[PreAuth on its way]" for a ticked one. Section 7 (F4):
+// with the decisions shown it also counts the practice's list, as the Predet column does (PredetLogic.GetNeeds).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -22,7 +23,10 @@ namespace OpenPmsDental {
 			if(PatientCur==null || _listTreatPlans==null || gridPlans.SelectedIndices.Length==0 || gridPlans.SelectedIndices[0]>=_listTreatPlans.Count) {
 				return;
 			}
-			if(_listPatPlans.IsNullOrEmpty() || !CarrierPreAuths.IsInUse()) {
+			//F4 (design section 7): with the OpenPMS API's states shown, the practice's list counts too (PredetLogic.GetNeeds decides).
+			PredetRead predetRead=GetPredetReadForPatient();
+			string practiceCodes=predetRead!=null && predetRead.IsShown ? PredetSettings.GetCandidateCodes() : "";
+			if(_listPatPlans.IsNullOrEmpty() || (!CarrierPreAuths.IsInUse() && string.IsNullOrWhiteSpace(practiceCodes))) {
 				return;
 			}
 			if(!_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus.In(TreatPlanStatus.Active,TreatPlanStatus.Inactive)) {
@@ -46,10 +50,10 @@ namespace OpenPmsDental {
 			if(listProcNumsMissing.Count>0) {
 				listProcedures.AddRange(Procedures.GetManyProc(listProcNumsMissing,false));
 			}
-			List<PreAuthNeed> listPreAuthNeeds=CarrierPreAuths.GetNeeds(listProcedures,_listPatPlans,_listInsSubs,_listInsPlans,
-				CarrierPreAuths.GetClaimProcsForNeeds(listProcNums));
+			List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeeds(listProcedures,_listPatPlans,_listInsSubs,_listInsPlans,
+				CarrierPreAuths.GetClaimProcsForNeeds(listProcNums),practiceCodes);
 			//PREDET-2: the provider's decisions (the API's states, when read): a declined procedure needs none, a ticked one is on its way.
-			listPreAuthNeeds=PredetLogic.FilterNeeds(listPreAuthNeeds,x => x.ProcNum,GetPredetReadForPatient(),isOnItsWayKept:true);
+			List<PreAuthNeed> listPreAuthNeeds=PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:true);
 			if(listPreAuthNeeds.Count==0) {
 				return;
 			}
@@ -63,7 +67,7 @@ namespace OpenPmsDental {
 					continue;
 				}
 				GridCell gridCell=gridMain.ListGridRows[i].Cells[idxColumn];
-				if(PredetLogic.GetPreAuthNeed(GetPredetReadForPatient()?.Find(procTP.ProcNumOrig))==PredetPreAuthNeed.OnItsWay) {
+				if(PredetLogic.GetPreAuthNeed(predetRead?.Find(procTP.ProcNumOrig))==PredetPreAuthNeed.OnItsWay) {
 					gridCell.Text=markerOnItsWay+gridCell.Text;//PREDET-2: ticked, the program makes and sends it
 					gridCell.ColorText=UiTheme.TextSecondary;
 					continue;

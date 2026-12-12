@@ -72,3 +72,25 @@ SHA-256); the generated client gained the operation and `WorkflowPredeterminatio
   capabilities unknown (tried); the API not answering; 404, 409 and 422 refused.
 - Updated: `OpenPmsApiTests.WorkflowApiTests` (30 workflow operations; the report's permission and key), `FakePredeterminationsApi` (the
   report).
+
+## Follow-up: one rule for "needs a predetermination" (2026-12-11)
+
+The consistency audit's finding F4: the Predet column counted the primary carrier's list or the practice's list, while the `[PreAuth]`
+marker, the Chart reminder and the appointment tag counted the carriers' lists of every plan, so a code only the practice lists was `?` in
+the column and nowhere else. One rule now ([design section 7](../specs/predetermination-decision.md#7-one-rule-for-needs-a-predetermination)),
+with the owner's answer of 2026-12-11 (a code only the secondary carrier lists still shows `[PreAuth]`, as Open Dental does):
+
+- `PredetLogic.GetListing`: per plan, its carrier's list; for the primary plan also the practice's list. The column's `?` is its primary test.
+- `CarrierPreAuths.GetNeeds(..., practiceCodes)` makes the candidates and marks an entry only the practice's list makes
+  (`PreAuthNeed.IsPracticeListOnly`); `GetNeedsForProcNums` and `GetNeedsForAppointments` read the practice's list when asked
+  (`isPracticeListCounted`, default false: Open Dental's needs).
+- `PredetLogic.GetNeeds`: without the API's states, the carriers' entries only (Open Dental's rule, unchanged); with them, every candidate
+  through the procedure's decision. Used by the marker (`ControlTreat.PreAuth.cs`), the reminder (`ControlChart.PreAuth.cs`) and the
+  appointment table (`Appointments.PreAuth.cs`: the flag and codes stay Open Dental's, `preAuthProcs` lists every candidate, and
+  `ControlApptPanel.Predet.cs` tags an appointment with no flag once the decisions are read).
+- The Chart reminder's sentence names the practice's list when a procedure is there only by it (`FormPreAuthReminder`); gallery
+  G-PREDET-F4 (the reminder at 100% and 150%, before and after). The marker has no hover text, so none was added.
+
+Tests: `M2CARRIERTests.PredetLogicTests` (+4: the listing, the candidates, the needs without and with the states),
+`M2CARRIERTests.PredetDbTests` (+1: the appointment table and the reminder's read with a practice's code),
+`UiRefreshTests.PreAuthReminderGallery` (opt-in, the gallery's pictures).

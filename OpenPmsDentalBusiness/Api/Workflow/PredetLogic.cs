@@ -1,7 +1,9 @@
 ﻿// PREDET-2 (docs/specs/predetermination-decision.md, sections 2 and 3): the rules of the Treatment Plan module's Predet column, kept out of the
 // module so they are testable without a window or database: which procedures are candidates, what each cell shows (blank, ?, the two boxes, Sent,
 // the payer's figures, Lapsed) from the OpenPMS API's state, what a click or Space decides, what the [PreAuth] marker, the Chart reminder and the
-// appointment tag make of a decision, and which procedures the program puts in a preauthorization by itself. Patient data never goes to the log.
+// appointment tag make of a decision, and which procedures the program puts in a preauthorization by itself. Section 7 (consistency audit F4): the
+// one rule for which procedures need a predetermination (GetListing, GetNeeds), shared by the column, the marker, the reminder and the tag.
+// Patient data never goes to the log.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -43,6 +45,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public bool IsToggleable { get; set; }
 	}
 
+	///<summary>Which list names a procedure code for an insurance plan (design section 7).</summary>
+	public enum PredetListing {
+		///<summary>Neither the plan's carrier nor, for the primary plan, the practice lists it.</summary>
+		None,
+		///<summary>The plan's carrier lists it (carrier.PreAuthCodes), as Open Dental counts it.</summary>
+		Carrier,
+		///<summary>Only the practice's list (Setup > Predeterminations) names it, for the patient's primary plan.</summary>
+		PracticeOnly,
+	}
+
 	///<summary>What the [PreAuth] marker, the Chart reminder and the appointment tag make of a procedure the carrier wants preauthorized.</summary>
 	public enum PredetPreAuthNeed {
 		///<summary>No decision: needed, as Open Dental shows it.</summary>
@@ -79,15 +91,23 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>True when the procedure code is in the carrier's list (carrier.PreAuthCodes) or the practice's (PredetSettings), as a code or in a
 		///range. Neither decides: they only mark candidates.</summary>
 		public static bool IsCandidateCode(string? procCode,string? carrierCodes,string? practiceCodes) {
+			return GetListing(procCode,carrierCodes,practiceCodes,isPrimary:true)!=PredetListing.None;
+		}
+
+		///<summary>The one rule's first half (design section 7): which list names the procedure code for one insurance plan. The plan's carrier list
+		///(carrierCodes) counts for every plan; the practice's list (practiceCodes) only for the patient's primary plan (isPrimary), as the program's
+		///own predeterminations go to the primary plan only and a secondary one is made by hand. A code or a range; blank lists name nothing.</summary>
+		public static PredetListing GetListing(string? procCode,string? carrierCodes,string? practiceCodes,bool isPrimary) {
 			if(string.IsNullOrWhiteSpace(procCode)) {
-				return false;
+				return PredetListing.None;
 			}
-			foreach(string? codes in new[] { carrierCodes,practiceCodes }) {
-				if(!string.IsNullOrWhiteSpace(codes) && ProcCodeRanges.Get(codes).Contains(procCode)) {
-					return true;
-				}
+			if(!string.IsNullOrWhiteSpace(carrierCodes) && ProcCodeRanges.Get(carrierCodes).Contains(procCode)) {
+				return PredetListing.Carrier;
 			}
-			return false;
+			if(isPrimary && !string.IsNullOrWhiteSpace(practiceCodes) && ProcCodeRanges.Get(practiceCodes).Contains(procCode)) {
+				return PredetListing.PracticeOnly;
+			}
+			return PredetListing.None;
 		}
 
 		///<summary>The plan whose carrier counts for the column: the patient's primary (Ordinal 1, else the lowest), as the program's own
@@ -297,8 +317,23 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			});
 		}
 
-		///<summary>The appointment table's list of the procedures that need a preauthorization ("procNum:code,..."), as Appointments.FillPreAuthFlags
-		///stores it for the tag.</summary>
+		///<summary>The one rule's second half (design section 7), for the [PreAuth] marker, the Chart reminder and the appointment tag: which of the
+		///candidates (CarrierPreAuths.GetNeeds with the practice's list: the primary carrier's list and the practice's for the primary plan, every
+		///other plan's carrier list for a predetermination made by hand) still need a preauthorization. Without the OpenPMS API's states (predetRead
+		///null, or not shown) the ones a carrier lists, every plan: Open Dental's rule. With them, every candidate whose procedure is undecided, plus
+		///those on their way when isOnItsWayKept; the decision is the procedure's, whichever plan's entry it is.</summary>
+		public static List<PreAuthNeed> GetNeeds(List<PreAuthNeed>? listCandidates,PredetRead? predetRead,bool isOnItsWayKept) {
+			if(listCandidates==null) {
+				return new List<PreAuthNeed>();
+			}
+			if(predetRead==null || !predetRead.IsShown) {
+				return listCandidates.FindAll(x => !x.IsPracticeListOnly);
+			}
+			return FilterNeeds(listCandidates,x => x.ProcNum,predetRead,isOnItsWayKept);
+		}
+
+		///<summary>The appointment table's list of the procedures that may need a preauthorization ("procNum:code,..."), as Appointments.FillPreAuthFlags
+		///stores it for the tag: every candidate, the practice's list included (GetNeeds with the states decides).</summary>
 		public static string FormatPreAuthProcs(IEnumerable<(long ProcNum,string ProcCode)> procs) {
 			return string.Join(",",procs.Select(x => x.ProcNum.ToString(CultureInfo.InvariantCulture)+":"+x.ProcCode));
 		}

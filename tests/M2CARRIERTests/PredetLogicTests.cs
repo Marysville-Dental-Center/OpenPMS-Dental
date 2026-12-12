@@ -2,7 +2,7 @@
 // state's cell and hover text, what a click and Space decide, read-only cells, what the program makes and sends (PredetLogic.GetPlan), the
 // PreAuthorization button's checks (PreAuthClaims), Send Claims' checks for one automatic 837 (PredetPreAuths.GetSendProblem), PREDET-4: each
 // check's reason for the OpenPMS API and the report's body; the task text, the quiet time, the follow-up settings' JSON and bounds, and the
-// Appointments module's copy of the states. Synthetic data only.
+// Appointments module's copy of the states; section 7 (F4): the one rule for which procedures need a predetermination. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -126,6 +126,107 @@ namespace M2CARRIERTests {
 			Assert.AreEqual(0,PredetLogic.ParsePreAuthProcs(null).Count);
 		}
 		#endregion Decisions
+
+		#region One rule for the need (design section 7, consistency audit F4)
+		private const string CODES_PRACTICE="D6010-D6199";
+
+		///<summary>A patient with a primary plan (carrier lists D2740) and a secondary one (carrier lists D2950), and four planned procedures: 11
+		///D2740 (the primary carrier's), 12 D6010 (only the practice's list), 13 D2950 (only the secondary carrier's), 14 D1110 (nobody's).</summary>
+		private static List<PreAuthNeed> GetCandidates(string practiceCodes,List<ClaimProc>? listClaimProcs=null) {
+			Dictionary<long,Carrier> dictCarriers=new Dictionary<long,Carrier> {
+				{ 100,new Carrier { CarrierNum=100,CarrierName="Synthetic Primary Dental",PreAuthCodes="D2740" } },
+				{ 200,new Carrier { CarrierNum=200,CarrierName="Synthetic Secondary Dental",PreAuthCodes="D2950" } },
+			};
+			Dictionary<long,string> dictCodes=new Dictionary<long,string> { { 1,"D2740" },{ 2,"D6010" },{ 3,"D2950" },{ 4,"D1110" } };
+			List<Procedure> listProcedures=new List<Procedure>();
+			for(long codeNum=1;codeNum<=4;codeNum++) {
+				listProcedures.Add(new Procedure { ProcNum=10+codeNum,PatNum=5,CodeNum=codeNum,ProcStatus=ProcStat.TP,AptNum=900,ToothNum="",Surf="" });
+			}
+			List<PatPlan> listPatPlans=new List<PatPlan> { new PatPlan { PatPlanNum=72,PatNum=5,InsSubNum=502,Ordinal=2 },
+				new PatPlan { PatPlanNum=71,PatNum=5,InsSubNum=501,Ordinal=1 } };
+			List<InsSub> listInsSubs=new List<InsSub> { new InsSub { InsSubNum=501,PlanNum=PLAN_PRI },new InsSub { InsSubNum=502,PlanNum=1002 } };
+			List<InsPlan> listInsPlans=new List<InsPlan> { new InsPlan { PlanNum=PLAN_PRI,CarrierNum=100 },new InsPlan { PlanNum=1002,CarrierNum=200 } };
+			return CarrierPreAuths.GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,listClaimProcs??new List<ClaimProc>(),
+				x => dictCarriers[x],x => dictCodes[x],practiceCodes);
+		}
+
+		private static PredetRead Read(params (long ProcNum,string State)[] arrayStates) {
+			PredetRead predetRead=new PredetRead { PatNum=5 };
+			foreach((long ProcNum,string State) state in arrayStates) {
+				predetRead.Items.Add(new WorkflowPredetermination { PatNum=5,ProcNum=state.ProcNum,State=state.State });
+			}
+			return predetRead;
+		}
+
+		private static long[] ProcNums(List<PreAuthNeed> listNeeds) {
+			return listNeeds.Select(x => x.ProcNum).ToArray();
+		}
+
+		[TestMethod]
+		public void Listing_PracticeListCountsForThePrimaryPlanOnly() {
+			Assert.AreEqual(PredetListing.Carrier,PredetLogic.GetListing("D2740","D2740",CODES_PRACTICE,isPrimary:false));
+			Assert.AreEqual(PredetListing.Carrier,PredetLogic.GetListing("D6010","D6010",CODES_PRACTICE,isPrimary:true),"Both list it: the carrier's.");
+			Assert.AreEqual(PredetListing.PracticeOnly,PredetLogic.GetListing("D6058","D2740",CODES_PRACTICE,isPrimary:true));
+			Assert.AreEqual(PredetListing.None,PredetLogic.GetListing("D6058","D2740",CODES_PRACTICE,isPrimary:false),"A secondary plan: its carrier's list only.");
+			Assert.AreEqual(PredetListing.None,PredetLogic.GetListing("D1110","D2740",CODES_PRACTICE,isPrimary:true));
+			Assert.AreEqual(PredetListing.None,PredetLogic.GetListing("",null,CODES_PRACTICE,isPrimary:true));
+			//The column's "?" is the primary plan's test.
+			Assert.IsTrue(PredetLogic.IsCandidateCode("D6058","",CODES_PRACTICE));
+		}
+
+		[TestMethod]
+		public void Candidates_ThePracticesListMakesAPrimaryEntry_MarkedAsSuch() {
+			List<PreAuthNeed> listCandidates=GetCandidates(CODES_PRACTICE);
+			CollectionAssert.AreEqual(new long[] { 11,12,13 },ProcNums(listCandidates));
+			PreAuthNeed preAuthNeedPractice=listCandidates.Single(x => x.ProcNum==12);
+			Assert.IsTrue(preAuthNeedPractice.IsPracticeListOnly);
+			Assert.AreEqual(PLAN_PRI,preAuthNeedPractice.PlanNum,"The practice's list counts for the primary plan only.");
+			Assert.AreEqual("Synthetic Primary Dental",preAuthNeedPractice.CarrierName);
+			Assert.IsFalse(listCandidates.Single(x => x.ProcNum==11).IsPracticeListOnly);
+			PreAuthNeed preAuthNeedSecondary=listCandidates.Single(x => x.ProcNum==13);
+			Assert.IsFalse(preAuthNeedSecondary.IsPracticeListOnly);
+			Assert.AreEqual(2,preAuthNeedSecondary.Ordinal,"A secondary carrier's code is kept, for its predetermination made by hand.");
+			//A preauthorization for the primary plan already made: no longer a candidate, as for a carrier's code.
+			List<ClaimProc> listClaimProcs=new List<ClaimProc> { new ClaimProc { ProcNum=12,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth } };
+			CollectionAssert.AreEqual(new long[] { 11,13 },ProcNums(GetCandidates(CODES_PRACTICE,listClaimProcs)));
+			//No practice's list: Open Dental's entries, none marked.
+			List<PreAuthNeed> listOpenDental=GetCandidates("");
+			CollectionAssert.AreEqual(new long[] { 11,13 },ProcNums(listOpenDental));
+			Assert.IsFalse(listOpenDental.Any(x => x.IsPracticeListOnly));
+		}
+
+		[TestMethod]
+		public void Needs_WithoutTheStates_OpenDentalsRule() {
+			List<PreAuthNeed> listCandidates=GetCandidates(CODES_PRACTICE);
+			//No API address (null), or the API not answering (not shown): the carriers' lists, every plan; the practice's list is not counted.
+			CollectionAssert.AreEqual(new long[] { 11,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,null,isOnItsWayKept:true)));
+			PredetRead predetReadNotShown=new PredetRead { PatNum=5,NotShownMessage="The OpenPMS API is not answering." };
+			CollectionAssert.AreEqual(new long[] { 11,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetReadNotShown,isOnItsWayKept:false)));
+			Assert.AreEqual(0,PredetLogic.GetNeeds(null,null,isOnItsWayKept:true).Count);
+		}
+
+		[TestMethod]
+		public void Needs_WithTheStates_ThePracticesCodeIsNeededThenOnItsWay_TheSecondaryOnlyCodeStillShown() {
+			List<PreAuthNeed> listCandidates=GetCandidates(CODES_PRACTICE);
+			//Nothing decided: the marker, the reminder and the tag all show the practice's code (the column shows "?") and the secondary-only code
+			//(the owner, 2026-12-11: as Open Dental does).
+			PredetRead predetRead=Read();
+			CollectionAssert.AreEqual(new long[] { 11,12,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:true)),"Marker");
+			CollectionAssert.AreEqual(new long[] { 11,12,13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:false)),"Reminder");
+			string procs=PredetLogic.FormatPreAuthProcs(listCandidates.Select(x => (x.ProcNum,x.ProcCode)).Distinct());
+			Assert.AreEqual(("PreAuth","D2740,D6010,D2950"),PredetLogic.GetApptTag(PredetLogic.ParsePreAuthProcs(procs),predetRead.Find,"PreAuth"));
+			//The provider ticks the practice's code and declines the secondary-only one.
+			predetRead=Read((12,PredetLogic.STATE_WAITING),(13,PredetLogic.STATE_DECLINED));
+			CollectionAssert.AreEqual(new long[] { 11,12 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:true)),"Marker");
+			Assert.AreEqual(PredetPreAuthNeed.OnItsWay,PredetLogic.GetPreAuthNeed(predetRead.Find(12)),"[PreAuth on its way]");
+			CollectionAssert.AreEqual(new long[] { 11 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:false)),"Reminder");
+			Assert.AreEqual((PredetLogic.TAG_ON_ITS_WAY,"D6010"),
+				PredetLogic.GetApptTag(PredetLogic.ParsePreAuthProcs("12:D6010,13:D2950"),predetRead.Find,"PreAuth"),"The tag of an appointment with no flag");
+			//Sent: no longer needed anywhere.
+			predetRead=Read((11,PredetLogic.STATE_SENT),(12,PredetLogic.STATE_SENT));
+			CollectionAssert.AreEqual(new long[] { 13 },ProcNums(PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:true)));
+		}
+		#endregion One rule for the need
 
 		#region What the program makes and sends
 		private const long PLAN_PRI=1001;

@@ -2,7 +2,8 @@
 // made without a window (PreAuthClaims.Create), the program making and sending the predeterminations the provider ticked (PredetPreAuths.Run): a
 // check that stops it leaves no claim and, since PREDET-4, raises no alert of the program's own but gives the OpenPMS API's report (the reason, the
 // plan or none, the procedures, the claim), a claim made once and sent (or its reason reported), never a second claim for the same procedures, an
-// alert of PREDET-2 removed once sent; the appointment table's procedures behind the PreAuth tag; and the program's two settings read with their defaults. Synthetic rows
+// alert of PREDET-2 removed once sent; the appointment table's procedures behind the PreAuth tag, a code only the practice's list names included
+// (section 7, F4); and the program's two settings read with their defaults. Synthetic rows
 // only, made-up "Z" codes. Skipped (inconclusive) when the local MariaDB does not answer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -268,6 +269,55 @@ namespace M2CARRIERTests {
 			WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination { PatNum=patient.PatNum,ProcNum=procedure.ProcNum,
 				State=PredetLogic.STATE_DECLINED };
 			Assert.AreEqual(("",""),PredetLogic.GetApptTag(listProcs,x => x==procedure.ProcNum ? workflowPredetermination : null,"PreAuth"));
+		}
+
+		[TestMethod]
+		public void ApptTable_PracticesListCode_BehindTheTag_ButNoFlag() {
+			//F4 (design section 7): the carrier lists the crown, the practice's list the bridge.
+			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			PredetSettings.Save("Z7262",PredetSettings.GetQuietMinutes());
+			ForkSettings.ClearCache();
+			try {
+				Appointment appointmentBoth=AddAppointment(patient.PatNum,9);
+				Procedure procedureCrown=AddProc(patient.PatNum,_codeNumCrown,appointmentBoth.AptNum);
+				Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge,appointmentBoth.AptNum);
+				Appointment appointmentBridge=AddAppointment(patient.PatNum,11);
+				Procedure procedureBridgeOnly=AddProc(patient.PatNum,_codeNumBridge,appointmentBridge.AptNum);
+				DataRow dataRowBoth=GetApptRow(appointmentBoth.AptNum);
+				//The flag and codes stay Open Dental's; the procedures column lists both, for the decisions.
+				Assert.AreEqual("PreAuth",dataRowBoth[Appointments.PreAuthFlagColumn].ToString());
+				Assert.AreEqual("Z7212",dataRowBoth[Appointments.PreAuthCodesColumn].ToString());
+				CollectionAssert.AreEquivalent(new[] { (procedureCrown.ProcNum,"Z7212"),(procedureBridge.ProcNum,"Z7262") },
+					PredetLogic.ParsePreAuthProcs(dataRowBoth[Appointments.PreAuthProcsColumn].ToString()));
+				DataRow dataRowBridge=GetApptRow(appointmentBridge.AptNum);
+				Assert.AreEqual("",dataRowBridge[Appointments.PreAuthFlagColumn].ToString(),"No flag without the decisions: Open Dental's.");
+				List<(long ProcNum,string ProcCode)> listProcs=PredetLogic.ParsePreAuthProcs(dataRowBridge[Appointments.PreAuthProcsColumn].ToString());
+				Assert.AreEqual(("PreAuth","Z7262"),PredetLogic.GetApptTag(listProcs,x => null,Appointments.GetPreAuthFlagText()),"Undecided, with the states");
+				//The Chart reminder's read: Open Dental's without the practice's list, a marked candidate with it.
+				List<long> listProcNums=new List<long> { procedureBridgeOnly.ProcNum };
+				Assert.AreEqual(0,CarrierPreAuths.GetNeedsForProcNums(listProcNums).Count);
+				List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeedsForProcNums(listProcNums,isPracticeListCounted:true);
+				Assert.AreEqual(1,listCandidates.Count);
+				Assert.IsTrue(listCandidates[0].IsPracticeListOnly);
+				Assert.AreEqual(0,PredetLogic.GetNeeds(listCandidates,null,isOnItsWayKept:false).Count);
+				Assert.AreEqual(1,PredetLogic.GetNeeds(listCandidates,new PredetRead { PatNum=patient.PatNum },isOnItsWayKept:false).Count);
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+PredetSettings.KEY_CANDIDATE_CODES+"'");
+				ForkSettings.ClearCache();
+			}
+		}
+
+		private static DataRow GetApptRow(long aptNum) {
+			return Appointments.GetPeriodApptsTable(DateTime.MinValue,DateTime.MinValue,aptNum,false).Rows.Cast<DataRow>()
+				.Single(x => PIn.Long(x["AptNum"].ToString())==aptNum);
+		}
+
+		private static Appointment AddAppointment(long patNum,int hour) {
+			Appointment appointment=new Appointment { PatNum=patNum,AptStatus=ApptStatus.Scheduled,AptDateTime=_date.AddHours(hour),Op=_opNum,
+				Pattern="XXXX",PatternSecondary="",ProvNum=1,ProcDescript="",Note="",ProvBarText="",ProcsColored="",ColorOverride=Color.Empty };
+			Appointments.Insert(appointment);
+			return appointment;
 		}
 
 		[TestMethod]

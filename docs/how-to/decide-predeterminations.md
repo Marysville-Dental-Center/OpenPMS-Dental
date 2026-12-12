@@ -37,7 +37,9 @@ A sent predetermination is not changed in the column: to withdraw it, right-clic
 pick the task list; a task is filed for the person who calls the payer.
 
 The `[PreAuth]` marker in the Description column, the Chart's reminder and the appointment's PreAuth tag follow the decision: an unticked
-procedure is no longer flagged, and a ticked one shows **PreAuth on its way** in grey.
+procedure is no longer flagged, and a ticked one shows **PreAuth on its way** in grey. They flag the same codes as the column's `?`,
+the practice's list included, and also a code only a secondary carrier lists: that predetermination is made by hand, with the
+PreAuthorization button ([one rule](../specs/predetermination-decision.md#7-one-rule-for-needs-a-predetermination)).
 
 ## Booking while the answer is out
 
