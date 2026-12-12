@@ -2415,3 +2415,13 @@ chose the recommendation in each:
    script the owner runs: "Yes, to key store (Recommended)".
 2. **Merge Patients** moves statement, recall and e-mail rows itself, while the API already has a merge: "Merge through the API
    (Recommended)". The program's Merge Patients asks the API, so each table keeps one writer.
+
+## The API's service is private; references to it; e-mail follow-up (2026-12-12)
+
+- **The OpenPMS API's service repository is private** (owner, 2026-12-12: "Clearinghouse is actually in private repo. The API service is
+  private"). Public documents keep naming its commits and design files as they do: the owner, "Keep as they are". On how it relates to
+  Open Dental's code, the owner: "The service is written in rust. It's a new implementation. The code is not copy and pasted".
+- **OS-EMAIL's follow-up** (specification `1db2b33`, service design `7d0053d`): bulk e-mail to patients (recall, confirmation, reminder,
+  general) honours unsubscribes, chart opt-outs and do-not-contact through one rule in the API, and the list windows show who is skipped;
+  statements and payment-failure notices are account e-mail and are never skipped for an unsubscribe. The Gmail service-account sender
+  retires. A statement set to e-mail for a patient whose chart opts out of e-mailed statements: the owner, "E-mail anyway (as today)".
