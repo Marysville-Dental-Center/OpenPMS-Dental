@@ -12,12 +12,9 @@ namespace VendorDirectTests.CareCreditTests {
 		public const string IHS_BASE="https://pages.carecredit-sandbox.test/";
 		public const string MERCHANT="5348120000000001";
 
-		///<summary>A complete configuration against made-up .test hosts. The secret is stored as a real osd1$ value.</summary>
+		///<summary>A complete configuration against made-up .test hosts (the credentials are the OpenPMS API's, OS-VENDOR).</summary>
 		public static CareCreditConfig CreateConfig() {
 			CareCreditConfig config=new CareCreditConfig();
-			config.ClientId="office-client-id";
-			config.ClientSecret="office-client-secret";
-			config.ClientSecretStored=SecretsTestHelper.Protect(config.ClientSecret);
 			config.Environment=CareCreditEnvironment.Sandbox;
 			config.ApiBaseUrl=API_BASE;
 			config.IhsBaseUrl=IHS_BASE;
@@ -54,32 +51,6 @@ namespace VendorDirectTests.CareCreditTests {
 			patient.Guarantor=guarantorNum;
 			patient.Birthdate=DateTime.Today.AddYears(-10);
 			return patient;
-		}
-	}
-
-	///<summary>An in-memory carecreditwebresponse table.</summary>
-	public sealed class FakeResponseStore : ICareCreditResponseStore {
-		public readonly List<CareCreditWebResponse> ListRows=new List<CareCreditWebResponse>();
-		private long _nextNum=1;
-
-		public long Insert(CareCreditWebResponse careCreditWebResponse) {
-			careCreditWebResponse.CareCreditWebResponseNum=_nextNum++;
-			ListRows.Add(careCreditWebResponse.Copy());
-			return careCreditWebResponse.CareCreditWebResponseNum;
-		}
-
-		public void Update(CareCreditWebResponse careCreditWebResponse) {
-			int index=ListRows.FindIndex(x => x.CareCreditWebResponseNum==careCreditWebResponse.CareCreditWebResponseNum);
-			ListRows[index]=careCreditWebResponse.Copy();
-		}
-
-		public bool Update(CareCreditWebResponse careCreditWebResponse,CareCreditWebResponse careCreditWebResponseOld) {
-			Update(careCreditWebResponse);
-			return true;
-		}
-
-		public CareCreditWebResponse Get(long num) {
-			return ListRows.First(x => x.CareCreditWebResponseNum==num);
 		}
 	}
 }

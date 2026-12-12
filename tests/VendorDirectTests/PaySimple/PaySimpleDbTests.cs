@@ -165,21 +165,6 @@ namespace VendorDirectTests.PaySimple {
 		}
 
 		[TestMethod]
-		public void PaySimpleAchStore_UpdateWritesOnlyStatusAndNote() {
-			long payNum=InsertPayment(PaymentStatus.PaySimpleAchPosted,"1001",DateTime.Today);
-			PaySimpleAchStore paySimpleAchStore=new PaySimpleAchStore();
-			Payment payment=paySimpleAchStore.GetPayment(payNum);
-			Payment paymentOld=payment.Clone();
-			payment.PaymentStatus=PaymentStatus.PaySimpleAchSettled;
-			payment.PayNote="PaySimple ACH settled 2026-10-19";
-			paySimpleAchStore.UpdatePayment(payment,paymentOld);
-			Payment paymentDb=Payments.GetPayment(payNum);
-			Assert.AreEqual(PaymentStatus.PaySimpleAchSettled,paymentDb.PaymentStatus);
-			Assert.AreEqual("PaySimple ACH settled 2026-10-19",paymentDb.PayNote);
-			Assert.AreEqual(50,paymentDb.PayAmt);
-		}
-
-		[TestMethod]
 		public void EnsureProperties_InsertsPracticeRows_AndMasksKeys() {
 			long programNum=InsertPaySimpleProgram(false);
 			InsertProperty(programNum,OpenPmsDentalBusiness.PaySimple.PropertyDescs.PaySimpleApiKey,KEY);
@@ -310,7 +295,6 @@ namespace VendorDirectTests.PaySimple {
 			InsertProperty(programNum,OpenPmsDentalBusiness.PaySimple.PropertyDescs.PaySimplePayTypeCC,"1");
 			ProgramProperties.RefreshCache();
 			AssertEx.Throws<CodeBase.ODException>(() => MakePrepaidCharge()());
-			Assert.IsTrue(PaySimpleAchStatusSync.Run(isManual:true).WasSkipped);
 			Assert.AreEqual(0,_fakeHttpHandler.Requests.Count);
 		}
 	}

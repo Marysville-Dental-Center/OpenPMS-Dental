@@ -218,15 +218,15 @@ namespace VendorDirectTests.PayUi {
 
 		#region CareCredit and payment types
 		[TestMethod]
-		public void ShowCareCredit_HiddenUnlessEnabledAndComplete() {
+		public void ShowCareCredit_HiddenUnlessEnabled() {
 			CareCredit.FuncIsEnabled=() => false;
 			CareCredit.FuncGetConfig=() => throw new InvalidOperationException("Settings are not read while the program is off.");
 			Assert.IsFalse(PaymentWindowRules.ShowCareCredit(),"Disabled: no button (and no sign-up page).");
+			//OS-VENDOR: whether the connection is usable is the OpenPMS API's to say when the page opens (its message is shown then).
 			CareCredit.FuncIsEnabled=() => true;
-			CareCredit.FuncGetConfig=() => null;
-			Assert.IsFalse(PaymentWindowRules.ShowCareCredit(),"Enabled but not set up: no button.");
-			CareCredit.FuncGetConfig=() => CareCreditTests.CareCreditTestData.CreateConfig();
 			Assert.IsTrue(PaymentWindowRules.ShowCareCredit());
+			CareCredit.FuncIsEnabled=() => throw new InvalidOperationException("No database.");
+			Assert.IsFalse(PaymentWindowRules.ShowCareCredit());
 		}
 
 		[TestMethod]

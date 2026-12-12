@@ -4,13 +4,15 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Bridges;
-using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDental {
-	///<summary>CareCredit setup. Stores the office's own Synchrony credentials (the client secret encrypted, in a high-security row), the endpoint values
-	///from Synchrony's implementation guide, the merchant numbers and batch options, and which computer runs the background tasks. The program can
-	///only be enabled after Test connection passes with the settings being saved.</summary>
+	///<summary>CareCredit setup: the endpoint values from Synchrony's implementation guide, the practice's own partner code (required, no default),
+	///the merchant numbers and batch options. OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the client ID and secret are the OpenPMS API's
+	///credentials (setSystemProgramLinkCredentials), shown only as set or not set; Test connection is the API's (testSystemProgramLink); the batch and
+	///the result checks are the API's jobs, so there is no computer to choose.</summary>
 	public partial class FormCareCreditSetup:FormODBase {
 
 		private Program _program;
@@ -21,17 +23,14 @@ namespace OpenPmsDental {
 		private long _previouslySelectedClinicNum;
 		///<summary>Default days for program property.</summary>
 		private const int DEFAULT_DAYS=2;
-		///<summary>Shown in the client secret box when a secret is saved. Leaving it unchanged keeps the saved secret.</summary>
-		private const string SECRET_MASK="********";
 		private bool _hasCareCreditPatFieldDefNum=false;
 		public bool DoShowApptViewWindow=false;
-		///<summary>Fingerprint of the connection settings at the last passing Test connection (saved, or from this session).</summary>
-		private string _verifiedFingerprint="";
-		///<summary>The computer chosen to run the background tasks, or "".</summary>
-		private string _jobComputerName="";
+		///<summary>The program link as the API served it when the window opened; null until read, or when it could not be.</summary>
+		private SystemProgramLink _systemProgramLink;
 		///<summary>The connection settings as saved when the window opened. Destination changes are compared against these.</summary>
 		private CareCreditConfig _configSaved;
-		///<summary>True if the user has ManageHighSecurityProgProperties, which editing the secret and the settings that decide where it goes needs.</summary>
+		///<summary>True if the user has ManageHighSecurityProgProperties, which sending the credentials and editing the settings that decide where they
+		///go needs.</summary>
 		private bool _hasHighSecurity;
 
 		///<summary>Used for comboboxDaysOut. The number of days a user can set.</summary>
@@ -133,13 +132,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FillConnection() {
-			textClientId.Text=GetPracticeListValue(CareCreditSettings.ClientId);
-			SecretReadResult secretReadResult=SecretValue.Read(GetPracticeListValue(CareCreditSettings.ClientSecret),LegacyPolicy.RejectPlaintext);
-			textClientSecret.Text=secretReadResult.HasValue ? SECRET_MASK : "";
-			//Editing the secret needs the same permission as any other high-security program property. So does every setting that decides where the
-			//secret and patient data are sent: otherwise a user without the permission could point the API host elsewhere and Test connection would
-			//send the saved secret there. Test connection and Save check it again (CareCredit.GetConnectionChangeProblem).
+			//Write-only: the credentials are the OpenPMS API's. A typed value is sent on Save; the boxes never show a saved one.
+			textClientId.Text="";
+			textClientSecret.Text="";
+			//Sending the credentials needs the same permission as any other high-security program property. So does every setting that decides where
+			//the secret and patient data are sent: otherwise a user without the permission could point the API host elsewhere. Save checks it again
+			//(CareCredit.GetConnectionChangeProblem), and the API refuses such a change from a user without it.
 			_hasHighSecurity=Security.IsAuthorized(EnumPermType.ManageHighSecurityProgProperties,suppressMessage:true);
+			textClientId.Enabled=_hasHighSecurity;
 			textClientSecret.Enabled=_hasHighSecurity;
 			textApiBaseUrl.Enabled=_hasHighSecurity;
 			textIhsBaseUrl.Enabled=_hasHighSecurity;
@@ -154,11 +154,9 @@ namespace OpenPmsDental {
 			comboEnvironment.SetSelectedEnum(CareCreditSettings.ParseEnvironment(GetPracticeListValue(CareCreditSettings.Environment)));
 			textApiBaseUrl.Text=GetPracticeListValue(CareCreditSettings.ApiBaseUrl);
 			textIhsBaseUrl.Text=GetPracticeListValue(CareCreditSettings.IhsBaseUrl);
-			string partnerCode=GetPracticeListValue(ProgramProperties.PropertyDescs.CareCredit.CareCreditPartnerCode).Trim();
-			if(partnerCode==CareCreditSettings.PARTNER_CODE_REFUSED) {
-				partnerCode="";//Open Dental's own code, from the database upgrade. Treated as not set.
-			}
-			textPartnerCode.Text=partnerCode;
+			//Open Dental's own code, from the database upgrade, is shown blank: not set (ProgramLinkRules).
+			textPartnerCode.Text=ProgramLinkRules.GetIdentifierShown(GetPracticeListValue(ProgramProperties.PropertyDescs.CareCredit.CareCreditPartnerCode),
+				isPodium:false);
 			textTokenPath.Text=GetPracticeListValue(CareCreditSettings.TokenPath);
 			textPrefillPath.Text=GetPracticeListValue(CareCreditSettings.PrefillPath);
 			textPullbackPath.Text=GetPracticeListValue(CareCreditSettings.PullbackPath);
@@ -168,19 +166,49 @@ namespace OpenPmsDental {
 			comboClientAuth.Items.AddEnums<CareCreditClientAuth>();
 			comboClientAuth.SetSelectedEnum(CareCreditSettings.ParseClientAuth(GetPracticeListValue(CareCreditSettings.ClientAuth)));
 			textScope.Text=GetPracticeListValue(CareCreditSettings.TokenScope);
-			_verifiedFingerprint=GetPracticeListValue(CareCreditSettings.VerifiedConfig);
-			string lastAuthError=CareCreditSettings.GetPracticeValue(CareCreditSettings.LastAuthError);
-			CareCreditConfig config=BuildConfigFromForm(out string error);
 			_configSaved=BuildSavedDestinationConfig();
-			if(lastAuthError!="") {
-				labelConnectionStatus.Text=Lan.g(this,"Last error")+": "+lastAuthError;
+			labelClientIdState.Text=Lan.g(this,"Reading...");
+			labelClientSecretState.Text=Lan.g(this,"Reading...");
+			labelConnectionStatus.Text="";
+		}
+
+		///<summary>OS-VENDOR: the credentials' states, the status and the last error, read from the API once the window shows.</summary>
+		private async void FormCareCreditSetup_Shown(object sender,EventArgs e) {
+			try {
+				if(_program==null) {
+					return;
+				}
+				(SystemProgramLink link,string error)=await ProgramLinksL.ReadLinkAsync(ProgramLinksClient.PartCareCredit,_program.ProgramNum);
+				if(IsDisposed) {
+					return;
+				}
+				_systemProgramLink=link;
+				FillLinkState(error);
 			}
-			else if(config!=null && _verifiedFingerprint!="" && _verifiedFingerprint==config.GetVerificationFingerprint()) {
-				labelConnectionStatus.Text=Lan.g(this,"Connection tested with these settings.");
+			catch(Exception ex) {
+				ApiLog.Write("CareCredit Setup: the program link could not be read: "+ex.GetType().Name);
+				FillLinkState(Lan.g(this,"The OpenPMS API could not be read."));
 			}
-			else {
-				labelConnectionStatus.Text=Lan.g(this,"Not tested. Test the connection before enabling CareCredit.");
+		}
+
+		private void FillLinkState(string error) {
+			if(_systemProgramLink==null) {
+				labelClientIdState.Text=Lan.g(this,"Unknown");
+				labelClientSecretState.Text=Lan.g(this,"Unknown");
+				labelConnectionStatus.Text=error;
+				return;
 			}
+			labelClientIdState.Text=ProgramLinkRules.GetCredentialStateText(_systemProgramLink,ProgramLinksClient.CredentialCareCreditClientId,0);
+			labelClientSecretState.Text=ProgramLinkRules.GetCredentialStateText(_systemProgramLink,ProgramLinksClient.CredentialCareCreditClientSecret,0);
+			labelConnectionStatus.Text=ProgramLinkRules.GetLinkStatusText(_systemProgramLink);
+		}
+
+		///<summary>The credentials typed in the boxes (empty ones left out), for a test or to send.</summary>
+		private Dictionary<string,string> GetTypedCredentials() {
+			Dictionary<string,string> dictTyped=new Dictionary<string,string>();
+			dictTyped[ProgramLinksClient.CredentialCareCreditClientId]=textClientId.Text.Trim();
+			dictTyped[ProgramLinksClient.CredentialCareCreditClientSecret]=textClientSecret.Text;
+			return dictTyped.Where(x => x.Value!="").ToDictionary(x => x.Key,x => x.Value);
 		}
 
 		///<summary>The saved values of the settings CareCreditConfig.GetDestinationChanges compares, from the rows loaded with the window.</summary>
@@ -198,8 +226,6 @@ namespace OpenPmsDental {
 		}
 
 		private void FillBackground() {
-			_jobComputerName=GetPracticeListValue(CareCreditSettings.JobComputerName).Trim();
-			SetJobComputerLabel();
 			textProcessTime.Text=FormatTime(CareCreditSettings.GetProcessTime());
 			textPullbackTime.Text=FormatTime(CareCreditSettings.GetPullbackTime());
 		}
@@ -208,56 +234,9 @@ namespace OpenPmsDental {
 			return timeOfDay.Hours.ToString("00")+":"+timeOfDay.Minutes.ToString("00");
 		}
 
-		private void SetJobComputerLabel() {
-			if(_jobComputerName=="") {
-				labelJobComputer.Text=Lan.g(this,"Run on: not set. No batch QuickScreen; each workstation checks only its own results.");
-				butRunHere.Text=Lan.g(this,"Run on this computer");
-				return;
-			}
-			labelJobComputer.Text=Lan.g(this,"Run on")+": "+_jobComputerName;
-			if(string.Equals(_jobComputerName,ODEnvironment.MachineName,StringComparison.OrdinalIgnoreCase)) {
-				butRunHere.Text=Lan.g(this,"Stop running here");
-			}
-			else {
-				butRunHere.Text=Lan.g(this,"Run on this computer");
-			}
-		}
-
-		private void butRunHere_Click(object sender,EventArgs e) {
-			if(string.Equals(_jobComputerName,ODEnvironment.MachineName,StringComparison.OrdinalIgnoreCase)) {
-				_jobComputerName="";
-			}
-			else {
-				_jobComputerName=ODEnvironment.MachineName;
-			}
-			SetJobComputerLabel();
-		}
-
-		///<summary>The connection settings as typed. The client secret box showing the mask means the saved secret. Returns null, with error set, if the
-		///typed secret can't be encrypted.</summary>
-		private CareCreditConfig BuildConfigFromForm(out string error) {
-			error="";
+		///<summary>The connection settings as typed (not the credentials, which go to the API).</summary>
+		private CareCreditConfig BuildConfigFromForm() {
 			CareCreditConfig config=new CareCreditConfig();
-			config.ClientId=textClientId.Text.Trim();
-			if(textClientSecret.Text==SECRET_MASK) {
-				config.ClientSecretStored=GetPracticeListValue(CareCreditSettings.ClientSecret);
-				SecretReadResult secretReadResult=SecretValue.Read(config.ClientSecretStored,LegacyPolicy.RejectPlaintext);
-				config.ClientSecret=secretReadResult.PlainText;
-				config.IsClientSecretUnreadable=secretReadResult.NeedsReentry;
-			}
-			else if(textClientSecret.Text=="") {
-				config.ClientSecretStored="";
-				config.ClientSecret="";
-			}
-			else {
-				string stored;
-				if(!SecretValue.Protect(textClientSecret.Text,out stored)) {
-					error=Lan.g(this,"The client secret could not be encrypted, so it was not saved.");
-					return null;
-				}
-				config.ClientSecret=textClientSecret.Text;
-				config.ClientSecretStored=stored;
-			}
 			config.Environment=comboEnvironment.GetSelected<CareCreditEnvironment>();
 			config.ApiBaseUrl=textApiBaseUrl.Text.Trim();
 			config.IhsBaseUrl=textIhsBaseUrl.Text.Trim();
@@ -269,33 +248,35 @@ namespace OpenPmsDental {
 			config.SessionParam=textSessionParam.Text.Trim();
 			config.ClientAuth=comboClientAuth.GetSelected<CareCreditClientAuth>();
 			config.Scope=textScope.Text.Trim();
-			config.VerifiedFingerprint=_verifiedFingerprint;
 			return config;
 		}
 
+		///<summary>OS-VENDOR: the OpenPMS API tests the saved settings, with the credentials typed here (not kept) or else its own.</summary>
 		private void butTestConnection_Click(object sender,EventArgs e) {
-			CareCreditConfig config=BuildConfigFromForm(out string error);
-			if(config==null) {
-				MsgBox.Show(error);
+			CareCreditConfig config=BuildConfigFromForm();
+			//Refuses, before anything is sent, a changed host or path from a user who may not change them.
+			string problem=CareCredit.GetConnectionChangeProblem(_configSaved,config,_hasHighSecurity);
+			if(problem!="") {
+				MsgBox.Show(problem);
 				return;
 			}
-			string result;
-			Cursor=Cursors.WaitCursor;
-			try {
-				//Refuses, before anything is sent, a changed host or path from a user who may not change them.
-				result=CareCredit.TestConnection(config,_configSaved,_hasHighSecurity);
-			}
-			finally {
-				Cursor=Cursors.Default;
-			}
-			if(result=="") {
-				_verifiedFingerprint=config.GetVerificationFingerprint();
-				CareCreditSettings.SetLastAuthError("");
-				labelConnectionStatus.Text=Lan.g(this,"Connection test passed. Save to keep these settings.");
+			if(CareCreditConfig.GetDestinationChanges(_configSaved,config).Count>0) {
+				MsgBox.Show(this,"Save the changed connection settings first. The OpenPMS API tests the saved settings.");
 				return;
 			}
-			labelConnectionStatus.Text=Lan.g(this,"Connection test failed")+": "+result;
-			MsgBox.Show(Lan.g(this,"Connection test failed")+":\r\n"+result);
+			Dictionary<string,string> dictTyped=GetTypedCredentials();
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Testing the connection..."),"Testing the CareCredit connection",
+				x => x.Test(ProgramLinksClient.PartCareCredit,_program.ProgramNum,0,dictTyped.Count>0 ? dictTyped : null),
+				out SystemProgramLinkTest systemProgramLinkTest,out string error))
+			{
+				labelConnectionStatus.Text=error;
+				return;
+			}
+			string result=ProgramLinkRules.GetTestText(systemProgramLinkTest);
+			labelConnectionStatus.Text=result;
+			if(!systemProgramLinkTest.Passed) {
+				MsgBox.Show(result);
+			}
 		}
 
 		///<summary>Checks the values that are typed (blank is allowed while the program stays disabled). Returns "" or the problem.</summary>
@@ -320,24 +301,6 @@ namespace OpenPmsDental {
 			return "";
 		}
 
-		///<summary>Rows the background jobs and Test connection write are reloaded from the database before the list is synced, so a stale value isn't
-		///put back.</summary>
-		private void ReloadJobManagedRows() {
-			List<string> listDescs=CareCreditSettings.GetJobManagedDescs();
-			for(int i=0;i<_listProgramProperties.Count;i++) {
-				ProgramProperty programProperty=_listProgramProperties[i];
-				if(programProperty.ProgramPropertyNum==0) {
-					continue;
-				}
-				if(!listDescs.Contains(programProperty.PropertyDesc) && !VendorJobLease.IsLeaseProperty(programProperty.PropertyDesc)) {
-					continue;
-				}
-				ProgramProperty programPropertyDb=ProgramProperties.GetOneFromDb(programProperty.ProgramNum,programProperty.PropertyDesc,programProperty.ClinicNum);
-				if(programPropertyDb!=null && programPropertyDb.ProgramPropertyNum==programProperty.ProgramPropertyNum) {
-					programProperty.PropertyValue=programPropertyDb.PropertyValue;
-				}
-			}
-		}
 		#endregion Connection and background tasks
 
 		private void FillFields(bool isLoad=false) {
@@ -668,11 +631,7 @@ namespace OpenPmsDental {
 			if(checkEnabled.Checked && !IsValid(comboClinics.ClinicNumSelected)) {
 				return;
 			}
-			CareCreditConfig config=BuildConfigFromForm(out string error);
-			if(config==null) {
-				MsgBox.Show(error);
-				return;
-			}
+			CareCreditConfig config=BuildConfigFromForm();
 			string problem=CareCredit.GetConnectionChangeProblem(_configSaved,config,_hasHighSecurity);
 			if(problem!="") {
 				MsgBox.Show(problem);
@@ -690,10 +649,6 @@ namespace OpenPmsDental {
 					MsgBox.Show(Lan.g(this,"CareCredit can't be enabled until the connection settings are complete")+":\r\n"+string.Join("\r\n",listProblems));
 					return;
 				}
-				if(_verifiedFingerprint=="" || _verifiedFingerprint!=config.GetVerificationFingerprint()) {
-					MsgBox.Show(this,"Click Test connection with these settings before enabling CareCredit.");
-					return;
-				}
 			}
 			if(!CareCreditSettings.TryParseTimeOfDay(textProcessTime.Text,out TimeSpan timeProcess)
 				|| !CareCreditSettings.TryParseTimeOfDay(textPullbackTime.Text,out TimeSpan timePullback))
@@ -701,11 +656,25 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Enter the batch times as 24-hour times, such as 07:20.");
 				return;
 			}
+			//OS-VENDOR: typed credentials go to the API first, never into the database. On a refusal nothing is saved and the window stays open.
+			Dictionary<string,string> dictTyped=GetTypedCredentials();
+			if(dictTyped.Count>0) {
+				if(!_hasHighSecurity) {
+					MsgBox.Show(this,"Sending the CareCredit credentials needs the permission to manage high-security program properties.");
+					return;
+				}
+				if(!ProgramLinksL.TryRun(Lan.g(this,"Sending the credentials to the OpenPMS API..."),"Sending CareCredit's credentials",
+					x => x.SetCredentials(ProgramLinksClient.PartCareCredit,_program.ProgramNum,0,ProgramLinkRules.GetCredentialsToSend(dictTyped))))
+				{
+					return;
+				}
+				textClientId.Text="";
+				textClientSecret.Text="";
+				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s credentials were sent to the OpenPMS API: "
+					+string.Join(", ",dictTyped.Keys)+".",_program.ProgramNum,DateTime.Now);
+			}
 			//Set the program property value before saving.
 			UpdatePropertiesInMemory(comboClinics.ClinicNumSelected);
-			string secretStoredOld=GetPracticeListValue(CareCreditSettings.ClientSecret);
-			SetPracticeListValue(CareCreditSettings.ClientId,config.ClientId);
-			SetPracticeListValue(CareCreditSettings.ClientSecret,config.ClientSecretStored,isSecret:true);
 			SetPracticeListValue(CareCreditSettings.Environment,config.Environment.ToString());
 			SetPracticeListValue(CareCreditSettings.ApiBaseUrl,config.ApiBaseUrl);
 			SetPracticeListValue(CareCreditSettings.IhsBaseUrl,config.IhsBaseUrl);
@@ -717,9 +686,6 @@ namespace OpenPmsDental {
 			SetPracticeListValue(CareCreditSettings.SessionParam,config.SessionParam);
 			SetPracticeListValue(CareCreditSettings.ClientAuth,config.ClientAuth.ToString());
 			SetPracticeListValue(CareCreditSettings.TokenScope,config.Scope);
-			SetPracticeListValue(CareCreditSettings.VerifiedConfig,_verifiedFingerprint);
-			SetPracticeListValue(CareCreditSettings.JobComputerName,_jobComputerName);
-			ReloadJobManagedRows();
 			//The token Open Dental's HQ handed out was issued to Open Dental's app. It is never used; clear it.
 			_listProgramProperties.FindAll(x => x.PropertyDesc==ProgramProperties.PropertyDescs.CareCredit.CareCreditOAuthToken)
 				.ForEach(x => x.PropertyValue="");
@@ -731,10 +697,6 @@ namespace OpenPmsDental {
 			}
 			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
 			#endregion
-			if(secretStoredOld!=config.ClientSecretStored) {
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s "+CareCreditSettings.ClientSecret+" was altered.",
-					_program.ProgramNum,DateTime.Now);
-			}
 			if(listDestinationChanges.Count>0) {
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s connection settings were altered. "
 					+string.Join("; ",listDestinationChanges),_program.ProgramNum,DateTime.Now);

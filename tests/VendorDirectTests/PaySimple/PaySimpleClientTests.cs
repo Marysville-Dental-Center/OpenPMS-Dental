@@ -114,7 +114,7 @@ namespace VendorDirectTests.PaySimple {
 				"{\"TotalItems\":201,\"Page\":1,\"ItemsPerPage\":200}");
 			_fakeHttpHandler.Enqueue(HttpStatusCode.OK,json);
 			OpenPmsDentalBusiness.PaySimple.PaySimplePaymentPage paySimplePaymentPage=OpenPmsDentalBusiness.PaySimple.ListPayments(Credentials(),
-				PaySimpleAchStatusSync.ArrayLateReturnStatuses,new DateTime(2026,8,5),1);
+				new[] { "Returned","ReverseNSF","ChargeBack" },new DateTime(2026,8,5),1);
 			Uri uri=_fakeHttpHandler.Requests.Single().RequestUri;
 			Assert.AreEqual("/v4/payment",uri.AbsolutePath);
 			string query=Uri.UnescapeDataString(uri.Query);

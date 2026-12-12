@@ -23,6 +23,10 @@
 # windows start, issueDynamicPayPlanCharges, EraPosting) and the card processors' credentials in both places
 # (docs/specs/od-service-jobs-api.md, section 7); its follow-up to ec467f3 with the row's CanChargeWhenNoBal for the window's bold rule.
 # OS-DATA with the ClaimSnapshot and HieExport jobs and checkHieExportFolder (docs/specs/od-service-jobs-api.md, section 4).
+# OS-VENDOR to main with the program links the API serves (their credentials and test, CareCredit, PaySimple's ACH checks and webhooks,
+# Transworld's sends; docs/specs/od-service-jobs-api.md, section 5); with the answers the service gives (credentials_missing and
+# credentials_rejected, Transworld's collection_billing_type_missing, CareCredit's refusal cooldown; specification 54b174d, 6e4caae,
+# 0eeea33) at ec467f3.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
 commit=ec467f3a2527309b02fa2e272d3da585aa5b8613

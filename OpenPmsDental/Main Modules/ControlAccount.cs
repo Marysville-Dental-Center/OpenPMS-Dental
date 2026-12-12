@@ -4624,7 +4624,20 @@ namespace OpenPmsDental {
 				ModuleSelected(_patient.PatNum);
 			}
 			if(isTsiPayplan && PayPlans.GetOne(payPlan.PayPlanNum)!=null) {
-				msg=TsiTransLogs.SuspendGuar(_family.Guarantor);
+				//OS-VENDOR: the OpenPMS API sends the suspend message and sets the paid-in-full billing type (updateTransworldAccountStatus, SS,
+				//Source AccountModule).
+				long patNumGuar=_family.Guarantor.PatNum;
+				msg="";
+				if(ProgramLinksL.TryRun(Lan.g(this,"Suspending the account with Transworld..."),"Suspending the account with Transworld",
+					x => x.UpdateTransworldAccountStatus(new List<long> { patNumGuar },"SS",null,"AccountModule"),
+					out OpenPmsDentalBusiness.Api.SystemTransworldSendResult systemTransworldSendResult,out string error,isQuiet:true))
+				{
+					msg=OpenPmsDentalBusiness.Api.ProgramLinks.ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,
+						new List<long> { patNumGuar }).Message;
+				}
+				else {
+					msg=error;
+				}
 				if(!string.IsNullOrEmpty(msg)) {
 					MessageBox.Show(this,msg+"\r\n"+Lan.g(this,"The account will have to be suspended manually using the A/R Manager or the TSI web portal."));
 				}

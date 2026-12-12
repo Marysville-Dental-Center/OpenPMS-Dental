@@ -1,6 +1,7 @@
-// Integration tests for the CareCredit settings rows against a scratch MariaDB database on this computer: rows inserted at runtime, the secret
-// stored as osd1$ in a masked high-security row, Open Dental's partner code treated as not set, and the once-a-day batch lock. Skipped
-// (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when VENDORDIRECT_TEST_DB=skip.
+// Integration tests for the CareCredit settings rows against a scratch MariaDB database on this computer: rows inserted at runtime, Open Dental's
+// partner code treated as not set, the merchant numbers and the one-payment claim. OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the
+// secret, the batch day, the job computer, the batch's merchant numbers and the results' payments moved to the OpenPMS API with their tests.
+// Skipped (inconclusive) when no server answers at 127.0.0.1:3306 as root with a blank password, or when VENDORDIRECT_TEST_DB=skip.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -129,51 +130,23 @@ namespace VendorDirectTests.CareCreditTests {
 			Assert.IsTrue(CareCreditSettings.EnsureRows(programNum));
 			ProgramProperties.RefreshCache();
 			Assert.IsFalse(CareCreditSettings.EnsureRows(programNum),"Nothing left to insert.");
-			ProgramProperty programPropertySecret=ProgramProperties.GetOneFromDb(programNum,CareCreditSettings.ClientSecret,0);
-			Assert.IsTrue(programPropertySecret.IsMasked && programPropertySecret.IsHighSecurity,"The secret row is masked and high security.");
+			Assert.AreEqual(0,ProgramProperties.GetWhere(x => x.PropertyDesc=="CareCreditClientSecret" || x.PropertyDesc=="CareCreditClientId").Count,
+				"The credentials are the OpenPMS API's: no rows for them.");
 			Assert.AreEqual("Sandbox",ProgramProperties.GetValOrDefault(programNum,CareCreditSettings.Environment,0));
 			Assert.AreEqual("1065",ProgramProperties.GetValOrDefault(programNum,ProgramProperties.PropertyDescs.CareCredit.CareCreditPartnerCode,0),
 				"Existing values are never overwritten.");
-			Assert.AreEqual(1,ProgramProperties.GetWhere(x => x.PropertyDesc==CareCreditSettings.ClientId).Count);
 		}
 
 		[TestMethod]
-		public void Load_DecryptsTheSecretAndTreatsOpenDentalsPartnerCodeAsNotSet() {
+		public void Load_TreatsOpenDentalsPartnerCodeAsNotSet() {
 			long programNum=CareCreditSettings.GetProgramNum();
 			CareCreditSettings.EnsureRows(programNum);
-			Assert.IsTrue(VendorCredentials.WriteSecret(programNum,CareCreditSettings.ClientSecret,0,"s3cret"));
-			VendorCredentials.WriteSetting(programNum,CareCreditSettings.ClientId,0,"office-id");
 			ProgramProperties.RefreshCache();
-			string stored=ProgramProperties.GetValOrDefault(programNum,CareCreditSettings.ClientSecret,0);
-			SecretsTestHelper.AssertRoundTrip("s3cret",stored);
 			CareCreditConfig config=CareCreditSettings.Load();
-			Assert.AreEqual("office-id",config.ClientId);
-			Assert.AreEqual("s3cret",config.ClientSecret);
 			Assert.AreEqual("1065",config.PartnerCode);
-			Assert.IsTrue(config.GetProblems().Any(x => x.Contains("different software vendor")));
+			Assert.IsTrue(config.GetProblems().Contains("Enter the partner code Synchrony issued the practice."));
 			Assert.IsFalse(config.IsComplete);
-			Assert.IsFalse(CareCredit.IsUsable(),"Disabled and incomplete: nothing may be sent.");
-		}
-
-		[TestMethod]
-		public void PlainTextSecret_IsNotUsed() {
-			long programNum=CareCreditSettings.GetProgramNum();
-			CareCreditSettings.EnsureRows(programNum);
-			VendorCredentials.WriteSetting(programNum,CareCreditSettings.ClientSecret,0,"typed-in-plain");
-			ProgramProperties.RefreshCache();
-			CareCreditConfig config=CareCreditSettings.Load();
-			Assert.AreEqual("",config.ClientSecret);
-			Assert.IsTrue(config.IsClientSecretUnreadable);
-		}
-
-		[TestMethod]
-		public void BatchDay_IsClaimedOncePerDay() {
-			DateTime date=new DateTime(2026,10,19);
-			Assert.IsTrue(CareCreditSettings.TryClaimBatchDay(date));
-			Assert.IsFalse(CareCreditSettings.TryClaimBatchDay(date),"A second host can't run the same day's batch.");
-			Assert.IsTrue(CareCreditSettings.TryClaimBatchDay(date.AddDays(1)));
-			long programNum=CareCreditSettings.GetProgramNum();
-			Assert.AreEqual("2026-10-20",ProgramProperties.GetOneFromDb(programNum,CareCreditSettings.BatchLastRunDate,0).PropertyValue);
+			Assert.IsFalse(CareCredit.IsEnabled(),"Disabled: no CareCredit button.");
 		}
 
 		[TestMethod]
@@ -183,23 +156,8 @@ namespace VendorDirectTests.CareCreditTests {
 		}
 
 		[TestMethod]
-		public void BatchModeAndDays_ReadFromTheClinicOrPractice() {
-			Assert.AreEqual(EnumCareCreditBatch.NoBalance,CareCreditSettings.GetBatchMode(0));
-			Assert.AreEqual(EnumCareCreditBatch.NoBalance,CareCreditSettings.GetBatchMode(5),"A clinic without its own row uses the practice's.");
-			Assert.AreEqual(2,CareCreditSettings.GetBatchDays(0),"Default 2.");
+		public void MerchantNumberByClinic_ClinicWithoutItsOwnRowUsesThePractices() {
 			Assert.AreEqual(CareCreditTestData.MERCHANT,CareCredit.GetMerchantNumberByClinic(5));
-		}
-
-		[TestMethod]
-		public void JobHost_OnlyTheChosenComputer() {
-			long programNum=CareCreditSettings.GetProgramNum();
-			CareCreditSettings.EnsureRows(programNum);
-			ProgramProperties.RefreshCache();
-			Assert.IsFalse(CareCreditSettings.IsThisComputerJobHost(),"Not set: no background tasks.");
-			VendorCredentials.WriteSetting(programNum,CareCreditSettings.JobComputerName,0,CodeBase.ODEnvironment.MachineName);
-			ProgramProperties.RefreshCache();
-			Assert.IsTrue(CareCreditSettings.IsThisComputerJobHost());
-			Assert.IsFalse(new CareCreditPollJob().ShouldRun(),"Still not usable: disabled and incomplete.");
 		}
 
 		[TestMethod]
@@ -227,47 +185,6 @@ namespace VendorDirectTests.CareCreditTests {
 			rowWithPayment.ProcessingStatus=CareCreditWebStatus.Pending;
 			CareCreditWebResponses.Insert(rowWithPayment);
 			Assert.AreEqual(0,CareCreditWebResponses.ClaimCompletedForPayment(rowWithPayment.CareCreditWebResponseNum,dateTimeCompleted));
-		}
-
-		[TestMethod]
-		public void ApplyResult_TwoPollersWithTheSameStaleRowCreateOnePayment() {
-			CareCreditWebResponse row=new CareCreditWebResponse();
-			row.PatNum=55;
-			row.ClinicNum=2;
-			row.Amount=80;
-			row.RefNumber="REF-10";
-			row.WebToken="S-10";
-			row.LastResponseStr="";
-			row.MerchantNumber=CareCreditTestData.MERCHANT;
-			row.ServiceType=CareCreditServiceType.Prefill;
-			row.TransType=CareCreditTransType.Purchase;
-			row.ProcessingStatus=CareCreditWebStatus.Pending;
-			CareCreditWebResponses.Insert(row);
-			//Both pollers read the row before either applied its result.
-			CareCreditWebResponse rowPollerA=CareCreditWebResponses.GetOne(row.CareCreditWebResponseNum);
-			CareCreditWebResponse rowPollerB=CareCreditWebResponses.GetOne(row.CareCreditWebResponseNum);
-			int countPayments=0;
-			CareCreditResultActions actions=CareCreditResultActions.CreateDb();
-			actions.FuncInsertPayment=(patNum,clinicNum,amount,note,fee) => 700+(++countPayments);
-			CareCreditPullbackResult result=CareCreditJson.ReadPullback("{\"status\":\"COMPLETED\",\"amount\":\"80.00\"}",false);
-			DateTime dateTimeNow=new DateTime(2026,10,19,7,51,0);
-			CareCreditJobs.ApplyResult(rowPollerA,result,dateTimeNow,actions);
-			CareCreditJobs.ApplyResult(rowPollerB,result,dateTimeNow.AddSeconds(2),actions);
-			Assert.AreEqual(1,countPayments);
-			CareCreditWebResponse rowDb=CareCreditWebResponses.GetOne(row.CareCreditWebResponseNum);
-			Assert.AreEqual(701,rowDb.PayNum,"The winner's payment stays on the row.");
-			Assert.AreEqual(CareCreditWebStatus.Completed,rowDb.ProcessingStatus);
-		}
-
-		[TestMethod]
-		public void LastAuthError_IsRecordedAndCleared() {
-			long programNum=CareCreditSettings.GetProgramNum();
-			CareCreditSettings.EnsureRows(programNum);
-			CareCreditSettings.SetLastAuthError("CareCredit rejected the configured credentials.");
-			Assert.AreEqual("CareCredit rejected the configured credentials.",ProgramProperties.GetOneFromDb(programNum,CareCreditSettings.LastAuthError,0).PropertyValue);
-			ProgramProperties.RefreshCache();
-			CareCreditSettings.SetLastAuthError("");
-			Assert.AreEqual("",ProgramProperties.GetOneFromDb(programNum,CareCreditSettings.LastAuthError,0).PropertyValue);
 		}
 
 		#region Merchant numbers
@@ -405,57 +322,6 @@ namespace VendorDirectTests.CareCreditTests {
 			CollectionAssert.AreEquivalent(new List<string> { CareCreditTestData.MERCHANT,MERCHANT_CLINIC5,MERCHANT_PROV3,"x"+MERCHANT_PROV3 },listMerchantNums);
 			Assert.IsTrue(CareCredit.IsMerchantNumClosed(MERCHANT_PROV3,listMerchantNums));
 			Assert.IsFalse(CareCredit.IsMerchantNumClosed(MERCHANT_CLINIC5,listMerchantNums));
-		}
-
-		private static CareCreditBatchCandidate CreateBatchCandidate(long patNum,long provNum,long clinicNum) {
-			Patient patient=CareCreditTestData.CreateAdult(patNum);
-			CareCreditBatchCandidate candidate=new CareCreditBatchCandidate();
-			candidate.AptNum=patNum*10;
-			candidate.AptDateTime=new DateTime(2026,10,20,9,0,0);
-			candidate.ClinicNum=clinicNum;
-			candidate.ProvNum=provNum;
-			candidate.Patient=patient;
-			candidate.Guarantor=patient;
-			candidate.EstimatedFee=250;
-			candidate.EstimatedPatientPortion=100;
-			return candidate;
-		}
-
-		[TestMethod]
-		public void Batch_ByProviderUsesTheDefaultPastABlankClinicRow() {
-			FillClinicsAndProviders();
-			InsertProviderClinic(3,0,MERCHANT_PROV3);
-			//DrA's row for clinic 6 is kept for the DEA number and has no merchant number: the batch uses the default, as a purchase does.
-			InsertProviderClinic(3,6,"",deaNum:"AB1234563");
-			List<CareCreditBatchCandidate> listCandidates=new List<CareCreditBatchCandidate> {
-				CreateBatchCandidate(1,3,6),
-				CreateBatchCandidate(2,4,6),//DrB has no merchant number anywhere.
-			};
-			CareCreditJobs.SetMerchantNumbers(listCandidates,6,isByProv:true,merchantNumClinic:"");
-			Assert.AreEqual(MERCHANT_PROV3,listCandidates[0].MerchantNumber);
-			Assert.AreEqual(CareCredit.GetMerchantNumber(6,3,isProvOverride:true),listCandidates[0].MerchantNumber,"The batch and a purchase agree.");
-			Assert.AreEqual("DrA",listCandidates[0].ProviderAbbr);
-			Assert.AreEqual("",listCandidates[1].MerchantNumber);
-			CareCreditBatchPlan plan=CareCreditBatchPlanner.Plan(listCandidates,EnumCareCreditBatch.NoBalance,null);
-			Assert.AreEqual(1,plan.ListSubmissions.Count);
-			Assert.AreEqual(1,plan.ListSubmissions[0].PatNum);
-			Assert.AreEqual(MERCHANT_PROV3,plan.ListSubmissions[0].Request.MerchantNumber);
-			Assert.AreEqual(1,plan.ListErrors.Count,"Only DrB's patient is a BatchError.");
-			Assert.AreEqual(2,plan.ListErrors[0].PatNum);
-			//The provider's own row for the clinic wins over the default.
-			InsertProviderClinic(3,5,MERCHANT_PROV3_CLINIC5);
-			listCandidates=new List<CareCreditBatchCandidate> { CreateBatchCandidate(1,3,5) };
-			CareCreditJobs.SetMerchantNumbers(listCandidates,5,isByProv:true,merchantNumClinic:"");
-			Assert.AreEqual(MERCHANT_PROV3_CLINIC5,listCandidates[0].MerchantNumber);
-		}
-
-		[TestMethod]
-		public void Batch_ByClinicUsesTheClinicsNumberForEveryone() {
-			FillClinicsAndProviders();
-			InsertProviderClinic(3,0,MERCHANT_PROV3);//Ignored unless merchant numbers are by provider.
-			List<CareCreditBatchCandidate> listCandidates=new List<CareCreditBatchCandidate> { CreateBatchCandidate(1,3,5),CreateBatchCandidate(2,4,5) };
-			CareCreditJobs.SetMerchantNumbers(listCandidates,5,isByProv:false,merchantNumClinic:MERCHANT_CLINIC5);
-			CollectionAssert.AreEqual(new[] { MERCHANT_CLINIC5,MERCHANT_CLINIC5 },listCandidates.Select(x => x.MerchantNumber).ToArray());
 		}
 		#endregion Merchant numbers
 	}

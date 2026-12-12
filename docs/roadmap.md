@@ -107,6 +107,8 @@ refunds from the payment window) worked through Open Dental's closed `Bridges.dl
   pending-result poll and the batch QuickScreen as jobs on a chosen computer, and its tests (`tests/VendorDirectTests/CareCredit/`). It
   never contacts an Open Dental host. Built against the public material: it ships configurable but disabled, and **Enabled** unlocks only
   after **Test connection** succeeds with the office's credentials. The Daily Payments report has its Show merchant fees option.
+- **Moved to the OpenPMS API (OS-VENDOR, 2026-12-12; owner: "Whole connection in API"):** the credentials, the token, the pages, the
+  pullbacks, the poll and the batch run in the API; the program opens the pages it returns ([port note](port-notes/OS-VENDOR.md)).
 - **Partner-gated:** Synchrony's API reference, sandbox, partner code and production approval are behind its partner login; the office
   applies for partner access (merchant enrollment, a merchant number per location) before the client can be tried against Synchrony.
 - **Still to do:** the four Open Dental 25.2 and 25.3 CareCredit items the port had excluded (merchant fee adjustments, the Self-Service
@@ -174,7 +176,8 @@ computes or checks them.
   run by nothing (Open Dental's service did): the HIE export and claim snapshots at a set time (OS-DATA: the program's part built,
   [port note](port-notes/OS-DATA.md); they run once the API's service has them), aging at a set time, dynamic payment plan
   charges, automated recurring and repeating charges (these go with the billing engine, after statements), Transworld, the e-mail inbox
-  check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval.
+  check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval. Podium, CareCredit,
+  PaySimple's ACH status and Transworld: program part built (OS-VENDOR, [port note](port-notes/OS-VENDOR.md)); the API's service builds its part.
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
   package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **done**, its gallery

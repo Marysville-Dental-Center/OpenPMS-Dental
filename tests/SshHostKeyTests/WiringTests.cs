@@ -86,8 +86,9 @@ namespace SshHostKeyTests {
 					}
 				}
 			}
-			//CloudStorage (8), TsiTransLogs (2), FormArManager (3), ControlManage, FormPath, FormOpenDental, DentiCal, MercuryDE and ServiceHL7.
-			Assert.IsTrue(countCalls>=19,"Calls found: "+countCalls);
+			//CloudStorage (8), FormPath, FormOpenDental, DentiCal, MercuryDE and ServiceHL7. OS-VENDOR: Transworld's SFTP (TsiTransLogs, FormArManager,
+			//ControlManage) moved to the OpenPMS API, which checks the host key against the same sshhostkey rows.
+			Assert.IsTrue(countCalls>=13,"Calls found: "+countCalls);
 			Assert.AreEqual(0,listProblems.Count,string.Join("\r\n",listProblems));
 		}
 
@@ -106,21 +107,20 @@ namespace SshHostKeyTests {
 					}
 				}
 			}
-			Assert.AreEqual(2,countCalls,"ControlManage and TsiTransLogs.");
+			Assert.AreEqual(0,countCalls,"No caller left in the program: "+string.Join("; ",listProblems));
+			//OS-VENDOR: the TSI connection tests (ControlManage, TsiTransLogs) are the OpenPMS API's now (testSystemProgramLink); any other caller asks for the refusal.
 			Assert.AreEqual(0,listProblems.Count,string.Join("\r\n",listProblems));
-			//The suspend message and FormArManager use the overload that returns the refusal.
-			string tsiTransLogs=TestDb.ReadRepoFile("OpenPmsDentalBusiness","Data Interface","TsiTransLogs.cs");
-			StringAssert.Contains(tsiTransLogs,"!ValidateClinicSftpDetails(listProgramPropertiesClinic,out refusalMessage)");
+			//FormArManager reports the API's reason for each clinic it skips.
 			string formArManager=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormArManager.cs");
-			StringAssert.Contains(formArManager,"TsiTransLogs.ValidateClinicSftpDetails(listProgProps,out string refusalMessage)");
-			Assert.IsFalse(Regex.IsMatch(formArManager,@"ValidateClinicSftpDetails\(listProgProps\)"),"FormArManager reports the refusal for the clinic it skips.");
+			StringAssert.Contains(formArManager,"x.Test(ProgramLinksClient.PartTransworld,");
+			Assert.IsFalse(formArManager.Contains("Sftp."),"FormArManager makes no SFTP connection of its own.");
 			//The A/R Manager button shows the refusal instead of offering the program link, and opens the window only for a Security Admin.
 			string controlManage=TestDb.ReadRepoFile("OpenPmsDental","Main Modules","ControlManage.cs");
 			int start=controlManage.IndexOf("private void butManageAR_Click(");
 			int end=controlManage.IndexOf("private void butDaycare_Click(");
 			Assert.IsTrue(start>=0 && end>start);
 			string body=controlManage.Substring(start,end-start);
-			int indexRefusal=body.IndexOf("listRefusalMessages.Count>0");
+			int indexRefusal=body.IndexOf("\"host key\"");
 			int indexCheck=body.IndexOf("Security.IsAuthorized(EnumPermType.SecurityAdmin,true)");
 			int indexOpen=body.IndexOf("new FormSshHostKeys()");
 			int indexProgramLink=body.IndexOf("new FormTransworldSetup()");

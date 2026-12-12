@@ -264,9 +264,10 @@ namespace VendorDirectTests.BridgesRemoval {
 				"OpenPmsDentalBusiness.Qbo.QuickBooksOnlineClassRef","OpenPmsDentalBusiness.Qbo.QuickBooksOnlineDepositResponse",
 				"OpenPmsDentalBusiness.Microsoft365.MicrosoftApiConnector","OpenPmsDentalBusiness.Microsoft365.MicrosoftTokenHelper",
 				"OpenPmsDentalBusiness.USPSAddressValidationDatas","OpenPmsDentalBusiness.USPSAddressValidationResponse","OpenPmsDentalBusiness.EnumDPVConfirmation",
-				"OpenPmsDentalBusiness.Bridges.CareCredit","OpenPmsDentalBusiness.Bridges.CareCredit+CareCreditException","OpenPmsDentalBusiness.Bridges.CareCreditLandingPage",
+				"OpenPmsDentalBusiness.Bridges.CareCredit","OpenPmsDentalBusiness.Bridges.CareCreditLandingPage",
 				"OpenPmsDentalBusiness.Bridges.EnumCareCreditPrefillServiceType","OpenPmsDentalBusiness.Bridges.EnumCareCreditBatch",
 				"OpenPmsDentalBusiness.Bridges.CareCreditQSBatchResponse" };
+			//OS-VENDOR: CareCredit+CareCreditException went with the Synchrony calls, which moved to the OpenPMS API.
 			foreach(string typeName in arrayTypeNames) {
 				Assert.IsNotNull(assembly.GetType(typeName),typeName+" should be in OpenPmsDentalBusiness.");
 			}

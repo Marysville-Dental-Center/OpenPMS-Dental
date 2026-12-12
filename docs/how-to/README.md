@@ -19,6 +19,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set up e-mail through the OpenPMS API](set-up-email-through-the-openpms-api.md) | The practice's addresses sending and receiving through the OpenPMS API: passwords and sign-ins, the inbox, the unsubscribe page, Direct certificates |
 | [Send claims and check eligibility through the OpenPMS API](send-claims-through-the-openpms-api.md) | The OpenPMS API as the practice's clearinghouse: claims, reports and eligibility through it; held claims sent by staff |
 | [Take claim snapshots and export CCDs to the HIE](take-claim-snapshots-and-export-to-the-hie.md) | Claim snapshots at a set time and the nightly CCD export to a shared folder, both run by the OpenPMS API |
+| [Connect Podium, CareCredit, PaySimple and Transworld](connect-podium-carecredit-paysimple-and-transworld.md) | The vendors' credentials kept by the OpenPMS API, their tests, and the work it does for each; HL7's sending application |
 
 ## Imaging
 

@@ -52,6 +52,8 @@
 			this.textClientId = new System.Windows.Forms.TextBox();
 			this.labelClientSecret = new System.Windows.Forms.Label();
 			this.textClientSecret = new System.Windows.Forms.TextBox();
+			this.labelClientIdState = new System.Windows.Forms.Label();
+			this.labelClientSecretState = new System.Windows.Forms.Label();
 			this.labelEnvironment = new System.Windows.Forms.Label();
 			this.comboEnvironment = new OpenPmsDental.UI.ComboBox();
 			this.labelApiBaseUrl = new System.Windows.Forms.Label();
@@ -78,8 +80,7 @@
 			this.butTestConnection = new OpenPmsDental.UI.Button();
 			this.labelConnectionStatus = new System.Windows.Forms.Label();
 			this.groupBackground = new OpenPmsDental.UI.GroupBox();
-			this.labelJobComputer = new System.Windows.Forms.Label();
-			this.butRunHere = new OpenPmsDental.UI.Button();
+			this.labelApiRuns = new System.Windows.Forms.Label();
 			this.labelProcessTime = new System.Windows.Forms.Label();
 			this.textProcessTime = new System.Windows.Forms.TextBox();
 			this.labelPullbackTime = new System.Windows.Forms.Label();
@@ -331,6 +332,8 @@
 			this.groupConnection.Controls.Add(this.textClientId);
 			this.groupConnection.Controls.Add(this.labelClientSecret);
 			this.groupConnection.Controls.Add(this.textClientSecret);
+			this.groupConnection.Controls.Add(this.labelClientIdState);
+			this.groupConnection.Controls.Add(this.labelClientSecretState);
 			this.groupConnection.Controls.Add(this.labelEnvironment);
 			this.groupConnection.Controls.Add(this.comboEnvironment);
 			this.groupConnection.Controls.Add(this.labelApiBaseUrl);
@@ -374,8 +377,17 @@
 			// 
 			this.textClientId.Location = new System.Drawing.Point(160, 23);
 			this.textClientId.Name = "textClientId";
-			this.textClientId.Size = new System.Drawing.Size(224, 23);
+			this.textClientId.Size = new System.Drawing.Size(128, 23);
 			this.textClientId.TabIndex = 0;
+			// 
+			// labelClientIdState
+			// 
+			this.labelClientIdState.Location = new System.Drawing.Point(292, 23);
+			this.labelClientIdState.Name = "labelClientIdState";
+			this.labelClientIdState.Size = new System.Drawing.Size(92, 23);
+			this.labelClientIdState.TabIndex = 102;
+			this.labelClientIdState.Text = "Not read yet";
+			this.labelClientIdState.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelClientSecret
 			// 
@@ -390,9 +402,18 @@
 			// 
 			this.textClientSecret.Location = new System.Drawing.Point(160, 50);
 			this.textClientSecret.Name = "textClientSecret";
-			this.textClientSecret.Size = new System.Drawing.Size(224, 23);
+			this.textClientSecret.Size = new System.Drawing.Size(128, 23);
 			this.textClientSecret.TabIndex = 1;
 			this.textClientSecret.UseSystemPasswordChar = true;
+			// 
+			// labelClientSecretState
+			// 
+			this.labelClientSecretState.Location = new System.Drawing.Point(292, 50);
+			this.labelClientSecretState.Name = "labelClientSecretState";
+			this.labelClientSecretState.Size = new System.Drawing.Size(92, 23);
+			this.labelClientSecretState.TabIndex = 103;
+			this.labelClientSecretState.Text = "Not read yet";
+			this.labelClientSecretState.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelEnvironment
 			// 
@@ -444,11 +465,11 @@
 			// 
 			// labelPartnerCode
 			// 
-			this.labelPartnerCode.Location = new System.Drawing.Point(74, 158);
+			this.labelPartnerCode.Location = new System.Drawing.Point(10, 158);
 			this.labelPartnerCode.Name = "labelPartnerCode";
-			this.labelPartnerCode.Size = new System.Drawing.Size(80, 23);
+			this.labelPartnerCode.Size = new System.Drawing.Size(144, 23);
 			this.labelPartnerCode.TabIndex = 105;
-			this.labelPartnerCode.Text = "Partner code";
+			this.labelPartnerCode.Text = "Partner code (required)";
 			this.labelPartnerCode.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// textPartnerCode
@@ -590,8 +611,7 @@
 			//
 			// groupBackground
 			//
-			this.groupBackground.Controls.Add(this.labelJobComputer);
-			this.groupBackground.Controls.Add(this.butRunHere);
+			this.groupBackground.Controls.Add(this.labelApiRuns);
 			this.groupBackground.Controls.Add(this.labelProcessTime);
 			this.groupBackground.Controls.Add(this.textProcessTime);
 			this.groupBackground.Controls.Add(this.labelPullbackTime);
@@ -603,23 +623,14 @@
 			this.groupBackground.TabIndex = 9;
 			this.groupBackground.Text = "Background tasks (batch QuickScreen and result checks)";
 			//
-			// labelJobComputer
+			// labelApiRuns
 			//
-			this.labelJobComputer.Location = new System.Drawing.Point(8, 26);
-			this.labelJobComputer.Name = "labelJobComputer";
-			this.labelJobComputer.Size = new System.Drawing.Size(237, 23);
-			this.labelJobComputer.TabIndex = 0;
-			this.labelJobComputer.Text = "Run on: (not set)";
-			this.labelJobComputer.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			//
-			// butRunHere
-			//
-			this.butRunHere.Location = new System.Drawing.Point(251, 26);
-			this.butRunHere.Name = "butRunHere";
-			this.butRunHere.Size = new System.Drawing.Size(144, 23);
-			this.butRunHere.TabIndex = 1;
-			this.butRunHere.Text = "Run on this computer";
-			this.butRunHere.Click += new System.EventHandler(this.butRunHere_Click);
+			this.labelApiRuns.Location = new System.Drawing.Point(8, 26);
+			this.labelApiRuns.Name = "labelApiRuns";
+			this.labelApiRuns.Size = new System.Drawing.Size(387, 23);
+			this.labelApiRuns.TabIndex = 0;
+			this.labelApiRuns.Text = "The OpenPMS API runs the batch and the result checks.";
+			this.labelApiRuns.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
 			// labelProcessTime
 			//
@@ -684,6 +695,7 @@
 			this.Name = "FormCareCreditSetup";
 			this.Text = "CareCredit Setup";
 			this.Load += new System.EventHandler(this.FormCareCreditSetup_Load);
+			this.Shown += new System.EventHandler(this.FormCareCreditSetup_Shown);
 			this.groupClinicSettings.ResumeLayout(false);
 			this.groupClinicSettings.PerformLayout();
 			this.groupQSBatch.ResumeLayout(false);
@@ -729,6 +741,8 @@
 		private System.Windows.Forms.TextBox textClientId;
 		private System.Windows.Forms.Label labelClientSecret;
 		private System.Windows.Forms.TextBox textClientSecret;
+		private System.Windows.Forms.Label labelClientIdState;
+		private System.Windows.Forms.Label labelClientSecretState;
 		private System.Windows.Forms.Label labelEnvironment;
 		private UI.ComboBox comboEnvironment;
 		private System.Windows.Forms.Label labelApiBaseUrl;
@@ -754,8 +768,7 @@
 		private UI.Button butTestConnection;
 		private System.Windows.Forms.Label labelConnectionStatus;
 		private OpenPmsDental.UI.GroupBox groupBackground;
-		private System.Windows.Forms.Label labelJobComputer;
-		private UI.Button butRunHere;
+		private System.Windows.Forms.Label labelApiRuns;
 		private System.Windows.Forms.Label labelProcessTime;
 		private System.Windows.Forms.TextBox textProcessTime;
 		private System.Windows.Forms.Label labelPullbackTime;

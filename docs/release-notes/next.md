@@ -208,3 +208,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   for all of them; maintenance and stock alerts go away by themselves once the work is done. **Open** goes to the maintenance board on
   the item, Supply Inventory on the supply or the Radiology Order List. Program computers no longer run these checks.
   ([Design](../specs/od-service-jobs-api.md#3-alerts-the-api-raises).)
+- **Podium, CareCredit, PaySimple's ACH checks and Transworld through the OpenPMS API.** The API sends Podium's invitations, opens
+  CareCredit's pages and checks their results and QuickScreen batch, checks PaySimple's ACH payments, and sends Transworld's placements,
+  status changes and account updates; the program's timers for them are gone. Their passwords and keys are kept by the API only: the
+  setup windows say whether each is set. Podium's integration name and CareCredit's partner code are the practice's own and required.
+  Transworld Setup has **Test connection**. PaySimple's charges at the desk are unchanged. HL7 messages name Open PMS as their sending
+  application, a setting in Setup > Advanced Setup > HL7. ([How-to](../how-to/connect-podium-carecredit-paysimple-and-transworld.md),
+  [design](../specs/od-service-jobs-api.md#5-outside-vendors-podium-carecredit-paysimple-transworld-other-clearinghouses-reports).)

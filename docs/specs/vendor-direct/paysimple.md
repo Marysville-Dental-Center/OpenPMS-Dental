@@ -1,5 +1,7 @@
 # PaySimple: direct-to-vendor spec
 
+**OS-VENDOR (2026-12-12):** the ACH status sync (section 3.4) and the webhook review; desk charges stay in the program moved to the OpenPMS API ([od-service-jobs-api.md](../od-service-jobs-api.md) section 5; [port note](../../port-notes/OS-VENDOR.md)); this draft describes the program's earlier build.
+
 Status: draft, 2026-10-18; fact-checked against PaySimple's public docs and `main` on 2026-10-18. Baseline: `main` at `6855026f5`. Vendor: PaySimple (EverCommerce). API: PaySimple API 4.0, plus the API 5 webhook-subscription endpoints.
 
 ## Summary

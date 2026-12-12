@@ -24,10 +24,14 @@ namespace OpenPmsDental{
 		}
 
 		private void FormHL7Defs_Load(object sender, System.EventArgs e) {
+			//OS-VENDOR: the sending application the program's HL7 messages name (Open PMS's name by default), one setting for every interface.
+			textSendingApp.Text=OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Get();
 			if(!Security.IsAuthorized(EnumPermType.Setup,true)){
 				butCopy.Enabled=false;
 				grid2.Enabled=false;
 				grid1.Enabled=false;
+				textSendingApp.ReadOnly=true;
+				butSaveSendingApp.Enabled=false;
 			}
 			FillGrid1();
 			FillGrid2();			
@@ -159,6 +163,19 @@ namespace OpenPmsDental{
 			DataValid.SetInvalid(InvalidType.HL7Defs);
 			FillGrid2();
 			grid1.SetAll(false);
+		}
+
+		///<summary>OS-VENDOR: saves the sending application (blank is Open PMS's name) for every HL7 message the program makes.</summary>
+		private void butSaveSendingApp_Click(object sender,EventArgs e) {
+			try {
+				OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Save(textSendingApp.Text);
+			}
+			catch(ApplicationException ex) {
+				MsgBox.Show(ex.Message);
+				return;
+			}
+			textSendingApp.Text=OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Get();
+			MsgBox.Show(this,"The sending application was saved.");
 		}
 
 		private void butHistory_Click(object sender,EventArgs e) {

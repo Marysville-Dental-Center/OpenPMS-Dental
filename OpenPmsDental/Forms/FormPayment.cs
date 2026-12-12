@@ -472,39 +472,38 @@ namespace OpenPmsDental {
 				return;
 			}
 			//After this point, we are closing this form no matter what.
-			string urlPurchasePage=CareCreditL.GetPurchasePageUrl(_patient,provNum,_payment.ClinicNum,payAmt,estimatedFeeAmt:payAmt,payNum:_payment.PayNum);
-			if(string.IsNullOrEmpty(urlPurchasePage)) {
-				//Error occurred when trying to get url. Message already displayed to the user. 
+			//OS-VENDOR: the OpenPMS API opens the page (openCareCreditPage) and writes its row.
+			OpenPmsDentalBusiness.Api.SystemCareCreditPage systemCareCreditPage=CareCreditL.GetPurchasePage(_patient,provNum,_payment.ClinicNum,payAmt,estimatedFeeAmt:payAmt,
+				payNum:_payment.PayNum);
+			if(systemCareCreditPage==null) {
+				//The page could not be opened. Message already displayed to the user.
 				return;
 			}
-			using FormCareCreditWeb formCareCreditWeb=new FormCareCreditWeb(urlPurchasePage,_patient);
+			using FormCareCreditWeb formCareCreditWeb=new FormCareCreditWeb(systemCareCreditPage.PageUrl,_patient,systemCareCreditPage.CareCreditWebResponseNum);
 			formCareCreditWeb.ShowDialog();
-			if(string.IsNullOrEmpty(formCareCreditWeb.SessionId)) {
-				MsgBox.Show("Error retrieving CareCredit web page. Try again.");
+			//One more pullback through the API, without applying it (this window saves its own open payment).
+			OpenPmsDentalBusiness.Api.SystemCareCreditResponse systemCareCreditResponse=CareCreditL.Pullback(systemCareCreditPage.CareCreditWebResponseNum,isApplyingResults:false);
+			if(systemCareCreditResponse==null) {
+				//Told already. The row stays with this payment; the API's CareCreditResults job looks at it again.
 				return;
 			}
-			CareCreditWebResponse careCreditWebResponse=CareCreditWebResponses.GetBySessionId(formCareCreditWeb.SessionId);
-			if(careCreditWebResponse==null) {
-				//This shouldn't happen
-				MsgBox.Show("CareCredit web response no longer exist. This payment will not be associated to the CareCredit transaction.");
-				return;
-			}
-			if(IsCareCreditTransStatusCompleted(careCreditWebResponse)) {
-				if(careCreditWebResponse.TransType==CareCreditTransType.Purchase) {
+			if(systemCareCreditResponse.ProcessingStatus==nameof(CareCreditWebStatus.Completed)) {
+				if(systemCareCreditResponse.TransType==nameof(CareCreditTransType.Purchase)) {
 					if(_payment.PayNote!=""){
 						_payment.PayNote+="\r\n";
 					}
-					_payment.PayNote+=CareCredit.GetFormattedNote(careCreditWebResponse);
+					_payment.PayNote+=systemCareCreditResponse.PaymentNote??"";
 					_payment.PaymentSource=CreditCardSource.CareCredit;
 					_payment.IsCcCompleted=true;
-					_payment.MerchantFee=CareCredit.GetMerchantFee(careCreditWebResponse);
+					_payment.MerchantFee=(double)(systemCareCreditResponse.MerchantFee??0m);
 					Payments.Update(_payment,true);
 					DisablePaymentControls();
 				}
 			}
 			else {
 				MsgBox.Show("CareCredit transaction could not be completed or was sent to the patient. This payment will not be associated to the CareCredit Transactions.");
-				CareCreditWebResponses.ClearPayment(careCreditWebResponse.CareCreditWebResponseNum);
+				ProgramLinksL.TryRun(Lan.g(this,"Updating the CareCredit transaction..."),"Clearing the payment from the CareCredit transaction",
+					x => x.ClearCareCreditResponsePayment(systemCareCreditPage.CareCreditWebResponseNum));
 				return;
 			}
 			DialogResult=DialogResult.OK;
@@ -884,15 +883,11 @@ namespace OpenPmsDental {
 			if(paymentBefore==null) {
 				return;
 			}
-			PaySimpleAchSyncResult paySimpleAchSyncResult=null;
-			ProgressWin progressWin=new ProgressWin();
-			progressWin.ActionMain=() => {
-				paySimpleAchSyncResult=new PaySimpleAchStatusSync().CheckPayment(_payment.PayNum);
-			};
-			progressWin.ShowCancelButton=false;
-			progressWin.StartingMessage=Lan.g(this,"Checking with PaySimple...");
-			progressWin.ShowDialog();
-			if(paySimpleAchSyncResult==null) {
+			//OS-VENDOR: the OpenPMS API checks the payment with PaySimple (checkPaySimpleAchPayment) and writes its status and note line.
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Checking with PaySimple..."),"Checking the payment's ACH status",
+				x => x.CheckPaySimpleAchPayment(_payment.PayNum),out OpenPmsDentalBusiness.Api.SystemPaySimpleAchCheck systemPaySimpleAchCheck,out _)
+				|| systemPaySimpleAchCheck==null)
+			{
 				return;
 			}
 			Payment paymentDb=Payments.GetPayment(_payment.PayNum);
@@ -907,7 +902,7 @@ namespace OpenPmsDental {
 				}
 			}
 			FillPaySimpleAchStatus();
-			MessageBox.Show(this,paySimpleAchSyncResult.GetSummary());
+			MessageBox.Show(this,OpenPmsDentalBusiness.Api.ProgramLinks.ProgramLinkRules.GetAchCheckText(systemPaySimpleAchCheck));
 		}
 
 		private void menuXcharge_Click(object sender,EventArgs e) {
@@ -2541,17 +2536,6 @@ namespace OpenPmsDental {
 			_isInit=false;
 		}
 
-		private bool IsCareCreditTransStatusCompleted(CareCreditWebResponse careCreditWebResponse) {
-			if(careCreditWebResponse==null) {
-				return false;
-			}
-			if(careCreditWebResponse.ProcessingStatus==CareCreditWebStatus.Completed) {
-				return true;
-			}
-			//Call pullback one more time;
-			CareCredit.UpdateWebResponse(careCreditWebResponse);
-			return careCreditWebResponse.ProcessingStatus==CareCreditWebStatus.Completed;
-		}
 
 		///<summary>Processes a credit card transaction using EdgeExpress.</summary>
 		private string MakeEdgeExpressTransactionRCM(EdgeExpressTransType edgeExpressTransType,double amt,bool doCreateToken,

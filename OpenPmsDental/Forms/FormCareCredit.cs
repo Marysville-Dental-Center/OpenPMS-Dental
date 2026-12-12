@@ -88,7 +88,8 @@ namespace OpenPmsDental {
 			return PIn.Double(inputBox.StringResult);
 		}
 
-		///<summary>Update pullback status and PatFieldDef one more time. Remove once CareCredit fixes non-null QuickScreen details object.</summary>
+		///<summary>Update pullback status and PatFieldDef one more time. Remove once CareCredit fixes non-null QuickScreen details object. OS-VENDOR:
+		///the OpenPMS API pulls the row back and applies the patient field (pullbackCareCreditResponse, ApplyResults true).</summary>
 		private void UpdateCareCreditQuickScreen(CareCreditWebResponse careCreditWebResponse) {
 			if(careCreditWebResponse==null) {
 				return;
@@ -96,10 +97,7 @@ namespace OpenPmsDental {
 			if(careCreditWebResponse.ProcessingStatus.In(CareCreditWebStatus.AccountFound,CareCreditWebStatus.PreApproved)) {//Don't need to check again.
 				return;
 			}
-			CareCredit.UpdateWebResponse(careCreditWebResponse);
-			if(careCreditWebResponse.ProcessingStatus!=CareCreditWebStatus.Pending) {
-				CareCreditWebResponses.UpdateCareCreditPatField(careCreditWebResponse.ProcessingStatus.GetDescription(),careCreditWebResponse.PatNum,isBatch:false);
-			}
+			CareCreditL.Pullback(careCreditWebResponse.CareCreditWebResponseNum,isApplyingResults:true);
 		}
 
 		private void DisableControlsForMerchantClosed(string careCreditMerchantNum) {

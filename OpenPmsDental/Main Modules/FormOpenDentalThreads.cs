@@ -88,7 +88,6 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginLogOffThread",LogPath.Threads,() => BeginLogOffThread());
 					Logger.LogActionIfOverTimeLimit("BeginUpdateFormTextThread",LogPath.Threads,() => BeginUpdateFormTextThread());
 					Logger.LogActionIfOverTimeLimit("BeginComputerHeartbeatThread",LogPath.Threads,() => BeginComputerHeartbeatThread());
-					Logger.LogActionIfOverTimeLimit("BeginPodiumThread",LogPath.Threads,() => BeginPodiumThread());
 					//OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the clock check and the maintenance reminders are the OpenPMS API's alert
 					//checks (ClockCheck, MaintenanceReminders); their threads are gone, with no fallback here.
 					Logger.LogActionIfOverTimeLimit("CheckAlerts",LogPath.Threads,() => CheckAlerts(doRunOnThread: true));
@@ -642,25 +641,8 @@ namespace OpenPmsDental {
 		}
 
 		#endregion
-		#region PodiumThread
-
-		///<summary>If the local computer is the computer where Podium invitations are sent, then this thread runs in the background and checks for 
-		///appointments that started 10-40 minutes ago (depending on in the patient is a new patient) at 10 minute intervals.  No preferences.
-		///In the future, some sort of identification should be made to tell if this thread is running on any computer.</summary>
-		private void BeginPodiumThread() {
-			if(IsThreadAlreadyRunning(FormODThreadNames.Podium)) {
-				return;
-			}
-			ODThread odThread=new ODThread(Podium.PodiumThreadIntervalMS,((ODThread o) => { Podium.ThreadPodiumSendInvitations(false); }));
-			odThread.AddExceptionHandler((ex) => {
-				Logger.WriteException(ex,Podium.LOG_DIRECTORY_PODIUM);
-			});
-			odThread.GroupName=FormODThreadNames.Podium.GetDescription();
-			odThread.Name=FormODThreadNames.Podium.GetDescription();
-			odThread.Start();
-		}
-
-		#endregion
+		//OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): Podium's review invitations are the OpenPMS API's PodiumInvitations job; the
+		//program's Podium thread is gone.
 		#region ShutdownThread
 
 		///<summary>Begins a thread that shutsdown Open Dental.</summary>

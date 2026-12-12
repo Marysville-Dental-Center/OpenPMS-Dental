@@ -248,31 +248,18 @@ namespace SshHostKeyTests {
 		}
 
 		[TestMethod]
-		public void TsiConnectionTest_WithTheDatabaseStore_ReturnsTheRefusal() {
+		public void TsiDetailsCheck_MakesNoConnection() {
+			//OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the TSI connection test is the OpenPMS API's (testSystemProgramLink), which checks
+			//the host key against the same sshhostkey rows; the program checks only that the clinic's link is filled in.
 			using(FakeSshServer fakeSshServer=new FakeSshServer()) {
 				List<ProgramProperty> listProgramProperties=GetTsiProperties(fakeSshServer.Port);
-				//No stored key: the key is accepted, the fake server then closes, so the test fails as a plain connection failure, with no refusal.
-				Assert.IsFalse(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties,out string refusalMessageNone));
-				Assert.IsNull(refusalMessageNone);
-				Assert.AreEqual(0,SshHostKeys.GetAll().Count,"Only a connection that signed in stores the key.");
-				//Another key is stored for the server: the test is refused for its host key, and says so.
-				SshHostKeyFingerprint fingerprintStored=NewFingerprint();
-				SshHostKeys.Store.StoreFirstKey("127.0.0.1",fakeSshServer.Port,fingerprintStored);
-				Assert.IsFalse(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties,out string refusalMessage));
-				Assert.IsNotNull(refusalMessage);
-				StringAssert.Contains(refusalMessage,"127.0.0.1:"+fakeSshServer.Port);
-				StringAssert.Contains(refusalMessage,"Stored key: ssh-ed25519 SHA256:"+fingerprintStored.Sha256);
-				StringAssert.Contains(refusalMessage,"The server now presents: ssh-ed25519 SHA256:"+fakeSshServer.FingerprintSha256);
-				StringAssert.Contains(refusalMessage,"Setup, SSH Host Keys");
-				SshHostKey sshHostKey=SshHostKeys.GetForServer("127.0.0.1",fakeSshServer.Port);
-				Assert.AreEqual(fakeSshServer.FingerprintSha256,sshHostKey.RefusedFingerprintSha256,"The refused key is recorded for the window.");
-				Assert.AreEqual(fingerprintStored.Sha256,sshHostKey.FingerprintSha256,"The stored key stays.");
-				//The overload without the message still answers only valid or not.
-				Assert.IsFalse(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties));
-				//Without the connection test nothing connects.
-				Assert.IsTrue(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties,false));
-				Assert.AreEqual(3,fakeSshServer.WaitForConnections(3).Count);
-				Assert.AreEqual(2,GetLogs().Count,"Stored on first use, then refused once (the second refusal of the same key adds no entry).");
+				Assert.IsTrue(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties));
+				listProgramProperties.RemoveAll(x => x.PropertyDesc=="SftpPassword");
+				Assert.IsTrue(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties),"The password is the API's credential, not a property.");
+				listProgramProperties.Find(x => x.PropertyDesc=="SelectedServices").PropertyValue="";
+				Assert.IsFalse(TsiTransLogs.ValidateClinicSftpDetails(listProgramProperties),"No service chosen.");
+				Assert.AreEqual(0,fakeSshServer.WaitForConnections(0).Count,"Nothing connected.");
+				Assert.AreEqual(0,SshHostKeys.GetAll().Count);
 			}
 		}
 

@@ -95,11 +95,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			}
 		}
 
-		///<summary>True if the CareCredit button shows: the program link is enabled and its settings are complete (CareCredit.IsUsable). A disabled
-		///CareCredit shows nothing at all: no button, no sign-up page.</summary>
+		///<summary>True if the CareCredit button shows: the program link is enabled (CareCredit.IsEnabled; OS-VENDOR: whether it is usable is the
+		///OpenPMS API's to say, and it refuses a page with its problems). A disabled CareCredit shows nothing at all: no button, no sign-up page.</summary>
 		public static bool ShowCareCredit() {
 			try {
-				return CareCredit.IsUsable();
+				return CareCredit.IsEnabled();
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

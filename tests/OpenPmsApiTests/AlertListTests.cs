@@ -178,6 +178,27 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void OpenTarget_ProgramLinkResources() {
+			//OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the program links' alerts open CareCredit Transactions, the payment or the setup.
+			AlertOpenTarget alertOpenTarget=AlertList.GetOpenTarget(Alert(1,"Open","/carecredit/responses"));
+			Assert.AreEqual(AlertOpenKind.CareCreditTransactions,alertOpenTarget.Kind);
+			Assert.AreEqual("CareCredit Transactions",alertOpenTarget.WindowName);
+			Assert.AreEqual(AlertOpenKind.CareCreditTransactions,AlertList.GetOpenTarget(Alert(1,"Open","/carecredit/responses/77")).Kind,"one row: the list");
+			alertOpenTarget=AlertList.GetOpenTarget(Alert(1,"Open","/payments/4401"));
+			Assert.AreEqual(AlertOpenKind.Payment,alertOpenTarget.Kind,"a returned ACH payment");
+			Assert.AreEqual(4401,alertOpenTarget.Num);
+			alertOpenTarget=AlertList.GetOpenTarget(Alert(1,"Open","/api/v1/programlinks/23",jobNum:5));
+			Assert.AreEqual(AlertOpenKind.ProgramLink,alertOpenTarget.Kind,"the link before its job");
+			Assert.AreEqual(23,alertOpenTarget.Num);
+			Assert.AreEqual(AlertOpenKind.None,AlertList.GetOpenTarget(Alert(1,"Resolved","/payments/4401")).Kind);
+			foreach(string resource in new[] { "/payments/0","/payments/x","/programlinks","/programlinks/023","/programlinks/23/Test","/carecredit/pages",
+				"/carecredit/responses/0","/carecredit/responsesX","https://example.com/payments/4","/payments/"+new string('1',90) })
+			{
+				Assert.AreEqual(AlertOpenKind.None,AlertList.GetOpenTarget(Alert(1,"Open",resource)).Kind,"refused whole: "+resource);
+			}
+		}
+
+		[TestMethod]
 		public void Detail_TheTabsDetailAndColumns() {
 			WorkflowAlert workflowAlert=Alert(2,"Acknowledged");
 			workflowAlert.Detail="The provider did not answer.";

@@ -1,105 +1,115 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Windows.Forms;
 using CodeBase;
 using CodeBase.VendorDirect;
 using Microsoft.Web.WebView2.Core;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Bridges;
 
 namespace OpenPmsDental {
+	///<summary>Opens CareCredit's hosted pages. OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): every page is asked of the OpenPMS API
+	///(openCareCreditPage), which sends the prefill to Synchrony and writes the row; the program opens the PageUrl it returns, and asks the API to
+	///pull the row back when the window closes (pullbackCareCreditResponse). The program's own Synchrony client and its pollers are gone; the
+	///CareCreditResults job polls every row.</summary>
 	public class CareCreditL {
 		private const string LOG_FOLDER="CareCredit";
-		private const string SESSION_POLLER_GROUP="CareCreditSessionPoll";
-		///<summary>How often this session's poller looks for due rows. Each row keeps its own schedule (CareCreditPollSchedule).</summary>
-		private static readonly TimeSpan SessionPollInterval=TimeSpan.FromMinutes(1);
-		private static readonly object _lockSessionPoller=new object();
-		private static ODThread _odThreadSessionPoller;
 
-		///<summary>Opens the CareCredit Admin page.</summary>
-		public static string LaunchAdminPage(string merchantNum,string userName=null,bool showPage=true) {
-			string url=TryLaunchCareCreditPage(CareCreditLandingPage.HM,null,0,0,CareCredit.IsMerchantNumberByProv,serviceType:EnumCareCreditPrefillServiceType.A,userName:userName,merchantNum:merchantNum,doShowPage:showPage);
-			return url;
+		///<summary>Opens the CareCredit Admin page for a merchant number. Returns the page address, or "" when it could not be opened.</summary>
+		public static string LaunchAdminPage(string merchantNum,bool showPage=true) {
+			SystemCareCreditPage systemCareCreditPage=TryLaunchCareCreditPage("HM","A",null,0,0,CareCredit.IsMerchantNumberByProv,merchantNum:merchantNum,
+				doShowPage:showPage);
+			return systemCareCreditPage?.PageUrl??"";
 		}
 
 		///<summary>Opens the CareCredit Admin page.</summary>
-		public static void LaunchAdminPage(long provNum,long clinicNum,bool isProvOverride,string userName=null) {
-			TryLaunchCareCreditPage(CareCreditLandingPage.HM,null,provNum,clinicNum,isProvOverride:isProvOverride,serviceType:EnumCareCreditPrefillServiceType.A,userName:userName);
+		public static void LaunchAdminPage(long provNum,long clinicNum,bool isProvOverride) {
+			TryLaunchCareCreditPage("HM","A",null,provNum,clinicNum,isProvOverride:isProvOverride);
 		}
 
 		///<summary>Opens the CareCredit Credit Application request page. Staff at California locations may not submit applications for patients;
-		///there the patient is told to apply directly with CareCredit and nothing is sent.</summary>
+		///there the patient is told to apply directly with CareCredit and nothing is sent (the API refuses it too).</summary>
 		public static void LaunchCreditApplicationPage(Patient patient,long provNum,long clinicNum,double purchaseAmt,double estimatedFeeAmt,
-			string practiceMemo=null,string userName=null,string oldRefId=null)
+			string practiceMemo=null)
 		{
 			if(IsApplicationRestrictedShowMessage(clinicNum)) {
 				return;
 			}
-			TryLaunchCareCreditPage(CareCreditLandingPage.AP,patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,purchaseAmt:purchaseAmt,
-				estimatedFeeAmt:estimatedFeeAmt,noteMemo:practiceMemo,userName:userName,oldRefId:oldRefId);
+			TryLaunchCareCreditPage("AP","C",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,purchaseAmt:purchaseAmt,
+				estimatedFeeAmt:estimatedFeeAmt,noteMemo:practiceMemo);
 		}
 
 		///<summary>Opens the CareCredit Lookup request page.</summary>
-		public static void LaunchLookupPage(Patient patient,long provNum,long clinicNum,string userName=null,string oldRefId=null) {
-			TryLaunchCareCreditPage(CareCreditLandingPage.LU,patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,userName:userName,oldRefId:oldRefId,serviceType:EnumCareCreditPrefillServiceType.L);
+		public static void LaunchLookupPage(Patient patient,long provNum,long clinicNum) {
+			TryLaunchCareCreditPage("LU","L",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv);
 		}
 
-		///<summary>Returns the Purchase request webpage url.</summary>
-		public static string GetPurchasePageUrl(Patient patient,long provNum,long clinicNum,double purchaseAmt,double estimatedFeeAmt,string invoiceNum=null,
-			string practiceMemo=null,string promoCode=null,string userName=null,string oldRefId=null,long payNum=0) {
-			return TryLaunchCareCreditPage(CareCreditLandingPage.PR,patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,purchaseAmt:purchaseAmt,
-				estimatedFeeAmt:estimatedFeeAmt,invoiceNumber:invoiceNum,noteMemo:practiceMemo,promoCode:promoCode,userName:userName,oldRefId:oldRefId,payNum:payNum,
-				doShowPage:false);
+		///<summary>The Purchase request page for a payment, not shown: its row and address, or null when it could not be opened (the user was told).</summary>
+		public static SystemCareCreditPage GetPurchasePage(Patient patient,long provNum,long clinicNum,double purchaseAmt,double estimatedFeeAmt,
+			string invoiceNum=null,string practiceMemo=null,string promoCode=null,long payNum=0)
+		{
+			return TryLaunchCareCreditPage("PR","C",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,purchaseAmt:purchaseAmt,
+				estimatedFeeAmt:estimatedFeeAmt,invoiceNumber:invoiceNum,noteMemo:practiceMemo,promoCode:promoCode,payNum:payNum,doShowPage:false);
 		}
 
-		///<summary>Returns the QuickScreen request webpage url.</summary>
-		public static string GetQSPageUrl(Patient patient,long provNum,long clinicNum,double estimatedFeeAmt,string invoiceNum=null,string practiceMemo=null,string userName=null) {
+		///<summary>The QuickScreen request page, not shown: its row and address, or null. The API sends the patient's original batch reference.</summary>
+		public static SystemCareCreditPage GetQSPage(Patient patient,long provNum,long clinicNum,double estimatedFeeAmt,string invoiceNum=null,
+			string practiceMemo=null)
+		{
 			if(IsApplicationRestrictedShowMessage(clinicNum)) {
-				return "";
+				return null;
 			}
-			CareCreditWebResponse careCreditWebResponseBatchOriginal=CareCreditWebResponses.GetOriginalCompletedBatchForPatNum(patient);
-			string refId=careCreditWebResponseBatchOriginal?.RefNumber??null;
-			return TryLaunchCareCreditPage(CareCreditLandingPage.QS,patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,estimatedFeeAmt:estimatedFeeAmt,
-				invoiceNumber:invoiceNum,noteMemo:practiceMemo,userName:userName,oldRefId:refId,doShowPage:false);
+			return TryLaunchCareCreditPage("QS","C",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,estimatedFeeAmt:estimatedFeeAmt,
+				invoiceNumber:invoiceNum,noteMemo:practiceMemo,doShowPage:false);
 		}
 
 		///<summary>Opens the CareCredit quickscreen individual request page (accepting a pre-approval leads to an application, so the California rule
-		///applies here too).</summary>
+		///applies here too). The API sends the patient's original batch reference.</summary>
 		public static void LaunchQuickScreenIndividualPage(Patient patient,long provNum,long clinicNum,double estimatedFeeAmt,string invoiceNum=null,
-			string practiceMemo=null,string userName=null)
+			string practiceMemo=null)
 		{
 			if(IsApplicationRestrictedShowMessage(clinicNum)) {
 				return;
 			}
-			CareCreditWebResponse careCreditWebResponseBatchOriginal=CareCreditWebResponses.GetOriginalCompletedBatchForPatNum(patient);
-			string refId=careCreditWebResponseBatchOriginal?.RefNumber??null;
-			TryLaunchCareCreditPage(CareCreditLandingPage.QS,patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,estimatedFeeAmt:estimatedFeeAmt,
-				invoiceNumber:invoiceNum,noteMemo:practiceMemo,userName:userName,oldRefId:refId);
+			TryLaunchCareCreditPage("QS","C",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,estimatedFeeAmt:estimatedFeeAmt,
+				invoiceNumber:invoiceNum,noteMemo:practiceMemo);
 		}
 
-		///<summary>Opens the CareCredit Refund request page.</summary>
+		///<summary>Opens the CareCredit Refund request page for a recorded transaction: the API takes its patient, amount, payment, reference and
+		///merchant number from the row.</summary>
 		public static void RefundTransaction(CareCreditWebResponse careCreditWebResponse) {
 			if(careCreditWebResponse==null) {
 				MsgBox.Show("FormPayment","CareCreditWebResponse is null or no longer exists. Request could not be completed.");
 				return;
 			}
-			string practiceMemo=$"Refund PayNum {careCreditWebResponse.PayNum}";
-			TryLaunchCareCreditPage(CareCreditLandingPage.RF,Patients.GetPat(careCreditWebResponse.PatNum),0,careCreditWebResponse.ClinicNum,CareCredit.IsMerchantNumberByProv,
-				refundAmt:careCreditWebResponse.Amount,invoiceNumber:careCreditWebResponse.PayNum.ToString(),noteMemo:practiceMemo,userName:CareCredit.GetUserName(careCreditWebResponse),
-				oldRefId:careCreditWebResponse.RefNumber,merchantNum:careCreditWebResponse.MerchantNumber);
+			if(!IsEnabledShowMessage()) {
+				return;
+			}
+			SystemCareCreditPageRequest systemCareCreditPageRequest=ProgramLinkRules.GetCareCreditRefundRequest(
+				careCreditWebResponse.CareCreditWebResponseNum,careCreditWebResponse.ClinicNum);
+			SystemCareCreditPage systemCareCreditPage=OpenPage(systemCareCreditPageRequest);
+			if(systemCareCreditPage!=null) {
+				ShowPage(systemCareCreditPage,Patients.GetPat(careCreditWebResponse.PatNum));
+			}
 		}
 
 		///<summary>Opens the CareCredit Refund request page.</summary>
 		public static void LaunchRefundPage(Patient patient,long provNum,long clinicNum,double refundAmt,string invoiceNum=null,string practiceMemo=null,
-			string promoCode=null,string userName=null,string oldRefId=null)
+			string promoCode=null)
 		{
-			TryLaunchCareCreditPage(CareCreditLandingPage.RF,patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,refundAmt:refundAmt,
-				invoiceNumber:invoiceNum,noteMemo:practiceMemo,promoCode:promoCode,userName:userName,oldRefId:oldRefId);
+			TryLaunchCareCreditPage("RF","C",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,refundAmt:refundAmt,
+				invoiceNumber:invoiceNum,noteMemo:practiceMemo,promoCode:promoCode);
 		}
 
 		///<summary>Opens the CareCredit Reports page.</summary>
-		public static void LaunchReportsPage(long provNum,long clinicNum,string userName=null) {
-			TryLaunchCareCreditPage(CareCreditLandingPage.HM,null,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,userName:userName,serviceType:EnumCareCreditPrefillServiceType.R);
+		public static void LaunchReportsPage(long provNum,long clinicNum) {
+			TryLaunchCareCreditPage("HM","R",null,provNum,clinicNum,CareCredit.IsMerchantNumberByProv);
+		}
+
+		///<summary>Opens the purchase page for the self-service link in the Account module.</summary>
+		public static void LaunchPurchasePage(Patient patient,double purchaseAmt) {
+			TryLaunchCareCreditPage("PR","C",patient,patient.PriProv,patient.ClinicNum,CareCredit.IsMerchantNumberByProv,purchaseAmt:purchaseAmt);
 		}
 
 		///<summary>True, after telling the user, when staff may not submit credit applications at this clinic (California).</summary>
@@ -111,101 +121,73 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Tries to send prefill request with the specified landing page and launches the CareCredit portal. Set doShowPage to false if you don't want the page to be displayed. Displays error messages to user.</summary>
-		private static string TryLaunchCareCreditPage(CareCreditLandingPage careCreditLandingPage,Patient patient,long provNum,long clinicNum,bool isProvOverride,
-			string invoiceNumber=null,double purchaseAmt=0,double refundAmt=0,string noteMemo=null,string promoCode=null,string userName=null,
-			double estimatedFeeAmt=0,string oldRefId=null,EnumCareCreditPrefillServiceType serviceType=EnumCareCreditPrefillServiceType.C,long payNum=0,string merchantNum=null,bool doShowPage=true)
-		{
-			if(!CareCredit.IsUsable()) {
-				//Disabled or not configured: say so, and send nothing.
-				MsgBox.Show("CareCreditL",CareCredit.NOT_CONFIGURED_MESSAGE);
-				return "";
+		private static bool IsEnabledShowMessage() {
+			if(CareCredit.IsEnabled()) {
+				return true;
 			}
-			if(string.IsNullOrEmpty(merchantNum)) {//No merchant number passed in
+			MsgBox.Show("CareCreditL",CareCredit.NOT_CONFIGURED_MESSAGE);
+			return false;
+		}
+
+		///<summary>Asks the OpenPMS API for the page (landing page QS, AP, LU, PR, RF or HM; service type C, L, R or A) and, with doShowPage, shows it.
+		///Before asking, checks the merchant number the program can read itself, so a provider without one can be swapped for one who has (the API
+		///checks it again). Returns the page, or null after telling the user why not.</summary>
+		private static SystemCareCreditPage TryLaunchCareCreditPage(string landingPage,string serviceType,Patient patient,long provNum,long clinicNum,
+			bool isProvOverride,string invoiceNumber=null,double purchaseAmt=0,double refundAmt=0,string noteMemo=null,string promoCode=null,
+			double estimatedFeeAmt=0,long payNum=0,string merchantNum=null,bool doShowPage=true)
+		{
+			if(!IsEnabledShowMessage()) {
+				return null;
+			}
+			if(string.IsNullOrEmpty(merchantNum)) {
 				try {
-					merchantNum=CareCredit.GetMerchantNumber(clinicNum,provNum,isProvOverride);
+					CareCredit.GetMerchantNumber(clinicNum,provNum,isProvOverride);
 				}
 				catch(ODException oDException) {
 					if(isProvOverride) {
 						provNum=TryGetNewProvOrRegisterProv(provNum,clinicNum);
 						if(provNum>-1) {//a new provider was selected
-							return TryLaunchCareCreditPage(careCreditLandingPage,patient,provNum,clinicNum,isProvOverride,invoiceNumber,purchaseAmt,refundAmt,noteMemo,promoCode,userName,
-								estimatedFeeAmt,oldRefId,serviceType,payNum:payNum,doShowPage:doShowPage);//No need to pass merchantNum because a new provider was selected.
+							return TryLaunchCareCreditPage(landingPage,serviceType,patient,provNum,clinicNum,isProvOverride,invoiceNumber,purchaseAmt,refundAmt,
+								noteMemo,promoCode,estimatedFeeAmt,payNum:payNum,doShowPage:doShowPage);
 						}
 					}
 					else {
 						FriendlyException.Show(oDException.Message,oDException);
 					}
-					return "";
-				}
-				catch(Exception ex) {
-					FriendlyException.Show("Unexpected Error. Please call support.",ex);
-					return "";
+					return null;
 				}
 			}
-			try {
-				string pageUrl;
-				Cursor cursorOld=Cursor.Current;
-				Cursor.Current=Cursors.WaitCursor;
-				try {
-					pageUrl=CareCredit.SendPrefillReturnPageUrl(careCreditLandingPage,patient,invoiceNumber,purchaseAmt,refundAmt,noteMemo,promoCode,userName,estimatedFeeAmt,
-						oldRefId,merchantNum,serviceType,payNum,clinicNum:clinicNum);
-				}
-				finally {
-					Cursor.Current=cursorOld;
-				}
-				StartSessionPoller();
-				if(doShowPage) {
-					ShowPage(pageUrl,patient);
-				}
-				return pageUrl;
+			SystemCareCreditPageRequest systemCareCreditPageRequest=ProgramLinkRules.GetCareCreditPageRequest(landingPage,serviceType,patient?.PatNum??0,
+				clinicNum,provNum,isProvOverride,merchantNum,purchaseAmt,refundAmt,estimatedFeeAmt,invoiceNumber,noteMemo,promoCode,payNum);
+			SystemCareCreditPage systemCareCreditPage=OpenPage(systemCareCreditPageRequest);
+			if(systemCareCreditPage!=null && doShowPage) {
+				ShowPage(systemCareCreditPage,patient);
 			}
-			catch(CareCredit.CareCreditException careCreditException) {
-				string errorMsg="CareCredit returned ";
-				switch(careCreditException.ErrorCode) {
-					case 0:
-						errorMsg=careCreditException.Message;
-						break;
-					case 400:
-						errorMsg+="an Invalid Input";
-						break;
-					case 401:
-						errorMsg=careCreditException.Message;
-						break;
-					case 404:
-						errorMsg+="a Request URL Not Found";
-						break;
-					case 422:
-						errorMsg+="a status of Training Suspended. Please contact CareCredit for more information.";
-						break;
-					case 429:
-						errorMsg="CareCredit is busy. Try again in a few minutes.";
-						break;
-					case 500:
-						errorMsg+="an Internal Server Error";
-						break;
-					default:
-						errorMsg+="an Unknown Error";
-						break;
-				}
-				FriendlyException.Show(errorMsg,careCreditException);
-			}
-			catch(ODException oDException) {
-				FriendlyException.Show(oDException.Message,oDException);
-			}
-			catch(Exception ex) {
-				FriendlyException.Show("There was an issue with the request.",ex);
-			}
-			return "";
+			return systemCareCreditPage;
 		}
 
-		///<summary>Shows a CareCredit hosted page in a non-modal window, or in the default browser when WebView2 isn't installed. The result is pulled
-		///back when the window closes (PullbackOnClose), and after that by the job computer's poller, or by this session's own poller when no job
-		///computer is set (StartSessionPoller). Refuses any address that isn't on the hosted-page host set in CareCredit Setup.</summary>
-		public static void ShowPage(string url,Patient patient=null) {
-			if(string.IsNullOrEmpty(url)) {
+		///<summary>openCareCreditPage behind a progress window; null after telling the user why not.</summary>
+		private static SystemCareCreditPage OpenPage(SystemCareCreditPageRequest systemCareCreditPageRequest) {
+			if(!ProgramLinksL.TryRun(Lan.g("CareCreditL","Opening the CareCredit page..."),"Opening the CareCredit page",
+				x => x.OpenCareCreditPage(systemCareCreditPageRequest),out SystemCareCreditPage systemCareCreditPage,out _))
+			{
+				return null;
+			}
+			if(systemCareCreditPage==null || !CareCredit.IsHostedPageUrl(systemCareCreditPage.PageUrl)) {
+				MsgBox.Show("CareCreditL","The CareCredit page address is not on the hosted-page host set in CareCredit Setup.");
+				return null;
+			}
+			return systemCareCreditPage;
+		}
+
+		///<summary>Shows a CareCredit hosted page in a non-modal window, or in the default browser when WebView2 isn't installed. The row is pulled back
+		///through the API when the window closes (PullbackOnClose), and after that by the API's CareCreditResults job. Refuses any address that isn't on
+		///the hosted-page host set in CareCredit Setup.</summary>
+		public static void ShowPage(SystemCareCreditPage systemCareCreditPage,Patient patient=null) {
+			if(systemCareCreditPage==null || string.IsNullOrEmpty(systemCareCreditPage.PageUrl)) {
 				return;
 			}
+			string url=systemCareCreditPage.PageUrl;
 			if(!CareCredit.IsHostedPageUrl(url)) {
 				MsgBox.Show("CareCreditL","The CareCredit page address is not on the hosted-page host set in CareCredit Setup.");
 				return;
@@ -219,55 +201,46 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			FormCareCreditWeb formCareCreditWeb=new FormCareCreditWeb(url,patient);
+			FormCareCreditWeb formCareCreditWeb=new FormCareCreditWeb(url,patient,systemCareCreditPage.CareCreditWebResponseNum);
 			formCareCreditWeb.DoPullbackOnClose=true;
 			formCareCreditWeb.Show();
 		}
 
-		///<summary>Called when a non-modal CareCredit window closes: pulls back the row for its session on a background thread and applies the result
-		///(patient fields, or the payment for a purchase finished in the window). Errors are logged, never shown; the pollers try again later.</summary>
-		public static void PullbackOnClose(string sessionId) {
-			if(string.IsNullOrEmpty(sessionId) || !CareCredit.IsUsable()) {
+		///<summary>Called when a non-modal CareCredit window closes: asks the API, on a background thread, to pull the row back and apply the result
+		///(patient fields, or the payment for a purchase finished in the window). Errors are logged, never shown; the API's job tries again.</summary>
+		public static void PullbackOnClose(long careCreditWebResponseNum) {
+			if(careCreditWebResponseNum<=0) {
+				return;
+			}
+			ProgramLinksClient programLinksClient=ProgramLinksL.CreateClient();
+			if(programLinksClient==null) {
 				return;
 			}
 			ODThread odThread=new ODThread((o) => {
 				try {
-					CareCreditWebResponse careCreditWebResponse=CareCreditWebResponses.GetBySessionId(sessionId);
-					CareCreditJobs.PullbackNow(careCreditWebResponse,CareCredit.FuncNow());
+					programLinksClient.PullbackCareCreditResponse(careCreditWebResponseNum,isApplyingResults:true);
 				}
-				catch(CareCredit.CareCreditException ex) {
-					Logger.WriteLine("Pullback when the window closed failed: HTTP "+ex.ErrorCode+": "+ex.Message,LOG_FOLDER);
+				catch(ProgramLinkNotServedException ex) {
+					Logger.WriteLine("Pullback when the window closed: "+ex.Message,LOG_FOLDER);
 				}
-				catch(ODException ex) {
-					Logger.WriteLine("Pullback when the window closed failed: "+ex.Message,LOG_FOLDER);
+				catch(ApiException ex) {
+					ApiLog.Write("CareCredit pullback when the window closed, row "+careCreditWebResponseNum+": "+ex.ToLogLine());
 				}
 			});
-			odThread.AddExceptionHandler((e) => Logger.WriteLine("Pullback when the window closed failed: "+e.GetType().Name+": "+e.Message,LOG_FOLDER));
+			odThread.AddExceptionHandler((e) => Logger.WriteLine("Pullback when the window closed failed: "+e.GetType().Name,LOG_FOLDER));
 			odThread.Name="CareCreditPullbackOnClose";
 			odThread.Start();
 		}
 
-		///<summary>Starts this session's poller if it isn't running. Once a minute, while no computer is chosen in CareCredit Setup, it pulls back the
-		///rows this session created (CareCreditJobs.PollSessionRows), so self-service purchases still become payments and QuickScreen and lookup
-		///results still reach the patient. It quits when no such rows are left; the next prefill starts it again.</summary>
-		private static void StartSessionPoller() {
-			lock(_lockSessionPoller) {
-				if(_odThreadSessionPoller!=null && !_odThreadSessionPoller.HasQuit) {
-					return;
-				}
-				ODThread odThread=new ODThread((int)SessionPollInterval.TotalMilliseconds,(o) => {
-					if(!CareCreditJobs.HasSessionRows) {
-						o.QuitAsync();
-						return;
-					}
-					CareCreditJobs.PollSessionRows(CareCredit.FuncNow());
-				});
-				odThread.AddExceptionHandler((e) => Logger.WriteLine("Session poll failed: "+e.GetType().Name+": "+e.Message,LOG_FOLDER));
-				odThread.GroupName=SESSION_POLLER_GROUP;
-				odThread.Name=SESSION_POLLER_GROUP;
-				_odThreadSessionPoller=odThread;
-				odThread.Start();
+		///<summary>pullbackCareCreditResponse behind a progress window, for a window waiting on the result (the payment window, the CareCredit window).
+		///Null after telling the user why not.</summary>
+		public static SystemCareCreditResponse Pullback(long careCreditWebResponseNum,bool isApplyingResults) {
+			if(!ProgramLinksL.TryRun(Lan.g("CareCreditL","Getting the CareCredit result..."),"Getting the CareCredit result",
+				x => x.PullbackCareCreditResponse(careCreditWebResponseNum,isApplyingResults),out SystemCareCreditResponse systemCareCreditResponse,out _))
+			{
+				return null;
 			}
+			return systemCareCreditResponse;
 		}
 
 		private static bool IsWebView2Available() {
@@ -301,10 +274,6 @@ namespace OpenPmsDental {
 			}
 			provNumNew=frmProvPick.ProvNumSelected;
 			return provNumNew;
-		}
-
-		public static void LaunchPurchasePage(Patient patient,double purchaseAmt) {
-			TryLaunchCareCreditPage(CareCreditLandingPage.PR, patient, patient.PriProv, patient.ClinicNum, CareCredit.IsMerchantNumberByProv, purchaseAmt:purchaseAmt);
 		}
 	}
 }

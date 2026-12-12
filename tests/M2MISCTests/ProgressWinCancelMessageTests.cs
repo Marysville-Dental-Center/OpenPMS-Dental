@@ -2,7 +2,7 @@
 // nothing shows an error that only the cancel caused, and a worker that outlives its window is always logged with its end. The real window,
 // closed by its X from a timer, for the worker that ends right after the window's wait (decided under a lock with the worker's end, through a
 // test hook between the wait and the decision) and for an action whose catch would show an error from the worker (it rethrows the cancel, as
-// DemandForce, PaySimpleAchStatusSync and QuickBooksOnline.RunForWindow do). The callers that showed a message from the worker's result after
+// DemandForce and QuickBooksOnline.RunForWindow do). The callers that showed a message from the worker's result after
 // a cancel are checked in their source. No database: a command refused after the cancel is refused before any connection is opened.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -224,9 +224,9 @@ namespace M2MISCTests {
 			string formBilling=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormBilling.cs");
 			AssertBefore(formBilling,"progressOD.StartingMessage=\"Deleting Statements...\";","if(progressOD.IsCancelled){","Unsent statements deleted: ",
 				"FormBilling");
-			string formPaySimpleSetup=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormPaySimpleSetup.cs");
-			AssertBefore(formPaySimpleSetup,"PaySimpleAchStatusSync.Run(isManual:true);","if(progressWin.IsCancelled || paySimpleAchSyncResult==null) {",
-				"paySimpleAchSyncResult.GetSummary()","FormPaySimpleSetup");
+			//OS-VENDOR: PaySimple's ACH check runs in the OpenPMS API; the program link calls' progress window has no Cancel, so no result follows a cancel.
+			string programLinksL=TestDb.ReadRepoFile("OpenPmsDental","Logic","ProgramLinksL.cs");
+			StringAssert.Contains(programLinksL,"progressWin.ShowCancelButton=false;");
 			string formProviderSetup=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormProviderSetup.cs");
 			AssertBefore(formProviderSetup,"\"Gathering patient and provider details\"","if(progressOD.IsCancelled) {","\"No patients to reassign.\"",
 				"FormProviderSetup, gathering");

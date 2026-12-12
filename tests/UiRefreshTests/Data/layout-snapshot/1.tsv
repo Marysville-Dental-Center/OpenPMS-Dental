@@ -2269,9 +2269,9 @@ OpenPmsDental/Forms/FormScheduleDayEdit.designer.cs	butOkSchedule	807,696	122,24
 OpenPmsDental/Forms/FormScheduleDayEdit.designer.cs	textSearch	597,12	180,23	
 OpenPmsDental/Forms/FormScheduleDayEdit.designer.cs	labelSearch	543,12	48,23	
 OpenPmsDental/Forms/FormScheduleDayEdit.designer.cs	.			1018,728
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	butSave	345,623	75,24	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	butSave	345,650	75,24	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	checkEnabled	194,8	164,20	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textSftpPassword	178,104	210,23	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textSftpPassword	178,104	110,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textSftpUsername	178,77	210,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelSftpPassword	108,104	64,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelSftpUsername	108,77	64,23	
@@ -2281,33 +2281,35 @@ OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textClientIdAccelerator	178,
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelClientIdAccelerator	100,23	72,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelClinic	144,66	44,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboClinic	194,66	220,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupClinicSettings	8,97	412,396	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	label2	28,365	152,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	label1	36,338	144,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboNegAdjType	186,365	218,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboPosAdjType	186,338	218,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	checkThankYouLetter	186,314	181,20	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupClinicSettings	8,97	412,423	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	label2	28,392	152,23	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	label1	36,365	144,23	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboNegAdjType	186,392	218,23	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboPosAdjType	186,365	218,23	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	checkThankYouLetter	186,341	181,20	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupServicesEnabled	8,23	396,51	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	checkAccelService	8,23	84,20	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	checkPRService	98,23	105,20	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	checkCollService	209,23	151,20	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupSftpServerInfo	8,82	396,135	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupSftpServerInfo	8,82	396,162	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelSftpPasswordState	292,104	96,23	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	butTestConnection	178,131	120,24	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelSftpPort	136,50	36,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textSftpPort	178,50	108,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupClientIDs	8,225	396,81	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupClientIDs	8,252	396,81	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textClientIdCollection	178,50	210,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelClientIdCollection	20,50	152,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelClinicEnable	8,32	412,32	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelSendTimeOfDay	8,23	172,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	textUpdatesTimeOfDay	186,23	56,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelODService	248,23	136,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupSendActivity	8,501	412,108	
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	groupSendActivity	8,528	412,108	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelPaidInFullBillType	44,77	136,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboPaidInFullBillType	186,77	218,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	numericSendFrequency	186,50	60,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	comboSendFrequencyUnits	252,50	152,23	
 OpenPmsDental/Forms/FormTransworldSetup.designer.cs	labelSendFrequency	100,50	80,23	
-OpenPmsDental/Forms/FormTransworldSetup.designer.cs	.			428,655
+OpenPmsDental/Forms/FormTransworldSetup.designer.cs	.			428,682
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	label1	799,188	92,17	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	listSetPr	799,207	92,195	
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	gridMain	0,188	795,462	

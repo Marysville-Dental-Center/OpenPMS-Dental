@@ -55,6 +55,8 @@ namespace OpenPmsDental{
 			this.labelSendTimeOfDay = new System.Windows.Forms.Label();
 			this.textUpdatesTimeOfDay = new System.Windows.Forms.TextBox();
 			this.labelODService = new System.Windows.Forms.Label();
+			this.labelSftpPasswordState = new System.Windows.Forms.Label();
+			this.butTestConnection = new OpenPmsDental.UI.Button();
 			this.groupSendActivity = new OpenPmsDental.UI.GroupBox();
 			this.labelPaidInFullBillType = new System.Windows.Forms.Label();
 			this.comboPaidInFullBillType = new OpenPmsDental.UI.ComboBox();
@@ -72,7 +74,7 @@ namespace OpenPmsDental{
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(345, 623);
+			this.butSave.Location = new System.Drawing.Point(345, 650);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 4;
@@ -95,7 +97,7 @@ namespace OpenPmsDental{
 			this.textSftpPassword.Location = new System.Drawing.Point(178, 104);
 			this.textSftpPassword.Name = "textSftpPassword";
 			this.textSftpPassword.PasswordChar = '*';
-			this.textSftpPassword.Size = new System.Drawing.Size(210, 23);
+			this.textSftpPassword.Size = new System.Drawing.Size(110, 23);
 			this.textSftpPassword.TabIndex = 5;
 			// 
 			// textSftpUsername
@@ -197,14 +199,14 @@ namespace OpenPmsDental{
 			this.groupClinicSettings.Controls.Add(this.groupClientIDs);
 			this.groupClinicSettings.Location = new System.Drawing.Point(8, 97);
 			this.groupClinicSettings.Name = "groupClinicSettings";
-			this.groupClinicSettings.Size = new System.Drawing.Size(412, 396);
+			this.groupClinicSettings.Size = new System.Drawing.Size(412, 423);
 			this.groupClinicSettings.TabIndex = 3;
 			this.groupClinicSettings.TabStop = false;
 			this.groupClinicSettings.Text = "Clinic Settings";
 			// 
 			// label2
 			// 
-			this.label2.Location = new System.Drawing.Point(28, 365);
+			this.label2.Location = new System.Drawing.Point(28, 392);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(152, 23);
 			this.label2.TabIndex = 241;
@@ -213,7 +215,7 @@ namespace OpenPmsDental{
 			// 
 			// label1
 			// 
-			this.label1.Location = new System.Drawing.Point(36, 338);
+			this.label1.Location = new System.Drawing.Point(36, 365);
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(144, 23);
 			this.label1.TabIndex = 240;
@@ -224,7 +226,7 @@ namespace OpenPmsDental{
 			// 
 			this.comboNegAdjType.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboNegAdjType.Location = new System.Drawing.Point(186, 365);
+			this.comboNegAdjType.Location = new System.Drawing.Point(186, 392);
 			this.comboNegAdjType.Name = "comboNegAdjType";
 			this.comboNegAdjType.Size = new System.Drawing.Size(218, 23);
 			this.comboNegAdjType.TabIndex = 239;
@@ -233,7 +235,7 @@ namespace OpenPmsDental{
 			// 
 			this.comboPosAdjType.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboPosAdjType.Location = new System.Drawing.Point(186, 338);
+			this.comboPosAdjType.Location = new System.Drawing.Point(186, 365);
 			this.comboPosAdjType.Name = "comboPosAdjType";
 			this.comboPosAdjType.Size = new System.Drawing.Size(218, 23);
 			this.comboPosAdjType.TabIndex = 238;
@@ -241,7 +243,7 @@ namespace OpenPmsDental{
 			// checkThankYouLetter
 			// 
 			this.checkThankYouLetter.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkThankYouLetter.Location = new System.Drawing.Point(186, 314);
+			this.checkThankYouLetter.Location = new System.Drawing.Point(186, 341);
 			this.checkThankYouLetter.Name = "checkThankYouLetter";
 			this.checkThankYouLetter.Size = new System.Drawing.Size(181, 20);
 			this.checkThankYouLetter.TabIndex = 6;
@@ -309,12 +311,33 @@ namespace OpenPmsDental{
 			this.groupSftpServerInfo.Controls.Add(this.textSftpUsername);
 			this.groupSftpServerInfo.Controls.Add(this.labelSftpPassword);
 			this.groupSftpServerInfo.Controls.Add(this.labelSftpUsername);
+			this.groupSftpServerInfo.Controls.Add(this.labelSftpPasswordState);
+			this.groupSftpServerInfo.Controls.Add(this.butTestConnection);
 			this.groupSftpServerInfo.Location = new System.Drawing.Point(8, 82);
 			this.groupSftpServerInfo.Name = "groupSftpServerInfo";
-			this.groupSftpServerInfo.Size = new System.Drawing.Size(396, 135);
+			this.groupSftpServerInfo.Size = new System.Drawing.Size(396, 162);
 			this.groupSftpServerInfo.TabIndex = 6;
 			this.groupSftpServerInfo.TabStop = false;
 			this.groupSftpServerInfo.Text = "SFTP Server Details";
+			// 
+			// labelSftpPasswordState
+			// 
+			this.labelSftpPasswordState.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelSftpPasswordState.Location = new System.Drawing.Point(292, 104);
+			this.labelSftpPasswordState.Name = "labelSftpPasswordState";
+			this.labelSftpPasswordState.Size = new System.Drawing.Size(96, 23);
+			this.labelSftpPasswordState.TabIndex = 8;
+			this.labelSftpPasswordState.Text = "Not read yet";
+			this.labelSftpPasswordState.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butTestConnection
+			// 
+			this.butTestConnection.Location = new System.Drawing.Point(178, 131);
+			this.butTestConnection.Name = "butTestConnection";
+			this.butTestConnection.Size = new System.Drawing.Size(120, 24);
+			this.butTestConnection.TabIndex = 9;
+			this.butTestConnection.Text = "Test connection";
+			this.butTestConnection.Click += new System.EventHandler(this.butTestConnection_Click);
 			// 
 			// labelSftpPort
 			// 
@@ -346,7 +369,7 @@ namespace OpenPmsDental{
 			this.groupClientIDs.Controls.Add(this.textClientIdCollection);
 			this.groupClientIDs.Controls.Add(this.labelClientIdAccelerator);
 			this.groupClientIDs.Controls.Add(this.labelClientIdCollection);
-			this.groupClientIDs.Location = new System.Drawing.Point(8, 225);
+			this.groupClientIDs.Location = new System.Drawing.Point(8, 252);
 			this.groupClientIDs.Name = "groupClientIDs";
 			this.groupClientIDs.Size = new System.Drawing.Size(396, 81);
 			this.groupClientIDs.TabIndex = 7;
@@ -390,7 +413,7 @@ namespace OpenPmsDental{
 			this.labelSendTimeOfDay.Name = "labelSendTimeOfDay";
 			this.labelSendTimeOfDay.Size = new System.Drawing.Size(172, 23);
 			this.labelSendTimeOfDay.TabIndex = 233;
-			this.labelSendTimeOfDay.Text = "OpenDentalService Send Time";
+			this.labelSendTimeOfDay.Text = "Send time";
 			this.labelSendTimeOfDay.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// textUpdatesTimeOfDay
@@ -408,7 +431,7 @@ namespace OpenPmsDental{
 			this.labelODService.Name = "labelODService";
 			this.labelODService.Size = new System.Drawing.Size(136, 23);
 			this.labelODService.TabIndex = 2;
-			this.labelODService.Text = "(by OpenDentalService)";
+			this.labelODService.Text = "(by the OpenPMS API)";
 			this.labelODService.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// groupSendActivity
@@ -423,7 +446,7 @@ namespace OpenPmsDental{
 			this.groupSendActivity.Controls.Add(this.labelSendTimeOfDay);
 			this.groupSendActivity.Controls.Add(this.labelODService);
 			this.groupSendActivity.Controls.Add(this.textUpdatesTimeOfDay);
-			this.groupSendActivity.Location = new System.Drawing.Point(8, 501);
+			this.groupSendActivity.Location = new System.Drawing.Point(8, 528);
 			this.groupSendActivity.Name = "groupSendActivity";
 			this.groupSendActivity.Size = new System.Drawing.Size(412, 108);
 			this.groupSendActivity.TabIndex = 234;
@@ -491,7 +514,7 @@ namespace OpenPmsDental{
 			// 
 			// FormTransworldSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(428, 655);
+			this.ClientSize = new System.Drawing.Size(428, 682);
 			this.Controls.Add(this.groupSendActivity);
 			this.Controls.Add(this.labelClinicEnable);
 			this.Controls.Add(this.groupClinicSettings);
@@ -502,6 +525,7 @@ namespace OpenPmsDental{
 			this.Name = "FormTransworldSetup";
 			this.Text = "Transworld SFTP Setup";
 			this.Load += new System.EventHandler(this.FormTransworldSetup_Load);
+			this.Shown += new System.EventHandler(this.FormTransworldSetup_Shown);
 			this.groupClinicSettings.ResumeLayout(false);
 			this.groupServicesEnabled.ResumeLayout(false);
 			this.groupSftpServerInfo.ResumeLayout(false);
@@ -541,6 +565,8 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.Label labelSendTimeOfDay;
 		private System.Windows.Forms.TextBox textUpdatesTimeOfDay;
 		private System.Windows.Forms.Label labelODService;
+		private System.Windows.Forms.Label labelSftpPasswordState;
+		private OpenPmsDental.UI.Button butTestConnection;
 		private OpenPmsDental.UI.GroupBox groupSendActivity;
 		private System.Windows.Forms.NumericUpDown numericSendFrequency;
 		private OpenPmsDental.UI.ComboBox comboSendFrequencyUnits;

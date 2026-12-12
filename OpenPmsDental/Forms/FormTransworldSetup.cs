@@ -5,8 +5,13 @@ using System.Text;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 
 namespace OpenPmsDental {
+	///<summary>Transworld settings per clinic. OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the SFTP password is the OpenPMS API's
+	///credential (setSystemProgramLinkCredentials, per clinic; 0 is Headquarters), shown only as set or not set; Test connection is the API's
+	///(testSystemProgramLink); the API sends the account updates at the send time and repeat set here.</summary>
 	public partial class FormTransworldSetup:FormODBase {
 		private Program _program;
 		///<summary>Local cache of all of the clinic nums the current user has permission to access at the time the form loads.  Filled at the same time
@@ -23,6 +28,10 @@ namespace OpenPmsDental {
 		///<summary>Contains all the program properties that existed when we opened the form. Does not get updated when a clinic's set of program properties 
 		///are added or removed from _dictClinicListProgProps. Used for logging purposes.</summary>
 		private List<ProgramProperty> _listProgramProperties;
+		///<summary>The SFTP passwords typed in this window, by clinic, sent to the API on Save. Never kept anywhere else.</summary>
+		private Dictionary<long,string> _dictPasswordsTyped=new Dictionary<long,string>();
+		///<summary>The program link as the API served it when the window opened; null until read, or when it could not be.</summary>
+		private SystemProgramLink _systemProgramLink;
 
 		public FormTransworldSetup() {
 			InitializeComponent();
@@ -99,7 +108,8 @@ namespace OpenPmsDental {
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
 				}
 			}
-			if(!ProgramProperties.CanEditProperties(_listProgramProperties)) {
+			//Sending the password needs the permission to manage high-security program properties.
+			if(!Security.IsAuthorized(EnumPermType.ManageHighSecurityProgProperties,suppressMessage:true)) {
 				textSftpPassword.ReadOnly=true;
 			}
 			FillComboBoxes();
@@ -141,9 +151,6 @@ namespace OpenPmsDental {
 					case "SftpUsername":
 						textSftpUsername.Text=listProgramPropertiesClinic[i].PropertyValue;
 						continue;
-					case "SftpPassword":
-						textSftpPassword.Text=Secrets.TryDecrypt(listProgramPropertiesClinic[i].PropertyValue);
-						continue;
 					case "ClientIdAccelerator":
 						textClientIdAccelerator.Text=listProgramPropertiesClinic[i].PropertyValue;
 						continue;
@@ -166,6 +173,71 @@ namespace OpenPmsDental {
 						continue;
 				}
 			}
+			//Write-only: a password typed for this clinic in this window, else blank; its state comes from the API.
+			textSftpPassword.Text=_dictPasswordsTyped.TryGetValue(GetSelectedClinicNum(),out string passwordTyped) ? passwordTyped : "";
+			FillPasswordState();
+		}
+
+		private long GetSelectedClinicNum() {
+			if(PrefC.HasClinicsEnabled && comboClinic.SelectedIndex>=0 && comboClinic.SelectedIndex<_listClinicNumsUser.Count) {
+				return _listClinicNumsUser[comboClinic.SelectedIndex];
+			}
+			return 0;
+		}
+
+		///<summary>OS-VENDOR: whether each clinic's SFTP password is set, read from the API once the window shows (never the password).</summary>
+		private async void FormTransworldSetup_Shown(object sender,EventArgs e) {
+			try {
+				if(_program==null) {
+					return;
+				}
+				(SystemProgramLink link,string error)=await ProgramLinksL.ReadLinkAsync(ProgramLinksClient.PartTransworld,_program.ProgramNum);
+				if(IsDisposed) {
+					return;
+				}
+				_systemProgramLink=link;
+				FillPasswordState();
+			}
+			catch(Exception ex) {
+				ApiLog.Write("Transworld Setup: the program link could not be read: "+ex.GetType().Name);
+				_systemProgramLink=null;
+				FillPasswordState();
+			}
+		}
+
+		private void FillPasswordState() {
+			if(_systemProgramLink==null) {
+				labelSftpPasswordState.Text=Lan.g(this,"Unknown");
+				return;
+			}
+			labelSftpPasswordState.Text=ProgramLinkRules.GetCredentialStateText(_systemProgramLink,ProgramLinksClient.CredentialTransworldSftpPassword,
+				GetSelectedClinicNum(),Lan.g(this,"Headquarters'"));
+		}
+
+		///<summary>Keeps a typed password for the selected clinic until Save.</summary>
+		private void KeepTypedPassword() {
+			long clinicNum=GetSelectedClinicNum();
+			if(textSftpPassword.Text=="") {
+				_dictPasswordsTyped.Remove(clinicNum);
+				return;
+			}
+			_dictPasswordsTyped[clinicNum]=textSftpPassword.Text;
+		}
+
+		///<summary>OS-VENDOR: the OpenPMS API tests the selected clinic's saved SFTP settings (testSystemProgramLink), with the password typed here (not
+		///kept) or else its own. A refused host key is recorded for SSH Host Keys.</summary>
+		private void butTestConnection_Click(object sender,EventArgs e) {
+			long clinicNum=GetSelectedClinicNum();
+			Dictionary<string,string> dictValues=null;
+			if(textSftpPassword.Text!="") {
+				dictValues=new Dictionary<string,string> { { ProgramLinksClient.CredentialTransworldSftpPassword,textSftpPassword.Text } };
+			}
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Testing the connection..."),"Testing the Transworld connection",
+				x => x.Test(ProgramLinksClient.PartTransworld,_program.ProgramNum,clinicNum,dictValues),out SystemProgramLinkTest systemProgramLinkTest,out _))
+			{
+				return;
+			}
+			MsgBox.Show(ProgramLinkRules.GetTestText(systemProgramLinkTest)+"\r\n"+Lan.g(this,"The test uses the saved address, port and username."));
 		}
 
 		///<summary>Saves form data to the dict and then removes any clinics from the dict that exactly match the HQ clinic details.  If editing a clinic
@@ -179,13 +251,15 @@ namespace OpenPmsDental {
 					ProgramNum=x.ProgramNum,
 					ClinicNum=_selectedClinicNum,
 					PropertyDesc=x.PropertyDesc,
+					PropertyValue=(x.PropertyDesc=="SftpPassword") ? x.PropertyValue : "",//Not edited here (OS-VENDOR); kept as it is.
 					IsMasked=x.IsMasked,
 					IsHighSecurity=x.IsHighSecurity
 				}).ToList();
 			}
 			//these are the props that will be synced with HQ and used to determine whether a clinic's props should be deleted or used instead of the HQ props
 			//the disable advert and disable advert HQ props are only for the HQ clinic and will be ignored for syncing a clinic
-			string[] stringArraySyncedProps=new[] { "SftpServerAddress","SftpServerPort","SftpUsername","SftpPassword","ClientIdAccelerator","ClientIdCollection",
+			//OS-VENDOR: the SFTP password is the OpenPMS API's credential, per clinic; its row is no longer edited or compared here.
+			string[] stringArraySyncedProps=new[] { "SftpServerAddress","SftpServerPort","SftpUsername","ClientIdAccelerator","ClientIdCollection",
 				"IsThankYouLetterEnabled","SelectedServices","SyncExcludePosAdjType","SyncExcludeNegAdjType" };
 			for(int i = 0;i<listProgramProperties.Count;i++) {//update the currently selected props with the current form values
 				switch(listProgramProperties[i].PropertyDesc) {
@@ -197,9 +271,6 @@ namespace OpenPmsDental {
 						continue;
 					case "SftpUsername":
 						listProgramProperties[i].PropertyValue=textSftpUsername.Text;
-						continue;
-					case "SftpPassword":
-						listProgramProperties[i].PropertyValue=Secrets.TryEncrypt(textSftpPassword.Text);
 						continue;
 					case "ClientIdAccelerator":
 						listProgramProperties[i].PropertyValue=textClientIdAccelerator.Text;
@@ -286,6 +357,10 @@ namespace OpenPmsDental {
 			}
 			//save form values to dict before filling fields with selected clinic data
 			SyncWithHQ();
+			_dictPasswordsTyped.Remove(_selectedClinicNum);
+			if(textSftpPassword.Text!="") {
+				_dictPasswordsTyped[_selectedClinicNum]=textSftpPassword.Text;
+			}
 			_selectedClinicNum=_listClinicNumsUser[comboClinic.SelectedIndex];
 			FillFields();
 		}
@@ -350,6 +425,26 @@ namespace OpenPmsDental {
 				return;
 			}
 			SyncWithHQ();//will remove any clinic from the dict if all props exactly match the HQ props, or add clinic props if different
+			KeepTypedPassword();
+			//OS-VENDOR: typed passwords go to the API first, never into the database. On a refusal nothing is saved and the window stays open.
+			if(_dictPasswordsTyped.Count>0) {
+				Dictionary<long,string> dictPasswords=new Dictionary<long,string>(_dictPasswordsTyped);
+				if(!ProgramLinksL.TryRun(Lan.g(this,"Sending the SFTP passwords to the OpenPMS API..."),"Sending Transworld's SFTP password",x => {
+					foreach(KeyValuePair<long,string> pair in dictPasswords) {
+						x.SetCredentials(ProgramLinksClient.PartTransworld,_program.ProgramNum,pair.Key,
+							new Dictionary<string,string> { { ProgramLinksClient.CredentialTransworldSftpPassword,pair.Value } });
+					}
+				}))
+				{
+					return;
+				}
+				foreach(long clinicNum in dictPasswords.Keys) {
+					SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s SFTP password"
+						+(PrefC.HasClinicsEnabled ? (clinicNum==0 ? " for Headquarters" : " for clinic "+Clinics.GetDesc(clinicNum)) : "")
+						+" was sent to the OpenPMS API.",_program.ProgramNum,DateTime.Now);
+				}
+				_dictPasswordsTyped.Clear();
+			}
 			if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
 				_program.Enabled=checkEnabled.Checked;
 				Programs.Update(_program);

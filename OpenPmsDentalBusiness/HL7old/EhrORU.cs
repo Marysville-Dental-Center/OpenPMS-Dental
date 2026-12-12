@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Message Header Segment</summary>
 		private void MSH(){
-			seg=new SegmentHL7(@"MSH|^~\&|Open Dental|"//MSH-3: Sending application
+			seg=new SegmentHL7(@"MSH|^~\&|"+OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Get()+"|"//MSH-3: Sending application
 				+"OD|"//MSH-4: Sending Facility. Dummy.
 				+"Y|"//MSH-5: Receiving Application.  Dummy.
 				+"OU|"//MSH-6: Receiving Facility. Dummy.

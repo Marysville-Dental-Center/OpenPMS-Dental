@@ -275,3 +275,19 @@ setSystemProgramLinkCredentials
 testSystemProgramLink
 # OS-DATA (docs/specs/od-service-jobs-api.md, section 4): whether the HIE export folder of HIE Setup is one the API can write to.
 checkHieExportFolder
+# OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the program links whose outside calls the API makes (Podium, CareCredit, PaySimple,
+# Transworld): their credentials and test, CareCredit's hosted pages and rows, PaySimple's ACH checks and webhook review, Transworld's sends.
+listSystemProgramLinks
+getSystemProgramLink
+openCareCreditPage
+getCareCreditResponse
+pullbackCareCreditResponse
+clearCareCreditResponsePayment
+acknowledgeCareCreditErrors
+reprocessCareCreditBatches
+checkPaySimpleAchPayments
+checkPaySimpleAchPayment
+listPaySimpleWebhooks
+deletePaySimpleWebhook
+sendTransworldPlacements
+updateTransworldAccountStatus

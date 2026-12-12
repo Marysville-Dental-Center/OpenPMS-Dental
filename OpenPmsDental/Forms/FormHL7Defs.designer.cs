@@ -39,6 +39,9 @@ namespace OpenPmsDental {
 			this.butDuplicate = new OpenPmsDental.UI.Button();
 			this.butCopy = new OpenPmsDental.UI.Button();
 			this.butHistory = new OpenPmsDental.UI.Button();
+			this.labelSendingApp = new System.Windows.Forms.Label();
+			this.textSendingApp = new System.Windows.Forms.TextBox();
+			this.butSaveSendingApp = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			// 
 			// grid1
@@ -99,9 +102,41 @@ namespace OpenPmsDental {
 			this.butHistory.Text = "History";
 			this.butHistory.Click += new System.EventHandler(this.butHistory_Click);
 			// 
+			// labelSendingApp
+			// 
+			this.labelSendingApp.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelSendingApp.Location = new System.Drawing.Point(560, 9);
+			this.labelSendingApp.Name = "labelSendingApp";
+			this.labelSendingApp.Size = new System.Drawing.Size(192, 23);
+			this.labelSendingApp.TabIndex = 22;
+			this.labelSendingApp.Text = "Sending application (MSH-3)";
+			this.labelSendingApp.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// textSendingApp
+			// 
+			this.textSendingApp.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.textSendingApp.Location = new System.Drawing.Point(756, 9);
+			this.textSendingApp.MaxLength = 20;
+			this.textSendingApp.Name = "textSendingApp";
+			this.textSendingApp.Size = new System.Drawing.Size(128, 23);
+			this.textSendingApp.TabIndex = 23;
+			// 
+			// butSaveSendingApp
+			// 
+			this.butSaveSendingApp.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.butSaveSendingApp.Location = new System.Drawing.Point(891, 8);
+			this.butSaveSendingApp.Name = "butSaveSendingApp";
+			this.butSaveSendingApp.Size = new System.Drawing.Size(75, 24);
+			this.butSaveSendingApp.TabIndex = 24;
+			this.butSaveSendingApp.Text = "Save";
+			this.butSaveSendingApp.Click += new System.EventHandler(this.butSaveSendingApp_Click);
+			// 
 			// FormHL7Defs
 			// 
 			this.ClientSize = new System.Drawing.Size(974, 641);
+			this.Controls.Add(this.butSaveSendingApp);
+			this.Controls.Add(this.textSendingApp);
+			this.Controls.Add(this.labelSendingApp);
 			this.Controls.Add(this.butHistory);
 			this.Controls.Add(this.butDuplicate);
 			this.Controls.Add(this.butCopy);
@@ -123,5 +158,8 @@ namespace OpenPmsDental {
 		private UI.GridOD grid1;
 		private UI.Button butDuplicate;
 		private UI.Button butHistory;
+		private System.Windows.Forms.Label labelSendingApp;
+		private System.Windows.Forms.TextBox textSendingApp;
+		private UI.Button butSaveSendingApp;
 	}
 }

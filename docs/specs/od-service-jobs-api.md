@@ -233,6 +233,6 @@ retires the program's timer for that job in the same release.
 |---|---|---|
 | OS-ALERTS | maintenance reminders, inventory alerts, clock check, radiology, connections; alert recipients and kinds; program part built ([port note](../port-notes/OS-ALERTS.md)) | medium |
 | OS-DATA | claim snapshots, HIE export (the CCD in the API); program part built ([port note OS-DATA](../port-notes/OS-DATA.md)) | medium; HIE large |
-| OS-VENDOR | Podium, CareCredit, PaySimple ACH, Transworld | medium each; Transworld large |
+| OS-VENDOR | Podium, CareCredit, PaySimple ACH, Transworld | medium each; Transworld large; program part built ([port note](../port-notes/OS-VENDOR.md)) |
 | OS-EMAIL | the e-mail area (receive, send, attachments, credentials) and the chart's communication opt-outs (OS-OPTOUT); program part built ([port note](../port-notes/OS-EMAIL.md)) | large |
 | OS-BILLING | repeating, payment plan and recurring charges, Family Balancer, automatic ERA posting; one ordered billing run with SP-STMT's aging and statements | large; program part built ([port note OS-BILLING](../port-notes/OS-BILLING.md)) |

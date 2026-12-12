@@ -5,16 +5,21 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using System.Linq;
 
 namespace OpenPmsDental {
+	///<summary>OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the OpenPMS API sends the invitations. The integration name Podium issued the
+	///practice is a property here (required, no default, never Open Dental's); the API token goes to the API (setSystemProgramLinkCredentials) and is
+	///shown only as set or not set. The computer name and "use service" are gone.</summary>
 	public partial class FormPodiumSetup:FormODBase {
 		private Program _program;
-		private ProgramProperty _programPropertyAPIToken;
-		private ProgramProperty _programPropertyCompName;
+		private ProgramProperty _programPropertyIntegrationName;
 		//list is used to store changes for each clinic to be updated or inserted when saving to DB.
 		private List<ProgramProperty> _listProgramPropertiesChanged;
-		private ProgramProperty _programPropertyUseService;
+		///<summary>The program link as the API served it when the window opened; null until read, or when it could not be.</summary>
+		private SystemProgramLink _systemProgramLink;
 		private ProgramProperty _programPropertyApptSetCompleteMins;
 		private ProgramProperty _programPropertyApptTimeArrivedMins;
 		private ProgramProperty _programPropertyApptTimeDismissedMins;
@@ -53,6 +58,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			if(Podium.EnsureIntegrationNameRow(_program.ProgramNum)) {
+				DataValid.SetInvalid(InvalidType.Programs);
+			}
 			List<long> listUserClinicNums;
 			long clinicNum=0;
 			if(Security.CurUser.ClinicIsRestricted) {//user is clinic restricted and shouldn't have access to HQ
@@ -65,12 +73,11 @@ namespace OpenPmsDental {
 					clinicNum=comboClinic.ClinicNumSelected;
 			}
 			_listProgramProperties=ProgramProperties.GetListForProgramAndClinicWithDefault(_program.ProgramNum,clinicNum);
-			_programPropertyUseService=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.UseService);
 			_programPropertyApptSetCompleteMins=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.ApptSetCompletedMinutes);
 			_programPropertyApptTimeArrivedMins=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.ApptTimeArrivedMinutes);
 			_programPropertyApptTimeDismissedMins=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.ApptTimeDismissedMinutes);
-			_programPropertyCompName=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.ComputerNameOrIP);
-			_programPropertyAPIToken=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.APIToken);
+			_programPropertyIntegrationName=ProgramProperties.GetForProgram(_program.ProgramNum)
+				.Find(x => x.PropertyDesc==Podium.PropertyDescs.IntegrationName && x.ClinicNum==0);
 			List<ProgramProperty> listProgramPropertiesLocationID=ProgramProperties.GetForProgram(_program.ProgramNum).FindAll(x => x.PropertyDesc==Podium.PropertyDescs.LocationID);
 			_listProgramPropertiesChanged=new List<ProgramProperty>();
 			for(int i=0;i<listProgramPropertiesLocationID.Count;i++) {//If clinics is off, this will only grab the program property with a 0 clinic num (_listUserClinicNums will only have 0).
@@ -83,12 +90,10 @@ namespace OpenPmsDental {
 			_programPropertyNewPatTriggerType=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.NewPatientTriggerType);
 			_programPropertyExistingPatTriggerType=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.ExistingPatientTriggerType);
 			_programPropertyShowCommlogsInChartAndAccount=_listProgramProperties.Find(x => x.PropertyDesc==Podium.PropertyDescs.ShowCommlogsInChartAndAccount);
-			if(_programPropertyUseService==null
-				|| _programPropertyApptSetCompleteMins==null
+			if(_programPropertyApptSetCompleteMins==null
 				|| _programPropertyApptTimeArrivedMins==null
 				|| _programPropertyApptTimeDismissedMins==null
-				|| _programPropertyCompName==null
-				|| _programPropertyAPIToken==null
+				|| _programPropertyIntegrationName==null
 				|| _programPropertyNewPatTriggerType==null
 				|| _programPropertyExistingPatTriggerType==null
 				|| _programPropertyShowCommlogsInChartAndAccount==null)
@@ -98,6 +103,34 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillForm();
+		}
+
+		///<summary>OS-VENDOR: whether the API token is set, read from the API once the window shows (never the token itself).</summary>
+		private async void FormPodiumSetup_Shown(object sender,EventArgs e) {
+			try {
+				if(_program==null) {
+					return;
+				}
+				(SystemProgramLink link,string error)=await ProgramLinksL.ReadLinkAsync(ProgramLinksClient.PartPodium,_program.ProgramNum);
+				if(IsDisposed) {
+					return;
+				}
+				_systemProgramLink=link;
+				FillTokenState(error);
+			}
+			catch(Exception ex) {
+				ApiLog.Write("Podium Setup: the program link could not be read: "+ex.GetType().Name);
+				labelAPITokenState.Text=Lan.g(this,"Unknown");
+			}
+		}
+
+		///<summary>The token's state beside its box; "Unknown" when the API could not be read (the reason is logged; Save tells it again).</summary>
+		private void FillTokenState(string error) {
+			if(_systemProgramLink==null) {
+				labelAPITokenState.Text=Lan.g(this,"Unknown");
+				return;
+			}
+			labelAPITokenState.Text=ProgramLinkRules.GetCredentialStateText(_systemProgramLink,ProgramLinksClient.CredentialPodiumApiToken,0);
 		}
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -169,14 +202,13 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			checkUseService.Checked=PIn.Bool(_programPropertyUseService.PropertyValue);
 			checkShowCommlogsInChart.Checked=PIn.Bool(_programPropertyShowCommlogsInChartAndAccount.PropertyValue);
 			checkEnabled.Checked=_program.Enabled;
 			textApptSetComplete.Text=_programPropertyApptSetCompleteMins.PropertyValue;
 			textApptTimeArrived.Text=_programPropertyApptTimeArrivedMins.PropertyValue;
 			textApptTimeDismissed.Text=_programPropertyApptTimeDismissedMins.PropertyValue;
-			textCompNameOrIP.Text=_programPropertyCompName.PropertyValue;
-			textAPIToken.Text=_programPropertyAPIToken.PropertyValue;
+			textIntegrationName.Text=ProgramLinkRules.GetIdentifierShown(_programPropertyIntegrationName.PropertyValue,isPodium:true);
+			textAPIToken.Text="";//Write-only: the token is the API's; a typed one is sent on Save.
 			ProgramProperty programProperty=_listProgramPropertiesChanged.Find(x => x.ClinicNum==_clinicNum);
 			if(programProperty==null) {
 				textLocationID.Text=_listProgramPropertiesChanged.Find(x => x.ClinicNum==0).PropertyValue;//Default to showing the HQ value when filling info for a clinic with no program property.
@@ -208,12 +240,10 @@ namespace OpenPmsDental {
 					radioTimeDismissedNewPat.Checked=true;
 					break;
 			}
-			if(_programPropertyUseService==null
-				|| _programPropertyApptSetCompleteMins==null
+			if(_programPropertyApptSetCompleteMins==null
 				|| _programPropertyApptTimeArrivedMins==null
 				|| _programPropertyApptTimeDismissedMins==null
-				|| _programPropertyCompName==null
-				|| _programPropertyAPIToken==null
+				|| _programPropertyIntegrationName==null
 				|| _programPropertyNewPatTriggerType==null
 				|| _programPropertyExistingPatTriggerType==null
 				|| _programPropertyShowCommlogsInChartAndAccount==null) 
@@ -259,13 +289,11 @@ namespace OpenPmsDental {
 		private void SaveProgram() {
 			SaveClinicCurProgramPropertiesToList();
 			_program.Enabled=checkEnabled.Checked;
-			UpdateProgramProperty(_programPropertyUseService,POut.Bool(checkUseService.Checked));
 			UpdateProgramProperty(_programPropertyShowCommlogsInChartAndAccount,POut.Bool(checkShowCommlogsInChart.Checked));
 			UpdateProgramProperty(_programPropertyApptSetCompleteMins,textApptSetComplete.Text);
 			UpdateProgramProperty(_programPropertyApptTimeArrivedMins,textApptTimeArrived.Text);
 			UpdateProgramProperty(_programPropertyApptTimeDismissedMins,textApptTimeDismissed.Text);
-			UpdateProgramProperty(_programPropertyCompName,textCompNameOrIP.Text);
-			UpdateProgramProperty(_programPropertyAPIToken,textAPIToken.Text);
+			UpdateProgramProperty(_programPropertyIntegrationName,textIntegrationName.Text.Trim());
 			UpdateProgramProperty(_programPropertyNewPatTriggerType,POut.Int((int)_reviewInvitationTriggerNewPat));
 			UpdateProgramProperty(_programPropertyExistingPatTriggerType,POut.Int((int)_reviewInvitationTriggerExistingPat));
 			UpsertProgramPropertiesForClinics();
@@ -301,9 +329,25 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			//OS-VENDOR: the practice's own integration name, required to enable (blank or Open Dental's is refused); a disabled link may keep it blank.
+			string problem=ProgramLinkRules.GetPodiumIntegrationNameProblem(textIntegrationName.Text);
+			if(problem!="" && (checkEnabled.Checked || textIntegrationName.Text.Trim()!="")) {
+				MsgBox.Show(this,problem);
+				return;
+			}
 			SaveProgram();
 			if(_hasProgramPropertyChanged) {
 				DataValid.SetInvalid(InvalidType.Programs);
+			}
+			//OS-VENDOR: a typed token goes to the API, never into the database. On a refusal the window stays open with the token typed.
+			if(textAPIToken.Text!="") {
+				Dictionary<string,string> dictValues=new Dictionary<string,string> { { ProgramLinksClient.CredentialPodiumApiToken,textAPIToken.Text } };
+				if(!ProgramLinksL.TryRun(Lan.g(this,"Sending the API token to the OpenPMS API..."),"Sending Podium's API token",
+					x => x.SetCredentials(ProgramLinksClient.PartPodium,_program.ProgramNum,0,ProgramLinkRules.GetCredentialsToSend(dictValues))))
+				{
+					return;
+				}
+				textAPIToken.Text="";
 			}
 			DialogResult=DialogResult.OK;
 		}

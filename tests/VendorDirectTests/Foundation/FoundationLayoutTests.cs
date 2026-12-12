@@ -69,8 +69,8 @@ namespace VendorDirectTests.Foundation {
 			string root=GetRepositoryRoot();
 			ProjectFile projectFileBusiness=ProjectFile.Load(Path.Combine(root,@"OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj"));
 			foreach(string stub in new[] { @"WebBridges\Google\GoogleTokenCache.cs",@"WebBridges\Google\GoogleOAuthSettings.cs",
-				@"WebBridges\Erx\NewCrop\NewCropConfig.cs",@"WebBridges\PDMP\PdmpHttp.cs",@"WebBridges\PDMP\PdmpCertificate.cs",
-				@"WebBridges\PaySimpleAchStatusSync.cs" })
+				@"WebBridges\Erx\NewCrop\NewCropConfig.cs",@"WebBridges\PDMP\PdmpHttp.cs",@"WebBridges\PDMP\PdmpCertificate.cs" })
+				//OS-VENDOR: WebBridges\PaySimpleAchStatusSync.cs moved to the OpenPMS API (checkPaySimpleAchPayments).
 			{
 				Assert.IsTrue(File.Exists(Path.Combine(root,"OpenPmsDentalBusiness",stub)),stub);
 				projectFileBusiness.AssertCompiles(stub);

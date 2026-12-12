@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					}
 					//SRR messages are generated from the service in response to SRM messages, therefore we do not have a user logged in.
 					if(msgType==MessageTypeHL7.SRR) {
-						return "OpenDentalHL7";
+						return Hl7SendingApplication.Get();//OS-VENDOR: Open PMS's name, a setting (was "OpenDentalHL7")
 					}
 					if(Security.CurUser!=null) {
 						return Security.CurUser.UserName;

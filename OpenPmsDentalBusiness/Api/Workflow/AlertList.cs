@@ -55,6 +55,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Supply,
 		///<summary>OS-ALERTS: a radiology orders alert (/providers/{n}): the user's Radiology Order List.</summary>
 		Provider,
+		///<summary>OS-VENDOR: CareCredit's rows (/carecredit/responses, a batch's errors): CareCredit Transactions.</summary>
+		CareCreditTransactions,
+		///<summary>OS-VENDOR: a payment (/payments/{n}, a PaySimple ACH payment that failed): the payment.</summary>
+		Payment,
+		///<summary>OS-VENDOR: a program link (/programlinks/{n}, its credentials refused, a host key refused): its setup window.</summary>
+		ProgramLink,
 	}
 
 	///<summary>Where Open goes: the kind, the number it names (the intervention, the delivery or batch, the payer, the run, the job) and, for Runs,
@@ -92,6 +98,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "Supply Inventory";
 					case AlertOpenKind.Provider:
 						return "Radiology Order List";
+					case AlertOpenKind.CareCreditTransactions:
+						return "CareCredit Transactions";
+					case AlertOpenKind.Payment:
+						return "the payment";
+					case AlertOpenKind.ProgramLink:
+						return "the program link's setup";
 				}
 				return "";
 			}
@@ -208,6 +220,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string KindStock="Stock";
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
 			+@"|workflow/jobs|maintitems|supplies|providers)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
+		///<summary>OS-VENDOR: the program links' resources (a payment, a program link, CareCredit's rows with or without a row's number).</summary>
+		private static readonly Regex _regexResourceVendor=new Regex(@"^(?:/api/v1)?/(?:(payments|programlinks)/([1-9][0-9]{0,18})"
+			+@"|(carecredit/responses)(?:/[1-9][0-9]{0,18})?)$",RegexOptions.CultureInvariant);
 
 		///<summary>The program's unread alerts for the menu: the items less the ones this user read, as Open Dental counts them (never below 0).</summary>
 		public static int GetProgramUnread(int countAlertItems,int countAlertReads) {
@@ -464,6 +479,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return new AlertOpenTarget(AlertOpenKind.Provider,num,0);
 				}
 			}
+			AlertOpenTarget? alertOpenTargetVendor=GetOpenTargetVendor(resource);
+			if(alertOpenTargetVendor!=null) {
+				return alertOpenTargetVendor;
+			}
 			if(workflowAlert.RunNum!=null && workflowAlert.RunNum>0) {
 				return new AlertOpenTarget(AlertOpenKind.WorkflowRuns,workflowAlert.RunNum.Value,Math.Max(0,workflowAlert.JobNum??0));
 			}
@@ -471,6 +490,25 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return new AlertOpenTarget(AlertOpenKind.WorkflowJob,workflowAlert.JobNum.Value,workflowAlert.JobNum.Value);
 			}
 			return AlertOpenTarget.None;
+		}
+
+		///<summary>OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): /carecredit/responses (CareCredit Transactions), /payments/{n} (the
+		///payment) and /programlinks/{n} (the program link's setup window); null for any other resource.</summary>
+		private static AlertOpenTarget? GetOpenTargetVendor(string resource) {
+			Match match=resource.Length<=80 ? _regexResourceVendor.Match(resource) : Match.Empty;
+			if(!match.Success) {
+				return null;
+			}
+			if(match.Groups[3].Success) {
+				return new AlertOpenTarget(AlertOpenKind.CareCreditTransactions,0,0);
+			}
+			if(!long.TryParse(match.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long num)) {
+				return null;
+			}
+			if(match.Groups[1].Value=="payments") {
+				return new AlertOpenTarget(AlertOpenKind.Payment,num,0);
+			}
+			return new AlertOpenTarget(AlertOpenKind.ProgramLink,num,0);
 		}
 
 		///<summary>The selected row's detail under the grid: a program alert's description; a workflow alert's title, detail, code, acknowledgement and

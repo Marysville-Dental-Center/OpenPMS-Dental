@@ -2,10 +2,8 @@
 fields at 194 (the window's at 210) and the picker's box 4 px short of the column's right edge; the Connection group's band under Test connection holds the
 test's result note (labelConnectionStatus, written by the code); Run on this computer (120 px) wrapped its text onto a second, cut line. The group at the content edge to 8 px before the
 Connection group, its fields, the CareCredit admin group and the picker's box on the window's field column and right edge; the
-Connection group 8 px under the result note and the Background group 8 px under it; Run on this computer as wide as its text with the
-computer label right-aligned 6 px before it on its row."""
-
-import grid_tools as g
+Connection group 8 px under the result note and the Background group 8 px under it; (OS-VENDOR) the note that the OpenPMS API runs the jobs
+across the Background group's first row."""
 
 
 def layout(h):
@@ -33,9 +31,5 @@ def layout(h):
     h.set("groupConnection", None, None, None, max(t.ny + t.nh, st.ny + st.nh) + 8)
     bg = h.n("groupBackground")
     h.set("groupBackground", None, con.ny + con.nh + 8)
-    r = h.n("butRunHere")
-    rw = g.snap_up((r.text_w or 116) + 20)
-    rx = bg.nw - 8 - rw
-    h.set("butRunHere", rx, 26, rw, H)
-    h.set("labelJobComputer", 8, 26, rx - 6 - 8, H)
-    h.text_align("labelJobComputer", "MiddleRight")
+    # OS-VENDOR: Run on this computer and the computer label went (the OpenPMS API runs the jobs); its note spans the group's row.
+    h.set("labelApiRuns", 8, 26, bg.nw - 8 - 8, H)

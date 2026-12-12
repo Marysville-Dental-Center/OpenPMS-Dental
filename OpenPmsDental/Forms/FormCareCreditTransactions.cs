@@ -195,10 +195,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No expired batches are selected to reprocess.");
 				return;
 			}
-			for(int i=0;i<listCareCreditWebResponseExpiredBatches.Count;i++) {
-				listCareCreditWebResponseExpiredBatches[i].ProcessingStatus=CareCreditWebStatus.Pending;
-				listCareCreditWebResponseExpiredBatches[i].DateTimePending=DateTime.Now;
-				CareCreditWebResponses.Update(listCareCreditWebResponseExpiredBatches[i]);
+			//OS-VENDOR: the OpenPMS API writes the rows (reprocessCareCreditBatches): ExpiredBatch to Pending, pending from now.
+			List<long> listNums=listCareCreditWebResponseExpiredBatches.Select(x => x.CareCreditWebResponseNum).ToList();
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Reprocessing the expired batches..."),"Reprocessing the expired batches",
+				x => x.ReprocessCareCreditBatches(listNums),out OpenPmsDentalBusiness.Api.SystemCareCreditResponseChanges _,out _))
+			{
+				return;
 			}
 			FillGrids();
 			MsgBox.Show(this,"Expired batches reprocessed.");
@@ -213,17 +215,18 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No items selected.");
 				return;
 			}
+			//OS-VENDOR: the OpenPMS API acknowledges them (acknowledgeCareCreditErrors) and counts those it skips for a closed merchant.
+			List<long> listNums=listCareCreditWebResponses.FindAll(x => x.ProcessingStatus!=CareCreditWebStatus.ErrorAcknowledged)
+				.Select(x => x.CareCreditWebResponseNum).ToList();
 			long countMerchantClosed=0;
-			for(int i=0;i<listCareCreditWebResponses.Count;i++) {
-				if(listCareCreditWebResponses[i].ProcessingStatus==CareCreditWebStatus.ErrorAcknowledged) {
-					continue;
+			if(listNums.Count>0) {
+				if(!ProgramLinksL.TryRun(Lan.g(this,"Acknowledging the errors..."),"Acknowledging the CareCredit errors",
+					x => x.AcknowledgeCareCreditErrors(listNums),out OpenPmsDentalBusiness.Api.SystemCareCreditResponseChanges systemCareCreditResponseChanges,
+					out _))
+				{
+					return;
 				}
-				bool isMerchantClosed=listCareCreditWebResponses[i].LastResponseStr.ToLower().Contains("merchant closed");
-				if(isMerchantClosed) {
-					countMerchantClosed++;
-					continue;
-				}
-				CareCreditWebResponses.UpdateProcessingWebStatus(listCareCreditWebResponses[i],CareCreditWebStatus.ErrorAcknowledged);
+				countMerchantClosed=systemCareCreditResponseChanges?.SkippedMerchantClosed??0;
 			}
 			string merchantClosedError="";
 			if(countMerchantClosed > 0) {

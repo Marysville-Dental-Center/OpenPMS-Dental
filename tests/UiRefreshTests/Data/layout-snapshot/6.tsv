@@ -515,6 +515,9 @@ OpenPmsDental/Forms/FormHL7Defs.designer.cs	grid2	491,36	475,561
 OpenPmsDental/Forms/FormHL7Defs.designer.cs	butDuplicate	684,609	89,24	
 OpenPmsDental/Forms/FormHL7Defs.designer.cs	butCopy	208,609	75,24	
 OpenPmsDental/Forms/FormHL7Defs.designer.cs	butHistory	8,8	75,24	
+OpenPmsDental/Forms/FormHL7Defs.designer.cs	labelSendingApp	560,9	192,23	
+OpenPmsDental/Forms/FormHL7Defs.designer.cs	textSendingApp	756,9	128,23	
+OpenPmsDental/Forms/FormHL7Defs.designer.cs	butSaveSendingApp	891,8	75,24	
 OpenPmsDental/Forms/FormHL7Defs.designer.cs	.			974,641
 OpenPmsDental/Forms/FormImageCatMerge.designer.cs	butMerge	517,217	75,24	
 OpenPmsDental/Forms/FormImageCatMerge.designer.cs	groupBoxInto	8,8	584,76	

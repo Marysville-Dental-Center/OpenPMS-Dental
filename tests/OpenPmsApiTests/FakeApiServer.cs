@@ -124,6 +124,8 @@ namespace OpenPmsApi.Tests {
 		public FakeEventsApi? Events { get; set; }
 		///<summary>SP-RECALL: the recalls area (FakeRecallsApi), served when a test adds FakeRecallsApi.MakePart to ListPartsExtra.</summary>
 		public FakeRecallsApi Recalls { get; }=new FakeRecallsApi();
+		///<summary>OS-VENDOR: the program links (/programlinks, /carecredit, /paysimple, /transworld) this server serves, or null (none).</summary>
+		public FakeProgramLinksApi? ProgramLinks { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -313,6 +315,7 @@ namespace OpenPmsApi.Tests {
 				SchedulingRules?.AddToCapabilities(systemCapabilities);
 				Predeterminations?.AddToCapabilities(systemCapabilities);
 				Billing?.AddToCapabilities(systemCapabilities);
+				ProgramLinks?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
@@ -372,6 +375,12 @@ namespace OpenPmsApi.Tests {
 				|| (path.StartsWith("/patients/",StringComparison.Ordinal) && path.EndsWith("/CommOptOuts",StringComparison.Ordinal))))
 			{
 				return Email.Answer(recordedRequest,method,path);
+			}
+			//OS-VENDOR: the program links, when a test gave the server them (FakeProgramLinksApi).
+			if(ProgramLinks!=null && (path.StartsWith("/programlinks",StringComparison.Ordinal) || path.StartsWith("/carecredit/",StringComparison.Ordinal)
+				|| path.StartsWith("/paysimple/",StringComparison.Ordinal) || path.StartsWith("/transworld/",StringComparison.Ordinal)))
+			{
+				return ProgramLinks.Answer(recordedRequest,method,path);
 			}
 			//CRM-1: the communication part, when a test gave the server one (FakeCommApi).
 			if(Comm!=null && path.StartsWith("/comm/",StringComparison.Ordinal)) {

@@ -192,6 +192,7 @@ namespace UiRefreshTests {
 							ClaimDeliveryGallery.Prepare(root,window,state);//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (states delivery*)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
+							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks

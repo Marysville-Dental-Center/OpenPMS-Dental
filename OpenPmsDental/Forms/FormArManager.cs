@@ -10,6 +10,8 @@ using OpenPmsDental.UI;
 using OpenPmsDentalStorage;
 using OpenPmsDentalStorage.Core;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
@@ -699,9 +701,9 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Fills listClinicsSkipped with ClinicNums for those clinics that fail connection detail validation. A clinic skipped because the
-		///SFTP server's host key was refused (SshHostKeyCheck) is reported here, with the refusal; when that leaves no clinic to send for, returns false
-		///so the caller stops without its own message.</summary>
+		///<summary>Fills listClinicsSkipped with ClinicNums for those clinics that fail connection detail validation. A clinic whose connection test
+		///failed in the OpenPMS API (a refused SSH host key among the reasons) is reported here, with the reason; when that leaves no clinic to send
+		///for, or no test could be made, returns false so the caller stops without its own message.</summary>
 		///<param name="listClinicNums">The list of ClinicNums whose connection details should be validated by connecting to the sftp server.</param>
 		private bool ValidateSendUpdateData(List<long> listClinicNums,out List<long> listClinicsSkipped) {
 			listClinicsSkipped=new List<long>();
@@ -717,9 +719,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The Transworld program link is not setup.  Try again after entering the program link properties.");
 				return false;
 			}
-			Cursor=Cursors.WaitCursor;
-			//key=the message of a host key refusal, value=the clinics skipped for it (clinics that share the server share the message)
-			Dictionary<string,List<long>> dictRefusalClinicNums=new Dictionary<string,List<long>>();
+			//OS-VENDOR: the OpenPMS API tests each clinic's connection (testSystemProgramLink), with the password it holds. A refused SSH host key is
+			//recorded by the API for Setup, SSH Host Keys; its message says so.
+			List<long> listClinicNumsToTest=new List<long>();
 			foreach(long clinicNum in listClinicNums.Distinct()) {
 				if(!PrefC.HasClinicsEnabled && clinicNum>0) {
 					continue;//Only test the HQ clinic (ClinicNum=0) if clinics are not enabled
@@ -730,25 +732,42 @@ namespace OpenPmsDental {
 					listClinicsSkipped.Add(clinicNum);
 					continue;
 				}
-				if(!TsiTransLogs.ValidateClinicSftpDetails(listProgProps,out string refusalMessage)) {
-					listClinicsSkipped.Add(clinicNum);
-					if(refusalMessage!=null) {
-						if(!dictRefusalClinicNums.ContainsKey(refusalMessage)) {
-							dictRefusalClinicNums[refusalMessage]=new List<long>();
+				listClinicNumsToTest.Add(clinicNum);
+			}
+			//key=the reason a test failed, value=the clinics skipped for it (clinics that share the server share the reason)
+			Dictionary<string,List<long>> dictRefusalClinicNums=new Dictionary<string,List<long>>();
+			if(listClinicNumsToTest.Count>0) {
+				bool isRun=ProgramLinksL.TryRun(Lan.g(this,"Testing the Transworld connection..."),"Testing the Transworld connection",x => {
+					for(int i=0;i<listClinicNumsToTest.Count;i++) {
+						string reason;
+						try {
+							SystemProgramLinkTest systemProgramLinkTest=x.Test(ProgramLinksClient.PartTransworld,_tsiProg.ProgramNum,listClinicNumsToTest[i]);
+							if(systemProgramLinkTest.Passed) {
+								continue;
+							}
+							reason=ProgramLinkRules.GetTestText(systemProgramLinkTest);
 						}
-						dictRefusalClinicNums[refusalMessage].Add(clinicNum);
+						catch(ApiException ex) {
+							ApiLog.Write("Testing the Transworld connection for a clinic: "+ex.ToLogLine());
+							reason=ProgramLinkRules.GetRefusalText(ex,"The connection test");
+						}
+						if(!dictRefusalClinicNums.ContainsKey(reason)) {
+							dictRefusalClinicNums[reason]=new List<long>();
+						}
+						dictRefusalClinicNums[reason].Add(listClinicNumsToTest[i]);
 					}
-					continue;
+				});
+				if(!isRun) {
+					return false;//Told already: no test could be made, so nothing is sent.
 				}
+				listClinicsSkipped.AddRange(dictRefusalClinicNums.SelectMany(x => x.Value));
 			}
 			if(PrefC.HasClinicsEnabled && listClinicsSkipped.Contains(0)) {
 				listClinicsSkipped.AddRange(_listClinics.FindAll(x => !_dictClinicProgProps.ContainsKey(x.ClinicNum)).Select(x => x.ClinicNum));
 			}
-			Cursor=Cursors.Default;
 			if(dictRefusalClinicNums.Count==0) {
 				return true;
 			}
-			//The server's host key is not the stored one. Retyping the program link does not help; Setup, SSH Host Keys does, as the message says.
 			List<long> listClinicNumsSkipped=listClinicsSkipped;//an out parameter cannot be used in a lambda
 			bool isNothingToSend=_dictClinicProgProps.All(x => listClinicNumsSkipped.Contains(x.Key));
 			StringBuilder stringBuilder=new StringBuilder();
@@ -756,7 +775,7 @@ namespace OpenPmsDental {
 				if(stringBuilder.Length>0) {
 					stringBuilder.Append("\r\n\r\n");
 				}
-				stringBuilder.Append(Lan.g(this,"The SFTP server of the Transworld (TSI) program link was refused for its SSH host key"));
+				stringBuilder.Append(Lan.g(this,"The SFTP connection of the Transworld (TSI) program link failed"));
 				if(PrefC.HasClinicsEnabled) {
 					stringBuilder.Append(" "+Lan.g(this,"for these clinics")+": "+string.Join(", ",kvp.Value.Select(x => Clinics.GetAbbr(x,_listClinics))));
 				}
@@ -1473,232 +1492,37 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				return;
 			}
-			//dictionary key=PatNum, value=dictionary key=Tuple<TsiFKeyType,long>, value=TsiTrans with that type and key for that pat.  Used for placement
-			//msgs to keep all trans for a fam associated with the placement msg to determine later if the past account details were changed after being
-			//placed for collection with Transworld.
-			Dictionary<long,Dictionary<Tuple<TsiFKeyType,long>,TsiTrans>> dictPatTrans=Ledgers.GetDictTransForGuars(listPatAging.Select(x => x.PatNum).ToList());
 			#endregion Get and Validate Data
-			#region Create Messages and TsiTransLogs
-			Dictionary<long,Dictionary<long,string>> dictClinicUpdateMsgs=new Dictionary<long,Dictionary<long,string>>();
-			Dictionary<long,Dictionary<long,string>> dictClinicPlacementMsgs=new Dictionary<long,Dictionary<long,string>>();
-			Dictionary<long,List<TsiTransLog>> dictClinicNumListTransLogs=new Dictionary<long,List<TsiTransLog>>();
+			#region Send through the OpenPMS API
+			//OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the OpenPMS API makes the placement files (a reinstatement for an account suspended
+			//less than 50 days ago), uploads one per clinic, writes the tsitranslog rows, the families' collection billing type and the security log
+			//entries (sendTransworldPlacements). The checks and questions above, and the appointment restriction below, stay here.
 			List<long> listFailedPatNums=new List<long>();
+			List<long> listPatNumsToSend=new List<long>();
 			foreach(PatAging pAgingCur in listPatAging) {
 				long clinicNum=PrefC.HasClinicsEnabled?pAgingCur.ClinicNum:0;
 				if(listClinicsSkipped.Contains(clinicNum)) {
 					listFailedPatNums.Add(pAgingCur.PatNum);
 					continue;
 				}
-				string clientID="";
-				List<ProgramProperty> listProgProps;
-				if(!_dictClinicProgProps.TryGetValue(clinicNum,out listProgProps) && !_dictClinicProgProps.TryGetValue(0,out listProgProps)) {
-					listClinicsSkipped.Add(clinicNum);
-					listFailedPatNums.Add(pAgingCur.PatNum);
-					continue;
-				}
-				if(serviceType==TsiServiceType.Accelerator) {
-					clientID=listProgProps.Find(x => x.PropertyDesc=="ClientIdAccelerator")?.PropertyValue??"";
+				listPatNumsToSend.Add(pAgingCur.PatNum);
+			}
+			string messageSend="";
+			if(listPatNumsToSend.Count>0) {
+				Cursor=Cursors.Default;
+				if(ProgramLinksL.TryRun(Lan.g(this,"Sending the accounts to Transworld..."),"Sending the accounts to Transworld",
+					x => x.SendTransworldPlacements(listPatNumsToSend,ProgramLinkRules.GetTransworldServiceType(serviceType.ToString())),
+					out SystemTransworldSendResult systemTransworldSendResult,out _))
+				{
+					TransworldSendSummary transworldSendSummary=ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,listPatNumsToSend);
+					listFailedPatNums.AddRange(transworldSendSummary.PatNumsNotSent);
+					messageSend=transworldSendSummary.Message;
 				}
 				else {
-					clientID=listProgProps.Find(x => x.PropertyDesc=="ClientIdCollection")?.PropertyValue??"";
-				}
-				try {
-					//find most recent account change log less than 50 days ago and if it was a suspend trans send reinstate update msg instead of placement msg
-					TsiTransLog logMostRecentAcctChange=pAgingCur.ListTsiLogs
-						.Find(x => x.TransType.In(TsiTransType.CN,TsiTransType.PF,TsiTransType.PL,TsiTransType.PT,TsiTransType.RI,TsiTransType.SS)
-							&& x.TransDateTime>=DateTime.Today.AddDays(-50));
-					if(logMostRecentAcctChange!=null && logMostRecentAcctChange.TransType==TsiTransType.SS) {
-						//most recent account change trans was less than 50 days ago and was to suspend the account, so generate and send update message to reinstate
-						string updateStatusMsg=TsiMsgConstructor.GenerateUpdate(pAgingCur.PatNum,clientID,TsiTransType.RI,0.00,pAgingCur.AmountDue);
-						if(!dictClinicUpdateMsgs.ContainsKey(clinicNum)) {
-							dictClinicUpdateMsgs[clinicNum]=new Dictionary<long,string>();
-						}
-						dictClinicUpdateMsgs[clinicNum].Add(pAgingCur.PatNum,updateStatusMsg);
-						if(!dictClinicNumListTransLogs.ContainsKey(clinicNum)) {
-							dictClinicNumListTransLogs[clinicNum]=new List<TsiTransLog>();
-						}
-						dictClinicNumListTransLogs[clinicNum].Add(new TsiTransLog() {
-							PatNum=pAgingCur.PatNum,
-							UserNum=Security.CurUser.UserNum,
-							TransType=TsiTransType.RI,
-							//TransDateTime=DateTime.Now,//set on insert, not editable by user
-							//ServiceType=TsiServiceType.Accelerator,//only used for placement messages
-							//ServiceCode=TsiServiceCode.Diplomatic,//only used for placement messages
-							ClientId=clientID,
-							TransAmt=0.00,
-							AccountBalance=pAgingCur.AmountDue,
-							FKeyType=TsiFKeyType.None,//only used for account trans updates
-							FKey=0,//only used for account trans updates
-							RawMsgText=updateStatusMsg,
-							ClinicNum=clinicNum,
-							DictTransByType=new Dictionary<Tuple<TsiFKeyType,long>,TsiTrans>()//sets string field TransJson to empty string
-						});
-					}
-					else {
-						string msg=TsiMsgConstructor.GeneratePlacement(pAgingCur,clientID,serviceType);
-						if(!dictClinicPlacementMsgs.ContainsKey(clinicNum)) {
-							dictClinicPlacementMsgs[clinicNum]=new Dictionary<long,string>();
-						}
-						dictClinicPlacementMsgs[clinicNum].Add(pAgingCur.PatNum,msg);
-						TsiTransLog logCur=new TsiTransLog() {
-							PatNum=pAgingCur.PatNum,
-							UserNum=Security.CurUser.UserNum,
-							TransType=TsiTransType.PL,
-							//TransDateTime=DateTime.Now,//set on insert, not editable by user
-							ServiceType=serviceType,
-							ServiceCode=TsiServiceCode.Diplomatic,
-							ClientId=clientID,
-							TransAmt=0.00,
-							AccountBalance=pAgingCur.AmountDue,
-							FKeyType=TsiFKeyType.None,//not used for placement messages
-							FKey=0,//not used for placement messages
-							RawMsgText=msg,
-							ClinicNum=clinicNum,
-							DictTransByType=new Dictionary<Tuple<TsiFKeyType,long>,TsiTrans>()//sets string field TransJson to empty string
-						};
-						Dictionary<Tuple<TsiFKeyType,long>,TsiTrans> dictPatCurTrans;
-						if(dictPatTrans.TryGetValue(logCur.PatNum,out dictPatCurTrans)) {
-							logCur.DictTransByType=new Dictionary<Tuple<TsiFKeyType,long>,TsiTrans>(dictPatCurTrans);//sets TransJson to Json serialized string
-						}
-						if(!dictClinicNumListTransLogs.ContainsKey(clinicNum)) {
-							dictClinicNumListTransLogs[clinicNum]=new List<TsiTransLog>();
-						}
-						dictClinicNumListTransLogs[clinicNum].Add(logCur);
-						if(!CompareDouble.IsEqual(logCur.AccountBalance,logCur.DictTransByType.Sum(x => x.Value.TranAmt))) {
-							throw new ApplicationException("The guarantor's amount due does not match the sum of ledger transactions.  The following guarantor was "
-								+"not sent to Transworld.  Try running aging and/or Database Maintenance and then try sending this guarantor again.\r\n"
-								+"Patient: "+pAgingCur.PatNum+" - "+pAgingCur.PatName);
-						}
-					}
-				}
-				catch(ApplicationException ex) {
-					listFailedPatNums.Add(pAgingCur.PatNum);
-					if(dictClinicUpdateMsgs.ContainsKey(clinicNum)) {
-						dictClinicUpdateMsgs[clinicNum].Remove(pAgingCur.PatNum);
-					}
-					if(dictClinicPlacementMsgs.ContainsKey(clinicNum)) {
-						dictClinicPlacementMsgs[clinicNum].Remove(pAgingCur.PatNum);
-					}
-					if(dictClinicNumListTransLogs.ContainsKey(clinicNum)) {
-						dictClinicNumListTransLogs[clinicNum].RemoveAll(x => x.PatNum==pAgingCur.PatNum);
-					}
-					Cursor=Cursors.Default;
-					if(MsgBox.Show(this,MsgBoxButtons.YesNo,ex.Message+"\r\nDo you want to continue attempting to send the remaining accounts?")) {
-						Cursor=Cursors.WaitCursor;
-						continue;
-					}
-					else {
-						break;
-					}
+					listFailedPatNums.AddRange(listPatNumsToSend);
 				}
 			}
-			#endregion Create Messages and TsiTransLogs
-			#region Send Clinic Batch Placement Files, Insert TsiTransLogs, and Update Patient Billing Types
-			foreach(KeyValuePair<long,Dictionary<long,string>> kvp in dictClinicPlacementMsgs) {
-				if(kvp.Value.Count<1) {
-					continue;
-				}
-				List<ProgramProperty> listProps=new List<ProgramProperty>();
-				if(!_dictClinicProgProps.TryGetValue(kvp.Key,out listProps) && !_dictClinicProgProps.TryGetValue(0,out listProps)) {
-					//should never happen, dictClinicProps should contain all clinicNums the user has access to, including clinicnum 0
-					listFailedPatNums.AddRange(kvp.Value.Keys);
-					continue;
-				}
-				string sftpAddress=listProps.Find(x => x.PropertyDesc=="SftpServerAddress")?.PropertyValue??"";
-				int sftpPort;
-				if(!int.TryParse(listProps.Find(x => x.PropertyDesc=="SftpServerPort")?.PropertyValue??"",out sftpPort)) {
-					sftpPort=22;//default to port 22
-				}
-				string userName=listProps.Find(x => x.PropertyDesc=="SftpUsername")?.PropertyValue??"";
-				string userPassword=Secrets.TryDecrypt(listProps.Find(x => x.PropertyDesc=="SftpPassword")?.PropertyValue??"");
-				byte[] fileContents=Encoding.ASCII.GetBytes(TsiMsgConstructor.GetPlacementFileHeader()+"\r\n"+string.Join("\r\n",kvp.Value.Values));
-				try {
-					TaskStateUpload state=new Sftp.Upload(sftpAddress,userName,userPassword,SshHostKeys.Store,sftpPort) {
-						Folder="/xfer/incoming",
-						FileName="TsiPlacements_"+DateTime.Now.ToString("yyyyMMddhhmmss")+".txt",
-						ByteArray=fileContents,
-						HasExceptions=true
-					};
-					state.Execute();
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-					listFailedPatNums.AddRange(kvp.Value.Keys);
-					continue;
-				}
-				//Upload was successful
-				List<TsiTransLog> listLogsForInsert=new List<TsiTransLog>();
-				//dictClinicNumListTransLogs should always contain the same clinicNums as dictClinicMsgs, so this should always insert the messages,
-				//i.e. TryGetValue never returns false
-				if(dictClinicNumListTransLogs.TryGetValue(kvp.Key,out listLogsForInsert)) {
-					TsiTransLogs.InsertMany(listLogsForInsert);
-				}
-				//update all family billing types to the collection bill type
-				List<Patient> listAllPats=Patients.GetFamilies(kvp.Value.Keys.ToList()).SelectMany(x => x.ListPats).ToList();
-				Patients.UpdateAllFamilyBillingTypes(_collectionBillType.DefNum,kvp.Value.Keys.ToList());
-				foreach(Patient pat in listAllPats) {
-					if(pat.BillingType==_collectionBillType.DefNum) {
-						continue;
-					}
-					string logTxt="Patient billing type changed from '"+Defs.GetName(DefCat.BillingTypes,pat.BillingType)+"' to '"+_collectionBillType.ItemName
-						+"' due to the account being sent to Transworld from the A/R Manager.";
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientBillingEdit,pat.PatNum,logTxt);
-				}
-			}
-			#endregion Send Clinic Batch Placement Files, Insert TsiTransLogs, and Update Patient Billing Types
-			#region Send Clinic Batch Update Files, Insert TsiTransLogs, and Update Patient Billing Types
-			foreach(KeyValuePair<long,Dictionary<long,string>> kvp in dictClinicUpdateMsgs) {
-				if(kvp.Value.Count<1) {
-					continue;
-				}
-				List<ProgramProperty> listProps=new List<ProgramProperty>();
-				if(!_dictClinicProgProps.TryGetValue(kvp.Key,out listProps) && !_dictClinicProgProps.TryGetValue(0,out listProps)) {
-					//should never happen, dictClinicProps should contain all clinicNums the user has access to, including clinicnum 0
-					listFailedPatNums.AddRange(kvp.Value.Keys);
-					continue;
-				}
-				string sftpAddress=listProps.Find(x => x.PropertyDesc=="SftpServerAddress")?.PropertyValue??"";
-				int sftpPort;
-				if(!int.TryParse(listProps.Find(x => x.PropertyDesc=="SftpServerPort")?.PropertyValue??"",out sftpPort)) {
-					sftpPort=22;//default to port 22
-				}
-				string userName=listProps.Find(x => x.PropertyDesc=="SftpUsername")?.PropertyValue??"";
-				string userPassword=Secrets.TryDecrypt(listProps.Find(x => x.PropertyDesc=="SftpPassword")?.PropertyValue??"");
-				byte[] fileContents=Encoding.ASCII.GetBytes(TsiMsgConstructor.GetUpdateFileHeader()+"\r\n"+string.Join("\r\n",kvp.Value.Values));
-				try {
-					TaskStateUpload state=new Sftp.Upload(sftpAddress,userName,userPassword,SshHostKeys.Store,sftpPort) {
-						Folder="/xfer/incoming",
-						FileName="TsiUpdates_"+DateTime.Now.ToString("yyyyMMddhhmmss")+".txt",
-						ByteArray=fileContents,
-						HasExceptions=true
-					};
-					state.Execute();
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-					listFailedPatNums.AddRange(kvp.Value.Keys);
-					continue;
-				}
-				//Upload was successful
-				List<TsiTransLog> listLogsForInsert=new List<TsiTransLog>();
-				//dictClinicNumListTransLogs should always contain the same clinicNums as dictClinicMsgs, so this should always insert the messages,
-				//i.e. TryGetValue never returns false
-				if(dictClinicNumListTransLogs.TryGetValue(kvp.Key,out listLogsForInsert)) {
-					TsiTransLogs.InsertMany(listLogsForInsert);
-				}
-				//update all family billing types to the collection bill type
-				List<Patient> listAllPats=Patients.GetFamilies(kvp.Value.Keys.ToList()).SelectMany(x => x.ListPats).ToList();
-				Patients.UpdateAllFamilyBillingTypes(_collectionBillType.DefNum,kvp.Value.Keys.ToList());
-				foreach(Patient pat in listAllPats) {
-					if(pat.BillingType==_collectionBillType.DefNum) {
-						continue;
-					}
-					string logTxt="Patient billing type changed from '"+Defs.GetName(DefCat.BillingTypes,pat.BillingType)+"' to '"+_collectionBillType.ItemName
-						+"' due to a status update message being sent to Transworld from the A/R manager.";
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientBillingEdit,pat.PatNum,logTxt);
-				}
-			}
-			#endregion Send Clinic Batch Update Files, Insert TsiTransLogs, and Update Patient Billing Types
+			#endregion Send through the OpenPMS API
 			if(outstandingFound) {
 				string message=Lan.g(this,"Would you like to restrict appointment scheduling for the patients with outstanding claims?");
 				if(MsgBox.Show(MsgBoxButtons.YesNo,message)) {
@@ -1717,7 +1541,11 @@ namespace OpenPmsDental {
 			#endregion FillGrids With Updated Info
 			SetSelectedRows((listPatNumsToReselect.Union(listFailedPatNums)).ToList(),gridCur);
 			Cursor=Cursors.Default;
-			if(listFailedPatNums.Count>0) {
+			if(messageSend!="") {
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(messageSend);
+				msgBoxCopyPaste.ShowDialog();
+			}
+			else if(listFailedPatNums.Count>0) {
 				MessageBox.Show(listFailedPatNums.Count+" "+Lan.g(this,"accounts did not upload successfully.  They have not been marked as sent to "
 					+"TSI and will have to be resent."));
 			}
@@ -2058,146 +1886,48 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a new billing type to assign to the guarantors that are no longer going to be managed by Transworld.");
 				return;
 			}
-			Cursor=Cursors.WaitCursor;
 			Def newBillType=_listBillTypesNoColl[comboNewBillType.SelectedIndex];
 			#endregion Get and Validate Data
-			#region Create Messages and TsiTransLogs
-			//TSI connection details validated, at least one clinic the user has access to is setup with valid connection details
-			Dictionary<long,Dictionary<long,string>> dictClinicMsgs=new Dictionary<long,Dictionary<long,string>>();
-			Dictionary<long,List<TsiTransLog>> dictClinicNumListTransLogs=new Dictionary<long,List<TsiTransLog>>();
+			#region Send through the OpenPMS API
+			//OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the OpenPMS API makes the update files, uploads one per clinic, writes the
+			//tsitranslog rows, the families' new billing type and the security log entries (updateTransworldAccountStatus, Source ArManager).
 			List<long> listFailedPatNums=new List<long>();
+			List<long> listPatNumsToSend=new List<long>();
 			foreach(PatAging pAgingCur in listPatAging) {
 				long clinicNum=PrefC.HasClinicsEnabled?pAgingCur.ClinicNum:0;
 				if(listClinicsSkipped.Contains(clinicNum)) {
 					listFailedPatNums.Add(pAgingCur.PatNum);
 					continue;
 				}
-				List<ProgramProperty> listProgProps;
-				if(!_dictClinicProgProps.TryGetValue(clinicNum,out listProgProps) && !_dictClinicProgProps.TryGetValue(0,out listProgProps)) {
-					listFailedPatNums.Add(pAgingCur.PatNum);
-					listClinicsSkipped.Add(clinicNum);
-					continue;
+				listPatNumsToSend.Add(pAgingCur.PatNum);
+			}
+			string messageSend="";
+			if(listPatNumsToSend.Count>0) {
+				if(ProgramLinksL.TryRun(Lan.g(this,"Updating the accounts with Transworld..."),"Updating the accounts with Transworld",
+					x => x.UpdateTransworldAccountStatus(listPatNumsToSend,transType.ToString(),newBillType.DefNum,"ArManager"),
+					out SystemTransworldSendResult systemTransworldSendResult,out _))
+				{
+					TransworldSendSummary transworldSendSummary=ProgramLinkRules.GetTransworldSendSummary(systemTransworldSendResult,listPatNumsToSend);
+					listFailedPatNums.AddRange(transworldSendSummary.PatNumsNotSent);
+					messageSend=transworldSendSummary.Message;
 				}
-				string clientId="";
-				if(pAgingCur.ListTsiLogs.Count>0) {
-					clientId=pAgingCur.ListTsiLogs[0].ClientId;
-				}
-				if(string.IsNullOrEmpty(clientId)) {
-					clientId=listProgProps.Find(x => x.PropertyDesc=="ClientIdAccelerator")?.PropertyValue;
-				}
-				if(string.IsNullOrEmpty(clientId)) {
-					clientId=listProgProps.Find(x => x.PropertyDesc=="ClientIdCollection")?.PropertyValue;
-				}
-				if(string.IsNullOrEmpty(clientId)) {
-					listFailedPatNums.Add(pAgingCur.PatNum);
-					listClinicsSkipped.Add(clinicNum);
-					continue;
-				}
-				try {
-					string msg=TsiMsgConstructor.GenerateUpdate(pAgingCur.PatNum,clientId,transType,0.00,pAgingCur.AmountDue);
-					if(!dictClinicMsgs.ContainsKey(clinicNum)) {
-						dictClinicMsgs[clinicNum]=new Dictionary<long,string>();
-					}
-					dictClinicMsgs[clinicNum].Add(pAgingCur.PatNum,msg);
-					if(!dictClinicNumListTransLogs.ContainsKey(clinicNum)) {
-						dictClinicNumListTransLogs[clinicNum]=new List<TsiTransLog>();
-					}
-					dictClinicNumListTransLogs[clinicNum].Add(new TsiTransLog() {
-						PatNum=pAgingCur.PatNum,
-						UserNum=Security.CurUser.UserNum,
-						TransType=transType,
-						//TransDateTime=DateTime.Now,//set on insert, not editable by user
-						//ServiceType=TsiServiceType.Accelerator,//only valid for placement msgs
-						//ServiceCode=TsiServiceCode.Diplomatic,//only valid for placement msgs
-						ClientId=clientId,
-						TransAmt=0.00,
-						AccountBalance=pAgingCur.AmountDue,
-						FKeyType=TsiFKeyType.None,//only used for account trans updates
-						FKey=0,//only used for account trans updates
-						RawMsgText=msg,
-						ClinicNum=clinicNum
-						//,TransJson=""//only valid for placement msgs
-					});
-				}
-				catch(ApplicationException ex) {
-					listFailedPatNums.Add(pAgingCur.PatNum);
-					if(dictClinicMsgs.ContainsKey(clinicNum)) {
-						dictClinicMsgs[clinicNum].Remove(pAgingCur.PatNum);
-					}
-					if(dictClinicNumListTransLogs.ContainsKey(clinicNum)) {
-						dictClinicNumListTransLogs[clinicNum].RemoveAll(x => x.PatNum==pAgingCur.PatNum);
-					}
-					Cursor=Cursors.Default;
-					if(MsgBox.Show(this,MsgBoxButtons.YesNo,ex.Message+"\r\nDo you want to continue attempting to send any remaining accounts?")) {
-						Cursor=Cursors.WaitCursor;
-						continue;
-					}
-					else {
-						break;
-					}
+				else {
+					listFailedPatNums.AddRange(listPatNumsToSend);
 				}
 			}
-			#endregion Create Messages and TsiTransLogs
-			#region Send Clinic Batch Files, Insert TsiTransLogs, and Update Patient Billing Types
-			foreach(KeyValuePair<long,Dictionary<long,string>> kvp in dictClinicMsgs) {
-				if(kvp.Value.Count<1) {
-					continue;
-				}
-				List<ProgramProperty> listProps=new List<ProgramProperty>();
-				if(!_dictClinicProgProps.TryGetValue(kvp.Key,out listProps) && !_dictClinicProgProps.TryGetValue(0,out listProps)) {
-					//should never happen, dictClinicProps should contain all clinicNums the user has access to, including clinicnum 0
-					listFailedPatNums.AddRange(kvp.Value.Keys);
-					continue;
-				}
-				string sftpAddress=listProps.Find(x => x.PropertyDesc=="SftpServerAddress")?.PropertyValue??"";
-				int sftpPort;
-				if(!int.TryParse(listProps.Find(x => x.PropertyDesc=="SftpServerPort")?.PropertyValue??"",out sftpPort)) {
-					sftpPort=22;//default to port 22
-				}
-				string userName=listProps.Find(x => x.PropertyDesc=="SftpUsername")?.PropertyValue??"";
-				string userPassword=Secrets.TryDecrypt(listProps.Find(x => x.PropertyDesc=="SftpPassword")?.PropertyValue??"");
-				byte[] fileContents=Encoding.ASCII.GetBytes(TsiMsgConstructor.GetUpdateFileHeader()+"\r\n"+string.Join("\r\n",kvp.Value.Values));
-				try {
-					TaskStateUpload state=new Sftp.Upload(sftpAddress,userName,userPassword,SshHostKeys.Store,sftpPort) {
-						Folder="/xfer/incoming",
-						FileName="TsiUpdates_"+DateTime.Now.ToString("yyyyMMddhhmmss")+".txt",
-						ByteArray=fileContents,
-						HasExceptions=true
-					};
-					state.Execute();
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-					listFailedPatNums.AddRange(kvp.Value.Keys);
-					continue;
-				}
-				//Upload was successful
-				List<TsiTransLog> listLogsForInsert=new List<TsiTransLog>();
-				//dictClinicNumListTransLogs should always contain the same clinicNums as dictClinicMsgs, so this should always insert the messages,
-				//i.e. TryGetValue never returns false
-				if(dictClinicNumListTransLogs.TryGetValue(kvp.Key,out listLogsForInsert)) {
-					TsiTransLogs.InsertMany(listLogsForInsert);
-				}
-				//update all family billing types to the collection bill type if transtype is reinstated, otherwise to the selected new billing type
-				List<Patient> listAllPats=Patients.GetFamilies(kvp.Value.Keys.ToList()).SelectMany(x => x.ListPats).ToList();
-				Def billTypeUpdate=transType==TsiTransType.RI?_collectionBillType:newBillType;
-				Patients.UpdateAllFamilyBillingTypes(billTypeUpdate.DefNum,kvp.Value.Keys.ToList());
-				foreach(Patient pat in listAllPats) {
-					if(pat.BillingType==billTypeUpdate.DefNum) {
-						continue;
-					}
-					string logTxt="Patient billing type changed from '"+Defs.GetName(DefCat.BillingTypes,pat.BillingType)+"' to '"+billTypeUpdate.ItemName
-						+"' due to a status update message being sent to Transworld from the A/R manager.";
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientBillingEdit,pat.PatNum,logTxt);
-				}
-			}
-			#endregion Send Clinic Batch Files, Insert TsiTransLogs, and Update Patient Billing Types
+			#endregion Send through the OpenPMS API
 			RefreshAll();
 			FillGrids(false);
 			Cursor=Cursors.Default;
-			if(listFailedPatNums.Count>0) {
+			if(messageSend!="") {
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(messageSend);
+				msgBoxCopyPaste.ShowDialog();
+			}
+			else if(listFailedPatNums.Count>0) {
 				MessageBox.Show(listFailedPatNums.Count+" "+Lan.g(this,"accounts did not upload successfully.  They have not been marked as sent to "
 					+"collection and will have to be resent."));
+			}
+			if(listFailedPatNums.Count>0) {
 				SetSelectedRows(listFailedPatNums,gridSent);
 			}
 		}

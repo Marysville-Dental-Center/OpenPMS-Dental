@@ -1,5 +1,5 @@
 // Tests for the CareCredit settings rules, the JSON reader and the status map (docs/specs/vendor-direct/carecredit.md section 6). No network,
-// no database.
+// no database. OS-VENDOR: the endpoint, the tested-settings fingerprint and the secret moved to the OpenPMS API with their tests.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Linq;
@@ -20,8 +20,9 @@ namespace VendorDirectTests.CareCreditTests {
 
 		[TestMethod]
 		public void Config_PartnerCode1065IsRefused() {
-			StringAssert.Contains(CareCreditConfig.GetPartnerCodeProblem("1065"),"different software vendor");
-			StringAssert.Contains(CareCreditConfig.GetPartnerCodeProblem(" 1065 "),"different software vendor");
+			//OS-VENDOR: Open Dental's code and a blank one are both "not set": the practice enters the code Synchrony issued it (no default).
+			Assert.AreEqual("Enter the partner code Synchrony issued the practice.",CareCreditConfig.GetPartnerCodeProblem("1065"));
+			Assert.AreEqual("Enter the partner code Synchrony issued the practice.",CareCreditConfig.GetPartnerCodeProblem(" 1065 "));
 			Assert.AreNotEqual("",CareCreditConfig.GetPartnerCodeProblem(""));
 			Assert.AreEqual("",CareCreditConfig.GetPartnerCodeProblem("OFFICE42"));
 			CareCreditConfig config=CareCreditTestData.CreateConfig();
@@ -52,40 +53,12 @@ namespace VendorDirectTests.CareCreditTests {
 		}
 
 		[TestMethod]
-		public void Config_EndpointStaysOnTheApiHost() {
-			CareCreditConfig config=CareCreditTestData.CreateConfig();
-			Assert.AreEqual("https://api.carecredit-sandbox.test/v1/oauth2/token",config.GetEndpoint("/oauth2/token").AbsoluteUri);
-			Assert.AreEqual("https://api.carecredit-sandbox.test/v1/oauth2/token",config.GetEndpoint("oauth2/token").AbsoluteUri);
-			AssertEx.Throws<ArgumentException>(() => config.GetEndpoint("//other.test/x"));
-		}
-
-		[TestMethod]
 		public void Config_HostedPagesOnlyOnTheIhsHost() {
 			CareCreditConfig config=CareCreditTestData.CreateConfig();
 			Assert.IsTrue(config.IsHostedPageUrl("https://pages.carecredit-sandbox.test/apply?sid=abc"));
 			Assert.IsFalse(config.IsHostedPageUrl("https://evil.test/apply?sid=abc"));
 			Assert.IsFalse(config.IsHostedPageUrl("http://pages.carecredit-sandbox.test/apply"));
 			Assert.IsFalse(config.IsHostedPageUrl(""));
-		}
-
-		[TestMethod]
-		public void Config_VerificationFingerprintChangesWithAnySetting() {
-			CareCreditConfig config=CareCreditTestData.CreateConfig();
-			string fingerprint=config.GetVerificationFingerprint();
-			config.VerifiedFingerprint=fingerprint;
-			Assert.IsTrue(config.IsVerified);
-			config.PrefillPath="/other";
-			Assert.AreNotEqual(fingerprint,config.GetVerificationFingerprint());
-			Assert.IsFalse(config.IsVerified);
-			Assert.IsFalse(fingerprint.Contains("office-client-secret"),"The plain secret never goes into a fingerprint.");
-		}
-
-		[TestMethod]
-		public void Config_UnreadableSecretNeedsReentry() {
-			CareCreditConfig config=CareCreditTestData.CreateConfig();
-			config.ClientSecret="";
-			config.IsClientSecretUnreadable=true;
-			Assert.IsTrue(config.GetProblems().Any(x => x.Contains("can't be read")));
 		}
 
 		[TestMethod]

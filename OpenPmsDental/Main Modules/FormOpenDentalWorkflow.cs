@@ -229,12 +229,70 @@ namespace OpenPmsDental {
 						FormRadOrderList formRadOrderList=new FormRadOrderList(Security.CurUser);
 						formRadOrderList.Show();
 						return;
+					case AlertOpenKind.CareCreditTransactions://OS-VENDOR: a batch's errors, CareCredit Transactions as the Reports menu opens it
+						menuItemCareCreditTrans_Click(this,EventArgs.Empty);
+						return;
+					case AlertOpenKind.Payment://OS-VENDOR: a PaySimple ACH payment that failed
+						OpenWorkflowAlertPayment(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.ProgramLink://OS-VENDOR: a program link's credentials or host key refused, its setup window
+						OpenWorkflowAlertProgramLink(alertOpenTarget.Num);
+						return;
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
 				ApiLog.Write("Alerts: a workflow alert's window could not be opened: "+ex.GetType().Name);
 				MsgBox.Show(this,ex.Message);
 			}
+		}
+
+		///<summary>OS-VENDOR: the payment an alert names, in the payment window, as CareCredit Transactions opens one.</summary>
+		private void OpenWorkflowAlertPayment(long payNum) {
+			Payment? payment=Payments.GetPayment(payNum);
+			if(payment==null) {
+				MsgBox.Show(this,"This payment no longer exists.");
+				return;
+			}
+			Patient? patient=Patients.GetPat(payment.PatNum);
+			if(patient==null) {
+				MsgBox.Show(this,"This payment's patient no longer exists.");
+				return;
+			}
+			Family family=Patients.GetFamily(patient.PatNum);
+			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
+			formPayment.ShowDialog();
+		}
+
+		///<summary>OS-VENDOR: the setup window of the program link an alert names (Podium, CareCredit, PaySimple, Transworld), as Program Links opens
+		///it.</summary>
+		private void OpenWorkflowAlertProgramLink(long programNum) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
+			Program? program=Programs.GetProgram(programNum);
+			switch(program?.ProgName) {
+				case nameof(ProgramName.Podium):
+					using(FormPodiumSetup formPodiumSetup=new FormPodiumSetup()) {
+						formPodiumSetup.ShowDialog();
+					}
+					return;
+				case nameof(ProgramName.CareCredit):
+					using(FormCareCreditSetup formCareCreditSetup=new FormCareCreditSetup()) {
+						formCareCreditSetup.ShowDialog();
+					}
+					return;
+				case nameof(ProgramName.PaySimple):
+					using(FormPaySimpleSetup formPaySimpleSetup=new FormPaySimpleSetup()) {
+						formPaySimpleSetup.ShowDialog();
+					}
+					return;
+				case nameof(ProgramName.Transworld):
+					using(FormTransworldSetup formTransworldSetup=new FormTransworldSetup()) {
+						formTransworldSetup.ShowDialog();
+					}
+					return;
+			}
+			MsgBox.Show(this,"This alert's program link has no setup window to open.");
 		}
 
 		private WorkflowAccess? GetWorkflowAccess() {

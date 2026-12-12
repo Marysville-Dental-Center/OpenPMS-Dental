@@ -1,5 +1,7 @@
 # CareCredit (Synchrony) patient financing: direct-to-vendor spec
 
+**OS-VENDOR (2026-12-12):** the whole Synchrony connection (credentials, token, pages, pullbacks, the poll and the QuickScreen batch) moved to the OpenPMS API ([od-service-jobs-api.md](../od-service-jobs-api.md) section 5; [port note](../../port-notes/OS-VENDOR.md)); this draft describes the program's earlier build.
+
 Status: draft, 2026-10-18. Baseline: `main` at `6855026f5`. Vendor: Synchrony Bank, product CareCredit, delivered to practice software through Synchrony's Integrated Hosted Solution (IHS) and its Patient Data Service.
 
 ## Summary

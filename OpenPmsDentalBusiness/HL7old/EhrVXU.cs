@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			_seg=new SegmentHL7("MSH"
 				+"|"//MSH-1 Field Separator (|).  Required (length 1..1).
 				+@"^~\&"//MSH-2 Encoding Characters.  Required (length 4..4).  Component separator (^), then field repetition separator (~), then escape character (\), then Sub-component separator (&).
-				+"|Open Dental"//MSH-3 Sending Application.  Required if known (length unspecified).  Value set HL70361  (guide page 229, "no suggested values defined").  Type HD (guide page 65).
+				+"|"+OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Get()//MSH-3 Sending Application.  Required if known (length unspecified).  Value set HL70361  (guide page 229, "no suggested values defined").  Type HD (guide page 65).
 				+"|"+_sendingFacilityName//MSH-4 Sending Facility.  Required if known (length unspecified).  Value set HL70362 (guide page 229, "no suggested values defined").  Type HD (guide page 65).
 				+"|"//MSH-5 Receiving Application.  Required if known (length unspecified).  Value set HL70361 (guide page 229, "no suggested values defined").  Type HD (guide page 65).
 				+"|EHR Facility"//MSH-6 Receiving Facility.  Required if known (length unspecified).  Value set HL70362 (guide page 229, "no suggested values defined").  Type HD (guide page 65).
@@ -560,7 +560,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				_pat.PatNum.ToString(),//PID-3.1 ID Number.  Required (length 1..15).
 				"",//PID-3.2 Check Digit.  Optional (length 1..1).
 				"",//PID-3.3 Check Digit Scheme.  Required if PID-3.2 is specified.  Not required for our purposes.  Value set HL70061.
-				"Open Dental",//PID-3.4 Assigning Authority.  Required.  Value set HL70363.
+				OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Get(),//PID-3.4 Assigning Authority.  Required.  Value set HL70363.
 				"MR"//PID-3.5 Identifier Type Code.  Required (length 2..5).  Value set HL70203.  MR=medical record number.
 				//PID-3.6 Assigning Facility.  Optional (length undefined).
 				//PID-3.7 Effective Date.  Optional (length 4..8).
@@ -573,7 +573,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					_pat.SSN.Trim(),//PID-3.1 ID Number.  Required (length 1..15).
 					"",//PID-3.2 Check Digit.  Optional (length 1..1).
 					"",//PID-3.3 Check Digit Scheme.  Required if PID-3.2 is specified.  Not required for our purposes.  Value set HL70061.
-					"Open Dental",//PID-3.4 Assigning Authority.  Required.  Value set HL70363.
+					OpenPmsDentalBusiness.HL7.Hl7SendingApplication.Get(),//PID-3.4 Assigning Authority.  Required.  Value set HL70363.
 					"SS"//PID-3.5 Identifier Type Code.  Required (length 2..5).  Value set HL70203.  SS=Social Security Number.
 						//PID-3.6 Assigning Facility.  Optional (length undefined).
 						//PID-3.7 Effective Date.  Optional (length 4..8).

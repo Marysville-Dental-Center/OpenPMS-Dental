@@ -23,14 +23,15 @@ namespace OpenPmsDental{
 		/// the contents of this method with the code editor.
 		/// </summary>
 		private void InitializeComponent() {
-			this.checkUseService = new OpenPmsDental.UI.CheckBox();
+			this.labelApiSends = new System.Windows.Forms.Label();
+			this.labelAPITokenState = new System.Windows.Forms.Label();
 			this.comboClinic = new OpenPmsDental.UI.ComboBoxClinicPicker();
 			this.label9 = new System.Windows.Forms.Label();
 			this.label8 = new System.Windows.Forms.Label();
 			this.label7 = new System.Windows.Forms.Label();
 			this.textLocationID = new System.Windows.Forms.TextBox();
 			this.textAPIToken = new System.Windows.Forms.TextBox();
-			this.textCompNameOrIP = new System.Windows.Forms.TextBox();
+			this.textIntegrationName = new System.Windows.Forms.TextBox();
 			this.groupBox3 = new OpenPmsDental.UI.GroupBox();
 			this.radioTimeDismissedNewPat = new System.Windows.Forms.RadioButton();
 			this.radioTimeArrivedNewPat = new System.Windows.Forms.RadioButton();
@@ -54,14 +55,23 @@ namespace OpenPmsDental{
 			this.groupBox1.SuspendLayout();
 			this.SuspendLayout();
 			// 
-			// checkUseService
+			// labelApiSends
 			// 
-			this.checkUseService.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkUseService.Location = new System.Drawing.Point(212, 113);
-			this.checkUseService.Name = "checkUseService";
-			this.checkUseService.Size = new System.Drawing.Size(187, 20);
-			this.checkUseService.TabIndex = 121;
-			this.checkUseService.Text = "Use service to send invitations";
+			this.labelApiSends.Location = new System.Drawing.Point(212, 113);
+			this.labelApiSends.Name = "labelApiSends";
+			this.labelApiSends.Size = new System.Drawing.Size(312, 20);
+			this.labelApiSends.TabIndex = 121;
+			this.labelApiSends.Text = "The OpenPMS API sends the invitations.";
+			this.labelApiSends.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// labelAPITokenState
+			// 
+			this.labelAPITokenState.Location = new System.Drawing.Point(404, 59);
+			this.labelAPITokenState.Name = "labelAPITokenState";
+			this.labelAPITokenState.Size = new System.Drawing.Size(120, 23);
+			this.labelAPITokenState.TabIndex = 122;
+			this.labelAPITokenState.Text = "Not read yet";
+			this.labelAPITokenState.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// comboClinic
 			// 
@@ -97,7 +107,7 @@ namespace OpenPmsDental{
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(180, 23);
 			this.label7.TabIndex = 116;
-			this.label7.Text = "Computer name or IP (required)";
+			this.label7.Text = "Integration name (required)";
 			this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// textLocationID
@@ -111,15 +121,16 @@ namespace OpenPmsDental{
 			// 
 			this.textAPIToken.Location = new System.Drawing.Point(212, 59);
 			this.textAPIToken.Name = "textAPIToken";
-			this.textAPIToken.Size = new System.Drawing.Size(312, 20);
+			this.textAPIToken.Size = new System.Drawing.Size(188, 20);
 			this.textAPIToken.TabIndex = 114;
+			this.textAPIToken.UseSystemPasswordChar = true;
 			// 
-			// textCompNameOrIP
+			// textIntegrationName
 			// 
-			this.textCompNameOrIP.Location = new System.Drawing.Point(212, 32);
-			this.textCompNameOrIP.Name = "textCompNameOrIP";
-			this.textCompNameOrIP.Size = new System.Drawing.Size(312, 20);
-			this.textCompNameOrIP.TabIndex = 113;
+			this.textIntegrationName.Location = new System.Drawing.Point(212, 32);
+			this.textIntegrationName.Name = "textIntegrationName";
+			this.textIntegrationName.Size = new System.Drawing.Size(312, 20);
+			this.textIntegrationName.TabIndex = 113;
 			// 
 			// groupBox3
 			// 
@@ -313,14 +324,15 @@ namespace OpenPmsDental{
 			this.ClientSize = new System.Drawing.Size(631, 451);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.Controls.Add(this.checkShowCommlogsInChart);
-			this.Controls.Add(this.checkUseService);
+			this.Controls.Add(this.labelApiSends);
+			this.Controls.Add(this.labelAPITokenState);
 			this.Controls.Add(this.comboClinic);
 			this.Controls.Add(this.label9);
 			this.Controls.Add(this.label8);
 			this.Controls.Add(this.label7);
 			this.Controls.Add(this.textLocationID);
 			this.Controls.Add(this.textAPIToken);
-			this.Controls.Add(this.textCompNameOrIP);
+			this.Controls.Add(this.textIntegrationName);
 			this.Controls.Add(this.groupBox3);
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.groupBox1);
@@ -329,6 +341,7 @@ namespace OpenPmsDental{
 			this.Name = "FormPodiumSetup";
 			this.Text = "Podium Setup";
 			this.Load += new System.EventHandler(this.FormPodiumSetup_Load);
+			this.Shown += new System.EventHandler(this.FormPodiumSetup_Shown);
 			this.groupBox3.ResumeLayout(false);
 			this.groupBox2.ResumeLayout(false);
 			this.groupBox1.ResumeLayout(false);
@@ -357,14 +370,15 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.RadioButton radioTimeArrivedNewPat;
 		private System.Windows.Forms.RadioButton radioTimeDismissedNewPat;
 		private OpenPmsDental.UI.GroupBox groupBox3;
-		private System.Windows.Forms.TextBox textCompNameOrIP;
+		private System.Windows.Forms.TextBox textIntegrationName;
 		private System.Windows.Forms.TextBox textAPIToken;
 		private System.Windows.Forms.TextBox textLocationID;
 		private System.Windows.Forms.Label label7;
 		private System.Windows.Forms.Label label8;
 		private System.Windows.Forms.Label label9;
 		private OpenPmsDental.UI.ComboBoxClinicPicker comboClinic;
-		private OpenPmsDental.UI.CheckBox checkUseService;
+		private System.Windows.Forms.Label labelApiSends;
+		private System.Windows.Forms.Label labelAPITokenState;
 		private OpenPmsDental.UI.CheckBox checkShowCommlogsInChart;
 	}
 }

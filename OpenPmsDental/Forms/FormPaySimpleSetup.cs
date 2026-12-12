@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDental.UI;
 using System.Linq;
@@ -15,7 +17,9 @@ namespace OpenPmsDental {
 	///<summary>PaySimple settings per clinic: the office's own merchant API user name and key (the key is stored as osd1$), payment types and the
 	///environment. Also the credential test, the practice-wide hourly ACH status check, a manual ACH status check, and a review of the webhook
 	///subscriptions in the PaySimple account (an office coming from Open Dental may still have subscriptions that send its payment events there).
-	///Nothing here creates a webhook.</summary>
+	///Nothing here creates a webhook. OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the desk's own transactions keep the program's copy of
+	///the credentials; Save also sends a changed user name or key to the OpenPMS API (setSystemProgramLinkCredentials), whose PaySimpleAchStatus job
+	///checks the ACH payments; the test, the ACH checks and the webhook review are the API's.</summary>
 	public partial class FormPaySimpleSetup:FormODBase {
 
 		private Program _program;
@@ -31,6 +35,8 @@ namespace OpenPmsDental {
 		///and the payment type has not been set.</summary>
 		private int _indexClinicRevert;
 		private List<Def> _listDefsPaymentType;
+		///<summary>Each clinic's user name and stored key as loaded, so Save sends the API only the credentials that changed.</summary>
+		private Dictionary<long,Tuple<string,string>> _dictCredentialsLoaded=new Dictionary<long,Tuple<string,string>>();
 
 		public FormPaySimpleSetup() {
 			InitializeComponent();
@@ -109,6 +115,9 @@ namespace OpenPmsDental {
 				textKey.ReadOnly=true;
 			}
 			checkAchStatusCheck.Checked=ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimpleAchStatusCheck,0)!="0";
+			for(int i=0;i<_listUserClinicNums.Count;i++) {
+				_dictCredentialsLoaded[_listUserClinicNums[i]]=Tuple.Create(GetUsernameForClinic(_listUserClinicNums[i]),GetKeyStoredForClinic(_listUserClinicNums[i]));
+			}
 			FillFields();
 		}
 
@@ -343,48 +352,41 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>OS-VENDOR: the OpenPMS API tests the typed user name and key for the selected clinic (testSystemProgramLink; not kept), with the
+		///saved environment.</summary>
 		private void butTestConnection_Click(object sender,EventArgs e) {
 			PaySimple.PaySimpleCredentials paySimpleCredentials=GetCredentialsFromForm();
 			if(!paySimpleCredentials.IsComplete) {
 				MsgBox.Show(this,"Please enter a username and key first.");
 				return;
 			}
-			Cursor=Cursors.WaitCursor;
-			string message;
-			try {
-				if(PaySimple.TestCredentials(paySimpleCredentials)) {
-					message=Lan.g(this,"PaySimple accepted the credentials.")+" ("+Lan.g(this,paySimpleCredentials.Environment)+")";
-				}
-				else {
-					message=Lan.g(this,"Invalid PaySimple credentials.  Check your Username and Key and try again.");
-				}
+			long clinicNum=GetSelectedClinicNum();
+			Dictionary<string,string> dictValues=new Dictionary<string,string> {
+				{ ProgramLinksClient.CredentialPaySimpleApiUserName,paySimpleCredentials.ApiUserName },
+				{ ProgramLinksClient.CredentialPaySimpleApiKey,paySimpleCredentials.ApiKey },
+			};
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Testing the credentials..."),"Testing the PaySimple credentials",
+				x => x.Test(ProgramLinksClient.PartPaySimple,_program.ProgramNum,clinicNum,dictValues),out SystemProgramLinkTest systemProgramLinkTest,out _))
+			{
+				return;
 			}
-			catch(Exception ex) {
-				message=Lan.g(this,"Could not test the credentials:")+" "+ex.Message;
-			}
-			finally {
-				Cursor=Cursors.Default;
-			}
-			MsgBox.Show(message);
+			MsgBox.Show(ProgramLinkRules.GetTestText(systemProgramLinkTest));
 		}
 
+		///<summary>OS-VENDOR: the OpenPMS API reads and removes the subscriptions (listPaySimpleWebhooks, deletePaySimpleWebhook) with the clinic's
+		///credentials it holds, so a changed user name or key is saved first.</summary>
 		private void butWebhooks_Click(object sender,EventArgs e) {
-			PaySimple.PaySimpleCredentials paySimpleCredentials=GetCredentialsFromForm();
-			if(!paySimpleCredentials.IsComplete) {
-				MsgBox.Show(this,"Please enter a username and key first.");
+			long clinicNum=GetSelectedClinicNum();
+			if(GetUsernameForClinic(clinicNum)=="" || GetKeyStoredForClinic(clinicNum)=="") {
+				MsgBox.Show(this,"Save a username and key for this clinic first.");
 				return;
 			}
-			List<PaySimple.ApiWebhookResponse> listApiWebhookResponses;
-			Cursor=Cursors.WaitCursor;
-			try {
-				listApiWebhookResponses=PaySimple.GetWebhooks(paySimpleCredentials);
-			}
-			catch(Exception ex) {
-				Cursor=Cursors.Default;
-				MsgBox.Show(Lan.g(this,"Could not read the webhook subscriptions:")+" "+ex.Message);
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Reading the webhook subscriptions..."),"Reading the PaySimple webhook subscriptions",
+				x => x.ListPaySimpleWebhooks(clinicNum),out List<SystemPaySimpleWebhook> listApiWebhookResponses,out _))
+			{
 				return;
 			}
-			Cursor=Cursors.Default;
+			listApiWebhookResponses=listApiWebhookResponses??new List<SystemPaySimpleWebhook>();
 			if(listApiWebhookResponses.Count==0) {
 				MsgBox.Show(this,"This PaySimple account has no webhook subscriptions.");
 				return;
@@ -396,8 +398,8 @@ namespace OpenPmsDental {
 			List<GridRow> listGridRows=new List<GridRow>();
 			for(int i=0;i<listApiWebhookResponses.Count;i++) {
 				GridRow gridRow=new GridRow();
-				gridRow.Cells.Add(listApiWebhookResponses[i].WebhookUrl);
-				gridRow.Cells.Add(string.Join(", ",listApiWebhookResponses[i].WebhookTypes??new List<string>()));
+				gridRow.Cells.Add(listApiWebhookResponses[i].Url);
+				gridRow.Cells.Add(string.Join(", ",listApiWebhookResponses[i].EventTypes??new List<string>()));
 				gridRow.Cells.Add(listApiWebhookResponses[i].IsActive ? "X" : "");
 				gridRow.Tag=listApiWebhookResponses[i];
 				listGridRows.Add(gridRow);
@@ -407,23 +409,24 @@ namespace OpenPmsDental {
 			if(formGridSelection.ShowDialog()!=DialogResult.OK || formGridSelection.ListSelectedTags.Count==0) {
 				return;
 			}
-			List<PaySimple.ApiWebhookResponse> listToRemove=formGridSelection.ListSelectedTags.OfType<PaySimple.ApiWebhookResponse>().ToList();
+			List<SystemPaySimpleWebhook> listToRemove=formGridSelection.ListSelectedTags.OfType<SystemPaySimpleWebhook>().ToList();
 			string confirm=Lan.g(this,"Remove these webhook subscriptions from the PaySimple account? PaySimple will stop sending payment events to:")
-				+"\r\n"+string.Join("\r\n",listToRemove.Select(x => x.WebhookUrl));
+				+"\r\n"+string.Join("\r\n",listToRemove.Select(x => x.Url));
 			if(MessageBox.Show(confirm,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
 			List<string> listErrors=new List<string>();
-			Cursor=Cursors.WaitCursor;
-			for(int i=0;i<listToRemove.Count;i++) {
-				try {
-					PaySimple.DeleteWebhook(paySimpleCredentials,listToRemove[i].WebhookId);
+			ProgramLinksL.TryRun(Lan.g(this,"Removing the webhook subscriptions..."),"Removing the PaySimple webhook subscriptions",x => {
+				for(int i=0;i<listToRemove.Count;i++) {
+					try {
+						x.DeletePaySimpleWebhook(clinicNum,listToRemove[i].Id);
+					}
+					catch(ApiException ex) {
+						ApiLog.Write("Removing a PaySimple webhook subscription: "+ex.ToLogLine());
+						listErrors.Add(listToRemove[i].Url+": "+ProgramLinkRules.GetRefusalText(ex,"Removing it"));
+					}
 				}
-				catch(Exception ex) {
-					listErrors.Add(listToRemove[i].WebhookUrl+": "+ex.Message);
-				}
-			}
-			Cursor=Cursors.Default;
+			});
 			if(listErrors.Count>0) {
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(Lan.g(this,"Some subscriptions were not removed:")+"\r\n"+string.Join("\r\n",listErrors));
 				msgBoxCopyPaste.ShowDialog();
@@ -442,25 +445,14 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			PaySimpleAchSyncResult paySimpleAchSyncResult=null;
-			ProgressWin progressWin=new ProgressWin();
-			progressWin.ActionMain=() => {
-				paySimpleAchSyncResult=PaySimpleAchStatusSync.Run(isManual:true);
-			};
-			progressWin.StartingMessage=Lan.g(this,"Checking ACH payment statuses...");
-			try {
-				progressWin.ShowDialog();
-			}
-			catch(Exception ex) {
-				MsgBox.Show(Lan.g(this,"The ACH status check failed:")+" "+ex.Message);
+			//OS-VENDOR: the OpenPMS API runs the check (checkPaySimpleAchPayments, the PaySimpleAchStatus job); the window waits a while for its summary.
+			if(!ProgramLinksL.TryRun(Lan.g(this,"Checking ACH payment statuses..."),"Checking the ACH payment statuses",
+				x => x.WaitForAchRun(x.CheckPaySimpleAchPayments().RunNum,ProgramLinksClient.AchRunWait,timeSpan => System.Threading.Thread.Sleep(timeSpan)),
+				out AchRunOutcome achRunOutcome,out _))
+			{
 				return;
 			}
-			//Cancelled: no summary (S3a-1c). The check stops before its next lookup; a result that its worker still set would only list the reads
-			//the cancel refused as problems.
-			if(progressWin.IsCancelled || paySimpleAchSyncResult==null) {
-				return;
-			}
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(paySimpleAchSyncResult.GetSummary());
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(ProgramLinkRules.GetAchRunSummary(achRunOutcome));
 			msgBoxCopyPaste.ShowDialog();
 		}
 
@@ -559,6 +551,10 @@ namespace OpenPmsDental {
 			LogHighSecurityChanges();
 			#endregion Save
 			DataValid.SetInvalid(InvalidType.Programs);
+			//OS-VENDOR: a changed user name or key also goes to the OpenPMS API for that clinic. On a refusal the window stays open; Save sends it again.
+			if(!SendChangedCredentials()) {
+				return;
+			}
 			//After programproperties are saved. User might want to save some information and then come back to finish up, so don't hit them with
 			//the credential check.
 			if(!checkEnabled.Checked) {
@@ -575,31 +571,78 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
-		///<summary>Tests the credentials of every clinic the user can see, once per merchant account. Returns the problems and notes, or "".</summary>
+		///<summary>Sends the OpenPMS API each clinic's user name and key that changed since the window opened (a blank one clears it there). True when
+		///there was nothing to send or all of it was taken; false after telling the user.</summary>
+		private bool SendChangedCredentials() {
+			List<long> listClinicNumsChanged=new List<long>();
+			for(int i=0;i<_listUserClinicNums.Count;i++) {
+				long clinicNum=_listUserClinicNums[i];
+				Tuple<string,string> tupleLoaded=_dictCredentialsLoaded.TryGetValue(clinicNum,out Tuple<string,string> tuple) ? tuple : Tuple.Create("","");
+				if(GetUsernameForClinic(clinicNum)!=tupleLoaded.Item1 || GetKeyStoredForClinic(clinicNum)!=tupleLoaded.Item2) {
+					listClinicNumsChanged.Add(clinicNum);
+				}
+			}
+			if(listClinicNumsChanged.Count==0) {
+				return true;
+			}
+			bool isSent=ProgramLinksL.TryRun(Lan.g(this,"Sending the credentials to the OpenPMS API..."),"Sending PaySimple's credentials",x => {
+				for(int i=0;i<listClinicNumsChanged.Count;i++) {
+					PaySimple.PaySimpleCredentials paySimpleCredentials=GetCredentialsFromList(listClinicNumsChanged[i]);
+					Dictionary<string,string> dictValues=new Dictionary<string,string> {
+						{ ProgramLinksClient.CredentialPaySimpleApiUserName,paySimpleCredentials.ApiUserName=="" ? null : paySimpleCredentials.ApiUserName },
+						{ ProgramLinksClient.CredentialPaySimpleApiKey,paySimpleCredentials.ApiKey=="" ? null : paySimpleCredentials.ApiKey },
+					};
+					x.SetCredentials(ProgramLinksClient.PartPaySimple,_program.ProgramNum,listClinicNumsChanged[i],dictValues);
+				}
+			});
+			if(!isSent) {
+				return false;
+			}
+			for(int i=0;i<listClinicNumsChanged.Count;i++) {
+				_dictCredentialsLoaded[listClinicNumsChanged[i]]=Tuple.Create(GetUsernameForClinic(listClinicNumsChanged[i]),
+					GetKeyStoredForClinic(listClinicNumsChanged[i]));
+			}
+			return true;
+		}
+
+		///<summary>Has the OpenPMS API test the credentials of every clinic the user can see, once per merchant account, and count the webhook
+		///subscriptions. Returns the problems and notes, or "".</summary>
 		private string CheckSavedAccounts() {
 			StringBuilder stringBuilder=new StringBuilder();
 			HashSet<string> hashSetTested=new HashSet<string>();
 			int countWebhooks=0;
-			Cursor=Cursors.WaitCursor;
+			List<long> listClinicNumsToTest=new List<long>();
 			for(int i=0;i<_listUserClinicNums.Count;i++) {
 				PaySimple.PaySimpleCredentials paySimpleCredentials=GetCredentialsFromList(_listUserClinicNums[i]);
-				if(!paySimpleCredentials.IsComplete || !hashSetTested.Add(paySimpleCredentials.GetGroupingKey())) {
-					continue;
-				}
-				string clinicAbbr=_listUserClinicNums[i]==0 ? Lan.g(this,"Headquarters") : Clinics.GetAbbr(_listUserClinicNums[i]);
-				string prefix=PrefC.HasClinicsEnabled ? "-"+Lan.g(this,"Clinic")+" '"+clinicAbbr+"': " : "";
-				try {
-					if(!PaySimple.TestCredentials(paySimpleCredentials)) {
-						stringBuilder.AppendLine(prefix+Lan.g(this,"Invalid PaySimple credentials.  Check your Username and Key and try again."));
-						continue;
-					}
-					countWebhooks+=PaySimple.GetWebhooks(paySimpleCredentials).Count;
-				}
-				catch(Exception ex) {
-					stringBuilder.AppendLine(prefix+ex.Message);
+				if(paySimpleCredentials.IsComplete && hashSetTested.Add(paySimpleCredentials.GetGroupingKey())) {
+					listClinicNumsToTest.Add(_listUserClinicNums[i]);
 				}
 			}
-			Cursor=Cursors.Default;
+			if(listClinicNumsToTest.Count==0) {
+				return "";
+			}
+			Dictionary<long,string> dictPrefixes=listClinicNumsToTest.ToDictionary(x => x,x => !PrefC.HasClinicsEnabled ? ""
+				: "-"+Lan.g(this,"Clinic")+" '"+(x==0 ? Lan.g(this,"Headquarters") : Clinics.GetAbbr(x))+"': ");
+			bool isRun=ProgramLinksL.TryRun(Lan.g(this,"Testing the saved credentials..."),"Testing the PaySimple credentials",x => {
+				for(int i=0;i<listClinicNumsToTest.Count;i++) {
+					long clinicNum=listClinicNumsToTest[i];
+					try {
+						SystemProgramLinkTest systemProgramLinkTest=x.Test(ProgramLinksClient.PartPaySimple,_program.ProgramNum,clinicNum);
+						if(!systemProgramLinkTest.Passed) {
+							stringBuilder.AppendLine(dictPrefixes[clinicNum]+ProgramLinkRules.GetTestText(systemProgramLinkTest));
+							continue;
+						}
+						countWebhooks+=x.ListPaySimpleWebhooks(clinicNum).Count;
+					}
+					catch(ApiException ex) {
+						ApiLog.Write("Testing PaySimple's saved credentials: "+ex.ToLogLine());
+						stringBuilder.AppendLine(dictPrefixes[clinicNum]+ProgramLinkRules.GetRefusalText(ex,"The test"));
+					}
+				}
+			},isQuiet:true);
+			if(!isRun) {
+				stringBuilder.AppendLine(Lan.g(this,"The saved credentials could not be tested through the OpenPMS API."));
+			}
 			if(countWebhooks>0) {
 				stringBuilder.AppendLine(Lan.g(this,"The PaySimple account has webhook subscriptions. Review them with Webhook subscriptions... and remove any "
 					+"whose address isn't a system this office controls."));

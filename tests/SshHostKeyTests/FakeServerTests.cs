@@ -130,7 +130,7 @@ namespace SshHostKeyTests {
 				MemoryHostKeyStore store=new MemoryHostKeyStore();
 				SshHostKeyFingerprint fingerprintStored=SshHostKeyFingerprint.FromHostKeyEvent(TestKeys.NewEd25519Event());
 				store.DictKeys["127.0.0.1:"+fakeSshServer.Port]=fingerprintStored;
-				//The TSI connection test of the A/R Manager, the suspend message and FormArManager (TsiTransLogs.ValidateClinicSftpDetails).
+				//Any caller that asks for the refusal (OS-VENDOR: the TSI connection tests moved to the OpenPMS API).
 				SshHostKeyRefusedException ex=TestAssert.Throws<SshHostKeyRefusedException>(
 					() => Sftp.IsConnectionValid("127.0.0.1","user","synthetic-password",store,fakeSshServer.Port,doThrowHostKeyRefusal:true));
 				AssertRefusedBeforeAuthentication(fakeSshServer.WaitForConnections(1)[0]);

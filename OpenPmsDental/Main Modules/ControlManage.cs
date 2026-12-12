@@ -10,6 +10,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalStorage;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 
 namespace OpenPmsDental{
 
@@ -294,8 +295,13 @@ namespace OpenPmsDental{
 			}
 			if(_formArManager==null || _formArManager.IsDisposed) {
 				List<string> listRefusalMessages;
-				while(!ValidateConnectionDetails(out listRefusalMessages)) {//only validate connection details if the ArManager form does not exist yet
-					if(listRefusalMessages.Count>0) {
+				bool isApiUnavailable;
+				while(!ValidateConnectionDetails(out listRefusalMessages,out isApiUnavailable)) {//only validate connection details if the ArManager form does not exist yet
+					if(isApiUnavailable) {
+						return;//Told already.
+					}
+					//OS-VENDOR: the OpenPMS API tests the connection and records a refused host key for Setup, SSH Host Keys; its message names it.
+					if(listRefusalMessages.Any(x => x.IndexOf("host key",StringComparison.OrdinalIgnoreCase)>=0)) {
 						//The server's host key is not the stored one (SshHostKeyCheck). Retyping the program link does not help; Setup, SSH Host Keys does.
 						string msgRefused=Lan.g(this,"The SFTP server of the Transworld (TSI) program link was refused for its SSH host key.")+"\r\n\r\n"
 							+string.Join("\r\n\r\n",listRefusalMessages);
@@ -310,9 +316,12 @@ namespace OpenPmsDental{
 						formSshHostKeys.ShowDialog();
 						continue;//test the connection again with the key the administrator accepted or removed
 					}
-					string msgText="An SFTP connection could not be made using the connection details "+(PrefC.HasClinicsEnabled ? "for any clinic " : "")
-						+"in the enabled Transworld (TSI) program link.  Would you like to edit the Transworld program link now?";
-					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,msgText)) {//if user does not want to edit program link, return
+					string msgText=Lan.g(this,"An SFTP connection could not be made using the connection details "+(PrefC.HasClinicsEnabled ? "for any clinic " : "")
+						+"in the enabled Transworld (TSI) program link.  Would you like to edit the Transworld program link now?");
+					if(listRefusalMessages.Count>0) {
+						msgText=string.Join("\r\n",listRefusalMessages)+"\r\n\r\n"+msgText;
+					}
+					if(!MsgBox.Show(MsgBoxButtons.YesNo,msgText)) {//if user does not want to edit program link, return
 						return;
 					}
 					using FormTransworldSetup formTransworldSetup=new FormTransworldSetup();
@@ -975,10 +984,12 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>True when the Transworld program link's SFTP details of any of the user's clinics connect. listRefusalMessages: the messages of the
-		///connections refused because the server's host key is not the stored one (SshHostKeyCheck), each once; empty when none was.</summary>
-		private bool ValidateConnectionDetails(out List<string> listRefusalMessages) {
+		///<summary>True when the Transworld program link's SFTP details of any of the user's clinics connect, as the OpenPMS API tests them
+		///(testSystemProgramLink, OS-VENDOR). listRefusalMessages: each failed test's reason, once. isApiUnavailable: no test could be made (the user was
+		///told).</summary>
+		private bool ValidateConnectionDetails(out List<string> listRefusalMessages,out bool isApiUnavailable) {
 			listRefusalMessages=new List<string>();
+			isApiUnavailable=false;
 			Program program=Programs.GetCur(ProgramName.Transworld);
 			List<long> listClinicNums=new List<long>();
 			if(PrefC.HasClinicsEnabled) {
@@ -991,33 +1002,38 @@ namespace OpenPmsDental{
 				listClinicNums.Add(0);
 			}
 			List<ProgramProperty> listProgramProperties=ProgramProperties.GetForProgram(program.ProgramNum);
-			for(int i=0;i<listClinicNums.Count();i++) {
-				List<ProgramProperty> listProgPropsForClinic=new List<ProgramProperty>();
-				if(listProgramProperties.All(x => x.ClinicNum!=listClinicNums[i])) {//if no prog props exist for the clinic, continue, clinicNum 0 will be tested once as well
-					continue;
-				}
-				listProgPropsForClinic=listProgramProperties.FindAll(x => x.ClinicNum==listClinicNums[i]);
-				string sftpAddress=listProgPropsForClinic.Find(x => x.PropertyDesc=="SftpServerAddress")?.PropertyValue??"";
-				int sftpPort;
-				if(!int.TryParse(listProgPropsForClinic.Find(x => x.PropertyDesc=="SftpServerPort")?.PropertyValue??"",out sftpPort)) {
-					sftpPort=22;//default to port 22
-				}
-				string userName=listProgPropsForClinic.Find(x => x.PropertyDesc=="SftpUsername")?.PropertyValue??"";
-				string userPassword=Secrets.TryDecrypt(listProgPropsForClinic.Find(x => x.PropertyDesc=="SftpPassword")?.PropertyValue??"");
-				try {
-					if(Sftp.IsConnectionValid(sftpAddress,userName,userPassword,SshHostKeys.Store,sftpPort,doThrowHostKeyRefusal:true)) {
-						return true;
+			//if no prog props exist for the clinic, it is not tested; clinicNum 0 will be tested once as well
+			List<long> listClinicNumsToTest=listClinicNums.FindAll(x => listProgramProperties.Any(y => y.ClinicNum==x));
+			bool isAnyPassed=false;
+			List<string> listReasons=new List<string>();
+			bool isRun=ProgramLinksL.TryRun(Lan.g(this,"Testing the Transworld connection..."),"Testing the Transworld connection",x => {
+				for(int i=0;i<listClinicNumsToTest.Count;i++) {
+					string reason;
+					try {
+						OpenPmsDentalBusiness.Api.SystemProgramLinkTest systemProgramLinkTest=x.Test(ProgramLinksClient.PartTransworld,program.ProgramNum,
+							listClinicNumsToTest[i]);
+						if(systemProgramLinkTest.Passed) {
+							isAnyPassed=true;
+							return;
+						}
+						reason=ProgramLinkRules.GetTestText(systemProgramLinkTest);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						OpenPmsDentalBusiness.Api.ApiLog.Write("Testing the Transworld connection for a clinic: "+ex.ToLogLine());
+						reason=ProgramLinkRules.GetRefusalText(ex,"The connection test");
+					}
+					//Clinics that share the server get the same message once.
+					if(!listReasons.Contains(reason)) {
+						listReasons.Add(reason);
 					}
 				}
-				catch(Exception ex) {
-					//Only a host key refusal is thrown. Clinics that share the server get the same message once.
-					string refusalMessage=SshHostKeyCheck.GetRefusalMessage(ex)??ex.Message;
-					if(!listRefusalMessages.Contains(refusalMessage)) {
-						listRefusalMessages.Add(refusalMessage);
-					}
-				}
+			});
+			if(!isRun) {
+				isApiUnavailable=true;
+				return false;
 			}
-			return false;
+			listRefusalMessages=listReasons;
+			return isAnyPassed;
 		}
 		#endregion Methods - Private
 
