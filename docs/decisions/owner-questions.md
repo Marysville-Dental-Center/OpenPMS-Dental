@@ -2261,6 +2261,14 @@ Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' lin
 [PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
+## Galleries G-FB3 and G-FB3g approved (2026-12-12)
+
+The owner approved both galleries: G-FB3 (FB-3 as built: group notes opened by a click, the Chart's right-click menus, Procedure Info,
+the resizable tooth chart, Family's Recall and plans, deleting from the treatment plan, visits on procedure buttons, the Setup menu's
+submenu marks; [FB-3](../port-notes/FB-3.md)) and G-FB3g (a code's default notes in the visit's group note, Procedure Info's pointer,
+Edit Procedure Code's captions; [FB-3g](../port-notes/FB-3g.md)): "All approved". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
 ## Every window in the new look (2026-12-11)
 
 The owner reported: "edit cell window style doesn't match the theme" (Graphic Reports, a cell's Edit Cell window), then asked: "are there

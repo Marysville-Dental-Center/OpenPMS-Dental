@@ -41,7 +41,8 @@ note), the Auto Note preference off; and a source check that only `GroupNoteDefa
 
 ## Gallery
 
-`FB3gGallery` (UiRefreshTests, `OPMS_FB3G_GALLERY`) draws the built windows at 100% and 150%: the Chart after the visit is completed, the
+G-FB3g, approved by the owner (2026-12-12, "All approved"; the after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)). `FB3gGallery` (UiRefreshTests, `OPMS_FB3G_GALLERY`) draws the built windows at 100% and 150%: the Chart after the visit is completed, the
 group note open with a blank filled in, Procedure Info of the completed filling, Edit Procedure Code's two default note tabs. The before
 pictures are the mock version's (commit 9cf1ca427), drawn on the program before FB-3g. It copies the Chart picture as the how-to's
 `howto-default-notes-in-group-note.png`.

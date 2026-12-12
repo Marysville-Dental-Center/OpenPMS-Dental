@@ -68,4 +68,5 @@ G-FB3 (`tests/UiRefreshTests/FB3Gallery.cs`, `OPMS_FB3_GALLERY`), at 100% and 15
 commit of the design, ed634e094) and after: a group note opened by a click; the Chart's right-click menus on a procedure and on a group
 note; Procedure Info for a planned and a completed procedure; the tooth chart at today's size, larger, at its largest and with a module
 beside Chart; Family with one and two plans and beside Account; Tx Plan with two procedures selected; Edit Procedure Button with visits;
-the plan an implant and a crown make. The Setup menu's marks are in the menu bar gallery (`MenuBarGallery`, `Gallery_MenuDropDowns`).
+the plan an implant and a crown make. The Setup menu's marks are in the menu bar gallery (`MenuBarGallery`, `Gallery_MenuDropDowns`). Approved by the owner (2026-12-12, "All approved"); the
+after pictures are rows of [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

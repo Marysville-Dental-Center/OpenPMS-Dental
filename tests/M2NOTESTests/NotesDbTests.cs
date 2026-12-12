@@ -329,7 +329,7 @@ namespace M2NOTESTests {
 		}
 
 		///<summary>A procedure whose note has line breaks, signed by the dentist. The CRUD stores every note with \r\n (POut.StringNote), and
-		///Procedures.SetCompleteInAppt and ProcNotes.SetProcCompleteNoteHelper join notes with \r\n too.</summary>
+		///Procedures.SetCompleteInAppt and GroupNoteDefaultNotes join notes with \r\n too.</summary>
 		private static Procedure NewProcWithCrLfNote(long patNum,DateTime date,string note) {
 			Procedure procedure=NewProc(patNum,_codeNumA,ProcStat.C,date);
 			Procedure procedureOld=Procedures.GetOneProc(procedure.ProcNum,true);
