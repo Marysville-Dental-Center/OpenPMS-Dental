@@ -2252,3 +2252,11 @@ The owner approved gallery G-CH-DELIVERY (consistency fix F1: Edit Claim's Deliv
 before resending a claim the API still holds, Outstanding Insurance Claims' Delivery column, Claims to Send's corrected Failed line;
 [CH-DELIVERY](../port-notes/CH-DELIVERY.md)): "G-CH-DELIVERY approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Gallery G-PAYERS-ONE approved (2026-12-12)
+
+The owner approved gallery G-PAYERS-ONE (consistency fix F10: one payer list. While the OpenPMS API is the dental clearinghouse,
+Setup's Payer IDs opens Clearinghouse Payers, with a Search box, a Medicaid column and the other clearinghouses' payer IDs; Insurance
+Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' line for other clearinghouses;
+[PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
