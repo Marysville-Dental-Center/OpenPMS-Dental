@@ -117,6 +117,15 @@ stay as today: staff make them in the Billing List.
 Rough size: 5,000 to 6,500 lines of logic in the API, most of it the statement PDF and the account data set; the program side routes
 about six windows and the aging runs. The largest package of this design.
 
+
+**As specified** (specification `40a9198`, service design `4669547` `docs/statements-area.md`): feature `StatementsArea` on `/statements`;
+the API is the only writer of `statement`, `statementprod`, `stmtlink`, `dunning`, `ebill`, statement documents and the stored aging. The
+`Statements` and `Aging` jobs run in one billing lane (charge jobs first, then Aging, then Statements; never overlapping). Statement PDFs
+are drawn by the API from the practice's sheet layouts; Print and Preview show that PDF. Mail and in-person statements go into a print
+batch (an alert per batch) and are marked sent when the batch is marked printed. The Billing window's Pause becomes Cancel; the "Clear
+aging lock" button retires. The owner, 2026-12-12: the e-statement vendors' sign-ins move to the API's key store and the database
+columns are emptied ("Yes, to key store (Recommended)"); the program's Merge Patients goes through the API's merge, so every table keeps
+one writer ("Merge through the API (Recommended)").
 ## 5. Ins Verify Batch: Create Adjustments and Change Ins History
 
 Both run in the API's insurance check, only after the 271 passed (group number, plan dates, annual maximum and deductible match), and

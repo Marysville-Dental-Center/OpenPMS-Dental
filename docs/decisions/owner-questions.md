@@ -2405,3 +2405,13 @@ the recommendation in each:
    honour them (Recommended)".
 3. **The API's Gmail service-account sender** once the practice's addresses are signed in: "Retire it (Recommended)".
 4. **Direct certificates move to one practice-wide store at the API** and are imported once more: "Yes, import once (Recommended)".
+
+## Statements in the OpenPMS API: two answers (2026-12-12)
+
+Writing SP-STMT's API part ([scheduled-processes-api.md](../specs/scheduled-processes-api.md) section 4) raised two questions; the owner
+chose the recommendation in each:
+
+1. **The e-statement vendors' sign-ins** move from the practice database to the API's key store (a new key), taken over at deploy by a
+   script the owner runs: "Yes, to key store (Recommended)".
+2. **Merge Patients** moves statement, recall and e-mail rows itself, while the API already has a merge: "Merge through the API
+   (Recommended)". The program's Merge Patients asks the API, so each table keeps one writer.
