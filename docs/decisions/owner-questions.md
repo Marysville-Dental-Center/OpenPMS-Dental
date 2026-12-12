@@ -2425,3 +2425,10 @@ chose the recommendation in each:
   general) honours unsubscribes, chart opt-outs and do-not-contact through one rule in the API, and the list windows show who is skipped;
   statements and payment-failure notices are account e-mail and are never skipped for an unsubscribe. The Gmail service-account sender
   retires. A statement set to e-mail for a patient whose chart opts out of e-mailed statements: the owner, "E-mail anyway (as today)".
+
+## Statements can't be opted out (2026-12-12)
+
+The owner: "Statement can't be opt-out". Asked what happens to the chart's Statements e-mail opt-out (which also stopped the recurring
+charges' failure e-mail): "Remove it; failures always go (Recommended)". The communication opt-out window no longer offers it, existing
+ticks are ignored (Open Dental's table is unchanged), and statements and payment-failure e-mails always go to the patient's address
+(OS-EMAIL).
