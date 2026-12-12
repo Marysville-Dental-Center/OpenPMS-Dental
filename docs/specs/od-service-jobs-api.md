@@ -133,6 +133,15 @@ fail e-mail already need the API to send from the practice's addresses with atta
 (question 2): receiving and sending for every address, the credentials in the key store, the program's e-mail windows reading and sending
 through the API in one release. The E-mail Inbox's download on open and Refresh then asks the API.
 
+
+**As specified** (specification `65ee37f`, service design `215e190` `docs/email-area.md`): feature `EmailArea` on `/emailmessages`
+gates the whole area (Direct included), and the API is then the only writer of the e-mail tables; one sending path
+(`sendEmailMessage`: SMTP, Gmail's API, Microsoft Graph; attachments as files the API allocates or chart documents by number; S/MIME and
+Direct); `receiveEmailMessages` and the `EmailInbox` job every `EmailInboxCheckInterval` minutes; sign-in by the system browser with the
+API redeeming the code, so no token reaches a client. The owner, 2026-12-12: credentials sealed under a new key-store key
+`email-credentials-key`, taken over from the practice database at deploy and the columns blanked; the Recall and Confirmation Lists'
+e-mails honour unsubscribes and do-not-contact; the Gmail service-account sender retires; Direct certificates move to one practice-wide
+store at the API and are imported once more.
 ## 7. Billing jobs: repeating, payment plan and recurring charges, the Family Balancer, automatic ERA posting
 
 These write billing tables, which stay the program's until the API's billing engine. Open Dental runs them in an order: repeating charges,

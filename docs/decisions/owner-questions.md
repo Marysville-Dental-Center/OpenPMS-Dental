@@ -2393,3 +2393,15 @@ provider; these alerts resolve themselves when their condition goes, and a perso
   trigger was already Service, with Enabled read-only. The owner: "Always show them (Recommended)".
 - **The HIE export's Medicaid-only filter** checked the carriers of all queued patients at once. The owner: "Each patient's own plans
   (Recommended)".
+
+## The e-mail area in the OpenPMS API: four answers (2026-12-12)
+
+Writing OS-EMAIL's API part ([od-service-jobs-api.md](../specs/od-service-jobs-api.md) section 6) raised four questions; the owner chose
+the recommendation in each:
+
+1. **Credentials sealed under a new key-store key** (`email-credentials-key`), taken over from the practice database at deploy: "Yes,
+   new key (Recommended)".
+2. **The Recall List's and Confirmation List's e-mails honour unsubscribes and do-not-contact**, as the API's own e-mail does: "Yes,
+   honour them (Recommended)".
+3. **The API's Gmail service-account sender** once the practice's addresses are signed in: "Retire it (Recommended)".
+4. **Direct certificates move to one practice-wide store at the API** and are imported once more: "Yes, import once (Recommended)".
