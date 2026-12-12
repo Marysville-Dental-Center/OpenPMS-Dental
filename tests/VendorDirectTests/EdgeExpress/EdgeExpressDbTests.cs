@@ -344,7 +344,7 @@ namespace VendorDirectTests.EdgeExpressTests {
 			CollectionAssert.AreEquivalent(new[] { xWebResponseSale.XWebResponseNum,xWebResponseAuth.XWebResponseNum },
 				listPending.Select(x => x.XWebResponseNum).ToArray());
 			Assert.AreEqual(2,XWebResponses.CountPendingEdgeExpress(now.Subtract(EdgeExpress.CNP.ReconcileWindow)));
-			Assert.IsTrue(new EdgeExpressReconcileJob().ShouldRun());
+			//OS-BILLING: the program's EdgeExpressReconcileJob is gone; the OpenPMS API's EdgeExpressReconcile job settles these rows.
 		}
 
 		[TestMethod]

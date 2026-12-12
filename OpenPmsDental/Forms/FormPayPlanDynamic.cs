@@ -60,10 +60,11 @@ namespace OpenPmsDental {
 				_isForNewOrthoCase=true;
 			}
 			#region Set Data
-			PayPlanEdit.IssueChargesDueForDynamicPaymentPlans(
-				new List<PayPlan>{_payPlanOld},
-				new LogWriter(LogLevel.Information,"")
-			);
+			//OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): the OpenPMS API issues the charges due (issueDynamicPayPlanCharges); the program
+			//no longer issues them itself.
+			if(!_payPlanOld.IsNew && _payPlanOld.PayPlanNum>0) {
+				BillingChargesL.IssueDynamicPayPlanCharges(_payPlanOld.PayPlanNum);
+			}
 			LoadPayDataFromDB();
 			if(_dynamicPaymentPlanData.PayPlan.IsNew && !ListOrthoCaseProcsForNewPayPlan.IsNullOrEmpty()) {
 				List<long> listProcNums=ListOrthoCaseProcsForNewPayPlan.ConvertAll(x=>x.ProcNum);

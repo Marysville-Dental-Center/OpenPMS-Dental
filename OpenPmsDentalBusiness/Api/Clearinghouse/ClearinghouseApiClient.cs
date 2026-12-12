@@ -96,6 +96,7 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		private readonly HashSet<string> _hashSetServed=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>F2b: whether the capabilities list FeatureCarrierValuesInUse; null until they are read.</summary>
 		private bool? _isCarrierValuesInUseServed;
+		private bool? _isEraPostingServed;
 
 		public ClearinghouseApiClient(Func<ApiSession> funcSession) {
 			_funcSession=funcSession;
@@ -224,6 +225,16 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				_isCarrierValuesInUseServed=ApiRouting.IsFeatureServed(systemCapabilities,ResourcePathPayers,FeatureCarrierValuesInUse);
 			}
 			return _isCarrierValuesInUseServed.Value;
+		}
+
+		///<summary>OS-BILLING: whether the API imports and posts the ERAs (835s) itself (the feature EraPosting on /workflow/jobs): Get Reports then
+		///leaves the Remittance835 reports to it. Read with the capabilities, once per client.</summary>
+		public bool IsEraPostingServed() {
+			if(_isEraPostingServed==null) {
+				SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+				_isEraPostingServed=OpenPmsDentalBusiness.Api.Workflow.BillingChargesClient.IsEraPostingServed(systemCapabilities);
+			}
+			return _isEraPostingServed.Value;
 		}
 
 		///<summary>HELD-CLAIMS: the deliveries whose overall state is state (StateHeld, StateFailed), newest first, page by page, at most MaxListItems.

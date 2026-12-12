@@ -114,6 +114,9 @@ namespace OpenPmsDental {
 			checkRepeatingChargesAutomated.Checked=PrefC.GetBool(PrefName.RepeatingChargesAutomated);
 			textRepeatingChargesAutomatedTime.Text=PrefC.GetDateT(PrefName.RepeatingChargesAutomatedTime).TimeOfDay.ToShortTimeString();
 			checkRepeatingChargesAllowBackdating.Checked=PrefC.GetBool(PrefName.RepeatingChargesAllowBackdating);
+			//OS-BILLING: the OpenPMS API runs these at these times once it lists them (it reads these preferences).
+			labelRecurringChargesApi.Visible=BillingChargesL.IsServedHere(OpenPmsDentalBusiness.Api.Workflow.BillingChargeTool.RecurringCharges);
+			labelRepeatingChargesApi.Visible=BillingChargesL.IsServedHere(OpenPmsDentalBusiness.Api.Workflow.BillingChargeTool.RepeatingCharges);
 			#endregion Misc Account
 		}
 

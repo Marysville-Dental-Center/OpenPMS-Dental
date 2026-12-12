@@ -8,25 +8,38 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
+using Task=System.Threading.Tasks.Task;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
+	///<summary>Account > Recurring Charges. OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): the list is the OpenPMS API's
+	///(listDueRecurringCharges), Send asks the API to charge the chosen cards (runRecurringCharges) and shows the run until it ends
+	///(getBillingChargeRun); Stop, closing the window or closing the program stops it (cancelWorkflowRun). A card whose earlier charge has an unknown
+	///outcome is never charged again until a person settles it (resolveRecurringChargeInDoubt). With the feature not listed the list and the run are
+	///refused; the program never charges recurring charges itself.</summary>
 	public partial class FormCreditRecurringCharges:FormODBase {
 		private int _pagesPrinted;
 		private int _heightPrintHeader;
 		private bool _isHeadingPrinted;
 		///<summary>List of clinics for which the current user is authorized.  If user is not restricted, list will also contain a dummy clinic with
 		///ClinicNum=0 for HQ.  List will be empty if the current user is not allowed to access any clinics or clinics are not enabled.</summary>
-		private List<Clinic> _listClinics;
+		private List<Clinic> _listClinics=new List<Clinic>();
 		///<summary>True if we are programmatically selecting indexes in listClinics.  This allows us to use the SelectedIndexChanged event handler and
 		///disable the event when we are setting the selected indexes programmatically.</summary>
 		private bool _isSelecting;
-		///<summary>The object that charges the recurring charges.</summary>
-		RecurringChargerator _recurringChargerator;
+		///<summary>The cards due, as the API listed them last (inactive ones too; the window filters).</summary>
+		private List<RecurringChargeRow> _listRows=new List<RecurringChargeRow>();
+		private bool _hasClinics;
+		///<summary>The processor columns shown when more than one card processor is enabled: the column's title, its width, the program link.</summary>
+		private List<(string title,int width,long programNum)> _listProcessorColumns=new List<(string title,int width,long programNum)>();
+		private BillingRunWatcher _billingRunWatcher;
 
 		///<summary>Only works for XCharge,PayConnect, and PaySimple so far.</summary>
 		public FormCreditRecurringCharges() {
@@ -44,66 +57,49 @@ namespace OpenPmsDental {
 			Program program=null;
 			if(Programs.IsEnabled(ProgramName.PaySimple)) {
 				program=Programs.GetCur(ProgramName.PaySimple);
-				labelUpdated.Visible=false;
 				checkForceDuplicates.Checked=false;
 				checkForceDuplicates.Visible=false;//PaySimple always rejects identical transactions made within 5 minutes of eachother.
 			}
 			if(Programs.IsEnabled(ProgramName.PayConnect)) {
 				program=Programs.GetCur(ProgramName.PayConnect);
-				labelUpdated.Visible=false;
 				checkForceDuplicates.Visible=true;
 				checkForceDuplicates.Checked=PIn.Bool(ProgramProperties.GetPropValForClinicOrDefault(program.ProgramNum,
 					PayConnect.ProgramProperties.PayConnectForceRecurringCharge,Clinics.ClinicNum));
 			}
 			if(Programs.IsEnabled(ProgramName.EdgeExpress)) {
 				program=Programs.GetCur(ProgramName.EdgeExpress);
-				labelUpdated.Visible=false;
 				checkForceDuplicates.Visible=true;
 				checkForceDuplicates.Checked=PIn.Bool(ProgramProperties.GetPropValForClinicOrDefault(program.ProgramNum,
 					ProgramProperties.PropertyDescs.EdgeExpress.ForceRecurringCharge,Clinics.ClinicNum));
 			}
-			if(Programs.IsEnabled(ProgramName.MeetInTheCloud)) {//25.4 Global Payments V2: cards saved through it are charged by RecurringChargerator.
+			if(Programs.IsEnabled(ProgramName.MeetInTheCloud)) {//25.4 Global Payments V2.
 				program=Programs.GetCur(ProgramName.MeetInTheCloud);
-				labelUpdated.Visible=false;
 				checkForceDuplicates.Visible=true;
 				checkForceDuplicates.Checked=OpenPmsDentalBusiness.VendorDirect.GlobalPayments.GlobalPaymentsV2.GetConfig(Clinics.ClinicNum).ForceDuplicates;
 			}
 			if(Programs.IsEnabled(ProgramName.Xcharge)) {
+				//OS-BILLING: the API charges X-Charge cards through X-Web; the desktop X-Charge client (its path) is not used for recurring charges.
 				program=Programs.GetCur(ProgramName.Xcharge);
-				labelUpdated.Visible=true;
 				checkForceDuplicates.Visible=true;
-				string xPath=Programs.GetProgramPath(program);
 				checkForceDuplicates.Checked=PIn.Bool(ProgramProperties.GetPropValForClinicOrDefault(program.ProgramNum,
 					ProgramProperties.PropertyDescs.XCharge.XChargeForceRecurringCharge,Clinics.ClinicNum));
-				if(!File.Exists(xPath)) {//program path is invalid
-					//if user has setup permission and they want to edit the program path, show the X-Charge setup window
-					if(Security.IsAuthorized(EnumPermType.Setup)
-						&& MsgBox.Show(this,MsgBoxButtons.YesNo,"The X-Charge path is not valid.  Would you like to edit the path?"))
-					{
-						using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
-						formXchargeSetup.ShowDialog();
-						if(formXchargeSetup.DialogResult==DialogResult.OK) {
-							//The user could have correctly enabled the X-Charge bridge, we need to update our local _programCur and _xPath variable2
-							program=Programs.GetCur(ProgramName.Xcharge);
-							xPath=Programs.GetProgramPath(program);
-						}
-					}
-					//if the program path still does not exist, whether or not they attempted to edit the program link, tell them to edit and close the form
-					if(!File.Exists(xPath)) {
-						MsgBox.Show(this,"The X-Charge program path is not valid.  Edit the program link in order to use the CC Recurring Charges feature.");
-						Close();
-						return;
-					}
-				}
 			}
 			if(program==null) {
 				MsgBox.Show(this,"The PayConnect, PaySimple, Global Payments V1, or Global Payments V2 program link must be enabled in order to use the CC Recurring Charges feature.");
 				Close();
 				return;
 			}
+			_hasClinics=PrefC.HasClinicsEnabled;
+			if(Programs.HasMultipleCreditCardProgramsEnabled()) {
+				AddProcessorColumn(ProgramName.EdgeExpress,"Global Payments V1",121);
+				AddProcessorColumn(ProgramName.MeetInTheCloud,"Global Payments V2",121);
+				AddProcessorColumn(ProgramName.Xcharge,"X-Charge",_hasClinics ? 70 : 80);
+				AddProcessorColumn(ProgramName.PayConnect,"PayConnect",_hasClinics ? 85 : 95);
+				AddProcessorColumn(ProgramName.PaySimple,"PaySimple",_hasClinics ? 80 : 90);
+			}
 			_isSelecting=true;
 			_listClinics=new List<Clinic>();
-			if(PrefC.HasClinicsEnabled) {
+			if(_hasClinics) {
 				if(!Security.CurUser.ClinicIsRestricted) {
 					_listClinics.Add(new Clinic() { Description=Lan.g(this,"Unassigned") });
 				}
@@ -120,42 +116,64 @@ namespace OpenPmsDental {
 			else {
 				groupClinics.Visible=false;
 			}
-			_recurringChargerator=new RecurringChargerator(new ShowErrors(this),true);
-			_recurringChargerator.SingleCardFinished=new Action(() => {
-				this.Invoke(() => {
-					labelCharged.Text=Lans.g(this,"Charged=")+_recurringChargerator.Success;
-					labelFailed.Text=Lans.g(this,"Failed=")+_recurringChargerator.Failed;
-					labelUpdated.Text=Lans.g(this,"Updated=")+_recurringChargerator.Updated;
-				});
-			});
+			_isSelecting=false;
 			ODEvent.Fired+=StopRecurringCharges;//This is so we'll be alerted in case of a shutdown.
-			labelCharged.Text=Lan.g(this,"Charged=")+"0";
-			labelFailed.Text=Lan.g(this,"Failed=")+"0";
+			ShowCounts(0,0,0);
+			labelStatus.Text="";
 			checkShowInactive.Checked=PrefC.GetBool(PrefName.RecurringChargesShowInactive);
-			FillGrid(true);
+			if(!LoadFromApi()) {
+				Close();
+				return;
+			}
+			FillGrid();
 			gridMain.SetAll(true);
 			labelSelected.Text=Lan.g(this,"Selected=")+gridMain.SelectedIndices.Length.ToString();
 		}
 
-		///<summary>The DataTable used to fill the grid will only be refreshed from the db if isFromDb is true.  Otherwise the grid will be refilled using
-		///the existing table.  Only get from the db on load or if the Refresh button is pressed, not when the user is selecting the clinic(s).</summary>
-		private void FillGrid(bool isFromDb=false) {
-			Cursor=Cursors.WaitCursor;
-			if(isFromDb) {
-				_recurringChargerator.FillCharges(_listClinics);
+		private void AddProcessorColumn(ProgramName programName,string title,int width) {
+			if(!Programs.IsEnabled(programName)) {
+				return;
 			}
-			List<long> listSelectedClinicNums=listClinics.SelectedIndices.OfType<int>().Select(x => _listClinics[x].ClinicNum).ToList();
-			List<RecurringChargeData> listRecurringChargeDatas;
-			if(PrefC.HasClinicsEnabled) {
-				listRecurringChargeDatas=_recurringChargerator.ListRecurringChargeData.Where(x => listSelectedClinicNums.Contains(x.RecurringCharge.ClinicNum)).ToList();
+			_listProcessorColumns.Add((title,width,Programs.GetCur(programName).ProgramNum));
+		}
+
+		///<summary>Reads the cards due from the OpenPMS API, for every clinic the user may see (the window filters by the clinics chosen). False, with
+		///the reason told, when the API did not answer or does not list recurring charges.</summary>
+		private bool LoadFromApi() {
+			List<long> listClinicNums=_hasClinics ? _listClinics.Select(x => x.ClinicNum).ToList() : null;
+			if(!BillingChargesL.TryRun(BillingChargeTool.RecurringCharges,Lan.g(this,"Reading the recurring charges due from the OpenPMS API..."),
+				x => x.ListDueRecurringCharges(listClinicNums,true),out List<WorkflowRecurringChargeDue> listDue))
+			{
+				return false;
 			}
-			else {
-				listRecurringChargeDatas=_recurringChargerator.ListRecurringChargeData;
-			}
+			List<long> listPatNums=listDue.Select(x => x.PatNum).Distinct().ToList();
+			Dictionary<long,string> dictNames=Patients.GetLimForPats(listPatNums).ToDictionary(x => x.PatNum,x => x.GetNameLF());
+			ShowRows(RecurringChargeList.GetRows(listDue,x => dictNames.TryGetValue(x,out string name) ? name : "",
+				x => _listClinics.FirstOrDefault(y => y.ClinicNum==x)?.Description??""));
+			return true;
+		}
+
+		///<summary>Shows the rows (the API's list with the names read here) in the grid, the filters applied.</summary>
+		private void ShowRows(List<RecurringChargeRow> listRows) {
+			_listRows=listRows;
+			FillGrid();
+		}
+
+		///<summary>Fills the grid from the rows last read, the clinic, inactive and date filters applied. Does not ask the API.</summary>
+		private void FillGrid() {
+			List<long> listSelectedClinicNums=listClinics.SelectedIndices.OfType<int>().Where(x => x<_listClinics.Count)
+				.Select(x => _listClinics[x].ClinicNum).ToList();
+			DateTime dateExcludeBefore=PIn.Date(textDate.Text);//If entry is invalid, all charges will be included because this will be MinDate.
+			List<RecurringChargeRow> listShown=_listRows.Where(x => !_hasClinics || listSelectedClinicNums.Contains(x.Due.ClinicNum))
+				.Where(x => RecurringChargeList.IsShown(x.Due,checkShowInactive.Checked,dateExcludeBefore)).ToList();
+			bool hasNotes=listShown.Any(x => x.Note!="");
 			gridMain.BeginUpdate();
+			if(hasNotes) {
+				gridMain.HScrollVisible=true;
+			}
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","PatNum"),55));
-			if(PrefC.HasClinicsEnabled) {
+			if(_hasClinics) {
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Name"),160));
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Clinic"),60));
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Date"),75,HorizontalAlignment.Right));
@@ -164,23 +182,6 @@ namespace OpenPmsDental {
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Total Due"),64,HorizontalAlignment.Right));
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Repeat Amt"),75,HorizontalAlignment.Right));//RptChrgAmt
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Charge Amt"),76,HorizontalAlignment.Right));
-				if(Programs.HasMultipleCreditCardProgramsEnabled()) {
-					if(Programs.IsEnabled(ProgramName.EdgeExpress)) {
-						gridMain.Columns.Add(new GridColumn("Global Payments V1",121,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.MeetInTheCloud)) {
-						gridMain.Columns.Add(new GridColumn("Global Payments V2",121,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.Xcharge)) {
-						gridMain.Columns.Add(new GridColumn("X-Charge",70,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.PayConnect)) {
-						gridMain.Columns.Add(new GridColumn("PayConnect",85,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.PaySimple)) {
-						gridMain.Columns.Add(new GridColumn("PaySimple",80,HorizontalAlignment.Center));
-					}
-				}
 			}
 			else { //Clinics disabled
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Name"),170));
@@ -190,130 +191,65 @@ namespace OpenPmsDental {
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Total Due"),80,HorizontalAlignment.Right));
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Repeat Amt"),80,HorizontalAlignment.Right));//RptChrgAmt
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Charge Amt"),80,HorizontalAlignment.Right));
-				if(Programs.HasMultipleCreditCardProgramsEnabled()) {
-					if(Programs.IsEnabled(ProgramName.EdgeExpress)) {
-						gridMain.Columns.Add(new GridColumn("Global Payments V1",121,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.MeetInTheCloud)) {
-						gridMain.Columns.Add(new GridColumn("Global Payments V2",121,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.Xcharge)) {
-						gridMain.Columns.Add(new GridColumn("X-Charge",80,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.PayConnect)) {
-						gridMain.Columns.Add(new GridColumn("PayConnect",95,HorizontalAlignment.Center));
-					}
-					if(Programs.IsEnabled(ProgramName.PaySimple)) {
-						gridMain.Columns.Add(new GridColumn("PaySimple",90,HorizontalAlignment.Center));
-					}
-				}
+			}
+			for(int i=0;i<_listProcessorColumns.Count;i++) {
+				gridMain.Columns.Add(new GridColumn(_listProcessorColumns[i].title,_listProcessorColumns[i].width,HorizontalAlignment.Center));
 			}
 			gridMain.Columns.Add(new GridColumn("IsActive",70,HorizontalAlignment.Center));
+			if(hasNotes) {
+				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Note"),250));
+			}
 			gridMain.ListGridRows.Clear();
-			GridRow row;
-			for(int i=0;i<listRecurringChargeDatas.Count;i++){
-				if(!checkShowInactive.Checked && !listRecurringChargeDatas[i].CCIsRecurringActive) {
-					continue;
+			for(int i=0;i<listShown.Count;i++){
+				WorkflowRecurringChargeDue due=listShown[i].Due;
+				GridRow row=new GridRow();
+				row.Cells.Add(due.PatNum.ToString());
+				row.Cells.Add(listShown[i].PatName);
+				if(_hasClinics) {
+					row.Cells.Add(listShown[i].ClinicText);
 				}
-				row=new GridRow();
-				double famBalTotal=listRecurringChargeDatas[i].RecurringCharge.FamBal;//pat bal+payplan due, but if pat bal<0 and payplan due>0 then just payplan due
-				double payPlanDue=listRecurringChargeDatas[i].RecurringCharge.PayPlanDue;
-				double chargeAmt=listRecurringChargeDatas[i].RecurringCharge.ChargeAmt;
-				double rptChargeAmt=listRecurringChargeDatas[i].RecurringCharge.RepeatAmt;//includes repeat charge (from procs) and attached payplan -
-				row.Cells.Add(listRecurringChargeDatas[i].RecurringCharge.PatNum.ToString());
-				row.Cells.Add(listRecurringChargeDatas[i].PatName);
-				if(PrefC.HasClinicsEnabled) {
-					Clinic clinic=_listClinics.FirstOrDefault(x => x.ClinicNum==listRecurringChargeDatas[i].RecurringCharge.ClinicNum);
-					row.Cells.Add(clinic!=null?clinic.Description:"");//get description from cache if clinics are enabled
+				row.Cells.Add(due.ChargeDate.ToDateTime(TimeOnly.MinValue).ToShortDateString());
+				row.Cells.Add((due.FamBal??0).ToString("c"));
+				row.Cells.Add((due.PayPlanDue??0)==0 ? "" : (due.PayPlanDue??0).ToString("c"));
+				row.Cells.Add((due.TotalDue??0).ToString("c"));
+				row.Cells.Add((due.RepeatAmt??0).ToString("c"));
+				row.Cells.Add(due.ChargeAmt.ToString("c"));
+				for(int c=0;c<_listProcessorColumns.Count;c++) {
+					row.Cells.Add(due.ProgramNum==_listProcessorColumns[c].programNum ? "X" : "");
 				}
-				int billingDay=0;
-				if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
-					billingDay=listRecurringChargeDatas[i].BillingCycleDay;
+				row.Cells.Add(listShown[i].IsActive ? "X" : "");
+				if(hasNotes) {
+					row.Cells.Add(listShown[i].Note);
 				}
-				else {
-					billingDay=listRecurringChargeDatas[i].RecurringChargeDate.Day;
+				if(listShown[i].IsInDoubt) {
+					row.Bold=true;
 				}
-				DateTime dateStart=DateTimeOD.GetMostRecentValidDate(DateTime.Today.Year,DateTime.Today.Month,billingDay);
-				if(dateStart>DateTime.Today) {
-					dateStart=dateStart.AddMonths(-1);//Won't give a date with incorrect day.  AddMonths will give the end of the month if needed.
-				}
-				DateTime dateExcludeBefore=PIn.Date(textDate.Text);//If entry is invalid, all charges will be included because this will be MinDate.
-				if(dateStart < dateExcludeBefore) {
-					continue;//Don't show row in grid
-				}
-				row.Cells.Add(dateStart.ToShortDateString());
-				row.Cells.Add(famBalTotal.ToStringNetFx("c"));
-				if(!CompareDouble.IsZero(payPlanDue)) {
-					row.Cells.Add(payPlanDue.ToStringNetFx("c"));
-				}
-				else {
-					row.Cells.Add("");
-				}
-				row.Cells.Add(listRecurringChargeDatas[i].RecurringCharge.TotalDue.ToStringNetFx("c"));
-				row.Cells.Add(rptChargeAmt.ToStringNetFx("c"));
-				row.Cells.Add(chargeAmt.ToStringNetFx("c"));
-				if(!checkHideBold.Checked) {
-					double diff=(Math.Max(famBalTotal,0)+Math.Max(payPlanDue,0))-rptChargeAmt;
-					if(CompareDouble.IsZero(diff) || (diff<0 && RecurringCharges.CanChargeWhenNoBal(listRecurringChargeDatas[i].CanChargeWhenNoBal))) {
-						//don't bold anything
-					}
-					else if(diff>0) {
-						row.Cells[6].Bold=YN.Yes;//"Repeating Amt"
-						row.Cells[7].Bold=YN.Yes;//"Charge Amt"
-					}
-					else if(diff<0) {
-						row.Cells[5].Bold=YN.Yes;//"Total Due"
-						row.Cells[7].Bold=YN.Yes;//"Charge Amt"
-					}
-				}
-				if(Programs.HasMultipleCreditCardProgramsEnabled()) {
-					if(Programs.IsEnabled(ProgramName.EdgeExpress)) {
-						if(!string.IsNullOrEmpty(listRecurringChargeDatas[i].XChargeToken) && (listRecurringChargeDatas[i].CCSource==CreditCardSource.EdgeExpressCNP || listRecurringChargeDatas[i].CCSource==CreditCardSource.EdgeExpressRCM)) {
-							row.Cells.Add("X");
-						}
-						else {
-							row.Cells.Add("");
-						}
-					}
-					if(Programs.IsEnabled(ProgramName.MeetInTheCloud)) {
-						bool isGlobalPaymentsV2Card=!string.IsNullOrEmpty(listRecurringChargeDatas[i].XChargeToken)
-							&& listRecurringChargeDatas[i].CCSource==CreditCardSource.MeetInTheCloudTerminal;
-						row.Cells.Add(isGlobalPaymentsV2Card ? "X" : "");
-					}
-					if(Programs.IsEnabled(ProgramName.Xcharge)) {
-						if(!string.IsNullOrEmpty(listRecurringChargeDatas[i].XChargeToken) && listRecurringChargeDatas[i].CCSource==CreditCardSource.XServer) {
-							row.Cells.Add("X");
-						}
-						else {
-							row.Cells.Add("");
-						}
-					}
-					if(Programs.IsEnabled(ProgramName.PayConnect)) {
-						row.Cells.Add(!string.IsNullOrEmpty(listRecurringChargeDatas[i].PayConnectToken) ? "X" : "");
-					}
-					if(Programs.IsEnabled(ProgramName.PaySimple)) {
-						row.Cells.Add(!string.IsNullOrEmpty(listRecurringChargeDatas[i].PaySimpleToken) ? "X" : "");
-					}
-				}
-				row.Cells.Add(listRecurringChargeDatas[i].CCIsRecurringActive?"X":"");
-				row.Tag=listRecurringChargeDatas[i];
+				row.Tag=listShown[i];
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
 			labelTotal.Text=Lan.g(this,"Total=")+gridMain.ListGridRows.Count.ToString();
+			if(_billingRunWatcher==null) {//While a run goes on the line shows its progress.
+				labelStatus.Text=RecurringChargeList.GetListNotice(listShown);
+			}
 			labelSelected.Text=Lan.g(this,"Selected=")+gridMain.SelectedIndices.Length.ToString();
-			Cursor=Cursors.Default;
 		}
-				
+
+		private void ShowCounts(int charged,int failed,int inDoubt) {
+			labelCharged.Text=Lan.g(this,"Charged=")+charged;
+			labelFailed.Text=Lan.g(this,"Failed=")+failed;
+			labelUpdated.Text=Lan.g(this,"In doubt=")+inDoubt;
+		}
+
 		private void listClinics_SelectedIndexChanged(object sender,EventArgs e) {
 			//if the selected indices have not changed, don't refill the grid
 			if(_isSelecting) {
 				return;
 			}
-			RefreshRecurringCharges(isSelectAll:true,isFromDb:false);
+			RefreshRecurringCharges(isSelectAll:true,isFromApi:false);
 			checkAllClin.Checked=(listClinics.SelectedIndices.Count==listClinics.Items.Count);
 		}
-		
+
 		private void checkAllClin_Click(object sender,EventArgs e) {
 			if(!checkAllClin.Checked) {
 				return;
@@ -323,13 +259,13 @@ namespace OpenPmsDental {
 				listClinics.SetSelected(i,true);
 			}
 			_isSelecting=false;
-			RefreshRecurringCharges(isSelectAll:true,isFromDb:false);
+			RefreshRecurringCharges(isSelectAll:true,isFromApi:false);
 		}
-		
+
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
 			labelSelected.Text=Lan.g(this,"Selected=")+gridMain.SelectedIndices.Length.ToString();
 		}
-		
+
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.AccountModule)) {
 				return;
@@ -338,39 +274,45 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Must select at least one recurring charge.");
 				return;
 			}
-			long patNum=((RecurringChargeData)gridMain.ListGridRows[e.Row].Tag).RecurringCharge.PatNum;
+			long patNum=((RecurringChargeRow)gridMain.ListGridRows[e.Row].Tag).Due.PatNum;
 			GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:patNum);
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
-			RefreshRecurringCharges(isSelectAll:false,isFromDb:true);
+			if(_billingRunWatcher!=null) {
+				return;//The list is read again when the run ends.
+			}
+			RefreshRecurringCharges(isSelectAll:false,isFromApi:true);
 		}
 
-		private void RefreshRecurringCharges(bool isSelectAll,bool isFromDb) {
-			Cursor=Cursors.WaitCursor;
-			List<long> listSelectedCreditCardNums=gridMain.SelectedTags<RecurringChargeData>()
-				.Select(x => x.RecurringCharge.CreditCardNum).ToList();
-			FillGrid(isFromDb);
-			labelCharged.Text=Lan.g(this,"Charged=")+"0";
-			labelFailed.Text=Lan.g(this,"Failed=")+"0";
-			labelUpdated.Text=Lan.g(this,"Updated=")+"0";
+		///<summary>Fills the grid again, from the API's list read again when isFromApi, keeping the cards chosen (or choosing all). False when the API
+		///did not answer (the grid keeps the rows it had).</summary>
+		private bool RefreshRecurringCharges(bool isSelectAll,bool isFromApi) {
+			List<long> listSelectedCreditCardNums=gridMain.SelectedTags<RecurringChargeRow>().Select(x => x.Due.CreditCardNum).ToList();
+			bool isRead=true;
+			if(isFromApi) {
+				isRead=LoadFromApi();
+				ShowCounts(0,0,0);
+				labelStatus.Text="";
+			}
+			FillGrid();
 			if(isSelectAll) {
 				gridMain.SetAll(true);
 			}
 			else {
 				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-					long creditCardNum=((RecurringChargeData)gridMain.ListGridRows[i].Tag).RecurringCharge.CreditCardNum;
+					long creditCardNum=((RecurringChargeRow)gridMain.ListGridRows[i].Tag).Due.CreditCardNum;
 					if(listSelectedCreditCardNums.Contains(creditCardNum)) {
 						gridMain.SetSelected(i,true);
 					}
 				}
 			}
 			labelSelected.Text=Lan.g(this,"Selected=")+gridMain.SelectedIndices.Length.ToString();
-			Cursor=Cursors.Default;
+			return isRead;
 		}
 
 		private void textDate_TextChanged(object sender,EventArgs e) {
-			RefreshRecurringCharges(isSelectAll:false,isFromDb:false);
+			RefreshRecurringCharges(isSelectAll:false,isFromApi:false);
 		}
 
 		private void butToday_Click(object sender,EventArgs e) {
@@ -378,11 +320,11 @@ namespace OpenPmsDental {
 		}
 
 		private void checkHideBold_Click(object sender,EventArgs e) {
-			RefreshRecurringCharges(isSelectAll:false,isFromDb:false);
+			RefreshRecurringCharges(isSelectAll:false,isFromApi:false);
 		}
 
 		private void checkShowInactive_Click(object sender,EventArgs e) {
-			RefreshRecurringCharges(isSelectAll:false,isFromDb:false);
+			RefreshRecurringCharges(isSelectAll:false,isFromApi:false);
 		}
 
 		private void butPrintList_Click(object sender,EventArgs e) {
@@ -436,26 +378,27 @@ namespace OpenPmsDental {
 			formRecurringChargesHistory.Show();
 		}
 
-		///<summary>Will process payments for all authorized charges for each CC stored and marked for recurring charges.
-		///X-Charge or PayConnect or PaySimple must be enabled.
-		///Program validation done on load and if properties are not valid the form will close and exit.</summary>
+		///<summary>Asks the OpenPMS API to charge the chosen cards (Send), or to stop the run it is charging (Stop). The cards in doubt are asked about
+		///first, one by one.</summary>
 		private void butSend_Click(object sender,EventArgs e) {
-			if(_recurringChargerator.IsCharging) {
+			if(_billingRunWatcher!=null) {
+				StopRun();
 				return;
 			}
-			RefreshRecurringCharges(isSelectAll:false,isFromDb:true);
-			int deselectedCount=0;
+			if(!RefreshRecurringCharges(isSelectAll:false,isFromApi:true)) {
+				return;
+			}
+			RecurringChargeSend recurringChargeSend=RecurringChargeList.GetSend(gridMain.SelectedTags<RecurringChargeRow>());
 			for(int i=gridMain.SelectedIndices.Length-1;i>=0;i--) {
 				int selectedIndex=gridMain.SelectedIndices[i];
-				RecurringChargeData recurringChargeData=(RecurringChargeData)gridMain.ListGridRows[selectedIndex].Tag;
-				if(!recurringChargeData.CCIsRecurringActive) {
+				if(recurringChargeSend.ListInactive.Contains((RecurringChargeRow)gridMain.ListGridRows[selectedIndex].Tag)) {
 					gridMain.SetSelected(selectedIndex,false);
-					deselectedCount++;
 				}
 			}
-			if(deselectedCount > 0) {
-				MessageBox.Show(Lan.g(this,"Number of cards deselected because they are inactive")+": "+deselectedCount);
+			if(recurringChargeSend.ListInactive.Count > 0) {
+				MessageBox.Show(Lan.g(this,"Number of cards deselected because they are inactive")+": "+recurringChargeSend.ListInactive.Count);
 			}
+			labelSelected.Text=Lan.g(this,"Selected=")+gridMain.SelectedIndices.Length.ToString();
 			if(gridMain.SelectedIndices.Length<1) {
 				MsgBox.Show(this,"Must select at least one recurring charge.");
 				return;
@@ -464,72 +407,163 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
 				return;
 			}
-			List<RecurringChargeData> listRecurringChargeData=gridMain.SelectedTags<RecurringChargeData>();
-			AskRetryGlobalPaymentsV2InDoubt(listRecurringChargeData);
-			_recurringChargerator.IsCharging=true;//Doing this on the main thread in case another click event gets here before the thread can start
-			//Not checking DatePay for FutureTransactionDate pref violation because these should always have a date <= today
-			Cursor=Cursors.WaitCursor;
-			bool doForceDuplicates=checkForceDuplicates.Checked;
-			ODThread thread=new ODThread(o => {
-				_recurringChargerator.SendCharges(listRecurringChargeData,doForceDuplicates);
-				if(IsDisposed) {
-					return;
+			List<long> listCreditCardNums=recurringChargeSend.ListToCharge.Select(x => x.Due.CreditCardNum).ToList();
+			bool isSettled=false;
+			for(int i=0;i<recurringChargeSend.ListInDoubt.Count;i++) {
+				bool? isCharged=AskInDoubt(recurringChargeSend.ListInDoubt[i]);
+				if(isCharged==null) {
+					continue;//Left as it is: not charged.
 				}
-				try {
-					this.Invoke(() => {
-						FillGrid(true);
-						Cursor=Cursors.Default;
-						string doneText=Lan.g(this,"Done charging cards.\r\nIf there are any patients remaining in list, print the list and handle each one manually.");
-						string failEmailSummary=_recurringChargerator.GetFailEmailSummary();//25.4: failure e-mail counts, blank when turned off.
-						MsgBox.Show(failEmailSummary=="" ? doneText : doneText+"\r\n\r\n"+failEmailSummary);
-					});
+				isSettled=true;
+				if(isCharged==false) {
+					listCreditCardNums.Add(recurringChargeSend.ListInDoubt[i].Due.CreditCardNum);//Not charged: charged now with the others.
 				}
-				catch(ObjectDisposedException) {
-					//This likely occurred if the user clicked Close before the charges were done processing. Since we don't need to display the grid, we can
-					//do nothing.
+			}
+			string notUsable=RecurringChargeList.GetNotUsableText(recurringChargeSend.ListNotUsable.Count);
+			if(notUsable!="") {
+				MessageBox.Show(this,notUsable,Text);
+			}
+			if(listCreditCardNums.Count==0) {
+				if(isSettled) {
+					RefreshRecurringCharges(isSelectAll:false,isFromApi:true);
 				}
-			});
-			thread.Name="RecurringChargeProcessor";
-			thread.Start();
+				MsgBox.Show(this,"No card is left to charge.");
+				return;
+			}
+			bool? forceDuplicates=checkForceDuplicates.Visible ? checkForceDuplicates.Checked : (bool?)null;
+			string idempotencyKey=BillingChargesClient.MakeIdempotencyKey(BillingChargesClient.FeatureRecurringCharges,
+				string.Join(",",listCreditCardNums.OrderBy(x => x)),DateTimeOffset.UtcNow);
+			BillingChargesClient billingChargesClient=null;
+			if(!BillingChargesL.TryRun(BillingChargeTool.RecurringCharges,Lan.g(this,"Asking the OpenPMS API to charge the cards..."),x => {
+					billingChargesClient=x;
+					return x.RunRecurringCharges(listCreditCardNums,forceDuplicates,idempotencyKey);
+				},out WorkflowBillingChargeRun workflowBillingChargeRun))
+			{
+				return;
+			}
+			SetRunning(true);
+			ShowRun(workflowBillingChargeRun);
+			if(BillingChargeRuns.IsEnded(workflowBillingChargeRun)) {
+				Ended(workflowBillingChargeRun);
+				return;
+			}
+			_billingRunWatcher=new BillingRunWatcher(billingChargesClient,workflowBillingChargeRun.RunNum,ShowRun,Ended,x => labelStatus.Text=x);
+			_billingRunWatcher.Start();
 		}
 
-		///<summary>25.4 Global Payments V2: before a run, asks about selected V2 cards whose earlier recurring charge has an unknown outcome (Global Payments
-		///may have taken the money). They are charged again only if the user answers Yes to this separate question, which defaults to No; Force
-		///Duplicates (pre-checked from the clinic's setting) never retries them. Sets the chargerator's confirmations for this run only.</summary>
-		private void AskRetryGlobalPaymentsV2InDoubt(List<RecurringChargeData> listRecurringChargeData) {
-			_recurringChargerator.SetRecurringChargeNumsRetryInDoubt=new HashSet<long>();//Nothing carries over from an earlier run.
-			List<RecurringChargerator.GlobalPaymentsV2InDoubt> listInDoubt;
+		///<summary>Asks about one card in doubt and settles it in the API: true it was charged (with the processor's transaction number), false it was
+		///not (charged now with the others), null left as it is (cancelled, or the API refused).</summary>
+		private bool? AskInDoubt(RecurringChargeRow recurringChargeRow) {
+			//The WinForms box directly, for its default button: Cancel unless the user picks Yes or No.
+			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,RecurringChargeList.GetInDoubtPrompt(recurringChargeRow),
+				Lan.g(this,"Recurring charge in doubt"),MessageBoxButtons.YesNoCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button3);
+			if(dialogResult==DialogResult.Cancel) {
+				return null;
+			}
+			bool isCharged=dialogResult==DialogResult.Yes;
+			string transactionId=null;
+			if(isCharged) {
+				InputBox inputBox=new InputBox(Lan.g(this,"The processor's transaction number of the charge"));
+				inputBox.ShowDialog();
+				if(inputBox.IsDialogCancel || inputBox.StringResult.Trim()=="") {
+					return null;
+				}
+				transactionId=inputBox.StringResult.Trim();
+				if(transactionId.Length>100) {
+					MsgBox.Show(this,"The transaction number is longer than 100 characters.");
+					return null;
+				}
+			}
+			long recurringChargeNum=recurringChargeRow.Due.InDoubtRecurringChargeNum??0;
+			string idempotencyKey=BillingChargesClient.MakeIdempotencyKey("resolve",
+				recurringChargeNum.ToString(System.Globalization.CultureInfo.InvariantCulture),DateTimeOffset.UtcNow);
+			if(!BillingChargesL.TryRun(BillingChargeTool.RecurringCharges,Lan.g(this,"Settling the charge in the OpenPMS API..."),
+				x => x.ResolveRecurringChargeInDoubt(recurringChargeNum,isCharged,transactionId,idempotencyKey),out WorkflowRecurringChargeAttempt _))
+			{
+				return null;
+			}
+			return isCharged;
+		}
+
+		private void SetRunning(bool isRunning) {
+			butSend.Text=isRunning ? Lan.g(this,"&Stop") : Lan.g(this,"&Send");
+			butRefresh.Enabled=!isRunning;
+			gridMain.Enabled=!isRunning;
+			butAll.Enabled=!isRunning;
+			butNone.Enabled=!isRunning;
+		}
+
+		private void ShowRun(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			(int charged,int failed,int inDoubt)=BillingChargeRuns.GetRecurringCounts(workflowBillingChargeRun);
+			ShowCounts(charged,failed,inDoubt);
+			labelStatus.Text=BillingChargeRuns.GetProgressText(workflowBillingChargeRun,"cards");
+		}
+
+		///<summary>The run ended: the list read again (the cards charged leave it) and what the run did.</summary>
+		private void Ended(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			_billingRunWatcher?.Dispose();
+			_billingRunWatcher=null;
+			SetRunning(false);
+			List<long> listSelectedCreditCardNums=gridMain.SelectedTags<RecurringChargeRow>().Select(x => x.Due.CreditCardNum).ToList();
+			if(LoadFromApi()) {
+				FillGrid();
+				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+					if(listSelectedCreditCardNums.Contains(((RecurringChargeRow)gridMain.ListGridRows[i].Tag).Due.CreditCardNum)) {
+						gridMain.SetSelected(i,true);
+					}
+				}
+				labelSelected.Text=Lan.g(this,"Selected=")+gridMain.SelectedIndices.Length.ToString();
+			}
+			MsgBox.Show(BillingChargeRuns.GetRecurringChargesDoneText(workflowBillingChargeRun));
+		}
+
+		///<summary>Stop: asks the API to stop the run between cards; the card being charged finishes. The next read shows it stopped.</summary>
+		private async void StopRun() {
 			try {
-				listInDoubt=RecurringChargerator.GetGlobalPaymentsV2InDoubt(listRecurringChargeData);
+				if(_billingRunWatcher==null) {
+					return;
+				}
+				butSend.Enabled=false;
+				labelStatus.Text=Lan.g(this,"Asking the OpenPMS API to stop...");
+				await _billingRunWatcher.CancelAsync();
 			}
-			catch(Exception ex) {
-				//Nothing is retried: the run checks each V2 card again and leaves out any card it can't check.
-				ex.DoNothing();
+			catch(ApiException ex) {
+				ApiLog.Write("OS-BILLING: recurring charges stop: "+ex.ToLogLine());
+				labelStatus.Text=Lan.g(this,"The run could not be stopped:")+" "+ex.Message;
+			}
+			finally {
+				if(!IsDisposed) {
+					butSend.Enabled=true;
+				}
+			}
+		}
+
+		///<summary>The window or the program closing while a run goes on: the API is asked to stop it, as the window stopped charging before. Not
+		///waited for; a failure is logged.</summary>
+		private void CancelRunOnClose() {
+			BillingRunWatcher billingRunWatcher=_billingRunWatcher;
+			_billingRunWatcher=null;
+			if(billingRunWatcher==null) {
 				return;
 			}
-			if(listInDoubt.Count==0) {
-				return;
-			}
-			string prompt=RecurringChargerator.BuildGlobalPaymentsV2InDoubtPrompt(listInDoubt);
-			//The WinForms box directly, for its default button: No unless the user picks Yes.
-			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,prompt,
-				OpenPmsDentalBusiness.VendorDirect.GlobalPayments.GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
-				MessageBoxDefaultButton.Button2);
-			if(dialogResult==DialogResult.Yes) {
-				_recurringChargerator.SetRecurringChargeNumsRetryInDoubt=new HashSet<long>(
-					listInDoubt.Select(x => x.RecurringChargeInDoubt.RecurringChargeNum));
-			}
+			long runNum=billingRunWatcher.RunNum;
+			Task task=billingRunWatcher.CancelAsync().ContinueWith(x => {
+				if(x.Exception!=null) {
+					ApiLog.Write("OS-BILLING: run "+runNum+" not stopped on close: "+(x.Exception.InnerException is ApiException apiException
+						? apiException.ToLogLine() : x.Exception.InnerException?.GetType().Name));
+				}
+			},TaskScheduler.Default);
+			billingRunWatcher.Dispose();
 		}
 
 		private void StopRecurringCharges(ODEventArgs args) {
 			if(args.EventType==ODEventType.Shutdown) {
-				_recurringChargerator.StopCharges(true);
+				this.InvokeIfRequired(() => CancelRunOnClose());
 			}
 		}
 
 		private void FormCreditRecurringCharges_FormClosing(object sender,FormClosingEventArgs e) {
-			_recurringChargerator?.DeleteNotYetCharged();
-			_recurringChargerator?.StopCharges(true);//This will still allow the current card to finish.
+			CancelRunOnClose();
 			ODEvent.Fired-=StopRecurringCharges;
 		}
 

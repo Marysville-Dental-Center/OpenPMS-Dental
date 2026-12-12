@@ -32,12 +32,14 @@ namespace OpenPmsDental {
 			this.comboRecurringChargePayType = new OpenPmsDental.UI.ComboBox();
 			this.labelRecurringChargesAutomatedTime = new System.Windows.Forms.Label();
 			this.textRecurringChargesTime = new OpenPmsDental.ValidTime();
+			this.labelRecurringChargesApi = new System.Windows.Forms.Label();
 			this.checkRecurringChargesAutomated = new OpenPmsDental.UI.CheckBox();
 			this.checkRecurringChargesUseTransDate = new OpenPmsDental.UI.CheckBox();
 			this.checkRecurChargPriProv = new OpenPmsDental.UI.CheckBox();
 			this.groupRepeatingCharges = new OpenPmsDental.UI.GroupBox();
 			this.labelRepeatingChargesAutomatedTime = new System.Windows.Forms.Label();
 			this.textRepeatingChargesAutomatedTime = new OpenPmsDental.ValidTime();
+			this.labelRepeatingChargesApi = new System.Windows.Forms.Label();
 			this.checkRepeatingChargesRunAging = new OpenPmsDental.UI.CheckBox();
 			this.checkRepeatingChargesAutomated = new OpenPmsDental.UI.CheckBox();
 			this.labelRecurChargPriProvDetails = new System.Windows.Forms.Label();
@@ -56,6 +58,7 @@ namespace OpenPmsDental {
 			// 
 			this.groupRecurringCharges.Controls.Add(this.comboRecurringChargePayType);
 			this.groupRecurringCharges.Controls.Add(this.textRecurringChargesTime);
+			this.groupRecurringCharges.Controls.Add(this.labelRecurringChargesApi);
 			this.groupRecurringCharges.Controls.Add(this.checkRecurringChargesShowInactive);
 			this.groupRecurringCharges.Controls.Add(this.checkRecurringChargesInactivateDeclinedCards);
 			this.groupRecurringCharges.Controls.Add(this.checkRecurPatBal0);
@@ -140,6 +143,17 @@ namespace OpenPmsDental {
 			this.textRecurringChargesTime.TabIndex = 242;
 			this.textRecurringChargesTime.Leave += new System.EventHandler(this.PromptRecurringRepeatingChargesTimes);
 			// 
+			// labelRecurringChargesApi
+			// 
+			this.labelRecurringChargesApi.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelRecurringChargesApi.Location = new System.Drawing.Point(262, 119);
+			this.labelRecurringChargesApi.Name = "labelRecurringChargesApi";
+			this.labelRecurringChargesApi.Size = new System.Drawing.Size(208, 20);
+			this.labelRecurringChargesApi.TabIndex = 250;
+			this.labelRecurringChargesApi.Text = "Runs in the OpenPMS API.";
+			this.labelRecurringChargesApi.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelRecurringChargesApi.Visible = false;
+			// 
 			// checkRecurringChargesAutomated
 			// 
 			this.checkRecurringChargesAutomated.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -194,6 +208,7 @@ namespace OpenPmsDental {
 			// groupRepeatingCharges
 			// 
 			this.groupRepeatingCharges.Controls.Add(this.textRepeatingChargesAutomatedTime);
+			this.groupRepeatingCharges.Controls.Add(this.labelRepeatingChargesApi);
 			this.groupRepeatingCharges.Controls.Add(this.labelRepeatingChargesAutomatedTime);
 			this.groupRepeatingCharges.Controls.Add(this.checkRepeatingChargesRunAging);
 			this.groupRepeatingCharges.Controls.Add(this.checkRepeatingChargesAutomated);
@@ -223,6 +238,17 @@ namespace OpenPmsDental {
 			this.textRepeatingChargesAutomatedTime.Size = new System.Drawing.Size(68, 20);
 			this.textRepeatingChargesAutomatedTime.TabIndex = 243;
 			this.textRepeatingChargesAutomatedTime.Leave += new System.EventHandler(this.PromptRecurringRepeatingChargesTimes);
+			// 
+			// labelRepeatingChargesApi
+			// 
+			this.labelRepeatingChargesApi.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelRepeatingChargesApi.Location = new System.Drawing.Point(262, 71);
+			this.labelRepeatingChargesApi.Name = "labelRepeatingChargesApi";
+			this.labelRepeatingChargesApi.Size = new System.Drawing.Size(208, 20);
+			this.labelRepeatingChargesApi.TabIndex = 251;
+			this.labelRepeatingChargesApi.Text = "Runs in the OpenPMS API.";
+			this.labelRepeatingChargesApi.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelRepeatingChargesApi.Visible = false;
 			// 
 			// checkRepeatingChargesRunAging
 			// 
@@ -340,12 +366,14 @@ namespace OpenPmsDental {
 		private UI.ComboBox comboRecurringChargePayType;
 		private System.Windows.Forms.Label labelRecurringChargesAutomatedTime;
 		private ValidTime textRecurringChargesTime;
+		private System.Windows.Forms.Label labelRecurringChargesApi;
 		private OpenPmsDental.UI.CheckBox checkRecurringChargesAutomated;
 		private OpenPmsDental.UI.CheckBox checkRecurringChargesUseTransDate;
 		private OpenPmsDental.UI.CheckBox checkRecurChargPriProv;
 		private UI.GroupBox groupRepeatingCharges;
 		private System.Windows.Forms.Label labelRepeatingChargesAutomatedTime;
 		private ValidTime textRepeatingChargesAutomatedTime;
+		private System.Windows.Forms.Label labelRepeatingChargesApi;
 		private OpenPmsDental.UI.CheckBox checkRepeatingChargesRunAging;
 		private OpenPmsDental.UI.CheckBox checkRepeatingChargesAutomated;
 		private System.Windows.Forms.Label labelRecurChargPriProvDetails;

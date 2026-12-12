@@ -261,3 +261,15 @@ applyRecallTypeInterval
 deleteRecallTypeRecalls
 repairRecallsWithMissingType
 repairRecallTriggersWithBadCode
+# OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): the billing runs the windows start in the OpenPMS API (Repeating Charges,
+# Recurring Charges, the Family Balancer), their progress, a recurring charge in doubt, a dynamic payment plan's charges, and the card
+# processors' credentials the setup windows also send to the API.
+runRepeatingCharges
+listDueRecurringCharges
+runRecurringCharges
+resolveRecurringChargeInDoubt
+runFamilyBalancer
+getBillingChargeRun
+issueDynamicPayPlanCharges
+setSystemProgramLinkCredentials
+testSystemProgramLink

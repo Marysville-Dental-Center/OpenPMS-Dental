@@ -112,6 +112,10 @@ namespace OpenPmsDental {
 			//	checkHideDueNow.Checked=false;
 			//}
 			textDynamicPayPlan.Text=PrefC.GetDateT(PrefName.DynamicPayPlanRunTime).TimeOfDay.ToShortTimeString();
+			//OS-BILLING: the OpenPMS API issues the dynamic payment plans' charges at this time once it lists them (it reads this preference).
+			if(BillingChargesL.IsServedHere(OpenPmsDentalBusiness.Api.Workflow.BillingChargeTool.PayPlanCharges)) {
+				label59.Text=Lan.g(this,"Pay Plan run time (OpenPMS API)");
+			}
 			_payPlanTermsAndConditions=PrefC.GetString(PrefName.PayPlanTermsAndConditions);
 			checkShowAllocateUnearnedPaymentPrompt.Checked=PrefC.GetBool(PrefName.ShowAllocateUnearnedPaymentPrompt);
 			checkOnlinePaymentsMarkAsProcessed.Checked=PrefC.GetBool(PrefName.OnlinePaymentsMarkAsProcessed);

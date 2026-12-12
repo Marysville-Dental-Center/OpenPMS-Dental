@@ -254,6 +254,12 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				exception=ex;
 			}
+			//OS-BILLING: the OpenPMS API, which charges the recurring charges with its own copy of the credentials, tests the same values.
+			string apiTest=BillingChargesL.TestCredentials(ProgramName.MeetInTheCloud,_program.ProgramNum,_clinicNumCur,
+				new Dictionary<string,string> { { "AppId",config.AppId },{ "AppKey",config.AppKey } });
+			if(apiTest!="") {
+				MessageBox.Show(this,apiTest,GlobalPaymentsV2.DisplayName);
+			}
 			if(exception!=null) {
 				labelTestResult.ForeColor=System.Drawing.Color.Firebrick;
 				labelTestResult.Text=Lan.g(this,"Not connected.")+" "+exception.Message;
@@ -361,6 +367,8 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			//OS-BILLING: the credentials as saved before, to send what this Save changes to the OpenPMS API.
+			Dictionary<(long clinicNum,string name),string> dictCredentialsBefore=BillingChargesL.ReadCredentials(ProgramName.MeetInTheCloud);
 			SaveFieldsToClinic();
 			if(checkEnabled.Checked) {
 				string conflict=GlobalPaymentsV2.GetExclusiveConflictMessage(ProgramName.MeetInTheCloud);
@@ -422,6 +430,8 @@ namespace OpenPmsDental {
 			DataValid.SetInvalid(InvalidType.Programs);
 			//New settings: forget cached tokens and earlier rejections in this process.
 			GlobalPaymentsV2.GetClient().ResetAll();
+			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges, gets the changes.
+			BillingChargesL.SendCredentialChanges(ProgramName.MeetInTheCloud,_program.ProgramNum,dictCredentialsBefore);
 			DialogResult=DialogResult.OK;
 		}
 	}

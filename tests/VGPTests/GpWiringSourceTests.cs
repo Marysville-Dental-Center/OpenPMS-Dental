@@ -131,29 +131,20 @@ namespace VGPTests {
 			StringAssert.Contains(match.Groups[1].Value,"_isManual");
 			StringAssert.Contains(match.Groups[1].Value,"SetRecurringChargeNumsRetryInDoubt.Contains(recurringChargeInDoubt.RecurringChargeNum)");
 			Assert.AreEqual(1,Regex.Matches(partial,@"canRetryInDoubt=").Count);
-			//The window: one reset per run, and the set filled only when the user answers Yes to its own question, which defaults to No.
+			//OS-BILLING: the OpenPMS API charges the cards and never retries a charge in doubt; the window asks a person to settle each one
+			//(resolveRecurringChargeInDoubt) before the run, with a question that defaults to Cancel (left as it is) and is not tied to Force Duplicates.
 			string form=RepoFiles.Read(@"OpenPmsDental\Forms\FormCreditRecurringCharges.cs");
+			Assert.IsFalse(form.Contains("SetRecurringChargeNumsRetryInDoubt"),"The window no longer retries a charge in doubt.");
 			int indexSend=form.IndexOf("private void butSend_Click(");
-			int indexAsk=form.IndexOf("AskRetryGlobalPaymentsV2InDoubt(listRecurringChargeData);",indexSend);
-			int indexThread=form.IndexOf("_recurringChargerator.SendCharges(",indexSend);
-			Assert.IsTrue(indexSend>0 && indexAsk>indexSend && indexAsk<indexThread,"Asked before the run starts.");
-			int indexMethod=form.IndexOf("private void AskRetryGlobalPaymentsV2InDoubt(");
+			int indexAsk=form.IndexOf("AskInDoubt(recurringChargeSend.ListInDoubt[i]);",indexSend);
+			int indexRun=form.IndexOf("x.RunRecurringCharges(",indexSend);
+			Assert.IsTrue(indexSend>0 && indexAsk>indexSend && indexAsk<indexRun,"Asked before the run starts.");
+			int indexMethod=form.IndexOf("private bool? AskInDoubt(");
 			Assert.IsTrue(indexMethod>0);
 			string method=form.Substring(indexMethod,form.IndexOf("\n\t\t}",indexMethod)-indexMethod);
-			MatchCollection matchCollectionSets=Regex.Matches(form,@"SetRecurringChargeNumsRetryInDoubt=");
-			Assert.AreEqual(2,matchCollectionSets.Count,"Set in two places only, both in AskRetryGlobalPaymentsV2InDoubt.");
-			StringAssert.Contains(method,"_recurringChargerator.SetRecurringChargeNumsRetryInDoubt=new HashSet<long>();");
-			Assert.IsTrue(method.IndexOf("_recurringChargerator.SetRecurringChargeNumsRetryInDoubt=new HashSet<long>();")
-				<method.IndexOf("RecurringChargerator.GetGlobalPaymentsV2InDoubt("),"Reset first, so nothing carries over from an earlier run.");
-			StringAssert.Contains(method,"MessageBoxButtons.YesNo");
-			StringAssert.Contains(method,"MessageBoxDefaultButton.Button2","The question defaults to No.");
-			int indexYes=method.IndexOf("if(dialogResult==DialogResult.Yes) {");
-			int indexFill=method.IndexOf("_recurringChargerator.SetRecurringChargeNumsRetryInDoubt=new HashSet<long>(\r\n");
-			if(indexFill<0) {
-				indexFill=method.IndexOf("_recurringChargerator.SetRecurringChargeNumsRetryInDoubt=new HashSet<long>(\n");
-			}
-			Assert.IsTrue(indexYes>0 && indexFill>indexYes,"Filled only inside the Yes branch.");
-			Assert.IsTrue(indexYes>method.IndexOf("System.Windows.Forms.MessageBox.Show("));
+			StringAssert.Contains(method,"MessageBoxButtons.YesNoCancel");
+			StringAssert.Contains(method,"MessageBoxDefaultButton.Button3","The question defaults to Cancel: the charge stays in doubt.");
+			StringAssert.Contains(method,"ResolveRecurringChargeInDoubt(");
 			Assert.IsFalse(method.Contains("checkForceDuplicates"),"Not tied to the Force Duplicates box.");
 		}
 

@@ -122,7 +122,7 @@ namespace OpenPmsDental {
 
 		///<summary>Step 3: asks the card processor for the result, with up to EdgeExpress.CNP.RepollCount more tries while it is still pending, under
 		///a progress window ("Checking with the card processor..."). The query uses the session's clinic. Returns the updated row; a result that is
-		///still EdgeExpressPending is left for reconciliation (EdgeExpressReconcileJob). EdgeExpress.CNP.GetUserMessage gives the text to show.</summary>
+		///still EdgeExpressPending is left for reconciliation (the OpenPMS API's EdgeExpressReconcile job, OS-BILLING). EdgeExpress.CNP.GetUserMessage gives the text to show.</summary>
 		public static XWebResponse GetResult(XWebResponse xWebResponse,Payment paymentExisting=null,bool doCreatePayment=true) {
 			XWebResponse xWebResponseProcessed=null;
 			ProgressWin progressWin=new ProgressWin();

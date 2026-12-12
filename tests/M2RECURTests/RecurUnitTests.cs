@@ -326,7 +326,8 @@ namespace M2RECURTests {
 		[TestMethod]
 		public void Source_WindowsUseTheNewRules() {
 			string formRecurring=ReadRepoFile(Path.Combine("OpenPmsDental","Forms","FormCreditRecurringCharges.cs"));
-			StringAssert.Contains(formRecurring,"_recurringChargerator.GetFailEmailSummary()","The run summary shows the e-mail counts.");
+			//OS-BILLING: the OpenPMS API charges the cards; its run's summary shows the e-mail counts (BillingChargeRuns.GetFailEmailSummary).
+			StringAssert.Contains(formRecurring,"BillingChargeRuns.GetRecurringChargesDoneText(","The run summary shows the e-mail counts.");
 			string formEdit=ReadRepoFile(Path.Combine("OpenPmsDental","Forms","FormRepeatChargeEdit.cs"));
 			StringAssert.Contains(formEdit,"RepeatChargeBackdating.IsStartDateSkipped(_repeatCharge.DateStart,DateTime.Today)");
 			string formUpdate=ReadRepoFile(Path.Combine("OpenPmsDental","Forms","FormRepeatChargesUpdate.cs"));

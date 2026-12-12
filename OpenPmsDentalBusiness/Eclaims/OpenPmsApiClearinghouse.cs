@@ -23,6 +23,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessagePending="The payer has not answered yet. Its answer comes with Get Reports and is kept with this request in the "
 			+"plan's eligibility history.";
 		public const string ReportTypeEligibility271="Eligibility271";
+		///<summary>OS-BILLING: the ERA's type. With EraPosting listed the API imports and posts these itself; Get Reports leaves them.</summary>
+		public const string ReportTypeRemittance835="Remittance835";
 		///<summary>The wait between two asks for a slow payer's answer when the API names none, and its bounds (Retry-After).</summary>
 		public const int PollSecondsDefault=5;
 		public const int PollSecondsMin=1;
@@ -115,6 +117,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			List<ClearinghouseReport> listReports;
 			try {
 				listReports=clearinghouseApiClient.ListReports();
+				//OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): with EraPosting listed the API imports, posts and acknowledges the ERAs; the
+				//program picks up only the other types.
+				if(listReports.Any(x => x.Type==ReportTypeRemittance835) && clearinghouseApiClient.IsEraPostingServed()) {
+					int countEras=listReports.Count(x => x.Type==ReportTypeRemittance835);
+					listReports=listReports.FindAll(x => x.Type!=ReportTypeRemittance835);
+					ApiLog.Write("CH-API: "+countEras.ToString(CultureInfo.InvariantCulture)+" ERA report(s) left to the API's ERA posting.");
+				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 				ApiLog.Write("CH-API: the reports could not be listed: "+ex.GetType().Name);

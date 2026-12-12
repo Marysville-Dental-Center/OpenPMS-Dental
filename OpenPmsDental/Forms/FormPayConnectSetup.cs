@@ -296,13 +296,18 @@ namespace OpenPmsDental{
 			if(progressWin.IsCancelled || payConnect2Response==null) {
 				return;
 			}
+			//OS-BILLING: the OpenPMS API, which charges the recurring charges with its own copy of the credentials, tests the same values.
+			long clinicNumTest=PrefC.HasClinicsEnabled ? _listUserClinicNums[comboClinic.SelectedIndex] : 0;
+			string apiTest=BillingChargesL.TestCredentials(ProgramName.PayConnect,_program.ProgramNum,clinicNumTest,
+				new Dictionary<string,string> { { "ApiKey",apiKey },{ "Secret",secret } });
+			string apiTestLine=(apiTest=="") ? "" : "\r\n\r\n"+apiTest;
 			GetMerchantInfoResponse merchantInfo=payConnect2Response.GetMerchantInfoResponse;
 			if(payConnect2Response.ResponseType!=ResponseType.MerchantInfo || merchantInfo==null) {
 				string message=payConnect2Response.ErrorResponse?.Message;
 				if(string.IsNullOrEmpty(message)) {
 					message=Lan.g(this,"PayConnect returned an unexpected answer.");
 				}
-				MsgBox.Show(Lan.g(this,"Test connection failed.")+"\r\n"+message);
+				MsgBox.Show(Lan.g(this,"Test connection failed.")+"\r\n"+message+apiTestLine);
 				return;
 			}
 			string data=Lan.g(this,"Connected.")+(useSandbox ? " "+Lan.g(this,"(sandbox)") : "")+"\n\n"+
@@ -319,7 +324,7 @@ namespace OpenPmsDental{
 									Lan.g(this,"DXC Group ID")+$": {merchantInfo.DxcGroupId}\n"+
 									Lan.g(this,"Reporting Emails")+$": {string.Join(", ",merchantInfo.ReportingEmails??new string[0])}\n"+
 									Lan.g(this,"Refund Without Reference Enabled")+$": {merchantInfo.RefundWithoutReferenceEnabled}\n";
-			MsgBox.Show(data);
+			MsgBox.Show(data+apiTestLine);
 		}
 
 		///<summary>Adds the merchant's terminals (GET /terminals) to the selected clinic, skipping any whose ID is already there.</summary>
@@ -397,6 +402,8 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			//OS-BILLING: the credentials as saved before, to send what this Save changes to the OpenPMS API.
+			Dictionary<(long clinicNum,string name),string> dictCredentialsBefore=BillingChargesL.ReadCredentials(ProgramName.PayConnect);
 			#region Validation
 			//With clinics, the program link can be enabled with a blank Secret for some clinics; those clinics essentially don't have PayConnect.
 			if(checkEnabled.Checked //if PayConnect is enabled
@@ -491,6 +498,8 @@ namespace OpenPmsDental{
 				}
 			}
 			DataValid.SetInvalid(InvalidType.Programs);
+			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges, gets the changes.
+			BillingChargesL.SendCredentialChanges(ProgramName.PayConnect,_program.ProgramNum,dictCredentialsBefore);
 			DialogResult=DialogResult.OK;
 		}
 

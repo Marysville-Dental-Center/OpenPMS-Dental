@@ -1,5 +1,7 @@
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 using OpenPmsDentalBusiness.Misc;
 using System;
 using System.Collections.Concurrent;
@@ -8,24 +10,25 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
+	///<summary>The Family Balancer (Database Maintenance). OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): each of the four tools is a run in
+	///the OpenPMS API (runFamilyBalancer), shown here until it ends (getBillingChargeRun); its button stops it (cancelWorkflowRun). The API checks
+	///SecurityAdmin on every run. With the feature not listed the run is refused; the program never balances families itself.</summary>
 	public partial class FormFamilyBalancer:FormODBase {
 		///<summary>Setting this field before loading the window will cause all tools within to perform their functions against the family of this PatNum only.</summary>
 		public long PatNum;
-		///<summary>The thread that executes a rigorous income transfer for every family in the database.</summary>
-		private ODThread _threadRigorousBalancer;
-		///<summary>The thread that executes a FIFO income transfer for every family in the database.</summary>
-		private ODThread _threadFifoBalancer;
-		///<summary>The thread that executes a FIFO income transfer for every family in the database.</summary>
-		private ODThread _threadRecreate;
-		///<summary>The thread that creates "income transfers" for every overpaid claim in the database.</summary>
-		private ODThread _threadInsuranceOverpayment;
 		///<summary>A detailed log of everything that has happened since this window has been opened. Useful if the user wants to make a log file out of what happened.</summary>
 		private StringBuilder _stringBuilderLog=new StringBuilder();
-
-		private FamilyBalancer _familyBalancer;
+		///<summary>The run going on in the API, null when none.</summary>
+		private BillingRunWatcher _billingRunWatcher;
+		///<summary>The button of the tool running, null when none.</summary>
+		private UI.Button _butRunning;
+		///<summary>The run's output lines shown so far.</summary>
+		private int _countOutputShown;
 
 		public FormFamilyBalancer() {
 			InitializeComponent();
@@ -36,7 +39,6 @@ namespace OpenPmsDental {
 			datePickerIncomeTransferDate.MaxDate=DateTime.Now;//Users can only pick dates in the past.
 			datePickerAsOfDate.Value=DateTime.Now;
 			datePickerChangedSinceDate.Value=DateTime.Now.AddDays(-14);//Designed for bi-weekly usage.
-			_familyBalancer=new FamilyBalancer();
 		}
 
 		private void FormFamilyBalancer_Load(object sender,EventArgs e) {
@@ -44,19 +46,7 @@ namespace OpenPmsDental {
 				this.Text+=" - "+Lan.g(this,"Single Family Mode");
 				butConfigureAuto.Visible=false;
 			}
-			_familyBalancer.PatNum=PatNum;
 			comboOverpayPayType.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PaymentTypes,true));
-		}
-
-		private bool AreOtherThreadsRunning(ODThread threadToExclude) {
-			List<ODThread> listThreads=new List<ODThread>() {
-				_threadRigorousBalancer,
-				_threadFifoBalancer,
-				_threadRecreate,
-				_threadInsuranceOverpayment,
-			};
-			listThreads.Remove(threadToExclude);
-			return listThreads.Any(x => x!=null);
 		}
 
 		private void SetEnabledOnInteractableControls(bool isEnabled) {
@@ -91,51 +81,108 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void timerProgress_Tick(object sender,EventArgs e) {
-			if(_familyBalancer.ConcurrentQueueGuarantors==null) {
-				return;
+		#region The run in the API
+		///<summary>The word on the tool's button: "Rigorous", "FIFO", "Recreate", "Overpay".</summary>
+		private string GetToolWord(UI.Button button) {
+			if(button==butRigorous) {
+				return "Rigorous";
 			}
-			progressBarTransfer.Maximum=_familyBalancer.GuarantorTotal;
-			int progressBarValue=(_familyBalancer.GuarantorTotal-_familyBalancer.ConcurrentQueueGuarantors.Count);
-			progressBarTransfer.Value=progressBarValue;
-			//Use the StringFormat N0 so that commas show for larger numbers.
-			labelProgress.Text=$"{progressBarValue:N0} / {_familyBalancer.GuarantorTotal:N0}";
-			if(_familyBalancer.ConcurrentQueueGuarantors.Count==0) {
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"Finished processing all families at {DateTime.Now}"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				labelProgress.Text="Done";
-				butRigorous.Text="Start Rigorous";
-				butFIFO.Text="Start FIFO";
-				butRecreate.Text="Start Recreate";
-				butOverpay.Text="Start Overpay";
-				SetEnabledOnInteractableControls(true);
-				_threadRigorousBalancer=null;
-				_threadFifoBalancer=null;
-				_threadRecreate=null;
-				_threadInsuranceOverpayment=null;
-				_familyBalancer.ConcurrentQueueGuarantors=null;
+			if(button==butFIFO) {
+				return "FIFO";
 			}
-			labelPayments.Text=$"{_familyBalancer.PaymentCount:N0} New Payments";
+			if(button==butRecreate) {
+				return "Recreate";
+			}
+			return "Overpay";
 		}
 
-		private void timerOutput_Tick(object sender,EventArgs e) {
-			StringBuilder stringBuilderOutput=new StringBuilder();
-			while(_familyBalancer.ConcurrentQueueOutputMessages.TryDequeue(out OutputMessage outputMessage)) {
-				if(!checkOutputVerbose.Checked && outputMessage.LogLevel!=LogLevel.Error) {
-					continue;
-				}
-				stringBuilderOutput.AppendLine(outputMessage.Text);
-				_stringBuilderLog.AppendLine(outputMessage.Text);
+		///<summary>Asks the API for the run and shows it until it ends. The other tools wait; this tool's button stops it.</summary>
+		private void StartRun(UI.Button button,WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest) {
+			string problem=FamilyBalancerRuns.Check(workflowFamilyBalancerRequest,DateTime.Today);
+			if(problem!="") {
+				MsgBox.Show(this,problem);
+				return;
 			}
-			if(stringBuilderOutput.Length<=0) {
-				return;//No new output messages were in the queue.
+			string idempotencyKey=BillingChargesClient.MakeIdempotencyKey(BillingChargesClient.FeatureFamilyBalancer,
+				workflowFamilyBalancerRequest.Tool+"-"+(workflowFamilyBalancerRequest.PatNum??0),DateTimeOffset.UtcNow);
+			BillingChargesClient billingChargesClient=null;
+			if(!BillingChargesL.TryRun(BillingChargeTool.FamilyBalancer,Lan.g(this,"Asking the OpenPMS API to run the Family Balancer..."),x => {
+					billingChargesClient=x;
+					return x.RunFamilyBalancer(workflowFamilyBalancerRequest,idempotencyKey);
+				},out WorkflowBillingChargeRun workflowBillingChargeRun))
+			{
+				return;
+			}
+			textOutput.Clear();
+			_countOutputShown=0;
+			progressBarTransfer.Value=0;
+			//Disable the UI so that it cannot change while the run goes on; the tool's own button stays, to stop it.
+			SetEnabledOnInteractableControls(false);
+			_butRunning=button;
+			button.Enabled=true;
+			button.Text=FamilyBalancerRuns.GetButtonText(GetToolWord(button),true);
+			AddOutput(new List<string> { "======================================================================",
+				GetToolWord(button)+" started in the OpenPMS API at "+DateTime.Now,
+				"======================================================================" });
+			ShowRun(workflowBillingChargeRun);
+			if(BillingChargeRuns.IsEnded(workflowBillingChargeRun)) {
+				Ended(workflowBillingChargeRun);
+				return;
+			}
+			_billingRunWatcher=new BillingRunWatcher(billingChargesClient,workflowBillingChargeRun.RunNum,ShowRun,Ended,x => labelProgress.Text=x);
+			_billingRunWatcher.Start();
+		}
+
+		private void ShowRun(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			int total=Math.Max(0,workflowBillingChargeRun.Total);
+			int done=Math.Max(0,Math.Min(workflowBillingChargeRun.Done,total));
+			progressBarTransfer.Maximum=Math.Max(1,total);
+			progressBarTransfer.Value=Math.Min(done,progressBarTransfer.Maximum);
+			//Use the StringFormat N0 so that commas show for larger numbers.
+			labelProgress.Text=workflowBillingChargeRun.State==BillingChargeRuns.StateQueued
+				? BillingChargeRuns.GetProgressText(workflowBillingChargeRun,"families")
+				: $"{done:N0} / {total:N0}";
+			labelPayments.Text=$"{(workflowBillingChargeRun.PaymentsMade??0):N0} New Payments";
+			List<string> listLines=BillingChargeRuns.GetNewOutputLines(workflowBillingChargeRun,_countOutputShown);
+			_countOutputShown=(workflowBillingChargeRun.Output??new List<string>()).Count;
+			AddOutput(listLines);
+		}
+
+		///<summary>The run ended: how, the API's message, and every tool free again.</summary>
+		private void Ended(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			_billingRunWatcher?.Dispose();
+			_billingRunWatcher=null;
+			List<string> listLines=new List<string> { "======================================================================" };
+			listLines.Add(BillingChargeRuns.GetProgressText(workflowBillingChargeRun,"families")+" "+DateTime.Now);
+			string message=BillingChargeRuns.GetMessage(workflowBillingChargeRun);
+			if(message!="") {
+				listLines.Add(message);
+			}
+			listLines.Add("======================================================================");
+			AddOutput(listLines);
+			labelProgress.Text=workflowBillingChargeRun.State==BillingChargeRuns.StateSucceeded ? "Done"
+				: BillingChargeRuns.GetProgressText(workflowBillingChargeRun,"families");
+			if(_butRunning!=null) {
+				_butRunning.Text=FamilyBalancerRuns.GetButtonText(GetToolWord(_butRunning),false);
+			}
+			_butRunning=null;
+			SetEnabledOnInteractableControls(true);
+		}
+
+		///<summary>Adds lines to the output box and the log; the box keeps the last 1000 lines (the UI slows down with more).</summary>
+		private void AddOutput(List<string> listLines) {
+			if(listLines.Count==0) {
+				return;
+			}
+			StringBuilder stringBuilderOutput=new StringBuilder();
+			for(int i=0;i<listLines.Count;i++) {
+				stringBuilderOutput.AppendLine(listLines[i]);
+				_stringBuilderLog.AppendLine(listLines[i]);
 			}
 			if(textOutput.TextLength > 0) {
 				textOutput.AppendText("\r\n");
 			}
 			textOutput.AppendText(stringBuilderOutput.ToString().Trim());
-			//Trim the text box content when it gets too long (the UI will start slowing down).
 			int lineCount=textOutput.Lines.Length;
 			int lineLimit=1000;
 			if(lineCount > lineLimit) {
@@ -144,49 +191,50 @@ namespace OpenPmsDental {
 				textOutput.Lines=stringArrayNewLines;
 			}
 			//Automatically put the cursor at the end of the text box which will automatically scroll the most recent content into view.
-			textOutput.SelectionStart=textOutput.Text.Length-1;
+			textOutput.SelectionStart=Math.Max(0,textOutput.Text.Length-1);
 			textOutput.SelectionLength=0;
 		}
 
+		///<summary>A tool's button while its run goes on: asks the API to stop it between families. The next read shows it stopped.</summary>
+		private async void StopRun() {
+			try {
+				if(_billingRunWatcher==null || _butRunning==null) {
+					return;
+				}
+				_butRunning.Enabled=false;
+				labelProgress.Text=Lan.g(this,"Asking the OpenPMS API to stop...");
+				await _billingRunWatcher.CancelAsync();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("OS-BILLING: Family Balancer stop: "+ex.ToLogLine());
+				labelProgress.Text=Lan.g(this,"The run could not be stopped:")+" "+ex.Message;
+			}
+			finally {
+				if(!IsDisposed && _butRunning!=null) {
+					_butRunning.Enabled=true;
+				}
+			}
+		}
+
+		///<summary>True when the click was on the running tool (it stops) or another tool while one runs (refused): the caller does nothing more.</summary>
+		private bool IsHandledWhileRunning(UI.Button button,string refusal) {
+			if(_billingRunWatcher==null) {
+				return false;
+			}
+			if(button==_butRunning) {
+				StopRun();
+				return true;
+			}
+			MsgBox.Show(this,refusal);
+			return true;
+		}
+		#endregion The run in the API
+
 		#region Income Transfers
-
-		private void InstantiateRigorousBalancerThread() {
-			if(_threadRigorousBalancer!=null && !_threadRigorousBalancer.HasQuit) {
-				return;
-			}
-			_threadRigorousBalancer=new ODThread(_familyBalancer.ThreadWorkerIncomeTransfer);
-			_threadRigorousBalancer.Tag=new FamilyBalancerOptions() {
-				DateIncomeTransfer=datePickerIncomeTransferDate.Value,
-				DateAsOf=datePickerAsOfDate.Value,
-				DateChangedSince=datePickerChangedSinceDate.Value,
-				DoDeleteTransfers=checkDeleteTransfers.Checked,
-				IsRigorous=true,
-				UseDateChangedSince=checkChangedSinceDate.Checked,
-			};
-			_threadRigorousBalancer.Name="FamilyBalancerRigorousThread";
-			_threadRigorousBalancer.AddExceptionHandler(ex => ex.DoNothing());
-		}
-
-		private void InstantiateFifoBalancerThread() {
-			if(_threadFifoBalancer!=null && !_threadFifoBalancer.HasQuit) {
-				return;
-			}
-			_threadFifoBalancer=new ODThread(_familyBalancer.ThreadWorkerIncomeTransfer);
-			_threadFifoBalancer.Tag=new FamilyBalancerOptions() {
-				DateIncomeTransfer=datePickerIncomeTransferDate.Value,
-				DateAsOf=datePickerAsOfDate.Value,
-				DateChangedSince=datePickerChangedSinceDate.Value,
-				DoDeleteTransfers=checkDeleteTransfers.Checked,
-				IsRigorous=false,
-				UseDateChangedSince=checkChangedSinceDate.Checked,
-			};
-			_threadFifoBalancer.Name="FamilyBalancerFifoThread";
-			_threadFifoBalancer.AddExceptionHandler(ex => ex.DoNothing());
-		}
 
 		private bool IsValidIncomeTransferUI() {
 			//FormIncomeTransferManage requires PaymentCreate to run.
-			//This form requires SecurityAdmin and a password to open, and although rare, a SecuirtyAdmin doesn't have to have PaymentCreate permission.
+			//This form requires SecurityAdmin to open, and although rare, a SecuirtyAdmin doesn't have to have PaymentCreate permission.
 			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,datePickerIncomeTransferDate.Value.Date)) {
 				return false;
 			}
@@ -218,60 +266,20 @@ namespace OpenPmsDental {
 		}
 
 		private void butRigorous_Click(object sender,EventArgs e) {
-			if(!CanRunWithAutoEnabled()) {
-				return;
-			}
-			if(AreOtherThreadsRunning(_threadRigorousBalancer)) {
-				MsgBox.Show(this,"Cannot make Rigorous transfers once another process has started.");
-				return;
-			}
-			//Warn the user.  Make sure they read it and understand what they are doing.
-			if(datePickerAsOfDate.Value<datePickerIncomeTransferDate.Value) {
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Strange behavior may occur if this tool is ran multiple times while the As of Date predates the Income Transfer Date.\r\n\r\n"
-					+"Would you like to continue?"))
-				{
-					return;
-				}
-			}
-			if(_threadRigorousBalancer==null) {
-				if(!IsValidIncomeTransferUI()) {
-					return;
-				}
-				_familyBalancer.PaymentCount=0;
-				textOutput.Clear();
-				//Disable the UI so that it cannot change while the thread is working.
-				SetEnabledOnInteractableControls(false);
-				//However, leave the rigorous button enabled so that the process can be paused and started at will.
-				butRigorous.Enabled=true;
-				//Start the progress timer and let it run for the rest of the life of this form.
-				timerProgress.Start();
-				//Instantiate the thread so that we never get back into this if statement again. The thread will be told to start later.
-				InstantiateRigorousBalancerThread();
-			}
-			if(butRigorous.Text=="Start Rigorous") {
-				//Since the user has the ability to start and stop this tool, check to see if the thread was manually stopped (HasQuit==true).
-				if(_threadRigorousBalancer.HasQuit) {
-					//Instantiate a new thread that will pick up where the last one left off. This is because we do not have access to flip HasQuit to false.
-					InstantiateRigorousBalancerThread();
-				}
-				_threadRigorousBalancer.Start();
-				butRigorous.Text="Pause Rigorous";
-			}
-			else {
-				_threadRigorousBalancer.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"Rigorous thread paused at {DateTime.Now}"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				butRigorous.Text="Start Rigorous";
-			}
+			RunIncomeTransfer(butRigorous,true);
 		}
 
 		private void butFIFO_Click(object sender,EventArgs e) {
-			if(!CanRunWithAutoEnabled()) {
+			RunIncomeTransfer(butFIFO,false);
+		}
+
+		private void RunIncomeTransfer(UI.Button button,bool isRigorous) {
+			if(IsHandledWhileRunning(button,isRigorous ? "Cannot make Rigorous transfers once another process has started."
+				: "Cannot make FIFO transfers once another process has started."))
+			{
 				return;
 			}
-			if(AreOtherThreadsRunning(_threadFifoBalancer)) {
-				MsgBox.Show(this,"Cannot make FIFO transfers once another process has started.");
+			if(!CanRunWithAutoEnabled()) {
 				return;
 			}
 			//Warn the user.  Make sure they read it and understand what they are doing.
@@ -282,55 +290,16 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			if(_threadFifoBalancer==null) {
-				if(!IsValidIncomeTransferUI()) {
-					return;
-				}
-				_familyBalancer.PaymentCount=0;
-				textOutput.Clear();
-				//Disable the UI so that it cannot change while the thread is working.
-				SetEnabledOnInteractableControls(false);
-				//However, leave the FIFO button enabled so that the process can be paused and started at will.
-				butFIFO.Enabled=true;
-				//Start the progress timer and let it run for the rest of the life of this form.
-				timerProgress.Start();
-				//Instantiate the thread so that we never get back into this if statement again. The thread will be told to start later.
-				InstantiateFifoBalancerThread();
+			if(!IsValidIncomeTransferUI()) {
+				return;
 			}
-			if(butFIFO.Text=="Start FIFO") {
-				//Since the user has the ability to start and stop this tool, check to see if the thread was manually stopped (HasQuit==true).
-				if(_threadFifoBalancer.HasQuit) {
-					//Instantiate a new thread that will pick up where the last one left off. This is because we do not have access to flip HasQuit to false.
-					InstantiateFifoBalancerThread();
-				}
-				_threadFifoBalancer.Start();
-				butFIFO.Text="Pause FIFO";
-			}
-			else {
-				_threadFifoBalancer.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"FIFO thread paused at {DateTime.Now}"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				butFIFO.Text="Start FIFO";
-			}
+			StartRun(button,FamilyBalancerRuns.MakeIncomeTransfer(isRigorous,PatNum,datePickerIncomeTransferDate.Value,datePickerAsOfDate.Value,
+				checkDeleteTransfers.Checked,checkChangedSinceDate.Checked ? datePickerChangedSinceDate.Value : (DateTime?)null,null));
 		}
 
 		#endregion
 
 		#region Recreate Splits
-
-		private void InstantiateRecreateThread() {
-			if(_threadRecreate!=null && !_threadRecreate.HasQuit) {
-				return;
-			}
-			_threadRecreate=new ODThread(_familyBalancer.ThreadWorkerRecreate);
-			_threadRecreate.Tag=new FamilyBalancerOptions() {
-				DateAsOf=datePickerAsOfDateRecreate.Value,
-				DoDeleteTransfers=checkDeleteTransfersRecreate.Checked,
-			};
-			_threadRecreate.Name="FamilyBalancerRecreateThread";
-			_threadRecreate.AddExceptionHandler(ex => ex.DoNothing());
-		}
 
 		private bool IsValidRecreateSplitsUI() {
 			if(checkDeleteTransfersRecreate.Checked) {
@@ -349,59 +318,18 @@ namespace OpenPmsDental {
 		}
 
 		private void butRecreate_Click(object sender,EventArgs e) {
-			if(AreOtherThreadsRunning(_threadRecreate)) {
-				MsgBox.Show(this,"Cannot make Recreate Splits once another process has started.");
+			if(IsHandledWhileRunning(butRecreate,"Cannot make Recreate Splits once another process has started.")) {
 				return;
 			}
-			if(_threadRecreate==null) {
-				if(!IsValidRecreateSplitsUI()) {
-					return;
-				}
-				_familyBalancer.PaymentCount=0;
-				textOutput.Clear();
-				//Disable the UI so that it cannot change while the thread is working.
-				SetEnabledOnInteractableControls(false);
-				//However, leave the recreate button enabled so that the process can be paused and started at will.
-				butRecreate.Enabled=true;
-				//Start the progress timer and let it run for the rest of the life of this form.
-				timerProgress.Start();
-				//Instantiate the thread so that we never get back into this if statement again. The thread will be told to start later.
-				InstantiateRecreateThread();
+			if(!IsValidRecreateSplitsUI()) {
+				return;
 			}
-			if(butRecreate.Text=="Start Recreate") {
-				//Since the user has the ability to start and stop this tool, check to see if the thread was manually stopped (HasQuit==true).
-				if(_threadRecreate.HasQuit) {
-					//Instantiate a new thread that will pick up where the last one left off. This is because we do not have access to flip HasQuit to false.
-					InstantiateRecreateThread();
-				}
-				_threadRecreate.Start();
-				butRecreate.Text="Pause Recreate";
-			}
-			else {
-				_threadRecreate.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"Recreate thread paused at {DateTime.Now}"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				butRecreate.Text="Start Recreate";
-			}
+			StartRun(butRecreate,FamilyBalancerRuns.MakeRecreate(PatNum,datePickerAsOfDateRecreate.Value,checkDeleteTransfersRecreate.Checked,null));
 		}
 
 		#endregion
 
 		#region Insurance Overpayments
-
-		private void InstantiateOverpaymentThread() {
-			if(_threadInsuranceOverpayment!=null && !_threadInsuranceOverpayment.HasQuit) {
-				return;
-			}
-			_threadInsuranceOverpayment=new ODThread(_familyBalancer.ThreadWorkerOverpay);
-			_threadInsuranceOverpayment.Tag=new FamilyBalancerOptions() {
-				DatePay=datePickerOverpayPayDate.Value,
-				DefNumPayType=comboOverpayPayType.GetSelectedDefNum(),
-			};
-			_threadInsuranceOverpayment.Name="FamilyBalancerOverpaymentThread";
-			_threadInsuranceOverpayment.AddExceptionHandler(ex => ex.DoNothing());
-		}
 
 		private bool IsValidOverpaymentUI() {
 			if(comboOverpayPayType.GetSelectedDefNum() < 1) {
@@ -416,41 +344,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butOverpay_Click(object sender,EventArgs e) {
-			if(AreOtherThreadsRunning(_threadInsuranceOverpayment)) {
-				MsgBox.Show(this,"Cannot transfer Insurance Overpayments once another process has started.");
+			if(IsHandledWhileRunning(butOverpay,"Cannot transfer Insurance Overpayments once another process has started.")) {
 				return;
 			}
-			if(_threadInsuranceOverpayment==null) {
-				if(!IsValidOverpaymentUI()) {
-					return;
-				}
-				_familyBalancer.PaymentCount=0;
-				textOutput.Clear();
-				//Disable the UI so that it cannot change while the thread is working.
-				SetEnabledOnInteractableControls(false);
-				//However, leave the overpay button enabled so that the process can be paused and started at will.
-				butOverpay.Enabled=true;
-				//Start the progress timer and let it run for the rest of the life of this form.
-				timerProgress.Start();
-				//Instantiate the thread so that we never get back into this if statement again. The thread will be told to start later.
-				InstantiateOverpaymentThread();
+			if(!IsValidOverpaymentUI()) {
+				return;
 			}
-			if(butOverpay.Text=="Start Overpay") {
-				//Since the user has the ability to start and stop this tool, check to see if the thread was manually stopped (HasQuit==true).
-				if(_threadInsuranceOverpayment.HasQuit) {
-					//Instantiate a new thread that will pick up where the last one left off. This is because we do not have access to flip HasQuit to false.
-					InstantiateOverpaymentThread();
-				}
-				_threadInsuranceOverpayment.Start();
-				butOverpay.Text="Pause Overpay";
-			}
-			else {
-				_threadInsuranceOverpayment.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"Overpay thread paused at {DateTime.Now}"));
-				_familyBalancer.ConcurrentQueueOutputMessages.Enqueue(new OutputMessage(LogLevel.Error,$@"======================================================================"));
-				butOverpay.Text="Start Overpay";
-			}
+			StartRun(butOverpay,FamilyBalancerRuns.MakeOverpay(PatNum,datePickerOverpayPayDate.Value,comboOverpayPayType.GetSelectedDefNum(),null));
 		}
 
 		#endregion
@@ -491,19 +391,29 @@ namespace OpenPmsDental {
 			frmFamilyBalancerAutoEdit.ShowDialog();
 		}
 
+		///<summary>Closing while a run goes on: the run goes on in the API unless the user stops it (Yes); Cancel keeps the window open.</summary>
 		private void FormFamilyBalancer_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_threadRigorousBalancer!=null && !_threadRigorousBalancer.HasQuit) {
-				_threadRigorousBalancer.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
+			if(_billingRunWatcher==null) {
+				return;
 			}
-			if(_threadFifoBalancer!=null && !_threadFifoBalancer.HasQuit) {
-				_threadFifoBalancer.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
+			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,Lan.g(this,"The run goes on in the OpenPMS API after this window closes. Stop it?"),Text,
+				MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+			if(dialogResult==DialogResult.Cancel) {
+				e.Cancel=true;
+				return;
 			}
-			if(_threadRecreate!=null && !_threadRecreate.HasQuit) {
-				_threadRecreate.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
+			BillingRunWatcher billingRunWatcher=_billingRunWatcher;
+			_billingRunWatcher=null;
+			if(dialogResult==DialogResult.Yes) {
+				long runNum=billingRunWatcher.RunNum;
+				billingRunWatcher.CancelAsync().ContinueWith(x => {
+					if(x.Exception!=null) {
+						ApiLog.Write("OS-BILLING: Family Balancer run "+runNum+" not stopped on close: "+(x.Exception.InnerException is ApiException apiException
+							? apiException.ToLogLine() : x.Exception.InnerException?.GetType().Name));
+					}
+				},TaskScheduler.Default);
 			}
-			if(_threadInsuranceOverpayment!=null && !_threadInsuranceOverpayment.HasQuit) {
-				_threadInsuranceOverpayment.QuitSync(5000);//Give the thread up to five seconds to quit before aborting.
-			}
+			billingRunWatcher.Dispose();
 		}
 	}
 }

@@ -1418,41 +1418,4 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Rows whose update failed.</summary>
 		public int CountFailed;
 	}
-
-	///<summary>The vendor job that runs EdgeExpress.CNP.ReconcilePending every 2 minutes, on one workstation at a time, while the EdgeExpress
-	///program link is enabled and pending pay-page sessions exist. Found by the vendor job host (OpenPmsDental.VendorDirect.VendorJobHost); it replaces
-	///the eConnector's polling of pending hosted-pay transactions.</summary>
-	public class EdgeExpressReconcileJob:VendorDirect.IVendorBackgroundJob {
-		public string Name {
-			get {
-				return "EdgeExpressReconcile";
-			}
-		}
-
-		public ProgramName ProgramName {
-			get {
-				return ProgramName.EdgeExpress;
-			}
-		}
-
-		public TimeSpan Interval {
-			get {
-				return TimeSpan.FromMinutes(2);
-			}
-		}
-
-		///<summary>Only when a pending session might need it: one COUNT query (with database time), no vendor call.</summary>
-		public bool ShouldRun() {
-			return XWebResponses.CountPendingEdgeExpress(MiscData.GetNowDateTime().Subtract(EdgeExpress.CNP.ReconcileWindow))>0;
-		}
-
-		public void Run() {
-			EdgeExpressReconcileResult reconcileResult=EdgeExpress.CNP.ReconcilePending();
-			if(reconcileResult.CountChecked>0 || reconcileResult.CountFailed>0) {
-				ODException.SwallowAnyException(() => Logger.WriteLine("Reconciled "+reconcileResult.CountChecked+" pending pay-page session(s): "
-					+reconcileResult.CountApproved+" approved late, "+reconcileResult.CountExpired+" expired, "+reconcileResult.CountDeclined+" declined, "
-					+reconcileResult.CountFailed+" failed.","EdgeExpress"));
-			}
-		}
-	}
 }

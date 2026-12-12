@@ -130,7 +130,7 @@ store, a secret the office supplies), and database permissions. Inventory of 202
 
 **Stored credentials and secrets (items 1 to 6) are deferred** (owner, 2026-11-28: "for 3p credentials and secrets, leave it as is"):
 they stay as they are until the program becomes a thin client of the OpenPMS API (above), which takes them off the workstation. Items 7
-to 10 are planned, each with a design before it is built (item 10 is the OpenPMS API itself); item 9 is done; item 11 is accepted. Nothing new relies on
+to 10 and 12 are planned, each with a design before it is built (item 10 is the OpenPMS API itself); item 9 is done; item 11 is accepted. Nothing new relies on
 obscurity meanwhile.
 
 | # | What | Where | Today | To do | Size |
@@ -146,6 +146,7 @@ obscurity meanwhile.
 | 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window, but granted by Set All and checked; only `EditReadOnlyTasks` guards something (task editing) | **Done** (HQPERMS, [specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md)): 17 reserved and refused, the enum values and rows kept; `EditReadOnlyTasks` shown under Tasks (owner, 2026-11-29: "Show it under Tasks") | S |
 | 10 | Permissions checked only in the client | 966 `Security.IsAuthorized` calls in the program against 48 in the business layer; the Middle Tier runs any public method, raw SQL included | A modified program skips them | Checked on the server: the OpenPMS API (above) | L |
 | 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | None: accepted (owner, 2026-11-28: "Every workstation holds the shared database account: this is fine"); the account is kept with DPAPI | — |
+| 12 | Fixed passwords that unlock Database Maintenance tools | `FormDatabaseMaintenance.cs` | The same password in every copy of the program, printed in Open Dental's manual: Family Balance (`ConversionsDepartment`), Special Character Fix, Redundant Indexes and the replication-unsafe fixes, Insurance Plan Type Change | Family Balance's removed in OS-BILLING ([port note](port-notes/OS-BILLING.md)): the Family Balancer runs in the OpenPMS API, which requires Security Admin; the others to be replaced by a permission, each with a design | S |
 
 Still to decide: the imaging capture settings' check (`GatedSettingsHash.cs`) and the chart letters' file hash
 (`ChartLetters.LogHashMismatch`), unkeyed hashes kept in the database to notice outside changes, which detect but cannot protect; eCW

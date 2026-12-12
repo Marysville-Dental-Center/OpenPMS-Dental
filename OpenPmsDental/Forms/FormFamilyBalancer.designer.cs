@@ -30,7 +30,6 @@ namespace OpenPmsDental{
 			this.butRigorous = new OpenPmsDental.UI.Button();
 			this.labelIncomeTransferDateDesc = new System.Windows.Forms.Label();
 			this.progressBarTransfer = new System.Windows.Forms.ProgressBar();
-			this.timerProgress = new System.Windows.Forms.Timer(this.components);
 			this.labelProgress = new System.Windows.Forms.Label();
 			this.labelPayments = new System.Windows.Forms.Label();
 			this.checkDeleteTransfers = new OpenPmsDental.UI.CheckBox();
@@ -59,7 +58,6 @@ namespace OpenPmsDental{
 			this.label15 = new System.Windows.Forms.Label();
 			this.textOutput = new System.Windows.Forms.TextBox();
 			this.checkOutputVerbose = new OpenPmsDental.UI.CheckBox();
-			this.timerOutput = new System.Windows.Forms.Timer(this.components);
 			this.butLog = new OpenPmsDental.UI.Button();
 			this.groupBoxInsuranceOverpayments = new OpenPmsDental.UI.GroupBox();
 			this.label8 = new System.Windows.Forms.Label();
@@ -117,10 +115,6 @@ namespace OpenPmsDental{
 			this.progressBarTransfer.Name = "progressBarTransfer";
 			this.progressBarTransfer.Size = new System.Drawing.Size(1210, 22);
 			this.progressBarTransfer.TabIndex = 153;
-			// 
-			// timerProgress
-			// 
-			this.timerProgress.Tick += new System.EventHandler(this.timerProgress_Tick);
 			// 
 			// labelProgress
 			// 
@@ -201,9 +195,8 @@ namespace OpenPmsDental{
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(574, 32);
 			this.label7.TabIndex = 162;
-			this.label7.Text = "This window is loosely password protected and is only intended to be run by the c" +
-    "onversions department.  A similar thing can be done on a per-family basis in the" +
-    " Income Transfer Manager.";
+			this.label7.Text = "Runs in the OpenPMS API, for users with the Security Admin permission; so does the automatic run (Configure " +
+    "Automation). The Income Transfer Manager does the same for one family.";
 			// 
 			// labelAsOfDateDesc
 			// 
@@ -407,12 +400,7 @@ namespace OpenPmsDental{
 			this.checkOutputVerbose.Size = new System.Drawing.Size(67, 20);
 			this.checkOutputVerbose.TabIndex = 3;
 			this.checkOutputVerbose.Text = "Verbose";
-			// 
-			// timerOutput
-			// 
-			this.timerOutput.Enabled = true;
-			this.timerOutput.Interval = 500;
-			this.timerOutput.Tick += new System.EventHandler(this.timerOutput_Tick);
+			this.checkOutputVerbose.Visible = false;
 			// 
 			// butLog
 			// 
@@ -542,7 +530,6 @@ namespace OpenPmsDental{
 		private UI.Button butRigorous;
 		private System.Windows.Forms.Label labelIncomeTransferDateDesc;
 		private System.Windows.Forms.ProgressBar progressBarTransfer;
-		private System.Windows.Forms.Timer timerProgress;
 		private System.Windows.Forms.Label labelProgress;
 		private System.Windows.Forms.Label labelPayments;
 		private OpenPmsDental.UI.CheckBox checkDeleteTransfers;
@@ -567,7 +554,6 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.Label label15;
 		private System.Windows.Forms.TextBox textOutput;
 		private OpenPmsDental.UI.CheckBox checkOutputVerbose;
-		private System.Windows.Forms.Timer timerOutput;
 		private UI.Button butLog;
 		private OpenPmsDental.UI.CheckBox checkChangedSinceDate;
 		private System.Windows.Forms.DateTimePicker datePickerChangedSinceDate;

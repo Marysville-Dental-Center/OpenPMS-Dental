@@ -156,6 +156,14 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   to ins" procedure, a claim that cannot be sent), the OpenPMS API raises a workflow alert with the reason, shown in the Workflow window,
   which clears by itself once the predetermination is sent.
   ([How-to](../how-to/decide-predeterminations.md), [design](../specs/predetermination-decision.md).)
+- **Billing runs in the OpenPMS API.** Repeating Charges, Recurring Charges, the Family Balancer and a dynamic payment plan's charges now
+  run in the OpenPMS API: each window asks the API, shows its progress, and can stop the run (the run goes on if Repeating Charges is
+  closed). The API runs them on schedule too, in order before aging and statements, and posts the OpenPMS API clearinghouse's ERAs itself.
+  A recurring charge whose outcome is unknown is never charged again by itself: Recurring Charges shows it in bold, and **Send** asks
+  whether it was charged. The card processors' setup windows also send changed credentials to the API, and **Test** runs the API's test.
+  Desk card charges, refunds, voids and saved cards stay in the program. Database Maintenance's Family Balance no longer asks for a fixed
+  password; Security Admin is the check. Without an API that runs a job, its window says so and runs nothing.
+  ([How-to](../how-to/run-billing-charges-through-the-openpms-api.md), [design](../specs/od-service-jobs-api.md#7-billing-jobs-repeating-payment-plan-and-recurring-charges-the-family-balancer-automatic-era-posting).)
 - **Notes are typed in group notes** (staff request). A click in a group note's note line puts the cursor exactly there without moving the
   list, and the box is just the note's lines. A procedure's own note is no longer typed in the list: its double-click opens Procedure
   Info, whose note is read-only, and **Group Note** is second on the right-click menu, for one procedure or several. The setting

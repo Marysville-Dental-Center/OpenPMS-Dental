@@ -5,14 +5,15 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental{
-	/// <summary>
-	/// Summary description for FormBasicTemplate.
-	/// </summary>
+	/// <summary>Tools > Repeating Charges. OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): OK asks the OpenPMS API to run the repeating
+	/// charges (runRepeatingCharges) and shows its progress (getBillingChargeRun) until it ends. The API holds the run's lock, writes the log entries,
+	/// checks AvaTax and runs aging; with the feature not listed the run is refused, and the program never runs it itself.</summary>
 	public partial class FormRepeatChargesUpdate :FormODBase{
-		// ReSharper disable once InconsistentNaming
-		// ReSharper disable once InconsistentNaming
+		private BillingRunWatcher _billingRunWatcher;
 
 		///<summary></summary>
 		public FormRepeatChargesUpdate()
@@ -27,11 +28,7 @@ namespace OpenPmsDental{
 
 		private void FormRepeatChargesUpdate_Load(object sender, EventArgs e) {
 			checkRunAging.Checked=PrefC.GetBool(PrefName.RepeatingChargesRunAging);//this will cause the label text to be updated
-		}
-
-		///<summary>Do not use this method in release code. This is only to be used for Unit Tests 53-56.</summary>
-		public void RunRepeatingChargesForUnitTests(DateTime dateRun) {
-			RepeatCharges.RunRepeatingCharges(dateRun);
+			labelProgress.Text="";
 		}
 
 		private void checkRunAging_CheckedChanged(object sender,EventArgs e) {
@@ -56,64 +53,48 @@ namespace OpenPmsDental{
 				+"date: a billing date that has passed is skipped, and the charge is added again on the next billing date.");
 		}
 
-		///<summary>Checks if Repeating Charges are already running on another workstation or by the OpenDental Service.  If less than 24 hours have 
-		///passed since the tool was started, user will be blocked from running Repeating Charges.  Otherwise, SecurityAdmin users can restart the tool.
-		///</summary>
-		private bool CheckBeginDateTime() {
-			Prefs.RefreshCache();//Just to be sure we don't miss someone who has just started running repeating charges.
-			if(PrefC.GetString(PrefName.RepeatingChargesBeginDateTime)=="") {
-				return true;
+		private void butOK_Click(object sender,EventArgs e) {
+			bool isRunAging=checkRunAging.Checked;
+			string idempotencyKey=BillingChargesClient.MakeIdempotencyKey(BillingChargesClient.FeatureRepeatingCharges,isRunAging ? "aging" : "",
+				DateTimeOffset.UtcNow);
+			BillingChargesClient billingChargesClient=null;
+			if(!BillingChargesL.TryRun(BillingChargeTool.RepeatingCharges,Lan.g(this,"Asking the OpenPMS API to run the repeating charges..."),x => {
+					billingChargesClient=x;
+					return x.RunRepeatingCharges(isRunAging,idempotencyKey);
+				},out WorkflowBillingChargeRun workflowBillingChargeRun))
+			{
+				return;
 			}
-			DateTime repeatingChargesBeginDateTime=PrefC.GetDateT(PrefName.RepeatingChargesBeginDateTime);
-			if((MiscData.GetNowDateTime()-repeatingChargesBeginDateTime).TotalHours < 24) {
-				MsgBox.Show(this,"Repeating charges already running on another workstation, you must wait for them to finish before continuing.");
-				return false;
+			butOK.Enabled=false;
+			checkRunAging.Enabled=false;
+			ShowRun(workflowBillingChargeRun);
+			if(BillingChargeRuns.IsEnded(workflowBillingChargeRun)) {
+				Ended(workflowBillingChargeRun);
+				return;
 			}
-			//It's been more than 24 hours since repeat charges started.
-			if(Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
-				string message=Lans.g(this,"Repeating Charges last started on")+" "+repeatingChargesBeginDateTime.ToString()
-					+Lans.g(this,".  Restart repeating charges?");
-				if(MsgBox.Show(MsgBoxButtons.OKCancel,message)) {
-					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Restarted repeating charges. Previous Repeating Charges Begin DateTime was "
-						+repeatingChargesBeginDateTime.ToString()+".");
-					return true;
-				}
-				return false;//Security admin doesn't want to restart repeat charges.
-			}
-			//User isn't a security admin.
-			MsgBox.Show(Lans.g(this,"Repeating Charges last started on")+" "+repeatingChargesBeginDateTime.ToString()
-				+Lans.g(this,".  Contact a user with SecurityAdmin permission to restart repeating charges."));
-			return false;
+			_billingRunWatcher=new BillingRunWatcher(billingChargesClient,workflowBillingChargeRun.RunNum,ShowRun,Ended,ShowError);
+			_billingRunWatcher.Start();
 		}
 
-		private void butOK_Click(object sender,EventArgs e) {
-			if(!CheckBeginDateTime()) {
-				return;
-			}
-			//If the AvaTax API is not available at HQ show popup and return.
-			if(AvaTax.IsEnabled() && !AvaTax.PingAvaTax()) {
-				MsgBox.Show(this,"Unable to connect to AvaTax API.");
-				return;
-			}
-			Prefs.RefreshCache();
-			//If aging is still running, then AgingBeginDateTime will have a value in it, otherwise if aging is not running, AgingBeginDateTime will be DateTime.MinVal due to GetDateT.
-			if(!PrefC.IsAgingAllowedToStart()){
-				MsgBox.Show(this, "Aging is currently running. The Repeating Charges tool cannot be run until Aging has finished.\r\nIf you believe Aging has finished, go to Setup, Preferences and clear the \"DateTime the currently running aging started\".");
-				return;
-			}
-			Cursor=Cursors.WaitCursor;
-			RepeatChargeResult repeatChargeResult=RepeatCharges.RunRepeatingCharges(MiscData.GetNowDateTime(),checkRunAging.Checked);
-			string metrics=repeatChargeResult.ProceduresAddedCount+" "+Lan.g(this,"procedures added.")+"\r\n"+repeatChargeResult.ClaimsAddedCount+" "
-				+Lan.g(this,"claims added.");
-			SecurityLogs.MakeLogEntry(EnumPermType.RepeatChargeTool,0,"Repeat Charge Tool ran.\r\n"+metrics);
-			Cursor=Cursors.Default;
-			MessageBox.Show(metrics);
-			if(!string.IsNullOrEmpty(repeatChargeResult.ErrorMsg.ToString())) {
-				SecurityLogs.MakeLogEntry(EnumPermType.RepeatChargeTool,0,"Repeat Charge Tool Error: "+repeatChargeResult.ErrorMsg.ToString());
-				MessageBox.Show(repeatChargeResult.ErrorMsg.ToString());
-			}
+		private void ShowRun(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			labelProgress.Text=BillingChargeRuns.GetProgressText(workflowBillingChargeRun,"repeating charges");
+		}
+
+		private void ShowError(string message) {
+			labelProgress.Text=message;
+		}
+
+		///<summary>The run ended: what it added, its problems, and the billing list refreshed, as the tool did when it ran here.</summary>
+		private void Ended(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			MessageBox.Show(this,BillingChargeRuns.GetRepeatingChargesDoneText(workflowBillingChargeRun),Text);
 			Signalods.SetInvalid(InvalidType.BillingList);
 			DialogResult=DialogResult.OK;
+		}
+
+		private void FormRepeatChargesUpdate_FormClosing(object sender,FormClosingEventArgs e) {
+			//A run still going on goes on in the OpenPMS API; the window only stops asking about it.
+			_billingRunWatcher?.Dispose();
+			_billingRunWatcher=null;
 		}
 
 	}

@@ -117,6 +117,9 @@ namespace OpenPmsApi.Tests {
 		public FakeSchedulingRulesApi? SchedulingRules { get; set; }
 		///<summary>PREDET-2: the predeterminations this server serves, or null (none).</summary>
 		public FakePredeterminationsApi? Predeterminations { get; set; }
+		///<summary>OS-BILLING: the billing runs, the dynamic payment plans' charges and the card processors' credentials this server serves, or null
+		///(none).</summary>
+		public FakeBillingChargesApi? Billing { get; set; }
 		///<summary>API-EVENTS: the event stream (GET /events) this server serves, or null (none: 404).</summary>
 		public FakeEventsApi? Events { get; set; }
 		///<summary>SP-RECALL: the recalls area (FakeRecallsApi), served when a test adds FakeRecallsApi.MakePart to ListPartsExtra.</summary>
@@ -309,6 +312,7 @@ namespace OpenPmsApi.Tests {
 				FormsRules.AddToCapabilities(systemCapabilities);
 				SchedulingRules?.AddToCapabilities(systemCapabilities);
 				Predeterminations?.AddToCapabilities(systemCapabilities);
+				Billing?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
@@ -322,6 +326,10 @@ namespace OpenPmsApi.Tests {
 			//PREDET-2: the predeterminations, when a test gave the server them (FakePredeterminationsApi), before the rest of /workflow/.
 			if(Predeterminations!=null && path.StartsWith("/workflow/predeterminations",StringComparison.Ordinal)) {
 				return Predeterminations.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//OS-BILLING: the billing runs (and their Stop), payment plans and program links, when a test gave the server them (FakeBillingChargesApi).
+			if(Billing!=null && Billing.IsMine(path)) {
+				return Billing.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";

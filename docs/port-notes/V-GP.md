@@ -31,6 +31,11 @@ Public material only. No Open Dental program was installed, observed or decompil
 
 ### Recurring charges in doubt (t1)
 
+Since [OS-BILLING](OS-BILLING.md) the OpenPMS API charges recurring cards and never retries a charge in doubt (the owner, 2026-12-12:
+"Wait for a person"): the Recurring Charges window asks a person to settle each one (charged, with the transaction number, or not
+charged) instead of the retry question below, which is no longer in the window. The rest of this section is the program's own
+recurring charger, kept with its tests.
+
 Every run inserts new `recurringcharge` rows, so a reference built from the row number is new on every run and can't, by itself, stop a second charge. And `CreditCards.GetRecurringChargeList` lists a card again whenever its latest attempt has no payment. So an attempt whose outcome is unknown (a 5xx, a timeout, an answer this program can't read, or an approval whose payment could not be saved) is recorded like this:
 
 - The row is `ChargeFailed`, with `[GPV2-IN-DOUBT <reference>]` in `ErrorMsg` (`GlobalPaymentsV2.RecurringInDoubtTag`, never translated; the reference also lets the office look the charge up at Global Payments).

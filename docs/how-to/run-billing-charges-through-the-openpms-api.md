@@ -1,0 +1,48 @@
+# Run billing charges through the OpenPMS API
+
+The OpenPMS API runs the practice's billing jobs: repeating charges, dynamic payment plan charges, recurring card charges and the Family
+Balancer, on schedule in that order before aging and statements, and when staff run them from their windows. The windows look as before;
+they ask the API and show how its run goes.
+
+## Before you start
+
+- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)), and the API runs the job. If it does
+  not, the window says so and runs nothing.
+- The API checks the user's permissions: Repeating Charge Tool, Payment Create for recurring charges, Security Admin for the Family
+  Balancer.
+- For recurring charges, each card processor is set up in its setup window (Setup > Program Links). **Save** keeps the credentials in
+  Open PMS as before and sends the ones that changed to the API; **Test** (PayConnect, Global Payments) also shows the API's own test.
+
+## Repeating charges
+
+Open **Tools** > **Repeating Charges**, choose **Run Aging** or not, and click **OK**. The line above the buttons shows the API's
+progress; when it ends, a message says how many procedures and claims were added. You may close the window: the run goes on.
+
+## Recurring charges
+
+![Recurring Charges with a card in doubt and one whose processor is not set up in the OpenPMS API](../screenshots/howto-recurring-charges-openpms-api.png)
+
+1. Open **Tools** > **CC Recurring Charges**. The list comes from the API.
+2. A card in **bold** is **in doubt**: an earlier charge may have reached the processor, and the API never charges it again by itself.
+   A card whose **Note** (the last column) says "Processor not set up in the OpenPMS API" is not sent; set up its processor first. The
+   line beside **Send** counts both.
+3. Select the cards and click **Send**. For each card in doubt you are asked whether it was charged: check the processor's site, then
+   **Yes** (type the processor's transaction number), **No** (it is charged now with the others) or **Cancel** (left in doubt).
+4. **Send** becomes **Stop** while the API charges the cards; the line beside it shows how far it is. When it ends, a message gives the
+   cards charged, failed and in doubt, and the failure e-mails sent.
+
+## Family Balancer
+
+![The Family Balancer running a rigorous income transfer in the OpenPMS API](../screenshots/howto-family-balancer-openpms-api.png)
+
+Open **Tools** > **Database Maintenance**, the **Tools** tab, and run **Balance Families** (or **Balance Family** for the selected
+patient's family). Set the tool's options and click its **Start** button. The progress bar, the payments made and
+the output come from the API; the same button, now **Stop**, stops the run. Closing the window during a run asks whether to stop it.
+
+## Dynamic payment plans
+
+Opening a dynamic payment plan asks the API to add the charges due up to today, so the plan shows them. The API also adds them every
+day at the **Pay Plan run time** (Setup > Account > Payments).
+
+See the [design](../specs/od-service-jobs-api.md#7-billing-jobs-repeating-payment-plan-and-recurring-charges-the-family-balancer-automatic-era-posting)
+for what the API does in each run.

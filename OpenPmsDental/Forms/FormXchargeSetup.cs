@@ -402,6 +402,8 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			//OS-BILLING: the credentials as saved before, to send what this Save changes to the OpenPMS API.
+			Dictionary<(long clinicNum,string name),string> dictCredentialsBefore=BillingChargesL.ReadCredentials(ProgramName.Xcharge);
 			#region Validation and Update Local List
 			if(_program==null) {//should never happen
 				MsgBox.Show(this,"X-Charge entry is missing from the database.");
@@ -563,6 +565,9 @@ namespace OpenPmsDental{
 				}
 			}
 			DataValid.SetInvalid(InvalidType.Programs);
+			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges (through X-Web),
+			//gets the changes.
+			BillingChargesL.SendCredentialChanges(ProgramName.Xcharge,_program.ProgramNum,dictCredentialsBefore);
 			DialogResult=DialogResult.OK;
 		}
 	}

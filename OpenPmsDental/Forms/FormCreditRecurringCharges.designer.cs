@@ -47,6 +47,7 @@ namespace OpenPmsDental{
 			this.groupDateFilter = new OpenPmsDental.UI.GroupBox();
 			this.checkForceDuplicates = new OpenPmsDental.UI.CheckBox();
 			this.butHistory = new OpenPmsDental.UI.Button();
+			this.labelStatus = new System.Windows.Forms.Label();
 			this.checkShowInactive = new OpenPmsDental.UI.CheckBox();
 			this.groupCounts.SuspendLayout();
 			this.groupClinics.SuspendLayout();
@@ -84,7 +85,7 @@ namespace OpenPmsDental{
 			this.labelUpdated.Name = "labelUpdated";
 			this.labelUpdated.Size = new System.Drawing.Size(167, 18);
 			this.labelUpdated.TabIndex = 33;
-			this.labelUpdated.Text = "Updated=0";
+			this.labelUpdated.Text = "In doubt=0";
 			this.labelUpdated.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelFailed
@@ -222,6 +223,17 @@ namespace OpenPmsDental{
 			this.butSend.Text = "&Send";
 			this.butSend.Click += new System.EventHandler(this.butSend_Click);
 			// 
+			// labelStatus
+			// 
+			this.labelStatus.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelStatus.Location = new System.Drawing.Point(539, 556);
+			this.labelStatus.Name = "labelStatus";
+			this.labelStatus.Size = new System.Drawing.Size(420, 18);
+			this.labelStatus.TabIndex = 86;
+			this.labelStatus.Text = "Running in the OpenPMS API: 0 of 0 cards.";
+			this.labelStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
 			// textDate
 			// 
 			this.textDate.Location = new System.Drawing.Point(8, 23);
@@ -286,6 +298,7 @@ namespace OpenPmsDental{
 			// FormCreditRecurringCharges
 			// 
 			this.ClientSize = new System.Drawing.Size(1058, 585);
+			this.Controls.Add(this.labelStatus);
 			this.Controls.Add(this.checkShowInactive);
 			this.Controls.Add(this.butHistory);
 			this.Controls.Add(this.checkForceDuplicates);
@@ -314,6 +327,7 @@ namespace OpenPmsDental{
 		#endregion
 
 		private OpenPmsDental.UI.Button butSend;
+		private System.Windows.Forms.Label labelStatus;
 		private UI.GridOD gridMain;
 		private OpenPmsDental.UI.GroupBox groupCounts;
 		private System.Windows.Forms.Label labelFailed;

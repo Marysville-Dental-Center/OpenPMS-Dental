@@ -326,6 +326,8 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			//OS-BILLING: the credentials as saved before, to send what this Save changes to the OpenPMS API.
+			Dictionary<(long clinicNum,string name),string> dictCredentialsBefore=BillingChargesL.ReadCredentials(ProgramName.EdgeExpress);
 			if(_program==null) {//should never happen
 				MsgBox.Show(this,"Global Payments V1 entry is missing from the database.");
 				return;
@@ -388,6 +390,9 @@ namespace OpenPmsDental {
 				}
 			}
 			DataValid.SetInvalid(InvalidType.Programs);
+			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges and the pay page
+			//sessions' reconciliation, gets the changes.
+			BillingChargesL.SendCredentialChanges(ProgramName.EdgeExpress,_program.ProgramNum,dictCredentialsBefore);
 			DialogResult=DialogResult.OK;
 		}
 

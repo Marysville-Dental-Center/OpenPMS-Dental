@@ -53,6 +53,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Decide predeterminations](decide-predeterminations.md) | The provider ticks which procedures get a predetermination in the Treatment Plan module; Open PMS makes and sends them, and shows the payer's answer |
 | [Release a planned appointment for scheduling](release-a-planned-appointment.md) | A planned visit booked online by the patient within the provider's options, or scheduled by staff with an urgency, and the releases followed in the tracker |
 | [Call a number from any window](call-a-number-from-any-window.md) | A click on a phone number anywhere in the program places the call through the softphone |
+| [Run billing charges through the OpenPMS API](run-billing-charges-through-the-openpms-api.md) | Repeating and recurring charges, the Family Balancer and dynamic payment plan charges run by the OpenPMS API, a card in doubt settled by a person |
 
 ## Writing a guide
 

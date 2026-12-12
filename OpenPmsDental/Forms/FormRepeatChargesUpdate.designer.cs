@@ -38,12 +38,13 @@ namespace OpenPmsDental {
 			this.butOK = new OpenPmsDental.UI.Button();
 			this.checkRunAging = new OpenPmsDental.UI.CheckBox();
 			this.labelDescription = new System.Windows.Forms.Label();
+			this.labelProgress = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// butOK
 			// 
 			this.butOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butOK.Location = new System.Drawing.Point(437, 230);
+			this.butOK.Location = new System.Drawing.Point(437, 254);
 			this.butOK.Name = "butOK";
 			this.butOK.Size = new System.Drawing.Size(75, 26);
 			this.butOK.TabIndex = 1;
@@ -53,7 +54,7 @@ namespace OpenPmsDental {
 			// checkRunAging
 			// 
 			this.checkRunAging.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.checkRunAging.Location = new System.Drawing.Point(8, 234);
+			this.checkRunAging.Location = new System.Drawing.Point(8, 258);
 			this.checkRunAging.Name = "checkRunAging";
 			this.checkRunAging.Size = new System.Drawing.Size(290, 18);
 			this.checkRunAging.TabIndex = 4;
@@ -70,9 +71,21 @@ namespace OpenPmsDental {
 			this.labelDescription.TabIndex = 5;
 			this.labelDescription.Text = resources.GetString("labelDescription.Text");
 			// 
+			// labelProgress
+			// 
+			this.labelProgress.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelProgress.Location = new System.Drawing.Point(8, 226);
+			this.labelProgress.Name = "labelProgress";
+			this.labelProgress.Size = new System.Drawing.Size(504, 18);
+			this.labelProgress.TabIndex = 6;
+			this.labelProgress.Text = "Running in the OpenPMS API: 0 of 0 repeating charges.";
+			this.labelProgress.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
 			// FormRepeatChargesUpdate
 			// 
-			this.ClientSize = new System.Drawing.Size(520, 264);
+			this.ClientSize = new System.Drawing.Size(520, 288);
+			this.Controls.Add(this.labelProgress);
 			this.Controls.Add(this.labelDescription);
 			this.Controls.Add(this.checkRunAging);
 			this.Controls.Add(this.butOK);
@@ -81,6 +94,7 @@ namespace OpenPmsDental {
 			this.Name = "FormRepeatChargesUpdate";
 			this.ShowInTaskbar = false;
 			this.Text = "Update Repeating Charges";
+			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormRepeatChargesUpdate_FormClosing);
 			this.Load += new System.EventHandler(this.FormRepeatChargesUpdate_Load);
 			this.ResumeLayout(false);
 
@@ -89,5 +103,6 @@ namespace OpenPmsDental {
 		private UI.Button butOK;
 		private OpenPmsDental.UI.CheckBox checkRunAging;
 		private Label labelDescription;
+		private Label labelProgress;
 	}
 }

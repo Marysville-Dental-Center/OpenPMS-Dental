@@ -637,20 +637,8 @@ namespace OpenPmsDental {
 		}
 
 		private void FamilyBalanceFix(bool isSingleFamilyMode=false) {
-			InputBoxParam inputBoxParam=new InputBoxParam();
-			inputBoxParam.InputBoxType_=InputBoxType.TextBox;
-			inputBoxParam.LabelText="Please enter password";
-			inputBoxParam.IsPassswordCharStar=true;
-			InputBox inputBox=new InputBox(inputBoxParam);
-			inputBox.SetTitle("Family Balancer");
-			inputBox.ShowDialog();
-			if(inputBox.IsDialogCancel) {
-				return;
-			}
-			if(inputBox.StringResult!="ConversionsDepartment") {
-				MsgBox.Show(this,"Wrong password");
-				return;
-			}
+			//OS-BILLING: the Family Balancer needs SecurityAdmin (the OpenPMS API checks it again on every run). Open Dental's fixed password, the same
+			//in every copy of the program, protected nothing and is removed (no security by obscurity).
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 				return;
 			}

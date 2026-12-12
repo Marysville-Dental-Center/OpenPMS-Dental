@@ -19,8 +19,11 @@
 # purpose rule for bulk e-mail to patients; docs/specs/od-service-jobs-api.md, section 6), and the chart's communication opt-outs
 # (CommOptOutArea on /patients, OS-OPTOUT); SP-RECALL's operations (the recalls area, feature RecallsArea, the RecallSync job and Database
 # Maintenance's two recall repairs, specification 192424f; docs/specs/scheduled-processes-api.md, section 3) are in the same commit.
+# OS-BILLING to main with the billing charges (the RepeatingCharges, PayPlanCharges, RecurringCharges and FamilyBalancer runs the
+# windows start, issueDynamicPayPlanCharges, EraPosting) and the card processors' credentials in both places
+# (docs/specs/od-service-jobs-api.md, section 7).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=4a164562d0799776151543c5b05be63b8aee6d5e
+commit=e676d480ea043c2f368c875f103c7a66dae9d278
 version=1.0.0-draft
-bundle-sha256=b266ed2db2fa96507394adc6109e1afda82fcdd1e6d28266522f6138235a8a3f
+bundle-sha256=7e3bcb61f674b36d55c119fc33101621fcbc573ddaf53849ed3b42de1b4279e5
