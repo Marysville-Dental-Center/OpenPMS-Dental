@@ -2432,3 +2432,19 @@ The owner: "Statement can't be opt-out". Asked what happens to the chart's State
 charges' failure e-mail): "Remove it; failures always go (Recommended)". The communication opt-out window no longer offers it, existing
 ticks are ignored (Open Dental's table is unchanged), and statements and payment-failure e-mails always go to the patient's address
 (OS-EMAIL).
+
+## The program links in the OpenPMS API: three answers (2026-12-12)
+
+Writing OS-VENDOR's API part ([od-service-jobs-api.md](../specs/od-service-jobs-api.md) section 5; specification `081468b`, `9abcae8`,
+`7d9e965`; service design `a253c20`, `0bce656`) raised three questions:
+
+1. **PaySimple's key and Transworld's SFTP password**, also used by staff actions that were to stay in the program (charges, A/R Manager
+   sends): "Move the staff actions now". No credential is kept in two places: those staff actions go through the API in this release,
+   and the same holds for every processor whose credentials the API's billing jobs need (OS-BILLING).
+2. **Vendor identifiers** (Podium's integration name and CareCredit's partner code were Open Dental's own): "Practice's own, as
+   settings (Recommended)". The practice enters what each vendor issues it; nothing is sent under Open Dental's identity, and the link
+   stays unusable until it is set.
+3. **Transworld's first run** after the release, with its backlog since Open Dental's service last sent: "Run at once".
+
+Also: EdgeExpress's reconcile job (every 2 minutes on the program's vendor job host) is periodic work, so it moves to the API with
+OS-BILLING.
