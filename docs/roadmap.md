@@ -101,20 +101,20 @@ nothing. Left:
 Owner, 2026-11-28: "Rebuild it (vendor-direct list is right)" ([decisions/owner-questions.md](decisions/owner-questions.md)). CareCredit
 patient financing (QuickScreen prescreening, one patient or a nightly batch; credit applications; cardholder lookup; purchases and
 refunds from the payment window) worked through Open Dental's closed `Bridges.dll` and its servers, which held the Synchrony credentials.
-The program still has the CareCredit windows; the client they called is gone.
 
-- **Direct to Synchrony:** an in-repo client for Synchrony's Integrated Hosted Solution and Patient Data Service, with the office's own
-  partner credentials, the OAuth client-credentials grant from the desktop, polling instead of webhooks, and the batch QuickScreen as a
-  local job. It never contacts an Open Dental host.
-- **Partner-gated:** Synchrony's API reference, sandbox, partner code and production approval are behind its partner login. The program
-  is built against the public material and ships configurable but disabled; **Enabled** unlocks only after **Test connection** succeeds
-  with the office's credentials. The office applies for partner access (merchant enrollment, a merchant number per location).
-- **Comes back with it:** the four Open Dental 25.2 and 25.3 CareCredit items the port had excluded (merchant fee adjustments, the
-  Self-Service link, the transactions' Net Amount column, and 25.3's merchant refund adjustment type), and the Daily Payments report's CareCredit fees
-  ([specs/port-backlog.md](specs/port-backlog.md)).
-- **Size:** large, about 15 to 20 days.
-- Design: [specs/vendor-direct/carecredit.md](specs/vendor-direct/carecredit.md) (a draft of 2026-10-18; refreshed against the program as
-  it is now before it is built), then its package (`CARECREDIT` in [specs/vendor-direct/README.md](specs/vendor-direct/README.md)).
+- **Built (2026-10-19):** an in-repo client for Synchrony's Integrated Hosted Solution and Patient Data Service
+  (`OpenPmsDentalBusiness/Bridges/CareCredit/`), with the office's own partner credentials and the OAuth client-credentials grant, the
+  pending-result poll and the batch QuickScreen as jobs on a chosen computer, and its tests (`tests/VendorDirectTests/CareCredit/`). It
+  never contacts an Open Dental host. Built against the public material: it ships configurable but disabled, and **Enabled** unlocks only
+  after **Test connection** succeeds with the office's credentials. The Daily Payments report has its Show merchant fees option.
+- **Partner-gated:** Synchrony's API reference, sandbox, partner code and production approval are behind its partner login; the office
+  applies for partner access (merchant enrollment, a merchant number per location) before the client can be tried against Synchrony.
+- **Still to do:** the four Open Dental 25.2 and 25.3 CareCredit items the port had excluded (merchant fee adjustments, the Self-Service
+  link, the transactions' Net Amount column, and 25.3's merchant refund adjustment type), with the Daily Payments report's CareCredit fees
+  checked ([specs/port-backlog.md](specs/port-backlog.md)); the design [specs/vendor-direct/carecredit.md](specs/vendor-direct/carecredit.md)
+  (a draft of 2026-10-18) refreshed against the program first.
+- **Moves to the OpenPMS API:** the poll and the nightly batch become API jobs with the credentials in the API's key store (OS-VENDOR,
+  [specs/od-service-jobs-api.md](specs/od-service-jobs-api.md), in the next release).
 
 ### Open Dental 26.3
 
