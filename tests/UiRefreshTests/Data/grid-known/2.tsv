@@ -10,3 +10,4 @@ OpenPmsDental.FormTrackNext	overlap	butAllDates dateRangePicker	UI-12 slice 2: A
 OpenPmsDental.FormCareCreditTransactions	overlap	dateRangePicker labelStatus	UI-12 slice 2: the date range picker's bounds keep room for its hidden week buttons past its To box; the Status label stands in that room (main too)
 OpenPmsDental.FormClaimsSend	frame	PanelClient label6	UI-12 slice 2: a label main keeps outside the window (y -44, never seen); unchanged
 OpenPmsDental.FormRpProcedures	hidden-frame	dateRangePicker panelWeek	UI-12 slice 2: ODDateRangePicker's own week buttons (another designer, hidden unless the picker shows them); unchanged
+OpenPmsDental.FormClaimsSend	edge	PanelClient panelHistory	UI-EDGE: the history panel is 1 px wider than the client area (1231 in 1230, as on main); its right 9 px are empty (the grid ends at 1222), so nothing is cut

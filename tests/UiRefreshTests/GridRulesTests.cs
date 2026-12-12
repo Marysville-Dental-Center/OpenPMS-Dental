@@ -6,6 +6,7 @@
 // known row that no longer happens, so the list only shrinks. The rollout slices add their windows to grid-windows.tsv.
 // Round 3 (the owner's addition of 2026-11-21): every rule in every window of the list, the windows laid out by layout scripts too; no text past
 // its container's edge; consecutive fields, check boxes and buttons of a column one gap apart.
+// UI-EDGE (docs/specs/ui-edge-rule.md): every shown control inside its layout container; a composite control is checked as its own window.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -334,6 +335,50 @@ namespace UiRefreshTests {
 			});
 		}
 
+		///<summary>UI-EDGE (docs/specs/ui-edge-rule.md): a shown control past its layout container's client area is an "edge" finding: a group
+		///box past its panel, and past a page of the program's tab control (Edit Claim's Attached Images box past its Attachments page, the
+		///owner's report of 2026-12-11). A composite control's own parts (a UserControl inside the window) are its own; a label's text is the
+		///frame rule's; a panel that scrolls holds what runs past it.</summary>
+		[TestMethod]
+		public void EdgeRule_ShownControlPastItsContainer() {
+			StaRunner.Run(() => {
+				NoDatabaseGuard.Install();
+				using(Form form=new Form { ClientSize=new Size(400,300) })
+				using(Panel panelMain=new Panel { Name="panelMain",Bounds=new Rectangle(8,8,200,100) })
+				using(GroupBox groupImages=new GroupBox { Name="groupImages",Text="Images",Bounds=new Rectangle(8,8,250,50) })
+				using(Label labelNote=new Label { Name="labelNote",Text="Note",Bounds=new Rectangle(150,70,120,18) })
+				using(UserControl userControlRange=new UserControl { Name="dateRange",Bounds=new Rectangle(8,120,100,24) })
+				using(Button butWeek=new Button { Name="butWeek",Text="Week",Bounds=new Rectangle(90,0,40,24) })
+				using(Panel panelScroll=new Panel { Name="panelScroll",AutoScroll=true,Bounds=new Rectangle(220,8,100,100) })
+				using(ListBox listBoxLong=new ListBox { Name="listLong",IntegralHeight=false,Bounds=new Rectangle(0,0,80,300) })
+				using(OpenPmsDental.UI.TabControl tabControl=new OpenPmsDental.UI.TabControl { Name="tabControlAttach",Bounds=new Rectangle(8,150,300,120) })
+				using(OpenPmsDental.UI.TabPage tabPage=new OpenPmsDental.UI.TabPage { Name="tabPageAttach",Text="Attachments" })
+				using(GroupBox groupAttached=new GroupBox { Name="groupAttached",Text="Attached Images",Bounds=new Rectangle(8,8,400,60) })
+				{
+					panelMain.Controls.Add(groupImages);
+					panelMain.Controls.Add(labelNote);
+					userControlRange.Controls.Add(butWeek);
+					panelScroll.Controls.Add(listBoxLong);
+					tabControl.Controls.Add(tabPage);
+					tabPage.Bounds=new Rectangle(2,21,296,97);
+					tabPage.Controls.Add(groupAttached);
+					form.Controls.Add(panelMain);
+					form.Controls.Add(userControlRange);
+					form.Controls.Add(panelScroll);
+					form.Controls.Add(tabControl);
+					List<string> listFindings=new List<string>();
+					CheckWindow(new GridWindow { Window="Test.FormEdge",Mode="hand" },form,listFindings,isPlain:true);
+					List<string> listEdge=listFindings.Where(x => x.Split('\t')[1]=="edge").ToList();
+					CollectionAssert.Contains(listEdge,"Test.FormEdge\tedge\tpanelMain groupImages","A group box past its panel.");
+					CollectionAssert.Contains(listEdge,"Test.FormEdge\tedge\ttabPageAttach groupAttached","A group box past its tab page.");
+					Assert.AreEqual(2,listEdge.Count,"Only those two: "+string.Join("; ",listEdge));
+					List<string> listComposite=new List<string>();
+					CheckWindow(new GridWindow { Window="Test.Range",Mode="hand" },userControlRange,listComposite,isPlain:true);
+					CollectionAssert.Contains(listComposite,"Test.Range\tedge\tdateRange butWeek","The composite checked as its own window.");
+				}
+			});
+		}
+
 		///<summary>UI-12 slice 12 fix round: a plain window laid out at 150% (BuiltWindow.LayOutAt) has its client size and every child's bounds
 		///scaled, as Windows' DPI autoscale does on a 150% screen, so the plain windows can join the 150% galleries; back at 100% it is as
 		///built. A program window's kinds are LayoutManager's (not tested here).</summary>
@@ -574,6 +619,21 @@ namespace UiRefreshTests {
 					{
 						if(control.Left<0 || control.Top<0 || control.Right>container.ClientSize.Width || control.Bottom>container.ClientSize.Height) {
 							listFindings.Add(window+"\thidden-frame\t"+container.Name+" "+control.Name);
+						}
+					}
+				}
+				//UI-EDGE (docs/specs/ui-edge-rule.md): every shown control inside its layout container's client area too (the owner's report of
+				//2026-12-11: Edit Claim's Attached Images group box ran past its 671 px tab page and was cut; the rules above checked only a label's or
+				//check box's text and the hidden controls). A composite control (a UserControl inside the window: the date range picker, the code range
+				//filter, the time bar) lays out its own parts: its own bounds are checked here, its parts when it is the root, as its own window.
+				if(isLayoutContainer && !IsInsideComposite(container,root) && !(container is ScrollableControl scrollableControlShown && scrollableControlShown.AutoScroll)) {
+					//A label's or check box's text is the frame rule's (its text's extent, above); a label with a border shows its bounds and stays here.
+					foreach(Control control in listKids.Where(x => x.Width>0 && x.Height>0 && x.Name!=""
+						&& !(((x is Label labelEdge && labelEdge.BorderStyle==BorderStyle.None) || IsCheck(x)) && !string.IsNullOrWhiteSpace(x.Text))))
+					{
+						if(control.Left<0 || control.Top<0 || control.Right>container.ClientSize.Width || control.Bottom>container.ClientSize.Height) {
+							listFindings.Add(window+"\tedge\t"+container.Name+" "+control.Name);
+							ListTextDetails.Add(window+" "+control.Name+" (edge) "+control.Bounds+" in "+container.Name+" "+container.ClientSize);
 						}
 					}
 				}
@@ -844,6 +904,22 @@ namespace UiRefreshTests {
 					yield return control2;
 				}
 			}
+		}
+
+		///<summary>UI-EDGE: the container is a composite control below the root, or one of its parts: a UserControl (or a date or clinic picker)
+		///between the container, itself included, and the root. Such a control places its own parts; the grid windows list it as its own window.
+		///The program's tab control and split container are UserControls too, but their pages and panels hold the window's own controls: they
+		///are layout containers of the window.</summary>
+		private static bool IsInsideComposite(Control container,Control root) {
+			for(Control control=container;control!=null && control!=root;control=control.Parent) {
+				if(control is OpenPmsDental.UI.TabControl || control is OpenPmsDental.UI.SplitContainer) {
+					continue;
+				}
+				if(control is UserControl || control is OpenPmsDental.UI.ODDatePicker || control is OpenPmsDental.UI.ComboBoxClinicPicker) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private static int CenterY(Control control) {

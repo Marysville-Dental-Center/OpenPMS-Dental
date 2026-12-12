@@ -2323,7 +2323,7 @@
 			this.webViewEcw.DefaultBackgroundColor = System.Drawing.Color.White;
 			this.webViewEcw.Location = new System.Drawing.Point(1, 11);
 			this.webViewEcw.Name = "webViewEcw";
-			this.webViewEcw.Size = new System.Drawing.Size(370, 52);
+			this.webViewEcw.Size = new System.Drawing.Size(370, 39);
 			this.webViewEcw.TabIndex = 198;
 			this.webViewEcw.ZoomFactor = 1D;
 			//

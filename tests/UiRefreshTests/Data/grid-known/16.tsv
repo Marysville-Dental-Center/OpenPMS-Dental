@@ -14,3 +14,9 @@ OpenPmsDental.ScreenToothChart	hidden-frame	ScreenToothChart labelJ	UI-12 slice 
 OpenPmsDental.ScreenToothChart	hidden-frame	ScreenToothChart labelK	UI-12 slice 16: as controlToothA (the primary teeth's labels the code shows and moves into the row).
 OpenPmsDental.ScreenToothChart	hidden-frame	ScreenToothChart labelT	UI-12 slice 16: as controlToothA (the primary teeth's labels the code shows and moves into the row).
 OpenPmsDental.UI.ODGridPageNav	overlap	panelPageLinks textJumpToPage	UI-12 slice 16: the current page's box stands in the gap the page links leave in the middle of their panel (1, 2, the box, 3, 4), as the pager draws them.
+OpenPmsDental.ContrTable	edge	panelScroll panelTable	UI-EDGE: the table is taller than its scroll panel by design; the control's own scroll bar moves it in the panel (vScrollBar1)
+OpenPmsDental.TableTimeBar	edge	panelScroll panelTable	UI-EDGE: ContrTable's scrolled table (the time bar is a ContrTable); its own scroll bar moves it in the panel
+OpenPmsDental.UserControlScreenTooth	edge	UserControlTooth sheetComboBox2	UI-EDGE: a screening sheet's tooth (a drawn sheet surface, untouched): its boxes reach the tooth's outer edge and its 1 px border frames them; Load sizes the single box to the whole tooth
+OpenPmsDental.UserControlScreenTooth	edge	UserControlTooth sheetComboBox3	UI-EDGE: a screening sheet's tooth (a drawn sheet surface, untouched): its boxes reach the tooth's outer edge and its 1 px border frames them; Load sizes the single box to the whole tooth
+OpenPmsDental.UI.ODDateRangePicker	edge	ODDateRangePicker datePickerTo	UI-EDGE: a date picker is as wide as its calendar (227 px) and draws its label and box in its left part (the box ends about 160 px in); the calendar opens on the form (ShowCalendar), so nothing is cut
+OpenPmsDental.UI.ODDateRangePicker	edge	ODDateRangePicker panelWeek	UI-EDGE: the week buttons' panel starts 1 px above the picker (y -1); its buttons start at y 1 in it, so they are whole

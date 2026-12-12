@@ -1163,17 +1163,17 @@ OpenPmsDental/Forms/FormPayment.designer.cs	checkPayTypeNone	489,32	151,20
 OpenPmsDental/Forms/FormPayment.designer.cs	tabControlCharges	504,136	599,267	
 OpenPmsDental/Forms/FormPayment.designer.cs	tabPageOutstanding	2,21	604,273	
 OpenPmsDental/Forms/FormPayment.designer.cs	checkShowSuperfamily	230,2	193,20	
-OpenPmsDental/Forms/FormPayment.designer.cs	gridCharges	1,22	602,249	
+OpenPmsDental/Forms/FormPayment.designer.cs	gridCharges	1,22	593,221	
 OpenPmsDental/Forms/FormPayment.designer.cs	checkIncludeExplicitCreditsOnly	4,2	218,20	
 OpenPmsDental/Forms/FormPayment.designer.cs	checkShowAll	435,2	148,20	
 OpenPmsDental/Forms/FormPayment.designer.cs	tabPageTreatPlan	2,21	604,273	
 OpenPmsDental/Forms/FormPayment.designer.cs	labelTPProcWarning	2,4	591,17	
-OpenPmsDental/Forms/FormPayment.designer.cs	gridTreatPlan	1,22	602,245	
+OpenPmsDental/Forms/FormPayment.designer.cs	gridTreatPlan	1,22	593,221	
 OpenPmsDental/Forms/FormPayment.designer.cs	butPay	504,407	79,23	
 OpenPmsDental/Forms/FormPayment.designer.cs	labelPayPlan	258,127	231,17	
 OpenPmsDental/Forms/FormPayment.designer.cs	tabControlSplits	8,136	488,267	
 OpenPmsDental/Forms/FormPayment.designer.cs	tabPageSplits	2,21	483,251	
-OpenPmsDental/Forms/FormPayment.designer.cs	gridSplits	0,0	483,249	
+OpenPmsDental/Forms/FormPayment.designer.cs	gridSplits	0,0	484,244	
 OpenPmsDental/Forms/FormPayment.designer.cs	textChargeTotal	1052,407	51,20	
 OpenPmsDental/Forms/FormPayment.designer.cs	butCreatePartial	589,407	114,23	
 OpenPmsDental/Forms/FormPayment.designer.cs	label8	988,410	58,18	
@@ -2036,7 +2036,7 @@ OpenPmsDental/Main Modules/ControlChart.designer.cs	butOrthoDelete	11,120	77,23
 OpenPmsDental/Main Modules/ControlChart.designer.cs	comboOrthoDate	124,149	96,21	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	panelEcw	417,539	373,52	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	labelECWerror	25,22	314,17	
-OpenPmsDental/Main Modules/ControlChart.designer.cs	webViewEcw	1,11	370,52	
+OpenPmsDental/Main Modules/ControlChart.designer.cs	webViewEcw	1,11	370,39	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	label4	0,0	71,16	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	trackToothProcDates	76,0	329,27	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	textToothProcDate	0,0	76,27	

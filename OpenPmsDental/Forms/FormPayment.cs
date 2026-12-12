@@ -168,10 +168,7 @@ namespace OpenPmsDental {
 			}
 			tabControlCharges.TabPageAdd(tabPageTreatPlan);*/
 			//}
-			LayoutManager.Move(gridCharges,new Rectangle(x: 1,y: LayoutManager.Scale(22),
-				width: tabControlCharges.ClientSize.Width-2,height: tabControlCharges.ClientSize.Height-LayoutManager.Scale(23)));
-			LayoutManager.Move(gridTreatPlan,new Rectangle(x: 1,y: LayoutManager.Scale(22),
-				width: tabControlCharges.ClientSize.Width-2,height: tabControlCharges.ClientSize.Height-LayoutManager.Scale(23)));
+			LayOutChargeGrids();
 			if(IsNew) {
 				checkPayTypeNone.Enabled=true;
 				if(!Security.IsAuthorized(EnumPermType.PaymentCreate,_payment.PayDate)) {//to prevent backdating of payments, check for date when this form is loaded
@@ -376,6 +373,16 @@ namespace OpenPmsDental {
 			}
 			textCheckNum.Select();
 			Plugins.HookAddCode(this,"FormPayment.Load_end",_payment,IsNew);
+		}
+
+		///<summary>UI-EDGE (docs/specs/ui-edge-rule.md): the Outstanding and Treat Plan grids fill their tab page under its check boxes, 1 px in
+		///from its sides and its bottom. They were sized from the tab control's client area, which takes the tabs too, so each ran 3 px past its
+		///page's right edge and 22 px past its bottom: the grid's bottom edge and its scroll bar's down arrow were cut.</summary>
+		private void LayOutChargeGrids() {
+			Size sizePage=tabPageOutstanding.ClientSize;//the two pages are the same size
+			foreach(Control control in new Control[] { gridCharges,gridTreatPlan }) {
+				LayoutManager.Move(control,new Rectangle(x: 1,y: LayoutManager.Scale(22),width: sizePage.Width-2,height: sizePage.Height-LayoutManager.Scale(22)-1));
+			}
 		}
 
 		///<summary>The shown event is for code that requires the Payment window to be visible already. E.g. showing MsgBoxCopyPaste.</summary>

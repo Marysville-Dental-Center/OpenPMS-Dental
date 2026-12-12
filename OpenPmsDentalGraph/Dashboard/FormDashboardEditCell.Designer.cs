@@ -73,9 +73,9 @@
 			this.butPrintPreview.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butPrintPreview.BackColor = System.Drawing.SystemColors.Control;
 			this.butPrintPreview.Image = global::CodeBase.UiIcons.GetBitmap("EnumIcons","Preview",16,16);
-			this.butPrintPreview.Location = new System.Drawing.Point(3, 0);
+			this.butPrintPreview.Location = new System.Drawing.Point(3, 2);
 			this.butPrintPreview.Name = "butPrintPreview";
-			this.butPrintPreview.Size = new System.Drawing.Size(28, 28);
+			this.butPrintPreview.Size = new System.Drawing.Size(23, 23);
 			this.butPrintPreview.TabIndex = 8;
 			this.butPrintPreview.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.toolTip.SetToolTip(this.butPrintPreview, "Print/Export");

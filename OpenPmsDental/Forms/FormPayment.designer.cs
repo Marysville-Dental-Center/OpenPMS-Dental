@@ -713,7 +713,7 @@
 			this.gridCharges.Location = new System.Drawing.Point(1, 22);
 			this.gridCharges.Name = "gridCharges";
 			this.gridCharges.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
-			this.gridCharges.Size = new System.Drawing.Size(602, 249);
+			this.gridCharges.Size = new System.Drawing.Size(593, 221);
 			this.gridCharges.TabIndex = 144;
 			this.gridCharges.Title = "Outstanding Charges";
 			this.gridCharges.TranslationName = "TableOutstandingCharges";
@@ -772,7 +772,7 @@
 			this.gridTreatPlan.Location = new System.Drawing.Point(1, 22);
 			this.gridTreatPlan.Name = "gridTreatPlan";
 			this.gridTreatPlan.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
-			this.gridTreatPlan.Size = new System.Drawing.Size(602, 245);
+			this.gridTreatPlan.Size = new System.Drawing.Size(593, 221);
 			this.gridTreatPlan.TabIndex = 145;
 			this.gridTreatPlan.Title = "Treatment Planned Procedures";
 			this.gridTreatPlan.TranslationName = "TableOutstandingCharges";
@@ -830,7 +830,7 @@
 			this.gridSplits.Location = new System.Drawing.Point(0, 0);
 			this.gridSplits.Name = "gridSplits";
 			this.gridSplits.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
-			this.gridSplits.Size = new System.Drawing.Size(483, 249);
+			this.gridSplits.Size = new System.Drawing.Size(484, 244);
 			this.gridSplits.TabIndex = 0;
 			this.gridSplits.Title = "Current Payment Splits";
 			this.gridSplits.TranslationName = "TableCurrentSplits";
