@@ -35,7 +35,7 @@ Derived from Open Dental, heavily extended. In the program itself (`OpenPmsDenta
 - **Inventory and routine maintenance tracking**, new in this project.
 - **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the practice's own OpenPMS API server, the practice's workflow with its alerts and the shared front desk devices.
 - **Client-side security:** encrypted database connections verified against the office's own CA.
-- **Tests:** about 11,500 test methods (Open Dental's public source had about 2,000), 128 new test projects, about 269,000 lines; see [docs/develop/testing.md](docs/develop/testing.md).
+- **Tests:** about 13,000 test methods (Open Dental's public source had about 2,000), 132 new test projects, about 269,000 lines; see [docs/develop/testing.md](docs/develop/testing.md).
 
 ## Philosophy
 

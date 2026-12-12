@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-11.
+Status on 2026-12-12.
 
 ## Planned
 

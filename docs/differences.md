@@ -43,7 +43,7 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   [routine-maintenance.md](specs/routine-maintenance.md)).
 - **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a
   softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the
-  practice's own OpenPMS API server, the practice's workflow and its alerts, the shared front desk devices, the API as the practice's
+  practice's own OpenPMS API server, the practice's workflow and its alerts, the shared front desk devices; and, built on main for the next version, the API as the practice's
   clearinghouse (claims, reports and eligibility, claims held for staff, claims to mail), predeterminations the provider decides, and
   planned visits released for online booking or for staff ([crm.md](specs/crm.md), [click-to-call.md](specs/click-to-call.md),
   [openpms-api-mode.md](specs/openpms-api-mode.md), [clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md),
@@ -55,9 +55,9 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 - **Open all the way down.** Every file the setup installs has published source: PDFsharp/MigraDoc and the spell checker are built from
   their source, closed libraries are rebuilt in the open or removed ([third-party-source-builds.md](develop/third-party-source-builds.md),
   [third-party-binaries-audit.md](reports/third-party-binaries-audit.md)).
-- **Tests.** 128 test projects under `tests/`, about 269,000 lines, all new, run on scratch databases with synthetic data; next to Open
+- **Tests.** 132 test projects under `tests/`, about 269,000 lines (counted on 2026-11-24), all new, run on scratch databases with synthetic data; next to Open
   Dental's own `UnitTests` and `UnitTestsCore` (about 2,000 test methods at the fork point), which are kept and run on every full check.
-  Together about 11,500 test methods, counted on 2026-11-24 ([testing.md](develop/testing.md)).
+  Together about 13,000 test methods, counted on 2026-12-12 ([testing.md](develop/testing.md)).
 
 ## What stayed
 

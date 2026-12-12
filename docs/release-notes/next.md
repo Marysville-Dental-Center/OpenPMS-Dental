@@ -7,6 +7,9 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 
 ## So far
 
+- **No false "Open Dental Service" alarm, and POP3 mail in the Inbox.** The program no longer watches for Open Dental's service (which
+  Open PMS does not run) and no longer raises the "Open Dental Service is down" alert; the E-mail Inbox downloads POP3 addresses' mail
+  itself, as it already did for Gmail and Microsoft 365. ([Port note](../port-notes/OD-MONITOR.md).)
 - **Patient Services Setup.** A new permission of Open PMS's own, in place of eServices Setup, for setting up what patients do on their own
   (online booking, the forms they owe, the patient app) through the OpenPMS API. It sits under Setup in Security, and the upgrade gives it
   to every user group that has Setup (fork migration step 2026120701). ([Design](../specs/api-practice-settings.md#6-permission-patient-services-setup).)
