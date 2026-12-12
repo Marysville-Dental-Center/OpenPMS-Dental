@@ -2237,3 +2237,9 @@ print preview button, the Chart's eCW panel; [UI-EDGE](../port-notes/UI-EDGE.md)
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv). The owner added: "edit cell window style doesn't match the theme";
 the Dashboard's own windows (Edit Cell and its siblings) are plain Windows forms without the program's look, to be fixed as package
 DASH-THEME with its own gallery.
+
+## Gallery G-PREDET-F4 approved (2026-12-11)
+
+The owner approved gallery G-PREDET-F4 (one rule for a predetermination's need; the Chart reminder names the practice's predetermination
+list when a procedure is there by it; [predetermination-decision.md](../specs/predetermination-decision.md) section 7): "approve F4". The
+approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
