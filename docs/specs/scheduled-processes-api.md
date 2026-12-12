@@ -1,6 +1,6 @@
 # Scheduled Processes run by the OpenPMS API: Recall Sync, Statements, and the insurance check's two options
 
-Status (2026-12-12): **design, for the owner's answers** (section 7). Owner decisions so far
+Status (2026-12-12): **design, decided**: the owner chose the recommendation in each of section 7's four questions. Owner decisions so far
 ([owner-questions.md](../decisions/owner-questions.md#scheduled-processes-rows-run-by-the-openpms-api-periodic-work-goes-to-the-api-2026-12-12)):
 the OpenPMS API makes and sends statements and runs Recall Sync itself; the API part of Ins Verify Batch's Create Adjustments and Change
 Ins History is written now; one design for the four; and the standing rule "Periodic work runs in the OpenPMS API" (CLAUDE.md), which
@@ -151,6 +151,9 @@ history dates at all. If not, the features are not listed and the boxes stay gre
    (the statement sheet types drawn by the API), so a statement looks the same from the desk and from the job.
 4. **Create Adjustments: the API writes the year's adjustment row to match the payer (replacing it), or as Open Dental (a new row each
    verification)?** Recommended: match the payer, replacing; Open Dental's way counts the same use twice.
+
+The owner's answers (2026-12-12): 1 "Whole area (Recommended)"; 2 "Yes, print batch (Recommended)"; 3 "Practice's layouts
+(Recommended)"; 4 "Match the payer (Recommended)". So SP-RECALL moves the recalls area whole (section 3, A).
 
 ## 8. Build plan
 

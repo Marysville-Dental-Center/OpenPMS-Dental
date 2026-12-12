@@ -2306,3 +2306,16 @@ four questions (the recommendation first in each) and answered:
    operations go into the API specification, with a design for the API's implementation.
 4. **Order.** The owner: "All in one design (Recommended)": one design for the four rows, then Recall Sync and the API part, and
    Statements as its own package.
+
+## Scheduled Processes in the OpenPMS API: the design's four answers (2026-12-12)
+
+The design [scheduled-processes-api.md](../specs/scheduled-processes-api.md) asked four questions (the recommendation first in each);
+the owner chose the recommendation in all four:
+
+1. **Recall Sync: the recalls area moves to the API whole, or only the nightly job?** "Whole area (Recommended)": one recall rule in
+   the API and one writer of `recall`, `recalltype` and `recalltrigger`; the program's recall writes go through the API in one release.
+2. **Mail statements: does the job make them too?** "Yes, print batch (Recommended)": one print-ready PDF per run and an alert, as the
+   claim mailings; staff print it and mark it mailed.
+3. **The statement's layout in the API?** "Practice's layouts (Recommended)": the API draws the practice's statement sheet layouts.
+4. **Create Adjustments?** "Match the payer (Recommended)": the benefit year's adjustment row is set to match the payer's figures,
+   less the practice's own claims, replacing it, instead of a new row each verification.
