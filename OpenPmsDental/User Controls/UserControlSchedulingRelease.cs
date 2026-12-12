@@ -45,6 +45,9 @@ namespace OpenPmsDental {
 		public event Action<bool>? AsapChanged;
 		///<summary>For the tests and the gallery: the client to use instead of the program's API connection.</summary>
 		public SchedulingReleaseApiClient? ClientOverride;
+		///<summary>The window's ASAP box (the appointment's priority, the one record of ASAP; owner 2026-12-07): a staff release's urgency follows it when
+		///the release is read and when staff choose staff scheduling. Null: the urgency sets the box, as before (the gallery).</summary>
+		public Func<bool>? FuncIsAsapBox;
 
 		public UserControlSchedulingRelease() {
 			InitializeComponent();
@@ -157,6 +160,9 @@ namespace OpenPmsDental {
 					: SchedulingReleaseLogic.IsOpen(schedulingRelease) ? SchedulingReleaseLogic.ToDraft(schedulingRelease)
 					: new SchedulingReleaseDraft { Notify=true };//a booked or expired release: a new one may be made
 				FillDraft(draft);
+				if(GetChoice()==SchedulingReleaseChoice.StaffSchedule && FuncIsAsapBox!=null) {
+					SetAsapFromBox(FuncIsAsapBox());//an ASAP set or cleared elsewhere (the ASAP List) is sent with the next save
+				}
 				if(error!="") {
 					labelState.Text=Lan.g(this,error);
 				}
@@ -403,7 +409,7 @@ namespace OpenPmsDental {
 		private void comboChoice_SelectionChangeCommitted(object sender,EventArgs e) {
 			ShowPanel();
 			if(GetChoice()==SchedulingReleaseChoice.StaffSchedule) {
-				AsapChanged?.Invoke(SchedulingReleaseLogic.IsAsap(comboUrgency.GetSelected<string>()));
+				FollowAsapBoxOrSetIt();
 			}
 			RequestPreview();
 		}
@@ -421,6 +427,16 @@ namespace OpenPmsDental {
 			comboUrgency.SelectedIndex=SchedulingReleaseLogic.ListUrgencies.ToList().IndexOf(urgency);
 		}
 
+		///<summary>Staff scheduling was chosen: the urgency starts from the window's ASAP box (an ASAP appointment stays ASAP), or, without the box,
+		///sets it.</summary>
+		private void FollowAsapBoxOrSetIt() {
+			if(FuncIsAsapBox!=null) {
+				SetAsapFromBox(FuncIsAsapBox());
+				return;
+			}
+			AsapChanged?.Invoke(SchedulingReleaseLogic.IsAsap(comboUrgency.GetSelected<string>()));
+		}
+
 		private void butWithdraw_Click(object sender,EventArgs e) {
 			SetChoice(SchedulingReleaseChoice.NotReleased,isAnyTime:false);
 			ShowPanel();
@@ -430,7 +446,7 @@ namespace OpenPmsDental {
 		private void butHandToStaff_Click(object sender,EventArgs e) {
 			SetChoice(SchedulingReleaseChoice.StaffSchedule,isAnyTime:false);
 			ShowPanel();
-			AsapChanged?.Invoke(SchedulingReleaseLogic.IsAsap(comboUrgency.GetSelected<string>()));
+			FollowAsapBoxOrSetIt();
 			labelState.Text=Lan.g(this,"Handed to staff when the appointment is saved");
 		}
 

@@ -55,6 +55,7 @@ namespace OpenPmsDental {
 			LayoutManager.AddUnscaled(_userControlSchedulingRelease,tabPageScheduling);
 			LayoutManager.LayoutControlBoundsAndFonts(tabPageScheduling);
 			_userControlSchedulingRelease.AsapChanged+=isAsap => checkASAP.Checked=isAsap;
+			_userControlSchedulingRelease.FuncIsAsapBox=() => checkASAP.Checked;
 			checkASAP.Click+=(sender,e) => _userControlSchedulingRelease.SetAsapFromBox(checkASAP.Checked);
 			_tabControlComm.SelectedIndexChanged+=(sender,e) => checkShowCommAuto.Visible=_tabControlComm.SelectedIndex==0;
 			if(IsOpenAtScheduling) {

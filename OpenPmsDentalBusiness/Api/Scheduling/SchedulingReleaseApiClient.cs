@@ -211,6 +211,31 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		}
 	}
 
+	///<summary>The ASAP List's Remove for a planned appointment (docs/specs/scheduling-releases.md, section 3, "ASAP is the appointment's"): the
+	///appointment's priority is the one record of ASAP, so an open staff release with an ASAP or Soon urgency is lowered to Routine, as the window's
+	///ASAP box would. Throws what the client throws.</summary>
+	public static class SchedulingReleaseAsapRemoval {
+		///<summary>True when a release was changed; false when the planned appointment has no open staff release with an ASAP urgency, or the API
+		///does not offer releases.</summary>
+		public static bool Run(SchedulingReleaseApiClient client,long patNum,long plannedAptNum,string keyBase) {
+			if(!client.IsServed()) {
+				return false;
+			}
+			SchedulingReleaseLogic.GetShownByPlannedApt(client.ListForPatient(patNum)).TryGetValue(plannedAptNum,out SchedulingRelease? schedulingRelease);
+			if(schedulingRelease==null || !SchedulingReleaseLogic.IsOpen(schedulingRelease) || schedulingRelease.Mode!=SchedulingReleaseLogic.ModeStaff) {
+				return false;
+			}
+			ApiResponse<SchedulingRelease> response=client.Get(schedulingRelease.ReleaseNum);
+			SchedulingReleaseDraft draft=SchedulingReleaseLogic.ToDraft(response.Value);
+			if(!SchedulingReleaseLogic.IsAsap(draft.Urgency)) {
+				return false;
+			}
+			draft.Urgency=SchedulingReleaseLogic.UrgencyAfterAsapBox(false,draft.Urgency);
+			SchedulingReleaseSave.Run(client,draft,response.Value,response.ETag,plannedAptNum,keyBase);
+			return true;
+		}
+	}
+
 	///<summary>The OpenPMS API does not offer scheduling releases.</summary>
 	public sealed class SchedulingReleaseNotServedException:Exception {
 		public SchedulingReleaseNotServedException(string message):base(message) {

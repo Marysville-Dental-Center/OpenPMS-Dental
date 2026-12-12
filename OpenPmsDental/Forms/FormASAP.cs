@@ -8,6 +8,8 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Scheduling;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
@@ -227,6 +229,41 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Open PMS (docs/specs/scheduling-releases.md, section 3): a planned appointment's ASAP is its priority, so an open staff release of one taken
+		///off the list is lowered from ASAP to Routine too. Without an API address nothing is sent; a refusal is shown, the priority stays changed.</summary>
+		private void LowerReleasesOfPlanned(List<Appointment> listAppointmentsPlanned) {
+			if(listAppointmentsPlanned.Count==0 || !UserControlSchedulingRelease.IsShown()) {
+				return;
+			}
+			int countFailed=0;
+			string failure="";
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Updating the scheduling releases...");
+			progressWin.ActionMain=() => {
+				SchedulingReleaseApiClient client=new SchedulingReleaseApiClient(ApiConnection.GetSession);
+				foreach(Appointment appointment in listAppointmentsPlanned) {
+					string aptNum=appointment.AptNum.ToString(System.Globalization.CultureInfo.InvariantCulture);
+					try {
+						if(SchedulingReleaseAsapRemoval.Run(client,appointment.PatNum,appointment.AptNum,"opms-asap"+aptNum+"-"+Guid.NewGuid().ToString("N").Substring(0,12))) {
+							ApiLog.Write("SREL: planned appointment "+aptNum+": urgency lowered to Routine from the ASAP List.");
+						}
+					}
+					catch(Exception ex) when(ex is ApiException || ex is ApiConfigurationException || ex is SchedulingReleaseNotServedException) {
+						ApiLog.Write("SREL: the release of planned appointment "+aptNum+" was not lowered from the ASAP List: "
+							+(ex is ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
+						countFailed++;
+						failure=ex.Message;
+					}
+				}
+			};
+			progressWin.ShowDialog();
+			if(countFailed>0) {
+				MessageBox.Show(this,Lan.g(this,"The priority was changed, but the scheduling release of")+" "+countFailed.ToString()+" "
+					+Lan.g(this,"planned appointment(s) still says ASAP. Open the appointment's Scheduling tab and save it to update it.")+"\r\n"+failure,
+					Lan.g(this,"ASAP List"));
+			}
+		}
+
 		private void RemoveAppts_Click() {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentEdit)) {
 				return;
@@ -234,13 +271,18 @@ namespace OpenPmsDental {
 			if(gridAppts.SelectedIndices.Length>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Change priority to normal for all selected appointments?")) {
 				return;
 			}
+			List<Appointment> listAppointmentsPlanned=new List<Appointment>();
 			for(int i=0;i<gridAppts.SelectedIndices.Length;i++) {
 				Appointment appointment=(Appointment)gridAppts.SelectedGridRows[i].Tag;
 				DateTime datePrevious=appointment.DateTStamp;
 				Appointments.SetPriority(appointment,ApptPriority.Normal);
 				SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit,appointment.PatNum,"Appointment priority set from ASAP to normal from ASAP list.",appointment.AptNum,
 					datePrevious);
+				if(appointment.AptStatus==ApptStatus.Planned) {
+					listAppointmentsPlanned.Add(appointment);
+				}
 			}
+			LowerReleasesOfPlanned(listAppointmentsPlanned);
 			FillGridAppts();
 		}
 

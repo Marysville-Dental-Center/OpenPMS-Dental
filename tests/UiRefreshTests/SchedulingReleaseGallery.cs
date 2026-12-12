@@ -76,6 +76,11 @@ namespace UiRefreshTests {
 				schedulingRelease.OperatoryNums=new List<long>();
 				schedulingRelease.Windows=new List<SchedulingReleaseWindow>();
 			}
+			if(state=="staff") {
+				//The appointment's priority, the one record of ASAP: an ASAP staff release's planned appointment is ASAP (the API sets it from the urgency),
+				//and the release read follows the box (docs/specs/scheduling-releases.md, section 3).
+				((OpenPmsDental.UI.CheckBox)Get(form,"checkASAP")).Checked=true;
+			}
 			userControl.Fill(schedulingRelease,"\"r1\"",isServed:true,"",isAnyTimeServed:true);
 			//Made after FitGallery's 150% font pass: the tabs' texts at the scale, as LayoutManager gives them on a 150% screen (as HeldClaimsGallery).
 			string textScale=Environment.GetEnvironmentVariable(FitGallery.VARIABLE_SCALE)??"";
@@ -95,9 +100,6 @@ namespace UiRefreshTests {
 			}
 			if(state=="anytime") {
 				((Control)Get(userControl,"labelPreview")).Text="46 open times in the next 3 weeks.";
-			}
-			if(state=="staff") {
-				((OpenPmsDental.UI.CheckBox)Get(form,"checkASAP")).Checked=true;//the urgency moves the box (one concept)
 			}
 		}
 

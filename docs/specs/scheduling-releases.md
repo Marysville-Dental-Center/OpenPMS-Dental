@@ -71,7 +71,11 @@ other contact about the visit; the layout is fixed by the gallery at 100% and 15
 - *Staff schedule it*: **Urgency** (Routine, Soon, ASAP, By date), the needs, **Note to staff**, **Notify the patient** (the rule set's
   default). **Urgency is the appointment's priority** (owner, 2026-12-07: "One concept"): the window's existing **ASAP** box follows it
   (Soon and ASAP tick it, Routine and By date clear it) and ticking ASAP sets the urgency to ASAP; the API sets the planned appointment's
-  `Priority` the same way, so Open Dental's **ASAP List** shows the urgent ones.
+  `Priority` the same way, so Open Dental's **ASAP List** shows the urgent ones. The appointment's priority is the one record of ASAP (the
+  consistency audit of 2026-12-11, finding F3): a staff release starts from it (an ASAP appointment's release starts ASAP, not Routine), a
+  staff release read when the window opens follows it (an ASAP set or cleared elsewhere is sent with the next save), and the ASAP List's
+  **Remove** lowers an open staff release of a planned appointment from Soon or ASAP to Routine (`SchedulingReleaseAsapRemoval`; a refusal is
+  shown and the priority stays changed). The API writes `Priority` only from the urgency the program sends.
 - **State**, for a release already made: *Online until Jan 30*, *Waiting for a saved plan* (no open or chosen treatment option holds its procedures;
   [declined treatment plans](declined-treatment-plans.md)), *Waiting for signature*, *Waiting for prior visit*, *Options all taken*,
   *Staff - ASAP*, *Booked Jan 12*, *Auto: Fillings*. For an exhausted release, new options are typed into the grid (saving updates the

@@ -69,3 +69,13 @@ None open. Two things the owner may want to know:
   options, online any time, staff), before and after, at 100% and 150% (FitGallery with `OPMS_UI_SREL2_GALLERY_STATE`,
   `ReleaseDefaultsGallery`, and `OPMS_UI_SREL_GALLERY_STATE`, `SchedulingReleaseGallery`). Approved by the owner on 2026-12-10
   (`approved.tsv`, after at b816a96bd).
+
+## Follow-up: ASAP is the appointment's (2026-12-11)
+
+The consistency audit's finding F3: a staff release's urgency and the planned appointment's ASAP priority drifted apart (a new staff release
+started at Routine and cleared an ASAP appointment's box; the ASAP List's Remove left the release ASAP). Now the window's ASAP box, the
+appointment's priority, is the record: `UserControlSchedulingRelease.FuncIsAsapBox` (set by `FormApptEdit`) makes a new staff release start
+from it and a staff release read at opening follow it; `FormASAP`'s Remove lowers an open staff release of a planned appointment to Routine
+(`SchedulingReleaseAsapRemoval`, business). The API confirmed it writes the planned appointment's `Priority` only from the urgency sent. No
+window change (the gallery, without the box, draws as before). Tests: `SchedulingReleaseTests` (21; the removal against
+`FakeSchedulingApi`, the box rule).

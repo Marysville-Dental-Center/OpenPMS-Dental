@@ -29,7 +29,8 @@ schedule it, with an urgency and the provider's needs. The release is part of th
 
    ![The Scheduling tab with Patient books online, any time: the options, Add, Remove and Operatories cleared and greyed, the open times line, the dates and the notes](../screenshots/howto-scheduling-release-anytime.png)
 
-4. *Staff schedule it:* choose the **Urgency** (Soon and ASAP tick the window's **ASAP** box, so the visit shows on the ASAP List) and
+4. *Staff schedule it:* choose the **Urgency** (Soon and ASAP tick the window's **ASAP** box, so the visit shows on the ASAP List; an
+   appointment already marked ASAP starts at ASAP, and removing it from the ASAP List sets the urgency back to Routine) and
    the needs: parts of the day, an assistant, with the next hygiene visit, or **By** a date.
 5. Type a **Note to patient** or **Note to staff** if needed, leave **Notify the patient** ticked to send the notice now, and click
    **Save**.

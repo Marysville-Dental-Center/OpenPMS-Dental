@@ -452,6 +452,33 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void AsapRemoval_LowersAnOpenStaffReleaseOnly() {
+			using Rig rig=new Rig();
+			DateOnly dateLatest=new DateOnly(2026,4,30);
+			rig.Fake.Add(4,40,SchedulingReleaseLogic.ModeStaff,SchedulingReleaseLogic.StateOpen,dateLatest,"Asap");
+			rig.Fake.Add(4,41,SchedulingReleaseLogic.ModeSelf,SchedulingReleaseLogic.StateOpen,dateLatest);
+			rig.Fake.Add(4,42,SchedulingReleaseLogic.ModeStaff,SchedulingReleaseLogic.StateOpen,dateLatest,"ByDate");
+			Assert.IsTrue(SchedulingReleaseAsapRemoval.Run(rig.Client,4,40,"k1"),"An open staff release marked ASAP is lowered.");
+			Assert.AreEqual("Routine",rig.Fake.ListReleases.Single(x => x.PlannedAptNum==40 && SchedulingReleaseLogic.IsOpen(x)).Preferences!.Urgency);
+			Assert.AreEqual("Normal",rig.Fake.DictPriorities[40],"The API sets the planned appointment's priority from the urgency sent.");
+			Assert.IsFalse(SchedulingReleaseAsapRemoval.Run(rig.Client,4,40,"k2"),"Already Routine: nothing sent.");
+			Assert.IsFalse(SchedulingReleaseAsapRemoval.Run(rig.Client,4,41,"k3"),"A patient-booking release has no urgency.");
+			Assert.IsFalse(SchedulingReleaseAsapRemoval.Run(rig.Client,4,42,"k4"),"By date is not ASAP.");
+			Assert.IsFalse(SchedulingReleaseAsapRemoval.Run(rig.Client,4,43,"k5"),"No release.");
+			using Rig rigNotServed=new Rig(isServed:false);
+			Assert.IsFalse(SchedulingReleaseAsapRemoval.Run(rigNotServed.Client,4,40,"k6"),"An API without releases: nothing.");
+		}
+
+		[TestMethod]
+		public void UrgencyFollowsTheAsapBox_TheAppointmentsPriorityIsTheRecord() {
+			Assert.AreEqual("Asap",SchedulingReleaseLogic.UrgencyAfterAsapBox(true,"Routine"),"A new staff release of an ASAP appointment starts ASAP.");
+			Assert.AreEqual("Asap",SchedulingReleaseLogic.UrgencyAfterAsapBox(true,"ByDate"),"A release read as By date, the appointment ASAP: ASAP.");
+			Assert.AreEqual("Soon",SchedulingReleaseLogic.UrgencyAfterAsapBox(true,"Soon"),"Soon counts as ASAP: kept.");
+			Assert.AreEqual("Routine",SchedulingReleaseLogic.UrgencyAfterAsapBox(false,"Asap"),"Taken off the ASAP List: Routine.");
+			Assert.AreEqual("ByDate",SchedulingReleaseLogic.UrgencyAfterAsapBox(false,"ByDate"),"Not ASAP either way: kept.");
+		}
+
+		[TestMethod]
 		public void AServerWithoutReleases_IsNotServed_AndEveryCallSaysSo() {
 			using Rig rig=new Rig(isServed:false);
 			Assert.IsFalse(rig.Client.IsServed());
