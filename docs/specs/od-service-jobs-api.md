@@ -1,6 +1,7 @@
 # Open Dental's service jobs run by the OpenPMS API: closing the gaps
 
-Status (2026-12-12): **design, for the owner's answers** (section 8). The owner, 2026-12-12: "Close gaps from open Dental's service", after
+Status (2026-12-12): **design, decided** (the owner's answers in section 8): everything here except other clearinghouses' report
+retrieval and the ITRANS carrier list, which stay as they are; all of it ships in one release with the Scheduled Processes packages. The owner, 2026-12-12: "Close gaps from open Dental's service", after
 the standing rule "Periodic work runs in the OpenPMS API" (CLAUDE.md) and the answer "One design, after SP (Recommended)" for the program's
 other periodic jobs ([owner-questions.md](../decisions/owner-questions.md#the-programs-other-periodic-jobs-the-open-dental-service-monitor-removed-2026-12-12)).
 
@@ -59,13 +60,13 @@ work today; under the rule they move too.
   Processes does).
 - **Its runs, items and alerts are the workflow's**; one run at a time is the API's, replacing Open Dental's lock preferences
   (`*BeginDateTime`).
-- **Off until the practice turns it on in Open PMS** (question 5): a database adopted from Open Dental may hold automation switched on
-  that nothing has run for a while; the first run happens only after the practice confirms the job in Open PMS, and catches up only as
-  far as Open Dental's own limits allow.
+- **Its Open Dental setting turns it on** (question 5, the owner: "Run at once"): a job whose setting is on in the database runs from
+  the release on, catching up as Open Dental would (repeating charges backdate within Open Dental's limit, dynamic plans issue missed
+  periods, failed recurring charges retry daily).
 - **One rule per job:** the job's logic lives in the API only. A program window that runs the same work by hand (Tools > Repeating
   Charges, Recurring Charges, the Family Balancer) asks the API to run the job now and shows its run.
-- **Until a job's API version ships, the program keeps running it where it runs today** (question 4): nothing that works stops working;
-  the program's timer for a job retires in the release that routes it.
+- **Deployed together** (question 4, the owner: "They will be deployed together"): every job here ships in one release with the API
+  part and the program part; the program's timer for each job is removed in that same release, so nothing runs twice and nothing stops.
 - **Credentials move to the API's key store** with their job: an outside integration's passwords and tokens (today `programproperty`
   values, some as `osd1$`) are entered in Open PMS's setup and kept by the API (owner rule: no secrets in code or files; the key store).
 
@@ -102,8 +103,8 @@ it does today.
   3,500 lines to port), and queues on its own appointment and patient writes as the program does. The export folder is a path the API
   host reaches (a share), set in HIE Setup. The program's 14 queueing sites stay (an insert is not the export), until the appointments
   and patients areas move.
-- **ITRANS carrier list** (Canada, ITRANS 2.0): the API reads `n-cpl.json` hourly from a shared folder set in Open PMS (ITRANS writes it
-  into its own install folder; the practice points its response folder or a copy at a share), and updates carriers (question 7).
+- **ITRANS carrier list** (Canada, ITRANS 2.0): **not moved for now** (question 7, the owner: "Actually skip this work for now"): it
+  stays the hourly check on program computers, reading `n-cpl.json` from the ITRANS install.
 
 ## 5. Outside vendors: Podium, CareCredit, PaySimple, Transworld, other clearinghouses' reports
 
@@ -117,9 +118,9 @@ Each is off until the practice turns it on, with its credentials in the API's ke
 - **Transworld:** a `TransworldSync` job at the send time and repeat interval: builds the update messages (payments, adjustments, charges
   of guarantors placed with Transworld) from the manual and the program's message builders, uploads them by SFTP per clinic, writes
   `tsitranslog`, sets the paid-in-full billing type. New work (the program never had the sync).
-- **Other clearinghouses' reports:** the program retrieves reports from ten clearinghouses (web services and folders). In the API, one
-  adapter per clearinghouse, each built when a practice turns that clearinghouse on (question 6); the one-computer timer runs each until
-  its adapter ships. Automatic ERA posting is a billing write (section 7).
+- **Other clearinghouses' reports: not changed** (question 6, the owner: "Skip making changes to the built-in clearinghouse"): the
+  program keeps retrieving reports from the ten clearinghouses Open Dental built in, on the one chosen computer, with their automatic ERA
+  posting; "Receive Reports by Service" stays as it is. The OpenPMS API clearinghouse needs no adapter.
 
 ## 6. E-mail: the inbox checked on a schedule
 
@@ -140,7 +141,8 @@ then dynamic payment plan charges, then recurring charges (30 to 60 minutes apar
 - **Recurring charges:** each due card or ACH charged at its processor (EdgeExpress, X-Charge through X-Web, PayConnect, PaySimple,
   Global Payments), approved ones posted as payments, declined cards inactivated when set, the fail e-mail; retried daily.
 - **Family Balancer:** income transfers in the family.
-- **Automatic ERA posting:** with the API as clearinghouse its `EraPosting` job; for the other clearinghouses with their adapters.
+- **Automatic ERA posting:** with the API as clearinghouse, its `EraPosting` job; the other clearinghouses' posting stays in the program
+  (section 5).
 
 Two ways (question 1):
 
@@ -168,16 +170,21 @@ Two ways (question 1):
 7. **ITRANS carrier list: the API reads it from a shared folder set in Open PMS, or it stays on one program computer as an exception?**
    Recommended: a shared folder.
 
+The owner's answers (2026-12-12): 1 "Move each now (Recommended)"; 2 "Area moves whole (Recommended)"; 3 "Yes, API raises them
+(Recommended)"; 4 "They will be deployed together"; 5 "Run at once"; 6 "Skip making changes to the built-in clearinghouse"; 7 "Actually
+skip this work for now". The release: "SP + all OS packages" are built before the next release and deployed together, program and API.
+
 ## 9. Build plan
 
-After the Scheduled Processes packages (owner, 2026-12-12), in this order; each package's API part is written from here into the
+After the Scheduled Processes packages (owner, 2026-12-12), in this order, all in the next release with them ("SP + all OS
+packages"); each package's API part is written from here into the
 specification with a design for the service, which the clearinghouse session builds (owner, 2026-12-12); each program part routes and
 retires the program's timer for that job in the same release.
 
 | Package | Jobs | Size |
 |---|---|---|
 | OS-ALERTS | maintenance reminders, inventory alerts, clock check, radiology, connections; alert recipients and kinds | medium |
-| OS-DATA | claim snapshots, ITRANS carrier list, HIE export (the CCD in the API) | medium; HIE large |
-| OS-VENDOR | Podium, CareCredit, PaySimple ACH, Transworld; clearinghouse adapters as practices turn them on | medium each; Transworld large |
+| OS-DATA | claim snapshots, HIE export (the CCD in the API) | medium; HIE large |
+| OS-VENDOR | Podium, CareCredit, PaySimple ACH, Transworld | medium each; Transworld large |
 | OS-EMAIL | the e-mail area (receive, send, attachments, credentials) | large |
 | OS-BILLING | repeating, payment plan and recurring charges, Family Balancer, automatic ERA posting; one ordered billing run with SP-STMT's aging and statements | large |

@@ -172,7 +172,7 @@ computes or checks them.
   for other clearinghouses, Podium invitations, CareCredit's results and daily batch, PaySimple's ACH status, the clock check. Set up but
   run by nothing (Open Dental's service did): the HIE export, claim snapshots at a set time, aging at a set time, dynamic payment plan
   charges, automated recurring and repeating charges (these go with the billing engine, after statements), Transworld, the e-mail inbox
-  check.
+  check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval.
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
   package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **done**, its gallery
@@ -194,7 +194,9 @@ computes or checks them.
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file
   ([reports/2026-11-02-dicom-codecs-research.md](reports/2026-11-02-dicom-codecs-research.md)).
-- **The next release**, when the owner asks for one ([develop/release-process.md](develop/release-process.md)).
+- **The next release**, when the owner asks for one ([develop/release-process.md](develop/release-process.md)): after the Scheduled
+  Processes packages and Open Dental's service jobs (SP-INS, SP-RECALL, SP-STMT, OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL, OS-BILLING)
+  are built, program and API, deployed together (owner, 2026-12-12).
 
 ## Built from these designs
 

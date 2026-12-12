@@ -2331,3 +2331,24 @@ service is not shipped (the list is in the [roadmap](../roadmap.md)). The owner 
    service for a POP3 address, downloads the address's new mail in the window itself, as for Gmail and Microsoft 365 addresses.
 2. **How should moving the other periodic jobs to the API be planned?** Options: one design after the Scheduled Processes packages
    (recommended); only the jobs nothing runs, first; later. The owner: "One design, after SP (Recommended)".
+
+## Open Dental's service jobs in the OpenPMS API: seven answers, and the next release's batch (2026-12-12)
+
+The owner: "Close gaps from open Dental's service". The design [od-service-jobs-api.md](../specs/od-service-jobs-api.md) asked seven
+questions (the recommendation first in each); the owner answered:
+
+1. **Billing jobs (repeating, payment plan and recurring charges, Family Balancer, automatic ERA posting): move each now, or wait for
+   the billing engine?** "Move each now (Recommended)": each job's rule, runs and manual run live in the API, which writes that job's
+   billing rows; one ordered billing run.
+2. **E-mail: the area moves to the API whole, or the inbox is checked only when the window opens?** "Area moves whole (Recommended)".
+3. **Alerts: the API raises maintenance, inventory, clock, radiology and connections alerts, with recipients and the Reminder and Stock
+   kinds?** "Yes, API raises them (Recommended)".
+4. **Meanwhile, the program keeps running the jobs that work today until each API job ships?** "They will be deployed together": each
+   program timer is removed in the release that ships its API job.
+5. **Automation an adopted database left on: off until turned on in Open PMS, or run at once with Open Dental's catch-up?** "Run at once".
+6. **Other clearinghouses' reports: an API adapter per clearinghouse when turned on, or all ten now?** "Skip making changes to the
+   built-in clearinghouse": the program keeps retrieving them as today.
+7. **ITRANS carrier list: read by the API from a shared folder, or kept on one program computer?** "Actually skip this work for now".
+
+**The next release** (asked with these): "SP + all OS packages": the Scheduled Processes packages (SP-INS, SP-RECALL, SP-STMT) and
+OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL and OS-BILLING are built, program and API, before the next release, and deployed together.
