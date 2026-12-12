@@ -11,6 +11,8 @@ namespace OpenPmsDental {
 	public partial class FormPdfPreview:FormODBase {
 		///<summary>The PDF to show, in memory.</summary>
 		public byte[] Pdf { get; set; }=Array.Empty<byte>();
+		///<summary>SP-STMT: whether the user clicked Print (the Billing window then asks whether every statement printed).</summary>
+		public bool IsPrintClicked { get; private set; }
 
 		public FormPdfPreview() {
 			InitializeComponent();
@@ -23,6 +25,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			IsPrintClicked=true;
 			webViewPdf.ShowPrintDialog();
 		}
 

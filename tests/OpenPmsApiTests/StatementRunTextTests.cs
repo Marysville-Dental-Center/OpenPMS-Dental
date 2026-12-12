@@ -1,0 +1,139 @@
+// SP-STMT (docs/specs/scheduled-processes-api.md, section 4): the billing windows' words for the OpenPMS API's statement runs (StatementRunText), the
+// Billing Options' choices as createBillingStatements' options. The print batch's document is tested in PdfLibraryTests
+// (StatementMailingPdfTests). No window, no database. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class StatementRunTextTests {
+		private static WorkflowStatementRun MakeRun(string state,string? step=null) {
+			return new WorkflowStatementRun { RunNum=5,JobNum=2,Kind="Send",State=state,Step=step };
+		}
+
+		[TestMethod]
+		public void MakeBillingOptions_MapsTheWindowsChoices() {
+			WorkflowStatementBillingOptions options=StatementRunText.MakeBillingOptions(new List<long> { 3,0 },true,new DateTime(2026,11,30),2,
+				new List<long> { 41 },2,new List<long> { 7,8 },true,false,12.5m,true,true,false,true,30,true,false,true,false,DateTime.MinValue,
+				new DateTime(2026,12,12),true,true,null);
+			CollectionAssert.AreEqual(new List<long> { 3,0 },options.ClinicNums);
+			Assert.IsTrue(options.UseClinicDefaults);
+			Assert.AreEqual(new DateOnly(2026,11,30),options.LastStatementBefore);
+			Assert.AreEqual("Over60",options.AgeOfAccount);
+			Assert.AreEqual("Chosen",options.InsFilingCodes);
+			CollectionAssert.AreEqual(new List<long> { 7,8 },options.InsFilingCodeNums);
+			Assert.IsTrue(options.ExcludeNegative,"Show negative off leaves credit balances out.");
+			Assert.AreEqual(12.5m,options.ExcludeLessThan);
+			Assert.AreEqual(30,options.DaysInsPendingExclude);
+			Assert.IsNull(options.DateRangeFrom,"No start date: the whole history.");
+			Assert.AreEqual(new DateOnly(2026,12,12),options.DateRangeTo);
+			Assert.IsNull(options.Note,"Null: each clinic's own note.");
+		}
+
+		[TestMethod]
+		public void MakeBillingOptions_FilingCodesNoneAndAll_SendNoCodes() {
+			WorkflowStatementBillingOptions optionsNone=StatementRunText.MakeBillingOptions(new List<long>(),false,DateTime.Today,0,new List<long>(),0,
+				new List<long> { 7 },false,true,0,false,false,false,false,0,false,false,false,false,DateTime.MinValue,DateTime.Today,false,false,"Note");
+			Assert.AreEqual("None",optionsNone.InsFilingCodes);
+			Assert.AreEqual(0,optionsNone.InsFilingCodeNums!.Count);
+			Assert.AreEqual("Any",optionsNone.AgeOfAccount);
+			Assert.IsFalse(optionsNone.ExcludeNegative);
+			Assert.AreEqual("Note",optionsNone.Note);
+			WorkflowStatementBillingOptions optionsAll=StatementRunText.MakeBillingOptions(new List<long>(),false,DateTime.Today,3,new List<long>(),1,
+				new List<long> { 7 },false,true,0,false,false,false,false,-4,false,false,false,false,DateTime.MinValue,DateTime.Today,false,false,"");
+			Assert.AreEqual("All",optionsAll.InsFilingCodes);
+			Assert.AreEqual(0,optionsAll.InsFilingCodeNums!.Count);
+			Assert.AreEqual("Over90",optionsAll.AgeOfAccount);
+			Assert.AreEqual(0,optionsAll.DaysInsPendingExclude,"Never below the specification's minimum.");
+		}
+
+		[TestMethod]
+		public void GetProgressText_FollowsTheRun() {
+			WorkflowStatementRun run=MakeRun("Queued");
+			run.Waiting="Aging";
+			StringAssert.Contains(StatementRunText.GetProgressText(run),"Aging");
+			run=MakeRun("Running","Aging");
+			StringAssert.Contains(StatementRunText.GetProgressText(run),"aging");
+			run=MakeRun("Running","Send");
+			run.StatementsTotal=20;
+			run.StatementsDone=5;
+			string text=StatementRunText.GetProgressText(run);
+			StringAssert.Contains(text,"Sending statements");
+			StringAssert.Contains(text,"5");
+			StringAssert.Contains(text,"20");
+		}
+
+		[TestMethod]
+		public void GetCreateResultText_PerClinicAsTheWindowSaidIt() {
+			WorkflowStatementRun run=MakeRun("Succeeded");
+			run.Created=3;
+			run.CreatedByClinic=new List<WorkflowStatementRunCreatedByClinicItem> {
+				new WorkflowStatementRunCreatedByClinicItem { ClinicNum=2,Created=3 },
+				new WorkflowStatementRunCreatedByClinicItem { ClinicNum=0,Created=0 },
+			};
+			string text=StatementRunText.GetCreateResultText(run,true,x => "CLN"+x);
+			StringAssert.Contains(text,"Unassigned - List of created bills is empty.");
+			StringAssert.Contains(text,"CLN2 - Statements created: 3");
+			Assert.IsTrue(text.IndexOf("Unassigned",StringComparison.Ordinal)<text.IndexOf("CLN2",StringComparison.Ordinal),"By clinic number.");
+			Assert.AreEqual("Statements created: 3\r\n",StatementRunText.GetCreateResultText(run,false,x => "CLN"+x));
+			run.Created=0;
+			Assert.AreEqual("",StatementRunText.GetCreateResultText(run,true,x => "CLN"+x),"Nothing made: the window says the list is empty.");
+		}
+
+		[TestMethod]
+		public void GetSkippedText_ListsPatientReasonAndDetail() {
+			WorkflowStatementRun run=MakeRun("PartlySucceeded");
+			Assert.AreEqual("",StatementRunText.GetSkippedText(run,x => "PatNum: "+x));
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=10,PatNum=44,Reason="NoAddress" });
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=11,PatNum=45,Reason="ProviderRejected",Detail=" code 12 " });
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=12,PatNum=46,Reason="SomethingNew" });
+			string text=StatementRunText.GetSkippedText(run,x => "PatNum: "+x);
+			StringAssert.Contains(text,"Statements not sent: 3");
+			StringAssert.Contains(text,"PatNum: 44 - no e-mail address");
+			StringAssert.Contains(text,"PatNum: 45 - the sending service refused it (code 12)");
+			StringAssert.Contains(text,"PatNum: 46 - SomethingNew","An unknown reason is shown as the API names it.");
+		}
+
+		[TestMethod]
+		public void GetFailureText_CancelledAndFailed() {
+			WorkflowStatementRun run=MakeRun("Cancelled");
+			StringAssert.Contains(StatementRunText.GetFailureText(run),"cancelled");
+			run=MakeRun("Failed");
+			run.Message="Electronic statements: the service is not set up.";
+			string text=StatementRunText.GetFailureText(run);
+			StringAssert.Contains(text,"failed");
+			StringAssert.Contains(text,"not set up");
+			Assert.IsTrue(StatementRunText.IsDone(MakeRun("PartlySucceeded")));
+			Assert.IsFalse(StatementRunText.IsDone(MakeRun("Failed")));
+		}
+
+		[TestMethod]
+		public void GetRunFileFolder_VendorsOutputPathOnlyWhenItExists() {
+			Assert.AreEqual(@"X:\pos",StatementRunText.GetRunFileFolder(B.BillingUseElectronicEnum.POS,@"X:\pos",@"X:\eds",x => true,out string initial));
+			Assert.AreEqual("",initial);
+			Assert.AreEqual("",StatementRunText.GetRunFileFolder(B.BillingUseElectronicEnum.EDS,@"X:\pos",@"X:\eds",x => false,out _),
+				"A folder that does not exist: the user picks the file.");
+			Assert.AreEqual("",StatementRunText.GetRunFileFolder(B.BillingUseElectronicEnum.ClaimX,"","",x => true,out initial));
+			Assert.AreNotEqual("",initial,"ClaimX's own default folder for the dialog.");
+			Assert.AreEqual("",StatementRunText.GetRunFileFolder(B.BillingUseElectronicEnum.EHG,@"X:\pos",@"X:\eds",x => true,out _));
+		}
+
+		[TestMethod]
+		public void GetMailingText_StatementsPagesAndClinic() {
+			WorkflowStatementMailing mailing=new WorkflowStatementMailing { MailingNum=3,RunNum=5,State="Waiting",Pages=7,ClinicNum=2,
+				DateTimeCreated=new DateTimeOffset(2026,12,12,9,0,0,TimeSpan.Zero),StatementNums=new List<long> { 1,2,3 } };
+			string text=StatementRunText.GetMailingText(mailing,x => "CLN"+x);
+			StringAssert.Contains(text,"CLN2");
+			StringAssert.Contains(text,"3 statements");
+			StringAssert.Contains(text,"7 pages");
+			mailing.ClinicNum=null;
+			Assert.IsFalse(StatementRunText.GetMailingText(mailing,x => "CLN"+x).Contains("CLN"));
+		}
+	}
+}

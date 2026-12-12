@@ -102,6 +102,9 @@ namespace DbGrantsTests {
 		///<summary>Runs everything, cleans up whatever happens, writes the report and returns its path.</summary>
 		public string Run() {
 			Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+			//SP-STMT: the program routes statements and aging through the OpenPMS API on every computer; this run checks the program's database
+			//account on the direct methods against its own databases, which only a test may choose.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			Preflight();//Throws before anything is created.
 			try {
 				SetUp();

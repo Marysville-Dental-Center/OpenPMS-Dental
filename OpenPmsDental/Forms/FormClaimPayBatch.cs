@@ -267,6 +267,10 @@ namespace OpenPmsDental{
 		private void RunAgingForClaims() {
 			List<long> listGuarNums = Patients.GetGuarantorsForPatNums(_listClaimsAttached.Select(x => x.PatNum).ToList());
 			//looping through guarNums 1 at a time to avoid using the famaging table, otherwise we would need to check/set the AgingBeginDateTime pref and signal other instances
+			if(StatementRunL.IsApiWay()) {
+				StatementRunL.UpdateAging(this,listGuarNums);//SP-STMT: updateFamiliesAging through the OpenPMS API, all at once.
+				return;
+			}
 			for(int i=0;i<listGuarNums.Count;i++) {
 				Ledgers.ComputeAging(listGuarNums[i],DateTime.Today);
 			}

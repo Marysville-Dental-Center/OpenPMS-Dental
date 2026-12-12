@@ -154,7 +154,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			Dunning dunning=((Dunning)gridDunning.ListGridRows[gridDunning.GetSelectedIndex()].Tag).Copy();
-			Dunnings.Insert(dunning);
+			try {
+				Dunnings.Insert(dunning);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//SP-STMT: the OpenPMS API refused it.
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			FillGrids(true);
 			gridDunning.SetSelected(gridDunning.ListGridRows.OfType<GridRow>().ToList().FindIndex(x => ((Dunning)x.Tag).DunningNum==dunning.DunningNum),true);
 		}

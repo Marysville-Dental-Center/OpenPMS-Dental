@@ -1342,7 +1342,13 @@ namespace OpenPmsDentalBusiness {
 				listPaySplits.Add(CreateUnearnedSplitForPayment(paymentCur,remainingAmt));
 			}
 			PaySplits.InsertMany(listPaySplits);
-			Ledgers.ComputeAging(patCur.Guarantor,_nowDateTime.Date);
+			try {
+				Ledgers.ComputeAging(patCur.Guarantor,_nowDateTime.Date);
+			}
+			catch(Api.ApiException ex) {
+				//SP-STMT: the card was charged and the payment saved; aging through the OpenPMS API catches up at its next run.
+				Api.ApiLog.Write("Recurring charge: the aging of guarantor "+patCur.Guarantor+" was not updated: "+ex.Code+" ("+ex.Status+").");
+			}
 		}
 
 		private List<PaySplit> GetLinkedSplitsForChargeData(Patient patCur,RecurringChargeData recCharge,Payment paymentCur) {

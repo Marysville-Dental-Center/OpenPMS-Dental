@@ -52,6 +52,7 @@ namespace OpenPmsDental {
 			this.comboEmailFrom = new OpenPmsDental.UI.ComboBox();
 			this.label6 = new System.Windows.Forms.Label();
 			this.butDefaults = new OpenPmsDental.UI.Button();
+			this.butPrintBatches = new OpenPmsDental.UI.Button();
 			this.contextMenu.SuspendLayout();
 			this.groupBox1.SuspendLayout();
 			this.SuspendLayout();
@@ -347,12 +348,25 @@ namespace OpenPmsDental {
 			this.butDefaults.UseVisualStyleBackColor = false;
 			this.butDefaults.Click += new System.EventHandler(this.butDefaults_Click);
 			// 
+			// butPrintBatches
+			// 
+			this.butPrintBatches.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+			this.butPrintBatches.BackColor = System.Drawing.SystemColors.Control;
+			this.butPrintBatches.Location = new System.Drawing.Point(770, 494);
+			this.butPrintBatches.Name = "butPrintBatches";
+			this.butPrintBatches.Size = new System.Drawing.Size(110, 24);
+			this.butPrintBatches.TabIndex = 49;
+			this.butPrintBatches.Text = "Print Batches";
+			this.butPrintBatches.UseVisualStyleBackColor = false;
+			this.butPrintBatches.Click += new System.EventHandler(this.butPrintBatches_Click);
+			// 
 			// FormBilling
 			// 
 			this.AcceptButton = this.butSend;
 			this.ClientSize = new System.Drawing.Size(888, 692);
 			this.Controls.Add(this.butSend);
 			this.Controls.Add(this.butDefaults);
+			this.Controls.Add(this.butPrintBatches);
 			this.Controls.Add(this.comboEmailFrom);
 			this.Controls.Add(this.label6);
 			this.Controls.Add(this.comboClinic);
@@ -415,5 +429,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.ComboBox comboEmailFrom;
 		private Label label6;
 		private UI.Button butDefaults;
+		private UI.Button butPrintBatches;
 	}
 }

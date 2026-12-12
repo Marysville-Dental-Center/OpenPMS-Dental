@@ -25,11 +25,8 @@ namespace OpenPmsDental {
 		/// </summary>
 		private void InitializeComponent() {
 			this.label62 = new System.Windows.Forms.Label();
-			this.butClearAgingBeginDateT = new OpenPmsDental.UI.Button();
 			this.groupBoxFunctionality = new OpenPmsDental.UI.GroupBox();
-			this.textAgingBeginDateT = new System.Windows.Forms.TextBox();
 			this.textAgingServiceTimeDue = new System.Windows.Forms.TextBox();
-			this.labelAgingBeginDateT = new System.Windows.Forms.Label();
 			this.labelAutoAgingRunTime = new System.Windows.Forms.Label();
 			this.checkBalancesDontSubtractIns = new OpenPmsDental.UI.CheckBox();
 			this.checkAccountShowPaymentNums = new OpenPmsDental.UI.CheckBox();
@@ -49,7 +46,7 @@ namespace OpenPmsDental {
 			// 
 			// label62
 			// 
-			this.label62.Location = new System.Drawing.Point(8, 411);
+			this.label62.Location = new System.Drawing.Point(8, 359);
 			this.label62.Name = "label62";
 			this.label62.Size = new System.Drawing.Size(470, 52);
 			this.label62.TabIndex = 306;
@@ -57,39 +54,18 @@ namespace OpenPmsDental {
     ".\r\nSee Main Menu, Setup, Account, Allocations.";
 			this.label62.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
-			// butClearAgingBeginDateT
-			// 
-			this.butClearAgingBeginDateT.Location = new System.Drawing.Point(427, 131);
-			this.butClearAgingBeginDateT.Name = "butClearAgingBeginDateT";
-			this.butClearAgingBeginDateT.Size = new System.Drawing.Size(43, 23);
-			this.butClearAgingBeginDateT.TabIndex = 328;
-			this.butClearAgingBeginDateT.Text = "Clear";
-			this.butClearAgingBeginDateT.Click += new System.EventHandler(this.butClearAgingBeginDateT_Click);
-			// 
 			// groupBoxFunctionality
 			// 
-			this.groupBoxFunctionality.Controls.Add(this.textAgingBeginDateT);
 			this.groupBoxFunctionality.Controls.Add(this.textAgingServiceTimeDue);
-			this.groupBoxFunctionality.Controls.Add(this.butClearAgingBeginDateT);
-			this.groupBoxFunctionality.Controls.Add(this.labelAgingBeginDateT);
 			this.groupBoxFunctionality.Controls.Add(this.labelAutoAgingRunTime);
 			this.groupBoxFunctionality.Controls.Add(this.checkBalancesDontSubtractIns);
 			this.groupBoxFunctionality.Controls.Add(this.checkAccountShowPaymentNums);
 			this.groupBoxFunctionality.Controls.Add(this.checkStatementInvoiceGridShowWriteoffs);
 			this.groupBoxFunctionality.Location = new System.Drawing.Point(8, 91);
 			this.groupBoxFunctionality.Name = "groupBoxFunctionality";
-			this.groupBoxFunctionality.Size = new System.Drawing.Size(478, 186);
+			this.groupBoxFunctionality.Size = new System.Drawing.Size(478, 134);
 			this.groupBoxFunctionality.TabIndex = 307;
 			this.groupBoxFunctionality.Text = "Functionality";
-			// 
-			// textAgingBeginDateT
-			// 
-			this.textAgingBeginDateT.Location = new System.Drawing.Point(248, 131);
-			this.textAgingBeginDateT.Name = "textAgingBeginDateT";
-			this.textAgingBeginDateT.ReadOnly = true;
-			this.textAgingBeginDateT.Size = new System.Drawing.Size(173, 23);
-			this.textAgingBeginDateT.TabIndex = 313;
-			this.textAgingBeginDateT.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
 			// 
 			// textAgingServiceTimeDue
 			// 
@@ -99,15 +75,6 @@ namespace OpenPmsDental {
 			this.textAgingServiceTimeDue.TabIndex = 21;
 			this.textAgingServiceTimeDue.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
 			this.textAgingServiceTimeDue.Validating += new System.ComponentModel.CancelEventHandler(this.TextAgingServiceTimeDue_Validating);
-			// 
-			// labelAgingBeginDateT
-			// 
-			this.labelAgingBeginDateT.Location = new System.Drawing.Point(24, 131);
-			this.labelAgingBeginDateT.Name = "labelAgingBeginDateT";
-			this.labelAgingBeginDateT.Size = new System.Drawing.Size(218, 47);
-			this.labelAgingBeginDateT.TabIndex = 314;
-			this.labelAgingBeginDateT.Text = "DateTime the currently running aging started\r\nUsually blank";
-			this.labelAgingBeginDateT.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelAutoAgingRunTime
 			// 
@@ -195,7 +162,7 @@ namespace OpenPmsDental {
 			this.groupBoxFutureDatedTransactions.Controls.Add(this.checkAllowFutureDebits);
 			this.groupBoxFutureDatedTransactions.Controls.Add(this.checkAllowFuturePayments);
 			this.groupBoxFutureDatedTransactions.Controls.Add(this.checkAllowFutureTrans);
-			this.groupBoxFutureDatedTransactions.Location = new System.Drawing.Point(8, 285);
+			this.groupBoxFutureDatedTransactions.Location = new System.Drawing.Point(8, 233);
 			this.groupBoxFutureDatedTransactions.Name = "groupBoxFutureDatedTransactions";
 			this.groupBoxFutureDatedTransactions.Size = new System.Drawing.Size(478, 118);
 			this.groupBoxFutureDatedTransactions.TabIndex = 372;
@@ -258,11 +225,8 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkStatementInvoiceGridShowWriteoffs;
 		private System.Windows.Forms.Label label62;
 		private UI.GroupBox groupBoxFunctionality;
-		private System.Windows.Forms.Label labelAgingBeginDateT;
-		private System.Windows.Forms.TextBox textAgingBeginDateT;
 		private System.Windows.Forms.Label labelAutoAgingRunTime;
 		private System.Windows.Forms.TextBox textAgingServiceTimeDue;
-		private UI.Button butClearAgingBeginDateT;
 		private UI.GroupBox groupBoxFutureDatedTransactions;
 		private OpenPmsDental.UI.CheckBox checkAllowFuturePayments;
 		private OpenPmsDental.UI.CheckBox checkAllowFutureDebits;

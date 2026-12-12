@@ -37,21 +37,8 @@ namespace OpenPmsDental {
 			MsgBox.Show(this,"You will need to restart the program for the change to take effect.");
 		}
 
-		///<summary>Clear the DateTime value which is used as the lock. Requires SecurityAdmin permission.</summary>
-		private void butClearAgingBeginDateT_Click(object sender,EventArgs e) {
-			//user doesn't have permission or the pref is already cleared
-			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin) || PrefC.GetDateT(PrefName.AgingBeginDateTime)==DateTime.MinValue) {//blank=DateTime.MinValue
-				return;
-			}
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This will override the lock on the famaging table, potentially allowing a second connection to start "
-				+"the aging calculations which could cause both calculations to fail.  If this happens, this flag will need to be cleared again and aging "
-				+"started by a single connection.\r\nAre you sure you want to clear this value?")) {
-				return;
-			}
-			textAgingBeginDateT.Text="";
-			Prefs.UpdateString(PrefName.AgingBeginDateTime,"");
-			DataValid.SetInvalid(InvalidType.Prefs);
-		}
+		//SP-STMT: the Clear button of the aging lock (AgingBeginDateTime) and its box are gone: the OpenPMS API keeps one aging at a time itself and
+		//leaves no lock behind, so there is nothing to clear (docs/port-notes/SP-STMT.md).
 
 		#region Methods - Event Handlers Sync
 		private void TextAgingServiceTimeDue_Validating(object sender,CancelEventArgs e) {
@@ -90,10 +77,6 @@ namespace OpenPmsDental {
 			checkAllowFutureTrans.Checked=PrefC.GetBool(PrefName.FutureTransDatesAllowed);
 			checkAllowFuturePayments.Checked=PrefC.GetBool(PrefName.AllowFutureInsPayments);
 			checkAllowFutureDebits.Checked=PrefC.GetBool(PrefName.AccountAllowFutureDebits);
-			DateTime agingBeginDateT=PrefC.GetDateT(PrefName.AgingBeginDateTime);
-			if(agingBeginDateT>DateTime.MinValue) {
-				textAgingBeginDateT.Text=agingBeginDateT.ToString();
-			}
 			//DateTime dateAgingServiceTimeDue=PrefC.GetDateT(PrefName.AgingServiceTimeDue);
 			//if(dateAgingServiceTimeDue!=DateTime.MinValue) {
 			//	textAgingServiceTimeDue.Text=dateAgingServiceTimeDue.ToShortTimeString();

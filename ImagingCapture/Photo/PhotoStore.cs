@@ -198,7 +198,9 @@ namespace ImagingCapture.Photo {
 				throw new ApplicationException("The patient was not found.");
 			}
 			string patFolder=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-			Statements.DetachDocFromStatements(document.DocNum);
+			if(Statements.HasStatementForDoc(document.DocNum)) {//SP-STMT: only a statement's document needs the OpenPMS API.
+				Statements.DetachDocFromStatements(document.DocNum);
+			}
 			ImageStore.DeleteDocuments(new List<Document> { document },patFolder);
 		}
 

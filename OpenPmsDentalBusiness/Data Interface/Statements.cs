@@ -302,21 +302,36 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		#region Insert
-		///<summary>For an invoice, InsEst is stored as the invoice's adjustment total (see SetInvoiceAdjustmentTotal).</summary>
+		///<summary>SP-STMT: a direct write of the statements area that has no place once the area goes through the OpenPMS API (its callers were moved
+		///to the API's operations). Refuses when the area is routed, so no write reaches the tables past the API.</summary>
+		private static void ThrowIfRouted(string method) {
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				throw new InvalidOperationException("Statements."+method+" writes the statements area directly, which goes through the OpenPMS API.");
+			}
+		}
+
+		///<summary>For an invoice, InsEst is stored as the invoice's adjustment total (see SetInvoiceAdjustmentTotal). SP-STMT: through the OpenPMS
+		///API (createStatement), which computes the balances and the invoice's total. Directly only for a test on a database
+		///(ApiRouting.FuncIsRoutedOverride): the program has no direct mode for statements.</summary>
 		public static long Insert(Statement statement) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				statement.StatementNum=Meth.GetLong(MethodBase.GetCurrentMethod(),statement);
 				return statement.StatementNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				return Api.ApiStatements.Create(statement);
+			}
 			SetInvoiceAdjustmentTotal(statement);
 			return Crud.StatementCrud.Insert(statement);
 		}
 
-		///<summary></summary>
+		///<summary>SP-STMT: only the program's own statement runs, which the OpenPMS API's Statements job replaced (createBillingStatements); refused
+		///when the area is routed, as there is no operation for it.</summary>
 		public static void InsertMany(List<Statement> listStatements) {
 			if(listStatements==null || listStatements.Count==0) {
 				return;
 			}
+			ThrowIfRouted("InsertMany");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				//Unusual middle tier check. The billing tool can send thousands of statements to this function. In that case, middle tier will error
 				//saying "Request Too Large". Because this is simple inserting, we will instead break it up into trips of 100 statements.
@@ -339,6 +354,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),statement);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Api.ApiStatements.Update(statement);//SP-STMT: updateStatement; the API keeps the invoice's total.
+				return;
+			}
 			SetInvoiceAdjustmentTotal(statement);
 			Crud.StatementCrud.Update(statement);
 		}
@@ -348,6 +367,13 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),statement,statementOld);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				if(!Crud.StatementCrud.UpdateComparison(statement,statementOld)) {
+					return false;
+				}
+				Api.ApiStatements.Update(statement);
+				return true;
+			}
 			SetInvoiceAdjustmentTotal(statement);
 			return Crud.StatementCrud.Update(statement,statementOld);
 		}
@@ -355,6 +381,13 @@ namespace OpenPmsDentalBusiness {
 		public static void MarkSent(long statementNum,DateTime dateSent) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),statementNum,dateSent);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Statement statement=Api.ApiStatements.Get(statementNum);
+				statement.DateSent=dateSent;
+				statement.IsSent=true;
+				Api.ApiStatements.Update(statement);
 				return;
 			}
 			string command="UPDATE statement SET DateSent="+POut.Date(dateSent)+", "
@@ -367,6 +400,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),statementNum,document,doUpdateDoc);
 				return;
 			}
+			ThrowIfRouted("AttachDoc");//SP-STMT: createStatementDocument files and attaches a statement's document.
 			if(doUpdateDoc) {
 				Documents.Update(document);
 			}
@@ -375,12 +409,28 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 		}
 		
+		///<summary>SP-STMT: whether any statement archives this document. Imaging asks before deleting an image, so only a statement's document needs the
+		///OpenPMS API (detachStatementDocument).</summary>
+		public static bool HasStatementForDoc(long docNum) {
+			if(docNum==0) {
+				return false;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),docNum);
+			}
+			return Db.GetLong("SELECT COUNT(*) FROM statement WHERE DocNum="+POut.Long(docNum))>0;
+		}
+
 		public static void DetachDocFromStatements(long docNum) {
 			if(docNum==0) {
 				return;//Avoid MiddleTier.
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Api.ApiStatements.DetachDocument(docNum);//SP-STMT: detachStatementDocument, as a document is deleted in Imaging.
 				return;
 			}
 			Db.NonQ("UPDATE statement SET DocNum=0 WHERE DocNum="+POut.Long(docNum));
@@ -401,13 +451,23 @@ namespace OpenPmsDentalBusiness {
 		#region Delete
 
 		///<summary>Deletes the passed in list of statements. Checks for permission before deleting the stored image in ODI folder. Can force to delete the
-		///stored image without the permission check. Will always delete the statement object. Throws UE.</summary>
-		public static void DeleteStatements(List<Statement> listStatements,bool forceImageDelete=false) {
+		///stored image without the permission check. Will always delete the statement object. Throws UE. SP-STMT: through the OpenPMS API
+		///(deleteStatements: Documents Cancelled with forceImageDelete, else WhenPermitted; from says where the user deleted them); a statement the API
+		///did not delete throws, with its reason.</summary>
+		public static void DeleteStatements(List<Statement> listStatements,bool forceImageDelete=false,string from=Api.ApiStatements.FromStatementWindow) {
 			if(listStatements.IsNullOrEmpty()) {
 				return;
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listStatements,forceImageDelete);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listStatements,forceImageDelete,from);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Api.StatementDeleteResult statementDeleteResult=Api.ApiStatements.Delete(listStatements.Select(x => x.StatementNum).ToList(),
+					forceImageDelete ? Api.ApiStatements.DocumentsCancelled : Api.ApiStatements.DocumentsWhenPermitted,from);
+				if(statementDeleteResult.NotDeleted.Count>0) {
+					throw new ApplicationException(Api.ApiStatements.GetNotDeletedText(statementDeleteResult));
+				}
 				return;
 			}
 			for(int i=0;i<listStatements.Count;i++) {
@@ -442,6 +502,15 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			if(listStatementNums==null || listStatementNums.Count==0) {
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				//SP-STMT: deleteStatements, the documents kept (the Billing List's delete of unsent statements; the API writes its log line once).
+				Api.StatementDeleteResult statementDeleteResult=Api.ApiStatements.Delete(listStatementNums,Api.ApiStatements.DocumentsNever,
+					Api.ApiStatements.FromBillingList);
+				if(statementDeleteResult.NotDeleted.Count>0) {
+					throw new ApplicationException(Api.ApiStatements.GetNotDeletedText(statementDeleteResult));
+				}
 				return;
 			}
 			//Removed all linked dependencies from these statements.
@@ -490,6 +559,15 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Allows an email receipt to be sent to a patient through the portal.  Throws exceptions in the case where the email from address is not valid. Sends a seperate email if the document was unable to be created.</summary>
 		public static void EmailStatementPatientPortal(Statement statement,string toAddress,EmailAddress emailAddressFrom,Patient patient) {
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				//SP-STMT: the receipt is made (createStatement, Mode E-mail) and sent by the OpenPMS API's statement run (sendStatements), which files
+				//its document and e-mails it to the patient's address; the run goes on without the caller.
+				statement.Mode_=StatementMode.Email;
+				statement.IsSent=false;
+				Insert(statement);
+				Api.ApiStatements.SendStatements(new List<long> { statement.StatementNum });
+				return;
+			}
 			//Create the Statement Object
 			Insert(statement);
 			//Create the .pdf file
@@ -614,6 +692,11 @@ namespace OpenPmsDentalBusiness {
 			List<long> listPayNums,List<long> listProcedures,long superFamily=0,
 			EnumLimitedCustomFamily limitedCustomFamily=EnumLimitedCustomFamily.None)
 		{
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				//SP-STMT: createLimitedStatement makes the statement, with the same defaults, and its links in one step.
+				return Api.ApiStatements.CreateLimited(patNum,listPatNumsSelected,listProcedures,listAdjustments,listPayNums,listPayClaimNums,superFamily,
+					limitedCustomFamily);
+			}
 			Statement statement=new Statement();
 			statement.PatNum=patNum;
 			statement.DateSent=DateTime.Today;
@@ -709,12 +792,14 @@ namespace OpenPmsDentalBusiness {
 			if(docNum==0) {
 				return;
 			}
+			ThrowIfRouted("SyncStatementProdsForStatement");//SP-STMT: createStatementDocument writes a statement's products.
 			StatementProds.SyncForStatement(dataSet,statementNum,docNum);
 		}
 
 		///<summary>Pass in a list of statement DataSets. Creates statement prods for the statements based off of their dataSets, then syncs these statementprods with the existing statementprods for the statements in the DB.</summary>
 		public static void SyncStatementProdsForMultipleStatements(List<StatementData> listStatementDatas) {
 			Meth.NoCheckMiddleTierRole();
+			ThrowIfRouted("SyncStatementProdsForMultipleStatements");
 			StatementProds.SyncForMultipleStatements(listStatementDatas);
 		}
 

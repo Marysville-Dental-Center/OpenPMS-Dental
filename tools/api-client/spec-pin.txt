@@ -18,7 +18,8 @@
 # OS-EMAIL to main with the e-mail area (EmailArea on /emailmessages: sending, receiving, sign-in, credentials, Direct certificates, the
 # purpose rule for bulk e-mail to patients; docs/specs/od-service-jobs-api.md, section 6), and the chart's communication opt-outs
 # (CommOptOutArea on /patients, OS-OPTOUT); SP-RECALL's operations (the recalls area, feature RecallsArea, the RecallSync job and Database
-# Maintenance's two recall repairs, specification 192424f; docs/specs/scheduled-processes-api.md, section 3) are in the same commit.
+# Maintenance's two recall repairs, specification 192424f; docs/specs/scheduled-processes-api.md, section 3) are in the same commit, and so
+# are SP-STMT's (the statements area and aging: StatementsArea, the Statements and Aging jobs; docs/specs/scheduled-processes-api.md, section 4).
 # OS-BILLING to main with the billing charges (the RepeatingCharges, PayPlanCharges, RecurringCharges and FamilyBalancer runs the
 # windows start, issueDynamicPayPlanCharges, EraPosting) and the card processors' credentials in both places
 # (docs/specs/od-service-jobs-api.md, section 7); its follow-up to ec467f3 with the row's CanChargeWhenNoBal for the window's bold rule.

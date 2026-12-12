@@ -76,47 +76,10 @@ namespace OpenPmsDental {
 			radioPatPriProv.Checked=true;
 		}
 
-		///<summary>Runs enterprise aging. Returns false if there are any errors while running aging. Changes to this method will also need to be made to 
-		///OpenDentalService.ProcessStatements.RunAgingEnterprise().</summary>
+		///<summary>Runs enterprise aging. Returns false if there are any errors while running aging. SP-STMT: a run of the OpenPMS API's Aging job
+		///(AgingRunL); on load, aging done today is enough, after charges it runs again.</summary>
 		private bool RunAgingEnterprise(bool isOnLoad) {
-			DateTime dateTimeNow=MiscData.GetNowDateTime();
-			DateTime dateTimeToday=dateTimeNow.Date;
-			DateTime dateLastAging=PrefC.GetDate(PrefName.DateLastAging);
-			if(isOnLoad && dateLastAging.Date==dateTimeToday) {
-				return true;//this is prior to inserting/deleting charges and aging has already been run for this date
-			}
-			Prefs.RefreshCache();
-			if(!PrefC.IsAgingAllowedToStart()) {
-				if(isOnLoad) {
-					MessageBox.Show(this,Lan.g(this,"In order to add late charges, aging must be calculated, but you cannot run aging until it has finished "
-						+"the current calculations which began on")+" "+PrefC.GetDateT(PrefName.AgingBeginDateTime).ToString()+".\r\n"+Lans.g(this,"If you believe the current aging "
-						+"process has finished, a user with SecurityAdmin permission can manually clear the date and time by going to Setup | Preferences | Account - General and "
-						+"pressing the 'Clear' button."));
-				}
-				return false;
-			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AgingRan,0,"Starting Aging - Late Charges window");
-			Prefs.UpdateString(PrefName.AgingBeginDateTime,POut.DateT(dateTimeNow,false));//get lock on pref to block others
-			Signalods.SetInvalid(InvalidType.Prefs);//signal a cache refresh so other computers will have the updated pref as quickly as possible
-			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=() => {
-				Ledgers.ComputeAging(0,dateTimeToday);
-				Prefs.UpdateString(PrefName.DateLastAging,POut.Date(dateTimeToday,false));
-			};
-			progressOD.StartingMessage=Lan.g(this,"Calculating enterprise aging for all patients as of")+" "+dateTimeToday.ToShortDateString()+"...";
-			try {
-				progressOD.ShowDialog();
-			}
-			catch(Exception ex) {
-				Ledgers.AgingExceptionHandler(ex,this);
-			}
-			Prefs.UpdateString(PrefName.AgingBeginDateTime,"");//clear lock on pref whether aging was successful or not
-			Signalods.SetInvalid(InvalidType.Prefs);
-			if(!progressOD.IsSuccess) {
-				return false;
-			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AgingRan,0,"Aging complete - Late Charges window");
-			return true;
+			return AgingRunL.RunAging(this,isOnLoad ? OpenPmsDentalBusiness.Api.AgingRunWhen.SkipWhenDoneToday : OpenPmsDentalBusiness.Api.AgingRunWhen.Always);
 		}
 
 		///<summary>Checks validity of the controls in the Late charge settings group box.</summary>

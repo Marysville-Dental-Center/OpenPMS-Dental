@@ -31,6 +31,9 @@ namespace OpenPmsDentalBusiness{
 				dunning.DunningNum=Meth.GetLong(MethodBase.GetCurrentMethod(),dunning);
 				return dunning.DunningNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				return Api.ApiStatements.CreateDunning(dunning);//SP-STMT: createDunning; the number is set on dunning.
+			}
 			return Crud.DunningCrud.Insert(dunning);
 		}
 
@@ -40,6 +43,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),dunning);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Api.ApiStatements.UpdateDunning(dunning);//SP-STMT: updateDunning.
+				return;
+			}
 			Crud.DunningCrud.Update(dunning);
 		}
 
@@ -47,6 +54,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Dunning dunning){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),dunning);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				Api.ApiStatements.DeleteDunning(dunning.DunningNum);//SP-STMT: deleteDunning.
 				return;
 			}
 			string command="DELETE FROM dunning" 

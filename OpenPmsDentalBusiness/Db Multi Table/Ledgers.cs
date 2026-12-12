@@ -88,9 +88,16 @@ namespace OpenPmsDentalBusiness{
 		///<para>2) BalTotal includes all account activity, even future entries. If historical, BalTotal excludes entries after AsOfDate.</para>
 		///<para>3) InsEst includes all insurance estimates, even future estimates. If historical, InsEst excludes ins est after AsOfDate.</para>
 		///<para>4) PayPlanDue includes all payplan charges minus credits. If historical, PayPlanDue excludes charges and credits after AsOfDate.</para></summary>
+		///<para>SP-STMT: with the statements area through the OpenPMS API, the API ages and stores (as of the practice's today; asOfDate is not sent):
+		///one family through updateAccountAging, several through updateFamiliesAging. Aging of all families (an empty list) is a run of the API's Aging
+		///job (ApiStatements.RunAging), which the windows start and follow themselves, so it throws here.</para>
 		public static void ComputeAging(List<long> listGuarantorNums,DateTime asOfDate) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listGuarantorNums,asOfDate);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				ComputeAgingThroughApi(listGuarantorNums);
 				return;
 			}
 			bool isMySqlDb=(DataConnection.DBtype==DatabaseType.MySql);
@@ -132,6 +139,23 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>SP-STMT: the aging of these families through the OpenPMS API. Throws ApiException, and ApplicationException when a family failed.
+		///</summary>
+		private static void ComputeAgingThroughApi(List<long> listGuarantorNums) {
+			if(listGuarantorNums.Count==0) {
+				throw new InvalidOperationException("Aging of all families is a run of the OpenPMS API's Aging job (ApiStatements.RunAging).");
+			}
+			if(listGuarantorNums.Count==1) {
+				Api.ApiStatements.UpdateAccountAging(listGuarantorNums[0]);
+				return;
+			}
+			List<long> listFailed=Api.ApiStatements.UpdateFamiliesAging(listGuarantorNums);
+			if(listFailed.Count>0) {
+				Api.ApiLog.Write("Aging: the OpenPMS API could not update "+listFailed.Count+" families (patients "+string.Join(",",listFailed.Take(20))+").");
+				throw new ApplicationException(Lans.g("Ledgers","Aging could not be updated for some families:")+" "+listFailed.Count);
+			}
+		}
+
 		///<summary>Computes aging for PaySplits not associated to the patient passed in. Does nothing if all PaySplits are for the passed in PatNum.
 		///Returns error message if someone is currently computing aging. Otherwise returns empty string.</summary>
 		public static string ComputeAgingForPaysplitsAllocatedToDiffPats(long patNum,List<PaySplit> listPaySplits) {
@@ -144,6 +168,15 @@ namespace OpenPmsDentalBusiness{
 			}
 			string strErrorMsg="";
 			List<long> listGuarantorNums=Patients.GetGuarantorsForPatNums(listPatNumsAssociatedToDiffFam);
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				//SP-STMT: updateFamiliesAging; the API keeps no lock a family update could wait on.
+				List<long> listFailed=Api.ApiStatements.UpdateFamiliesAging(listGuarantorNums);
+				if(listFailed.Count>0) {
+					return Lans.g("Ledgers","Aging failed to run for patients who had paysplits created outside of the current family. Run aging again from "
+						+"the A/R Manager or the Billing window.");
+				}
+				return "";
+			}
 			DateTime dtNow=MiscData.GetNowDateTime();
 			if(listGuarantorNums.Count>1) {//if this will utilize the famaging table we need to check and set the pref to block others from starting aging
 				Prefs.RefreshCache();

@@ -24,6 +24,14 @@ namespace OpenPmsDentalBusiness {
 		}
 		#endregion Get Methods
 		#region Modification Methods
+		///<summary>SP-STMT: a statement's products are written by the OpenPMS API as it files the statement's document (createStatementDocument) or
+		///sends it; refused when the area is routed.</summary>
+		private static void ThrowIfRouted() {
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				throw new InvalidOperationException("A statement's products are written by the OpenPMS API.");
+			}
+		}
+
 		///<summary>Takes a list of statement prods for statements and a list of statements prods for the same statements that exist in DB, then performs inserts, updates, and deletes to sync the new list to the DB.</summary>
 		public static void Sync(List<StatementProd> listStatementProdsNew,List<StatementProd>listStatementProdsInDb) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -36,6 +44,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Creates statement prods for a statement based off of the dataSet passed in, then syncs this list with the existing statementprods for the statement in the DB.</summary>
 		public static void SyncForStatement(DataSet dataSet,long statementNum,long docNum) {
 			Meth.NoCheckMiddleTierRole();
+			ThrowIfRouted();
 			List<StatementProd> listStatementProds=StatementProds.GetManyForStatements(new List<long>(){statementNum});
 			Sync(CreateManyForStatement(dataSet,statementNum,docNum,listStatementProds),listStatementProds);
 		}
@@ -43,6 +52,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Pass in a list of statement DataSets. Creates statement prods for the statements based off of their dataSets, then syncs these statementprods with the existing statementprods for the statements in the DB.</summary>
 		public static void SyncForMultipleStatements(List<StatementData> listStatementDatas) {
 			Meth.NoCheckMiddleTierRole();
+			ThrowIfRouted();
 			List<StatementProd> listStatementProdsNew=new List<StatementProd>();
 			List<StatementProd> listStatementProdsFromDb=new List<StatementProd>();
 			List<long> listStatementNums=new List<long>();
@@ -135,6 +145,12 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),adjNum,listProcNums,listAdjNums,listPayPlanChargeNums,dateMaxUpdateStmtProd);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				//SP-STMT: setStatementProdsLateCharge, the same rule in the OpenPMS API.
+				Api.ApiStatements.SetLateCharge(adjNum,dateMaxUpdateStmtProd,listProcNums??new List<long>(),listAdjNums??new List<long>(),
+					listPayPlanChargeNums??new List<long>());
+				return;
+			}
 			string command=$@"UPDATE statementprod
 				INNER JOIN statement
 				ON statementprod.StatementNum=statement.StatementNum
@@ -172,6 +188,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),adjNumNew,adjNumArrayOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				if(adjNumNew!=0) {
+					throw new InvalidOperationException("Statement products are moved to another late charge only by setStatementProdsLateCharge.");
+				}
+				Api.ApiStatements.ClearLateCharge(adjNumArrayOld);//SP-STMT: clearStatementProdsLateCharge, as the late charges are deleted.
 				return;
 			}
 			string command=$@"UPDATE statementprod SET statementprod.LateChargeAdjNum={POut.Long(adjNumNew)}

@@ -1,0 +1,613 @@
+// SP-STMT (docs/specs/scheduled-processes-api.md, section 4; the owner, 2026-12-12: the statements area moves to the API whole, mail statements in a
+// print batch, the practice's layouts): the statements area and aging through the OpenPMS API, which is the one writer of statement,
+// statementprod, stmtlink, dunning, ebill, a statement's document and the stored aging (specification OpenPMS-Dental-API 40a9198; the service's
+// design docs/statements-area.md, section 13, the call-site table). One method per write of the program, and the mapping between the API's objects
+// and the program's table classes.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using DbDunning=OpenPmsDentalBusiness.Dunning;
+using DbEbill=OpenPmsDentalBusiness.Ebill;
+using DbStatement=OpenPmsDentalBusiness.Statement;
+
+namespace OpenPmsDentalBusiness.Api {
+	///<summary>The statements area through the signed-in user's session (ApiConnection). The business methods (Statements, StatementProds, Dunnings,
+	///Ebills, Ledgers' aging) and the billing windows call these once ApiRouting.IsRouted(ApiArea.Statements) is true. The API writes the security
+	///log entries with the program's texts, so these methods write none. Throws ApiException.</summary>
+	public static class ApiStatements {
+		public const string ResourcePath="/statements";
+		public const string JobsPath="/workflow/jobs";
+		///<summary>The API does every statement and aging write the program does (specification 40a9198).</summary>
+		public const string FeatureStatementsArea="StatementsArea";
+		///<summary>The Statements and Aging job types are available (the practice's billing runs).</summary>
+		public const string FeatureStatements="Statements";
+		public const string FeatureAging="Aging";
+		public const string MediaPdf="application/pdf";
+		public const string MediaXml="application/xml";
+		///<summary>The most statements, guarantors or items one call takes (the specification's maxItems).</summary>
+		public const int MaxStatementsPerDelete=1000;
+		public const int MaxFamiliesPerAging=1000;
+		public const int MaxStatementsPerSend=10000;
+		public const int MaxLateChargeItems=5000;
+		///<summary>The values of deleteStatements' Documents.</summary>
+		public const string DocumentsWhenPermitted="WhenPermitted";
+		public const string DocumentsCancelled="Cancelled";
+		public const string DocumentsNever="Never";
+		///<summary>The values of deleteStatements' From (the security log's wording).</summary>
+		public const string FromBillingList="BillingList";
+		public const string FromStatementWindow="StatementWindow";
+		public const string FromAccountModule="AccountModule";
+
+		///<summary>The operations the area's adapters use; the server must list them all, and the features (ApiRouting.GetFeature, JobFeatures), for the area to be served.
+		///</summary>
+		public static string[] OperationIds { get; }=new[] {
+			"createStatement","getStatement","updateStatement","deleteStatements","detachStatementDocument","createStatementInvoice",
+			"createLimitedStatement","deleteStatementDocument","createStatementDocument","setStatementProdsLateCharge","clearStatementProdsLateCharge",
+			"listEbills","createEbill","getEbill","updateEbill","deleteEbill","setEbillCredentials","getDunning","createDunning","updateDunning",
+			"deleteDunning","updateAccountAging","updateFamiliesAging","runAging","getAgingRunProgress","createBillingStatements","sendStatements",
+			"getStatementRun","getStatementRunFile","getStatementPdf","listStatementMailings","getStatementMailing","getStatementMailingDocument",
+			"markStatementMailingPrinted","markStatementMailingMailed","cancelStatementMailing","cancelWorkflowRun",
+		};
+
+		///<summary>The job types the area's runs need, as (resource path, feature), besides StatementsArea on /statements (ApiRouting.GetFeature):
+		///the API lists the three together (the service's design, section 1).</summary>
+		public static IReadOnlyList<(string path,string feature)> JobFeatures { get; }=new[] { (JobsPath,FeatureStatements),(JobsPath,FeatureAging) };
+
+		#region Session
+		///<summary>Tests only: the session the calls go through (one to the fake API). Null in the program, which uses ApiConnection's.</summary>
+		public static Func<ApiSession>? FuncGetSessionOverride { get; set; }
+
+		private static ApiSession GetSession() {
+			return FuncGetSessionOverride!=null ? FuncGetSessionOverride() : ApiConnection.GetSession();
+		}
+
+		private static ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
+			return GetSession().Send<T>(apiCall);
+		}
+
+		private static Dictionary<string,long> PathStatement(long statementNum) {
+			return new Dictionary<string,long> { { "StatementNum",statementNum } };
+		}
+
+		private static Dictionary<string,long> PathRun(long runNum) {
+			return new Dictionary<string,long> { { "RunNum",runNum } };
+		}
+
+		private static Dictionary<string,long> PathMailing(long mailingNum) {
+			return new Dictionary<string,long> { { "MailingNum",mailingNum } };
+		}
+
+		private static KeyValuePair<string,string> QueryBool(string name,bool value) {
+			return new KeyValuePair<string,string>(name,value ? "true" : "false");
+		}
+
+		///<summary>A media answer, refused as a whole unless it has the media type asked for (a PDF must also start with %PDF-).</summary>
+		private static byte[] ReadMedia(ApiCall apiCall,string mediaType) {
+			ApiMedia apiMedia=GetSession().SendForMedia(apiCall,new[] { mediaType });
+			if(mediaType==MediaPdf && !IsPdf(apiMedia.Bytes)) {
+				throw new ApiException(apiCall.Operation.OperationId,apiMedia.Status,"invalid_answer","","The OpenPMS API's answer to "
+					+apiCall.Operation.OperationId+" is not a PDF.");
+			}
+			return apiMedia.Bytes;
+		}
+
+		///<summary>True when bytes start with a PDF header (%PDF-).</summary>
+		public static bool IsPdf(byte[] bytes) {
+			return bytes.Length>=5 && bytes[0]==(byte)'%' && bytes[1]==(byte)'P' && bytes[2]==(byte)'D' && bytes[3]==(byte)'F' && bytes[4]==(byte)'-';
+		}
+		#endregion Session
+
+		#region Statements
+		///<summary>createStatement: the statement as the program built it; the API sets what it computes (the balances, the invoice's adjustment total).
+		///Sets and returns its StatementNum.</summary>
+		public static long Create(DbStatement statement) {
+			StatementCreate statementCreate=new StatementCreate {
+				PatNum=statement.PatNum,
+				SuperFamily=statement.SuperFamily,
+				DateSent=ToDate(statement.DateSent),
+				DateRangeFrom=ToDate(statement.DateRangeFrom),
+				DateRangeTo=ToDate(statement.DateRangeTo),
+				Note=statement.Note??"",
+				NoteBold=statement.NoteBold??"",
+				Mode=statement.Mode_.ToString(),
+				HidePayment=statement.HidePayment,
+				SinglePatient=statement.SinglePatient,
+				Intermingled=statement.Intermingled,
+				IsSent=statement.IsSent,
+				IsReceipt=statement.IsReceipt,
+				IsInvoice=statement.IsInvoice,
+				IsInvoiceCopy=statement.IsInvoiceCopy,
+				EmailSubject=statement.EmailSubject??"",
+				EmailBody=statement.EmailBody??"",
+				StatementType=statement.StatementType.ToString(),
+				SmsSendStatus=statement.SmsSendStatus.ToString(),
+				LimitedCustomFamily=statement.LimitedCustomFamily.ToString(),
+				ShowTransSinceBalZero=statement.ShowTransSinceBalZero,
+				IsServiceDateView=statement.IsServiceDateView,
+			};
+			Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.CreateStatement) { Body=statementCreate }).Value!;
+			CopyComputed(statementApi,statement);
+			statement.StatementNum=statementApi.StatementNum??0;
+			return statement.StatementNum;
+		}
+
+		///<summary>getStatement.</summary>
+		public static DbStatement Get(long statementNum) {
+			return ToDb(Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=PathStatement(statementNum) }).Value!);
+		}
+
+		///<summary>updateStatement with every field the program edits (never DocNum: a document is filed or removed by its own operations). Read first
+		///for its ETag. The values the API computes come back into statement.</summary>
+		public static void Update(DbStatement statement) {
+			ApiResponse<Statement> apiResponseRead=Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=PathStatement(statement.StatementNum) });
+			StatementUpdate statementUpdate=ToUpdate(statement,out List<string> listNullFields);
+			try {
+				Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.UpdateStatement) { PathValues=PathStatement(statement.StatementNum),
+					Body=statementUpdate,NullFields=listNullFields,IfMatch=apiResponseRead.ETag }).Value!;
+				CopyComputed(statementApi,statement);
+			}
+			catch(ApiPreconditionFailedException ex) {
+				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,"statement");
+			}
+		}
+
+		///<summary>The update body of a statement: the fields the program's windows edit, with the names of those sent as null (no date).</summary>
+		public static StatementUpdate ToUpdate(DbStatement statement,out List<string> listNullFields) {
+			listNullFields=new List<string>();
+			StatementUpdate statementUpdate=new StatementUpdate {
+				PatNum=statement.PatNum,
+				SuperFamily=statement.SuperFamily,
+				DateSent=ToDate(statement.DateSent),
+				DateRangeFrom=ToDate(statement.DateRangeFrom),
+				DateRangeTo=ToDate(statement.DateRangeTo),
+				Note=statement.Note??"",
+				NoteBold=statement.NoteBold??"",
+				Mode=statement.Mode_.ToString(),
+				HidePayment=statement.HidePayment,
+				SinglePatient=statement.SinglePatient,
+				Intermingled=statement.Intermingled,
+				IsSent=statement.IsSent,
+				IsReceipt=statement.IsReceipt,
+				IsInvoice=statement.IsInvoice,
+				IsInvoiceCopy=statement.IsInvoiceCopy,
+				EmailSubject=statement.EmailSubject??"",
+				EmailBody=statement.EmailBody??"",
+				StatementType=statement.StatementType.ToString(),
+				SmsSendStatus=statement.SmsSendStatus.ToString(),
+				LimitedCustomFamily=statement.LimitedCustomFamily.ToString(),
+				ShowTransSinceBalZero=statement.ShowTransSinceBalZero,
+				IsServiceDateView=statement.IsServiceDateView,
+			};
+			if(statementUpdate.DateSent==null) {
+				listNullFields.Add("DateSent");
+			}
+			if(statementUpdate.DateRangeFrom==null) {
+				listNullFields.Add("DateRangeFrom");
+			}
+			if(statementUpdate.DateRangeTo==null) {
+				listNullFields.Add("DateRangeTo");
+			}
+			return statementUpdate;
+		}
+
+		///<summary>deleteStatements, at most MaxStatementsPerDelete a call. documents: DocumentsWhenPermitted, DocumentsCancelled (a statement the
+		///user just made and left) or DocumentsNever; from: where the user deleted them (FromBillingList writes the Billing List's log line once).
+		///Returns what was deleted and what was not, with why.</summary>
+		public static StatementDeleteResult Delete(IReadOnlyList<long> listStatementNums,string documents,string from) {
+			StatementDeleteResult statementDeleteResult=new StatementDeleteResult();
+			for(int i=0;i<listStatementNums.Count;i+=MaxStatementsPerDelete) {
+				StatementDeleteResult statementDeleteResultPart=Send<StatementDeleteResult>(new ApiCall(ApiOperations.DeleteStatements) {
+					Body=new DeleteStatementsRequest { StatementNums=listStatementNums.Skip(i).Take(MaxStatementsPerDelete).ToList(),Documents=documents,From=from }
+				}).Value!;
+				statementDeleteResult.Deleted.AddRange(statementDeleteResultPart.Deleted);
+				statementDeleteResult.NotDeleted.AddRange(statementDeleteResultPart.NotDeleted);
+				if(statementDeleteResultPart.DocumentsKept!=null) {
+					statementDeleteResult.DocumentsKept??=new List<long>();
+					statementDeleteResult.DocumentsKept.AddRange(statementDeleteResultPart.DocumentsKept);
+				}
+			}
+			return statementDeleteResult;
+		}
+
+		///<summary>The reasons statements were not deleted, one line each ("Statement 12: reason"), or "" when all were.</summary>
+		public static string GetNotDeletedText(StatementDeleteResult statementDeleteResult) {
+			return string.Join("\r\n",statementDeleteResult.NotDeleted.Select(x => "Statement "+x.StatementNum.ToString(CultureInfo.InvariantCulture)+": "
+				+x.Reason));
+		}
+
+		///<summary>detachStatementDocument, after a statement's document was deleted in Imaging: the statements that had it no longer do.</summary>
+		public static void DetachDocument(long docNum) {
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DetachStatementDocument) { Body=new DetachStatementDocumentRequest { DocNum=docNum } });
+		}
+
+		///<summary>createStatementInvoice: the invoice of the chosen items (procedures, adjustments, payment plan charges), made in one step.</summary>
+		public static DbStatement CreateInvoice(long patNum,long superFamily,List<long> listProcNums,List<long> listAdjNums,List<long> listPayPlanChargeNums,
+			bool isServiceDateView)
+		{
+			CreateStatementInvoiceRequest createStatementInvoiceRequest=new CreateStatementInvoiceRequest {
+				PatNum=patNum,
+				SuperFamily=superFamily==0 ? (long?)null : superFamily,
+				ProcNums=listProcNums,
+				AdjNums=listAdjNums,
+				PayPlanChargeNums=listPayPlanChargeNums,
+				IsServiceDateView=isServiceDateView,
+			};
+			return ToDb(Send<Statement>(new ApiCall(ApiOperations.CreateStatementInvoice) { Body=createStatementInvoiceRequest }).Value!);
+		}
+
+		///<summary>createLimitedStatement: a limited statement of the chosen patients and items, with its links.</summary>
+		public static DbStatement CreateLimited(long patNum,List<long> listPatNums,List<long> listProcNums,List<long> listAdjNums,List<long> listPayNums,
+			List<long> listClaimNums,long superFamily,EnumLimitedCustomFamily limitedCustomFamily)
+		{
+			CreateLimitedStatementRequest createLimitedStatementRequest=new CreateLimitedStatementRequest {
+				PatNum=patNum,
+				PatNums=listPatNums,
+				ProcNums=listProcNums,
+				AdjNums=listAdjNums,
+				PayNums=listPayNums,
+				ClaimNums=listClaimNums,
+				SuperFamily=superFamily==0 ? (long?)null : superFamily,
+				LimitedCustomFamily=limitedCustomFamily.ToString(),
+			};
+			return ToDb(Send<Statement>(new ApiCall(ApiOperations.CreateLimitedStatement) { Body=createLimitedStatementRequest }).Value!);
+		}
+
+		///<summary>createStatementDocument: the statement drawn from the practice's layout, filed in the patient's documents (Statement category),
+		///attached to it with its statement products. Returns the statement with its DocNum and DateSent.</summary>
+		public static DbStatement CreateDocument(long statementNum,bool isIncludePatientLastName,bool isExcludeTransfers) {
+			return ToDb(Send<Statement>(new ApiCall(ApiOperations.CreateStatementDocument) { PathValues=PathStatement(statementNum),
+				Body=new CreateStatementDocumentRequest { IncludePatientLastName=isIncludePatientLastName,ExcludeTransfers=isExcludeTransfers } }).Value!);
+		}
+
+		///<summary>deleteStatementDocument: the statement's archived copy deleted (the Sent box unchecked to edit it). Returns the statement.</summary>
+		public static DbStatement DeleteDocument(long statementNum) {
+			return ToDb(Send<Statement>(new ApiCall(ApiOperations.DeleteStatementDocument) { PathValues=PathStatement(statementNum) }).Value!);
+		}
+
+		///<summary>getStatementPdf: the statement's document, or with isFresh the statement drawn now from the practice's layout (nothing is filed).
+		///</summary>
+		public static byte[] GetPdf(long statementNum,bool isFresh,bool isIncludePatientLastName,bool isExcludeTransfers) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetStatementPdf) {
+				PathValues=PathStatement(statementNum),
+				Query=new[] { QueryBool("Fresh",isFresh),QueryBool("IncludePatientLastName",isIncludePatientLastName),
+					QueryBool("ExcludeTransfers",isExcludeTransfers) },
+				Timeout=TimeSpan.FromSeconds(120),
+			};
+			return ReadMedia(apiCall,MediaPdf);
+		}
+		#endregion Statements
+
+		#region Statement products
+		///<summary>setStatementProdsLateCharge: the late charge adjustment adjNum is recorded on the statement products of these items on statements up
+		///to dateMax.</summary>
+		public static void SetLateCharge(long adjNum,DateTime dateMax,List<long> listProcNums,List<long> listAdjNums,List<long> listPayPlanChargeNums) {
+			Send<StatementProdList>(new ApiCall(ApiOperations.SetStatementProdsLateCharge) { Body=new SetStatementProdsLateChargeRequest {
+				AdjNum=adjNum,DateMax=DateOnly.FromDateTime(dateMax),ProcNums=listProcNums,AdjNums=listAdjNums,PayPlanChargeNums=listPayPlanChargeNums } });
+		}
+
+		///<summary>clearStatementProdsLateCharge: the late charge adjustments were deleted; no statement product names them any more.</summary>
+		public static void ClearLateCharge(IReadOnlyList<long> listAdjNums) {
+			for(int i=0;i<listAdjNums.Count;i+=MaxLateChargeItems) {
+				Send<StatementProdList>(new ApiCall(ApiOperations.ClearStatementProdsLateCharge) {
+					Body=new ClearStatementProdsLateChargeRequest { AdjNums=listAdjNums.Skip(i).Take(MaxLateChargeItems).ToList() } });
+			}
+		}
+		#endregion Statement products
+
+		#region E-bills
+		///<summary>listEbills: the electronic billing rows, each saying whether its sign-in is kept (HasCredentials); the sign-in itself never comes back.
+		///</summary>
+		public static List<Ebill> ListEbills() {
+			return Send<EbillList>(new ApiCall(ApiOperations.ListEbills)).Value!.Items.Where(x => x!=null).ToList();
+		}
+
+		public static long CreateEbill(DbEbill ebill) {
+			Ebill ebillApi=Send<Ebill>(new ApiCall(ApiOperations.CreateEbill) { Body=new EbillCreate { ClinicNum=ebill.ClinicNum,
+				ClientAcctNumber=ebill.ClientAcctNumber??"",PracticeAddress=ebill.PracticeAddress.ToString(),RemitAddress=ebill.RemitAddress.ToString() } }).Value!;
+			ebill.EbillNum=ebillApi.EbillNum??0;
+			return ebill.EbillNum;
+		}
+
+		///<summary>updateEbill, read first for its ETag.</summary>
+		public static void UpdateEbill(DbEbill ebill) {
+			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "EbillNum",ebill.EbillNum } };
+			ApiResponse<Ebill> apiResponseRead=Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=dictPath });
+			Send<Ebill>(new ApiCall(ApiOperations.UpdateEbill) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,Body=new EbillUpdate {
+				ClinicNum=ebill.ClinicNum,ClientAcctNumber=ebill.ClientAcctNumber??"",PracticeAddress=ebill.PracticeAddress.ToString(),
+				RemitAddress=ebill.RemitAddress.ToString() } });
+		}
+
+		///<summary>deleteEbill, read first for its ETag.</summary>
+		public static void DeleteEbill(long ebillNum) {
+			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "EbillNum",ebillNum } };
+			ApiResponse<Ebill> apiResponseRead=Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=dictPath });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteEbill) { PathValues=dictPath,IfMatch=apiResponseRead.ETag });
+		}
+
+		///<summary>setEbillCredentials: the sign-in of the electronic statement service, kept in the API's key store; blank user name and password clear
+		///it. Never read back.</summary>
+		public static void SetEbillCredentials(long ebillNum,string userName,string password) {
+			bool isClear=string.IsNullOrEmpty(userName) && string.IsNullOrEmpty(password);//Both null removes them (the clinic then uses the default's).
+			Send<Ebill>(new ApiCall(ApiOperations.SetEbillCredentials) { PathValues=new Dictionary<string,long> { { "EbillNum",ebillNum } },
+				Body=new SetEbillCredentialsRequest { UserName=isClear ? null : userName,Password=isClear ? null : password } });
+		}
+		#endregion E-bills
+
+		#region Dunning messages
+		public static long CreateDunning(DbDunning dunning) {
+			Dunning dunningApi=Send<Dunning>(new ApiCall(ApiOperations.CreateDunning) { Body=new DunningCreate { DunMessage=dunning.DunMessage??"",
+				BillingType=dunning.BillingType,AgeAccount=dunning.AgeAccount,InsIsPending=dunning.InsIsPending.ToString(),MessageBold=dunning.MessageBold??"",
+				EmailSubject=dunning.EmailSubject??"",EmailBody=dunning.EmailBody??"",DaysInAdvance=dunning.DaysInAdvance,ClinicNum=dunning.ClinicNum,
+				IsSuperFamily=dunning.IsSuperFamily,EmailType=dunning.EmailType.ToString() } }).Value!;
+			dunning.DunningNum=dunningApi.DunningNum??0;
+			return dunning.DunningNum;
+		}
+
+		///<summary>updateDunning, read first for its ETag.</summary>
+		public static void UpdateDunning(DbDunning dunning) {
+			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "DunningNum",dunning.DunningNum } };
+			ApiResponse<Dunning> apiResponseRead=Send<Dunning>(new ApiCall(ApiOperations.GetDunning) { PathValues=dictPath });
+			Send<Dunning>(new ApiCall(ApiOperations.UpdateDunning) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,Body=new DunningUpdate {
+				DunMessage=dunning.DunMessage??"",BillingType=dunning.BillingType,AgeAccount=dunning.AgeAccount,InsIsPending=dunning.InsIsPending.ToString(),
+				MessageBold=dunning.MessageBold??"",EmailSubject=dunning.EmailSubject??"",EmailBody=dunning.EmailBody??"",DaysInAdvance=dunning.DaysInAdvance,
+				ClinicNum=dunning.ClinicNum,IsSuperFamily=dunning.IsSuperFamily,EmailType=dunning.EmailType.ToString() } });
+		}
+
+		///<summary>deleteDunning, read first for its ETag.</summary>
+		public static void DeleteDunning(long dunningNum) {
+			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "DunningNum",dunningNum } };
+			ApiResponse<Dunning> apiResponseRead=Send<Dunning>(new ApiCall(ApiOperations.GetDunning) { PathValues=dictPath });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteDunning) { PathValues=dictPath,IfMatch=apiResponseRead.ETag });
+		}
+		#endregion Dunning messages
+
+		#region Aging
+		///<summary>updateAccountAging: the family of patNum aged now, as of the practice's today; the stored figures.</summary>
+		public static AccountModuleAging UpdateAccountAging(long patNum) {
+			return Send<AccountModuleAging>(new ApiCall(ApiOperations.UpdateAccountAging) {
+				PathValues=new Dictionary<string,long> { { "PatNum",patNum } } }).Value!;
+		}
+
+		///<summary>updateFamiliesAging: the families of these patients aged now, MaxFamiliesPerAging a call. Returns the patients whose family failed.
+		///</summary>
+		public static List<long> UpdateFamiliesAging(IReadOnlyList<long> listPatNums) {
+			List<long> listFailed=new List<long>();
+			List<long> listDistinct=listPatNums.Where(x => x>0).Distinct().ToList();
+			for(int i=0;i<listDistinct.Count;i+=MaxFamiliesPerAging) {
+				AccountModuleAgingUpdate accountModuleAgingUpdate=Send<AccountModuleAgingUpdate>(new ApiCall(ApiOperations.UpdateFamiliesAging) {
+					Body=new UpdateFamiliesAgingRequest { PatNums=listDistinct.Skip(i).Take(MaxFamiliesPerAging).ToList() } }).Value!;
+				listFailed.AddRange(accountModuleAgingUpdate.Failed);
+			}
+			return listFailed;
+		}
+
+		///<summary>runAging: aging of all families. Without isForce, the run of today is answered when aging already ran today; a run going is answered
+		///as it is.</summary>
+		public static AccountModuleAgingRun RunAging(bool isForce) {
+			return Send<AccountModuleAgingRun>(new ApiCall(ApiOperations.RunAging) { Body=new RunAgingRequest { Force=isForce } }).Value!;
+		}
+
+		///<summary>getAgingRunProgress: the latest aging of all families.</summary>
+		public static AccountModuleAgingRun GetAgingRunProgress() {
+			return Send<AccountModuleAgingRun>(new ApiCall(ApiOperations.GetAgingRunProgress)).Value!;
+		}
+
+		///<summary>Starts the aging of all families as a window asks for it (runAging), or finds there is nothing to do. AskWhenDoneToday: without
+		///Force first; when aging of all families already finished today, funcAskRunAnyway is asked (given the day of the last aging) and a Yes runs
+		///it again with Force. SkipWhenDoneToday: without Force (aging done today is enough). Always: with Force (the figures changed, as after
+		///finance or late charges). Returns the run to follow (it may have ended already), or null when nothing is to be done.</summary>
+		public static AccountModuleAgingRun? StartAging(AgingRunWhen agingRunWhen,Func<DateOnly?,bool> funcAskRunAnyway) {
+			AccountModuleAgingRun accountModuleAgingRun=RunAging(isForce:agingRunWhen==AgingRunWhen.Always);
+			if(agingRunWhen!=AgingRunWhen.Always && accountModuleAgingRun.AlreadyToday && IsAgingRunEnded(accountModuleAgingRun)) {
+				if(agingRunWhen==AgingRunWhen.SkipWhenDoneToday || !funcAskRunAnyway(accountModuleAgingRun.DateLastAging)) {
+					return null;
+				}
+				accountModuleAgingRun=RunAging(isForce:true);
+			}
+			return accountModuleAgingRun;
+		}
+
+		///<summary>Whether an aging run has ended (Succeeded, Failed, Cancelled or None).</summary>
+		public static bool IsAgingRunEnded(AccountModuleAgingRun accountModuleAgingRun) {
+			return accountModuleAgingRun.State!="Queued" && accountModuleAgingRun.State!="Running";
+		}
+
+		///<summary>Polls getAgingRunProgress every pollInterval until the run ends, telling actionProgress each answer; on a background thread only.
+		///Returns the last answer. A cancelled token stops the waiting, not the run (the API's aging run is not cancelled by the program).</summary>
+		public static AccountModuleAgingRun WaitForAgingRun(AccountModuleAgingRun accountModuleAgingRun,Action<AccountModuleAgingRun>? actionProgress,
+			TimeSpan pollInterval,System.Threading.CancellationToken cancellationToken)
+		{
+			actionProgress?.Invoke(accountModuleAgingRun);
+			while(!IsAgingRunEnded(accountModuleAgingRun)) {
+				if(cancellationToken.IsCancellationRequested || cancellationToken.WaitHandle.WaitOne(pollInterval)) {
+					break;
+				}
+				accountModuleAgingRun=GetAgingRunProgress();
+				actionProgress?.Invoke(accountModuleAgingRun);
+			}
+			return accountModuleAgingRun;
+		}
+
+		///<summary>The text for an aging run that did not succeed, for the user. Empty when it succeeded. The run's details are in the workflow's
+		///runs (Workflow, Runs).</summary>
+		public static string GetAgingRunFailureText(AccountModuleAgingRun accountModuleAgingRun) {
+			switch(accountModuleAgingRun.State) {
+				case "Succeeded":
+					return "";
+				case "PartlySucceeded":
+					return Lans.g("ApiStatements","Aging finished, but some families could not be aged. The workflow's run shows which.");
+				case "Cancelled":
+					return Lans.g("ApiStatements","The aging run was cancelled.");
+				case "None":
+					return Lans.g("ApiStatements","Aging has not run.");
+				default:
+					return Lans.g("ApiStatements","The aging run failed. The workflow's run shows why.");
+			}
+		}
+		#endregion Aging
+
+		#region Statement runs
+		///<summary>createBillingStatements (Billing Options, Create List): a run that makes the statements of these options. Answers at once.</summary>
+		public static WorkflowStatementRun CreateBillingStatements(WorkflowStatementBillingOptions workflowStatementBillingOptions) {
+			return Send<WorkflowStatementRun>(new ApiCall(ApiOperations.CreateBillingStatements) { Body=workflowStatementBillingOptions }).Value!;
+		}
+
+		///<summary>sendStatements (Billing List, Send): a run that sends each statement by its mode. Answers at once.</summary>
+		public static WorkflowStatementRun SendStatements(IReadOnlyList<long> listStatementNums) {
+			if(listStatementNums.Count==0 || listStatementNums.Count>MaxStatementsPerSend) {
+				throw new ArgumentException("Between 1 and "+MaxStatementsPerSend+" statements are sent at once.",nameof(listStatementNums));
+			}
+			return Send<WorkflowStatementRun>(new ApiCall(ApiOperations.SendStatements) {
+				Body=new SendStatementsRequest { StatementNums=listStatementNums.ToList() } }).Value!;
+		}
+
+		///<summary>getStatementRun: the run's progress and results.</summary>
+		public static WorkflowStatementRun GetStatementRun(long runNum) {
+			return Send<WorkflowStatementRun>(new ApiCall(ApiOperations.GetStatementRun) { PathValues=PathRun(runNum) }).Value!;
+		}
+
+		///<summary>Whether a statement run has ended (Succeeded, PartlySucceeded, Failed or Cancelled).</summary>
+		public static bool IsRunEnded(WorkflowStatementRun workflowStatementRun) {
+			return workflowStatementRun.State!="Queued" && workflowStatementRun.State!="Running";
+		}
+
+		///<summary>Polls getStatementRun every pollInterval until the run ends, telling actionProgress each answer; on a background thread only. A
+		///cancelled token asks the API to cancel the run (cancelWorkflowRun: it stops between statements, what it did stays done) and returns the run
+		///as it is then, without telling actionProgress.</summary>
+		public static WorkflowStatementRun WaitForRun(WorkflowStatementRun workflowStatementRun,Action<WorkflowStatementRun>? actionProgress,
+			TimeSpan pollInterval,System.Threading.CancellationToken cancellationToken)
+		{
+			actionProgress?.Invoke(workflowStatementRun);
+			while(!IsRunEnded(workflowStatementRun)) {
+				if(cancellationToken.IsCancellationRequested || cancellationToken.WaitHandle.WaitOne(pollInterval)) {
+					CancelRun(workflowStatementRun.RunNum);
+					return GetStatementRun(workflowStatementRun.RunNum);
+				}
+				workflowStatementRun=GetStatementRun(workflowStatementRun.RunNum);
+				actionProgress?.Invoke(workflowStatementRun);
+			}
+			return workflowStatementRun;
+		}
+
+		///<summary>cancelWorkflowRun: the run stops between statements; what it did stays done.</summary>
+		public static void CancelRun(long runNum) {
+			Send<WorkflowRun>(new ApiCall(ApiOperations.CancelWorkflowRun) { PathValues=PathRun(runNum) });
+		}
+
+		///<summary>getStatementRunFile: an electronic statement file the run kept for the program to save.</summary>
+		public static byte[] GetRunFile(long runNum,long fileNum) {
+			return ReadMedia(new ApiCall(ApiOperations.GetStatementRunFile) {
+				PathValues=new Dictionary<string,long> { { "RunNum",runNum },{ "FileNum",fileNum } } },MediaXml);
+		}
+		#endregion Statement runs
+
+		#region Print batches
+		public static WorkflowStatementMailing GetMailing(long mailingNum) {
+			return Send<WorkflowStatementMailing>(new ApiCall(ApiOperations.GetStatementMailing) { PathValues=PathMailing(mailingNum) }).Value!;
+		}
+
+		///<summary>listStatementMailings: the print batches waiting to be printed or mailed, newest first.</summary>
+		public static List<WorkflowStatementMailing> ListMailingsWaiting() {
+			return Send<WorkflowStatementMailingList>(new ApiCall(ApiOperations.ListStatementMailings)).Value!.Items.Where(x => x!=null).ToList();
+		}
+
+		///<summary>getStatementMailingDocument: the batch's PDF, every statement on a new sheet; or only those of listStatementNums.</summary>
+		public static byte[] GetMailingDocument(long mailingNum,IReadOnlyList<long>? listStatementNums=null) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetStatementMailingDocument) { PathValues=PathMailing(mailingNum),Timeout=TimeSpan.FromSeconds(300) };
+			if(listStatementNums!=null && listStatementNums.Count>0) {
+				apiCall.Query=new[] { new KeyValuePair<string,string>("StatementNums",
+					string.Join(",",listStatementNums.Select(x => x.ToString(CultureInfo.InvariantCulture)))) };
+			}
+			return ReadMedia(apiCall,MediaPdf);
+		}
+
+		///<summary>The key of an action on a print batch (opms-stmtmail{MailingNum}-Printed): a batch is printed or cancelled once, so a retry after a
+		///dropped connection replays the first answer.</summary>
+		public static string MakeMailingKey(long mailingNum,string action) {
+			return "opms-stmtmail"+mailingNum.ToString(CultureInfo.InvariantCulture)+"-"+action;
+		}
+
+		///<summary>markStatementMailingPrinted: the batch's statements become sent.</summary>
+		public static WorkflowStatementMailing MarkMailingPrinted(long mailingNum) {
+			return Send<WorkflowStatementMailing>(new ApiCall(ApiOperations.MarkStatementMailingPrinted) { PathValues=PathMailing(mailingNum),
+				IdempotencyKey=MakeMailingKey(mailingNum,"Printed") }).Value!;
+		}
+
+		///<summary>cancelStatementMailing: the batch will not be printed; its statements stay unsent in the Billing List.</summary>
+		public static WorkflowStatementMailing CancelMailing(long mailingNum,string reason) {
+			return Send<WorkflowStatementMailing>(new ApiCall(ApiOperations.CancelStatementMailing) { PathValues=PathMailing(mailingNum),
+				IdempotencyKey=MakeMailingKey(mailingNum,"Cancel"),Body=new CancelStatementMailingRequest { Reason=reason } }).Value!;
+		}
+		#endregion Print batches
+
+		#region Mapping
+		///<summary>The program's statement from the API's.</summary>
+		public static DbStatement ToDb(Statement statement) {
+			DbStatement statementDb=new DbStatement();
+			statementDb.StatementNum=statement.StatementNum??0;
+			statementDb.PatNum=statement.PatNum??0;
+			statementDb.SuperFamily=statement.SuperFamily??0;
+			statementDb.DateSent=FromDate(statement.DateSent);
+			statementDb.DateRangeFrom=FromDate(statement.DateRangeFrom);
+			statementDb.DateRangeTo=FromDate(statement.DateRangeTo);
+			statementDb.Note=statement.Note??"";
+			statementDb.NoteBold=statement.NoteBold??"";
+			statementDb.Mode_=ParseEnum(statement.Mode,StatementMode.Mail);
+			statementDb.HidePayment=statement.HidePayment??false;
+			statementDb.SinglePatient=statement.SinglePatient??false;
+			statementDb.Intermingled=statement.Intermingled??false;
+			statementDb.IsSent=statement.IsSent??false;
+			statementDb.DocNum=statement.DocNum??0;
+			statementDb.DateTStamp=statement.DateTStamp?.LocalDateTime??DateTime.MinValue;
+			statementDb.IsReceipt=statement.IsReceipt??false;
+			statementDb.IsInvoice=statement.IsInvoice??false;
+			statementDb.IsInvoiceCopy=statement.IsInvoiceCopy??false;
+			statementDb.EmailSubject=statement.EmailSubject??"";
+			statementDb.EmailBody=statement.EmailBody??"";
+			statementDb.StatementType=ParseEnum(statement.StatementType,StmtType.NotSet);
+			statementDb.SmsSendStatus=ParseEnum(statement.SmsSendStatus,AutoCommStatus.DoNotSend);
+			statementDb.LimitedCustomFamily=ParseEnum(statement.LimitedCustomFamily,EnumLimitedCustomFamily.None);
+			statementDb.ShowTransSinceBalZero=statement.ShowTransSinceBalZero??false;
+			statementDb.IsServiceDateView=statement.IsServiceDateView??false;
+			CopyComputed(statement,statementDb);
+			statementDb.ShortGUID="";
+			statementDb.StatementURL="";
+			statementDb.StatementShortURL="";
+			return statementDb;
+		}
+
+		///<summary>The values the API computes (balances, the invoice's adjustment total) into the program's statement.</summary>
+		private static void CopyComputed(Statement statement,DbStatement statementDb) {
+			statementDb.IsBalValid=statement.IsBalValid??statementDb.IsBalValid;
+			statementDb.InsEst=statement.InsEst==null ? statementDb.InsEst : (double)statement.InsEst.Value;
+			statementDb.BalTotal=statement.BalTotal==null ? statementDb.BalTotal : (double)statement.BalTotal.Value;
+		}
+
+		public static T ParseEnum<T>(string? value,T valueDefault) where T:struct,Enum {
+			return value!=null && Enum.TryParse(value,false,out T result) && Enum.IsDefined(typeof(T),result) ? result : valueDefault;
+		}
+
+		///<summary>A date for the API: none (null) before 1880, as the program's blank dates.</summary>
+		public static DateOnly? ToDate(DateTime date) {
+			return date.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(date);
+		}
+
+		public static DateTime FromDate(DateOnly? date) {
+			return date==null ? DateTime.MinValue : date.Value.ToDateTime(TimeOnly.MinValue);
+		}
+		#endregion Mapping
+	}
+
+	///<summary>SP-STMT: when a window runs the aging of all families (ApiStatements.StartAging).</summary>
+	public enum AgingRunWhen {
+		///<summary>Asks "Run anyway?" when aging already finished today (A/R Manager, Billing).</summary>
+		AskWhenDoneToday,
+		///<summary>Aging done today is enough (Finance Charges and Late Charges as they open).</summary>
+		SkipWhenDoneToday,
+		///<summary>Always runs (after finance or late charges were added or undone).</summary>
+		Always,
+	}
+}

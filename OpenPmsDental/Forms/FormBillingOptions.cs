@@ -583,6 +583,13 @@ namespace OpenPmsDental{
 				MsgBox.Show("Invalid selection of filing codes. None and all cannot be selected with other filing code options.");
 				return;
 			}
+			if(!StatementRunL.CanWrite(this,out bool isRouted)) {
+				return;
+			}
+			if(isRouted) {
+				CreateThroughApi();
+				return;
+			}
 			SendStatementsIO sendStatementsIO=new SendStatementsIO();
 			sendStatementsIO.Source="FormBillingOptions";
 			sendStatementsIO.ActionPrompt=(prompt,useCopyPasteDialog) => { MessageBox.Show(prompt); };
@@ -637,6 +644,70 @@ namespace OpenPmsDental{
 				IsAllSelected=comboClinic.IsAllSelected;
 				DialogResult=DialogResult.OK;
 			}
+		}
+
+		///<summary>SP-STMT: Create List through the OpenPMS API (createBillingStatements). The API ages first when no aging of all families finished
+		///today, chooses the accounts by these options (each clinic's own with Use clinic defaults) and makes the statements, unsent, in the Billing
+		///List; the window follows the run and shows what it made.</summary>
+		private void CreateThroughApi() {
+			List<long> listClinicNums=new List<long>();
+			if(PrefC.HasClinicsEnabled) {
+				listClinicNums=comboClinic.ListClinicNumsSelected.ToList();
+			}
+			bool isUseClinicDefaults=checkUseClinicDefaults.Checked && listClinicNums.Count>1;
+			DateTime dateLastStatement=textLastStatement.Text=="" ? DateTime.Today : PIn.Date(textLastStatement.Text);
+			List<long> listBillingTypes=new List<long>();
+			for(int i=0;i<listBillType.SelectedIndices.Count;i++) {
+				if(listBillType.SelectedIndices[i]==0) {//(all)
+					listBillingTypes.Clear();
+					break;
+				}
+				listBillingTypes.Add(_listDefsBillingType[listBillType.SelectedIndices[i]-1].DefNum);
+			}
+			int insFilingIndex0=comboInsFilingCodes.SelectedIndices.Count==0 ? 0 : comboInsFilingCodes.SelectedIndices[0];
+			List<long> listInsFilingCodeNums=comboInsFilingCodes.SelectedIndices.OfType<int>().Where(x => x>1)
+				.Select(x => _listInsFilingCodes[x-2].InsFilingCodeNum).ToList();//-2 for None and (all).
+			IsHistoryStartMinDate=string.IsNullOrWhiteSpace(textDateStart.Text);
+			DateTime dateRangeTo=textDateEnd.Text=="" ? DateTime.Today : PIn.Date(textDateEnd.Text);
+			//With each clinic's defaults the typed note is used only when it shows; otherwise each clinic's BillingDefaultsNote (null).
+			string note=(isUseClinicDefaults && !textNote.Visible) ? null : textNote.Text;
+			OpenPmsDentalBusiness.Api.WorkflowStatementBillingOptions workflowStatementBillingOptions=OpenPmsDentalBusiness.Api.StatementRunText.MakeBillingOptions(
+				listClinicNums,isUseClinicDefaults,dateLastStatement,comboAge.SelectedIndex,listBillingTypes,insFilingIndex0,listInsFilingCodeNums,
+				checkBadAddress.Checked,checkShowNegative.Checked,(decimal)PIn.Double(textExcludeLessThan.Text),checkExcludeInactive.Checked,
+				checkIgnoreInPerson.Checked,checkIncludeChanged.Checked,checkExcludeInsPending.Checked,textDaysInsPendingExclude.Value,
+				checkExcludeIfProcs.Checked,checkSuperFam.Checked,checkSinglePatient.Checked,checkIntermingled.Checked,PIn.Date(textDateStart.Text),
+				dateRangeTo,checkBoxBillShowTransSinceZero.Checked,checkServiceDateView.Checked,note);
+			OpenPmsDentalBusiness.Api.WorkflowStatementRun workflowStatementRun=StatementRunL.StartAndWait(this,
+				() => OpenPmsDentalBusiness.Api.ApiStatements.CreateBillingStatements(workflowStatementBillingOptions),
+				Lan.g(this,"Creating statements")+"...");
+			if(workflowStatementRun==null) {
+				return;
+			}
+			if(!OpenPmsDentalBusiness.Api.StatementRunText.IsDone(workflowStatementRun)) {
+				MessageBox.Show(this,OpenPmsDentalBusiness.Api.StatementRunText.GetFailureText(workflowStatementRun));
+				if(workflowStatementRun.Created==0) {
+					return;
+				}
+			}
+			string results=OpenPmsDentalBusiness.Api.StatementRunText.GetCreateResultText(workflowStatementRun,PrefC.HasClinicsEnabled,x => Clinics.GetAbbr(x));
+			if(results=="") {
+				MsgBox.Show(this,listClinicNums.Count>1 ? "List of created bills is empty for the specified filters." : "List of created bills is empty.");
+				return;//this window stays open
+			}
+			if(listClinicNums.Count>1) {
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(results);
+				msgBoxCopyPaste.Text=Lan.g(this,"Billing List Results");
+				msgBoxCopyPaste.ShowDialog();
+			}
+			//ODOPTS: the statements the run made, for Statement Send Setup's sending as the Billing List opens.
+			if(StatementAutoSend.IsAnyOn()) {
+				ListStatementNumsCreated=(workflowStatementRun.StatementNumsCreated??new List<long>()).ToList();
+				ListStatementNumsEmailCreated=Statements.GetStatements(ListStatementNumsCreated).Where(x => x.Mode_==StatementMode.Email)
+					.Select(x => x.StatementNum).ToList();
+			}
+			ListClinicNumsSelected=comboClinic.ListClinicNumsSelected;
+			IsAllSelected=comboClinic.IsAllSelected;
+			DialogResult=DialogResult.OK;
 		}
 
 		private void comboInsFilingCodes_SelectionChangeCommitted(object sender,EventArgs e) {

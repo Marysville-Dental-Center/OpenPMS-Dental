@@ -97,9 +97,6 @@ OpenPmsDentalBusiness/HL7old/EhrORU.cs	OD|	HL7 protocol field (sending applicati
 OpenPmsDentalBusiness/HL7old/EhrVXU.cs	|OD-	HL7 protocol field (sending application, assigning authority, MSH) that the receiving system expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)
 OpenPmsDentalBusiness/Imaging/DicomImageReader.cs	OD	DICOM value representation code OD (other double)
 OpenPmsDentalBusiness/Imaging/DicomSubsetReader.cs	OD	DICOM value representation code OD (other double)
-OpenPmsDentalBusiness/Logic/BillingL.cs	OpenDentalService	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
-OpenPmsDentalBusiness/Logic/BillingL.cs	OpenDentalService should not be allowed to pause/resume.	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
-OpenPmsDentalBusiness/Logic/BillingL.cs	OpenDentalService should not be prompted to select an XML file.	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
 OpenPmsDentalBusiness/Misc/ConvertDatabases1.cs	 OpenDental false	Open Dental's database conversion history: stored values, preference names and program property keys in the database
 OpenPmsDentalBusiness/Misc/ConvertDatabases1.cs	C:\OpenDentalData\	Open Dental's database conversion history: stored values, preference names and program property keys in the database
 OpenPmsDentalBusiness/Misc/ConvertDatabases1.cs	INSERT INTO preference VALUES('ImageStore', 'OpenDental.Imaging.FileStore')	Open Dental's database conversion history: stored values, preference names and program property keys in the database

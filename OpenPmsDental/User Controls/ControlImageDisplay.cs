@@ -371,6 +371,23 @@ Here is the desired behavior:
 		}
 
 		///<summary>Deletes the specified document from the database and refreshes the tree view. Set securityCheck false when creating a new document that might get cancelled.  Document is passed in because it might not be in the tree if the image folder it belongs to is now hidden.</summary>
+		///<summary>SP-STMT: takes the documents off the statements they archive (detachStatementDocument, through the OpenPMS API, only for those that
+		///archive one). False with the reason shown when the API refused: nothing is deleted then.</summary>
+		private bool DetachFromStatements(IEnumerable<Document> documents) {
+			try {
+				foreach(Document documentDetach in documents) {
+					if(Statements.HasStatementForDoc(documentDetach.DocNum)) {//Most images archive no statement: no call then.
+						Statements.DetachDocFromStatements(documentDetach.DocNum);
+					}
+				}
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return false;
+			}
+		}
+
 		public void DeleteDocument(bool isVerbose,bool doSecurityCheck,Document document) {
 			if(doSecurityCheck) {
 				//24.4: a signed image also needs SignedImageEdit.
@@ -424,14 +441,13 @@ Here is the desired behavior:
 					}
 				}
 			}
-			Statements.DetachDocFromStatements(document.DocNum);
+			if(!DetachFromStatements(new[] { document }.Concat(listPartners))) {
+				return;
+			}
 			if(_controlVideoPlayer?.Document!=null && _controlVideoPlayer.Document.DocNum==document.DocNum) {
 				_controlVideoPlayer.StopAndRelease();//the video being shown is open in the player: let go of it, after the checks and the question
 			}
 			//SelectTreeNode(null);//Release access to current image so it may be properly deleted.
-			foreach(Document documentPartner in listPartners) {
-				Statements.DetachDocFromStatements(documentPartner.DocNum);
-			}
 			Document[] documentArray=new[] { document }.Concat(listPartners).ToArray();
 			try {
 				ImageStore.DeleteDocuments(documentArray,PatFolder);
@@ -2328,13 +2344,8 @@ Here is the desired behavior:
 				if(!MsgBox.Show(MsgBoxButtons.YesNo,question)){
 					return;
 				}
-				for(int i=0;i<_documentArrayShowing.Length;i++){
-					if(_documentArrayShowing[i]!=null){
-						Statements.DetachDocFromStatements(_documentArrayShowing[i].DocNum);//overkill
-					}
-				}
-				foreach(Document documentPartner in listPartners) {
-					Statements.DetachDocFromStatements(documentPartner.DocNum);
+				if(!DetachFromStatements(_documentArrayShowing.Where(x => x!=null).Concat(listPartners))) {//overkill
+					return;
 				}
 				try {
 					ImageStore.DeleteDocuments(_documentArrayShowing.Concat(listPartners).ToArray(),PatFolder);

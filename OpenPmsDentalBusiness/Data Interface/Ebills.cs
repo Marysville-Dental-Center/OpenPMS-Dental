@@ -118,11 +118,44 @@ namespace OpenPmsDentalBusiness{
 			return GetFirstOrDefault(x => x.ClinicNum==clinicNum);
 		}
 
+		///<summary>SP-STMT: through the OpenPMS API when the area is routed (createEbill, updateEbill, deleteEbill for the rows that differ). The sign-ins
+		///(ElectUserName, ElectPassword) are not sent: they go to the API's key store through Api.ApiStatements.SetEbillCredentials, and the columns
+		///stay empty.</summary>
 		public static bool Sync(List<Ebill> listEbillsNew,List<Ebill> listEbillsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listEbillsNew,listEbillsOld);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
+				return SyncThroughApi(listEbillsNew,listEbillsOld);
+			}
 			return Crud.EbillCrud.Sync(listEbillsNew,listEbillsOld);
+		}
+
+		///<summary>SP-STMT: Sync through the OpenPMS API. A new row's EbillNum is set from the API's answer.</summary>
+		private static bool SyncThroughApi(List<Ebill> listEbillsNew,List<Ebill> listEbillsOld) {
+			bool isChanged=false;
+			for(int i=0;i<listEbillsNew.Count;i++) {
+				Ebill ebillNew=listEbillsNew[i];
+				Ebill ebillOld=listEbillsOld.Find(x => x.EbillNum==ebillNew.EbillNum && ebillNew.EbillNum!=0);
+				if(ebillOld==null) {
+					Api.ApiStatements.CreateEbill(ebillNew);
+					isChanged=true;
+					continue;
+				}
+				if(ebillNew.ClientAcctNumber!=ebillOld.ClientAcctNumber || ebillNew.PracticeAddress!=ebillOld.PracticeAddress
+					|| ebillNew.RemitAddress!=ebillOld.RemitAddress || ebillNew.ClinicNum!=ebillOld.ClinicNum)
+				{
+					Api.ApiStatements.UpdateEbill(ebillNew);
+					isChanged=true;
+				}
+			}
+			for(int i=0;i<listEbillsOld.Count;i++) {
+				if(!listEbillsNew.Exists(x => x.EbillNum==listEbillsOld[i].EbillNum)) {
+					Api.ApiStatements.DeleteEbill(listEbillsOld[i].EbillNum);
+					isChanged=true;
+				}
+			}
+			return isChanged;
 		}
 	}
 }

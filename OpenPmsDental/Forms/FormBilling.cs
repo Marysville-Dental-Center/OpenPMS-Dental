@@ -61,6 +61,13 @@ namespace OpenPmsDental {
 				comboClinic.ListClinicNumsSelected=ClinicNumsSelectedInitial;
 			}
 			FillComboEmail();
+			if(StatementRunL.IsApiWay()) {
+				//SP-STMT: the OpenPMS API e-mails statements from each clinic's (or the practice's) address, as the box's first entry did.
+				comboEmailFrom.Enabled=false;
+			}
+			else {
+				butPrintBatches.Visible=false;
+			}
 			FillGrid();
 			if(ListStatementNumsCreated.Count>0 || ListStatementNumsEmailCreated.Count>0) {
 				BeginInvoke((Action)AutoSendCreatedStatements);//once the window shows
@@ -345,7 +352,12 @@ namespace OpenPmsDental {
 			labelPrinted.Text=Lan.g(this,"Printed=")+"0";
 			labelEmailed.Text=Lan.g(this,"E-mailed=")+"0";
 			labelSentElect.Text=Lan.g(this,"SentElect=")+"0";
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Please be prepared to wait up to ten minutes while all the bills get processed.\r\nOnce complete, the pdf print preview will be launched in Adobe Reader.  You will print from that program.  Continue?")){
+			if(StatementRunL.IsApiWay()) {
+				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Please be prepared to wait while all the bills get processed.\r\nOnce complete, the statements to mail are shown in a print preview, where you print them.  Continue?")){
+					return;
+				}
+			}
+			else if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Please be prepared to wait up to ten minutes while all the bills get processed.\r\nOnce complete, the pdf print preview will be launched in Adobe Reader.  You will print from that program.  Continue?")){
 				return;
 			}
 			SendStatements(gridBill.SelectedTags<DataRow>().Select(x => PIn.Long(x["StatementNum"].ToString())).ToList());
@@ -354,6 +366,13 @@ namespace OpenPmsDental {
 		///<summary>Sends the statements: the Send button's path, also used for the statements Statement Send Setup sends when billing creates them
 		///(ODOPTS).</summary>
 		private void SendStatements(List<long> listStatementNums) {
+			if(!StatementRunL.CanWrite(this,out bool isRouted)) {
+				return;
+			}
+			if(isRouted) {
+				SendThroughApi(listStatementNums);
+				return;
+			}
 			labelPrinted.Text=Lan.g(this,"Printed=")+"0";
 			labelEmailed.Text=Lan.g(this,"E-mailed=")+"0";
 			labelSentElect.Text=Lan.g(this,"SentElect=")+"0";
@@ -510,6 +529,84 @@ namespace OpenPmsDental {
 			}
 			#endregion
 			Cursor=Cursors.Default;
+			FillGrid();
+		}
+
+		///<summary>SP-STMT: Send through the OpenPMS API (sendStatements): each statement goes by its mode, e-mail and electronic statements by the
+		///API, mail and in-person ones into the run's print batch, which this window then prints. Cancel stops the run between statements.</summary>
+		private void SendThroughApi(List<long> listStatementNums) {
+			labelPrinted.Text=Lan.g(this,"Printed=")+"0";
+			labelEmailed.Text=Lan.g(this,"E-mailed=")+"0";
+			labelSentElect.Text=Lan.g(this,"SentElect=")+"0";
+			//The API sends electronic statements as they are; the question about the whole account history stays the program's (sendStatements).
+			Statement statementElectronic=Statements.GetStatements(listStatementNums).FirstOrDefault(x => x.Mode_==StatementMode.Electronic);
+			if(statementElectronic!=null && (IsHistoryStartMinDate || statementElectronic.DateRangeFrom.Year<1880)) {
+				if(MessageBox.Show(this,Lan.g(this,"Sending statements electronically for all account history could result in many pages. Continue?"),"",
+					MessageBoxButtons.YesNo)!=DialogResult.Yes)
+				{
+					return;
+				}
+				SecurityLogs.MakeLogEntry(EnumPermType.Billing,0,"User proceeded with electronic billing for all dates.");
+			}
+			int countPrinted=0;
+			int countEmailed=0;
+			int countSentElect=0;
+			List<List<long>> listChunks=listStatementNums.Distinct().Chunk(OpenPmsDentalBusiness.Api.ApiStatements.MaxStatementsPerSend).Select(x => x.ToList()).ToList();
+			foreach(List<long> listChunk in listChunks) {
+				OpenPmsDentalBusiness.Api.WorkflowStatementRun workflowStatementRun=StatementRunL.StartAndWait(this,
+					() => OpenPmsDentalBusiness.Api.ApiStatements.SendStatements(listChunk),Lan.g(this,"Sending statements")+"...");
+				if(workflowStatementRun==null) {
+					break;
+				}
+				countPrinted+=workflowStatementRun.Printed;
+				countEmailed+=workflowStatementRun.Emailed;
+				countSentElect+=workflowStatementRun.SentElectronically;
+				labelPrinted.Text=Lan.g(this,"Printed=")+countPrinted.ToString();
+				labelEmailed.Text=Lan.g(this,"E-mailed=")+countEmailed.ToString();
+				labelSentElect.Text=Lan.g(this,"SentElect=")+countSentElect.ToString();
+				StatementRunL.ShowSendResults(this,workflowStatementRun);
+				if(workflowStatementRun.State=="Cancelled") {
+					break;
+				}
+			}
+			FillGrid();
+		}
+
+		///<summary>SP-STMT: the print batches waiting to be printed (a scheduled run's, or one not printed after Send): the one chosen is shown in the
+		///print preview and marked printed once every statement printed.</summary>
+		private void butPrintBatches_Click(object sender,EventArgs e) {
+			if(!StatementRunL.CanWrite(this,out bool isRouted) || !isRouted) {
+				return;
+			}
+			List<OpenPmsDentalBusiness.Api.WorkflowStatementMailing> listWorkflowStatementMailings;
+			try {
+				listWorkflowStatementMailings=OpenPmsDentalBusiness.Api.ApiStatements.ListMailingsWaiting()
+					.Where(x => x.State=="Waiting").ToList();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(listWorkflowStatementMailings.Count==0) {
+				MsgBox.Show(this,"No print batches are waiting.");
+				return;
+			}
+			int index=0;
+			if(listWorkflowStatementMailings.Count>1) {
+				InputBoxParam inputBoxParam=new InputBoxParam();
+				inputBoxParam.InputBoxType_=InputBoxType.ComboSelect;
+				inputBoxParam.LabelText=Lan.g(this,"Print batch");
+				inputBoxParam.ListSelections=listWorkflowStatementMailings.Select(x => OpenPmsDentalBusiness.Api.StatementRunText.GetMailingText(x,
+					clinicNum => clinicNum==0 ? Lan.g(this,"Unassigned") : Clinics.GetAbbr(clinicNum))).ToList();
+				InputBox inputBox=new InputBox(inputBoxParam);
+				inputBox.Text=Lan.g(this,"Print Batches");
+				inputBox.ShowDialog();
+				if(inputBox.IsDialogCancel) {
+					return;
+				}
+				index=Math.Max(0,inputBox.SelectedIndex);
+			}
+			StatementRunL.PrintMailing(this,listWorkflowStatementMailings[index].MailingNum);
 			FillGrid();
 		}
 

@@ -2174,12 +2174,9 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	checkCanadianPpoLabEst	8,473	299,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	checkClaimEditRequireNoMissingData	8,221	235,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountClaimSend.Designer.cs	.		494,660	
-OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	label62	8,411	470,52	
-OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	butClearAgingBeginDateT	427,131	43,23	
-OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	groupBoxFunctionality	8,91	478,186	
-OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	textAgingBeginDateT	248,131	173,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	label62	8,359	470,52	
+OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	groupBoxFunctionality	8,91	478,134	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	textAgingServiceTimeDue	248,99	72,23	
-OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	labelAgingBeginDateT	24,131	218,47	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	labelAutoAgingRunTime	24,95	218,32	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkBalancesDontSubtractIns	8,23	260,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkAccountShowPaymentNums	8,47	262,20	
@@ -2188,7 +2185,7 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	ch
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	groupCommLogs	8,8	478,75	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkCommLogAutoSave	8,23	137,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkShowFamilyCommByDefault	8,47	242,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	groupBoxFutureDatedTransactions	8,285	478,118	
+OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	groupBoxFutureDatedTransactions	8,233	478,118	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	labelFutureDatedOptions	24,47	446,17	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkAllowFutureDebits	8,90	222,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkAllowFuturePayments	8,66	236,20	

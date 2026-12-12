@@ -22,6 +22,9 @@ namespace StatementTests {
 
 		[ClassInitialize]
 		public static void ClassInitialize(TestContext testContext) {
+			//SP-STMT: the program routes statements and aging through the OpenPMS API on every computer; these tests run the direct methods
+			//against a scratch database instead, which only a test may choose (the routed path: OpenPmsApiTests.StatementsApiTests).
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			_skipReason=TestDb.GetSkipReason();
 			if(_skipReason!=null) {
 				return;

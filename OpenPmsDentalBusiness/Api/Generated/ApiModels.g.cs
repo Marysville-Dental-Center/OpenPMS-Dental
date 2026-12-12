@@ -267,9 +267,45 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation DeletePaySimpleWebhook=new ApiOperation("deletePaySimpleWebhook","POST","/paysimple/webhooks/Delete","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(SystemPaySimpleWebhookDelete),typeResponse:null);
 		public static readonly ApiOperation SendTransworldPlacements=new ApiOperation("sendTransworldPlacements","POST","/transworld/placements","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing",typeRequest:typeof(SystemTransworldPlacementRequest),typeResponse:typeof(SystemTransworldSendResult));
 		public static readonly ApiOperation UpdateTransworldAccountStatus=new ApiOperation("updateTransworldAccountStatus","POST","/transworld/accounts/Status","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing,PayPlanEdit",typeRequest:typeof(SystemTransworldStatusRequest),typeResponse:typeof(SystemTransworldSendResult));
+		public static readonly ApiOperation CreateStatement=new ApiOperation("createStatement","POST","/statements","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,Billing",typeRequest:typeof(StatementCreate),typeResponse:typeof(Statement));
+		public static readonly ApiOperation GetStatement=new ApiOperation("getStatement","GET","/statements/{StatementNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule",typeRequest:null,typeResponse:typeof(Statement));
+		public static readonly ApiOperation UpdateStatement=new ApiOperation("updateStatement","PUT","/statements/{StatementNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AccountModule,Billing",typeRequest:typeof(StatementUpdate),typeResponse:typeof(Statement));
+		public static readonly ApiOperation DeleteStatements=new ApiOperation("deleteStatements","POST","/statements/Delete","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,Billing",typeRequest:typeof(DeleteStatementsRequest),typeResponse:typeof(StatementDeleteResult));
+		public static readonly ApiOperation DetachStatementDocument=new ApiOperation("detachStatementDocument","POST","/statements/DetachDocument","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,ImageDelete",typeRequest:typeof(DetachStatementDocumentRequest),typeResponse:null);
+		public static readonly ApiOperation CreateStatementInvoice=new ApiOperation("createStatementInvoice","POST","/statements/Invoice","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule",typeRequest:typeof(CreateStatementInvoiceRequest),typeResponse:typeof(Statement));
+		public static readonly ApiOperation CreateLimitedStatement=new ApiOperation("createLimitedStatement","POST","/statements/Limited","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule",typeRequest:typeof(CreateLimitedStatementRequest),typeResponse:typeof(Statement));
+		public static readonly ApiOperation DeleteStatementDocument=new ApiOperation("deleteStatementDocument","POST","/statements/{StatementNum}/DeleteDocument","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ImageDelete",typeRequest:null,typeResponse:typeof(Statement));
+		public static readonly ApiOperation CreateStatementDocument=new ApiOperation("createStatementDocument","POST","/statements/{StatementNum}/Document","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,Billing",typeRequest:typeof(CreateStatementDocumentRequest),typeResponse:typeof(Statement));
+		public static readonly ApiOperation SetStatementProdsLateCharge=new ApiOperation("setStatementProdsLateCharge","POST","/statementprods/LateCharge","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing,AdjustmentCreate",typeRequest:typeof(SetStatementProdsLateChargeRequest),typeResponse:typeof(StatementProdList));
+		public static readonly ApiOperation ClearStatementProdsLateCharge=new ApiOperation("clearStatementProdsLateCharge","POST","/statementprods/ClearLateCharge","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing,AdjustmentEdit",typeRequest:typeof(ClearStatementProdsLateChargeRequest),typeResponse:typeof(StatementProdList));
+		public static readonly ApiOperation ListEbills=new ApiOperation("listEbills","GET","/ebills","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:typeof(EbillList));
+		public static readonly ApiOperation CreateEbill=new ApiOperation("createEbill","POST","/ebills","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(EbillCreate),typeResponse:typeof(Ebill));
+		public static readonly ApiOperation UpdateEbill=new ApiOperation("updateEbill","PUT","/ebills/{EbillNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(EbillUpdate),typeResponse:typeof(Ebill));
+		public static readonly ApiOperation GetEbill=new ApiOperation("getEbill","GET","/ebills/{EbillNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:typeof(Ebill));
+		public static readonly ApiOperation DeleteEbill=new ApiOperation("deleteEbill","DELETE","/ebills/{EbillNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation SetEbillCredentials=new ApiOperation("setEbillCredentials","POST","/ebills/{EbillNum}/Credentials","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(SetEbillCredentialsRequest),typeResponse:typeof(Ebill));
+		public static readonly ApiOperation GetDunning=new ApiOperation("getDunning","GET","/dunnings/{DunningNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(Dunning));
+		public static readonly ApiOperation CreateDunning=new ApiOperation("createDunning","POST","/dunnings","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(DunningCreate),typeResponse:typeof(Dunning));
+		public static readonly ApiOperation UpdateDunning=new ApiOperation("updateDunning","PUT","/dunnings/{DunningNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(DunningUpdate),typeResponse:typeof(Dunning));
+		public static readonly ApiOperation DeleteDunning=new ApiOperation("deleteDunning","DELETE","/dunnings/{DunningNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation UpdateAccountAging=new ApiOperation("updateAccountAging","POST","/accountmodules/{PatNum}/Aging","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,PaymentCreate,InsPayCreate,AdjustmentCreate,AppointmentsModule",typeRequest:null,typeResponse:typeof(AccountModuleAging));
+		public static readonly ApiOperation UpdateFamiliesAging=new ApiOperation("updateFamiliesAging","POST","/accountmodules/Aging","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,PaymentCreate,InsPayCreate,AdjustmentCreate",typeRequest:typeof(UpdateFamiliesAgingRequest),typeResponse:typeof(AccountModuleAgingUpdate));
+		public static readonly ApiOperation RunAging=new ApiOperation("runAging","POST","/accountmodules/RunAging","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AccountModule,Billing,AgingRan",typeRequest:typeof(RunAgingRequest),typeResponse:typeof(AccountModuleAgingRun));
+		public static readonly ApiOperation GetAgingRunProgress=new ApiOperation("getAgingRunProgress","GET","/accountmodules/RunAging","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule,Billing,AgingRan",typeRequest:null,typeResponse:typeof(AccountModuleAgingRun));
+		public static readonly ApiOperation CreateBillingStatements=new ApiOperation("createBillingStatements","POST","/workflow/statements/Create","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing",typeRequest:typeof(WorkflowStatementBillingOptions),typeResponse:typeof(WorkflowStatementRun));
+		public static readonly ApiOperation SendStatements=new ApiOperation("sendStatements","POST","/workflow/statements/Send","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing",typeRequest:typeof(SendStatementsRequest),typeResponse:typeof(WorkflowStatementRun));
+		public static readonly ApiOperation GetStatementRun=new ApiOperation("getStatementRun","GET","/workflow/statementruns/{RunNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:typeof(WorkflowStatementRun));
+		public static readonly ApiOperation GetStatementRunFile=new ApiOperation("getStatementRunFile","GET","/workflow/statementruns/{RunNum}/files/{FileNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation GetStatementPdf=new ApiOperation("getStatementPdf","GET","/workflow/statements/{StatementNum}/pdf","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AccountModule,Billing",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListStatementMailings=new ApiOperation("listStatementMailings","GET","/workflow/statementmailings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:typeof(WorkflowStatementMailingList));
+		public static readonly ApiOperation GetStatementMailing=new ApiOperation("getStatementMailing","GET","/workflow/statementmailings/{MailingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:typeof(WorkflowStatementMailing));
+		public static readonly ApiOperation GetStatementMailingDocument=new ApiOperation("getStatementMailingDocument","GET","/workflow/statementmailings/{MailingNum}/document","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation MarkStatementMailingPrinted=new ApiOperation("markStatementMailingPrinted","POST","/workflow/statementmailings/{MailingNum}/MarkPrinted","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing",typeRequest:null,typeResponse:typeof(WorkflowStatementMailing));
+		public static readonly ApiOperation MarkStatementMailingMailed=new ApiOperation("markStatementMailingMailed","POST","/workflow/statementmailings/{MailingNum}/MarkMailed","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing",typeRequest:typeof(MarkStatementMailingMailedRequest),typeResponse:typeof(WorkflowStatementMailing));
+		public static readonly ApiOperation CancelStatementMailing=new ApiOperation("cancelStatementMailing","POST","/workflow/statementmailings/{MailingNum}/Cancel","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Billing",typeRequest:typeof(CancelStatementMailingRequest),typeResponse:typeof(WorkflowStatementMailing));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention,StreamEvents,GetClearinghousePayerAttachmentRequirements,GetEmailAddress,CreateEmailAddress,UpdateEmailAddress,DeleteEmailAddress,SetEmailAddressPassword,StartEmailAddressSignIn,GetEmailAddressSignIn,CompleteEmailAddressSignIn,SignOutEmailAddress,ListEmailAddressCertificates,ImportEmailAddressCertificate,ListEmailTrustAnchors,ImportEmailTrustAnchor,GetEmailTrust,TrustEmailCorrespondent,ListEmailOAuthClients,SetEmailOAuthClientSecret,AllocateEmailAttach,GetEmailAttach,CreateEmailAttach,DeleteEmailAttach,GetEmailAutograph,CreateEmailAutograph,UpdateEmailAutograph,DeleteEmailAutograph,GetEmailTemplate,CreateEmailTemplate,UpdateEmailTemplate,DeleteEmailTemplate,GetEmailMessage,CreateEmailMessage,UpdateEmailMessage,DeleteEmailMessage,SendEmailMessage,CheckEmailRecipients,ReceiveEmailMessages,SetEmailMessageRead,SetEmailMessagePatient,SetEmailMessageAttachments,DecryptEmailMessage,ReprocessEmailMessage,DeleteEmailMessagesBefore,RunEmailMaintenance,GetPatientCommOptOuts,UpdatePatientCommOptOuts,SynchRecalls,SynchRecallsScheduled,ApplyPatientStatusToRecalls,SynchAllRecalls,GetRecallSynchProgress,GetRecall,CreateRecall,UpdateRecall,DeleteRecall,SetRecallStatus,SwitchRecallType,GetRecallType,CreateRecallType,UpdateRecallType,SetRecallTypeTriggers,ApplyRecallTypeInterval,DeleteRecallTypeRecalls,RepairRecallsWithMissingType,RepairRecallTriggersWithBadCode,RunRepeatingCharges,ListDueRecurringCharges,RunRecurringCharges,ResolveRecurringChargeInDoubt,RunFamilyBalancer,GetBillingChargeRun,IssueDynamicPayPlanCharges,SetSystemProgramLinkCredentials,TestSystemProgramLink,CheckHieExportFolder,ListSystemProgramLinks,GetSystemProgramLink,OpenCareCreditPage,GetCareCreditResponse,PullbackCareCreditResponse,ClearCareCreditResponsePayment,AcknowledgeCareCreditErrors,ReprocessCareCreditBatches,CheckPaySimpleAchPayments,CheckPaySimpleAchPayment,ListPaySimpleWebhooks,DeletePaySimpleWebhook,SendTransworldPlacements,UpdateTransworldAccountStatus };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention,StreamEvents,GetClearinghousePayerAttachmentRequirements,GetEmailAddress,CreateEmailAddress,UpdateEmailAddress,DeleteEmailAddress,SetEmailAddressPassword,StartEmailAddressSignIn,GetEmailAddressSignIn,CompleteEmailAddressSignIn,SignOutEmailAddress,ListEmailAddressCertificates,ImportEmailAddressCertificate,ListEmailTrustAnchors,ImportEmailTrustAnchor,GetEmailTrust,TrustEmailCorrespondent,ListEmailOAuthClients,SetEmailOAuthClientSecret,AllocateEmailAttach,GetEmailAttach,CreateEmailAttach,DeleteEmailAttach,GetEmailAutograph,CreateEmailAutograph,UpdateEmailAutograph,DeleteEmailAutograph,GetEmailTemplate,CreateEmailTemplate,UpdateEmailTemplate,DeleteEmailTemplate,GetEmailMessage,CreateEmailMessage,UpdateEmailMessage,DeleteEmailMessage,SendEmailMessage,CheckEmailRecipients,ReceiveEmailMessages,SetEmailMessageRead,SetEmailMessagePatient,SetEmailMessageAttachments,DecryptEmailMessage,ReprocessEmailMessage,DeleteEmailMessagesBefore,RunEmailMaintenance,GetPatientCommOptOuts,UpdatePatientCommOptOuts,SynchRecalls,SynchRecallsScheduled,ApplyPatientStatusToRecalls,SynchAllRecalls,GetRecallSynchProgress,GetRecall,CreateRecall,UpdateRecall,DeleteRecall,SetRecallStatus,SwitchRecallType,GetRecallType,CreateRecallType,UpdateRecallType,SetRecallTypeTriggers,ApplyRecallTypeInterval,DeleteRecallTypeRecalls,RepairRecallsWithMissingType,RepairRecallTriggersWithBadCode,RunRepeatingCharges,ListDueRecurringCharges,RunRecurringCharges,ResolveRecurringChargeInDoubt,RunFamilyBalancer,GetBillingChargeRun,IssueDynamicPayPlanCharges,SetSystemProgramLinkCredentials,TestSystemProgramLink,CheckHieExportFolder,ListSystemProgramLinks,GetSystemProgramLink,OpenCareCreditPage,GetCareCreditResponse,PullbackCareCreditResponse,ClearCareCreditResponsePayment,AcknowledgeCareCreditErrors,ReprocessCareCreditBatches,CheckPaySimpleAchPayments,CheckPaySimpleAchPayment,ListPaySimpleWebhooks,DeletePaySimpleWebhook,SendTransworldPlacements,UpdateTransworldAccountStatus,CreateStatement,GetStatement,UpdateStatement,DeleteStatements,DetachStatementDocument,CreateStatementInvoice,CreateLimitedStatement,DeleteStatementDocument,CreateStatementDocument,SetStatementProdsLateCharge,ClearStatementProdsLateCharge,ListEbills,CreateEbill,UpdateEbill,GetEbill,DeleteEbill,SetEbillCredentials,GetDunning,CreateDunning,UpdateDunning,DeleteDunning,UpdateAccountAging,UpdateFamiliesAging,RunAging,GetAgingRunProgress,CreateBillingStatements,SendStatements,GetStatementRun,GetStatementRunFile,GetStatementPdf,ListStatementMailings,GetStatementMailing,GetStatementMailingDocument,MarkStatementMailingPrinted,MarkStatementMailingMailed,CancelStatementMailing };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -283,7 +319,9 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(AssignCommCallNumberRequest),new string[] {} },
 			{ typeof(AssignFrontdeskPinRequest),new string[] {} },
 			{ typeof(CancelClearinghouseMailingRequest),new string[] {} },
+			{ typeof(CancelStatementMailingRequest),new string[] {} },
 			{ typeof(CheckEmailRecipientsRequest),new string[] {} },
+			{ typeof(ClearStatementProdsLateChargeRequest),new string[] {} },
 			{ typeof(ClearinghousePayerCreate),new string[] {"Address","FaxNumber","Notes","TaxId"} },
 			{ typeof(ClearinghousePayerUpdate),new string[] {"Address","FaxNumber","Notes","TaxId"} },
 			{ typeof(CommClassifyRequest),new string[] {"LostReason"} },
@@ -300,8 +338,17 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(CreateAuthSessionRequest),new string[] {"ClinicNum","SessionName","UserName","UserNum"} },
 			{ typeof(CreateCommContactPatientRequest),new string[] {} },
 			{ typeof(CreateFrontdeskEnrollCodeRequest),new string[] {"ClinicNum","Name"} },
+			{ typeof(CreateLimitedStatementRequest),new string[] {"SuperFamily"} },
+			{ typeof(CreateStatementDocumentRequest),new string[] {} },
+			{ typeof(CreateStatementInvoiceRequest),new string[] {"SuperFamily"} },
 			{ typeof(DecryptEmailMessageRequest),new string[] {} },
 			{ typeof(DeleteEmailMessagesBeforeRequest),new string[] {} },
+			{ typeof(DeleteStatementsRequest),new string[] {} },
+			{ typeof(DetachStatementDocumentRequest),new string[] {} },
+			{ typeof(DunningCreate),new string[] {"BillingType","ClinicNum"} },
+			{ typeof(DunningUpdate),new string[] {"BillingType","ClinicNum"} },
+			{ typeof(EbillCreate),new string[] {"ClinicNum"} },
+			{ typeof(EbillUpdate),new string[] {"ClinicNum"} },
 			{ typeof(EmailAddressCreate),new string[] {"UserNum"} },
 			{ typeof(EmailAddressUpdate),new string[] {"UserNum"} },
 			{ typeof(EmailAttachCreate),new string[] {"EmailMessageNum","EmailTemplateNum"} },
@@ -329,6 +376,7 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(MaintStepUpdate),new string[] {} },
 			{ typeof(MarkClearinghouseMailingMailedRequest),new string[] {"TrackingNumber"} },
 			{ typeof(MarkCommContactNotAFitRequest),new string[] {} },
+			{ typeof(MarkStatementMailingMailedRequest),new string[] {} },
 			{ typeof(MergeCommContactsRequest),new string[] {} },
 			{ typeof(PatientCommOptOutsUpdate),new string[] {} },
 			{ typeof(PullbackCareCreditResponseRequest),new string[] {} },
@@ -344,6 +392,7 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(ResolveRecurringChargeInDoubtRequest),new string[] {"TransactionId"} },
 			{ typeof(ResolveWorkflowAlertRequest),new string[] {} },
 			{ typeof(RespondClearinghouseInterventionRequest),new string[] {} },
+			{ typeof(RunAgingRequest),new string[] {} },
 			{ typeof(RunEmailMaintenanceRequest),new string[] {} },
 			{ typeof(RunRecurringChargesRequest),new string[] {"ForceDuplicates"} },
 			{ typeof(RunRepeatingChargesRequest),new string[] {} },
@@ -353,6 +402,8 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(SchedulingRuleCreate),new string[] {"BlockingBlockoutTypes","BusyOperatoryNums","ClinicNum","MaxFutureAppointments"} },
 			{ typeof(SchedulingRuleUpdate),new string[] {"BlockingBlockoutTypes","BusyOperatoryNums","ClinicNum","MaxFutureAppointments"} },
 			{ typeof(SendClearinghouseDeliveryRequest),new string[] {} },
+			{ typeof(SendStatementsRequest),new string[] {} },
+			{ typeof(SetEbillCredentialsRequest),new string[] {"Password","UserName"} },
 			{ typeof(SetEmailAddressPasswordRequest),new string[] {} },
 			{ typeof(SetEmailMessageAttachmentsRequest),new string[] {} },
 			{ typeof(SetEmailMessagePatientRequest),new string[] {} },
@@ -360,7 +411,10 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(SetEmailOAuthClientSecretRequest),new string[] {} },
 			{ typeof(SetRecallStatusRequest),new string[] {"RecallStatus"} },
 			{ typeof(SetRecallTypeTriggersRequest),new string[] {} },
+			{ typeof(SetStatementProdsLateChargeRequest),new string[] {} },
 			{ typeof(SpeechReviewAssistantsUpdate),new string[] {} },
+			{ typeof(StatementCreate),new string[] {"DateRangeFrom","DateRangeTo","DateSent","DocNum","PatNum","SuperFamily"} },
+			{ typeof(StatementUpdate),new string[] {"DateRangeFrom","DateRangeTo","DateSent","DocNum","PatNum","SuperFamily"} },
 			{ typeof(SwitchRecallTypeRequest),new string[] {"RecallTypeNum"} },
 			{ typeof(SynchRecallsRequest),new string[] {} },
 			{ typeof(SynchRecallsScheduledRequest),new string[] {} },
@@ -374,6 +428,7 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(SystemTransworldStatusRequest),new string[] {"NewBillingType"} },
 			{ typeof(TrustEmailCorrespondentRequest),new string[] {"Address","EmailAttachNum"} },
 			{ typeof(UpdateCommNoteRequest),new string[] {} },
+			{ typeof(UpdateFamiliesAgingRequest),new string[] {} },
 			{ typeof(UpdateFrontdeskDeviceRequest),new string[] {"ClinicNum"} },
 			{ typeof(WithdrawSchedulingReleaseRequest),new string[] {"NoteStaff"} },
 			{ typeof(WorkflowCalendarUpdate),new string[] {} },
@@ -385,6 +440,7 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(WorkflowPredeterminationNotSent),new string[] {"ClaimNum","Detail","PlanNum"} },
 			{ typeof(WorkflowPreviewRequest),new string[] {} },
 			{ typeof(WorkflowSendingUpdate),new string[] {"Reason"} },
+			{ typeof(WorkflowStatementBillingOptions),new string[] {"DateRangeFrom","DateRangeTo","LastStatementBefore","Note"} },
 			{ typeof(WorkflowTemplateCreate),new string[] {"BodyHtml","JobNum","Step","Subject"} },
 			{ typeof(WorkflowTemplatePreviewRequest),new string[] {"AptNum","Body","BodyHtml","ClaimNum","PatNum","RecallNum","Subject"} },
 			{ typeof(WorkflowTemplateUpdate),new string[] {"BodyHtml","Subject"} },
@@ -394,6 +450,86 @@ namespace OpenPmsDentalBusiness.Api {
 		public static IReadOnlyList<string> Get(Type type) {
 			return _dict.TryGetValue(type,out string[]? array) ? array : Array.Empty<string>();
 		}
+	}
+
+	public partial class AccountModuleAging {
+		[JsonRequired]
+		[JsonPropertyName("Bal0To30")]
+		public decimal Bal0To30 { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Bal31To60")]
+		public decimal Bal31To60 { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Bal61To90")]
+		public decimal Bal61To90 { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("BalOver90")]
+		public decimal BalOver90 { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("BalTotal")]
+		public decimal BalTotal { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateAsOf")]
+		public DateOnly DateAsOf { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("EstBal")]
+		public decimal EstBal { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Guarantor")]
+		public long Guarantor { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("InsEst")]
+		public decimal InsEst { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("InsWriteOffEst")]
+		public decimal InsWriteOffEst { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatEstBal")]
+		public decimal PatEstBal { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonPropertyName("PayPlanDue")]
+		public decimal? PayPlanDue { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Unearned")]
+		public decimal Unearned { get; set; }
+	}
+
+	public partial class AccountModuleAgingRun {
+		[JsonRequired]
+		[JsonPropertyName("AlreadyToday")]
+		public bool AlreadyToday { get; set; }
+		[JsonPropertyName("DateLastAging")]
+		public DateOnly? DateLastAging { get; set; }
+		[JsonPropertyName("DateTimeEnd")]
+		public DateTimeOffset? DateTimeEnd { get; set; }
+		[JsonPropertyName("DateTimeStart")]
+		public DateTimeOffset? DateTimeStart { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("FamiliesDone")]
+		public int FamiliesDone { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("FamiliesTotal")]
+		public int FamiliesTotal { get; set; }
+		[JsonPropertyName("JobNum")]
+		public long? JobNum { get; set; }
+		[JsonPropertyName("RunNum")]
+		public long? RunNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonPropertyName("Waiting")]
+		public string? Waiting { get; set; }
+	}
+
+	public partial class AccountModuleAgingUpdate {
+		[JsonRequired]
+		[JsonPropertyName("Failed")]
+		public List<long> Failed { get; set; }=new List<long>();
+		[JsonRequired]
+		[JsonPropertyName("Guarantors")]
+		public List<long> Guarantors { get; set; }=new List<long>();
 	}
 
 	public partial class AcknowledgeClearinghouseReportRequest {
@@ -507,6 +643,11 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Reason { get; set; }
 	}
 
+	public partial class CancelStatementMailingRequest {
+		[JsonPropertyName("Reason")]
+		public string? Reason { get; set; }
+	}
+
 	public partial class CheckEmailRecipientsRequest {
 		[JsonRequired]
 		[JsonPropertyName("Purpose")]
@@ -522,6 +663,12 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("PatNum")]
 		public long PatNum { get; set; }
+	}
+
+	public partial class ClearStatementProdsLateChargeRequest {
+		[JsonRequired]
+		[JsonPropertyName("AdjNums")]
+		public List<long> AdjNums { get; set; }=new List<long>();
 	}
 
 	public partial class ClearinghouseAddress {
@@ -2097,6 +2244,50 @@ namespace OpenPmsDentalBusiness.Api {
 		public DateTimeOffset ExpiresAt { get; set; }
 	}
 
+	public partial class CreateLimitedStatementRequest {
+		[JsonPropertyName("AdjNums")]
+		public List<long>? AdjNums { get; set; }
+		[JsonPropertyName("ClaimNums")]
+		public List<long>? ClaimNums { get; set; }
+		[JsonPropertyName("LimitedCustomFamily")]
+		public string? LimitedCustomFamily { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNums")]
+		public List<long> PatNums { get; set; }=new List<long>();
+		[JsonPropertyName("PayNums")]
+		public List<long>? PayNums { get; set; }
+		[JsonPropertyName("ProcNums")]
+		public List<long>? ProcNums { get; set; }
+		[JsonPropertyName("SuperFamily")]
+		public long? SuperFamily { get; set; }
+	}
+
+	public partial class CreateStatementDocumentRequest {
+		[JsonPropertyName("ExcludeTransfers")]
+		public bool? ExcludeTransfers { get; set; }
+		[JsonPropertyName("IncludePatientLastName")]
+		public bool? IncludePatientLastName { get; set; }
+	}
+
+	public partial class CreateStatementInvoiceRequest {
+		[JsonPropertyName("AdjNums")]
+		public List<long>? AdjNums { get; set; }
+		[JsonPropertyName("IsServiceDateView")]
+		public bool? IsServiceDateView { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonPropertyName("PayPlanChargeNums")]
+		public List<long>? PayPlanChargeNums { get; set; }
+		[JsonPropertyName("ProcNums")]
+		public List<long>? ProcNums { get; set; }
+		[JsonPropertyName("SuperFamily")]
+		public long? SuperFamily { get; set; }
+	}
+
 	public partial class DecryptEmailMessageRequest {
 		[JsonPropertyName("TrustSender")]
 		public bool? TrustSender { get; set; }
@@ -2118,6 +2309,150 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("RecallsDeleted")]
 		public int RecallsDeleted { get; set; }
+	}
+
+	public partial class DeleteStatementsRequest {
+		[JsonPropertyName("Documents")]
+		public string? Documents { get; set; }
+		[JsonPropertyName("From")]
+		public string? From { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("StatementNums")]
+		public List<long> StatementNums { get; set; }=new List<long>();
+	}
+
+	public partial class DetachStatementDocumentRequest {
+		[JsonRequired]
+		[JsonPropertyName("DocNum")]
+		public long DocNum { get; set; }
+	}
+
+	public partial class Dunning {
+		[JsonPropertyName("AgeAccount")]
+		public int? AgeAccount { get; set; }
+		[JsonPropertyName("BillingType")]
+		public long? BillingType { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("DaysInAdvance")]
+		public int? DaysInAdvance { get; set; }
+		[JsonPropertyName("DunMessage")]
+		public string? DunMessage { get; set; }
+		[JsonPropertyName("DunningNum")]
+		public long? DunningNum { get; set; }
+		[JsonPropertyName("EmailBody")]
+		public string? EmailBody { get; set; }
+		[JsonPropertyName("EmailSubject")]
+		public string? EmailSubject { get; set; }
+		[JsonPropertyName("EmailType")]
+		public string? EmailType { get; set; }
+		[JsonPropertyName("InsIsPending")]
+		public string? InsIsPending { get; set; }
+		[JsonPropertyName("IsSuperFamily")]
+		public bool? IsSuperFamily { get; set; }
+		[JsonPropertyName("MessageBold")]
+		public string? MessageBold { get; set; }
+	}
+
+	public partial class DunningCreate {
+		[JsonPropertyName("AgeAccount")]
+		public int? AgeAccount { get; set; }
+		[JsonPropertyName("BillingType")]
+		public long? BillingType { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("DaysInAdvance")]
+		public int? DaysInAdvance { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DunMessage")]
+		public string DunMessage { get; set; }="";
+		[JsonPropertyName("EmailBody")]
+		public string? EmailBody { get; set; }
+		[JsonPropertyName("EmailSubject")]
+		public string? EmailSubject { get; set; }
+		[JsonPropertyName("EmailType")]
+		public string? EmailType { get; set; }
+		[JsonPropertyName("InsIsPending")]
+		public string? InsIsPending { get; set; }
+		[JsonPropertyName("IsSuperFamily")]
+		public bool? IsSuperFamily { get; set; }
+		[JsonPropertyName("MessageBold")]
+		public string? MessageBold { get; set; }
+	}
+
+	public partial class DunningUpdate {
+		[JsonPropertyName("AgeAccount")]
+		public int? AgeAccount { get; set; }
+		[JsonPropertyName("BillingType")]
+		public long? BillingType { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("DaysInAdvance")]
+		public int? DaysInAdvance { get; set; }
+		[JsonPropertyName("DunMessage")]
+		public string? DunMessage { get; set; }
+		[JsonPropertyName("EmailBody")]
+		public string? EmailBody { get; set; }
+		[JsonPropertyName("EmailSubject")]
+		public string? EmailSubject { get; set; }
+		[JsonPropertyName("EmailType")]
+		public string? EmailType { get; set; }
+		[JsonPropertyName("InsIsPending")]
+		public string? InsIsPending { get; set; }
+		[JsonPropertyName("IsSuperFamily")]
+		public bool? IsSuperFamily { get; set; }
+		[JsonPropertyName("MessageBold")]
+		public string? MessageBold { get; set; }
+	}
+
+	public partial class Ebill {
+		[JsonPropertyName("ClientAcctNumber")]
+		public string? ClientAcctNumber { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("EbillNum")]
+		public long? EbillNum { get; set; }
+		[JsonPropertyName("HasCredentials")]
+		public bool? HasCredentials { get; set; }
+		[JsonPropertyName("PracticeAddress")]
+		public string? PracticeAddress { get; set; }
+		[JsonPropertyName("RemitAddress")]
+		public string? RemitAddress { get; set; }
+	}
+
+	public partial class EbillCreate {
+		[JsonRequired]
+		[JsonPropertyName("ClientAcctNumber")]
+		public string ClientAcctNumber { get; set; }="";
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("PracticeAddress")]
+		public string? PracticeAddress { get; set; }
+		[JsonPropertyName("RemitAddress")]
+		public string? RemitAddress { get; set; }
+	}
+
+	public partial class EbillList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<Ebill> Items { get; set; }=new List<Ebill>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class EbillUpdate {
+		[JsonPropertyName("ClientAcctNumber")]
+		public string? ClientAcctNumber { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("PracticeAddress")]
+		public string? PracticeAddress { get; set; }
+		[JsonPropertyName("RemitAddress")]
+		public string? RemitAddress { get; set; }
 	}
 
 	public partial class EmailAddress {
@@ -3584,6 +3919,11 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Note { get; set; }
 	}
 
+	public partial class MarkStatementMailingMailedRequest {
+		[JsonPropertyName("DateMailed")]
+		public DateOnly? DateMailed { get; set; }
+	}
+
 	public partial class MergeCommContactsRequest {
 		[JsonRequired]
 		[JsonPropertyName("FromContactNum")]
@@ -4016,6 +4356,11 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool? Done { get; set; }
 		[JsonPropertyName("Response")]
 		public string? Response { get; set; }
+	}
+
+	public partial class RunAgingRequest {
+		[JsonPropertyName("Force")]
+		public bool? Force { get; set; }
 	}
 
 	public partial class RunEmailMaintenanceRequest {
@@ -4684,6 +5029,21 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Channel { get; set; }
 	}
 
+	public partial class SendStatementsRequest {
+		[JsonRequired]
+		[JsonPropertyName("StatementNums")]
+		public List<long> StatementNums { get; set; }=new List<long>();
+	}
+
+	public partial class SetEbillCredentialsRequest {
+		[JsonRequired]
+		[JsonPropertyName("Password")]
+		public string? Password { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("UserName")]
+		public string? UserName { get; set; }
+	}
+
 	public partial class SetEmailAddressPasswordRequest {
 		[JsonRequired]
 		[JsonPropertyName("Password")]
@@ -4732,6 +5092,21 @@ namespace OpenPmsDentalBusiness.Api {
 		public List<long> CodeNums { get; set; }=new List<long>();
 	}
 
+	public partial class SetStatementProdsLateChargeRequest {
+		[JsonRequired]
+		[JsonPropertyName("AdjNum")]
+		public long AdjNum { get; set; }
+		[JsonPropertyName("AdjNums")]
+		public List<long>? AdjNums { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateMax")]
+		public DateOnly DateMax { get; set; }
+		[JsonPropertyName("PayPlanChargeNums")]
+		public List<long>? PayPlanChargeNums { get; set; }
+		[JsonPropertyName("ProcNums")]
+		public List<long>? ProcNums { get; set; }
+	}
+
 	public partial class SpeechReviewAssistant {
 		[JsonRequired]
 		[JsonPropertyName("ProvNums")]
@@ -4757,6 +5132,211 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("Items")]
 		public List<SpeechReviewAssistant> Items { get; set; }=new List<SpeechReviewAssistant>();
+	}
+
+	public partial class Statement {
+		[JsonPropertyName("BalTotal")]
+		public decimal? BalTotal { get; set; }
+		[JsonPropertyName("DateRangeFrom")]
+		public DateOnly? DateRangeFrom { get; set; }
+		[JsonPropertyName("DateRangeTo")]
+		public DateOnly? DateRangeTo { get; set; }
+		[JsonPropertyName("DateSent")]
+		public DateOnly? DateSent { get; set; }
+		[JsonPropertyName("DateTStamp")]
+		public DateTimeOffset? DateTStamp { get; set; }
+		[JsonPropertyName("DocNum")]
+		public long? DocNum { get; set; }
+		[JsonPropertyName("EmailBody")]
+		public string? EmailBody { get; set; }
+		[JsonPropertyName("EmailSubject")]
+		public string? EmailSubject { get; set; }
+		[JsonPropertyName("HidePayment")]
+		public bool? HidePayment { get; set; }
+		[JsonPropertyName("InsEst")]
+		public decimal? InsEst { get; set; }
+		[JsonPropertyName("Intermingled")]
+		public bool? Intermingled { get; set; }
+		[JsonPropertyName("IsBalValid")]
+		public bool? IsBalValid { get; set; }
+		[JsonPropertyName("IsInvoice")]
+		public bool? IsInvoice { get; set; }
+		[JsonPropertyName("IsInvoiceCopy")]
+		public bool? IsInvoiceCopy { get; set; }
+		[JsonPropertyName("IsReceipt")]
+		public bool? IsReceipt { get; set; }
+		[JsonPropertyName("IsSent")]
+		public bool? IsSent { get; set; }
+		[JsonPropertyName("IsServiceDateView")]
+		public bool? IsServiceDateView { get; set; }
+		[JsonPropertyName("LimitedCustomFamily")]
+		public string? LimitedCustomFamily { get; set; }
+		[JsonPropertyName("Mode_")]
+		public string? Mode { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonPropertyName("NoteBold")]
+		public string? NoteBold { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("ShowTransSinceBalZero")]
+		public bool? ShowTransSinceBalZero { get; set; }
+		[JsonPropertyName("SinglePatient")]
+		public bool? SinglePatient { get; set; }
+		[JsonPropertyName("SmsSendStatus")]
+		public string? SmsSendStatus { get; set; }
+		[JsonPropertyName("StatementNum")]
+		public long? StatementNum { get; set; }
+		[JsonPropertyName("StatementType")]
+		public string? StatementType { get; set; }
+		[JsonPropertyName("SuperFamily")]
+		public long? SuperFamily { get; set; }
+	}
+
+	public partial class StatementCreate {
+		[JsonPropertyName("DateRangeFrom")]
+		public DateOnly? DateRangeFrom { get; set; }
+		[JsonPropertyName("DateRangeTo")]
+		public DateOnly? DateRangeTo { get; set; }
+		[JsonPropertyName("DateSent")]
+		public DateOnly? DateSent { get; set; }
+		[JsonPropertyName("DocNum")]
+		public long? DocNum { get; set; }
+		[JsonPropertyName("EmailBody")]
+		public string? EmailBody { get; set; }
+		[JsonPropertyName("EmailSubject")]
+		public string? EmailSubject { get; set; }
+		[JsonPropertyName("HidePayment")]
+		public bool? HidePayment { get; set; }
+		[JsonPropertyName("Intermingled")]
+		public bool? Intermingled { get; set; }
+		[JsonPropertyName("IsInvoice")]
+		public bool? IsInvoice { get; set; }
+		[JsonPropertyName("IsInvoiceCopy")]
+		public bool? IsInvoiceCopy { get; set; }
+		[JsonPropertyName("IsReceipt")]
+		public bool? IsReceipt { get; set; }
+		[JsonPropertyName("IsSent")]
+		public bool? IsSent { get; set; }
+		[JsonPropertyName("IsServiceDateView")]
+		public bool? IsServiceDateView { get; set; }
+		[JsonPropertyName("LimitedCustomFamily")]
+		public string? LimitedCustomFamily { get; set; }
+		[JsonPropertyName("Mode_")]
+		public string? Mode { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonPropertyName("NoteBold")]
+		public string? NoteBold { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("ShowTransSinceBalZero")]
+		public bool? ShowTransSinceBalZero { get; set; }
+		[JsonPropertyName("SinglePatient")]
+		public bool? SinglePatient { get; set; }
+		[JsonPropertyName("SmsSendStatus")]
+		public string? SmsSendStatus { get; set; }
+		[JsonPropertyName("StatementType")]
+		public string? StatementType { get; set; }
+		[JsonPropertyName("SuperFamily")]
+		public long? SuperFamily { get; set; }
+	}
+
+	public partial class StatementDeleteResult {
+		[JsonRequired]
+		[JsonPropertyName("Deleted")]
+		public List<long> Deleted { get; set; }=new List<long>();
+		[JsonPropertyName("DocumentsKept")]
+		public List<long>? DocumentsKept { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("NotDeleted")]
+		public List<StatementDeleteResultNotDeletedItem> NotDeleted { get; set; }=new List<StatementDeleteResultNotDeletedItem>();
+	}
+
+	public partial class StatementDeleteResultNotDeletedItem {
+		[JsonRequired]
+		[JsonPropertyName("Reason")]
+		public string Reason { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("StatementNum")]
+		public long StatementNum { get; set; }
+	}
+
+	public partial class StatementProd {
+		[JsonPropertyName("DocNum")]
+		public long? DocNum { get; set; }
+		[JsonPropertyName("FKey")]
+		public long? FKey { get; set; }
+		[JsonPropertyName("LateChargeAdjNum")]
+		public long? LateChargeAdjNum { get; set; }
+		[JsonPropertyName("ProdType")]
+		public string? ProdType { get; set; }
+		[JsonPropertyName("StatementNum")]
+		public long? StatementNum { get; set; }
+		[JsonPropertyName("StatementProdNum")]
+		public long? StatementProdNum { get; set; }
+	}
+
+	public partial class StatementProdList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<StatementProd> Items { get; set; }=new List<StatementProd>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class StatementUpdate {
+		[JsonPropertyName("DateRangeFrom")]
+		public DateOnly? DateRangeFrom { get; set; }
+		[JsonPropertyName("DateRangeTo")]
+		public DateOnly? DateRangeTo { get; set; }
+		[JsonPropertyName("DateSent")]
+		public DateOnly? DateSent { get; set; }
+		[JsonPropertyName("DocNum")]
+		public long? DocNum { get; set; }
+		[JsonPropertyName("EmailBody")]
+		public string? EmailBody { get; set; }
+		[JsonPropertyName("EmailSubject")]
+		public string? EmailSubject { get; set; }
+		[JsonPropertyName("HidePayment")]
+		public bool? HidePayment { get; set; }
+		[JsonPropertyName("Intermingled")]
+		public bool? Intermingled { get; set; }
+		[JsonPropertyName("IsInvoice")]
+		public bool? IsInvoice { get; set; }
+		[JsonPropertyName("IsInvoiceCopy")]
+		public bool? IsInvoiceCopy { get; set; }
+		[JsonPropertyName("IsReceipt")]
+		public bool? IsReceipt { get; set; }
+		[JsonPropertyName("IsSent")]
+		public bool? IsSent { get; set; }
+		[JsonPropertyName("IsServiceDateView")]
+		public bool? IsServiceDateView { get; set; }
+		[JsonPropertyName("LimitedCustomFamily")]
+		public string? LimitedCustomFamily { get; set; }
+		[JsonPropertyName("Mode_")]
+		public string? Mode { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonPropertyName("NoteBold")]
+		public string? NoteBold { get; set; }
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("ShowTransSinceBalZero")]
+		public bool? ShowTransSinceBalZero { get; set; }
+		[JsonPropertyName("SinglePatient")]
+		public bool? SinglePatient { get; set; }
+		[JsonPropertyName("SmsSendStatus")]
+		public string? SmsSendStatus { get; set; }
+		[JsonPropertyName("StatementType")]
+		public string? StatementType { get; set; }
+		[JsonPropertyName("SuperFamily")]
+		public long? SuperFamily { get; set; }
 	}
 
 	public partial class SwitchRecallTypeRequest {
@@ -5282,6 +5862,12 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("Body")]
 		public string Body { get; set; }="";
+	}
+
+	public partial class UpdateFamiliesAgingRequest {
+		[JsonRequired]
+		[JsonPropertyName("PatNums")]
+		public List<long> PatNums { get; set; }=new List<long>();
 	}
 
 	public partial class UpdateFrontdeskDeviceRequest {
@@ -6107,6 +6693,196 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool? StopsManualMessages { get; set; }
 		[JsonPropertyName("TestRecipients")]
 		public List<string>? TestRecipients { get; set; }
+	}
+
+	public partial class WorkflowStatementBillingOptions {
+		[JsonPropertyName("AgeOfAccount")]
+		public string? AgeOfAccount { get; set; }
+		[JsonPropertyName("BillingTypes")]
+		public List<long>? BillingTypes { get; set; }
+		[JsonPropertyName("ClinicNums")]
+		public List<long>? ClinicNums { get; set; }
+		[JsonPropertyName("DateRangeFrom")]
+		public DateOnly? DateRangeFrom { get; set; }
+		[JsonPropertyName("DateRangeTo")]
+		public DateOnly? DateRangeTo { get; set; }
+		[JsonPropertyName("DaysInsPendingExclude")]
+		public int? DaysInsPendingExclude { get; set; }
+		[JsonPropertyName("ExcludeBadAddresses")]
+		public bool? ExcludeBadAddresses { get; set; }
+		[JsonPropertyName("ExcludeIfUnsentProcs")]
+		public bool? ExcludeIfUnsentProcs { get; set; }
+		[JsonPropertyName("ExcludeInactive")]
+		public bool? ExcludeInactive { get; set; }
+		[JsonPropertyName("ExcludeInsPending")]
+		public bool? ExcludeInsPending { get; set; }
+		[JsonPropertyName("ExcludeLessThan")]
+		public decimal? ExcludeLessThan { get; set; }
+		[JsonPropertyName("ExcludeNegative")]
+		public bool? ExcludeNegative { get; set; }
+		[JsonPropertyName("IgnoreInPerson")]
+		public bool? IgnoreInPerson { get; set; }
+		[JsonPropertyName("IncludeChanged")]
+		public bool? IncludeChanged { get; set; }
+		[JsonPropertyName("InsFilingCodeNums")]
+		public List<long>? InsFilingCodeNums { get; set; }
+		[JsonPropertyName("InsFilingCodes")]
+		public string? InsFilingCodes { get; set; }
+		[JsonPropertyName("Intermingled")]
+		public bool? Intermingled { get; set; }
+		[JsonPropertyName("IsServiceDateView")]
+		public bool? IsServiceDateView { get; set; }
+		[JsonPropertyName("LastStatementBefore")]
+		public DateOnly? LastStatementBefore { get; set; }
+		[JsonPropertyName("Note")]
+		public string? Note { get; set; }
+		[JsonPropertyName("ShowTransSinceBalZero")]
+		public bool? ShowTransSinceBalZero { get; set; }
+		[JsonPropertyName("SinglePatient")]
+		public bool? SinglePatient { get; set; }
+		[JsonPropertyName("SuperFamily")]
+		public bool? SuperFamily { get; set; }
+		[JsonPropertyName("UseClinicDefaults")]
+		public bool? UseClinicDefaults { get; set; }
+	}
+
+	public partial class WorkflowStatementMailing {
+		[JsonPropertyName("AlertNum")]
+		public long? AlertNum { get; set; }
+		[JsonPropertyName("CancelReason")]
+		public string? CancelReason { get; set; }
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("DateMailed")]
+		public DateOnly? DateMailed { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("DateTimeCreated")]
+		public DateTimeOffset DateTimeCreated { get; set; }
+		[JsonPropertyName("DateTimePrinted")]
+		public DateTimeOffset? DateTimePrinted { get; set; }
+		[JsonPropertyName("MailedByUserNum")]
+		public long? MailedByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("MailingNum")]
+		public long MailingNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Pages")]
+		public int Pages { get; set; }
+		[JsonPropertyName("PrintedByUserNum")]
+		public long? PrintedByUserNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RunNum")]
+		public long RunNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("StatementNums")]
+		public List<long> StatementNums { get; set; }=new List<long>();
+	}
+
+	public partial class WorkflowStatementMailingList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<WorkflowStatementMailing> Items { get; set; }=new List<WorkflowStatementMailing>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class WorkflowStatementRun {
+		[JsonRequired]
+		[JsonPropertyName("Created")]
+		public int Created { get; set; }
+		[JsonPropertyName("CreatedByClinic")]
+		public List<WorkflowStatementRunCreatedByClinicItem>? CreatedByClinic { get; set; }
+		[JsonPropertyName("DateTimeEnd")]
+		public DateTimeOffset? DateTimeEnd { get; set; }
+		[JsonPropertyName("DateTimeStart")]
+		public DateTimeOffset? DateTimeStart { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Emailed")]
+		public int Emailed { get; set; }
+		[JsonPropertyName("Files")]
+		public List<WorkflowStatementRunFilesItem>? Files { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("JobNum")]
+		public long JobNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Kind")]
+		public string Kind { get; set; }="";
+		[JsonPropertyName("MailingNum")]
+		public long? MailingNum { get; set; }
+		[JsonPropertyName("Message")]
+		public string? Message { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Printed")]
+		public int Printed { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("RunNum")]
+		public long RunNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("SentElectronically")]
+		public int SentElectronically { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Skipped")]
+		public List<WorkflowStatementRunSkippedItem> Skipped { get; set; }=new List<WorkflowStatementRunSkippedItem>();
+		[JsonRequired]
+		[JsonPropertyName("State")]
+		public string State { get; set; }="";
+		[JsonPropertyName("StatementNumsCreated")]
+		public List<long>? StatementNumsCreated { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("StatementsDone")]
+		public int StatementsDone { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("StatementsTotal")]
+		public int StatementsTotal { get; set; }
+		[JsonPropertyName("Step")]
+		public string? Step { get; set; }
+		[JsonPropertyName("Waiting")]
+		public string? Waiting { get; set; }
+	}
+
+	public partial class WorkflowStatementRunCreatedByClinicItem {
+		[JsonRequired]
+		[JsonPropertyName("ClinicNum")]
+		public long ClinicNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Created")]
+		public int Created { get; set; }
+	}
+
+	public partial class WorkflowStatementRunFilesItem {
+		[JsonRequired]
+		[JsonPropertyName("ClinicNum")]
+		public long ClinicNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("FileName")]
+		public string FileName { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("FileNum")]
+		public long FileNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Statements")]
+		public int Statements { get; set; }
+	}
+
+	public partial class WorkflowStatementRunSkippedItem {
+		[JsonPropertyName("Detail")]
+		public string? Detail { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long PatNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("Reason")]
+		public string Reason { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("StatementNum")]
+		public long StatementNum { get; set; }
 	}
 
 	public partial class WorkflowTemplate {

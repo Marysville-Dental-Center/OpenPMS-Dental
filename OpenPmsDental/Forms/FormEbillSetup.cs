@@ -23,6 +23,11 @@ namespace OpenPmsDental {
 		private Ebill _eBillDefault;
 		///<summary>Corresponds to the output path/url of the 5 items in listElectBilling</summary>
 		private string[] _stringArrayOutputPaths=new string[5];
+		///<summary>SP-STMT: the sign-ins live in the OpenPMS API's key store, never shown back: whether each row has one (by EbillNum, from listEbills),
+		///and the sign-ins typed in this window, sent with setEbillCredentials once the rows are saved.</summary>
+		private bool _isApiWay;
+		private Dictionary<long,bool> _dictHasCredentials=new Dictionary<long,bool>();
+		private Dictionary<Ebill,(string userName,string password)> _dictCredentialsTyped=new Dictionary<Ebill,(string userName,string password)>();
 
 		public FormEbillSetup() {
 			InitializeComponent();
@@ -44,6 +49,16 @@ namespace OpenPmsDental {
 					+" in the Database Maintenance Tool before continuing.");
 				DialogResult=DialogResult.Cancel;
 				return;
+			}
+			_isApiWay=StatementRunL.IsApiWay();
+			if(_isApiWay) {
+				try {
+					_dictHasCredentials=OpenPmsDentalBusiness.Api.ApiStatements.ListEbills().Where(x => x.EbillNum!=null)
+						.ToDictionary(x => x.EbillNum.Value,x => x.HasCredentials==true);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MessageBox.Show(this,ex.Message);//The window still opens; saving says so again if the API is still out.
+				}
 			}
 			checkCreatePDF.Checked=PrefC.GetBool(PrefName.BillingElectCreatePDF);
 			checkIncludeAdjust.Checked=PrefC.GetBool(PrefName.BillingElectIncludeAdjustDescript);
@@ -133,13 +148,24 @@ namespace OpenPmsDental {
 			if(eBill.ClientAcctNumber!="") {//If the Ebill field is blank use default value.
 				textClientAcctNumber.Text=eBill.ClientAcctNumber;
 			}
-			textUserName.Text=_eBillDefault.ElectUserName;
-			if(eBill.ElectUserName!="") {//If the Ebill field is blank use default value.
-				textUserName.Text=eBill.ElectUserName;
+			if(_isApiWay) {
+				//SP-STMT: never shown back; the boxes take a new sign-in, and say when one is kept.
+				_dictCredentialsTyped.TryGetValue(eBill,out (string userName,string password) credentialsTyped);
+				textUserName.Text=credentialsTyped.userName??"";
+				textPassword.Text=credentialsTyped.password??"";
+				bool hasCredentials=eBill.EbillNum!=0 && _dictHasCredentials.TryGetValue(eBill.EbillNum,out bool has) && has;
+				textUserName.PlaceholderText=hasCredentials ? Lan.g(this,"(kept)") : "";
+				textPassword.PlaceholderText=hasCredentials ? Lan.g(this,"(kept)") : "";
 			}
-			textPassword.Text=GetPassword(_eBillDefault.ElectPassword);
-			if(eBill.ElectPassword!="") {//If the Ebill field is blank use default value.
-				textPassword.Text=GetPassword(eBill.ElectPassword);
+			else {
+				textUserName.Text=_eBillDefault.ElectUserName;
+				if(eBill.ElectUserName!="") {//If the Ebill field is blank use default value.
+					textUserName.Text=eBill.ElectUserName;
+				}
+				textPassword.Text=GetPassword(_eBillDefault.ElectPassword);
+				if(eBill.ElectPassword!="") {//If the Ebill field is blank use default value.
+					textPassword.Text=GetPassword(eBill.ElectPassword);
+				}
 			}
 			//If clinics are disabled and the eBill had a clinic specific enum, set it to default value.  May happen if clinics were previously enabled.
 			if(PrefC.HasClinicsEnabled) {
@@ -177,7 +203,22 @@ namespace OpenPmsDental {
 
 		///<summary>Saves the current Ebill information from the UI into the cache.</summary>
 		private void SaveEbill(Ebill eBill) {
-			if(eBill.ClinicNum==0) {//If the ebill being edited is for the defaults use what's in the text
+			if(_isApiWay) {
+				//SP-STMT: a typed sign-in goes to the API's key store on Save; the row's own columns are not written (the API empties them).
+				if(textUserName.Text!="" || textPassword.Text!="") {
+					_dictCredentialsTyped[eBill]=(textUserName.Text,textPassword.Text);
+				}
+				else {
+					_dictCredentialsTyped.Remove(eBill);
+				}
+				if(eBill.ClinicNum!=0 && (textClientAcctNumber.Text=="" || textClientAcctNumber.Text==_eBillDefault.ClientAcctNumber)) {
+					eBill.ClientAcctNumber="";//Blank or the same as the default: the default's.
+				}
+				else {
+					eBill.ClientAcctNumber=textClientAcctNumber.Text;
+				}
+			}
+			else if(eBill.ClinicNum==0) {//If the ebill being edited is for the defaults use what's in the text
 				eBill.ClientAcctNumber=textClientAcctNumber.Text;
 				eBill.ElectUserName=textUserName.Text;
 				eBill.ElectPassword=GetPassword(textPassword.Text,isDecrypted:true);
@@ -204,6 +245,24 @@ namespace OpenPmsDental {
 			}
 			eBill.PracticeAddress=(EbillAddress)comboPracticeAddr.SelectedIndex;
 			eBill.RemitAddress=(EbillAddress)comboRemitAddr.SelectedIndex;
+		}
+
+		///<summary>SP-STMT: the rows through the OpenPMS API (createEbill, updateEbill, deleteEbill), then each typed sign-in into its key store
+		///(setEbillCredentials). False with the reason shown when the API refused.</summary>
+		private bool SaveEbillsThroughApi() {
+			try {
+				if(Ebills.Sync(_listEbills,_listEbillsOld)) {//Includes the default Ebill
+					DataValid.SetInvalid(InvalidType.Ebills);//Also updates cache.
+				}
+				foreach(KeyValuePair<Ebill,(string userName,string password)> pair in _dictCredentialsTyped) {
+					OpenPmsDentalBusiness.Api.ApiStatements.SetEbillCredentials(pair.Key.EbillNum,pair.Value.userName,pair.Value.password);
+				}
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return false;
+			}
 		}
 
 		private void textStatementURL_KeyUp(object sender,KeyEventArgs e) {
@@ -290,7 +349,12 @@ namespace OpenPmsDental {
 			{
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
-			if(Ebills.Sync(_listEbills,_listEbillsOld)) {//Includes the default Ebill
+			if(_isApiWay) {
+				if(!SaveEbillsThroughApi()) {
+					return;
+				}
+			}
+			else if(Ebills.Sync(_listEbills,_listEbillsOld)) {//Includes the default Ebill
 				DataValid.SetInvalid(InvalidType.Ebills);//Also updates cache.
 			}
 			DialogResult=DialogResult.OK;

@@ -850,7 +850,13 @@ namespace OpenPmsDentalBusiness {
 			DataTable dataTableAccount=new DataTable("account");
 			if(doComputeAging) {
 				//run aging.-------------------------------------------------------
-				Ledgers.ComputeAging(pat.Guarantor,DateTime.Today);
+				try {
+					Ledgers.ComputeAging(pat.Guarantor,DateTime.Today);
+				}
+				catch(Api.ApiException ex) {
+					//SP-STMT: the API's updateAccountAging could not be reached or refused; the account shows the aging stored last.
+					Api.ApiLog.Write("Aging: the family of patient "+pat.PatNum+" kept its stored aging ("+ex.GetType().Name+").");
+				}
 			}
 			//Now, back to getting the tables------------------------------------------------------------------
 			DataRow dataRow;

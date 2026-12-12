@@ -378,7 +378,22 @@ namespace OpenPmsDental{
 					checkExcludeTxfr.Visible=true;
 				}
 				//Delete the archived copy of the statement
-				if(StatementCur.DocNum!=0){
+				if(StatementCur.DocNum!=0 && StatementRunL.IsApiWay()) {
+					//SP-STMT: the OpenPMS API deletes the document (the row and the file) and detaches it (deleteStatementDocument).
+					if(!StatementRunL.CanWrite(this,out _)) {
+						checkIsSent.Checked=true;
+						return;
+					}
+					try {
+						StatementCur.DocNum=OpenPmsDentalBusiness.Api.ApiStatements.DeleteDocument(StatementCur.StatementNum).DocNum;
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						MessageBox.Show(this,ex.Message);
+						checkIsSent.Checked=true;
+						return;
+					}
+				}
+				else if(StatementCur.DocNum!=0){
 					Patient patient=Patients.GetPat(StatementCur.PatNum);
 					string filePathPatImg=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 					List<Document> listDocuments=new List<Document>();
@@ -516,7 +531,13 @@ namespace OpenPmsDental{
 				Cursor=Cursors.Default;
 				return;
 			}
-			if(!SaveAsDocument(true)) {
+			if(StatementRunL.IsApiWay()) {
+				Cursor=Cursors.Default;
+				if(!PrintThroughApi()) {
+					return;
+				}
+			}
+			else if(!SaveAsDocument(true)) {
 				return;
 			}
 			Cursor=Cursors.Default;
@@ -630,6 +651,16 @@ namespace OpenPmsDental{
 			}
 			if(!SaveToDb()) {
 				return false;
+			}
+			if(StatementRunL.IsApiWay()) {
+				//SP-STMT: the OpenPMS API draws the statement and files it in the patient's documents (createStatementDocument); the e-mail attaches
+				//that document's file, as before.
+				Cursor=Cursors.Default;
+				if(!ArchiveThroughApi()) {
+					return false;
+				}
+				checkIsSent.Checked=true;
+				return true;
 			}
 			SheetDef sheetDef=SheetUtil.GetStatementSheetDef(StatementCur);
 			DataSet dataSet=null;
@@ -812,6 +843,11 @@ namespace OpenPmsDental{
 				Cursor=Cursors.Default;
 				return;
 			}
+			if(StatementRunL.IsApiWay()) {
+				Cursor=Cursors.Default;
+				PreviewThroughApi();
+				return;
+			}
 			SheetDef sheetDef=SheetUtil.GetStatementSheetDef(StatementCur);
 			DataSet dataSet=null;
 			if(checkSuperStatement.Checked || IsLimitedCustomStatement()) {
@@ -852,8 +888,113 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>SP-STMT: Print through the OpenPMS API. The statement (already saved as sent) is filed in the patient's documents when it has no
+		///document yet (createStatementDocument); an invoice that has one is drawn again (getStatementPdf, Fresh) so "Copy" shows. The PDF opens in
+		///the program's print preview. Returns false when the API refused.</summary>
+		private bool PrintThroughApi() {
+			bool isFresh=StatementCur.IsInvoice && StatementCur.DocNum!=0;
+			if(StatementCur.DocNum==0 && !ArchiveThroughApi()) {
+				return false;
+			}
+			byte[] pdf=GetPdfThroughApi(isFresh);
+			if(pdf==null) {
+				return false;
+			}
+			bool isPrinted=ShowPdf(pdf);
+			if(isPrinted && StatementCur.IsInvoice && checkIsInvoiceCopy.Visible) {//for foreign countries
+				StatementCur.IsInvoiceCopy=true;
+				return SaveThroughApi();
+			}
+			return true;
+		}
+
+		///<summary>SP-STMT: Preview through the OpenPMS API: the statement drawn now (getStatementPdf, Fresh), nothing filed. Printing it from the
+		///preview files it in the patient's documents and marks it sent, as printing from the old preview did.</summary>
+		private void PreviewThroughApi() {
+			byte[] pdf=GetPdfThroughApi(isFresh:true);
+			if(pdf==null || !ShowPdf(pdf)) {
+				return;
+			}
+			if(StatementCur.DocNum==0 && !ArchiveThroughApi()) {
+				return;
+			}
+			StatementCur.IsSent=true;
+			if(SaveThroughApi()) {
+				checkIsSent.Checked=true;
+				_isStatementNew=false;
+			}
+		}
+
+		///<summary>SP-STMT: createStatementDocument, with the window's two boxes. Copies the new DocNum and DateSent. Shows the reason and returns false
+		///when refused.</summary>
+		private bool ArchiveThroughApi() {
+			try {
+				Statement statement=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(StatementCur.StatementNum,checkShowLName.Checked,
+					checkExcludeTxfr.Checked);
+				StatementCur.DocNum=statement.DocNum;
+				StatementCur.DateSent=statement.DateSent;
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return false;
+			}
+		}
+
+		///<summary>SP-STMT: getStatementPdf with the window's two boxes; null with the reason shown when refused.</summary>
+		private byte[] GetPdfThroughApi(bool isFresh) {
+			byte[] pdf=null;
+			UI.ProgressWin progressWin=new UI.ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Drawing the statement...");
+			long statementNum=StatementCur.StatementNum;
+			bool isIncludePatientLastName=checkShowLName.Checked;
+			bool isExcludeTransfers=checkExcludeTxfr.Checked;
+			progressWin.ActionMain=() => pdf=OpenPmsDentalBusiness.Api.ApiStatements.GetPdf(statementNum,isFresh,isIncludePatientLastName,isExcludeTransfers);
+			try {
+				progressWin.ShowDialog();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+			if(progressWin.IsCancelled) {
+				return null;
+			}
+			return pdf;
+		}
+
+		///<summary>SP-STMT: shows the statement in the program's PDF preview. Returns whether Print was used.</summary>
+		private bool ShowPdf(byte[] pdf) {
+			using FormPdfPreview formPdfPreview=new FormPdfPreview();
+			formPdfPreview.Pdf=pdf;
+			formPdfPreview.Text=Lan.g(this,"Statement");
+			formPdfPreview.ShowDialog(this);
+			return formPdfPreview.IsPrintClicked;
+		}
+
+		///<summary>SP-STMT: updateStatement for StatementCur (Statements.Update goes through the API). Shows the reason and returns false when refused.
+		///</summary>
+		private bool SaveThroughApi() {
+			try {
+				Statements.Update(StatementCur);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return false;
+			}
+		}
+
 		///<summary>Opens the saved PDF for the document.</summary>
 		private void LaunchArchivedPdf(Patient patient) {
+			if(StatementRunL.IsApiWay()) {
+				//SP-STMT: the statement's document from the OpenPMS API (getStatementPdf), in the program's PDF preview.
+				byte[] pdf=GetPdfThroughApi(isFresh:false);
+				if(pdf!=null) {
+					ShowPdf(pdf);
+				}
+				return;
+			}
 			string filePathPatFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 			Document document=Documents.GetByNum(StatementCur.DocNum);
 			string fileName=ImageStore.GetFilePath(document,filePathPatFolder);
@@ -1212,7 +1353,12 @@ namespace OpenPmsDental{
 			//This is normal behavior. B47386 tried to fix this, but that was wrong.
 			//If saving a statement that doesn't yet have an image/doc, create one.
 			if(ListStatements==null && StatementCur.DocNum==0 && !_isFromBilling) {
-				SaveAsDocument(false);//needs to be called after the statement is inserted for the payment plan grid (if present)
+				if(StatementRunL.IsApiWay()) {
+					ArchiveThroughApi();//SP-STMT: createStatementDocument; a refusal is shown and the statement stays saved.
+				}
+				else {
+					SaveAsDocument(false);//needs to be called after the statement is inserted for the payment plan grid (if present)
+				}
 			}
 			if(checkExportCSV.Checked) {
 				Statements.SaveStatementAsCSV(StatementCur);
@@ -1327,14 +1473,21 @@ namespace OpenPmsDental{
 				StatementCur.IsInvoiceCopy=checkIsInvoiceCopy.Checked;
 				//Since Open Dental 25.1 an invoice stores its adjustment total in InsEst. Insert and Update store it too; this keeps StatementCur in step.
 				Statements.SetInvoiceAdjustmentTotal(StatementCur);
-				if(StatementCur.IsInvoice || !StatementCur.IsNew) {
-					Statements.Update(StatementCur);
-					StatementCur.IsNew=false;
+				try {
+					if(StatementCur.IsInvoice || !StatementCur.IsNew) {
+						Statements.Update(StatementCur);
+						StatementCur.IsNew=false;
+					}
+					else {//not an invoice and IsNew so insert
+						StatementCur.StatementNum=Statements.Insert(StatementCur);
+						textInvoiceNum.Text=StatementCur.StatementNum.ToString();
+						StatementCur.IsNew=false;//so that if we run this again, it will not do a second insert.
+					}
 				}
-				else {//not an invoice and IsNew so insert
-					StatementCur.StatementNum=Statements.Insert(StatementCur);
-					textInvoiceNum.Text=StatementCur.StatementNum.ToString();
-					StatementCur.IsNew=false;//so that if we run this again, it will not do a second insert.
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//SP-STMT: the OpenPMS API refused the statement; the reason is its own.
+					Cursor=Cursors.Default;
+					MessageBox.Show(this,ex.Message);
+					return false;
 				}
 				return true;
 			}
@@ -1405,7 +1558,14 @@ namespace OpenPmsDental{
 						ListStatements[i].DateRangeFrom=dateFrom;
 					}
 				}
-				Statements.Update(ListStatements[i]);//never new
+				try {
+					Statements.Update(ListStatements[i]);//never new
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//SP-STMT: the OpenPMS API refused it; those before it stay saved.
+					Cursor=Cursors.Default;
+					MessageBox.Show(this,ex.Message);
+					return false;
+				}
 			}
 			return true;
 		}

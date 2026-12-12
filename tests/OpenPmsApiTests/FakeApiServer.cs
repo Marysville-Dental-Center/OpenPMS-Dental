@@ -126,6 +126,8 @@ namespace OpenPmsApi.Tests {
 		public FakeRecallsApi Recalls { get; }=new FakeRecallsApi();
 		///<summary>OS-VENDOR: the program links (/programlinks, /carecredit, /paysimple, /transworld) this server serves, or null (none).</summary>
 		public FakeProgramLinksApi? ProgramLinks { get; set; }
+		///<summary>SP-STMT: the statements area and aging this server serves, or null (none).</summary>
+		public FakeStatementsApi? Statements { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -316,6 +318,9 @@ namespace OpenPmsApi.Tests {
 				Predeterminations?.AddToCapabilities(systemCapabilities);
 				Billing?.AddToCapabilities(systemCapabilities);
 				ProgramLinks?.AddToCapabilities(systemCapabilities);
+				if(Statements!=null) {
+					systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
+				}
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
@@ -333,6 +338,10 @@ namespace OpenPmsApi.Tests {
 			//OS-BILLING: the billing runs (and their Stop), payment plans and program links, when a test gave the server them (FakeBillingChargesApi).
 			if(Billing!=null && Billing.IsMine(path)) {
 				return Billing.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//SP-STMT: the statements area and aging, when a test gave the server them (FakeStatementsApi), before the rest of /workflow/.
+			if(Statements!=null && FakeStatementsApi.IsPath(path)) {
+				return Statements.Answer(recordedRequest,method,path);
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";

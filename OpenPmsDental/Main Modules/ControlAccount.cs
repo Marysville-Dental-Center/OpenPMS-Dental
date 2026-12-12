@@ -1408,6 +1408,10 @@ namespace OpenPmsDental {
 				statement.SuperFamily=_patient.SuperFamily;
 			}
 			ApplyServiceDateViewToNewStatement(statement);//M2-SDV
+			if(StatementRunL.IsApiWay()) {
+				InvoiceThroughApi(statement,table,listDataRowsSuperFam);
+				return;
+			}
 			Statements.Insert(statement);
 			statement.IsNew=true;
 			List<Procedure> listProceduresForPat=Procedures.Refresh(_patient.PatNum);
@@ -1467,6 +1471,87 @@ namespace OpenPmsDental {
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			ModuleSelected(_patient.PatNum);
+		}
+
+		///<summary>SP-STMT: the invoice through the OpenPMS API (createStatementInvoice): the statement and its items' links in one step, the API's own
+		///checks (already invoiced, future dates) refusing it as a whole. Printing and e-mailing happen in the Statement window; when it is not
+		///closed with OK the invoice is deleted again (deleteStatements), which frees its items.</summary>
+		private void InvoiceThroughApi(Statement statement,DataTable table,List<DataRow> listDataRowsSuperFam) {
+			List<long> listProcNums=new List<long>();
+			List<long> listAdjNums=new List<long>();
+			List<long> listPayPlanChargeNums=new List<long>();
+			for(int i=0;i<gridAccount.SelectedIndices.Length;i++) {
+				DataRow dataRow=table.Rows[gridAccount.SelectedIndices[i]];
+				if(dataRow["ProcNum"].ToString()!="0") {
+					listProcNums.Add(PIn.Long(dataRow["ProcNum"].ToString()));
+				}
+				else if(dataRow["PayPlanChargeNum"].ToString()!="0") {
+					listPayPlanChargeNums.Add(PIn.Long(dataRow["PayPlanChargeNum"].ToString()));
+				}
+				else {
+					listAdjNums.Add(PIn.Long(dataRow["AdjNum"].ToString()));
+				}
+			}
+			for(int i=0;i<listDataRowsSuperFam.Count;i++) {
+				long priKey=PIn.Long(listDataRowsSuperFam[i]["PriKey"].ToString());
+				if(listDataRowsSuperFam[i]["ChargeType"].ToString()!="") {//payplan
+					listPayPlanChargeNums.Add(priKey);
+				}
+				else if(listDataRowsSuperFam[i]["AdjType"].ToString()!="") {//adjustment
+					listAdjNums.Add(priKey);
+				}
+				else {
+					listProcNums.Add(priKey);
+				}
+			}
+			if(!StatementRunL.CanWrite(FindForm(),out _)) {
+				return;
+			}
+			Statement statementInvoice;
+			try {
+				statementInvoice=OpenPmsDentalBusiness.Api.ApiStatements.CreateInvoice(_patient.PatNum,statement.SuperFamily,listProcNums.Distinct().ToList(),
+					listAdjNums.Distinct().ToList(),listPayPlanChargeNums.Distinct().ToList(),statement.IsServiceDateView);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			statementInvoice.IsNew=true;
+			using(FormStatementOptions formStatementOptions=new FormStatementOptions()) {
+				formStatementOptions.StatementCur=statementInvoice;
+				formStatementOptions.ShowDialog();
+				if(formStatementOptions.DialogResult!=DialogResult.OK) {
+					DeleteStatementsThroughApi(statementInvoice);
+				}
+			}
+			Signalods.SetInvalid(InvalidType.BillingList);
+			ModuleSelected(_patient.PatNum);
+		}
+
+		///<summary>SP-STMT: deletes a statement this module just made and the user dropped (deleteStatements, from the Account module); a refusal is
+		///shown.</summary>
+		private void DeleteStatementsThroughApi(Statement statement) {
+			try {
+				Statements.DeleteStatements(new List<Statement> { statement },from:OpenPmsDentalBusiness.Api.ApiStatements.FromAccountModule);
+			}
+			catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException) {
+				MessageBox.Show(this,ex.Message);
+			}
+		}
+
+		///<summary>SP-STMT: a limited statement through the OpenPMS API (createLimitedStatement, in Statements.CreateLimitedStatement); null with the
+		///reason shown when refused.</summary>
+		private Statement CreateLimitedStatementShown(List<long> listPatNums,long patNumStatement,List<long> listPayClaimNums,List<long> listAdjNums,
+			List<long> listPayNums,List<long> listProcNums,long superFamily=0,EnumLimitedCustomFamily limitedCustomFamily=EnumLimitedCustomFamily.None)
+		{
+			try {
+				return Statements.CreateLimitedStatement(listPatNums,patNumStatement,listPayClaimNums,listAdjNums,listPayNums,listProcNums,
+					superFamily:superFamily,limitedCustomFamily:limitedCustomFamily);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
 		}
 
 		private void menuItemInsPayPlan_Click(object sender,EventArgs e) {
@@ -1540,13 +1625,16 @@ namespace OpenPmsDental {
 			if(listPatNums.Count==1) {//If only one patient is selected
 				patNumStatement=_patient.PatNum; //Use the patient's info on statement instead of the guarantor's.
 			}
-			Statement statement=Statements.CreateLimitedStatement(listPatNums,patNumStatement,listPayClaimNums,listAdjNums,listPayNums,listProcNums);
+			Statement statement=CreateLimitedStatementShown(listPatNums,patNumStatement,listPayClaimNums,listAdjNums,listPayNums,listProcNums);
+			if(statement==null) {
+				return;
+			}
 			//All printing and emailing will be done from within the form:
 			using FormStatementOptions formStatementOptions=new FormStatementOptions();
 			formStatementOptions.StatementCur=statement;
 			formStatementOptions.ShowDialog();
 			if(formStatementOptions.DialogResult!=DialogResult.OK) {
-				Statements.DeleteStatements(new List<Statement> { statement });//detached from adjustments, procedurelogs, and paysplits as well
+				DeleteStatementsThroughApi(statement);//detached from adjustments, procedurelogs, and paysplits as well
 			}
 			ModuleSelected(_patient.PatNum);
 		}
@@ -1704,13 +1792,16 @@ namespace OpenPmsDental {
 					patNumStatement=_patient.PatNum;
 				}
 			}
-			statementLimited=Statements.CreateLimitedStatement(listPatNums,patNumStatement,listPayClaimNums,listAdjNums,listPayNums,listProcNums,superFamily:superFamNum,limitedCustomFamily:limitedCustomFamily);
+			statementLimited=CreateLimitedStatementShown(listPatNums,patNumStatement,listPayClaimNums,listAdjNums,listPayNums,listProcNums,superFamily:superFamNum,limitedCustomFamily:limitedCustomFamily);
+			if(statementLimited==null) {
+				return;
+			}
 			//All printing and emailing will be done from within the form:
 			using FormStatementOptions formStatementOptions=new FormStatementOptions();
 			formStatementOptions.StatementCur=statementLimited;
 			formStatementOptions.ShowDialog();
 			if(formStatementOptions.DialogResult!=DialogResult.OK) {
-				Statements.DeleteStatements(new List<Statement> { statementLimited });//detached from adjustments, procedurelogs, and paysplits as well
+				DeleteStatementsThroughApi(statementLimited);//detached from adjustments, procedurelogs, and paysplits as well
 			}
 			ModuleSelected(_patient.PatNum);
 		}
@@ -4303,8 +4394,12 @@ namespace OpenPmsDental {
 
 		/// <summary>Saves the statement.  Attaches a pdf to it by creating a doc object.  Prints it or emails it.  </summary>
 		private void PrintStatement(Statement statement) {
-			Cursor=Cursors.WaitCursor;
 			ApplyServiceDateViewToNewStatement(statement);//M2-SDV
+			if(StatementRunL.IsApiWay()) {
+				PrintStatementThroughApi(statement);
+				return;
+			}
+			Cursor=Cursors.WaitCursor;
 			Statements.Insert(statement);
 			SheetDef sheetDef=SheetUtil.GetStatementSheetDef(statement);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,statement.PatNum,statement.HidePayment);
@@ -4419,6 +4514,65 @@ namespace OpenPmsDental {
 				Statements.SyncStatementProdsForStatement(dataSet,statement.StatementNum,statement.DocNum);
 			}
 			Cursor=Cursors.Default;
+		}
+
+		///<summary>SP-STMT: the toolbar's Statement, Receipt and E-mail Statement through the OpenPMS API: the statement is saved (createStatement), drawn
+		///and filed in the patient's documents with its statement products (createStatementDocument), then e-mailed (the document's file attached,
+		///as before) or shown in the program's print preview (getStatementPdf). A dropped e-mail deletes the statement and its document again.</summary>
+		private void PrintStatementThroughApi(Statement statement) {
+			if(!StatementRunL.CanWrite(FindForm(),out _)) {
+				return;
+			}
+			byte[] pdf=null;
+			UI.ProgressWin progressWin=new UI.ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Drawing the statement...");
+			bool isEmail=statement.Mode_==StatementMode.Email;
+			progressWin.ActionMain=() => {
+				statement.StatementNum=Statements.Insert(statement);
+				Statement statementFiled=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(statement.StatementNum,false,false);
+				statement.DocNum=statementFiled.DocNum;
+				statement.DateSent=statementFiled.DateSent;
+				if(!isEmail) {
+					pdf=OpenPmsDentalBusiness.Api.ApiStatements.GetPdf(statement.StatementNum,false,false,false);
+				}
+			};
+			try {
+				progressWin.ShowDialog();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(!isEmail) {
+				if(pdf!=null) {
+					using FormPdfPreview formPdfPreview=new FormPdfPreview();
+					formPdfPreview.Pdf=pdf;
+					formPdfPreview.Text=statement.IsReceipt ? Lan.g(this,"Receipt") : Lan.g(this,"Statement");
+					formPdfPreview.ShowDialog(FindForm());
+				}
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
+				return;
+			}
+			Patient patientGuarantor=Patients.GetPat(statement.PatNum);
+			string guarFolder=ImageStore.GetPatientFolder(patientGuarantor,ImageStore.GetPreferredAtoZpath());
+			EmailMessage emailMessage=EmailMessages.CreateEmailMessageForStatement(statement,patientGuarantor,guarFolder);
+			using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,EmailAddresses.GetByClinic(patientGuarantor.ClinicNum));
+			formEmailMessageEdit.IsNew=true;
+			formEmailMessageEdit.ShowDialog();
+			if(formEmailMessageEdit.DialogResult==DialogResult.Cancel) {
+				try {
+					//The user just made it: its document goes with it.
+					Statements.DeleteStatements(new List<Statement> { statement },forceImageDelete:true,from:OpenPmsDentalBusiness.Api.ApiStatements.FromAccountModule);
+				}
+				catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException) {
+					MessageBox.Show(this,ex.Message);
+				}
+			}
 		}
 
 		private int SortPatientListBySuperFamily(Patient patient1,Patient patient2) {

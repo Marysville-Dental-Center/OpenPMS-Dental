@@ -291,3 +291,42 @@ listPaySimpleWebhooks
 deletePaySimpleWebhook
 sendTransworldPlacements
 updateTransworldAccountStatus
+# SP-STMT (docs/specs/scheduled-processes-api.md, section 4): the statements area and aging through the API (feature StatementsArea on
+# /statements; Statements and Aging on /workflow/jobs): statement writes, their documents and PDFs, the billing runs and their print batches,
+# late charges' statement products, e-bills and dunning messages, and every aging run.
+createStatement
+getStatement
+updateStatement
+deleteStatements
+detachStatementDocument
+createStatementInvoice
+createLimitedStatement
+deleteStatementDocument
+createStatementDocument
+setStatementProdsLateCharge
+clearStatementProdsLateCharge
+listEbills
+createEbill
+updateEbill
+getEbill
+deleteEbill
+setEbillCredentials
+getDunning
+createDunning
+updateDunning
+deleteDunning
+updateAccountAging
+updateFamiliesAging
+runAging
+getAgingRunProgress
+createBillingStatements
+sendStatements
+getStatementRun
+getStatementRunFile
+getStatementPdf
+listStatementMailings
+getStatementMailing
+getStatementMailingDocument
+markStatementMailingPrinted
+markStatementMailingMailed
+cancelStatementMailing

@@ -349,57 +349,11 @@ namespace OpenPmsDental {
 		}
 
 		#region Methods For All Tabs
-		///<summary>If aging happened automatically, like on load, pass in isAutomatic=true. Runs enterprise aging. Returns false if there are any errors while running aging. Changes to this method will also need to be made to OpenDentalService.ProcessStatements.RunAgingEnterprise().</summary>
+		///<summary>If aging happened automatically, like on load, pass in isAutomatic=true. Runs enterprise aging. Returns false if there are any errors while running aging.
+		///SP-STMT: a run of the OpenPMS API's Aging job (AgingRunL), which writes the aging's security log entries; isAutomatic no longer changes them.</summary>
 		private bool RunAgingEnterprise(bool isAutomatic) {
 			_listClinicBalBegans=new List<ClinicBalBegans>();
-			DateTime dtNow=MiscData.GetNowDateTime();
-			DateTime dtToday=dtNow.Date;
-			DateTime dateLastAging=PrefC.GetDate(PrefName.DateLastAging);
-			string msgText=Lan.g(this,"Aging has already been calculated for")+" "+dtToday.ToShortDateString()+" "
-				+Lan.g(this,"and does not normally need to run more than once per day.")+"\r\n\r\n"+Lan.g(this,"Run anyway?");
-			if(dateLastAging.Date==dtToday.Date && MessageBox.Show(this,msgText,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
-				return true;
-			}
-			Prefs.RefreshCache();
-			if(!PrefC.IsAgingAllowedToStart()) {
-				msgText=Lan.g(this,"In order to manage accounts receivable, aging must be calculated, but you cannot run aging until it has finished the current "
-					+"calculations which began on")+" "+PrefC.GetDateT(PrefName.AgingBeginDateTime).ToString()+".\r\n"+Lans.g(this,"If you believe the current aging process has finished, "
-					+"a user with SecurityAdmin permission can manually clear the date and time by going to Setup | Preferences | Account - General and pressing the 'Clear' button.");
-				MessageBox.Show(this,msgText);
-				return false;
-			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AgingRan,0,"Starting Aging - AR Manager");
-			Prefs.UpdateString(PrefName.AgingBeginDateTime,POut.DateT(dtNow,false));//get lock on pref to block others
-			Signalods.SetInvalid(InvalidType.Prefs);//signal a cache refresh so other computers will have the updated pref as quickly as possible
-			msgText=Lan.g(this,"Calculating enterprise aging for all patients as of")+" "+dtToday.ToShortDateString()+"...";
-			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=() => { 
-				Ledgers.ComputeAging(0,dtToday);
-				Prefs.UpdateString(PrefName.DateLastAging,POut.Date(dtToday,false));
-			};
-			progressOD.StartingMessage=msgText;
-			progressOD.TestSleep=true;
-			try{
-				progressOD.ShowDialog();
-			}
-			catch(Exception ex){
-				Ledgers.AgingExceptionHandler(ex,this);
-			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AgingRan,0,"Aging Complete - AR Manager");
-			Prefs.UpdateString(PrefName.AgingBeginDateTime,"");//clear lock on pref whether aging was successful or not
-			Signalods.SetInvalid(InvalidType.Prefs);
-			AgingRanAuditHelper(isAutomatic);
-			return progressOD.IsSuccess;
-		}
-
-		///<summary>Creates "Aging Ran" audit trail entries.</summary>
-		private void AgingRanAuditHelper(bool isAutomatic) {
-			if(isAutomatic) {
-				SecurityLogs.MakeLogEntry(EnumPermType.AgingRan,0,"Aging Ran Automatically - AR Manager");
-			}
-			else {
-				SecurityLogs.MakeLogEntry(EnumPermType.AgingRan,0,"Aging Ran - AR Manager");
-			}
+			return AgingRunL.RunAging(this,OpenPmsDentalBusiness.Api.AgingRunWhen.AskWhenDoneToday);
 		}
 
 		private void RefreshAll() {

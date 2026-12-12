@@ -1,0 +1,383 @@
+// SP-STMT (docs/specs/scheduled-processes-api.md, section 4): the statements area and aging through the OpenPMS API: the program's own business
+// methods with the area routed, against the fake API's statements part (FakeStatementsApi). No database exists in this suite, so any direct database
+// access by a routed method fails: the write guard. Also the adapter's mapping, the ETags, the runs and print batches, and the answers it turns into
+// the program's messages. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class StatementsApiTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private FakeStatementsApi Fake => _server.Statements!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.Statements=new FakeStatementsApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiConnection.ETags.Clear();
+			ApiStatements.FuncGetSessionOverride=() => _session;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Statements;
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiStatements.FuncGetSessionOverride=null;
+			ApiConnection.ETags.Clear();
+			_transport.Dispose();
+			_server.Dispose();
+		}
+
+		private static B.Statement NewStatement(long patNum) {
+			return new B.Statement { PatNum=patNum,DateSent=new DateTime(2026,12,12),DateRangeFrom=new DateTime(2026,11,1),DateRangeTo=new DateTime(2026,12,12),
+				Note="Thank you.",NoteBold="",Mode_=B.StatementMode.InPerson,HidePayment=false,SinglePatient=true,Intermingled=false,IsSent=false,
+				StatementType=B.StmtType.NotSet,EmailSubject="",EmailBody="" };
+		}
+
+		#region Statements
+		[TestMethod]
+		public void Insert_Routed_CreateStatement_NumberAndComputedFiguresSetBack() {
+			B.Statement statement=NewStatement(5001);
+			long statementNum=B.Statements.Insert(statement);
+			Assert.IsTrue(statementNum>0);
+			Assert.AreEqual(statementNum,statement.StatementNum);
+			Assert.AreEqual(125.50,statement.BalTotal,0.001,"The API computes the balance; the program takes it back.");
+			Assert.IsTrue(statement.IsBalValid);
+			Assert.AreEqual("POST /statements",Fake.ListRequests.Single());
+			Statement statementApi=Fake.DictStatements[statementNum];
+			Assert.AreEqual(5001L,statementApi.PatNum);
+			Assert.AreEqual("InPerson",statementApi.Mode);
+			Assert.AreEqual("Thank you.",statementApi.Note);
+			Assert.AreEqual(new DateOnly(2026,11,1),statementApi.DateRangeFrom);
+		}
+
+		[TestMethod]
+		public void Update_Routed_ReadsForTheETag_PutsWithIfMatch_NeverSendsDocNum() {
+			long statementNum=Fake.Add(5002).StatementNum!.Value;
+			B.Statement statement=ApiStatements.Get(statementNum);
+			statement.Note="Second notice";
+			statement.DocNum=999;//Only the document operations set it.
+			Fake.ListRequests.Clear();
+			B.Statements.Update(statement);
+			CollectionAssert.AreEqual(new[] { "GET /statements/"+statementNum,"PUT /statements/"+statementNum },Fake.ListRequests);
+			Assert.AreEqual("Second notice",Fake.DictStatements[statementNum].Note);
+			Assert.AreEqual(0L,Fake.DictStatements[statementNum].DocNum??0,"DocNum is not sent.");
+			Assert.IsFalse(Fake.ListBodies.Last().Item2.Contains("\"DocNum\"",StringComparison.Ordinal));
+		}
+
+		[TestMethod]
+		public void Update_WithOld_NothingChanged_NoRequest() {
+			long statementNum=Fake.Add(5003).StatementNum!.Value;
+			B.Statement statement=ApiStatements.Get(statementNum);
+			Fake.ListRequests.Clear();
+			Assert.IsFalse(B.Statements.Update(ApiStatements.Get(statementNum),statement));
+			Assert.AreEqual(1,Fake.ListRequests.Count,"Only the read of this test.");
+			B.Statement statementNew=ApiStatements.Get(statementNum);
+			statementNew.IsSent=true;
+			Assert.IsTrue(B.Statements.Update(statementNew,statement));
+			Assert.IsTrue(Fake.DictStatements[statementNum].IsSent);
+		}
+
+		[TestMethod]
+		public void MarkSent_Routed_UpdateStatement_SentAndDate() {
+			long statementNum=Fake.Add(5004).StatementNum!.Value;
+			B.Statements.MarkSent(statementNum,new DateTime(2026,12,11));
+			Assert.IsTrue(Fake.DictStatements[statementNum].IsSent);
+			Assert.AreEqual(new DateOnly(2026,12,11),Fake.DictStatements[statementNum].DateSent);
+		}
+
+		[TestMethod]
+		public void DeleteStatements_Routed_DocumentsAndFrom_RefusalThrowsWithReason() {
+			long statementNum1=Fake.Add(5005).StatementNum!.Value;
+			long statementNum2=Fake.Add(5005).StatementNum!.Value;
+			B.Statements.DeleteStatements(new List<B.Statement> { new B.Statement { StatementNum=statementNum1 } });
+			B.Statements.DeleteStatements(new List<B.Statement> { new B.Statement { StatementNum=statementNum2 } },forceImageDelete:true,
+				from:ApiStatements.FromAccountModule);
+			Assert.AreEqual("WhenPermitted",Fake.ListDeletes[0].documents);
+			Assert.AreEqual("StatementWindow",Fake.ListDeletes[0].from);
+			Assert.AreEqual("Cancelled",Fake.ListDeletes[1].documents);
+			Assert.AreEqual("AccountModule",Fake.ListDeletes[1].from);
+			Assert.AreEqual(0,Fake.DictStatements.Count);
+			long statementNum3=Fake.Add(5006).StatementNum!.Value;
+			Fake.DictDeleteRefusals[statementNum3]="The statement's document is in use.";
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(
+				() => B.Statements.DeleteStatements(new List<B.Statement> { new B.Statement { StatementNum=statementNum3 } }));
+			StringAssert.Contains(ex.Message,"The statement's document is in use.");
+		}
+
+		[TestMethod]
+		public void DeleteAll_Routed_BillingList_DocumentsNever_InChunks() {
+			List<long> listStatementNums=Enumerable.Range(0,1500).Select(x => Fake.Add(6000+x).StatementNum!.Value).ToList();
+			B.Statements.DeleteAll(listStatementNums);
+			Assert.AreEqual(2,Fake.ListDeletes.Count,"At most 1000 a call.");
+			Assert.AreEqual(1000,Fake.ListDeletes[0].statementNums.Count);
+			Assert.IsTrue(Fake.ListDeletes.All(x => x.documents=="Never" && x.from=="BillingList"));
+			Assert.AreEqual(0,Fake.DictStatements.Count);
+		}
+
+		[TestMethod]
+		public void DetachDocFromStatements_Routed_DetachStatementDocument() {
+			Statement statement=Fake.Add(5007);
+			statement.DocNum=77;
+			B.Statements.DetachDocFromStatements(77);
+			CollectionAssert.AreEqual(new[] { 77L },Fake.ListDocsDetached);
+			Assert.AreEqual(0L,statement.DocNum);
+			Fake.ListRequests.Clear();
+			B.Statements.DetachDocFromStatements(0);
+			Assert.AreEqual(0,Fake.ListRequests.Count,"Nothing to detach for no document.");
+		}
+
+		[TestMethod]
+		public void DirectWrites_Routed_Refused() {
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.Statements.InsertMany(new List<B.Statement> { NewStatement(5008) }));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.Statements.AttachDoc(1,new B.Document { DocNum=2 }));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.Statements.SyncStatementProdsForStatement(new System.Data.DataSet(),1,2));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.StatementProds.SyncForMultipleStatements(new List<B.StatementData>()));
+			Assert.AreEqual(0,Fake.ListRequests.Count);
+		}
+
+		[TestMethod]
+		public void CreateLimitedStatement_Routed_OneCall_WithItsLinks() {
+			B.Statement statement=B.Statements.CreateLimitedStatement(new List<long> { 5009,5010 },5009,new List<long> { 31 },new List<long> { 41 },
+				new List<long> { 51 },new List<long> { 61,62 },superFamily:0,B.EnumLimitedCustomFamily.Family);
+			Assert.IsTrue(statement.StatementNum>0);
+			Assert.AreEqual(B.StmtType.LimitedStatement,statement.StatementType);
+			Assert.AreEqual(B.EnumLimitedCustomFamily.Family,statement.LimitedCustomFamily);
+			Assert.AreEqual("POST /statements/Limited",Fake.ListRequests.Single());
+			string body=Fake.ListBodies.Single().Item2;
+			StringAssert.Contains(body,"\"ProcNums\":[61,62]");
+			StringAssert.Contains(body,"\"PatNums\":[5009,5010]");
+		}
+
+		[TestMethod]
+		public void Documents_CreateAndDelete_AndPdf_FreshAsAsked() {
+			long statementNum=Fake.Add(5011).StatementNum!.Value;
+			B.Statement statement=ApiStatements.CreateDocument(statementNum,isIncludePatientLastName:false,isExcludeTransfers:false);
+			Assert.AreNotEqual(0L,statement.DocNum);
+			byte[] pdf=ApiStatements.GetPdf(statementNum,isFresh:true,isIncludePatientLastName:false,isExcludeTransfers:false);
+			Assert.IsTrue(ApiStatements.IsPdf(pdf));
+			StringAssert.Contains(Encoding.ASCII.GetString(pdf),"fresh=true");
+			StringAssert.Contains(Fake.ListRequests.Last(),"Fresh=true");
+			statement=ApiStatements.DeleteDocument(statementNum);
+			Assert.AreEqual(0L,statement.DocNum);
+			Fake.IsLayoutUnusable=true;
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiStatements.GetPdf(statementNum,false,false,false));
+			Assert.AreEqual(422,ex.Status);
+			Assert.IsFalse(ex.Message.Contains("Synthetic detail",StringComparison.Ordinal),"The problem's detail never reaches the user.");
+		}
+		#endregion Statements
+
+		#region Late charges, e-bills, dunning
+		[TestMethod]
+		public void LateCharges_SetAndClear_Routed() {
+			B.StatementProds.UpdateLateChargeAdjNumForMany(900,new List<long> { 1,2 },new List<long>(),null!,new DateTime(2026,12,1));
+			SetStatementProdsLateChargeRequest request=Fake.ListLateChargesSet.Single();
+			Assert.AreEqual(900L,request.AdjNum);
+			CollectionAssert.AreEqual(new[] { 1L,2L },request.ProcNums);
+			Assert.AreEqual(new DateOnly(2026,12,1),request.DateMax);
+			B.StatementProds.UpdateLateChargeAdjNumForMany(0,900,901);
+			CollectionAssert.AreEqual(new[] { 900L,901L },Fake.ListLateChargesCleared);
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.StatementProds.UpdateLateChargeAdjNumForMany(902,900));
+		}
+
+		[TestMethod]
+		public void Ebills_Sync_CreatesUpdatesDeletes_CredentialsOnlyThroughTheirOperation() {
+			List<B.Ebill> listOld=new List<B.Ebill>();
+			B.Ebill ebillDefault=new B.Ebill { ClinicNum=0,ClientAcctNumber="ACCT-1",PracticeAddress=B.EbillAddress.PracticePhysical,
+				RemitAddress=B.EbillAddress.PracticeBilling,ElectUserName="should-not-be-sent",ElectPassword="should-not-be-sent" };
+			Assert.IsTrue(B.Ebills.Sync(new List<B.Ebill> { ebillDefault },listOld));
+			Assert.AreNotEqual(0L,ebillDefault.EbillNum);
+			Assert.IsFalse(Fake.ListBodies.Any(x => x.Item2.Contains("should-not-be-sent",StringComparison.Ordinal)),"The sign-in never goes with the row.");
+			B.Ebill ebillOld=ebillDefault.Copy();
+			B.Ebill ebillNew=ebillDefault.Copy();
+			ebillNew.ClientAcctNumber="ACCT-2";
+			Assert.IsTrue(B.Ebills.Sync(new List<B.Ebill> { ebillNew },new List<B.Ebill> { ebillOld }));
+			Assert.AreEqual("ACCT-2",Fake.DictEbills[ebillDefault.EbillNum].ClientAcctNumber);
+			Assert.IsFalse(B.Ebills.Sync(new List<B.Ebill> { ebillNew },new List<B.Ebill> { ebillNew.Copy() }),"Nothing changed.");
+			ApiStatements.SetEbillCredentials(ebillDefault.EbillNum,"office-user","synthetic-secret");
+			Assert.IsTrue(Fake.DictEbills[ebillDefault.EbillNum].HasCredentials);
+			Assert.IsTrue(ApiStatements.ListEbills().Single().HasCredentials);
+			Assert.IsTrue(B.Ebills.Sync(new List<B.Ebill>(),new List<B.Ebill> { ebillNew }));
+			Assert.AreEqual(0,Fake.DictEbills.Count);
+		}
+
+		[TestMethod]
+		public void Dunnings_InsertUpdateDelete_Routed() {
+			B.Dunning dunning=new B.Dunning { DunMessage="Please pay.",BillingType=0,AgeAccount=30,InsIsPending=B.YN.Unknown,MessageBold="",
+				EmailSubject="",EmailBody="",ClinicNum=0 };
+			long dunningNum=B.Dunnings.Insert(dunning);
+			Assert.AreEqual(dunningNum,dunning.DunningNum);
+			dunning.DunMessage="Please pay soon.";
+			B.Dunnings.Update(dunning);
+			Assert.AreEqual("Please pay soon.",Fake.DictDunnings[dunningNum].DunMessage);
+			B.Dunnings.Delete(dunning);
+			Assert.AreEqual(0,Fake.DictDunnings.Count);
+		}
+		#endregion Late charges, e-bills, dunning
+
+		#region Aging
+		[TestMethod]
+		public void ComputeAging_OneFamily_UpdateAccountAging_SeveralUpdateFamiliesAging_AllRefused() {
+			B.Ledgers.ComputeAging(5012,DateTime.Today);
+			Assert.AreEqual("POST /accountmodules/5012/Aging",Fake.ListRequests.Single());
+			B.Ledgers.ComputeAging(new List<long> { 5013,5014 },DateTime.Today);
+			Assert.AreEqual("POST /accountmodules/Aging",Fake.ListRequests.Last());
+			CollectionAssert.AreEqual(new[] { 5012L,5013L,5014L },Fake.ListPatNumsAged);
+			Fake.HashSetAgingFails.Add(5015);
+			Assert.ThrowsExactly<ApplicationException>(() => B.Ledgers.ComputeAging(new List<long> { 5015,5016 },DateTime.Today));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.Ledgers.ComputeAging(0,DateTime.Today),"All families: the Aging job's run.");
+		}
+
+		[TestMethod]
+		public void StartAging_EachWhen() {
+			//Not run today: every kind starts it.
+			AccountModuleAgingRun? run=ApiStatements.StartAging(AgingRunWhen.AskWhenDoneToday,x => throw new AssertFailedException("Not asked."));
+			Assert.IsNotNull(run);
+			Assert.AreEqual("Running",run.State);
+			run=ApiStatements.WaitForAgingRun(run,null,TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			Assert.AreEqual("Succeeded",run.State);
+			Assert.AreEqual("",ApiStatements.GetAgingRunFailureText(run));
+			Assert.AreEqual(1,Fake.CountAgingRuns);
+			//Done today: on load nothing to do; asked "Run anyway?" No: nothing, Yes: runs with Force; Always: runs with Force.
+			Assert.IsNull(ApiStatements.StartAging(AgingRunWhen.SkipWhenDoneToday,x => throw new AssertFailedException("Not asked.")));
+			DateOnly? dateAsked=null;
+			Assert.IsNull(ApiStatements.StartAging(AgingRunWhen.AskWhenDoneToday,x => { dateAsked=x; return false; }));
+			Assert.AreEqual(new DateOnly(2026,12,12),dateAsked);
+			Assert.AreEqual(1,Fake.CountAgingRuns);
+			run=ApiStatements.StartAging(AgingRunWhen.AskWhenDoneToday,x => true);
+			Assert.AreEqual(2,Fake.CountAgingRuns);
+			ApiStatements.WaitForAgingRun(run!,null,TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			ApiStatements.StartAging(AgingRunWhen.Always,x => throw new AssertFailedException("Not asked."));
+			Assert.AreEqual(3,Fake.CountAgingRuns);
+			StringAssert.Contains(Fake.ListBodies.Last(x => x.Item1=="POST /accountmodules/RunAging").Item2,"\"Force\":true");
+		}
+
+		[TestMethod]
+		public void WaitForAgingRun_ProgressEachPoll_CancelStopsWaitingOnly() {
+			AccountModuleAgingRun run=ApiStatements.RunAging(isForce:false);
+			List<int> listDone=new List<int>();
+			Fake.AgingPollsToEnd=3;
+			run=ApiStatements.WaitForAgingRun(run,x => listDone.Add(x.FamiliesDone),TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			CollectionAssert.AreEqual(new[] { 0,2,4,4 },listDone);
+			run=ApiStatements.RunAging(isForce:true);
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			cancellationTokenSource.Cancel();
+			run=ApiStatements.WaitForAgingRun(run,null,TimeSpan.FromMilliseconds(1),cancellationTokenSource.Token);
+			Assert.AreEqual("Running",run.State,"The program stops waiting; the API's run goes on.");
+			Assert.IsFalse(Fake.ListRequests.Any(x => x.Contains("Cancel",StringComparison.Ordinal)));
+		}
+
+		[TestMethod]
+		public void AgingRunFailureText_EachState() {
+			Assert.AreEqual("",ApiStatements.GetAgingRunFailureText(new AccountModuleAgingRun { State="Succeeded" }));
+			StringAssert.Contains(ApiStatements.GetAgingRunFailureText(new AccountModuleAgingRun { State="PartlySucceeded" }),"some families");
+			StringAssert.Contains(ApiStatements.GetAgingRunFailureText(new AccountModuleAgingRun { State="Failed" }),"failed");
+			StringAssert.Contains(ApiStatements.GetAgingRunFailureText(new AccountModuleAgingRun { State="Cancelled" }),"cancelled");
+		}
+
+		[TestMethod]
+		public void PaysplitsOtherFamilies_Routed_UpdateFamiliesAging_FailureIsTheMessage() {
+			//Patients.GetFamily and GetGuarantorsForPatNums read the database, which this suite has none of; the routed branch is reached from the
+			//guarantors, so it is checked through ComputeAging's list form above and the adapter here.
+			CollectionAssert.AreEqual(new List<long>(),ApiStatements.UpdateFamiliesAging(new List<long> { 5017,5017,0 }));
+			Assert.AreEqual(1,Fake.ListBodies.Count(x => x.Item1=="POST /accountmodules/Aging"));
+			StringAssert.Contains(Fake.ListBodies.Last().Item2,"[5017]");
+		}
+		#endregion Aging
+
+		#region Statement runs and print batches
+		[TestMethod]
+		public void SendRun_PollsToTheEnd_MailInAPrintBatch_SkippedListed() {
+			long statementMail=Fake.Add(5018,"Mail").StatementNum!.Value;
+			long statementEmail=Fake.Add(5019,"Email").StatementNum!.Value;
+			long statementSkipped=Fake.Add(5020,"Email").StatementNum!.Value;
+			Fake.DictSendSkips[statementSkipped]="NoEmailAddress";
+			WorkflowStatementRun run=ApiStatements.SendStatements(new List<long> { statementMail,statementEmail,statementSkipped });
+			Assert.AreEqual("Running",run.State);
+			List<int> listDone=new List<int>();
+			run=ApiStatements.WaitForRun(run,x => listDone.Add(x.StatementsDone),TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			Assert.AreEqual("PartlySucceeded",run.State);
+			Assert.AreEqual(1,run.Printed);
+			Assert.AreEqual(1,run.Emailed);
+			Assert.AreEqual(statementSkipped,run.Skipped.Single().StatementNum);
+			Assert.IsTrue(listDone.Count>=2);
+			WorkflowStatementMailing mailing=ApiStatements.GetMailing(run.MailingNum!.Value);
+			CollectionAssert.AreEqual(new[] { statementMail },mailing.StatementNums);
+			Assert.AreEqual(mailing.MailingNum,ApiStatements.ListMailingsWaiting().Single().MailingNum);
+			byte[] pdf=ApiStatements.GetMailingDocument(mailing.MailingNum);
+			Assert.IsTrue(ApiStatements.IsPdf(pdf));
+			byte[] pdfOne=ApiStatements.GetMailingDocument(mailing.MailingNum,new List<long> { statementMail });
+			StringAssert.Contains(Encoding.ASCII.GetString(pdfOne),"statements "+statementMail);
+			ApiStatements.MarkMailingPrinted(mailing.MailingNum);
+			Assert.IsTrue(Fake.DictStatements[statementMail].IsSent);
+			Assert.AreEqual(0,ApiStatements.ListMailingsWaiting().Count(x => x.State=="Waiting"));
+		}
+
+		[TestMethod]
+		public void SendRun_Cancelled_AsksTheApiOnce_ReturnsTheRun() {
+			long statementNum=Fake.Add(5021,"Email").StatementNum!.Value;
+			Fake.RunPollsToEnd=100;
+			WorkflowStatementRun run=ApiStatements.SendStatements(new List<long> { statementNum });
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			cancellationTokenSource.Cancel();
+			run=ApiStatements.WaitForRun(run,null,TimeSpan.FromMilliseconds(1),cancellationTokenSource.Token);
+			Assert.AreEqual("Cancelled",run.State);
+			CollectionAssert.AreEqual(new[] { run.RunNum },Fake.ListRunsCancelled);
+		}
+
+		[TestMethod]
+		public void CreateRun_StatementsMade_ElectronicFileSaved() {
+			Fake.ListToBill.Add((5022,"Electronic"));
+			Fake.ListToBill.Add((5023,"Mail"));
+			WorkflowStatementRun run=ApiStatements.CreateBillingStatements(new WorkflowStatementBillingOptions());
+			run=ApiStatements.WaitForRun(run,null,TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			Assert.AreEqual("Succeeded",run.State);
+			Assert.AreEqual(2,run.StatementNumsCreated.Count);
+			Fake.IsElectronicToFile=true;
+			WorkflowStatementRun runSend=ApiStatements.SendStatements(new List<long> { run.StatementNumsCreated[0] });
+			runSend=ApiStatements.WaitForRun(runSend,null,TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			WorkflowStatementRunFilesItem file=runSend.Files.Single();
+			byte[] xml=ApiStatements.GetRunFile(runSend.RunNum,file.FileNum);
+			StringAssert.StartsWith(Encoding.UTF8.GetString(xml),"<EISStatementFile");
+		}
+
+		[TestMethod]
+		public void SendStatements_None_OrTooMany_Refused() {
+			Assert.ThrowsExactly<ArgumentException>(() => ApiStatements.SendStatements(new List<long>()));
+			Assert.ThrowsExactly<ArgumentException>(() => ApiStatements.SendStatements(Enumerable.Range(1,10001).Select(x => (long)x).ToList()));
+			Assert.AreEqual(0,Fake.ListRequests.Count);
+		}
+
+		[TestMethod]
+		public void MailingKey_IsStablePerMailingAndAction() {
+			Assert.AreEqual(ApiStatements.MakeMailingKey(12,"print"),ApiStatements.MakeMailingKey(12,"print"));
+			Assert.AreNotEqual(ApiStatements.MakeMailingKey(12,"print"),ApiStatements.MakeMailingKey(13,"print"));
+		}
+		#endregion Statement runs and print batches
+
+		#region Not served
+		[TestMethod]
+		public void NotServed_WritesRefused_WithTheAreasMessage() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			//With no API address on this computer, the routed area refuses rather than writing to a database.
+			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.Statements.Insert(NewStatement(5024)));
+			StringAssert.StartsWith(ex.Message,"The statements area (statements and aging) works through the OpenPMS API");
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.Ledgers.ComputeAging(5024,DateTime.Today));
+			Assert.AreEqual(0,Fake.ListRequests.Count);
+		}
+		#endregion Not served
+	}
+}

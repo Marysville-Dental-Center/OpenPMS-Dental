@@ -180,6 +180,7 @@ OpenPmsDental/Forms/FormBackup.designer.cs	textBox3	BackColor	Color.FromArgb(252
 OpenPmsDental/Forms/FormBackup.designer.cs	textBox4	BackColor	Color.FromArgb(252,253,254)	1	a borderless caption box: UiLooks.SetCaptionBoxLook gives it its parent's colour
 OpenPmsDental/Forms/FormBackup.designer.cs	textBox5	BackColor	Color.FromArgb(252,253,254)	1	a borderless caption box: UiLooks.SetCaptionBoxLook gives it its parent's colour
 OpenPmsDental/Forms/FormBilling.designer.cs	butDefaults	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
+OpenPmsDental/Forms/FormBilling.designer.cs	butPrintBatches	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormBilling.designer.cs	butSend	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormBillingDefaults.Designer.cs	textBillingEmailBody	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
 OpenPmsDental/Forms/FormBillingDefaults.Designer.cs	textInvoiceNote	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it

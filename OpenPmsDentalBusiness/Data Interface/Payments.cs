@@ -1126,8 +1126,14 @@ namespace OpenPmsDentalBusiness{
 			long ret=Payments.Insert(odbPayment,autoSplitData.ListPaySplitsSuggested);
 			//Compute Aging
 			Family odbFamily=Patients.GetFamily(odbPatient.PatNum);
-			Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(odbPatient.PatNum,autoSplitData.ListPaySplitsSuggested);
-			Ledgers.ComputeAging(odbFamily.Guarantor.PatNum,DateTime.Now);
+			try {
+				Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(odbPatient.PatNum,autoSplitData.ListPaySplitsSuggested);
+				Ledgers.ComputeAging(odbFamily.Guarantor.PatNum,DateTime.Now);
+			}
+			catch(Api.ApiException ex) {
+				//SP-STMT: the payment is saved; aging through the OpenPMS API catches up at its next run.
+				Api.ApiLog.Write("Payment "+ret+": the aging of guarantor "+odbFamily.Guarantor.PatNum+" was not updated: "+ex.Code+" ("+ex.Status+").");
+			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			return ret;
 		}

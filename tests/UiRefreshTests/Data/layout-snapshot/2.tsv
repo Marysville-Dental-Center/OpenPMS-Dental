@@ -314,6 +314,7 @@ OpenPmsDental/Forms/FormBilling.designer.cs	comboClinic	353,8	226,23
 OpenPmsDental/Forms/FormBilling.designer.cs	comboEmailFrom	164,35	173,23	
 OpenPmsDental/Forms/FormBilling.designer.cs	label6	86,35	72,23	
 OpenPmsDental/Forms/FormBilling.designer.cs	butDefaults	770,526	110,24	
+OpenPmsDental/Forms/FormBilling.designer.cs	butPrintBatches	770,494	110,24	
 OpenPmsDental/Forms/FormBilling.designer.cs	.			888,692
 OpenPmsDental/Forms/FormCareCreditTransactions.designer.cs	contextMenu		177,114	
 OpenPmsDental/Forms/FormCareCreditTransactions.designer.cs	menuItemGoTo		176,22	

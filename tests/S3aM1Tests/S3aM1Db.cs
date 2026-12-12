@@ -39,6 +39,9 @@ namespace S3aM1Tests {
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
+			//SP-STMT: the program routes statements and aging through the OpenPMS API on every computer; these tests run the direct methods
+			//against a scratch database instead, which only a test may choose (the routed path: OpenPmsApiTests.StatementsApiTests).
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			SetCultureUs();
 			if(Environment.GetEnvironmentVariable("S3AM1_TEST_DB")=="skip") {
 				SkipReason="S3AM1_TEST_DB=skip";

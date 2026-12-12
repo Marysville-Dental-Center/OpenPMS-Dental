@@ -24,6 +24,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>SP-RECALL: the recalls area, recall, recalltype and recalltrigger and the automatic Prophy and Perio switch
 		///(docs/specs/scheduled-processes-api.md, section 3): every write goes through the API, which keeps the one recall rule.</summary>
 		Recalls,
+		///<summary>SP-STMT: the statements area and aging, statement, statementprod, stmtlink, dunning, ebill, a statement's document and the stored
+		///aging (docs/specs/scheduled-processes-api.md, section 4): every write goes through the API, which makes, draws and sends statements.</summary>
+		Statements,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -34,7 +37,7 @@ namespace OpenPmsDentalBusiness.Api {
 	///area's tables itself.</summary>
 	public static class ApiRouting {
 		///<summary>The areas this build has, in their order.</summary>
-		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls };
+		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements };
 
 		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
 		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
@@ -101,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>How staff read the area's name in a sentence.</summary>
 		///<summary>The level of the fork schema step that came with the release that routed the area (2026120510 for maintenance, which also
-		///removes the switch rows of before; 2026121231 for recalls). A computer on an earlier release finds that level unknown and stops at the version guard
+		///removes the switch rows of before; 2026121231 for recalls; 2026121240 for statements). A computer on an earlier release finds that level unknown and stops at the version guard
 		///(ForkVersionGuard, NeedsNewerBuild), so it never writes a routed area's tables itself. A test checks that each area's step exists.</summary>
 		public static string GetStepLevel(ApiArea apiArea) {
 			switch(apiArea) {
@@ -114,6 +117,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "2026121101";
 				case ApiArea.Recalls:
 					return "2026121231";
+				case ApiArea.Statements:
+					return "2026121240";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
 			}
@@ -129,6 +134,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "communication opt-outs";
 				case ApiArea.Recalls:
 					return "the recalls area";//"The recalls area works through the OpenPMS API, ..." 
+				case ApiArea.Statements:
+					return "the statements area (statements and aging)";
 				default:
 					return apiArea.ToString();
 			}
@@ -146,6 +153,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return Email.PatientCommOptOutsApi.OperationIds;
 				case ApiArea.Recalls:
 					return ApiRecalls.OperationIds;
+				case ApiArea.Statements:
+					return ApiStatements.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -161,18 +170,35 @@ namespace OpenPmsDentalBusiness.Api {
 					return (Email.PatientCommOptOutsApi.ResourcePath,Email.PatientCommOptOutsApi.FeatureCommOptOutArea);
 				case ApiArea.Recalls://SP-RECALL: RecallsArea on /recalls, listed only once the API does every recall write the program does
 					return (ApiRecalls.ResourcePath,ApiRecalls.FeatureRecallsArea);
+				case ApiArea.Statements://SP-STMT: StatementsArea on /statements, listed only once the API does every statement and aging write
+					return (ApiStatements.ResourcePath,ApiStatements.FeatureStatementsArea);
 				default:
 					return null;
 			}
 		}
 
-		///<summary>Whether the capabilities serve the area: every operation of GetOperationIds, and its feature (GetFeature) when it has one.</summary>
+		///<summary>SP-STMT: the job types the area's runs need besides its feature, as features of /workflow/jobs (the statements area: Statements
+		///and Aging, which the API lists with StatementsArea). Empty for every other area.</summary>
+		public static IReadOnlyList<(string path,string feature)> GetJobFeatures(ApiArea apiArea) {
+			switch(apiArea) {
+				case ApiArea.Statements:
+					return ApiStatements.JobFeatures;
+				default:
+					return Array.Empty<(string,string)>();
+			}
+		}
+
+		///<summary>Whether the capabilities serve the area: every operation of GetOperationIds, its feature (GetFeature) when it has one, and its
+		///job types (GetJobFeatures).</summary>
 		public static bool IsAreaServed(SystemCapabilities systemCapabilities,ApiArea apiArea) {
 			if(!IsServed(systemCapabilities,GetOperationIds(apiArea))) {
 				return false;
 			}
 			(string path,string feature)? feature=GetFeature(apiArea);
-			return feature==null || IsFeatureServed(systemCapabilities,feature.Value.path,feature.Value.feature);
+			if(feature!=null && !IsFeatureServed(systemCapabilities,feature.Value.path,feature.Value.feature)) {
+				return false;
+			}
+			return GetJobFeatures(apiArea).All(x => IsFeatureServed(systemCapabilities,x.path,x.feature));
 		}
 
 		///<summary>The areas of this build whose every operation the capabilities list in an enabled part.</summary>

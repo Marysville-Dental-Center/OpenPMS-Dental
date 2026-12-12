@@ -365,7 +365,8 @@ namespace OpenPmsDentalBusiness {
 					List<long> listGuarantors=Patients.GetGuarantorsForPatNums(listAddedPatNums);
 					DateTime dtNow=MiscData.GetNowDateTime();
 					//will only use the famaging table if more than 1 guarantor
-					if(listGuarantors.Count>1) {//if this will utilize the famaging table we need to check and set the pref to block others from starting aging
+					//SP-STMT: through the OpenPMS API (updateFamiliesAging), which keeps no lock; the old lock only guards the program's own aging.
+					if(listGuarantors.Count>1 && !Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {//if this will utilize the famaging table we need to check and set the pref to block others from starting aging
 						Prefs.RefreshCache();
 						if(!PrefC.IsAgingAllowedToStart()) {//pref has been set by another process, don't run aging and notify user
 							result.ErrorMsg.AppendLine(Lans.g("RepeatCharges","Aging failed to run for patients who had repeat charges added to their account. This is due to "

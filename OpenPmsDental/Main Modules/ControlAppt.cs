@@ -1074,7 +1074,7 @@ namespace OpenPmsDental {
 			List<Procedure> listProceduresForAppt=Procedures.GetProcsForSingle(appointment.AptNum,false); //The procedures were never updated, fetch from db.
 			Procedures.AfterProcsSetComplete(listProcedures);
 			//Make sure dashboard still has latest info
-			Ledgers.ComputeAging(patient.Guarantor,DateTime.Today);
+			StatementRunL.UpdateAging(this,new List<long> { patient.Guarantor });//SP-STMT: updateAccountAging through the OpenPMS API.
 			ModuleSelected(appointment.PatNum);
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);
 			Plugins.HookAddCode(this,"ContrAppt.OnComplete_Click_end",appointment,_patient);

@@ -689,6 +689,8 @@ namespace UiRefreshTests {
 				}
 			}
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
+			//SP-STMT: statements and aging are routed through the OpenPMS API in the program; the pictures' database is a scratch copy, written directly.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
 			//The constructor that makes no connection: the process may hold the no-database guard's connection, which the default one would open.
 			new DataConnection(DatabaseType.MySql).SetDb(Server,name,User,Password,"","",DatabaseType.MySql,true,DevDbTls.GetSslCa(Server));
 			if(!Prefs.DictIsNull()) {

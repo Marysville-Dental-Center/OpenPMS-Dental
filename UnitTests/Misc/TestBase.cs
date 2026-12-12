@@ -87,7 +87,7 @@ namespace UnitTests {
 		[AssemblyInitialize]
 		public static void Initialize(TestContext context) {
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
-			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//direct mode: the areas the OpenPMS API serves (e-mail, opt-outs) write this database, as the API would (OS-EMAIL)
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//direct mode: the areas the OpenPMS API serves (e-mail, opt-outs; statements and aging, SP-STMT) write this database, as the API would (OS-EMAIL)
 			//The program's default font before any window exists, as every exe's Main sets it (S3b-4): .NET's own default is Segoe UI 9, which
 			//lays the UI tests' text boxes out differently (the ODtextBox spell check tests count wavy lines; S3b-5).
 			//UI-2a-1: the body token's font, which every Main's literal equals (NoHqTests' DefaultFontTests).

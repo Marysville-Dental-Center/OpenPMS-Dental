@@ -72,7 +72,8 @@ namespace BPRINTTests {
 			string[] arrayPaths={
 				@"OpenPmsDental\Forms\FormBilling.cs",
 				@"OpenPmsDental\Forms\FormStatementOptions.cs",
-				@"OpenPmsDentalBusiness\Logic\BillingL.cs",
+				//SP-STMT: BillingL.RunFromODService, the service's e-mailed statements, is gone; the OpenPMS API's Statements job names them (its
+				//service's docs/statements-area.md).
 				@"OpenPmsDentalBusiness\Data Interface\EmailMessages.cs",
 			};
 			foreach(string path in arrayPaths) {

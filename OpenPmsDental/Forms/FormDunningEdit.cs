@@ -118,7 +118,13 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 			}
 			else{
-				Dunnings.Delete(_dunning);
+				try {
+					Dunnings.Delete(_dunning);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//SP-STMT: the OpenPMS API refused it.
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 		}
@@ -160,11 +166,17 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled) {
 				_dunning.ClinicNum=comboClinics.ClinicNumSelected;
 			}
-			if(IsNew){
-				Dunnings.Insert(_dunning);
+			try {
+				if(IsNew){
+					Dunnings.Insert(_dunning);
+				}
+				else{
+					Dunnings.Update(_dunning);
+				}
 			}
-			else{
-				Dunnings.Update(_dunning);
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//SP-STMT: the OpenPMS API refused it.
+				MessageBox.Show(this,ex.Message);
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

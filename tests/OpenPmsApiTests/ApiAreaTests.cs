@@ -24,7 +24,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>OS-EMAIL: capabilities that serve every area of this build: maintenance's operations, and the e-mail area's and the opt-outs'
-		///with their features (EmailArea on /emailmessages, CommOptOutArea on /patients).</summary>
+		///with their features (EmailArea on /emailmessages, CommOptOutArea on /patients); SP-RECALL's and SP-STMT's parts too.</summary>
 		public static SystemCapabilities CapabilitiesServingEveryArea() {
 			SystemCapabilities systemCapabilities=CapabilitiesServingMaintenance();
 			systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
@@ -33,6 +33,7 @@ namespace OpenPmsApi.Tests {
 			systemPartSettings.Resources.Add(new SystemPartResourcesItem { Path="/settings",Since="1.0",
 				Operations=new System.Collections.Generic.List<string> { "getSettingValues","updateSettingValues" } });
 			systemCapabilities.Parts.Add(systemPartSettings);
+			systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
 			return systemCapabilities;
 		}
 
@@ -43,7 +44,7 @@ namespace OpenPmsApi.Tests {
 			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
 				Assert.IsTrue(ApiRouting.IsRouted(apiArea,true,CapabilitiesServingEveryArea,apiFailFast,ADDRESS),apiArea.ToString());
 			}
-			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls },
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements },
 				ApiRouting.GetAreasServed(CapabilitiesServingEveryArea()).ToList());
 		}
 
@@ -67,6 +68,30 @@ namespace OpenPmsApi.Tests {
 				apiFailFast,ADDRESS));
 			Assert.AreEqual("e-mail",ApiRouting.GetAreaText(ApiArea.Email));
 			Assert.AreEqual("communication opt-outs",ApiRouting.GetAreaText(ApiArea.CommOptOut));
+		}
+
+		[TestMethod]
+		public void IsRouted_Statements_NeedsEveryFeature_StatementsAreaStatementsAndAging() {
+			//SP-STMT: the operations alone are not enough; the API lists StatementsArea on /statements, Statements and Aging on /workflow/jobs only
+			//once it does every write of the area.
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Statements,true,CapabilitiesServingEveryArea,apiFailFast,ADDRESS));
+			foreach(string feature in new[] { ApiStatements.FeatureStatementsArea,ApiStatements.FeatureStatements,ApiStatements.FeatureAging }) {
+				SystemCapabilities systemCapabilities=CapabilitiesServingMaintenance();
+				systemCapabilities.Parts.Add(FakeStatementsApi.MakePart(new[] { feature }));
+				ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(
+					() => ApiRouting.IsRouted(ApiArea.Statements,true,() => systemCapabilities,apiFailFast,ADDRESS),feature);
+				Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,ex.Code);
+				Assert.AreEqual("The OpenPMS API does not serve the statements area (statements and aging) in a version this program can use, so the statements "
+					+"area (statements and aging) cannot be used until it does. Ask the administrator to update the OpenPMS API.",ex.Message);
+			}
+			SystemCapabilities systemCapabilitiesNoOp=CapabilitiesServingMaintenance();
+			systemCapabilitiesNoOp.Parts.Add(FakeStatementsApi.MakePart(null,"getStatementPdf"));
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Statements,true,() => systemCapabilitiesNoOp,apiFailFast,ADDRESS),
+				"An operation missing: not served.");
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements },
+				ApiRouting.GetAreasServed(CapabilitiesServingEveryArea()).ToList());
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance },ApiRouting.GetAreasServed(systemCapabilitiesNoOp).ToList());
 		}
 
 		[TestMethod]
