@@ -215,9 +215,9 @@ namespace OpenPmsDental {
 
 		///<summary>Gets messages from the db and fills the grid. Also, resends previously failed acknowledgements when the current email address is set up to receive email.S</summary>
 		private void GetMessages() {
-			//Gmail and Microsoft 365 addresses that download mail are checked here, on open and on Refresh, because nothing in this program polls
-			//them in the background. This runs before the POP3 check below: these addresses have no real POP3 server.
-			ReceiveFromOAuthInbox(GetSelectedAddress());
+			//Addresses that receive mail (Gmail and Microsoft 365 ones that download it, and POP3 ones) are checked here, on open and on Refresh,
+			//because nothing in this program polls them in the background. This runs before the POP3 check below.
+			ReceiveNewMail(GetSelectedAddress());
 			_isRefreshInbox=true;
 			FillGridInbox();
 			if(GetSelectedAddress().EmailUsername=="" || GetSelectedAddress().Pop3ServerIncoming=="") {//Email address not setup.
@@ -229,7 +229,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>True for a Gmail or Microsoft 365 address with Download incoming emails ticked, while its program link is enabled. Those are
-		///downloaded by this window (ReceiveFromOAuthInbox) rather than by a background service.</summary>
+		///downloaded by this window (ReceiveNewMail) rather than by a background service.</summary>
 		private bool IsOAuthDownloadAddress(EmailAddress emailAddress) {
 			if(emailAddress==null || !emailAddress.DownloadInbox || string.IsNullOrWhiteSpace(emailAddress.EmailUsername)) {
 				return false;
@@ -243,11 +243,11 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>Downloads new mail for a Gmail or Microsoft 365 address on a background thread, under a progress window with Cancel. Does nothing
-		///for other addresses. A failure (for example, the address has to be authorized again) is shown once per address while this window is
-		///open, not on every refresh.</summary>
-		private void ReceiveFromOAuthInbox(EmailAddress emailAddress) {
-			if(!IsOAuthDownloadAddress(emailAddress)) {
+		///<summary>Downloads new mail for a Gmail or Microsoft 365 address that downloads mail, or for a POP3 address, on a background thread, under
+		///a progress window with Cancel. Does nothing for other addresses. A failure (for example, the address has to be authorized again, or the
+		///POP3 server refused the password) is shown once per address while this window is open, not on every refresh.</summary>
+		private void ReceiveNewMail(EmailAddress emailAddress) {
+			if(!IsOAuthDownloadAddress(emailAddress) && !EmailAddresses.IsPop3DownloadAddress(emailAddress)) {
 				return;
 			}
 			Exception exception=null;
@@ -821,22 +821,9 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			if(GetActiveMailbox()==MailboxType.Inbox) {
 				try {
-					if(string.IsNullOrWhiteSpace(_emailAddress.Pop3ServerIncoming) || IsOAuthDownloadAddress(_emailAddress)) {
-						GetMessages();
-					}
-					else {//Insert a signal that will cause the Open Dental Service to retrieve emails when using the inbox feature.
-						if(!AlertItems.IsODServiceRunning()) {
-							MessageBox.Show(Lans.g("Alerts","No instance of Open Dental Service is running."));
-							return;
-						}
-						Text="Email Client for "+GetSelectedAddress().EmailUsername+" - Receiving new email...";
-						Signalod newSignal=new Signalod() {
-							FKey=GetSelectedAddress().EmailAddressNum,
-							FKeyType=KeyType.EmailAddress,
-							IType=InvalidType.EmailInboxRetrieve
-						};
-						Signalods.Insert(newSignal);
-					}
+					//Every address that receives mail downloads it here, POP3 ones too: Open PMS ships no background service that would
+					//(owner, 2026-12-12).
+					GetMessages();
 				}
 				catch(ODException ex) {
 					if(ex.ErrorCodeAsEnum == ODException.ErrorCodes.FormClosed) {

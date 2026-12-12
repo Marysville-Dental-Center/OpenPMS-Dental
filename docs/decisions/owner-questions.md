@@ -2319,3 +2319,15 @@ the owner chose the recommendation in all four:
 3. **The statement's layout in the API?** "Practice's layouts (Recommended)": the API draws the practice's statement sheet layouts.
 4. **Create Adjustments?** "Match the payer (Recommended)": the benefit year's adjustment row is set to match the payer's figures,
    less the practice's own claims, replacing it, instead of a new row each verification.
+
+## The program's other periodic jobs; the Open Dental Service monitor removed (2026-12-12)
+
+A sweep of the program for periodic work under the new rule (periodic work runs in the OpenPMS API) found practice-wide jobs that run on
+every program computer, jobs that run on one chosen computer, and jobs set up in the program that nothing runs since Open Dental's
+service is not shipped (the list is in the [roadmap](../roadmap.md)). The owner was asked two questions:
+
+1. **Every program computer checked Open Dental's service heartbeat, which nothing writes, and raised "No instance of Open Dental Service
+   is running."; remove the monitor and its alert?** The owner: "Remove it (Recommended)". The E-mail Inbox's Refresh, which needed that
+   service for a POP3 address, downloads the address's new mail in the window itself, as for Gmail and Microsoft 365 addresses.
+2. **How should moving the other periodic jobs to the API be planned?** Options: one design after the Scheduled Processes packages
+   (recommended); only the jobs nothing runs, first; later. The owner: "One design, after SP (Recommended)".

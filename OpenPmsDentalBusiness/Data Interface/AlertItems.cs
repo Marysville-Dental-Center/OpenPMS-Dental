@@ -27,40 +27,8 @@ namespace OpenPmsDentalBusiness{
 
 		#region Misc Methods
 
-		///<summary>Checks to see if the heartbeat for Open Dental Service was within the last six minutes. If not, an alert will be sent telling 
-		///users OpenDental Service is down.</summary>
-		public static void CheckODServiceHeartbeat() {
-			Meth.NoCheckMiddleTierRole();
-			if(!IsODServiceRunning()) {//If the heartbeat is over 6 minutes old, send the alert if it does not already exist
-				//Check if there are any previous alert items
-				//Get previous alerts of this type
-				List<AlertItem> listAlertItemsOld=RefreshForType(AlertType.OpenDentalServiceDown);
-				if(listAlertItemsOld.Count==0) {//an alert does not already exist
-					AlertItem alertItem=new AlertItem();
-					alertItem.Actions=ActionType.MarkAsRead;
-					alertItem.ClinicNum=-1;//all clinics
-					alertItem.Description=Lans.g("Alerts","No instance of Open Dental Service is running.");
-					alertItem.Type=AlertType.OpenDentalServiceDown;
-					alertItem.Severity=SeverityType.Medium;
-					Insert(alertItem);
-				}
-			}
-		}
-
-		///<summary>Returns true if the heartbeat is less than 6 minutes old.</summary>
-		public static bool IsODServiceRunning() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod());
-			}
-			string command="SELECT ValueString,NOW() FROM preference WHERE PrefName='OpenDentalServiceHeartbeat'";
-			DataTable table=DataCore.GetTable(command);
-			DateTime dateTimeLastHeartbeat=PIn.DateT(table.Rows[0][0].ToString());
-			DateTime dateTimeNow=PIn.DateT(table.Rows[0][1].ToString());
-			if(dateTimeLastHeartbeat.AddMinutes(6)<dateTimeNow) {
-				return false;
-			}
-			return true;
-		}
+		//The check of Open Dental's service heartbeat is removed: Open PMS ships no such service, so it raised a false alert on every computer
+		//(owner, 2026-12-12; docs/port-notes/OD-MONITOR.md). AlertType.OpenDentalServiceDown stays so older alert rows still read.
 
 		/// <summary>This method grabs all unread webmails, and creates/modifies/deletes alerts for the providers and linked users the webmails are addressed to.</summary>
 		public static void CreateAlertsForNewWebmail(Logger.IWriteLine log){

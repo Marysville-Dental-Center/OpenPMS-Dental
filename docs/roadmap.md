@@ -165,6 +165,13 @@ computes or checks them.
   Adjustments and Change Ins History is written now, all in one design (owner, 2026-12-11 and 2026-12-12;
   [specs/scheduled-processes-api.md](specs/scheduled-processes-api.md)). The HIE export follows the
   same rule: periodic work runs in the API, never on a program computer (owner, 2026-12-12).
+- **The program's other periodic jobs move to the OpenPMS API** (owner, 2026-12-12: "One design, after SP (Recommended)"): one design
+  places each as an API job, with an order, built after the Scheduled Processes packages. Today on every program computer: the
+  maintenance reminders' alerts, the inventory alerts, the Canadian ITRANS carrier list. On one chosen computer: claim report retrieval
+  for other clearinghouses, Podium invitations, CareCredit's results and daily batch, PaySimple's ACH status, the clock check. Set up but
+  run by nothing (Open Dental's service did): the HIE export, claim snapshots at a set time, aging at a set time, dynamic payment plan
+  charges, automated recurring and repeating charges (these go with the billing engine, after statements), Transworld, the e-mail inbox
+  check.
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
   package UI-ORG-1 brought the program's additions so far into line with the owner's answers: **done**, its gallery

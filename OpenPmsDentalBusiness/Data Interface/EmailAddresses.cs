@@ -195,6 +195,17 @@ namespace OpenPmsDentalBusiness{
 			return _emailAddressCache.GetWhere(x=>!string.IsNullOrWhiteSpace(x.Pop3ServerIncoming)).ToList();
 		}
 
+		///<summary>True for a password (POP3) address with a user name and an incoming server: the E-mail Inbox downloads its new mail itself, on
+		///open and on Refresh, since Open PMS ships no background service that would (owner, 2026-12-12). Gmail and Microsoft 365 addresses
+		///download through their own APIs instead.</summary>
+		public static bool IsPop3DownloadAddress(EmailAddress emailAddress) {
+			Meth.NoCheckMiddleTierRole();
+			return emailAddress!=null
+				&& emailAddress.AuthenticationType==OAuthType.None
+				&& !string.IsNullOrWhiteSpace(emailAddress.EmailUsername)
+				&& !string.IsNullOrWhiteSpace(emailAddress.Pop3ServerIncoming);
+		}
+
 		///<summary>Checks to make sure at least one non-user email address has a valid (not blank) SMTP server.</summary>
 		public static bool ExistsValidEmail() {
 			Meth.NoCheckMiddleTierRole();

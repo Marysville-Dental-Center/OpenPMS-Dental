@@ -86,7 +86,6 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginClaimReportThread",LogPath.Threads,() => BeginClaimReportThread());
 					Logger.LogActionIfOverTimeLimit("BeginCanadianItransCarrierThread",LogPath.Threads,() => BeginCanadianItransCarrierThread());
 					Logger.LogActionIfOverTimeLimit("BeginLogOffThread",LogPath.Threads,() => BeginLogOffThread());
-					Logger.LogActionIfOverTimeLimit("BeginODServiceMonitorThread",LogPath.Threads,() => BeginODServiceMonitorThread());
 					Logger.LogActionIfOverTimeLimit("BeginUpdateFormTextThread",LogPath.Threads,() => BeginUpdateFormTextThread());
 					Logger.LogActionIfOverTimeLimit("BeginComputerHeartbeatThread",LogPath.Threads,() => BeginComputerHeartbeatThread());
 					Logger.LogActionIfOverTimeLimit("BeginPodiumThread",LogPath.Threads,() => BeginPodiumThread());
@@ -583,22 +582,6 @@ namespace OpenPmsDental {
 			_odThreadMiddleTierConnectionLost.GroupName=FormODThreadNames.MiddleTierConnectionLost.GetDescription();
 			_odThreadMiddleTierConnectionLost.Name=FormODThreadNames.MiddleTierConnectionLost.GetDescription();
 			_odThreadMiddleTierConnectionLost.Start();
-		}
-
-		#endregion
-		#region ODServiceMonitorThread
-
-			///<summary>Begins a thread that monitor's the Open Dental Service heartbeat and alerts the user if the service is not running.</summary>
-			private void BeginODServiceMonitorThread() {
-			if(IsThreadAlreadyRunning(FormODThreadNames.ODServiceMonitor)) {
-				return;
-			}
-			ODThread threadOpenDentalServiceCheck=new ODThread((int)TimeSpan.FromMinutes(10).TotalMilliseconds,
-				(o) => { AlertItems.CheckODServiceHeartbeat(); });
-			threadOpenDentalServiceCheck.AddExceptionHandler(ex => ex.DoNothing());
-			threadOpenDentalServiceCheck.GroupName=FormODThreadNames.ODServiceMonitor.GetDescription();
-			threadOpenDentalServiceCheck.Name=FormODThreadNames.ODServiceMonitor.GetDescription();
-			threadOpenDentalServiceCheck.Start();
 		}
 
 		#endregion

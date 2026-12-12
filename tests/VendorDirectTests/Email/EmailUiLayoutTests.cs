@@ -89,7 +89,7 @@ namespace VendorDirectTests.Email {
 			string textInbox=ReadRepoFile(@"OpenPmsDental\Forms\FormEmailInbox.cs");
 			int indexGetMessages=textInbox.IndexOf("private void GetMessages()",StringComparison.Ordinal);
 			Assert.IsTrue(indexGetMessages>0);
-			int indexReceive=textInbox.IndexOf("ReceiveFromOAuthInbox(GetSelectedAddress());",indexGetMessages,StringComparison.Ordinal);
+			int indexReceive=textInbox.IndexOf("ReceiveNewMail(GetSelectedAddress());",indexGetMessages,StringComparison.Ordinal);
 			int indexFill=textInbox.IndexOf("FillGridInbox();",indexGetMessages,StringComparison.Ordinal);
 			Assert.IsTrue(indexReceive>0 && indexReceive<indexFill,"The manual download runs before the grid fills (google.md 3.8).");
 			//S0-3D: Direct is kept, so the acknowledgements that failed are resent again, after the blank-POP3 return (google.md 3.8: the manual
