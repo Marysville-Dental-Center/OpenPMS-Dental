@@ -2354,3 +2354,16 @@ questions (the recommendation first in each); the owner answered:
 OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL and OS-BILLING are built, program and API, before the next release, and deployed together.
 
 The owner confirmed it the same day: "Let's release when this batch of changes are built", and "Parallelize work if you can".
+
+## The recalls area in the OpenPMS API: three answers (2026-12-12)
+
+Writing SP-RECALL's API part ([scheduled-processes-api.md](../specs/scheduled-processes-api.md) section 3) raised three questions; the
+owner chose the recommendation in each:
+
+1. **Procedure Code Tools' "Recall Types" reset** (writes built-in default recall types, triggers and recalls; in the API it would be a
+   reference-data importer, which the rule forbids; in the program a second writer): "Remove it (Recommended)". A deliberate removal:
+   recall types are the practice's reference data, kept as reviewed SQL.
+2. **Database Maintenance's two recall repairs** (temporary recall types for orphaned recalls; deleting triggers with bad codes): "Move
+   them to API (Recommended)": API operations that Database Maintenance calls.
+3. **The Recall Sync job on upgrade** with no time set in Scheduled Processes: "Enabled, with alert (Recommended)", as the insurance
+   check.

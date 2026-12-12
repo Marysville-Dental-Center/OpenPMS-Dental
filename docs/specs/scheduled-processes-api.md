@@ -63,6 +63,16 @@ recall's status and note reset when DatePrevious changes, as Open Dental does. R
 | DateScheduled | set | not set (SynchScheduledApptFull does) | **set** |
 | Security log | one line per batch | one per change | one run in the workflow history, with a count per change kind; the recall's own history line per changed recall |
 
+**As specified** (specification `5c8de69`, service design `e04e8c6` `docs/recalls-area.md`): the job applies the one-patient rule
+(`synchRecalls`, exactly the program's `Synch`) to every patient, without the Prophy/Perio switch, with DateScheduled; a patient with no
+trigger procedure is left alone (the old Sync All gave such a patient a blank Prophy recall); `synchRecalls` sets DateScheduled too, and
+`synchRecallsScheduled` covers appointment-only changes; every inserted and changed recall gets its security log line. The job is made
+by the API, enabled (the owner, 2026-12-12: "Enabled, with alert (Recommended)"), paused but never deleted; the Recall Types window's
+Sync runs it (`synchAllRecalls`, progress from `getRecallSynchProgress`). The Prophy/Perio switch becomes the API setting
+`Recalls.SwitchProphyPerio` (the same `forksetting` row). The program routes recall writes when the API lists `RecallsArea`. The owner,
+2026-12-12: Procedure Code Tools' Recall Types reset is removed ("Remove it (Recommended)": recall types are the practice's reference
+data, kept as reviewed SQL); Database Maintenance's two recall repairs become API operations ("Move them to API (Recommended)").
+
 **One writer.** `recall` already has two writers: the program (the sync, nine windows, status and merge) and the API (DateScheduled after
 its appointment writes; `PUT /recalls/{RecallNum}`). An API Recall Sync next to the program's per-patient sync would be a second copy of
 the recall rule. Two ways (question 1):
