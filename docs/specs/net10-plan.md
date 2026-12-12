@@ -2162,6 +2162,10 @@ self-contained (open point O-15, decision 20).
   practice (no workstation runs these jobs), and each job can be switched off on its own. The runner is off by default, also after an
   upgrade: a database adopted from Open Dental may hold scheduled processes that Open Dental's service ran, so the office turns the
   runner on itself after looking at them. The 55 legacy tests of these jobs stay (S0-5) and become the runner's tests.
+  **Superseded 2026-12-12; the runner was never built.** The owner: "avoid using a program computer to periodic task. This should go to
+  API" ([owner-questions.md](../decisions/owner-questions.md), standing rule in CLAUDE.md): the OpenPMS API runs these jobs (Ins Verify
+  Batch since [INSCHECK-TIME](../port-notes/INSCHECK-TIME.md); Recall Sync and Statements being designed), and the HIE export goes to
+  the API the same way. The 55 legacy tests stay.
 - **O-12. The local test database runs encrypted. Answered 2026-11-08: yes.** The owner: "Once db switches you can get rid of the old
   encrypted db" (the current test database on `127.0.0.1:3306`), and "yes" to the plan. A package before the stage 2 gate: the owner
   runs a script once as administrator that turns on TLS (a test CA and a server certificate for `127.0.0.1` and `localhost`) in the

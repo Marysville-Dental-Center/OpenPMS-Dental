@@ -70,8 +70,8 @@ Everything else stays as it was:
 
 - `GetVerifyGridListQuery` is private. Its only caller is `GetVerifyGridList` (once for the standard list, once for the Medicaid list).
 - `GetVerifyGridList` is called by `FormInsVerificationList.GetRowsForGrid` (all four grids) and `InsVerifies.TryBatchPatInsVerify` (the
-  batch verification of Setup > Scheduled Processes; nothing in the program runs it yet, O-11 of `docs/specs/net10-plan.md`, and the
-  UnitTests call it), and by M2INSVTests.
+  batch verification of Setup > Scheduled Processes; nothing in the program runs it: the OpenPMS API runs that batch itself,
+  [INSCHECK-TIME](INSCHECK-TIME.md), and the UnitTests call it), and by M2INSVTests.
 - `TableToListInsVerifyGridObjects` turns the rows into grid rows. It pairs an eligibility row and a benefits row of the same patient plan
   and plan (same note and status) into one row when both year checks are on or both off, and keeps them as two rows otherwise; it skips a
   second benefits row of a plan already listed and a second eligibility row of a patient plan already listed. It always matched rows by

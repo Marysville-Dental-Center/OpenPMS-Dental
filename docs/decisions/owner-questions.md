@@ -2288,3 +2288,21 @@ The owner approved six galleries at once: "Approve all".
   saved yet and for an older API ([CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md)).
 
 The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Scheduled Processes' rows run by the OpenPMS API; periodic work goes to the API (2026-12-12)
+
+Nothing runs Scheduled Processes' Recall Sync and Statements rows (Open Dental's service is not shipped), and its Create Adjustments and
+Change Ins History boxes wait for the OpenPMS API's insurance check ([INSCHECK-TIME](../port-notes/INSCHECK-TIME.md)). The owner was asked
+four questions (the recommendation first in each) and answered:
+
+1. **Statements: how are they sent?** Options: one program computer sends them automatically (recommended); the API raises an alert and
+   staff send them; the API makes and sends them itself. The owner: "3. In the future, avoid using a program computer to periodic task.
+   This should go to API. Add standing rule". The OpenPMS API makes and sends statements, and the standing rule "Periodic work runs in
+   the OpenPMS API" is in CLAUDE.md. It replaces O-11 of [net10-plan.md](../specs/net10-plan.md) (2026-11-08: a runner in the program
+   on one workstation), which was never built; the HIE export goes to the API the same way.
+2. **Recall Sync: who runs it?** Options: the program on one computer (recommended); the API triggers the program; the API runs it itself.
+   The owner: "API runs it itself".
+3. **Create Adjustments and Change Ins History: write their API part now?** The owner: "Yes, write it now (Recommended)": their
+   operations go into the API specification, with a design for the API's implementation.
+4. **Order.** The owner: "All in one design (Recommended)": one design for the four rows, then Recall Sync and the API part, and
+   Statements as its own package.
