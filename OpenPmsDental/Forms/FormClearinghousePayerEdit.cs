@@ -152,25 +152,36 @@ namespace OpenPmsDental {
 				? listIdsTyped : _payerEditOriginal.ListPayerIds;
 			textCarrierNotes.Text=string.Join(Environment.NewLine,OpenPmsApiPayers.GetCarrierNotes(listCarriers,listPayerIds,x => Lan.g(this,x)));
 			bool hasCarriers=_listCarrierNums.Count>0;
-			labelCarrierAddress.Text=OpenPmsApiPayers.GetAddressText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
 			labelAddressNote.Text=OpenPmsApiPayers.GetAddressNote(hasCarriers,x => Lan.g(this,x));
+			labelAddressFrom.Text=OpenPmsApiPayers.GetAddressText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
 			labelTaxIdFrom.Text=OpenPmsApiPayers.GetTaxIdText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
 			bool isEditCarrierShown=hasCarriers && !IsOpenedFromCarrier;
 			butEditCarrierAddress.Visible=isEditCarrierShown;
 			butEditCarrierTaxId.Visible=isEditCarrierShown;
-			//The address line takes the button's place when it is hidden (the no-carrier text is longer than an address).
+			//The first line takes the button's place when it is hidden (the no-carrier text is longer).
 			int rightAddressLine=isEditCarrierShown ? butEditCarrierAddress.Left-(textCity.Left-labelCity.Right) : textAddress.Right;
-			labelCarrierAddress.Width=rightAddressLine-labelCarrierAddress.Left;
-			foreach(Control control in new Control[] { textAddress,textAddress2,textCity,textState,textZip }) {
-				control.Enabled=!hasCarriers;
+			labelAddressNote.Width=rightAddressLine-labelAddressNote.Left;
+			//As the tax ID: the boxes show the carriers' address in use read only (empty when none is complete, as the line says); a payer with no
+			//carrier types its own. The carriers' values shown before are cleared when the payer has none any more.
+			bool wasCarriersShown=textTaxId.ReadOnly;
+			TextBox[] arrayAddressBoxes=new[] { textAddress,textAddress2,textCity,textState,textZip };
+			foreach(TextBox textBox in arrayAddressBoxes) {
+				textBox.ReadOnly=hasCarriers;
 			}
-			bool wasCarriersTaxId=textTaxId.ReadOnly;
 			textTaxId.ReadOnly=hasCarriers;
 			if(hasCarriers) {
+				ClearinghouseAddress? address=_payerCarrierValues.Address;
+				textAddress.Text=address?.Address??"";
+				textAddress2.Text=address?.Address2??"";
+				textCity.Text=address?.City??"";
+				textState.Text=address?.State??"";
+				textZip.Text=address?.Zip??"";
 				textTaxId.Text=OpenPmsApiPayers.FormatTaxId(_payerCarrierValues.TaxId);
 			}
-			else if(wasCarriersTaxId) {
-				textTaxId.Text="";//the carriers' tax ID was shown; the payer's own is typed from now on
+			else if(wasCarriersShown) {
+				foreach(TextBox textBox in arrayAddressBoxes.Append(textTaxId)) {
+					textBox.Text="";
+				}
 			}
 		}
 

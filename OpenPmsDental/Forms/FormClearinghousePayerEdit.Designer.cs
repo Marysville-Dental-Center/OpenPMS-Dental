@@ -34,9 +34,9 @@
 			this.labelFax = new System.Windows.Forms.Label();
 			this.textFax = new System.Windows.Forms.TextBox();
 			this.groupAddress = new OpenPmsDental.UI.GroupBox();
-			this.labelCarrierAddress = new System.Windows.Forms.Label();
-			this.butEditCarrierAddress = new OpenPmsDental.UI.Button();
 			this.labelAddressNote = new System.Windows.Forms.Label();
+			this.butEditCarrierAddress = new OpenPmsDental.UI.Button();
+			this.labelAddressFrom = new System.Windows.Forms.Label();
 			this.labelAddress = new System.Windows.Forms.Label();
 			this.textAddress = new System.Windows.Forms.TextBox();
 			this.labelAddress2 = new System.Windows.Forms.Label();
@@ -153,9 +153,9 @@
 			//
 			// groupAddress
 			//
-			this.groupAddress.Controls.Add(this.labelCarrierAddress);
-			this.groupAddress.Controls.Add(this.butEditCarrierAddress);
 			this.groupAddress.Controls.Add(this.labelAddressNote);
+			this.groupAddress.Controls.Add(this.butEditCarrierAddress);
+			this.groupAddress.Controls.Add(this.labelAddressFrom);
 			this.groupAddress.Controls.Add(this.labelAddress);
 			this.groupAddress.Controls.Add(this.textAddress);
 			this.groupAddress.Controls.Add(this.labelAddress2);
@@ -166,19 +166,18 @@
 			this.groupAddress.Controls.Add(this.textZip);
 			this.groupAddress.Location = new System.Drawing.Point(8, 232);
 			this.groupAddress.Name = "groupAddress";
-			this.groupAddress.Size = new System.Drawing.Size(536, 169);
+			this.groupAddress.Size = new System.Drawing.Size(536, 178);
 			this.groupAddress.TabIndex = 10;
 			this.groupAddress.Text = "Claims mailing address";
 			//
-			// labelCarrierAddress
+			// labelAddressNote
 			//
-			this.labelCarrierAddress.AutoEllipsis = true;
-			this.labelCarrierAddress.Location = new System.Drawing.Point(156, 26);
-			this.labelCarrierAddress.Name = "labelCarrierAddress";
-			this.labelCarrierAddress.Size = new System.Drawing.Size(266, 23);
-			this.labelCarrierAddress.TabIndex = 0;
-			this.labelCarrierAddress.Text = "PO Box 0000, Springfield, ST 00000";
-			this.labelCarrierAddress.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelAddressNote.Location = new System.Drawing.Point(156, 26);
+			this.labelAddressNote.Name = "labelAddressNote";
+			this.labelAddressNote.Size = new System.Drawing.Size(266, 23);
+			this.labelAddressNote.TabIndex = 0;
+			this.labelAddressNote.Text = "A claim is mailed to its own carrier's address.";
+			this.labelAddressNote.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
 			// butEditCarrierAddress
 			//
@@ -189,18 +188,18 @@
 			this.butEditCarrierAddress.Text = "&Edit Carrier...";
 			this.butEditCarrierAddress.Click += new System.EventHandler(this.butEditCarrierAddress_Click);
 			//
-			// labelAddressNote
+			// labelAddressFrom
 			//
-			this.labelAddressNote.Location = new System.Drawing.Point(156, 53);
-			this.labelAddressNote.Name = "labelAddressNote";
-			this.labelAddressNote.Size = new System.Drawing.Size(372, 23);
-			this.labelAddressNote.TabIndex = 2;
-			this.labelAddressNote.Text = "A claim is mailed to its own carrier's address.";
-			this.labelAddressNote.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelAddressFrom.Location = new System.Drawing.Point(156, 53);
+			this.labelAddressFrom.Name = "labelAddressFrom";
+			this.labelAddressFrom.Size = new System.Drawing.Size(372, 32);
+			this.labelAddressFrom.TabIndex = 2;
+			this.labelAddressFrom.Text = "From Sample Dental Plan.";
+			this.labelAddressFrom.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
 			// labelAddress
 			//
-			this.labelAddress.Location = new System.Drawing.Point(8, 80);
+			this.labelAddress.Location = new System.Drawing.Point(8, 89);
 			this.labelAddress.Name = "labelAddress";
 			this.labelAddress.Size = new System.Drawing.Size(142, 23);
 			this.labelAddress.TabIndex = 3;
@@ -209,7 +208,7 @@
 			//
 			// textAddress
 			//
-			this.textAddress.Location = new System.Drawing.Point(156, 80);
+			this.textAddress.Location = new System.Drawing.Point(156, 89);
 			this.textAddress.MaxLength = 100;
 			this.textAddress.Name = "textAddress";
 			this.textAddress.Size = new System.Drawing.Size(372, 23);
@@ -217,7 +216,7 @@
 			//
 			// labelAddress2
 			//
-			this.labelAddress2.Location = new System.Drawing.Point(8, 107);
+			this.labelAddress2.Location = new System.Drawing.Point(8, 116);
 			this.labelAddress2.Name = "labelAddress2";
 			this.labelAddress2.Size = new System.Drawing.Size(142, 23);
 			this.labelAddress2.TabIndex = 5;
@@ -226,7 +225,7 @@
 			//
 			// textAddress2
 			//
-			this.textAddress2.Location = new System.Drawing.Point(156, 107);
+			this.textAddress2.Location = new System.Drawing.Point(156, 116);
 			this.textAddress2.MaxLength = 100;
 			this.textAddress2.Name = "textAddress2";
 			this.textAddress2.Size = new System.Drawing.Size(372, 23);
@@ -234,7 +233,7 @@
 			//
 			// labelCity
 			//
-			this.labelCity.Location = new System.Drawing.Point(8, 134);
+			this.labelCity.Location = new System.Drawing.Point(8, 143);
 			this.labelCity.Name = "labelCity";
 			this.labelCity.Size = new System.Drawing.Size(142, 23);
 			this.labelCity.TabIndex = 7;
@@ -243,7 +242,7 @@
 			//
 			// textCity
 			//
-			this.textCity.Location = new System.Drawing.Point(156, 134);
+			this.textCity.Location = new System.Drawing.Point(156, 143);
 			this.textCity.MaxLength = 100;
 			this.textCity.Name = "textCity";
 			this.textCity.Size = new System.Drawing.Size(180, 23);
@@ -252,7 +251,7 @@
 			// textState
 			//
 			this.textState.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper;
-			this.textState.Location = new System.Drawing.Point(342, 134);
+			this.textState.Location = new System.Drawing.Point(342, 143);
 			this.textState.MaxLength = 2;
 			this.textState.Name = "textState";
 			this.textState.Size = new System.Drawing.Size(50, 23);
@@ -260,7 +259,7 @@
 			//
 			// textZip
 			//
-			this.textZip.Location = new System.Drawing.Point(398, 134);
+			this.textZip.Location = new System.Drawing.Point(398, 143);
 			this.textZip.MaxLength = 10;
 			this.textZip.Name = "textZip";
 			this.textZip.Size = new System.Drawing.Size(130, 23);
@@ -268,7 +267,7 @@
 			//
 			// labelOrder
 			//
-			this.labelOrder.Location = new System.Drawing.Point(8, 409);
+			this.labelOrder.Location = new System.Drawing.Point(8, 418);
 			this.labelOrder.Name = "labelOrder";
 			this.labelOrder.Size = new System.Drawing.Size(150, 23);
 			this.labelOrder.TabIndex = 11;
@@ -277,14 +276,14 @@
 			//
 			// listOrder
 			//
-			this.listOrder.Location = new System.Drawing.Point(164, 409);
+			this.listOrder.Location = new System.Drawing.Point(164, 418);
 			this.listOrder.Name = "listOrder";
 			this.listOrder.Size = new System.Drawing.Size(120, 51);
 			this.listOrder.TabIndex = 12;
 			//
 			// butUp
 			//
-			this.butUp.Location = new System.Drawing.Point(290, 409);
+			this.butUp.Location = new System.Drawing.Point(290, 418);
 			this.butUp.Name = "butUp";
 			this.butUp.Size = new System.Drawing.Size(75, 24);
 			this.butUp.TabIndex = 13;
@@ -293,7 +292,7 @@
 			//
 			// butDown
 			//
-			this.butDown.Location = new System.Drawing.Point(290, 436);
+			this.butDown.Location = new System.Drawing.Point(290, 445);
 			this.butDown.Name = "butDown";
 			this.butDown.Size = new System.Drawing.Size(75, 24);
 			this.butDown.TabIndex = 14;
@@ -302,7 +301,7 @@
 			//
 			// labelTaxId
 			//
-			this.labelTaxId.Location = new System.Drawing.Point(8, 468);
+			this.labelTaxId.Location = new System.Drawing.Point(8, 477);
 			this.labelTaxId.Name = "labelTaxId";
 			this.labelTaxId.Size = new System.Drawing.Size(150, 23);
 			this.labelTaxId.TabIndex = 15;
@@ -311,7 +310,7 @@
 			//
 			// textTaxId
 			//
-			this.textTaxId.Location = new System.Drawing.Point(164, 468);
+			this.textTaxId.Location = new System.Drawing.Point(164, 477);
 			this.textTaxId.MaxLength = 10;
 			this.textTaxId.Name = "textTaxId";
 			this.textTaxId.Size = new System.Drawing.Size(120, 23);
@@ -319,7 +318,7 @@
 			//
 			// butEditCarrierTaxId
 			//
-			this.butEditCarrierTaxId.Location = new System.Drawing.Point(444, 468);
+			this.butEditCarrierTaxId.Location = new System.Drawing.Point(444, 477);
 			this.butEditCarrierTaxId.Name = "butEditCarrierTaxId";
 			this.butEditCarrierTaxId.Size = new System.Drawing.Size(100, 24);
 			this.butEditCarrierTaxId.TabIndex = 17;
@@ -328,7 +327,7 @@
 			//
 			// labelTaxIdFrom
 			//
-			this.labelTaxIdFrom.Location = new System.Drawing.Point(164, 495);
+			this.labelTaxIdFrom.Location = new System.Drawing.Point(164, 504);
 			this.labelTaxIdFrom.Name = "labelTaxIdFrom";
 			this.labelTaxIdFrom.Size = new System.Drawing.Size(380, 32);
 			this.labelTaxIdFrom.TabIndex = 18;
@@ -337,7 +336,7 @@
 			//
 			// checkAutomatic
 			//
-			this.checkAutomatic.Location = new System.Drawing.Point(164, 531);
+			this.checkAutomatic.Location = new System.Drawing.Point(164, 540);
 			this.checkAutomatic.Name = "checkAutomatic";
 			this.checkAutomatic.Size = new System.Drawing.Size(380, 23);
 			this.checkAutomatic.TabIndex = 19;
@@ -345,7 +344,7 @@
 			//
 			// checkMedicaid
 			//
-			this.checkMedicaid.Location = new System.Drawing.Point(164, 558);
+			this.checkMedicaid.Location = new System.Drawing.Point(164, 567);
 			this.checkMedicaid.Name = "checkMedicaid";
 			this.checkMedicaid.Size = new System.Drawing.Size(380, 23);
 			this.checkMedicaid.TabIndex = 20;
@@ -353,7 +352,7 @@
 			//
 			// labelNotes
 			//
-			this.labelNotes.Location = new System.Drawing.Point(8, 585);
+			this.labelNotes.Location = new System.Drawing.Point(8, 594);
 			this.labelNotes.Name = "labelNotes";
 			this.labelNotes.Size = new System.Drawing.Size(150, 23);
 			this.labelNotes.TabIndex = 21;
@@ -362,7 +361,7 @@
 			//
 			// textNotes
 			//
-			this.textNotes.Location = new System.Drawing.Point(164, 585);
+			this.textNotes.Location = new System.Drawing.Point(164, 594);
 			this.textNotes.MaxLength = 1000;
 			this.textNotes.Multiline = true;
 			this.textNotes.Name = "textNotes";
@@ -372,7 +371,7 @@
 			//
 			// labelChannels
 			//
-			this.labelChannels.Location = new System.Drawing.Point(8, 653);
+			this.labelChannels.Location = new System.Drawing.Point(8, 662);
 			this.labelChannels.Name = "labelChannels";
 			this.labelChannels.Size = new System.Drawing.Size(150, 23);
 			this.labelChannels.TabIndex = 23;
@@ -381,7 +380,7 @@
 			//
 			// textChannels
 			//
-			this.textChannels.Location = new System.Drawing.Point(164, 653);
+			this.textChannels.Location = new System.Drawing.Point(164, 662);
 			this.textChannels.Multiline = true;
 			this.textChannels.Name = "textChannels";
 			this.textChannels.ReadOnly = true;
@@ -391,7 +390,7 @@
 			//
 			// butSave
 			//
-			this.butSave.Location = new System.Drawing.Point(388, 725);
+			this.butSave.Location = new System.Drawing.Point(388, 734);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 25;
@@ -401,7 +400,7 @@
 			// butCancel
 			//
 			this.butCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-			this.butCancel.Location = new System.Drawing.Point(469, 725);
+			this.butCancel.Location = new System.Drawing.Point(469, 734);
 			this.butCancel.Name = "butCancel";
 			this.butCancel.Size = new System.Drawing.Size(75, 24);
 			this.butCancel.TabIndex = 26;
@@ -410,7 +409,7 @@
 			// FormClearinghousePayerEdit
 			//
 			this.CancelButton = this.butCancel;
-			this.ClientSize = new System.Drawing.Size(552, 757);
+			this.ClientSize = new System.Drawing.Size(552, 766);
 			this.Controls.Add(this.butCancel);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.textChannels);
@@ -461,9 +460,9 @@
 		private System.Windows.Forms.Label labelFax;
 		private System.Windows.Forms.TextBox textFax;
 		private OpenPmsDental.UI.GroupBox groupAddress;
-		private System.Windows.Forms.Label labelCarrierAddress;
-		private OpenPmsDental.UI.Button butEditCarrierAddress;
 		private System.Windows.Forms.Label labelAddressNote;
+		private OpenPmsDental.UI.Button butEditCarrierAddress;
+		private System.Windows.Forms.Label labelAddressFrom;
 		private System.Windows.Forms.Label labelAddress;
 		private System.Windows.Forms.TextBox textAddress;
 		private System.Windows.Forms.Label labelAddress2;

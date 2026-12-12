@@ -89,7 +89,14 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(payerCarrierValues.IsTaxIdDiffering,"Two nine-digit tax IDs.");
 			Assert.AreEqual("From Example Dental Plan PPO; the carriers' tax IDs differ: this one, the first carrier's, is used.",
 				OpenPmsApiPayers.GetTaxIdText(payerCarrierValues,true,Same));
-			Assert.AreEqual("PO Box 0200, Springfield, ST 00010",OpenPmsApiPayers.GetAddressText(payerCarrierValues,true,Same));
+			Assert.AreEqual("Example Dental Plan PPO",payerCarrierValues.AddressCarrierName);
+			Assert.IsTrue(payerCarrierValues.IsAddressDiffering,"PO Box 0200 and PO Box 0300.");
+			Assert.AreEqual("From Example Dental Plan PPO; the carriers' addresses differ: each claim is mailed to its own carrier's.",
+				OpenPmsApiPayers.GetAddressText(payerCarrierValues,true,Same));
+			Assert.AreEqual(OpenPmsApiPayers.MessageMailedToOwnCarrier,OpenPmsApiPayers.GetAddressNote(true,Same));
+			PayerCarrierValues payerCarrierValuesOne=OpenPmsApiPayers.GetCarrierValues(listCarriers.Take(2));
+			Assert.IsFalse(payerCarrierValuesOne.IsAddressDiffering,"One complete address.");
+			Assert.AreEqual("From Example Mutual.",OpenPmsApiPayers.GetAddressText(payerCarrierValuesOne,true,Same));
 			listCarriers[0].TIN="000000002";
 			Assert.IsFalse(OpenPmsApiPayers.GetCarrierValues(listCarriers).IsTaxIdDiffering,"The same tax ID twice.");
 			Assert.AreEqual("From Example Dental Plan PPO.",OpenPmsApiPayers.GetTaxIdText(OpenPmsApiPayers.GetCarrierValues(listCarriers),true,Same));
@@ -120,7 +127,8 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(payerEditOwn.HasCarriers());
 			Assert.AreEqual("100 Example Way",payerEditOwn.Address,"A payer with no carrier: its own address, typed.");
 			Assert.AreEqual("000000001",payerEditOwn.TaxId);
-			Assert.AreEqual(OpenPmsApiPayers.MessageAddressTypedHere,OpenPmsApiPayers.GetAddressText(payerEditOwn.CarrierValues,false,Same));
+			Assert.AreEqual(OpenPmsApiPayers.MessageAddressTypedHere,OpenPmsApiPayers.GetAddressNote(false,Same));
+			Assert.AreEqual(OpenPmsApiPayers.MessageAddressFromCarriers,OpenPmsApiPayers.GetAddressText(payerEditOwn.CarrierValues,false,Same));
 		}
 
 		[TestMethod]

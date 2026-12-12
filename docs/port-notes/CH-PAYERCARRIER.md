@@ -16,12 +16,13 @@ Open Dental's column. How-to: [Send claims and check eligibility through the Ope
   null for a payer with carriers, never a value; `GetAddressText`, `GetAddressNote`, `GetTaxIdText`, `FormatTaxId`; `GetCarrierNotes` (the
   lines under Carriers: claims follow the electronic ID, the carriers whose claims or secondary claims are printed in the office, Edit
   Carrier's **Send Electronically**; `GetNotSentElectronically`); `GetCarriersAddedQuestion` and `ClearTypedValues`.
-- **Edit Payer** (`FormClearinghousePayerEdit`): a read-only box of lines under **Carriers**; the claims mailing address group shows the
-  carriers' address read only with **Edit Carrier...** and the note "A claim is mailed to its own carrier's address."; the typed rows are
-  unavailable and empty while the payer has carriers; **Tax ID** shows the carriers' read only with **Edit Carrier...** and a line naming the
+- **Edit Payer** (`FormClearinghousePayerEdit`): a read-only box of lines under **Carriers**; the claims mailing address group says "A claim is
+  mailed to its own carrier's address." with **Edit Carrier...**, a line naming the carrier the address comes from (and that the carriers'
+  addresses differ, when they do; or that none is complete, the boxes then empty, as the API shows Mail Down), and the address boxes filled
+  read only with the carriers' address in use (the first complete one by `CarrierNum`); **Tax ID** shows the carriers' read only with **Edit Carrier...** and a line naming the
   carrier it comes from (and that the carriers differ, when they do). **Edit Carrier...** opens Edit Carrier for the carrier the value comes
   from and shows the values again when it closes. Choosing carriers for a payer with a typed address or tax ID asks first (OK clears them,
-  Cancel keeps the old carriers). A payer with no carrier types both, as before. The window is 147 px taller.
+  Cancel keeps the old carriers). A payer with no carrier types both, as before. The window is 156 px taller.
 - **Edit Carrier** (`FormCarrierEdit`, Open Dental's window, U11): a **Tax ID** box beside Electronic ID (`carrier.TIN`, shown `00-0000000`,
   nine digits; `Carriers.TryParseTin`, `FormatTin`, `IsSameTin`, compared on digits as `Carriers.GetByNameAndTin` finds the carrier for an
   834 import); logged like the carrier's other fields (`Carriers.GetTinLogLine`). Under **Send Electronically**, while the API is the dental
@@ -41,9 +42,11 @@ Open Dental's column. How-to: [Send claims and check eligibility through the Ope
 - **The lines under Carriers are always there:** with carriers they begin "Claims follow the electronic ID on each claim." (A2), then one line
   per carrier whose electronic ID no payer ID of this payer holds, and one per carrier printed in the office; with none, "No carriers: the
   claims address and tax ID are typed here."
-- **The address and tax ID lines are always shown:** with carriers, the carriers' address and "A claim is mailed to its own carrier's
-  address."; without, "This payer has no carriers: type its claims address below.", "A payer with carriers takes its address from them." and,
-  under Tax ID, "A payer with carriers takes its tax ID from them."
+- **The address and tax ID lines are always shown:** with carriers, "A claim is mailed to its own carrier's address." and the carrier the
+  address comes from; without, "This payer has no carriers: type its claims address below.", "A payer with carriers takes its address from
+  them." and, under Tax ID, "A payer with carriers takes its tax ID from them."
+- **The address boxes show the carriers' address read only,** as the tax ID box does (gallery audit, 2026-12-12): the design's single line
+  with the address read as missing data beside empty boxes.
 - **Edit Carrier's line is read off the UI thread after Load** (the CH-DELIVERY pattern); **Payer...** shows only when a payer serves the
   carrier. A new carrier shows the no-payer text without a call. Opened from Edit Payer, **Payer...** is hidden (that payer's window is
   under it), and Edit Payer opened from Edit Carrier hides its **Edit Carrier...** buttons.

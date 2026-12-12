@@ -187,7 +187,7 @@ the Tax ID saved, refused when not nine digits, logged. **Gallery:** yes: Edit P
 the line) at 100% and 150%.
 
 **Built** (2026-12-12, the program side, [port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md)), with the choices the code needed:
-the tax ID's source on a line under the box; the lines under Carriers always there (claims follow the electronic ID, A2; the carriers with
+the address and the tax ID in their boxes, read only, each with a line naming the carrier it comes from; the lines under Carriers always there (claims follow the electronic ID, A2; the carriers with
 another electronic ID; those printed in the office); Edit Carrier's line read off the UI thread after Load, **Payer...** shown only when a
 payer serves the carrier and hidden when Edit Carrier is opened from Edit Payer; a tax ID Edit Carrier did not change kept as stored. The
 client is regenerated at the specification's `0f4313d`; `AddressFrom`, `TaxIdFrom` and `TaxIdInUse` are not read (the program computes them).

@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public ClearinghouseAddress? Address;
 		///<summary>The carrier the address comes from, else the first carrier (Edit Carrier... opens it); 0 for a payer with no carrier.</summary>
 		public long AddressCarrierNum;
+		public string AddressCarrierName="";
+		///<summary>True when the carriers hold more than one complete address (each claim is mailed to its own carrier's).</summary>
+		public bool IsAddressDiffering;
 		///<summary>The tax ID in use, nine digits; "" when no carrier has one.</summary>
 		public string TaxId="";
 		///<summary>The carrier the tax ID comes from, else the first carrier; 0 for a payer with no carrier.</summary>
@@ -359,6 +362,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			Carrier? carrierAddress=listSorted.FirstOrDefault(IsCarrierAddressComplete);
 			payerCarrierValues.AddressCarrierNum=(carrierAddress??listSorted[0]).CarrierNum;
+			payerCarrierValues.AddressCarrierName=(carrierAddress??listSorted[0]).CarrierName??"";
+			payerCarrierValues.IsAddressDiffering=listSorted.Where(IsCarrierAddressComplete).Select(GetAddressKey).Distinct(StringComparer.Ordinal).Count()>1;
 			if(carrierAddress!=null) {
 				payerCarrierValues.Address=new ClearinghouseAddress {
 					Name=Bound(carrierAddress.CarrierName??"",MaxAddressLineLength),
@@ -378,6 +383,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return payerCarrierValues;
 		}
 
+		///<summary>A complete address compared as mailed: trimmed, the state in upper case, case otherwise kept.</summary>
+		private static string GetAddressKey(Carrier carrier) {
+			return string.Join("\n",(carrier.Address??"").Trim(),(carrier.Address2??"").Trim(),(carrier.City??"").Trim(),(carrier.State??"").Trim().ToUpperInvariant(),
+				(carrier.Zip??"").Trim());
+		}
+
 		private static bool IsNineDigits(string? text) {
 			string trimmed=(text??"").Trim();
 			return trimmed.Length==9 && trimmed.All(x => x>='0' && x<='9');
@@ -394,22 +405,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return clean.Length<=MaxCarrierNameShown ? clean : clean.Substring(0,MaxCarrierNameShown-3)+"...";
 		}
 
-		///<summary>Edit Payer's claims address row: the carriers' address in use, or why there is none; for a payer with no carrier, that it is typed.
-		///</summary>
+		///<summary>Edit Payer's line over the address boxes, which show the carriers' address read only (as the tax ID): the carrier it comes from, and
+		///that the carriers' addresses differ (each claim mailed to its own carrier's), or that none is complete (the API's Mail channel is Down then);
+		///for a payer with no carrier, that carriers would give it.</summary>
 		public static string GetAddressText(PayerCarrierValues payerCarrierValues,bool hasCarriers,Func<string,string> funcTranslate) {
 			if(!hasCarriers) {
-				return funcTranslate(MessageAddressTypedHere);
+				return funcTranslate(MessageAddressFromCarriers);
 			}
-			ClearinghouseAddress? address=payerCarrierValues.Address;
-			if(address==null) {
+			if(payerCarrierValues.Address==null) {
 				return funcTranslate(MessageNoCarrierAddress);
 			}
-			return address.Address+(string.IsNullOrWhiteSpace(address.Address2) ? "" : ", "+address.Address2)+", "+address.City+", "+address.State+" "+address.Zip;
+			string text=funcTranslate("From")+" "+NameShown(payerCarrierValues.AddressCarrierName);
+			if(payerCarrierValues.IsAddressDiffering) {
+				return text+"; "+funcTranslate("the carriers' addresses differ: each claim is mailed to its own carrier's.");
+			}
+			return text+".";
 		}
 
-		///<summary>The line under it: a claim goes to its own carrier's address; for a payer with no carrier, that carriers would give it.</summary>
+		///<summary>The group's first line: a claim goes to its own carrier's address; for a payer with no carrier, that its address is typed.</summary>
 		public static string GetAddressNote(bool hasCarriers,Func<string,string> funcTranslate) {
-			return funcTranslate(hasCarriers ? MessageMailedToOwnCarrier : MessageAddressFromCarriers);
+			return funcTranslate(hasCarriers ? MessageMailedToOwnCarrier : MessageAddressTypedHere);
 		}
 
 		///<summary>Edit Payer's line under the tax ID: the carrier it comes from, and that the carriers differ (naming the one used); for a payer with
