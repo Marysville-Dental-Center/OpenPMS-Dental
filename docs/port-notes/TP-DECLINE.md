@@ -35,4 +35,4 @@ for by the clearinghouse session, which builds the OpenPMS API's side (it writes
 
 G-TP-DECLINE (`tests/UiRefreshTests/TreatPlanDeclineGallery.cs`, `OPMS_TPDECLINE_GALLERY`): the Treatment Plan module and its plan list
 cropped (after: scrolled to the start and to the end), before and after, at 100% and 150%, for a fictional patient offered three options
-who signed one and later another, with a responsible party.
+who signed one and later another, with a responsible party. Approved by the owner on 2026-12-11 (`approved.tsv`).

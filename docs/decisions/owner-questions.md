@@ -2060,6 +2060,10 @@ The same day, seeing the gallery: "You can make the section wider too": the plan
 buttons, the Show/Sort/Printing tabs and Pre Authorizations beside it move 200 px right, into the module's empty space (the module's design
 width, 1195, is unchanged).
 
+The owner approved gallery G-TP-DECLINE (the Treatment Plan module and its plan list for a fictional patient who declined two options: the
+list 200 px wider, the Declined, Chose and Resp Party columns, scrolled to the start and the end; 6 pictures at 100% and 150%, drawn at
+39b759ad5) on 2026-12-11: "Gallery G-TP-DECLINE approve" (`approved.tsv`).
+
 ## The program's UX designed as a whole (2026-12-07)
 
 The owner, 2026-12-07, after the API-SET placements were decided: "Overall rule: approach ux holistically. Don't make it an addon to opendental. Find opportunities to consolidate when makes sense."
