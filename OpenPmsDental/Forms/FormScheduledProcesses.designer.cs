@@ -31,6 +31,8 @@ namespace OpenPmsDental{
 			this.checkCheckDeductable = new OpenPmsDental.UI.CheckBox();
 			this.checkCheckAnnualMax = new OpenPmsDental.UI.CheckBox();
 			this.checkCreateAdjustments = new OpenPmsDental.UI.CheckBox();
+			this.labelInsCheck = new System.Windows.Forms.Label();
+			this.labelBoxesNote = new System.Windows.Forms.Label();
 			this.groupBoxInsVerifyChecks.SuspendLayout();
 			this.SuspendLayout();
 			// 
@@ -39,7 +41,7 @@ namespace OpenPmsDental{
 			this.butAdd.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.butAdd.Icon = OpenPmsDental.UI.EnumIcons.Add;
 			this.butAdd.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butAdd.Location = new System.Drawing.Point(560, 8);
+			this.butAdd.Location = new System.Drawing.Point(560, 64);
 			this.butAdd.Name = "butAdd";
 			this.butAdd.Size = new System.Drawing.Size(75, 24);
 			this.butAdd.TabIndex = 5;
@@ -54,7 +56,7 @@ namespace OpenPmsDental{
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.gridMain.HScrollVisible = true;
-			this.gridMain.Location = new System.Drawing.Point(8, 8);
+			this.gridMain.Location = new System.Drawing.Point(8, 64);
 			this.gridMain.Name = "gridMain";
 			this.gridMain.Size = new System.Drawing.Size(544, 529);
 			this.gridMain.TabIndex = 4;
@@ -70,7 +72,7 @@ namespace OpenPmsDental{
 			this.groupBoxInsVerifyChecks.Controls.Add(this.checkCheckDeductable);
 			this.groupBoxInsVerifyChecks.Controls.Add(this.checkCheckAnnualMax);
 			this.groupBoxInsVerifyChecks.Controls.Add(this.checkCreateAdjustments);
-			this.groupBoxInsVerifyChecks.Location = new System.Drawing.Point(560, 40);
+			this.groupBoxInsVerifyChecks.Location = new System.Drawing.Point(560, 96);
 			this.groupBoxInsVerifyChecks.Name = "groupBoxInsVerifyChecks";
 			this.groupBoxInsVerifyChecks.Size = new System.Drawing.Size(171, 147);
 			this.groupBoxInsVerifyChecks.TabIndex = 6;
@@ -122,9 +124,31 @@ namespace OpenPmsDental{
 			this.checkCreateAdjustments.TabIndex = 8;
 			this.checkCreateAdjustments.Text = "Create Adjustments";
 			// 
+			// labelInsCheck
+			// 
+			this.labelInsCheck.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelInsCheck.Location = new System.Drawing.Point(8, 8);
+			this.labelInsCheck.Name = "labelInsCheck";
+			this.labelInsCheck.Size = new System.Drawing.Size(727, 48);
+			this.labelInsCheck.TabIndex = 0;
+			this.labelInsCheck.Text = "Open PMS does not run these processes itself.";
+			// 
+			// labelBoxesNote
+			// 
+			this.labelBoxesNote.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelBoxesNote.Location = new System.Drawing.Point(560, 251);
+			this.labelBoxesNote.Name = "labelBoxesNote";
+			this.labelBoxesNote.Size = new System.Drawing.Size(171, 64);
+			this.labelBoxesNote.TabIndex = 0;
+			this.labelBoxesNote.Text = "The OpenPMS API does not create adjustments or change insurance history yet.";
+			this.labelBoxesNote.Visible = false;
+			// 
 			// FormScheduledProcesses
 			// 
-			this.ClientSize = new System.Drawing.Size(743, 545);
+			this.ClientSize = new System.Drawing.Size(743, 601);
+			this.Controls.Add(this.labelBoxesNote);
+			this.Controls.Add(this.labelInsCheck);
 			this.Controls.Add(this.groupBoxInsVerifyChecks);
 			this.Controls.Add(this.butAdd);
 			this.Controls.Add(this.gridMain);
@@ -148,5 +172,7 @@ namespace OpenPmsDental{
 		private OpenPmsDental.UI.CheckBox checkCreateAdjustments;
 		private OpenPmsDental.UI.CheckBox checkChangeInsHist;
 		private OpenPmsDental.UI.CheckBox checkChangeEffectiveDates;
+		private System.Windows.Forms.Label labelInsCheck;
+		private System.Windows.Forms.Label labelBoxesNote;
 	}
 }

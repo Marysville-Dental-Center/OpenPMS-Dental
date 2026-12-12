@@ -48,6 +48,12 @@ namespace OpenPmsDental {
 		///<summary>UI-ORG-1 (ui-organization.md, U9): the part the window shows, Daily (Alerts, Runs, History) or Setup (Jobs, Templates, Settings).
 		///</summary>
 		public WorkflowPart Part { get; set; }=WorkflowPart.Daily;
+		///<summary>INSCHECK-TIME (consistency-fixes.md, section 3): the API takes the insurance check's times from Scheduled Processes (feature
+		///PracticeSchedule), so a new insurance check job gets no schedule of its own.</summary>
+		public bool IsPracticeScheduleServed { get; set; }
+		///<summary>INSCHECK-TIME: opens the program's Scheduled Processes (the job form's button for a job whose schedule is the practice's); null:
+		///no button.</summary>
+		public Action? ActionOpenScheduledProcesses { get; set; }
 		///<summary>The templates and jobs as pick lists for a Reference field (set by the window as it loads them).</summary>
 		public List<KeyValuePair<long,string>> ListTemplates { get; } =new List<KeyValuePair<long,string>>();
 		public List<KeyValuePair<long,string>> ListJobs { get; } =new List<KeyValuePair<long,string>>();
@@ -99,6 +105,15 @@ namespace OpenPmsDental {
 				new Typeface(new FontFamily(UiTheme.FONT_FAMILY),FontStyles.Normal,isBold ? FontWeights.SemiBold : FontWeights.Normal,FontStretches.Normal),
 				UiTheme.FONT_SIZE_BODY*96/72,Brushes.Black,1.0);
 			return formattedText.WidthIncludingTrailingWhitespace;
+		}
+
+		///<summary>INSCHECK-TIME: the height of a text wrapped at maxWidth in the program's body font, in device-independent pixels.</summary>
+		public static double MeasureTextHeight(string text,double maxWidth) {
+			FormattedText formattedText=new FormattedText(text,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+				new Typeface(new FontFamily(UiTheme.FONT_FAMILY),FontStyles.Normal,FontWeights.Normal,FontStretches.Normal),
+				UiTheme.FONT_SIZE_BODY*96/72,Brushes.Black,1.0);
+			formattedText.MaxTextWidth=Math.Max(1,maxWidth);
+			return formattedText.Height;
 		}
 
 		private void Draw(PanelAutoScroll panel,double widthContent) {

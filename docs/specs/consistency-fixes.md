@@ -1,6 +1,6 @@
 # The consistency audit's fixes: delivery state, payer values, the insurance check's time, one alert list, one payer list
 
-Status (2026-12-11): **design, decided** (the owner's answers in section 7); CH-DELIVERY (section 1), CH-PAYERCARRIER (section 2, the program side), ALERTS-ONE (section 4) and PAYERS-ONE (section 5) built ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), [port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md), [port note ALERTS-ONE](../port-notes/ALERTS-ONE.md), [port note PAYERS-ONE](../port-notes/PAYERS-ONE.md)), the others not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
+Status (2026-12-12): **design, decided** (the owner's answers in section 7); all five built: CH-DELIVERY (section 1), CH-PAYERCARRIER (section 2, the program side), INSCHECK-TIME (section 3, the program side), ALERTS-ONE (section 4) and PAYERS-ONE (section 5) ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), [port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md), [port note INSCHECK-TIME](../port-notes/INSCHECK-TIME.md), [port note ALERTS-ONE](../port-notes/ALERTS-ONE.md), [port note PAYERS-ONE](../port-notes/PAYERS-ONE.md)). Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
 ([owner-questions.md](../decisions/owner-questions.md#the-consistency-audit-eight-answers-2026-12-11)): "all recommended for the fixes".
 The findings needing no decision (F3, F5) are fixed already and F8 needs no change; F4's answer (the [PreAuth] marker keeps a code only
 the secondary carrier lists) is a change of its own. This document is F1, F2, F6, F9 and F10.
@@ -259,6 +259,14 @@ No schema change.
 **Tests.** `tests/INSVERIFYTests` (`ClearinghouseApiDbTests`): `GetView` for each case (API or not, the feature served or not, no row, two
 rows, no Workflow Setup, the two features). `tests/OpenPmsApiTests` (`WorkflowFormTests`): the job form's read-only schedule and the `422`.
 **Gallery:** yes: Scheduled Processes (with and without the API, no row) and the job form at 100% and 150%.
+
+**Built** (2026-12-12, the program side, [port note INSCHECK-TIME](../port-notes/INSCHECK-TIME.md)), with the choices the code needed:
+lines for the cases not named here (no API address, the API not reached, while reading, no job, the job off), and "Open PMS does not run
+Recall Sync or Statements." in every case (question 5); the window 56 px taller, the line at its top; the job form's schedule line and
+**Scheduled Processes...** under the fields, the trigger taken out of the form (nothing of it drawn or sent), and a settings schema that
+names no setting drawing no `{}` box; the last run in practice time; `GetView`'s tests in their own class without the database. The pin was
+already at the specification's `0f4313d` (moved by CH-PAYERCARRIER), so the client was not regenerated. The job form is gated on the job's
+`TriggerFrom` (an older service's job keeps its schedule editor), Scheduled Processes on the feature `PracticeSchedule`.
 
 ## 4. F9: one alert list, in the Alerts menu (ALERTS-ONE)
 

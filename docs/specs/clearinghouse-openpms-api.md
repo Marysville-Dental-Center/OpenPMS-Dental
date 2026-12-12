@@ -93,12 +93,13 @@ setup window clears it), since the reports were imported as they came. The API's
 connections (`FormInsPlan.butGetElectronic_Click`) lets it through.
 
 **Batch insurance verification is the API's** (owner, relayed 2026-12-06: eligibility is automatic from the first deploy). The API's
-`InsuranceCheck` workflow job (daily, on once the API's browser worker is set up) reads the Insurance Verification list and the program's
+`InsuranceCheck` workflow job (daily at the Ins Verify Batch times of Scheduled Processes since INSCHECK-TIME,
+[consistency-fixes.md](consistency-fixes.md) section 3; on once the API's browser worker is set up) reads the Insurance Verification list and the program's
 `InsVerify*` and `InsBatchVerify*` preferences, makes its own 270s, asks the payer, applies the same checks as
 `InsVerifies.TryBatchPatInsVerify`, and writes `insverify` and `insverifyhist` as the program does (`ServiceError` with a note on a
 problem). Its inquiries are the workflow's: their 271s are never offered as reports, so Get Reports never sees one it cannot match. It does
 not yet do what `InsBatchVerifyCreateAdjustments` and `InsBatchVerifyChangeInsHist` ask; a run with either on says so
-(specification 40d58a5). So the program never sends batch verification through this connection: `TryInsVerifyRequest` keeps its
+(specification 40d58a5), and Scheduled Processes greys those two boxes until the API lists them as features (INSCHECK-TIME). So the program never sends batch verification through this connection: `TryInsVerifyRequest` keeps its
 check (the connection is not in it), and `TryBatchPatInsVerify` does nothing, with one log line, while the default eligibility clearinghouse
 is the API, so the two never both write those tables.
 

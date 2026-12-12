@@ -160,6 +160,78 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(WorkflowView.IsStartMovedEarlier(new DateTimeOffset(2026,11,1,0,0,0,TimeSpan.Zero),"2026-10-01T00:00:00Z"));
 			Assert.IsFalse(WorkflowView.IsStartMovedEarlier(new DateTimeOffset(2026,11,1,0,0,0,TimeSpan.Zero),"2026-12-01T00:00:00Z"));
 		}
+
+		///<summary>INSCHECK-TIME (consistency-fixes.md, section 3): the form of a job whose schedule is the practice's has no Trigger, so a change of
+		///its other fields sends none; the schedule shows read only as the Ins Verify Batch times.</summary>
+		[TestMethod]
+		public void PracticeSchedule_TheJobFormHasNoTrigger_AndSendsNone() {
+			using WorkflowHarness workflowHarness=new WorkflowHarness();
+			long jobNum=workflowHarness.Server.Workflow.AddInsuranceCheckForTest(true,"05:00","13:00");
+			WorkflowJob workflowJob=workflowHarness.Api.GetJob(jobNum);
+			Assert.IsTrue(InsuranceCheckSchedule.IsTriggerFromPractice(workflowJob));
+			WorkflowJobType workflowJobType=workflowHarness.Api.ListJobTypes().Items.Single(x => x.JobType==InsuranceCheckSchedule.JobType);
+			JsonObject jsonObjectSchema=WorkflowSchemas.GetJob(workflowJobType,false,true,false);
+			JsonObject jsonObjectJob=ApiWorkflow.ToJsonObject(workflowJob);
+			JsonObject jsonObjectValue=new JsonObject();
+			foreach(string name in new[] { "Name","Description","StartAt","Trigger","Settings" }) {
+				if(jsonObjectJob.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+					jsonObjectValue[name]=jsonNode?.DeepClone();
+				}
+			}
+			InsuranceCheckSchedule.RemoveTrigger(jsonObjectSchema,jsonObjectValue);
+			Assert.IsFalse(((JsonArray)jsonObjectSchema["required"]!).Any(x => x?.GetValue<string>()=="Trigger"));
+			WorkflowSchemas.RemoveEmptySettings(jsonObjectSchema,jsonObjectValue);
+			WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowTime);
+			Assert.IsFalse(workflowForm.ListFields.Any(x => x.Path.StartsWith("Trigger",StringComparison.Ordinal)),"no schedule editor");
+			Assert.IsNull(workflowForm.GetField("Settings"),"a settings schema that names no setting draws no read-only {} box");
+			WorkflowField workflowFieldName=workflowForm.GetField("Name")!;
+			workflowFieldName.Text="Insurance check, mornings";
+			workflowFieldName.IsChanged=true;
+			Assert.IsTrue(workflowForm.TryBuildChanges(out JsonObject jsonObjectChanges,out List<string> listProblems),string.Join(" | ",listProblems));
+			Assert.IsFalse(jsonObjectChanges.ContainsKey("Trigger"));
+			Assert.IsTrue(workflowForm.TryBuild(out JsonObject jsonObjectResult,out listProblems));
+			Assert.IsFalse(jsonObjectResult.ContainsKey("Trigger"));
+			workflowHarness.Api.UpdateJob(jobNum,jsonObjectChanges);
+			JsonObject jsonObjectStored=workflowHarness.Server.Workflow.GetJobStored(jobNum);
+			Assert.AreEqual("Insurance check, mornings",jsonObjectStored["Name"]!.GetValue<string>());
+			Assert.AreEqual(2,((JsonArray)jsonObjectStored["Trigger"]!["Schedule"]!["Times"]!).Count,"the schedule is the practice's, untouched");
+			string text=InsuranceCheckSchedule.GetJobScheduleText(workflowJob.Trigger);
+			string time5=new DateTime(2000,1,1,5,0,0).ToString("t",System.Globalization.CultureInfo.CurrentCulture);
+			string time13=new DateTime(2000,1,1,13,0,0).ToString("t",System.Globalization.CultureInfo.CurrentCulture);
+			Assert.AreEqual("Schedule: daily at "+time5+" and "+time13+" (practice time), the Ins Verify Batch times in Setup > Advanced Setup > Scheduled Processes.",text);
+			StringAssert.Contains(InsuranceCheckSchedule.GetJobScheduleText(new WorkflowTrigger { Kind="Schedule" }),"no time is set");
+			Assert.AreEqual(InsuranceCheckSchedule.TextScheduleFromPractice,InsuranceCheckSchedule.GetJobScheduleText(new WorkflowTrigger { Kind="Schedule",
+				Schedule=new WorkflowSchedule { Kind="Daily",Times=new List<string> { "25:00","x" } } }),"times that are not times of day are not shown");
+		}
+
+		///<summary>INSCHECK-TIME: a Trigger with a schedule for such a job is 422 trigger_from_practice, shown in plain words; {"Kind":"Schedule"} is
+		///what a new one is created with. A new job is the practice's when a job of its type says so, or the feature is served for InsuranceCheck.
+		///</summary>
+		[TestMethod]
+		public void PracticeSchedule_ATriggerSentIs422InPlainWords_AndANewJobTakesKindScheduleOnly() {
+			using WorkflowHarness workflowHarness=new WorkflowHarness();
+			long jobNum=workflowHarness.Server.Workflow.AddInsuranceCheckForTest(true);
+			workflowHarness.Api.GetJob(jobNum);
+			JsonObject jsonObjectChanges=new JsonObject { ["Trigger"]=new JsonObject { ["Kind"]="Schedule",
+				["Schedule"]=new JsonObject { ["Kind"]="Daily",["Times"]=new JsonArray("06:00") } } };
+			ApiException apiException=Assert.Throws<ApiException>(() => workflowHarness.Api.UpdateJob(jobNum,jsonObjectChanges));
+			Assert.AreEqual(422,apiException.Status);
+			Assert.AreEqual(InsuranceCheckSchedule.CodeTriggerFromPractice,apiException.Code);
+			Assert.AreEqual(InsuranceCheckSchedule.TextTriggerFromPractice,WorkflowView.GetMessage(apiException,"job"));
+			WorkflowJob workflowJobNew=workflowHarness.Api.CreateJob(new JsonObject { ["JobType"]=InsuranceCheckSchedule.JobType,["Name"]="Insurance check 2",
+				["Enabled"]=false,["Trigger"]=InsuranceCheckSchedule.GetTriggerForPractice() });
+			Assert.IsTrue(InsuranceCheckSchedule.IsTriggerFromPractice(workflowJobNew));
+			List<WorkflowJob> listJobs=workflowHarness.Api.ListJobs().Items;
+			Assert.IsTrue(InsuranceCheckSchedule.IsTypeFromPractice(InsuranceCheckSchedule.JobType,new List<WorkflowJob>(),true));
+			Assert.IsFalse(InsuranceCheckSchedule.IsTypeFromPractice(InsuranceCheckSchedule.JobType,new List<WorkflowJob>(),false),"an older service: its own");
+			Assert.IsTrue(InsuranceCheckSchedule.IsTypeFromPractice(InsuranceCheckSchedule.JobType,listJobs,false),"a job of the type says Practice");
+			Assert.IsFalse(InsuranceCheckSchedule.IsTypeFromPractice("AppointmentReminder",listJobs,true));
+			Assert.AreEqual(2,workflowHarness.Api.ListJobs(InsuranceCheckSchedule.JobType).Items.Count,"listWorkflowJobs?JobType=");
+			//The Jobs tab: no time set shows in Next run.
+			WorkflowJob workflowJob=listJobs.Single(x => x.JobNum==jobNum);
+			WorkflowGrid workflowGrid=WorkflowView.GetJobs(new[] { workflowJob },new Dictionary<string,WorkflowJobType>(),_workflowTime,x => "");
+			Assert.AreEqual("No time set",workflowGrid.ListRows[0].ListCells[5]);
+		}
 	}
 
 	[TestClass]

@@ -1056,15 +1056,17 @@ OpenPmsDental/Forms/FormReqAppt.designer.cs	butRemove	593,89	90,26
 OpenPmsDental/Forms/FormReqAppt.designer.cs	gridAttached	497,119	384,225	
 OpenPmsDental/Forms/FormReqAppt.designer.cs	gridStudents	10,8	207,637	
 OpenPmsDental/Forms/FormReqAppt.designer.cs	.			893,691
-OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	butAdd	560,8	75,24	
-OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	gridMain	8,8	544,529	
-OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	groupBoxInsVerifyChecks	560,40	171,147	
+OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	butAdd	560,64	75,24	
+OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	gridMain	8,64	544,529	
+OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	groupBoxInsVerifyChecks	560,96	171,147	
 OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	checkChangeEffectiveDates	8,119	148,20	
 OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	checkChangeInsHist	8,95	125,20	
 OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	checkCheckDeductable	8,47	118,20	
 OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	checkCheckAnnualMax	8,71	124,20	
 OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	checkCreateAdjustments	8,23	129,20	
-OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	.			743,545
+OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	labelInsCheck	8,8	727,48	
+OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	labelBoxesNote	560,251	171,64	
+OpenPmsDental/Forms/FormScheduledProcesses.designer.cs	.			743,601
 OpenPmsDental/Forms/FormScreenGroups.designer.cs	textDateFrom	150,36	68,23	
 OpenPmsDental/Forms/FormScreenGroups.designer.cs	label2	234,36	24,23	
 OpenPmsDental/Forms/FormScreenGroups.designer.cs	textDateTo	264,36	76,23	

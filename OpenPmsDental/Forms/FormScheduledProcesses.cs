@@ -4,9 +4,19 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public partial class FormScheduledProcesses:FormODBase {
+		//INSCHECK-TIME (docs/specs/consistency-fixes.md, section 3): the OpenPMS API's insurance check runs at the Ins Verify Batch rows' times; the
+		//line over the grid, the rows' last run and the boxes the API does not do come from InsuranceCheckSchedule.GetView.
+		private List<ScheduledProcess> _listScheduledProcesses=new List<ScheduledProcess>();
+		private InsuranceCheckScheduleView _insuranceCheckScheduleView=new InsuranceCheckScheduleView();
+		///<summary>What was read from the API; null until read (or when nothing is read: the API is not the eligibility clearinghouse).</summary>
+		private InsuranceCheckRead _insuranceCheckRead;
+		private bool _isApiEligibility;
+		private bool _hasApiAddress;
 
 		public FormScheduledProcesses() {
 			InitializeComponent();
@@ -15,6 +25,7 @@ namespace OpenPmsDental {
 		}
 		private void FormScheduledProcesses_Load(object sender,EventArgs e) {
 			FillGrid();
+			InsCheck_Init();
 			checkCheckAnnualMax.Checked=PrefC.GetBool(PrefName.InsBatchVerifyCheckAnnualMax);
 			checkCheckDeductable.Checked=PrefC.GetBool(PrefName.InsBatchVerifyCheckDeductible);
 			checkCreateAdjustments.Checked=PrefC.GetBool(PrefName.InsBatchVerifyCreateAdjustments);
@@ -23,7 +34,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			List<ScheduledProcess> listScheduledProcesses=ScheduledProcesses.Refresh();
+			_listScheduledProcesses=ScheduledProcesses.Refresh();
+			FillGridRows();
+		}
+
+		///<summary>The grid from _listScheduledProcesses; the Ins Verify Batch rows' Time of Last Run is the API job's when the API runs them.</summary>
+		private void FillGridRows() {
+			List<ScheduledProcess> listScheduledProcesses=_listScheduledProcesses;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -42,7 +59,10 @@ namespace OpenPmsDental {
 				row.Cells.Add(listScheduledProcesses[i].ScheduledAction.GetDescription());
 				row.Cells.Add(listScheduledProcesses[i].FrequencyToRun.GetDescription());
 				row.Cells.Add(listScheduledProcesses[i].TimeToRun.ToShortTimeString());
-				if(listScheduledProcesses[i].LastRanDateTime.Year > 1880) {
+				if(_insuranceCheckScheduleView.IsLastRunFromApi && listScheduledProcesses[i].ScheduledAction==ScheduledActionEnum.InsVerifyBatch) {
+					row.Cells.Add(_insuranceCheckScheduleView.LastRunText);
+				}
+				else if(listScheduledProcesses[i].LastRanDateTime.Year > 1880) {
 					row.Cells.Add(listScheduledProcesses[i].LastRanDateTime.ToString());
 				}
 				else {
@@ -54,6 +74,61 @@ namespace OpenPmsDental {
 			gridMain.EndUpdate();
 		}
 
+		///<summary>INSCHECK-TIME: the line from local facts; with the API as the eligibility clearinghouse and an address on this computer, the API's
+		///capabilities and the insurance check job are read off the UI thread first.</summary>
+		private void InsCheck_Init() {
+			_isApiEligibility=Clearinghouses.GetDefaultEligibility()?.CommBridge==EclaimsCommBridge.OpenPmsApi;
+			_hasApiAddress=ApiConnection.GetAddress()!=null;
+			if(!_isApiEligibility || !_hasApiAddress) {
+				InsCheck_Show();
+				return;
+			}
+			labelInsCheck.Text=InsuranceCheckSchedule.TextReading;
+			//The permissions are read here, on the UI thread: listing the jobs needs Workflow Setup.
+			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
+			bool isSecurityAdmin=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+			Func<EnumPermType,bool> funcIsAuthorized=x => (x==EnumPermType.WorkflowSetup && isWorkflowSetup) || (x==EnumPermType.SecurityAdmin && isSecurityAdmin);
+			System.Threading.Tasks.Task.Run(() => InsuranceCheckSchedule.Read(ApiConnection.GetSession,ApiConnection.GetCapabilities,funcIsAuthorized)).ContinueWith(task => {
+				if(task.IsFaulted) {
+					ApiLog.Write("INSCHECK-TIME: Scheduled Processes could not read the OpenPMS API: "+task.Exception?.GetBaseException().GetType().Name);
+				}
+				InsuranceCheckRead insuranceCheckRead=task.IsFaulted ? new InsuranceCheckRead() : task.Result;
+				if(IsDisposed || !IsHandleCreated) {
+					return;
+				}
+				try {
+					BeginInvoke(() => {
+						_insuranceCheckRead=insuranceCheckRead;
+						InsCheck_Show();
+					});
+				}
+				catch(InvalidOperationException ex) {
+					ApiLog.Write("INSCHECK-TIME: Scheduled Processes closed before the OpenPMS API answered: "+ex.GetType().Name);
+				}
+			},System.Threading.Tasks.TaskScheduler.Default);
+		}
+
+		///<summary>The view from the local facts, the rows and what was read.</summary>
+		private void InsCheck_Show() {
+			if(IsDisposed) {
+				return;
+			}
+			ShowView(InsuranceCheckSchedule.GetView(_isApiEligibility,_hasApiAddress,_insuranceCheckRead?.Capabilities,_insuranceCheckRead?.Job,
+				_listScheduledProcesses,_insuranceCheckRead?.IsJobRead??false));
+		}
+
+		///<summary>On the UI thread: the line, the boxes the API does not do (disabled, their values kept) with the note under them, the rows' last run.
+		///The gallery passes its states here.</summary>
+		private void ShowView(InsuranceCheckScheduleView insuranceCheckScheduleView) {
+			_insuranceCheckScheduleView=insuranceCheckScheduleView;
+			labelInsCheck.Text=insuranceCheckScheduleView.Text;
+			checkCreateAdjustments.Enabled=insuranceCheckScheduleView.IsCreateAdjustmentsEnabled;
+			checkChangeInsHist.Enabled=insuranceCheckScheduleView.IsChangeInsHistEnabled;
+			labelBoxesNote.Text=insuranceCheckScheduleView.BoxesNote;
+			labelBoxesNote.Visible=insuranceCheckScheduleView.BoxesNote!="";
+			FillGridRows();
+		}
+
 		private void butAdd_Click(object sender,EventArgs e) {
 			ScheduledProcess scheduledProcess=new ScheduledProcess();
 			scheduledProcess.IsNew=true;
@@ -62,6 +137,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillGrid();
+			InsCheck_Show();
 		}
 
 		private void GridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -71,6 +147,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillGrid();
+			InsCheck_Show();
 		}
 
 		private void FormScheduledProcesses_FormClosing(object sender,FormClosingEventArgs e) {

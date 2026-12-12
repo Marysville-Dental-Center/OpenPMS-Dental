@@ -181,8 +181,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				string type=dictJobTypes.TryGetValue(workflowJob.JobType,out WorkflowJobType? workflowJobType) ? ApiTransport.CleanText(workflowJobType.Title,100)
 					: ApiTransport.CleanText(workflowJob.JobType,100);
 				string lastRun=workflowJob.LastRunAt==null ? "" : workflowTime.Format(workflowJob.LastRunAt)+" ("+Words(workflowJob.LastRunState)+")";
+				string nextRun=workflowTime.Format(workflowJob.NextRunAt);
+				if(nextRun=="" && InsuranceCheckSchedule.IsTriggerFromPractice(workflowJob) && workflowJob.Trigger?.Schedule==null) {
+					nextRun="No time set";//INSCHECK-TIME: no Ins Verify Batch row in Scheduled Processes
+				}
 				WorkflowGridRow workflowGridRow=workflowGrid.Add(workflowJob,ApiTransport.CleanText(workflowJob.Name,100),type,workflowJob.Enabled ? "On" : "Off",
-					GetJobState(workflowJob),lastRun,workflowTime.Format(workflowJob.NextRunAt),funcClinicName(workflowJob.ClinicNum));
+					GetJobState(workflowJob),lastRun,nextRun,funcClinicName(workflowJob.ClinicNum));
 				workflowGridRow.IsDanger=workflowJob.State=="Failing";
 			}
 			return workflowGrid;
@@ -354,6 +358,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 			if(apiException.Code=="job_disabled") {
 				message+=" The job is off: turn it on first.";
+			}
+			if(apiException.Code==InsuranceCheckSchedule.CodeTriggerFromPractice) {
+				return InsuranceCheckSchedule.TextTriggerFromPractice;//INSCHECK-TIME: plain words, never the schedule's fields
 			}
 			if(apiException.FieldErrors.Count==0) {
 				return message;

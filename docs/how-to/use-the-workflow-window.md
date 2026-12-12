@@ -71,6 +71,16 @@ The design and the reference: [clearinghouse-followups.md](../specs/clearinghous
 
 ![A job's form](../screenshots/howto-workflow-job-form.png)
 
+### The insurance check runs at the practice's times
+
+The insurance check (batch insurance verification) has no schedule of its own: it runs daily at the **Ins Verify Batch** times of
+**Setup** > **Advanced Setup** > **Scheduled Processes**. Its form shows those times read only, with **Scheduled Processes...** to change
+them; Workflow Setup turns it on or off and **Run now** runs it at once. With no Ins Verify Batch time set it runs only with Run now, and a
+workflow alert in the **Alerts** window says the time is missing until one is added. Scheduled Processes says which times the API uses and
+shows the job's last run beside them; **Create Adjustments** and **Change Ins History** are greyed there while the API does not do them.
+
+![Scheduled Processes with the OpenPMS API running Ins Verify Batch](../screenshots/howto-scheduled-processes-openpms-api.png)
+
 ## The other setup tabs
 
 - **Templates:** the message texts the jobs use; **Preview** renders one with sample values.
@@ -79,4 +89,4 @@ The design and the reference: [clearinghouse-followups.md](../specs/clearinghous
 
 Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.7 and 3.7.1; [where UI elements go](../specs/ui-organization.md),
 4.2; [API-2](../port-notes/API-2.md), [UI-ORG-1](../port-notes/UI-ORG-1.md), [ALERTS-ONE](../port-notes/ALERTS-ONE.md)
-([consistency-fixes.md](../specs/consistency-fixes.md) section 4).
+([consistency-fixes.md](../specs/consistency-fixes.md) section 4), [INSCHECK-TIME](../port-notes/INSCHECK-TIME.md) (section 3).

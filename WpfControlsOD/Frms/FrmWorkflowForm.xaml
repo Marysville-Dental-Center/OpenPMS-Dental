@@ -11,6 +11,8 @@
 	<Grid>
 		<ui:PanelAutoScroll x:Name="panelFields" Width="664" Height="300" Margin="8,8,0,0" />
 		<ui:Label x:Name="labelHint" Width="664" Height="34" Margin="8,316,0,0" Text="" />
+		<ui:Label x:Name="labelSchedule" Width="506" Height="34" Margin="8,316,0,0" Text="" Visible="False" />
+		<ui:Button x:Name="butSchedule" Width="150" Height="24" Margin="522,316,0,0" Text="_Scheduled Processes..." Click="butSchedule_Click" Visible="False" />
 		<ui:Button x:Name="butExtra" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Preview" Click="butExtra_Click" />
 		<ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_OK" Click="butOK_Click" />
 		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />

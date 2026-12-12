@@ -33,6 +33,11 @@ namespace OpenPmsDental {
 		public Func<JsonObject,JsonObject,bool>? FuncConfirm { get; set; }
 		///<summary>The extra button (Preview), with the object as it is typed now; null hides the button.</summary>
 		public Action<JsonObject>? ActionExtra { get; set; }
+		///<summary>INSCHECK-TIME: a read-only line under the fields (a job whose schedule is the practice's: its times, set in Scheduled Processes);
+		///"" for none.</summary>
+		public string TextSchedule { get; set; }="";
+		///<summary>INSCHECK-TIME: the line's button, Scheduled Processes...; null hides it.</summary>
+		public Action? ActionSchedule { get; set; }
 		///<summary>After OK: the whole object (every member kept) and the changed members.</summary>
 		public JsonObject? Result { get; private set; }
 		public JsonObject? Changes { get; private set; }
@@ -60,8 +65,12 @@ namespace OpenPmsDental {
 			}
 			double heightFields=Math.Min(HeightFieldsMax,Math.Max(UiGrid.PITCH*2,_workflowFormPanel.HeightContent));
 			panelFields.Height=heightFields;
-			labelHint.Margin=new Thickness(UiGrid.PAD,UiGrid.PAD+heightFields+UiGrid.PAD,0,0);
-			Height=UiGrid.PAD+heightFields+UiGrid.PAD+labelHint.Height+UiGrid.PAD+butOK.Height+UiGrid.PAD;
+			double yHint=UiGrid.PAD+heightFields+UiGrid.PAD;
+			if(TextSchedule!="") {
+				yHint+=LayOutSchedule(yHint)+UiGrid.PAD;
+			}
+			labelHint.Margin=new Thickness(UiGrid.PAD,yHint,0,0);
+			Height=yHint+labelHint.Height+UiGrid.PAD+butOK.Height+UiGrid.PAD;
 			butExtra.Visible=ActionExtra!=null;
 			if(_textExtra!="") {
 				butExtra.Text=_textExtra;
@@ -72,7 +81,42 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>INSCHECK-TIME: the schedule line at y, wrapped to its text's height, with Scheduled Processes... beside it when there is an action;
+		///returns the row's height.</summary>
+		private double LayOutSchedule(double y) {
+			bool hasButton=ActionSchedule!=null;
+			double widthLabel=panelFields.Width-(hasButton ? butSchedule.Width+UiGrid.PAD : 0);
+			labelSchedule.IsWrap=true;
+			labelSchedule.Text=TextSchedule;
+			labelSchedule.Width=widthLabel;
+			//The label's own inner margin is taken off the width and added to the height.
+			double heightText=WorkflowFormPanel.MeasureTextHeight(TextSchedule,Math.Max(1,widthLabel-UiGrid.SNAP));
+			double heightRow=Math.Max(butSchedule.Height,Math.Ceiling(heightText)+UiGrid.SNAP);
+			labelSchedule.Height=heightRow;
+			labelSchedule.Margin=new Thickness(UiGrid.PAD,y,0,0);
+			labelSchedule.Visible=true;
+			butSchedule.Margin=new Thickness(UiGrid.PAD+widthLabel+UiGrid.PAD,y,0,0);
+			butSchedule.Visible=hasButton;
+			return heightRow;
+		}
+
+		private void butSchedule_Click(object? sender,EventArgs e) {
+			if(ActionSchedule==null || _isBusy) {
+				return;
+			}
+			try {
+				ActionSchedule();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow, "+_title+", Scheduled Processes could not be opened: "+ex.GetType().Name);
+				MsgBox.Show(this,"Scheduled Processes could not be opened: "+ex.Message);
+			}
+		}
+
 		private void FrmWorkflowForm_PreviewKeyDown(object sender,KeyEventArgs e) {
+			if(butSchedule.Visible && butSchedule.IsAltKey(Key.S,e)) {
+				butSchedule_Click(this,new EventArgs());
+			}
 			if(butOK.IsAltKey(Key.O,e)) {
 				butOK_Click(this,new EventArgs());
 			}

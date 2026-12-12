@@ -568,13 +568,28 @@ namespace OpenPmsDental {
 				if(jsonObjectDefaults!=null) {
 					jsonObjectValue["Settings"]=jsonObjectDefaults;
 				}
+				//INSCHECK-TIME (consistency-fixes.md, section 3): a job whose schedule is the practice's gets no schedule of its own; it is created with
+				//the only Trigger the API takes for it.
+				bool isTriggerFromPractice=InsuranceCheckSchedule.IsTypeFromPractice(workflowJobType.JobType,_workflowJobsData.ListJobs,
+					_workflowWindowContext.IsPracticeScheduleServed);
+				if(isTriggerFromPractice) {
+					InsuranceCheckSchedule.RemoveTrigger(jsonObjectSchema,jsonObjectValue);
+				}
+				WorkflowSchemas.RemoveEmptySettings(jsonObjectSchema,jsonObjectValue);
 				WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
 				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("New job: "+WorkflowView.Clean(workflowJobType.Title,100),workflowForm,_workflowWindowContext,false);
+				if(isTriggerFromPractice) {
+					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.TextScheduleFromPractice;
+					frmWorkflowForm.ActionSchedule=_workflowWindowContext.ActionOpenScheduledProcesses;
+				}
 				WorkflowLoader? workflowLoader=_workflowLoader;
 				frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
 					try {
 						jsonObjectResult["JobType"]=workflowJobType.JobType;
 						jsonObjectResult["Enabled"]=false;
+						if(isTriggerFromPractice) {
+							jsonObjectResult["Trigger"]=InsuranceCheckSchedule.GetTriggerForPractice();
+						}
 						(workflowLoader??_workflowWindowContext.FuncCreateLoader()).Api.CreateJob(jsonObjectResult);
 						return "";
 					}
@@ -619,9 +634,20 @@ namespace OpenPmsDental {
 						jsonObjectValue[name]=jsonNode?.DeepClone();
 					}
 				}
+				//INSCHECK-TIME (consistency-fixes.md, section 3): a job whose schedule is the practice's shows it read only, with a way to Scheduled
+				//Processes, and never sends a Trigger (an older service sends no TriggerFrom: its schedule is edited as before).
+				bool isTriggerFromPractice=InsuranceCheckSchedule.IsTriggerFromPractice(workflowJob);
+				if(isTriggerFromPractice) {
+					InsuranceCheckSchedule.RemoveTrigger(jsonObjectSchema,jsonObjectValue);
+				}
+				WorkflowSchemas.RemoveEmptySettings(jsonObjectSchema,jsonObjectValue);
 				WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
 				bool isReadOnly=!workflowAccess.CanEditJobs;
 				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Job: "+WorkflowView.Clean(workflowJob.Name,100),workflowForm,_workflowWindowContext,isReadOnly);
+				if(isTriggerFromPractice) {
+					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.GetJobScheduleText(workflowJob.Trigger);
+					frmWorkflowForm.ActionSchedule=_workflowWindowContext.ActionOpenScheduledProcesses;
+				}
 				WorkflowLoader workflowLoader=_workflowLoader!;
 				DateTimeOffset dateTimeStart=workflowJob.StartAt;
 				frmWorkflowForm.FuncConfirm=(jsonObjectResult,jsonObjectChanges) => {

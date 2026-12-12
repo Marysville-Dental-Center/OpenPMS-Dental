@@ -22,7 +22,7 @@ using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class WorkflowWindowGallery {
+	public partial class WorkflowWindowGallery {
 		///<summary>The states drawn, each a window ready to be laid out.</summary>
 		private static readonly string[] _arrayStates={ "jobs","templates","settings-alert-task","settings-quiet-hours","settings-sending","settings-sending-not-offered",
 			"runs","history","job-form","sequence-form","sequence-steps","preview","run-items","template-form","alert-note",
@@ -31,7 +31,10 @@ namespace OpenPmsApi.Tests {
 			//drawn in tests/UiRefreshTests/AlertsOneGallery.cs; Respond is that window's Open.
 			"intervention-code","intervention-done",
 			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why.
-			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission" };
+			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission",
+			//INSCHECK-TIME (consistency-fixes.md, section 3): the insurance check's form, its schedule the Ins Verify Batch times of Scheduled
+			//Processes (read only, with Scheduled Processes...), and with no time set.
+			"job-form-practice","job-form-practice-no-time" };
 		///<summary>CH-INTERVENE: the moment the payer site's alert and window are drawn at, fixed so that the pictures do not change from one drawing
 		///to the next (8:15 AM in the practice's time zone, the morning of the fake API's other alerts).</summary>
 		private static readonly DateTimeOffset _dateTimeNow=new DateTimeOffset(2026,11,28,16,15,0,TimeSpan.Zero);
@@ -133,6 +136,12 @@ namespace OpenPmsApi.Tests {
 			WorkflowLoader workflowLoader=workflowWindowContext.FuncCreateLoader();
 			WorkflowJobsData workflowJobsData=workflowLoader.LoadJobs();
 			switch(state) {
+				case "job-form-practice":
+				case "job-form-practice-no-time": {
+					long jobNumPractice=state=="job-form-practice" ? workflowHarness.Server.Workflow.AddInsuranceCheckForTest(true,"05:00","13:00")
+						: workflowHarness.Server.Workflow.AddInsuranceCheckForTest(true);
+					return CreatePracticeJobForm(workflowWindowContext,workflowLoader,jobNumPractice);
+				}
 				case "job-form":
 				case "sequence-form":
 				case "sequence-steps": {
@@ -236,6 +245,40 @@ namespace OpenPmsApi.Tests {
 					break;
 			}
 			return frmWorkflow;
+		}
+	}
+
+	public partial class WorkflowWindowGallery {
+		///<summary>INSCHECK-TIME: the insurance check's job form as Workflow Setup opens it. On main's tree (the before pictures, no
+		///InsuranceCheckSchedule) the form edits its schedule as any job's; the new members are reached by reflection, so the file runs on both.
+		///</summary>
+		private static FrameworkElement CreatePracticeJobForm(WorkflowWindowContext workflowWindowContext,WorkflowLoader workflowLoader,long jobNum) {
+			WorkflowJob workflowJob=workflowLoader.Api.GetJob(jobNum);
+			WorkflowJobType workflowJobType=workflowLoader.Api.ListJobTypes().Items.Single(x => x.JobType==workflowJob.JobType);
+			JsonObject jsonObjectSchema=WorkflowSchemas.GetJob(workflowJobType,true,true,false);
+			JsonObject jsonObjectJob=ApiWorkflow.ToJsonObject(workflowJob);
+			JsonObject jsonObjectValue=new JsonObject();
+			foreach(string name in new[] { "Name","Description","ClinicNum","StartAt","ActsAsUserNum","Trigger","Settings" }) {
+				if(jsonObjectJob.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+					jsonObjectValue[name]=jsonNode?.DeepClone();
+				}
+			}
+			Type? typeSchedule=typeof(WorkflowForm).Assembly.GetType("OpenPmsDentalBusiness.Api.Workflow.InsuranceCheckSchedule");
+			string textSchedule="";
+			if(typeSchedule!=null) {
+				typeSchedule.GetMethod("RemoveTrigger")!.Invoke(null,new object[] { jsonObjectSchema,jsonObjectValue });
+				textSchedule=(string)typeSchedule.GetMethod("GetJobScheduleText")!.Invoke(null,new object?[] { workflowJob.Trigger })!;
+				typeof(WorkflowSchemas).GetMethod("RemoveEmptySettings")!.Invoke(null,new object[] { jsonObjectSchema,jsonObjectValue });
+			}
+			WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,workflowWindowContext.Time);
+			FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Job: "+workflowJob.Name,workflowForm,workflowWindowContext,false);
+			frmWorkflowForm.ActionExtra=x => { };
+			if(typeSchedule!=null) {
+				typeof(FrmWorkflowForm).GetProperty("TextSchedule")!.SetValue(frmWorkflowForm,textSchedule);
+				typeof(FrmWorkflowForm).GetProperty("ActionSchedule")!.SetValue(frmWorkflowForm,(Action)(() => { }));
+			}
+			WorkflowGalleryKit.RaiseLoad(frmWorkflowForm);
+			return frmWorkflowForm;
 		}
 	}
 

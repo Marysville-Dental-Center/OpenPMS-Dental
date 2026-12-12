@@ -171,6 +171,40 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>INSCHECK-TIME: the insurance check as the service of specification 0f4313d serves it: TriggerFrom Practice, its schedule derived
+		///from Scheduled Processes' Ins Verify Batch rows (these times; none: Schedule null, NextRunAt null). Returns its JobNum.</summary>
+		public long AddInsuranceCheckForTest(bool isEnabled,params string[] arrayTimes) {
+			lock(_lock) {
+				if(!ListJobTypes.Any(x => x.JobType=="InsuranceCheck")) {
+					ListJobTypes.Add(new WorkflowJobType { JobType="InsuranceCheck",Title="Insurance check",Description="Batch insurance verification.",
+						Category="Insurance",Availability="Available",AllowsMultiple=false,Triggers=new List<string> { "Schedule" },
+						SettingsSchema=JsonDocument.Parse(@"{""type"":""object""}").RootElement.Clone() });
+				}
+				AddJob("InsuranceCheck","Insurance check",isEnabled,isEnabled ? "Idle" : "Paused",@"{}");
+				JsonObject jsonObjectJob=_dictJobs[_jobNumLast];
+				jsonObjectJob["TriggerFrom"]="Practice";
+				JsonArray jsonArrayTimes=new JsonArray();
+				foreach(string time in arrayTimes) {
+					jsonArrayTimes.Add(time);
+				}
+				jsonObjectJob["Trigger"]=new JsonObject { ["Kind"]="Schedule",
+					["Schedule"]=arrayTimes.Length==0 ? null : new JsonObject { ["Kind"]="Daily",["Times"]=jsonArrayTimes } };
+				if(arrayTimes.Length==0) {
+					jsonObjectJob["NextRunAt"]=null;
+				}
+				return _jobNumLast;
+			}
+		}
+
+		///<summary>INSCHECK-TIME: a Trigger sent for a job whose schedule is the practice's that the API refuses (422 trigger_from_practice): anything
+		///but exactly {"Kind":"Schedule"}.</summary>
+		private static bool IsTriggerRefusedForPractice(JsonObject jsonObjectBody) {
+			if(!jsonObjectBody.TryGetPropertyValue("Trigger",out JsonNode? jsonNodeTrigger)) {
+				return false;
+			}
+			return !(jsonNodeTrigger is JsonObject jsonObjectTrigger && jsonObjectTrigger.Count==1 && jsonObjectTrigger["Kind"]?.GetValue<string>()=="Schedule");
+		}
+
 		#region Changes behind the program's back
 		public void ChangeJobElsewhere(long jobNum) {
 			lock(_lock) {
@@ -273,7 +307,9 @@ namespace OpenPmsApi.Tests {
 
 		private FakeAnswer AnswerJobs(string method,long jobNum,string action,string body,Dictionary<string,string> dictQuery) {
 			if(jobNum==0 && method=="GET") {
-				return Page(_dictJobs.Values.Select(x => (object)x.DeepClone()).ToList(),dictQuery,typeof(WorkflowJobList));
+				string? jobTypeQuery=dictQuery.TryGetValue("JobType",out string? jobTypeValue) ? jobTypeValue : null;
+				return Page(_dictJobs.Values.Where(x => jobTypeQuery==null || x["JobType"]?.GetValue<string>()==jobTypeQuery).Select(x => (object)x.DeepClone()).ToList(),
+					dictQuery,typeof(WorkflowJobList));
 			}
 			if(jobNum==0 && method=="POST") {
 				FakeAnswer? answerErrors=TakeFieldErrors();
@@ -288,6 +324,12 @@ namespace OpenPmsApi.Tests {
 				}
 				if(workflowJobType.Availability!="Available" && jsonObject["Enabled"]?.GetValue<bool>()==true) {
 					return Problem(409,"job_type_unavailable","This job type waits for the billing engine.");
+				}
+				if(jobType=="InsuranceCheck" && IsTriggerRefusedForPractice(jsonObject)) {
+					return Problem(422,"trigger_from_practice","This job runs at the times set in the program's Scheduled Processes.");
+				}
+				if(jobType=="InsuranceCheck") {
+					jsonObject["TriggerFrom"]="Practice";
 				}
 				long jobNumNew=++_jobNumLast;
 				jsonObject["JobNum"]=jobNumNew;
@@ -353,6 +395,9 @@ namespace OpenPmsApi.Tests {
 				}
 				if(jsonObjectChanges["Enabled"]?.GetValue<bool>()==true && jsonObjectJob["Availability"]?.GetValue<string>()!="Available") {
 					return Problem(409,"job_type_unavailable","This job type cannot be enabled.");
+				}
+				if(jsonObjectJob["TriggerFrom"]?.GetValue<string>()=="Practice" && IsTriggerRefusedForPractice(jsonObjectChanges)) {
+					return Problem(422,"trigger_from_practice","This job runs at the times set in the program's Scheduled Processes.");
 				}
 				foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonObjectChanges) {
 					jsonObjectJob[keyValuePair.Key]=keyValuePair.Value?.DeepClone();

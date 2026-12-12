@@ -136,6 +136,30 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return jsonObjectRoot;
 		}
 
+		///<summary>INSCHECK-TIME: a job type whose settings schema names no setting (the insurance check takes the program's own settings) gets no
+		///Settings box: the schema's Settings and an empty value are left out, so the form neither draws a read-only "{}" nor sends it. A value that
+		///holds something is kept (and shown read only, as before).</summary>
+		public static void RemoveEmptySettings(JsonObject jsonObjectSchema,JsonObject jsonObjectValue) {
+			if(!(jsonObjectSchema["properties"] is JsonObject jsonObjectProperties) || !(jsonObjectProperties["Settings"] is JsonObject jsonObjectSettings)) {
+				return;
+			}
+			foreach(string key in new[] { "$ref","allOf","oneOf","anyOf","items","additionalProperties" }) {
+				if(jsonObjectSettings.ContainsKey(key)) {
+					return;
+				}
+			}
+			if(jsonObjectSettings["properties"] is JsonObject jsonObjectSettingsProperties && jsonObjectSettingsProperties.Count>0) {
+				return;
+			}
+			if(jsonObjectValue.TryGetPropertyValue("Settings",out JsonNode? jsonNodeValue) && !(jsonNodeValue==null || (jsonNodeValue is JsonObject jsonObjectValueSettings
+				&& jsonObjectValueSettings.Count==0)))
+			{
+				return;
+			}
+			jsonObjectProperties.Remove("Settings");
+			jsonObjectValue.Remove("Settings");
+		}
+
 		///<summary>The trigger's form: the kinds the type allows, a schedule (practice time), the event types the type lists.</summary>
 		public static JsonObject GetTrigger(WorkflowJobType workflowJobType) {
 			List<string> listKinds=(workflowJobType.Triggers??new List<string>()).Select(x => ApiTransport.CleanText(x,40)).Where(x => x!="").ToList();

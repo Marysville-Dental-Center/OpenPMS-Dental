@@ -158,10 +158,10 @@ computes or checks them.
 
 - **The consistency fixes** (owner, 2026-12-11: "all recommended"): a claim's delivery state with Send Again (CH-DELIVERY), one alert list
   (ALERTS-ONE), one payer list (PAYERS-ONE), the carrier as the one place for a payer's address and tax ID (CH-PAYERCARRIER, with the API's
-  change) and the insurance check at the Scheduled Processes time (INSCHECK-TIME, with the API's change)
+  change) and the insurance check at the Scheduled Processes time (INSCHECK-TIME, with the API's change; all five built)
   ([specs/consistency-fixes.md](specs/consistency-fixes.md)).
 - **Scheduled Processes' Recall Sync and Statements rows**: Open Dental ran them in its service, which Open PMS does not ship, so nothing
-  runs them; the window will say so (INSCHECK-TIME). Where those jobs belong (the OpenPMS API's workflow, like the insurance check) is to be
+  runs them; the window says so (INSCHECK-TIME). Where those jobs belong (the OpenPMS API's workflow, like the insurance check) is to be
   designed (owner, 2026-12-11).
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then

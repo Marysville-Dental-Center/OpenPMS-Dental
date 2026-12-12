@@ -116,6 +116,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return ReadPages<WorkflowJobList,WorkflowJob>(ApiOperations.ListWorkflowJobs,null,Query(),x => x.Items,x => x.Next,x => Number(x.JobNum),0,true);
 		}
 
+		///<summary>INSCHECK-TIME: the jobs of one type (listWorkflowJobs?JobType=).</summary>
+		public WorkflowPage<WorkflowJob> ListJobs(string jobType) {
+			return ReadPages<WorkflowJobList,WorkflowJob>(ApiOperations.ListWorkflowJobs,null,Query(("JobType",jobType)),x => x.Items,x => x.Next,
+				x => Number(x.JobNum),0,true);
+		}
+
 		///<summary>One job, its ETag kept for the next change.</summary>
 		public WorkflowJob GetJob(long jobNum) {
 			Dictionary<string,long> dictPath=Path("JobNum",jobNum);

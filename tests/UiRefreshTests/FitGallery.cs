@@ -182,6 +182,7 @@ namespace UiRefreshTests {
 							HeldClaimsGallery.Prepare(root,window);//HELD-CLAIMS: the toolbar, Payers and the two new windows, only when its gallery asks for them
 							PayersOneGallery.Prepare(root,window);//PAYERS-ONE: Clearinghouse Payers as the one list and picker, Payer IDs' line, only when its gallery asks
 							PayerCarrierGallery.Prepare(root,window);//CH-PAYERCARRIER: Edit Carrier's Tax ID and payer line, only when its gallery asks
+							InsCheckTimeGallery.Prepare(root,window);//INSCHECK-TIME: Scheduled Processes' line, rows and boxes, only when its gallery asks
 							SchedulingReleaseGallery.Prepare(root,window);//SREL-1: a planned appointment's Scheduling tab, only when its gallery asks for it
 							PredetGallery.Prepare(root,window);//PREDET-2: the Predet column's states and the setup window, only when its gallery asks for them
 							ReleaseDefaultsGallery.Prepare(root,window);//SREL-2: the provider's Online Scheduling tab, only when its gallery asks for it

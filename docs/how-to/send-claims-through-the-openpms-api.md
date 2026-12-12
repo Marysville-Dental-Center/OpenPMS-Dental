@@ -37,7 +37,8 @@ see [Claims to send](#claims-to-send).
   under a minute. **Cancel** stops waiting; the answer then comes with the next Get Reports and is kept with the request in the plan's
   eligibility history.
 - **Batch insurance verification** is done by the API's own job; the program sends none of its own while the API is the eligibility
-  clearinghouse.
+  clearinghouse. The job runs daily at the **Ins Verify Batch** times of **Setup** > **Advanced Setup** > **Scheduled Processes**, and
+  Workflow Setup turns it on or off ([the insurance check's times](use-the-workflow-window.md#the-insurance-check-runs-at-the-practices-times)).
 
 ## Attachments
 
