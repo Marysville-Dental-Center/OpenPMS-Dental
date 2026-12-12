@@ -2191,3 +2191,5 @@ electronic claim reads each procedure's own. Asked whether one should copy the o
 insync?" Offered the procedure or the claim as the one record, the owner answered: "can we converge to electric claim only? it's the same
 prodcure. paper or electric is just the mechanism of how it's sent". The procedure's choice is the only record; Edit Claim shows and sets it
 for the claim's prostheses, and the paper form prints what they say ([claim-prosthesis-choice.md](../specs/claim-prosthesis-choice.md)).
+
+The owner approved its gallery G-CLAIM-PROSTH on 2026-12-11: "Approve" (`approved.tsv`).

@@ -29,5 +29,5 @@ same procedures.
 - `BCLAIMTests` `ClaimProsthesisTests` (6): the worked-out value, a claim made before this, the copy for sending leaving the procedure
   unchanged, the writes (every prosthesis, only those; blank only), the claim's procedures each once, the messages.
 - Gallery G-CLAIM-PROSTH (`ClaimProsthesisGallery`, `OPMS_CLAIMPROSTH_GALLERY`): the box before and after for the reported claim, and after for
-  no prosthesis, not chosen and a replacement, at 100% and 150%.
+  no prosthesis, not chosen and a replacement, at 100% and 150%. Approved by the owner on 2026-12-11 (`approved.tsv`).
 - How-to: [Choose Initial or Replacement on a claim](../how-to/choose-initial-or-replacement-on-a-claim.md).
