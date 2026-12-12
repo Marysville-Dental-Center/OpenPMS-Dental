@@ -2195,3 +2195,25 @@ prodcure. paper or electric is just the mechanism of how it's sent". The procedu
 for the claim's prostheses, and the paper form prints what they say ([claim-prosthesis-choice.md](../specs/claim-prosthesis-choice.md)).
 
 The owner approved its gallery G-CLAIM-PROSTH on 2026-12-11: "Approve" (`approved.tsv`).
+
+## The consistency audit: eight answers (2026-12-11)
+
+The owner asked: "spin subagent to find things are not consistent in design or implementation. and a plan to fix". Two audits (data and
+behaviour; documents against code) found 10 and 17 findings; the ones needing no decision were fixed the same day (the documents, F5 the
+payer's claim number kept by an Edit Claim already open, F3 ASAP as the appointment's priority; F8 needs no change: the API closes the release
+of a deleted planned appointment). Eight questions were asked with a recommended answer each; the owner answered: "all recommended for the
+fixes". So:
+
+1. F1: Edit Claim and the outstanding claims show the OpenPMS API's delivery state (Held, Failed, To mail), with Send again on a failed claim.
+2. F2: Edit Carrier is the one place for a payer's address and tax ID (typed in Edit Payer only for a payer with no carrier); a carrier's
+   Send Electronically and the payer's channels are linked, not merged.
+3. F4: the [PreAuth] marker still shows a code only the secondary carrier lists, as Open Dental does.
+4. F6: the API runs its daily insurance check at the time set in Scheduled Processes.
+5. F9: one alert list, in the Alerts menu.
+6. F10: one payer list, Clearinghouse Payers, when the API is the clearinghouse.
+7. The UI inventory ([ui-organization.md](../specs/ui-organization.md)) has one row per staff-request package too (FB-2a, FB-2b, FB-3).
+8. The blockout how-to names the Replace Existing Blockout preference as Open Dental keeps it; no control is added.
+
+The owner's screenshot of Edit Claim's Attachments, NEA/Manual page cut at the right showed the cause, in the layout released in 0.3 and 0.3.1: the inner tab control
+671 px wide with the Attached Images box running to 784 (UI-12 pilot round 3 grew the boxes); CH-ATTACH (b998ed67c, unreleased) widened the
+tab control to 912, so the next release has it whole.

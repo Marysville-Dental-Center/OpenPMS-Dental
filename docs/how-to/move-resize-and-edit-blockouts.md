@@ -16,8 +16,8 @@ appointments.
    you can double-click anywhere on it. Lower in an ordinary blockout, a double-click still books an appointment there.
 
 The not-allowed pointer means the drop would be refused: an operatory the blockout already covers, past midnight, or over another
-blockout. Some drops ask first: replacing other blockouts (when **Replace existing blockout** is on and the type blocks scheduling), or a
-blocking blockout moved over appointments. If someone changed the blockout on another computer, the move is refused and the schedule
+blockout. Some drops ask first: replacing other blockouts (when the practice's Replace Existing Blockout preference is on, as Open Dental
+keeps it in the database, and the type blocks scheduling), or a blocking blockout moved over appointments. If someone changed the blockout on another computer, the move is refused and the schedule
 refreshes.
 
 Moving or resizing needs **Blockout Edit**, or **Blockouts Flagged** for a type marked NS or DC. Each move is recorded in the audit trail
