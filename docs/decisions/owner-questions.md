@@ -2352,3 +2352,5 @@ questions (the recommendation first in each); the owner answered:
 
 **The next release** (asked with these): "SP + all OS packages": the Scheduled Processes packages (SP-INS, SP-RECALL, SP-STMT) and
 OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL and OS-BILLING are built, program and API, before the next release, and deployed together.
+
+The owner confirmed it the same day: "Let's release when this batch of changes are built", and "Parallelize work if you can".
