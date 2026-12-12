@@ -2,6 +2,8 @@
 
 Status: draft, 2026-10-18, fact-checked against Google's public docs and the repo the same day. Baseline: `main` at `6855026f5`. Vendor: Google LLC. APIs: **Google OAuth 2.0 for desktop apps** and the **Gmail API v1** (both public).
 
+**Since OS-EMAIL (2026-12-12): the OpenPMS API holds Gmail.** The API keeps the practice's Google OAuth client secret (Program Links > Gmail sends it with `setEmailOAuthClientSecret`), redeems the sign-in code, keeps and refreshes the tokens in its key store, and sends and receives through the Gmail API; no token reaches a client. The program keeps only the system browser and the loopback listener that receives Google's answer and hands it to the API (`completeEmailSignIn`). What follows describes the program's own Gmail path, which stays only as the tests' direct mode. See [port note OS-EMAIL](../../port-notes/OS-EMAIL.md).
+
 ## Summary
 
 - **What it is.** In Setup > Email, an office can set up an email address with "Gmail" authentication instead of a password. Outgoing mail (statements, recall, billing, patient email, acknowledgments) then goes out through the Gmail API as that mailbox. With "Download incoming emails" ticked, messages can also be pulled from the mailbox into the email inbox.

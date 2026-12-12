@@ -141,7 +141,9 @@ Direct); `receiveEmailMessages` and the `EmailInbox` job every `EmailInboxCheckI
 API redeeming the code, so no token reaches a client. The owner, 2026-12-12: credentials sealed under a new key-store key
 `email-credentials-key`, taken over from the practice database at deploy and the columns blanked; the Recall and Confirmation Lists'
 e-mails honour unsubscribes and do-not-contact; the Gmail service-account sender retires; Direct certificates move to one practice-wide
-store at the API and are imported once more.
+store at the API and are imported once more. Statements can't be opted out (owner, 2026-12-12): the Statements e-mail opt-out is removed.
+The chart's communication opt-outs move to the API with it (OS-OPTOUT, feature `CommOptOutArea`; specification `4a16456`).
+Built: [port note OS-EMAIL](../port-notes/OS-EMAIL.md).
 ## 7. Billing jobs: repeating, payment plan and recurring charges, the Family Balancer, automatic ERA posting
 
 These write billing tables, which stay the program's until the API's billing engine. Open Dental runs them in an order: repeating charges,
@@ -208,5 +210,5 @@ retires the program's timer for that job in the same release.
 | OS-ALERTS | maintenance reminders, inventory alerts, clock check, radiology, connections; alert recipients and kinds | medium |
 | OS-DATA | claim snapshots, HIE export (the CCD in the API) | medium; HIE large |
 | OS-VENDOR | Podium, CareCredit, PaySimple ACH, Transworld | medium each; Transworld large |
-| OS-EMAIL | the e-mail area (receive, send, attachments, credentials) | large |
+| OS-EMAIL | the e-mail area (receive, send, attachments, credentials) and the chart's communication opt-outs (OS-OPTOUT); program part built ([port note](../port-notes/OS-EMAIL.md)) | large |
 | OS-BILLING | repeating, payment plan and recurring charges, Family Balancer, automatic ERA posting; one ordered billing run with SP-STMT's aging and statements | large |

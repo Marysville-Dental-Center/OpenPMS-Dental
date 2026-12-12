@@ -31,6 +31,12 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   booking rule sets the API keeps, and **Edit Rule Set** says who may book online, which visits, on which days and hours, and what happens
   when a patient cancels. Saving needs Patient Services Setup.
   ([How-to](../how-to/set-up-online-scheduling.md), [design](../specs/api-practice-settings.md).)
+- **E-mail through the OpenPMS API.** The OpenPMS API sends and receives every address's mail and keeps its password or Gmail and
+  Microsoft 365 sign-in, so every computer sends the same way and the inboxes are checked even when no program is open. Edit Email Address
+  signs in through the system browser; Register Certificate puts Direct certificates in the practice's key store for every computer
+  (import them once more). The Recall and Confirmation Lists list the patients they skip and why, and send no e-mail until the practice
+  sets its unsubscribe page (Setup > CRM). Edit Patient's Exclude from is kept by the API. Statements and the recurring charges' failure
+  e-mail can no longer be opted out. ([How-to](../how-to/set-up-email-through-the-openpms-api.md), [design](../specs/od-service-jobs-api.md#6-e-mail-the-inbox-checked-on-a-schedule).)
 - **Claims, reports and eligibility through the OpenPMS API.** A clearinghouse can now be the practice's OpenPMS API: choose **OpenPMS API**
   as its connection in the clearinghouse setup, with no login or password. Send Claims, Get Reports and eligibility from the insurance plan
   then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get

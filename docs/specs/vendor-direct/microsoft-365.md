@@ -2,6 +2,8 @@
 
 Status: draft, 2026-10-18; fact-checked against the code and Microsoft's public docs the same day. Baseline: `main` at `6855026f5`. Vendor: Microsoft. APIs: **Microsoft identity platform** (OAuth 2.0 authorization code with PKCE, public client) and **Microsoft Graph v1.0** (Outlook mail). Both are public.
 
+**Since OS-EMAIL (2026-12-12): the OpenPMS API holds Microsoft 365.** The API redeems the sign-in (or a device code), keeps the tokens in its key store and sends and receives through Microsoft Graph; no token reaches a client, and `Microsoft365Session` no longer writes one into the address. The program keeps only the system browser, the loopback listener that receives Microsoft's answer and hands it to the API (`completeEmailSignIn`), and the device code's display. What follows describes the program's own Microsoft 365 path, which stays only as the tests' direct mode. See [port note OS-EMAIL](../../port-notes/OS-EMAIL.md).
+
 ## Summary
 
 - **What it is.** In Setup > Email, an email address can use "Microsoft" sign-in instead of an SMTP password. The program then:
