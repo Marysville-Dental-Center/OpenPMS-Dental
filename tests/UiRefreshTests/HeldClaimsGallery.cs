@@ -7,7 +7,9 @@
 // viewer (ClaimsToSendGallery.ShowPdfPicture). PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): the payers' Medicaid value from
 // fictional electid rows (EX200 Medicaid), in Clearinghouse Payers' column and Edit Payer's box. CH-PAYERCARRIER (section 2): Edit Payer's
 // address and tax ID from fictional carriers (MakeCarriers): "payer-api" one carrier, "payer-carriers" three (one printed in the office, one
-// with another payer's electronic ID, two tax IDs), "payer-added" a payer with no carrier, typed. Nothing is shown; no database.
+// with another payer's electronic ID, two tax IDs), "payer-added" a payer with no carrier, typed. F2b: the payers carry the API's values in use
+// (AddressInUse, TaxIdInUse, the carrier each comes from, whether the carriers differ) as the service gives them; "payer-unsaved" a carrier
+// chosen and not saved yet (shown after Save), "payer-older-api" an API before spec 9b81d96 (no AddressInUse). Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -35,7 +37,9 @@ namespace UiRefreshTests {
 
 		public static void Prepare(Control root,string window) {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
-			if(state!="before" && state!="after" && state!="mail" && state!="payer-api" && state!="payer-added" && state!="payer-carriers") {
+			if(state!="before" && state!="after" && state!="mail" && state!="payer-api" && state!="payer-added" && state!="payer-carriers"
+				&& state!="payer-unsaved" && state!="payer-older-api")
+			{
 				return;
 			}
 			bool isAfter=state=="after" || state=="mail";
@@ -98,13 +102,27 @@ namespace UiRefreshTests {
 					Set(form,"_funcCarrierName",new Func<long,string>(x => MakeCarriers().Find(y => y.CarrierNum==x)?.CarrierName??""));
 					Set(form,"_funcCarriers",new Func<List<long>,List<Carrier>>(x => MakeCarriers().FindAll(y => x.Contains(y.CarrierNum))));
 					Set(form,"_funcElectIds",new Func<List<ElectID>>(MakeElectIds));//PAYERS-ONE
-					if(state=="payer-api" || state=="payer-added" || state=="payer-carriers") {
+					if(state=="payer-api" || state=="payer-added" || state=="payer-carriers" || state=="payer-unsaved" || state=="payer-older-api") {
 						Set(form,"<PayerNum>k__BackingField",state=="payer-added" ? 3L : 1L);
 						ClearinghousePayer clearinghousePayer=state=="payer-added" ? MakeAddedPayer() : MakeApiPayer();
 						if(state=="payer-carriers") {
 							clearinghousePayer.CarrierNums=new List<long> { 51,52,54 };//one printed in the office, one with another payer's ID
+							clearinghousePayer.AddressesDiffer=true;//as the API says: PO Box 0100, 0200 and 0400
+							clearinghousePayer.TaxIdsDiffer=true;//00-0000005 and 00-0000006
+						}
+						if(state=="payer-older-api") {
+							//F2b: a service before spec 9b81d96: no feature CarrierValuesInUse; AddressFrom and TaxIdInUse, no AddressInUse.
+							Set(form,"_isInUseNotServed",true);
+							clearinghousePayer.AddressInUse=null;
+							clearinghousePayer.AddressCarrierNum=null;
+							clearinghousePayer.TaxIdCarrierNum=null;
+							clearinghousePayer.AddressesDiffer=null;
+							clearinghousePayer.TaxIdsDiffer=null;
 						}
 						Call(form,"SetPayer",clearinghousePayer,"\"p1-1\"");
+						if(state=="payer-unsaved") {
+							Call(form,"FillCarriers",new List<long> { 51,52,54 });//as Carriers... does: two carriers chosen, not saved
+						}
 					}
 					else {
 						form.Text="Add Payer";//PayerNum 0: a new payer
@@ -149,13 +167,16 @@ namespace UiRefreshTests {
 			};
 		}
 
-		///<summary>CH-PAYERS: a payer the API made (electronic, its carrier's address for mail).</summary>
+		///<summary>CH-PAYERS: a payer the API made (electronic, its carrier's address for mail); F2b: with the API's values in use, carrier 51's.
+		///</summary>
 		private static ClearinghousePayer MakeApiPayer() {
+			ClearinghouseAddress address=new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",City="Springfield",State="ST",Zip="00010" };
 			ClearinghousePayer clearinghousePayer=new ClearinghousePayer { PayerNum=1,Name="Example Dental Plan",PayerIds=new List<string> { "EX001","EX002" },
-				CarrierNums=new List<long> { 51 },ElectronicClaims="Held",IsPracticeAdded=false };
+				CarrierNums=new List<long> { 51 },ElectronicClaims="Held",IsPracticeAdded=false,AddressFrom="Carrier",AddressInUse=address,AddressCarrierNum=51,
+				AddressesDiffer=false,TaxIdFrom="Carrier",TaxIdInUse="000000005",TaxIdCarrierNum=51,TaxIdsDiffer=false };
 			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Electronic",State="Ok",Transactions=new List<string> { "Claims837" } });
 			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Mail",State="Ok",Transactions=new List<string> { "Claims837" },
-				Address=new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",City="Springfield",State="ST",Zip="00010" } });
+				Address=address });
 			return clearinghousePayer;
 		}
 
@@ -178,11 +199,19 @@ namespace UiRefreshTests {
 			ClearinghousePayer clearinghousePayer=new ClearinghousePayer { PayerNum=3,Name="Sample Benefits",PayerIds=new List<string> { "EX200" },
 				CarrierNums=new List<long>(),ElectronicClaims="Held",IsPracticeAdded=true,TaxId="000000001",Notes="Claims by fax; images by mail.",
 				ChannelOrder=new List<string> { "Fax","Mail","Electronic" } };
+			ClearinghouseAddress address=new ClearinghouseAddress { Name="Sample Benefits",Address="100 Example Way",Address2="Claims Department",
+				City="Example City",State="EX",Zip="00020-0001" };
 			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Fax",State="Ok",FaxNumber="+15550100123",
 				Transactions=new List<string> { "Claims837","Attachments" } });
 			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Mail",State="Ok",Transactions=new List<string> { "Claims837" },
-				Address=new ClearinghouseAddress { Name="Sample Benefits",Address="100 Example Way",Address2="Claims Department",City="Example City",State="EX",
-					Zip="00020-0001" } });
+				Address=address });
+			//F2b: the API's values in use for a payer with no carriers: its own.
+			clearinghousePayer.AddressFrom="Payer";
+			clearinghousePayer.AddressInUse=address;
+			clearinghousePayer.AddressesDiffer=false;
+			clearinghousePayer.TaxIdFrom="Payer";
+			clearinghousePayer.TaxIdInUse="000000001";
+			clearinghousePayer.TaxIdsDiffer=false;
 			return clearinghousePayer;
 		}
 

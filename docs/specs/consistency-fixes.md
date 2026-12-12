@@ -174,7 +174,8 @@ falls back to the carriers' `TIN`).
 
 - `OpenPmsApiPayers.cs`: `PayerEdit` gains the carriers' address and tax ID and their source; `Validate` refuses typed values for a payer
   with carriers; `MakeUpdate` sends `Address` and `TaxId` as null when carriers are added and never a value while carriers are linked;
-  `GetCarrierValues(listCarriers)` (the address used, the tax ID used, whether the carriers differ) and `GetNotSentElectronically`.
+  `GetCarrierValues(listCarriers)` (the address used, the tax ID used, whether the carriers differ; replaced in F2b by the API's values in
+  use, below) and `GetNotSentElectronically`.
 - `FormClearinghousePayerEdit.cs`: the read-only rows, Edit Carrier..., the question on adding carriers, the carriers' Send Electronically
   line. `422 from_carrier` shown in the API's words.
 - `FormCarrierEdit.cs`: Tax ID (validation in `Carriers`, compared on digits as `Carriers.cs:686` finds by it); the line and Payer...
@@ -190,7 +191,10 @@ the line) at 100% and 150%.
 the address and the tax ID in their boxes, read only, each with a line naming the carrier it comes from; the lines under Carriers always there (claims follow the electronic ID, A2; the carriers with
 another electronic ID; those printed in the office); Edit Carrier's line read off the UI thread after Load, **Payer...** shown only when a
 payer serves the carrier and hidden when Edit Carrier is opened from Edit Payer; a tax ID Edit Carrier did not change kept as stored. The
-client is regenerated at the specification's `0f4313d`; `AddressFrom`, `TaxIdFrom` and `TaxIdInUse` are not read (the program computes them).
+client was regenerated at the specification's `0f4313d`. **F2b** (2026-12-12, same port note): at the specification's `9b81d96` Edit Payer
+shows the address and tax ID in use as the API gives them (`AddressInUse`, `TaxIdInUse`, the carrier each comes from, `AddressesDiffer`,
+`TaxIdsDiffer`; service `503604e`), and the program's own copy of the rule is gone; carriers chosen and not yet saved show "shown after
+Save", and a service without the feature `CarrierValuesInUse` "shown once the OpenPMS API is updated", never a value worked out by the program.
 
 ## 3. F6: the insurance check at the time set in Scheduled Processes (INSCHECK-TIME)
 

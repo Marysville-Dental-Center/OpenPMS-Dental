@@ -2,14 +2,13 @@
 
 Design: [consistency-fixes.md](../specs/consistency-fixes.md), section 2 (F2), decided with the owner's answers of 2026-12-11 (section 7,
 "all recommended"; the API's answer A2: claims follow the electronic ID on each claim, not the carrier). The API part is the specification
-change in OpenPMS-Dental-API `0f4313d` (with F6 and `Latest`); the program side is built here. No schema change: `carrier.TIN` exists and is
+change in OpenPMS-Dental-API `0f4313d` (with F6 and `Latest`), and for F2b `9b81d96` (the values in use); the program side is built here. No schema change: `carrier.TIN` exists and is
 Open Dental's column. How-to: [Send claims and check eligibility through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md#payers).
 
 ## Done
 
-- **The logic** (`OpenPmsDentalBusiness/Eclaims/OpenPmsApiPayers.cs`): `PayerCarrierValues` and `GetCarrierValues(listCarriers)` (the
-  address used: the first carrier by `CarrierNum` with a complete address, as the API mails; the tax ID used: the first with a nine-digit
-  `TIN`; whether the carriers' tax IDs differ); `PayerEdit.CarrierValues` and `HasCarriers()` (**Use the carrier's address** and
+- **The logic** (`OpenPmsDentalBusiness/Eclaims/OpenPmsApiPayers.cs`): the address and tax ID in use as the API gives them (F2b, below;
+  the program's own copy of the rule, `GetCarrierValues`, is gone); `PayerEdit.HasCarriers()` (**Use the carrier's address** and
   `IsCarrierAddress` are gone); `FromPayer` shows the payer's own address and tax ID only for a payer with no carrier; `Validate` refuses a
   typed address or tax ID for a payer with carriers ("A payer with carriers takes its claims address and tax ID from its carriers: change
   them in Edit Carrier.") and checks a typed address only when one is typed; `MakeUpdate` and `MakeCreate` send `Address` and `TaxId` as
@@ -61,21 +60,21 @@ Open Dental's column. How-to: [Send claims and check eligibility through the Ope
 
 ## The specification's fields not used
 
-`ClearinghousePayer.AddressFrom`, `TaxIdFrom` and `TaxIdInUse` and the feature `CarrierValues` are not read: the program computes the same
-from the practice database, as the design says. `listClearinghouseDeliveries`' `Latest` and `WorkflowJob.TriggerFrom` belong to other
-packages (F1's follow-up, F6). The client is regenerated at the pin `0f4313d` with them.
+Since F2b the program reads `ClearinghousePayer`'s `AddressInUse`, `AddressCarrierNum`, `TaxIdInUse`, `TaxIdCarrierNum`, `AddressesDiffer`,
+`TaxIdsDiffer`, and the feature `CarrierValuesInUse` (which decides whether they are shown, below). Not read: `AddressFrom`, `TaxIdFrom` and
+the feature `CarrierValues`. `listClearinghouseDeliveries`' `Latest` and `WorkflowJob.TriggerFrom` belong to
+other packages (F1's follow-up, F6).
 
 ## Tests
 
-- `OpenPmsApiTests`, `PayerCarrierTests` (8, the fake API): the carrier values (the first complete address and nine-digit tax ID by
-  `CarrierNum`, the carriers differing); a payer with carriers shown with no typed values; typed values refused; `Address` and `TaxId` sent
+- `OpenPmsApiTests`, `PayerCarrierTests` (12, the fake API): the values in use as the API gives them (F2b, below); a payer with carriers
+  shown with no typed values; typed values refused; `Address` and `TaxId` sent
   as null when carriers are added, never a value; the API clearing the own values on gaining carriers, a payer with no carrier keeping its
   typed ones; `422 from_carrier` shown in the API's words; the lines under Carriers; Edit Carrier's payer by `CarrierNum`. `FakeClearinghouseApi`
   filters by `CarrierNum` and answers as the service of `0f4313d` does: `422 from_carrier` for a value sent for a payer with carriers,
   the own values cleared when it gains carriers (with the `payer_values_from_carrier.<PayerNum>` alert when they differed), the Mail
   channel Down when no carrier has a complete address, `AddressFrom`, `TaxIdFrom` and `TaxIdInUse` filled, and the feature
-  `CarrierValues` listed. `PayersApiTests` follows the
-  new model.
+  `CarrierValues` listed. `PayersApiTests` follows the new model.
 - `M2CARRIERTests`, `CarrierTaxIdTests` (3) and `CarrierTaxIdDbTests` (1, the scratch database): nine digits parsed, refused otherwise;
   shown `00-0000000`, compared on digits; the log line; saved, found by name and tax ID as an 834 import finds it, logged.
 
@@ -85,3 +84,62 @@ G-CH-PAYERCARRIER, 100% and 150% (FitGallery with `OPMS_UI_HELD_GALLERY_STATE` a
 `HeldClaimsGallery`, `PayerCarrierGallery`): Edit Payer (before and after: a payer the API made with one carrier; the payer the practice
 added, now with no carrier; new: three carriers, one printed in the office, one with another electronic ID, two tax IDs) and Edit Carrier
 (before and after: Tax ID and the line with Payer...; new: no payer yet, and without the API as the dental clearinghouse).
+
+## F2b: the address and tax ID in use from the OpenPMS API (built)
+
+Edit Payer showed a payer's address and tax ID in use as the program worked them out from the carriers (`GetCarrierValues`), a copy of the
+service's rule. The specification `9b81d96` (OpenPMS-Dental-API, decision of 2026-12-12) gives them on `ClearinghousePayer`, computed by the
+function the service's mail routing uses (`Payers::in_use`, OpenPMS-Dental-API-Service `503604e`), so Edit Payer now shows exactly what the
+service uses and the program keeps no copy of the rule.
+
+- **The pin** moves from `0f4313d` to `9b81d96` (`tools/api-client/spec-pin.txt`; `ApiModels.g.cs` regenerated, `--check` passes). Between
+  them, both compatible:
+  - `01b8bb0` (analytics: metrics 102 to 104, the groupings `BookingChannel` and `PatientKind`, the settings part `Analytics` and
+    `GraphicalReportSetup` among `updateSettingValues`' permissions). The program reads no analytics; its settings windows show only the parts
+    it has screens for (`ApiSettingsParts`), so `Analytics` is not shown; the new permission only adds a name to a 403's text. In the client:
+    the permission string of `updateSettingValues`.
+  - `9b81d96` (`AddressInUse`, `AddressCarrierNum`, `TaxIdCarrierNum`, `AddressesDiffer`, `TaxIdsDiffer`, read only; feature
+    `CarrierValuesInUse`). Additive.
+- **The logic** (`OpenPmsApiPayers`): `PayerInUse` holds the API's values as read, nothing worked out (`GetInUse`, given whether the
+  capabilities list the feature `CarrierValuesInUse` for `/clearinghouse/payers`: `ClearinghouseApiClient.IsCarrierValuesInUseServed`,
+  `OpenPmsApiPayers.IsInUseServed`, read with the payer); `GetInUseShown` gives
+  them only while the window's carriers are the ones the API saved; `GetCarrierToEdit`; `IsUnchanged`. `GetCarrierValues`,
+  `PayerCarrierValues`, `IsCarrierAddressComplete` and the program's address comparison are gone; `FromPayer` takes the API's payer only.
+  `GetAddressText` and `GetTaxIdText` only word the API's values: "From" the carrier `AddressCarrierNum` / `TaxIdCarrierNum` names (its name
+  from the practice database), with the differing wording when `AddressesDiffer` / `TaxIdsDiffer` is true (unchanged).
+- **Edit Payer**, a payer with carriers: the address boxes show `AddressInUse`, read only, empty with "No carrier of this payer has a complete
+  address: set it in Edit Carrier." when it is null; the tax ID box `TaxIdInUse`. **Edit Carrier...** opens the carrier `AddressCarrierNum`
+  or `TaxIdCarrierNum` names. A payer with no carriers is unchanged; so are the lines under Carriers (they come from the carrier rows: the
+  electronic ID and Send Electronically, not the rule in use).
+
+Choices (none asked; each the one closest to "show what the service uses, never recompute"):
+
+- **Carriers chosen, not saved yet** (Carriers... in Edit Payer, or Add Payer with carriers): the API's values describe the saved carriers,
+  so the boxes are empty, **Edit Carrier...** is hidden, and the lines say "The address in use with these carriers is shown after Save." and
+  "The tax ID in use with these carriers is shown after Save." Choosing the saved carriers again shows the API's values again.
+- **After Edit Carrier... closes with OK** the payer is read again (`getClearinghousePayer`) and its values in use shown, the window's edits
+  kept. The new ETag is taken only when nothing the window edits changed meanwhile (`IsUnchanged`: no update would be sent); otherwise the old
+  one stays and Save says someone changed the payer. If the read fails, the API's words are shown and the values stay as they were.
+- **The API names no carrier** (none has a complete address, none has a tax ID, or an older service): **Edit Carrier...** opens the
+  payer's first carrier as the window lists them (the API's `CarrierNums` order), a way in to set it, not a value worked out.
+- **A service older than `9b81d96`** (its capabilities do not list `CarrierValuesInUse`, as service `cf674f6`; the feature decides, not
+  null fields; capabilities that cannot be read count as not listing it): for a payer with carriers the address boxes stay empty and the line
+  says "The address in use is shown once the OpenPMS API is updated."; the tax ID box shows `TaxIdInUse` (there since `0f4313d`) with "Its
+  carrier is shown once the OpenPMS API is updated.", or, without it, "The tax ID in use is shown once the OpenPMS API
+  is updated." Nothing is worked out in their place.
+
+Tests: `PayerCarrierTests` (12): the values in use as the fake API gives them, the carriers differing and not, none (Edit Carrier... on the
+first carrier); the service's rule (a nine-digit ZIP complete, addresses compared without case or spacing and without the name, tax IDs
+without hyphens, no difference for a payer with no carriers); carriers not saved shown after Save; an API without `CarrierValuesInUse` said
+so whatever its fields hold (and one before `0f4313d`); the read after Edit Carrier taking the ETag only when nothing the window edits
+changed. The fake (`FakeClearinghouseApi`) has the carriers of the practice database (`ListCarriers`) and fills the fields as service
+`503604e`'s `Payers::in_use` does: `AddressInUse` the first carrier by `CarrierNum` with a complete address (a name, a street line, a city, a
+two-letter state, a ZIP of 5 or 9 digits), null when none is, the payer's own for one with no carriers; `TaxIdInUse` the first nine-digit
+tax ID; `AddressCarrierNum` and `TaxIdCarrierNum` null when the value is the payer's own or there is none; `AddressesDiffer` over the complete
+addresses' street lines, city, state and ZIP (whitespace collapsed, case ignored); `TaxIdsDiffer` over the non-empty tax IDs without hyphens
+and spaces (one not nine digits counts); both false with no carriers. It lists the feature `CarrierValuesInUse`;
+`IsCarrierValuesInUseServed` false answers as service `cf674f6` (spec `0f4313d`).
+
+Gallery G-CH-PAYERCARRIER-2 (100% and 150%, `HeldClaimsGallery`'s payer states, the fictional payers now carrying the API's values in use):
+`payer-edit-api`, `payer-edit-carriers` and `payer-edit-added` as before; new `payer-edit-unsaved` (a carrier chosen, not saved) and
+`payer-edit-older-api` (a service without `CarrierValuesInUse`).

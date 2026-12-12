@@ -124,8 +124,9 @@ Changing a payer needs the Carrier Edit permission.
 - **Edit** (or a double-click) opens the payer: its carriers (**Choose...**), the **Claims fax number** (ten digits), the **Claims mailing
   address**, the **Channel order** (Up and Down: which way is tried first), the **Tax ID** and notes. **Channels** shows each way to reach
   the payer as the API reports it. A payer the API made keeps its name and payer IDs.
-- **A payer with carriers takes its claims address and tax ID from them.** Edit Payer shows both read only; **Edit Carrier...** opens the
-  carrier each comes from, to change it there. A claim is mailed to its own carrier's address. The lines under **Carriers** say that
+- **A payer with carriers takes its claims address and tax ID from them.** Edit Payer shows both read only, as the OpenPMS API uses them;
+  **Edit Carrier...** opens the carrier each comes from, to change it there. After choosing other carriers, the ones in use are shown once
+  the payer is saved. A claim is mailed to its own carrier's address. The lines under **Carriers** say that
   claims follow the electronic ID on each claim, and which carriers' claims are printed in the office (Edit Carrier's **Send
   Electronically**). Only a payer with no carrier has its address and tax ID typed in Edit Payer; choosing carriers for one asks first,
   then clears them (copy anything still needed into Edit Carrier).

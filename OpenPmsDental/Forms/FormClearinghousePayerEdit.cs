@@ -4,7 +4,9 @@
 // section 5): Medicaid payer, saved to the program's electid rows of the payer's IDs after the API saved the payer (OpenPmsApiPayerList).
 // CH-PAYERCARRIER (section 2): a payer with carriers shows its claims address and tax ID read only, as its carriers have them, each with Edit
 // Carrier... (the carrier it comes from; shown again when it closes); the lines under Carriers say that claims follow the electronic ID and which
-// carriers' claims are printed in the office. Adding carriers to a payer with its own typed values asks first, then clears them.
+// carriers' claims are printed in the office. Adding carriers to a payer with its own typed values asks first, then clears them. F2b
+// (docs/port-notes/CH-PAYERCARRIER.md): the address and tax ID shown are the API's values in use (PayerInUse), read with the payer and again
+// after Edit Carrier; carriers chosen and not saved yet show them after Save. Nothing is worked out here.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -81,8 +83,10 @@ namespace OpenPmsDental {
 			long payerNum=PayerNum;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Reading the payer from the OpenPMS API...");
+			bool isInUseServed=false;
 			progressWin.ActionMain=() => {
 				isLoaded=OpenPmsApiPayers.Load(GetClient(),payerNum,out clearinghousePayer,out eTag,out message);
+				isInUseServed=isLoaded && OpenPmsApiPayers.IsInUseServed(GetClient());
 			};
 			progressWin.ShowDialog();
 			if(!isLoaded || clearinghousePayer==null) {
@@ -91,6 +95,7 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
+			_isInUseNotServed=!isInUseServed;
 			SetPayer(clearinghousePayer,eTag);
 			return true;
 		}
@@ -99,8 +104,8 @@ namespace OpenPmsDental {
 		private void SetPayer(ClearinghousePayer clearinghousePayer,string eTag) {
 			_eTag=eTag;
 			_listOrderApi=clearinghousePayer.ChannelOrder;
-			List<long> listCarrierNums=clearinghousePayer.CarrierNums??new List<long>();
-			_payerEditOriginal=OpenPmsApiPayers.FromPayer(clearinghousePayer,OpenPmsApiPayers.GetCarrierValues(_funcCarriers(listCarrierNums)));
+			_payerEditOriginal=OpenPmsApiPayers.FromPayer(clearinghousePayer);
+			_payerInUse=OpenPmsApiPayers.GetInUse(clearinghousePayer,!_isInUseNotServed);
 			FillFields(_payerEditOriginal);
 			_isMedicaidOriginal=OpenPmsApiPayerList.IsMedicaid(_payerEditOriginal.ListPayerIds,_funcElectIds());
 			checkMedicaid.Checked=_isMedicaidOriginal;
@@ -138,31 +143,35 @@ namespace OpenPmsDental {
 		}
 
 		private List<long> _listCarrierNums=new List<long>();
-		///<summary>CH-PAYERCARRIER: the carriers' values as shown (Edit Carrier... opens the carrier each comes from).</summary>
-		private PayerCarrierValues _payerCarrierValues=new PayerCarrierValues();
+		///<summary>F2b: the payer's address and tax ID in use as the API gave them (Edit Carrier... opens the carrier each comes from); for the carriers
+		///the API saved (Add Payer: none).</summary>
+		private PayerInUse _payerInUse=new PayerInUse();
+		///<summary>F2b: the API's capabilities do not list CarrierValuesInUse (read with the payer; the gallery sets it).</summary>
+		private bool _isInUseNotServed;
 
-		///<summary>The carriers, the lines under them, and the address and tax ID rows: read only from the carriers for a payer with carriers, typed
-		///for one with none.</summary>
+		///<summary>The carriers, the lines under them, and the address and tax ID rows: read only, the API's values in use, for a payer with carriers
+		///(empty, with a line, while the carriers chosen are not saved yet), typed for one with none.</summary>
 		private void FillCarriers(List<long> listCarrierNums) {
 			_listCarrierNums=new List<long>(listCarrierNums);
 			textCarriers.Text=string.Join(", ",_listCarrierNums.Select(_funcCarrierName).Where(x => x!=""));
 			List<Carrier> listCarriers=_funcCarriers(_listCarrierNums);
-			_payerCarrierValues=OpenPmsApiPayers.GetCarrierValues(listCarriers);
+			PayerInUse? payerInUse=OpenPmsApiPayers.GetInUseShown(_payerInUse??new PayerInUse(),_listCarrierNums);//the gallery's window has no initializers
 			List<string> listPayerIds=_payerEditOriginal.IsPracticeAdded && OpenPmsApiPayers.TryParsePayerIds(textPayerIds.Text,out List<string> listIdsTyped)
 				? listIdsTyped : _payerEditOriginal.ListPayerIds;
 			textCarrierNotes.Text=string.Join(Environment.NewLine,OpenPmsApiPayers.GetCarrierNotes(listCarriers,listPayerIds,x => Lan.g(this,x)));
 			bool hasCarriers=_listCarrierNums.Count>0;
 			labelAddressNote.Text=OpenPmsApiPayers.GetAddressNote(hasCarriers,x => Lan.g(this,x));
-			labelAddressFrom.Text=OpenPmsApiPayers.GetAddressText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
-			labelTaxIdFrom.Text=OpenPmsApiPayers.GetTaxIdText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
-			bool isEditCarrierShown=hasCarriers && !IsOpenedFromCarrier;
+			labelAddressFrom.Text=OpenPmsApiPayers.GetAddressText(payerInUse,hasCarriers,_funcCarrierName,x => Lan.g(this,x));
+			labelTaxIdFrom.Text=OpenPmsApiPayers.GetTaxIdText(payerInUse,hasCarriers,_funcCarrierName,x => Lan.g(this,x));
+			//Not while the carriers chosen are not saved: the values in use are shown after Save.
+			bool isEditCarrierShown=hasCarriers && !IsOpenedFromCarrier && payerInUse!=null;
 			butEditCarrierAddress.Visible=isEditCarrierShown;
 			butEditCarrierTaxId.Visible=isEditCarrierShown;
 			//The first line takes the button's place when it is hidden (the no-carrier text is longer).
 			int rightAddressLine=isEditCarrierShown ? butEditCarrierAddress.Left-(textCity.Left-labelCity.Right) : textAddress.Right;
 			labelAddressNote.Width=rightAddressLine-labelAddressNote.Left;
-			//As the tax ID: the boxes show the carriers' address in use read only (empty when none is complete, as the line says); a payer with no
-			//carrier types its own. The carriers' values shown before are cleared when the payer has none any more.
+			//As the tax ID: the boxes show the API's address in use read only (empty when there is none or it is shown after Save, as the line says);
+			//a payer with no carrier types its own. The carriers' values shown before are cleared when the payer has none any more.
 			bool wasCarriersShown=textTaxId.ReadOnly;
 			TextBox[] arrayAddressBoxes=new[] { textAddress,textAddress2,textCity,textState,textZip };
 			foreach(TextBox textBox in arrayAddressBoxes) {
@@ -170,13 +179,13 @@ namespace OpenPmsDental {
 			}
 			textTaxId.ReadOnly=hasCarriers;
 			if(hasCarriers) {
-				ClearinghouseAddress? address=_payerCarrierValues.Address;
+				ClearinghouseAddress? address=payerInUse?.Address;
 				textAddress.Text=address?.Address??"";
 				textAddress2.Text=address?.Address2??"";
 				textCity.Text=address?.City??"";
 				textState.Text=address?.State??"";
 				textZip.Text=address?.Zip??"";
-				textTaxId.Text=OpenPmsApiPayers.FormatTaxId(_payerCarrierValues.TaxId);
+				textTaxId.Text=OpenPmsApiPayers.FormatTaxId(payerInUse?.TaxId??"");
 			}
 			else if(wasCarriersShown) {
 				foreach(TextBox textBox in arrayAddressBoxes.Append(textTaxId)) {
@@ -231,14 +240,14 @@ namespace OpenPmsDental {
 		}
 
 		private void butEditCarrierAddress_Click(object? sender,EventArgs e) {
-			EditCarrier(_payerCarrierValues.AddressCarrierNum);
+			EditCarrier(OpenPmsApiPayers.GetCarrierToEdit(_payerInUse.AddressCarrierNum,_listCarrierNums));
 		}
 
 		private void butEditCarrierTaxId_Click(object? sender,EventArgs e) {
-			EditCarrier(_payerCarrierValues.TaxIdCarrierNum);
+			EditCarrier(OpenPmsApiPayers.GetCarrierToEdit(_payerInUse.TaxIdCarrierNum,_listCarrierNums));
 		}
 
-		///<summary>CH-PAYERCARRIER: Edit Carrier for the carrier a value comes from; the carriers' values shown again when it closes.</summary>
+		///<summary>CH-PAYERCARRIER: Edit Carrier for the carrier a value comes from; F2b: after OK the API's values in use are read again.</summary>
 		private void EditCarrier(long carrierNum) {
 			if(carrierNum==0) {
 				return;
@@ -253,8 +262,39 @@ namespace OpenPmsDental {
 			formCarrierEdit.ShowDialog(this);
 			if(formCarrierEdit.DialogResult==DialogResult.OK) {
 				DataValid.SetInvalid(InvalidType.Carriers);
+				ReadInUse();
 			}
 			FillCarriers(_listCarrierNums);
+		}
+
+		///<summary>F2b: reads the payer again for its values in use (the carrier changed), keeping what is typed. The new ETag is taken only when
+		///nothing this window edits changed meanwhile; otherwise Save says someone changed the payer. A failed read is said; the values stay.</summary>
+		private void ReadInUse() {
+			if(IsCreate()) {
+				return;
+			}
+			ClearinghousePayer? clearinghousePayer=null;
+			string eTag="";
+			string message="";
+			bool isLoaded=false;
+			long payerNum=PayerNum;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the payer from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				isLoaded=OpenPmsApiPayers.Load(GetClient(),payerNum,out clearinghousePayer,out eTag,out message);
+			};
+			progressWin.ShowDialog();
+			if(!isLoaded || clearinghousePayer==null) {
+				if(message!="") {
+					MessageBox.Show(this,Lan.g(this,message));
+				}
+				return;
+			}
+			_payerInUse=OpenPmsApiPayers.GetInUse(clearinghousePayer,!_isInUseNotServed);
+			if(OpenPmsApiPayers.IsUnchanged(_payerEditOriginal,clearinghousePayer,_listOrderApi)) {
+				_eTag=eTag;
+				_listOrderApi=clearinghousePayer.ChannelOrder;
+			}
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {
@@ -285,7 +325,6 @@ namespace OpenPmsDental {
 			}
 			payerEdit.ListCarrierNums=new List<long>(_listCarrierNums);
 			payerEdit.FaxDigits=textFax.Text;
-			payerEdit.CarrierValues=_payerCarrierValues;
 			//CH-PAYERCARRIER: the address and tax ID are the payer's own only while it has no carrier (the rows then show the carriers').
 			bool isTyped=_listCarrierNums.Count==0;
 			payerEdit.Address=isTyped ? textAddress.Text : "";

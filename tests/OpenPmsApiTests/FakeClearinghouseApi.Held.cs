@@ -45,9 +45,14 @@ namespace OpenPmsApi.Tests {
 			if(IsHeldServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsDeliveries);
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayers);
-				//CH-PAYERCARRIER: the feature CarrierValues on /clearinghouse/payers, as the service of spec 0f4313d lists it.
+				//CH-PAYERCARRIER: the feature CarrierValues on /clearinghouse/payers, as the service of spec 0f4313d lists it; F2b: and
+				//CarrierValuesInUse, as the service of spec 9b81d96 does.
+				List<string> listFeatures=new List<string> { FeatureCarrierValues };
+				if(IsCarrierValuesInUseServed) {
+					listFeatures.Add(FeatureCarrierValuesInUse);
+				}
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/clearinghouse/payers",Since="1.0",Operations=new List<string>(),
-					Features=new List<string> { FeatureCarrierValues } });
+					Features=listFeatures });
 			}
 			if(IsHeldServed && IsPayerCreateServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayerCreate);//CH-PAYERS

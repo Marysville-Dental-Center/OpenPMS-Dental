@@ -13,8 +13,10 @@
 # release waiting for a saved plan, the declines in the patient's plans; docs/specs/declined-treatment-plans.md); PREDET-F7 to main with a
 # procedure only declined treatment options hold (DeclinedOption; docs/specs/predetermination-decision.md, section 8); CH-PAYERCARRIER to
 # main with a payer's address and tax ID from its carriers (docs/specs/consistency-fixes.md, section 2; with F6's TriggerFrom and the
-# deliveries' Latest). Move the pin to the first tag's commit in a package of its own.
+# deliveries' Latest); F2b to main with the payer's address and tax ID in use, the carrier each comes from and whether its carriers
+# differ (AddressInUse, AddressCarrierNum, TaxIdCarrierNum, AddressesDiffer, TaxIdsDiffer; docs/port-notes/CH-PAYERCARRIER.md, F2b).
+# Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=0f4313d6b818ef47d87e65edd33d4103bd7155d3
+commit=9b81d966a2e52992942f02b9732d923782b140ba
 version=1.0.0-draft
-bundle-sha256=91a74f5a5a877fec25a2b81dfda07903bccc105faf92cd008084b36d8398e7d3
+bundle-sha256=a2073bd46d075e00561081cd434b8a37d7886f1c48001120462ec50ea297ef7b

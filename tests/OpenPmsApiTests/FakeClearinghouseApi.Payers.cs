@@ -5,7 +5,8 @@
 // (docs/specs/consistency-fixes.md, section 2), as the service of spec 0f4313d: a payer with carriers takes its address and tax ID from them
 // (422 from_carrier for a value sent, null always taken); its own values are cleared when it gains carriers, with the NeedsPerson alert
 // payer_values_from_carrier.<PayerNum> when they differed from the carriers'; its Mail channel is Down when no carrier has a complete address.
-// Numbers only.
+// F2b (docs/port-notes/CH-PAYERCARRIER.md), as the service 503604e of spec 9b81d96 (its Payers::in_use): the values in use from the fake's
+// carriers (ListCarriers) by the service's rule, the carrier each comes from and whether the carriers differ. Numbers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -83,7 +84,9 @@ namespace OpenPmsApi.Tests {
 				clearinghousePayer.ElectronicClaims=jsonObject["ElectronicClaims"]!.GetValue<string>();
 			}
 			if(isGainingCarriers) {
-				bool isDiffering=(addressOwn!=null && !IsSameAddress(addressOwn,AddressCarrier)) || (taxIdOwn!=null && taxIdOwn!=TaxIdCarrier);
+				ClearinghouseAddress? addressCarrier=GetCarrierAddressInUse(listCarrierNumsAfter,out _);
+				string? taxIdCarrier=GetCarrierTaxIdInUse(listCarrierNumsAfter,out _);
+				bool isDiffering=(addressOwn!=null && !IsSameAddress(addressOwn,addressCarrier)) || (taxIdOwn!=null && taxIdOwn!=taxIdCarrier);
 				CountValuesCleared++;
 				if(isDiffering) {
 					ListAlertCodes.Add("payer_values_from_carrier."+clearinghousePayer.PayerNum);
@@ -100,10 +103,12 @@ namespace OpenPmsApi.Tests {
 		///<summary>CH-PAYERCARRIER: how many times a payer gaining carriers had its own address and tax ID cleared.</summary>
 		public int CountValuesCleared { get; private set; }
 
-		///<summary>The address the fake's carriers give a payer whose own address is cleared (null: none has a complete one).</summary>
-		public ClearinghouseAddress? AddressCarrier { get; set; }
-		///<summary>The tax ID the fake's carriers give a payer with carriers (null: none has nine digits).</summary>
-		public string? TaxIdCarrier { get; set; }
+		///<summary>F2b: the carriers of the practice database as the fake's service reads them (the carrier's name, claims address and TIN), by
+		///CarrierNum. A payer's carrier that is not here has no address and no tax ID.</summary>
+		public List<OpenPmsDentalBusiness.Carrier> ListCarriers { get; }=new List<OpenPmsDentalBusiness.Carrier>();
+		///<summary>F2b: false answers as the service of spec 0f4313d (cf674f6), before 9b81d96 (503604e): no AddressInUse, AddressCarrierNum,
+		///TaxIdCarrierNum, AddressesDiffer or TaxIdsDiffer, and no feature CarrierValuesInUse.</summary>
+		public bool IsCarrierValuesInUseServed { get; set; }=true;
 		///<summary>The NeedsPerson alert codes the fake raised (payer_values_from_carrier.<PayerNum>).</summary>
 		public List<string> ListAlertCodes { get; }=new List<string>();
 
@@ -113,27 +118,102 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public const string FeatureCarrierValues="CarrierValues";
+		public const string FeatureCarrierValuesInUse="CarrierValuesInUse";
 
-		///<summary>The read-only AddressFrom, TaxIdFrom and TaxIdInUse as the service fills them: from the carriers for a payer with carriers (None
-		///when none has the value), from the payer's own for one without (None when it has none).</summary>
-		private void FillCarrierValues(ClearinghousePayer clearinghousePayer) {
-			bool hasCarriers=(clearinghousePayer.CarrierNums??new List<long>()).Count>0;
-			if(hasCarriers) {
-				clearinghousePayer.AddressFrom=AddressCarrier==null ? "None" : "Carrier";
-				clearinghousePayer.TaxIdFrom=TaxIdCarrier==null ? "None" : "Carrier";
-				clearinghousePayer.TaxIdInUse=TaxIdCarrier;
-				return;
-			}
-			bool hasAddressOwn=clearinghousePayer.Channels.Any(x => x.Channel=="Mail" && x.Address!=null);
-			clearinghousePayer.AddressFrom=hasAddressOwn ? "Payer" : "None";
-			clearinghousePayer.TaxIdFrom=clearinghousePayer.TaxId==null ? "None" : "Payer";
-			clearinghousePayer.TaxIdInUse=clearinghousePayer.TaxId;
+		///<summary>The payer's carriers the fake knows, by CarrierNum.</summary>
+		private List<OpenPmsDentalBusiness.Carrier> GetPayerCarriers(List<long> listCarrierNums) {
+			return ListCarriers.Where(x => listCarrierNums.Contains(x.CarrierNum)).OrderBy(x => x.CarrierNum).ToList();
 		}
 
-		///<summary>A payer with carriers: mailed to the carriers' address, or its Mail channel Down when none has a complete one.</summary>
+		///<summary>The service's complete claims address (service 503604e, Payers::in_use): a name, a street line, a city, a two-letter state and a
+		///ZIP of 5 or 9 digits (00000-0000 or 000000000).</summary>
+		private static bool IsAddressComplete(OpenPmsDentalBusiness.Carrier carrier) {
+			string zip=(carrier.Zip??"").Trim();
+			if(zip.Length==10 && zip[5]=='-') {
+				zip=zip.Remove(5,1);
+			}
+			bool isZip=(zip.Length==5 || zip.Length==9) && zip.All(char.IsAsciiDigit);
+			return (carrier.CarrierName??"").Trim()!="" && (carrier.Address??"").Trim()!="" && (carrier.City??"").Trim()!=""
+				&& (carrier.State??"").Trim().Length==2 && isZip;
+		}
+
+		///<summary>The service's rule: the first of the carriers by CarrierNum with a complete address, named after the carrier; null when none is.
+		///</summary>
+		private ClearinghouseAddress? GetCarrierAddressInUse(List<long> listCarrierNums,out long carrierNum) {
+			OpenPmsDentalBusiness.Carrier? carrier=GetPayerCarriers(listCarrierNums).FirstOrDefault(IsAddressComplete);
+			carrierNum=carrier?.CarrierNum??0;
+			if(carrier==null) {
+				return null;
+			}
+			return new ClearinghouseAddress { Name=carrier.CarrierName.Trim(),Address=carrier.Address.Trim(),
+				Address2=string.IsNullOrWhiteSpace(carrier.Address2) ? null : carrier.Address2.Trim(),City=carrier.City.Trim(),State=carrier.State.Trim(),
+				Zip=carrier.Zip.Trim() };
+		}
+
+		///<summary>The service's rule: the first of the carriers by CarrierNum with a nine-digit tax ID; null when none has one.</summary>
+		private string? GetCarrierTaxIdInUse(List<long> listCarrierNums,out long carrierNum) {
+			OpenPmsDentalBusiness.Carrier? carrier=GetPayerCarriers(listCarrierNums).FirstOrDefault(x => GetTaxIdKey(x).Length==9 && GetTaxIdKey(x).All(char.IsAsciiDigit));
+			carrierNum=carrier?.CarrierNum??0;
+			return carrier==null ? null : GetTaxIdKey(carrier);
+		}
+
+		///<summary>A tax ID compared as the specification compares it: hyphens and spaces dropped.</summary>
+		private static string GetTaxIdKey(OpenPmsDentalBusiness.Carrier carrier) {
+			return (carrier.TIN??"").Replace("-","").Replace(" ","");
+		}
+
+		///<summary>An address compared as the specification compares it: the street lines, city, state and ZIP, ignoring case, spaces at either end
+		///and repeated spaces.</summary>
+		private static string GetAddressKey(OpenPmsDentalBusiness.Carrier carrier) {
+			static string Clean(string? text) {
+				return string.Join(" ",(text??"").Split(' ',StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+			}
+			return string.Join("\n",Clean(carrier.Address),Clean(carrier.Address2),Clean(carrier.City),Clean(carrier.State),Clean(carrier.Zip));
+		}
+
+		///<summary>The read-only AddressFrom, TaxIdFrom and TaxIdInUse as the service fills them: from the carriers for a payer with carriers (None
+		///when none has the value), from the payer's own for one without (None when it has none). F2b, as the service of spec 9b81d96:
+		///AddressInUse, AddressCarrierNum and TaxIdCarrierNum (null when the value is the payer's own or there is none), AddressesDiffer and
+		///TaxIdsDiffer; left out while IsCarrierValuesInUseServed is false.</summary>
+		private void FillCarrierValues(ClearinghousePayer clearinghousePayer) {
+			List<long> listCarrierNums=clearinghousePayer.CarrierNums??new List<long>();
+			bool hasCarriers=listCarrierNums.Count>0;
+			ClearinghouseAddress? addressInUse;
+			long addressCarrierNum=0;
+			long taxIdCarrierNum=0;
+			if(hasCarriers) {
+				addressInUse=GetCarrierAddressInUse(listCarrierNums,out addressCarrierNum);
+				clearinghousePayer.AddressFrom=addressInUse==null ? "None" : "Carrier";
+				clearinghousePayer.TaxIdInUse=GetCarrierTaxIdInUse(listCarrierNums,out taxIdCarrierNum);
+				clearinghousePayer.TaxIdFrom=clearinghousePayer.TaxIdInUse==null ? "None" : "Carrier";
+			}
+			else {
+				addressInUse=clearinghousePayer.Channels.FirstOrDefault(x => x.Channel=="Mail" && x.Address!=null)?.Address;
+				clearinghousePayer.AddressFrom=addressInUse!=null ? "Payer" : "None";
+				clearinghousePayer.TaxIdFrom=clearinghousePayer.TaxId==null ? "None" : "Payer";
+				clearinghousePayer.TaxIdInUse=clearinghousePayer.TaxId;
+			}
+			if(!IsCarrierValuesInUseServed) {
+				clearinghousePayer.AddressInUse=null;
+				clearinghousePayer.AddressCarrierNum=null;
+				clearinghousePayer.TaxIdCarrierNum=null;
+				clearinghousePayer.AddressesDiffer=null;
+				clearinghousePayer.TaxIdsDiffer=null;
+				return;
+			}
+			List<OpenPmsDentalBusiness.Carrier> listCarriers=GetPayerCarriers(listCarrierNums);
+			clearinghousePayer.AddressInUse=addressInUse;
+			clearinghousePayer.AddressCarrierNum=addressCarrierNum==0 ? (long?)null : addressCarrierNum;
+			clearinghousePayer.TaxIdCarrierNum=taxIdCarrierNum==0 ? (long?)null : taxIdCarrierNum;
+			clearinghousePayer.AddressesDiffer=listCarriers.Where(IsAddressComplete).Select(GetAddressKey).Distinct(StringComparer.Ordinal).Count()>1;
+			clearinghousePayer.TaxIdsDiffer=listCarriers.Select(GetTaxIdKey).Where(x => x!="").Distinct(StringComparer.Ordinal).Count()>1;
+		}
+
+		///<summary>A payer with carriers: mailed to the carriers' address in use, or its Mail channel Down when none has a complete one.</summary>
 		private void SetMailChannelFromCarriers(ClearinghousePayer clearinghousePayer) {
-			if(AddressCarrier!=null) {
-				SetMailChannel(clearinghousePayer,AddressCarrier);
+			ClearinghouseAddress? addressCarrier=GetCarrierAddressInUse(clearinghousePayer.CarrierNums??new List<long>(),out _);
+			if(addressCarrier!=null) {
+				SetMailChannel(clearinghousePayer,addressCarrier);
 				return;
 			}
 			clearinghousePayer.Channels.RemoveAll(x => x.Channel=="Mail");

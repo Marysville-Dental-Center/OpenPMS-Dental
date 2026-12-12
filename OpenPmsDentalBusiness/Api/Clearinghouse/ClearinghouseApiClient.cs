@@ -74,6 +74,10 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		public const string StateFailed="Failed";
 		public const string ChannelElectronic="Electronic";
 		public const string ChannelMail="Mail";
+		///<summary>F2b: the resource and the feature a server lists when its payers carry the values in use (AddressInUse, AddressCarrierNum,
+		///TaxIdCarrierNum, AddressesDiffer, TaxIdsDiffer; OpenPMS-Dental-API 9b81d96).</summary>
+		public const string ResourcePathPayers="/clearinghouse/payers";
+		public const string FeatureCarrierValuesInUse="CarrierValuesInUse";
 		public const string ChannelFax="Fax";
 		///<summary>A payer channel's state when it can be used.</summary>
 		public const string ChannelStateOk="Ok";
@@ -90,6 +94,8 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		private bool _isServedChecked;
 		///<summary>HELD-CLAIMS: the operation sets found served by this client.</summary>
 		private readonly HashSet<string> _hashSetServed=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>F2b: whether the capabilities list FeatureCarrierValuesInUse; null until they are read.</summary>
+		private bool? _isCarrierValuesInUseServed;
 
 		public ClearinghouseApiClient(Func<ApiSession> funcSession) {
 			_funcSession=funcSession;
@@ -203,10 +209,21 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				return;
 			}
 			SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+			_isCarrierValuesInUseServed=ApiRouting.IsFeatureServed(systemCapabilities,ResourcePathPayers,FeatureCarrierValuesInUse);
 			if(!ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) || !ApiRouting.IsServed(systemCapabilities,listOperationIds)) {
 				throw new ClearinghouseApiNotServedException(message);
 			}
 			_hashSetServed.Add(key);
+		}
+
+		///<summary>F2b: whether the server's payers carry the values in use (the capabilities list the feature CarrierValuesInUse for the payers'
+		///resource, ResourcePathPayers); read with the capabilities, once per client.</summary>
+		public bool IsCarrierValuesInUseServed() {
+			if(_isCarrierValuesInUseServed==null) {
+				SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+				_isCarrierValuesInUseServed=ApiRouting.IsFeatureServed(systemCapabilities,ResourcePathPayers,FeatureCarrierValuesInUse);
+			}
+			return _isCarrierValuesInUseServed.Value;
 		}
 
 		///<summary>HELD-CLAIMS: the deliveries whose overall state is state (StateHeld, StateFailed), newest first, page by page, at most MaxListItems.

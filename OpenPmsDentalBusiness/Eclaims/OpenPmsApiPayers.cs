@@ -3,8 +3,10 @@
 // only the fields that changed (with If-Match; a 412 says someone changed the payer meanwhile), a new payer one Idempotency-Key per window.
 // Kept out of the window so it is testable without one. What the API returns is shown as text and bounded as the schema bounds it.
 // CH-PAYERCARRIER (docs/specs/consistency-fixes.md, section 2): the carriers in Edit Carrier are the one record of a payer's claims address and tax
-// ID. For a payer with carriers both are shown as the carriers have them (GetCarrierValues, from the practice database, as the API derives them)
-// and never sent; they are typed only for a payer with no carrier. Adding carriers to a payer with typed ones asks first and sends both as null.
+// ID. For a payer with carriers both are shown as the API uses them and never sent; they are typed only for a payer with no carrier. Adding
+// carriers to a payer with typed ones asks first and sends both as null. F2b (docs/port-notes/CH-PAYERCARRIER.md): the values in use are the
+// API's (ClearinghousePayer's AddressInUse, TaxIdInUse, the carrier each comes from, whether the carriers differ; spec 9b81d96), only worded
+// here: the program keeps no copy of the rule.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -15,35 +17,38 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	///<summary>CH-PAYERCARRIER: a payer's claims address and tax ID as its carriers in the practice database give them, as the API derives them: the
-	///first carrier (by CarrierNum) with a complete address, the first with a nine-digit tax ID.</summary>
-	public sealed class PayerCarrierValues {
-		///<summary>The first carrier's complete address; null when no carrier has one.</summary>
+	///<summary>F2b: a payer's claims address and tax ID in use as the OpenPMS API gave them on its payer (spec 9b81d96), copied, nothing worked
+	///out: AddressInUse, AddressCarrierNum, AddressesDiffer, TaxIdInUse, TaxIdCarrierNum, TaxIdsDiffer; and the carriers they describe.</summary>
+	public sealed class PayerInUse {
+		///<summary>The payer's carriers as the API saved them (CarrierNums), in its order.</summary>
+		public List<long> ListCarrierNums=new List<long>();
+		///<summary>AddressInUse; null when there is none (or the API does not give it, IsAddressNotServed).</summary>
 		public ClearinghouseAddress? Address;
-		///<summary>The carrier the address comes from, else the first carrier (Edit Carrier... opens it); 0 for a payer with no carrier.</summary>
+		///<summary>AddressCarrierNum: the carrier the address comes from; 0 when the API names none.</summary>
 		public long AddressCarrierNum;
-		public string AddressCarrierName="";
-		///<summary>True when the carriers hold more than one complete address (each claim is mailed to its own carrier's).</summary>
-		public bool IsAddressDiffering;
-		///<summary>The tax ID in use, nine digits; "" when no carrier has one.</summary>
+		///<summary>AddressesDiffer (false when the API leaves it out).</summary>
+		public bool IsAddressesDiffer;
+		///<summary>TaxIdInUse; "" when there is none.</summary>
 		public string TaxId="";
-		///<summary>The carrier the tax ID comes from, else the first carrier; 0 for a payer with no carrier.</summary>
+		///<summary>TaxIdCarrierNum: the carrier the tax ID comes from; 0 when the API names none.</summary>
 		public long TaxIdCarrierNum;
-		public string TaxIdCarrierName="";
-		///<summary>True when the carriers hold more than one nine-digit tax ID (the first is used).</summary>
-		public bool IsTaxIdDiffering;
+		///<summary>TaxIdsDiffer (false when the API leaves it out).</summary>
+		public bool IsTaxIdsDiffer;
+		///<summary>A payer with carriers and an API older than spec 9b81d96 (its capabilities do not list CarrierValuesInUse): no address in use or
+		///carrier is given, and none is worked out.</summary>
+		public bool IsAddressNotServed;
+		///<summary>As IsAddressNotServed, for the carrier the tax ID comes from (TaxIdInUse is given since spec 0f4313d).</summary>
+		public bool IsTaxIdCarrierNotServed;
 	}
 
 	///<summary>A payer as Edit Payer edits it. The fax number is its 10 digits ("" for none). The address and tax ID typed are the payer's own, only
-	///for a payer with no carrier; a payer with carriers takes both from them (CarrierValues, shown read only).</summary>
+	///for a payer with no carrier; a payer with carriers takes both from them (the API's values in use, PayerInUse, shown read only).</summary>
 	public sealed class PayerEdit {
 		public long PayerNum;
 		public string Name="";
 		public List<string> ListPayerIds=new List<string>();
 		public List<long> ListCarrierNums=new List<long>();
 		public string FaxDigits="";
-		///<summary>CH-PAYERCARRIER: the carriers' address and tax ID, for the read-only rows.</summary>
-		public PayerCarrierValues CarrierValues=new PayerCarrierValues();
 		public string Address="";
 		public string Address2="";
 		public string City="";
@@ -101,6 +106,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageTaxIdTypedHere="A payer with carriers takes its tax ID from them.";
 		public const string MessageClaimsFollowElectId="Claims follow the electronic ID on each claim.";
 		public const string MessageNoCarriers="No carriers: the claims address and tax ID are typed here.";
+		//F2b: the carriers chosen are not saved yet, or the API does not give the values in use yet; never worked out by the program.
+		public const string MessageAddressAfterSave="The address in use with these carriers is shown after Save.";
+		public const string MessageTaxIdAfterSave="The tax ID in use with these carriers is shown after Save.";
+		public const string MessageAddressNotServed="The address in use is shown once the OpenPMS API is updated.";
+		public const string MessageTaxIdCarrierNotServed="Its carrier is shown once the OpenPMS API is updated.";
+		public const string MessageTaxIdNotServed="The tax ID in use is shown once the OpenPMS API is updated.";
 		///<summary>A carrier's name as a line names it, at most this many characters.</summary>
 		public const int MaxCarrierNameShown=40;
 
@@ -110,16 +121,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return "opms-payer-"+Guid.NewGuid().ToString("N");
 		}
 
-		///<summary>The payer as Edit Payer shows it. payerCarrierValues: its carriers' values from the practice database (GetCarrierValues). A payer
-		///with no carrier shows its own mail address and tax ID, typed; one with carriers none of its own (an own value the API still holds is
-		///neither shown nor sent: the API clears it).</summary>
-		public static PayerEdit FromPayer(ClearinghousePayer clearinghousePayer,PayerCarrierValues payerCarrierValues) {
+		///<summary>The payer as Edit Payer edits it. A payer with no carrier shows its own mail address and tax ID, typed; one with carriers none of
+		///its own (an own value the API still holds is neither shown nor sent: the API clears it; the values in use are GetInUse's).</summary>
+		public static PayerEdit FromPayer(ClearinghousePayer clearinghousePayer) {
 			PayerEdit payerEdit=new PayerEdit();
 			payerEdit.PayerNum=clearinghousePayer.PayerNum;
 			payerEdit.Name=clearinghousePayer.Name;
 			payerEdit.ListPayerIds=new List<string>(clearinghousePayer.PayerIds);
 			payerEdit.ListCarrierNums=new List<long>(clearinghousePayer.CarrierNums??new List<long>());
-			payerEdit.CarrierValues=payerCarrierValues;
 			ClearinghousePayerChannel? channelFax=clearinghousePayer.Channels.FirstOrDefault(x => x.Channel==ClearinghouseApiClient.ChannelFax);
 			payerEdit.FaxDigits=GetFaxDigits(channelFax?.FaxNumber);
 			ClearinghouseAddress? addressMail=clearinghousePayer.Channels.FirstOrDefault(x => x.Channel==ClearinghouseApiClient.ChannelMail)?.Address;
@@ -346,47 +355,59 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return taxId;
 		}
 
-		///<summary>CH-PAYERCARRIER: a carrier's address is complete (a street address, a city, a two-letter state and a ZIP code of 5 or 9 digits), as
-		///a mailing needs it.</summary>
-		public static bool IsCarrierAddressComplete(Carrier carrier) {
-			return (carrier.Address??"").Trim()!="" && (carrier.City??"").Trim()!="" && (carrier.State??"").Trim().Length==2 && IsZipValid(carrier.Zip??"");
+		///<summary>F2b: the payer's address and tax ID in use as the API gave them, copied (bounded as text), never worked out from the carriers.
+		///isInUseServed: the capabilities list CarrierValuesInUse (IsInUseServed); without it a payer with carriers shows that the values come once
+		///the API is updated, whatever its fields hold.</summary>
+		public static PayerInUse GetInUse(ClearinghousePayer clearinghousePayer,bool isInUseServed) {
+			PayerInUse payerInUse=new PayerInUse();
+			payerInUse.ListCarrierNums=new List<long>(clearinghousePayer.CarrierNums??new List<long>());
+			bool hasCarriers=payerInUse.ListCarrierNums.Count>0;
+			payerInUse.TaxId=Bound(clearinghousePayer.TaxIdInUse??"",20);//since spec 0f4313d (feature CarrierValues)
+			if(!isInUseServed) {
+				payerInUse.IsAddressNotServed=hasCarriers;
+				payerInUse.IsTaxIdCarrierNotServed=hasCarriers;
+				return payerInUse;
+			}
+			payerInUse.Address=clearinghousePayer.AddressInUse;
+			payerInUse.AddressCarrierNum=clearinghousePayer.AddressCarrierNum??0;
+			payerInUse.IsAddressesDiffer=clearinghousePayer.AddressesDiffer==true;
+			payerInUse.TaxIdCarrierNum=clearinghousePayer.TaxIdCarrierNum??0;
+			payerInUse.IsTaxIdsDiffer=clearinghousePayer.TaxIdsDiffer==true;
+			return payerInUse;
 		}
 
-		///<summary>CH-PAYERCARRIER: the payer's address and tax ID from its carriers in the practice database, as the API derives them: the first
-		///carrier by CarrierNum with a complete address, the first with a nine-digit tax ID; whether the carriers hold different tax IDs.</summary>
-		public static PayerCarrierValues GetCarrierValues(IEnumerable<Carrier> listCarriers) {
-			List<Carrier> listSorted=listCarriers.Where(x => x!=null).OrderBy(x => x.CarrierNum).ToList();
-			PayerCarrierValues payerCarrierValues=new PayerCarrierValues();
-			if(listSorted.Count==0) {
-				return payerCarrierValues;
+		///<summary>F2b: whether the API's payers carry the values in use (the feature CarrierValuesInUse); false when the capabilities cannot be read
+		///(the values are then said to come once the API is updated, never worked out).</summary>
+		public static bool IsInUseServed(ClearinghouseApiClient clearinghouseApiClient) {
+			try {
+				return clearinghouseApiClient.IsCarrierValuesInUseServed();
 			}
-			Carrier? carrierAddress=listSorted.FirstOrDefault(IsCarrierAddressComplete);
-			payerCarrierValues.AddressCarrierNum=(carrierAddress??listSorted[0]).CarrierNum;
-			payerCarrierValues.AddressCarrierName=(carrierAddress??listSorted[0]).CarrierName??"";
-			payerCarrierValues.IsAddressDiffering=listSorted.Where(IsCarrierAddressComplete).Select(GetAddressKey).Distinct(StringComparer.Ordinal).Count()>1;
-			if(carrierAddress!=null) {
-				payerCarrierValues.Address=new ClearinghouseAddress {
-					Name=Bound(carrierAddress.CarrierName??"",MaxAddressLineLength),
-					Address=carrierAddress.Address.Trim(),
-					Address2=string.IsNullOrWhiteSpace(carrierAddress.Address2) ? null : carrierAddress.Address2.Trim(),
-					City=carrierAddress.City.Trim(),
-					State=carrierAddress.State.Trim().ToUpperInvariant(),
-					Zip=carrierAddress.Zip.Trim(),
-				};
+			catch(ApiException ex) {
+				ApiLog.Write("CH-PAYERS: the capabilities were not read for the values in use ("+ex.Status.ToString(CultureInfo.InvariantCulture)+").");
+				return false;
 			}
-			List<Carrier> listWithTaxId=listSorted.Where(x => IsNineDigits(x.TIN)).ToList();
-			Carrier carrierTaxId=listWithTaxId.FirstOrDefault()??listSorted[0];
-			payerCarrierValues.TaxIdCarrierNum=carrierTaxId.CarrierNum;
-			payerCarrierValues.TaxIdCarrierName=carrierTaxId.CarrierName??"";
-			payerCarrierValues.TaxId=listWithTaxId.Count==0 ? "" : listWithTaxId[0].TIN.Trim();
-			payerCarrierValues.IsTaxIdDiffering=listWithTaxId.Select(x => x.TIN.Trim()).Distinct(StringComparer.Ordinal).Count()>1;
-			return payerCarrierValues;
 		}
 
-		///<summary>A complete address compared as mailed: trimmed, the state in upper case, case otherwise kept.</summary>
-		private static string GetAddressKey(Carrier carrier) {
-			return string.Join("\n",(carrier.Address??"").Trim(),(carrier.Address2??"").Trim(),(carrier.City??"").Trim(),(carrier.State??"").Trim().ToUpperInvariant(),
-				(carrier.Zip??"").Trim());
+		///<summary>F2b: the API's values in use while the window's carriers are the ones the API saved (in any order); null when they differ (chosen,
+		///not saved yet): the API's values describe other carriers then.</summary>
+		public static PayerInUse? GetInUseShown(PayerInUse payerInUse,List<long> listCarrierNums) {
+			bool isSame=payerInUse.ListCarrierNums.Distinct().OrderBy(x => x).SequenceEqual(listCarrierNums.Distinct().OrderBy(x => x));
+			return isSame ? payerInUse : null;
+		}
+
+		///<summary>F2b: the carrier Edit Carrier... opens: the one the API names, else the payer's first carrier as listed (a way in to set the value,
+		///not a value worked out); 0 for none.</summary>
+		public static long GetCarrierToEdit(long carrierNumInUse,List<long> listCarrierNums) {
+			if(carrierNumInUse!=0) {
+				return carrierNumInUse;
+			}
+			return listCarrierNums.Count==0 ? 0 : listCarrierNums[0];
+		}
+
+		///<summary>F2b: nothing Edit Payer edits changed on the payer since original was read (no update would be sent), so a read again after Edit
+		///Carrier may take the new ETag: only the values in use changed.</summary>
+		public static bool IsUnchanged(PayerEdit original,ClearinghousePayer clearinghousePayer,List<string>? listOrderApi) {
+			return MakeUpdate(original,FromPayer(clearinghousePayer),listOrderApi,out List<string> listNullFields)==null && listNullFields.Count==0;
 		}
 
 		private static bool IsNineDigits(string? text) {
@@ -399,24 +420,37 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return IsNineDigits(taxId) ? taxId.Trim().Substring(0,2)+"-"+taxId.Trim().Substring(2) : taxId;
 		}
 
+		///<summary>The name of the carrier the API named, from the practice database; nameFallback (the API's address name) when it has none.</summary>
+		private static string GetCarrierNameShown(long carrierNum,Func<long,string> funcCarrierName,string? nameFallback) {
+			string name=carrierNum==0 ? "" : funcCarrierName(carrierNum)??"";
+			return name.Trim()!="" ? name : nameFallback??"";
+		}
+
 		///<summary>A carrier's name as a line names it: cleaned and at most MaxCarrierNameShown characters.</summary>
 		private static string NameShown(string? name) {
 			string clean=Bound(name??"",1000);
 			return clean.Length<=MaxCarrierNameShown ? clean : clean.Substring(0,MaxCarrierNameShown-3)+"...";
 		}
 
-		///<summary>Edit Payer's line over the address boxes, which show the carriers' address read only (as the tax ID): the carrier it comes from, and
-		///that the carriers' addresses differ (each claim mailed to its own carrier's), or that none is complete (the API's Mail channel is Down then);
-		///for a payer with no carrier, that carriers would give it.</summary>
-		public static string GetAddressText(PayerCarrierValues payerCarrierValues,bool hasCarriers,Func<string,string> funcTranslate) {
+		///<summary>Edit Payer's line over the address boxes, which show the API's address in use read only (as the tax ID): the carrier the API says it
+		///comes from (its name by funcCarrierName), and that the carriers' addresses differ (AddressesDiffer: each claim mailed to its own carrier's),
+		///or that none is complete (the API's Mail channel is Down then); for a payer with no carrier, that carriers would give it. payerInUse null:
+		///the carriers chosen are not saved yet.</summary>
+		public static string GetAddressText(PayerInUse? payerInUse,bool hasCarriers,Func<long,string> funcCarrierName,Func<string,string> funcTranslate) {
 			if(!hasCarriers) {
 				return funcTranslate(MessageAddressFromCarriers);
 			}
-			if(payerCarrierValues.Address==null) {
+			if(payerInUse==null) {
+				return funcTranslate(MessageAddressAfterSave);
+			}
+			if(payerInUse.IsAddressNotServed) {
+				return funcTranslate(MessageAddressNotServed);
+			}
+			if(payerInUse.Address==null) {
 				return funcTranslate(MessageNoCarrierAddress);
 			}
-			string text=funcTranslate("From")+" "+NameShown(payerCarrierValues.AddressCarrierName);
-			if(payerCarrierValues.IsAddressDiffering) {
+			string text=funcTranslate("From")+" "+NameShown(GetCarrierNameShown(payerInUse.AddressCarrierNum,funcCarrierName,payerInUse.Address.Name));
+			if(payerInUse.IsAddressesDiffer) {
 				return text+"; "+funcTranslate("the carriers' addresses differ: each claim is mailed to its own carrier's.");
 			}
 			return text+".";
@@ -427,17 +461,23 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return funcTranslate(hasCarriers ? MessageMailedToOwnCarrier : MessageAddressTypedHere);
 		}
 
-		///<summary>Edit Payer's line under the tax ID: the carrier it comes from, and that the carriers differ (naming the one used); for a payer with
-		///no carrier, that carriers would give it.</summary>
-		public static string GetTaxIdText(PayerCarrierValues payerCarrierValues,bool hasCarriers,Func<string,string> funcTranslate) {
+		///<summary>Edit Payer's line under the tax ID: the carrier the API says it comes from, and that the carriers differ (TaxIdsDiffer, naming the one
+		///used); for a payer with no carrier, that carriers would give it. payerInUse null: the carriers chosen are not saved yet.</summary>
+		public static string GetTaxIdText(PayerInUse? payerInUse,bool hasCarriers,Func<long,string> funcCarrierName,Func<string,string> funcTranslate) {
 			if(!hasCarriers) {
 				return funcTranslate(MessageTaxIdTypedHere);
 			}
-			if(payerCarrierValues.TaxId=="") {
+			if(payerInUse==null) {
+				return funcTranslate(MessageTaxIdAfterSave);
+			}
+			if(payerInUse.IsTaxIdCarrierNotServed) {
+				return funcTranslate(payerInUse.TaxId=="" ? MessageTaxIdNotServed : MessageTaxIdCarrierNotServed);
+			}
+			if(payerInUse.TaxId=="") {
 				return funcTranslate(MessageNoCarrierTaxId);
 			}
-			string text=funcTranslate("From")+" "+NameShown(payerCarrierValues.TaxIdCarrierName);
-			if(payerCarrierValues.IsTaxIdDiffering) {
+			string text=funcTranslate("From")+" "+NameShown(GetCarrierNameShown(payerInUse.TaxIdCarrierNum,funcCarrierName,""));
+			if(payerInUse.IsTaxIdsDiffer) {
 				return text+"; "+funcTranslate("the carriers' tax IDs differ: this one, the first carrier's, is used.");
 			}
 			return text+".";
