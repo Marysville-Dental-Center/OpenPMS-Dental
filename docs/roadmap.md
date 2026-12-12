@@ -4,53 +4,12 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-08.
+Status on 2026-12-11.
 
 ## Planned
 
-Not scheduled yet; the owner sets the order.
-
-### CRM: leads, calls and texts
-
-Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with [the office's phone system]) and text".
-
-- **Built on the OpenPMS API** (owner, 2026-11-28: "Same thing: the CRM module uses the communication API; update the OpenPMS roadmap";
-  "OpenPMS has native softphone with local config to toggle. communication API is for call log, texting, etc"). The call log, texts,
-  voicemail, leads and notes come from the API's communication part ("The OpenPMS API" below; specification in
-  [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)), not from tables of the program's own. Calls are placed and answered by a **native softphone in the
-  program**, turned on per workstation in its local settings, with its own SIP device's password protected for the computer (DPAPI), as
-  the database password is.
-- **Lead tracking.** Prospective patients before they have a chart: source (referral, web, phone, campaign), status through a pipeline
-  (new, contacted, scheduled, converted, lost), follow-up tasks and reminders, notes and the history of every contact. A lead becomes a
-  patient without typing the data again, and keeps its history. Reports on lead sources and conversion.
-- **Calls from the program.** Click to call a patient or lead, see who is calling (the caller's chart or lead on an incoming call), and
-  log each call as a communication item, through the office's phone system. The design first settles what a phone system's published
-  interfaces allow (call control, call events, call records) and where they run (the phone system on the practice's network, the
-  workstation).
-- **Texts.** Send and receive texts with patients and leads from the program, threaded with the calls, through the phone system where it
-  supports messaging or another provider the office chooses.
-- **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
-  own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's
-  communication part.
-- Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP device per
-  workstation in a ring group (superseding one shared account, 2026-11-29), incoming calls on every softphone; recordings, 911 and the text
-  provider left to the phone system and the API; PJSIP as the softphone's SIP library). Packages, by what each needs: **CRM-3a, the
-  softphone core (no API): done** ([port note](port-notes/CRM-3a.md)); **CRM-1, the CRM module: done** (contacts and leads, the timeline,
-  notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
-  [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
-  CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
-  approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done**, its gallery approved by the owner on 2026-11-30 (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
-  call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)); **CRM-1c, the action strips at the top
-  and the inbox count after every action** (owner, 2026-12-02): done, its gallery approved by the owner on 2026-12-02, released in 0.2.1
-  (section 12.16; [port note](port-notes/CRM-1c.md)).
-- **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
-  enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
-  shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,
-  insurance carriers and subscribers, providers, pharmacies, labs, clinics, the CRM's contacts) and click to call on each of them, the same
-  control everywhere, dialling through the softphone. Shown only on a workstation whose softphone is on; elsewhere the numbers look and
-  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid. Built for every window, the CRM's included
-  ([click-to-call.md](specs/click-to-call.md), [how-to](how-to/call-a-number-from-any-window.md)). The dial prefix is the OpenPMS API's
-  (owner, 2026-11-30).
+Not scheduled yet; the owner sets the order. The designs of work that is already built (the CRM, PREDET, SREL) are under "Built from
+these designs", below.
 
 ### Scribing: dictation, structured drafts and ambient notes
 
@@ -82,9 +41,11 @@ password in every request and checks no permissions on the server, so it is neit
   area of the business (equipment maintenance, the CRM) reads and writes through the OpenPMS API from the start; an addition to an existing
   area follows that area's path (claims are on the database path today), so no area is split, and an area moves to the API whole, in one
   release. The program becomes a thin client over time.
-- **An "API" mode in the program**, next to the direct and Middle Tier modes. At the point every business method already passes through,
-  a method whose endpoint the server lists in its capabilities goes to the API; every other method runs against the database as today.
-  The methods that write a table move together, so each table has one writer at a time.
+- **An "API" mode in the program**, next to the direct and Middle Tier modes, at the point every business method already passes through.
+  An area moves to the API with the release that routes it, on every computer, with no setting to turn on (owner, 2026-12-05); from then
+  on it needs the API: on a computer without an API address, or when the server does not serve the area, the area is unavailable and
+  says why, and it never runs against the database again. The methods that write a table move together, so each table has one writer
+  at a time. Moved so far: routine maintenance (0.3, [MAINT-API-2](port-notes/MAINT-API-2.md)).
 - **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
 - **Workflow in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"; 2026-11-29: "Open PMS
   Windows app would also show what workflow is on and settings associated with them"): a Workflow window over the API's workflow part:
@@ -92,7 +53,8 @@ password in every request and checks no permissions on the server, so it is neit
   settings, a preview of what a job would send, templates, the workflow settings (quiet hours, alert delay, calendar, sending), runs and
   history, and its alerts (seen by everyone with a toolbar count, acknowledged with Workflow Setup). Package API-2: the program's window on the
   reminders the OpenPMS API sends ([specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.7). **Status:** done
-  ([API-2](port-notes/API-2.md), [how-to](how-to/use-the-workflow-window.md)); the event stream waits for a stream reader in the transport.
+  ([API-2](port-notes/API-2.md), [how-to](how-to/use-the-workflow-window.md)); since API-EVENTS the alerts count is read again as the
+  API's events come.
 - **The API's permissions** (owner, 2026-11-29: "Add fork-only permissions for each (contacts, recordings, workflow setup, analytics
   drill-down)"): Communication Contacts, Notes and Inbox, Listen to Call Recordings, Workflow Setup and Analytics Drill Down
   in the program's security tree, granted per user group, and fork step 2026112801 granting the first, third and fourth to the
@@ -118,72 +80,21 @@ password in every request and checks no permissions on the server, so it is neit
   in openPMS. Apply this type of extraction in the future too."): every API part's settings are entries of the API's settings catalog,
   each part edited in its feature's setup ([specs/api-practice-settings.md](specs/api-practice-settings.md);
   [specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
-  **Status:** API-SET-1 built ([port note](port-notes/API-SET-1.md), [how-to](how-to/set-up-patient-forms-and-the-patient-app.md)): the
-  catalog, Setup > CRM, Front Desk Devices, the Workflow window's Settings and maintenance's work days moved to it, Setup > eForms'
-  **Settings** and **Patient App** tabs, the permission Patient Services Setup, and the unused Setup > OpenPMS API > Practice settings
-  window removed. API-SET-2 (forms' due rules, minors in the form; [port note](port-notes/API-SET-2.md)) and API-SET-3 (online
-  scheduling's booking rule sets; [port note](port-notes/API-SET-3.md)) built too.
+  **Status:** API-SET-1 to API-SET-3 built (in the next version, below).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
 ### The clearinghouse through the OpenPMS API: what follows
 
 The API is the practice's clearinghouse since CH-API, and claims it would enter on a payer's website wait for staff since HELD-CLAIMS
-(below, "Done in the next version"). Left for later packages, each with the API's clearinghouse work
-([specs/clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md) section 7; [specs/held-claims.md](specs/held-claims.md),
-"Not in this package"):
+(below, "Done in the next version"). The follow-ups' design (the owner, 2026-12-10: "Finish clearinghouse follow-ups"; decided
+2026-12-10, [specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)) has seven packages: CH-MAIL, CH-PAYERS, CH-INTERVENE,
+API-EVENTS, CH-270 and CH-ATTACH are built (in the next version), and so are the payer's claim number kept on the claim (CH-PAYERNUM;
+the owner, 2026-12-10: "Yes, plan it") and a patient found by it (CH-CLAIMSEARCH). Radiographs never go by fax, so that setting needs
+nothing. Left:
 
-- Retrying a failed delivery from Claims to Send (the API's `retryClearinghouseDelivery`), once staff trust the failure reasons.
-- (The mailings to print: CH-MAIL; the payers' settings and payers the practice adds: CH-PAYERS; the interventions a person must
-  handle: CH-INTERVENE; all done. Radiographs never go by fax, so that setting needs nothing.)
-- Claim attachments through the API.
-- **The payer's claim number kept on the claim** (owner, 2026-12-10, asked whether the program should keep it when it imports
-  a 277CA: "Yes, plan it"). The 277 import (`Etranss` and `X277`) matches each claim and sets its sent record's ack code, but
-  leaves the payer's claim control number (`REF*1K`, which the API puts in the 277CA it makes when a payer's site takes a
-  claim) only in the 277 itself, seen when someone opens it. Keep it on the claim (which field, `OrigRefNum` or one of its own,
-  is for the design), shown on the claim and searchable, so a claim is found in the payer's records and the other way round.
-  **Built** ([CH-PAYERNUM](port-notes/CH-PAYERNUM.md), design [payer-claim-number.md](specs/payer-claim-number.md)): kept in
-  `OrigRefNum` (no schema change; Edit Claim shows it as Original Reference Num, and a correction sends it), from a matched 277's `REF*1K`
-  and an attached ERA claim's `CLP07`, filling an empty number only. Found by that number, or the claim identifier, in Select Patient's **Claim Number**
-  ([CH-CLAIMSEARCH](port-notes/CH-CLAIMSEARCH.md), design [find-patient-by-claim-number.md](specs/find-patient-by-claim-number.md)).
-- (The program's own 270 in 5010: CH-270; the API's events in place of the timer and Refresh: API-EVENTS; both done.)
-
-Their design (2026-12-10, for review; the owner: "Finish clearinghouse follow-ups"): seven packages, CH-MAIL, CH-PAYERS, CH-INTERVENE,
-API-EVENTS, CH-270, CH-ATTACH and CH-RETRY, with questions for the owner ([specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)).
-Built: CH-270, the program's 270 in 5010 for the API connection, 2026-12-10 ([port note CH-270](port-notes/CH-270.md); in the next version);
-CH-ATTACH, a claim's images sent with it through the API, 2026-12-10, and the payer's attachment requirements as Send Claims warnings, the same day, once the service served them ([port note CH-ATTACH](port-notes/CH-ATTACH.md); in the next version).
-
-### Predeterminations decided by the provider (PREDET)
-
-The provider decides in the Treatment Plan module which procedures get a predetermination; the program makes and sends each one with no
-staff step, and the OpenPMS API keeps the decisions, the payer's answers and the follow-up tasks
-([specs/predetermination-decision.md](specs/predetermination-decision.md)). Status: PREDET-1 is in the API's specification; PREDET-2
-and PREDET-3 built 2026-12-08, PREDET-4 2026-12-09 (in the next version).
-
-- **PREDET-2** (done, [port note](port-notes/PREDET-2.md)): the Predet column, Setup > Family / Insurance > Predeterminations, the
-  preauthorization made and sent by the program, and the existing flags reading the decision.
-- **PREDET-3** (done, [port note](port-notes/PREDET-3.md)): the expected answer date on the Sent cell and Edit Appointment's note while
-  the answer is out (booked before the expected date, the payer's figures, the lapse warning).
-- **PREDET-4** (done, [port note](port-notes/PREDET-4.md); the owner, 2026-12-09: "API workflow alert"): a predetermination the program
-  cannot make or send is reported to the OpenPMS API (`reportWorkflowPredeterminationNotSent`, specification `07393ef`), which raises
-  and clears its workflow alert; the program's own alert is no longer raised. The API's service has built the operation
-  (OpenPMS-Dental-API-Service `f686266`); until it is deployed the program logs each report and makes it again.
-
-### Scheduling releases (SREL)
-
-A provider decides how a planned visit gets scheduled: the patient books it online from the provider's options, once the treatment plan is
-signed, or staff schedule it with the provider's preferences; routine work can be released automatically by procedure code. The OpenPMS
-API keeps the releases and sends the messages; the program is where providers and staff make and follow them
-([specs/scheduling-releases.md](specs/scheduling-releases.md)). Status: SREL-1 built 2026-12-07 (in the next version); the API's
-specification is written, its implementation is built by the API's own repository.
-
-- **SREL-1** (done, [port note](port-notes/SREL-1.md)): the Scheduling tab in a planned appointment's window, the Chart's Scheduling
-  column, Treatment Plan's **Plan + Release**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
-- **SREL-2** (done, [port note](port-notes/SREL-2.md)): each provider's defaults in the provider's window, and the Releases tab of the
-  online booking rule set window.
-- **SREL-3** (done, [port note](port-notes/SREL-3.md); the owner's answers of 2026-12-09): one set of defaults per provider written into
-  every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
-  The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
+- Retrying a failed delivery from Claims to Send (CH-RETRY, the API's `retryClearinghouseDelivery`), once staff trust the failure
+  reasons; it waits for the owner's word (2026-12-10: "Later (Recommended)").
 
 ### CareCredit, rebuilt direct to Synchrony
 
@@ -268,10 +179,99 @@ computes or checks them.
   ([reports/2026-11-02-dicom-codecs-research.md](reports/2026-11-02-dicom-codecs-research.md)).
 - **The next release**, when the owner asks for one ([develop/release-process.md](develop/release-process.md)).
 
+## Built from these designs
+
+Planned work above that is now built; what each package changed is under "Done in the next version" and the releases below.
+
+### CRM: leads, calls and texts
+
+Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP calls (integrating with [the office's phone system]) and text".
+
+- **Built on the OpenPMS API** (owner, 2026-11-28: "Same thing: the CRM module uses the communication API; update the OpenPMS roadmap";
+  "OpenPMS has native softphone with local config to toggle. communication API is for call log, texting, etc"). The call log, texts,
+  voicemail, leads and notes come from the API's communication part ("The OpenPMS API" above; specification in
+  [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)), not from tables of the program's own. Calls are placed and answered by a **native softphone in the
+  program**, turned on per workstation in its local settings, with its own SIP device's password protected for the computer (DPAPI), as
+  the database password is.
+- **Lead tracking.** Prospective patients before they have a chart: source (referral, web, phone, campaign), status through a pipeline
+  (new, contacted, scheduled, converted, lost), follow-up tasks and reminders, notes and the history of every contact. A lead becomes a
+  patient without typing the data again, and keeps its history. Reports on lead sources and conversion.
+- **Calls from the program.** Click to call a patient or lead, see who is calling (the caller's chart or lead on an incoming call), and
+  log each call as a communication item, through the office's phone system. The design first settles what a phone system's published
+  interfaces allow (call control, call events, call records) and where they run (the phone system on the practice's network, the
+  workstation).
+- **Texts.** Send and receive texts with patients and leads from the program, threaded with the calls, through the phone system where it
+  supports messaging or another provider the office chooses.
+- **Rules that apply.** Off until the office turns it on; the program talks to the office's own phone system or provider with the office's
+  own account, never through Open Dental's servers; consent and opt-out for texts are recorded; the data is held by the API's
+  communication part.
+- Design: [specs/crm.md](specs/crm.md) (designed; the owner's answers of 2026-11-29 applied: a new CRM module, one SIP device per
+  workstation in a ring group (superseding one shared account, 2026-11-29), incoming calls on every softphone; recordings, 911 and the text
+  provider left to the phone system and the API; PJSIP as the softphone's SIP library). Packages, by what each needs: **CRM-3a, the
+  softphone core (no API): done** ([port note](port-notes/CRM-3a.md)); **CRM-1, the CRM module: done** (contacts and leads, the timeline,
+  notes, the follow-up inbox and its toolbar count, make and link patient, the patient's Communication view, calls and voicemail;
+  [port note](port-notes/CRM-1.md), [how-to](how-to/use-the-crm.md)); **CRM-1b, the module's flow and navigation after the practice's
+  CRM website** (owner, 2026-11-29: "Make it close to the CRM website. That's what the staff is familiar with."): **done**, its gallery
+  approved by the owner on 2026-11-30 ([crm.md](specs/crm.md), section 12; [port note](port-notes/CRM-1b.md)); **CRM-3b, who is calling and placed calls reported: done**, its gallery approved by the owner on 2026-11-30 (section 13; [port note](port-notes/CRM-3b.md), [how-to](how-to/see-who-is-calling.md)); **CRM-3c, click to
+  call everywhere: done**, its gallery approved by the owner on 2026-11-30 ([port note](port-notes/CRM-3c.md)); **CRM-2, texts: done**, its gallery approved by the owner on 2026-11-30 (section 14; [port note](port-notes/CRM-2.md)); **CRM-1c, the action strips at the top
+  and the inbox count after every action** (owner, 2026-12-02): done, its gallery approved by the owner on 2026-12-02, released in 0.2.1
+  (section 12.16; [port note](port-notes/CRM-1c.md)).
+- **Click to call everywhere** (owner, 2026-11-29: "Once softphone is in. Should do UI audit so we get click to call everywhere. This is
+  enabled when softphine is enabled on the workstation."): package CRM-3c, once the softphone core is in. An audit of every window that
+  shows a phone number (patient and family, appointments and the schedule's lists, recall and confirmation lists, referrals, employers,
+  insurance carriers and subscribers, providers, pharmacies, labs, clinics, the CRM's contacts) and click to call on each of them, the same
+  control everywhere, dialling through the softphone. Shown only on a workstation whose softphone is on; elsewhere the numbers look and
+  behave as today. A gallery at 100% and 150% of every window it changes; layouts stay on the grid. Built for every window, the CRM's included
+  ([click-to-call.md](specs/click-to-call.md), [how-to](how-to/call-a-number-from-any-window.md)). The dial prefix is the OpenPMS API's
+  (owner, 2026-11-30).
+
+### Predeterminations decided by the provider (PREDET)
+
+The provider decides in the Treatment Plan module which procedures get a predetermination; the program makes and sends each one with no
+staff step, and the OpenPMS API keeps the decisions, the payer's answers and the follow-up tasks
+([specs/predetermination-decision.md](specs/predetermination-decision.md)). Status: PREDET-1 is in the API's specification; PREDET-2
+and PREDET-3 built 2026-12-08, PREDET-4 2026-12-09 (in the next version).
+
+- **PREDET-2** (done, [port note](port-notes/PREDET-2.md)): the Predet column, Setup > Family / Insurance > Predeterminations, the
+  preauthorization made and sent by the program, and the existing flags reading the decision.
+- **PREDET-3** (done, [port note](port-notes/PREDET-3.md)): the expected answer date on the Sent cell and Edit Appointment's note while
+  the answer is out (booked before the expected date, the payer's figures, the lapse warning).
+- **PREDET-4** (done, [port note](port-notes/PREDET-4.md); the owner, 2026-12-09: "API workflow alert"): a predetermination the program
+  cannot make or send is reported to the OpenPMS API (`reportWorkflowPredeterminationNotSent`, specification `07393ef`), which raises
+  and clears its workflow alert; the program's own alert is no longer raised. The API's service has built the operation
+  (OpenPMS-Dental-API-Service `f686266`); until it is deployed the program logs each report and makes it again.
+
+### Scheduling releases (SREL)
+
+A provider decides how a planned visit gets scheduled: the patient books it online from the provider's options, once the treatment plan is
+signed, or staff schedule it with the provider's preferences; routine work can be released automatically by procedure code. The OpenPMS
+API keeps the releases and sends the messages; the program is where providers and staff make and follow them
+([specs/scheduling-releases.md](specs/scheduling-releases.md)). Status: SREL-1 built 2026-12-07, SREL-2 and SREL-3 2026-12-09
+(in the next version); the API's specification is written, its implementation is built by the API's own repository.
+
+- **SREL-1** (done, [port note](port-notes/SREL-1.md)): the Scheduling tab in a planned appointment's window, the Chart's Scheduling
+  column, Treatment Plan's **Plan + Release**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
+- **SREL-2** (done, [port note](port-notes/SREL-2.md)): each provider's defaults in the provider's window, and the Releases tab of the
+  online booking rule set window.
+- **SREL-3** (done, [port note](port-notes/SREL-3.md); the owner's answers of 2026-12-09): one set of defaults per provider written into
+  every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
+  The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
+
 ## Done in the next version
 
 Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
+- **The OpenPMS API's settings from its catalog, and Patient Services Setup** ([API-SET-1](port-notes/API-SET-1.md), owner, 2026-12-07):
+  Setup > CRM, Front Desk Devices, the Workflow window's Settings and maintenance's work days read from the API's settings catalog;
+  Setup > eForms' **Settings** and **Patient App** tabs; the permission Patient Services Setup; Setup > OpenPMS API > Practice settings
+  removed. How-to: [patient forms and the Patient App](how-to/set-up-patient-forms-and-the-patient-app.md); its gallery approved by the
+  owner on 2026-12-07.
+- **Forms due by rule, and minors in the form** ([API-SET-2](port-notes/API-SET-2.md)): Setup > eForms' **Due Rules** tab, Edit Due Rule
+  and the Forms tab's **Due when** column; "Patient is a minor" and "Used as" in the eForm designer; its gallery approved by the owner on
+  2026-12-08.
+- **Online scheduling's rule sets** ([API-SET-3](port-notes/API-SET-3.md)): Setup > Appointments > Online Scheduling and Edit Rule Set,
+  the booking rule sets the OpenPMS API keeps ([how-to](how-to/set-up-online-scheduling.md)); its gallery approved by the owner on
+  2026-12-09.
 - **Claims, reports and eligibility through the OpenPMS API** ([CH-API](port-notes/CH-API.md)): a clearinghouse can be the practice's
   OpenPMS API, with Send Claims, Get Reports and eligibility as before; its gallery approved by the owner on 2026-12-07.
 - **Held claims, each sent by a person** ([HELD-CLAIMS](port-notes/HELD-CLAIMS.md), owner, 2026-12-06): Held Claims in Insurance Claims and
@@ -294,6 +294,17 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   right way round. No visual change.
 - **A patient found by a claim number** ([CH-CLAIMSEARCH](port-notes/CH-CLAIMSEARCH.md), owner, 2026-12-10): Select Patient's
   **Claim Number** finds the patient by the payer's claim number or the claim identifier. Gallery G-CH-CLAIMSEARCH approved.
+- **Eligibility in 5010 through the OpenPMS API** ([CH-270](port-notes/CH-270.md), owner, 2026-12-10): the program's 270 in 5010 for
+  the API connection; other clearinghouses keep 4010. No visual change.
+- **Claim images through the OpenPMS API** ([CH-ATTACH](port-notes/CH-ATTACH.md), owner, 2026-12-10): Edit Claim's Attachments tab sends
+  the claim's images with it for the API connection, and Send Claims warns of a payer's required attachments the claim does not show;
+  gallery G-CH-ATTACH approved by the owner on 2026-12-10.
+- **Initial or Replacement kept on the procedures** ([CLAIM-PROSTH](port-notes/CLAIM-PROSTH.md), owner, 2026-12-11): Edit Claim's
+  **Crown, Bridge, or Denture** choice saved on the claim's procedures, one record for the paper and the electronic claim
+  ([how-to](how-to/choose-initial-or-replacement-on-a-claim.md)); gallery G-CLAIM-PROSTH approved by the owner on 2026-12-11.
+- **Declined treatment options** ([TP-DECLINE](port-notes/TP-DECLINE.md), owner, 2026-12-10 and 2026-12-11): the saved plans a patient
+  declined by signing another option, shown in the Treatment Plan module's Declined and Chose columns, with a Resp Party column and a wider
+  plan list ([how-to](how-to/see-declined-treatment-options.md)); gallery G-TP-DECLINE approved by the owner on 2026-12-11.
 - **Scheduling releases** ([SREL-1](port-notes/SREL-1.md), owner, 2026-12-07): the provider decides in a planned appointment's window
   whether the patient books it online or staff schedule it; the Chart, Treatment Plan and the tracker show and follow the releases; its
   gallery approved by the owner on 2026-12-08.
@@ -314,6 +325,7 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   resizable, a narrower Family module, Delete in the Treatment Plan module, visits on procedure buttons and ">" on menu items with a
   submenu; how-to: [notes](how-to/type-notes-in-progress-notes.md), [tooth chart](how-to/resize-the-tooth-chart.md),
   [deleting](how-to/delete-procedures-from-the-treatment-plan.md), [visits](how-to/set-visits-on-procedure-buttons.md).
+- **Fix:** the CRM's contact window no longer stops the program when the mouse rests on its Call button (staff report).
 
 ## Released in 0.3.1
 

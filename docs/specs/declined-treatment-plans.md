@@ -1,6 +1,7 @@
 # Declined treatment plan options (TP-DECLINE)
 
-Status: design, 2026-12-10. The owner's decision (in the clearinghouse session, 2026-12-10): for one diagnosis the provider saves several
+Status: designed 2026-12-10; built ([port note TP-DECLINE](../port-notes/TP-DECLINE.md)), gallery G-TP-DECLINE approved by the owner
+on 2026-12-11. The owner's decision (in the clearinghouse session, 2026-12-10): for one diagnosis the provider saves several
 treatment plans as options; the patient signs the one they want in the patient portal or on the chairside tablet; the plan it was saved from
 becomes the Active plan; "I still want a record of rejected options. OpenPMS doesn't have concept for rejected options": the options not
 picked are "Shown as declined", nothing deleted, and Open PMS's Treatment Plan module labels a declined plan (shown in its own columns). On a patient changing their mind

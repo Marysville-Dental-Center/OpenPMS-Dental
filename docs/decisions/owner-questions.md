@@ -1593,7 +1593,8 @@ Scribing:
   top 2. count for each category doesn't get refreshed after action". Built as CRM-1c ([specs/crm.md](../specs/crm.md), 12.16;
   [port note](../port-notes/CRM-1c.md)): every CRM list's action strip sits directly above its rows, the boxes in place open under the list,
   the paging stays under the list; the practice's CRM website counts only its Inbox, so the program's one count (the Inbox tab and the
-  toolbar's Inbox) is read again from the API right after every action. Its gallery waits for the owner's review.
+  toolbar's Inbox) is read again from the API right after every action. Its gallery waits for the owner's review (approved the same day,
+  below).
 - **Where the Workflow window is found, 2026-12-02:** "could there be a reason that the workflow button doesn't show up in manage module?",
   and "yes" to Setup > Manage > Workflow shown whenever an OpenPMS API address is set, plus a button in the Manage module.
 - **No new entry points before a navigation design, 2026-12-02:** "we want the UI to be more consistent. Just having everything show up
@@ -2035,7 +2036,8 @@ Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The
   scheduling).
 - Placement: online scheduling beside the appointments' setup and the patient app in Practice settings ("1 sounds good, but let's talk about
   eforms. Eforms in opendental was data. How we having settings there"); forms in their own Setup entry, Patient Forms, with Open Dental's
-  eForms window unchanged ("1 is good. Again do these need to be settings?").
+  eForms window unchanged ("1 is good. Again do these need to be settings?"). (Replaced the same day: see "The program's UX designed as a
+  whole (2026-12-07)", below.)
 - Permission: "we've decoupled from od. It's not eServices anymore. We need to invent our own concept"; then "One: Patient Services Setup",
   granted at upgrade to "Groups that hold Setup".
 - Settings and constants: "Also thinking about what needs to be settings what would be just constants"; on the proposed constants: "We might
@@ -2045,7 +2047,7 @@ Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The
   the existing settings screens with them) and, on the sorting of forms, patient app and online scheduling values, "Accept as designed".
   The other five parts' sorting is in the design's section 2.4, for the owner's review.
 - The other five parts' sorting (design section 2.4), asked as cards for front desk devices, speech and communication: "Yes, as designed"
-  to each. The design is decided; API-SET-1 is next.
+  to each. The design was decided; API-SET-1 came next (API-SET-1 to API-SET-3 are now built).
 - Gallery G-API-SET-3 (Setup > Appointments > Online Scheduling and Edit Rule Set's eight tabs, 32 pictures at 100% and 150%, drawn at
   be9258daf): the owner, 2026-12-09: "Approval" (`approved.tsv`).
 

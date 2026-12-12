@@ -1,6 +1,7 @@
 # Find a patient by a claim number (CH-CLAIMSEARCH)
 
-Status: design, 2026-12-10 (the owner: "do 1", the roadmap's "finding a claim by that number"). Follows
+Status: designed 2026-12-10 (the owner: "do 1", the roadmap's "finding a claim by that number"); built
+([port note CH-CLAIMSEARCH](../port-notes/CH-CLAIMSEARCH.md)), gallery G-CH-CLAIMSEARCH approved by the owner on 2026-12-10. Follows
 [payer-claim-number.md](payer-claim-number.md) (CH-PAYERNUM), which keeps the payer's claim number on the claim.
 
 ## The job

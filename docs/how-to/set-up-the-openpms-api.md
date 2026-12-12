@@ -5,16 +5,16 @@ computer, set where its database connection is set: on the setup package's conne
 set, the CRM uses it for users with Communication Contacts ([the CRM](use-the-crm.md)), Front Desk Devices and the PINs for the shared
 devices use it ([manage the front desk devices](manage-front-desk-devices.md)), and so do the Workflow window ([see and set up the
 practice's workflow](use-the-workflow-window.md)) and a clearinghouse set to the API ([send claims through the OpenPMS
-API](send-claims-through-the-openpms-api.md)); no area of the program's own data moves to the API yet. With no address set, the program
-works exactly as before.
+API](send-claims-through-the-openpms-api.md)). Routine maintenance works only through the API ([below](#parts-of-the-program-that-use-the-api)).
+With no address set, those parts cannot be used, and everything else works as before.
 
 ![The connection settings tool's OpenPMS API section after a successful Test API](../screenshots/howto-openpms-api-connection-settings.png)
 
 ## Before you start
 
-- The computer is set up for the database with a **client certificate** and the **office CA**
-  ([database connection security](../admin/db-connection-security.md)): the API connection uses the same certificate and CA, and no
-  other setting.
+- The computer is set up for the database with a **client certificate** and the **office CA** (a file, or in a Windows domain the one
+  Group Policy puts on the computer; [database connection security](../admin/db-connection-security.md)): the API connection uses the
+  same certificate and CA, and no other setting.
 - The API server's own certificate is issued by the office CA and names the server as you will type it.
 - Windows 11 or Windows Server 2022 or later: the API connection uses TLS 1.3 only.
 - You are a Windows administrator on the computer (the setup package and the connection settings tool need one).

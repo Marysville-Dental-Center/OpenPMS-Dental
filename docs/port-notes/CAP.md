@@ -77,7 +77,8 @@ The capture track was built in a separate imaging session on branches cut from t
 - **The hook has never run inside OpenDental.exe.** Its database path runs through `CaptureHookMirror`. Its display calls (SelectTreeNode1, ThumbnailRefresh, FillImageSelector) are recorded, not run. A real ODEvent from FormOpenDental, a task popup's Go To and a Windows-lock logoff during a session are reproduced only by setting `PatNumCur` and `_patient` in the tests.
 - **A patient change during a notice.** When the settings are not verified, the launcher shows a notice and returns NotStarted, and the legacy loop runs. A patient change while that message box is open makes the legacy loop run for the patient shown then, as with any message box on the legacy path. This was not changed.
 - **Owner decisions.** The capture track's open decisions, with the 16-bit filing route needed before 16-bit is turned on, are in the imaging session's owner-question list. It goes into `docs/decisions/owner-questions.md` after this merge.
-- **CAP-W1, CAP-W2 and CAP-DR** were built on 2026-11-01 as package TWAIN-W ([TWAIN-W.md](TWAIN-W.md), branch `pre/twain-w-1`). 16-bit capture stays off.
+- **CAP-W1, CAP-W2 and CAP-DR** were built on 2026-11-01 as package TWAIN-W ([TWAIN-W.md](TWAIN-W.md), branch `pre/twain-w-1`). 16-bit capture stays off (later: 16 bits are the default since the owner's
+  decisions of 2026-11-07, below).
 
 ## Capture on by default (owner decisions of 2026-11-07)
 

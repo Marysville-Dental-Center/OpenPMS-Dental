@@ -1,6 +1,6 @@
 # Chart notes in place and claim payments in Edit Claim
 
-Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; built, steps 1 to 5 of section 10 (2026-12-03; galleries and how-to guides to come,
+Package **FB-2a**, two of the staff requests of package FB-2. **Date:** 2026-12-02. **Status:** approved; built, steps 1 to 5 of section 10 (2026-12-03; its how-to guides written the same day; released in 0.3;
 [port note FB-2a](../port-notes/FB-2a.md)). **Round 2 (staff's look at the mocks, 2026-12-02):** the note is typed in the Progress Notes list itself, not in a pane under it (3.2);
 the doctor signs from the right-click menu, **Sign Note...** (3.4); Group Note's second signature box is hidden by an office setting (3.5).
 **Superseded in part by [FB-3a](fb3-revisions.md) (2026-12-11):** notes are typed only in group notes; a procedure's click only selects it

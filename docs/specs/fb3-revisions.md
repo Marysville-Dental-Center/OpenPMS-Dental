@@ -248,8 +248,10 @@ nothing else; `new-database.sql` is regenerated with it.
 
 ## 8. The API rule
 
-CLAUDE.md: "New features take the API path." FB-3 keeps the direct path, for the reasons [FB-2a](fb2-chart-notes-and-claims.md) section 5
-and [xray-display-rendering.md](xray-display-rendering.md) section 5 give:
+CLAUDE.md: "New areas take the API path; additions follow their area" (owner, 2026-11-30 and 2026-12-10). FB-3, its new table
+`procbuttonitemvisit` included, is an addition to the Chart and Treatment Plan areas, which are on the database path, so it keeps the
+direct path, for the reasons [FB-2a](fb2-chart-notes-and-claims.md) section 5 and [xray-display-rendering.md](xray-display-rendering.md)
+section 5 give:
 
 - **FB-3a, FB-3c, FB-3d and FB-3f change Open Dental windows on Open Dental's own data.** Notes are `procedure` and `procnote` rows written
   by the same business methods as before; deleting is `Procedures.Delete`, as Chart's Delete and Procedure Info do. They add no data.

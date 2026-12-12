@@ -2,7 +2,9 @@
 
 Status (2026-12-06): built ([port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md)), package HELD-CLAIMS, the program's side of the OpenPMS API's held deliveries (specification
 OpenPMS-Dental-API `51454e3`, `openapi/clearinghouse.yaml`; service `1a5fa53`), asked for by the API's clearinghouse work. It follows
-[CH-API](clearinghouse-openpms-api.md), the clearinghouse connection to the API.
+[CH-API](clearinghouse-openpms-api.md), the clearinghouse connection to the API. Changed since by the follow-ups
+([clearinghouse-followups.md](clearinghouse-followups.md)): CH-MAIL renamed Held Claims to **Claims to Send** and added To mail, CH-PAYERS
+added Edit Payer for the payer's other fields, and API-EVENTS reads the windows again as the API's events come.
 
 ## Why
 
@@ -59,8 +61,8 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
   words) and the window say to look on the payer's site before sending the claim another way (a printed claim from Insurance Claims). The
   API's `retryClearinghouseDelivery` is not used in this package.
 - Fax: **Send by Fax**, added by HELD-FAX (section 7).
-- **Refresh**, and on opening. The program reads no API events today (the CRM refreshes on a timer); when it does, the window refreshes on
-  `clearinghouse.delivery.updated` and `clearinghouse.delivery.failed`. A failure also raises the API's DeliveryFailed workflow alert,
+- **Refresh**, and on opening. Since API-EVENTS the window also reads its rows again on the API's `clearinghouse.delivery.*` events
+  (and `clearinghouse.mailing.*` for To mail, since CH-MAIL); Refresh stays for when the stream is down. A failure also raises the API's DeliveryFailed workflow alert,
   which the Workflow window shows already.
 - Double-click opens the claim (Edit Claim), as Insurance Claims does.
 
@@ -69,14 +71,14 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
 An ordinary window listing `listClearinghousePayers` (page by page): **Payer**, **Payer IDs**, **Carriers** (names of `CarrierNums`
 from the practice database), **Channels** (each with its state), and a check column **Send claims automatically**. Checked is
 `Automatic`; unchecked, each claim waits for staff to send it from Held Claims. A line above the grid says so: "Send claims automatically:
-otherwise each claim to the payer waits in Held Claims until someone sends it."
+otherwise each claim to the payer waits in Claims to Send until someone sends it." (Held Claims before CH-MAIL.)
 
 The setting matters only for a payer whose Electronic channel lists `Claims837` (claims entered on its website); for other payers the
 column is empty and a click says the setting changes nothing for them. Turning it on asks first.
 
 Changing a check: `getClearinghousePayer` (for its `ETag`), then `updateClearinghousePayer` with `If-Match` and
 `{"ElectronicClaims":"Held"|"Automatic"}`. The program checks `CarrierEdit` first, as for the API's other payer fields. A `412` (someone
-changed the payer meanwhile) reloads the row and says so; nothing else of the payer is edited here (its other fields are a later package).
+changed the payer meanwhile) reloads the row and says so; nothing else of the payer is edited here (its other fields are in Edit Payer, since CH-PAYERS).
 
 ## 4. The client
 

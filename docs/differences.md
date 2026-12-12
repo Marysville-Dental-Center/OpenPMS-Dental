@@ -41,6 +41,13 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   [intraoral-capture-setup.md](admin/intraoral-capture-setup.md), [dicom-reader.md](specs/dicom-reader.md)).
 - **Inventory and routine maintenance tracking**, new in this project ([inventory-tracking.md](specs/inventory-tracking.md),
   [routine-maintenance.md](specs/routine-maintenance.md)).
+- **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a
+  softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the
+  practice's own OpenPMS API server, the practice's workflow and its alerts, the shared front desk devices, the API as the practice's
+  clearinghouse (claims, reports and eligibility, claims held for staff, claims to mail), predeterminations the provider decides, and
+  planned visits released for online booking or for staff ([crm.md](specs/crm.md), [click-to-call.md](specs/click-to-call.md),
+  [openpms-api-mode.md](specs/openpms-api-mode.md), [clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md),
+  [predetermination-decision.md](specs/predetermination-decision.md), [scheduling-releases.md](specs/scheduling-releases.md)).
 - **Security on the client side.** Database connections over the network are encrypted and verified against the office's own certificate
   authority, with the program's own database account and its password kept with Windows DPAPI
   ([db-connection-security.md](specs/db-connection-security.md), [server-side guide](admin/db-connection-security.md)); updated libraries,
@@ -50,11 +57,11 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   [third-party-binaries-audit.md](reports/third-party-binaries-audit.md)).
 - **Tests.** 128 test projects under `tests/`, about 269,000 lines, all new, run on scratch databases with synthetic data; next to Open
   Dental's own `UnitTests` and `UnitTestsCore` (about 2,000 test methods at the fork point), which are kept and run on every full check.
-  Together about 11,500 test methods today ([testing.md](develop/testing.md)).
+  Together about 11,500 test methods, counted on 2026-11-24 ([testing.md](develop/testing.md)).
 
 ## What stayed
 
-- **The database.** The schema follows Open Dental's (26.2.0), and an Open Dental 24.3.63 or 25.3.48 database can be adopted
+- **The database.** The schema follows Open Dental's (26.2.0), and an Open Dental 24.3.63, 25.3.48 or 26.2 database can be adopted
   ([adoption-runbook.md](admin/adoption-runbook.md)). Names that installations depend on keep Open Dental's spelling: the database,
   `FreeDentalConfig.xml`, the Middle Tier's service names and internal type names ([RENAME](port-notes/RENAME.md)).
 - **The way staff work.** The same modules (Appointments, Family, Account, Treatment Plan, Chart, Imaging, Manage), the same windows and

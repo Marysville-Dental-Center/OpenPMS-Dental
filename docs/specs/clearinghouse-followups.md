@@ -2,10 +2,11 @@
 
 Status (2026-12-10): **design decided**: the owner answered section 11 on 2026-12-10, the recommended option each time
 ([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)): CH-RETRY waits; the others are built.
-CH-MAIL built 2026-12-10 ([port note](../port-notes/CH-MAIL.md)); CH-PAYERS built 2026-12-10 ([port note](../port-notes/CH-PAYERS.md)); CH-INTERVENE built 2026-12-10 ([port note](../port-notes/CH-INTERVENE.md)); API-EVENTS built 2026-12-10 ([port note](../port-notes/API-EVENTS.md)). The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
+CH-MAIL built 2026-12-10 ([port note](../port-notes/CH-MAIL.md)); CH-PAYERS built 2026-12-10 ([port note](../port-notes/CH-PAYERS.md)); CH-INTERVENE built 2026-12-10 ([port note](../port-notes/CH-INTERVENE.md)); API-EVENTS built 2026-12-10 ([port note](../port-notes/API-EVENTS.md)); CH-270 built 2026-12-10 ([port note](../port-notes/CH-270.md)); CH-ATTACH built 2026-12-10 ([port note](../port-notes/CH-ATTACH.md)). The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
 [CH-API](clearinghouse-openpms-api.md) (claims, reports and eligibility through the API) and [HELD-CLAIMS](held-claims.md) (held claims, Send
 by Fax), and takes the five items their "Not in this package" sections and the [roadmap](../roadmap.md) left. The questions of section 11
-go to the owner before any package is built; the packages that change an Open Dental window (CH-ATTACH) wait for the owner's approval.
+went to the owner before any package was built; the package that changes an Open Dental window (CH-ATTACH) waited for the owner's approval (gallery
+G-CH-ATTACH, approved 2026-12-10).
 
 The API's text is the specification OpenPMS-Dental-API `a42e536` (`openapi/clearinghouse.yaml`, `openapi/system.yaml`), the commit the
 program is already pinned to: every operation below has been in it since `x-since` 1.0, so no package moves the pin; each adds its

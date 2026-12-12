@@ -5,8 +5,9 @@ asked for it on 2026-11-17 ("Do ui refresh. Modernize icons, buttons, styles. Ke
 same day (section 1). Package briefs are cut from this document the same way as from `docs/specs/net10-plan.md` and
 `docs/specs/wpf-tooth-chart-plan.md`.
 
-**Date.** 2026-11-17. **Status.** Proposed, review rounds 1 to 5 applied (section 12). Waiting for the owner's answers to UQ-1 to UQ-9
-(section 11) and for gallery G-UI1 part 1 (section 8), which shows the design before any window changes.
+**Date.** 2026-11-17. **Status.** Built and released in 0.1 (2026-11-25); the owner approved the final review on 2026-11-24
+([owner-questions.md](../decisions/owner-questions.md); [release-notes/ui-refresh.md](../release-notes/ui-refresh.md)). Review rounds 1 to
+5 applied (section 12); the owner answered UQ-1 to UQ-9 on 2026-11-17, every one as recommended (section 11).
 
 **Basis.**
 - Four read-only surveys of `main` at `8d34b27a0` (2026-11-17): the shared controls and their colours, the icons, the fonts (with

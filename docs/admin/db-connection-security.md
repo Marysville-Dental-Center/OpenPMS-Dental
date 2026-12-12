@@ -325,7 +325,8 @@ del C:\Temp\dbsecrets.txt
 `dbsecrets.txt` holds the line `PfxPassword=...` (or `DbPassword=...` for the password fallback); delete it right after setup. The tool's
 result line is in the setup log. On a workstation that gets the office CA by Group Policy (section 1), leave out `/DBCA=`.
 
-**The OpenPMS API** (optional; nothing in this version uses it) uses the same client certificate and office CA. Its address is set per
+**The OpenPMS API** (needed for routine maintenance, and for the CRM, the workflow, the front desk devices and a clearinghouse set to
+the API) uses the same client certificate and office CA. Its address is set per
 workstation like the database connection: on the connection page or with `/APIADDRESS=<host[:port]>` (setup passes it to the connection
 settings tool; an upgrade keeps the computer's address), in the tool's **OpenPMS API** section, which shows the certificate's SHA-256
 fingerprint that the API registers and tests the connection (**Test API**), or with `OpenPmsDentalDbSettings.exe /silent

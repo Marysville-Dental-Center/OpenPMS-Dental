@@ -51,8 +51,8 @@ part: OpenPMS-Dental-API `a42e536` (a release's `AnyTime` in create, update and 
 
 None open. Two things the owner may want to know:
 
-1. Until the API's session builds the service's SREL-3 design, a server lists no `AnyTime` feature, so the choice does not show; the
-   provider's one set works with the API as it is.
+1. The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until a server with it is deployed, the server lists no
+   `AnyTime` feature, so the choice does not show. The provider's one set works with the API as it is.
 2. Rule sets that already hold different defaults for a provider stay as they are until someone changes the set in the provider's window.
 
 ## Tests

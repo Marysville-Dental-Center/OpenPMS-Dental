@@ -18,6 +18,16 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   maintenance's work days now show what the API lists for each part, so a newer server's setting appears without a new version. Values
   the API fixes (the lockout rules, the CRM's closed days) are no longer listed; a value set in Open PMS's own setup is shown with where to
   change it. The hidden Setup > OpenPMS API menu is gone. ([Design](../specs/api-practice-settings.md#3-the-settings-catalog-the-owner-2026-12-07-we-might-add-more-in-the-future-think-about-a-design-thats-more-extensible).)
+- **Forms due by rule, and minors in the form.** With the OpenPMS API, Setup > eForms has a **Due Rules** tab: each rule makes a form
+  due for every patient, for visits of some appointment types, for planned treatment by procedure code, or on joining a discount plan,
+  how often and at which ages, with a task for staff when it is signed; **Edit Due Rule** sets one, and the Forms tab's **Due when** column
+  sums up each form's rules. In the eForm designer, **Patient is a minor** shows a field only for a patient younger than the minor age,
+  and **Used as** marks the signer's name and relationship. Saving a rule needs Patient Services Setup.
+  ([How-to](../how-to/set-up-patient-forms-and-the-patient-app.md#make-a-form-due), [design](../specs/api-practice-settings.md).)
+- **Online scheduling's rule sets in Setup > Appointments.** With the OpenPMS API, **Setup > Appointments > Online Scheduling** lists the
+  booking rule sets the API keeps, and **Edit Rule Set** says who may book online, which visits, on which days and hours, and what happens
+  when a patient cancels. Saving needs Patient Services Setup.
+  ([How-to](../how-to/set-up-online-scheduling.md), [design](../specs/api-practice-settings.md).)
 - **Claims, reports and eligibility through the OpenPMS API.** A clearinghouse can now be the practice's OpenPMS API: choose **OpenPMS API**
   as its connection in the clearinghouse setup, with no login or password. Send Claims, Get Reports and eligibility from the insurance plan
   then go through the API, with the screens staff know; a slow payer's eligibility answer can be waited for or picked up later with Get

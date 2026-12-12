@@ -6,9 +6,13 @@ plan today will replace the prior The Middle Tier plan"; the server component th
 [proposal](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/proposal.md), section 8, and its decisions log). This
 document designs the program's side: how the client moves onto the API, area by area, without a rewrite and without changing a screen.
 
-> **Status (2026-11-29): designed; the owner answered its five questions the same day (section 9).** API-0, the plumbing with no area
-> routed, is designed in 3.11 and built ([port note](../port-notes/API-0.md)); API-1, Front Desk Devices, is designed in 3.8 and built
-> ([port note](../port-notes/API-1.md)). Packages in section 8.
+> **Status (2026-12-11): designed; the owner answered its five questions on 2026-11-29 (section 9).** Built: API-0, the plumbing (3.11,
+> [port note](../port-notes/API-0.md)); API-0b, the address configured like the database connection (3.9, [port note](../port-notes/API-0b.md));
+> API-1, Front Desk Devices (3.8, [port note](../port-notes/API-1.md)); API-2, the Workflow window (3.7, [port note](../port-notes/API-2.md));
+> API-PIN2 (3.12, [port note](../port-notes/API-PIN2.md)); API-SET-1 to API-SET-3, the practice settings kept by the API (3.10,
+> [port note API-SET-1](../port-notes/API-SET-1.md)); MAINT-API-1 and MAINT-API-2, routine maintenance routed with its release
+> ([port note](../port-notes/MAINT-API-2.md)); and API-EVENTS, the event stream ([port note](../port-notes/API-EVENTS.md)). Packages in
+> section 8.
 
 ## 1. What it must do
 
@@ -247,9 +251,9 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - `AuthMethod` says how the program signed the user in: `Password` for its own sign-in, `OperatingSystem` for the Windows sign-in
   (`DomainLoginEnabled`). `SessionName` is the computer's name, for the API's log only (3.4). `ClinicNum` is the clinic the program works
   in when clinics are on; a later clinic change needs a new session, which the first package that routes an area with clinic data designs.
-- **When the session opens:** in API-0 no area is routed, so nothing needs a session at sign-in, and sign-in never waits for the API. The
-  session opens on first use (Setup's **Test** opens its own and signs it out at the end); the first package that routes an area opens it
-  right after sign-in.
+- **When the session opens:** at sign-in, on every computer with an API address (the owner, 2026-12-10: "Yes, at sign-in
+  (Recommended)"; [API-EVENTS](../port-notes/API-EVENTS.md)), so that the event stream runs from the start. It is opened off the UI
+  thread, so sign-in never waits for the API; the session's idle rule is unchanged, and the stream closes while the user is idle.
 - The API checks permissions on every request; the program still checks before it shows a control, so a user rarely meets a `403`.
 - **Service work** (the program's own services that run without a person, such as the HL7 service) uses a service session of its own with
   only the permissions its configuration lists, never a person's. The specification has no operation yet by which a service principal gets
@@ -830,7 +834,8 @@ the program's sign-out no longer leaves two log-off entries.
 **Changed, and nothing to do:** `enrollFrontdeskDevice` (a shared device's operation, not the program's) refuses a certificate already
 registered (`409` `already_enrolled`); the workflow's sending switch now fails closed and raises a `SendingStopped` alert with code
 `sending_unreadable` (the Workflow window shows an alert's type and code as the API gives them, 3.7.1); the event stream checks each event
-against the caller's permissions and keeps at most 4 streams per session (no stream is read yet; crm.md 11.8, item 3). None of API-1's 14
+against the caller's permissions and keeps at most 4 streams per session (no stream was read then; the program reads one since
+[API-EVENTS](../port-notes/API-EVENTS.md)). None of API-1's 14
 and API-2's 29 operations changed in shape. **New, not used:** `countCommContactSources` (counts by lead source for reports: a later
 package), the directory sign-in operations (for a client with no database access of its own), and the patient, intake, forms and health
 history changes.
