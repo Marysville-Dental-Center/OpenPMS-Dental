@@ -1,5 +1,6 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): what completing, un-completing and deleting procedures, confirming materials, receiving,
-// counting, adjusting, dispensing and the repair do to stock, and the low-stock and expiring alerts.
+// counting, adjusting, dispensing and the repair do to stock. The low-stock and expiring alerts are the OpenPMS API's since OS-ALERTS
+// (docs/specs/od-service-jobs-api.md, section 3): its InventoryAlerts check reads these tables.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -21,10 +22,6 @@ namespace OpenPmsDentalBusiness {
 		public const string REASON_DISPENSED="Dispensed";
 		public const string REASON_MOVED_TO_LOT="Lot number entered: moved from stock without a lot";
 		public const string REASON_REPAIRED="Repair: procedure no longer complete";
-		///<summary>The full alert refresh runs at most this often per program (RefreshAlertsIfDue).</summary>
-		public static readonly TimeSpan TimeSpanAlertRefresh=TimeSpan.FromMinutes(10);
-		private static DateTime _dateTimeAlertsRefreshed=DateTime.MinValue;
-		private static readonly object _lockAlertsRefreshed=new object();
 
 		///<summary>Raised in the program, on the thread that completed it, for each procedure that became complete (Procedures.Insert of a complete
 		///procedure, Procedures.Update to complete) while inventory tracking is on, also when the work ran on the Middle Tier. The main window
@@ -66,7 +63,7 @@ namespace OpenPmsDentalBusiness {
 		///is deducted; receipts, counts and manual adjustments still go through the stock ledger.</summary>
 		public const string KEY_ENABLED="InventoryTrackingEnabled";
 		///<summary>The program's setting with the lead days of the Inventory Expiring alert (integer, 30 when the row is missing; 0 turns the alert
-		///off). FORKSET-2 moved it from the preference row ForkInventoryExpiryAlertDays.</summary>
+		///off). FORKSET-2 moved it from the preference row ForkInventoryExpiryAlertDays. The OpenPMS API's InventoryAlerts reads it (OS-ALERTS).</summary>
 		public const string KEY_EXPIRY_ALERT_DAYS="InventoryExpiryAlertDays";
 		///<summary>The lead days when the setting has no row.</summary>
 		public const int EXPIRY_ALERT_DAYS_DEFAULT=30;
@@ -95,9 +92,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Supply Inventory, Inventory, Setup: saves the two settings through ForkSettings.Save (Setup; one security-log entry; the preference
 		///signal), writing their rows when missing (a database gets them the first time the office saves the settings, so adopting a database adds
-		///none). Turning tracking on also links the two alert types to the "All" alert category where missing, and the first time ever (no row yet)
-		///grants Inventory Adjust to every user group that holds Supplier Edit, unless a group has it already. The Setup permission is checked first,
-		///so a refused save changes nothing. The caller refreshes the preference (and with it the settings), security and alert category caches.
+		///none). Turning tracking on the first time ever (no row yet) grants Inventory Adjust to every user group that holds Supplier Edit, unless a
+		///group has it already (the holders of Inventory Adjust also get the OpenPMS API's inventory alerts, OS-ALERTS). The Setup permission is
+		///checked first, so a refused save changes nothing. The caller refreshes the preference (and with it the settings) and security caches.
 		///Returns the number of user groups granted Inventory Adjust.</summary>
 		public static int SaveSettings(bool isEnabled,int expiryAlertDays) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -110,12 +107,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			bool isFirstTime=ForkSettings.GetValue(KEY_ENABLED)==null;
 			int countGroupsGranted=0;
-			if(isEnabled) {
-				//Links and grant first, the preference that turns tracking on last.
-				AddAlertLinksIfMissing();
-				if(isFirstTime) {
-					countGroupsGranted=GrantAdjustToSupplierGroups();
-				}
+			if(isEnabled && isFirstTime) {
+				//The grant first, the preference that turns tracking on last.
+				countGroupsGranted=GrantAdjustToSupplierGroups();
 			}
 			//The program's settings (FORKSET-2): the row is written the first time, updated afterwards; the setting that turns tracking on last.
 			ForkSettings.Save(new List<ForkSetting> {
@@ -123,23 +117,6 @@ namespace OpenPmsDentalBusiness {
 				new ForkSetting { SettingKey=KEY_ENABLED,SettingValue=POut.Bool(isEnabled) },
 			},EnumPermType.Setup,"");
 			return countGroupsGranted;
-		}
-
-		///<summary>Links the two inventory alert types to the "All" alert category (InternalName OdAllTypes), as every alert type is linked
-		///(AlertType's summary), so users subscribed to All see them. Only missing links are added.</summary>
-		private static void AddAlertLinksIfMissing() {
-			long alertCategoryNum=PIn.Long(Db.GetScalar("SELECT AlertCategoryNum FROM alertcategory WHERE InternalName='OdAllTypes' AND IsHQCategory=1 "
-				+"ORDER BY AlertCategoryNum LIMIT 1"));
-			if(alertCategoryNum==0) {
-				return;
-			}
-			foreach(AlertType alertType in new[] { AlertType.InventoryLowStock,AlertType.InventoryExpiring }) {
-				string where="WHERE AlertCategoryNum="+POut.Long(alertCategoryNum)+" AND AlertType="+(int)alertType;
-				if(PIn.Long(Db.GetCount("SELECT COUNT(*) FROM alertcategorylink "+where))>0) {
-					continue;
-				}
-				Crud.AlertCategoryLinkCrud.Insert(new AlertCategoryLink { AlertCategoryNum=alertCategoryNum,AlertType=alertType });
-			}
 		}
 
 		///<summary>Grants Inventory Adjust to every user group that holds Supplier Edit, the people who look after supplies today, unless some group
@@ -406,9 +383,6 @@ namespace OpenPmsDentalBusiness {
 			foreach(string logText in listLogTexts) {
 				RunAfterStockWritten(() => SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,logText));
 			}
-			if(IsEnabled()) {
-				RunAfterStockWritten(() => RefreshLowStockAlerts(listSupplyLedgersNew.Select(x => x.SupplyNum).Distinct().ToList()));
-			}
 			return listProcNumsSkipped;
 		}
 
@@ -428,7 +402,7 @@ namespace OpenPmsDentalBusiness {
 			return supplyLedger;
 		}
 
-		///<summary>Runs a follow-up of a stock write that is already done (audit entries, alerts, received dates). A failure is written to the log
+		///<summary>Runs a follow-up of a stock write that is already done (audit entries, received dates). A failure is written to the log
 		///(folder InventoryTracking) and never thrown: the caller must not report a failure for stock that was written, because the window would keep
 		///what was entered and posting it again would write it twice.</summary>
 		private static void RunAfterStockWritten(Action action) {
@@ -548,11 +522,7 @@ namespace OpenPmsDentalBusiness {
 				supplyLedger.Reason=reason;
 				listSupplyLedgersNew.Add(supplyLedger);
 			}
-			List<SupplyLedger> listSupplyLedgersWritten=SupplyLedgers.InsertRestoresIfStillHeld(listSupplyLedgersNew);
-			if(IsEnabled()) {
-				//Never a failure of the caller (Procedures.Update and Delete have written the procedure already).
-				RunAfterStockWritten(() => RefreshLowStockAlerts(listSupplyLedgersWritten.Select(x => x.SupplyNum).Distinct().ToList()));
-			}
+			SupplyLedgers.InsertRestoresIfStillHeld(listSupplyLedgersNew);
 		}
 		#endregion Materials of procedures
 
@@ -594,15 +564,12 @@ namespace OpenPmsDentalBusiness {
 				listSupplyLedgers.Add(supplyLedger);
 			}
 			SupplyLedgers.InsertMany(listSupplyLedgers);
-			//Stock is written. What follows (received dates, the audit entry, the alerts) can still fail, but must never make this call report a
-			//failure: the window would keep what was entered, and posting it again would receive it twice. A failure is logged; a date that was not
-			//set is set by the next receipt of the order, an alert by the next alert check.
+			//Stock is written. What follows (received dates, the audit entry) can still fail, but must never make this call report a failure: the
+			//window would keep what was entered, and posting it again would receive it twice. A failure is logged; a date that was not set is set by
+			//the next receipt of the order.
 			RunAfterStockWritten(() => SetReceivedDatesOfItems(listSupplyOrderItems));
 			foreach(long supplyOrderNum in listSupplyOrderItems.Select(x => x.SupplyOrderNum).Distinct()) {
 				RunAfterStockWritten(() => FinishOrderReceipt(supplyOrderNum,listSupplyLedgers));
-			}
-			if(IsEnabled()) {
-				RunAfterStockWritten(() => RefreshLowStockAlerts(listSupplyLedgers.Select(x => x.SupplyNum).Distinct().ToList()));
 			}
 			return listSupplyLedgers;
 		}
@@ -679,12 +646,9 @@ namespace OpenPmsDentalBusiness {
 					+", counted "+FormatQty(supplyCountLine.QtyCounted)+", adjusted by "+FormatQtySigned(qtyDiff)+". Reason: "+reason.Trim());
 			}
 			SupplyLedgers.InsertMany(listSupplyLedgers);
-			//Stock is written: the audit entries and alerts never make this call report a failure (posting again would adjust twice).
+			//Stock is written: the audit entries never make this call report a failure (posting again would adjust twice).
 			foreach(string logText in listLogTexts) {
 				RunAfterStockWritten(() => SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,logText));
-			}
-			if(IsEnabled()) {
-				RunAfterStockWritten(() => RefreshLowStockAlerts(listSupplyLedgers.Select(x => x.SupplyNum).Distinct().ToList()));
 			}
 			return listSupplyLedgers.Count;
 		}
@@ -756,12 +720,9 @@ namespace OpenPmsDentalBusiness {
 			supplyLedger.UnitCost=supply.Price;
 			supplyLedger.Reason=reason.Trim();
 			SupplyLedgers.InsertMany(new List<SupplyLedger> { supplyLedger });
-			//Stock is written: the audit entry and alerts never make this call report a failure (saving again would adjust twice).
+			//Stock is written: the audit entry never makes this call report a failure (saving again would adjust twice).
 			RunAfterStockWritten(() => SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Stock adjusted: "+supply.Descript
 				+(lotNumber=="" ? "" : ", lot "+lotNumber)+" by "+FormatQtySigned(qtyChange)+". Reason: "+reason.Trim()));
-			if(IsEnabled()) {
-				RunAfterStockWritten(() => RefreshLowStockAlerts(new List<long> { supplyNum }));
-			}
 		}
 
 		///<summary>The On Hand field of the supply windows, edited while tracking is off: an Adjust row of the difference between the new value and
@@ -797,14 +758,13 @@ namespace OpenPmsDentalBusiness {
 			supplyLedger.DispSupplyNum=dispSupply.DispSupplyNum;
 			supplyLedger.Reason=REASON_DISPENSED;
 			SupplyLedgers.InsertMany(new List<SupplyLedger> { supplyLedger });
-			RunAfterStockWritten(() => RefreshLowStockAlerts(new List<long> { dispSupply.SupplyNum }));
 		}
 
 		///<summary>The repair. First puts back what procedures that are no longer complete (or no longer exist) still hold
 		///(SupplyLedgers.GetProcNumsHeldNotComplete, RestoreForProc): left by a failure between a procedure's status write and its restore, or by
 		///another workstation un-completing a procedure while its materials were confirmed. Then removes the awaiting rows of procedures that are
 		///no longer complete, recomputes every supply's and lot's stock from the ledger (SupplyLedgers.RecomputeAll), writes an Inventory Adjust audit
-		///entry and refreshes the alerts. Safe at any time.</summary>
+		///entry. Safe at any time.</summary>
 		public static SupplyRepairResult Repair() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyRepairResult>(MethodBase.GetCurrentMethod());
@@ -820,9 +780,6 @@ namespace OpenPmsDentalBusiness {
 			SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Stock repaired from the ledger: "+supplyRepairResult.CountSupplies+" supply(ies) and "
 				+supplyRepairResult.CountLots+" lot(s) changed, "+supplyRepairResult.CountProcs+" procedure(s) no longer complete put back"
 				+(listProcNums.Count==0 ? "" : " (ProcNum "+string.Join(", ",listProcNums)+")")+", "+countAwaiting+" awaiting row(s) removed.");
-			if(IsEnabled()) {
-				RefreshAllAlerts();
-			}
 			return supplyRepairResult;
 		}
 
@@ -1109,142 +1066,6 @@ namespace OpenPmsDentalBusiness {
 				+" line(s) counted; stock not changed (SupplyCountNum "+supplyCountNum+")."));
 		}
 		#endregion Saved stock counts
-
-		#region Alerts
-		///<summary>Brings the Inventory Low Stock alerts of the supplies up to date: adds the missing ones, updates changed texts and removes the ones
-		///that no longer apply.</summary>
-		public static void RefreshLowStockAlerts(List<long> listSupplyNums) {
-			if(listSupplyNums.IsNullOrEmpty()) {
-				return;
-			}
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSupplyNums);
-				return;
-			}
-			SyncAlerts(AlertType.InventoryLowStock,GetLowStockWanted(listSupplyNums),listSupplyNums);
-		}
-
-		///<summary>Brings every inventory alert up to date: low stock for every supply, expiring for every lot.</summary>
-		public static void RefreshAllAlerts() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod());
-				return;
-			}
-			SyncAlerts(AlertType.InventoryLowStock,GetLowStockWanted(null),null);
-			SyncAlerts(AlertType.InventoryExpiring,GetExpiringWanted(),null);
-		}
-
-		///<summary>For the program's alert check: RefreshAllAlerts while tracking is on, at most every TimeSpanAlertRefresh per program. Never throws.
-		///</summary>
-		public static void RefreshAlertsIfDue() {
-			Meth.NoCheckMiddleTierRole();
-			if(!IsEnabled()) {
-				return;
-			}
-			lock(_lockAlertsRefreshed) {
-				if(DateTime.Now-_dateTimeAlertsRefreshed<TimeSpanAlertRefresh) {
-					return;
-				}
-				_dateTimeAlertsRefreshed=DateTime.Now;
-			}
-			ODException.SwallowAnyException(() => RefreshAllAlerts());
-		}
-
-		///<summary>Removes every inventory alert, for when tracking is turned off.</summary>
-		public static void DeleteAllAlerts() {
-			Meth.NoCheckMiddleTierRole();
-			AlertItems.DeleteFor(AlertType.InventoryLowStock);
-			AlertItems.DeleteFor(AlertType.InventoryExpiring);
-		}
-
-		///<summary>The wanted low-stock alert texts by SupplyNum: supplies not hidden whose reorder level is above 0 and whose on hand is at or below
-		///it. Null listSupplyNums means every supply.</summary>
-		private static Dictionary<long,string> GetLowStockWanted(List<long> listSupplyNums) {
-			string command="SELECT supply.SupplyNum,supply.Descript,supply.LevelOnHand,supplysetting.ReorderLevel "
-				+"FROM supply INNER JOIN supplysetting ON supplysetting.SupplyNum=supply.SupplyNum "
-				+"WHERE supply.IsHidden=0 AND supplysetting.ReorderLevel>0 AND ROUND(supply.LevelOnHand,2)<=ROUND(supplysetting.ReorderLevel,2)";
-			if(listSupplyNums!=null) {
-				command+=" AND supply.SupplyNum IN("+string.Join(",",listSupplyNums.Select(x => POut.Long(x)))+")";
-			}
-			Dictionary<long,string> dict=new Dictionary<long,string>();
-			foreach(DataRow dataRow in Db.GetTable(command).Rows) {
-				dict[PIn.Long(dataRow["SupplyNum"].ToString())]=Lans.g("InventoryTracking","Low stock")+": "+dataRow["Descript"].ToString()+" ("
-					+Lans.g("InventoryTracking","reorder level")+" "+FormatQty(PIn.Double(dataRow["ReorderLevel"].ToString()))+")";
-			}
-			return dict;
-		}
-
-		///<summary>The wanted expiring alert texts by SupplyLotNum: lots with stock that expire within the lead days, or have expired.</summary>
-		private static Dictionary<long,string> GetExpiringWanted() {
-			Dictionary<long,string> dict=new Dictionary<long,string>();
-			int days=GetExpiryAlertDays();
-			if(days<=0) {
-				return dict;
-			}
-			DateTime dateToday=MiscData.GetNowDateTime().Date;
-			List<SupplyLot> listSupplyLots=SupplyLots.GetExpiringWithStock(dateToday.AddDays(days));
-			List<Supply> listSupplies=Supplies.GetMany(listSupplyLots.Select(x => x.SupplyNum).Distinct().ToList());
-			foreach(SupplyLot supplyLot in listSupplyLots) {
-				Supply supply=listSupplies.Find(x => x.SupplyNum==supplyLot.SupplyNum);
-				if(supply==null || supply.IsHidden) {
-					continue;
-				}
-				string verb=supplyLot.DateExpiry<dateToday ? Lans.g("InventoryTracking","Expired") : Lans.g("InventoryTracking","Expires");
-				dict[supplyLot.SupplyLotNum]=verb+" "+supplyLot.DateExpiry.ToShortDateString()+": "+supply.Descript+", "
-					+Lans.g("InventoryTracking","lot")+" "+supplyLot.LotNumber;
-			}
-			return dict;
-		}
-
-		///<summary>Makes the alerts of the type match dictWanted (FKey to text). listFKeysScope limits the change to those keys; null means every alert
-		///of the type. A missing alert is added with one INSERT ... SELECT ... WHERE NOT EXISTS, which MyISAM runs under one lock of alertitem, so two
-		///workstations refreshing at the same time never add the same alert twice. Extra copies of an alert are removed.</summary>
-		private static void SyncAlerts(AlertType alertType,Dictionary<long,string> dictWanted,List<long> listFKeysScope) {
-			List<AlertItem> listAlertItems=AlertItems.RefreshForType(alertType);
-			if(listFKeysScope!=null) {
-				listAlertItems=listAlertItems.FindAll(x => listFKeysScope.Contains(x.FKey));
-			}
-			List<long> listAlertItemNumsDelete=new List<long>();
-			foreach(IGrouping<long,AlertItem> grouping in listAlertItems.GroupBy(x => x.FKey)) {
-				List<AlertItem> listForKey=grouping.OrderBy(x => x.AlertItemNum).ToList();
-				if(!dictWanted.ContainsKey(grouping.Key)) {
-					listAlertItemNumsDelete.AddRange(listForKey.Select(x => x.AlertItemNum));
-					continue;
-				}
-				listAlertItemNumsDelete.AddRange(listForKey.Skip(1).Select(x => x.AlertItemNum));
-				if(listForKey[0].Description!=dictWanted[grouping.Key]) {
-					Db.NonQ("UPDATE alertitem SET Description='"+POut.String(dictWanted[grouping.Key])+"' WHERE AlertItemNum="
-						+POut.Long(listForKey[0].AlertItemNum));
-				}
-			}
-			AlertItems.Delete(listAlertItemNumsDelete);
-			foreach(KeyValuePair<long,string> pair in dictWanted) {
-				if(listAlertItems.Any(x => x.FKey==pair.Key)) {
-					continue;
-				}
-				InsertAlertIfMissing(alertType,pair.Key,pair.Value);
-			}
-		}
-
-		///<summary>Adds the inventory alert of the type for fKey (all clinics, Medium, Mark as Read and Open Form, opening the Supply Inventory window)
-		///unless one exists. One INSERT ... SELECT ... WHERE NOT EXISTS statement, which MyISAM runs under one lock of alertitem: of two workstations
-		///that both saw no alert, only the first adds one. Returns true when it added one.</summary>
-		public static bool InsertAlertIfMissing(AlertType alertType,long fKey,string description) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),alertType,fKey,description);
-			}
-			string where="Type="+(int)alertType+" AND FKey="+POut.Long(fKey);
-			//With random primary keys (replication) the key is taken from ReplicationServers.GetKey, as the generated CRUD does, never from
-			//AUTO_INCREMENT: two replicated servers would hand out the same next key, and the duplicate key would stop replication.
-			long countAdded=Db.NonQ("INSERT INTO alertitem ("+(PrefC.RandomKeys ? "AlertItemNum," : "")
-				+"ClinicNum,Description,Type,Severity,Actions,FormToOpen,FKey,ItemValue,UserNum,SecDateTEntry) "
-				+"SELECT "+(PrefC.RandomKeys ? POut.Long(ReplicationServers.GetKey("alertitem","AlertItemNum"))+"," : "")
-				+"-1,'"+POut.String(description)+"',"+(int)alertType+","+(int)SeverityType.Medium+","
-				+(int)(ActionType.MarkAsRead|ActionType.OpenForm)+","+(int)FormType.FormSupplyInventory+","+POut.Long(fKey)+",'',0,"+DbHelper.Now()+" "
-				+"FROM DUAL WHERE NOT EXISTS(SELECT 1 FROM alertitem WHERE "+where+")");
-			return countAdded>0;
-		}
-		#endregion Alerts
 	}
 
 	///<summary>One material of one procedure: a supply, the lot (0 for stock without a lot, -1 for soonest-expiring first when it is deducted) and

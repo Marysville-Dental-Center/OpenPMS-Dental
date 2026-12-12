@@ -188,6 +188,7 @@ namespace UiRefreshTests {
 							ReleaseDefaultsGallery.Prepare(root,window);//SREL-2: the provider's Online Scheduling tab, only when its gallery asks for it
 							ClaimAttachGallery.Prepare(root,window);//CH-ATTACH: Edit Claim's NEA/Manual attachments, only when its gallery asks for them
 							ClaimDeliveryGallery.Prepare(root,window,state);//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (states delivery*)
+							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks

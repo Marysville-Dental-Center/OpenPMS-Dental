@@ -54,7 +54,7 @@ The business methods that write the area's tables, all in `OpenPmsDentalBusiness
 Their reads: `MaintItems.GetAll`, `GetOne`, `HasRecords`; `MaintSteps.GetForItem`; `MaintFields.GetForItem`; `MaintRecords.GetForItems`,
 `GetForDateRange`, `GetOne`; `MaintRecordValues.GetForRecord`, `GetForRecords`; `MaintWorkDays.GetCalendar` (the `schedule` table) and
 `GetWeekdays` (the settings cache). Outside the tables: step pictures and attachments are files in the images folder (`MaintAttachments`),
-and `MaintAlerts.Sync` writes the board's alerts to `alertitem`.
+and `MaintAlerts.Sync` wrote the board's alerts to `alertitem` (since OS-ALERTS the API raises them: [port note](../port-notes/OS-ALERTS.md)).
 
 ## 3. What the API specification adds
 
@@ -150,8 +150,9 @@ describe but left to the first area:
 - **Step pictures and attachments stay files in the images folder,** written and read by the program as today; the API stores only their
   names (`ImageFileName`, an Attachment value's file name). This is the API mode design's rule for documents ("metadata; files stay in the
   file store"). Their checks (types, size, safe names, that a picture opens) stay in the program and are added to the API's for the name.
-- **Alerts:** `MaintAlerts.Sync` keeps writing the board's alerts to `alertitem`, which is not in the area (many features write it); it
-  reads items and completions through the API like the board. Alerts move with their own area.
+- **Alerts:** `MaintAlerts.Sync` kept writing the board's alerts to `alertitem`, which is not in the area (many features write it); it
+  read items and completions through the API like the board. Alerts moved with their own area: since OS-ALERTS the API's
+  MaintenanceReminders check raises them as workflow alerts ([port note](../port-notes/OS-ALERTS.md)).
 - **The calendar:** `MaintWorkDays.GetCalendar` reads `getMaintWorkDays` (section 3, item 4); `SaveWeekdays` saves through its settings
   operation; the setting leaves the program's settings cache in routed mode.
 

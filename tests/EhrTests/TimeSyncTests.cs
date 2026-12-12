@@ -1,7 +1,7 @@
-// The time check (docs/specs/ehr-rebuild-plan.md, section 4): the setting ForkTimeSyncMode, TimeSyncCheck.ShouldStart and Decide for every
-// combination, the rules for failed and kiss-o'-death replies, the manual window's set button (it measures again and applies only that fresh
-// measurement), WindowsTime.TrySetUtc through its seam (a failure gives its reason), and source checks that the thread and the window never set
-// the clock by themselves. The clock is never set: the seam is a fake in every test (AssemblySetup), and no request goes out.
+// The time check (docs/specs/ehr-rebuild-plan.md, section 4): the setting TimeSyncMode, the manual window's set button (it measures again and
+// applies only that fresh measurement), WindowsTime.TrySetUtc through its seam (a failure gives its reason), and source checks that the window
+// never sets the clock by itself. Since OS-ALERTS the OpenPMS API's ClockCheck checks the clock and raises the alert; the program's thread and its
+// tests (ShouldStart, Decide, Next, the alerts) went, ported to the service. The clock is never set: the seam is a fake in every test (AssemblySetup), and no request goes out.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -43,12 +43,6 @@ namespace EhrTests {
 			return ntpResult;
 		}
 
-		///<summary>Every kind of result Decide and Next can get.</summary>
-		private static List<NtpResult> AllKindsOfResults() {
-			return new List<NtpResult> { Valid(0),Valid(4.99),Valid(5),Valid(5.001),Valid(-5.001),Valid(30),Valid(-30),Valid(86400),Valid(double.NaN),
-				WithServer(NtpResult.Invalid("mode 3")),WithServer(NtpResult.NoReply("timeout")),KissOfDeath(),null };
-		}
-
 		#region The setting
 		[TestMethod]
 		public void Setting_IsAForkRow_OffUnlessItHolds1() {
@@ -87,209 +81,31 @@ namespace EhrTests {
 				ForkSettings.GetChangeText(new ForkSettingChange(TimeSyncCheck.KEY_NAME,null,"1")));
 			Assert.AreEqual("Check the database server's clock every 4 hours (time check): Warn to Off",
 				ForkSettings.GetChangeText(new ForkSettingChange(TimeSyncCheck.KEY_NAME,"1","0")));
-			StringAssert.Contains(TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrTimeSynch.designer.cs"),
-				"this.checkTimeSyncWarn.Text = \"Check the database server's clock every 4 hours\";");
 		}
 		#endregion The setting
 
-		#region ShouldStart and Decide
+		#region The check is the API's
+		///<summary>OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the OpenPMS API's ClockCheck checks the database server's clock and raises
+		///the alert; the program's thread, its steps and its alerts are gone (their tests were ported to the service), and nothing falls back to them.
+		///The setting and the manual window stay.</summary>
 		[TestMethod]
-		public void ShouldStart_OnlyWarnOnTheDatabaseServer() {
-			Assert.IsFalse(TimeSyncCheck.ShouldStart(EnumTimeSyncMode.Off,false));
-			Assert.IsFalse(TimeSyncCheck.ShouldStart(EnumTimeSyncMode.Off,true),"Off on the database server's computer.");
-			Assert.IsFalse(TimeSyncCheck.ShouldStart(EnumTimeSyncMode.Warn,false),"Warn on a workstation.");
-			Assert.IsTrue(TimeSyncCheck.ShouldStart(EnumTimeSyncMode.Warn,true));
-			foreach(int value in new[] { -1,2,3,255 }) {
-				Assert.IsFalse(TimeSyncCheck.ShouldStart((EnumTimeSyncMode)value,true),"Unknown mode "+value);
-				Assert.IsFalse(TimeSyncCheck.ShouldStart((EnumTimeSyncMode)value,false),"Unknown mode "+value);
+		public void TheProgram_RunsNoClockCheckThread_AndRaisesNoClockAlert() {
+			string threads=TestPaths.ReadSource(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs");
+			Assert.IsFalse(threads.Contains("BeginTimeSyncThread"));
+			Assert.IsFalse(threads.Contains("TimeSyncWorker"));
+			Assert.IsFalse(threads.Contains("_timeSyncCheckState"));
+			string code=CSharpSource.Read(TestPaths.ReadSource(@"OpenPmsDentalBusiness\Misc\WindowsTime.cs")).CodeWithoutComments;
+			foreach(string removed in new[] { "ShouldStart(","Decide(","Next(","HasRecentAlert(","Apply(","RaiseAlertIfNoneRecent(","TimeSyncCheckState",
+				"TimeSyncStep","EnumTimeSyncDecision","AlertItems.","new AlertItem" })
+			{
+				Assert.IsFalse(code.Contains(removed),removed);
 			}
+			Assert.IsNull(typeof(TimeSyncCheck).GetMethod("ShouldStart"));
+			Assert.IsNull(typeof(TimeSyncCheck).GetMethod("Next"));
+			StringAssert.Contains(TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrTimeSynch.designer.cs"),
+				"this.checkTimeSyncWarn.Text = \"OpenPMS API: check the database server's clock\";");
 		}
-
-		[TestMethod]
-		public void Decide_AlertsOnlyForWarnAndAValidReplyMoreThan5SecondsOff() {
-			CollectionAssert.AreEqual(new[] { "None","Alert" },Enum.GetNames(typeof(EnumTimeSyncDecision)),"There is no \"set the clock\" outcome.");
-			List<EnumTimeSyncMode> listModes=new List<EnumTimeSyncMode> { EnumTimeSyncMode.Off,EnumTimeSyncMode.Warn,(EnumTimeSyncMode)2 };
-			int countAlerts=0;
-			foreach(EnumTimeSyncMode mode in listModes) {
-				foreach(NtpResult ntpResult in AllKindsOfResults()) {
-					bool isAlertExpected=mode==EnumTimeSyncMode.Warn && ntpResult!=null && ntpResult.IsValid && Math.Abs(ntpResult.OffsetSeconds)>5;
-					EnumTimeSyncDecision decision=TimeSyncCheck.Decide(mode,ntpResult);
-					string what=mode+", "+(ntpResult==null ? "null" : ntpResult.Status+" "+ntpResult.OffsetSeconds);
-					Assert.AreEqual(isAlertExpected ? EnumTimeSyncDecision.Alert : EnumTimeSyncDecision.None,decision,what);
-					if(decision==EnumTimeSyncDecision.Alert) {
-						countAlerts++;
-					}
-				}
-			}
-			Assert.AreEqual(5,countAlerts,"5.001, -5.001, 30, -30 and a day off, for Warn only.");
-			Assert.AreEqual(EnumTimeSyncDecision.None,TimeSyncCheck.Decide(EnumTimeSyncMode.Warn,Valid(5)),"Exactly 5 seconds is within the tolerance.");
-		}
-		#endregion ShouldStart and Decide
-
-		#region The thread's steps
-		[TestMethod]
-		public void Next_ValidReplyOff_RaisesTheAlertWithTheServerAndTheSeconds() {
-			TimeSyncCheckState state=new TimeSyncCheckState();
-			TimeSyncStep timeSyncStep=TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,Valid(30));
-			Assert.AreEqual(EnumTimeSyncDecision.Alert,timeSyncStep.Decision);
-			Assert.AreEqual("The clock of the database server's computer is 30 seconds off "+SERVER+". Set up Windows Time (see the manual window).",
-				timeSyncStep.AlertDescription);
-			Assert.AreEqual(TimeSyncCheck.ALERT_PREFIX_OFFSET,timeSyncStep.AlertPrefix);
-			StringAssert.Contains(timeSyncStep.AlertItemValue,"behind "+SERVER);
-			StringAssert.Contains(timeSyncStep.AlertItemValue,"w32tm /config /manualpeerlist:"+SERVER+" /syncfromflags:manual /update");
-			Assert.IsFalse(timeSyncStep.IsStop);
-			Assert.IsFalse(timeSyncStep.IsFailure);
-			StringAssert.Contains(TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,Valid(-30)).AlertItemValue,"ahead of "+SERVER);
-		}
-
-		[TestMethod]
-		public void Next_ValidReplyWithin5Seconds_OnlyLogs() {
-			TimeSyncStep timeSyncStep=TimeSyncCheck.Next(new TimeSyncCheckState(),EnumTimeSyncMode.Warn,Valid(-4.2));
-			Assert.AreEqual(EnumTimeSyncDecision.None,timeSyncStep.Decision);
-			Assert.AreEqual("",timeSyncStep.AlertDescription);
-			StringAssert.Contains(timeSyncStep.LogLine,"-4.200 s");
-		}
-
-		[TestMethod]
-		public void Next_FailedChecks_AreLoggedOnly_AndADayOfThemRaisesOneAlert() {
-			TimeSyncCheckState state=new TimeSyncCheckState();
-			for(int i=1;i<=13;i++) {
-				TimeSyncStep timeSyncStep=TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,
-					WithServer(i%2==0 ? NtpResult.Invalid("reason "+i) : NtpResult.NoReply("reason "+i)));
-				Assert.IsTrue(timeSyncStep.IsFailure);
-				Assert.IsFalse(timeSyncStep.IsStop);
-				Assert.AreEqual(EnumTimeSyncDecision.None,timeSyncStep.Decision);
-				StringAssert.Contains(timeSyncStep.LogLine,"reason "+i);
-				bool isDay=i==6 || i==12;
-				Assert.AreEqual(isDay,timeSyncStep.IsFailedForADay,"check "+i);
-				if(isDay) {
-					StringAssert.StartsWith(timeSyncStep.AlertDescription,TimeSyncCheck.ALERT_PREFIX_FAILED);
-					StringAssert.Contains(timeSyncStep.AlertDescription,"Last reason: reason "+i);
-					Assert.AreEqual(TimeSyncCheck.ALERT_PREFIX_FAILED,timeSyncStep.AlertPrefix);
-				}
-				else {
-					Assert.AreEqual("",timeSyncStep.AlertDescription,"check "+i+": the log only.");
-				}
-			}
-			Assert.AreEqual(13,state.CountFailuresInRow);
-			//A valid reply starts the count again.
-			TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,Valid(1));
-			Assert.AreEqual(0,state.CountFailuresInRow);
-			for(int i=1;i<=5;i++) {
-				Assert.IsFalse(TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,WithServer(NtpResult.NoReply("again"))).IsFailedForADay);
-			}
-			Assert.IsTrue(TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,WithServer(NtpResult.NoReply("again"))).IsFailedForADay);
-		}
-
-		[TestMethod]
-		public void Next_KissOfDeath_StopsTheChecksUntilTheNextStart_AndLogsItsCode() {
-			TimeSyncCheckState state=new TimeSyncCheckState();
-			TimeSyncStep timeSyncStep=TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,KissOfDeath());
-			Assert.IsTrue(timeSyncStep.IsStop);
-			Assert.IsTrue(state.IsStopped);
-			StringAssert.Contains(timeSyncStep.LogLine,"'RATE'");
-			Assert.AreEqual("",timeSyncStep.AlertDescription,"Logged only.");
-			Assert.IsFalse(timeSyncStep.IsFailure);
-			//Whatever comes next, the checks stay stopped.
-			TimeSyncStep timeSyncStepAfter=TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,Valid(300));
-			Assert.IsTrue(timeSyncStepAfter.IsStop);
-			Assert.AreEqual("",timeSyncStepAfter.AlertDescription);
-			//The thread does not start again while it is stopped (the state lives as long as the program).
-			string thread=CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs"),"private void BeginTimeSyncThread()");
-			StringAssert.Contains(thread,"_timeSyncCheckState.IsStopped");
-		}
-
-		private static AlertItem MakeAlert(string description,DateTime dateTimeEntry,AlertType alertType=AlertType.Generic) {
-			return new AlertItem { Type=alertType,Description=description,SecDateTEntry=dateTimeEntry };
-		}
-
-		[TestMethod]
-		public void Alerts_SuppressANewOneOnlyWhileTheyExistAndAreLessThan24HoursOld() {
-			Assert.AreEqual(TimeSpan.FromHours(24),TimeSyncCheck.AlertRepeatAfter);
-			DateTime dateTimeNow=new DateTime(2026,11,8,12,0,0);
-			string offset=TimeSyncCheck.ALERT_PREFIX_OFFSET+"9 seconds off "+SERVER+".";
-			string prefix=TimeSyncCheck.ALERT_PREFIX_OFFSET;
-			//Raised less than 24 hours ago and still there: no new one.
-			foreach(TimeSpan timeSpanAge in new[] { TimeSpan.Zero,TimeSpan.FromHours(1),TimeSpan.FromHours(24).Subtract(TimeSpan.FromSeconds(1)) }) {
-				Assert.IsTrue(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,dateTimeNow.Subtract(timeSpanAge)) },prefix,dateTimeNow),
-					timeSpanAge+" old");
-			}
-			//24 hours or older, read or not (a read alert is still a row until it is deleted): a new one is raised. One that was read and left in the
-			//list no longer silences every later one for good.
-			foreach(TimeSpan timeSpanAge in new[] { TimeSpan.FromHours(24),TimeSpan.FromHours(25),TimeSpan.FromDays(30) }) {
-				Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,dateTimeNow.Subtract(timeSpanAge)) },prefix,dateTimeNow),
-					timeSpanAge+" old");
-			}
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,DateTime.MinValue) },prefix,dateTimeNow),"No entry time.");
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,dateTimeNow.AddHours(1)) },prefix,dateTimeNow),
-				"An entry time after now (the clock went back) does not silence the check.");
-			//An old one next to a recent one: the recent one suppresses.
-			Assert.IsTrue(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,dateTimeNow.AddDays(-3)),MakeAlert(offset,dateTimeNow.AddHours(-2)) },
-				prefix,dateTimeNow));
-			//Deleting the alert re-arms it: with the row gone, the next check raises it again.
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem>(),prefix,dateTimeNow),"Deleted.");
-			//Only generic alerts of the same kind count.
-			DateTime dateTimeRecent=dateTimeNow.AddMinutes(-5);
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert("Something else.",dateTimeRecent),
-				MakeAlert(TimeSyncCheck.ALERT_PREFIX_OFFSET+"9 seconds",dateTimeRecent,AlertType.RadiologyProcedures) },prefix,dateTimeNow));
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,dateTimeRecent) },TimeSyncCheck.ALERT_PREFIX_FAILED,dateTimeNow),
-				"The two kinds are separate.");
-			Assert.IsTrue(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(TimeSyncCheck.ALERT_PREFIX_FAILED+" (6 checks in a row).",dateTimeRecent) },
-				TimeSyncCheck.ALERT_PREFIX_FAILED,dateTimeNow));
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(null,prefix,dateTimeNow));
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { null },prefix,dateTimeNow));
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(new List<AlertItem> { MakeAlert(offset,dateTimeRecent) },"",dateTimeNow));
-			//The thread's alert is checked against the database server's clock, which writes SecDateTEntry.
-			string raise=CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDentalBusiness\Misc\WindowsTime.cs"),"public static bool RaiseAlertIfNoneRecent(");
-			StringAssert.Contains(raise,"if(HasRecentAlert(AlertItems.RefreshForType(AlertType.Generic),prefix,MiscData.GetNowDateTime())) {");
-			StringAssert.Contains(raise,"alertItem.ClinicNum=-1;");
-			StringAssert.Contains(raise,"alertItem.Type=AlertType.Generic;");
-			StringAssert.Contains(raise,"ActionType.MarkAsRead|ActionType.Delete|ActionType.ShowItemValue");
-			StringAssert.Contains(CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDentalBusiness\Misc\WindowsTime.cs"),"public static void Apply("),
-				"RaiseAlertIfNoneRecent(timeSyncStep.AlertPrefix,timeSyncStep.AlertDescription,timeSyncStep.AlertItemValue);");
-		}
-
-		[TestMethod]
-		public void Alerts_ADriftThatLasts_GivesOneAlertADay() {
-			//The thread's steps with the alert rows they leave: a clock that stays 30 seconds off, checked every 4 hours for three days, while nobody
-			//deletes or reads the alerts. One alert the first day and one more every 24 hours after it, never one per check.
-			DateTime dateTimeStart=new DateTime(2026,11,8,8,0,0);
-			TimeSyncCheckState state=new TimeSyncCheckState();
-			List<AlertItem> listAlertItems=new List<AlertItem>();
-			for(int i=0;i<18;i++) {
-				DateTime dateTimeNow=dateTimeStart.AddHours(4*i);
-				TimeSyncStep timeSyncStep=TimeSyncCheck.Next(state,EnumTimeSyncMode.Warn,Valid(30));
-				Assert.AreEqual(EnumTimeSyncDecision.Alert,timeSyncStep.Decision);
-				if(!TimeSyncCheck.HasRecentAlert(listAlertItems,timeSyncStep.AlertPrefix,dateTimeNow)) {
-					listAlertItems.Add(MakeAlert(timeSyncStep.AlertDescription,dateTimeNow));
-				}
-			}
-			CollectionAssert.AreEqual(new[] { dateTimeStart,dateTimeStart.AddHours(24),dateTimeStart.AddHours(48) },listAlertItems.Select(x => x.SecDateTEntry).ToList());
-			//Deleting the latest one re-arms the alert at once.
-			listAlertItems.RemoveAt(2);
-			Assert.IsFalse(TimeSyncCheck.HasRecentAlert(listAlertItems,TimeSyncCheck.ALERT_PREFIX_OFFSET,dateTimeStart.AddHours(48+4)));
-		}
-
-		[TestMethod]
-		public void Thread_StartsOnlyWhenShouldStartSays_AndNeverSetsTheClock() {
-			string source=TestPaths.ReadSource(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs");
-			string begin=CSharpSource.GetBlock(source,"private void BeginTimeSyncThread()");
-			StringAssert.Contains(begin,"TimeSyncCheck.GetMode()");
-			StringAssert.Contains(begin,"ODEnvironment.IsRunningOnDbServer(MiscData.GetODServer())");
-			StringAssert.Contains(begin,"if(!TimeSyncCheck.ShouldStart(timeSyncMode,isOnDbServer)");
-			Assert.IsFalse(begin.Contains("ShowFeatureEhr"),"TimeSync no longer follows ShowFeatureEhr.");
-			string worker=CSharpSource.GetBlock(source,"private void TimeSyncWorker(");
-			StringAssert.Contains(worker,"new NTPv4().Query(PrefC.GetString(PrefName.NistTimeServerUrl))");
-			StringAssert.Contains(worker,"TimeSyncCheck.Next(_timeSyncCheckState,timeSyncMode,ntpResult)");
-			StringAssert.Contains(worker,"TimeSyncCheck.Apply(timeSyncStep)");
-			StringAssert.Contains(CSharpSource.GetBlock(TestPaths.ReadSource(@"OpenPmsDentalBusiness\Misc\WindowsTime.cs"),"public static TimeSyncStep Next("),
-				"timeSyncStep.Decision=Decide(mode,ntpResult);");
-			int indexRegion=source.IndexOf("#region TimeSyncThread",StringComparison.Ordinal);
-			string region=source.Substring(indexRegion,source.IndexOf("#endregion",indexRegion,StringComparison.Ordinal)-indexRegion);
-			Assert.IsFalse(Regex.IsMatch(CSharpSource.Read(region).CodeWithoutComments,@"\bWindowsTime\."),"The thread never sets the clock.");
-			Assert.AreEqual(TimeSpan.FromHours(4),TimeSyncCheck.Interval);
-		}
-		#endregion The thread's steps
+		#endregion The check is the API's
 
 		#region The manual window
 		[TestMethod]

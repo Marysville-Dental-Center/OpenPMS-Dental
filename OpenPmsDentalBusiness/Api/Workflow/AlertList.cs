@@ -49,6 +49,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		WorkflowRuns,
 		///<summary>An alert that names only its job (no Resource the program knows): the job in Workflow Setup, as the Alerts tab's Open job did.</summary>
 		WorkflowJob,
+		///<summary>OS-ALERTS: a maintenance reminder (/maintitems/{n}): the maintenance board on the item.</summary>
+		MaintItem,
+		///<summary>OS-ALERTS: a stock alert (/supplies/{n}): Supply Inventory, its Supplies list on the supply.</summary>
+		Supply,
+		///<summary>OS-ALERTS: a radiology orders alert (/providers/{n}): the user's Radiology Order List.</summary>
+		Provider,
 	}
 
 	///<summary>Where Open goes: the kind, the number it names (the intervention, the delivery or batch, the payer, the run, the job) and, for Runs,
@@ -80,9 +86,40 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "Workflow, Runs";
 					case AlertOpenKind.WorkflowJob:
 						return "Workflow Setup, the job";
+					case AlertOpenKind.MaintItem:
+						return "Maintenance";
+					case AlertOpenKind.Supply:
+						return "Supply Inventory, Supplies";
+					case AlertOpenKind.Provider:
+						return "Radiology Order List";
 				}
 				return "";
 			}
+		}
+	}
+
+	///<summary>OS-ALERTS: the signed-in user, for the workflow alerts that have a recipient (RecipientUserNum, RecipientUserGroupNum,
+	///RecipientPermission; the specification's features AlertRecipients and PermissionRecipients): the user's number, the user groups they belong to,
+	///the program's own permission check, and the names the detail shows.</summary>
+	public sealed class AlertRecipientCaller {
+		public long UserNum { get; }
+		public HashSet<long> UserGroupNums { get; }
+		private readonly Func<EnumPermType,bool> _funcIsAuthorized;
+		///<summary>A user group's name for the detail ("" when it has none).</summary>
+		public Func<long,string> FuncUserGroupName { get; set; }=x => "#"+x.ToString(CultureInfo.InvariantCulture);
+		///<summary>A permission's name for the detail.</summary>
+		public Func<EnumPermType,string> FuncPermissionName { get; set; }=x => x.ToString();
+
+		public AlertRecipientCaller(long userNum,IEnumerable<long> enumerableUserGroupNums,Func<EnumPermType,bool> funcIsAuthorized) {
+			UserNum=userNum;
+			UserGroupNums=new HashSet<long>(enumerableUserGroupNums);
+			_funcIsAuthorized=funcIsAuthorized;
+		}
+
+		///<summary>Whether the user holds the permission an alert names (an EnumPermType name, as WorkflowAccess maps the API's names): the program's own
+		///check. A name this build does not have is held by nobody.</summary>
+		public bool HoldsPermission(string? name) {
+			return WorkflowAccess.TryGetPermission((name??"").Trim(),out EnumPermType enumPermType) && _funcIsAuthorized(enumPermType);
 		}
 	}
 
@@ -143,6 +180,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public Func<List<WorkflowAlert>,bool,bool> FuncAct { get; set; }=(x,y) => false;
 		///<summary>The menu's line about the API's alerts when the window opens (the poll could not read them, or the session ended).</summary>
 		public string LineFirst { get; set; }="";
+		///<summary>OS-ALERTS: the signed-in user, for the alerts with a recipient (who sees them, who may acknowledge them). Null: only the alerts with
+		///no recipient are shown.</summary>
+		public AlertRecipientCaller? Caller { get; set; }
 	}
 
 	///<summary>The one alert list (ALERTS-ONE).</summary>
@@ -154,12 +194,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string LineMore="The OpenPMS API has more workflow alerts than shown here.";
 		public const string LineCouldNotRead="The OpenPMS API's workflow alerts could not be read: ";
 		public const string LineAnswerUnreadable="The OpenPMS API's workflow alerts could not be read: its answer could not be used.";
-		public const string RefusalAcknowledge="Acknowledging a workflow alert needs Workflow Setup.";
+		public const string RefusalAcknowledge="Acknowledging a workflow alert needs Workflow Setup, unless the alert is for you, a user group of yours or a "
+			+"permission you hold.";
 		public const string RefusalResolve="Resolving a workflow alert needs Workflow Setup.";
+		public const string RefusalResolvesItself="A maintenance reminder or a stock alert is not resolved by hand: it goes away by itself once the work is "
+			+"done (the maintenance recorded, the stock received or counted).";
 		public const string NoteAcknowledge="(Delete or Mark Read)";
 		public const string NoteAcknowledgeWorkflow="(for everyone)";
+		///<summary>OS-ALERTS: one alert shared by a user group or a permission's holders: acknowledging it acknowledges it for all of them.</summary>
+		public const string NoteAcknowledgeShared="(for all it is for)";
+		///<summary>OS-ALERTS: the kinds the API resolves only by itself (resolveWorkflowAlert answers 409 resolves_itself).</summary>
+		public const string KindReminder="Reminder";
+		public const string KindStock="Stock";
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
-			+@"|workflow/jobs)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
+			+@"|workflow/jobs|maintitems|supplies|providers)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 
 		///<summary>The program's unread alerts for the menu: the items less the ones this user read, as Open Dental counts them (never below 0).</summary>
 		public static int GetProgramUnread(int countAlertItems,int countAlertReads) {
@@ -191,10 +239,56 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return count>99 ? "99+" : count.ToString(CultureInfo.CurrentCulture);
 		}
 
+		///<summary>OS-ALERTS: the alert names a recipient (a user, a user group or a permission's holders).</summary>
+		public static bool HasRecipient(WorkflowAlert workflowAlert) {
+			return (workflowAlert.RecipientUserNum??0)>0 || (workflowAlert.RecipientUserGroupNum??0)>0
+				|| !string.IsNullOrWhiteSpace(workflowAlert.RecipientPermission);
+		}
+
+		///<summary>OS-ALERTS: whether the alert is for the user: one with no recipient is for everyone; otherwise it is for the user it names, the members
+		///of the user group it names, or the holders of the permission it names (the program's own check). Without a caller only the alerts with no
+		///recipient are.</summary>
+		public static bool IsForCaller(WorkflowAlert workflowAlert,AlertRecipientCaller? alertRecipientCaller) {
+			if(!HasRecipient(workflowAlert)) {
+				return true;
+			}
+			return IsRecipient(workflowAlert,alertRecipientCaller);
+		}
+
+		///<summary>OS-ALERTS: the alert has a recipient and the user is it (the user, a member of the group, a holder of the permission). A recipient may
+		///acknowledge its alert without Workflow Setup.</summary>
+		public static bool IsRecipient(WorkflowAlert workflowAlert,AlertRecipientCaller? alertRecipientCaller) {
+			if(alertRecipientCaller==null) {
+				return false;
+			}
+			if((workflowAlert.RecipientUserNum??0)>0) {
+				return workflowAlert.RecipientUserNum==alertRecipientCaller.UserNum;
+			}
+			if((workflowAlert.RecipientUserGroupNum??0)>0) {
+				return alertRecipientCaller.UserGroupNums.Contains(workflowAlert.RecipientUserGroupNum!.Value);
+			}
+			if(!string.IsNullOrWhiteSpace(workflowAlert.RecipientPermission)) {
+				return alertRecipientCaller.HoldsPermission(workflowAlert.RecipientPermission);
+			}
+			return false;
+		}
+
+		///<summary>OS-ALERTS: one alert shared by a user group or by a permission's holders: the first acknowledgement counts for all of them.</summary>
+		public static bool IsShared(WorkflowAlert workflowAlert) {
+			return (workflowAlert.RecipientUserNum??0)<=0
+				&& ((workflowAlert.RecipientUserGroupNum??0)>0 || !string.IsNullOrWhiteSpace(workflowAlert.RecipientPermission));
+		}
+
+		///<summary>OS-ALERTS: a kind the API resolves only by itself, when the work is done (Reminder, Stock).</summary>
+		public static bool IsResolvedOnlyByItself(WorkflowAlert workflowAlert) {
+			return workflowAlert.Kind==KindReminder || workflowAlert.Kind==KindStock;
+		}
+
 		///<summary>The rows: the program's alerts in their order (Alert # their place, Read "X" when this user read them, the description as the window
-		///words it), then the workflow alerts not resolved, open ones first (the API's order kept within each), as W and their number.</summary>
+		///words it), then the workflow alerts not resolved that are for this user (IsForCaller; OS-ALERTS), open ones first (the API's order kept
+		///within each), as W and their number.</summary>
 		public static List<AlertListRow> GetRows(IList<AlertItem> listAlertItems,IList<AlertRead> listAlertReads,IEnumerable<WorkflowAlert>? enumerableWorkflowAlerts,
-			Func<AlertItem,string> funcProgramDescription)
+			Func<AlertItem,string> funcProgramDescription,AlertRecipientCaller? alertRecipientCaller=null)
 		{
 			List<AlertListRow> listRows=new List<AlertListRow>();
 			HashSet<long> hashSetRead=new HashSet<long>(listAlertReads.Select(x => x.AlertItemNum));
@@ -206,7 +300,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(enumerableWorkflowAlerts==null) {
 				return listRows;
 			}
-			List<WorkflowAlert> listWorkflowAlerts=enumerableWorkflowAlerts.Where(x => x.State!="Resolved").ToList();
+			List<WorkflowAlert> listWorkflowAlerts=enumerableWorkflowAlerts.Where(x => x.State!="Resolved" && IsForCaller(x,alertRecipientCaller)).ToList();
 			//Open first, then acknowledged (a stable sort keeps the API's order within each).
 			foreach(WorkflowAlert workflowAlert in listWorkflowAlerts.Where(x => x.State=="Open").Concat(listWorkflowAlerts.Where(x => x.State!="Open"))) {
 				listRows.Add(new AlertListRow { Kind=AlertListKind.Workflow,Number="W"+workflowAlert.AlertNum.ToString(CultureInfo.InvariantCulture),
@@ -233,8 +327,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		///<summary>The buttons a row allows. A program alert: those its Actions name, as Open Dental enables them, and Acknowledge (delete or mark read).
 		///A workflow alert: View Details; Open when it points somewhere the program opens; Mark Read and Acknowledge while it is open and Resolve until
-		///it is resolved, when the API serves them (the click says when the user lacks Workflow Setup); never Delete (it is resolved, not deleted).
-		///</summary>
+		///it is resolved, when the API serves them (the click says when the user may not: GetRefusal); never Delete (it is resolved, not deleted), and
+		///no Resolve on a Reminder or Stock alert, which resolves only by itself (OS-ALERTS).</summary>
 		public static AlertListActions GetActions(AlertListRow alertListRow,WorkflowAccess? workflowAccess) {
 			AlertListActions alertListActions=AlertListActions.None;
 			if(alertListRow.Kind==AlertListKind.Program) {
@@ -267,19 +361,32 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(workflowAlert.State=="Open" && workflowAccess.IsServed(ApiOperations.AcknowledgeWorkflowAlert)) {
 				alertListActions|=AlertListActions.MarkRead|AlertListActions.Acknowledge;
 			}
-			if(workflowAlert.State!="Resolved" && workflowAccess.IsServed(ApiOperations.ResolveWorkflowAlert)) {
+			if(workflowAlert.State!="Resolved" && !IsResolvedOnlyByItself(workflowAlert) && workflowAccess.IsServed(ApiOperations.ResolveWorkflowAlert)) {
 				alertListActions|=AlertListActions.Resolve;
 			}
 			return alertListActions;
 		}
 
-		///<summary>Why the user may not acknowledge (isResolve false) or resolve the workflow alerts, or "" when they may (Workflow Setup, the API's
-		///permission; the API checks it again).</summary>
-		public static string GetRefusal(WorkflowAccess workflowAccess,bool isResolve) {
+		///<summary>Why the user may not acknowledge (isResolve false) or resolve the workflow alerts, or "" when they may; the API checks it again.
+		///Resolve: Workflow Setup, and never a Reminder or Stock alert (the API answers 409 resolves_itself). Acknowledge: Workflow Setup, or (OS-ALERTS)
+		///every alert is one the user is a recipient of (the user it names, a member of its user group, a holder of its permission).</summary>
+		public static string GetRefusal(WorkflowAccess workflowAccess,bool isResolve,IEnumerable<WorkflowAlert> enumerableWorkflowAlerts,
+			AlertRecipientCaller? alertRecipientCaller)
+		{
+			List<WorkflowAlert> listWorkflowAlerts=enumerableWorkflowAlerts.ToList();
 			if(isResolve) {
+				if(listWorkflowAlerts.Any(IsResolvedOnlyByItself)) {
+					return RefusalResolvesItself;
+				}
 				return workflowAccess.IsAllowed(ApiOperations.ResolveWorkflowAlert) ? "" : RefusalResolve;
 			}
-			return workflowAccess.IsAllowed(ApiOperations.AcknowledgeWorkflowAlert) ? "" : RefusalAcknowledge;
+			if(workflowAccess.IsAllowed(ApiOperations.AcknowledgeWorkflowAlert)) {
+				return "";
+			}
+			if(listWorkflowAlerts.Count>0 && listWorkflowAlerts.All(x => IsRecipient(x,alertRecipientCaller))) {
+				return "";
+			}
+			return RefusalAcknowledge;
 		}
 
 		///<summary>The workflow alerts Acknowledge acts on among the selected rows: the open ones (one already acknowledged is left as it is).</summary>
@@ -288,14 +395,40 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				.Select(x => x.WorkflowAlert!).ToList();
 		}
 
-		///<summary>The line under Acknowledge: what it does for the selected rows (the program's: delete or mark read; a workflow alert: for everyone).
-		///</summary>
+		///<summary>The line under Acknowledge: what it does for the selected rows (the program's: delete or mark read; a workflow alert: for everyone;
+		///OS-ALERTS: an alert of a user group or a permission's holders, for all it is for).</summary>
 		public static string GetAcknowledgeNote(IEnumerable<AlertListRow> enumerableRows) {
 			List<AlertListRow> listRows=enumerableRows.ToList();
 			if(listRows.Count>0 && listRows.All(x => x.Kind==AlertListKind.Workflow)) {
+				if(listRows.Any(x => x.WorkflowAlert!=null && IsShared(x.WorkflowAlert))) {
+					return NoteAcknowledgeShared;
+				}
 				return NoteAcknowledgeWorkflow;
 			}
 			return NoteAcknowledge;
+		}
+
+		///<summary>OS-ALERTS: who an alert with a recipient is for, for its detail ("" for an alert for everyone): you or the user; a user group or a
+		///permission's holders, one alert whose first acknowledgement counts for all of them.</summary>
+		public static string GetRecipientText(WorkflowAlert workflowAlert,AlertRecipientCaller? alertRecipientCaller,Func<long?,string> funcUserName) {
+			if((workflowAlert.RecipientUserNum??0)>0) {
+				if(alertRecipientCaller!=null && workflowAlert.RecipientUserNum==alertRecipientCaller.UserNum) {
+					return "For you.";
+				}
+				return "For "+WorkflowView.Clean(funcUserName(workflowAlert.RecipientUserNum),60)+".";
+			}
+			if((workflowAlert.RecipientUserGroupNum??0)>0) {
+				string name=alertRecipientCaller==null ? "" : WorkflowView.Clean(alertRecipientCaller.FuncUserGroupName(workflowAlert.RecipientUserGroupNum!.Value),60);
+				return "For the user group"+(name=="" ? "" : " "+name)+": acknowledging it acknowledges it for all its members.";
+			}
+			if(!string.IsNullOrWhiteSpace(workflowAlert.RecipientPermission)) {
+				string permission=WorkflowView.Clean(workflowAlert.RecipientPermission,60);
+				if(alertRecipientCaller!=null && WorkflowAccess.TryGetPermission(permission,out EnumPermType enumPermType)) {
+					permission=WorkflowView.Clean(alertRecipientCaller.FuncPermissionName(enumPermType),60);
+				}
+				return "For the users with "+permission+": acknowledging it acknowledges it for all of them.";
+			}
+			return "";
 		}
 
 		///<summary>Where Open goes for a workflow alert (the API session's answer A4): an intervention not resolved opens Payer Site Needs a Person; a
@@ -323,6 +456,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return new AlertOpenTarget(AlertOpenKind.WorkflowRuns,num,Math.Max(0,workflowAlert.JobNum??0));
 					case "workflow/jobs":
 						return new AlertOpenTarget(AlertOpenKind.WorkflowRuns,0,num);
+					case "maintitems":
+						return new AlertOpenTarget(AlertOpenKind.MaintItem,num,0);
+					case "supplies":
+						return new AlertOpenTarget(AlertOpenKind.Supply,num,0);
+					case "providers":
+						return new AlertOpenTarget(AlertOpenKind.Provider,num,0);
 				}
 			}
 			if(workflowAlert.RunNum!=null && workflowAlert.RunNum>0) {
@@ -336,13 +475,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		///<summary>The selected row's detail under the grid: a program alert's description; a workflow alert's title, detail, code, acknowledgement and
 		///resolution (as the Workflow window's Alerts tab showed them), then when it was raised and last happened, how often, and what raised it (the
-		///tab's columns).</summary>
-		public static string GetDetail(AlertListRow alertListRow,WorkflowTime workflowTime,Func<long?,string> funcUserName) {
+		///tab's columns); OS-ALERTS: who it is for, when it has a recipient (GetRecipientText).</summary>
+		public static string GetDetail(AlertListRow alertListRow,WorkflowTime workflowTime,Func<long?,string> funcUserName,
+			AlertRecipientCaller? alertRecipientCaller=null)
+		{
 			WorkflowAlert? workflowAlert=alertListRow.WorkflowAlert;
 			if(alertListRow.Kind==AlertListKind.Program || workflowAlert==null) {
 				return alertListRow.Description;
 			}
 			List<string> listLines=new List<string> { WorkflowView.GetAlertDetail(workflowAlert,workflowTime,funcUserName) };
+			string recipient=GetRecipientText(workflowAlert,alertRecipientCaller,funcUserName);
+			if(recipient!="") {
+				listLines.Add(recipient);
+			}
 			string line="Raised "+workflowTime.Format(workflowAlert.DateTimeRaised);
 			if(workflowAlert.DateTimeLastOccurred!=null) {
 				line+=", last "+workflowTime.Format(workflowAlert.DateTimeLastOccurred);
@@ -435,6 +580,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					}
 				}
 				catch(ApiException ex) {
+					if(ex.Status==409 && ex.Code=="resolves_itself") {
+						return RefusalResolvesItself;//OS-ALERTS: a Reminder or Stock alert
+					}
 					return WorkflowView.GetMessage(ex,"alert");
 				}
 			}

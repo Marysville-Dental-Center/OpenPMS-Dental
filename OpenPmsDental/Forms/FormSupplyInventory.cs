@@ -17,6 +17,9 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		private bool _isHeadingPrinted;
 		private int _heightHeadingPrint;
+		///<summary>OS-ALERTS: the supply a stock alert of the OpenPMS API opened the window on (its Resource /supplies/{n}): once the window is shown, its
+		///Supplies list opens with that supply selected. 0 for none.</summary>
+		public long SupplyNumShown;
 
 		public FormSupplyInventory() {
 			InitializeComponent();
@@ -28,6 +31,9 @@ namespace OpenPmsDental {
 			LayoutMenu();
 			FillGridNeeded();
 			FillStockCount();
+			if(SupplyNumShown!=0) {
+				BeginInvoke(new Action(() => OpenSupplies(SupplyNumShown)));//After the window is shown, so the list opens over it.
+			}
 		}
 		private void LayoutMenu() {
 			menuMain.BeginUpdate();
@@ -204,7 +210,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butSupplies_Click(object sender,EventArgs e) {
+			OpenSupplies(0);
+		}
+
+		///<summary>The Supplies list; supplyNumShown, the supply it opens on (OS-ALERTS), or 0.</summary>
+		private void OpenSupplies(long supplyNumShown) {
 			using FormSupplies formSupplies=new FormSupplies();
+			formSupplies.SupplyNumShown=supplyNumShown;
 			formSupplies.ShowDialog();
 		}
 

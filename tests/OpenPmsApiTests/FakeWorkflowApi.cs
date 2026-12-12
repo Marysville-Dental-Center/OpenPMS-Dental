@@ -47,6 +47,9 @@ namespace OpenPmsApi.Tests {
 		///<summary>Every body the program sent, by "METHOD path".</summary>
 		public List<Tuple<string,string>> ListBodies { get; }=new List<Tuple<string,string>>();
 		public int CountRuns { get; private set; }
+		///<summary>OS-ALERTS: who the caller is, for listWorkflowAlerts' ForCaller=true (the alerts with no recipient, plus those this says are the
+		///caller's). Null: ForCaller is ignored, as an older API would.</summary>
+		public Func<WorkflowAlert,bool>? FuncForCaller { get; set; }
 
 		public FakeWorkflowApi() {
 			Seed();
@@ -236,6 +239,13 @@ namespace OpenPmsApi.Tests {
 			SystemPart systemPart=new SystemPart { Name="workflow",Enabled=true };
 			List<string> listOperations=ApiOperations.All.Select(x => x.OperationId).Where(x => x.Contains("Workflow")).Except(arrayExcept).ToList();
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow",Since="1.0",Operations=listOperations });
+			return systemPart;
+		}
+
+		///<summary>OS-ALERTS: the workflow part with the alerts' features listed on /workflow/alerts (AlertRecipients, PermissionRecipients).</summary>
+		public static SystemPart MakePartWithAlertFeatures(params string[] arrayFeatures) {
+			SystemPart systemPart=MakePart();
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow/alerts",Since="1.0",Features=arrayFeatures.ToList() });
 			return systemPart;
 		}
 
@@ -525,6 +535,10 @@ namespace OpenPmsApi.Tests {
 				else {
 					listAlerts=listAlerts.Where(x => x.State!="Resolved").ToList();
 				}
+				if(FuncForCaller!=null && dictQuery.TryGetValue("ForCaller",out string? forCaller) && forCaller=="true") {
+					listAlerts=listAlerts.Where(x => (x.RecipientUserNum??0)<=0 && (x.RecipientUserGroupNum??0)<=0 && string.IsNullOrEmpty(x.RecipientPermission)
+						|| FuncForCaller(x)).ToList();
+				}
 				return Page(listAlerts.OrderBy(x => x.State=="Open" ? 0 : 1).Cast<object>().ToList(),dictQuery,typeof(WorkflowAlertList));
 			}
 			WorkflowAlert? workflowAlert=ListAlerts.FirstOrDefault(x => x.AlertNum==alertNum);
@@ -542,6 +556,9 @@ namespace OpenPmsApi.Tests {
 				return Json(200,workflowAlert,"\"a\"");
 			}
 			if(action=="Resolve") {
+				if(workflowAlert.Kind=="Reminder" || workflowAlert.Kind=="Stock") {
+					return Problem(409,"resolves_itself","A reminder or stock alert resolves itself once the work is done.");
+				}
 				workflowAlert.State="Resolved";
 				workflowAlert.ResolveNote=note;
 				workflowAlert.ResolvedBy="Person";

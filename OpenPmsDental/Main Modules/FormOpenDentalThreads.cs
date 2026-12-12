@@ -89,10 +89,10 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginUpdateFormTextThread",LogPath.Threads,() => BeginUpdateFormTextThread());
 					Logger.LogActionIfOverTimeLimit("BeginComputerHeartbeatThread",LogPath.Threads,() => BeginComputerHeartbeatThread());
 					Logger.LogActionIfOverTimeLimit("BeginPodiumThread",LogPath.Threads,() => BeginPodiumThread());
-					Logger.LogActionIfOverTimeLimit("BeginTimeSyncThread",LogPath.Threads,() => BeginTimeSyncThread());
+					//OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the clock check and the maintenance reminders are the OpenPMS API's alert
+					//checks (ClockCheck, MaintenanceReminders); their threads are gone, with no fallback here.
 					Logger.LogActionIfOverTimeLimit("CheckAlerts",LogPath.Threads,() => CheckAlerts(doRunOnThread: true));
 					Logger.LogActionIfOverTimeLimit("BeginVendorJobsThread",LogPath.Threads,() => BeginVendorJobsThread());
-					Logger.LogActionIfOverTimeLimit("BeginMaintenanceRemindersThread",LogPath.Threads,() => BeginMaintenanceRemindersThread());
 					Logger.LogActionIfOverTimeLimit("BeginWorkflowAlertsThread",LogPath.Threads,() => BeginWorkflowAlertsThread());
 					Logger.LogActionIfOverTimeLimit("BeginApiEventsThread",LogPath.Threads,() => BeginApiEventsThread());//API-EVENTS
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
@@ -120,10 +120,8 @@ namespace OpenPmsDental {
 						case FormODThreadNames.ReplicationMonitor:
 						case FormODThreadNames.UpdateFormText:
 						case FormODThreadNames.WebSync:
-						case FormODThreadNames.TimeSync:
 						case FormODThreadNames.CheckAlerts:
 						case FormODThreadNames.VendorJobs:
-						case FormODThreadNames.MaintenanceReminders:
 						default:
 							//Add these to our list so we can wait on them to exit before restarting the threads next time.
 							_listThreadExitWaitHandles.AddRange(ODThread.QuitAsyncThreadsByGroupName(threadName.GetDescription()));
@@ -180,28 +178,6 @@ namespace OpenPmsDental {
 		}
 
 		#endregion
-		#region MaintenanceRemindersThread
-
-		///<summary>Routine maintenance (docs/specs/routine-maintenance.md, "Alerts"): every 10 minutes, brings the maintenance alerts in line with the
-		///items' status as of the server's date (MaintAlerts.Sync): an alert for each assignee when an item enters its lead time and when it becomes
-		///overdue, removed once it is recorded. Every workstation runs it; the sync removes any duplicate a simultaneous run makes.</summary>
-		private void BeginMaintenanceRemindersThread() {
-			if(IsThreadAlreadyRunning(FormODThreadNames.MaintenanceReminders)) {
-				return;
-			}
-			ODThread odThread=new ODThread((int)TimeSpan.FromMinutes(10).TotalMilliseconds,(o) => {
-				MaintAlerts.SyncPlan syncPlan=MaintAlerts.Sync(MaintAlerts.GetToday());
-				if(syncPlan.IsChanging) {
-					CheckAlerts();
-				}
-			});
-			odThread.AddExceptionHandler((e) => e.DoNothing());
-			odThread.GroupName=FormODThreadNames.MaintenanceReminders.GetDescription();
-			odThread.Name=FormODThreadNames.MaintenanceReminders.GetDescription();
-			odThread.Start();
-		}
-
-		#endregion
 		#region CheckAlertsThread
 
 		///<summary>May begin a thread that checks for alerts and update the main alerts tool bar menu.
@@ -217,8 +193,7 @@ namespace OpenPmsDental {
 				}
 				long clinicNumCur=Clinics.ClinicNum;
 				long userNumCur=Security.CurUser.UserNum;
-				//Inventory tracking: low-stock and expiring alerts, at most every 10 minutes per program; never adds an alert twice.
-				InventoryTracking.RefreshAlertsIfDue();
+				//OS-ALERTS: inventory's low-stock and expiring alerts are the OpenPMS API's (InventoryAlerts); the program no longer refreshes them.
 				Logger.LogToPath("",LogPath.Signals,LogPhase.Start);
 				List<AlertItem> listAlertItemsForUser=AlertItems.GetAlertsItemsForUser(userNumCur,clinicNumCur);
 				List<AlertItem> listAlertItemsUnique=new List<AlertItem>();
@@ -734,49 +709,6 @@ namespace OpenPmsDental {
 		}
 
 		#endregion
-		#region TimeSyncThread
-
-		///<summary>The time check's state for this run of the program: failed checks in a row, and whether a kiss-o'-death reply stopped the checks
-		///until the next start of the program.</summary>
-		private TimeSyncCheckState _timeSyncCheckState=new TimeSyncCheckState();
-
-		///<summary>Begins the time check (docs/specs/ehr-rebuild-plan.md, section 4). It no longer follows ShowFeatureEhr: it starts only when
-		///TimeSyncCheck.ShouldStart says so, that is when the setting TimeSyncMode is Warn and the program runs on the database server's computer,
-		///whose clock the audit timestamps come from. The setting is read here, so a change applies at the next start.</summary>
-		private void BeginTimeSyncThread() {
-			if(IsThreadAlreadyRunning(FormODThreadNames.TimeSync)) {
-				return;
-			}
-			EnumTimeSyncMode timeSyncMode=TimeSyncCheck.GetMode();
-			//Off needs no test of the server's name.
-			bool isOnDbServer=timeSyncMode!=EnumTimeSyncMode.Off && ODEnvironment.IsRunningOnDbServer(MiscData.GetODServer());
-			if(!TimeSyncCheck.ShouldStart(timeSyncMode,isOnDbServer) || _timeSyncCheckState.IsStopped) {
-				return;
-			}
-			ODException.SwallowAnyException(() => Logger.WriteLine("The time check starts: every "+TimeSyncCheck.Interval.TotalHours.ToStringNetFx()+" hours, mode "
-				+timeSyncMode+".",TimeSyncCheck.LOG_SUBDIRECTORY));
-			ODThread odThread=new ODThread((int)TimeSyncCheck.Interval.TotalMilliseconds,(o) => TimeSyncWorker(o,timeSyncMode));
-			odThread.AddExceptionHandler((e) => e.DoNothing());
-			odThread.GroupName=FormODThreadNames.TimeSync.GetDescription();
-			odThread.Name=FormODThreadNames.TimeSync.GetDescription();
-			odThread.Start();
-		}
-
-		///<summary>One check, as soon as the thread starts (SetThreads starts it at every logon, as the old thread did) and then every 4 hours: one
-		///request to the NTP server in the NistTimeServerUrl pref, checked by NtpReply, then TimeSyncCheck.Next, which uses Decide: an alert when a
-		///valid reply shows the clock more than 5 seconds off, the log only for a failed check (and one alert after about a day of them), and a stop
-		///for a kiss-o'-death reply. An alert is not raised again while one of its kind less than 24 hours old exists (TimeSyncCheck.HasRecentAlert).
-		///It never sets the clock: Windows Time does (section 4.4).</summary>
-		private void TimeSyncWorker(ODThread odThread,EnumTimeSyncMode timeSyncMode) {
-			NtpResult ntpResult=new NTPv4().Query(PrefC.GetString(PrefName.NistTimeServerUrl));
-			TimeSyncStep timeSyncStep=TimeSyncCheck.Next(_timeSyncCheckState,timeSyncMode,ntpResult);
-			TimeSyncCheck.Apply(timeSyncStep);
-			if(timeSyncStep.IsStop) {
-				odThread.QuitAsync();
-			}
-		}
-
-		#endregion
 		#region UpdateFormTextThread
 
 		///<summary>Begins a thread that updates the title text if necessary in the case of an update. Always rounds down so as not to give users 
@@ -828,6 +760,9 @@ namespace OpenPmsDental {
 			ReplicationMonitor,
 			Shutdown,
 			Tasks,
+			///<summary>Not used. The time check's thread was removed by OS-ALERTS: the OpenPMS API's ClockCheck checks the database server's clock. Kept
+			///so the later values keep their numbers.</summary>
+			[Obsolete]
 			TimeSync,
 			UpdateFormText,
 			WebSync,
@@ -835,7 +770,9 @@ namespace OpenPmsDental {
 			RegistrationKeyIsDisabled,
 			DataReaderNullMonitor,
 			VendorJobs,
-			///<summary>Routine maintenance reminders (MaintAlerts.Sync).</summary>
+			///<summary>Not used. The maintenance reminders' thread was removed by OS-ALERTS: the OpenPMS API's MaintenanceReminders raises them. Kept so
+			///the later values keep their numbers.</summary>
+			[Obsolete]
 			MaintenanceReminders,
 			///<summary>API-2: the poll of the OpenPMS API's open workflow alerts (docs/specs/openpms-api-mode.md, 3.7.1).</summary>
 			WorkflowAlerts

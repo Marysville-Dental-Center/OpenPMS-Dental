@@ -1,8 +1,8 @@
 // The inventory fork migration steps on a scratch database made from db/init/new-database.sql, with the inventory install taken off again first
 // (so the steps run as they do for an office database that predates them) and synthetic supplies with stock: the tables and the opening
 // balances, run twice to show they are idempotent, no Open Dental table changed apart from supply rows staying as they were, and the schema still
-// matching Open Dental 26.1.70 apart from the documented fork tables. Then turning tracking on (SaveSettings): the preferences, the alert links
-// and the one-time grant.
+// matching Open Dental 26.1.70 apart from the documented fork tables. Then turning tracking on (SaveSettings): the preferences and the one-time
+// grant; no alert links since OS-ALERTS (the OpenPMS API raises the stock alerts for the holders of Inventory Adjust).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -182,10 +182,10 @@ namespace InventoryTests {
 		}
 
 		[TestMethod]
-		public void TurningOn_WritesThePrefs_TheLinksOnce_AndTheGrantOnlyTheFirstTime() {
+		public void TurningOn_WritesThePrefs_NoAlertLinks_AndTheGrantOnlyTheFirstTime() {
 			Assert.AreEqual("1",_dictPrefs[InventoryTracking.KEY_ENABLED]);
 			Assert.AreEqual("30",_dictPrefs[InventoryTracking.KEY_EXPIRY_ALERT_DAYS]);
-			Assert.AreEqual(2,_countLinks,"One link per alert type, also after turning it on twice.");
+			Assert.AreEqual(0,_countLinks,"OS-ALERTS: the program no longer links its inventory alert types to the alert categories.");
 			Assert.IsTrue(_countGrantedFirst>=1);
 			Assert.AreEqual(0,_countGrantedSecond,"Granted only the first time.");
 			Assert.AreEqual(1,_listGroupsGranted.Count(x => x==99901),"One grant per group, also with two Supplier Edit rows.");

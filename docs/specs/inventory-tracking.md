@@ -326,6 +326,11 @@ today.
 
 ### 3.7 Alerts
 
+**Since OS-ALERTS** ([od-service-jobs-api.md](od-service-jobs-api.md) section 3; [port note](../port-notes/OS-ALERTS.md)) the
+OpenPMS API raises these alerts as workflow alerts (its InventoryAlerts check, every 5 minutes) for the holders of Inventory Adjust, and
+the program's refresh below is gone; the two alert types are only read, and turning tracking on no longer links them to an alert
+category. This section describes the rule the API's check took over.
+
 Two alert types, raised for all clinics (`ClinicNum` -1), linked to the "All" alert category when tracking is turned on:
 
 - **Inventory Low Stock** (`AlertType.InventoryLowStock`, `FKey` the supply): a supply that is not hidden, whose reorder level is above 0

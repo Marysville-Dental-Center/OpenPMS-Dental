@@ -27,6 +27,9 @@ namespace OpenPmsDental {
 		private int _heightHeading;
 		private const string FILTER_ALL="all";
 		private const string FILTER_UNASSIGNED="none";
+		///<summary>OS-ALERTS: the item a maintenance reminder of the OpenPMS API opened the board on (its Resource /maintitems/{n}), selected when the
+		///board opens; 0 for none.</summary>
+		public long MaintItemNumShown;
 
 		public FormMaintBoard() {
 			InitializeComponent();
@@ -41,6 +44,29 @@ namespace OpenPmsDental {
 			}
 			FillComboAssignee();
 			FillGrid();
+			SelectItemShown();
+		}
+
+		///<summary>OS-ALERTS: selects the item a reminder opened the board on, showing hidden items when it is hidden (the filters start at All).</summary>
+		private void SelectItemShown() {
+			if(MaintItemNumShown==0) {
+				return;
+			}
+			MaintItem maintItem=_listMaintItems.Find(x => x.MaintItemNum==MaintItemNumShown);
+			if(maintItem==null) {
+				return;//Deleted since the reminder was raised.
+			}
+			if(maintItem.IsHidden && !checkShowHidden.Checked) {
+				checkShowHidden.Checked=true;
+				FillGrid();
+			}
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				if(gridMain.ListGridRows[i].Tag is MaintBoardRow maintBoardRow && maintBoardRow.MaintItem.MaintItemNum==MaintItemNumShown) {
+					gridMain.SetSelected(i,true);
+					gridMain.ScrollToIndex(i);
+					return;
+				}
+			}
 		}
 
 		///<summary>Reads the board's data. When maintenance goes through the OpenPMS API and it cannot be used (not answering, not served), says why
@@ -232,7 +258,6 @@ namespace OpenPmsDental {
 			if(formMaintRecordEdit.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			SyncAlerts();
 			RefreshAll();
 		}
 
@@ -245,7 +270,6 @@ namespace OpenPmsDental {
 			if(formMaintWorkDays.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			SyncAlerts();
 			RefreshAll();
 		}
 
@@ -259,7 +283,6 @@ namespace OpenPmsDental {
 			if(formMaintItemEdit.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			SyncAlerts();
 			RefreshAll();
 		}
 
@@ -288,7 +311,6 @@ namespace OpenPmsDental {
 			if(formMaintItemEdit.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			SyncAlerts();
 			RefreshAll();
 		}
 
@@ -304,17 +326,6 @@ namespace OpenPmsDental {
 		private void butHistoryAll_Click(object sender,EventArgs e) {
 			using FormMaintHistory formMaintHistory=new FormMaintHistory(0);
 			formMaintHistory.ShowDialog();
-		}
-
-		///<summary>Brings the maintenance alerts up to date at once, so the Alerts menu reflects the change without waiting for the next check.</summary>
-		private void SyncAlerts() {
-			try {
-				MaintAlerts.Sync(MaintAlerts.GetToday());
-				DataValid.SetInvalid(InvalidType.AlertItems);
-			}
-			catch(Exception ex) {
-				ex.DoNothing();//The background check retries; the completion or the item is already saved.
-			}
 		}
 
 		private void butExport_Click(object sender,EventArgs e) {

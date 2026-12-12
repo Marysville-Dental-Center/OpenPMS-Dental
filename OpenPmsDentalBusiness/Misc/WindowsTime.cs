@@ -120,23 +120,17 @@ public class WindowsTime {
 }
 
 namespace OpenPmsDentalBusiness {
-	///<summary>The time check (docs/specs/ehr-rebuild-plan.md, section 4). The setting TimeSyncMode is Off (the default) or Warn. With Warn, on the
-	///database server's computer, the program asks the NTP server in the NistTimeServerUrl preference when the thread starts (at every logon there)
-	///and then every 4 hours, and raises an alert when the clock is more than 5 seconds off. An alert of the same kind suppresses a new one only
-	///while it exists and was raised less than 24 hours ago (HasRecentAlert): an older one, read or not, does not, and deleting one re-arms it. It
-	///never sets the clock: Windows Time does that (section 4.4); the manual window's button sets it only from a measurement taken on the click
-	///(PrepareManualSet, TrySetManual). ShouldStart, Decide, HasRecentAlert and GetManualSetOffer are pure functions. Next is deterministic and
-	///changes only its state argument. The rest reads or writes the setting, alerts, the log, the clock (through WindowsTime) and the Windows Time
-	///service.</summary>
+	///<summary>The time check (docs/specs/ehr-rebuild-plan.md, section 4). The setting TimeSyncMode is Off (the default) or Warn. Since OS-ALERTS
+	///(docs/specs/od-service-jobs-api.md, section 3) the check itself is the OpenPMS API's ClockCheck: with Warn it compares the database server's
+	///clock with the NTP server in the NistTimeServerUrl preference every 4 hours and raises a workflow alert when it is more than 5 seconds off;
+	///the program's thread, its alerts and their tests went (ported to the service). What stays here is the setting and the manual window: it
+	///measures, and its button sets this computer's clock only from a measurement taken on the click (PrepareManualSet, TrySetManual); nothing
+	///sets a clock by itself, Windows Time does (section 4.4). GetManualSetOffer is a pure function. The rest reads or writes the setting, the
+	///clock (through WindowsTime) and the Windows Time service.</summary>
 	public class TimeSyncCheck {
 		///<summary>The program's setting (forksetting; FORKSET-2 moved it from the preference row ForkTimeSyncMode): 0 Off, 1 Warn. A missing row or
 		///any other value means Off.</summary>
 		public const string KEY_NAME="TimeSyncMode";
-		///<summary>A valid reply that shows the clock more than this many seconds off raises the alert. ONC's test tolerance is 5 seconds.</summary>
-		public const double ALERT_OFFSET_SECONDS=5;
-		///<summary>Failed checks in a row that make about one day at one check every 4 hours. Approximate: the thread also checks when it starts, at
-		///every logon on the database server's computer, and the count lives as long as the main window.</summary>
-		public const int FAILURES_PER_DAY=6;
 		///<summary>The manual window sets the clock only for an offset of at least this many seconds...</summary>
 		public const double MANUAL_SET_MIN_SECONDS=1;
 		///<summary>...and at most this many (one hour). A larger error is fixed by hand in Windows.</summary>
@@ -146,20 +140,6 @@ namespace OpenPmsDentalBusiness {
 		public static readonly TimeSpan ManualSetMaxAge=TimeSpan.FromMinutes(2);
 		///<summary>The service name of Windows Time.</summary>
 		public const string WINDOWS_TIME_SERVICE_NAME="W32Time";
-		///<summary>The start of the offset alert's description. An alert that starts with it suppresses a new one only while it exists and is less than
-		///24 hours old (HasRecentAlert).</summary>
-		public const string ALERT_PREFIX_OFFSET="The clock of the database server's computer is ";
-		///<summary>The start of the failed-for-a-day alert's description. An alert that starts with it suppresses a new one only while it exists and is
-		///less than 24 hours old (HasRecentAlert).</summary>
-		public const string ALERT_PREFIX_FAILED="The time check of the database server's clock has failed for a day";
-		///<summary>An alert of the time check suppresses a new one of the same kind for this long after it was raised, and only while it exists. An
-		///older one, read or not, does not, so while the problem lasts there is at most one new alert a day.</summary>
-		public static readonly TimeSpan AlertRepeatAfter=TimeSpan.FromHours(24);
-		///<summary>The log folder (Logger) of the time check.</summary>
-		public const string LOG_SUBDIRECTORY="TimeSync";
-		///<summary>How often the check runs after its first one, which runs when the thread starts (at every logon on the database server's
-		///computer, as the old thread did).</summary>
-		public static readonly TimeSpan Interval=TimeSpan.FromHours(4);
 
 		#region Setting
 		///<summary>The setting. A missing row, a cache that is not loaded yet or any value but 1 reads as Off. Never throws.</summary>
@@ -177,8 +157,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Stores the setting through ForkSettings.Save (Setup; one security-log entry, "Database server clock check: Off to Warn"; the
-		///preference signal), writing the row the first time. Returns true if the value changed. The thread reads it when it starts, so a change
-		///applies at the next start.</summary>
+		///preference signal), writing the row the first time. Returns true if the value changed. The OpenPMS API's ClockCheck reads it at each run
+		///(OS-ALERTS).</summary>
 		public static bool SaveMode(EnumTimeSyncMode mode) {
 			Meth.NoCheckMiddleTierRole();
 			if(GetMode()==mode) {
@@ -190,113 +170,6 @@ namespace OpenPmsDentalBusiness {
 		#endregion Setting
 
 		#region Decisions
-		///<summary>True only for Warn on the database server's computer (ODEnvironment.IsRunningOnDbServer), whose clock the audit timestamps come from.
-		///Off, or any computer but the database server's, starts no check. Pure.</summary>
-		public static bool ShouldStart(EnumTimeSyncMode mode,bool isOnDbServer) {
-			return mode==EnumTimeSyncMode.Warn && isOnDbServer;
-		}
-
-		///<summary>Alert when the mode is Warn and a valid reply shows the clock more than ALERT_OFFSET_SECONDS off; None for everything else (Off, a
-		///reply within the limit, an invalid reply, no reply, a kiss-o'-death reply). There is no "set the clock" outcome. Pure.</summary>
-		public static EnumTimeSyncDecision Decide(EnumTimeSyncMode mode,NtpResult ntpResult) {
-			if(mode!=EnumTimeSyncMode.Warn || ntpResult==null || !ntpResult.IsValid || double.IsNaN(ntpResult.OffsetSeconds)) {
-				return EnumTimeSyncDecision.None;
-			}
-			if(Math.Abs(ntpResult.OffsetSeconds)>ALERT_OFFSET_SECONDS) {
-				return EnumTimeSyncDecision.Alert;
-			}
-			return EnumTimeSyncDecision.None;
-		}
-
-		///<summary>One check of the thread, after its request: Decide's outcome, plus the rules for the other replies. A valid reply clears the count of
-		///failures. An invalid reply or no reply is written to the log only, and each FAILURES_PER_DAY-th failure in a row (one day) raises one alert
-		///with the last reason. A kiss-o'-death reply stops the checks until the next start and logs its code. Not pure: deterministic, and it changes
-		///only its state argument (the count of failures, the last reason, the stop).</summary>
-		public static TimeSyncStep Next(TimeSyncCheckState state,EnumTimeSyncMode mode,NtpResult ntpResult) {
-			TimeSyncStep timeSyncStep=new TimeSyncStep();
-			if(ntpResult==null) {
-				ntpResult=NtpResult.NoReply("No result.");
-			}
-			string server=ntpResult.Server;
-			if(state.IsStopped) {
-				timeSyncStep.IsStop=true;
-				timeSyncStep.LogLine="The time check is stopped until the next start.";
-				return timeSyncStep;
-			}
-			timeSyncStep.Decision=Decide(mode,ntpResult);
-			if(ntpResult.Status==EnumNtpResult.Valid) {
-				state.CountFailuresInRow=0;
-				timeSyncStep.LogLine="Offset from "+server+": "+FormatSigned(ntpResult.OffsetSeconds)+" s, round trip "
-					+ntpResult.DelaySeconds.ToStringNetFx("0.000",CultureInfo.InvariantCulture)+" s, stratum "+ntpResult.Stratum+".";
-				if(timeSyncStep.Decision==EnumTimeSyncDecision.Alert) {
-					timeSyncStep.AlertPrefix=ALERT_PREFIX_OFFSET;
-					timeSyncStep.AlertDescription=GetOffsetAlertText(ntpResult);
-					timeSyncStep.AlertItemValue=GetOffsetAlertDetails(ntpResult);
-				}
-				return timeSyncStep;
-			}
-			if(ntpResult.Status==EnumNtpResult.KissOfDeath) {
-				state.IsStopped=true;
-				timeSyncStep.IsStop=true;
-				timeSyncStep.LogLine=server+" sent a kiss-o'-death reply, code '"+ntpResult.KissCode+"'. The time check stops until the next start.";
-				return timeSyncStep;
-			}
-			state.CountFailuresInRow++;
-			state.LastFailureReason=ntpResult.Reason;
-			timeSyncStep.IsFailure=true;
-			timeSyncStep.LogLine="Check "+state.CountFailuresInRow+" in a row failed ("+ntpResult.Status+"): "+ntpResult.Reason;
-			if(state.CountFailuresInRow%FAILURES_PER_DAY==0) {
-				timeSyncStep.IsFailedForADay=true;
-				timeSyncStep.AlertPrefix=ALERT_PREFIX_FAILED;
-				timeSyncStep.AlertDescription=ALERT_PREFIX_FAILED+" ("+state.CountFailuresInRow+" checks in a row). Last reason: "+ntpResult.Reason;
-				timeSyncStep.AlertItemValue=GetFailedAlertDetails(server,state);
-			}
-			return timeSyncStep;
-		}
-
-		///<summary>The offset alert: "The clock of the database server's computer is N seconds off server. Set up Windows Time (see the manual
-		///window)."</summary>
-		public static string GetOffsetAlertText(NtpResult ntpResult) {
-			return ALERT_PREFIX_OFFSET+FormatSeconds(Math.Abs(ntpResult.OffsetSeconds))+" seconds off "+ntpResult.Server
-				+". Set up Windows Time (see the manual window).";
-		}
-
-		///<summary>The details of the offset alert (shown with its Show Item Value action).</summary>
-		public static string GetOffsetAlertDetails(NtpResult ntpResult) {
-			string direction=ntpResult.OffsetSeconds>0 ? "behind" : "ahead of";
-			return "The clock of the database server's computer is "+FormatSeconds(Math.Abs(ntpResult.OffsetSeconds))+" seconds "+direction+" "
-				+ntpResult.Server+" (round trip "+ntpResult.DelaySeconds.ToStringNetFx("0.000",CultureInfo.InvariantCulture)+" s, stratum "+ntpResult.Stratum+").\r\n"
-				+GetWindowsTimeSteps(ntpResult.Server);
-		}
-
-		///<summary>The details of the failed-for-a-day alert.</summary>
-		public static string GetFailedAlertDetails(string server,TimeSyncCheckState state) {
-			return "The time check asked "+server+" "+state.CountFailuresInRow+" times in a row and got no valid reply. Last reason: "
-				+state.LastFailureReason+"\r\nCheck the server's name in Setup > Chart > EHR > Time Synchronization and that this computer may reach it "
-				+"(UDP port "+NTPv4.PORT+").\r\n"+GetWindowsTimeSteps(server);
-		}
-
-		///<summary>The steps that keep the database server's clock with Windows Time, the recommended way (section 4.3).</summary>
-		public static string GetWindowsTimeSteps(string server) {
-			string peer=string.IsNullOrWhiteSpace(server) ? "time.nist.gov" : server;
-			return "Recommended: let Windows Time keep the clock. As administrator on the database server's computer, run "
-				+"w32tm /config /manualpeerlist:"+peer+" /syncfromflags:manual /update, then check it with w32tm /query /status. "
-				+"The program never sets the clock by itself.";
-		}
-
-		///<summary>True when an alert of the same kind (a generic alert whose description starts with prefix) suppresses a new one: only while it exists
-		///AND was raised less than AlertRepeatAfter (24 hours) before dateTimeNow. An older one does not, so an alert that was read but never deleted
-		///cannot silence every later one for good; while the problem lasts there is at most one new alert a day. An entry time later than dateTimeNow
-		///(the clock went back) does not suppress either. Deleting an alert re-arms it. dateTimeNow is the database server's clock, which wrote
-		///SecDateTEntry. Pure.</summary>
-		public static bool HasRecentAlert(List<AlertItem> listAlertItems,string prefix,DateTime dateTimeNow) {
-			if(listAlertItems==null || string.IsNullOrEmpty(prefix)) {
-				return false;
-			}
-			return listAlertItems.Any(x => x!=null && x.Type==AlertType.Generic && (x.Description??"").StartsWith(prefix,StringComparison.Ordinal)
-				&& x.SecDateTEntry<=dateTimeNow && dateTimeNow-x.SecDateTEntry<AlertRepeatAfter);
-		}
-
 		///<summary>What the manual window may do with the last reply. The button "Set this computer's clock" is enabled only when the reply was valid,
 		///the offset is from MANUAL_SET_MIN_SECONDS to MANUAL_SET_MAX_SECONDS, the user has the Setup permission and Windows Time is disabled on this
 		///computer (or not installed). A running Windows Time gets the advice to resync; a stopped one that is not disabled, the advice to start it
@@ -421,7 +294,7 @@ namespace OpenPmsDentalBusiness {
 			double serverOffsetSeconds=(timeSyncMeasurement.DateTimeServer-timeSyncMeasurement.DateTimeLocal).TotalSeconds;
 			if(Math.Abs(serverOffsetSeconds)>0.99) {
 				listLines.Add("The database server's clock is "+FormatSeconds(Math.Abs(serverOffsetSeconds))+" seconds off this computer's clock. "
-					+"Let Windows Time keep the database server's clock, and turn on the check below on that computer.");
+					+"Let Windows Time keep the database server's clock, and turn on the check below.");
 			}
 			if(listLines.Count==0) {
 				return "All times synchronized within one second. You may close this window.";
@@ -485,50 +358,7 @@ namespace OpenPmsDentalBusiness {
 		}
 		#endregion The set button
 
-		#region Thread and Windows
-		///<summary>Carries out a step of the thread: writes its log line and raises its alert, unless one of the same kind was raised less than 24 hours
-		///ago and still exists (HasRecentAlert). Never throws.</summary>
-		public static void Apply(TimeSyncStep timeSyncStep) {
-			Meth.NoCheckMiddleTierRole();
-			try {
-				Logger.WriteLine(timeSyncStep.LogLine,LOG_SUBDIRECTORY);
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-			}
-			if(string.IsNullOrEmpty(timeSyncStep.AlertDescription)) {
-				return;
-			}
-			try {
-				RaiseAlertIfNoneRecent(timeSyncStep.AlertPrefix,timeSyncStep.AlertDescription,timeSyncStep.AlertItemValue);
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-			}
-		}
-
-		///<summary>Inserts a generic alert for every user and clinic (default alert categories) unless an alert whose description starts with prefix
-		///exists and was raised less than 24 hours ago (HasRecentAlert, against the database server's clock, which writes SecDateTEntry). Returns true
-		///if it inserted one.</summary>
-		public static bool RaiseAlertIfNoneRecent(string prefix,string description,string itemValue) {
-			Meth.NoCheckMiddleTierRole();
-			if(HasRecentAlert(AlertItems.RefreshForType(AlertType.Generic),prefix,MiscData.GetNowDateTime())) {
-				return false;
-			}
-			AlertItem alertItem=new AlertItem();
-			alertItem.ClinicNum=-1;
-			alertItem.UserNum=0;
-			alertItem.Type=AlertType.Generic;
-			alertItem.Severity=SeverityType.Medium;
-			alertItem.Actions=ActionType.MarkAsRead|ActionType.Delete|ActionType.ShowItemValue;
-			alertItem.FormToOpen=FormType.None;
-			alertItem.FKey=0;
-			alertItem.Description=description;
-			alertItem.ItemValue=itemValue??"";
-			AlertItems.Insert(alertItem);
-			return true;
-		}
-
+		#region Windows
 		///<summary>Reads this computer's Windows Time service (its start type, then its status), as ODprintout reads the print spooler. Never throws.</summary>
 		public static EnumWindowsTimeState GetWindowsTimeState() {
 			Meth.NoCheckMiddleTierRole();
@@ -553,15 +383,11 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 		}
-		#endregion Thread and Windows
+		#endregion Windows
 
 		///<summary>Seconds for a message: one decimal, the decimal point of the user's culture.</summary>
 		private static string FormatSeconds(double seconds) {
 			return seconds.ToStringNetFx("0.#",CultureInfo.CurrentCulture);
-		}
-
-		private static string FormatSigned(double seconds) {
-			return seconds.ToStringNetFx("+0.000;-0.000;0.000",CultureInfo.InvariantCulture);
 		}
 	}
 
@@ -569,16 +395,9 @@ namespace OpenPmsDentalBusiness {
 	public enum EnumTimeSyncMode {
 		///<summary>0 - No check (the default).</summary>
 		Off=0,
-		///<summary>1 - On the database server's computer, check the clock every 4 hours and raise an alert when it is more than 5 seconds off.</summary>
+		///<summary>1 - The OpenPMS API checks the database server's clock every 4 hours and raises an alert when it is more than 5 seconds off
+		///(ClockCheck, OS-ALERTS).</summary>
 		Warn=1,
-	}
-
-	///<summary>What TimeSyncCheck.Decide says for one reply. There is no "set the clock".</summary>
-	public enum EnumTimeSyncDecision {
-		///<summary>Nothing to report.</summary>
-		None,
-		///<summary>Raise the offset alert, unless one raised less than 24 hours ago still exists.</summary>
-		Alert,
 	}
 
 	///<summary>The Windows Time service of this computer, as the manual window needs it.</summary>
@@ -593,34 +412,6 @@ namespace OpenPmsDentalBusiness {
 		Disabled,
 		///<summary>Not installed on this computer.</summary>
 		NotInstalled,
-	}
-
-	///<summary>The time check's state for one run of the program.</summary>
-	public class TimeSyncCheckState {
-		///<summary>Failed checks (an invalid reply or no reply) since the last valid reply.</summary>
-		public int CountFailuresInRow;
-		///<summary>The reason of the last failed check.</summary>
-		public string LastFailureReason="";
-		///<summary>Set by a kiss-o'-death reply: no more checks until the next start.</summary>
-		public bool IsStopped;
-	}
-
-	///<summary>What one check of the thread does.</summary>
-	public class TimeSyncStep {
-		///<summary>Decide's outcome.</summary>
-		public EnumTimeSyncDecision Decision;
-		///<summary>An invalid reply or no reply.</summary>
-		public bool IsFailure;
-		///<summary>This failure completes a day of failures in a row: raise the failed-for-a-day alert.</summary>
-		public bool IsFailedForADay;
-		///<summary>Stop the checks until the next start.</summary>
-		public bool IsStop;
-		///<summary>The line for the log (Logger, TimeSync folder).</summary>
-		public string LogLine="";
-		///<summary>The alert to raise, or "" for none, with the start of the description that marks an open alert of the same kind.</summary>
-		public string AlertDescription="";
-		public string AlertItemValue="";
-		public string AlertPrefix="";
 	}
 
 	///<summary>Whether the manual window may set the clock, and what it says.</summary>

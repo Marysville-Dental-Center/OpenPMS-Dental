@@ -24,17 +24,26 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>At most this many pages of a list without patients are read at once.</summary>
 		public const int MaxPages=10;
 		public const int PageSizeDefault=100;
+		///<summary>OS-ALERTS: the resource the alerts' features are listed on.</summary>
+		public const string ResourcePathAlerts="/workflow/alerts";
+		///<summary>OS-ALERTS: alerts carry RecipientUserNum and RecipientUserGroupNum, and listWorkflowAlerts takes ForCaller.</summary>
+		public const string FeatureAlertRecipients="AlertRecipients";
+		///<summary>OS-ALERTS: alerts carry RecipientPermission (the holders of a permission), and ForCaller includes them.</summary>
+		public const string FeaturePermissionRecipients="PermissionRecipients";
 		private readonly ApiSession _apiSession;
 		private readonly ApiETags _apiETags;
 
 		///<summary>The page size: the smaller of 100 and the server's Limits.MaxPageSize.</summary>
 		public int PageSize { get; }
+		///<summary>OS-ALERTS: the server lists AlertRecipients, so the alerts are read with ForCaller=true (those for this user only).</summary>
+		public bool IsForCaller { get; }
 
 		public ApiWorkflow(ApiSession apiSession,ApiETags apiETags,SystemCapabilities? systemCapabilities=null) {
 			_apiSession=apiSession;
 			_apiETags=apiETags;
 			int maxPageSize=systemCapabilities?.Limits?.MaxPageSize??PageSizeDefault;
 			PageSize=Math.Max(1,Math.Min(PageSizeDefault,maxPageSize));
+			IsForCaller=systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePathAlerts,FeatureAlertRecipients);
 		}
 
 		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
@@ -298,15 +307,23 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		#endregion Runs and history
 
 		#region Alerts
-		///<summary>The open and acknowledged alerts (no State: the API's default), open ones first.</summary>
+		///<summary>The open and acknowledged alerts (no State: the API's default), open ones first; only those for this user (ForCaller) when the API
+		///lists AlertRecipients (OS-ALERTS).</summary>
 		public WorkflowPage<WorkflowAlert> ListAlerts() {
-			return ReadPages<WorkflowAlertList,WorkflowAlert>(ApiOperations.ListWorkflowAlerts,null,Query(),x => x.Items,x => x.Next,x => Number(x.AlertNum),0,true);
+			return ReadPages<WorkflowAlertList,WorkflowAlert>(ApiOperations.ListWorkflowAlerts,null,Query(("ForCaller",ForCallerValue())),x => x.Items,
+				x => x.Next,x => Number(x.AlertNum),0,true);
 		}
 
-		///<summary>The open alerts' count from one request (Limit = PageSize); isMore when a full page came back with more to come.</summary>
+		///<summary>ForCaller's value: "true" when the API lists AlertRecipients, else null (not sent, so an older server is asked as before).</summary>
+		private string? ForCallerValue() {
+			return IsForCaller ? "true" : null;
+		}
+
+		///<summary>The open alerts' count from one request (Limit = PageSize); isMore when a full page came back with more to come. Only those for this
+		///user (ForCaller) when the API lists AlertRecipients (OS-ALERTS).</summary>
 		public int CountOpenAlerts(out bool isMore) {
 			WorkflowAlertList workflowAlertList=Send<WorkflowAlertList>(new ApiCall(ApiOperations.ListWorkflowAlerts) {
-				Query=Query(("State","Open"),("Limit",Number(PageSize))) }).Value!;
+				Query=Query(("State","Open"),("ForCaller",ForCallerValue()),("Limit",Number(PageSize))) }).Value!;
 			int count=(workflowAlertList.Items??new List<WorkflowAlert>()).Count;
 			isMore=workflowAlertList.Next!=null || count>=PageSize;
 			return count;

@@ -257,20 +257,25 @@ namespace OpenPmsDentalBusiness {
 		//This program's own values count down from 127: alertitem.Type, alertcategorylink.AlertType and alertsub.Type are tinyint(4), so 10000 and up
 		//do not fit, and Open Dental's own values count up from 0 (docs/port-notes/FORK-ENUMS.md, "tinyint enums"). 127 to 120: routine maintenance;
 		//119 to 112: inventory tracking; 111 to 104: the OpenPMS API.
+		//126, 127, 118 and 119 are no longer raised since OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3; owner, 2026-12-12): the OpenPMS
+		//API's alert checks raise these reminders as workflow alerts (MaintenanceReminders, InventoryAlerts), and each of its passes deletes the
+		//program's rows of these types with their read marks. They stay defined because alertitem, alertread, alertsub and alertcategorylink rows
+		//still hold them and are still read (the Alerts menu, Open), and a fork value is never reused.
 		///<summary>127 - Routine maintenance (fork only): a maintenance item entered its reminder lead time. One per item and assigned user
-		///(UserNum), FKey the MaintItemNum. Raised and removed by MaintAlerts.Sync.</summary>
+		///(UserNum), FKey the MaintItemNum. No longer raised (OS-ALERTS); its rows are still read.</summary>
 		[Description("Maintenance Due Soon")]
 		MaintenanceDueSoon=127,
 		///<summary>126 - Routine maintenance (fork only): a maintenance item is overdue. One per item and assigned user (UserNum), FKey the
-		///MaintItemNum. Replaces MaintenanceDueSoon. Raised and removed by MaintAlerts.Sync.</summary>
+		///MaintItemNum. Replaced MaintenanceDueSoon. No longer raised (OS-ALERTS); its rows are still read.</summary>
 		[Description("Maintenance Overdue")]
 		MaintenanceOverdue=126,
 		///<summary>119 - Inventory tracking (fork only): a supply's on hand is at or below its reorder level. FKey is the SupplyNum. Opens the Supply
-		///Inventory window.</summary>
+		///Inventory window. No longer raised (OS-ALERTS); its rows are still read.</summary>
 		[Description("Inventory Low Stock")]
 		InventoryLowStock=119,
 		///<summary>118 - Inventory tracking (fork only): a lot with stock expires within the lead days of the ForkInventoryExpiryAlertDays preference
-		///(InventoryTracking.KEY_EXPIRY_ALERT_DAYS), or has expired. FKey is the SupplyLotNum. Opens the Supply Inventory window.</summary>
+		///(InventoryTracking.KEY_EXPIRY_ALERT_DAYS), or has expired. FKey is the SupplyLotNum. Opens the Supply Inventory window. No longer raised
+		///(OS-ALERTS); its rows are still read.</summary>
 		[Description("Inventory Expiring")]
 		InventoryExpiring=118,
 		///<summary>111 - OpenPMS API (fork only, PREDET-2, docs/specs/predetermination-decision.md, section 3): a predetermination the provider ticked

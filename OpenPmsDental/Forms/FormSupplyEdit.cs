@@ -146,9 +146,7 @@ namespace OpenPmsDental {
 			if(_supplySetting.SupplySettingNum!=0 || _supplySetting.ReorderLevel!=0 || _supplySetting.IsLotTracked || _supplySetting.IsImplant) {
 				SupplySettings.Upsert(_supplySetting);
 			}
-			if(InventoryTracking.IsEnabled()) {
-				InventoryTracking.RefreshLowStockAlerts(new List<long> { SupplyCur.SupplyNum });
-			}
+			//OS-ALERTS: the low-stock alert is the OpenPMS API's (InventoryAlerts, every 5 minutes); nothing to refresh here.
 			DialogResult=DialogResult.OK;
 		}
 

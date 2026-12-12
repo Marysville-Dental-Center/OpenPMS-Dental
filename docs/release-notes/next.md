@@ -178,3 +178,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   unchanged. The imaging capture notice and acquisition status window, the Topaz signing window, the camera windows, the mobile sheet
   preview and Eligibility Response's print preview have the program's title bar and controls, and the dashboard's and other small windows
   take the office's title bar colours. ([Design](../specs/dash-theme.md).)
+- **Maintenance, stock, clock and radiology alerts from the OpenPMS API.** Maintenance reminders, low stock and expiring lots, the
+  database server's clock check, scheduled radiology procedures without an order and the database connections alert are raised by the
+  OpenPMS API and appear in the **Alerts** menu of the users they are for: a maintenance item's assignee (or one alert for its group),
+  the holders of Inventory Adjust for stock, everyone for the clock and the connections. Acknowledging a group's alert acknowledges it
+  for all of them; maintenance and stock alerts go away by themselves once the work is done. **Open** goes to the maintenance board on
+  the item, Supply Inventory on the supply or the Radiology Order List. Program computers no longer run these checks.
+  ([Design](../specs/od-service-jobs-api.md#3-alerts-the-api-raises).)

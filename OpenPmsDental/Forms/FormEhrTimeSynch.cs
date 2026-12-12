@@ -128,7 +128,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The time check's setting: saved at once, as the Recall Types window saves its switch; ForkSettings.Save writes the Setup audit
-		///entry and the preference signal. The database server's computer reads it at the next start.</summary>
+		///entry and the preference signal. The OpenPMS API's ClockCheck reads it at its next run (OS-ALERTS).</summary>
 		private void checkTimeSyncWarn_Click(object sender,EventArgs e) {
 			EnumTimeSyncMode timeSyncModeOld=TimeSyncCheck.GetMode();
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {

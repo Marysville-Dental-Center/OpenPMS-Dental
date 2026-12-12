@@ -149,6 +149,10 @@ The 43 `ShowFeatureEhr` lines in 25 files (hooks survey, section 3) behave as Op
 
 ## 4. The time check
 
+**Since OS-ALERTS** ([od-service-jobs-api.md](od-service-jobs-api.md) section 3; [port note](../port-notes/OS-ALERTS.md)) the
+periodic check (Warn, 4.3) is the OpenPMS API's ClockCheck: it compares the database server's clock with the NTP server every 4 hours and
+raises a workflow alert, never setting a clock. The program's thread is gone; the setting (4.2) and the manual window (4.5) stay.
+
 ### 4.1 Today
 
 - `BeginTimeSyncThread` (`FormOpenDentalThreads.cs:755-768`) starts only when the program runs on the database server's PC and EHR is on

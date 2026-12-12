@@ -34,7 +34,6 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
-			bool wasEnabled=InventoryTracking.IsEnabled();
 			int countGroupsGranted;
 			try {
 				countGroupsGranted=InventoryTracking.SaveSettings(checkEnabled.Checked,PIn.Int(textExpiryDays.Text));
@@ -43,19 +42,15 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,ex.Message);
 				return;
 			}
-			//The settings' security-log entry and preference signal are written by ForkSettings.Save; the grant and the alert links need these.
-			Cache.Refresh(InvalidType.Prefs,InvalidType.Security,InvalidType.AlertCategoryLinks);
-			DataValid.SetInvalid(InvalidType.Security,InvalidType.AlertCategoryLinks);
+			//The settings' security-log entry and preference signal are written by ForkSettings.Save; the grant needs these.
+			Cache.Refresh(InvalidType.Prefs,InvalidType.Security);
+			DataValid.SetInvalid(InvalidType.Security);
 			if(countGroupsGranted>0) {
 				MessageBox.Show(this,Lan.g(this,"Inventory Adjust (stock counts and adjustments) was granted to the user groups with Supplier Edit")+": "
 					+countGroupsGranted);
 			}
-			if(wasEnabled && !checkEnabled.Checked) {
-				InventoryTracking.DeleteAllAlerts();
-			}
-			else if(checkEnabled.Checked) {
-				InventoryTracking.RefreshAllAlerts();
-			}
+			//OS-ALERTS: the low-stock and expiring alerts are the OpenPMS API's (InventoryAlerts), which follows these settings at its next run and
+			//resolves its alerts when tracking is off; nothing to refresh or delete here.
 			DialogResult=DialogResult.OK;
 		}
 	}

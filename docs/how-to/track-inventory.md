@@ -24,7 +24,9 @@ tracked by lot and expiry date; low stock and expiring lots raise alerts. Tracki
   **Remove** one, then **OK**: what is confirmed is deducted, soonest-expiring lot first. Un-completing or deleting the procedure puts it back.
 - **Receiving an order:** **Supply Inventory** > **Orders**, select the order, **Receive**. Scan each item as you unpack it (each scan adds one), enter lot
   and expiry for lot-tracked supplies, then **Post**.
-- **Alerts:** low stock and lots expiring soon appear in the **Alerts** menu; opening one opens Supply Inventory.
+- **Alerts:** low stock and lots expiring soon appear in the **Alerts** menu of the users who hold **Inventory Adjust**. The OpenPMS API
+  checks every 5 minutes and raises one alert for all of them: acknowledging it acknowledges it for everyone. **Open** opens Supply
+  Inventory on the supply. An alert goes away by itself once the stock is received or counted, or the lot is used up.
 
 ## Count stock
 

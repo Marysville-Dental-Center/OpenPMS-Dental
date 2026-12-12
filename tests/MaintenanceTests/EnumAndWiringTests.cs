@@ -110,12 +110,19 @@ namespace MaintenanceTests {
 		}
 
 		[TestMethod]
-		public void MainWindow_OpensTheBoardFromAnAlertAndRunsTheReminders() {
+		public void MainWindow_OpensTheBoardFromAnAlert_AndNoLongerRaisesTheReminders() {
 			string source=Source("OpenPmsDental","Main Modules","FormOpenDental.cs");
 			StringAssert.Contains(Between(source,"case FormType.FormMaintenanceBoard:","break;"),"new FormMaintBoard()");
+			//OS-ALERTS: the OpenPMS API raises the reminders (MaintenanceReminders); the program's thread, its sync and the board's sync are gone, and the
+			//API's alert opens the board on its item.
 			string threads=Source("OpenPmsDental","Main Modules","FormOpenDentalThreads.cs");
-			StringAssert.Contains(Between(threads,"private void SetThreads(bool doStart)","Logger.LogToPath(\"Started threads\""),"BeginMaintenanceRemindersThread()");
-			StringAssert.Contains(Between(threads,"private void BeginMaintenanceRemindersThread()","#endregion"),"MaintAlerts.Sync(MaintAlerts.GetToday())");
+			Assert.IsFalse(threads.Contains("BeginMaintenanceRemindersThread"));
+			Assert.IsFalse(threads.Contains("MaintAlerts.Sync"));
+			string business=Source("OpenPmsDentalBusiness","Misc","Maintenance","MaintAlerts.cs");
+			Assert.IsFalse(business.Contains("public static void Sync("));
+			Assert.IsFalse(Source("OpenPmsDental","Forms","FormMaintBoard.cs").Contains("SyncAlerts"));
+			string workflow=Source("OpenPmsDental","Main Modules","FormOpenDentalWorkflow.cs");
+			StringAssert.Contains(Between(workflow,"case AlertOpenKind.MaintItem:","return;"),"formMaintBoard.MaintItemNumShown=alertOpenTarget.Num;");
 		}
 
 		[TestMethod]

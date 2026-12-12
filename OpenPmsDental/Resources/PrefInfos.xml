@@ -1188,8 +1188,8 @@ ProviderTimeOperatory: searches availability using both the provider time bar an
     <PrefName>IsAlertRadiologyProcsEnabled</PrefName>
     <Category>ChartGeneral</Category>
     <ControlName>checkIsAlertRadiologyProcsEnabled</ControlName>
-    <ControlText>OpenDentalService alerts for scheduled non-CPOE radiology procedures</ControlText>
-    <Details>The alerts come from OpenDentalService, Open Dental's own Windows service, which belongs to Open Dental; this program does not ship it. They list scheduled radiology procedures not ordered through CPOE (EHR Radiology Order List).</Details>
+    <ControlText>OpenPMS API alerts for scheduled non-CPOE radiology procedures</ControlText>
+    <Details>The OpenPMS API raises the alerts (its Radiology orders alert check, every 10 minutes): one for each user of a provider with scheduled radiology procedures not ordered through CPOE. Open opens that user's EHR Radiology Order List.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>

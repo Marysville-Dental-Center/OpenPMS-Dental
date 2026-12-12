@@ -24,9 +24,19 @@ namespace OpenPmsApi.Tests {
 		public SystemCapabilities Capabilities { get; }
 		public ApiWorkflow Api { get; }
 
-		public WorkflowHarness(int? maxPageSize=null,params string[] arrayOperationsNotServed) {
+		public WorkflowHarness(int? maxPageSize=null,params string[] arrayOperationsNotServed)
+			:this(maxPageSize,FakeWorkflowApi.MakePart(arrayOperationsNotServed))
+		{
+		}
+
+		///<summary>OS-ALERTS: the capabilities list these alert features on /workflow/alerts.</summary>
+		public static WorkflowHarness WithAlertFeatures(params string[] arrayFeatures) {
+			return new WorkflowHarness(null,FakeWorkflowApi.MakePartWithAlertFeatures(arrayFeatures));
+		}
+
+		private WorkflowHarness(int? maxPageSize,SystemPart systemPart) {
 			Server=ApiTestKit.StartServer();
-			Server.ListPartsExtra.Add(FakeWorkflowApi.MakePart(arrayOperationsNotServed));
+			Server.ListPartsExtra.Add(systemPart);
 			Transport=ApiTestKit.CreateTransport(Server.Address,ListLog);
 			Session=ApiSession.Open(Transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
 			Capabilities=Session.Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;

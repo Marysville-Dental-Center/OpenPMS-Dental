@@ -264,6 +264,11 @@ on the board.
 
 ## 6. Alerts
 
+**Since OS-ALERTS** ([od-service-jobs-api.md](od-service-jobs-api.md) section 3; [port note](../port-notes/OS-ALERTS.md)) the
+OpenPMS API raises the reminders as workflow alerts (its MaintenanceReminders check, with MAINT-2's work-day rule), one shared alert for an
+assigned group; the program's sync below is gone, and the alert types 127 and 126 are only read. This section describes the rule the
+API's check took over.
+
 Reminders use the program's alert system (`alertitem`, the Alerts menu of the main window):
 
 - **AlertType 127 MaintenanceDueSoon** ("Maintenance Due Soon") while an item's status is Due soon: it has entered its lead time.

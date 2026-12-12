@@ -214,7 +214,7 @@ namespace OpenPmsDental{
 			this.checkTimeSyncWarn.Name = "checkTimeSyncWarn";
 			this.checkTimeSyncWarn.Size = new System.Drawing.Size(281, 20);
 			this.checkTimeSyncWarn.TabIndex = 95;
-			this.checkTimeSyncWarn.Text = "Check the database server's clock every 4 hours";
+			this.checkTimeSyncWarn.Text = "OpenPMS API: check the database server's clock";
 			this.checkTimeSyncWarn.Click += new System.EventHandler(this.checkTimeSyncWarn_Click);
 			// 
 			// labelTimeSyncWarn
@@ -224,8 +224,8 @@ namespace OpenPmsDental{
 			this.labelTimeSyncWarn.Name = "labelTimeSyncWarn";
 			this.labelTimeSyncWarn.Size = new System.Drawing.Size(380, 47);
 			this.labelTimeSyncWarn.TabIndex = 96;
-			this.labelTimeSyncWarn.Text = "Runs on the database server's computer and shows an alert when its clock is more than 5 seconds off the tim" +
-    "e server. It never sets the clock. Takes effect at the next start.";
+			this.labelTimeSyncWarn.Text = "The OpenPMS API checks it every 4 hours and shows an alert when it is more than 5 seconds off the time serv" +
+    "er. It never sets a clock.";
 			// 
 			// FormEhrTimeSynch
 			// 

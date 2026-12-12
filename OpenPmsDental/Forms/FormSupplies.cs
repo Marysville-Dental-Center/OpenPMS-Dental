@@ -26,6 +26,9 @@ namespace OpenPmsDental {
 		public List<Supply> ListSuppliesSelected;
 		///<summary>If selecting supplies, this is passed in before.</summary>
 		public long SupplierNumSelected;
+		///<summary>OS-ALERTS: the supply a stock alert of the OpenPMS API opened the list on (its Resource /supplies/{n}), selected when the window opens;
+		///0 for none.</summary>
+		public long SupplyNumShown;
 
 		public FormSupplies() {
 			InitializeComponent();
@@ -62,6 +65,25 @@ namespace OpenPmsDental {
 			comboCategories.Items.AddDefs(Defs.GetDefsForCategory(DefCat.SupplyCats,true));//not showing hidden categories
 			comboCategories.IsAllSelected=true;
 			FillGrid();
+			SelectSupplyShown();
+		}
+
+		///<summary>OS-ALERTS: selects the supply an alert opened the list on, showing hidden supplies when it is hidden (the filters start at All).</summary>
+		private void SelectSupplyShown() {
+			if(SupplyNumShown==0) {
+				return;
+			}
+			int index=_listSupplies.FindIndex(x => x.SupplyNum==SupplyNumShown);
+			if(index<0 && !checkShowHidden.Checked) {
+				checkShowHidden.Checked=true;
+				FillGrid();
+				index=_listSupplies.FindIndex(x => x.SupplyNum==SupplyNumShown);
+			}
+			if(index<0 || index>=gridMain.ListGridRows.Count) {
+				return;//Deleted since the alert was raised.
+			}
+			gridMain.SetSelected(index,true);
+			gridMain.ScrollToIndex(index);
 		}
 
 		private void FillGrid(bool refresh=true){

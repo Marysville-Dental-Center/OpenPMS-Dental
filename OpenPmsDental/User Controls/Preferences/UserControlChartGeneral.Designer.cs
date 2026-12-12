@@ -186,7 +186,7 @@ namespace OpenPmsDental {
 			this.checkIsAlertRadiologyProcsEnabled.Name = "checkIsAlertRadiologyProcsEnabled";
 			this.checkIsAlertRadiologyProcsEnabled.Size = new System.Drawing.Size(416, 20);
 			this.checkIsAlertRadiologyProcsEnabled.TabIndex = 238;
-			this.checkIsAlertRadiologyProcsEnabled.Text = "OpenDentalService alerts for scheduled non-CPOE radiology procedures";
+			this.checkIsAlertRadiologyProcsEnabled.Text = "OpenPMS API alerts for scheduled non-CPOE radiology procedures";
 			// 
 			// label11
 			// 

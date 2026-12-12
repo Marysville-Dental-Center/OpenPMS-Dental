@@ -9,6 +9,8 @@
 // interval, and at once on workflow.alert.*) but feeds Alerts (n); the toolbar's Workflow alerts (n) and the daily window's Alerts tab are gone. The
 // Alerts window lists the API's alerts with the program's (AlertList); their acknowledge, resolve and Open are here (GetAlertListWorkflow,
 // OpenWorkflowAlert). The daily part (Runs, History) opens from the Manage module's Workflow on Runs.
+// OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the alerts with a recipient are read for this user (ForCaller) and shown to whom they
+// are for (AlertRecipientCaller); Open goes to the maintenance board, Supply Inventory or the Radiology Order List.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -129,6 +131,13 @@ namespace OpenPmsDental {
 				alertListWorkflow.Time=WorkflowTime.FromZoneName(systemCapabilities.TimeZone);
 			}
 			alertListWorkflow.FuncUserName=x => x==null ? "" : Userods.GetName(x.Value);
+			//OS-ALERTS: who the alerts with a recipient are for (the user, their user groups, the permissions they hold: the program's own check).
+			Userod userodCur=Security.CurUser;
+			alertListWorkflow.Caller=new AlertRecipientCaller(userodCur.UserNum,userodCur.GetGroups().Select(x => x.UserGroupNum),
+				x => Security.IsAuthorized(x,true)) {
+				FuncUserGroupName=x => UserGroups.GetGroup(x)?.Description??"",
+				FuncPermissionName=x => GroupPermissions.GetDesc(x),
+			};
 			alertListWorkflow.LineFirst=AlertList.GetMenuText(0,_workflowAlertStatus).WindowLine;
 			alertListWorkflow.FuncRead=() => AlertList.ReadWorkflow(workflowAlertMonitor,
 				x => new ApiWorkflow(ApiConnection.GetSession(),ApiConnection.ETags,x),x => Security.IsAuthorized(x,true),
@@ -161,7 +170,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>ALERTS-ONE: the Alerts window's Open on a workflow alert (AlertList.GetOpenTarget; the API session's answer A4): Payer Site Needs a
-		///Person (Claim Send), Claims to Send on Failed, Edit Payer (Carrier Edit), the Workflow window on Runs, or the job in Workflow Setup.</summary>
+		///Person (Claim Send), Claims to Send on Failed, Edit Payer (Carrier Edit), the Workflow window on Runs, or the job in Workflow Setup; OS-ALERTS:
+		///the maintenance board on an item, Supply Inventory on a supply, the Radiology Order List.</summary>
 		private void OpenWorkflowAlert(WorkflowAlert workflowAlert) {
 			AlertOpenTarget alertOpenTarget=AlertList.GetOpenTarget(workflowAlert);
 			try {
@@ -196,6 +206,28 @@ namespace OpenPmsDental {
 						return;
 					case AlertOpenKind.WorkflowJob:
 						OpenWorkflow(WorkflowPart.Setup,WorkflowTab.Jobs,0,x => x.EditJobOnOpen(alertOpenTarget.Num));
+						return;
+					case AlertOpenKind.MaintItem://OS-ALERTS: a maintenance reminder, the board on its item (Manage > Maintenance asks no permission either)
+						using(FormMaintBoard formMaintBoard=new FormMaintBoard()) {
+							formMaintBoard.MaintItemNumShown=alertOpenTarget.Num;
+							formMaintBoard.ShowDialog();
+						}
+						return;
+					case AlertOpenKind.Supply://OS-ALERTS: a stock alert, Supply Inventory with its Supplies list on the supply
+						using(FormSupplyInventory formSupplyInventory=new FormSupplyInventory()) {
+							formSupplyInventory.SupplyNumShown=alertOpenTarget.Num;
+							formSupplyInventory.ShowDialog();
+						}
+						return;
+					case AlertOpenKind.Provider://OS-ALERTS: a radiology orders alert, the user's Radiology Order List (as the program's alert opened it)
+						FormRadOrderList? formRadOrderListOpen=System.Windows.Forms.Application.OpenForms.OfType<FormRadOrderList>().FirstOrDefault();
+						if(formRadOrderListOpen!=null) {
+							formRadOrderListOpen.RefreshRadOrdersForUser(Security.CurUser);
+							formRadOrderListOpen.BringToFront();
+							return;
+						}
+						FormRadOrderList formRadOrderList=new FormRadOrderList(Security.CurUser);
+						formRadOrderList.Show();
 						return;
 				}
 			}

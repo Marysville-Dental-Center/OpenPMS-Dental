@@ -44,7 +44,9 @@ the board count (Monday to Friday until changed; needs Maintenance Setup). The i
 ## Stay on top of it
 
 - The board lists **overdue** items first (red), then **due soon** (yellow), then upcoming. **Mine only** shows your items.
-- Overdue and due-soon items also raise **alerts** to the assigned people (or to everyone with Maintenance Setup).
+- Overdue and due-soon items also raise **alerts** in the **Alerts** menu (the OpenPMS API raises them): to the assigned person; to an
+  assigned group as one alert, which any member's acknowledgement acknowledges for all; to everyone with Maintenance Setup when nobody
+  is assigned. **Open** opens the board on the item. The alert goes away by itself once the item is recorded done.
 - **History** and **All History** list every completion, with its results and corrective actions, and **Print** and **Export** for an inspection. A completion is never deleted;
   its recorder can **Correct** it, and the correction is logged.
 

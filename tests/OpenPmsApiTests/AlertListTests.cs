@@ -126,9 +126,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(AlertListActions.ViewDetails|AlertListActions.Resolve,AlertList.GetActions(alertListRowAck,Access(true)),
 				"acknowledged: resolve only; nothing to open");
 			Assert.IsFalse(AlertList.GetActions(alertListRowOpen,Access(true)).HasFlag(AlertListActions.Delete),"a workflow alert is resolved, not deleted");
-			Assert.AreEqual("",AlertList.GetRefusal(Access(true),isResolve:false));
-			Assert.AreEqual(AlertList.RefusalAcknowledge,AlertList.GetRefusal(Access(false),isResolve:false));
-			Assert.AreEqual(AlertList.RefusalResolve,AlertList.GetRefusal(Access(false),isResolve:true));
+			Assert.AreEqual("",AlertList.GetRefusal(Access(true),false,new[] { Alert(7,"Open") },null));
+			Assert.AreEqual(AlertList.RefusalAcknowledge,AlertList.GetRefusal(Access(false),false,new[] { Alert(7,"Open") },null));
+			Assert.AreEqual(AlertList.RefusalResolve,AlertList.GetRefusal(Access(false),true,new[] { Alert(7,"Open") },null));
 		}
 
 		[TestMethod]
@@ -248,7 +248,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(WorkflowAlertMonitorState.Counted,listPolled[0].State);
 			Assert.AreEqual(2,alertWorkflowRead.ListAlerts.Count);
 			Assert.IsNotNull(alertWorkflowRead.Access);
-			Assert.AreEqual("",AlertList.GetRefusal(alertWorkflowRead.Access!,isResolve:true));
+			Assert.AreEqual("",AlertList.GetRefusal(alertWorkflowRead.Access!,true,alertWorkflowRead.ListAlerts,null));
 			Assert.IsNotNull(alertWorkflowRead.Time);
 			AlertList.ReadWorkflow(workflowAlertMonitor,x => new ApiWorkflow(workflowHarness.Session,workflowHarness.ETags,x),x => false,listPolled.Add);
 			Assert.AreEqual(1,listPolled.Count,"the capabilities known: no poll");

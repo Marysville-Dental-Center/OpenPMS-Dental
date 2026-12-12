@@ -178,7 +178,7 @@ namespace OpenPmsDental {
 		public void FillGrid() {
 			long alertItemNumSelected=GetSelectedRow()?.AlertItem?.AlertItemNum??0;
 			long alertNumSelected=GetSelectedRow()?.WorkflowAlert?.AlertNum??0;
-			_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description);
+			_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableAlerts","Alert #"),46,HorizontalAlignment.Center);
@@ -261,7 +261,7 @@ namespace OpenPmsDental {
 			if(AlertListWorkflow==null) {
 				return AlertList.GetDetail(alertListRow,WorkflowTime.Utc,x => "");
 			}
-			return AlertList.GetDetail(alertListRow,AlertListWorkflow.Time,AlertListWorkflow.FuncUserName);
+			return AlertList.GetDetail(alertListRow,AlertListWorkflow.Time,AlertListWorkflow.FuncUserName,AlertListWorkflow.Caller);
 		}
 
 		///<summary>The line about the API's alerts under the detail ("" hides nothing: the line is empty); a failure in the danger colour.</summary>
@@ -306,14 +306,14 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Acknowledges or resolves workflow alerts: the user needs Workflow Setup (said here, and checked again by the API), the main window asks
-		///for the note and saves; then the list is read again. Never throws: a failure is logged and said.</summary>
+		///<summary>Acknowledges or resolves workflow alerts: the user needs Workflow Setup, or to acknowledge, to be the alerts' recipient (OS-ALERTS;
+		///said here, and checked again by the API), the main window asks for the note and saves; then the list is read again. Never throws: a failure is logged and said.</summary>
 		private async System.Threading.Tasks.Task ActOnWorkflowAsync(List<WorkflowAlert> listWorkflowAlerts,bool isResolve) {
 			try {
 				if(AlertListWorkflow==null || listWorkflowAlerts.Count==0) {
 					return;
 				}
-				string refusal=AlertList.GetRefusal(AlertListWorkflow.Access,isResolve);
+				string refusal=AlertList.GetRefusal(AlertListWorkflow.Access,isResolve,listWorkflowAlerts,AlertListWorkflow.Caller);
 				if(refusal!="") {
 					MsgBox.Show(this,refusal);
 					return;
