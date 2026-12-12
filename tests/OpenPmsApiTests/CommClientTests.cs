@@ -523,7 +523,9 @@ namespace OpenPmsApi.Tests {
 			ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection,ApiSettingReferences.None);
 			Assert.IsNull(apiSettingsEditor.FindRow("Comm.TextPollSeconds"));
 			Assert.IsNull(apiSettingsEditor.FindRow("Comm.Inbox.ClosedDays"));
-			CollectionAssert.AreEqual(new[] { "Follow-up inbox","People and sources" },apiSettingsEditor.Groups.ToList());
+			Assert.IsNull(apiSettingsEditor.FindRow("Comm.Email.UnsubscribeLinkDays"));
+			//OS-OPTOUT: the Email group holds the unsubscribe page, a setting.
+			CollectionAssert.AreEqual(new[] { "Follow-up inbox","People and sources","Email" },apiSettingsEditor.Groups.ToList());
 		}
 
 		[TestMethod]

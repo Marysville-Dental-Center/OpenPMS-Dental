@@ -1,0 +1,456 @@
+// OS-EMAIL and OS-OPTOUT (docs/specs/od-service-jobs-api.md, section 6; OpenPMS-Dental-API-Service docs/email-area.md and docs/comm-optouts-area.md):
+// the program's e-mail business methods with the area routed, against the fake API's e-mail part (FakeEmailApi). No database exists in this suite,
+// so a routed method that reached the tables would fail here. Also the mapping, the send's purposes and refusals, the list windows' check, the
+// sign-in (browser through the loopback listener, and Microsoft's device code), the certificate window's texts and the Edit Patient opt-out box.
+// Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Email;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class EmailApiTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private CultureInfo _cultureBefore=null!;
+		private CultureInfo _cultureUiBefore=null!;
+		private FakeEmailApi Fake => _server.Email!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_cultureBefore=Thread.CurrentThread.CurrentCulture;
+			_cultureUiBefore=Thread.CurrentThread.CurrentUICulture;
+			//Lans.g gives the English text without a database in en-US.
+			Thread.CurrentThread.CurrentCulture=CultureInfo.GetCultureInfo("en-US");
+			Thread.CurrentThread.CurrentUICulture=CultureInfo.GetCultureInfo("en-US");
+			_server=ApiTestKit.StartServer();
+			_server.Email=new FakeEmailApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiConnection.ETags.Clear();
+			ApiEmail.FuncGetSessionOverride=() => _session;
+			PatientCommOptOutsApi.FuncGetSessionOverride=() => _session;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Email || x==ApiArea.CommOptOut;
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiEmail.FuncGetSessionOverride=null;
+			PatientCommOptOutsApi.FuncGetSessionOverride=null;
+			ApiConnection.ETags.Clear();
+			_transport.Dispose();
+			_server.Dispose();
+			Thread.CurrentThread.CurrentCulture=_cultureBefore;
+			Thread.CurrentThread.CurrentUICulture=_cultureUiBefore;
+		}
+
+		private static B.EmailAddress NewAddress() {
+			return new B.EmailAddress { EmailAddressNum=11,EmailUsername="frontdesk@example.com",SMTPserver="smtp.example.com",ServerPort=587 };
+		}
+
+		private static B.EmailMessage NewMessage() {
+			return new B.EmailMessage { PatNum=4001,ToAddress="pat.example@example.com",FromAddress="frontdesk@example.com",Subject="Your visit",
+				BodyText="See you soon.",SentOrReceived=B.EmailSentOrReceived.Neither,MsgType=B.EmailMessageSource.Manual };
+		}
+
+		#region Areas and operations
+		[TestMethod]
+		public void Operations_AreTheSpecificationsAndListed() {
+			string[] arrayListed=File.ReadAllLines(Path.Combine(FindRoot(),"tools","api-client","operations.txt"))
+				.Select(x => x.Trim()).Where(x => x!="" && !x.StartsWith("#",StringComparison.Ordinal)).ToArray();
+			Assert.AreEqual(43,EmailApiClient.OperationIds.Count);
+			Assert.AreEqual(EmailApiClient.OperationIds.Count,EmailApiClient.OperationIds.Distinct().Count());
+			foreach(string operationId in EmailApiClient.OperationIds.Concat(PatientCommOptOutsApi.OperationIds)) {
+				CollectionAssert.Contains(arrayListed,operationId,"Generated for the client: "+operationId);
+			}
+			CollectionAssert.AreEquivalent(new[] { "getPatientCommOptOuts","updatePatientCommOptOuts" },PatientCommOptOutsApi.OperationIds.ToList());
+			Assert.AreEqual("emailmessage.received",EmailApiClient.EventReceived,"The inbox refreshes on the API's event.");
+		}
+
+		private static string FindRoot() {
+			for(DirectoryInfo? directoryInfo=new DirectoryInfo(AppContext.BaseDirectory);directoryInfo!=null;directoryInfo=directoryInfo.Parent) {
+				if(Directory.Exists(Path.Combine(directoryInfo.FullName,"tools","api-client"))) {
+					return directoryInfo.FullName;
+				}
+			}
+			throw new AssertInconclusiveException("The repository's tools/api-client folder is not above the test's folder.");
+		}
+		#endregion Areas and operations
+
+		#region Mapping
+		[TestMethod]
+		public void Mapping_NoneIsNull_HideInByName_UnknownNamesIgnored_FileNamesWithSlashes() {
+			B.EmailMessage emailMessage=NewMessage();
+			emailMessage.PatNum=0;
+			emailMessage.MsgDateTime=DateTime.MinValue;
+			emailMessage.HideIn=B.HideInFlags.EmailInbox|B.HideInFlags.ApptEdit;
+			EmailMessageUpdate emailMessageUpdate=ApiEmail.ToUpdate(emailMessage,out List<string> listNullFields);
+			Assert.IsNull(emailMessageUpdate.PatNum);
+			CollectionAssert.AreEquivalent(new[] { "PatNum","MsgDateTime","PatNumSubj","AptNum","UserNum" },listNullFields);
+			CollectionAssert.AreEquivalent(new[] { "EmailInbox","ApptEdit" },emailMessageUpdate.HideIn);
+			Assert.AreEqual(B.HideInFlags.EmailInbox|B.HideInFlags.ApptEdit,ApiEmail.FromHideIn(new List<string> { "EmailInbox","ApptEdit","LaterValue","3" }));
+			Assert.AreEqual(B.EmailSentOrReceived.Read,ApiEmail.ParseEnum("Read",B.EmailSentOrReceived.Neither));
+			Assert.AreEqual(B.EmailSentOrReceived.Neither,ApiEmail.ParseEnum("ANewState",B.EmailSentOrReceived.Neither),"A state of a later API.");
+			Assert.AreEqual(B.EmailSentOrReceived.Neither,ApiEmail.ParseEnum("5",B.EmailSentOrReceived.Neither),"Names only, never numbers.");
+			Assert.AreEqual("Out/2026/a.pdf",ApiEmail.ToApiFileName("Out\\2026\\a.pdf"));
+			Assert.AreEqual(DateTime.MinValue,ApiEmail.FromDateTimeOffset(null));
+		}
+
+		[TestMethod]
+		public void AllocatedNames_OnlyRelativeUnderOut_ElseRefusedAsAWhole() {
+			Assert.AreEqual("Out/ab12.pdf",ApiEmail.CheckAllocatedName("Out\\ab12.pdf"));
+			foreach(string bad in new[] { "","../x.pdf","Out/../x.pdf","Out/..","C:/x.pdf","/Out/x.pdf","In/x.pdf","Out/2026/x.pdf","Out/x:y.pdf",
+				"\\\\server\\x.pdf" })
+			{
+				Assert.ThrowsExactly<ApiException>(() => ApiEmail.CheckAllocatedName(bad),"Refused: "+bad);
+			}
+			Assert.IsTrue(ApiEmail.IsInSubfolder("Out\\a.pdf"));
+			Assert.IsFalse(ApiEmail.IsInSubfolder("20261212a.pdf"),"A compose window's file at the folder's root is moved to an allocated name first.");
+		}
+		#endregion Mapping
+
+		#region Messages
+		[TestMethod]
+		public void Insert_Read_Patient_Delete_GoThroughTheApi_NumbersSetBack() {
+			B.EmailMessage emailMessage=NewMessage();
+			long emailMessageNum=B.EmailMessages.Insert(emailMessage);
+			Assert.IsTrue(emailMessageNum>0);
+			Assert.AreEqual(emailMessageNum,emailMessage.EmailMessageNum);
+			Fake.DictMessages[emailMessageNum].SentOrReceived="Received";
+			emailMessage.SentOrReceived=B.EmailSentOrReceived.Received;
+			Assert.AreEqual(B.EmailSentOrReceived.Read,B.EmailMessages.UpdateSentOrReceivedRead(emailMessage));
+			emailMessage.SentOrReceived=B.EmailSentOrReceived.Read;
+			Assert.AreEqual(B.EmailSentOrReceived.Read,B.EmailMessages.UpdateSentOrReceivedRead(emailMessage),"Nothing to do: no call.");
+			emailMessage.PatNum=4002;
+			B.EmailMessages.UpdatePatNum(emailMessage);
+			Assert.AreEqual(4002L,Fake.DictMessages[emailMessageNum].PatNum);
+			B.EmailMessages.Delete(emailMessage);
+			Assert.IsFalse(Fake.DictMessages.ContainsKey(emailMessageNum));
+			B.EmailMessages.Delete(emailMessage);//Gone already: not an error.
+			CollectionAssert.AreEqual(new[] { "POST /emailmessages","POST /emailmessages/"+emailMessageNum+"/Read","POST /emailmessages/"+emailMessageNum+"/Patient",
+				"GET /emailmessages/"+emailMessageNum,"DELETE /emailmessages/"+emailMessageNum,"GET /emailmessages/"+emailMessageNum },Fake.ListRequests);
+		}
+
+		[TestMethod]
+		public void Update_SendsEveryFieldWithIfMatch_ChangedMeanwhileIs412() {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.Insert(emailMessage);
+			emailMessage.Subject="Your visit on Monday";
+			B.EmailMessages.Update(emailMessage,isAttachmentSyncNeeded:false);
+			Assert.AreEqual("Your visit on Monday",Fake.DictMessages[emailMessage.EmailMessageNum].Subject);
+			Assert.IsTrue(_server.GetRequests().Any(x => x.Method=="PUT" && x.GetHeader("If-Match")=="\"m1\""),"The ETag read first.");
+		}
+
+		[TestMethod]
+		public void Send_ForThePurpose_SignedOrDirect_RecordedStateCopiedBack() {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Recall,isSigned:true);
+			Assert.AreEqual(B.EmailSentOrReceived.Sent,emailMessage.SentOrReceived);
+			Assert.IsTrue(emailMessage.EmailMessageNum>0);
+			Assert.AreEqual(7L,emailMessage.UserNum);
+			EmailMessageSend emailMessageSend=JsonSerializer.Deserialize<EmailMessageSend>(Fake.ListBodies.Single(x => x.request=="POST /emailmessages/Send").body,
+				ApiJson.Options)!;
+			Assert.AreEqual("Recall",emailMessageSend.Purpose);
+			Assert.AreEqual(true,emailMessageSend.Sign);
+			Assert.AreEqual(false,emailMessageSend.Direct);
+			Assert.AreEqual(11L,emailMessageSend.EmailAddressNum);
+			Assert.IsTrue(_server.GetRequests().Single(x => x.PathAndQuery.EndsWith("/emailmessages/Send",StringComparison.Ordinal)).GetHeader("Idempotency-Key")!="",
+				"One key per click: a retry is never sent twice.");
+			//The older overload: a person's e-mail is Individual; Direct goes as Direct.
+			B.EmailMessage emailMessageDirect=NewMessage();
+			B.EmailMessages.SendEmail(emailMessageDirect,NewAddress(),null,useDirect:true);
+			Assert.AreEqual(B.EmailSentOrReceived.SentDirect,emailMessageDirect.SentOrReceived);
+			EmailMessageSend emailMessageSendDirect=JsonSerializer.Deserialize<EmailMessageSend>(Fake.ListBodies.Last().body,ApiJson.Options)!;
+			Assert.AreEqual("Individual",emailMessageSendDirect.Purpose);
+			Assert.AreEqual(true,emailMessageSendDirect.Direct);
+		}
+
+		[TestMethod]
+		public void Send_RefusedByTheMailService_RecordedFailed_ReasonThrown() {
+			Fake.SendFailReason="550 mailbox unavailable";
+			B.EmailMessage emailMessage=NewMessage();
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(
+				() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual));
+			Assert.AreEqual("550 mailbox unavailable",ex.Message);
+			Assert.AreEqual(B.EmailSentOrReceived.SendFailed,emailMessage.SentOrReceived);
+		}
+
+		[TestMethod]
+		public void Send_Refusals_AnsweredByTheWindows() {
+			Dictionary<string,Func<EmailSendRefusedException,bool>> dictChecks=new Dictionary<string,Func<EmailSendRefusedException,bool>> {
+				{ EmailApiClient.CodeAddressNotReady,x => x.IsAddressNotReady && !x.IsRecipientSkipped },
+				{ EmailApiClient.CodeOptedOut,x => x.IsRecipientSkipped && x.Reason==EmailRecipients.ReasonOptedOut },
+				{ EmailApiClient.CodeDoNotContact,x => x.IsRecipientSkipped && x.Reason==EmailRecipients.ReasonDoNotContact },
+				{ EmailApiClient.CodeConsentUnknown,x => x.IsRecipientSkipped && x.Status==503 },
+				{ EmailApiClient.CodeUnsubscribePageNotSet,x => x.IsUnsubscribePageNotSet && !x.IsRecipientSkipped },
+			};
+			foreach(KeyValuePair<string,Func<EmailSendRefusedException,bool>> keyValuePair in dictChecks) {
+				Fake.SendRefuseCode=keyValuePair.Key;
+				B.EmailMessage emailMessage=NewMessage();
+				EmailSendRefusedException ex=Assert.ThrowsExactly<EmailSendRefusedException>(
+					() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Confirmation),keyValuePair.Key);
+				Assert.IsTrue(keyValuePair.Value(ex),keyValuePair.Key);
+				Assert.AreEqual(4001L,ex.PatNum);
+				Assert.AreEqual(11L,ex.EmailAddressNum);
+				Assert.AreEqual(0L,emailMessage.EmailMessageNum,"Nothing sent or recorded.");
+				StringAssert.DoesNotMatch(ex.Message,new System.Text.RegularExpressions.Regex("Synthetic detail"),"The problem's detail never reaches the user.");
+			}
+			Fake.SendRefuseCode=EmailApiClient.CodeUnsubscribePageNotSet;
+			EmailSendRefusedException exPage=Assert.ThrowsExactly<EmailSendRefusedException>(
+				() => B.EmailMessages.SendEmail(NewMessage(),NewAddress(),B.EmailPurpose.Recall));
+			StringAssert.Contains(exPage.Message,"Setup > CRM","Says where the unsubscribe page is set.");
+			StringAssert.Contains(exPage.Message,"Unsubscribe page");
+		}
+
+		[TestMethod]
+		public void Send_NoAddressChosen_RefusedWithoutACall() {
+			Assert.ThrowsExactly<ApplicationException>(() => B.EmailMessages.SendEmail(NewMessage(),new B.EmailAddress(),B.EmailPurpose.Statement));
+			Assert.AreEqual(0,Fake.ListRequests.Count);
+		}
+
+		[TestMethod]
+		public void DeleteBeforeDate_TheBackupsArchive_ReturnsHowMany() {
+			Fake.DictMessages[1]=new EmailMessage { EmailMessageNum=1,MsgDateTime=new DateTimeOffset(2020,1,2,0,0,0,TimeSpan.Zero) };
+			Fake.DictMessages[2]=new EmailMessage { EmailMessageNum=2,MsgDateTime=new DateTimeOffset(2026,12,1,0,0,0,TimeSpan.Zero) };
+			Fake.DictMessageVersions[1]=1;
+			Fake.DictMessageVersions[2]=1;
+			Assert.AreEqual(1L,B.EmailMessages.DeleteBeforeDate(new DateTime(2025,1,1)));
+			CollectionAssert.AreEqual(new[] { 2L },Fake.DictMessages.Keys.ToList());
+		}
+		#endregion Messages
+
+		#region The list windows' check
+		[TestMethod]
+		public void Check_SkippedWithReasons_InChunksOfAThousand() {
+			List<EmailRecipient> listRecipients=Enumerable.Range(1,1501).Select(x => new EmailRecipient { PatNum=x,Address="pat"+x+"@example.com",
+				Name="Patient "+x }).ToList();
+			Fake.DictSkipped[3]=EmailRecipients.ReasonOptedOut;
+			Fake.DictSkipped[1200]=EmailRecipients.ReasonDoNotContact;
+			List<EmailRecipientSkipped> listSkipped=EmailRecipients.CheckBeforeSend(B.EmailPurpose.Recall,listRecipients);
+			Assert.AreEqual(2,Fake.CountChecks,"1501 patients: two calls.");
+			CollectionAssert.AreEqual(new[] { 3L,1200L },listSkipped.Select(x => x.PatNum).ToList());
+			Assert.IsTrue(EmailRecipients.IsSkipped(listSkipped,3," PAT3@example.com "));
+			Assert.IsFalse(EmailRecipients.IsSkipped(listSkipped,4,"pat4@example.com"));
+			Assert.AreEqual("These patients are not e-mailed (2):\r\nPatient 3: unsubscribed, or opted out of e-mail in the chart\r\n"
+				+"Patient 1200: the contact preference is Do Not Contact",EmailRecipients.FormatSkipped(listSkipped));
+			EmailCheckPurposeSent("Recall");
+		}
+
+		private void EmailCheckPurposeSent(string purpose) {
+			CheckEmailRecipientsRequest checkEmailRecipientsRequest=JsonSerializer.Deserialize<CheckEmailRecipientsRequest>(
+				Fake.ListBodies.First(x => x.request=="POST /emailmessages/CheckRecipients").body,ApiJson.Options)!;
+			Assert.AreEqual(purpose,checkEmailRecipientsRequest.Purpose);
+		}
+
+		[TestMethod]
+		public void Check_NotRouted_NothingAsked_UnsubscribePageRefusalSaysWhere() {
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			Assert.AreEqual(0,EmailRecipients.CheckBeforeSend(B.EmailPurpose.Confirmation,new List<EmailRecipient> { new EmailRecipient { PatNum=1 } }).Count);
+			Assert.AreEqual(0,Fake.CountChecks);
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Email;
+			Fake.CheckRefuseCode=EmailApiClient.CodeUnsubscribePageNotSet;
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => EmailRecipients.CheckBeforeSend(B.EmailPurpose.Confirmation,
+				new List<EmailRecipient> { new EmailRecipient { PatNum=1,Address="pat1@example.com" } }));
+			Assert.AreEqual(EmailApiClient.CodeUnsubscribePageNotSet,ex.Code);
+			StringAssert.Contains(EmailRecipients.GetUnsubscribePageNotSetText(),"Email > Unsubscribe page");
+		}
+
+		[TestMethod]
+		public void Match_ByPatientAndAddress_ThenPatient_ThenPlace() {
+			List<EmailRecipient> listChunk=new List<EmailRecipient> {
+				new EmailRecipient { PatNum=1,Address="a@example.com",Name="A" },
+				new EmailRecipient { PatNum=1,Address="b@example.com",Name="B" },
+				new EmailRecipient { PatNum=2,Address="c@example.com",Name="C" },
+			};
+			List<EmailRecipientCheckItemsItem> listAnswers=new List<EmailRecipientCheckItemsItem> {
+				new EmailRecipientCheckItemsItem { PatNum=1,Address="B@EXAMPLE.COM",Allowed=false,Reason=EmailRecipients.ReasonInvalidAddress },
+				new EmailRecipientCheckItemsItem { PatNum=1,Address=null,Allowed=true },
+				new EmailRecipientCheckItemsItem { PatNum=2,Address="c@example.com",Allowed=false,Reason="SomethingLater" },
+			};
+			List<EmailRecipientSkipped> listSkipped=EmailRecipients.Match(listChunk,listAnswers);
+			CollectionAssert.AreEqual(new[] { "B","C" },listSkipped.Select(x => x.Name).ToList());
+			Assert.AreEqual("skipped by the OpenPMS API (SomethingLater)",EmailRecipients.GetReasonText("SomethingLater"),"A reason of a later API.");
+		}
+		#endregion The list windows' check
+
+		#region Sign-in
+		[TestMethod]
+		public void SignIn_Browser_TheRedirectComesBackToTheLoopbackListener_TheApiCompletesIt() {
+			string urlOpened="";
+			EmailSignInFlow emailSignInFlow=new EmailSignInFlow(ApiEmail.GetClient(),url => {
+				urlOpened=url;
+				//The browser: Google or Microsoft redirect to the loopback address with the code and the state.
+				System.Threading.Tasks.Task.Run(async () => {
+					using HttpClient httpClient=new HttpClient();
+					await httpClient.GetAsync(Fake.SignInRedirectUri+"?code=synthetic-code&state="+Fake.SignInState);
+				});
+			},(code,uri) => Assert.Fail("No device code for the browser."));
+			emailSignInFlow.BrowserTimeoutOverride=TimeSpan.FromSeconds(30);
+			EmailSignIn emailSignIn=emailSignInFlow.RunAsync(11,EmailSignInMethod.Browser,isDownloading:true,"127.0.0.1",CancellationToken.None)
+				.GetAwaiter().GetResult();
+			Assert.AreEqual(EmailSignInFlow.StatusSignedIn,emailSignIn.Status);
+			Assert.AreEqual("frontdesk@example.com",emailSignIn.SignedInAs);
+			StringAssert.StartsWith(urlOpened,"https://login.example.com/authorize");
+			StringAssert.StartsWith(Fake.SignInRedirectUri,"http://127.0.0.1:");
+			EmailSignInRequest emailSignInRequest=JsonSerializer.Deserialize<EmailSignInRequest>(
+				Fake.ListBodies.First(x => x.request=="POST /emailaddresses/11/SignIn").body,ApiJson.Options)!;
+			Assert.AreEqual(true,emailSignInRequest.Download);
+			Assert.AreEqual("Browser",emailSignInRequest.Method);
+			CompleteEmailAddressSignInRequest completeRequest=JsonSerializer.Deserialize<CompleteEmailAddressSignInRequest>(
+				Fake.ListBodies.First(x => x.request=="POST /emailaddresses/11/CompleteSignIn").body,ApiJson.Options)!;
+			Assert.AreEqual("synthetic-code",completeRequest.Code,"The code goes to the API, which exchanges it; the program keeps no token.");
+		}
+
+		[TestMethod]
+		public void SignIn_DeviceCode_ShownThenPolledUntilSignedIn() {
+			string shown="";
+			EmailSignInFlow emailSignInFlow=new EmailSignInFlow(ApiEmail.GetClient(),url => Assert.Fail("No browser for the device code."),
+				(code,uri) => shown=code+" at "+uri);
+			emailSignInFlow.PollIntervalOverride=TimeSpan.FromMilliseconds(10);
+			EmailSignIn emailSignIn=emailSignInFlow.RunAsync(11,EmailSignInMethod.DeviceCode,isDownloading:false,"localhost",CancellationToken.None)
+				.GetAwaiter().GetResult();
+			Assert.AreEqual(EmailSignInFlow.StatusSignedIn,emailSignIn.Status);
+			Assert.AreEqual("ABCD-EFGH at https://login.example.com/device",shown);
+			Assert.AreEqual(3,Fake.CountSignInReads,"Read until it ended.");
+		}
+
+		[TestMethod]
+		public void SignIn_Texts_RedirectHost() {
+			Assert.AreEqual("localhost",EmailSignInFlow.GetRedirectHost(B.OAuthType.Microsoft,"http://localhost"));
+			Assert.AreEqual("127.0.0.1",EmailSignInFlow.GetRedirectHost(B.OAuthType.Microsoft,"http://127.0.0.1"));
+			Assert.AreEqual("127.0.0.1",EmailSignInFlow.GetRedirectHost(B.OAuthType.Google,"http://localhost"));
+			Assert.AreEqual("The sign-in was cancelled.",EmailSignInFlow.GetFailureText(new EmailSignIn { Status="Failed",Error="access_denied" }));
+			Assert.AreEqual("The sign-in took longer than 10 minutes and expired. Try again.",EmailSignInFlow.GetFailureText(new EmailSignIn { Status="Expired" }));
+			Assert.AreEqual("No password is stored.",EmailCredentialText.GetPasswordText(null));
+			Assert.AreEqual("A password is stored.",
+				EmailCredentialText.GetPasswordText(new EmailAddress { CredentialState=EmailCredentialText.StateStored }));
+			Assert.AreEqual("Signed in as frontdesk@example.com",
+				EmailCredentialText.GetSignInText(new EmailAddress { CredentialState=EmailCredentialText.StateStored,SignedInAs="frontdesk@example.com" }));
+		}
+		#endregion Sign-in
+
+		#region Certificates
+		[TestMethod]
+		public void Certificates_CheckIsADryRun_ReplacingNeedsTheThumbprints_TheTextsSayWhat() {
+			Fake.ListCertificates.Add(new EmailCertificate { Subject="frontdesk@example.com",Thumbprint="OLD1",Purpose="Both",Binding="Address",
+				NotAfter=new DateTimeOffset(2027,1,31,0,0,0,TimeSpan.Zero),IsValidToday=true });
+			EmailApiClient emailApiClient=ApiEmail.GetClient();
+			EmailCertificateImport emailCertificateImportCheck=emailApiClient.ImportCertificate(11,"AAAA","synthetic-password",isDryRun:true,null);
+			CollectionAssert.AreEqual(new[] { "OLD1" },EmailCertificateWindow.GetReplaceThumbprints(emailCertificateImportCheck));
+			Assert.AreEqual(1,Fake.ListCertificates.Count,"The dry run keeps nothing.");
+			StringAssert.Contains(EmailCertificateWindow.DescribeImport(emailCertificateImportCheck),"Replaces, after asking:");
+			StringAssert.Contains(EmailCertificateWindow.GetReplaceQuestion(emailCertificateImportCheck),"OLD1");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => emailApiClient.ImportCertificate(11,"AAAA","synthetic-password",isDryRun:false,null));
+			Assert.AreEqual(EmailCertificateWindow.CodeWouldReplace,ex.Code);
+			emailApiClient.ImportCertificate(11,"AAAA","synthetic-password",isDryRun:false,new List<string> { "OLD1" });
+			CollectionAssert.AreEqual(new[] { "AA11" },Fake.ListCertificates.Select(x => x.Thumbprint).ToList());
+			Assert.AreEqual(422,Assert.ThrowsExactly<ApiException>(() => emailApiClient.ImportCertificate(11,"AAAA","wrong",isDryRun:true,null)).Status);
+			string inStore=EmailCertificateWindow.GetInStoreText(emailApiClient,11,"frontdesk@example.com");
+			StringAssert.Contains(inStore,"frontdesk@example.com, signing and encryption, for the address, valid until");
+			StringAssert.Contains(inStore,"Trusted by a trust anchor of the practice: yes");
+			Assert.IsFalse(Fake.ListBodies.Any(x => x.request.EndsWith("/Certificates",StringComparison.Ordinal) && x.request.StartsWith("GET",StringComparison.Ordinal)
+				&& x.body.Contains("synthetic-password")),"Nothing echoes the password.");
+		}
+
+		[TestMethod]
+		public void CertificateFile_MissingEmptyOrTooLarge_RefusedAsAWhole() {
+			Assert.AreNotEqual("",EmailCertificateWindow.ReadFile("",EmailCertificateWindow.MaxBytesPkcs12).Error);
+			string folder=Path.Combine(Path.GetTempPath(),"opms-email-cert-"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			try {
+				string pathEmpty=Path.Combine(folder,"empty.pfx");
+				File.WriteAllBytes(pathEmpty,Array.Empty<byte>());
+				Assert.AreNotEqual("",EmailCertificateWindow.ReadFile(pathEmpty,EmailCertificateWindow.MaxBytesPkcs12).Error);
+				string pathLarge=Path.Combine(folder,"large.pfx");
+				File.WriteAllBytes(pathLarge,new byte[EmailCertificateWindow.MaxBytesPkcs12+1]);
+				Assert.AreNotEqual("",EmailCertificateWindow.ReadFile(pathLarge,EmailCertificateWindow.MaxBytesPkcs12).Error);
+				string pathOk=Path.Combine(folder,"ok.pfx");
+				File.WriteAllBytes(pathOk,new byte[] { 1,2,3 });
+				EmailCertificateFile emailCertificateFile=EmailCertificateWindow.ReadFile(pathOk,EmailCertificateWindow.MaxBytesPkcs12);
+				Assert.AreEqual("",emailCertificateFile.Error);
+				Assert.AreEqual("AQID",emailCertificateFile.Base64);
+			}
+			finally {
+				Directory.Delete(folder,recursive:true);
+			}
+			Assert.IsTrue(EmailCertificateWindow.MaxBytesPkcs12*4/3<=200000,"Within the specification's bound on Pkcs12 once in base64.");
+			Assert.IsTrue(EmailCertificateWindow.MaxBytesAnchor*4/3<=100000,"Within the bound on Certificate once in base64.");
+		}
+		#endregion Certificates
+
+		#region Edit Patient's opt-out box (OS-OPTOUT)
+		[TestMethod]
+		public void OptOuts_BoxShowsAll_SavesOnlyTheChangedMode_WithIfMatch() {
+			Fake.DictOptOuts[4001]=(new List<string> { "All" },new List<string> { "WebSchedRecall" },3);
+			CommOptOutEdit commOptOutEdit=CommOptOutEdit.Load(4001);
+			Assert.IsTrue(commOptOutEdit.IsTextAll);
+			Assert.IsFalse(commOptOutEdit.IsEmailAll,"A kind other than All is not All.");
+			Assert.AreEqual(CommOptOutSaveOutcome.Saved,commOptOutEdit.Save(isTextAll:true,isEmailAll:true));
+			RecordedRequest recordedRequestPut=_server.GetRequests().Single(x => x.Method=="PUT");
+			Assert.AreEqual("\"o3\"",recordedRequestPut.GetHeader("If-Match"));
+			PatientCommOptOutsUpdate patientCommOptOutsUpdate=JsonSerializer.Deserialize<PatientCommOptOutsUpdate>(recordedRequestPut.Body,ApiJson.Options)!;
+			Assert.IsNull(patientCommOptOutsUpdate.Text,"Text did not change: left out, so its kinds stay.");
+			CollectionAssert.AreEqual(new[] { "All" },patientCommOptOutsUpdate.Email);
+			Assert.IsTrue(commOptOutEdit.IsEmailAll);
+			int countRequests=Fake.ListRequests.Count;
+			Assert.AreEqual(CommOptOutSaveOutcome.Saved,commOptOutEdit.Save(isTextAll:true,isEmailAll:true));
+			Assert.AreEqual(countRequests,Fake.ListRequests.Count,"Nothing changed: no call.");
+			Assert.AreEqual(CommOptOutSaveOutcome.Saved,commOptOutEdit.Save(isTextAll:false,isEmailAll:true));
+			Assert.AreEqual(0,Fake.DictOptOuts[4001].text.Count,"Off is the empty list.");
+		}
+
+		[TestMethod]
+		public void OptOuts_ChangedElsewhere_412RefillsTheBox_NothingSaved() {
+			CommOptOutEdit commOptOutEdit=CommOptOutEdit.Load(4001);
+			Fake.ChangeOptOutsElsewhere(4001,new List<string>(),new List<string> { "All" });
+			Assert.AreEqual(CommOptOutSaveOutcome.ChangedMeanwhile,commOptOutEdit.Save(isTextAll:true,isEmailAll:false));
+			Assert.IsTrue(commOptOutEdit.IsEmailAll,"The box shows what the other computer saved.");
+			Assert.IsFalse(commOptOutEdit.IsTextAll);
+			CollectionAssert.AreEqual(new[] { "All" },Fake.DictOptOuts[4001].email);
+			Assert.AreEqual(0,Fake.DictOptOuts[4001].text.Count,"The refused change was not saved.");
+			StringAssert.Contains(PatientCommOptOutsApi.GetChangedText(),"changed on another computer");
+		}
+
+		[TestMethod]
+		public void OptOuts_ApiDown_UnchangedSaves_ChangeRefused_NeverTheTable() {
+			CommOptOutEdit commOptOutEdit=CommOptOutEdit.Load(4001);
+			commOptOutEdit.FuncIsRoutedOverride=() => throw ApiAreaUnavailableException.MakeNoAddress(ApiArea.CommOptOut);
+			Assert.AreEqual(CommOptOutSaveOutcome.Saved,commOptOutEdit.Save(isTextAll:false,isEmailAll:false),"Nothing to save: the patient saves.");
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => commOptOutEdit.Save(isTextAll:true,isEmailAll:false));
+			Assert.IsNull(commOptOutEdit.CommOptOutDirect,"Never the table.");
+		}
+
+		[TestMethod]
+		public void OptOuts_StatementsNeverOffered_TheApiRefusesThem() {
+			PatientCommOptOutsState state=PatientCommOptOutsApi.Get(4001);
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => PatientCommOptOutsApi.Update(state,
+				new PatientCommOptOutsUpdate { Email=new List<string> { "Statements" } }));
+			Assert.AreEqual(422,ex.Status);
+			Assert.AreEqual(PatientCommOptOutsApi.CodeStatementsNotOptional,ex.Code);
+			Assert.IsNull(PatientCommOptOutsApi.MakeUpdate(state,false,false));
+			Assert.IsFalse(typeof(CommOptOutEdit).GetMethods().Any(x => x.GetParameters().Any(y => y.Name!=null
+				&& y.Name.Contains("Statement",StringComparison.OrdinalIgnoreCase))),"The box offers Text and Email only.");
+		}
+
+		[TestMethod]
+		public void OptOuts_Upsert_RefusedWhenRouted() {
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.CommOptOuts.Upsert(new B.CommOptOut { PatNum=4001 }));
+			StringAssert.Contains(ex.Message,"OpenPMS API");
+			Assert.AreEqual(0,Fake.ListRequests.Count);
+		}
+		#endregion Edit Patient's opt-out box (OS-OPTOUT)
+	}
+}

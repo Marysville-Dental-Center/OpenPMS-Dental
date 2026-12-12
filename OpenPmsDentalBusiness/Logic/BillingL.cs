@@ -56,7 +56,7 @@ namespace OpenPmsDentalBusiness {
 			};
 			sendStatementsIO.ActionSendEmail=(clinicNumPat,emailMessage,emailAddress) => {
 				//If IsCloudStorage==true, then we will end up downloading the file again in EmailMessages.SendEmailUnsecure.
-				EmailMessages.SendEmail(emailMessage,emailAddress);
+				EmailMessages.SendEmail(emailMessage,emailAddress,EmailPurpose.Statement);//OS-EMAIL: a statement always goes (never opted out of).
 			};
 			sendStatementsIO.FuncGetPatientPdfPath=(tempPdfFile,filePath) => {
 				if(!CloudStorage.IsCloudStorage) {

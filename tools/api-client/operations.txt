@@ -191,3 +191,51 @@ respondClearinghouseIntervention
 streamEvents
 # CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): the report types a payer requires for the claim's procedure codes, as Send Claims warnings.
 getClearinghousePayerAttachmentRequirements
+# OS-EMAIL (docs/specs/od-service-jobs-api.md, section 6): the e-mail area's writes, sending and receiving, the addresses' credentials and
+# sign-in, Direct certificates and trust, the Gmail client's secret, Backup's archive and Database Maintenance's e-mail checks. Reads stay direct.
+getEmailAddress
+createEmailAddress
+updateEmailAddress
+deleteEmailAddress
+setEmailAddressPassword
+startEmailAddressSignIn
+getEmailAddressSignIn
+completeEmailAddressSignIn
+signOutEmailAddress
+listEmailAddressCertificates
+importEmailAddressCertificate
+listEmailTrustAnchors
+importEmailTrustAnchor
+getEmailTrust
+trustEmailCorrespondent
+listEmailOAuthClients
+setEmailOAuthClientSecret
+allocateEmailAttach
+getEmailAttach
+createEmailAttach
+deleteEmailAttach
+getEmailAutograph
+createEmailAutograph
+updateEmailAutograph
+deleteEmailAutograph
+getEmailTemplate
+createEmailTemplate
+updateEmailTemplate
+deleteEmailTemplate
+getEmailMessage
+createEmailMessage
+updateEmailMessage
+deleteEmailMessage
+sendEmailMessage
+checkEmailRecipients
+receiveEmailMessages
+setEmailMessageRead
+setEmailMessagePatient
+setEmailMessageAttachments
+decryptEmailMessage
+reprocessEmailMessage
+deleteEmailMessagesBefore
+runEmailMaintenance
+# OS-OPTOUT (with OS-EMAIL): the chart's communication opt-outs, CommOptOutArea on /patients.
+getPatientCommOptOuts
+updatePatientCommOptOuts

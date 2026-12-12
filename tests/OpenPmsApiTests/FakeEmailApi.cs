@@ -1,0 +1,297 @@
+// OS-EMAIL and OS-OPTOUT: the e-mail area and the chart's communication opt-outs of the fake OpenPMS API (docs/specs/od-service-jobs-api.md,
+// section 6; OpenPMS-Dental-API-Service docs/email-area.md and docs/comm-optouts-area.md), served by FakeApiServer when a test sets its Email. In
+// memory: messages (ETag, If-Match, 412), the send with its refusals (409 address_not_ready, opted_out, do_not_contact, unsubscribe_page_not_set;
+// 200 SendFailed), the recipients' check, read and patient, the backup's delete, an address's sign-in (browser and device code), the certificates'
+// import with its dry run and 409 would_replace, and a patient's opt-outs (If-Match, 412, 422 statements_not_optional). Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Email;
+
+namespace OpenPmsApi.Tests {
+	public sealed class FakeEmailApi {
+		private readonly object _lock=new object();
+		private long _numLast=100;
+		///<summary>The messages, by number, as the API records them, and their versions (the ETag).</summary>
+		public Dictionary<long,EmailMessage> DictMessages { get; }=new Dictionary<long,EmailMessage>();
+		public Dictionary<long,int> DictMessageVersions { get; }=new Dictionary<long,int>();
+		///<summary>Every request: "METHOD path".</summary>
+		public List<string> ListRequests { get; }=new List<string>();
+		///<summary>Every body sent, by "METHOD path".</summary>
+		public List<(string request,string body)> ListBodies { get; }=new List<(string,string)>();
+		///<summary>The send is refused with this problem code (409, or 503 for consent_unknown), when set.</summary>
+		public string SendRefuseCode { get; set; }="";
+		///<summary>The mail service refuses the send: recorded SendFailed with this reason, when set.</summary>
+		public string SendFailReason { get; set; }="";
+		///<summary>checkEmailRecipients: the patients skipped, with their reason.</summary>
+		public Dictionary<long,string> DictSkipped { get; }=new Dictionary<long,string>();
+		///<summary>checkEmailRecipients is refused with this problem code (409), when set.</summary>
+		public string CheckRefuseCode { get; set; }="";
+		public int CountChecks { get; set; }
+		///<summary>The redirect address the browser sign-in was started with, and the state it expects back.</summary>
+		public string SignInRedirectUri { get; set; }="";
+		public string SignInState { get; } ="st-"+Guid.NewGuid().ToString("N");
+		///<summary>The device code's reads that still answer Pending.</summary>
+		public int SignInPendingReads { get; set; }=2;
+		public int CountSignInReads { get; set; }
+		///<summary>The certificates the practice's key store holds for an address.</summary>
+		public List<EmailCertificate> ListCertificates { get; }=new List<EmailCertificate>();
+		///<summary>The certificate an import of any file keeps.</summary>
+		public EmailCertificate CertificateInFile { get; set; }=new EmailCertificate { Subject="frontdesk@example.com",Thumbprint="AA11",
+			Purpose="Both",Binding="Address",NotAfter=new DateTimeOffset(2028,1,31,0,0,0,TimeSpan.Zero),IsValidToday=true };
+		///<summary>A patient's opt-outs: (Text kinds, Email kinds, version).</summary>
+		public Dictionary<long,(List<string> text,List<string> email,int version)> DictOptOuts { get; }=
+			new Dictionary<long,(List<string>,List<string>,int)>();
+
+		public static SystemPart MakePart(bool isEmailArea=true,bool isCommOptOutArea=true) {
+			SystemPart systemPart=new SystemPart { Name="email",Enabled=true };
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path=EmailApiClient.ResourcePath,Since="1.0",
+				Operations=ApiRouting.GetOperationIds(ApiArea.Email).ToList(),
+				Features=isEmailArea ? new List<string> { EmailApiClient.FeatureEmailArea } : null });
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path=PatientCommOptOutsApi.ResourcePath,Since="1.0",
+				Operations=ApiRouting.GetOperationIds(ApiArea.CommOptOut).ToList(),
+				Features=isCommOptOutArea ? new List<string> { PatientCommOptOutsApi.FeatureCommOptOutArea } : null });
+			return systemPart;
+		}
+
+		private static string ETagMessage(int version) {
+			return "\"m"+version.ToString(CultureInfo.InvariantCulture)+"\"";
+		}
+
+		private static string ETagOptOuts(int version) {
+			return "\"o"+version.ToString(CultureInfo.InvariantCulture)+"\"";
+		}
+
+		private static T Read<T>(string body) where T:class,new() {
+			return JsonSerializer.Deserialize<T>(body,ApiJson.Options)??new T();
+		}
+
+		private static (int,string,string,string,bool,bool) WithETag((int,string,string,string,bool,bool) answer,string eTag) {
+			return (answer.Item1,answer.Item2,eTag,answer.Item4,answer.Item5,answer.Item6);
+		}
+
+		public (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest,string method,string path) {
+			string[] arrayParts=path.Split('/',StringSplitOptions.RemoveEmptyEntries);
+			string ifMatch=recordedRequest.GetHeader("If-Match");
+			lock(_lock) {
+				ListRequests.Add(method+" "+path);
+				ListBodies.Add((method+" "+path,recordedRequest.Body));
+				if(arrayParts[0]=="patients" && arrayParts.Length==3 && arrayParts[2]=="CommOptOuts") {
+					return AnswerOptOuts(method,long.Parse(arrayParts[1],CultureInfo.InvariantCulture),recordedRequest.Body,ifMatch);
+				}
+				if(arrayParts[0]=="emailaddresses") {
+					return AnswerAddresses(method,arrayParts,recordedRequest.Body);
+				}
+				if(arrayParts[0]=="emailmessages") {
+					return AnswerMessages(method,arrayParts,recordedRequest.Body,ifMatch);
+				}
+			}
+			return FakeApiServer.Problem(404,"not_found","No such path.");
+		}
+
+		#region Messages
+		private (int,string,string,string,bool,bool) AnswerMessages(string method,string[] arrayParts,string body,string ifMatch) {
+			if(arrayParts.Length==1 && method=="POST") {
+				EmailMessageWithAttachments emailMessageWithAttachments=Read<EmailMessageWithAttachments>(body);
+				if(emailMessageWithAttachments.SentOrReceived=="Sent") {
+					return FakeApiServer.Problem(422,"use_send","Only the server sends.");
+				}
+				EmailMessage emailMessage=new EmailMessage { EmailMessageNum=++_numLast,PatNum=emailMessageWithAttachments.PatNum,
+					Subject=emailMessageWithAttachments.Subject,SentOrReceived=emailMessageWithAttachments.SentOrReceived,
+					ToAddress=emailMessageWithAttachments.ToAddress };
+				DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
+				DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
+				return WithETag(FakeApiServer.Json(201,emailMessage),ETagMessage(1));
+			}
+			if(arrayParts.Length==2 && method=="POST" && arrayParts[1]=="Send") {
+				return Send(Read<EmailMessageSend>(body));
+			}
+			if(arrayParts.Length==2 && method=="POST" && arrayParts[1]=="CheckRecipients") {
+				CountChecks++;
+				if(CheckRefuseCode!="") {
+					return FakeApiServer.Problem(409,CheckRefuseCode,"Refused.");
+				}
+				CheckEmailRecipientsRequest checkEmailRecipientsRequest=Read<CheckEmailRecipientsRequest>(body);
+				if(checkEmailRecipientsRequest.Recipients.Count>EmailApiClient.RecipientsMax) {
+					return FakeApiServer.Problem(400,"validation_failed","Too many recipients.");
+				}
+				EmailRecipientCheck emailRecipientCheck=new EmailRecipientCheck();
+				foreach(CheckEmailRecipientsRequestRecipientsItem item in checkEmailRecipientsRequest.Recipients) {
+					bool isSkipped=DictSkipped.TryGetValue(item.PatNum,out string? reason);
+					emailRecipientCheck.Items.Add(new EmailRecipientCheckItemsItem { PatNum=item.PatNum,Address=item.Address,Allowed=!isSkipped,
+						Reason=isSkipped ? reason! : "" });
+				}
+				return FakeApiServer.Json(200,emailRecipientCheck);
+			}
+			if(arrayParts.Length==2 && method=="POST" && arrayParts[1]=="DeleteBefore") {
+				DeleteEmailMessagesBeforeRequest deleteEmailMessagesBeforeRequest=Read<DeleteEmailMessagesBeforeRequest>(body);
+				List<long> listNums=DictMessages.Values.Where(x => x.MsgDateTime!=null && x.MsgDateTime<=deleteEmailMessagesBeforeRequest.DateTime)
+					.Select(x => x.EmailMessageNum!.Value).ToList();
+				listNums.ForEach(x => DictMessages.Remove(x));
+				return FakeApiServer.Json(200,new DeleteEmailMessagesBeforeResponse { Deleted=listNums.Count });
+			}
+			if(arrayParts.Length<2 || !long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long num)) {
+				return FakeApiServer.Problem(404,"not_found","No such path.");
+			}
+			if(!DictMessages.TryGetValue(num,out EmailMessage? emailMessageStored)) {
+				return FakeApiServer.Problem(404,"not_found","No such message.");
+			}
+			int version=DictMessageVersions[num];
+			if(arrayParts.Length==2 && method=="GET") {
+				return WithETag(FakeApiServer.Json(200,emailMessageStored),ETagMessage(version));
+			}
+			if(arrayParts.Length==2 && (method=="PUT" || method=="DELETE") && ifMatch!=ETagMessage(version)) {
+				return FakeApiServer.Problem(412,"precondition_failed","Changed meanwhile.");
+			}
+			if(arrayParts.Length==2 && method=="PUT") {
+				EmailMessageUpdate emailMessageUpdate=Read<EmailMessageUpdate>(body);
+				emailMessageStored.Subject=emailMessageUpdate.Subject;
+				emailMessageStored.PatNum=emailMessageUpdate.PatNum;
+				DictMessageVersions[num]=version+1;
+				return WithETag(FakeApiServer.Json(200,emailMessageStored),ETagMessage(version+1));
+			}
+			if(arrayParts.Length==2 && method=="DELETE") {
+				DictMessages.Remove(num);
+				return (204,"","","",false,false);
+			}
+			if(arrayParts.Length==3 && method=="POST" && arrayParts[2]=="Read") {
+				bool isRead=Read<SetEmailMessageReadRequest>(body).Read;
+				emailMessageStored.SentOrReceived=isRead ? "Read" : "Received";
+				DictMessageVersions[num]=version+1;
+				return FakeApiServer.Json(200,emailMessageStored);
+			}
+			if(arrayParts.Length==3 && method=="POST" && arrayParts[2]=="Patient") {
+				emailMessageStored.PatNum=Read<SetEmailMessagePatientRequest>(body).PatNum;
+				DictMessageVersions[num]=version+1;
+				return FakeApiServer.Json(200,emailMessageStored);
+			}
+			return FakeApiServer.Problem(404,"not_found","No such path.");
+		}
+
+		private (int,string,string,string,bool,bool) Send(EmailMessageSend emailMessageSend) {
+			if(SendRefuseCode!="") {
+				return FakeApiServer.Problem(SendRefuseCode==EmailApiClient.CodeConsentUnknown ? 503 : 409,SendRefuseCode,"Refused.");
+			}
+			EmailMessage emailMessage=new EmailMessage { EmailMessageNum=emailMessageSend.EmailMessageNum??++_numLast,PatNum=emailMessageSend.PatNum,
+				Subject=emailMessageSend.Subject,ToAddress=emailMessageSend.ToAddress,UserNum=7,
+				MsgDateTime=new DateTimeOffset(2026,12,12,9,30,0,TimeSpan.Zero) };
+			if(SendFailReason!="") {
+				emailMessage.SentOrReceived="SendFailed";
+				emailMessage.FailReason=SendFailReason;
+			}
+			else {
+				emailMessage.SentOrReceived=emailMessageSend.Direct==true ? "SentDirect" : "Sent";
+			}
+			DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
+			DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
+			return FakeApiServer.Json(200,emailMessage);
+		}
+		#endregion Messages
+
+		#region Addresses
+		private (int,string,string,string,bool,bool) AnswerAddresses(string method,string[] arrayParts,string body) {
+			if(arrayParts.Length==2 && arrayParts[1]=="Trust" && method=="GET") {
+				EmailTrustList emailTrustList=new EmailTrustList();
+				emailTrustList.Items.Add(new EmailTrustListItemsItem { Address="frontdesk@example.com",Trusted=true,UntrustedCount=0 });
+				return FakeApiServer.Json(200,emailTrustList);
+			}
+			if(arrayParts.Length!=3 || !long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long emailAddressNum)) {
+				return FakeApiServer.Problem(404,"not_found","No such path.");
+			}
+			switch(arrayParts[2]) {
+				case "SignIn" when method=="POST": {
+					EmailSignInRequest emailSignInRequest=Read<EmailSignInRequest>(body);
+					EmailSignIn emailSignIn=new EmailSignIn { EmailAddressNum=emailAddressNum,Status=EmailSignInFlow.StatusPending,State=SignInState,
+						ExpiresAt=DateTimeOffset.UtcNow.AddMinutes(10) };
+					if(emailSignInRequest.Method=="DeviceCode") {
+						emailSignIn.UserCode="ABCD-EFGH";
+						emailSignIn.VerificationUri="https://login.example.com/device";
+					}
+					else {
+						SignInRedirectUri=emailSignInRequest.RedirectUri??"";
+						emailSignIn.AuthorizeUrl="https://login.example.com/authorize?state="+SignInState;
+					}
+					return FakeApiServer.Json(200,emailSignIn);
+				}
+				case "SignIn" when method=="GET": {
+					CountSignInReads++;
+					bool isPending=CountSignInReads<=SignInPendingReads;
+					return FakeApiServer.Json(200,new EmailSignIn { EmailAddressNum=emailAddressNum,State=SignInState,
+						Status=isPending ? EmailSignInFlow.StatusPending : EmailSignInFlow.StatusSignedIn,SignedInAs=isPending ? null : "frontdesk@example.com",
+						ExpiresAt=DateTimeOffset.UtcNow.AddMinutes(10) });
+				}
+				case "CompleteSignIn": {
+					CompleteEmailAddressSignInRequest completeRequest=Read<CompleteEmailAddressSignInRequest>(body);
+					if(completeRequest.State!=SignInState) {
+						return FakeApiServer.Problem(409,"sign_in_not_pending","No such sign-in.");
+					}
+					bool isSignedIn=!string.IsNullOrEmpty(completeRequest.Code) && completeRequest.Error==null;
+					return FakeApiServer.Json(200,new EmailSignIn { EmailAddressNum=emailAddressNum,State=SignInState,
+						Status=isSignedIn ? EmailSignInFlow.StatusSignedIn : EmailSignInFlow.StatusFailed,Error=completeRequest.Error,
+						SignedInAs=isSignedIn ? "frontdesk@example.com" : null,ReadAccessGranted=isSignedIn,ExpiresAt=DateTimeOffset.UtcNow.AddMinutes(10) });
+				}
+				case "Certificates" when method=="GET": {
+					EmailCertificateList emailCertificateList=new EmailCertificateList();
+					emailCertificateList.Items.AddRange(ListCertificates);
+					return FakeApiServer.Json(200,emailCertificateList);
+				}
+				case "Certificates" when method=="POST": {
+					ImportEmailAddressCertificateRequest importRequest=Read<ImportEmailAddressCertificateRequest>(body);
+					if(importRequest.Password!="synthetic-password") {
+						return FakeApiServer.Problem(422,"wrong_password","The password does not open the file.");
+					}
+					EmailCertificateImport emailCertificateImport=new EmailCertificateImport();
+					emailCertificateImport.Kept.Add(CertificateInFile);
+					emailCertificateImport.Replaced.AddRange(ListCertificates.Where(x => x.Purpose==CertificateInFile.Purpose
+						&& x.Thumbprint!=CertificateInFile.Thumbprint));
+					if(importRequest.DryRun==true) {
+						return FakeApiServer.Json(200,emailCertificateImport);
+					}
+					List<string> listAllowed=importRequest.ReplaceThumbprints??new List<string>();
+					if(emailCertificateImport.Replaced.Any(x => !listAllowed.Contains(x.Thumbprint))) {
+						return FakeApiServer.Problem(409,EmailCertificateWindow.CodeWouldReplace,"The import would replace certificates.");
+					}
+					ListCertificates.RemoveAll(x => emailCertificateImport.Replaced.Any(y => y.Thumbprint==x.Thumbprint));
+					ListCertificates.Add(CertificateInFile);
+					return FakeApiServer.Json(200,emailCertificateImport);
+				}
+			}
+			return FakeApiServer.Problem(404,"not_found","No such path.");
+		}
+		#endregion Addresses
+
+		#region Opt-outs
+		private (int,string,string,string,bool,bool) AnswerOptOuts(string method,long patNum,string body,string ifMatch) {
+			if(!DictOptOuts.TryGetValue(patNum,out (List<string> text,List<string> email,int version) state)) {
+				state=(new List<string>(),new List<string>(),1);
+			}
+			if(method=="PUT") {
+				if(ifMatch!=ETagOptOuts(state.version)) {
+					return FakeApiServer.Problem(412,"precondition_failed","Changed meanwhile.");
+				}
+				PatientCommOptOutsUpdate patientCommOptOutsUpdate=Read<PatientCommOptOutsUpdate>(body);
+				if((patientCommOptOutsUpdate.Text??new List<string>()).Concat(patientCommOptOutsUpdate.Email??new List<string>()).Contains("Statements")) {
+					return FakeApiServer.Problem(422,PatientCommOptOutsApi.CodeStatementsNotOptional,"Statements are not optional.");
+				}
+				state=(patientCommOptOutsUpdate.Text??state.text,patientCommOptOutsUpdate.Email??state.email,state.version+1);
+				DictOptOuts[patNum]=state;
+			}
+			PatientCommOptOuts patientCommOptOuts=new PatientCommOptOuts { PatNum=patNum,Text=state.text.ToList(),Email=state.email.ToList() };
+			return WithETag(FakeApiServer.Json(200,patientCommOptOuts),ETagOptOuts(state.version));
+		}
+
+		///<summary>Moves a patient's opt-outs as another computer (or the patient's unsubscribe link) does.</summary>
+		public void ChangeOptOutsElsewhere(long patNum,List<string> listText,List<string> listEmail) {
+			lock(_lock) {
+				int version=DictOptOuts.TryGetValue(patNum,out (List<string> text,List<string> email,int version) state) ? state.version : 1;
+				DictOptOuts[patNum]=(listText,listEmail,version+1);
+			}
+		}
+		#endregion Opt-outs
+	}
+}

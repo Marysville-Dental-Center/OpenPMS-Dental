@@ -97,6 +97,10 @@ namespace OpenPmsApi.Tests {
 				x => { x.MaxLength=255; x.MaxItems=100; });
 			Add("Comm","People and sources","Comm.LeadSources","Lead sources, in the order offered","TextList","Setting","[]","Setup",
 				x => { x.MaxLength=100; x.MaxItems=100; });
+			//OS-OPTOUT: the practice's unsubscribe page, which every bulk e-mail links to (none until the practice sets it), and how long a link works.
+			Add("Comm","Email","Comm.Email.UnsubscribePageUrl","Unsubscribe page","Text","Setting","\"\"","Setup",
+				x => { x.MaxLength=255; x.Description="The page of the practice's website that takes a patient's unsubscribe link. No bulk e-mail is sent until it is set."; });
+			Add("Comm","Email","Comm.Email.UnsubscribeLinkDays","An unsubscribe link works for","Integer","Constant","730","",x => x.Unit="days");
 			Add("Comm","Fixed values","Comm.Inbox.ClosedDays","Closed items listed for","Integer","Constant","4","",x => x.Unit="days");
 			Add("Comm","Fixed values","Comm.TextPollSeconds","Texts are read every","Integer","Constant","60","",x => x.Unit="seconds");
 			_dictValues["Comm"]["Comm.ExcludedUserNames"]=new JsonArray("webapp");

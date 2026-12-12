@@ -469,14 +469,8 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			EmailAddress emailAddress=emailPreview.EmailAddressPreview;
-			//The raw encrypted message is in RawEmailIn. The body held it too until received mail moved to MimeKit; it now says the message could not be
-			//decrypted. A row older than RawEmailIn has the raw message in its body only.
-			string strRawEmail=_emailMessage.RawEmailIn;
-			if(string.IsNullOrWhiteSpace(strRawEmail)) {
-				strRawEmail=_emailMessage.BodyText;
-			}
 			try {
-				_emailMessage=EmailMessages.ProcessRawEmailMessageIn(strRawEmail,_emailMessage.EmailMessageNum,emailAddress,isAck:true,_emailMessage.SentOrReceived);//Does not change read status of email regardless of success.
+				_emailMessage=EmailMessages.DecryptReceived(_emailMessage,emailAddress);//OS-EMAIL: decryptEmailMessage. Keeps the read status.
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Decryption failed.")+"\r\n"+ex.Message);
@@ -564,7 +558,7 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			EmailAddress emailAddressReceived=EmailAddresses.GetFirstOrDefault(x => x.EmailUsername==_emailMessage.RecipientAddress);
 			try {
-				_emailMessage=EmailMessages.ProcessRawEmailMessageIn(_emailMessage.RawEmailIn,_emailMessage.EmailMessageNum,emailAddressReceived,isAck:false,_emailMessage.SentOrReceived);//Does not change read status of email regardless of success.
+				_emailMessage=EmailMessages.ReprocessReceived(_emailMessage,emailAddressReceived);//OS-EMAIL: reprocessEmailMessage. Keeps the read status.
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Refreshing failed.")+"\r\n"+ex.Message);
@@ -788,21 +782,8 @@ namespace OpenPmsDental {
 				toolBarSend.Enabled=true;
 				return;
 			}
-			if(emailAddress.AuthenticationType==OAuthType.Microsoft && !IsMicrosoftSignInUsable(emailAddress)) {
-				//Not signed in, or a sign-in made under Open Dental's app registration: no Microsoft call can use it.
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This email address needs to be re-authenticated. Sign into this email through Microsoft 365?")
-					|| !SignInMicrosoftAgain(emailAddress))
-				{
-					toolBarSend.Enabled=true;
-					return;//Cancelled, failed, or the user wants to sign in from the setup window.
-				}
-			}
-			if(emailAddress.AuthenticationType==OAuthType.Google && GoogleTokenCache.NeedsReauthorization(emailAddress)) {
-				//Blank or legacy refresh token, or Google refused it earlier in this session. No Google call is made.
-				MessageBox.Show(this,GoogleAuthException.GetNeedsAuthorizationMessage(emailAddress.EmailUsername));
-				toolBarSend.Enabled=true;
-				return;
-			}
+			//OS-EMAIL: the OpenPMS API holds the address's password or Gmail and Microsoft 365 sign-in and sends; a send it cannot make for want of a
+			//usable one (409 address_not_ready) is answered below with the address's sign-in.
 			//If default autograph is HTML send the whole email as HTML.
 			EmailAutograph emailAutograph=FindDefaultEmailAutograph();
 			if(emailAutograph!=null && EmailAutographs.IsAutographHTML(emailAutograph.AutographText) && _emailMessage.HtmlType==EmailType.Regular) {
@@ -826,28 +807,30 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			SaveMsg();
-			System.Security.Cryptography.X509Certificates.X509Certificate2 x509Certificate2=null;
-			//By this point, we are confident we have selected the correct EmailAddress object.  Use the appropriate cert/sig for this address.
-			if(emailPreview.IsSigned) { 
-				x509Certificate2=EmailMessages.GetCertFromPrivateStore(emailAddress.EmailUsername);
-			}
+			EmailSentOrReceived emailSentOrReceivedOld=_emailMessage.SentOrReceived;
 			_emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 			try{
-				EmailMessages.SendEmail(_emailMessage,emailAddress,x509Certificate2);
+				//By this point, we are confident we have selected the correct EmailAddress object. Signed with the address's own certificate, which
+				//the OpenPMS API keeps (Sign).
+				EmailMessages.SendEmail(_emailMessage,emailAddress,EmailPurpose.Individual,isSigned:emailPreview.IsSigned);
+			}
+			catch(OpenPmsDentalBusiness.Api.Email.EmailSendRefusedException ex) when(ex.IsAddressNotReady) {
+				//The mailbox has to sign in again (revoked, expired, password reset) or its password be typed again. Nothing was sent or recorded, so
+				//sending again afterwards can't duplicate it.
+				Cursor=Cursors.Default;
+				_emailMessage.SentOrReceived=emailSentOrReceivedOld;
+				if(MsgBox.Show(this,MsgBoxButtons.YesNo,ex.Message+"\r\n\r\n"+Lan.g(this,"Open the address's setup to sign in or type the password now?"))
+					&& OpenAddressSetup(emailAddress))
+				{
+					MsgBox.Show(this,"Click Send to send the message.");
+				}
+				toolBarSend.Enabled=true;
+				return;
 			}
 			catch(Exception ex){
 				Cursor=Cursors.Default;
-				Microsoft365Exception microsoft365Exception=EmailMessages.FindException<Microsoft365Exception>(ex);
-				if(emailAddress.AuthenticationType==OAuthType.Microsoft && microsoft365Exception!=null && microsoft365Exception.IsAuthError) {
-					//The mailbox has to sign in again (revoked, expired, password reset) or grant a permission. The stored sign-in is not cleared
-					//automatically: the user decides. A refused request was not sent, so sending again after signing in can't duplicate it.
-					if(MsgBox.Show(this,MsgBoxButtons.YesNo,ex.Message+"\r\n\r\n"+Lan.g(this,"Sign in to Microsoft 365 again now?"))
-						&& SignInMicrosoftAgain(emailAddress))
-					{
-						MsgBox.Show(this,"Signed in. Click Send to send the message.");
-					}
-					toolBarSend.Enabled=true;
-					return;
+				if(_emailMessage.SentOrReceived==EmailSentOrReceived.Sent) {
+					_emailMessage.SentOrReceived=emailSentOrReceivedOld;//Not recorded as sent (a refused request); a failed send is recorded SendFailed.
 				}
 				string errMsg=Lan.g(this,"Failed to send email.")+"\r\n"+Lan.g(this, "Click Details to see the error message from the Email Client.");
 				FriendlyException.Show(errMsg, ex);
@@ -861,75 +844,16 @@ namespace OpenPmsDental {
 			Close();//this form can be opened modelessly.
 		}
 
-		///<summary>True if a Microsoft 365 address holds an account marker and an osd1$ MSAL cache this program can decrypt. A blank value, or a cache
-		///issued under Open Dental's app registration, means the mailbox has to sign in again.</summary>
-		private bool IsMicrosoftSignInUsable(EmailAddress emailAddress) {
-			if(string.IsNullOrEmpty(emailAddress.AccessToken) || string.IsNullOrEmpty(emailAddress.RefreshToken)) {
+		///<summary>OS-EMAIL: opens Edit Email Address for the sending address, where its password is typed or its Gmail or Microsoft 365 sign-in made
+		///again at the OpenPMS API (the API keeps them). Returns true if the window was saved.</summary>
+		private bool OpenAddressSetup(EmailAddress emailAddress) {
+			if(emailAddress.UserNum!=Security.CurUser.UserNum && !Security.IsAuthorized(EnumPermType.Setup)) {//A user's own address, or Setup.
 				return false;
 			}
-			return OpenPmsDentalBusiness.VendorDirect.SecretValue.Read(emailAddress.RefreshToken,OpenPmsDentalBusiness.VendorDirect.LegacyPolicy.RejectPlaintext).Status
-				==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.Ok;
-		}
-
-		///<summary>Signs a Microsoft 365 address in again interactively (system browser or device code, with the office's own app registration) and
-		///saves the new sign-in to the address. The account must be the address's own (mail or user principal name, ignoring case). Returns true if
-		///the address is signed in now.</summary>
-		private bool SignInMicrosoftAgain(EmailAddress emailAddress) {
-			string emailUsername=emailAddress.EmailUsername;
-			bool includeMailRead=emailAddress.DownloadInbox;
-			MicrosoftTokenHelper microsoftToken=null;
-			Exception exception=null;
-			System.Threading.CancellationTokenSource cancellationTokenSource=new System.Threading.CancellationTokenSource();
-			ProgressWin progressWin=new ProgressWin();
-			progressWin.StartingMessage=Lan.g(this,"Waiting for the Microsoft 365 sign-in in the browser")+"...";
-			progressWin.ActionCancel=() => cancellationTokenSource.Cancel();
-			progressWin.ActionMain=() => {
-				try {
-					microsoftToken=VendorHttp.RunSync(() => MicrosoftApiConnector.GetAccessToken(emailUsername,"",includeMailRead,cancellationTokenSource.Token));
-				}
-				catch(Exception ex) {
-					exception=ex;//Kept here: ProgressWin would rethrow only an inner exception.
-				}
-			};
-			try {
-				progressWin.ShowDialog();
-			}
-			catch(Exception ex) {
-				exception=ex;
-			}
-			if(progressWin.IsCancelled) {
-				cancellationTokenSource.Cancel();
-				return false;
-			}
-			if(exception!=null) {
-				FriendlyException.Show(Lan.g(this,"Microsoft 365 sign-in failed."),exception);
-				return false;
-			}
-			if(microsoftToken==null || (microsoftToken.AccessToken=="" && microsoftToken.ErrorMessage=="")) {
-				return false; //Authentication was cancelled so do nothing.
-			}
-			if(microsoftToken.ErrorMessage!="") {
-				MessageBox.Show(this,microsoftToken.ErrorMessage);
-				return false;
-			}
-			if(!string.Equals(microsoftToken.EmailAddress.Trim(),emailAddress.EmailUsername.Trim(),StringComparison.OrdinalIgnoreCase)) {
-				//The sign-in already refuses another account; this also catches an address whose user name is the UPN while mail differs.
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,Lan.g(this,"Signed in as")+" "+microsoftToken.EmailAddress+". "
-					+Lan.g(this,"Keep this sign-in for")+" "+emailAddress.EmailUsername+"?"))
-				{
-					return false;
-				}
-			}
-			emailAddress.AccessToken=microsoftToken.AccessToken;//The account marker, not a bearer token.
-			emailAddress.RefreshToken=microsoftToken.AccountInfo;//The osd1$ MSAL cache.
-			if(emailAddress.DownloadInbox) {
-				emailAddress.Pop3ServerIncoming="pop.outlook.com"; //This field was also cleared and needs to be populated.
-			}
-			EmailAddresses.Update(emailAddress);
-			Microsoft365Session.Forget(emailAddress.EmailAddressNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Microsoft 365 signed in for EmailAddressNum "+POut.Long(emailAddress.EmailAddressNum));
-			DataValid.SetInvalid(InvalidType.Email);
-			return true;
+			EmailAddress emailAddressDb=EmailAddresses.GetOneFromDb(emailAddress.EmailAddressNum)??emailAddress;
+			using FormEmailAddressEdit formEmailAddressEdit=new FormEmailAddressEdit(emailAddressDb);
+			formEmailAddressEdit.ShowDialog();
+			return formEmailAddressEdit.DialogResult==DialogResult.OK;
 		}
 
 		private void butCancel_Click(object sender, System.EventArgs e) {

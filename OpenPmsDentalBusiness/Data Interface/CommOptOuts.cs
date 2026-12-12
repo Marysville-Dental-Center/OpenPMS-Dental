@@ -78,6 +78,10 @@ namespace OpenPmsDentalBusiness{
 
 		public static void Upsert(CommOptOut commOptOut) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.CommOptOut)) {
+				//OS-OPTOUT: the OpenPMS API is the one writer of commoptout (updatePatientCommOptOuts, Api.Email.CommOptOutEdit).
+				throw new ApplicationException("Communication opt-outs are saved through the OpenPMS API.");
+			}
 			//This assures one-to-one with patient table.  Also safe for concurrent editing.
 			CommOptOut commOptOutDb=null;
 			if(commOptOut.PatNum>0){

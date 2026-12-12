@@ -25,6 +25,9 @@ namespace OpenPmsDental {
 		public static readonly EnumIcons[] ArrayIconsImageListMailboxes=new EnumIcons[] { EnumIcons.Inbox,EnumIcons.Send };
 		///<summary>Do not access directly.  Instead use AddressInbox.</summary>
 		private EmailAddress _emailAddress=null;
+		///<summary>OS-EMAIL: the inbox refreshes when the OpenPMS API records received mail (its own checks at the Inbox Receive Interval, or a
+		///download this window asked for that outlasted its wait). Null when the sign-in's event stream does not run.</summary>
+		private OpenPmsDentalBusiness.Api.ApiEventSubscription _apiEventSubscriptionReceived;
 		private bool _hasBeenScaledForZoom=false;
 		///<summary>Should always match the combobox 1:1.</summary>
 		///<summary>Unfiltered list of emails showing in the Inbox.</summary>
@@ -120,7 +123,32 @@ namespace OpenPmsDental {
 				}
 				throw ex;
 			}
+			StartEvents();
 			Cursor=Cursors.Default;
+		}
+
+		///<summary>OS-EMAIL: subscribes to emailmessage.received while the window is open, when the sign-in's event stream runs; the Refresh button
+		///stays either way.</summary>
+		private void StartEvents() {
+			OpenPmsDentalBusiness.Api.ApiEventStream apiEventStream=OpenPmsDentalBusiness.Api.ApiConnection.GetEvents();
+			if(apiEventStream==null) {
+				return;
+			}
+			_apiEventSubscriptionReceived=apiEventStream.Subscribe(OpenPmsDentalBusiness.Api.Email.EmailApiClient.EventReceived,x => RefreshForEvent(),
+				() => RefreshForEvent(),x => BeginInvoke(x));
+			FormClosed+=(sender,e) => {
+				_apiEventSubscriptionReceived?.Dispose();
+				_apiEventSubscriptionReceived=null;
+			};
+		}
+
+		///<summary>On the UI thread: the inbox read again from the database, the selection kept.</summary>
+		private void RefreshForEvent() {
+			if(IsDisposed || GetSelectedAddress()==null) {
+				return;
+			}
+			_isRefreshInbox=true;
+			FillGridInbox();
 		}
 
 		private void LayoutMenu() {
@@ -740,6 +768,7 @@ namespace OpenPmsDental {
 				FileAtoZ.Copy(smimeP7sFilePath,localFile,FileAtoZSourceDestination.AtoZToLocal);
 				X509Certificate2 x509Certificate2=EmailMessages.GetEmailSignatureFromSmimeP7sFile(localFile);
 				using FormEmailDigitalSignature formEmailDigitalSignature=new FormEmailDigitalSignature(x509Certificate2);
+				formEmailDigitalSignature.EmailAttachNum=emailMessage.Attachments[i].EmailAttachNum;
 				if(formEmailDigitalSignature.ShowDialog()==DialogResult.OK) {
 					Cursor=Cursors.WaitCursor;
 					//If the user just added trust, then refresh to pull the newly added certificate into the memory cache.

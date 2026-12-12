@@ -14,6 +14,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Email;
 using CodeBase;
 using System.Linq;
 using OpenPmsDentalBusiness.Softphone;
@@ -678,6 +679,53 @@ namespace OpenPmsDental{
 			}*/
 		}
 
+		///<summary>OS-EMAIL: asks the OpenPMS API which selected rows it would skip for a confirmation e-mail (checkEmailRecipients, Purpose
+		///Confirmation; the guarantor's address when families are grouped), deselects them and shows them with their reasons. False, having said why,
+		///when nothing is to be sent: the API could not be asked or refused, or every selected row is skipped.</summary>
+		private bool CheckEmailRecipients() {
+			string columnPatNum=checkGroupFamilies.Checked ? "Guarantor" : "PatNum";
+			string columnEmail=checkGroupFamilies.Checked ? "guarEmail" : "email";
+			List<EmailRecipient> listRecipients=new List<EmailRecipient>();
+			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
+				DataRow dataRow=_tableAppointments.Rows[gridMain.SelectedIndices[i]];
+				long patNum=PIn.Long(dataRow[columnPatNum].ToString());
+				string address=dataRow[columnEmail].ToString();
+				if(listRecipients.Exists(x => x.PatNum==patNum && string.Equals(x.Address,address,StringComparison.OrdinalIgnoreCase))) {
+					continue;//A family's guarantor is asked about once.
+				}
+				listRecipients.Add(new EmailRecipient { PatNum=patNum,Address=address,
+					Name=dataRow["FName"].ToString()+" "+dataRow["LName"].ToString() });
+			}
+			List<EmailRecipientSkipped> listSkipped;
+			Cursor=Cursors.WaitCursor;
+			try {
+				listSkipped=EmailRecipients.CheckBeforeSend(EmailPurpose.Confirmation,listRecipients);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				Cursor=Cursors.Default;
+				string message=ex.Code==EmailApiClient.CodeUnsubscribePageNotSet ? EmailRecipients.GetUnsubscribePageNotSetText() : ex.Message;
+				MessageBox.Show(this,Lan.g(this,"No e-mail was sent.")+"\r\n"+message,Text);
+				return false;
+			}
+			Cursor=Cursors.Default;
+			if(listSkipped.Count==0) {
+				return true;
+			}
+			for(int i=gridMain.SelectedIndices.Length-1;i>=0;i--) {
+				DataRow dataRow=_tableAppointments.Rows[gridMain.SelectedIndices[i]];
+				if(EmailRecipients.IsSkipped(listSkipped,PIn.Long(dataRow[columnPatNum].ToString()),dataRow[columnEmail].ToString())) {
+					gridMain.SetSelected(gridMain.SelectedIndices[i],false);
+				}
+			}
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkipped));
+			msgBoxCopyPaste.ShowDialog();
+			if(gridMain.SelectedIndices.Length==0) {
+				MsgBox.Show(this,"No e-mail is sent: every selected patient is skipped.");
+				return false;
+			}
+			return true;
+		}
+
 		private void butEmail_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)){
 				return;
@@ -734,11 +782,17 @@ namespace OpenPmsDental{
 					MessageBox.Show(Lan.g(this,"Selected patients skipped due to missing email addresses: ")+skipped.ToString());
 				}
 			}
+			//OS-EMAIL: the OpenPMS API says first which patients it would skip (unsubscribed or opted out, Do Not Contact, no or invalid address);
+			//they are deselected and shown.
+			if(!CheckEmailRecipients()) {
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Send email to all of the selected patients?")) {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
 			EmailMessage emailMessage;
+			List<EmailRecipientSkipped> listSkippedSending=new List<EmailRecipientSkipped>();
 			string confirmationMessage="";
 			List<long> listPatNumsSelected=new List<long>();
 			List<long> listPatNumsFailed=new List<long>();
@@ -799,7 +853,19 @@ namespace OpenPmsDental{
 				emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 				emailMessage.MsgType=EmailMessageSource.Confirmation;
 				try {
-					EmailMessages.SendEmail(emailMessage,emailAddress);
+					EmailMessages.SendEmail(emailMessage,emailAddress,EmailPurpose.Confirmation);
+				}
+				catch(EmailSendRefusedException ex) when(ex.IsRecipientSkipped) {
+					//Its state changed since the check: shown with the others at the end, the same way; its appointments are not marked.
+					listSkippedSending.Add(EmailRecipients.FromRefusal(ex,emailMessage.ToAddress,patient.GetNameFirstOrPreferred()));
+					listAptNumsToUpdate.Clear();
+					continue;
+				}
+				catch(EmailSendRefusedException ex) when(ex.IsUnsubscribePageNotSet) {
+					Cursor=Cursors.Default;
+					MessageBox.Show(this,ex.Message,Text);
+					FillMain();
+					return;
 				}
 				catch (Exception ex){
 					listPatNumsFailed.Add(emailMessage.PatNum);
@@ -815,6 +881,10 @@ namespace OpenPmsDental{
 				listAptNumsToUpdate.Clear();
 			}
 			Cursor=Cursors.Default;
+			if(listSkippedSending.Count>0) {
+				using MsgBoxCopyPaste msgBoxCopyPasteSkipped=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkippedSending));
+				msgBoxCopyPasteSkipped.ShowDialog();
+			}
 			if(listPatNumsFailed.Count==gridMain.SelectedIndices.Length){ //all failed
 				//no need to refresh
 				if(DialogResult.Yes != MessageBox.Show(Lan.g(this,"All emails failed. Possibly due to invalid email addresses, a loss of connectivity, or a firewall blocking communication.  Would you like to see additional details?"),"",MessageBoxButtons.YesNo)){

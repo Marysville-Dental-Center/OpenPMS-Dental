@@ -590,6 +590,7 @@ OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	textUsername	204,8	188,23
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	label3	8,8	190,23	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	textPassword	70,0	188,23	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	labelPassword	0,0	64,23	
+OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	labelPasswordStatus	266,0	156,23	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	textPort	196,118	56,23	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	label5	8,118	182,23	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	label6	258,118	192,23	
@@ -624,7 +625,7 @@ OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	radioPassword	8,23	75,20
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	radioGmail	8,47	102,20	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	radioMicrosoft	8,71	97,20	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	groupAuthentication	8,63	1138,309	
-OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	panelPassword	126,22	258,23	
+OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	panelPassword	126,22	422,23	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	groupMicrosoft	126,53	414,163	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	butAuthMicrosoft	58,23	115,24	
 OpenPmsDental/Forms/FormEmailAddressEdit.designer.cs	labelDownloadMicrosoft	234,135	172,20	

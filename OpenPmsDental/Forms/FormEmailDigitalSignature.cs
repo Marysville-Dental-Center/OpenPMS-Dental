@@ -12,6 +12,9 @@ namespace OpenPmsDental {
 
 		private X509Certificate2 _x509Certificate2;
 		private bool _isTrusted;
+		///<summary>OS-EMAIL: the message's smime.p7s attachment the signature came from, which the OpenPMS API reads the certificate from to trust it.
+		///0 when not known (the address is then trusted by its published certificate).</summary>
+		public long EmailAttachNum;
 
 		public FormEmailDigitalSignature(X509Certificate2 x509Certificate2) {
 			InitializeComponent();
@@ -43,7 +46,7 @@ namespace OpenPmsDental {
 
 		private void butTrust_Click(object sender,EventArgs e) {
 			try {
-				EmailMessages.TryAddTrustForSignature(_x509Certificate2);
+				EmailMessages.TrustSignature(_x509Certificate2,EmailAttachNum);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);

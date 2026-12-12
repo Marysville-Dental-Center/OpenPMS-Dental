@@ -60,7 +60,8 @@ End of Checklist================================================================
 		public Patient Patient;
 		private OpenPmsDentalBusiness.Address _addressOld;
 		private UI.ComboBox comboBoxMultiRace;
-		private CommOptOut _commOptOut;
+		///<summary>OS-OPTOUT: the "Exclude from" box's state, read from the OpenPMS API (getPatientCommOptOuts) and saved through it.</summary>
+		private OpenPmsDentalBusiness.Api.Email.CommOptOutEdit _commOptOutEdit;
 		private County[] _countyArray;
 		private string _countyOriginal;
 		private DefLink _defLinkPatient;
@@ -553,19 +554,12 @@ End of Checklist================================================================
 			comboContact.SetSelectedEnum(Patient.PreferContactMethod);
 			comboConfirm.SetSelectedEnum(Patient.PreferConfirmMethod);
 			comboRecall.SetSelectedEnum(Patient.PreferRecallMethod);
-			_commOptOut=CommOptOuts.Refresh(Patient.PatNum);
-			int idx=1; //Starts at 1 to account for "None"
+			_commOptOutEdit=OpenPmsDentalBusiness.Api.Email.CommOptOutEdit.Load(Patient.PatNum);
 			comboExcludeECR.Items.Add("None");
 			for(int i=0;i<Enum.GetValues(typeof(CommOptOutMode)).Length;i++) {
 				comboExcludeECR.Items.Add(((CommOptOutMode)i).GetDescription(),(CommOptOutMode)i);
-				if(_commOptOut.IsOptedOut((CommOptOutMode)i,CommOptOutType.All)) {
-					comboExcludeECR.SetSelected(idx,true);
-				}
-				idx++;
 			}
-			if(comboExcludeECR.SelectedIndices.Count==0) {
-				comboExcludeECR.SetSelected(0);
-			}
+			FillExcludeECR();
 			FillReferrals();
 			if(HL7Defs.IsExistingHL7Enabled()) {
 				if(HL7Defs.GetOneDeepEnabled().ShowDemographics==HL7ShowDemographics.Show) {//If show, then not edit so disable OK button
@@ -2811,26 +2805,12 @@ End of Checklist================================================================
 			Patient.PreferContactMethod=(ContactMethod)comboContact.SelectedIndex;
 			Patient.PreferConfirmMethod=(ContactMethod)comboConfirm.SelectedIndex;
 			Patient.PreferRecallMethod=(ContactMethod)comboRecall.SelectedIndex;
-			if(comboExcludeECR.SelectedIndices.Contains(0)) { //If "None" is selected
-				_commOptOut.OptOutSms=0;
-				_commOptOut.OptOutEmail=0;
-			}
-			else {
-				List<CommOptOutMode> listCommOptOutMode=comboExcludeECR.GetListSelected<CommOptOutMode>();
-				//In the future, we could enhance this UI to allow granularity of selecting certain CommOptOutTypes and not others.
-				if(listCommOptOutMode.Any(x => x==CommOptOutMode.Text)) {
-					_commOptOut.OptOutSms=CommOptOutType.All;
-				}
-				else {
-					_commOptOut.OptOutSms=0;//flags enum
-				}
-				if(listCommOptOutMode.Any(x => x==CommOptOutMode.Email)) {
-					_commOptOut.OptOutEmail=CommOptOutType.All;
-				}
-				else {
-					_commOptOut.OptOutEmail=0;//flags enum
-				}
-			}
+			//Text and Email: each opted out of all or of none, as before (never Statements: statements cannot be opted out of, owner 2026-12-12).
+			bool isExcludeNone=comboExcludeECR.SelectedIndices.Contains(0);//If "None" is selected
+			//"None" has no mode as its tag, so the modes are read only when it is not selected.
+			List<CommOptOutMode> listCommOptOutModes=isExcludeNone ? new List<CommOptOutMode>() : comboExcludeECR.GetListSelected<CommOptOutMode>();
+			bool isTextAllChosen=!isExcludeNone && listCommOptOutModes.Contains(CommOptOutMode.Text);
+			bool isEmailAllChosen=!isExcludeNone && listCommOptOutModes.Contains(CommOptOutMode.Email);
 			if(!PrefC.GetBool(PrefName.EasyHideHospitals)) { //Only update if Hospital tab is showing
 				Patient.AdmitDate=PIn.Date(odDatePickerAdmitDate.GetDateTime().ToString());
 				Patient.Ward=textWard.Text;
@@ -2860,9 +2840,26 @@ End of Checklist================================================================
 			}
 			#endregion
 			#region Save
+			//OS-OPTOUT: a changed box goes to the OpenPMS API first (updatePatientCommOptOuts); refused or changed meanwhile, nothing is saved.
+			CommOptOut commOptOutDirect=null;
+			try {
+				OpenPmsDentalBusiness.Api.Email.CommOptOutSaveOutcome commOptOutSaveOutcome=_commOptOutEdit.Save(isTextAllChosen,isEmailAllChosen);
+				if(commOptOutSaveOutcome==OpenPmsDentalBusiness.Api.Email.CommOptOutSaveOutcome.ChangedMeanwhile) {
+					FillExcludeECR();
+					MsgBox.Show(OpenPmsDentalBusiness.Api.Email.PatientCommOptOutsApi.GetChangedText());
+					return;
+				}
+				if(commOptOutSaveOutcome==OpenPmsDentalBusiness.Api.Email.CommOptOutSaveOutcome.Direct) {
+					commOptOutDirect=_commOptOutEdit.CommOptOutDirect;
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MsgBox.Show(Lan.g(this,"The communication opt-outs were not saved, so nothing was saved:")+" "+ex.Message);
+				return;
+			}
 			result=Patients.SavePatientEdit(Security.CurUser,Patient,_patientOld,_patientNote,_ehrPatient,Family,IsNew,checkRestrictSched.Checked,checkArriveEarlySame.Checked,
 				checkAddressSame.Checked,checkAddressSameForSuperFam.Checked,checkBillProvSame.Checked,checkNotesSame.Checked,checkEmailPhoneSame.Checked,
-				_defLinkPatient,comboSpecialty.GetSelectedDefNum(),_listPatientRaces,_commOptOut);
+				_defLinkPatient,comboSpecialty.GetSelectedDefNum(),_listPatientRaces,commOptOutDirect);
 			if(!string.IsNullOrWhiteSpace(result.Msg)) {
 				MsgBox.Show(this,result.Msg);
 			}
@@ -2874,6 +2871,19 @@ End of Checklist================================================================
 			PatientL.InvalidateSelectedPatSpecialty();
 			Plugins.HookAddCode(this,"FormPatientEdit.butOK_Click_end",Patient,_patientOld);
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>OS-OPTOUT: selects Text and Email in the "Exclude from" box as the patient's opt-outs are (all of that mode), else None.</summary>
+		private void FillExcludeECR() {
+			comboExcludeECR.SetSelected(0,false);
+			for(int i=0;i<Enum.GetValues(typeof(CommOptOutMode)).Length;i++) {
+				CommOptOutMode commOptOutMode=(CommOptOutMode)i;
+				bool isAll=commOptOutMode==CommOptOutMode.Text ? _commOptOutEdit.IsTextAll : _commOptOutEdit.IsEmailAll;
+				comboExcludeECR.SetSelected(i+1,isAll);//Starts at 1 to account for "None"
+			}
+			if(comboExcludeECR.SelectedIndices.Count==0) {
+				comboExcludeECR.SetSelected(0);
+			}
 		}
 
 		private void FormPatientEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {

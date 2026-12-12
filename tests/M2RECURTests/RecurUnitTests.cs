@@ -340,9 +340,10 @@ namespace M2RECURTests {
 
 		[TestMethod]
 		public void Source_SendsOnlyThroughTheOfficesOwnAddress() {
-			//Ground rule 6: no hosted service. The e-mail goes through EmailMessages.SendEmail with the office's EmailAddress row.
+			//Ground rule 6: no hosted service. The e-mail goes through EmailMessages.SendEmail with the office's EmailAddress row, for the purpose
+			//PaymentFailure (OS-EMAIL: the practice's OpenPMS API sends it).
 			string source=ReadRepoFile(Path.Combine("OpenPmsDentalBusiness","Data Interface","RecurringChargeFailEmails.cs"));
-			StringAssert.Contains(source,"EmailMessages.SendEmail(emailMessage,emailAddress)");
+			StringAssert.Contains(source,"EmailMessages.SendEmail(emailMessage,emailAddress,EmailPurpose.PaymentFailure)");
 			StringAssert.Contains(source,"EmailAddresses.GetByClinic(clinicNum,allowNullReturn:true)");
 			Assert.IsFalse(Regex.IsMatch(source,@"https?://",RegexOptions.IgnoreCase),"No web address in the sending code.");
 		}

@@ -65,13 +65,16 @@ namespace LibraryUpdateTests {
 			StringAssert.Contains(textMessage,"private void butDirectMessage_Click(object sender,EventArgs e) {");
 			StringAssert.Contains(textMessage,"EmailMessages.SendEmail(_emailMessage,emailAddressFrom,useDirect:true);");
 			Assert.IsTrue(Regex.IsMatch(textMessage,@"butDecrypt\.Visible=true"),"Decrypt shows for a ReceivedEncrypted message.");
-			StringAssert.Contains(textMessage,"string strRawEmail=_emailMessage.RawEmailIn;","Decrypt reads the raw message from RawEmailIn.");
+			StringAssert.Contains(Read(@"OpenPmsDentalBusiness\Data Interface\EmailMessages.cs"),"string strRawEmail=emailMessage.RawEmailIn;",
+				"Decrypt reads the raw message from RawEmailIn (OS-EMAIL: EmailMessages.DecryptReceived; the OpenPMS API's decryptEmailMessage).");
+			StringAssert.Contains(textMessage,"EmailMessages.DecryptReceived(");
 			StringAssert.Contains(textMessage,"Use the Direct Message button instead.");
 			string textSignature=Read(@"OpenPmsDental\Forms\FormEmailDigitalSignature.designer.cs");
 			foreach(string name in new[] { "butTrust","textTrustStatus","textTrustExplanation","textSignedBy" }) {
 				StringAssert.Contains(textSignature,name,"FormEmailDigitalSignature: "+name);
 			}
-			StringAssert.Contains(Read(@"OpenPmsDental\Forms\FormEmailDigitalSignature.cs"),"EmailMessages.TryAddTrustForSignature(_x509Certificate2);");
+			//OS-EMAIL: the trust goes to the OpenPMS API (trustEmailCorrespondent, from the message's smime.p7s), TryAddTrustForSignature in direct mode.
+			StringAssert.Contains(Read(@"OpenPmsDental\Forms\FormEmailDigitalSignature.cs"),"EmailMessages.TrustSignature(_x509Certificate2,EmailAttachNum);");
 			StringAssert.Contains(Read(@"OpenPmsDental\Forms\FormEmailAddressEdit.designer.cs"),"butRegisterCertificate");
 			StringAssert.Contains(Read(@"OpenPmsDental\Forms\FormEmailAddressEdit.cs"),"new FormEmailCertRegister(textUsername.Text.Trim(),_emailAddress.EmailAddressNum)",
 				"The certificate import of O-13 (DirectCertificateImportTests).");

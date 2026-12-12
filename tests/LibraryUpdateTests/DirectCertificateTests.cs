@@ -19,6 +19,13 @@ namespace LibraryUpdateTests {
 		private const string INBOX="inbox@example.test";
 		private const string SENDER="sender@example.test";
 
+		///<summary>OS-EMAIL: these tests exercise this computer's Direct stores, the direct mode the program keeps for its tests; at a practice the
+		///OpenPMS API keeps the certificates and trust.</summary>
+		[TestInitialize]
+		public void UseDirectMode() {
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+		}
+
 		[TestMethod]
 		public void Resolvers_FindTheValidCertificateOfTheAddress() {
 			DirectTestStores directTestStores=new DirectTestStores();

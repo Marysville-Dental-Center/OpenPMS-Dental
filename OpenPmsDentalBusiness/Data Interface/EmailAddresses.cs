@@ -342,6 +342,9 @@ namespace OpenPmsDentalBusiness{
 				emailAddress.EmailAddressNum=Meth.GetLong(MethodBase.GetCurrentMethod(),emailAddress);
 				return emailAddress.EmailAddressNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.InsertAddress(emailAddress);//OS-EMAIL: no credential (setEmailAddressPassword, startEmailAddressSignIn).
+			}
 			return Crud.EmailAddressCrud.Insert(emailAddress);
 		}
 
@@ -351,6 +354,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAddress);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.UpdateAddress(emailAddress);//OS-EMAIL: every field but the credentials, which the API keeps.
+				return;
+			}
 			Crud.EmailAddressCrud.Update(emailAddress);
 		}
 
@@ -358,6 +365,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long emailAddressNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAddressNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.DeleteAddress(emailAddressNum);//OS-EMAIL: the API also deletes its credentials and revokes a Google grant.
 				return;
 			}
 			string command= "DELETE FROM emailaddress WHERE EmailAddressNum = "+POut.Long(emailAddressNum);

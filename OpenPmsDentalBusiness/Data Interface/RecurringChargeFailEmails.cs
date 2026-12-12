@@ -127,13 +127,6 @@ namespace OpenPmsDentalBusiness {
 			return null;
 		}
 
-		///<summary>True if the patient opted out of all e-mail or of account e-mails (statements). The desktop program only offers "All".</summary>
-		public static bool IsOptedOut(long patNum) {
-			Meth.NoCheckMiddleTierRole();
-			CommOptOut commOptOut=CommOptOuts.GetForPat(patNum);
-			return commOptOut!=null && commOptOut.IsOptedOut(CommOptOutMode.Email,CommOptOutType.Statements);
-		}
-
 		///<summary>True if a failure e-mail was sent for this card within the quiet period before dateTimeNow, by any recurring charge row other than
 		///recurringChargeNumExclude (the charge being processed).</summary>
 		public static bool WasSentRecently(long creditCardNum,long recurringChargeNumExclude,DateTime dateTimeNow) {
@@ -175,7 +168,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			RecurringChargeFailEmailResult result;
 			try {
-				result=SendForDeclinedCharge(chargeData,dateTimeNow,actionSendEmail??((emailMessage,emailAddress) => EmailMessages.SendEmail(emailMessage,emailAddress)));
+				result=SendForDeclinedCharge(chargeData,dateTimeNow,actionSendEmail??((emailMessage,emailAddress) => EmailMessages.SendEmail(emailMessage,emailAddress,EmailPurpose.PaymentFailure)));
 			}
 			catch(Exception ex) {
 				result=new RecurringChargeFailEmailResult(RecurringChargeFailEmailStatus.NotSent,Lans.g(LAN,"unexpected error")+": "+ex.Message);
@@ -205,9 +198,8 @@ namespace OpenPmsDentalBusiness {
 			if(patientCard==null) {
 				return NotSent(Lans.g(LAN,"the patient was not found."));
 			}
-			if(IsOptedOut(patientCard.PatNum)) {
-				return NotSent(Lans.g(LAN,"the patient opted out of e-mail."));
-			}
+			//No opt-out check: the failure e-mail always goes, like a statement (the owner, 2026-12-12: "Statement can't be opt-out"; "Remove it;
+			//failures always go"). The OpenPMS API sends it with the purpose PaymentFailure, which needs only a valid address.
 			Patient patientGuarantor=patientCard;
 			if(patientCard.Guarantor!=0 && patientCard.Guarantor!=patientCard.PatNum) {
 				patientGuarantor=Patients.GetPat(patientCard.Guarantor);
@@ -215,9 +207,6 @@ namespace OpenPmsDentalBusiness {
 			Patient patientRecipient=GetRecipient(patientCard,patientGuarantor);
 			if(patientRecipient==null) {
 				return NotSent(Lans.g(LAN,"neither the patient nor the guarantor has a valid e-mail address."));
-			}
-			if(patientRecipient.PatNum!=patientCard.PatNum && IsOptedOut(patientRecipient.PatNum)) {
-				return NotSent(Lans.g(LAN,"the guarantor opted out of e-mail."));
 			}
 			long clinicNum=0;
 			if(PrefC.HasClinicsEnabled) {

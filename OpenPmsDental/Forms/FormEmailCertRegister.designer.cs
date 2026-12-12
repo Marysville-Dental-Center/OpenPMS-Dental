@@ -88,7 +88,7 @@ namespace OpenPmsDental{
 			this.labelAddressNote.Name = "labelAddressNote";
 			this.labelAddressNote.Size = new System.Drawing.Size(477, 32);
 			this.labelAddressNote.TabIndex = 8;
-			this.labelAddressNote.Text = "The certificate is stored for this user name as typed in Edit Email Address. Sending from the address uses it once Edit Email Address is saved with this user name.";
+			this.labelAddressNote.Text = "The certificate is kept for this saved address. Edit Email Address saved a new address before this window opened.";
 			//
 			// groupCertificate
 			//
@@ -204,7 +204,7 @@ namespace OpenPmsDental{
 			this.labelInStore.Name = "labelInStore";
 			this.labelInStore.Size = new System.Drawing.Size(128, 32);
 			this.labelInStore.TabIndex = 4;
-			this.labelInStore.Text = "On this computer now";
+			this.labelInStore.Text = "Kept by the practice now";
 			this.labelInStore.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			//
 			// textInStore
@@ -243,7 +243,7 @@ namespace OpenPmsDental{
 			this.labelAnchorExplanation.Name = "labelAnchorExplanation";
 			this.labelAnchorExplanation.Size = new System.Drawing.Size(596, 32);
 			this.labelAnchorExplanation.TabIndex = 0;
-			this.labelAnchorExplanation.Text = "Direct messages are trusted when the sender\'s certificate was issued under a trust anchor of this computer. Your provider gives you its anchor as a public certificate file.";
+			this.labelAnchorExplanation.Text = "Direct messages are trusted when the sender\'s certificate was issued under a trust anchor of the practice. Your provider gives you its anchor as a public certificate file.";
 			//
 			// labelAnchorFilePath
 			//

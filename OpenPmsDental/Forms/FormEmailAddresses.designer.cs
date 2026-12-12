@@ -117,7 +117,7 @@ namespace OpenPmsDental{
 			this.labelInboxCheckInterval.Name = "labelInboxCheckInterval";
 			this.labelInboxCheckInterval.Size = new System.Drawing.Size(335, 17);
 			this.labelInboxCheckInterval.TabIndex = 7;
-			this.labelInboxCheckInterval.Text = "Inbox Receive Interval";
+			this.labelInboxCheckInterval.Text = "The OpenPMS API checks the inboxes every";
 			this.labelInboxCheckInterval.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
 			// 
 			// gridMain

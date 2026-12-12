@@ -5279,7 +5279,9 @@ namespace OpenPmsDentalBusiness {
 			PatientNotes.Update(patientNote,patient.Guarantor);
 			EhrPatients.Update(ehrPatient);
 			PatientRaces.Reconcile(patient.PatNum,listPatientRaces);//Insert, Update, Delete if needed.
-			CommOptOuts.Upsert(commOptOut);
+			if(commOptOut!=null) {//OS-OPTOUT: null when Edit Patient saved the opt-outs through the OpenPMS API (CommOptOutEdit), or nothing changed.
+				CommOptOuts.Upsert(commOptOut);
+			}
 			string strPatPriProvDesc=Providers.GetLongDesc(patient.PriProv);
 			InsertPrimaryProviderChangeSecurityLogEntry(patientOld,patient);
 			bool isApptSchedRestricted=PatRestrictions.IsRestricted(patient.PatNum,PatRestrict.ApptSchedule);

@@ -74,6 +74,7 @@ namespace VendorDirectTests {
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//direct mode: the areas the OpenPMS API serves (e-mail, opt-outs) write this database, as the API would (OS-EMAIL)
 			if(Environment.GetEnvironmentVariable("VENDORDIRECT_TEST_DB")=="skip") {
 				return;
 			}

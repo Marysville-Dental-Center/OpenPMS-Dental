@@ -4363,6 +4363,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.RunMaintenance(nameof(EmailAttachWithTemplateNumAndMessageNum),verbose);//OS-EMAIL: the OpenPMS API fixes; the check reads directly.
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -11634,6 +11637,9 @@ HAVING cnt>1";
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.RunMaintenance(nameof(CleanUpRawEmails),verbose:true);//OS-EMAIL: run by the OpenPMS API.
+			}
 			//Get all clear text emailmessages that can have their RawEmailIn columns safely manipulated from the inbox.
 			//These emails are safe to remove attachments from the RawEmailIn because they have already been digested and attchments extracted.
 			string command="SELECT EmailMessageNum FROM emailmessage "
@@ -11709,6 +11715,9 @@ HAVING cnt>1";
 		///<summary>This method will move any email attachment files from the root EmailAttachments directory that start with 'In_' or 'Out_'
 		///and will move them into their corresponding In or Out sub directories.</summary>
 		public static string CleanUpAttachmentsRootDirectory() {
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.RunMaintenance(nameof(CleanUpAttachmentsRootDirectory),verbose:true);//OS-EMAIL: run by the OpenPMS API.
+			}
 			StringBuilder stringBuilder=new StringBuilder();
 			char charSeparator=CloudStorage.DirectorySeparatorChar;
 			string attachPath=EmailAttaches.GetAttachPath();
@@ -12026,6 +12035,9 @@ HAVING cnt>1";
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.RunMaintenance(nameof(CleanUpDuplicateEmails),verbose:true);//OS-EMAIL: run by the OpenPMS API.
+			}
 			//Find and delete all duplicate MsgIds within emailmessageuid.
 			string command=$@"SET group_concat_max_len=4294967295;
 				SELECT GROUP_CONCAT(EmailMessageUidNum) msgUidNums
@@ -12093,6 +12105,9 @@ HAVING cnt>1";
 		public static string CleanUpUnattachedAttachments() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.RunMaintenance(nameof(CleanUpUnattachedAttachments),verbose:true);//OS-EMAIL: run by the OpenPMS API.
 			}
 			//We will not effect cloud storage. Only if the files are on the computer.
 			if(CloudStorage.IsCloudStorage || PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {

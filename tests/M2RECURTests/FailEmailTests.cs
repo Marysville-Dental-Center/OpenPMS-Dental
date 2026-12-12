@@ -162,12 +162,22 @@ namespace M2RECURTests {
 		}
 
 		[TestMethod]
-		public void Declined_PatientOptedOutOfEmail_NotSent() {
+		public void Declined_PatientOptedOutOfEmail_StillSent() {
+			//The owner, 2026-12-12 (OS-EMAIL): the failure e-mail cannot be opted out of, like a statement; it always goes.
 			Patient patient=RecurDb.CreatePatient("OptOut",email:"optout@example.com");
 			CommOptOutT.Create(patient,CommOptOutType.All,CommOptOutMode.Email);
 			RecurringChargeData chargeData=MakeDeclinedCharge(patient,20,_dateTimeRun);
-			Assert.AreEqual(RecurringChargeFailEmailStatus.NotSent,RecurringChargeFailEmails.SendIfNeeded(chargeData,_dateTimeRun,SendOk).Status);
-			Assert.AreEqual(0,_listEmailMessagesSent.Count);
+			Assert.AreEqual(RecurringChargeFailEmailStatus.Sent,RecurringChargeFailEmails.SendIfNeeded(chargeData,_dateTimeRun,SendOk).Status);
+			Assert.AreEqual(1,_listEmailMessagesSent.Count);
+		}
+
+		[TestMethod]
+		public void Declined_PatientOptedOutOfStatements_StillSent() {
+			//A Statements flag an earlier version left in the table is ignored (OS-EMAIL).
+			Patient patient=RecurDb.CreatePatient("OptStmt",email:"optstmt@example.com");
+			CommOptOutT.Create(patient,CommOptOutType.Statements,CommOptOutMode.Email);
+			RecurringChargeData chargeData=MakeDeclinedCharge(patient,20,_dateTimeRun);
+			Assert.AreEqual(RecurringChargeFailEmailStatus.Sent,RecurringChargeFailEmails.SendIfNeeded(chargeData,_dateTimeRun,SendOk).Status);
 		}
 
 		[TestMethod]
@@ -179,13 +189,13 @@ namespace M2RECURTests {
 		}
 
 		[TestMethod]
-		public void Declined_GuarantorOptedOut_NotSent() {
+		public void Declined_GuarantorOptedOut_StillSent() {
 			Patient patientGuarantor=RecurDb.CreatePatient("OptG",email:"optg@example.com");
 			CommOptOutT.Create(patientGuarantor,CommOptOutType.All,CommOptOutMode.Email);
 			Patient patient=RecurDb.CreatePatient("OptGChild",guarantor:patientGuarantor.PatNum);
 			RecurringChargeData chargeData=MakeDeclinedCharge(patient,20,_dateTimeRun);
-			Assert.AreEqual(RecurringChargeFailEmailStatus.NotSent,RecurringChargeFailEmails.SendIfNeeded(chargeData,_dateTimeRun,SendOk).Status);
-			Assert.AreEqual(0,_listEmailMessagesSent.Count);
+			Assert.AreEqual(RecurringChargeFailEmailStatus.Sent,RecurringChargeFailEmails.SendIfNeeded(chargeData,_dateTimeRun,SendOk).Status);
+			Assert.AreEqual(1,_listEmailMessagesSent.Count);
 		}
 
 		[TestMethod]

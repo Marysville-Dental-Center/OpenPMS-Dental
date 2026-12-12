@@ -90,6 +90,8 @@ namespace OpenPmsApi.Tests {
 		public FakeCommApi? Comm { get; set; }
 		///<summary>CH-API: the clearinghouse part this server serves, or null (none).</summary>
 		public FakeClearinghouseApi? Clearinghouse { get; set; }
+		///<summary>OS-EMAIL and OS-OPTOUT: the e-mail area and the chart's opt-outs, when a test gives the server them (FakeEmailApi).</summary>
+		public FakeEmailApi? Email { get; set; }
 		///<summary>SREL-1: the scheduling releases part this server serves, or null (none).</summary>
 		public FakeSchedulingApi? Scheduling { get; set; }
 
@@ -289,6 +291,9 @@ namespace OpenPmsApi.Tests {
 				if(Clearinghouse!=null) {
 					systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());
 				}
+				if(Email!=null) {
+					systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
+				}
 				if(Scheduling!=null) {
 					systemCapabilities.Parts.Add(Scheduling.MakeServedPart());
 				}
@@ -347,6 +352,12 @@ namespace OpenPmsApi.Tests {
 			//SREL-1: the scheduling releases part, when a test gave the server one (FakeSchedulingApi).
 			if(Scheduling!=null && path.StartsWith("/scheduling/",StringComparison.Ordinal)) {
 				return Scheduling.Answer(recordedRequest,method,path);
+			}
+			//OS-EMAIL and OS-OPTOUT: the e-mail area and the chart's opt-outs, when a test gave the server them (FakeEmailApi).
+			if(Email!=null && (path.StartsWith("/email",StringComparison.Ordinal)
+				|| (path.StartsWith("/patients/",StringComparison.Ordinal) && path.EndsWith("/CommOptOuts",StringComparison.Ordinal))))
+			{
+				return Email.Answer(recordedRequest,method,path);
 			}
 			//CRM-1: the communication part, when a test gave the server one (FakeCommApi).
 			if(Comm!=null && path.StartsWith("/comm/",StringComparison.Ordinal)) {

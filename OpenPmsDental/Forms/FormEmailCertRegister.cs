@@ -4,18 +4,20 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Email;
 
 namespace OpenPmsDental {
 	///<summary>The Certificate button of Edit Email Address (open point O-13 of the .NET 10 plan, owner answer of 2026-11-08: "Yes, load Direct
 	///provider's certificate from a file"). Imports the certificate the office's Direct provider (HISP) issued for the address, from its .pfx or
-	///.p12 file and password, into this computer's Direct certificate store (NHINDPrivate) with its private key never exportable, and the
-	///provider's trust anchor into NHINDAnchors. Open Dental registered the certificate with its own servers here, which are gone. The rules are
-	///DirectCertificateImport's (docs/port-notes/DIRECT-CERT.md); this window shows what they found and asks before it replaces or trusts
-	///anything.</summary>
+	///.p12 file and password, and the provider's trust anchor. Open Dental registered the certificate with its own servers here, which are gone.
+	///OS-EMAIL: imported once into the practice's key store at the OpenPMS API (importEmailAddressCertificate, importEmailTrustAnchor), which
+	///checks them by DirectCertificateImport's rules (docs/port-notes/DIRECT-CERT.md); Check is the import's dry run. This window shows what the
+	///API found and asks before it replaces or trusts anything.</summary>
 	public partial class FormEmailCertRegister:FormODBase {
 		///<summary>The address the certificate is for: the Edit Email Address window's user name, which Direct sends from.</summary>
 		private string _emailAddress;
-		///<summary>For the security log only; 0 for an address not saved yet.</summary>
+		///<summary>The saved address the certificate is kept for (Edit Email Address saves a new address before it opens this window).</summary>
 		private long _emailAddressNum;
 
 		public FormEmailCertRegister(string emailAddress,long emailAddressNum) {
@@ -33,40 +35,19 @@ namespace OpenPmsDental {
 			FillInStore();
 		}
 
-		///<summary>What this computer has for the address now: its certificates in the Direct store and whether a trust anchor of this computer
-		///trusts them. Reading the store opens each certificate's key (DirectCertificateImport.IsKeyUsable), and the trust check builds the
-		///certificates' chains, so the cursor waits.</summary>
+		///<summary>OS-EMAIL: what the practice's key store at the OpenPMS API holds for the address now, and whether a trust anchor trusts it.
+		///</summary>
 		private void FillInStore() {
 			Cursor=Cursors.WaitCursor;
 			try {
-				textInStore.Text=GetInStoreText();
+				textInStore.Text=EmailCertificateWindow.GetInStoreText(ApiEmail.GetClient(),_emailAddressNum,_emailAddress);
+			}
+			catch(ApiException ex) {
+				textInStore.Text=Lan.g(this,"The practice's certificates could not be read")+": "+ex.Message;
 			}
 			finally {
 				Cursor=Cursors.Default;
 			}
-		}
-
-		private string GetInStoreText() {
-			List<DirectCertificateDetails> listDetails;
-			try {
-				listDetails=DirectCertificateImport.GetPrivateCertificates(_emailAddress);
-			}
-			catch(Exception ex) {
-				return Lan.g(this,"This computer's Direct certificate store could not be read")+": "+ex.Message;
-			}
-			if(listDetails.Count==0) {
-				return Lan.g(this,"No certificate for this address or its domain.");
-			}
-			string trusted;
-			try {
-				trusted=EmailMessages.IsSenderTrusted(_emailAddress) ? Lan.g(this,"yes") : Lan.g(this,"no");
-			}
-			catch(Exception ex) {
-				ex.DoNothing();//The anchor store does not exist yet, or the address can't be parsed: not known.
-				trusted=Lan.g(this,"unknown");
-			}
-			return string.Join("\r\n",listDetails.Select(x => x.DescribeShort()))+"\r\n"
-				+Lan.g(this,"Trusted by a trust anchor of this computer")+": "+trusted;
 		}
 
 		private void butBrowse_Click(object sender,EventArgs e) {
@@ -81,87 +62,77 @@ namespace OpenPmsDental {
 			butImport.Enabled=false;
 		}
 
-		private void butCheck_Click(object sender,EventArgs e) {
+		///<summary>The import's dry run at the OpenPMS API (importEmailAddressCertificate, DryRun): what an import would keep and replace. Null, with
+		///the reason shown, when the file or the API refused it.</summary>
+		private EmailCertificateImport CheckFile() {
+			EmailCertificateFile emailCertificateFile=EmailCertificateWindow.ReadFile(textCertFilePath.Text,EmailCertificateWindow.MaxBytesPkcs12);
+			if(emailCertificateFile.Error!="") {
+				MessageBox.Show(this,emailCertificateFile.Error,Text);
+				return null;
+			}
 			Cursor=Cursors.WaitCursor;
-			DirectCertificateResult directCertificateResult=DirectCertificateImport.CheckPrivateFile(_emailAddress,textCertFilePath.Text,textPassword.Text,
-				DateTime.UtcNow);
-			Cursor=Cursors.Default;
-			if(directCertificateResult.Error!="") {
+			try {
+				return ApiEmail.GetClient().ImportCertificate(_emailAddressNum,emailCertificateFile.Base64,textPassword.Text,isDryRun:true,null);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message,Text);
+				return null;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+		}
+
+		private void butCheck_Click(object sender,EventArgs e) {
+			EmailCertificateImport emailCertificateImport=CheckFile();
+			if(emailCertificateImport==null) {
 				textDetails.Text="";
 				butImport.Enabled=false;
-				MessageBox.Show(this,directCertificateResult.Error,Text);
 				return;
 			}
-			textDetails.Text=DescribeCheck(directCertificateResult);
+			textDetails.Text=EmailCertificateWindow.DescribeImport(emailCertificateImport);
 			butImport.Enabled=true;
 		}
 
-		///<summary>The details box after a check: the file's certificates the import adds, those of the file already in the store with their key,
-		///the store's it replaces after asking (with the warning of a purpose the file lacks), and the store's it keeps, with why.</summary>
-		private string DescribeCheck(DirectCertificateResult directCertificateResult) {
-			string text=string.Join("\r\n\r\n",directCertificateResult.ListDetails.Select(x => x.Describe()));
-			if(directCertificateResult.ListDetailsInStore.Count>0) {
-				text+="\r\n\r\n"+Lan.g(this,"Already on this computer with its private key, not imported again")+":\r\n"
-					+string.Join("\r\n",directCertificateResult.ListDetailsInStore.Select(x => x.DescribeShort()));
-			}
-			if(directCertificateResult.ListDetailsReplaced.Count>0) {
-				text+="\r\n\r\n"+Lan.g(this,"Replaces, after asking")+":\r\n"+string.Join("\r\n",directCertificateResult.ListDetailsReplaced.Select(x => x.DescribeShort()));
-				string warning=DirectCertificateImport.GetReplaceWarning(directCertificateResult);
-				if(warning!="") {
-					text+="\r\n\r\n"+warning;
-				}
-			}
-			string kept=DirectCertificateImport.GetKeptText(directCertificateResult);
-			if(kept!="") {
-				text+="\r\n\r\n"+kept;
-			}
-			return text;
-		}
-
 		private void butImport_Click(object sender,EventArgs e) {
-			Cursor=Cursors.WaitCursor;
-			DirectCertificateResult directCertificateResultCheck=DirectCertificateImport.CheckPrivateFile(_emailAddress,textCertFilePath.Text,textPassword.Text,
-				DateTime.UtcNow);
-			Cursor=Cursors.Default;
-			if(directCertificateResultCheck.Error!="") {
+			EmailCertificateImport emailCertificateImportCheck=CheckFile();
+			if(emailCertificateImportCheck==null) {
 				textDetails.Text="";
 				butImport.Enabled=false;
-				MessageBox.Show(this,directCertificateResultCheck.Error,Text);
 				return;
 			}
-			textDetails.Text=DescribeCheck(directCertificateResultCheck);
+			textDetails.Text=EmailCertificateWindow.DescribeImport(emailCertificateImportCheck);
 			List<string> listThumbprintsReplaceAllowed=new List<string>();
-			if(directCertificateResultCheck.ListDetailsReplaced.Count>0) {
-				//Only after asking: No imports nothing. The store's certificates offered are those of a purpose of the file's that expire before it;
-				//the question shows both sides and the ones kept (GetReplaceQuestion).
-				string question=DirectCertificateImport.GetReplaceQuestion(directCertificateResultCheck);
-				if(MessageBox.Show(this,question,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(emailCertificateImportCheck.Replaced.Count>0) {
+				//Only after asking: No imports nothing.
+				if(MessageBox.Show(this,EmailCertificateWindow.GetReplaceQuestion(emailCertificateImportCheck),Text,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 					return;
 				}
-				listThumbprintsReplaceAllowed=directCertificateResultCheck.ListDetailsReplaced.Select(x => x.Thumbprint).ToList();
+				listThumbprintsReplaceAllowed=EmailCertificateWindow.GetReplaceThumbprints(emailCertificateImportCheck);
 			}
-			Cursor=Cursors.WaitCursor;
-			DirectCertificateResult directCertificateResult=DirectCertificateImport.ImportPrivateFile(_emailAddress,textCertFilePath.Text,textPassword.Text,
-				listThumbprintsReplaceAllowed,DateTime.UtcNow);
-			Cursor=Cursors.Default;
-			if(!directCertificateResult.IsImported) {
-				MessageBox.Show(this,directCertificateResult.Error,Text);
+			EmailCertificateFile emailCertificateFile=EmailCertificateWindow.ReadFile(textCertFilePath.Text,EmailCertificateWindow.MaxBytesPkcs12);
+			if(emailCertificateFile.Error!="") {
+				MessageBox.Show(this,emailCertificateFile.Error,Text);
 				return;
 			}
-			//No password, address or key in the log.
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,DirectCertificateImport.GetLogText(directCertificateResult,_emailAddressNum,isAnchor:false));
+			EmailCertificateImport emailCertificateImport;
+			Cursor=Cursors.WaitCursor;
+			try {
+				//The API keeps the certificate with its private key in the practice's key store and writes the security log (no password or key).
+				emailCertificateImport=ApiEmail.GetClient().ImportCertificate(_emailAddressNum,emailCertificateFile.Base64,textPassword.Text,isDryRun:false,
+					listThumbprintsReplaceAllowed);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message,Text);
+				return;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
 			textPassword.Text="";//Also clears the details and turns Import off (textCertFile_TextChanged).
 			FillInStore();
-			string message=Lan.g(this,"The certificate was imported into this computer's Direct certificate store.")+" "
-				+Lan.g(this,"It is stored for the user name as typed in Edit Email Address; sending uses it once that address is saved.");
-			string kept=DirectCertificateImport.GetKeptText(directCertificateResult);
-			if(kept!="") {
-				message+="\r\n\r\n"+kept;
-			}
-			if(directCertificateResult.Warning!="") {
-				message+="\r\n\r\n"+directCertificateResult.Warning;
-			}
-			MessageBox.Show(this,message,Text);
+			MessageBox.Show(this,Lan.g(this,"The certificate was imported into the practice's key store; every computer sends with it.")+"\r\n\r\n"
+				+EmailCertificateWindow.DescribeImport(emailCertificateImport),Text);
 		}
 
 		private void butBrowseAnchor_Click(object sender,EventArgs e) {
@@ -171,22 +142,31 @@ namespace OpenPmsDental {
 		}
 
 		private void butImportAnchor_Click(object sender,EventArgs e) {
-			DirectCertificateResult directCertificateResultCheck=DirectCertificateImport.CheckAnchorFile(textAnchorFilePath.Text,DateTime.UtcNow);
-			if(directCertificateResultCheck.Error!="") {
-				MessageBox.Show(this,directCertificateResultCheck.Error,Text);
+			EmailCertificateFile emailCertificateFile=EmailCertificateWindow.ReadFile(textAnchorFilePath.Text,EmailCertificateWindow.MaxBytesAnchor);
+			if(emailCertificateFile.Error!="") {
+				MessageBox.Show(this,emailCertificateFile.Error,Text);
 				return;
 			}
-			string question=Lan.g(this,"Add this certificate to this computer's Direct trust anchors? Direct messages from every address whose certificate it "
-				+"issued are then trusted.")+"\r\n\r\n"+directCertificateResultCheck.ListDetails[0].Describe();
+			EmailCertificateImport emailCertificateImportCheck;
+			try {
+				emailCertificateImportCheck=ApiEmail.GetClient().ImportTrustAnchor(emailCertificateFile.Base64,isDryRun:true);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message,Text);
+				return;
+			}
+			string question=Lan.g(this,"Add this certificate to the practice's Direct trust anchors? Direct messages from every address whose certificate it "
+				+"issued are then trusted.")+"\r\n\r\n"+EmailCertificateWindow.DescribeImport(emailCertificateImportCheck);
 			if(MessageBox.Show(this,question,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 				return;
 			}
-			DirectCertificateResult directCertificateResult=DirectCertificateImport.ImportAnchorFile(textAnchorFilePath.Text,DateTime.UtcNow);
-			if(!directCertificateResult.IsImported) {
-				MessageBox.Show(this,directCertificateResult.Error,Text);
+			try {
+				ApiEmail.GetClient().ImportTrustAnchor(emailCertificateFile.Base64,isDryRun:false);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message,Text);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,DirectCertificateImport.GetLogText(directCertificateResult,_emailAddressNum,isAnchor:true));
 			textAnchorFilePath.Text="";
 			FillInStore();
 			MsgBox.Show(this,"The trust anchor was imported.");

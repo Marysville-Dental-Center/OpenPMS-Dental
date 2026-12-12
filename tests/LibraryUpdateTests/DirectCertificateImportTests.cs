@@ -28,6 +28,13 @@ namespace LibraryUpdateTests {
 		private const string DOMAIN="hisp.example.test";
 		private const string ADDRESS_OTHER="front@clinic.example.test";
 
+		///<summary>OS-EMAIL: these tests exercise this computer's Direct stores, the direct mode the program keeps for its tests; at a practice the
+		///OpenPMS API keeps the certificates and trust.</summary>
+		[TestInitialize]
+		public void UseDirectMode() {
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+		}
+
 		///<summary>The provider's file for the address: Check shows the certificate and stores nothing; Import puts it into the private store with
 		///its private key, not exportable but usable, marked as imported here; the program's own search finds it; the CA certificate in the file
 		///is not imported.</summary>
@@ -1161,61 +1168,48 @@ namespace LibraryUpdateTests {
 			}
 		}
 
-		///<summary>The certificate window, which can't run in a test: it imports the provider's file through DirectCertificateImport, asks before it
-		///replaces or trusts anything, logs without the password, and no longer calls Open Dental's servers.</summary>
+		///<summary>The certificate window, which can't run in a test. OS-EMAIL: it imports the provider's file into the practice's key store at the
+		///OpenPMS API (importEmailAddressCertificate; Check is its dry run, EmailCertificateWindow), which checks it by DirectCertificateImport's
+		///rules and writes the security log without the password; it asks before it replaces or trusts anything, and no longer calls Open Dental's
+		///servers.</summary>
 		[TestMethod]
-		public void Window_ImportsThroughTheBusinessLayerAndAsksFirst() {
+		public void Window_ImportsThroughTheApiAndAsksFirst() {
 			string textWindow=ReadNormalized(@"OpenPmsDental\Forms\FormEmailCertRegister.cs");
-			foreach(string gone in new[] { "CustomerUpdatesProxy","RequestEmailVerificationCode","PostEmailCertificate","RegistrationKey","VerificationCode" }) {
+			foreach(string gone in new[] { "CustomerUpdatesProxy","RequestEmailVerificationCode","PostEmailCertificate","RegistrationKey","VerificationCode",
+				"DirectCertificateImport.ImportPrivateFile(","DirectCertificateImport.ImportAnchorFile(","SecurityLogs.MakeLogEntry(" })
+			{
 				Assert.IsFalse(textWindow.Contains(gone),gone);
 			}
 			StringAssert.Contains(textWindow,"public FormEmailCertRegister(string emailAddress,long emailAddressNum)");
-			StringAssert.Contains(textWindow,"DirectCertificateImport.CheckPrivateFile(_emailAddress,textCertFilePath.Text,textPassword.Text,");
-			StringAssert.Contains(textWindow,"DirectCertificateImport.ImportPrivateFile(_emailAddress,textCertFilePath.Text,textPassword.Text,");
-			StringAssert.Contains(textWindow,"DirectCertificateImport.CheckAnchorFile(textAnchorFilePath.Text,DateTime.UtcNow)");
-			StringAssert.Contains(textWindow,"DirectCertificateImport.ImportAnchorFile(textAnchorFilePath.Text,DateTime.UtcNow)");
-			//The older certificates are replaced only with a Yes, and only those the question named.
+			StringAssert.Contains(textWindow,"ApiEmail.GetClient().ImportCertificate(_emailAddressNum,emailCertificateFile.Base64,textPassword.Text,isDryRun:true,null)");
+			StringAssert.Contains(textWindow,"ApiEmail.GetClient().ImportCertificate(_emailAddressNum,emailCertificateFile.Base64,textPassword.Text,isDryRun:false,");
+			StringAssert.Contains(textWindow,"ApiEmail.GetClient().ImportTrustAnchor(emailCertificateFile.Base64,isDryRun:true)");
+			StringAssert.Contains(textWindow,"ApiEmail.GetClient().ImportTrustAnchor(emailCertificateFile.Base64,isDryRun:false)");
+			//The certificates are replaced only with a Yes, and only those the dry run named.
 			int indexImport=textWindow.IndexOf("private void butImport_Click(",StringComparison.Ordinal);
 			string textImport=textWindow.Substring(indexImport,textWindow.IndexOf("private void butBrowseAnchor_Click(",StringComparison.Ordinal)-indexImport);
-			Assert.IsTrue(Regex.IsMatch(textImport,@"if\(directCertificateResultCheck\.ListDetailsReplaced\.Count>0\) \{.*MessageBoxButtons\.YesNo\)!=DialogResult\.Yes\) \{\s*return;\s*\}"
-				+@"\s*listThumbprintsReplaceAllowed=directCertificateResultCheck\.ListDetailsReplaced\.Select\(x => x\.Thumbprint\)\.ToList\(\);",RegexOptions.Singleline),
+			Assert.IsTrue(Regex.IsMatch(textImport,@"if\(emailCertificateImportCheck\.Replaced\.Count>0\) \{.*MessageBoxButtons\.YesNo\)!=DialogResult\.Yes\) \{\s*return;\s*\}"
+				+@"\s*listThumbprintsReplaceAllowed=EmailCertificateWindow\.GetReplaceThumbprints\(emailCertificateImportCheck\);",RegexOptions.Singleline),
 				"Yes before the thumbprints are allowed.");
-			Assert.IsTrue(textImport.IndexOf("MessageBoxButtons.YesNo",StringComparison.Ordinal)<textImport.IndexOf("DirectCertificateImport.ImportPrivateFile(",StringComparison.Ordinal));
-			//The question is the business layer's, which lists exactly the store's certificates it replaces, both sides with subject, purpose, valid
-			//from and to, and ends "Choose No to import nothing." (CheckPrivateFile_OffersOnlyAnOlderCertificateOfTheSamePurpose); the details box
-			//shows the same lists.
-			StringAssert.Contains(textImport,"string question=DirectCertificateImport.GetReplaceQuestion(directCertificateResultCheck);\n"
-				+"\t\t\t\tif(MessageBox.Show(this,question,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes) {");
-			Assert.IsFalse(textWindow.ToLowerInvariant().Contains("older"),"The window names no age; the business layer's lists say what is replaced and kept.");
-			int indexDescribeCheck=textWindow.IndexOf("private string DescribeCheck(",StringComparison.Ordinal);
-			string textDescribeCheck=textWindow.Substring(indexDescribeCheck,textWindow.IndexOf("private void butImport_Click(",StringComparison.Ordinal)-indexDescribeCheck);
-			StringAssert.Contains(textDescribeCheck,"DirectCertificateImport.GetReplaceWarning(directCertificateResult)");
-			StringAssert.Contains(textDescribeCheck,"directCertificateResult.ListDetailsInStore.Select(x => x.DescribeShort())","The file's certificates already there with their key.");
-			StringAssert.Contains(textDescribeCheck,"DirectCertificateImport.GetKeptText(directCertificateResult)","The store's certificates kept.");
+			Assert.IsTrue(textImport.IndexOf("MessageBoxButtons.YesNo",StringComparison.Ordinal)<textImport.IndexOf("isDryRun:false",StringComparison.Ordinal));
 			//A failed re-check at Import clears the details, as Check does.
-			Assert.IsTrue(Regex.IsMatch(textImport,@"if\(directCertificateResultCheck\.Error!=""""\) \{\s*textDetails\.Text="""";\s*butImport\.Enabled=false;\s*"
-				+@"MessageBox\.Show\(this,directCertificateResultCheck\.Error,Text\);"),"The re-check's failure clears the details.");
+			Assert.IsTrue(Regex.IsMatch(textImport,@"if\(emailCertificateImportCheck==null\) \{\s*textDetails\.Text="""";\s*butImport\.Enabled=false;"),
+				"The re-check's failure clears the details.");
 			int indexCheck=textWindow.IndexOf("private void butCheck_Click(",StringComparison.Ordinal);
-			Assert.IsTrue(Regex.IsMatch(textWindow.Substring(indexCheck,indexDescribeCheck-indexCheck),@"if\(directCertificateResult\.Error!=""""\) \{\s*textDetails\.Text="""";"));
-			StringAssert.Contains(textImport,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,DirectCertificateImport.GetLogText(directCertificateResult,_emailAddressNum,isAnchor:false));");
+			Assert.IsTrue(Regex.IsMatch(textWindow.Substring(indexCheck,indexImport-indexCheck),@"if\(emailCertificateImport==null\) \{\s*textDetails\.Text="""";"));
 			StringAssert.Contains(textImport,"textPassword.Text=\"\";");
-			StringAssert.Contains(textImport,"string kept=DirectCertificateImport.GetKeptText(directCertificateResult);","The message after the import lists the kept ones.");
-			//The certificate is stored for the user name as typed; sending uses it once Edit Email Address is saved.
-			StringAssert.Contains(textImport,"\"It is stored for the user name as typed in Edit Email Address; sending uses it once that address is saved.\"");
-			//A wait cursor while the window reads the store (each key is opened) and the trust anchors.
+			//A wait cursor while the window asks the API what the practice keeps.
 			int indexFill=textWindow.IndexOf("private void FillInStore() {",StringComparison.Ordinal);
 			string textFill=textWindow.Substring(indexFill,textWindow.IndexOf("private void butBrowse_Click(",StringComparison.Ordinal)-indexFill);
-			Assert.IsTrue(Regex.IsMatch(textFill,@"Cursor=Cursors\.WaitCursor;\s*try \{\s*textInStore\.Text=GetInStoreText\(\);\s*\}\s*finally \{\s*Cursor=Cursors\.Default;"),
-				"The cursor waits around the store and the trust check.");
-			Assert.IsTrue(textFill.IndexOf("EmailMessages.IsSenderTrusted(_emailAddress)",StringComparison.Ordinal)>textFill.IndexOf("private string GetInStoreText()",StringComparison.Ordinal));
+			Assert.IsTrue(Regex.IsMatch(textFill,@"Cursor=Cursors\.WaitCursor;\s*try \{\s*textInStore\.Text=EmailCertificateWindow\.GetInStoreText\("),
+				"The cursor waits around the key store and the trust check.");
 			//The file dialogs' filters are translated.
 			StringAssert.Contains(textWindow,"openFileDialogCert.Filter=Lan.g(this,\"Certificate with private key\")+\" (*.pfx;*.p12)|*.pfx;*.p12\";");
 			StringAssert.Contains(textWindow,"openFileDialogAnchor.Filter=Lan.g(this,\"Trust anchor certificate\")+\" (*.cer;*.crt;*.der;*.pem)|*.cer;*.crt;*.der;*.pem\";");
 			int indexAnchor=textWindow.IndexOf("private void butImportAnchor_Click(",StringComparison.Ordinal);
 			string textAnchor=textWindow.Substring(indexAnchor);
-			Assert.IsTrue(textAnchor.IndexOf("MessageBoxButtons.YesNo",StringComparison.Ordinal)<textAnchor.IndexOf("DirectCertificateImport.ImportAnchorFile(",StringComparison.Ordinal),
+			Assert.IsTrue(textAnchor.IndexOf("MessageBoxButtons.YesNo",StringComparison.Ordinal)<textAnchor.IndexOf("isDryRun:false",StringComparison.Ordinal),
 				"The anchor is trusted only after a Yes.");
-			StringAssert.Contains(textAnchor,"isAnchor:true");
 			//A changed file or password turns Import off until Check runs again.
 			StringAssert.Contains(textWindow,"private void textCertFile_TextChanged(object sender,EventArgs e) {\n\t\t\ttextDetails.Text=\"\";\n\t\t\tbutImport.Enabled=false;");
 			string textDesigner=ReadNormalized(@"OpenPmsDental\Forms\FormEmailCertRegister.designer.cs");
@@ -1224,8 +1218,7 @@ namespace LibraryUpdateTests {
 			StringAssert.Contains(textDesigner,"this.textPassword.TextChanged += new System.EventHandler(this.textCertFile_TextChanged);");
 			StringAssert.Contains(textDesigner,"this.textCertFilePath.TextChanged += new System.EventHandler(this.textCertFile_TextChanged);");
 			Assert.IsFalse(textDesigner.Contains(".Filter = "),"The filters are set, translated, in the constructor.");
-			StringAssert.Contains(textDesigner,"this.labelAddressNote.Text = \"The certificate is stored for this user name as typed in Edit Email Address. Sending from the "
-				+"address uses it once Edit Email Address is saved with this user name.\";");
+			StringAssert.Contains(textDesigner,"this.labelAddressNote.Text = \"The certificate is kept for this saved address.");
 			StringAssert.Contains(textDesigner,"this.Controls.Add(this.labelAddressNote);");
 			Assert.IsFalse(textDesigner.Contains("VerificationCode"));
 			Assert.IsFalse(ReadNormalized(@"OpenPmsDental\Forms\FormEmailCertRegister.resx").Contains("register an email certificate"));
@@ -1237,7 +1230,8 @@ namespace LibraryUpdateTests {
 				+@"if\(textUsername\.Text\.Trim\(\)==""""\) \{\s*MsgBox\.Show\(this,""Enter the email address first\.""\);\s*return;\s*\}\s*"
 				+@"if\(DirectCertificateImport\.GetAddressError\(textUsername\.Text\.Trim\(\)\)!=""""\) \{[^}]*"
 				+@"MsgBox\.Show\(this,""The Direct certificate is found by the user name\. Enter the Direct address \(name@domain\) in Username or email address, then ""\s*"
-				+@"\+""click Certificate\.""\);\s*return;\s*\}\s*using FormEmailCertRegister formEmailCertRegister=new FormEmailCertRegister\("),
+				+@"\+""click Certificate\.""\);\s*return;\s*\}\s*if\(_emailAddress\.EmailAddressNum==0 && !SaveAddress\(\)\) \{[^}]*\}\s*"
+				+@"using FormEmailCertRegister formEmailCertRegister=new FormEmailCertRegister\("),
 				"The user name is checked as an address before the window opens.");
 			StringAssert.Contains(ReadNormalized(@"OpenPmsDental\Forms\FormEmailAddressEdit.designer.cs"),"this.label3.Text = \"Username or email address\";");
 			Assert.IsTrue(ReadNormalized(@"OpenPmsDental\Forms\FormEmailCertRegister.designer.cs").Contains("this.textEmailAddress.ReadOnly = true;"),

@@ -335,6 +335,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailMessage,emailMessageOld,isAttachmentSyncNeeded);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.UpdateMessage(emailMessage,isAttachmentSyncNeeded);//OS-EMAIL: every field, as Crud's Update without the old copy.
+				return;
+			}
 			if(emailMessageOld==null) {
 				Crud.EmailMessageCrud.Update(emailMessage);
 			}
@@ -371,6 +375,9 @@ namespace OpenPmsDentalBusiness {
 			if(emailSentOrReceived==emailMessage.SentOrReceived) {
 				return emailSentOrReceived;//Nothing to do.
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.SetRead(emailMessage,isRead:true);//OS-EMAIL
+			}
 			string command="UPDATE emailmessage SET SentOrReceived="+POut.Int((int)emailSentOrReceived)+" WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum);
 			Db.NonQ(command);
 			return emailSentOrReceived;
@@ -398,6 +405,9 @@ namespace OpenPmsDentalBusiness {
 			if(emailSentOrReceived==emailMessage.SentOrReceived) {
 				return emailSentOrReceived;//Nothing to do.
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.SetRead(emailMessage,isRead:false);//OS-EMAIL
+			}
 			string command="UPDATE emailmessage SET SentOrReceived="+POut.Int((int)emailSentOrReceived)+" WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum);
 			Db.NonQ(command);
 			return emailSentOrReceived;
@@ -407,6 +417,10 @@ namespace OpenPmsDentalBusiness {
 		public static void UpdatePatNum(EmailMessage emailMessage) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailMessage);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.SetPatient(emailMessage);//The API moves the message's summaries of care with it.
 				return;
 			}
 			string command="UPDATE emailmessage SET PatNum="+POut.Long(emailMessage.PatNum)+" WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum);
@@ -429,6 +443,9 @@ namespace OpenPmsDentalBusiness {
 				emailMessage.EmailMessageNum=Meth.GetLong(MethodBase.GetCurrentMethod(),emailMessage);
 				return emailMessage.EmailMessageNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.InsertMessage(emailMessage);//With its attachments.
+			}
 			Crud.EmailMessageCrud.Insert(emailMessage);
 			//now, insert all the attaches.
 			if(emailMessage.Attachments==null) {
@@ -446,6 +463,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),dateCutoff);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.DeleteBefore(dateCutoff);
+			}
 			string command="DELETE FROM emailmessage WHERE MsgDateTime <= "+POut.DateT(dateCutoff)+" ";
 			return Db.NonQ(command);
 		}
@@ -458,6 +478,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(emailMessage.EmailMessageNum==0){
 				return;//this prevents deletion of all commlog entries if something goes wrong.
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.DeleteMessage(emailMessage.EmailMessageNum);
+				return;
 			}
 			string command="DELETE FROM emailmessage WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum);
 			Db.NonQ(command);
@@ -487,6 +511,11 @@ namespace OpenPmsDentalBusiness {
 		/// saved (inserted or updated) whether or not it was sent, except when a Direct message could not be sent.</summary>
 		public static void SendEmail(EmailMessage emailMessage,EmailAddress emailAddressSender,X509Certificate2 x509Certificate2Private=null,bool useDirect=false) {
 			Meth.NoCheckMiddleTierRole();
+			//OS-EMAIL: through the OpenPMS API, which signs with the address's own certificate it keeps (Sign) and records the message itself.
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.Send(emailMessage,emailAddressSender,EmailPurpose.Individual,isSigned:x509Certificate2Private!=null,isDirect:useDirect);
+				return;
+			}
 			//Always insert except when error sending direct message.
 			bool doInsertEmailMessage=true;
 			try {
@@ -520,6 +549,20 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
+		}
+
+		///<summary>OS-EMAIL (docs/specs/od-service-jobs-api.md, section 6): sends through the OpenPMS API for the purpose (the Recall and Confirmation Lists,
+		///statements, the recurring charges' failure e-mail), signed with the address's certificate the API keeps when isSigned, or Direct. Throws
+		///ApplicationException with the reason when the mail service refused it (recorded SendFailed), Api.Email.EmailSendRefusedException when the
+		///address is not ready or the patient is skipped for the purpose (nothing sent or recorded), ApiException when the API refused or is down.
+		///Without the e-mail area routed (the direct mode the tests use) it is SendEmail, signed with this computer's certificate; the purpose unused.</summary>
+		public static void SendEmail(EmailMessage emailMessage,EmailAddress emailAddressSender,EmailPurpose emailPurpose,bool isSigned=false,bool useDirect=false) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.Send(emailMessage,emailAddressSender,emailPurpose,isSigned,useDirect);
+				return;
+			}
+			SendEmail(emailMessage,emailAddressSender,isSigned ? GetCertFromPrivateStore(emailAddressSender.EmailUsername) : null,useDirect);
 		}
 
 		///<summary>Sets the reason an EmailMessage failed to send, based on the corresponding Exception.</summary>
@@ -689,6 +732,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAddressFrom);
 				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return;//OS-EMAIL: the OpenPMS API sends the oldest acknowledgement itself after each download.
 			}
 			string command;
 			EmailSentOrReceived emailSentOrReceivedAckSent=GetSentTypes(EmailPlatform.Ack).First();
@@ -1061,9 +1107,22 @@ namespace OpenPmsDentalBusiness {
 		///production, where MailKit checks the server's certificate itself.</summary>
 		internal static System.Net.Security.RemoteCertificateValidationCallback Pop3CertificateValidationForTests;
 
+		///<summary>OS-EMAIL: how long the Inbox waits for the OpenPMS API's download before it shows what is there (the download goes on; the Inbox
+		///refreshes on the emailmessage.received event).</summary>
+		public const int RECEIVE_WAIT_SECONDS=30;
+
 		///<summary>Receives emails from the email server for the email address passed in. Returns the count of new emails that were downloaded.</summary>
 		public static int ReceiveFromInbox(EmailAddress emailAddress) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				//OS-EMAIL: the OpenPMS API downloads (receiveEmailMessages), then sends the oldest acknowledgement. A failure is the address's own.
+				Api.EmailReceiveResult emailReceiveResult=Api.Email.ApiEmail.Receive(emailAddress.EmailAddressNum,RECEIVE_WAIT_SECONDS);
+				if(emailReceiveResult.Status=="Failed") {
+					throw new ODException(Lans.g("EmailMessages","The OpenPMS API could not download this address's e-mail")
+						+(string.IsNullOrEmpty(emailReceiveResult.Error) ? "." : ": "+emailReceiveResult.Error));
+				}
+				return emailReceiveResult.Received;
+			}
 			if(emailAddress.DownloadInbox && emailAddress.AuthenticationType.In(OAuthType.Google,OAuthType.Microsoft)) {
 				return RetrieveFromInboxOAuth(emailAddress);
 			}
@@ -1654,6 +1713,35 @@ namespace OpenPmsDentalBusiness {
 			catch(ArgumentException) {
 				return false;
 			}
+		}
+
+		///<summary>OS-EMAIL: the email window's Decrypt of a received encrypted (Direct) message: the OpenPMS API decrypts it with the address's
+		///certificate it keeps (decryptEmailMessage) and the message is read again; without the area routed (the tests' direct mode), as before, from
+		///its raw message. Keeps the read status. Throws when it can't be decrypted.</summary>
+		public static EmailMessage DecryptReceived(EmailMessage emailMessage,EmailAddress emailAddressReceiver) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.GetClient().Decrypt(emailMessage.EmailMessageNum,isTrustingSender:false);
+				return GetOne(emailMessage.EmailMessageNum)??emailMessage;
+			}
+			//The raw encrypted message is in RawEmailIn. The body held it too until received mail moved to MimeKit; it now says the message could not be
+			//decrypted. A row older than RawEmailIn has the raw message in its body only.
+			string strRawEmail=emailMessage.RawEmailIn;
+			if(string.IsNullOrWhiteSpace(strRawEmail)) {
+				strRawEmail=emailMessage.BodyText;
+			}
+			return ProcessRawEmailMessageIn(strRawEmail,emailMessage.EmailMessageNum,emailAddressReceiver,isAck:true,emailMessage.SentOrReceived);
+		}
+
+		///<summary>OS-EMAIL: the email window's Refresh of a received message from its raw message: through the OpenPMS API (reprocessEmailMessage),
+		///then read again; without the area routed, as before. Keeps the read status. Throws when it fails.</summary>
+		public static EmailMessage ReprocessReceived(EmailMessage emailMessage,EmailAddress emailAddressReceiver) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.GetClient().Reprocess(emailMessage.EmailMessageNum);
+				return GetOne(emailMessage.EmailMessageNum)??emailMessage;
+			}
+			return ProcessRawEmailMessageIn(emailMessage.RawEmailIn,emailMessage.EmailMessageNum,emailAddressReceiver,isAck:false,emailMessage.SentOrReceived);
 		}
 
 		///<summary>Converts any raw received email (encrypted or not) into an EmailMessage object, and saves any email attachments to the emailattach table in the db.
@@ -2782,6 +2870,9 @@ namespace OpenPmsDentalBusiness {
 		///Returns a non-negative count of the number of known untrusted certificates if there are no known trusted certificates.</summary>
 		public static int GetReceiverUntrustedCount(string strAddressTest) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.GetUntrustedCount(strAddressTest);//OS-EMAIL: the practice-wide store at the API.
+			}
 			EmailPublicResolver emailPublicResolver=new EmailPublicResolver();
 			List<X509Certificate2> listX509Certificate2sValid=new List<X509Certificate2>();
 			List<X509Certificate2> listX509Certificate2sInvalid=new List<X509Certificate2>();
@@ -2796,6 +2887,9 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(strAddressTest.Trim()=="") {
 				return false;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.GetUntrustedCount(strAddressTest)==-1;//OS-EMAIL: the practice-wide store at the API.
 			}
 			if(_directAgent==null) {
 				GetDirectAgentForEmailAddress(strAddressTest);
@@ -2825,6 +2919,9 @@ namespace OpenPmsDentalBusiness {
 			if(strAddressTest.Trim()=="") {
 				return false;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.TrustAddress(strAddressTest);//OS-EMAIL: looked up and kept by the API (DNS, then LDAP).
+			}
 			if(listX509Certificate2sValidDirect==null) {
 				listX509Certificate2sValidDirect=new List<X509Certificate2>();
 			}
@@ -2850,6 +2947,39 @@ namespace OpenPmsDentalBusiness {
 				ex.DoNothing();
 				return false;
 			}
+		}
+
+		///<summary>OS-EMAIL: trusts the signer of a received signed message (the Sig column and the email window's signature): the OpenPMS API reads
+		///the certificate from the message's smime.p7s attachment (trustEmailCorrespondent) and keeps it in the practice's store; without the area
+		///routed (the tests' direct mode), this computer's store (TryAddTrustForSignature). Throws when it can't.</summary>
+		public static void TrustSignature(X509Certificate2 x509Certificate2Signed,long emailAttachNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				string address=emailAttachNum==0 ? EmailCertificates.GetCertSubjectName(x509Certificate2Signed) : null;
+				Api.Email.ApiEmail.GetClient().Trust(address,emailAttachNum==0 ? (long?)null : emailAttachNum);
+				return;
+			}
+			TryAddTrustForSignature(x509Certificate2Signed);
+		}
+
+		///<summary>OS-EMAIL: the name a message from this address is signed as when the email window signs it, or "" when it can't be signed: the
+		///address's valid signing certificate in the practice's key store at the OpenPMS API (listEmailAddressCertificates); without the area routed,
+		///this computer's store. "" also when the API can't be asked (logged): the message then goes unsigned unless the user waits.</summary>
+		public static string GetSigningSubject(string emailUsername) {
+			Meth.NoCheckMiddleTierRole();
+			bool isRouted;
+			try {
+				isRouted=Api.ApiRouting.IsRouted(Api.ApiArea.Email);
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("Signing certificate not read: "+ex.ToLogLine());
+				return "";
+			}
+			if(!isRouted) {
+				X509Certificate2 x509Certificate2=GetCertFromPrivateStore(emailUsername);
+				return x509Certificate2==null ? "" : EmailCertificates.GetCertSubjectName(x509Certificate2);
+			}
+			return Api.Email.ApiEmail.GetSigningSubject(emailUsername);
 		}
 
 		///<summary>Throws exceptions.</summary>

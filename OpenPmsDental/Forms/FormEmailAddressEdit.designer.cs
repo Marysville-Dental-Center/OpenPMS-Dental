@@ -35,6 +35,7 @@ namespace OpenPmsDental {
 			this.label3 = new System.Windows.Forms.Label();
 			this.textPassword = new System.Windows.Forms.TextBox();
 			this.labelPassword = new System.Windows.Forms.Label();
+			this.labelPasswordStatus = new System.Windows.Forms.Label();
 			this.textPort = new System.Windows.Forms.TextBox();
 			this.label5 = new System.Windows.Forms.Label();
 			this.label6 = new System.Windows.Forms.Label();
@@ -160,6 +161,15 @@ namespace OpenPmsDental {
 			this.labelPassword.TabIndex = 0;
 			this.labelPassword.Text = "Password";
 			this.labelPassword.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// labelPasswordStatus
+			// 
+			this.labelPasswordStatus.Location = new System.Drawing.Point(266, 0);
+			this.labelPasswordStatus.Name = "labelPasswordStatus";
+			this.labelPasswordStatus.Size = new System.Drawing.Size(156, 23);
+			this.labelPasswordStatus.TabIndex = 3;
+			this.labelPasswordStatus.Text = "No password is stored.";
+			this.labelPasswordStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// textPort
 			// 
@@ -508,9 +518,10 @@ namespace OpenPmsDental {
 			// 
 			this.panelPassword.Controls.Add(this.textPassword);
 			this.panelPassword.Controls.Add(this.labelPassword);
+			this.panelPassword.Controls.Add(this.labelPasswordStatus);
 			this.panelPassword.Location = new System.Drawing.Point(126, 22);
 			this.panelPassword.Name = "panelPassword";
-			this.panelPassword.Size = new System.Drawing.Size(258, 23);
+			this.panelPassword.Size = new System.Drawing.Size(422, 23);
 			this.panelPassword.TabIndex = 21;
 			// 
 			// groupMicrosoft
@@ -631,6 +642,7 @@ namespace OpenPmsDental {
 		private Label label3;
 		private TextBox textPassword;
 		private Label labelPassword;
+		private Label labelPasswordStatus;
 		private TextBox textPort;
 		private Label label5;
 		private Label label6;

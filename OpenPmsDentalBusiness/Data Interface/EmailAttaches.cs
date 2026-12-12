@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.FileIO;
@@ -64,6 +65,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Throws exceptions.  Creates a new file within the Out subfolder of the email attachment path (inside OpenDentImages) and returns an EmailAttach object referencing the new file.  The displayFileName will always contain valid file name characters, because it is either a hard coded value or is based on an existing valid file name.  The actual file name will end with the displayFileName, so that the actual files are easier to locate and have the same file extension as the displayedFileName.</summary>
 		public static EmailAttach CreateAttach(string displayedFileName,byte[] byteArrayData) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.CreateOutboundAttach(displayedFileName,byteArrayData);//OS-EMAIL: the API names it, this computer writes it.
+			}
 			return CreateAttach(displayedFileName,"",byteArrayData,true);
 		}
 
@@ -75,6 +79,9 @@ namespace OpenPmsDentalBusiness{
 		///so that the actual files are easier to locate and have the same file extension as the displayedFileName.</summary>
 		public static EmailAttach CreateAttach(string displayedFileName,string actualFileName,byte[] byteArrayData,bool isOutbound) {
 			Meth.NoCheckMiddleTierRole();
+			if(isOutbound && string.IsNullOrEmpty(actualFileName) && Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.CreateOutboundAttach(displayedFileName,byteArrayData);//OS-EMAIL: the API names it, this computer writes it.
+			}
 			EmailAttach emailAttach=new EmailAttach();
 			emailAttach.DisplayedFileName=displayedFileName;
 			actualFileName=ODFileUtils.CleanFileName(actualFileName);//Clean the actual file name for the OS.
@@ -162,11 +169,24 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EmailAttachCrud.SelectMany(command);
 		}
 
+		///<summary>OS-EMAIL: a file of this computer attached to an outgoing e-mail: copied into the e-mail attachments folder under the name the
+		///OpenPMS API gives (allocateEmailAttach), or, without the area routed, under the program's own name (CreateAttach). Throws.</summary>
+		public static EmailAttach CreateAttachFromFile(string displayedFileName,string filePathLocal) {
+			Meth.NoCheckMiddleTierRole();
+			return CreateAttach(displayedFileName,File.ReadAllBytes(filePathLocal));
+		}
+
 		///<summary>Syncs a given list of EmailAttaches to a list of old EmailAttaches.
 		///If emailAttachOld is not provided, it will use the emailMessageNum passed in to get the "old" attachments from the database.</summary>
 		public static void Sync(long emailMessageNum,List<EmailAttach> listEmailAttachesNew,List<EmailAttach> listEmailAttachesOld=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailMessageNum,listEmailAttachesNew,listEmailAttachesOld);
+				return;
+			}
+			if(emailMessageNum==0 && listEmailAttachesOld!=null && Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				//OS-EMAIL: a template's attachments (FormEmailTemplateEdit); a message's go with updateEmailMessage's setEmailMessageAttachments.
+				long emailTemplateNum=listEmailAttachesNew.Concat(listEmailAttachesOld).Select(x => x.EmailTemplateNum).FirstOrDefault(x => x!=0);
+				Api.Email.ApiEmail.SyncTemplateAttaches(emailTemplateNum,listEmailAttachesNew,listEmailAttachesOld);
 				return;
 			}
 			if(listEmailAttachesOld==null) {

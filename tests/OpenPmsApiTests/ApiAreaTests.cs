@@ -22,13 +22,45 @@ namespace OpenPmsApi.Tests {
 			return systemCapabilities;
 		}
 
+		///<summary>OS-EMAIL: capabilities that serve every area of this build: maintenance's operations, and the e-mail area's and the opt-outs'
+		///with their features (EmailArea on /emailmessages, CommOptOutArea on /patients).</summary>
+		public static SystemCapabilities CapabilitiesServingEveryArea() {
+			SystemCapabilities systemCapabilities=CapabilitiesServingMaintenance();
+			systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
+			return systemCapabilities;
+		}
+
 		[TestMethod]
 		public void IsRouted_EveryAreaOfThisBuild_WithoutAnySetting() {
 			//Owner, 2026-12-05: an area routes with the release that brings it, on every computer; no switch, no setting.
 			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
 			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
-				Assert.IsTrue(ApiRouting.IsRouted(apiArea,true,CapabilitiesServingMaintenance,apiFailFast,ADDRESS),apiArea.ToString());
+				Assert.IsTrue(ApiRouting.IsRouted(apiArea,true,CapabilitiesServingEveryArea,apiFailFast,ADDRESS),apiArea.ToString());
 			}
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut },
+				ApiRouting.GetAreasServed(CapabilitiesServingEveryArea()).ToList());
+		}
+
+		[TestMethod]
+		public void IsRouted_EmailAndOptOuts_NeedTheirFeature_ElseUnavailableNeverDirect() {
+			//OS-EMAIL and OS-OPTOUT: the operations alone are not enough. An implementation without the feature leaves the tables to clients, but
+			//this program never writes them itself (the release rule): the writes are refused with the reason.
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			SystemCapabilities systemCapabilitiesNoFeature=CapabilitiesServingMaintenance();
+			systemCapabilitiesNoFeature.Parts.Add(FakeEmailApi.MakePart(isEmailArea:false,isCommOptOutArea:false));
+			foreach(ApiArea apiArea in new[] { ApiArea.Email,ApiArea.CommOptOut }) {
+				ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(
+					() => ApiRouting.IsRouted(apiArea,true,() => systemCapabilitiesNoFeature,apiFailFast,ADDRESS),apiArea.ToString());
+				Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,ex.Code,apiArea.ToString());
+			}
+			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,true,() => systemCapabilitiesNoFeature,apiFailFast,ADDRESS));
+			SystemCapabilities systemCapabilitiesEmailOnly=CapabilitiesServingMaintenance();
+			systemCapabilitiesEmailOnly.Parts.Add(FakeEmailApi.MakePart(isEmailArea:true,isCommOptOutArea:false));
+			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Email,true,() => systemCapabilitiesEmailOnly,apiFailFast,ADDRESS));
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.CommOptOut,true,() => systemCapabilitiesEmailOnly,
+				apiFailFast,ADDRESS));
+			Assert.AreEqual("e-mail",ApiRouting.GetAreaText(ApiArea.Email));
+			Assert.AreEqual("communication opt-outs",ApiRouting.GetAreaText(ApiArea.CommOptOut));
 		}
 
 		[TestMethod]

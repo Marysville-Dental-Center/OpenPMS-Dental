@@ -110,6 +110,7 @@ namespace BAUDITTests {
 
 		public static void Connect(string name) {
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//direct mode: the areas the OpenPMS API serves (e-mail, opt-outs) write this database, as the API would (OS-EMAIL)
 			new DataConnection().SetDb(SERVER,name,USER,PASSWORD,"","",DatabaseType.MySql,true,DevDbTls.GetSslCa(SERVER));
 		}
 

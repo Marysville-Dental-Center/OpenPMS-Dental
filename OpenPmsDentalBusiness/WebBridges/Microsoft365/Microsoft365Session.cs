@@ -83,6 +83,18 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 			_emailAddressNum=emailAddressNum;
 		}
 
+		///<summary>OS-EMAIL: an address's Microsoft 365 sign-in is held by the OpenPMS API (it keeps the tokens and talks to Microsoft), so this
+		///program writes no token into the row, also when the API cannot be asked. Only the direct mode of the tests writes.</summary>
+		private static bool IsHeldByApi() {
+			try {
+				return Api.ApiRouting.IsRouted(Api.ApiArea.Email);
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("Microsoft 365 sign-in cache: not written: "+ex.ToLogLine());
+				return true;
+			}
+		}
+
 		public bool ThrottleWrites {
 			get {
 				return true;
@@ -98,6 +110,9 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		}
 
 		public void Write(string storedCache,string accountMarker) {
+			if(IsHeldByApi()) {
+				return;
+			}
 			EmailAddress emailAddress=EmailAddresses.GetOneFromDb(_emailAddressNum);
 			if(emailAddress==null || emailAddress.AuthenticationType!=OAuthType.Microsoft) {
 				return;//Deleted, or switched to another sign-in method meanwhile. Never resurrect a token.
@@ -108,6 +123,9 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		}
 
 		public void Clear() {
+			if(IsHeldByApi()) {
+				return;
+			}
 			EmailAddress emailAddress=EmailAddresses.GetOneFromDb(_emailAddressNum);
 			if(emailAddress==null || (string.IsNullOrEmpty(emailAddress.RefreshToken) && string.IsNullOrEmpty(emailAddress.AccessToken))) {
 				return;

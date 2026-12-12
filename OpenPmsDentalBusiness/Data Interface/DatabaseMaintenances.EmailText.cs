@@ -24,6 +24,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.RunMaintenance(nameof(EmailmessageInvalidCharactersInBodyText),verbose);//OS-EMAIL: the OpenPMS API fixes; the check reads directly.
+			}
 			string where=DbmTextCleaner.GetSqlHasControlChars("BodyText");
 			string log="";
 			switch(dbmMode) {

@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Email;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
@@ -897,6 +898,13 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			_tableAddress=GetAddrTable();
+			//OS-EMAIL: the OpenPMS API says first which patients it would skip (unsubscribed or opted out, Do Not Contact, no or invalid address).
+			List<EmailRecipientSkipped> listSkipped;
+			if(!CheckEmailRecipients(out listSkipped)) {
+				Cursor=Cursors.Default;
+				return;
+			}
+			List<EmailRecipientSkipped> listSkippedSending=new List<EmailRecipientSkipped>();
 			//Email
 			EmailMessage emailMessage;
 			string str="";
@@ -912,6 +920,9 @@ namespace OpenPmsDental {
 				emailMessage=new EmailMessage();
 				emailMessage.PatNum=PIn.Long(_tableAddress.Rows[i]["emailPatNum"].ToString());
 				emailMessage.ToAddress=PIn.String(_tableAddress.Rows[i]["email"].ToString());//might be guarantor email
+				if(EmailRecipients.IsSkipped(listSkipped,emailMessage.PatNum,emailMessage.ToAddress)) {
+					continue;//Shown before sending; no commlog or status for it.
+				}
 				language=PIn.String(_tableAddress.Rows[i]["Language"].ToString());//might be guarantor language
 				Clinic clinic;
 				if(isRecallGridSelected) {
@@ -1013,7 +1024,17 @@ namespace OpenPmsDental {
 				emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 				emailMessage.MsgType=EmailMessageSource.Recall;
 				try{
-					EmailMessages.SendEmail(emailMessage,emailAddress);
+					EmailMessages.SendEmail(emailMessage,emailAddress,EmailPurpose.Recall);
+				}
+				catch(EmailSendRefusedException ex) when(ex.IsRecipientSkipped) {
+					//Its state changed since the check: shown with the others at the end, the same way.
+					listSkippedSending.Add(EmailRecipients.FromRefusal(ex,emailMessage.ToAddress,_tableAddress.Rows[i]["patientNameFL"].ToString()));
+					continue;
+				}
+				catch(EmailSendRefusedException ex) when(ex.IsUnsubscribePageNotSet) {
+					Cursor=Cursors.Default;
+					MessageBox.Show(this,ex.Message,Text);
+					break;
 				}
 				catch(Exception ex){
 					Cursor=Cursors.Default;
@@ -1054,6 +1075,53 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,$"{(isRecallGridSelected? "Recall":"Reactivation")} Emails Sent: "+sentEmailCount);
 			}
 			Cursor=Cursors.Default;
+			if(listSkippedSending.Count>0) {
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkippedSending));
+				msgBoxCopyPaste.ShowDialog();
+			}
+		}
+
+		///<summary>OS-EMAIL: asks the OpenPMS API which rows of _tableAddress it would skip for a recall e-mail (checkEmailRecipients, Purpose Recall)
+		///and shows them with their reasons. False, having said why, when nothing is to be sent: the API could not be asked or refused, every row is
+		///skipped, or the user stops.</summary>
+		private bool CheckEmailRecipients(out List<EmailRecipientSkipped> listSkipped) {
+			listSkipped=new List<EmailRecipientSkipped>();
+			List<EmailRecipient> listRecipients=new List<EmailRecipient>();
+			for(int i=0;i<_tableAddress.Rows.Count;i++) {
+				listRecipients.Add(new EmailRecipient {
+					PatNum=PIn.Long(_tableAddress.Rows[i]["emailPatNum"].ToString()),
+					Address=PIn.String(_tableAddress.Rows[i]["email"].ToString()),
+					Name=_tableAddress.Rows[i]["patientNameFL"].ToString(),
+				});
+			}
+			try {
+				listSkipped=EmailRecipients.CheckBeforeSend(EmailPurpose.Recall,listRecipients);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				Cursor=Cursors.Default;
+				string message=ex.Code==EmailApiClient.CodeUnsubscribePageNotSet ? EmailRecipients.GetUnsubscribePageNotSetText() : ex.Message;
+				MessageBox.Show(this,Lan.g(this,"No e-mail was sent.")+"\r\n"+message,Text);
+				return false;
+			}
+			if(listSkipped.Count==0) {
+				return true;
+			}
+			Cursor=Cursors.Default;
+			if(listSkipped.Count>=listRecipients.Count) {
+				using MsgBoxCopyPaste msgBoxCopyPasteAll=new MsgBoxCopyPaste(Lan.g(this,"No e-mail is sent: every selected patient is skipped.")+"\r\n\r\n"
+					+EmailRecipients.FormatSkipped(listSkipped));
+				msgBoxCopyPasteAll.ShowDialog();
+				return false;
+			}
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkipped));
+			msgBoxCopyPaste.ShowDialog();
+			if(MessageBox.Show(this,Lan.g(this,"E-mail the other selected patients?")+" ("+(listRecipients.Count-listSkipped.Count)+")",Text,
+				MessageBoxButtons.YesNo)!=DialogResult.Yes)
+			{
+				return false;
+			}
+			Cursor=Cursors.WaitCursor;
+			return true;
 		}
 
 		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes. If gridRows is null, will make commlogs for

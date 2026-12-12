@@ -65,7 +65,12 @@ namespace OpenPmsDental {
 		public string ToAddress { get { return textToAddress.Text; } set { textToAddress.Text=value; } }
 		public string CcAddress { get { return textCcAddress.Text; } set { textCcAddress.Text=value; } }
 		public string BccAddress { get { return textBccAddress.Text; } set { textBccAddress.Text=value; } }
-		public bool IsSigned { get { return (_isSigningEnabled && _certSig!=null); } }
+		public bool IsSigned { get { return (_isSigningEnabled && (_certSig!=null || _signingSubject!="")); } }
+		///<summary>OS-EMAIL: composing, the name the message is signed as with the address's certificate in the practice's key store at the OpenPMS
+		///API (EmailMessages.GetSigningSubject); "" when it can't be signed.</summary>
+		private string _signingSubject="";
+		///<summary>The smime.p7s attachment of a received signed message, for trusting its signer at the API. 0 when none.</summary>
+		private long _emailAttachNumSig;
 		public bool HasAttachments { get { return _emailMessage.Attachments.Count>0; } }
 		public bool IsPreview { get { return this._isPreview; } set { this._isPreview=value; } }
 
@@ -158,7 +163,7 @@ namespace OpenPmsDental {
 					SetFieldsForSecureEmailReply();
 				}
 				if(_isSigningEnabled) {
-					SetSig(EmailMessages.GetCertFromPrivateStore(_emailMessage.FromAddress));
+					SetSigForSending(_emailMessage.FromAddress);
 				}
 				_emailMessage.UserNum=Security.CurUser.UserNum;//UserNum is also updated when sent. Setting here to display when composing.
 			}
@@ -372,7 +377,7 @@ namespace OpenPmsDental {
 				if(TryGetFromEmailAddress(out emailAddressSelected)==FromAddressMatchResult.Failed) {
 					return;
 				}
-				SetSig(EmailMessages.GetCertFromPrivateStore(emailAddressSelected.EmailUsername));
+				SetSigForSending(emailAddressSelected.EmailUsername);
 			}
 		}
 		
@@ -458,6 +463,7 @@ namespace OpenPmsDental {
 						string localFile=PrefC.GetRandomTempFile(".p7s");
 						FileAtoZ.Copy(smimeP7sFilePath,localFile,FileAtoZSourceDestination.AtoZToLocal,doOverwrite:true);
 						SetSig(EmailMessages.GetEmailSignatureFromSmimeP7sFile(localFile));
+						_emailAttachNumSig=_emailMessage.Attachments[i].EmailAttachNum;
 					}
 					//Do not display email signatures in the attachment list, because "smime.p7s" has no meaning to a user
 					//Also, Windows will install the smime.p7s into an useless place in the Windows certificate store.
@@ -617,14 +623,32 @@ namespace OpenPmsDental {
 
 		private void butSig_Click(object sender,EventArgs e) {
 			using FormEmailDigitalSignature form=new FormEmailDigitalSignature(_certSig);
+			form.EmailAttachNum=_emailAttachNumSig;
 			if(form.ShowDialog()==DialogResult.OK) {
 				//If the user just added trust, then refresh to pull the newly added certificate into the memory cache.
 				EmailMessages.RefreshCertStoreExternal(EmailAddressPreview);
 			}
 		}
 
+		///<summary>OS-EMAIL: composing, shows the name the message is signed as when the address's signing certificate is in the practice's key store
+		///at the OpenPMS API (the API signs); none, nothing is shown and the message goes unsigned.</summary>
+		private void SetSigForSending(string emailUsername) {
+			SetSig(null);
+			_signingSubject=EmailMessages.GetSigningSubject(emailUsername);
+			if(_signingSubject=="") {
+				return;
+			}
+			labelSignedBy.Visible=true;
+			textSignedBy.Visible=true;
+			textSignedBy.Text=_signingSubject;
+			//The sender looks like the address on the certificate, even with a Sender Address set up (as SetSig shows).
+			textFromAddress.Text=_signingSubject;
+			textFromAddress.ReadOnly=true;
+		}
+
 		private void SetSig(X509Certificate2 certSig) {
 			_certSig=certSig;
+			_signingSubject="";
 			labelSignedBy.Visible=false;
 			textSignedBy.Visible=false;
 			textSignedBy.Text="";
@@ -809,7 +833,7 @@ namespace OpenPmsDental {
 				if(!_isComposing || !_isSigningEnabled) {
 					return null;
 				}
-				SetSig(EmailMessages.GetCertFromPrivateStore(emailAccountSelected.EmailUsername));
+				SetSigForSending(emailAccountSelected.EmailUsername);
 			}
 			else {
 				EmailAddressPreview=null;

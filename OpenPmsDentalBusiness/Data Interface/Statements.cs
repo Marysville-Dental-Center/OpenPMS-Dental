@@ -536,7 +536,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				emailAddressFrom=EmailAddresses.OverrideSenderAddressClinical(emailAddressFrom,patient.ClinicNum); //Use clinic's Email Sender Address Override, if present
 				try {
-					EmailMessages.SendEmail(emailMessageError,emailAddressFrom);
+					EmailMessages.SendEmail(emailMessageError,emailAddressFrom,EmailPurpose.Statement);//OS-EMAIL: a receipt is account e-mail, never opted out of.
 				}
 				catch (Exception ex) {
 					ex.DoNothing();
@@ -573,7 +573,7 @@ namespace OpenPmsDentalBusiness {
 			emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 			emailMessage.MsgDateTime=DateTime_.Now;
 			try {
-				EmailMessages.SendEmail(emailMessage,emailAddressFrom);
+				EmailMessages.SendEmail(emailMessage,emailAddressFrom,EmailPurpose.Statement);//OS-EMAIL: a receipt is account e-mail, never opted out of.
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

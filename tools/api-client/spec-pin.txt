@@ -15,8 +15,11 @@
 # main with a payer's address and tax ID from its carriers (docs/specs/consistency-fixes.md, section 2; with F6's TriggerFrom and the
 # deliveries' Latest); F2b to main with the payer's address and tax ID in use, the carrier each comes from and whether its carriers
 # differ (AddressInUse, AddressCarrierNum, TaxIdCarrierNum, AddressesDiffer, TaxIdsDiffer; docs/port-notes/CH-PAYERCARRIER.md, F2b).
+# OS-EMAIL to main with the e-mail area (EmailArea on /emailmessages: sending, receiving, sign-in, credentials, Direct certificates, the
+# purpose rule for bulk e-mail to patients; docs/specs/od-service-jobs-api.md, section 6), and the chart's communication opt-outs
+# (CommOptOutArea on /patients, OS-OPTOUT).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=9b81d966a2e52992942f02b9732d923782b140ba
+commit=4a164562d0799776151543c5b05be63b8aee6d5e
 version=1.0.0-draft
-bundle-sha256=a2073bd46d075e00561081cd434b8a37d7886f1c48001120462ec50ea297ef7b
+bundle-sha256=b266ed2db2fa96507394adc6109e1afda82fcdd1e6d28266522f6138235a8a3f

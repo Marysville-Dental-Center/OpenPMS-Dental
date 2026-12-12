@@ -1,6 +1,7 @@
 // Tests that the EMAIL-UI package stays wired as docs/specs/vendor-direct/README.md (3.2, 3.4, 3.5) and the Google and Microsoft 365 specs say:
 // the email files use the in-repo clients instead of Bridges.dll, the defects the specs list stay fixed, and the Setup > Email window is vendor
-// neutral and gated on the program links. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+// neutral and gated on the program links. OS-EMAIL: the windows sign in, send and receive through the OpenPMS API, which holds the tokens; the
+// program's own Gmail and Microsoft 365 transports stay as the tests' direct mode (EmailMessages, SendEmails). Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -29,9 +30,7 @@ namespace VendorDirectTests.Email {
 					Assert.IsFalse(text.Contains(forbidden),file+" contains "+forbidden);
 				}
 			}
-			foreach(string file in new[] { @"OpenPmsDentalBusiness\Data Interface\EmailMessages.cs",@"OpenPmsDentalBusiness\Email\SendEmails.cs",
-				@"OpenPmsDental\Forms\FormEmailAddressEdit.cs",@"OpenPmsDental\Forms\FormEmailMessageEdit.cs" })
-			{
+			foreach(string file in new[] { @"OpenPmsDentalBusiness\Data Interface\EmailMessages.cs",@"OpenPmsDentalBusiness\Email\SendEmails.cs" }) {
 				StringAssert.Contains(ReadRepoFile(file),"using OpenPmsDentalBusiness.Microsoft365;",file);
 			}
 		}
@@ -78,10 +77,16 @@ namespace VendorDirectTests.Email {
 			string text=ReadRepoFile(@"OpenPmsDental\Forms\FormEmailAddressEdit.cs");
 			StringAssert.Contains(text,"radioGmail.Visible=isGmailEnabled || _authenticationType==OAuthType.Google;");
 			StringAssert.Contains(text,"radioMicrosoft.Visible=isMicrosoft365Enabled || _authenticationType==OAuthType.Microsoft;");
-			StringAssert.Contains(text,"MicrosoftApiConnector.GetAccessToken(emailUsername,\"\",","Sign in always prompts (a blank cache argument).");
-			Assert.IsFalse(text.Contains(".Result"),"Sign-out never blocks the UI thread on .Result (microsoft-365.md defect 6).");
-			StringAssert.Contains(text,"GoogleOAuthSettings.ProtectRefreshToken(","Only the osd1$ refresh token is kept.");
-			StringAssert.Contains(text,"Google.SignOutAsync(","Sign-out revokes the grant at Google (google.md defect 8).");
+			//OS-EMAIL: the sign-in runs at the OpenPMS API (startEmailAddressSignIn, the loopback listener here, completeEmailAddressSignIn), which
+			//keeps the tokens and revokes the grant on sign-out (signOutEmailAddress); the window never sees a token.
+			StringAssert.Contains(text,"new EmailSignInFlow(ApiEmail.GetClient(),","The sign-in goes through the OpenPMS API.");
+			StringAssert.Contains(text,"ApiEmail.GetClient().SignOut(","Sign-out goes through the OpenPMS API, which revokes the grant.");
+			Assert.IsFalse(Regex.IsMatch(text,@"\.Result\b"),"Sign-out never blocks the UI thread on .Result (microsoft-365.md defect 6).");
+			foreach(string removed in new[] { "MicrosoftApiConnector.GetAccessToken(","GoogleOAuthSettings.ProtectRefreshToken(","Google.SignOutAsync(",
+				"RefreshToken=","AccessToken=" })
+			{
+				Assert.IsFalse(text.Contains(removed),"The window no longer handles tokens: "+removed);
+			}
 		}
 
 		[TestMethod]
@@ -99,8 +104,9 @@ namespace VendorDirectTests.Email {
 			Assert.IsTrue(indexReceive>0 && indexReceive<indexPop3,"The manual download runs before the blank-POP3 return (google.md 3.8).");
 			Assert.IsTrue(indexPop3>0 && indexPop3<indexAck,"The acknowledgement resend follows the blank-POP3 return.");
 			string textMessage=ReadRepoFile(@"OpenPmsDental\Forms\FormEmailMessageEdit.cs");
-			StringAssert.Contains(textMessage,"EmailMessages.FindException<Microsoft365Exception>(ex)");
-			StringAssert.Contains(textMessage,"microsoft365Exception.IsAuthError","A refused sign-in offers Sign in again instead of clearing the tokens.");
+			//OS-EMAIL: a refused sign-in is the API's 409 address_not_ready, which offers Edit Email Address to sign in again.
+			StringAssert.Contains(textMessage,"EmailSendRefusedException ex) when(ex.IsAddressNotReady)");
+			StringAssert.Contains(textMessage,"OpenAddressSetup(emailAddress)","A refused sign-in offers Sign in again instead of clearing the tokens.");
 			Assert.IsFalse(textMessage.Contains("emailAddress.RefreshToken=\"\""),"The stored sign-in is never cleared automatically.");
 		}
 	}

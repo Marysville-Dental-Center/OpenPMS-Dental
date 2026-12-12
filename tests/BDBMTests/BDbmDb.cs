@@ -24,6 +24,7 @@ namespace BDBMTests {
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//direct mode: the areas the OpenPMS API serves (e-mail, opt-outs) write this database, as the API would (OS-EMAIL)
 			//Lans.g returns the English text without touching the database only in en-US.
 			Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
 			Thread.CurrentThread.CurrentUICulture=new CultureInfo("en-US");

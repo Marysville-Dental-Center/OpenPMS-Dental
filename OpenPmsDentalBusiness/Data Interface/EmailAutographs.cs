@@ -116,6 +116,9 @@ namespace OpenPmsDentalBusiness{
 				emailAutograph.EmailAutographNum=Meth.GetLong(MethodBase.GetCurrentMethod(),emailAutograph);
 				return emailAutograph.EmailAutographNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.InsertAutograph(emailAutograph);//OS-EMAIL
+			}
 			return Crud.EmailAutographCrud.Insert(emailAutograph);
 		}
 		
@@ -125,6 +128,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAutograph);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.UpdateAutograph(emailAutograph);//OS-EMAIL
+				return;
+			}
 			Crud.EmailAutographCrud.Update(emailAutograph);
 		}
 
@@ -132,6 +139,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long emailAutographNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAutographNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.DeleteAutograph(emailAutographNum);//OS-EMAIL
 				return;
 			}
 			Crud.EmailAutographCrud.Delete(emailAutographNum);

@@ -234,6 +234,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("[\"Website\",\"Billboard\"]",apiSettingsEditorComm.GetChanges()["Comm.LeadSources"]!.ToJsonString());
 			Assert.AreEqual("One per line; at most 100.",apiSettingsEditorComm.GetHint(apiSettingsEditorComm.GetRow("Comm.LeadSources")),
 				"An empty default list is left unsaid.");
+			//OS-OPTOUT: the unsubscribe page comes from the catalog with no change to the window: a text row of its own group, edited under Setup;
+			//its link's lifetime is a constant, which the window does not list.
+			ApiSettingRow apiSettingRowPage=apiSettingsEditorComm.GetRow("Comm.Email.UnsubscribePageUrl");
+			Assert.AreEqual(ApiSettingKind.Text,apiSettingRowPage.Kind);
+			Assert.AreEqual("Email",apiSettingRowPage.Group);
+			Assert.AreEqual("Setup",apiSettingRowPage.Permission);
+			CollectionAssert.Contains(apiSettingsEditorComm.Groups.ToList(),"Email");
+			Assert.AreEqual("",apiSettingsEditorComm.SetValue("Comm.Email.UnsubscribePageUrl","https://www.example.com/unsubscribe"));
+			Assert.AreEqual("\"https://www.example.com/unsubscribe\"",apiSettingsEditorComm.GetChanges()["Comm.Email.UnsubscribePageUrl"]!.ToJsonString());
+			Assert.IsFalse(apiSettingsEditorComm.Rows.Any(x => x.Key=="Comm.Email.UnsubscribeLinkDays"),"A constant is not a row.");
 		}
 
 		[TestMethod]

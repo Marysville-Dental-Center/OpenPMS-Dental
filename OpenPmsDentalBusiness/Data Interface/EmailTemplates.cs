@@ -67,6 +67,9 @@ namespace OpenPmsDentalBusiness{
 				emailTemplate.EmailTemplateNum=Meth.GetLong(MethodBase.GetCurrentMethod(),emailTemplate);
 				return emailTemplate.EmailTemplateNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return Api.Email.ApiEmail.InsertTemplate(emailTemplate);//OS-EMAIL
+			}
 			return Crud.EmailTemplateCrud.Insert(emailTemplate);
 		}
 
@@ -76,6 +79,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailTemplate);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.UpdateTemplate(emailTemplate);//OS-EMAIL
+				return;
+			}
 			Crud.EmailTemplateCrud.Update(emailTemplate);
 		}
 
@@ -83,6 +90,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(EmailTemplate emailTemplate){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailTemplate);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.DeleteTemplate(emailTemplate.EmailTemplateNum);//OS-EMAIL
 				return;
 			}
 			string command= "DELETE from emailtemplate WHERE EmailTemplateNum = '"+emailTemplate.EmailTemplateNum.ToString()+"'";

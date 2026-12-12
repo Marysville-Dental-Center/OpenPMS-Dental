@@ -13,6 +13,10 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Microsoft365;
 using Newtonsoft.Json;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Email;
+using ApiEmailAddress=OpenPmsDentalBusiness.Api.EmailAddress;
+using EmailAddress=OpenPmsDentalBusiness.EmailAddress;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -20,27 +24,13 @@ namespace OpenPmsDental{
 		private EmailAddress _emailAddress;
 		private bool _isNew;
 		private OAuthType _authenticationType=OAuthType.None;
-		///<summary>The address's Gmail refresh token as it will be saved: osd1$ from an authorization in this window, or the stored value (which may
-		///be a legacy token issued to Open Dental's client). Never shown. "" when not authorized.</summary>
-		private string _gmailRefreshTokenStored="";
-		///<summary>The account Google said was authorized in this window, or "".</summary>
-		private string _gmailAuthorizedEmail="";
-		///<summary>The scopes Google granted in this window's authorization, or "" if unknown.</summary>
-		private string _gmailGrantedScopes="";
-		///<summary>The tokens from an authorization in this window (the refresh token already removed), used to prime the access token cache once
-		///the address is saved and has its EmailAddressNum. Null if not authorized in this window.</summary>
-		private GoogleToken _googleTokenNew;
-		///<summary>Microsoft 365: the account marker (MSAL HomeAccountId), saved to emailaddress.AccessToken. Never a bearer token.</summary>
-		private string _microsoftAccountMarker="";
-		///<summary>Microsoft 365: the encrypted MSAL cache (osd1$), saved to emailaddress.RefreshToken. Never shown.</summary>
-		private string _microsoftStoredCache="";
-		///<summary>The Microsoft 365 account that signed in in this window, or "".</summary>
-		private string _microsoftSignedInAs="";
-		private bool _isMicrosoftSignedInThisSession;
-		///<summary>True if this window's Microsoft 365 sign-in asked for Mail.Read.</summary>
-		private bool _isMicrosoftSignedInWithMailRead;
-		///<summary>True if the stored sign-in changed in this window (signed in or out), so the address's session starts over after Save.</summary>
-		private bool _hasMicrosoftSignInChanged;
+		///<summary>OS-EMAIL: the address as the OpenPMS API has it (its credential's state, who signed in, the last download's error); the API keeps
+		///the password and the Gmail and Microsoft 365 sign-ins, never shown and never sent to this computer. Null for a new address, or when the API
+		///could not be asked (_apiReadError says why).</summary>
+		private ApiEmailAddress _emailAddressApi;
+		private string _apiReadError="";
+		///<summary>True when a sign-in in this window granted read access (Download incoming emails).</summary>
+		private bool _isReadGrantedThisSession;
 		///<summary>Whether the Gmail and Microsoft 365 choices show, as Load decides (Control.Visible reads false until the window shows).</summary>
 		private bool _isRadioGmailShown;
 		private bool _isRadioMicrosoftShown;
@@ -80,9 +70,7 @@ namespace OpenPmsDental{
 			if(_emailAddress!=null) {
 				textSMTPserver.Text=_emailAddress.SMTPserver;
 				textUsername.Text=_emailAddress.EmailUsername;
-				if(!String.IsNullOrEmpty(_emailAddress.EmailPassword)) { //can happen if creating a new user email.
-					textPassword.Text=MiscUtils.Decrypt(_emailAddress.EmailPassword);
-				}
+				textPassword.Text="";//OS-EMAIL: the password is kept by the OpenPMS API, write-only; the line beside the box says whether one is stored.
 				textPort.Text=_emailAddress.ServerPort.ToString();
 				checkSSL.Checked=_emailAddress.UseSSL;
 				textSender.Text=_emailAddress.SenderAddress;
@@ -106,7 +94,6 @@ namespace OpenPmsDental{
 				else if(_authenticationType==OAuthType.Google) {
 					radioGmail.Checked=true;
 					enableEmailFields=false;
-					_gmailRefreshTokenStored=_emailAddress.RefreshToken??"";
 					checkDownloadGmail.Checked=_emailAddress.DownloadInbox;
 					textParams.Text=_emailAddress.QueryString;
 					checkUnreadGmail.Checked=_emailAddress.QueryString.ToLower().Contains("is:unread");
@@ -114,8 +101,6 @@ namespace OpenPmsDental{
 				else if(_authenticationType==OAuthType.Microsoft) {
 					radioMicrosoft.Checked=true;
 					enableEmailFields=false;
-					_microsoftAccountMarker=_emailAddress.AccessToken??"";
-					_microsoftStoredCache=_emailAddress.RefreshToken??"";
 					checkDownloadMicrosoft.Checked=_emailAddress.DownloadInbox;
 				}
 			}
@@ -129,6 +114,7 @@ namespace OpenPmsDental{
 			radioMicrosoft.Visible=isMicrosoft365Enabled || _authenticationType==OAuthType.Microsoft;
 			_isRadioMicrosoftShown=isMicrosoft365Enabled || _authenticationType==OAuthType.Microsoft;
 			butAuthMicrosoft.Enabled=isMicrosoft365Enabled;
+			ReadApiAddress();
 			RefreshEmailTextFields(enableEmailFields);
 		}
 
@@ -235,13 +221,13 @@ namespace OpenPmsDental{
 			if(radioGmail.Checked) {
 				//The scopes asked for depend on Download incoming emails, so it can be ticked before authorizing.
 				checkDownloadGmail.Enabled=true;
-				if(!HasGmailToken()) { //Not authorized
+				if(!HasSignIn(OAuthType.Google)) { //Not authorized
 					butClearTokensGmail.Enabled=false;
 					textSMTPserver.Text="";
 					textPort.Text="";
 				}
 				else {
-					//The token belongs to one mailbox. Sign out to change the address.
+					//The sign-in belongs to one mailbox. Sign out to change the address.
 					textUsername.ReadOnly=true;
 					butClearTokensGmail.Enabled=true;
 					textSMTPserver.Text="smtp.gmail.com";
@@ -271,7 +257,7 @@ namespace OpenPmsDental{
 				textPort.Text="";
 				//The sign-in asks for Mail.Read only when Download incoming emails is ticked, so it can be ticked before signing in.
 				checkDownloadMicrosoft.Enabled=true;
-				if(!HasMicrosoftSignIn()) { //Not signed in
+				if(!HasSignIn(OAuthType.Microsoft)) { //Not signed in
 					butClearTokensMicrosoft.Enabled=false;
 				}
 				else {
@@ -289,70 +275,51 @@ namespace OpenPmsDental{
 			LayoutAuthentication();
 		}
 
-		///<summary>Shows whether each address is authorized or signed in. Tokens and caches are never shown.</summary>
+		///<summary>OS-EMAIL: reads the address's credential state from the OpenPMS API (getEmailAddress). A new address has none yet.</summary>
+		private void ReadApiAddress() {
+			_emailAddressApi=null;
+			_apiReadError="";
+			if(_emailAddress.EmailAddressNum==0) {
+				return;
+			}
+			try {
+				_emailAddressApi=ApiEmail.GetClient().GetAddress(_emailAddress.EmailAddressNum).Value;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("Edit Email Address: the address's state could not be read: "+ex.ToLogLine());
+				_apiReadError=ex.Message;
+			}
+		}
+
+		///<summary>Shows the credential's state at the OpenPMS API: the password stored or not, or whom the address is signed in as. Passwords,
+		///tokens and caches are never shown, nor sent to this computer.</summary>
 		private void RefreshStatusLabels() {
-			butAuthGoogle.Text=Lan.g(this,HasGmailToken() ? "Re-authorize..." : "Authorize...");
-			labelGmailStatus.Text=GetGmailStatusText();
+			butAuthGoogle.Text=Lan.g(this,HasSignIn(OAuthType.Google) ? "Re-authorize..." : "Authorize...");
 			butAuthMicrosoft.Text=Lan.g(this,"Sign in...");
-			labelMicrosoftStatus.Text=GetMicrosoftStatusText();
-		}
-
-		///<summary>True if the address holds a Gmail refresh token of any kind (it may still need authorization, see IsGmailTokenUsable).</summary>
-		private bool HasGmailToken() {
-			return !string.IsNullOrEmpty(_gmailRefreshTokenStored);
-		}
-
-		///<summary>True for an osd1$ refresh token this program can decrypt. A legacy token (issued to Open Dental's OAuth client) isn't usable.</summary>
-		private bool IsGmailTokenUsable() {
-			return HasGmailToken() && GoogleOAuthSettings.ReadRefreshToken(_gmailRefreshTokenStored).Status==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.Ok;
-		}
-
-		private string GetGmailStatusText() {
-			if(!HasGmailToken()) {
-				return Lan.g(this,"Not authorized.");
+			if(_apiReadError!="") {
+				//The reason is in the API log; the box says only that the state is unknown.
+				string textError=Lan.g(this,"Not known: the OpenPMS API could not be asked.");
+				labelPasswordStatus.Text=Lan.g(this,"Not known.");//the password's state has a short line beside its box
+				labelGmailStatus.Text=textError;
+				labelMicrosoftStatus.Text=textError;
+				return;
 			}
-			if(!IsGmailTokenUsable()) {
-				return Lan.g(this,"Needs authorization. The stored authorization can't be used by this program. Click Re-authorize.");
-			}
-			EmailAddress emailAddressStored=new EmailAddress();
-			emailAddressStored.EmailAddressNum=_emailAddress.EmailAddressNum;
-			emailAddressStored.EmailUsername=textUsername.Text;
-			emailAddressStored.RefreshToken=_gmailRefreshTokenStored;
-			if(_googleTokenNew==null && GoogleTokenCache.NeedsReauthorization(emailAddressStored)) {
-				return Lan.g(this,"Needs authorization. Google refused the stored authorization. Click Re-authorize.");
-			}
-			string account=(_gmailAuthorizedEmail!="") ? _gmailAuthorizedEmail : textUsername.Text.Trim();
-			return Lan.g(this,"Authorized as")+" "+account;
+			labelPasswordStatus.Text=EmailCredentialText.GetPasswordText(IsSavedAs(OAuthType.None) ? _emailAddressApi : null);
+			labelGmailStatus.Text=EmailCredentialText.GetSignInText(IsSavedAs(OAuthType.Google) ? _emailAddressApi : null);
+			labelMicrosoftStatus.Text=EmailCredentialText.GetSignInText(IsSavedAs(OAuthType.Microsoft) ? _emailAddressApi : null);
 		}
 
-		///<summary>True if the address holds any Microsoft 365 sign-in (it may still need a new sign-in, see IsMicrosoftSignInUsable).</summary>
-		private bool HasMicrosoftSignIn() {
-			return !string.IsNullOrEmpty(_microsoftAccountMarker) || !string.IsNullOrEmpty(_microsoftStoredCache);
+		///<summary>True when the API holds the address with this kind of credential (the saved choice).</summary>
+		private bool IsSavedAs(OAuthType oAuthType) {
+			return _emailAddressApi!=null && _emailAddressApi.AuthenticationType==oAuthType.ToString();
 		}
 
-		///<summary>True for an osd1$ MSAL cache this program can decrypt plus an account marker. A cache from Open Dental's app registration isn't.</summary>
-		private bool IsMicrosoftSignInUsable() {
-			return !string.IsNullOrEmpty(_microsoftAccountMarker)
-				&& OpenPmsDentalBusiness.VendorDirect.SecretValue.Read(_microsoftStoredCache,OpenPmsDentalBusiness.VendorDirect.LegacyPolicy.RejectPlaintext).Status
-					==OpenPmsDentalBusiness.VendorDirect.SecretReadStatus.Ok;
-		}
-
-		private string GetMicrosoftStatusText() {
-			if(!HasMicrosoftSignIn()) {
-				return Lan.g(this,"Not signed in.");
-			}
-			if(!IsMicrosoftSignInUsable()) {
-				return Lan.g(this,"Needs sign-in. The stored sign-in can't be used by this program. Click Sign in.");
-			}
-			string account=(_microsoftSignedInAs!="") ? _microsoftSignedInAs : textUsername.Text.Trim();
-			return Lan.g(this,"Signed in as")+" "+account;
+		///<summary>True if the API holds a sign-in of this kind for the address (it may need a new sign-in: CredentialState NeedsSignIn).</summary>
+		private bool HasSignIn(OAuthType oAuthType) {
+			return IsSavedAs(oAuthType) && _emailAddressApi.CredentialState!=EmailCredentialText.StateNone;
 		}
 
 		private void ClearGmailInfo() {
-			_gmailRefreshTokenStored="";
-			_gmailAuthorizedEmail="";
-			_gmailGrantedScopes="";
-			_googleTokenNew=null;
 			checkDownloadGmail.Checked=false;
 			textParams.Text="";
 			checkUnreadGmail.Checked=false;
@@ -363,14 +330,6 @@ namespace OpenPmsDental{
 
 		private void ClearMicrosoftInfo() {
 			textUsername.ReadOnly=false;
-			if(HasMicrosoftSignIn()) {
-				_hasMicrosoftSignInChanged=true;
-			}
-			_microsoftAccountMarker="";
-			_microsoftStoredCache="";
-			_microsoftSignedInAs="";
-			_isMicrosoftSignedInThisSession=false;
-			_isMicrosoftSignedInWithMailRead=false;
 			checkDownloadMicrosoft.Checked=false;
 			textPassword.Text="";
 			textSMTPserver.Text="";
@@ -378,33 +337,24 @@ namespace OpenPmsDental{
 			groupMicrosoft.Visible=false;
 		}
 
+		///<summary>Download incoming emails needs read access, which a sign-in asks for only when it is ticked: a sign-in made without it is made
+		///again. Returns false if the box is to be unticked.</summary>
+		private bool EnsureReadAccess(OAuthType oAuthType) {
+			if(!HasSignIn(oAuthType) || _emailAddress.DownloadInbox || _isReadGrantedThisSession) {
+				return true;
+			}
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Downloading incoming emails needs read access, which this sign-in may not include. Sign in again now?")) {
+				return true;//Kept ticked; the download reports a refused read in the Inbox.
+			}
+			return SignIn(oAuthType);
+		}
+
 		private void checkDownloadGmail_CheckedChanged(object sender,EventArgs e) {
-			if(checkDownloadGmail.Checked && IsGmailTokenUsable()) {
-				//Google doesn't support incremental authorization for installed apps: read access means authorizing again with the full set.
-				string grantedScopes=GetGmailGrantedScopes();
-				if(grantedScopes!="" && !GoogleOAuthSettings.HasScope(grantedScopes,GoogleOAuthSettings.ScopeGmailReadOnly)) {
-					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Downloading needs read access. Re-authorize now?") || !AuthorizeGmail()) {
-						checkDownloadGmail.Checked=false;
-					}
-					else if(!GoogleOAuthSettings.HasScope(_gmailGrantedScopes,GoogleOAuthSettings.ScopeGmailReadOnly)) {
-						checkDownloadGmail.Checked=false;//AuthorizeGmail already said read access was not granted.
-					}
-				}
+			if(checkDownloadGmail.Checked && !EnsureReadAccess(OAuthType.Google)) {
+				checkDownloadGmail.Checked=false;
 			}
 			SetGmailDownloadFields();
 			RefreshStatusLabels();
-		}
-
-		///<summary>The scopes Google granted the address, from this window's authorization or from this session's last token response. "" if unknown;
-		///no network call is made to find out.</summary>
-		private string GetGmailGrantedScopes() {
-			if(_gmailGrantedScopes!="") {
-				return _gmailGrantedScopes;
-			}
-			if(_emailAddress.EmailAddressNum==0 || _gmailRefreshTokenStored!=(_emailAddress.RefreshToken??"")) {
-				return "";
-			}
-			return GoogleTokenCache.GetGrantedScopes(_emailAddress);
 		}
 
 		private void SetGmailDownloadFields() {
@@ -426,7 +376,10 @@ namespace OpenPmsDental{
 		}
 
 		private void checkDownloadMicrosoft_CheckedChanged(object sender,EventArgs e) {
-			if(checkDownloadMicrosoft.Checked && HasMicrosoftSignIn()) {
+			if(checkDownloadMicrosoft.Checked && !EnsureReadAccess(OAuthType.Microsoft)) {
+				checkDownloadMicrosoft.Checked=false;
+			}
+			if(checkDownloadMicrosoft.Checked && HasSignIn(OAuthType.Microsoft)) {
 				textSMTPserverIncoming.Text="pop.outlook.com";
 				textPortIncoming.Text="0";
 			}
@@ -435,7 +388,6 @@ namespace OpenPmsDental{
 				textPortIncoming.Text="";
 			}
 		}
-
 		private void checkUnreadGmail_CheckedChanged(object sender,EventArgs e) {
 			string strIsUnread="is:unread";
 			string queryString=textParams.Text;
@@ -476,19 +428,19 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this email address?")) {
 				return;
 			}
-			EmailAddresses.Delete(_emailAddress.EmailAddressNum);
-			if(_emailAddress.AuthenticationType==OAuthType.Microsoft) {
-				Microsoft365Session.Forget(_emailAddress.EmailAddressNum);
+			try {
+				EmailAddresses.Delete(_emailAddress.EmailAddressNum);//OS-EMAIL: the API deletes the credentials too and revokes a Google grant.
 			}
-			else if(_emailAddress.AuthenticationType==OAuthType.Google) {
-				GoogleTokenCache.Invalidate(_emailAddress.EmailAddressNum);
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
 			}
 			DataValid.SetInvalid(InvalidType.Email);
 			DialogResult=DialogResult.OK;//OK triggers a refresh for the grid.
 		}
 
-		///<summary>O-13: imports the address's Direct certificate from the Direct provider's file (and the provider's trust anchor) on this computer.
-		///Nothing is saved to the address: the program finds the certificate in the store by the address (the user name, as Direct sends).</summary>
+		///<summary>O-13: imports the address's Direct certificate from the Direct provider's file (and the provider's trust anchor). OS-EMAIL: into
+		///the practice's key store at the OpenPMS API, for the saved address (a new one is saved first).</summary>
 		private void butRegisterCertificate_Click(object sender,EventArgs e) {
 			if(textUsername.Text.Trim()=="") {
 				MsgBox.Show(this,"Enter the email address first.");
@@ -498,6 +450,9 @@ namespace OpenPmsDental{
 				//A plain SMTP login: the certificate window shows the address read-only, so it is fixed here.
 				MsgBox.Show(this,"The Direct certificate is found by the user name. Enter the Direct address (name@domain) in Username or email address, then "
 					+"click Certificate.");
+				return;
+			}
+			if(_emailAddress.EmailAddressNum==0 && !SaveAddress()) {//OS-EMAIL: the practice's key store keeps the certificate for a saved address.
 				return;
 			}
 			using FormEmailCertRegister formEmailCertRegister=new FormEmailCertRegister(textUsername.Text.Trim(),_emailAddress.EmailAddressNum);
@@ -552,179 +507,99 @@ namespace OpenPmsDental{
 			return MessageBox.Show(this,message,Text,MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 
-		///<summary>Signs the address out at Google, best effort, in the background (google.md 3.2): revokes the refresh token unless another Google
-		///address is the same mailbox, and drops the cached access token. A legacy token is never sent, and nothing is sent while the program link
-		///is off. The caller blanks the form values.</summary>
-		private void SignOutGmail() {
-			long emailAddressNum=_emailAddress.EmailAddressNum;
-			string storedRefreshToken=_gmailRefreshTokenStored;
-			string mailbox=textUsername.Text.Trim();
-			GoogleTokenCache.Invalidate(emailAddressNum);
-			if(string.IsNullOrEmpty(storedRefreshToken) || !GoogleOAuthSettings.IsEnabled) {
-				return;
+		///<summary>OS-EMAIL: signs the address out at the OpenPMS API (signOutEmailAddress): the API deletes the stored sign-in and revokes a Google
+		///grant (unless another address uses the same mailbox). Returns false, with the reason shown, if the API refused.</summary>
+		private bool SignOut() {
+			if(_emailAddress.EmailAddressNum==0 || _emailAddressApi==null || _emailAddressApi.CredentialState==EmailCredentialText.StateNone) {
+				return true;
 			}
-			System.Threading.Tasks.Task.Run(async () => {
-				try {
-					await Google.SignOutAsync(emailAddressNum,mailbox,storedRefreshToken).ConfigureAwait(false);
-				}
-				catch(Exception ex) {
-					ex.DoNothing();//Best effort: an already revoked token or a network error changes nothing here.
-				}
-			});
-		}
-
-		///<summary>Forgets the address's Microsoft 365 session. There is no revocation endpoint for public clients: blanking the stored cache on Save
-		///discards the refresh token. Makes no network call, so it never blocks the UI thread.</summary>
-		private void SignOutMicrosoft() {
 			try {
-				MicrosoftApiConnector.SignOutUser(textUsername.Text,_microsoftStoredCache).GetAwaiter().GetResult();//Completes at once.
-				if(_emailAddress.EmailAddressNum!=0) {
-					Microsoft365Session.Forget(_emailAddress.EmailAddressNum);
-				}
+				_emailAddressApi=ApiEmail.GetClient().SignOut(_emailAddress.EmailAddressNum);
 			}
-			catch(Exception ex) {
-				ex.DoNothing();
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return false;
 			}
+			_isReadGrantedThisSession=false;
+			return true;
 		}
 
 		private void butClearTokensGmail_Click(object sender,EventArgs e) {
-			if(!ConfirmSignOut("Gmail")) {
+			if(!ConfirmSignOut("Gmail") || !SignOut()) {
 				return;
 			}
-			SignOutGmail();
 			_authenticationType=OAuthType.None;
 			ClearGmailInfo();
 			RefreshEmailTextFields(isEnablingEmailFields:true);
 		}
 
 		private void butClearTokensMicrosoft_Click(object sender,EventArgs e) {
-			if(!ConfirmSignOut("Microsoft 365")) {
+			if(!ConfirmSignOut("Microsoft 365") || !SignOut()) {
 				return;
 			}
-			SignOutMicrosoft();
 			_authenticationType=OAuthType.None;
 			ClearMicrosoftInfo();
 			RefreshEmailTextFields(isEnablingEmailFields:true);
 		}
 
-		///<summary>Authorizes this address to send (and, with Download incoming emails ticked, read) mail through the Gmail API, with the office's own
-		///OAuth client: the system browser, a loopback redirect on 127.0.0.1 and PKCE, straight to Google (google.md 3.2). The person authorizing
-		///must sign in to Google as this mailbox. Nothing is written to the database until Save.</summary>
+		///<summary>Authorizes this address to send (and, with Download incoming emails ticked, read) mail through the Gmail API with the office's own
+		///OAuth client, held by the OpenPMS API (google.md): the system browser, a redirect to this computer's loopback listener, which forwards the
+		///code to the API. The person authorizing must sign in to Google as this mailbox. The address is saved first.</summary>
 		private void butAuthGoogle_Click(object sender,EventArgs e) {
-			AuthorizeGmail();
+			SignIn(OAuthType.Google);
 			RefreshEmailTextFields();
 		}
 
-		///<summary>Runs the Gmail authorization. Returns true if the address is now authorized (the refresh token is held encrypted, ready for Save).</summary>
-		private bool AuthorizeGmail() {
-			if(!GoogleOAuthSettings.IsEnabled) {
+		///<summary>Signs this address in to Microsoft 365 with the office's own app registration, held by the OpenPMS API (microsoft-365.md): the
+		///system browser and this computer's loopback listener, or the device code per the program link. The address is saved first.</summary>
+		private void butAuthMicrosoft_Click(object sender,EventArgs e) {
+			SignIn(OAuthType.Microsoft);
+			RefreshEmailTextFields();
+		}
+
+		///<summary>OS-EMAIL: saves the address with this sign-in's kind, then runs the sign-in at the OpenPMS API (startEmailAddressSignIn, the
+		///browser and the loopback listener, completeEmailAddressSignIn; or Microsoft's device code). No token reaches this computer. Returns true
+		///if the address is signed in now.</summary>
+		private bool SignIn(OAuthType oAuthType) {
+			string providerName=oAuthType==OAuthType.Google ? "Gmail" : "Microsoft 365";
+			if(oAuthType==OAuthType.Google && !GoogleOAuthSettings.IsEnabled) {
 				MessageBox.Show(this,Lan.g(this,GoogleOAuthSettings.MessageNotEnabled));
 				return false;
 			}
-			if(!GoogleOAuthSettings.IsConfigured) {
-				MessageBox.Show(this,Lan.g(this,GoogleOAuthSettings.MessageNotConfiguredAuthorize));
-				return false;
-			}
-			string emailAddress=textUsername.Text.Trim();
-			if(emailAddress=="") {
-				MsgBox.Show(this,"Enter the email address first, then sign in to Google as that mailbox.");
-				return false;
-			}
-			List<string> listScopes=GoogleOAuthSettings.GetScopes(isDownloadingMail:checkDownloadGmail.Checked);
-			GoogleToken googleToken=null;
-			Exception exception=null;
-			CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
-			Google.AuthorizationRequest authorizationRequest=new Google.AuthorizationRequest();
-			authorizationRequest.EmailAddressNum=_emailAddress.EmailAddressNum;
-			ProgressWin progressWin=new ProgressWin();
-			progressWin.StartingMessage=Lan.g(this,"Waiting for authorization in the browser")+"...";
-			progressWin.ActionCancel=() => cancellationTokenSource.Cancel();
-			progressWin.ActionMain=() => {
-				try {
-					googleToken=VendorHttp.RunSync(() => authorizationRequest.MakeAccessTokenRequestAsync(emailAddress,listScopes,cancellationTokenSource.Token));
-				}
-				catch(Exception ex) {
-					exception=ex;//Kept here: ProgressWin would rethrow only an inner exception.
-				}
-			};
-			try {
-				progressWin.ShowDialog();
-			}
-			catch(Exception ex) {
-				exception=ex;
-			}
-			finally {
-				if(progressWin.IsCancelled) {
-					cancellationTokenSource.Cancel();
-				}
-				authorizationRequest.CloseListener();
-			}
-			if(progressWin.IsCancelled) {
-				return false;
-			}
-			if(exception!=null) {
-				GoogleAuthException googleAuthException=EmailMessages.FindException<GoogleAuthException>(exception);
-				if(googleAuthException!=null && googleAuthException.Reason==GoogleAuthReason.Cancelled) {
-					return false;
-				}
-				if(googleAuthException!=null) {
-					MessageBox.Show(this,googleAuthException.Message);
-					return false;
-				}
-				FriendlyException.Show(Lan.g(this,"Gmail authorization failed."),exception);
-				return false;
-			}
-			if(googleToken==null) {//This should never happen. An error should be thrown.
-				MsgBox.Show(this,"Gmail authorization failed.");
-				return false;
-			}
-			string storedRefreshToken;
-			if(!GoogleOAuthSettings.ProtectRefreshToken(googleToken.RefreshToken,out storedRefreshToken)) {
-				MsgBox.Show(this,"The authorization could not be stored securely, so it was not kept. Try again.");
-				return false;
-			}
-			googleToken.RefreshToken="";//Only the encrypted copy is kept.
-			_gmailRefreshTokenStored=storedRefreshToken;
-			_gmailAuthorizedEmail=googleToken.Email;
-			_gmailGrantedScopes=googleToken.Scope??"";
-			_googleTokenNew=googleToken;
-			GoogleTokenCache.Prime(_emailAddress.EmailAddressNum,storedRefreshToken,googleToken);
-			textSMTPserver.Text="smtp.gmail.com";
-			textPort.Text="0";
-			_authenticationType=OAuthType.Google;
-			if(checkDownloadGmail.Checked && !GoogleOAuthSettings.HasScope(_gmailGrantedScopes,GoogleOAuthSettings.ScopeGmailReadOnly)) {
-				MsgBox.Show(this,"Read access was not granted; this address can send but not download mail.");
-				checkDownloadGmail.Checked=false;
-				SetGmailDownloadFields();
-			}
-			return true;
-		}
-
-		///<summary>Signs this address in to Microsoft 365 with the office's own app registration: MSAL in the system browser (or device code, per the
-		///setup), then a check that the account is this address (microsoft-365.md 3.2). Nothing is written to the database until Save.</summary>
-		private void butAuthMicrosoft_Click(object sender,EventArgs e) {
-			SignInMicrosoft();
-			RefreshEmailTextFields();
-		}
-
-		///<summary>Runs an interactive Microsoft 365 sign-in. Always interactive: a blank cache argument, so a signed-in address can switch account.
-		///Returns true if the address is now signed in (the encrypted cache and account marker are held, ready for Save).</summary>
-		private bool SignInMicrosoft() {
-			if(!Microsoft365Program.IsEnabled()) {
+			if(oAuthType==OAuthType.Microsoft && !Microsoft365Program.IsEnabled()) {
 				MessageBox.Show(this,Lan.g(this,Microsoft365Errors.MessageTurnedOff));
 				return false;
 			}
-			string emailUsername=textUsername.Text.Trim();
-			bool includeMailRead=checkDownloadMicrosoft.Checked;
-			MicrosoftTokenHelper microsoftTokenHelper=null;
+			if(textUsername.Text.Trim()=="") {
+				MessageBox.Show(this,Lan.g(this,"Enter the email address first, then sign in as that mailbox at")+" "+providerName+".");
+				return false;
+			}
+			bool isDownloading=oAuthType==OAuthType.Google ? checkDownloadGmail.Checked : checkDownloadMicrosoft.Checked;
+			_authenticationType=oAuthType;
+			if(!SaveAddress()) {
+				return false;
+			}
+			EmailSignInMethod emailSignInMethod=EmailSignInMethod.Browser;
+			string redirectHost=EmailSignInFlow.GetRedirectHost(oAuthType,"");
+			if(oAuthType==OAuthType.Microsoft) {
+				Microsoft365Config microsoft365Config=Microsoft365Program.GetConfig();
+				if(microsoft365Config.SignInMethod==Microsoft365SignInMethod.DeviceCode) {
+					emailSignInMethod=EmailSignInMethod.DeviceCode;
+				}
+				redirectHost=EmailSignInFlow.GetRedirectHost(oAuthType,microsoft365Config.GetRedirectUriOrDefault());
+			}
+			long emailAddressNum=_emailAddress.EmailAddressNum;
+			EmailSignInFlow emailSignInFlow=new EmailSignInFlow(ApiEmail.GetClient(),url => SystemBrowser.Open(url),ShowDeviceCode);
+			EmailSignIn emailSignIn=null;
 			Exception exception=null;
-			CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
 			ProgressWin progressWin=new ProgressWin();
-			progressWin.StartingMessage=Lan.g(this,"Waiting for the Microsoft 365 sign-in in the browser")+"...";
+			progressWin.StartingMessage=Lan.g(this,"Waiting for the sign-in in the browser")+"...";
 			progressWin.ActionCancel=() => cancellationTokenSource.Cancel();
 			progressWin.ActionMain=() => {
 				try {
-					microsoftTokenHelper=VendorHttp.RunSync(() => MicrosoftApiConnector.GetAccessToken(emailUsername,"",includeMailRead,cancellationTokenSource.Token));
+					emailSignIn=emailSignInFlow.RunAsync(emailAddressNum,emailSignInMethod,isDownloading,redirectHost,cancellationTokenSource.Token)
+						.GetAwaiter().GetResult();//ProgressWin runs this off the UI thread.
 				}
 				catch(Exception ex) {
 					exception=ex;//Kept here: ProgressWin would rethrow only an inner exception.
@@ -736,57 +611,89 @@ namespace OpenPmsDental{
 			catch(Exception ex) {
 				exception=ex;
 			}
-			finally {
-				if(progressWin.IsCancelled) {
-					cancellationTokenSource.Cancel();
-				}
-			}
 			if(progressWin.IsCancelled) {
+				cancellationTokenSource.Cancel();
+				ReadApiAddress();
+				return false;
+			}
+			ReadApiAddress();
+			if(exception is OperationCanceledException) {
+				return false;
+			}
+			if(exception is TimeoutException) {
+				MsgBox.Show(this,"The browser did not come back to this program. Try again.");
+				return false;
+			}
+			if(exception is ApiException apiException) {
+				MessageBox.Show(this,Lan.g(this,"The sign-in did not complete.")+"\r\n"+apiException.Message);
 				return false;
 			}
 			if(exception!=null) {
-				FriendlyException.Show(Lan.g(this,"Microsoft 365 sign-in failed."),exception);
+				FriendlyException.Show(Lan.g(this,"The sign-in did not complete."),exception);
 				return false;
 			}
-			if(microsoftTokenHelper==null) {
+			if(emailSignIn==null || emailSignIn.Status!=EmailSignInFlow.StatusSignedIn) {
+				if(emailSignIn!=null) {
+					MessageBox.Show(this,EmailSignInFlow.GetFailureText(emailSignIn));
+				}
 				return false;
 			}
-			if(microsoftTokenHelper.ErrorMessage!="") {
-				MessageBox.Show(this,microsoftTokenHelper.ErrorMessage);
-				return false;
+			if(isDownloading && emailSignIn.ReadAccessGranted==false) {
+				MsgBox.Show(this,"Read access was not granted; this address can send but not download mail.");
+				if(oAuthType==OAuthType.Google) {
+					checkDownloadGmail.Checked=false;
+					SetGmailDownloadFields();
+				}
+				else {
+					checkDownloadMicrosoft.Checked=false;
+				}
 			}
-			if(microsoftTokenHelper.AccessToken=="") {
-				return false; //Sign-in was cancelled so do nothing.
+			else if(isDownloading) {
+				_isReadGrantedThisSession=true;
 			}
-			if(!string.IsNullOrWhiteSpace(microsoftTokenHelper.EmailAddress)) {
-				textUsername.Text=microsoftTokenHelper.EmailAddress;
+			if(!string.IsNullOrWhiteSpace(emailSignIn.SignedInAs) && oAuthType==OAuthType.Microsoft) {
+				textUsername.Text=emailSignIn.SignedInAs;
 			}
-			_microsoftAccountMarker=microsoftTokenHelper.AccessToken;
-			_microsoftStoredCache=microsoftTokenHelper.AccountInfo;
-			_microsoftSignedInAs=microsoftTokenHelper.EmailAddress;
-			_isMicrosoftSignedInThisSession=true;
-			_isMicrosoftSignedInWithMailRead=includeMailRead;
-			_hasMicrosoftSignInChanged=true;
-			textSMTPserver.Text="smtp.outlook.com";
-			textPort.Text="0";
-			_authenticationType=OAuthType.Microsoft;
+			DataValid.SetInvalid(InvalidType.Email);
 			return true;
 		}
 
+		///<summary>Microsoft's device code: opens the page and shows the code in a message on a thread of its own, so the progress window keeps waiting
+		///for the sign-in.</summary>
+		private static void ShowDeviceCode(string userCode,string verificationUri) {
+			try {
+				SystemBrowser.Open(verificationUri);
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//The message still names the page.
+			}
+			Thread thread=new Thread(() => {
+				try {
+					CodeBase.UiTheme.InitWinForms();
+					MessageBox.Show(Lan.g("FormEmailAddressEdit","To sign in, open")+" "+verificationUri+" "+Lan.g("FormEmailAddressEdit","and enter the code")+" "
+						+userCode+".\r\n\r\n"+Lan.g("FormEmailAddressEdit","Press Ctrl+C to copy this text."),"Microsoft 365");
+				}
+				catch(Exception ex) {
+					ex.DoNothing();
+				}
+			});
+			thread.IsBackground=true;
+			thread.SetApartmentState(ApartmentState.STA);
+			thread.Start();
+		}
+
 		private void radioPassword_Click(object sender,EventArgs e) {
-			if(_authenticationType==OAuthType.Google && HasGmailToken()) {
-				if(!ConfirmSignOut("Gmail")) {
+			if(_authenticationType==OAuthType.Google && HasSignIn(OAuthType.Google)) {
+				if(!ConfirmSignOut("Gmail") || !SignOut()) {
 					radioGmail.Checked=true;
 					return;
 				}
-				SignOutGmail();
 			}
-			else if(_authenticationType==OAuthType.Microsoft && HasMicrosoftSignIn()) {
-				if(!ConfirmSignOut("Microsoft 365")) {
+			else if(_authenticationType==OAuthType.Microsoft && HasSignIn(OAuthType.Microsoft)) {
+				if(!ConfirmSignOut("Microsoft 365") || !SignOut()) {
 					radioMicrosoft.Checked=true;
 					return;
 				}
-				SignOutMicrosoft();
 			}
 			_authenticationType=OAuthType.None;
 			ClearGmailInfo();
@@ -798,12 +705,11 @@ namespace OpenPmsDental{
 			if(_authenticationType==OAuthType.Google) {
 				return;
 			}
-			if(_authenticationType==OAuthType.Microsoft && HasMicrosoftSignIn()) {
-				if(!ConfirmSignOut("Microsoft 365")) {
+			if(_authenticationType==OAuthType.Microsoft && HasSignIn(OAuthType.Microsoft)) {
+				if(!ConfirmSignOut("Microsoft 365") || !SignOut()) {
 					radioMicrosoft.Checked=true;
 					return;
 				}
-				SignOutMicrosoft();
 			}
 			_authenticationType=OAuthType.None;
 			ClearMicrosoftInfo();
@@ -814,12 +720,11 @@ namespace OpenPmsDental{
 			if(_authenticationType==OAuthType.Microsoft) {
 				return;
 			}
-			if(_authenticationType==OAuthType.Google && HasGmailToken()) {
-				if(!ConfirmSignOut("Gmail")) {
+			if(_authenticationType==OAuthType.Google && HasSignIn(OAuthType.Google)) {
+				if(!ConfirmSignOut("Gmail") || !SignOut()) {
 					radioGmail.Checked=true;
 					return;
 				}
-				SignOutGmail();
 			}
 			_authenticationType=OAuthType.None;
 			ClearGmailInfo();
@@ -827,48 +732,41 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!SaveAddress()) {
+				return;
+			}
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>OS-EMAIL: checks and saves the address through the OpenPMS API (createEmailAddress or updateEmailAddress), then a typed password
+		///(setEmailAddressPassword, write-only). The window stays open: Save closes it, a sign-in goes on. Returns false, with the reason shown, if
+		///nothing was saved.</summary>
+		private bool SaveAddress() {
 			try {
 				PIn.Int(textPort.Text);
 			}
 			catch {
 				MsgBox.Show(this,"Invalid outgoing port number.");
-				return;
+				return false;
 			}
 			try {
 				PIn.Int(textPortIncoming.Text);
 			}
 			catch {
 				MsgBox.Show(this,"Invalid incoming port number.");
-				return;
+				return false;
 			}
 			if(string.IsNullOrWhiteSpace(textUsername.Text)) {
 				MsgBox.Show(this,"Please enter a valid email address.");
-				return;
+				return false;
 			}
 			//Only checks against non-user email addresses.
 			if(EmailAddresses.AddressExists(textUsername.Text,_emailAddress.EmailAddressNum)) {
 				MsgBox.Show(this,"This email address already exists.");
-				return;
+				return false;
 			}
-			//Microsoft 365: downloading needs Mail.Read, which a sign-in asks for only when Download incoming emails was ticked.
-			if(_authenticationType==OAuthType.Microsoft && checkDownloadMicrosoft.Checked && IsMicrosoftSignInUsable()
-				&& (_isMicrosoftSignedInThisSession ? !_isMicrosoftSignedInWithMailRead : !_emailAddress.DownloadInbox))
-			{
-				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Downloading incoming emails needs the Mail.Read permission, which this sign-in may not include. "
-					+"Sign in again now?"))
-				{
-					if(!SignInMicrosoft()) {
-						RefreshEmailTextFields();
-						return;
-					}
-					RefreshEmailTextFields();
-				}
-			}
-			bool isGmailAuthorizedNow=(_authenticationType==OAuthType.Google && _googleTokenNew!=null);
-			bool isMicrosoftSignedInNow=(_authenticationType==OAuthType.Microsoft && _isMicrosoftSignedInThisSession);
 			_emailAddress.SMTPserver=PIn.String(textSMTPserver.Text);
 			_emailAddress.EmailUsername=PIn.String(textUsername.Text);
-			_emailAddress.EmailPassword="";
 			_emailAddress.ServerPort=PIn.Int(textPort.Text);
 			_emailAddress.UseSSL=checkSSL.Checked;
 			_emailAddress.SenderAddress=PIn.String(textSender.Text);
@@ -877,45 +775,37 @@ namespace OpenPmsDental{
 			_emailAddress.UserNum=((Userod)(textUserod.Tag))?.UserNum??0;
 			_emailAddress.AuthenticationType=_authenticationType;
 			if(_authenticationType==OAuthType.None) {
-				_emailAddress.EmailPassword=PIn.String(MiscUtils.Encrypt(textPassword.Text));
-				_emailAddress.AccessToken="";
-				_emailAddress.RefreshToken="";
 				_emailAddress.DownloadInbox=false;
 				_emailAddress.QueryString="";
 			}
 			else if(_authenticationType==OAuthType.Google) {
-				//The refresh token is osd1$ (encrypted when it was issued, refused if encryption failed). Access tokens live in memory only.
-				_emailAddress.AccessToken="";
-				_emailAddress.RefreshToken=_gmailRefreshTokenStored;
 				_emailAddress.DownloadInbox=checkDownloadGmail.Checked;
 				_emailAddress.QueryString=textParams.Text;
 			}
 			else if(_authenticationType==OAuthType.Microsoft) {
-				//AccessToken holds the account marker, not a bearer token; RefreshToken holds the osd1$ MSAL cache.
-				_emailAddress.AccessToken=_microsoftAccountMarker;
-				_emailAddress.RefreshToken=_microsoftStoredCache;
 				_emailAddress.DownloadInbox=checkDownloadMicrosoft.Checked;
 				_emailAddress.QueryString=""; //This value is not used by Microsoft OAuth
 			}
-			if(_isNew) {
-				EmailAddresses.Insert(_emailAddress);
+			try {
+				if(_isNew || _emailAddress.EmailAddressNum==0) {
+					EmailAddresses.Insert(_emailAddress);
+					_isNew=false;
+				}
+				else {
+					EmailAddresses.Update(_emailAddress);
+				}
+				if(_authenticationType==OAuthType.None && textPassword.Text!="") {
+					_emailAddressApi=ApiEmail.GetClient().SetPassword(_emailAddress.EmailAddressNum,textPassword.Text);
+					textPassword.Text="";//Written once; never read back.
+				}
 			}
-			else {
-				EmailAddresses.Update(_emailAddress);
-			}
-			if(isGmailAuthorizedNow) {
-				GoogleTokenCache.Prime(_emailAddress.EmailAddressNum,_gmailRefreshTokenStored,_googleTokenNew);
-				//No token and no address in the log.
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Gmail authorized for EmailAddressNum "+POut.Long(_emailAddress.EmailAddressNum));
-			}
-			if(_hasMicrosoftSignInChanged) {
-				Microsoft365Session.Forget(_emailAddress.EmailAddressNum);
-			}
-			if(isMicrosoftSignedInNow) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Microsoft 365 signed in for EmailAddressNum "+POut.Long(_emailAddress.EmailAddressNum));
+			catch(ApiException ex) {
+				MessageBox.Show(this,Lan.g(this,"The email address was not saved.")+"\r\n"+ex.Message);
+				return false;
 			}
 			DataValid.SetInvalid(InvalidType.Email);
-			DialogResult=DialogResult.OK;
+			ReadApiAddress();
+			return true;
 		}
 
 	}

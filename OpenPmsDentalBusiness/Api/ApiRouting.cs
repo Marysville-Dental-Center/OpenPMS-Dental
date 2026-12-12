@@ -14,6 +14,13 @@ namespace OpenPmsDentalBusiness.Api {
 	public enum ApiArea {
 		///<summary>Routine maintenance: maintitem, maintstep, maintfield, maintrecord, maintrecordvalue (docs/specs/maintenance-api.md).</summary>
 		Maintenance,
+		///<summary>OS-EMAIL: the e-mail area, emailaddress, emailmessage, emailattach, emailmessageuid, emailtemplate, emailautograph and the attachment
+		///files' names, sending and receiving (docs/specs/od-service-jobs-api.md, section 6). Served when the capabilities list the feature EmailArea on
+		////emailmessages and every operation of Api.Email.EmailApiClient.</summary>
+		Email,
+		///<summary>OS-OPTOUT (with OS-EMAIL): the chart's communication opt-outs, commoptout (OpenPMS-Dental-API-Service docs/comm-optouts-area.md,
+		///section 10). Served when the capabilities list the feature CommOptOutArea on /patients and both its operations.</summary>
+		CommOptOut,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -24,7 +31,7 @@ namespace OpenPmsDentalBusiness.Api {
 	///area's tables itself.</summary>
 	public static class ApiRouting {
 		///<summary>The areas this build has, in their order.</summary>
-		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance };
+		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut };
 
 		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
 		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
@@ -82,7 +89,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiFailFast.NoteFailure();
 				throw ApiAreaUnavailableException.MakeNotAnswering(apiArea,addressText,ex);
 			}
-			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !IsServed(systemCapabilities,GetOperationIds(apiArea))) {
+			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !IsAreaServed(systemCapabilities,apiArea)) {
 				throw ApiAreaUnavailableException.MakeNotServed(apiArea);
 			}
 			apiFailFast.NoteSuccess();
@@ -97,6 +104,11 @@ namespace OpenPmsDentalBusiness.Api {
 			switch(apiArea) {
 				case ApiArea.Maintenance:
 					return "2026120510";
+				case ApiArea.Email:
+				case ApiArea.CommOptOut:
+					//OS-EMAIL routes the e-mail area and the opt-outs in the release that also brings 2026121101 (the procedure button visits,
+					//unreleased until then): a computer on an earlier release stops at the version guard, so it never writes those tables itself.
+					return "2026121101";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
 			}
@@ -106,6 +118,10 @@ namespace OpenPmsDentalBusiness.Api {
 			switch(apiArea) {
 				case ApiArea.Maintenance:
 					return "maintenance";
+				case ApiArea.Email:
+					return "e-mail";
+				case ApiArea.CommOptOut:
+					return "communication opt-outs";
 				default:
 					return apiArea.ToString();
 			}
@@ -117,14 +133,40 @@ namespace OpenPmsDentalBusiness.Api {
 			switch(apiArea) {
 				case ApiArea.Maintenance:
 					return _arrayOperationsMaintenance;
+				case ApiArea.Email:
+					return Email.EmailApiClient.OperationIds;
+				case ApiArea.CommOptOut:
+					return Email.PatientCommOptOutsApi.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
 		}
 
+		///<summary>OS-EMAIL: the feature the capabilities must list for the area (its resource path and name), or null when its operations are enough.
+		///</summary>
+		public static (string path,string feature)? GetFeature(ApiArea apiArea) {
+			switch(apiArea) {
+				case ApiArea.Email:
+					return (Email.EmailApiClient.ResourcePath,Email.EmailApiClient.FeatureEmailArea);
+				case ApiArea.CommOptOut:
+					return (Email.PatientCommOptOutsApi.ResourcePath,Email.PatientCommOptOutsApi.FeatureCommOptOutArea);
+				default:
+					return null;
+			}
+		}
+
+		///<summary>Whether the capabilities serve the area: every operation of GetOperationIds, and its feature (GetFeature) when it has one.</summary>
+		public static bool IsAreaServed(SystemCapabilities systemCapabilities,ApiArea apiArea) {
+			if(!IsServed(systemCapabilities,GetOperationIds(apiArea))) {
+				return false;
+			}
+			(string path,string feature)? feature=GetFeature(apiArea);
+			return feature==null || IsFeatureServed(systemCapabilities,feature.Value.path,feature.Value.feature);
+		}
+
 		///<summary>The areas of this build whose every operation the capabilities list in an enabled part.</summary>
 		public static List<ApiArea> GetAreasServed(SystemCapabilities systemCapabilities) {
-			return AreasInThisBuild.Where(x => IsServed(systemCapabilities,GetOperationIds(x))).ToList();
+			return AreasInThisBuild.Where(x => IsAreaServed(systemCapabilities,x)).ToList();
 		}
 
 		///<summary>Whether the server serves a feature that uses these operations (3.1): every one listed by a resource of a part that is not turned off.
