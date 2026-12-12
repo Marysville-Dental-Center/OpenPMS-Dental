@@ -115,15 +115,18 @@ only when the program's preference is on. Nothing changes in the program: the bo
 
 **Change Ins History.** For each benefit line with a service date (`DTP*304`) and a category message, the plan's Insurance History row is
 found (by category, then by procedure code) and its date set: a new existing-other procedure with the category's history code and its
-history claim procedure, or the existing one's date moved (`createProcedureInsuranceHistory`, which the specification declares not a
-billing write; the move is a new operation `updateProcedureInsuranceHistory`). Future or invalid dates are skipped and listed in the run.
-The patient's recalls are then synced (Insurance History dates feed the previous date).
+history claim procedure, or the existing one's date moved (the rule of `createProcedureInsuranceHistory`, which the specification
+declares not a billing write). The job writes these itself; no client operation is added. Future or invalid dates are skipped and
+listed in the run; when several lines reach one row, the newest date is used. The patient's recalls are then synced (Insurance History
+dates feed the previous date), so this feature is listed only with SP-RECALL's sync.
 
 **Create Adjustments.** From the payer's remaining amounts (`EB*C*IND` and `EB*F*IND` with `29`) and the plan's individual deductible and
 annual maximum, the benefit year's Adjustments to Insurance Benefits row is set so that the insurance used and deductible used outside
-the practice's claims match the payer: used by the payer's figures, minus what the practice's own claims in the benefit year already
-count (`adjustInsuranceBenefits`, which replaces the year's row). Open Dental's batch inserts a new row on each verification, which
-counts the same use again on the next verification. This is a billing write (claim procedures); the API writes it because otherwise it
+the practice's claims match the payer: used by the payer's figures, minus what the practice's own received and supplemental claim
+procedures in the benefit year already count (claims not yet received are not in the payer's figures either), never below 0
+(`adjustInsuranceBenefits`, which replaces the year's row; several rows in a year become one). Open Dental's batch inserts a new row
+on each verification, which counts the same use again on the next verification; and a remaining-amount line without an amount is
+ignored here, not read as 0. This is a billing write (claim procedures); the API writes it because otherwise it
 would become work for staff (question 4).
 
 **First, a check by the API's session:** whether the 271 answers its eligibility worker receives carry the remaining amounts and the
@@ -162,7 +165,7 @@ service, which its own session builds (owner, 2026-12-04). The generated client'
 
 | Package | Here | The API's session | Size |
 |---|---|---|---|
-| SP-INS: Create Adjustments, Change Ins History | spec: features, `updateProcedureInsuranceHistory`; service design | the 271 check, both writes | small here, medium there |
+| SP-INS: Create Adjustments, Change Ins History | spec and service design written (specification `17d7477`, service design `c2086a2`, `docs/insurance-check-writes.md`); no client operation | the 271 check, both writes; Change Ins History's feature only with SP-RECALL | small here, medium there |
 | SP-RECALL: the `RecallSync` job (and, with A, the recalls area) | spec: job type, feature, all-patients run; service design; program: Scheduled Processes, Workflow Setup, Recall Types, (A) every recall write routed | the job, the recall rule, (A) the recall operations | B: small; A: medium to large |
 | SP-STMT: the `Statements` and `Aging` jobs, the statements area | spec: job types available, statement make/send operations, e-mail attachments, mailings; service design; program: billing windows and aging routed | aging, the statement data set, the layout to PDF, e-mail attachments, vendors | large |
 
