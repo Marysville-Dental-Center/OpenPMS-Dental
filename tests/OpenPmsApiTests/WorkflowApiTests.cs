@@ -427,9 +427,10 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual(100,workflowHarness.Api.CountOpenAlerts(out isMore));
 			Assert.IsTrue(isMore);
-			Assert.AreEqual("Workflow alerts (99+)",new WorkflowAlertStatus(WorkflowAlertMonitorState.Counted,100,true,"").ButtonText);
-			Assert.AreEqual("Workflow alerts (3)",new WorkflowAlertStatus(WorkflowAlertMonitorState.Counted,3,false,"").ButtonText);
-			Assert.AreEqual("Workflow alerts (?)",new WorkflowAlertStatus(WorkflowAlertMonitorState.Failed,0,false,"x").ButtonText);
+			//ALERTS-ONE (consistency-fixes.md, section 4): the toolbar's Workflow alerts (n) is gone; the count is part of Alerts (n) (AlertListTests).
+			Assert.AreEqual(" (99+)",AlertList.GetMenuText(0,new WorkflowAlertStatus(WorkflowAlertMonitorState.Counted,100,true,"")).Suffix);
+			Assert.AreEqual(" (3)",AlertList.GetMenuText(0,new WorkflowAlertStatus(WorkflowAlertMonitorState.Counted,3,false,"")).Suffix);
+			Assert.AreEqual(" (0?)",AlertList.GetMenuText(0,new WorkflowAlertStatus(WorkflowAlertMonitorState.Failed,0,false,"x")).Suffix);
 		}
 
 		[TestMethod]

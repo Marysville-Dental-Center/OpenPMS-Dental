@@ -772,7 +772,7 @@ OpenPmsDental/Main Modules/ControlImages.cs	textImportAuto	BackColor	Color.White
 OpenPmsDental/Main Modules/ControlManage.designer.cs	labelSending	ForeColor	Color.FromArgb(192,0,0)	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Main Modules/ControlTreat.designer.cs	textNote	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
 OpenPmsDental/Main Modules/FormOpenDental.cs	_menuItemAlerts	ForeColor	Color.Black	1	a status colour's reset to the default text colour (Windows' ControlText, which every label and box draws in)
-OpenPmsDental/Main Modules/FormOpenDental.cs	_menuItemAlerts	ForeColor	Color.Red	2	a deliberate status colour: a warning, an error or a note in colour
+OpenPmsDental/Main Modules/FormOpenDental.cs	_menuItemAlerts	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Main Modules/FormOpenDentalBShell.cs	(initializer)	BackColor	Color.White	1	the module switch's white fade when no blurred picture is at hand (ModuleSwitchBlur)
 OpenPmsDental/ReportingForRdl/Allocators/MyAllocator1/FormInstallAllocator_Provider.Designer.cs	.	BackColor	Color.FromArgb(229,222,222)	1	the allocator windows' own colours (their designer colours: UiLooks.IsOwnColours)
 OpenPmsDental/ReportingForRdl/Allocators/MyAllocator1/FormInstallAllocator_Provider.Designer.cs	butGuarnDetailReport	BackColor	Color.White	1	the allocator windows' own colours (their designer colours: UiLooks.IsOwnColours)

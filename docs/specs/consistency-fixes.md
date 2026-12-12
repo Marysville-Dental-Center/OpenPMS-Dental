@@ -1,6 +1,6 @@
 # The consistency audit's fixes: delivery state, payer values, the insurance check's time, one alert list, one payer list
 
-Status (2026-12-11): **design, decided** (the owner's answers in section 7); CH-DELIVERY (section 1) and PAYERS-ONE (section 5) built ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), [port note PAYERS-ONE](../port-notes/PAYERS-ONE.md)), the others not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
+Status (2026-12-11): **design, decided** (the owner's answers in section 7); CH-DELIVERY (section 1), ALERTS-ONE (section 4) and PAYERS-ONE (section 5) built ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), [port note ALERTS-ONE](../port-notes/ALERTS-ONE.md), [port note PAYERS-ONE](../port-notes/PAYERS-ONE.md)), the others not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
 ([owner-questions.md](../decisions/owner-questions.md#the-consistency-audit-eight-answers-2026-12-11)): "all recommended for the fixes".
 The findings needing no decision (F3, F5) are fixed already and F8 needs no change; F4's answer (the [PreAuth] marker keeps a code only
 the secondary carrier lists) is a change of its own. This document is F1, F2, F6, F9 and F10.
@@ -265,6 +265,8 @@ tab (the API's: a predetermination not sent, a failed delivery, a payer's site t
 the row and joins the list.
 
 **The owner (2026-12-11):** "one alert list, in the Alerts menu."
+
+**Built** (2026-12-11): [port note ALERTS-ONE](../port-notes/ALERTS-ONE.md).
 
 **What staff see.**
 

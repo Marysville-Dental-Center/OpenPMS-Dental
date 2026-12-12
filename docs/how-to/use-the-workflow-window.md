@@ -4,7 +4,8 @@ See which automated jobs the practice's OpenPMS API runs (appointment reminders,
 failed, and set them up: turn them on or off, change their settings, preview what they would send. Workflow has two windows, there on every
 computer set up for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)):
 
-- **Every day:** the **Workflow** button in the **Manage** module's **Daily** group: **Alerts**, **Runs** and a patient's **History**.
+- **Every day:** the **Workflow** button in the **Manage** module's **Daily** group: **Runs** and a patient's **History**.
+- **Alerts:** the API's alerts are in the main menu's **Alerts** window, with the program's own (below).
 - **Setup:** **Setup** > **Manage** > **Workflow**: **Jobs**, **Templates** and **Settings**.
 
 When the API cannot show workflow (its server does not offer it, it is not answering, your user has no permission, or your session
@@ -14,29 +15,38 @@ ended), the window says "Workflow isn't available", why, and what to do; once th
 
 ## Before you start
 
-- Everyone sees the **Alerts** and **Settings** tabs. Jobs, templates and runs need the **Workflow Setup** permission; a patient's history
-  needs Workflow Setup or **Family Module**. Changing a job's acting user needs **Security Admin**.
-- The **Workflow alerts (n)** button on the main toolbar, after the program links' buttons and beside the CRM's **Inbox**, counts the open
-  alerts; click it to open the daily window on **Alerts**. It is there while the program checks for alerts (Setup > Preferences > Main
-  Window, "Check alerts every", above 0) and shows **(?)** until the first count comes back, or when the API cannot be asked (its tool tip
-  says why).
+- Everyone sees the workflow alerts and the **Settings** tab. Jobs, templates and runs need the **Workflow Setup** permission; a patient's
+  history needs Workflow Setup or **Family Module**. Changing a job's acting user needs **Security Admin**.
+- **Alerts (n)** in the main menu counts your unread program alerts plus the API's open workflow alerts (the same for everyone), read as
+  often as the program checks for alerts (Setup > Preferences > Main Window, "Check alerts every"). It shows **(2?)** when the API's alerts
+  cannot be read; the Alerts window says why.
 
-## See what failed and what ran
+## See what failed
 
-1. In the **Manage** module, click **Workflow** (or click **Workflow alerts** on the toolbar).
-2. **Alerts** lists what failed and what to do. With Workflow Setup, **Acknowledge** or **Resolve** one: it closes for everyone. **Open
-   job** opens the job it names.
-3. **Runs** lists recent runs and their counts; **Items** shows what a run did for each patient; **Cancel run** stops one in progress.
-4. **History** shows everything workflow did for one patient. Also from the Family module: right-click the patient grid, **Workflow
+1. Click **Alerts (n)** in the main menu. The **Alerts** window lists the program's alerts, then the workflow alerts; **From** says which.
+   A workflow alert stays listed until it is resolved; **Read** says **Ack** once someone acknowledged it.
+2. Select a workflow alert: its detail (what failed, when, how often, who acknowledged it) shows under the list.
+3. **Open** goes where it points: a failed claim delivery opens **Claims to Send** on **Failed**, a payer opens **Edit Payer**, a job's
+   run opens **Workflow** on **Runs** with the run selected, a job opens it in **Workflow Setup**.
+4. With Workflow Setup, **Acknowledge** (or **Mark Read**) or **Resolve** it, with a note if you like: it changes for everyone. **Delete**
+   is for the program's alerts only.
+
+![The Alerts window with program and workflow alerts](../screenshots/howto-alerts-window.png)
+
+## See what ran
+
+1. In the **Manage** module, click **Workflow**.
+2. **Runs** lists recent runs and their counts; **Items** shows what a run did for each patient; **Cancel run** stops one in progress.
+3. **History** shows everything workflow did for one patient. Also from the Family module: right-click the patient grid, **Workflow
    history**.
 
 ## Answer a payer's site that needs a person
 
 When the OpenPMS API reaches a payer through the payer's website and the site needs a person (a one-time code it did not receive itself,
-new terms to accept, a sign-in that stopped working), an alert says so on **Alerts**, and the work that depends on it waits. You need
+new terms to accept, a sign-in that stopped working), a workflow alert says so in the **Alerts** window, and the work that depends on it waits. You need
 the **Claim Send** permission.
 
-1. On **Alerts**, select the alert and click **Respond...** (it is enabled only for such an alert). **Payer Site Needs a Person** shows
+1. Click **Alerts (n)** in the main menu, select the alert and click **Open**. **Payer Site Needs a Person** shows
    the payer, what the site asks for, how much work waits on it and when the request expires.
 2. Answer it one of three ways:
    - **What the site asked for**: type the code (it is hidden as you type and never kept) and click **Send**.
@@ -68,4 +78,5 @@ The design and the reference: [clearinghouse-followups.md](../specs/clearinghous
   when clinics are on) and **sending** (the switch that stops every outgoing workflow message). A part the server does not offer yet says so.
 
 Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.7 and 3.7.1; [where UI elements go](../specs/ui-organization.md),
-4.2; [API-2](../port-notes/API-2.md), [UI-ORG-1](../port-notes/UI-ORG-1.md).
+4.2; [API-2](../port-notes/API-2.md), [UI-ORG-1](../port-notes/UI-ORG-1.md), [ALERTS-ONE](../port-notes/ALERTS-ONE.md)
+([consistency-fixes.md](../specs/consistency-fixes.md) section 4).

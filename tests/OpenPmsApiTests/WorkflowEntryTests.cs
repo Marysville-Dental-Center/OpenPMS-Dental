@@ -1,6 +1,7 @@
 // API-2b: where the Workflow window is reached and what it says when it cannot show workflow (docs/specs/openpms-api-mode.md, section 3.7.1; owner,
-// 2026-12-02), as logic with no window: Setup > Manage > Workflow by the API address alone; the alert poll and the toolbar button only while the
-// alert check is on; the window's line for each reason the API cannot serve workflow, and none when it can.
+// 2026-12-02), as logic with no window: Setup > Manage > Workflow by the API address alone; the alert poll only while the alert check is on; the
+// window's line for each reason the API cannot serve workflow, and none when it can. ALERTS-ONE (consistency-fixes.md, section 4): the toolbar's
+// count and the daily window's Alerts tab are gone (their tests changed here; the menu's count is in AlertListTests).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -35,23 +36,21 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(WorkflowEntry.IsPollStarted(true,false,180),"Not signed in: no poll.");
 		}
 
-		///<summary>UI-ORG-1 (ui-organization.md #7, U8): the count is shown from sign-in by local facts alone, the address and the alert check, never by
-		///the poll's answer; before the first answer and when the API does not serve workflow it says so.</summary>
+		///<summary>ALERTS-ONE (ui-organization.md #7): the toolbar's Workflow alerts (n) is gone; before the first answer, and when the API does not serve
+		///workflow, Alerts (n) counts the program's alerts alone (no "?").</summary>
 		[TestMethod]
-		public void ToolBarButton_ShownByTheAddressAndTheAlertCheck_NeverByThePoll() {
-			Assert.IsTrue(WorkflowEntry.IsToolBarButtonShown(true,180));
-			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(true,0),"The alert check off (a local preference): no count to show.");
-			Assert.IsFalse(WorkflowEntry.IsToolBarButtonShown(false,180),"No address: nothing of workflow.");
-			Assert.AreEqual("Workflow alerts (?)",Status(WorkflowAlertMonitorState.Off).ButtonText,"Before the first answer.");
-			StringAssert.Contains(Status(WorkflowAlertMonitorState.Off).ToolTip,"not been read yet");
-			Assert.AreEqual(WorkflowUnavailable.TextNotOffered,Status(WorkflowAlertMonitorState.NotServed).ToolTip);
+		public void ToolBarCount_Gone_TheMenuCountsTheProgramsBeforeTheFirstAnswer() {
+			Assert.IsNull(typeof(WorkflowEntry).GetMethod("IsToolBarButtonShown"),"ALERTS-ONE: no toolbar count.");
+			Assert.AreEqual(" (2)",AlertList.GetMenuText(2,Status(WorkflowAlertMonitorState.Off)).Suffix,"Before the first answer.");
+			Assert.AreEqual(" (2)",AlertList.GetMenuText(2,Status(WorkflowAlertMonitorState.NotServed)).Suffix);
 		}
 
-		///<summary>UI-ORG-1 (answer 1, U9): the daily part is Alerts, Runs and History; the setup part Jobs, Templates and Settings; every tab in one part.
-		///</summary>
+		///<summary>UI-ORG-1 (answer 1, U9): the daily part is Runs and History (ALERTS-ONE: Alerts went to the Alerts window); the setup part Jobs,
+		///Templates and Settings; every tab in one part.</summary>
 		[TestMethod]
 		public void Parts_SplitTheTabs_DailyAndSetup() {
-			CollectionAssert.AreEqual(new[] { WorkflowTab.Alerts,WorkflowTab.Runs,WorkflowTab.History },WorkflowEntry.GetTabs(WorkflowPart.Daily).ToArray());
+			CollectionAssert.AreEqual(new[] { WorkflowTab.Runs,WorkflowTab.History },WorkflowEntry.GetTabs(WorkflowPart.Daily).ToArray());
+			Assert.IsFalse(System.Enum.GetNames(typeof(WorkflowTab)).Contains("Alerts"),"ALERTS-ONE: the Alerts tab is gone.");
 			CollectionAssert.AreEqual(new[] { WorkflowTab.Jobs,WorkflowTab.Templates,WorkflowTab.Settings },WorkflowEntry.GetTabs(WorkflowPart.Setup).ToArray());
 			foreach(WorkflowTab workflowTab in System.Enum.GetValues(typeof(WorkflowTab))) {
 				WorkflowPart workflowPart=WorkflowEntry.GetPart(workflowTab);
@@ -69,14 +68,21 @@ namespace OpenPmsApi.Tests {
 			HashSet<string> hashSetAll=new HashSet<string>(ApiOperations.All.Select(x => x.OperationId));
 			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),AccessAll(),WorkflowPart.Daily));
 			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),AccessAll(),WorkflowPart.Setup));
-			//Served without the settings and template operations, and no permission: the setup part has nothing; the daily part has the alerts.
+			//Served without the settings and template operations, and no permission: the setup part has nothing; ALERTS-ONE: nor has the daily part
+			//(Runs need Workflow Setup, History Workflow Setup or the Family module; the alerts are in the Alerts window).
 			HashSet<string> hashSetNoSetup=new HashSet<string>(hashSetAll.Where(x => !x.Contains("Settings") && !x.Contains("Calendar")
 				&& !x.Contains("Sending") && !x.Contains("Template")));
 			WorkflowAccess workflowAccessNoSetup=new WorkflowAccess(hashSetNoSetup,x => false);
-			Assert.AreEqual(WorkflowUnavailable.TextNoTabSetup,
+			Assert.AreEqual(WorkflowUnavailable.TextNoTab,
 				WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoSetup,WorkflowPart.Setup)?.Text);
-			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoSetup,WorkflowPart.Daily),
-				"The alerts are everyone's.");
+			Assert.AreEqual(WorkflowUnavailable.TextNoTab,
+				WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoSetup,WorkflowPart.Daily)?.Text,
+				"ALERTS-ONE: no tab of either part (the Alerts tab was everyone's).");
+			WorkflowAccess workflowAccessFamily=new WorkflowAccess(hashSetNoSetup,x => x==EnumPermType.FamilyModule);
+			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessFamily,WorkflowPart.Daily),
+				"History with the Family module.");
+			Assert.AreEqual(WorkflowUnavailable.TextNoTabSetup,
+				WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessFamily,WorkflowPart.Setup)?.Text);
 			Assert.AreEqual(WorkflowUnavailable.TextNotOffered,
 				WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.NotServed),null,WorkflowPart.Daily)?.Text,"The reasons before the part's.");
 		}
@@ -108,7 +114,7 @@ namespace OpenPmsApi.Tests {
 				"The capabilities were read: the window opens, and a tab's own read says what fails.");
 			WorkflowAccess workflowAccessNoPermission=new WorkflowAccess(new HashSet<string>(ApiOperations.All.Select(x => x.OperationId)),x => false);
 			Assert.IsNull(WorkflowEntry.GetUnavailable(true,Status(WorkflowAlertMonitorState.Counted),workflowAccessNoPermission),
-				"Without Workflow Setup the Alerts and Settings tabs still show (3.7.1), read only.");
+				"Without Workflow Setup the Settings tab still shows (3.7.1), read only (ALERTS-ONE: the alerts are in the Alerts window).");
 		}
 	}
 }

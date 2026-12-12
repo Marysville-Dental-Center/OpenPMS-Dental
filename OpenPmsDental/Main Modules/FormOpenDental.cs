@@ -38,6 +38,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Workflow;
 using OpenPmsDentalBusiness.UI;
 using CodeBase;
 using DataConnectionBase;
@@ -1857,7 +1858,7 @@ namespace OpenPmsDental{
 			//UI-ORG-1 (docs/specs/ui-organization.md, U4; owner, 2026-12-02, answer 2): the program's counts together, after Open Dental's buttons and the
 			//program links' buttons, three at most; each shown from sign-in whenever this computer has an OpenPMS API address.
 			AddCrmInboxButton();//CRM-1: the follow-up inbox's count (FormOpenDentalCrm.cs)
-			AddWorkflowToolBarButton();//API-2: the open workflow alerts (3.7.1)
+			//ALERTS-ONE (consistency-fixes.md, section 4): the open workflow alerts are counted in Alerts (n), no longer here.
 			Plugins.HookAddCode(this,"FormOpenDental.LayoutToolBar_end");
 			ToolBarMain.Invalidate();
 			UpdateToolbarButtons();
@@ -2137,9 +2138,6 @@ namespace OpenPmsDental{
 						break;
 					case "CrmInbox":
 						toolButCrmInbox_Click();
-						break;
-					case TagWorkflowAlerts:
-						toolButWorkflowAlerts_Click();
 						break;
 					//case "MouseWatcher":
 					//	toolButMouseWatcher_Click();
@@ -3505,20 +3503,25 @@ namespace OpenPmsDental{
 			//At this point _listAlertItems and _listAlertReads should be user, clinic and subscription filtered.
 			//If the counts match this means they have read all AlertItems. 
 			//This will result in the 'Alerts' menu item to not be colored.
-			int alertCount=_listAlertItems.Count-_listAlertReads.Count;
-			if(alertCount>99) {
-				_menuItemAlerts.Text=Lan.g(this,"Alerts")+" (99)";
+			SetAlertsMenuText();
+			Logger.LogToPath("CheckAlerts",LogPath.Signals,LogPhase.End);
+		}
+
+		///<summary>ALERTS-ONE (docs/specs/consistency-fixes.md, section 4): Alerts (n) counts the user's unread program alerts and the OpenPMS API's open
+		///workflow alerts (the poll's last count; "?" after the program's when they cannot be read), red when n is above 0 (AlertList.GetMenuText).
+		///</summary>
+		private void SetAlertsMenuText() {
+			if(_menuItemAlerts==null) {
+				return;
+			}
+			AlertMenuText alertMenuText=AlertList.GetMenuText(AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count),_workflowAlertStatus);
+			_menuItemAlerts.Text=Lan.g(this,"Alerts")+alertMenuText.Suffix;
+			if(alertMenuText.IsRed) {
 				_menuItemAlerts.ForeColor=Color.Red;
 			}
-			else if(alertCount==0) {
-				_menuItemAlerts.Text=Lan.g(this,"Alerts")+" ("+alertCount+")";
+			else {
 				_menuItemAlerts.ForeColor=Color.Black;
 			}
-			else{
-				_menuItemAlerts.Text=Lan.g(this,"Alerts")+" ("+alertCount+")";
-				_menuItemAlerts.ForeColor=Color.Red;
-			}
-			Logger.LogToPath("CheckAlerts",LogPath.Signals,LogPhase.End);
 		}
 
 		///<summary>This only contains UI signal processing. See Signalods.SignalsTick() for cache updates.</summary>
@@ -6504,12 +6507,17 @@ namespace OpenPmsDental{
 			_formAlerts=new FormAlerts();//Disposed a few lines down. Unusual situation.
 			_formAlerts.ListAlertItems=_listAlertItems;
 			_formAlerts.ListAlertReads=_listAlertReads;
+			_formAlerts.AlertListWorkflow=GetAlertListWorkflow();//ALERTS-ONE: the OpenPMS API's workflow alerts in the same list
 			_formAlerts.ClickAlert+=FormAlerts_Click;
 			_formAlerts.ShowDialog();//modal
 			if(_formAlerts.ActionTypeCur!=ActionType.OpenForm){
 				return;
 			}
 			_formAlerts.Dispose();
+			if(_formAlerts.WorkflowAlertCur!=null) {//ALERTS-ONE: Open on a workflow alert
+				OpenWorkflowAlert(_formAlerts.WorkflowAlertCur);
+				return;
+			}
 			//Open form:
 			AlertItem alertItem=_formAlerts.AlertItemCur;
 			List<long> listAlertItemNums=(List<long>)alertItem.TagOD;

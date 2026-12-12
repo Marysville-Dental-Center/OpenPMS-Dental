@@ -77,6 +77,8 @@ By [ui-organization.md](ui-organization.md) (section 6.1's list):
   deliveries (question 2). Not a second window beside it.
 - **Daily part, a payer's site needs a person** (U1, U4, U12): the API raises a `NeedsPerson` workflow alert already, counted by **Workflow
   alerts (n)**; it is answered from that alert in the Manage module's **Workflow**, Alerts tab (question 3). No new count, window or menu.
+  (ALERTS-ONE, [consistency-fixes.md](consistency-fixes.md) section 4: the alert is now in the Alerts window and counted in Alerts (n); its
+  **Open** answers it.)
 - **Setup part, payers** (U2, U9): **Setup > Family/Insurance > Clearinghouses > Payers** (HELD-CLAIMS), gaining **Add** and **Edit**.
   The API keeps the settings; the window is where they are changed.
 - **Claim attachments** (U11, U12): Open Dental's claim window, Attachments tab, the one place a claim's images are attached; changed only
@@ -169,7 +171,8 @@ a practice-added fax and mail payer) at 100% and 150%. **Docs:** the how-to's pa
 **What staff see.** When the API's site worker needs a person (a one-time code it did not receive itself, terms to accept, a sign-in that
 stopped working), the API raises a `NeedsPerson` workflow alert whose `Resource` is `/clearinghouse/interventions/{n}`; **Workflow alerts
 (n)** counts it as today. In the Workflow window's **Alerts** tab (question 3) such an alert gets **Respond...**, beside Acknowledge and
-Resolve, opening **Payer Site Needs a Person**:
+Resolve, opening **Payer Site Needs a Person** (ALERTS-ONE moved both: the alert is in the Alerts window, counted in Alerts (n), and its
+**Open** opens the window):
 
 - the payer's name, the intervention's `Prompt` as the API wrote it (no patient data), how many pieces of work wait (`WaitingItems`) and
   when it expires;

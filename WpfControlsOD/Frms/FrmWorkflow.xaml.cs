@@ -1,6 +1,6 @@
 // API-2: Manage > Workflow (docs/specs/openpms-api-mode.md, sections 3.7 and 3.7.1): the OpenPMS API's workflow jobs, templates, settings, runs,
-// a patient's history and the alerts. An ordinary standalone window, one per program. Every call runs on a background thread; the logic is in
-// OpenPmsDentalBusiness.Api.Workflow, and this window shows what it gives.
+// a patient's history (ALERTS-ONE: the alerts moved to the Alerts window). An ordinary standalone window, one per program. Every call runs on a
+// background thread; the logic is in OpenPmsDentalBusiness.Api.Workflow, and this window shows what it gives.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -16,13 +16,14 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
-using OpenPmsDentalBusiness.Eclaims;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
 	///<summary>UI-ORG-1 (docs/specs/ui-organization.md, U9; owner, 2026-12-02, answer 1): one window class for both parts of workflow. The daily window
-	///(the Manage module's Workflow, the toolbar's count, the Family module's Workflow history) shows Alerts, Runs and History; the setup window (Setup >
-	///Manage > Workflow) Jobs, Templates and Settings (WorkflowEntry.GetTabs). The part comes with the window's context.</summary>
+	///(the Manage module's Workflow, the Family module's Workflow history, a workflow alert's Open) shows Runs and History; the setup window (Setup >
+	///Manage > Workflow) Jobs, Templates and Settings (WorkflowEntry.GetTabs). The part comes with the window's context. ALERTS-ONE
+	///(consistency-fixes.md, section 4; owner, 2026-12-11): the Alerts tab went to the Alerts window; an alert's Open selects its run (or its job's
+	///newest run) on Runs, or edits its job here (SelectRun, EditJobOnOpen).</summary>
 	public partial class FrmWorkflow:FrmODBase {
 		private WorkflowWindowContext _workflowWindowContext;
 		private WorkflowLoader? _workflowLoader;
@@ -42,9 +43,16 @@ namespace OpenPmsDental {
 		private const string SectionCalendar="Quiet hours";
 		private const string SectionSending="Sending";
 
-		///<summary>The tab shown when the window opens (the toolbar count opens Alerts, the patient's menu History); the part's first tab when it is not
+		///<summary>The tab shown when the window opens (the patient's menu opens History, an alert's Open Runs); the part's first tab when it is not
 		///one of the part's.</summary>
-		public WorkflowTab TabInitial { get; set; }=WorkflowTab.Alerts;
+		public WorkflowTab TabInitial { get; set; }=WorkflowTab.Runs;
+		///<summary>ALERTS-ONE: the run to select once Runs is shown (an alert's Open), 0 for none.</summary>
+		private long _runNumToSelect;
+		///<summary>ALERTS-ONE: the job whose newest run is selected once Runs is shown when no run is named (an alert's Open), 0 for none.</summary>
+		private long _jobNumRunsToSelect;
+		///<summary>ALERTS-ONE: the job to edit once the Jobs tab is shown (an alert that names only its job; the Alerts tab's Open job), 0 for none.
+		///</summary>
+		private long _jobNumToEdit;
 
 		///<summary>The part this window shows (its context's).</summary>
 		public WorkflowPart Part {
@@ -147,10 +155,6 @@ namespace OpenPmsDental {
 			butTemplateDelete.IsEnabled=workflowAccess.CanEditTemplates;
 			butTemplatePreview.IsEnabled=workflowAccess.CanPreviewTemplates;
 			butRunCancel.IsEnabled=workflowAccess.CanCancelRuns;
-			butAlertAcknowledge.IsEnabled=workflowAccess.CanActOnAlerts;
-			butAlertResolve.IsEnabled=workflowAccess.CanActOnAlerts;
-			butAlertJob.IsEnabled=workflowAccess.CanActOnAlerts && workflowAccess.IsJobsShown;
-			butAlertRespond.IsEnabled=false;//CH-INTERVENE: for an open alert of a payer's site that needs a person (ShowAlertDetail)
 			listSections.Items.Add(SectionSettings,SectionSettings);
 			listSections.Items.Add(SectionCalendar,SectionCalendar);
 			listSections.Items.Add(SectionSending,SectionSending);
@@ -165,6 +169,7 @@ namespace OpenPmsDental {
 			}
 			comboCalendarClinic.SelectedIndex=0;
 			ShowPatient();
+			_isWorkflowShown=true;
 			SelectTab(TabInitial);
 			if(_workflowWindowContext.RefreshInterval>TimeSpan.Zero) {
 				_dispatcherTimer=new DispatcherTimer { Interval=_workflowWindowContext.RefreshInterval };
@@ -202,8 +207,6 @@ namespace OpenPmsDental {
 					return tabRuns;
 				case WorkflowTab.History:
 					return tabHistory;
-				case WorkflowTab.Alerts:
-					return tabAlerts;
 			}
 			return tabJobs;
 		}
@@ -214,7 +217,6 @@ namespace OpenPmsDental {
 			if(selected==tabSettings) return WorkflowTab.Settings;
 			if(selected==tabRuns) return WorkflowTab.Runs;
 			if(selected==tabHistory) return WorkflowTab.History;
-			if(selected==tabAlerts) return WorkflowTab.Alerts;
 			return WorkflowTab.Jobs;
 		}
 
@@ -290,9 +292,6 @@ namespace OpenPmsDental {
 						long patNum=_patNumHistory;
 						await RunAsync(x => x.LoadHistory(patNum,0),x => ShowHistory(x,isAppend:false));
 						break;
-					case WorkflowTab.Alerts:
-						await RunAsync(x => x.LoadAlerts(),ShowAlerts);
-						break;
 				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -309,7 +308,46 @@ namespace OpenPmsDental {
 			if(workflowJobsData.IsMore) {
 				ShowStatus("More jobs than shown.",isDanger:false);
 			}
+			if(_jobNumToEdit>0 && _workflowWindowContext.IsLoadAutomatic) {
+				//ALERTS-ONE: an alert's Open for its job; after this read has ended (RunAsync is still busy here).
+				long jobNum=_jobNumToEdit;
+				_jobNumToEdit=0;
+				Dispatcher.InvokeAsync(async () => {
+					try {
+						await EditJobAsync(jobNum);
+					}
+					catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+						ApiLog.Write("Workflow: opening an alert's job failed: "+ex.GetType().Name);
+						ShowStatus("The job could not be opened: "+ex.Message,isDanger:true);
+					}
+				},DispatcherPriority.Background);
+			}
 		}
+
+		///<summary>ALERTS-ONE: an alert's Open for a job that names only its job: the job's form once the Jobs tab has read the jobs (as the Alerts tab's
+		///Open job did). Shows the Jobs tab.</summary>
+		public void EditJobOnOpen(long jobNum) {
+			_jobNumToEdit=jobNum;
+			ShowTabOnOpen(WorkflowTab.Jobs);
+		}
+
+		///<summary>ALERTS-ONE: an alert's Open for a run or a job: Runs, read again, with the run selected (or, runNum 0, the job's newest run).</summary>
+		public void SelectRun(long runNum,long jobNum) {
+			_runNumToSelect=runNum;
+			_jobNumRunsToSelect=jobNum;
+			ShowTabOnOpen(WorkflowTab.Runs);
+		}
+
+		///<summary>Before the window has loaded, the tab it opens on; after, the tab now.</summary>
+		private void ShowTabOnOpen(WorkflowTab workflowTab) {
+			if(!_isWorkflowShown) {
+				TabInitial=workflowTab;
+				return;
+			}
+			SelectTab(workflowTab);
+		}
+
+		private bool _isWorkflowShown;
 
 		private void SetJobChoices(WorkflowJobsData workflowJobsData) {
 			if(workflowJobsData.ListJobs.Count==0 && workflowJobsData.ListJobTypes.Count==0) {
@@ -339,6 +377,22 @@ namespace OpenPmsDental {
 
 		public void ShowRuns(WorkflowListData<WorkflowRun> workflowListData,WorkflowJobsData workflowJobsData) {
 			WorkflowGridFill.Fill(gridRuns,WorkflowView.GetRuns(workflowListData.ListItems,workflowJobsData.GetJobNames(),_workflowWindowContext.Time),isAppend:false);
+			if(_runNumToSelect==0 && _jobNumRunsToSelect==0) {
+				return;
+			}
+			//ALERTS-ONE: an alert's Open: its run, else its job's newest run (the API lists the newest first).
+			int index=_runNumToSelect>0 ? workflowListData.ListItems.FindIndex(x => x.RunNum==_runNumToSelect) : -1;
+			if(index<0 && _jobNumRunsToSelect>0) {
+				index=workflowListData.ListItems.FindIndex(x => x.JobNum==_jobNumRunsToSelect);
+			}
+			_runNumToSelect=0;
+			_jobNumRunsToSelect=0;
+			if(index>=0) {
+				gridRuns.SetSelected(index,true);
+			}
+			else {
+				ShowStatus("The alert's run is not among the recent runs.",isDanger:false);
+			}
 		}
 
 		private void ShowPatient() {
@@ -353,27 +407,6 @@ namespace OpenPmsDental {
 			_hashSetKeysHistory=workflowListData.HashSetKeys;
 			_isHistoryMore=workflowListData.IsMore;
 			butHistoryMore.IsEnabled=_isHistoryMore;
-		}
-
-		public void ShowAlerts(WorkflowListData<WorkflowAlert> workflowListData) {
-			long alertNumSelected=gridAlerts.SelectedTag<WorkflowAlert>()?.AlertNum??0;
-			WorkflowGridFill.Fill(gridAlerts,WorkflowView.GetAlerts(workflowListData.ListItems,_workflowWindowContext.Time),isAppend:false);
-			int index=workflowListData.ListItems.FindIndex(x => x.AlertNum==alertNumSelected);
-			if(index<0 && workflowListData.ListItems.Count>0) {
-				index=0;
-			}
-			if(index>=0) {
-				gridAlerts.SetSelected(index,true);
-			}
-			ShowAlertDetail();
-		}
-
-		private void ShowAlertDetail() {
-			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
-			textAlertDetail.Text=workflowAlert==null ? "" : WorkflowView.GetAlertDetail(workflowAlert,_workflowWindowContext.Time,_workflowWindowContext.FuncUserName);
-			//CH-INTERVENE (clearinghouse-followups.md, section 6): Respond... for an alert whose Resource is an intervention, while it is not resolved.
-			butAlertRespond.IsEnabled=workflowAlert!=null && workflowAlert.State!="Resolved"
-				&& OpenPmsApiInterventions.GetInterventionNum(workflowAlert.Resource)>0;
 		}
 
 		public void ShowSettings(WorkflowSettingsData workflowSettingsData) {
@@ -461,7 +494,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			WorkflowTab enumWorkflowTab=GetSelectedTab();
-			if(enumWorkflowTab==WorkflowTab.Alerts || enumWorkflowTab==WorkflowTab.Runs) {
+			if(enumWorkflowTab==WorkflowTab.Runs) {
 				RefreshSelected();
 			}
 		}
@@ -1065,92 +1098,5 @@ namespace OpenPmsDental {
 			await RunAsync(x => x.LoadHistory(patNum,offset,hashSetKeys),x => ShowHistory(x,isAppend:true));
 		}
 		#endregion History
-
-		#region Alerts
-		private void gridAlerts_SelectionCommitted(object? sender,EventArgs e) {
-			ShowAlertDetail();
-		}
-
-		private async void butAlertAcknowledge_Click(object? sender,EventArgs e) {
-			await ActOnAlertAsync(isResolve:false);
-		}
-
-		private async void butAlertResolve_Click(object? sender,EventArgs e) {
-			await ActOnAlertAsync(isResolve:true);
-		}
-
-		///<summary>Acknowledges or resolves the selected alert with an optional note (no patient data); it closes for everyone.</summary>
-		private async Task ActOnAlertAsync(bool isResolve) {
-			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
-			if(workflowAlert==null || _workflowLoader==null) {
-				MsgBox.Show(this,"Select an alert first.");
-				return;
-			}
-			long alertNum=workflowAlert.AlertNum;
-			WorkflowLoader workflowLoader=_workflowLoader;
-			WorkflowForm workflowForm=new WorkflowForm(WorkflowForm.ParseSchema(WorkflowSchemas.GetNote(1000,isResolve ? "What fixed it" : "What was done")),null,
-				_workflowWindowContext.Time);
-			FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm((isResolve ? "Resolve: " : "Acknowledge: ")+WorkflowView.Clean(workflowAlert.Title,100),workflowForm,
-				_workflowWindowContext,false);
-			frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
-				try {
-					string note=GetText(jsonObjectResult,"Note")??"";
-					if(isResolve) {
-						workflowLoader.Api.ResolveAlert(alertNum,note);
-					}
-					else {
-						workflowLoader.Api.AcknowledgeAlert(alertNum,note);
-					}
-					return "";
-				}
-				catch(ApiException ex) {
-					return WorkflowView.GetMessage(ex,"alert");
-				}
-			};
-			if(frmWorkflowForm.ShowDialog()) {
-				await RunAsync(x => x.LoadAlerts(),ShowAlerts);
-			}
-		}
-
-		private async void butAlertJob_Click(object? sender,EventArgs e) {
-			WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
-			if(workflowAlert==null) {
-				MsgBox.Show(this,"Select an alert first.");
-				return;
-			}
-			if(workflowAlert.JobNum==null) {
-				MsgBox.Show(this,"This alert names no job.");
-				return;
-			}
-			if(_workflowJobsData.ListJobTypes.Count==0) {
-				await RunAsync(x => x.LoadJobs(),ShowJobs);
-			}
-			await EditJobAsync(workflowAlert.JobNum.Value);
-		}
-
-		///<summary>CH-INTERVENE: opens Payer Site Needs a Person for the selected alert's intervention (Claim Send, the API's permission; Acknowledge
-		///and Resolve keep needing Workflow Setup), and reads the alerts again once it was answered.</summary>
-		private async void butAlertRespond_Click(object? sender,EventArgs e) {
-			try {
-				WorkflowAlert? workflowAlert=gridAlerts.SelectedTag<WorkflowAlert>();
-				long interventionNum=OpenPmsApiInterventions.GetInterventionNum(workflowAlert?.Resource);
-				if(workflowAlert==null || interventionNum==0) {
-					MsgBox.Show(this,"Select an alert of a payer's site that needs a person first.");
-					return;
-				}
-				if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
-					return;
-				}
-				FrmClearinghouseIntervention frmClearinghouseIntervention=new FrmClearinghouseIntervention(InterventionWindowData.ForIntervention(interventionNum));
-				if(frmClearinghouseIntervention.ShowDialog()) {
-					await RunAsync(x => x.LoadAlerts(),ShowAlerts);
-				}
-			}
-			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
-				ApiLog.Write("CH-INTERVENE: Respond failed: "+ex.GetType().Name);
-				MsgBox.Show(this,"The request could not be opened: "+ex.Message);
-			}
-		}
-		#endregion Alerts
 	}
 }

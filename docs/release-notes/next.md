@@ -54,9 +54,16 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   clearinghouses' payer IDs...**). Without the API as the dental clearinghouse nothing changes.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/consistency-fixes.md#5-f10-one-payer-list-clearinghouse-payers-payers-one).)
 - **A payer's site that needs a person.** When the OpenPMS API reaches a payer through its website and the site needs a person (a
-  one-time code, new terms, a sign-in that stopped working), its workflow alert gets **Respond...** in the Workflow window's Alerts:
-  send what the site asked for (hidden, never kept), say it was done on the site, or dismiss it. Needs Claim Send.
+  one-time code, new terms, a sign-in that stopped working), its workflow alert's **Open** in the Alerts window opens
+  **Payer Site Needs a Person**: send what the site asked for (hidden, never kept), say it was done on the site, or dismiss it. Needs Claim
+  Send.
   ([How-to](../how-to/use-the-workflow-window.md#answer-a-payers-site-that-needs-a-person), [design](../specs/clearinghouse-followups.md).)
+- **One alert list.** **Alerts (n)** in the main menu now counts the OpenPMS API's workflow alerts with the program's own, and the
+  **Alerts** window lists both (**From** says which): a workflow alert's detail shows under the list, **Open** goes where it points (a
+  failed claim delivery to Claims to Send on Failed, a payer to Edit Payer, a job's run to Workflow on Runs), and **Acknowledge** and
+  **Resolve** take an optional note and need Workflow Setup. The toolbar's **Workflow alerts (n)** and the Workflow window's **Alerts** tab
+  are gone; the daily Workflow window opens on **Runs**.
+  ([How-to](../how-to/use-the-workflow-window.md#see-what-failed), [design](../specs/consistency-fixes.md#4-f9-one-alert-list-in-the-alerts-menu-alerts-one).)
 - **Eligibility in 5010 through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the eligibility request (270) is now sent in
   the current X12 version, 5010, and its answer read in the same version; other clearinghouses keep the 4010 request they accept. Nothing
   changes on screen. ([Design](../specs/clearinghouse-followups.md#8-ch-270-the-programs-270-in-5010).)

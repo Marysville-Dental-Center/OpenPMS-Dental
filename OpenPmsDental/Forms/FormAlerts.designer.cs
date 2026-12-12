@@ -31,6 +31,9 @@ namespace OpenPmsDental{
 			this.butMarkAsRead = new OpenPmsDental.UI.Button();
 			this.butAcknowledge = new OpenPmsDental.UI.Button();
 			this.label1 = new System.Windows.Forms.Label();
+			this.butResolve = new OpenPmsDental.UI.Button();
+			this.textDetail = new System.Windows.Forms.TextBox();
+			this.labelWorkflow = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// gridMain
@@ -41,17 +44,17 @@ namespace OpenPmsDental{
 			this.gridMain.Location = new System.Drawing.Point(8, 8);
 			this.gridMain.Name = "gridMain";
 			this.gridMain.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
-			this.gridMain.Size = new System.Drawing.Size(755, 577);
+			this.gridMain.Size = new System.Drawing.Size(755, 441);
 			this.gridMain.TabIndex = 1;
 			this.gridMain.CellClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridAlerts_CellClick);
 			// 
 			// labelOpenForm
 			// 
 			this.labelOpenForm.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelOpenForm.Location = new System.Drawing.Point(784, 120);
+			this.labelOpenForm.Location = new System.Drawing.Point(776, 120);
 			this.labelOpenForm.TextAlign = System.Drawing.ContentAlignment.TopCenter;
 			this.labelOpenForm.Name = "labelOpenForm";
-			this.labelOpenForm.Size = new System.Drawing.Size(117, 34);
+			this.labelOpenForm.Size = new System.Drawing.Size(132, 48);
 			this.labelOpenForm.TabIndex = 7;
 			this.labelOpenForm.Text = "eServices eConnector Service";
 			// 
@@ -106,7 +109,7 @@ namespace OpenPmsDental{
 			// butAcknowledge
 			// 
 			this.butAcknowledge.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.butAcknowledge.Location = new System.Drawing.Point(802, 156);
+			this.butAcknowledge.Location = new System.Drawing.Point(802, 172);
 			this.butAcknowledge.Name = "butAcknowledge";
 			this.butAcknowledge.Size = new System.Drawing.Size(80, 24);
 			this.butAcknowledge.TabIndex = 8;
@@ -117,16 +120,53 @@ namespace OpenPmsDental{
 			// label1
 			// 
 			this.label1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.label1.Location = new System.Drawing.Point(776, 184);
+			this.label1.Location = new System.Drawing.Point(776, 200);
 			this.label1.TextAlign = System.Drawing.ContentAlignment.TopCenter;
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(132, 18);
 			this.label1.TabIndex = 9;
 			this.label1.Text = "(Delete or Mark Read)";
 			// 
+			// butResolve
+			// 
+			this.butResolve.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.butResolve.Enabled = false;
+			this.butResolve.Location = new System.Drawing.Point(802, 228);
+			this.butResolve.Name = "butResolve";
+			this.butResolve.Size = new System.Drawing.Size(80, 24);
+			this.butResolve.TabIndex = 10;
+			this.butResolve.Text = "Resolve";
+			this.butResolve.UseVisualStyleBackColor = true;
+			this.butResolve.Click += new System.EventHandler(this.butResolve_Click);
+			// 
+			// textDetail
+			// 
+			this.textDetail.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.textDetail.Location = new System.Drawing.Point(8, 457);
+			this.textDetail.Multiline = true;
+			this.textDetail.Name = "textDetail";
+			this.textDetail.ReadOnly = true;
+			this.textDetail.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+			this.textDetail.Size = new System.Drawing.Size(755, 96);
+			this.textDetail.TabIndex = 11;
+			// 
+			// labelWorkflow
+			// 
+			this.labelWorkflow.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelWorkflow.Location = new System.Drawing.Point(8, 561);
+			this.labelWorkflow.Name = "labelWorkflow";
+			this.labelWorkflow.Size = new System.Drawing.Size(755, 24);
+			this.labelWorkflow.TabIndex = 12;
+			this.labelWorkflow.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
 			// FormAlerts
 			// 
 			this.ClientSize = new System.Drawing.Size(916, 593);
+			this.Controls.Add(this.labelWorkflow);
+			this.Controls.Add(this.textDetail);
+			this.Controls.Add(this.butResolve);
 			this.Controls.Add(this.label1);
 			this.Controls.Add(this.butAcknowledge);
 			this.Controls.Add(this.labelOpenForm);
@@ -139,6 +179,7 @@ namespace OpenPmsDental{
 			this.Text = "Alerts";
 			this.Load += new System.EventHandler(this.FormAlerts_Load);
 			this.ResumeLayout(false);
+			this.PerformLayout();
 
 		}
 
@@ -151,5 +192,8 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.Label labelOpenForm;
 		private UI.Button butAcknowledge;
 		private System.Windows.Forms.Label label1;
+		private UI.Button butResolve;
+		private System.Windows.Forms.TextBox textDetail;
+		private System.Windows.Forms.Label labelWorkflow;
 	}
 }

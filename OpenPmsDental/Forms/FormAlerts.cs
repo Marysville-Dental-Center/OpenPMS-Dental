@@ -6,20 +6,38 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 
 namespace OpenPmsDental {
+	///<summary>The Alerts window. ALERTS-ONE (docs/specs/consistency-fixes.md, section 4; owner, 2026-12-11, "one alert list, in the Alerts menu"; this
+	///Open Dental window changed with the owner's approval, ui-organization.md U11): the program's alerts and the OpenPMS API's workflow alerts in one
+	///list, with a From column; a workflow row's Read says Ack once acknowledged; the buttons follow the selected row's kind (AlertList.GetActions):
+	///Open to the window the alert points to, Acknowledge and Resolve with an optional note (Workflow Setup), Delete never for a workflow alert. The
+	///workflow alerts are read on a background thread when the window opens and again after an acknowledge or resolve; the line under the detail says
+	///when they cannot be read. The rules are in AlertList, without a window.</summary>
 	public partial class FormAlerts:FormODBase {
 		#region Fields Public
 		public AlertItem AlertItemCur;
 		public ActionType ActionTypeCur;
 		public List<AlertItem> ListAlertItems;
 		public List<AlertRead> ListAlertReads;
+		///<summary>ALERTS-ONE: what the window needs for the API's workflow alerts; null when this computer has no API address or the API does not serve
+		///them (the program's alerts only, as before).</summary>
+		public AlertListWorkflow AlertListWorkflow;
+		///<summary>ALERTS-ONE: the workflow alert whose Open closed the window (ActionTypeCur OpenForm); null for a program alert.</summary>
+		public WorkflowAlert WorkflowAlertCur;
 		#endregion Fields Public
 
 		#region Fields Private
 		///<summary>Used to maintain selected griditem after button events.</summary>
 		private int _gridNum;
+		///<summary>The rows shown, in the grid's order.</summary>
+		private List<AlertListRow> _listRows=new List<AlertListRow>();
+		///<summary>The workflow alerts as last read; null before the first read or when it failed.</summary>
+		private List<WorkflowAlert> _listWorkflowAlerts;
+		private bool _isReadingWorkflow;
 		#endregion Fields Private
 
 		#region Constructor
@@ -40,59 +58,60 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers
 		private void butOpenForm_Click(object sender,EventArgs e) {
+			AlertListRow alertListRow=GetSelectedRow();
+			WorkflowAlertCur=alertListRow?.Kind==AlertListKind.Workflow ? alertListRow.WorkflowAlert : null;
 			ActionTypeCur=ActionType.OpenForm;
 			Close();
 			//Don't fire event. We want this form to close first.
 		}
 
-		private void FormAlerts_Load(object sender,EventArgs e) {
-			labelOpenForm.Text="";
-			FillGrid();
+		private async void FormAlerts_Load(object sender,EventArgs e) {
+			try {
+				labelOpenForm.Text="";
+				label1.Text=Lan.g(this,AlertList.NoteAcknowledge);
+				SetWorkflowLine(AlertListWorkflow?.LineFirst??"");
+				FillGrid();
+				await ReadWorkflowAlertsAsync();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Alerts: the workflow alerts could not be shown: "+ex.GetType().Name);
+				SetWorkflowLine(AlertList.LineCouldNotRead+ex.Message);
+			}
 		}
 
 		private void gridAlerts_CellClick(object sender,ODGridClickEventArgs e) {
-			butDelete.Enabled=false;
-			butMarkAsRead.Enabled=false;
-			butOpenForm.Enabled=false;
-			butViewDetails.Enabled=false;
-			labelOpenForm.Text="";
-			if(gridMain.SelectedIndices.Count()>1) {
-				return;//multiple alerts selected, leave all the action buttons disabled except Acknowledge.
-			}
-			AlertItemCur=ListAlertItems[e.Row];
 			_gridNum=e.Row;
-			List<ActionType> listActionTypes=Enum.GetValues(typeof(ActionType)).Cast<ActionType>().ToList();
-			listActionTypes.Sort(AlertItem.CompareActionType);
-			for(int i=0;i<listActionTypes.Count;i++) {
-				if(!AlertItemCur.Actions.HasFlag(listActionTypes[i])){//Current AlertItem does not have this ActionType associated with it.
-					continue;
-				}
-				if(listActionTypes[i]==ActionType.Delete) {
-					butDelete.Enabled=true;
-				}
-				if(listActionTypes[i]==ActionType.MarkAsRead) {
-					butMarkAsRead.Enabled=true;
-				}
-				if(listActionTypes[i]==ActionType.ShowItemValue) {
-					butViewDetails.Enabled=true;
-				}
-				if(listActionTypes[i]==ActionType.OpenForm) {
-					butOpenForm.Enabled=true;
-					labelOpenForm.Text=Lan.g(this,"Window to open") + ": " + Lan.g(this,AlertItemCur.FormToOpen.GetDescription());
-				}
-			}
+			UpdateButtons();
 		}
 
-		private void butMarkAsRead_Click(object sender,EventArgs e) {
+		private async void butMarkAsRead_Click(object sender,EventArgs e) {
+			AlertListRow alertListRow=GetSelectedRow();
+			if(alertListRow?.Kind==AlertListKind.Workflow) {
+				try {
+					await ActOnWorkflowAsync(new List<WorkflowAlert> { alertListRow.WorkflowAlert },isResolve:false);//acknowledged, for everyone
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					ApiLog.Write("Alerts: Mark Read on a workflow alert failed: "+ex.GetType().Name);
+				}
+				return;
+			}
 			ActionTypeCur=ActionType.MarkAsRead;
 			OnClick();
 			gridMain.SetSelected(_gridNum,true);
+			UpdateButtons();
 		}
 
 		private void butViewDetails_Click(object sender,EventArgs e) {
+			AlertListRow alertListRow=GetSelectedRow();
+			if(alertListRow?.Kind==AlertListKind.Workflow) {
+				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(GetDetail(alertListRow));
+				msgBoxCopyPaste.Show();
+				return;
+			}
 			ActionTypeCur=ActionType.ShowItemValue;
 			OnClick();
 			gridMain.SetSelected(_gridNum,true);
+			UpdateButtons();
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -101,11 +120,15 @@ namespace OpenPmsDental {
 			}
 			ActionTypeCur=ActionType.Delete;
 			OnClick();
+			UpdateButtons();
 		}
 
-		///<summary>Only clickable when multiple rows are selected. Deletes all selected AlertItems that can be deleted. Any that cannot be deleted are marked as read.</summary>
-		private void butAcknowledge_Click(object sender,EventArgs e) {
-			List<AlertItem> listAlertItemsSelected=gridMain.SelectedIndices.Select(x => ListAlertItems[x]).ToList();
+		///<summary>Deletes all selected program alerts that can be deleted; any that cannot be deleted are marked as read. ALERTS-ONE: the selected open
+		///workflow alerts are acknowledged, for everyone, with one optional note (Workflow Setup).</summary>
+		private async void butAcknowledge_Click(object sender,EventArgs e) {
+			List<AlertListRow> listRowsSelected=gridMain.SelectedIndices.Where(x => x<_listRows.Count).Select(x => _listRows[x]).ToList();
+			List<AlertItem> listAlertItemsSelected=listRowsSelected.Where(x => x.Kind==AlertListKind.Program && x.AlertItem!=null).Select(x => x.AlertItem).ToList();
+			List<WorkflowAlert> listWorkflowAlerts=AlertList.GetToAcknowledge(listRowsSelected);
 			int countAlertsToDelete=listAlertItemsSelected.Where(x => x.Actions.HasFlag(ActionType.Delete)).Count();
 			if(countAlertsToDelete>0) {
 				string message=Lans.g(this,"This will delete the alert for all users. Are you sure you want to delete it?");
@@ -126,40 +149,186 @@ namespace OpenPmsDental {
 				}
 				OnClick();
 			}
+			if(listWorkflowAlerts.Count>0) {
+				try {
+					await ActOnWorkflowAsync(listWorkflowAlerts,isResolve:false);
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					ApiLog.Write("Alerts: Acknowledge on workflow alerts failed: "+ex.GetType().Name);
+				}
+			}
 		}
 
+		///<summary>ALERTS-ONE: resolves the selected workflow alert with an optional note (Workflow Setup); it closes for everyone.</summary>
+		private async void butResolve_Click(object sender,EventArgs e) {
+			AlertListRow alertListRow=GetSelectedRow();
+			if(alertListRow?.Kind!=AlertListKind.Workflow) {
+				return;
+			}
+			try {
+				await ActOnWorkflowAsync(new List<WorkflowAlert> { alertListRow.WorkflowAlert },isResolve:true);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Alerts: Resolve failed: "+ex.GetType().Name);
+			}
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Public
 		public void FillGrid() {
+			long alertItemNumSelected=GetSelectedRow()?.AlertItem?.AlertItemNum??0;
+			long alertNumSelected=GetSelectedRow()?.WorkflowAlert?.AlertNum??0;
+			_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableAlerts","Alert #"),46,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableAlerts","Read"),45,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
+			col=new GridColumn(Lan.g("TableAlerts","From"),70,HorizontalAlignment.Left);//ALERTS-ONE: Program or Workflow
+			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableAlerts","Description"),0,HorizontalAlignment.Left);
 			col.IsWidthDynamic=true;
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			for(int i=0;i<ListAlertItems.Count;i++) {
+			for(int i=0;i<_listRows.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(Lan.g(this,(i+1).ToString()));
-				if(ListAlertReads.Select(x=>x.AlertItemNum).Contains(ListAlertItems[i].AlertItemNum)) {
-					row.Cells.Add("X");
+				row.Cells.Add(_listRows[i].Number);
+				row.Cells.Add(_listRows[i].Read);
+				row.Cells.Add(Lan.g(this,_listRows[i].From));
+				row.Cells.Add(_listRows[i].Description);
+				if(_listRows[i].IsDanger) {
+					row.ColorText=UiTheme.GetColor(EnumUiColor.Danger);
 				}
-				else {
-					row.Cells.Add("");
-				}
-				row.Cells.Add(AlertMenuItemHelper(ListAlertItems[i])+ListAlertItems[i].Description);
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+			//A workflow read again keeps the row selected (the program's own refills select by _gridNum, as before).
+			int index=_listRows.FindIndex(x => (alertItemNumSelected!=0 && x.AlertItem?.AlertItemNum==alertItemNumSelected)
+				|| (alertNumSelected!=0 && x.WorkflowAlert?.AlertNum==alertNumSelected));
+			if(index>=0) {
+				gridMain.SetSelected(index,true);
+				_gridNum=index;
+			}
+			UpdateButtons();
 		}
 		#endregion Methods - Public
 
 		#region Methods - Helpers
+		private AlertListRow GetSelectedRow() {
+			if(gridMain.SelectedIndices.Length!=1 || gridMain.SelectedIndices[0]>=_listRows.Count) {
+				return null;
+			}
+			return _listRows[gridMain.SelectedIndices[0]];
+		}
+
+		///<summary>The buttons, the Open line and the detail for the selection (AlertList.GetActions). More than one row: only Acknowledge.</summary>
+		private void UpdateButtons() {
+			butDelete.Enabled=false;
+			butMarkAsRead.Enabled=false;
+			butOpenForm.Enabled=false;
+			butViewDetails.Enabled=false;
+			butResolve.Enabled=false;
+			butAcknowledge.Enabled=true;
+			labelOpenForm.Text="";
+			textDetail.Text="";
+			List<AlertListRow> listRowsSelected=gridMain.SelectedIndices.Where(x => x<_listRows.Count).Select(x => _listRows[x]).ToList();
+			label1.Text=Lan.g(this,AlertList.GetAcknowledgeNote(listRowsSelected));
+			if(listRowsSelected.Count!=1) {
+				return;//multiple alerts selected, leave all the action buttons disabled except Acknowledge.
+			}
+			AlertListRow alertListRow=listRowsSelected[0];
+			if(alertListRow.Kind==AlertListKind.Program) {
+				AlertItemCur=alertListRow.AlertItem;
+			}
+			AlertListActions alertListActions=AlertList.GetActions(alertListRow,AlertListWorkflow?.Access);
+			butDelete.Enabled=alertListActions.HasFlag(AlertListActions.Delete);
+			butMarkAsRead.Enabled=alertListActions.HasFlag(AlertListActions.MarkRead);
+			butViewDetails.Enabled=alertListActions.HasFlag(AlertListActions.ViewDetails);
+			butOpenForm.Enabled=alertListActions.HasFlag(AlertListActions.Open);
+			butAcknowledge.Enabled=alertListActions.HasFlag(AlertListActions.Acknowledge);
+			butResolve.Enabled=alertListActions.HasFlag(AlertListActions.Resolve);
+			if(butOpenForm.Enabled) {
+				string window=alertListRow.Kind==AlertListKind.Program ? alertListRow.AlertItem.FormToOpen.GetDescription()
+					: AlertList.GetOpenTarget(alertListRow.WorkflowAlert).WindowName;
+				labelOpenForm.Text=Lan.g(this,"Window to open")+":\r\n"+Lan.g(this,window);//ALERTS-ONE: the window's name on its own line(s)
+			}
+			textDetail.Text=GetDetail(alertListRow);
+		}
+
+		private string GetDetail(AlertListRow alertListRow) {
+			if(AlertListWorkflow==null) {
+				return AlertList.GetDetail(alertListRow,WorkflowTime.Utc,x => "");
+			}
+			return AlertList.GetDetail(alertListRow,AlertListWorkflow.Time,AlertListWorkflow.FuncUserName);
+		}
+
+		///<summary>The line about the API's alerts under the detail ("" hides nothing: the line is empty); a failure in the danger colour.</summary>
+		private void SetWorkflowLine(string text) {
+			labelWorkflow.Text=text;
+			bool isProblem=text!="" && text!=AlertList.LineReading && text!=AlertList.LineMore;
+			labelWorkflow.ForeColor=UiTheme.GetColor(isProblem ? EnumUiColor.Danger : EnumUiColor.TextSecondary);
+		}
+
+		///<summary>Reads the workflow alerts on a background thread and shows them with the program's; the line says why when they cannot be read.</summary>
+		private async System.Threading.Tasks.Task ReadWorkflowAlertsAsync() {
+			if(AlertListWorkflow==null || _isReadingWorkflow) {
+				return;
+			}
+			_isReadingWorkflow=true;
+			string lineBefore=labelWorkflow.Text;
+			SetWorkflowLine(AlertList.LineReading);
+			try {
+				Func<AlertWorkflowRead> funcRead=AlertListWorkflow.FuncRead;
+				AlertWorkflowRead alertWorkflowRead=await System.Threading.Tasks.Task.Run(funcRead);
+				if(IsDisposed) {
+					return;
+				}
+				if(alertWorkflowRead.Access!=null) {
+					AlertListWorkflow.Access=alertWorkflowRead.Access;
+				}
+				if(alertWorkflowRead.Time!=null) {
+					AlertListWorkflow.Time=alertWorkflowRead.Time;
+				}
+				if(alertWorkflowRead.Problem=="" || alertWorkflowRead.Problem==AlertList.LineMore) {
+					_listWorkflowAlerts=alertWorkflowRead.ListAlerts;
+				}
+				SetWorkflowLine(alertWorkflowRead.Problem!="" ? alertWorkflowRead.Problem : "");
+				FillGrid();
+			}
+			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
+				ApiLog.Write("Alerts: the workflow alerts could not be read: "+ex.GetType().Name);
+				SetWorkflowLine(lineBefore!="" && lineBefore!=AlertList.LineReading ? lineBefore : AlertList.LineCouldNotRead+ex.Message);
+			}
+			finally {
+				_isReadingWorkflow=false;
+			}
+		}
+
+		///<summary>Acknowledges or resolves workflow alerts: the user needs Workflow Setup (said here, and checked again by the API), the main window asks
+		///for the note and saves; then the list is read again. Never throws: a failure is logged and said.</summary>
+		private async System.Threading.Tasks.Task ActOnWorkflowAsync(List<WorkflowAlert> listWorkflowAlerts,bool isResolve) {
+			try {
+				if(AlertListWorkflow==null || listWorkflowAlerts.Count==0) {
+					return;
+				}
+				string refusal=AlertList.GetRefusal(AlertListWorkflow.Access,isResolve);
+				if(refusal!="") {
+					MsgBox.Show(this,refusal);
+					return;
+				}
+				if(!AlertListWorkflow.FuncAct(listWorkflowAlerts,isResolve)) {
+					return;
+				}
+				await ReadWorkflowAlertsAsync();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Alerts: a workflow alert could not be "+(isResolve ? "resolved" : "acknowledged")+": "+ex.GetType().Name);
+				MsgBox.Show(this,ex.Message);
+			}
+		}
+
 		///<summary>Helper function to translate the title for the given alertItem.</summary>
 		private string AlertMenuItemHelper(AlertItem alertItem) {
 			string value="";

@@ -57,7 +57,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return IsServed(arrayOperations) && arrayOperations.All(IsAllowed);
 		}
 
-		///<summary>The menu item, the toolbar count and the Alerts tab: every user, while the server serves the alerts.</summary>
+		///<summary>Workflow is offered: the server serves the alerts (ALERTS-ONE: counted in Alerts (n) and listed in the Alerts window for every user).
+		///</summary>
 		public bool IsWorkflowShown { get { return IsServed(ApiOperations.ListWorkflowAlerts); } }
 		public bool IsJobsShown { get { return Can(ApiOperations.ListWorkflowJobTypes,ApiOperations.ListWorkflowJobs,ApiOperations.GetWorkflowJob); } }
 		public bool CanEditJobs { get { return IsJobsShown && Can(ApiOperations.CreateWorkflowJob,ApiOperations.UpdateWorkflowJob,ApiOperations.DeleteWorkflowJob); } }
@@ -314,19 +315,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return workflowGrid;
 		}
 
-		public static WorkflowGrid GetAlerts(IEnumerable<WorkflowAlert> enumerableAlerts,WorkflowTime workflowTime) {
-			WorkflowGrid workflowGrid=new WorkflowGrid().Column("Severity",70).Column("State",95).Column("What",360).Column("Raised",130).Column("Last",130)
-				.Column("Times",50).Column("From",110);
-			foreach(WorkflowAlert workflowAlert in enumerableAlerts) {
-				WorkflowGridRow workflowGridRow=workflowGrid.Add(workflowAlert,Words(workflowAlert.Severity),Words(workflowAlert.State),
-					ApiTransport.CleanText(workflowAlert.Title,200),workflowTime.Format(workflowAlert.DateTimeRaised),workflowTime.Format(workflowAlert.DateTimeLastOccurred),
-					workflowAlert.Occurrences.ToString(CultureInfo.CurrentCulture),ApiTransport.CleanText(workflowAlert.Source,60));
-				workflowGridRow.IsDanger=workflowAlert.State=="Open" && workflowAlert.Severity=="Error";
-			}
-			return workflowGrid;
-		}
-
-		///<summary>The selected alert's text: its detail, code and when it was acknowledged, with the notes.</summary>
+		///<summary>The selected alert's text: its detail, code and when it was acknowledged, with the notes. ALERTS-ONE: shown under the Alerts window's
+		///grid (AlertList.GetDetail), with what the Workflow window's Alerts tab showed in its columns (raised, last, times, from).</summary>
 		public static string GetAlertDetail(WorkflowAlert workflowAlert,WorkflowTime workflowTime,Func<long?,string> funcUserName) {
 			List<string> listLines=new List<string>();
 			listLines.Add(ApiTransport.CleanText(workflowAlert.Title,200));
@@ -415,7 +405,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Ended,
 	}
 
-	///<summary>What the toolbar button shows.</summary>
+	///<summary>What the poll found. ALERTS-ONE: counted in the Alerts menu (AlertList.GetMenuText); the toolbar's Workflow alerts (n) is gone.</summary>
 	public sealed class WorkflowAlertStatus {
 		public WorkflowAlertMonitorState State { get; }
 		public int Count { get; }
@@ -429,35 +419,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			Message=message;
 		}
 
+		///<summary>Whether the API's alerts count in the Alerts menu: counted, or not known (the menu then shows "?", AlertList.GetMenuText).</summary>
 		public bool IsShown { get { return State==WorkflowAlertMonitorState.Counted || State==WorkflowAlertMonitorState.Failed || State==WorkflowAlertMonitorState.Ended; } }
-
-		public string ButtonText {
-			get {
-				switch(State) {
-					case WorkflowAlertMonitorState.Counted:
-						return "Workflow alerts ("+(IsMore || Count>99 ? "99+" : Count.ToString(CultureInfo.CurrentCulture))+")";
-					case WorkflowAlertMonitorState.Ended:
-						return "Workflow alerts: sign in again";
-				}
-				return "Workflow alerts (?)";
-			}
-		}
-
-		public string ToolTip {
-			get {
-				switch(State) {
-					case WorkflowAlertMonitorState.Counted:
-						return "The OpenPMS API's open workflow alerts";
-					case WorkflowAlertMonitorState.Ended:
-						return ApiSession.MessageEnded;
-					case WorkflowAlertMonitorState.Off://UI-ORG-1: shown from sign-in, before the first answer
-						return "The open workflow alerts have not been read yet.";
-					case WorkflowAlertMonitorState.NotServed:
-						return WorkflowUnavailable.TextNotOffered;
-				}
-				return Message;
-			}
-		}
 	}
 
 	///<summary>The main window's poll of the open workflow alerts (3.7.1), on its own thread: the session opened on the first poll, the capabilities read

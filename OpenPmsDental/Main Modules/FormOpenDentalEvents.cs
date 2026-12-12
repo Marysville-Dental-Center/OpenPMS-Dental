@@ -1,5 +1,5 @@
 // API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the main window's part of the OpenPMS API's event stream. At sign-in, once the
-// API session is open and the API serves the stream, the sign-in's stream (ApiConnection.GetEvents) starts: Workflow alerts (n) is read again at
+// API session is open and the API serves the stream, the sign-in's stream (ApiConnection.GetEvents) starts: the API's alert count is read again at
 // once on workflow.alert.*, and on the computer that retrieves claim reports clearinghouse.report.available starts Get Reports for the OpenPMS API
 // clearinghouse (one at a time, one more queued, a catch-up on every connect and reset), which the claim report timer then skips while the stream
 // does it. The stream is closed while the user is inactive (the alert poll's limit) and ends at log off and exit. The timers stay as the fallback.
@@ -81,8 +81,8 @@ namespace OpenPmsDental {
 			apiEventStream.Start(funcIsActive);
 		}
 
-		///<summary>On the stream's delivery thread (a poll is network I/O): Workflow alerts (n) read now, shown on the UI thread. Nothing when the
-		///alert check is off (no count is shown).</summary>
+		///<summary>On the stream's delivery thread (a poll is network I/O): the API's alert count (in Alerts (n), ALERTS-ONE) read now, shown on the UI
+		///thread. Nothing before the sign-in's monitor exists.</summary>
 		private void PollWorkflowAlertsNow() {
 			WorkflowAlertMonitor? workflowAlertMonitor=_workflowAlertMonitor;
 			if(workflowAlertMonitor==null) {

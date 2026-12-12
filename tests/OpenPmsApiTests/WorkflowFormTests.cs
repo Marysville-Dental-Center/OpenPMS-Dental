@@ -223,12 +223,12 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(WorkflowAlertMonitorState.Failed,workflowAlertMonitor.Poll().State);
 			workflowAlertMonitor.Poll();
 			Assert.AreEqual(1,listLog.Count,"logged when the state changes, not every poll: "+string.Join(" | ",listLog));
-			Assert.AreEqual("Workflow alerts (?)",workflowAlertMonitor.Status.ButtonText);
+			Assert.AreEqual(" (0?)",AlertList.GetMenuText(0,workflowAlertMonitor.Status).Suffix,"ALERTS-ONE: Alerts (n) says the API's are not known.");
 			workflowHarness.Server.Workflow.HashSetForbidden.Clear();
 			workflowHarness.Server.EndAllSessions();
 			workflowHarness.Server.RejectCurrentAccessTokens();
 			Assert.AreEqual(WorkflowAlertMonitorState.Ended,workflowAlertMonitor.Poll().State);
-			Assert.AreEqual("Workflow alerts: sign in again",workflowAlertMonitor.Status.ButtonText);
+			Assert.AreEqual(ApiSession.MessageEnded,AlertList.GetMenuText(0,workflowAlertMonitor.Status).WindowLine,"ALERTS-ONE: the window says sign in again.");
 			int countRequests=workflowHarness.Server.GetRequests().Count;
 			workflowAlertMonitor.Poll();
 			Assert.AreEqual(countRequests,workflowHarness.Server.GetRequests().Count,"no more polls this sign-in");
@@ -244,7 +244,7 @@ namespace OpenPmsApi.Tests {
 			workflowHarness.Server.Stop();
 			WorkflowAlertStatus workflowAlertStatus=workflowAlertMonitor.Poll();
 			Assert.AreEqual(WorkflowAlertMonitorState.Failed,workflowAlertStatus.State);
-			StringAssert.Contains(workflowAlertStatus.ToolTip,"is not answering");
+			StringAssert.Contains(AlertList.GetMenuText(0,workflowAlertStatus).WindowLine,"is not answering");
 		}
 	}
 }

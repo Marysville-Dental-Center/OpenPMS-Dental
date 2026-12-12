@@ -25,10 +25,11 @@ namespace OpenPmsApi.Tests {
 	public class WorkflowWindowGallery {
 		///<summary>The states drawn, each a window ready to be laid out.</summary>
 		private static readonly string[] _arrayStates={ "jobs","templates","settings-alert-task","settings-quiet-hours","settings-sending","settings-sending-not-offered",
-			"runs","history","alerts","alerts-no-setup","job-form","sequence-form","sequence-steps","preview","run-items","template-form","alert-note",
-			//CH-INTERVENE (clearinghouse-followups.md, section 6): Respond... on a payer site's alert, and Payer Site Needs a Person with and without
-			//a code box.
-			"alerts-respond","intervention-code","intervention-done",
+			"runs","history","job-form","sequence-form","sequence-steps","preview","run-items","template-form","alert-note",
+			//CH-INTERVENE (clearinghouse-followups.md, section 6): Payer Site Needs a Person with and without a code box. ALERTS-ONE
+			//(consistency-fixes.md, section 4): the Alerts tab (its states alerts, alerts-no-setup and alerts-respond) went to the Alerts window,
+			//drawn in tests/UiRefreshTests/AlertsOneGallery.cs; Respond is that window's Open.
+			"intervention-code","intervention-done",
 			//API-2b (3.7.1; owner, 2026-12-02): opened from Setup > Manage > Workflow while the API cannot serve workflow, the window says why.
 			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission" };
 		///<summary>CH-INTERVENE: the moment the payer site's alert and window are drawn at, fixed so that the pictures do not change from one drawing
@@ -126,9 +127,9 @@ namespace OpenPmsApi.Tests {
 				WorkflowGalleryKit.RaiseLoad(frmWorkflowUnavailable);
 				return frmWorkflowUnavailable;
 			}
-			WorkflowWindowContext workflowWindowContext=CreateContext(workflowHarness,isSetup:state!="alerts-no-setup");
-			//UI-ORG-1 (ui-organization.md #6): the daily window shows Alerts, Runs and History; the setup window Jobs, Templates and Settings.
-			workflowWindowContext.Part=state=="runs" || state=="history" || state.StartsWith("alerts",StringComparison.Ordinal) ? WorkflowPart.Daily : WorkflowPart.Setup;
+			WorkflowWindowContext workflowWindowContext=CreateContext(workflowHarness,isSetup:true);
+			//UI-ORG-1 (ui-organization.md #6): the daily window shows Runs and History (ALERTS-ONE); the setup window Jobs, Templates and Settings.
+			workflowWindowContext.Part=state=="runs" || state=="history" ? WorkflowPart.Daily : WorkflowPart.Setup;
 			WorkflowLoader workflowLoader=workflowWindowContext.FuncCreateLoader();
 			WorkflowJobsData workflowJobsData=workflowLoader.LoadJobs();
 			switch(state) {
@@ -226,22 +227,6 @@ namespace OpenPmsApi.Tests {
 				case "history":
 					frmWorkflow.ShowHistory(workflowLoader.LoadHistory(101,0),isAppend:false);
 					frmWorkflow.SelectTab(WorkflowTab.History);
-					break;
-				case "alerts":
-				case "alerts-no-setup":
-					frmWorkflow.ShowAlerts(workflowLoader.LoadAlerts());
-					frmWorkflow.SelectTab(WorkflowTab.Alerts);
-					break;
-				case "alerts-respond":
-					//CH-INTERVENE: a payer's site waits on a person; its alert, first and selected, enables Respond...
-					if(!workflowHarness.Server.Workflow.ListAlerts.Any(x => x.AlertNum==45)) {
-						workflowHarness.Server.Workflow.ListAlerts.Insert(0,new WorkflowAlert { AlertNum=45,Kind="NeedsPerson",Severity="Warning",State="Open",
-							Title="A payer's site needs a person: Example Dental Plan",Detail="Enter the code sent to the practice's registered phone.",
-							Source="clearinghouse",Resource="/clearinghouse/interventions/5",Occurrences=1,DateTimeRaised=_dateTimeNow.AddMinutes(-5),
-							DateTimeLastOccurred=_dateTimeNow.AddMinutes(-5) });
-					}
-					frmWorkflow.ShowAlerts(workflowLoader.LoadAlerts());
-					frmWorkflow.SelectTab(WorkflowTab.Alerts);
 					break;
 				default://settings-...
 					frmWorkflow.SelectTab(WorkflowTab.Settings);

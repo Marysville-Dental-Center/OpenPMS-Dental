@@ -6,6 +6,9 @@
 // (Alerts, Runs, History: the Manage module's Workflow button, the toolbar's Workflow alerts and the Family module's Workflow history) and its setup
 // part (Jobs, Templates, Settings: Setup > Manage > Workflow), one window class showing each part's tabs. Every entry is shown by the API address
 // alone; the toolbar's count also needs the alert check on (a local preference), and says when it has not been read or cannot be.
+// ALERTS-ONE (docs/specs/consistency-fixes.md, section 4; owner, 2026-12-11, "one alert list, in the Alerts menu"): the toolbar's Workflow alerts
+// (n) and the daily window's Alerts tab are gone; the API's alerts are counted in Alerts (n) and listed in the Alerts window (AlertList). The daily
+// part is Runs and History.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -13,20 +16,19 @@ using System.Collections.Generic;
 namespace OpenPmsDentalBusiness.Api.Workflow {
 	///<summary>The two parts of workflow (ui-organization.md, U9): each has its own entry and the window shows only its tabs.</summary>
 	public enum WorkflowPart {
-		///<summary>Alerts, Runs and History: the Manage module's Workflow button, the toolbar's count, the Family module's Workflow history.</summary>
+		///<summary>Runs and History: the Manage module's Workflow button, the Family module's Workflow history, an alert's Open (ALERTS-ONE).</summary>
 		Daily,
 		///<summary>Jobs, Templates and Settings: Setup > Manage > Workflow.</summary>
 		Setup,
 	}
 
-	///<summary>The tabs of the Workflow window, by part.</summary>
+	///<summary>The tabs of the Workflow window, by part. ALERTS-ONE: the Alerts tab went to the Alerts window (AlertList).</summary>
 	public enum WorkflowTab {
 		Jobs,
 		Templates,
 		Settings,
 		Runs,
 		History,
-		Alerts,
 	}
 
 	///<summary>Why the Workflow window cannot show workflow: its empty state's heading and the reason in plain words with what to do.</summary>
@@ -41,7 +43,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TextNoTab="Your user has no permission for any part of workflow. An administrator can give your user Workflow Setup "
 			+"in Setup > Security, then click Refresh.";
 		///<summary>UI-ORG-1: a part whose tabs the user may not see while the other part's are there.</summary>
-		public const string TextNoTabDaily="Your user has no permission for workflow's daily tabs (alerts, runs, history). An administrator can give your "
+		public const string TextNoTabDaily="Your user has no permission for workflow's daily tabs (runs, history). An administrator can give your "
 			+"user the permission in Setup > Security, then click Refresh.";
 		public const string TextNoTabSetup="Your user has no permission for workflow's setup (jobs, templates, settings). An administrator can give your "
 			+"user Workflow Setup in Setup > Security, then click Refresh.";
@@ -55,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 	///<summary>The entry points of the Workflow window (3.7.1; owner, 2026-12-02; ui-organization.md 4.2, UI-ORG-1).</summary>
 	public static class WorkflowEntry {
-		private static readonly WorkflowTab[] _arrayTabsDaily={ WorkflowTab.Alerts,WorkflowTab.Runs,WorkflowTab.History };
+		private static readonly WorkflowTab[] _arrayTabsDaily={ WorkflowTab.Runs,WorkflowTab.History };
 		private static readonly WorkflowTab[] _arrayTabsSetup={ WorkflowTab.Jobs,WorkflowTab.Templates,WorkflowTab.Settings };
 
 		///<summary>Setup > Manage > Workflow, the Manage module's Workflow button and the Family module's Workflow history: whenever this computer has an
@@ -93,21 +95,13 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return workflowAccess.IsRunsShown;
 				case WorkflowTab.History:
 					return workflowAccess.IsHistoryShown;
-				default:
-					return workflowAccess.IsAlertsShown;
 			}
+			return false;
 		}
 
 		///<summary>The alert poll runs for a signed-in user with an API address while the alert check is on (AlertCheckFrequencySeconds over 0).</summary>
 		public static bool IsPollStarted(bool hasAddress,bool isSignedIn,int alertCheckSeconds) {
 			return hasAddress && isSignedIn && alertCheckSeconds>0;
-		}
-
-		///<summary>The toolbar's Workflow alerts button (U4, U8): shown from sign-in whenever this computer has an API address and the alert check is on
-		///(both local facts, never the poll's answer). Before the first answer, while the API does not answer or does not serve workflow, it says so
-		///(WorkflowAlertStatus.ButtonText and ToolTip); a click opens the daily window, which says why.</summary>
-		public static bool IsToolBarButtonShown(bool hasAddress,int alertCheckSeconds) {
-			return hasAddress && alertCheckSeconds>0;
 		}
 
 		///<summary>Why the window cannot show workflow after the capabilities were read (or tried), or null when it can. workflowAccess: from the
@@ -158,7 +152,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return new WorkflowUnavailable(WorkflowUnavailable.TextNotOffered);
 			}
 			if(!workflowAccess.IsJobsShown && !workflowAccess.IsTemplatesShown && !workflowAccess.IsSettingsShown && !workflowAccess.IsRunsShown
-				&& !workflowAccess.IsHistoryShown && !workflowAccess.IsAlertsShown)
+				&& !workflowAccess.IsHistoryShown)
 			{
 				return new WorkflowUnavailable(WorkflowUnavailable.TextNoTab);
 			}

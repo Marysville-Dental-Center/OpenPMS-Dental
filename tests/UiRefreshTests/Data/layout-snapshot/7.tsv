@@ -41,14 +41,17 @@ OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	textLog	8,221	608,176
 OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	butAdopt	458,409	75,24	
 OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	butClose	541,409	75,24	
 OpenPmsDental/Forms/FormAdoptDatabase.Designer.cs	.			624,441
-OpenPmsDental/Forms/FormAlerts.designer.cs	gridMain	8,8	755,577	
-OpenPmsDental/Forms/FormAlerts.designer.cs	labelOpenForm	784,120	117,34	
+OpenPmsDental/Forms/FormAlerts.designer.cs	gridMain	8,8	755,441	
+OpenPmsDental/Forms/FormAlerts.designer.cs	labelOpenForm	776,120	132,48	
 OpenPmsDental/Forms/FormAlerts.designer.cs	butViewDetails	802,36	80,24	
 OpenPmsDental/Forms/FormAlerts.designer.cs	butDelete	802,64	80,24	
 OpenPmsDental/Forms/FormAlerts.designer.cs	butOpenForm	802,92	80,24	
 OpenPmsDental/Forms/FormAlerts.designer.cs	butMarkAsRead	802,8	80,24	
-OpenPmsDental/Forms/FormAlerts.designer.cs	butAcknowledge	802,156	80,24	
-OpenPmsDental/Forms/FormAlerts.designer.cs	label1	776,184	132,18	
+OpenPmsDental/Forms/FormAlerts.designer.cs	butAcknowledge	802,172	80,24	
+OpenPmsDental/Forms/FormAlerts.designer.cs	label1	776,200	132,18	
+OpenPmsDental/Forms/FormAlerts.designer.cs	butResolve	802,228	80,24	
+OpenPmsDental/Forms/FormAlerts.designer.cs	textDetail	8,457	755,96	
+OpenPmsDental/Forms/FormAlerts.designer.cs	labelWorkflow	8,561	755,24	
 OpenPmsDental/Forms/FormAlerts.designer.cs	.			916,593
 OpenPmsDental/Forms/FormAllergyEdit.designer.cs	checkActive	146,146	68,20	
 OpenPmsDental/Forms/FormAllergyEdit.designer.cs	textReaction	146,62	272,53	

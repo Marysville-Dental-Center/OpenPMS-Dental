@@ -1,0 +1,444 @@
+// ALERTS-ONE (docs/specs/consistency-fixes.md, section 4; owner, 2026-12-11: "one alert list, in the Alerts menu"): the program's alerts (alertitem,
+// read per user in alertread) and the OpenPMS API's workflow alerts (open and acknowledged, the same for every user: owner, 2026-11-29, "All see,
+// Setup acknowledges"; 2026-12-11, not filtered by Alert Categories) in one list, with no window: the Alerts menu's text, the rows of the Alerts
+// window, the buttons each row allows, the selected row's detail, and where Open goes for a workflow alert (the API session's answer A4). Each
+// alert stays where it is kept (the program's in the practice database, the API's in the API); the list joins them on screen only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Eclaims;
+
+namespace OpenPmsDentalBusiness.Api.Workflow {
+	///<summary>Where a row of the Alerts window comes from.</summary>
+	public enum AlertListKind {
+		///<summary>The program's own (alertitem): read per user, deleted by those it allows.</summary>
+		Program,
+		///<summary>The OpenPMS API's workflow alert: the same for everyone, acknowledged and resolved with Workflow Setup.</summary>
+		Workflow,
+	}
+
+	///<summary>The Alerts window's buttons a row allows.</summary>
+	[Flags]
+	public enum AlertListActions {
+		None=0,
+		Open=1,
+		MarkRead=2,
+		ViewDetails=4,
+		Delete=8,
+		Acknowledge=16,
+		Resolve=32,
+	}
+
+	///<summary>Where Open goes for a workflow alert, from its Kind and Resource.</summary>
+	public enum AlertOpenKind {
+		///<summary>It points nowhere the program opens: Open is disabled.</summary>
+		None,
+		///<summary>A payer's site needs a person (/clearinghouse/interventions/{n}): Payer Site Needs a Person (CH-INTERVENE's Respond).</summary>
+		Intervention,
+		///<summary>A delivery or a batch that failed (/clearinghouse/deliveries/{n}, /clearinghouse/batches/{n}): Claims to Send on Failed.</summary>
+		ClaimsToSendFailed,
+		///<summary>A payer (/clearinghouse/payers/{n}): Edit Payer.</summary>
+		Payer,
+		///<summary>A run or a job (/workflow/runs/{n}, /workflow/jobs/{n}): the Workflow window on Runs, the run (or the job's newest run) selected.
+		///</summary>
+		WorkflowRuns,
+		///<summary>An alert that names only its job (no Resource the program knows): the job in Workflow Setup, as the Alerts tab's Open job did.</summary>
+		WorkflowJob,
+	}
+
+	///<summary>Where Open goes: the kind, the number it names (the intervention, the delivery or batch, the payer, the run, the job) and, for Runs,
+	///the job whose newest run is selected when no run is named.</summary>
+	public sealed class AlertOpenTarget {
+		public static readonly AlertOpenTarget None=new AlertOpenTarget(AlertOpenKind.None,0,0);
+
+		public AlertOpenKind Kind { get; }
+		public long Num { get; }
+		public long JobNum { get; }
+
+		public AlertOpenTarget(AlertOpenKind alertOpenKind,long num,long jobNum) {
+			Kind=alertOpenKind;
+			Num=num;
+			JobNum=jobNum;
+		}
+
+		///<summary>The window Open goes to, for the line under the Open button ("Window to open: ...").</summary>
+		public string WindowName {
+			get {
+				switch(Kind) {
+					case AlertOpenKind.Intervention:
+						return "Payer Site Needs a Person";
+					case AlertOpenKind.ClaimsToSendFailed:
+						return "Claims to Send, Failed";
+					case AlertOpenKind.Payer:
+						return "Edit Payer";
+					case AlertOpenKind.WorkflowRuns:
+						return "Workflow, Runs";
+					case AlertOpenKind.WorkflowJob:
+						return "Workflow Setup, the job";
+				}
+				return "";
+			}
+		}
+	}
+
+	///<summary>One row of the Alerts window: its cells and the alert behind it.</summary>
+	public sealed class AlertListRow {
+		public AlertListKind Kind { get; set; }
+		///<summary>Alert #: the program's row number as Open Dental shows it, or "W" and the workflow alert's number.</summary>
+		public string Number { get; set; }="";
+		///<summary>Read: "X" when this user read the program's alert, "Ack" once a workflow alert is acknowledged, else "".</summary>
+		public string Read { get; set; }="";
+		///<summary>From: Program or Workflow.</summary>
+		public string From { get; set; }="";
+		public string Description { get; set; }="";
+		///<summary>An open workflow alert of severity Error: drawn in the danger colour, as the Workflow window's Alerts tab did.</summary>
+		public bool IsDanger { get; set; }
+		public AlertItem? AlertItem { get; set; }
+		public WorkflowAlert? WorkflowAlert { get; set; }
+	}
+
+	///<summary>What the Alerts menu shows: the text after "Alerts", whether it is red, and the line the Alerts window shows about the API's alerts
+	///("" when there is nothing to say).</summary>
+	public sealed class AlertMenuText {
+		public string Suffix { get; }
+		public bool IsRed { get; }
+		public string WindowLine { get; }
+
+		public AlertMenuText(string suffix,bool isRed,string windowLine) {
+			Suffix=suffix;
+			IsRed=isRed;
+			WindowLine=windowLine;
+		}
+	}
+
+	///<summary>The workflow alerts as the Alerts window read them, or why they could not be read.</summary>
+	public sealed class AlertWorkflowRead {
+		public List<WorkflowAlert> ListAlerts { get; }=new List<WorkflowAlert>();
+		///<summary>Why they could not be read (or that there are more than shown); "" when all were read.</summary>
+		public string Problem { get; set; }="";
+		///<summary>The session has ended: the window says "sign in again" and the menu stops counting the API's alerts until the next sign-in.</summary>
+		public bool IsEnded { get; set; }
+		///<summary>What the user may do, from the capabilities read for it (null when they could not be read); its permissions are checked when asked.
+		///</summary>
+		public WorkflowAccess? Access { get; set; }
+		///<summary>The practice's time zone from the capabilities (null when they could not be read).</summary>
+		public WorkflowTime? Time { get; set; }
+	}
+
+	///<summary>What the Alerts window needs for the workflow alerts, from the main window: what the user may do, the practice's time, the users' names,
+	///the read (on a background thread) and the acknowledge or resolve (on the UI thread: it asks for the note and saves off the UI thread). Null
+	///when this computer has no OpenPMS API address or the API does not serve workflow alerts.</summary>
+	public sealed class AlertListWorkflow {
+		public WorkflowAccess Access { get; set; }=new WorkflowAccess(new HashSet<string>(),x => false);
+		public WorkflowTime Time { get; set; }=WorkflowTime.Utc;
+		public Func<long?,string> FuncUserName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
+		///<summary>Reads the open and acknowledged workflow alerts; called on a background thread.</summary>
+		public Func<AlertWorkflowRead> FuncRead { get; set; }=() => new AlertWorkflowRead();
+		///<summary>Acknowledges (false) or resolves (true) the alerts with one optional note; on the UI thread. True when they were.</summary>
+		public Func<List<WorkflowAlert>,bool,bool> FuncAct { get; set; }=(x,y) => false;
+		///<summary>The menu's line about the API's alerts when the window opens (the poll could not read them, or the session ended).</summary>
+		public string LineFirst { get; set; }="";
+	}
+
+	///<summary>The one alert list (ALERTS-ONE).</summary>
+	public static class AlertList {
+		public const string FromProgram="Program";
+		public const string FromWorkflow="Workflow";
+		public const string ReadAcknowledged="Ack";
+		public const string LineReading="Reading the OpenPMS API's workflow alerts...";
+		public const string LineMore="The OpenPMS API has more workflow alerts than shown here.";
+		public const string LineCouldNotRead="The OpenPMS API's workflow alerts could not be read: ";
+		public const string LineAnswerUnreadable="The OpenPMS API's workflow alerts could not be read: its answer could not be used.";
+		public const string RefusalAcknowledge="Acknowledging a workflow alert needs Workflow Setup.";
+		public const string RefusalResolve="Resolving a workflow alert needs Workflow Setup.";
+		public const string NoteAcknowledge="(Delete or Mark Read)";
+		public const string NoteAcknowledgeWorkflow="(for everyone)";
+		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
+			+@"|workflow/jobs)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
+
+		///<summary>The program's unread alerts for the menu: the items less the ones this user read, as Open Dental counts them (never below 0).</summary>
+		public static int GetProgramUnread(int countAlertItems,int countAlertReads) {
+			return Math.Max(0,countAlertItems-countAlertReads);
+		}
+
+		///<summary>Alerts (n): the program's unread alerts plus the API's open ones ("99+" over 99, or when the API has more than a page); the program's
+		///followed by "?" when the API's could not be read or the session ended (the window says why). Off (no address, the alert check off, before the
+		///first answer) and NotServed count the program's alone. Red when n is above 0, and while the API's alerts are not known.</summary>
+		public static AlertMenuText GetMenuText(int programUnread,WorkflowAlertStatus workflowAlertStatus) {
+			int unread=Math.Max(0,programUnread);
+			switch(workflowAlertStatus.State) {
+				case WorkflowAlertMonitorState.Counted: {
+					int total=unread+Math.Max(0,workflowAlertStatus.Count);
+					string count=workflowAlertStatus.IsMore || total>99 ? "99+" : total.ToString(CultureInfo.CurrentCulture);
+					return new AlertMenuText(" ("+count+")",total>0,"");
+				}
+				case WorkflowAlertMonitorState.Failed: {
+					string message=WorkflowView.Clean(workflowAlertStatus.Message,300);
+					return new AlertMenuText(" ("+Format(unread)+"?)",true,message=="" ? LineCouldNotRead.TrimEnd(' ',':')+"." : LineCouldNotRead+message);
+				}
+				case WorkflowAlertMonitorState.Ended:
+					return new AlertMenuText(" ("+Format(unread)+"?)",true,ApiSession.MessageEnded);
+			}
+			return new AlertMenuText(" ("+Format(unread)+")",unread>0,"");
+		}
+
+		private static string Format(int count) {
+			return count>99 ? "99+" : count.ToString(CultureInfo.CurrentCulture);
+		}
+
+		///<summary>The rows: the program's alerts in their order (Alert # their place, Read "X" when this user read them, the description as the window
+		///words it), then the workflow alerts not resolved, open ones first (the API's order kept within each), as W and their number.</summary>
+		public static List<AlertListRow> GetRows(IList<AlertItem> listAlertItems,IList<AlertRead> listAlertReads,IEnumerable<WorkflowAlert>? enumerableWorkflowAlerts,
+			Func<AlertItem,string> funcProgramDescription)
+		{
+			List<AlertListRow> listRows=new List<AlertListRow>();
+			HashSet<long> hashSetRead=new HashSet<long>(listAlertReads.Select(x => x.AlertItemNum));
+			for(int i=0;i<listAlertItems.Count;i++) {
+				AlertItem alertItem=listAlertItems[i];
+				listRows.Add(new AlertListRow { Kind=AlertListKind.Program,Number=(i+1).ToString(CultureInfo.CurrentCulture),
+					Read=hashSetRead.Contains(alertItem.AlertItemNum) ? "X" : "",From=FromProgram,Description=funcProgramDescription(alertItem),AlertItem=alertItem });
+			}
+			if(enumerableWorkflowAlerts==null) {
+				return listRows;
+			}
+			List<WorkflowAlert> listWorkflowAlerts=enumerableWorkflowAlerts.Where(x => x.State!="Resolved").ToList();
+			//Open first, then acknowledged (a stable sort keeps the API's order within each).
+			foreach(WorkflowAlert workflowAlert in listWorkflowAlerts.Where(x => x.State=="Open").Concat(listWorkflowAlerts.Where(x => x.State!="Open"))) {
+				listRows.Add(new AlertListRow { Kind=AlertListKind.Workflow,Number="W"+workflowAlert.AlertNum.ToString(CultureInfo.InvariantCulture),
+					Read=workflowAlert.State=="Acknowledged" ? ReadAcknowledged : "",From=FromWorkflow,Description=GetWorkflowDescription(workflowAlert),
+					IsDanger=workflowAlert.State=="Open" && workflowAlert.Severity=="Error",WorkflowAlert=workflowAlert });
+			}
+			return listRows;
+		}
+
+		///<summary>A workflow alert's Description: its title and, in brackets, its severity and how often it happened when more than once ("Claim delivery
+		///failed (Error, 3 times)").</summary>
+		public static string GetWorkflowDescription(WorkflowAlert workflowAlert) {
+			List<string> listParts=new List<string>();
+			string severity=WorkflowView.Words(workflowAlert.Severity);
+			if(severity!="") {
+				listParts.Add(severity);
+			}
+			if(workflowAlert.Occurrences>1) {
+				listParts.Add(workflowAlert.Occurrences.ToString(CultureInfo.CurrentCulture)+" times");
+			}
+			string title=WorkflowView.Clean(workflowAlert.Title,200);
+			return listParts.Count==0 ? title : title+" ("+string.Join(", ",listParts)+")";
+		}
+
+		///<summary>The buttons a row allows. A program alert: those its Actions name, as Open Dental enables them, and Acknowledge (delete or mark read).
+		///A workflow alert: View Details; Open when it points somewhere the program opens; Mark Read and Acknowledge while it is open and Resolve until
+		///it is resolved, when the API serves them (the click says when the user lacks Workflow Setup); never Delete (it is resolved, not deleted).
+		///</summary>
+		public static AlertListActions GetActions(AlertListRow alertListRow,WorkflowAccess? workflowAccess) {
+			AlertListActions alertListActions=AlertListActions.None;
+			if(alertListRow.Kind==AlertListKind.Program) {
+				ActionType actionType=alertListRow.AlertItem?.Actions??ActionType.None;
+				if(actionType.HasFlag(ActionType.Delete)) {
+					alertListActions|=AlertListActions.Delete;
+				}
+				if(actionType.HasFlag(ActionType.MarkAsRead)) {
+					alertListActions|=AlertListActions.MarkRead;
+				}
+				if(actionType.HasFlag(ActionType.ShowItemValue)) {
+					alertListActions|=AlertListActions.ViewDetails;
+				}
+				if(actionType.HasFlag(ActionType.OpenForm)) {
+					alertListActions|=AlertListActions.Open;
+				}
+				return alertListActions|AlertListActions.Acknowledge;
+			}
+			WorkflowAlert? workflowAlert=alertListRow.WorkflowAlert;
+			if(workflowAlert==null) {
+				return alertListActions;
+			}
+			alertListActions|=AlertListActions.ViewDetails;
+			if(GetOpenTarget(workflowAlert).Kind!=AlertOpenKind.None) {
+				alertListActions|=AlertListActions.Open;
+			}
+			if(workflowAccess==null) {
+				return alertListActions;
+			}
+			if(workflowAlert.State=="Open" && workflowAccess.IsServed(ApiOperations.AcknowledgeWorkflowAlert)) {
+				alertListActions|=AlertListActions.MarkRead|AlertListActions.Acknowledge;
+			}
+			if(workflowAlert.State!="Resolved" && workflowAccess.IsServed(ApiOperations.ResolveWorkflowAlert)) {
+				alertListActions|=AlertListActions.Resolve;
+			}
+			return alertListActions;
+		}
+
+		///<summary>Why the user may not acknowledge (isResolve false) or resolve the workflow alerts, or "" when they may (Workflow Setup, the API's
+		///permission; the API checks it again).</summary>
+		public static string GetRefusal(WorkflowAccess workflowAccess,bool isResolve) {
+			if(isResolve) {
+				return workflowAccess.IsAllowed(ApiOperations.ResolveWorkflowAlert) ? "" : RefusalResolve;
+			}
+			return workflowAccess.IsAllowed(ApiOperations.AcknowledgeWorkflowAlert) ? "" : RefusalAcknowledge;
+		}
+
+		///<summary>The workflow alerts Acknowledge acts on among the selected rows: the open ones (one already acknowledged is left as it is).</summary>
+		public static List<WorkflowAlert> GetToAcknowledge(IEnumerable<AlertListRow> enumerableRows) {
+			return enumerableRows.Where(x => x.Kind==AlertListKind.Workflow && x.WorkflowAlert!=null && x.WorkflowAlert.State=="Open")
+				.Select(x => x.WorkflowAlert!).ToList();
+		}
+
+		///<summary>The line under Acknowledge: what it does for the selected rows (the program's: delete or mark read; a workflow alert: for everyone).
+		///</summary>
+		public static string GetAcknowledgeNote(IEnumerable<AlertListRow> enumerableRows) {
+			List<AlertListRow> listRows=enumerableRows.ToList();
+			if(listRows.Count>0 && listRows.All(x => x.Kind==AlertListKind.Workflow)) {
+				return NoteAcknowledgeWorkflow;
+			}
+			return NoteAcknowledge;
+		}
+
+		///<summary>Where Open goes for a workflow alert (the API session's answer A4): an intervention not resolved opens Payer Site Needs a Person; a
+		///delivery or a batch, Claims to Send on Failed; a payer, Edit Payer; a run or a job, the Workflow window on Runs. An alert with no Resource the
+		///program knows goes by its RunNum (Runs) or its JobNum (the job in Workflow Setup); None otherwise. The Resource is bounded and must be one
+		///path with a positive number; anything else points nowhere.</summary>
+		public static AlertOpenTarget GetOpenTarget(WorkflowAlert workflowAlert) {
+			if(workflowAlert.State=="Resolved") {
+				return AlertOpenTarget.None;
+			}
+			long interventionNum=OpenPmsApiInterventions.GetInterventionNum(workflowAlert.Resource);
+			if(interventionNum>0) {
+				return new AlertOpenTarget(AlertOpenKind.Intervention,interventionNum,0);
+			}
+			string resource=workflowAlert.Resource??"";
+			Match match=resource.Length<=80 ? _regexResource.Match(resource) : Match.Empty;
+			if(match.Success && long.TryParse(match.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long num)) {
+				switch(match.Groups[1].Value) {
+					case "clearinghouse/deliveries":
+					case "clearinghouse/batches":
+						return new AlertOpenTarget(AlertOpenKind.ClaimsToSendFailed,num,0);
+					case "clearinghouse/payers":
+						return new AlertOpenTarget(AlertOpenKind.Payer,num,0);
+					case "workflow/runs":
+						return new AlertOpenTarget(AlertOpenKind.WorkflowRuns,num,Math.Max(0,workflowAlert.JobNum??0));
+					case "workflow/jobs":
+						return new AlertOpenTarget(AlertOpenKind.WorkflowRuns,0,num);
+				}
+			}
+			if(workflowAlert.RunNum!=null && workflowAlert.RunNum>0) {
+				return new AlertOpenTarget(AlertOpenKind.WorkflowRuns,workflowAlert.RunNum.Value,Math.Max(0,workflowAlert.JobNum??0));
+			}
+			if(workflowAlert.JobNum!=null && workflowAlert.JobNum>0) {
+				return new AlertOpenTarget(AlertOpenKind.WorkflowJob,workflowAlert.JobNum.Value,workflowAlert.JobNum.Value);
+			}
+			return AlertOpenTarget.None;
+		}
+
+		///<summary>The selected row's detail under the grid: a program alert's description; a workflow alert's title, detail, code, acknowledgement and
+		///resolution (as the Workflow window's Alerts tab showed them), then when it was raised and last happened, how often, and what raised it (the
+		///tab's columns).</summary>
+		public static string GetDetail(AlertListRow alertListRow,WorkflowTime workflowTime,Func<long?,string> funcUserName) {
+			WorkflowAlert? workflowAlert=alertListRow.WorkflowAlert;
+			if(alertListRow.Kind==AlertListKind.Program || workflowAlert==null) {
+				return alertListRow.Description;
+			}
+			List<string> listLines=new List<string> { WorkflowView.GetAlertDetail(workflowAlert,workflowTime,funcUserName) };
+			string line="Raised "+workflowTime.Format(workflowAlert.DateTimeRaised);
+			if(workflowAlert.DateTimeLastOccurred!=null) {
+				line+=", last "+workflowTime.Format(workflowAlert.DateTimeLastOccurred);
+			}
+			line+=", "+(workflowAlert.Occurrences==1 ? "once" : Math.Max(0,workflowAlert.Occurrences).ToString(CultureInfo.CurrentCulture)+" times")+".";
+			string source=WorkflowView.Clean(workflowAlert.Source,60);
+			if(source!="") {
+				line+=" From: "+source+".";
+			}
+			listLines.Add(line);
+			return string.Join(Environment.NewLine,listLines);
+		}
+
+		///<summary>Reads the open and acknowledged workflow alerts (listWorkflowAlerts, the API's default states, up to ApiWorkflow.MaxPages pages) on the
+		///calling thread (never the UI thread). Never throws an ApiException: a failure is the read's Problem.</summary>
+		public static AlertWorkflowRead ReadWorkflow(Func<ApiWorkflow> funcApiWorkflow) {
+			AlertWorkflowRead alertWorkflowRead=new AlertWorkflowRead();
+			try {
+				WorkflowPage<WorkflowAlert> workflowPage=funcApiWorkflow().ListAlerts();
+				alertWorkflowRead.ListAlerts.AddRange(workflowPage.Items);
+				if(workflowPage.IsMore) {
+					alertWorkflowRead.Problem=LineMore;
+				}
+			}
+			catch(ApiException ex) {
+				if(ex.Message==ApiSession.MessageEnded) {
+					alertWorkflowRead.IsEnded=true;
+					alertWorkflowRead.Problem=ApiSession.MessageEnded;
+				}
+				else {
+					alertWorkflowRead.Problem=LineCouldNotRead+WorkflowView.Clean(ex.Message,300);
+				}
+			}
+			catch(JsonException) {
+				alertWorkflowRead.Problem=LineAnswerUnreadable;
+			}
+			return alertWorkflowRead;
+		}
+
+		///<summary>The Alerts window's read through the sign-in's alert monitor (on a background thread): the capabilities first when the monitor has
+		///none yet (actionPolled gets the poll's status, for the menu), then, when the API serves the alerts, the open and acknowledged ones with what the
+		///user may do (funcIsAuthorized, asked when the buttons are set) and the practice's time zone. The session ended: "sign in again", no call. The
+		///API does not serve workflow: no rows and nothing to say.</summary>
+		public static AlertWorkflowRead ReadWorkflow(WorkflowAlertMonitor workflowAlertMonitor,Func<SystemCapabilities,ApiWorkflow> funcApiWorkflow,
+			Func<EnumPermType,bool> funcIsAuthorized,Action<WorkflowAlertStatus> actionPolled)
+		{
+			if(workflowAlertMonitor.Status.State!=WorkflowAlertMonitorState.Ended && workflowAlertMonitor.Capabilities==null) {
+				actionPolled(workflowAlertMonitor.Poll());
+			}
+			WorkflowAlertStatus workflowAlertStatus=workflowAlertMonitor.Status;
+			if(workflowAlertStatus.State==WorkflowAlertMonitorState.Ended) {
+				return new AlertWorkflowRead { IsEnded=true,Problem=ApiSession.MessageEnded };
+			}
+			SystemCapabilities? systemCapabilities=workflowAlertMonitor.Capabilities;
+			if(systemCapabilities==null) {
+				AlertMenuText alertMenuText=GetMenuText(0,workflowAlertStatus);
+				return new AlertWorkflowRead { Problem=alertMenuText.WindowLine!="" ? alertMenuText.WindowLine : LineCouldNotRead.TrimEnd(' ',':')+"." };
+			}
+			if(!ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ListWorkflowAlerts.OperationId })) {
+				return new AlertWorkflowRead();
+			}
+			AlertWorkflowRead alertWorkflowRead=ReadWorkflow(() => funcApiWorkflow(systemCapabilities));
+			alertWorkflowRead.Access=WorkflowAccess.FromCapabilities(systemCapabilities,funcIsAuthorized);
+			alertWorkflowRead.Time=WorkflowTime.FromZoneName(systemCapabilities.TimeZone);
+			return alertWorkflowRead;
+		}
+
+		///<summary>The note typed in the note form ("" for none).</summary>
+		public static string GetNote(System.Text.Json.Nodes.JsonObject jsonObjectResult) {
+			return jsonObjectResult["Note"] is System.Text.Json.Nodes.JsonValue jsonValue && jsonValue.TryGetValue(out string? text) ? text??"" : "";
+		}
+
+		///<summary>The note form's title: the alert's title, or how many alerts.</summary>
+		public static string GetNoteTitle(IList<WorkflowAlert> listWorkflowAlerts,bool isResolve) {
+			string what=listWorkflowAlerts.Count==1 ? WorkflowView.Clean(listWorkflowAlerts[0].Title,100)
+				: listWorkflowAlerts.Count.ToString(CultureInfo.CurrentCulture)+" workflow alerts";
+			return (isResolve ? "Resolve: " : "Acknowledge: ")+what;
+		}
+
+		///<summary>Acknowledges (isResolve false) or resolves the alerts, each with the note (no patient data; "" for none), on the calling thread (never
+		///the UI thread). Returns "" when all were, or the message of the first refusal (the alerts before it stay done).</summary>
+		public static string Act(ApiWorkflow apiWorkflow,IEnumerable<long> enumerableAlertNums,bool isResolve,string note) {
+			foreach(long alertNum in enumerableAlertNums) {
+				try {
+					if(isResolve) {
+						apiWorkflow.ResolveAlert(alertNum,note);
+					}
+					else {
+						apiWorkflow.AcknowledgeAlert(alertNum,note);
+					}
+				}
+				catch(ApiException ex) {
+					return WorkflowView.GetMessage(ex,"alert");
+				}
+			}
+			return "";
+		}
+	}
+}

@@ -270,7 +270,7 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   while the user is inactive (3.5) and reopened at the next input. The transport's streaming call (`ApiTransport.OpenEventStreamAsync`)
   uses the same TLS, certificate and token as every call, reads line by line with a read timeout of 45 seconds and no overall limit, and
   refuses as a whole a line over 64 KiB or an event that is not a `SystemEvent`. Subscribers so far: the claim report retrieval, Claims
-  to Send, Clearinghouse Payers and Workflow alerts (n); the signal table's polling and every timer stay as the fallback.
+  to Send, Clearinghouse Payers and the API's alerts in Alerts (n) (ALERTS-ONE); the signal table's polling and every timer stay as the fallback.
 - **The security log:** the API writes its entries under the real user (proposal 6.3). For a routed write the adapter does not also write
   the entry the business method wrote, so nothing is logged twice; entries for what happens only in the program (opening a window, printing)
   stay the program's. Each area's package lists which entries move.
@@ -296,9 +296,10 @@ Security Admin, as the API requires):
 - **Runs and history:** recent runs with their items and outcome, cancel a run in progress (`/workflow/runs`); a patient's history of
   automated messages (`/workflow/history`), also reachable from the patient.
 - **Alerts:** the API's open alerts (`/workflow/alerts`): when, what failed (a reminder job, a payer site an adapter can no longer use, a
-  reply that failed checks) and the API's suggested action (polled in API-2; the event stream later, 3.7.1). Every user sees the Alerts tab and the
-  count on the main toolbar; a user with Workflow Setup acknowledges or resolves one (it closes for everyone) or opens the setup it points
-  to (owner, 2026-11-29: "All see, Setup acknowledges").
+  reply that failed checks) and the API's suggested action (polled in API-2; the event stream later, 3.7.1). Every user sees them in the
+  **Alerts** window, counted in **Alerts (n)** (ALERTS-ONE, 3.7.1; until then a tab of this window with its own toolbar count); a user with
+  Workflow Setup acknowledges or resolves one (it closes for everyone), and anyone opens what it points to (owner, 2026-11-29: "All see,
+  Setup acknowledges").
 
 A job is turned on or off with `Enabled` in `updateWorkflowJob` (`false` pauses it) and previewed with `previewWorkflowJob`; both are on the
 specification's main branch. It needs no routed area (it is API-owned data).
@@ -317,7 +318,7 @@ same time (API-1) and API-2 meet in one regeneration at the merge. API-2 adds th
 | Settings | `getWorkflowSettings`, `getWorkflowCalendar`, `getWorkflowSending` (anyone); `updateWorkflowSettings`, `updateWorkflowCalendar`, `updateWorkflowSending` | none to read; `WorkflowSetup` to change |
 | Runs | `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`, `listWorkflowRunItems` | `WorkflowSetup` |
 | History | `listWorkflowHistory` | `WorkflowSetup`, `FamilyModule` |
-| Alerts | `listWorkflowAlerts`, `getWorkflowAlert` (anyone); `acknowledgeWorkflowAlert`, `resolveWorkflowAlert` | none to read; `WorkflowSetup` to act |
+| Alerts (the Alerts window since ALERTS-ONE) | `listWorkflowAlerts`, `getWorkflowAlert` (anyone); `acknowledgeWorkflowAlert`, `resolveWorkflowAlert` | none to read; `WorkflowSetup` to act |
 
 Two schema shapes of the workflow part are new to the generator, and API-2 teaches it both (its output for API-0's operations does not
 change): `oneOf` of one schema and `{type: null}` (a trigger's `Schedule`, a step's `Channel`, an item's `Reason`) is that schema, nullable;
@@ -352,13 +353,13 @@ and alerts open ones first, as the API returns them. Problem details become the 
 security log: the API logs its own changes (3.6).
 
 **Served, shown, allowed.** With no API address the program shows nothing of this. With one, **Setup > Manage > Workflow**, the Manage
-module's **Workflow** and the Family module's **Workflow history** are always there, and the toolbar count while the alert check is on
-(API-2b and UI-ORG-1, below); whether the window can show workflow follows the capabilities (read on the alert check, below), which must
+module's **Workflow** and the Family module's **Workflow history** are always there, and the API's alerts are counted in **Alerts (n)** while
+the alert check is on (API-2b, UI-ORG-1 and ALERTS-ONE, below); whether the window can show workflow follows the capabilities (read on the alert check, below), which must
 list `listWorkflowAlerts` in an enabled part (`ApiRouting.IsServed`);
 each tab appears when the server serves all of its read operations (the table above) and the user holds one of its permissions
 (`Security.IsAuthorized(..., suppressMessage: true)`; an `x-permission` name is mapped to `EnumPermType` by its exact name, and an operation
 naming one this build does not have is treated as not allowed), and its buttons that change something only with the change's permission (a
-read-only tab says which permission it needs). Alerts and Settings are seen by everyone. **The acting user** (`ActsAsUserNum` of a job and of the
+read-only tab says which permission it needs). Settings is seen by everyone, and the alerts (in the Alerts window, ALERTS-ONE). **The acting user** (`ActsAsUserNum` of a job and of the
 workflow settings) is changed only by a Security Admin; for anyone else it is read-only, and so are the `Settings` of a job that acts as a
 user (the API answers `403` otherwise, as its `updateWorkflowJob` says; the API would also take new settings together with clearing the
 user, which the window does not offer, deliberately: clearing the acting user is a Security Admin's choice too). The API enforces all of it again; a `403` becomes "Not authorized for
@@ -413,11 +414,11 @@ payer's site waiting on a person shows without waiting for the interval; the int
 `AlertInactiveMinutes` (when set) or than the practice's log-off after inactivity (`SecurityLogOffAfterMinutes`, when set), or longer than 30
 minutes when neither is set. The session is opened on the first poll (the first use of 3.5; API-2 is the first package that opens it without
 Setup's Test), the capabilities read once per session, then one `listWorkflowAlerts` with `State=Open` and `Limit=100`: its count, "99+" when
-a full page comes back. A poll that fails shows the button as "Workflow alerts (?)" with the message as its tooltip, logged when the state
-changes, not every time; after "the session has ended" the button says "Workflow alerts: sign in again" and polling stops until the next
-sign-in. That the API should not count a background poll as activity (as the `frontdesk` part's `Openpms-Background` header does for the
-tablets) is a question for the API's session. The window refreshes a tab when it is opened, after each change, with **Refresh**, and the Alerts and Runs tabs
-at the same interval while they are open. When the transport gets a stream reader (3.6's end state), the window and the count listen to
+a full page comes back. A poll that fails shows the count as the program's followed by "?" ("Alerts (2?)"; until ALERTS-ONE, a toolbar
+button "Workflow alerts (?)"), the Alerts window saying why, logged when the state changes, not every time; after "the session has ended" the
+window says to sign in again and polling stops until the next sign-in. That the API should not count a background poll as activity (as the `frontdesk` part's `Openpms-Background` header does for the
+tablets) is a question for the API's session. The window refreshes a tab when it is opened, after each change, with **Refresh**, and the Runs tab
+at the same interval while it is open (the Alerts tab did too, until ALERTS-ONE). When the transport gets a stream reader (3.6's end state), the window and the count listen to
 the `workflow.*` events instead.
 
 **API-2b: Setup > Manage > Workflow whenever an API address is set (owner, 2026-12-02).** The owner looked for the Workflow window and did
@@ -434,7 +435,8 @@ answering: the API's message and "Check that the OpenPMS API's computer is on an
 offered: the OpenPMS API on this server doesn't serve workflow, ask whoever runs it to turn it on; no permission for any tab: an
 administrator gives Workflow Setup in Setup > Security; the session ended: sign in again). **Refresh** looks again (the capabilities read
 anew) and shows the tabs once the API serves workflow; the menu item while the window is open does the same; **Close**. Without Workflow
-Setup the Alerts and Settings tabs still show, read only, as before. (3) The toolbar button keeps its rule (shown while the count is known, failed or the session ended)
+Setup the Alerts and Settings tabs still show, read only, as before (ALERTS-ONE: the alerts are in the Alerts window). (3) The toolbar button
+(gone since ALERTS-ONE) keeps its rule (shown while the count is known, failed or the session ended)
 and stays hidden while the alert check is off; the poll's first run is at once when the poll's thread starts at sign-in (the thread runs
 its first poll before waiting), and the user counts as active from the sign-in, so that first poll is not skipped for the idle time before a
 log on. The rules are logic with no window (`WorkflowEntry`, `WorkflowUnavailable` in `OpenPmsDentalBusiness/Api/Workflow/`; tested in
@@ -443,22 +445,30 @@ are in the layout audit and the gallery.
 
 **UI-ORG-1: the daily part in the Manage module, the setup part in Setup (owner, 2026-12-02, [ui-organization.md](ui-organization.md)
 questions 1, 2 and 4; rules U3, U4, U8 and U9).** This replaces API-2b's "no other entry point" and the toolbar's rule above. Workflow's
-**daily part** (Alerts, Runs, History) opens from a **Workflow** button in the Manage module's Daily group (after Maintenance), from the
-toolbar's **Workflow alerts (n)** (on Alerts) and from the Family module's **Workflow history** (on History for the patient); its **setup
+**daily part** (Runs and History; Alerts too until ALERTS-ONE) opens from a **Workflow** button in the Manage module's Daily group (after
+Maintenance; on Runs), from an alert's **Open** in the Alerts window (on Runs, the alert's run selected; until ALERTS-ONE the toolbar's
+**Workflow alerts (n)**, on Alerts) and from the Family module's **Workflow history** (on History for the patient); its **setup
 part** (Jobs, Templates, Settings) from **Setup > Manage > Workflow**. One window class, `FrmWorkflow`, shows each part's tabs only
 (`WorkflowEntry.GetTabs`), titled Workflow and Workflow Setup, one window per part; a part none of whose tabs the user may see says so in the
-empty state. Every entry is shown from sign-in whenever this computer has an API address; the toolbar count also needs the alert check on (a
-local preference) and, before the first answer, while the API does not answer or does not serve workflow, shows "Workflow alerts (?)" with
-the reason as its tool tip, never hidden by the poll's answer. The count sits with the CRM's **Inbox (n)** after the program links' buttons,
-the program's counts together (three at most). Tested in `WorkflowEntryTests` and the entry-point list (`UiEntryPointTests`).
+empty state. Every entry is shown from sign-in whenever this computer has an API address. (Until ALERTS-ONE a toolbar count, **Workflow
+alerts (n)**, sat with the CRM's **Inbox (n)** after the program links' buttons; it is gone, below.) Tested in `WorkflowEntryTests` and the entry-point list (`UiEntryPointTests`).
 
-**The toolbar count.** API-2 put a **Workflow alerts (n)** button at the end of the main toolbar (after Popups and the program links), while
-workflow was served and the alert check was on (UI-ORG-1 above shows it by the address and the alert check); a click opens the Workflow
-window on its Alerts tab. `LayoutToolBar` rebuilds every button and runs from several places, so the
-text and the state live in the main window's fields (the monitor below) and are applied on each rebuild. It is not folded into the program's
-**Alerts (n)** menu: those are the program's own alerts (rows of its database, per user and their subscriptions, marked read by each user),
-these are the API's, the same for everyone and closed only by someone with Workflow Setup; the owner asked for the count on the toolbar
-(3.7). **State:** the alert monitor (`WorkflowAlertMonitor`: the capabilities of this session, the count, the last state logged) and the one
+**One alert list, in the Alerts menu (ALERTS-ONE, owner, 2026-12-11: "one alert list, in the Alerts menu";
+[consistency-fixes.md](consistency-fixes.md) section 4).** API-2 put a **Workflow alerts (n)** button on the main toolbar that opened this
+window's Alerts tab, apart from the program's **Alerts (n)** menu because the two kinds behave differently. That split followed the
+technology, not the job (U12), so both are now one list, the differences kept on each row. **Alerts (n)** counts the user's unread program
+alerts (rows of the database, per user and their subscriptions, marked read by each user) plus the API's open alerts (the same for every
+user, not filtered by Alert Categories), red when n is above 0, "99+" above 99, the program's followed by "?" when the API's cannot be read
+(the Alerts window says why; "sign in again" after the session ended). The poll (below) feeds it; the toolbar button and the window's Alerts
+tab are gone. **The Alerts window** (Open Dental's `FormAlerts`) lists the program's alerts, then the API's not resolved (open first), with a
+**From** column (Program or Workflow), **Read** "Ack" for an acknowledged one, the selected alert's detail under the grid (the Alerts tab's
+columns: raised, last occurred, occurrences, source, who acknowledged with the note) and a **Resolve** button. On a workflow row: **Open**
+goes where the alert points (a payer's site needing a person: Payer Site Needs a Person, CH-INTERVENE's Respond; a failed delivery or batch:
+Claims to Send on Failed; a payer: Edit Payer; a run or job: this window on Runs with the run, or the job's newest run, selected; an alert
+naming only its job: Workflow Setup editing the job, the Alerts tab's Open job); **Mark Read** and **Acknowledge** acknowledge it for
+everyone and **Resolve** resolves it, each with an optional note and Workflow Setup (the click says if it is missing); **View Details** shows
+the detail; **Delete** is disabled (resolved, not deleted). The rules are logic with no window (`AlertList`, tested in `AlertListTests`).
+**State:** the alert monitor (`WorkflowAlertMonitor`: the capabilities of this session, the count, the last state logged) and the one
 `FrmWorkflow` are fields of the main window, created at sign-in and dropped at log off, as the API session is; no new static.
 
 **The window** `FrmWorkflow` (WpfControlsOD): an ordinary standalone window (minimise, maximise, close; it grows with its frame), opened once
@@ -485,8 +495,9 @@ per program (opening it again brings it to the front), not modal. Tabs, each a g
 - **History:** a patient (the selected patient, or **Select Patient**): every item for that patient, newest first, with its job. Reached also
   from the Family module: the patient grid's right-click **Workflow history** (UI-ORG-1: shown with an API address; the window says when it
   cannot load the history).
-- **Alerts:** severity, state, title, raised, last occurred, occurrences, source; the selected alert's detail. **Acknowledge** and
-  **Resolve** (each with an optional note, no patient data) and **Open job** (the job it names) with Workflow Setup.
+- **Alerts** (until ALERTS-ONE; now in the Alerts window, above): severity, state, title, raised, last occurred, occurrences, source; the
+  selected alert's detail. **Acknowledge** and **Resolve** (each with an optional note, no patient data) and **Open job** (the job it names)
+  with Workflow Setup.
 
 The windows show what the logic gives them: rows, texts and which buttons are on come from `WorkflowView` (no window, tested without one);
 the calls run on a background thread and the window awaits that thread (3.3), with "Loading..." in its status line and the failure there
