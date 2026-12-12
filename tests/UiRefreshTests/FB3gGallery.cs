@@ -1,8 +1,9 @@
-// The mocks of FB-3g (docs/specs/fb3g-default-notes.md): a code's default notes go into the visit's group note, not into each procedure. Drawn at
-// 100% and 150% on DocScreenshots' fictional practice in a scratch database (DocScreenshotDb), from the program as it is: "before" is the data
-// the program writes today, "after" is the data FB-3g would write (no note on the procedures, the texts in the visit's group note) and, for
-// Procedure Info and Edit Procedure Code, the captions the design proposes, set on the real window before it is drawn.
-// Opt-in: OPMS_FB3G_MOCKS names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
+// The gallery of FB-3g (docs/specs/fb3g-default-notes.md): a code's default notes go into the visit's group note, not into each procedure. Drawn
+// at 100% and 150% on DocScreenshots' fictional practice in a scratch database (DocScreenshotDb): a visit's two procedures set complete through
+// GroupNoteDefaultNotes, as every completion path does; the Chart, the group note opened by a click with a blank filled in, Procedure Info of the
+// completed filling, and Edit Procedure Code on its two default note tabs. The "before" pictures of the gallery were drawn by this file's mock
+// version (commit 9cf1ca427) on the program before FB-3g.
+// Opt-in: OPMS_FB3G_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -22,8 +23,8 @@ using UiRefreshTests.Scan;
 
 namespace UiRefreshTests {
 	[TestClass]
-	public class FB3gMocks {
-		public const string VARIABLE_FOLDER="OPMS_FB3G_MOCKS";
+	public class FB3gGallery {
+		public const string VARIABLE_FOLDER="OPMS_FB3G_GALLERY";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 		private static readonly DateTime _dateVisit=new DateTime(2026,12,4);
 		private const string NOTE_EXAM="Limited exam. Chief complaint: \"\". Findings: \"\". Radiographs: \"\".";
@@ -31,10 +32,10 @@ namespace UiRefreshTests {
 		private const string NOTE_FILLING_TP="Discussed composite and amalgam; patient chose composite.";
 
 		[TestMethod]
-		public void Mocks_FB3g_At100And150() {
+		public void Gallery_FB3g_At100And150() {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER);
 			if(string.IsNullOrEmpty(folder)) {
-				Assert.Inconclusive("Opt-in: "+VARIABLE_FOLDER+" names the folder for the FB-3g mocks.");
+				Assert.Inconclusive("Opt-in: "+VARIABLE_FOLDER+" names the folder for the FB-3g pictures.");
 			}
 			string skipReason=DocScreenshotDb.GetSkipReason();
 			if(skipReason!=null) {
@@ -61,36 +62,23 @@ namespace UiRefreshTests {
 					SetDefaultNotes();
 					Patient patient=Patients.GetPat(patNum);
 					Family family=Patients.GetFamily(patNum);
-					//Today: the visit's two procedures set complete, each with its code's default note.
-					List<Procedure> listVisit=InsertVisit(patient,isWithNotes:true);
+					//The visit's two procedures set complete: their default notes go into the visit's group note, which the program makes.
+					List<Procedure> listVisit=InsertVisit(patient);
+					GroupNoteDefaultNotes.AddForCompleted(listVisit,Security.CurUser.UserNum);
+					long procNumGroup=ProcGroupItems.Refresh(patNum).First(x => x.ProcNum==listVisit[0].ProcNum).GroupNum;
 					DesignSheetWindows.IsPrintingWithoutChildren=true;
 					try {
 						ProcedureCode procedureCodeFilling=ProcedureCodes.GetProcCode("D2391");
 						foreach(float scale in new[] { 1f,1.5f }) {
 							string suffix="-"+(scale==1f ? "100" : "150");
-							Save(folder,"fb3g-chart-before"+suffix,listSaved,listFailed,() => DrawChart(patNum,scale,null));
-							Save(folder,"fb3g-procedure-info-before"+suffix,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(
-								new FormProcEdit(Procedures.GetOneProc(listVisit[1].ProcNum,true),patient.Copy(),family),scale,
-								form => typeof(FormProcEdit).GetMethod("CheckForCompleteNote",FLAGS).Invoke(form,null)));
-							Save(folder,"fb3g-code-completed-before"+suffix,listSaved,listFailed,
-								() => FB3Gallery.DrawDialogAt(new FormProcCodeEdit(procedureCodeFilling.Copy()),scale,form => ShowCodeTab(form,0,isAfter:false)));
-							Save(folder,"fb3g-code-tp-before"+suffix,listSaved,listFailed,
-								() => FB3Gallery.DrawDialogAt(new FormProcCodeEdit(procedureCodeFilling.Copy()),scale,form => ShowCodeTab(form,1,isAfter:false)));
-						}
-						//FB-3g: the procedures have no note of their own (their rows of the scratch database removed), and the visit's group note holds
-						//the texts.
-						DataCore.NonQ("DELETE FROM procnote WHERE ProcNum IN ("+string.Join(",",listVisit.Select(x => POut.Long(x.ProcNum)))+")");
-						long procNumGroup=InsertGroupNote(patient,listVisit,NOTE_EXAM+"\r\n"+NOTE_FILLING);
-						foreach(float scale in new[] { 1f,1.5f }) {
-							string suffix="-"+(scale==1f ? "100" : "150");
 							Save(folder,"fb3g-chart-after"+suffix,listSaved,listFailed,() => DrawChart(patNum,scale,null));
 							Save(folder,"fb3g-chart-open-after"+suffix,listSaved,listFailed,() => DrawChart(patNum,scale,controlChart => OpenGroupNote(controlChart,procNumGroup)));
 							Save(folder,"fb3g-procedure-info-after"+suffix,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(
-								new FormProcEdit(Procedures.GetOneProc(listVisit[1].ProcNum,true),patient.Copy(),family),scale,form => SetProcedureInfoAfter(form)));
+								new FormProcEdit(Procedures.GetOneProc(listVisit[1].ProcNum,true),patient.Copy(),family),scale));
 							Save(folder,"fb3g-code-completed-after"+suffix,listSaved,listFailed,
-								() => FB3Gallery.DrawDialogAt(new FormProcCodeEdit(procedureCodeFilling.Copy()),scale,form => ShowCodeTab(form,0,isAfter:true)));
+								() => FB3Gallery.DrawDialogAt(new FormProcCodeEdit(procedureCodeFilling.Copy()),scale,form => ShowCodeTab(form,0)));
 							Save(folder,"fb3g-code-tp-after"+suffix,listSaved,listFailed,
-								() => FB3Gallery.DrawDialogAt(new FormProcCodeEdit(procedureCodeFilling.Copy()),scale,form => ShowCodeTab(form,1,isAfter:true)));
+								() => FB3Gallery.DrawDialogAt(new FormProcCodeEdit(procedureCodeFilling.Copy()),scale,form => ShowCodeTab(form,1)));
 						}
 					}
 					finally {
@@ -110,8 +98,13 @@ namespace UiRefreshTests {
 				}
 				DocScreenshotDb.RestoreNoDatabaseGuard();
 			}
-			File.WriteAllLines(Path.Combine(folder,"fb3g-mocks-failed.txt"),listFailed);
+			File.WriteAllLines(Path.Combine(folder,"fb3g-gallery-failed.txt"),listFailed);
 			Assert.IsTrue(listSaved.Count>0,"No picture made: "+string.Join("; ",listFailed));
+			//The how-to's picture (docs/how-to/type-notes-in-progress-notes.md), under docs/screenshots' name.
+			string pathHowTo=Path.Combine(folder,"fb3g-chart-after-100.png");
+			if(File.Exists(pathHowTo)) {
+				File.Copy(pathHowTo,Path.Combine(folder,"howto-default-notes-in-group-note.png"),overwrite:true);
+			}
 		}
 
 		private static void Save(string folder,string name,List<string> listSaved,List<string> listFailed,Func<Bitmap> funcDraw) {
@@ -139,32 +132,17 @@ namespace UiRefreshTests {
 			Cache.Refresh(InvalidType.ProcCodes);
 		}
 
-		///<summary>A limited exam and a one-surface filling on tooth 3, completed on the visit's date; with their default notes when today's
-		///program would have written them.</summary>
-		private static List<Procedure> InsertVisit(Patient patient,bool isWithNotes) {
+		///<summary>A limited exam and a one-surface filling on tooth 3, completed on the visit's date, with no note of their own.</summary>
+		private static List<Procedure> InsertVisit(Patient patient) {
 			List<Procedure> listProcedures=new List<Procedure>();
-			foreach((string code,string tooth,string surf,double fee,string note) in new[] { ("D0140","","",85.0,NOTE_EXAM),("D2391","3","O",168.0,NOTE_FILLING) }) {
+			foreach((string code,string tooth,string surf,double fee) in new[] { ("D0140","","",85.0),("D2391","3","O",168.0) }) {
 				Procedure procedure=new Procedure { PatNum=patient.PatNum,CodeNum=ProcedureCodes.GetCodeNum(code),ProcStatus=ProcStat.C,ToothNum=tooth,
 					Surf=surf,ProvNum=patient.PriProv,ProcDate=_dateVisit,DateEntryC=_dateVisit,DateTP=_dateVisit,ProcFee=fee,ClinicNum=patient.ClinicNum,
-					Note=isWithNotes ? note : "",UserNum=Security.CurUser.UserNum };
+					UserNum=Security.CurUser.UserNum };
 				Procedures.Insert(procedure);
 				listProcedures.Add(procedure);
 			}
 			return listProcedures;
-		}
-
-		///<summary>The visit's group note as FB-3g would make it when the procedures are set complete: unsigned, attached to them, its note the
-		///codes' default notes in the procedures' order.</summary>
-		private static long InsertGroupNote(Patient patient,List<Procedure> listProcedures,string note) {
-			Procedure procedureGroup=new Procedure { PatNum=patient.PatNum,ProcStatus=ProcStat.EC,DateEntryC=_dateVisit,ProcDate=_dateVisit,
-				ProvNum=listProcedures[0].ProvNum,ClinicNum=patient.ClinicNum,CodeNum=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode) };
-			Procedures.Insert(procedureGroup);
-			foreach(Procedure procedure in listProcedures) {
-				ProcGroupItems.Insert(new ProcGroupItem { ProcNum=procedure.ProcNum,GroupNum=procedureGroup.ProcNum });
-			}
-			ProcNotes.Insert(new ProcNote { PatNum=patient.PatNum,ProcNum=procedureGroup.ProcNum,UserNum=Security.CurUser.UserNum,Note=note,
-				EntryDateTime=_dateVisit.AddHours(10).AddMinutes(2) });
-			return procedureGroup.ProcNum;
 		}
 
 		private static Bitmap DrawChart(long patNum,float scale,Action<ControlChart> actionBeforeCapture) {
@@ -201,29 +179,11 @@ namespace UiRefreshTests {
 			}
 		}
 
-		///<summary>Procedure Info as FB-3g proposes it for a procedure with no note of its own: the box says where the visit's note is, and Set
-		///Complete's caption no longer says it adds a note.</summary>
-		private static void SetProcedureInfoAfter(FormODBase form) {
-			if(typeof(FormProcEdit).GetField("textNotes",FLAGS).GetValue(form) is RichTextBox textNotes) {
-				textNotes.ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary);
-				textNotes.Text="No note of its own. This visit's note is its group note, in the Chart's Progress Notes.";
-			}
-			((Control)typeof(FormProcEdit).GetField("labelSetComplete",FLAGS).GetValue(form)).Text="changes the date.";
-		}
-
-		///<summary>Edit Procedure Code on its Completed Note (0) or TP'd Note (1) tab; after FB-3g, each note's caption says where it goes.</summary>
-		private static void ShowCodeTab(FormODBase form,int index,bool isAfter) {
+		///<summary>Edit Procedure Code on its Completed Note (0) or TP'd Note (1) tab.</summary>
+		private static void ShowCodeTab(FormODBase form,int index) {
 			OpenPmsDental.UI.TabControl tabControl=(OpenPmsDental.UI.TabControl)typeof(FormProcCodeEdit).GetField("tabControl1",FLAGS).GetValue(form);
 			tabControl.SelectedIndex=index;
 			DocScreenshots.Settle();
-			if(!isAfter) {
-				return;
-			}
-			Control label=(Control)typeof(FormProcCodeEdit).GetField(index==0 ? "label10" : "DefaultTP",FLAGS).GetValue(form);
-			label.Text=index==0
-				? "Default Note: goes into the visit's group note when the procedure is completed"
-				: "Default TP Note: goes into the visit's group note, before the completed note";
-			label.Width=label.Parent.ClientSize.Width-label.Left*2;
 		}
 	}
 }

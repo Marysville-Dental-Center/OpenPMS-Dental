@@ -123,14 +123,16 @@ namespace OpenPmsDentalBusiness {
 				}
 				command+=" ORDER BY ProcDate";//we'll just have to reorder it anyway
 				DataTable rawProcs=dcon.GetTable(command);
-				command="SELECT ProcNum,EntryDateTime,UserNum,Note,"
+				command="SELECT ProcNum,ProcNoteNum,EntryDateTime,UserNum,Note,"
 				+"CASE WHEN Signature!='' THEN 1 ELSE 0 END AS SigPresent "
 				+",UserNum2,CASE WHEN Signature2!='' THEN 1 ELSE 0 END AS Sig2Present "//26.1 group note second signature (M2-NOTES)
 				+"FROM procnote WHERE PatNum="+POut.Long(patNum)
 				+" ORDER BY EntryDateTime";// but this helps when looping for notes
 				DataTable rawNotes=dcon.GetTable(command);
+				//FB-3g: the newest first, by ProcNoteNum among notes saved in the same second (the program adds default notes to a group note quickly).
 				Dictionary<string,List<DataRow>> dictNotes=rawNotes.Select().GroupBy(x => x["ProcNum"].ToString())
-					.ToDictionary(x => x.Key,x => x.OrderByDescending(y => PIn.DateT(y["EntryDateTime"].ToString())).ToList());
+					.ToDictionary(x => x.Key,x => x.OrderByDescending(y => PIn.DateT(y["EntryDateTime"].ToString()))
+						.ThenByDescending(y => PIn.Long(y["ProcNoteNum"].ToString())).ToList());
 				Dictionary<string,ProcedureCode> dictProcCodes=ProcedureCodes.GetAllCodes().GroupBy(x => x.CodeNum)
 					.ToDictionary(x => x.Key.ToString(),x => x.First());
 				foreach(DataRow rowProc in rawProcs.Rows) {
@@ -2189,18 +2191,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion ProvNum and ClinicNum
 			#region Note
-			if(procStatNew==ProcStat.C || procStatNew==ProcStat.TP) {
-				string procNoteDefault=ProcCodeNotes.GetNote(procedure.ProvNum,procedure.CodeNum,procStatNew);
-				if(procedure.Note!="" && procNoteDefault!="") {
-					procedure.Note+="\r\n"; //add a new line if there was already a ProcNote on the procedure.
-				}
-				procedure.Note+=procNoteDefault;
-				if(!PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
-					//Users do not want to be prompted for auto notes, so remove them all from the procedure note.
-					procedure.Note=Regex.Replace(procedure.Note,@"\[\[.+?\]\]","");
-				}
-			}
-			else {
+			//FB-3g: a code's default notes no longer go into the procedure. A completed procedure's go into its visit's group note once it is
+			//saved (below); a planned procedure's wait until it is completed.
+			if(procStatNew!=ProcStat.C && procStatNew!=ProcStat.TP) {
 				procedure.Note="";
 			}
 			#endregion
@@ -2252,6 +2245,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(procStatNew==ProcStat.TP) {
 				AttachProcToTPs(procedure,listTreatPlans,listTpNums,patientData,priorityNum);
+			}
+			if(procStatNew==ProcStat.C) {
+				GroupNoteDefaultNotes.AddForCompleted(new List<Procedure> { procedure },Security.CurUser.UserNum);
 			}
 			if((procedure.ProcStatus==ProcStat.C || procedure.ProcStatus==ProcStat.EC || procedure.ProcStatus==ProcStat.EO)
 				&& procedureCode.PaintType==ToothPaintingType.Extraction) {

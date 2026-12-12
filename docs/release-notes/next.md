@@ -116,6 +116,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   list, and the box is just the note's lines. A procedure's own note is no longer typed in the list: its double-click opens Procedure
   Info, whose note is read-only, and **Group Note** is second on the right-click menu, for one procedure or several. The setting
   "Double-click a procedure to edit its note" is gone. ([How-to](../how-to/type-notes-in-progress-notes.md), [design](../specs/fb3-revisions.md#2-fb-3a-chart-notes-are-group-notes).)
+- **Default notes go into the visit's group note** (owner's request). When procedures are set complete, their codes' default notes (the
+  treatment-planned one, then the completed one) go into the visit's group note, made if the visit has none, ready to fill in; procedures
+  no longer get them as notes of their own, and planned procedures get none. Procedure Info says where the visit's note is.
+  ([How-to](../how-to/type-notes-in-progress-notes.md#default-notes), [design](../specs/fb3g-default-notes.md).)
 - **The tooth chart resizable** (staff request). Drag the grip at the tooth chart's lower right corner to make it larger; treatment entry
   and Progress Notes move right and the parts under it move down. The size is kept per user; it goes back to the usual size while a
   module is shown beside Chart. Treatment entry is now as wide as Progress Notes. ([How-to](../how-to/resize-the-tooth-chart.md).)

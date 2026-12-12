@@ -30,6 +30,15 @@ second signature stay in the Group Note window: right-click the row and choose *
 A click on a procedure only selects it; a **double-click** opens **Procedure Info**, which does everything except notes: its note is shown
 read-only. A procedure's existing note still shows under its row, and **Sign Note...** still signs it.
 
+## Default notes
+
+A procedure code can have default notes (Setup > Procedure Codes, Edit Procedure Code: **Completed Note** and **TP'd Note**). When a
+procedure is set complete, its code's default notes go into the visit's group note, which the program makes if the visit has none: click
+the group note and fill in the blanks (`""`). Procedures get no note of their own; Procedure Info says where the visit's note is. A signed
+group note is never changed: the texts go into a new one beside it.
+
+![A visit's two procedures set complete: no notes under them, their codes' default notes in the visit's group note](../screenshots/howto-default-notes-in-group-note.png)
+
 ## Sign notes
 
 1. Select the rows to sign (Ctrl+click or Shift+click), right-click and choose **Sign Note...**.
@@ -46,5 +55,6 @@ by default).
 
 ## More
 
-The design: [fb3-revisions.md](../specs/fb3-revisions.md), section 2 (group notes), after
+The design: [fb3-revisions.md](../specs/fb3-revisions.md), section 2 (group notes), and
+[fb3g-default-notes.md](../specs/fb3g-default-notes.md) (default notes), after
 [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), sections 3 and 3.6.

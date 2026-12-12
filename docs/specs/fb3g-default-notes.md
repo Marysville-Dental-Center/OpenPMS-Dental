@@ -1,6 +1,7 @@
 # FB-3g: a code's default notes go into the visit's group note
 
-Status: **proposed**, shown as mocks on 2026-12-11; not built. Follows [FB-3a](fb3-revisions.md) (notes are typed only in group notes).
+Status: **approved and built** (owner, 2026-12-11: "ok, build it"; [port note FB-3g](../port-notes/FB-3g.md)). Follows
+[FB-3a](fb3-revisions.md) (notes are typed only in group notes).
 The owner's choice and words are in [owner-questions.md](../decisions/owner-questions.md), "FB-3: the staff's second round".
 
 ## 1. Why
@@ -32,7 +33,7 @@ Auto Note prompts (`[[...]]`) when the preference "Prompt for Auto Notes" is off
 ## 3. The change
 
 1. **No path writes a default note into a procedure any more.** Every path in section 2 except the last calls one business method instead,
-   `GroupNotes.AddDefaultNotes`, in OpenPmsDentalBusiness (testable without a window or a database stand-in for the UI).
+   `GroupNoteDefaultNotes.AddForCompleted`, in OpenPmsDentalBusiness (its rules testable without a database).
 2. **The texts go into the visit's group note.** The visit is the patient's procedures of one date (and one clinic, with clinics on). The
    method takes the visit's newest group note that is unsigned, not locked and not deleted; if there is none, it makes one, as the Group
    Note menu item does (its date, provider and clinic from `GroupNotes.GetDefault*`). The procedure is attached to that group note, and
@@ -66,7 +67,8 @@ The window checks for the two changed captions.
 
 ## 5. Gallery
 
-`FB3gMocks` (UiRefreshTests, opt-in `OPMS_FB3G_MOCKS`) draws, at 100% and 150%, the program as it is and the data FB-3g would write:
+The mocks (commit 9cf1ca427, `FB3gMocks`) drew, at 100% and 150%, the program before FB-3g and the data FB-3g would write; since the
+build, `FB3gGallery` (UiRefreshTests, opt-in `OPMS_FB3G_GALLERY`) draws the built program:
 
 - the Chart after a visit's two procedures are set complete: today each has its default note under it; with FB-3g they have none, and
   the visit's group note holds both texts;
@@ -74,4 +76,5 @@ The window checks for the two changed captions.
 - Procedure Info of the completed filling: today its default note read-only and Incomplete; with FB-3g the pointer to the group note;
 - Edit Procedure Code, Completed Note and TP'd Note, with the captions of 3.9.
 
-After the build, the same file draws the built program in place of the mocks.
+The owner's four decisions on the mocks were taken as proposed: the program makes the visit's group note; a visit is one date and clinic;
+treatment-planned default notes go in at completion, before the completed note; a code with no default note makes no group note.

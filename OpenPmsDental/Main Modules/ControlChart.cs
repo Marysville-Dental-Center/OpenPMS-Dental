@@ -7007,19 +7007,7 @@ namespace OpenPmsDental {
 				procedureNew.ProcStatus=procStatNew;
 				if(procedureNew.ProcStatus==ProcStat.C) {//Proc set complete.
 					#region Setting proc complete
-					#region Proc note
-					//if procedure was already complete, then don't add more notes.
-					//Prompt for default note if the preference is true.
-					string procNoteDefault=ProcCodeNotes.GetNote(procedureNew.ProvNum,procedureNew.CodeNum,ProcStat.C);
-					if(procedureNew.Note!="" && procNoteDefault!="") {
-						procedureNew.Note+="\r\n"; //add a new line if there was already a ProcNote on the procedure.
-					}
-					procedureNew.Note+=procNoteDefault;
-					if(!PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
-						//Users do not want to be prompted for auto notes, so remove them all from the procedure note.
-						procedureNew.Note=Regex.Replace(procedureNew.Note,@"\[\[.+?\]\]","");
-					}
-					#endregion
+					//FB-3g: the code's default notes go into the visit's group note after the loop, not into the procedure.
 					procedureNew.DateEntryC=DateTime.Now;//Should this be server date?
 					ProcedureCode procedureCodeNew=ProcedureCodes.GetProcCode(procedureNew.CodeNum);
 					if(procedureNew.DiagnosticCode=="") {
@@ -7081,6 +7069,7 @@ namespace OpenPmsDental {
 			//Mimics FormProcEdit.SaveAndClose()
 			Recalls.Synch(Pd.PatNum);
 			if(listProcCodes.Count>0) {//Only do if we are completing the procedures. 
+				GroupNoteDefaultNotes.AddForCompleted(listProceduresSetComplete,Security.CurUser.UserNum);
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcCodes,Pd.PatNum);
 				Procedures.AfterProcsSetComplete(listProceduresSetComplete);
 			}

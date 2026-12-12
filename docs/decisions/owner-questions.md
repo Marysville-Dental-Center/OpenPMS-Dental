@@ -2183,7 +2183,9 @@ Then the owner asked about Procedure Info's read-only note (2026-12-11): "since 
 any circumstance where the note can be added? if it's perpetually greyed out, wouldn't it make sense to then remove it from the UI?" It was
 explained that the program still writes a code's default notes into the procedure when it is completed or planned. Asked what to do, the
 owner chose moving them into the group note: "Ok, I like opition B.  make a mock gallery for it". The design is
-[fb3g-default-notes.md](../specs/fb3g-default-notes.md); the read-only box stays for notes written before.
+[fb3g-default-notes.md](../specs/fb3g-default-notes.md); the read-only box stays for notes written before. Shown the mocks, with four
+decisions marked as proposed (the program makes the visit's group note; a visit is one date and clinic; treatment-planned default notes go
+in at completion; a code with no default note makes no group note), the owner answered: "ok, build it".
 
 ## A claim's Initial or Replacement: one record (2026-12-11)
 

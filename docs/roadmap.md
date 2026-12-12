@@ -331,7 +331,8 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
 - **Staff feedback FB-3** ([port note FB-3](port-notes/FB-3.md), owner, 2026-12-11): notes typed only in group notes, the tooth chart
   resizable, a narrower Family module, Delete in the Treatment Plan module, visits on procedure buttons and ">" on menu items with a
   submenu; how-to: [notes](how-to/type-notes-in-progress-notes.md), [tooth chart](how-to/resize-the-tooth-chart.md),
-  [deleting](how-to/delete-procedures-from-the-treatment-plan.md), [visits](how-to/set-visits-on-procedure-buttons.md).
+  [deleting](how-to/delete-procedures-from-the-treatment-plan.md), [visits](how-to/set-visits-on-procedure-buttons.md). Then FB-3g
+  ([port note FB-3g](port-notes/FB-3g.md)): a code's default notes go into the visit's group note, not into each procedure.
 - **Fix:** the CRM's contact window no longer stops the program when the mouse rests on its Call button (staff report).
 
 ## Released in 0.3.1

@@ -105,6 +105,7 @@
 			this.labelSetComplete = new System.Windows.Forms.Label();
 			this.checkNoBillIns = new OpenPmsDental.UI.CheckBox();
 			this.labelIncomplete = new System.Windows.Forms.Label();
+			this.labelNoteInGroupNote = new System.Windows.Forms.Label();
 			this.comboClinic = new OpenPmsDental.UI.ComboBoxClinicPicker();
 			this.label14 = new System.Windows.Forms.Label();
 			this.label15 = new System.Windows.Forms.Label();
@@ -1086,7 +1087,7 @@
 			this.labelSetComplete.Name = "labelSetComplete";
 			this.labelSetComplete.Size = new System.Drawing.Size(164, 23);
 			this.labelSetComplete.TabIndex = 58;
-			this.labelSetComplete.Text = "changes date and adds note.";
+			this.labelSetComplete.Text = "changes the date.";
 			// 
 			// checkNoBillIns
 			// 
@@ -2051,6 +2052,16 @@
 			this.textNotes.TabIndex = 1;
 			this.textNotes.Text = "";
 			this.textNotes.TextChanged += new System.EventHandler(this.textNotes_TextChanged);
+			this.textNotes.Controls.Add(this.labelNoteInGroupNote);
+			// 
+			// labelNoteInGroupNote
+			// 
+			this.labelNoteInGroupNote.Location = new System.Drawing.Point(2, 2);
+			this.labelNoteInGroupNote.Name = "labelNoteInGroupNote";
+			this.labelNoteInGroupNote.Size = new System.Drawing.Size(408, 34);
+			this.labelNoteInGroupNote.TabIndex = 0;
+			this.labelNoteInGroupNote.Text = "No note of its own. This visit\'s note is its group note, in the Chart\'s Progress Notes.";
+			this.labelNoteInGroupNote.Visible = false;
 			// 
 			// butSetComplete
 			// 
@@ -2274,6 +2285,7 @@
 		private OpenPmsDental.ODtextBox textNotes;
 		private OpenPmsDental.UI.Button butAddAdjust;
 		private System.Windows.Forms.Label labelIncomplete;
+		private System.Windows.Forms.Label labelNoteInGroupNote;
 		private OpenPmsDental.ValidDate textDateEntry;
 		private System.Windows.Forms.Label label12;
 		private UI.ComboBoxClinicPicker comboClinic;

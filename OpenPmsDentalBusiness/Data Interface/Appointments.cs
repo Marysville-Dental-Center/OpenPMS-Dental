@@ -3175,7 +3175,7 @@ namespace OpenPmsDentalBusiness{
 				//ProcCur.NoBillIns=ProcedureCodes.GetProcCode(ProcCur.CodeNum).NoBillIns;
 				//priority
 				procedure.ProcStatus=ProcStat.TP;
-				procedure.Note=ProcCodeNotes.GetNote(procedure.ProvNum,procedure.CodeNum,procedure.ProcStatus); //get the TP note.
+				//FB-3g: no TP default note on the procedure; it goes into the visit's group note when the procedure is completed.
 				//Procedures.Cur.PriEstim=
 				//Procedures.Cur.SecEstim=
 				//claimnum
@@ -4187,7 +4187,7 @@ namespace OpenPmsDentalBusiness{
 			if(Security.CurUser!=null) {
 				procedure.SecUserNumEntry=Security.CurUser.UserNum;
 			}
-			procedure.Note=ProcCodeNotes.GetNote(procedure.ProvNum,procedure.CodeNum,procedure.ProcStatus);
+			//FB-3g: no default note on the procedure; it goes into the visit's group note when the procedure is completed.
 			if(Userods.IsUserCpoe(Security.CurUser)) {
 				//This procedure is considered CPOE because the provider is the one that has added it.
 				procedure.IsCpoe=true;

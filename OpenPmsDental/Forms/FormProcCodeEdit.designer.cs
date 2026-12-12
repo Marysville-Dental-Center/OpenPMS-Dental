@@ -173,9 +173,9 @@ namespace OpenPmsDental {
 			this.label10.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
 			this.label10.Location = new System.Drawing.Point(8, 8);
 			this.label10.Name = "label10";
-			this.label10.Size = new System.Drawing.Size(162, 17);
+			this.label10.Size = new System.Drawing.Size(600, 17);
 			this.label10.TabIndex = 0;
-			this.label10.Text = "Default Note";
+			this.label10.Text = "Default Note: goes into the visit\'s group note when the procedure is completed";
 			this.label10.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
 			// 
 			// textProcCode
@@ -672,9 +672,9 @@ namespace OpenPmsDental {
 			this.DefaultTP.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
 			this.DefaultTP.Location = new System.Drawing.Point(8, 8);
 			this.DefaultTP.Name = "DefaultTP";
-			this.DefaultTP.Size = new System.Drawing.Size(164, 17);
+			this.DefaultTP.Size = new System.Drawing.Size(600, 17);
 			this.DefaultTP.TabIndex = 39;
-			this.DefaultTP.Text = "Default TP Note";
+			this.DefaultTP.Text = "Default TP Note: goes into the visit\'s group note, before the completed note";
 			this.DefaultTP.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
 			// 
 			// butAutoTpNote

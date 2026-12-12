@@ -354,7 +354,7 @@ namespace OpenPmsDental {
 			//msgb.ShowDialog();
 			if(_isQuickAdd) {
 				textDate.Enabled=false;
-				textNotes.Text=ProcNotes.SetProcCompleteNoteHelper(_isQuickAdd,_procedure,_procedureOld,comboProv.GetSelectedProvNum(),textNotes.Text);//Add any default notes.
+				//FB-3g: the code's default notes go into the visit's group note when the procedure is saved (SaveAndClose), not into its note.
 				butSave_Click(this,new EventArgs());
 				if(this.DialogResult!=DialogResult.OK) {
 					this.Opacity=100;
@@ -653,6 +653,11 @@ namespace OpenPmsDental {
 			signatureBoxWrapper.Visible=false;
 			label15.Visible=false;//"Signature / Initials"
 			labelPermAlert.Visible=false;
+			//FB-3g: a procedure with no note of its own says where the visit's note is (its code's default notes go into the group note). A label
+			//in the box, not text in it: the box's text is what the window saves.
+			labelNoteInGroupNote.BackColor=textNotes.BackColor;
+			labelNoteInGroupNote.ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary);
+			labelNoteInGroupNote.Visible=textNotes.Text=="";
 		}
 
 		///<summary>Inventory tracking: the Materials used panel for this procedure, with the lots it used (implants are traced by lot). Works on the
@@ -1798,7 +1803,7 @@ namespace OpenPmsDental {
 			}
 			_procedure.ProcStatus=ProcStat.C;
 			_procedure.SiteNum=_patient.SiteNum;
-			textNotes.Text=ProcNotes.SetProcCompleteNoteHelper(_isQuickAdd,_procedure,_procedureOld,comboProv.GetSelectedProvNum(),textNotes.Text);
+			//FB-3g: the code's default notes go into the visit's group note when the procedure is saved (SaveAndClose), not into its note.
 			Plugins.HookAddCode(this,"FormProcEdit.butSetComplete_Click_end",_procedure,_procedureOld,textNotes);
 			comboProcStatus.SelectedIndex=-1;
 			comboPlaceService.SelectedIndex=PrefC.GetInt(PrefName.DefaultProcedurePlaceService);
@@ -2539,6 +2544,9 @@ namespace OpenPmsDental {
 				Procedures.Update(_procedure,_procedureOld,false,isProcLinkedToOrthoCase:isProcLinkedToOrthoCase);
 			}
 			Procedures.FormProcEditUpdate(_procedure,_procedureOld,_procedureCode,isProcLinkedToOrthoCase,IsNew,listBoxTeeth.Text);
+			if(_procedureOld.ProcStatus!=ProcStat.C && _procedure.ProcStatus==ProcStat.C) {
+				GroupNoteDefaultNotes.AddForCompleted(new List<Procedure> { _procedure },Security.CurUser.UserNum);//FB-3g
+			}
 			if(ProcTPFeeEdit.ShouldLogOnSave(_procedure.ProcStatus,_isTpFeeTyped,_procedureOld.ProcFee,_procedure.ProcFee)) {
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcTPEditFee,_procedure.PatNum,
 					ProcTPFeeEdit.GetLogText(_procedureCode.ProcCode,_procedureOld.ProcFee,_procedure.ProcFee),_procedure.ProcNum,DateTime.MinValue);
@@ -2735,15 +2743,7 @@ namespace OpenPmsDental {
 					});
 				}
 			}
-			if(!_isQuickAdd){
-				if(_procedure.ProcStatus==ProcStat.C 
-					|| (_procedure.ProcStatus==ProcStat.TP && _procedure.Note=="")){
-					string procNotes=ProcNotes.SetProcCompleteNoteHelper(_isQuickAdd,_procedure,_procedureOld,comboProv.GetSelectedProvNum(),textNotes.Text);
-					if (textNotes.Text!=procNotes) {
-						textNotes.Text=procNotes;
-					}
-				}
-			}
+			//FB-3g: no default note is added to the procedure's note here; a completed procedure's go into its visit's group note (SaveAndClose).
 			SaveAndClose();
 			Plugins.HookAddCode(this,"FormProcEdit.butOK_Click_end",_procedure); 
 		}

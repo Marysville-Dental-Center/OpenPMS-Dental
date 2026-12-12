@@ -1296,7 +1296,7 @@ OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	label5	822,8	100,15
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	label6	8,8	76,15	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	label7	119,143	84,23	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	label8	127,116	76,23	
-OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	label10	8,8	162,17	
+OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	label10	8,8	600,17	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	textProcCode	209,8	100,23	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	textAbbrev	209,143	100,23	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	textDescription	209,116	314,23	
@@ -1349,7 +1349,7 @@ OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	butColorClear	236,278	50,23
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	butAuditTrail	1008,463	75,26	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	butSave	1070,859	75,26	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	butAutoNote	970,27	88,26	
-OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	DefaultTP	8,8	164,17	
+OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	DefaultTP	8,8	600,17	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	butAutoTpNote	970,27	88,26	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	butAddTpNote	970,112	88,26	
 OpenPmsDental/Forms/FormProcCodeEdit.designer.cs	tabControl1	75,531	1070,285	
@@ -1552,6 +1552,7 @@ OpenPmsDental/Forms/FormProcEdit.designer.cs	butReferral	732,89	23,23
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butPickProv	732,62	23,23	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	buttonUseAutoNote	800,143	80,23	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	textNotes	546,170	430,164	
+OpenPmsDental/Forms/FormProcEdit.designer.cs	labelNoteInGroupNote	2,2	408,34	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butSetComplete	692,8	79,23	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butEditAnyway	690,842	104,24	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butDelete	8,842	83,24	

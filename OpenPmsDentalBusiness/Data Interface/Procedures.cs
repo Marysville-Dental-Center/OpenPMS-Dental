@@ -360,7 +360,8 @@ namespace OpenPmsDentalBusiness {
 			if(!includeNote) {
 				return proc;
 			}
-			string command="SELECT * FROM procnote WHERE ProcNum="+POut.Long(procNum)+" ORDER BY EntryDateTime DESC";
+			//FB-3g: notes saved in the same second (the program adds default notes to a group note quickly) are told apart by ProcNoteNum.
+			string command="SELECT * FROM procnote WHERE ProcNum="+POut.Long(procNum)+" ORDER BY EntryDateTime DESC,ProcNoteNum DESC";
 			DbHelper.LimitOrderBy(command,1);
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0) {
@@ -393,8 +394,10 @@ namespace OpenPmsDentalBusiness {
 					+",procnoterow.UserNum NoteUserNum,procnoterow.Note NoteNote,procnoterow.SigIsTopaz NoteSigIsTopaz,procnoterow.Signature NoteSignature "
 					+",procnoterow.UserNum2 NoteUserNum2,procnoterow.SigIsTopaz2 NoteSigIsTopaz2,procnoterow.Signature2 NoteSignature2 "
 				+"FROM procedurelog "
-				+"LEFT JOIN (SELECT ProcNum,MAX(EntryDateTime) EntryDateTime FROM procnote WHERE procnote.ProcNum IN ("+string.Join(",",listProcNums)+") GROUP BY ProcNum) procnotemax ON procnotemax.ProcNum=procedurelog.ProcNum "
-				+"LEFT JOIN procnote procnoterow ON procnoterow.ProcNum=procedurelog.ProcNum AND procnoterow.EntryDateTime=procnotemax.EntryDateTime "
+				//FB-3g: the newest note row, by ProcNoteNum among notes saved in the same second (one row per procedure, not one per tied note).
+				+"LEFT JOIN (SELECT ProcNum,MAX(ProcNoteNum) ProcNoteNum FROM procnote pn WHERE pn.ProcNum IN ("+string.Join(",",listProcNums)+") "
+					+"AND pn.EntryDateTime=(SELECT MAX(pm.EntryDateTime) FROM procnote pm WHERE pm.ProcNum=pn.ProcNum) GROUP BY ProcNum) procnotemax ON procnotemax.ProcNum=procedurelog.ProcNum "
+				+"LEFT JOIN procnote procnoterow ON procnoterow.ProcNoteNum=procnotemax.ProcNoteNum "
 				+"WHERE procedurelog.ProcNum IN ("+string.Join(",",listProcNums)+")";
 			//ProcNote stuff
 			DataTable table=Db.GetTable(command);
@@ -4389,6 +4392,7 @@ namespace OpenPmsDentalBusiness {
 			List<ClaimProcHist> histListForApptProcs=histList.Where(x => listClaimNumsForApptProcs.Contains(x.ClaimNum)).ToList();
 			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(patient.PatNum);
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(planList,subList,patPlans,listProcsForAppt,listSubstLinks);
+			List<Procedure> listProcsNowComplete=new List<Procedure>();
 			foreach(Procedure procCur in listProcsForAppt) {
 				//Should only be procs for this appointment
 				//attach the note, if it exists.
@@ -4424,13 +4428,9 @@ namespace OpenPmsDentalBusiness {
 				procCur.SiteNum=patient.SiteNum;
 				procCur.PlaceService=Clinics.GetPlaceService(procCur.ClinicNum);
 				procCur.ProvNum=GetProvNumFromAppointment(apt,procCur,procCode);
-				//if procedure was already complete, then don't add more notes.
+				//FB-3g: the code's default notes go into the visit's group note after the loop (GroupNoteDefaultNotes), not into the procedure.
 				if(procOld.ProcStatus!=ProcStat.C) {
-					string procNoteDefault = ProcCodeNotes.GetNote(procCur.ProvNum,procCur.CodeNum,procCur.ProcStatus);
-					if(procCur.Note!="" && procNoteDefault!="") {
-						procCur.Note+="\r\n"; //add a new line if there was already a ProcNote on the procedure.
-					}
-					procCur.Note+=procNoteDefault;
+					listProcsNowComplete.Add(procCur);
 				}
 				if(Userods.IsUserCpoe(curUser)) {
 					//Only change the status of IsCpoe to true.  Never set it back to false for any reason.  Once true, always true.
@@ -4472,6 +4472,7 @@ namespace OpenPmsDentalBusiness {
 					encounterProvNums.Add(procCur.ProvNum);
 				}
 			}
+			GroupNoteDefaultNotes.AddForCompleted(listProcsNowComplete,curUser.UserNum);
 			//Auto-insert default encounters for the providers that did work on this appointment
 			encounterProvNums.Distinct().ToList().ForEach(x => Encounters.InsertDefaultEncounter(apt.PatNum,x,apt.AptDateTime));
 			Recalls.Synch(apt.PatNum);
@@ -4767,7 +4768,7 @@ namespace OpenPmsDentalBusiness {
 			proc.ClinicNum=appt.ClinicNum;
 			proc.MedicalCode=procCodeCur.MedicalCode;
 			proc.ProcFee=Procedures.GetProcFee(pat,listPatPlans,listInsSubs,listInsPlans,proc,listFees:listFees);
-			proc.Note=ProcCodeNotes.GetNote(proc.ProvNum,proc.CodeNum,proc.ProcStatus); //get the TP note.
+			//FB-3g: no TP default note on the procedure; it goes into the visit's group note when the procedure is completed.
 			//dx
 			//nextaptnum
 			proc.DateEntryC=DateTime.Now;

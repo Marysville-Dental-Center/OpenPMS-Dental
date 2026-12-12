@@ -138,7 +138,7 @@ namespace OpenPmsDental.UI {
 		///<summary>The row the arrow keys or the last click moved to: it gets the 1 px Accent outline while the grid has focus and Windows shows
 		///keyboard cues (UI-5, section 3.6). -1 for none; reset when the rows are refilled without keeping the selection.</summary>
 		private int _indexRowFocused=-1;
-		///<summary>FB-2a: the row whose note is being typed in (SetRowNoteEditing), held at least _heightNoteEditing tall; null for none.</summary>
+		///<summary>FB-2a: the row whose note is being typed in (SetRowNoteEditing), its note _heightNoteEditing tall; null for none.</summary>
 		private GridRow _gridRowNoteEditing;
 		private int _heightNoteEditing;
 		///<summary>Starts out 15, but code can push it higher to fit multiline text. If header is not visible, this will be set to 0.</summary>
@@ -3387,7 +3387,7 @@ namespace OpenPmsDental.UI {
 			Invalidate();
 		}
 
-		///<summary>FB-2a, the chart note typed in its row: gridRow's note area is held at least heightNote pixels tall (current screen pixels) until
+		///<summary>FB-2a, the chart note typed in its row: gridRow's note area is heightNote pixels tall (current screen pixels; FB-3g: exactly, not at least) until
 		///another row is set or null is passed; the rows below move down. Recomputes the row heights and keeps the selection, scroll and page. Only
 		///the Chart module's Progress Notes call it; no other grid is affected.</summary>
 		public void SetRowNoteEditing(GridRow gridRow,int heightNote) {
@@ -4217,8 +4217,10 @@ namespace OpenPmsDental.UI {
 					heightNote=ScaleMS(heightNote);
 					ListGridRows[i].State.HeightNote=(int)heightNote;
 				}
-				if(_gridRowNoteEditing!=null && ListGridRows[i]==_gridRowNoteEditing && _heightNoteEditing>ListGridRows[i].State.HeightNote) {
-					ListGridRows[i].State.HeightNote=_heightNoteEditing;//FB-2a: the note typed in its row (SetRowNoteEditing)
+				if(_gridRowNoteEditing!=null && ListGridRows[i]==_gridRowNoteEditing && _heightNoteEditing>0) {
+					//FB-2a: the note typed in its row (SetRowNoteEditing). FB-3g: exactly the box's height, which the box measures from its own wrapped
+					//lines; the saved note, measured here, can wrap to more lines (at 150%) and left the row taller than the box.
+					ListGridRows[i].State.HeightNote=_heightNoteEditing;
 				}
 				if(ListGridRows[i].Cells.Any(x => x.IsButton)){
 					ListGridRows[i].State.HeightMain+=4;
