@@ -33,6 +33,7 @@ Derived from Open Dental, heavily extended. In the program itself (`OpenPmsDenta
 - **A new 3D tooth chart** in WPF, in place of the DirectX and OpenGL engines.
 - **Native imaging capture:** 64-bit TWAIN, sensor capture with 16-bit X-rays after a test capture verifies the device, camera and video capture.
 - **Inventory and routine maintenance tracking**, new in this project.
+- **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the practice's own OpenPMS API server, the practice's workflow with its alerts and the shared front desk devices.
 - **Client-side security:** encrypted database connections verified against the office's own CA.
 - **Tests:** about 11,500 test methods (Open Dental's public source had about 2,000), 128 new test projects, about 269,000 lines; see [docs/develop/testing.md](docs/develop/testing.md).
 
@@ -72,7 +73,7 @@ December 2026, on `main`:
 - **Version 0.3.1 is the current release** ([download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.3.1), [release notes](docs/release-notes/v0.3.1.md)): the office CA from Group Policy, frequency limits in years and months from an eligibility (271) import, names instead of hex numbers in Capture settings, and a fix for Edit Claim. Version 0.3 ([release notes](docs/release-notes/v0.3.md)) brought typing notes in Progress Notes and payments in Edit Claim, images out of and into mounts, two modules at once and the GNU AGPL for the program's own code.
 - **The UI refresh is done** ([docs/specs/ui-refresh-plan.md](docs/specs/ui-refresh-plan.md)), approved by the owner on 2026-11-24: new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
 
-Next: the OpenPMS API's practice settings for its other parts, scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API. The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
+Next: the next version, already built in part on `main` and not released yet: claims, reports and eligibility through the OpenPMS API as the practice's clearinghouse, forms and online scheduling set up in the program, predeterminations decided by the provider, planned visits released for scheduling, and declined treatment options. Planned for the same version: the scheduled work Open Dental's service ran (Recall Sync, statements and its other jobs), run by the OpenPMS API. Then scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API. The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
 
 ## Building
 
@@ -112,7 +113,7 @@ The full reference, with the solution layout, version numbers and every option, 
 ## More
 
 - [All documentation](docs/README.md): every document, by who reads it.
-- [How-to guides](docs/how-to/README.md): setting up a new database, moving from Open Dental, X-rays, photos, inventory, maintenance.
+- [How-to guides](docs/how-to/README.md): setting up a new database, moving from Open Dental, X-rays, photos, inventory, maintenance, the OpenPMS API, the CRM, the softphone.
 - [Installing in an office](docs/admin/installing.md): the database server, the workstations and updates.
 - [How Open PMS - Dental differs from Open Dental](docs/differences.md): the changes, what stayed, what was removed, and the numbers.
 - [Testing](docs/develop/testing.md): what the tests cover and how to run them.
