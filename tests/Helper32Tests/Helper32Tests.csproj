@@ -140,8 +140,9 @@
     <!-- Helper32Client, the program's side. -->
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <!-- The helper, built before the tests. The tests start it from the program output's Helper32\ folder, where it has its own x86 runtime
-         (Support\HelperCopy.cs, S3b-5): a copy of the self-contained apphost in this folder could not start. -->
-    <ProjectReference Include="..\..\OpenPmsDentalHelper32\OpenPmsDentalHelper32.csproj" />
+         (Support\HelperCopy.cs, S3b-5): a copy of the self-contained apphost in this folder could not start. Its types under an alias
+         (DASH-THEME): the helper compiles CodeBase's window looks in as source, and the tests take them from CodeBase. -->
+    <ProjectReference Include="..\..\OpenPmsDentalHelper32\OpenPmsDentalHelper32.csproj" Aliases="helper32" />
     <!-- The program processes of the tests that end a program (a TestProbeHost child that starts its own helper). -->
     <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
     <!-- The synthetic Topaz control (S3a-8b), which the Topaz module loads by path as it loads SigPlusNET.dll (S3a-14). -->
