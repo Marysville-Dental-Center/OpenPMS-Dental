@@ -165,6 +165,16 @@ Two ways (question 1):
 - **B. Wait for the billing engine:** the jobs move when the payments, procedures and claims areas move whole. Until then the gap stays
   (nothing posts these charges automatically).
 
+
+**As specified** (specification `40d8829`, `e676d48`; `c782875` withdrawn the same day; service design `9b44673`
+`docs/billing-charges.md`): jobs `RepeatingCharges`, `PayPlanCharges`, `RecurringCharges`, `FamilyBalancer` and `EraPosting` in the
+billing lane before Aging and Statements, and `EdgeExpressReconcile` (the vendor job host's last job). The manual windows (Repeating
+Charges, Recurring Charges, Family Balancer, the dynamic payment plan) ask the API to run and show its progress. Recurring charges send
+saved tokens only, never a card number. Desk (one-time) charges, refunds, voids and saved cards stay in the program for every processor;
+each processor's credentials are kept in both places, encrypted (the owner, 2026-12-12). A recurring charge whose outcome is unknown is
+never retried and waits for a person (the owner: "Wait for a person (Recommended)"). The Family Balancer's fixed password is not carried
+over (security by obscurity); the API requires SecurityAdmin. The program never ran these jobs itself (Open Dental's service did), so
+only the API clearinghouse's 835 pickup and the EdgeExpress reconcile job retire from the program.
 ## 8. Questions for the owner
 
 1. **Billing jobs (section 7): each job moves whole to the API now, writing its billing rows, or wait for the billing engine?**

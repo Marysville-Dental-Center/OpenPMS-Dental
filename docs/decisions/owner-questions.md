@@ -2462,3 +2462,9 @@ OS-BILLING.
 - **Open Dental's name sent to outside parties:** "Open PMS's name; CDAnet as is (Recommended)". EHG statement uploads, Direct mail
   acknowledgements and HL7 messages name Open PMS (HL7's sending application becomes a setting, so an interface expecting the old name
   can be set); CDAnet's certified software ID stays until Open PMS has its own certification.
+
+## Recurring charges in doubt (2026-12-12)
+
+Writing OS-BILLING's API part ([od-service-jobs-api.md](../specs/od-service-jobs-api.md) section 7): a recurring card charge whose
+processor answer is lost and cannot be looked up. The owner: "Wait for a person (Recommended)": never retried; an alert asks staff to
+check the processor and resolve it in the Recurring Charges window.
