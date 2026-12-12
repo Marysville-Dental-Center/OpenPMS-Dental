@@ -2177,6 +2177,12 @@ the rename should go (it reaches the menu, the window, the Progress Notes row, P
 Maintenance, and the `~GRP~` code's own description is a row of Open Dental's table, which the program may not change), the owner answered:
 "don't change it then, keep as is". Group notes keep the name "Group Note".
 
+Then the owner asked about Procedure Info's read-only note (2026-12-11): "since individual note for each code is now read only, is it in
+any circumstance where the note can be added? if it's perpetually greyed out, wouldn't it make sense to then remove it from the UI?" It was
+explained that the program still writes a code's default notes into the procedure when it is completed or planned. Asked what to do, the
+owner chose moving them into the group note: "Ok, I like opition B.  make a mock gallery for it". The design is
+[fb3g-default-notes.md](../specs/fb3g-default-notes.md); the read-only box stays for notes written before.
+
 ## A claim's Initial or Replacement: one record (2026-12-11)
 
 Reported by the owner: "When a claim has a crown/bridge/denture, I need to select of its initial or replacement. I already selected initial,
