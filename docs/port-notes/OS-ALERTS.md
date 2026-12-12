@@ -10,8 +10,8 @@ feature `AlertRecipients`; `RecipientPermission`, feature `PermissionRecipients`
 
 ## Done
 
-- **The specification pin** moved from `9b81d96` to `ac7d8a4` (`tools/api-client/spec-pin.txt`); the generated client
-  (`ApiModels.g.cs`) gains the three recipient fields of `WorkflowAlert`.
+- **The specification pin** is at `ac7d8a4` or later (`tools/api-client/spec-pin.txt`; OS-EMAIL's `4a16456` contains it); the
+  generated client (`ApiModels.g.cs`) has the three recipient fields of `WorkflowAlert`.
 - **Maintenance reminders:** the main window's reminders thread is gone (`FormOpenDentalThreads`), and with it `MaintAlerts.Sync`, its
   wanted set, sync plan and recipients; the board no longer syncs after a save or a completion. `MaintAlerts` keeps `GetToday` and
   `GetDueDates`, which the board and its windows use.
