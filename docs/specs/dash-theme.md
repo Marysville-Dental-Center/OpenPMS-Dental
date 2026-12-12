@@ -77,3 +77,6 @@ sat at the top left over the message; it now lays it out from the controller's s
   programs. Their fonts and layout come from their designers; zooming them is a layout change, not a look.
 - **Windows' own dialogs** (open, save, print, colour, font, folder) and message boxes keep Windows' look (ui-refresh-plan.md section 1).
 - **Chart content:** the series' colours, the red zero line and the legend's keys are data.
+- **The red zero line** (an annotation clipped to the plot area) is drawn at some chart sizes and not at others, in the chart's own look as
+  in the new one: where the axis's zero falls on the plot's bottom edge decides it (in a test of 86 heights it was missing at 48 before and
+  at 43 with the new look). It is left as Open Dental has it.
