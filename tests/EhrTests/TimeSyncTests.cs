@@ -103,7 +103,7 @@ namespace EhrTests {
 			Assert.IsNull(typeof(TimeSyncCheck).GetMethod("ShouldStart"));
 			Assert.IsNull(typeof(TimeSyncCheck).GetMethod("Next"));
 			StringAssert.Contains(TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrTimeSynch.designer.cs"),
-				"this.checkTimeSyncWarn.Text = \"OpenPMS API: check the database server's clock\";");
+				"this.checkTimeSyncWarn.Text = \"Check the database server's clock\";");
 		}
 		#endregion The check is the API's
 

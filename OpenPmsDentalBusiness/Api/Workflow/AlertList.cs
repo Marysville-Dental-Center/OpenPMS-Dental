@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					case AlertOpenKind.MaintItem:
 						return "Maintenance";
 					case AlertOpenKind.Supply:
-						return "Supply Inventory, Supplies";
+						return "Supply Inventory";
 					case AlertOpenKind.Provider:
 						return "Radiology Order List";
 				}

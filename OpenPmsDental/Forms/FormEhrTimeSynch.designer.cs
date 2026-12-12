@@ -214,7 +214,7 @@ namespace OpenPmsDental{
 			this.checkTimeSyncWarn.Name = "checkTimeSyncWarn";
 			this.checkTimeSyncWarn.Size = new System.Drawing.Size(281, 20);
 			this.checkTimeSyncWarn.TabIndex = 95;
-			this.checkTimeSyncWarn.Text = "OpenPMS API: check the database server's clock";
+			this.checkTimeSyncWarn.Text = "Check the database server's clock";
 			this.checkTimeSyncWarn.Click += new System.EventHandler(this.checkTimeSyncWarn_Click);
 			// 
 			// labelTimeSyncWarn

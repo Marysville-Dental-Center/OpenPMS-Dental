@@ -41,7 +41,7 @@ namespace UiRefreshTests {
 		///<summary>Each control's text as it is now, and as it was before (Open Dental's service named in two words so the brand check does not
 		///take the test for the program's text).</summary>
 		private static readonly string[][] _arrayTextsAfterBefore=new string[][] {
-			new string[] { "checkTimeSyncWarn","OpenPMS API: check the database server's clock","Check the database server's clock every 4 hours" },
+			new string[] { "checkTimeSyncWarn","Check the database server's clock","Check the database server's clock every 4 hours" },
 			new string[] { "labelTimeSyncWarn",
 				"The OpenPMS API checks it every 4 hours and shows an alert when it is more than 5 seconds off the time server. It never sets a clock.",
 				"Runs on the database server's computer and shows an alert when its clock is more than 5 seconds off the time server. It never sets the "

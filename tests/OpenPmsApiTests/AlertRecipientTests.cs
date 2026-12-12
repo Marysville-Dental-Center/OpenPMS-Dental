@@ -146,7 +146,7 @@ namespace OpenPmsApi.Tests {
 			alertOpenTarget=AlertList.GetOpenTarget(Alert(6,"Stock",resource:"/api/v1/supplies/9"));
 			Assert.AreEqual(AlertOpenKind.Supply,alertOpenTarget.Kind);
 			Assert.AreEqual(9,alertOpenTarget.Num);
-			Assert.AreEqual("Supply Inventory, Supplies",alertOpenTarget.WindowName);
+			Assert.AreEqual("Supply Inventory",alertOpenTarget.WindowName);
 			alertOpenTarget=AlertList.GetOpenTarget(Alert(9,"RadiologyOrders",resource:"/providers/2"));
 			Assert.AreEqual(AlertOpenKind.Provider,alertOpenTarget.Kind);
 			Assert.AreEqual(2,alertOpenTarget.Num);

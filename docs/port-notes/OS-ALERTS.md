@@ -21,8 +21,8 @@ feature `AlertRecipients`; `RecipientPermission`, feature `PermissionRecipients`
   the first time. The expiry lead days (`InventoryExpiryAlertDays`) stay a program setting, which the API's check reads.
 - **The clock check:** the time check's thread is gone, with `TimeSyncCheck`'s `ShouldStart`, `Decide`, `Next`, `HasRecentAlert`,
   `Apply`, `RaiseAlertIfNoneRecent` and their state and step classes. The setting (`TimeSyncMode`, Off or Warn), the manual window's
-  measure and set button and `NTPv4` stay. Time Synch's check box says "OpenPMS API: check the database server's clock", its note that the
-  API checks every 4 hours and never sets a clock.
+  measure and set button and `NTPv4` stay. Time Synch's check box says "Check the database server's clock" (no longer "every 4 hours"), and the note under it that the
+  OpenPMS API checks every 4 hours and never sets a clock.
 - **Radiology orders:** the Chart preferences' check box says "OpenPMS API alerts for scheduled non-CPOE radiology procedures" (it named
   Open Dental's service), and its help text says the API raises them.
 - **The alert types** 127, 126, 119 and 118 are no longer raised; a comment in `AlertItem.cs` says so. They stay defined: rows a database
