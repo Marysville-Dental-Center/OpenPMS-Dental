@@ -2367,3 +2367,19 @@ owner chose the recommendation in each:
    them to API (Recommended)": API operations that Database Maintenance calls.
 3. **The Recall Sync job on upgrade** with no time set in Scheduled Processes: "Enabled, with alert (Recommended)", as the insurance
    check.
+
+## The alerts the OpenPMS API raises: three answers (2026-12-12)
+
+Writing OS-ALERTS' API part ([od-service-jobs-api.md](../specs/od-service-jobs-api.md) section 3; specification `6791178`, `816c76d`,
+`7951d4d`; service design `32ae5d9` `docs/practice-alerts.md`) raised three questions:
+
+1. **A maintenance item assigned to a user group:** "One per group (Recommended)": one shared alert for the group; any member's
+   acknowledgement counts for all (the program gave each member their own alert).
+2. **Inventory alerts from a job every 5 minutes** (the program refreshed them at once after each stock change): "Yes, 5 min is fine
+   (Recommended)"; the interval is the job's setting.
+3. **Who sees inventory low-stock and expiring alerts:** "Inventory users only": the users who hold the InventoryAdjust permission (not
+   everyone; the specification addresses an alert to a permission's holders).
+
+Also in the specification, as written: the checks' values (4 hours, 5 seconds, 24 hours, 6 failures, 50%) are the jobs' settings; the
+clock check runs from the API's host against the database server's time; radiology orders raise one alert per user linked to the
+provider; these alerts resolve themselves when their condition goes, and a person's resolve re-arms them, as deleting them did.
