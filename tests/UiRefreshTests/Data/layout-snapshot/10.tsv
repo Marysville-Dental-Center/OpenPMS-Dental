@@ -252,10 +252,11 @@ OpenPmsDental/Forms/FormRepeatChargeEditMulti.Designer.cs	comboIsEnabled	184,175
 OpenPmsDental/Forms/FormRepeatChargeEditMulti.Designer.cs	label12	54,175	124,23	
 OpenPmsDental/Forms/FormRepeatChargeEditMulti.Designer.cs	textPatNumSuperFamilyHead	184,127	101,23	
 OpenPmsDental/Forms/FormRepeatChargeEditMulti.Designer.cs	.			645,305
-OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	butOK	437,230	75,26	
-OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	checkRunAging	8,234	290,18	
+OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	butOK	437,256	75,26	
+OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	checkRunAging	8,260	290,18	
 OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	labelDescription	8,8	504,210	
-OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	.			520,264
+OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	labelProgress	8,226	504,18	
+OpenPmsDental/Forms/FormRepeatChargesUpdate.designer.cs	.			520,290
 OpenPmsDental/Forms/FormReplicationEdit.designer.cs	label1	344,41	327,47	
 OpenPmsDental/Forms/FormReplicationEdit.designer.cs	textDescript	238,8	320,23	
 OpenPmsDental/Forms/FormReplicationEdit.designer.cs	label2	124,8	108,23	

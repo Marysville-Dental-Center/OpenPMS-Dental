@@ -2232,6 +2232,7 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Desig
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	comboRecurringChargePayType	188,146	282,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	labelRecurringChargesAutomatedTime	24,119	158,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	textRecurringChargesTime	188,119	68,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	labelRecurringChargesApi	262,119	208,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRecurringChargesAutomated	8,95	218,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRecurringChargesUseTransDate	8,47	234,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRecurChargPriProv	8,23	322,20	
@@ -2240,6 +2241,7 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Desig
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	groupRepeatingCharges	8,293	478,126	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	labelRepeatingChargesAutomatedTime	24,71	158,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	textRepeatingChargesAutomatedTime	188,71	68,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	labelRepeatingChargesApi	262,71	208,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRepeatingChargesRunAging	8,23	197,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRepeatingChargesAutomated	8,47	221,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRepeatingChargesAllowBackdating	8,98	246,20	

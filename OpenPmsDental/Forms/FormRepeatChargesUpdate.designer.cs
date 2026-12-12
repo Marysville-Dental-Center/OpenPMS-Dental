@@ -44,7 +44,7 @@ namespace OpenPmsDental {
 			// butOK
 			// 
 			this.butOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butOK.Location = new System.Drawing.Point(437, 254);
+			this.butOK.Location = new System.Drawing.Point(437, 256);
 			this.butOK.Name = "butOK";
 			this.butOK.Size = new System.Drawing.Size(75, 26);
 			this.butOK.TabIndex = 1;
@@ -54,7 +54,7 @@ namespace OpenPmsDental {
 			// checkRunAging
 			// 
 			this.checkRunAging.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.checkRunAging.Location = new System.Drawing.Point(8, 258);
+			this.checkRunAging.Location = new System.Drawing.Point(8, 260);
 			this.checkRunAging.Name = "checkRunAging";
 			this.checkRunAging.Size = new System.Drawing.Size(290, 18);
 			this.checkRunAging.TabIndex = 4;
@@ -84,7 +84,7 @@ namespace OpenPmsDental {
 			// 
 			// FormRepeatChargesUpdate
 			// 
-			this.ClientSize = new System.Drawing.Size(520, 288);
+			this.ClientSize = new System.Drawing.Size(520, 290);
 			this.Controls.Add(this.labelProgress);
 			this.Controls.Add(this.labelDescription);
 			this.Controls.Add(this.checkRunAging);
