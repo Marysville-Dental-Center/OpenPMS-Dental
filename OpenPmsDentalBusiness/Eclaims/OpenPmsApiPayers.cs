@@ -2,6 +2,9 @@
 // practice adds. The payer as staff edit it (PayerEdit), read from the API's payer and checked whole before anything is sent; an update carries
 // only the fields that changed (with If-Match; a 412 says someone changed the payer meanwhile), a new payer one Idempotency-Key per window.
 // Kept out of the window so it is testable without one. What the API returns is shown as text and bounded as the schema bounds it.
+// CH-PAYERCARRIER (docs/specs/consistency-fixes.md, section 2): the carriers in Edit Carrier are the one record of a payer's claims address and tax
+// ID. For a payer with carriers both are shown as the carriers have them (GetCarrierValues, from the practice database, as the API derives them)
+// and never sent; they are typed only for a payer with no carrier. Adding carriers to a payer with typed ones asks first and sends both as null.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -12,15 +15,32 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	///<summary>A payer as Edit Payer edits it. The fax number is its 10 digits ("" for none); the address is the payer's own unless
-	///IsCarrierAddress (the API then uses the first carrier's with a complete address).</summary>
+	///<summary>CH-PAYERCARRIER: a payer's claims address and tax ID as its carriers in the practice database give them, as the API derives them: the
+	///first carrier (by CarrierNum) with a complete address, the first with a nine-digit tax ID.</summary>
+	public sealed class PayerCarrierValues {
+		///<summary>The first carrier's complete address; null when no carrier has one.</summary>
+		public ClearinghouseAddress? Address;
+		///<summary>The carrier the address comes from, else the first carrier (Edit Carrier... opens it); 0 for a payer with no carrier.</summary>
+		public long AddressCarrierNum;
+		///<summary>The tax ID in use, nine digits; "" when no carrier has one.</summary>
+		public string TaxId="";
+		///<summary>The carrier the tax ID comes from, else the first carrier; 0 for a payer with no carrier.</summary>
+		public long TaxIdCarrierNum;
+		public string TaxIdCarrierName="";
+		///<summary>True when the carriers hold more than one nine-digit tax ID (the first is used).</summary>
+		public bool IsTaxIdDiffering;
+	}
+
+	///<summary>A payer as Edit Payer edits it. The fax number is its 10 digits ("" for none). The address and tax ID typed are the payer's own, only
+	///for a payer with no carrier; a payer with carriers takes both from them (CarrierValues, shown read only).</summary>
 	public sealed class PayerEdit {
 		public long PayerNum;
 		public string Name="";
 		public List<string> ListPayerIds=new List<string>();
 		public List<long> ListCarrierNums=new List<long>();
 		public string FaxDigits="";
-		public bool IsCarrierAddress=true;
+		///<summary>CH-PAYERCARRIER: the carriers' address and tax ID, for the read-only rows.</summary>
+		public PayerCarrierValues CarrierValues=new PayerCarrierValues();
 		public string Address="";
 		public string Address2="";
 		public string City="";
@@ -34,6 +54,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public bool IsPracticeAdded;
 		///<summary>Each channel as the API wrote it ("Fax: Disabled - why"), read only.</summary>
 		public List<string> ListChannelLines=new List<string>();
+
+		///<summary>CH-PAYERCARRIER: the payer has carriers, which give its address and tax ID.</summary>
+		public bool HasCarriers() {
+			return ListCarrierNums.Count>0;
+		}
 
 		public PayerEdit Copy() {
 			PayerEdit payerEdit=(PayerEdit)MemberwiseClone();
@@ -61,6 +86,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageTextInvalid="A field holds a character that cannot be sent (a tab or other control character).";
 		public const string MessageCreateNeedsRoute="A payer the practice adds needs a claims fax number or a claims mailing address, and payer IDs or "
 			+"carriers, so its claims can be routed.";
+		//CH-PAYERCARRIER: the address and tax ID from the carriers.
+		public const string MessageFromCarrier="A payer with carriers takes its claims address and tax ID from its carriers: change them in Edit Carrier.";
+		public const string MessageCarriersAdded="This payer's address and tax ID will come from its carriers in Edit Carrier. Copy anything you still "
+			+"need into Edit Carrier.";
+		public const string MessageNoCarrierAddress="No carrier of this payer has a complete address: set it in Edit Carrier.";
+		public const string MessageNoCarrierTaxId="No carrier of this payer has a tax ID: set it in Edit Carrier.";
+		public const string MessageMailedToOwnCarrier="A claim is mailed to its own carrier's address.";
+		public const string MessageAddressTypedHere="This payer has no carriers: type its claims address below.";
+		public const string MessageAddressFromCarriers="A payer with carriers takes its address from them.";
+		public const string MessageTaxIdTypedHere="A payer with carriers takes its tax ID from them.";
+		public const string MessageClaimsFollowElectId="Claims follow the electronic ID on each claim.";
+		public const string MessageNoCarriers="No carriers: the claims address and tax ID are typed here.";
+		///<summary>A carrier's name as a line names it, at most this many characters.</summary>
+		public const int MaxCarrierNameShown=40;
 
 		///<summary>The key of one Add Payer window (opms-payer-{guid}): made when the window opens, so OK pressed again after a dropped connection
 		///replays the first answer instead of adding the payer twice.</summary>
@@ -68,27 +107,28 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return "opms-payer-"+Guid.NewGuid().ToString("N");
 		}
 
-		///<summary>The payer as Edit Payer shows it. addressCarrier: the first carrier's address from the practice database (null when none is
-		///complete); the payer's mail address is its own unless it is that one.</summary>
-		public static PayerEdit FromPayer(ClearinghousePayer clearinghousePayer,ClearinghouseAddress? addressCarrier) {
+		///<summary>The payer as Edit Payer shows it. payerCarrierValues: its carriers' values from the practice database (GetCarrierValues). A payer
+		///with no carrier shows its own mail address and tax ID, typed; one with carriers none of its own (an own value the API still holds is
+		///neither shown nor sent: the API clears it).</summary>
+		public static PayerEdit FromPayer(ClearinghousePayer clearinghousePayer,PayerCarrierValues payerCarrierValues) {
 			PayerEdit payerEdit=new PayerEdit();
 			payerEdit.PayerNum=clearinghousePayer.PayerNum;
 			payerEdit.Name=clearinghousePayer.Name;
 			payerEdit.ListPayerIds=new List<string>(clearinghousePayer.PayerIds);
 			payerEdit.ListCarrierNums=new List<long>(clearinghousePayer.CarrierNums??new List<long>());
+			payerEdit.CarrierValues=payerCarrierValues;
 			ClearinghousePayerChannel? channelFax=clearinghousePayer.Channels.FirstOrDefault(x => x.Channel==ClearinghouseApiClient.ChannelFax);
 			payerEdit.FaxDigits=GetFaxDigits(channelFax?.FaxNumber);
 			ClearinghouseAddress? addressMail=clearinghousePayer.Channels.FirstOrDefault(x => x.Channel==ClearinghouseApiClient.ChannelMail)?.Address;
-			payerEdit.IsCarrierAddress=addressMail==null || (addressCarrier!=null && IsSameAddress(addressMail,addressCarrier));
-			if(!payerEdit.IsCarrierAddress) {
-				payerEdit.Address=addressMail!.Address;
+			if(!payerEdit.HasCarriers() && addressMail!=null) {
+				payerEdit.Address=addressMail.Address;
 				payerEdit.Address2=addressMail.Address2??"";
 				payerEdit.City=addressMail.City;
 				payerEdit.State=addressMail.State;
 				payerEdit.Zip=addressMail.Zip;
 			}
 			payerEdit.ListChannelOrder=GetChannelOrder(clearinghousePayer);
-			payerEdit.TaxId=clearinghousePayer.TaxId??"";
+			payerEdit.TaxId=payerEdit.HasCarriers() ? "" : clearinghousePayer.TaxId??"";
 			payerEdit.Notes=clearinghousePayer.Notes??"";
 			payerEdit.IsAutomatic=clearinghousePayer.ElectronicClaims==ClearinghouseApiClient.ElectronicClaimsAutomatic;
 			payerEdit.IsPracticeAdded=clearinghousePayer.IsPracticeAdded==true;
@@ -237,7 +277,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(!TryParseFax(payerEdit.FaxDigits,out string? e164)) {
 				return MessageFaxInvalid;
 			}
-			if(!payerEdit.IsCarrierAddress) {
+			if(payerEdit.HasCarriers() && (IsAddressTyped(payerEdit) || payerEdit.TaxId.Trim()!="")) {
+				return MessageFromCarrier;//CH-PAYERCARRIER: the carriers give both
+			}
+			if(IsAddressTyped(payerEdit)) {
 				if(payerEdit.Address.Trim()=="" || payerEdit.City.Trim()=="" || payerEdit.Address.Trim().Length>MaxAddressLineLength
 					|| payerEdit.Address2.Trim().Length>MaxAddressLineLength || payerEdit.City.Trim().Length>MaxAddressLineLength
 					|| payerEdit.State.Trim().Length!=2 || !payerEdit.State.Trim().All(char.IsLetter) || !IsZipValid(payerEdit.Zip))
@@ -251,17 +294,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(payerEdit.Notes.Trim().Length>MaxNotesLength) {
 				return MessageNotesTooLong;
 			}
-			if(isCreate && ((e164==null && payerEdit.IsCarrierAddress && payerEdit.ListCarrierNums.Count==0)
-				|| (payerEdit.ListPayerIds.Count==0 && payerEdit.ListCarrierNums.Count==0)))
+			//A payer with carriers is mailed at their address; one without needs a fax number or its own address.
+			if(isCreate && ((e164==null && !payerEdit.HasCarriers() && !IsAddressTyped(payerEdit))
+				|| (payerEdit.ListPayerIds.Count==0 && !payerEdit.HasCarriers())))
 			{
 				return MessageCreateNeedsRoute;
 			}
 			return "";
 		}
 
-		///<summary>The typed address, or null for the carrier's. name: the payer's name, the address's first line.</summary>
+		///<summary>Any field of the payer's own address typed.</summary>
+		private static bool IsAddressTyped(PayerEdit payerEdit) {
+			return payerEdit.Address.Trim()!="" || payerEdit.Address2.Trim()!="" || payerEdit.City.Trim()!="" || payerEdit.State.Trim()!=""
+				|| payerEdit.Zip.Trim()!="";
+		}
+
+		///<summary>The payer's own address as typed (Validate first); null for a payer with carriers (theirs is used) or none typed.
+		///name: the payer's name, the address's first line.</summary>
 		public static ClearinghouseAddress? GetAddress(PayerEdit payerEdit) {
-			if(payerEdit.IsCarrierAddress) {
+			if(payerEdit.HasCarriers() || !IsAddressTyped(payerEdit)) {
 				return null;
 			}
 			string zip=payerEdit.Zip.Trim();
@@ -281,6 +332,162 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				&& string.Equals(address1.City.Trim(),address2.City.Trim(),StringComparison.OrdinalIgnoreCase)
 				&& string.Equals(address1.State.Trim(),address2.State.Trim(),StringComparison.OrdinalIgnoreCase)
 				&& string.Equals(address1.Zip.Trim(),address2.Zip.Trim(),StringComparison.OrdinalIgnoreCase);
+		}
+
+		///<summary>The payer's own tax ID as sent: nine digits, "" for none or for a payer with carriers (theirs is used).</summary>
+		private static string GetTaxIdToSend(PayerEdit payerEdit) {
+			if(payerEdit.HasCarriers()) {
+				return "";
+			}
+			TryParseTaxId(payerEdit.TaxId,out string taxId);
+			return taxId;
+		}
+
+		///<summary>CH-PAYERCARRIER: a carrier's address is complete (a street address, a city, a two-letter state and a ZIP code of 5 or 9 digits), as
+		///a mailing needs it.</summary>
+		public static bool IsCarrierAddressComplete(Carrier carrier) {
+			return (carrier.Address??"").Trim()!="" && (carrier.City??"").Trim()!="" && (carrier.State??"").Trim().Length==2 && IsZipValid(carrier.Zip??"");
+		}
+
+		///<summary>CH-PAYERCARRIER: the payer's address and tax ID from its carriers in the practice database, as the API derives them: the first
+		///carrier by CarrierNum with a complete address, the first with a nine-digit tax ID; whether the carriers hold different tax IDs.</summary>
+		public static PayerCarrierValues GetCarrierValues(IEnumerable<Carrier> listCarriers) {
+			List<Carrier> listSorted=listCarriers.Where(x => x!=null).OrderBy(x => x.CarrierNum).ToList();
+			PayerCarrierValues payerCarrierValues=new PayerCarrierValues();
+			if(listSorted.Count==0) {
+				return payerCarrierValues;
+			}
+			Carrier? carrierAddress=listSorted.FirstOrDefault(IsCarrierAddressComplete);
+			payerCarrierValues.AddressCarrierNum=(carrierAddress??listSorted[0]).CarrierNum;
+			if(carrierAddress!=null) {
+				payerCarrierValues.Address=new ClearinghouseAddress {
+					Name=Bound(carrierAddress.CarrierName??"",MaxAddressLineLength),
+					Address=carrierAddress.Address.Trim(),
+					Address2=string.IsNullOrWhiteSpace(carrierAddress.Address2) ? null : carrierAddress.Address2.Trim(),
+					City=carrierAddress.City.Trim(),
+					State=carrierAddress.State.Trim().ToUpperInvariant(),
+					Zip=carrierAddress.Zip.Trim(),
+				};
+			}
+			List<Carrier> listWithTaxId=listSorted.Where(x => IsNineDigits(x.TIN)).ToList();
+			Carrier carrierTaxId=listWithTaxId.FirstOrDefault()??listSorted[0];
+			payerCarrierValues.TaxIdCarrierNum=carrierTaxId.CarrierNum;
+			payerCarrierValues.TaxIdCarrierName=carrierTaxId.CarrierName??"";
+			payerCarrierValues.TaxId=listWithTaxId.Count==0 ? "" : listWithTaxId[0].TIN.Trim();
+			payerCarrierValues.IsTaxIdDiffering=listWithTaxId.Select(x => x.TIN.Trim()).Distinct(StringComparer.Ordinal).Count()>1;
+			return payerCarrierValues;
+		}
+
+		private static bool IsNineDigits(string? text) {
+			string trimmed=(text??"").Trim();
+			return trimmed.Length==9 && trimmed.All(x => x>='0' && x<='9');
+		}
+
+		///<summary>Nine digits as a tax ID is written (00-0000000); anything else as it is.</summary>
+		public static string FormatTaxId(string taxId) {
+			return IsNineDigits(taxId) ? taxId.Trim().Substring(0,2)+"-"+taxId.Trim().Substring(2) : taxId;
+		}
+
+		///<summary>A carrier's name as a line names it: cleaned and at most MaxCarrierNameShown characters.</summary>
+		private static string NameShown(string? name) {
+			string clean=Bound(name??"",1000);
+			return clean.Length<=MaxCarrierNameShown ? clean : clean.Substring(0,MaxCarrierNameShown-3)+"...";
+		}
+
+		///<summary>Edit Payer's claims address row: the carriers' address in use, or why there is none; for a payer with no carrier, that it is typed.
+		///</summary>
+		public static string GetAddressText(PayerCarrierValues payerCarrierValues,bool hasCarriers,Func<string,string> funcTranslate) {
+			if(!hasCarriers) {
+				return funcTranslate(MessageAddressTypedHere);
+			}
+			ClearinghouseAddress? address=payerCarrierValues.Address;
+			if(address==null) {
+				return funcTranslate(MessageNoCarrierAddress);
+			}
+			return address.Address+(string.IsNullOrWhiteSpace(address.Address2) ? "" : ", "+address.Address2)+", "+address.City+", "+address.State+" "+address.Zip;
+		}
+
+		///<summary>The line under it: a claim goes to its own carrier's address; for a payer with no carrier, that carriers would give it.</summary>
+		public static string GetAddressNote(bool hasCarriers,Func<string,string> funcTranslate) {
+			return funcTranslate(hasCarriers ? MessageMailedToOwnCarrier : MessageAddressFromCarriers);
+		}
+
+		///<summary>Edit Payer's line under the tax ID: the carrier it comes from, and that the carriers differ (naming the one used); for a payer with
+		///no carrier, that carriers would give it.</summary>
+		public static string GetTaxIdText(PayerCarrierValues payerCarrierValues,bool hasCarriers,Func<string,string> funcTranslate) {
+			if(!hasCarriers) {
+				return funcTranslate(MessageTaxIdTypedHere);
+			}
+			if(payerCarrierValues.TaxId=="") {
+				return funcTranslate(MessageNoCarrierTaxId);
+			}
+			string text=funcTranslate("From")+" "+NameShown(payerCarrierValues.TaxIdCarrierName);
+			if(payerCarrierValues.IsTaxIdDiffering) {
+				return text+"; "+funcTranslate("the carriers' tax IDs differ: this one, the first carrier's, is used.");
+			}
+			return text+".";
+		}
+
+		///<summary>The carriers that do not send all of their claims electronically (Edit Carrier's Send Electronically), by CarrierNum.</summary>
+		public static List<Carrier> GetNotSentElectronically(IEnumerable<Carrier> listCarriers) {
+			return listCarriers.Where(x => x!=null && x.NoSendElect!=NoSendElectType.SendElect).OrderBy(x => x.CarrierNum).ToList();
+		}
+
+		///<summary>Edit Payer's lines under Carriers: claims follow the electronic ID (a carrier whose electronic ID is not one of the payer's goes to the
+		///payer that holds it); each carrier whose claims are printed in the office (Send Electronically, linked, not merged). For a payer with no carrier,
+		///that the address and tax ID are typed.</summary>
+		public static List<string> GetCarrierNotes(List<Carrier> listCarriers,List<string> listPayerIds,Func<string,string> funcTranslate) {
+			List<Carrier> listSorted=listCarriers.Where(x => x!=null).OrderBy(x => x.CarrierNum).ToList();
+			if(listSorted.Count==0) {
+				return new List<string> { funcTranslate(MessageNoCarriers) };
+			}
+			List<string> listNotes=new List<string> { funcTranslate(MessageClaimsFollowElectId) };
+			foreach(Carrier carrier in listSorted) {
+				string electId=Bound(carrier.ElectID??"",MaxPayerIdLength);
+				if(electId!="" && !listPayerIds.Any(x => string.Equals(x,electId,StringComparison.OrdinalIgnoreCase))) {
+					listNotes.Add(NameShown(carrier.CarrierName)+": "+funcTranslate("its claims go by its electronic ID")+" "+electId+" "
+						+funcTranslate("to the payer that holds it."));
+				}
+			}
+			foreach(Carrier carrier in GetNotSentElectronically(listSorted)) {
+				bool isSecondary=carrier.NoSendElect==NoSendElectType.NoSendSecondaryElect;
+				listNotes.Add(NameShown(carrier.CarrierName)+": "+funcTranslate(isSecondary ? "secondary claims printed in the office" : "claims printed in the office")
+					+" ("+funcTranslate("Edit Carrier:")+" "+funcTranslate(isSecondary ? "Don't Send Secondary Claims Electronically" : "Don't Send Claims Electronically")
+					+")");
+			}
+			return listNotes;
+		}
+
+		///<summary>The question before carriers are added to a payer with its own typed address or tax ID, showing them; "" when nothing would be
+		///dropped (no question). original: the window's payer before the carriers were chosen; edited: with them.</summary>
+		public static string GetCarriersAddedQuestion(PayerEdit original,PayerEdit edited,Func<string,string> funcTranslate) {
+			if(original.HasCarriers() || !edited.HasCarriers()) {
+				return "";
+			}
+			List<string> listLines=new List<string>();
+			if(IsAddressTyped(original)) {
+				string address=string.Join(", ",new[] { original.Address,original.Address2,original.City,(original.State.Trim()+" "+original.Zip.Trim()).Trim() }
+					.Select(x => Bound(x,MaxAddressLineLength)).Where(x => x!=""));
+				listLines.Add(funcTranslate("Address:")+" "+address);
+			}
+			if(original.TaxId.Trim()!="") {
+				string taxId=TryParseTaxId(original.TaxId,out string taxIdParsed) && taxIdParsed!="" ? FormatTaxId(taxIdParsed) : Bound(original.TaxId,20);
+				listLines.Add(funcTranslate("Tax ID:")+" "+taxId);
+			}
+			if(listLines.Count==0) {
+				return "";
+			}
+			return funcTranslate(MessageCarriersAdded)+"\r\n\r\n"+string.Join("\r\n",listLines);
+		}
+
+		///<summary>Clears the payer's own address and tax ID (after the question, once carriers are added).</summary>
+		public static void ClearTypedValues(PayerEdit payerEdit) {
+			payerEdit.Address="";
+			payerEdit.Address2="";
+			payerEdit.City="";
+			payerEdit.State="";
+			payerEdit.Zip="";
+			payerEdit.TaxId="";
 		}
 
 		///<summary>The fields that changed from original to edited (Validate first), and listNullFields the ones cleared (sent as null). Null when
@@ -308,12 +515,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				isChanged=true;
 			}
+			//CH-PAYERCARRIER: a payer with carriers never sends an address or tax ID; carriers added to one with its own send both as null.
 			ClearinghouseAddress? addressEdited=GetAddress(edited);
 			ClearinghouseAddress? addressOriginal=GetAddress(original);
 			bool isAddressSame=addressEdited==null ? addressOriginal==null : addressOriginal!=null && IsSameAddress(addressEdited,addressOriginal);
 			if(!isAddressSame) {
 				if(addressEdited==null) {
-					listNullFields.Add("Address");//back to the carrier's address
+					listNullFields.Add("Address");//none, or the carriers' from now on
 				}
 				else {
 					clearinghousePayerUpdate.Address=addressEdited;
@@ -324,8 +532,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				clearinghousePayerUpdate.ChannelOrder=GetChannelOrderToSend(edited.ListChannelOrder,listOrderApi);
 				isChanged=true;
 			}
-			TryParseTaxId(edited.TaxId,out string taxEdited);
-			TryParseTaxId(original.TaxId,out string taxOriginal);
+			string taxEdited=GetTaxIdToSend(edited);
+			string taxOriginal=GetTaxIdToSend(original);
 			if(taxEdited!=taxOriginal) {
 				if(taxEdited=="") {
 					listNullFields.Add("TaxId");
@@ -361,7 +569,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			TryParseFax(edited.FaxDigits,out string? e164);
 			clearinghousePayerCreate.FaxNumber=e164;
 			clearinghousePayerCreate.Address=GetAddress(edited);
-			TryParseTaxId(edited.TaxId,out string taxId);
+			string taxId=GetTaxIdToSend(edited);
 			clearinghousePayerCreate.TaxId=taxId=="" ? null : taxId;
 			clearinghousePayerCreate.Notes=edited.Notes.Trim()=="" ? null : edited.Notes.Trim();
 			return clearinghousePayerCreate;

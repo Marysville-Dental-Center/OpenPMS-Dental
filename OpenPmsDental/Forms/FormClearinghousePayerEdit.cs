@@ -2,6 +2,9 @@
 // payer the practice adds (Add Payer). Opened from Clearinghouse Payers. The API's calls run in a progress window, off the UI thread; the logic is
 // in OpenPmsApiPayers. Carrier Edit is checked before the window opens and again before Save. PAYERS-ONE (docs/specs/consistency-fixes.md,
 // section 5): Medicaid payer, saved to the program's electid rows of the payer's IDs after the API saved the payer (OpenPmsApiPayerList).
+// CH-PAYERCARRIER (section 2): a payer with carriers shows its claims address and tax ID read only, as its carriers have them, each with Edit
+// Carrier... (the carrier it comes from; shown again when it closes); the lines under Carriers say that claims follow the electronic ID and which
+// carriers' claims are printed in the office. Adding carriers to a payer with its own typed values asks first, then clears them.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -26,10 +29,9 @@ namespace OpenPmsDental {
 		///<summary>Add's key, made when the window opens, so Save pressed again after a dropped connection replays.</summary>
 		private readonly string _keyCreate=OpenPmsApiPayers.MakeCreateKey();
 
-		///<summary>A carrier's name, and the first complete carrier address of carriers, from the practice database (the gallery, which has none,
-		///replaces them).</summary>
+		///<summary>A carrier's name, and the carriers of a list, from the practice database (the gallery, which has none, replaces them).</summary>
 		private Func<long,string> _funcCarrierName=Carriers.GetName;
-		private Func<List<long>,ClearinghouseAddress?> _funcCarrierAddress=GetCarrierAddressFromDb;
+		private Func<List<long>,List<Carrier>> _funcCarriers=GetCarriersFromDb;
 		///<summary>PAYERS-ONE: the electid rows from the program's cache (the gallery replaces them), and whether the payer was Medicaid when read.
 		///</summary>
 		private Func<List<ElectID>> _funcElectIds=() => ElectIDs.GetDeepCopy();
@@ -39,6 +41,9 @@ namespace OpenPmsDental {
 		public long PayerNum { get; set; }
 		///<summary>The payer as the API saved it, after OK.</summary>
 		public ClearinghousePayer? PayerSaved { get; private set; }
+		///<summary>CH-PAYERCARRIER: opened from Edit Carrier's Payer...: Edit Carrier... is not offered (that carrier's window is open under this one).
+		///</summary>
+		public bool IsOpenedFromCarrier { get; set; }
 
 		public FormClearinghousePayerEdit() {
 			InitializeComponent();
@@ -94,25 +99,16 @@ namespace OpenPmsDental {
 		private void SetPayer(ClearinghousePayer clearinghousePayer,string eTag) {
 			_eTag=eTag;
 			_listOrderApi=clearinghousePayer.ChannelOrder;
-			_payerEditOriginal=OpenPmsApiPayers.FromPayer(clearinghousePayer,_funcCarrierAddress(clearinghousePayer.CarrierNums??new List<long>()));
+			List<long> listCarrierNums=clearinghousePayer.CarrierNums??new List<long>();
+			_payerEditOriginal=OpenPmsApiPayers.FromPayer(clearinghousePayer,OpenPmsApiPayers.GetCarrierValues(_funcCarriers(listCarrierNums)));
 			FillFields(_payerEditOriginal);
 			_isMedicaidOriginal=OpenPmsApiPayerList.IsMedicaid(_payerEditOriginal.ListPayerIds,_funcElectIds());
 			checkMedicaid.Checked=_isMedicaidOriginal;
 		}
 
-		///<summary>The first of the carriers with a complete address, from the practice database, as the API uses it.</summary>
-		private static ClearinghouseAddress? GetCarrierAddressFromDb(List<long> listCarrierNums) {
-			foreach(long carrierNum in listCarrierNums) {
-				Carrier? carrier=Carriers.GetCarrier(carrierNum);
-				if(carrier==null || carrier.Address.Trim()=="" || carrier.City.Trim()=="" || carrier.State.Trim().Length!=2
-					|| !OpenPmsApiPayers.IsZipValid(carrier.Zip))
-				{
-					continue;
-				}
-				return new ClearinghouseAddress { Name=carrier.CarrierName,Address=carrier.Address,Address2=carrier.Address2,City=carrier.City,
-					State=carrier.State,Zip=carrier.Zip };
-			}
-			return null;
+		///<summary>The carriers of the list from the practice database (the cache, read again when one is missing).</summary>
+		private static List<Carrier> GetCarriersFromDb(List<long> listCarrierNums) {
+			return listCarrierNums.Distinct().Select(x => Carriers.GetCarrier(x)).Where(x => x!=null && x.CarrierNum!=0).ToList();
 		}
 
 		private void FillFields(PayerEdit payerEdit) {
@@ -120,22 +116,21 @@ namespace OpenPmsDental {
 			textName.ReadOnly=!IsCreate();//the update has no name
 			textPayerIds.Text=string.Join(", ",payerEdit.ListPayerIds);
 			textPayerIds.ReadOnly=!payerEdit.IsPracticeAdded;//a payer the API made has the IDs of its carriers
-			FillCarriers(payerEdit.ListCarrierNums);
 			textFax.Text=FormatFax(payerEdit.FaxDigits);
-			checkCarrierAddress.Checked=payerEdit.IsCarrierAddress;
 			textAddress.Text=payerEdit.Address;
 			textAddress2.Text=payerEdit.Address2;
 			textCity.Text=payerEdit.City;
 			textState.Text=payerEdit.State;
 			textZip.Text=payerEdit.Zip;
 			FillOrder(payerEdit.ListChannelOrder,0);
+			textTaxId.ReadOnly=false;//FillCarriers sets it for a payer with carriers
 			textTaxId.Text=payerEdit.TaxId;
 			checkAutomatic.Checked=payerEdit.IsAutomatic;
 			checkAutomatic.Enabled=!IsCreate();//the create has no ElectronicClaims: set by Edit once the payer exists
 			textNotes.Text=payerEdit.Notes;
 			textChannels.Text=payerEdit.ListChannelLines.Count==0 ? Lan.g(this,"None yet: a payer is reached by fax or mail once it has a number or address.")
 				: string.Join(Environment.NewLine,payerEdit.ListChannelLines);
-			SetAddressFields();
+			FillCarriers(payerEdit.ListCarrierNums);
 		}
 
 		private static string FormatFax(string digits) {
@@ -143,14 +138,47 @@ namespace OpenPmsDental {
 		}
 
 		private List<long> _listCarrierNums=new List<long>();
+		///<summary>CH-PAYERCARRIER: the carriers' values as shown (Edit Carrier... opens the carrier each comes from).</summary>
+		private PayerCarrierValues _payerCarrierValues=new PayerCarrierValues();
 
+		///<summary>The carriers, the lines under them, and the address and tax ID rows: read only from the carriers for a payer with carriers, typed
+		///for one with none.</summary>
 		private void FillCarriers(List<long> listCarrierNums) {
 			_listCarrierNums=new List<long>(listCarrierNums);
 			textCarriers.Text=string.Join(", ",_listCarrierNums.Select(_funcCarrierName).Where(x => x!=""));
-			ClearinghouseAddress? addressCarrier=_funcCarrierAddress(_listCarrierNums);
-			labelCarrierAddress.Text=addressCarrier==null ? Lan.g(this,"No carrier has a complete address.")
-				: addressCarrier.Address+(string.IsNullOrWhiteSpace(addressCarrier.Address2) ? "" : ", "+addressCarrier.Address2)+", "+addressCarrier.City+", "
-					+addressCarrier.State+" "+addressCarrier.Zip;
+			List<Carrier> listCarriers=_funcCarriers(_listCarrierNums);
+			_payerCarrierValues=OpenPmsApiPayers.GetCarrierValues(listCarriers);
+			List<string> listPayerIds=_payerEditOriginal.IsPracticeAdded && OpenPmsApiPayers.TryParsePayerIds(textPayerIds.Text,out List<string> listIdsTyped)
+				? listIdsTyped : _payerEditOriginal.ListPayerIds;
+			textCarrierNotes.Text=string.Join(Environment.NewLine,OpenPmsApiPayers.GetCarrierNotes(listCarriers,listPayerIds,x => Lan.g(this,x)));
+			bool hasCarriers=_listCarrierNums.Count>0;
+			labelCarrierAddress.Text=OpenPmsApiPayers.GetAddressText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
+			labelAddressNote.Text=OpenPmsApiPayers.GetAddressNote(hasCarriers,x => Lan.g(this,x));
+			labelTaxIdFrom.Text=OpenPmsApiPayers.GetTaxIdText(_payerCarrierValues,hasCarriers,x => Lan.g(this,x));
+			bool isEditCarrierShown=hasCarriers && !IsOpenedFromCarrier;
+			butEditCarrierAddress.Visible=isEditCarrierShown;
+			butEditCarrierTaxId.Visible=isEditCarrierShown;
+			//The address line takes the button's place when it is hidden (the no-carrier text is longer than an address).
+			int rightAddressLine=isEditCarrierShown ? butEditCarrierAddress.Left-(textCity.Left-labelCity.Right) : textAddress.Right;
+			labelCarrierAddress.Width=rightAddressLine-labelCarrierAddress.Left;
+			foreach(Control control in new Control[] { textAddress,textAddress2,textCity,textState,textZip }) {
+				control.Enabled=!hasCarriers;
+			}
+			bool wasCarriersTaxId=textTaxId.ReadOnly;
+			textTaxId.ReadOnly=hasCarriers;
+			if(hasCarriers) {
+				textTaxId.Text=OpenPmsApiPayers.FormatTaxId(_payerCarrierValues.TaxId);
+			}
+			else if(wasCarriersTaxId) {
+				textTaxId.Text="";//the carriers' tax ID was shown; the payer's own is typed from now on
+			}
+		}
+
+		///<summary>Clears the payer's own typed address and tax ID (carriers were added after the question).</summary>
+		private void ClearTypedValues() {
+			foreach(TextBox textBox in new[] { textAddress,textAddress2,textCity,textState,textZip,textTaxId }) {
+				textBox.Text="";
+			}
 		}
 
 		///<summary>The channels in the practice's order, the API's offered ones.</summary>
@@ -170,20 +198,6 @@ namespace OpenPmsDental {
 			butDown.Enabled=_listOrder.Count>1;
 		}
 
-		private void SetAddressFields() {
-			bool isTyped=!checkCarrierAddress.Checked;
-			textAddress.Enabled=isTyped;
-			textAddress2.Enabled=isTyped;
-			textCity.Enabled=isTyped;
-			textState.Enabled=isTyped;
-			textZip.Enabled=isTyped;
-			labelCarrierAddress.Enabled=!isTyped;
-		}
-
-		private void checkCarrierAddress_Click(object? sender,EventArgs e) {
-			SetAddressFields();
-		}
-
 		private void butCarriers_Click(object sender,EventArgs e) {
 			using FormCarriers formCarriers=new FormCarriers();
 			formCarriers.IsMultiSelectMode=true;
@@ -191,7 +205,45 @@ namespace OpenPmsDental {
 			if(formCarriers.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
+			//CH-PAYERCARRIER: carriers added to a payer with its own address or tax ID typed: asked first, showing them; then they are cleared.
+			PayerEdit payerEditBefore=GetEdited(out _);
+			PayerEdit payerEditAfter=payerEditBefore.Copy();
+			payerEditAfter.ListCarrierNums=new List<long>(formCarriers.ListCarrierNumsSelected);
+			string question=OpenPmsApiPayers.GetCarriersAddedQuestion(payerEditBefore,payerEditAfter,x => Lan.g(this,x));
+			if(question!="") {
+				if(MessageBox.Show(this,question,Lan.g(this,"Edit Payer"),MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+					return;
+				}
+				ClearTypedValues();
+			}
 			FillCarriers(formCarriers.ListCarrierNumsSelected);
+		}
+
+		private void butEditCarrierAddress_Click(object? sender,EventArgs e) {
+			EditCarrier(_payerCarrierValues.AddressCarrierNum);
+		}
+
+		private void butEditCarrierTaxId_Click(object? sender,EventArgs e) {
+			EditCarrier(_payerCarrierValues.TaxIdCarrierNum);
+		}
+
+		///<summary>CH-PAYERCARRIER: Edit Carrier for the carrier a value comes from; the carriers' values shown again when it closes.</summary>
+		private void EditCarrier(long carrierNum) {
+			if(carrierNum==0) {
+				return;
+			}
+			Carrier carrier=Carriers.GetCarrier(carrierNum);
+			if(carrier.CarrierNum==0) {
+				return;
+			}
+			using FormCarrierEdit formCarrierEdit=new FormCarrierEdit();
+			formCarrierEdit.CarrierCur=carrier.Copy();
+			formCarrierEdit.IsOpenedFromPayer=true;
+			formCarrierEdit.ShowDialog(this);
+			if(formCarrierEdit.DialogResult==DialogResult.OK) {
+				DataValid.SetInvalid(InvalidType.Carriers);
+			}
+			FillCarriers(_listCarrierNums);
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {
@@ -222,14 +274,16 @@ namespace OpenPmsDental {
 			}
 			payerEdit.ListCarrierNums=new List<long>(_listCarrierNums);
 			payerEdit.FaxDigits=textFax.Text;
-			payerEdit.IsCarrierAddress=checkCarrierAddress.Checked;
-			payerEdit.Address=textAddress.Text;
-			payerEdit.Address2=textAddress2.Text;
-			payerEdit.City=textCity.Text;
-			payerEdit.State=textState.Text;
-			payerEdit.Zip=textZip.Text;
+			payerEdit.CarrierValues=_payerCarrierValues;
+			//CH-PAYERCARRIER: the address and tax ID are the payer's own only while it has no carrier (the rows then show the carriers').
+			bool isTyped=_listCarrierNums.Count==0;
+			payerEdit.Address=isTyped ? textAddress.Text : "";
+			payerEdit.Address2=isTyped ? textAddress2.Text : "";
+			payerEdit.City=isTyped ? textCity.Text : "";
+			payerEdit.State=isTyped ? textState.Text : "";
+			payerEdit.Zip=isTyped ? textZip.Text : "";
 			payerEdit.ListChannelOrder=new List<string>(_listOrder);
-			payerEdit.TaxId=textTaxId.Text;
+			payerEdit.TaxId=isTyped ? textTaxId.Text : "";
 			payerEdit.IsAutomatic=checkAutomatic.Checked;
 			payerEdit.Notes=textNotes.Text;
 			return payerEdit;

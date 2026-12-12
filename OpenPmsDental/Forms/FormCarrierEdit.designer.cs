@@ -44,6 +44,10 @@ namespace OpenPmsDental {
 			this.label6 = new System.Windows.Forms.Label();
 			this.labelElectID = new System.Windows.Forms.Label();
 			this.textElectID = new System.Windows.Forms.TextBox();
+			this.labelTaxId = new System.Windows.Forms.Label();
+			this.textTaxId = new System.Windows.Forms.TextBox();
+			this.labelPayerLine = new System.Windows.Forms.Label();
+			this.butPayer = new OpenPmsDental.UI.Button();
 			this.groupBox1 = new OpenPmsDental.UI.GroupBox();
 			this.comboPlans = new OpenPmsDental.UI.ComboBox();
 			this.textPlans = new System.Windows.Forms.TextBox();
@@ -202,12 +206,47 @@ namespace OpenPmsDental {
 			this.textElectID.Size = new System.Drawing.Size(60, 23);
 			this.textElectID.TabIndex = 8;
 			// 
+			// labelTaxId
+			// 
+			this.labelTaxId.Location = new System.Drawing.Point(300, 170);
+			this.labelTaxId.Name = "labelTaxId";
+			this.labelTaxId.Size = new System.Drawing.Size(96, 23);
+			this.labelTaxId.TabIndex = 0;
+			this.labelTaxId.Text = "Tax ID";
+			this.labelTaxId.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// textTaxId
+			// 
+			this.textTaxId.AutoSize = false;
+			this.textTaxId.Location = new System.Drawing.Point(402, 170);
+			this.textTaxId.MaxLength = 11;
+			this.textTaxId.Name = "textTaxId";
+			this.textTaxId.Size = new System.Drawing.Size(100, 23);
+			this.textTaxId.TabIndex = 8;
+			// 
+			// labelPayerLine
+			// 
+			this.labelPayerLine.Location = new System.Drawing.Point(210, 224);
+			this.labelPayerLine.Name = "labelPayerLine";
+			this.labelPayerLine.Size = new System.Drawing.Size(320, 50);
+			this.labelPayerLine.TabIndex = 0;
+			this.labelPayerLine.Text = "Claims sent electronically go to the OpenPMS API, which sends each one electronically, by fax or by mail as the payer's channel order says.";
+			// 
+			// butPayer
+			// 
+			this.butPayer.Location = new System.Drawing.Point(210, 278);
+			this.butPayer.Name = "butPayer";
+			this.butPayer.Size = new System.Drawing.Size(75, 24);
+			this.butPayer.TabIndex = 9;
+			this.butPayer.Text = "&Payer...";
+			this.butPayer.Click += new System.EventHandler(this.butPayer_Click);
+			// 
 			// groupBox1
 			// 
 			this.groupBox1.Controls.Add(this.comboPlans);
 			this.groupBox1.Controls.Add(this.textPlans);
 			this.groupBox1.Controls.Add(this.label9);
-			this.groupBox1.Location = new System.Drawing.Point(8, 490);
+			this.groupBox1.Location = new System.Drawing.Point(8, 571);
 			this.groupBox1.Name = "groupBox1";
 			this.groupBox1.Size = new System.Drawing.Size(494, 54);
 			this.groupBox1.TabIndex = 17;
@@ -278,7 +317,7 @@ namespace OpenPmsDental {
 			// 
 			// checkIsCDAnet
 			// 
-			this.checkIsCDAnet.Location = new System.Drawing.Point(210, 592);
+			this.checkIsCDAnet.Location = new System.Drawing.Point(210, 673);
 			this.checkIsCDAnet.Name = "checkIsCDAnet";
 			this.checkIsCDAnet.Size = new System.Drawing.Size(116, 20);
 			this.checkIsCDAnet.TabIndex = 18;
@@ -303,7 +342,7 @@ namespace OpenPmsDental {
 			this.groupCDAnet.Controls.Add(this.label5);
 			this.groupCDAnet.Controls.Add(this.textVersion);
 			this.groupCDAnet.Controls.Add(this.label1);
-			this.groupCDAnet.Location = new System.Drawing.Point(8, 620);
+			this.groupCDAnet.Location = new System.Drawing.Point(8, 701);
 			this.groupCDAnet.Name = "groupCDAnet";
 			this.groupCDAnet.Size = new System.Drawing.Size(686, 325);
 			this.groupCDAnet.TabIndex = 19;
@@ -574,7 +613,7 @@ namespace OpenPmsDental {
 			// checkIsHidden
 			// 
 			this.checkIsHidden.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkIsHidden.Location = new System.Drawing.Point(210, 332);
+			this.checkIsHidden.Location = new System.Drawing.Point(210, 413);
 			this.checkIsHidden.Name = "checkIsHidden";
 			this.checkIsHidden.Size = new System.Drawing.Size(62, 20);
 			this.checkIsHidden.TabIndex = 13;
@@ -585,7 +624,7 @@ namespace OpenPmsDental {
 			this.butDelete.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butDelete.Icon = OpenPmsDental.UI.EnumIcons.DeleteX;
 			this.butDelete.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butDelete.Location = new System.Drawing.Point(8, 957);
+			this.butDelete.Location = new System.Drawing.Point(8, 1038);
 			this.butDelete.Name = "butDelete";
 			this.butDelete.Size = new System.Drawing.Size(78, 26);
 			this.butDelete.TabIndex = 20;
@@ -595,7 +634,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(616, 957);
+			this.butSave.Location = new System.Drawing.Point(616, 1038);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(78, 26);
 			this.butSave.TabIndex = 21;
@@ -624,7 +663,7 @@ namespace OpenPmsDental {
 			// 
 			// labelCarrierGroupName
 			// 
-			this.labelCarrierGroupName.Location = new System.Drawing.Point(120, 305);
+			this.labelCarrierGroupName.Location = new System.Drawing.Point(120, 386);
 			this.labelCarrierGroupName.Name = "labelCarrierGroupName";
 			this.labelCarrierGroupName.Size = new System.Drawing.Size(84, 23);
 			this.labelCarrierGroupName.TabIndex = 0;
@@ -634,7 +673,7 @@ namespace OpenPmsDental {
 			// 
 			// labelColor
 			// 
-			this.labelColor.Location = new System.Drawing.Point(8, 380);
+			this.labelColor.Location = new System.Drawing.Point(8, 461);
 			this.labelColor.Name = "labelColor";
 			this.labelColor.Size = new System.Drawing.Size(196, 23);
 			this.labelColor.TabIndex = 0;
@@ -643,7 +682,7 @@ namespace OpenPmsDental {
 			// 
 			// comboCarrierGroupName
 			// 
-			this.comboCarrierGroupName.Location = new System.Drawing.Point(210, 305);
+			this.comboCarrierGroupName.Location = new System.Drawing.Point(210, 386);
 			this.comboCarrierGroupName.Name = "comboCarrierGroupName";
 			this.comboCarrierGroupName.Size = new System.Drawing.Size(224, 23);
 			this.comboCarrierGroupName.TabIndex = 12;
@@ -653,7 +692,7 @@ namespace OpenPmsDental {
 			// 
 			this.groupBox2.Controls.Add(this.radioBenefitSendsPat);
 			this.groupBox2.Controls.Add(this.radioBenefitSendsIns);
-			this.groupBox2.Location = new System.Drawing.Point(210, 407);
+			this.groupBox2.Location = new System.Drawing.Point(210, 488);
 			this.groupBox2.Name = "groupBox2";
 			this.groupBox2.Size = new System.Drawing.Size(292, 75);
 			this.groupBox2.TabIndex = 16;
@@ -698,7 +737,7 @@ namespace OpenPmsDental {
 			// checkRealTimeEligibility
 			// 
 			this.checkRealTimeEligibility.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkRealTimeEligibility.Location = new System.Drawing.Point(210, 356);
+			this.checkRealTimeEligibility.Location = new System.Drawing.Point(210, 437);
 			this.checkRealTimeEligibility.Name = "checkRealTimeEligibility";
 			this.checkRealTimeEligibility.Size = new System.Drawing.Size(197, 20);
 			this.checkRealTimeEligibility.TabIndex = 14;
@@ -707,21 +746,21 @@ namespace OpenPmsDental {
 			// odColorPickerBack
 			// 
 			this.odColorPickerBack.BackgroundColor = System.Drawing.Color.Empty;
-			this.odColorPickerBack.Location = new System.Drawing.Point(210, 381);
+			this.odColorPickerBack.Location = new System.Drawing.Point(210, 462);
 			this.odColorPickerBack.Name = "odColorPickerBack";
 			this.odColorPickerBack.Size = new System.Drawing.Size(74, 21);
 			this.odColorPickerBack.TabIndex = 15;
 			// 
 			// comboCobSendPaidByInsAt
 			// 
-			this.comboCobSendPaidByInsAt.Location = new System.Drawing.Point(210, 224);
+			this.comboCobSendPaidByInsAt.Location = new System.Drawing.Point(210, 305);
 			this.comboCobSendPaidByInsAt.Name = "comboCobSendPaidByInsAt";
 			this.comboCobSendPaidByInsAt.Size = new System.Drawing.Size(128, 23);
 			this.comboCobSendPaidByInsAt.TabIndex = 10;
 			// 
 			// labelCobSendPaidByOtherInsAt
 			// 
-			this.labelCobSendPaidByOtherInsAt.Location = new System.Drawing.Point(20, 224);
+			this.labelCobSendPaidByOtherInsAt.Location = new System.Drawing.Point(20, 305);
 			this.labelCobSendPaidByOtherInsAt.Name = "labelCobSendPaidByOtherInsAt";
 			this.labelCobSendPaidByOtherInsAt.Size = new System.Drawing.Size(184, 23);
 			this.labelCobSendPaidByOtherInsAt.TabIndex = 272;
@@ -730,14 +769,14 @@ namespace OpenPmsDental {
 			// 
 			// comboEraAutomation
 			// 
-			this.comboEraAutomation.Location = new System.Drawing.Point(210, 251);
+			this.comboEraAutomation.Location = new System.Drawing.Point(210, 332);
 			this.comboEraAutomation.Name = "comboEraAutomation";
 			this.comboEraAutomation.Size = new System.Drawing.Size(180, 23);
 			this.comboEraAutomation.TabIndex = 11;
 			// 
 			// labelEraAutomation
 			// 
-			this.labelEraAutomation.Location = new System.Drawing.Point(104, 251);
+			this.labelEraAutomation.Location = new System.Drawing.Point(104, 332);
 			this.labelEraAutomation.Name = "labelEraAutomation";
 			this.labelEraAutomation.Size = new System.Drawing.Size(100, 23);
 			this.labelEraAutomation.TabIndex = 274;
@@ -746,14 +785,14 @@ namespace OpenPmsDental {
 			// 
 			// comboOrthoConsolidate
 			// 
-			this.comboOrthoConsolidate.Location = new System.Drawing.Point(210, 278);
+			this.comboOrthoConsolidate.Location = new System.Drawing.Point(210, 359);
 			this.comboOrthoConsolidate.Name = "comboOrthoConsolidate";
 			this.comboOrthoConsolidate.Size = new System.Drawing.Size(180, 23);
 			this.comboOrthoConsolidate.TabIndex = 277;
 			// 
 			// labelOrthoConsolidate
 			// 
-			this.labelOrthoConsolidate.Location = new System.Drawing.Point(20, 278);
+			this.labelOrthoConsolidate.Location = new System.Drawing.Point(20, 359);
 			this.labelOrthoConsolidate.Name = "labelOrthoConsolidate";
 			this.labelOrthoConsolidate.Size = new System.Drawing.Size(184, 23);
 			this.labelOrthoConsolidate.TabIndex = 276;
@@ -762,7 +801,7 @@ namespace OpenPmsDental {
 			//
 			// labelPreAuthCodes
 			//
-			this.labelPreAuthCodes.Location = new System.Drawing.Point(22, 552);
+			this.labelPreAuthCodes.Location = new System.Drawing.Point(22, 633);
 			this.labelPreAuthCodes.Name = "labelPreAuthCodes";
 			this.labelPreAuthCodes.Size = new System.Drawing.Size(182, 34);
 			this.labelPreAuthCodes.TabIndex = 0;
@@ -771,7 +810,7 @@ namespace OpenPmsDental {
 			//
 			// textPreAuthCodes
 			//
-			this.textPreAuthCodes.Location = new System.Drawing.Point(210, 552);
+			this.textPreAuthCodes.Location = new System.Drawing.Point(210, 633);
 			this.textPreAuthCodes.Multiline = true;
 			this.textPreAuthCodes.Name = "textPreAuthCodes";
 			this.textPreAuthCodes.Size = new System.Drawing.Size(285, 36);
@@ -779,7 +818,7 @@ namespace OpenPmsDental {
 			//
 			// butPreAuthCodes
 			//
-			this.butPreAuthCodes.Location = new System.Drawing.Point(501, 558);
+			this.butPreAuthCodes.Location = new System.Drawing.Point(501, 639);
 			this.butPreAuthCodes.Name = "butPreAuthCodes";
 			this.butPreAuthCodes.Size = new System.Drawing.Size(24, 23);
 			this.butPreAuthCodes.TabIndex = 279;
@@ -788,7 +827,7 @@ namespace OpenPmsDental {
 			//
 			// FormCarrierEdit
 			//
-			this.ClientSize = new System.Drawing.Size(702, 991);
+			this.ClientSize = new System.Drawing.Size(702, 1072);
 			this.Controls.Add(this.butPreAuthCodes);
 			this.Controls.Add(this.textPreAuthCodes);
 			this.Controls.Add(this.labelPreAuthCodes);
@@ -813,6 +852,10 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.textCity);
 			this.Controls.Add(this.textState);
 			this.Controls.Add(this.textZip);
+			this.Controls.Add(this.butPayer);
+			this.Controls.Add(this.labelPayerLine);
+			this.Controls.Add(this.textTaxId);
+			this.Controls.Add(this.labelTaxId);
 			this.Controls.Add(this.textElectID);
 			this.Controls.Add(this.textAddress2);
 			this.Controls.Add(this.textAddress);
@@ -857,6 +900,10 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.TextBox textAddress;
 		private System.Windows.Forms.TextBox textAddress2;
 		private System.Windows.Forms.TextBox textElectID;
+		private System.Windows.Forms.Label labelTaxId;
+		private System.Windows.Forms.TextBox textTaxId;
+		private System.Windows.Forms.Label labelPayerLine;
+		private OpenPmsDental.UI.Button butPayer;
 		private OpenPmsDental.UI.GroupBox groupBox1;
 		private OpenPmsDental.UI.ComboBox comboPlans;
 		private System.Windows.Forms.TextBox textPlans;

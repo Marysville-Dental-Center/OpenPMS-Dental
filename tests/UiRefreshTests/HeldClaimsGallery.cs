@@ -5,7 +5,9 @@
 // "mail" draws Claims to Send showing To mail with fictional mailings; CH-PAYERS (section 5): "payer-api" draws Edit Payer with a payer the API
 // made, "payer-added" with one the practice added (fax and mail); "mail" also draws Print Preview with a synthetic packet in the browser's PDF
 // viewer (ClaimsToSendGallery.ShowPdfPicture). PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): the payers' Medicaid value from
-// fictional electid rows (EX200 Medicaid), in Clearinghouse Payers' column and Edit Payer's box. Nothing is shown; no database.
+// fictional electid rows (EX200 Medicaid), in Clearinghouse Payers' column and Edit Payer's box. CH-PAYERCARRIER (section 2): Edit Payer's
+// address and tax ID from fictional carriers (MakeCarriers): "payer-api" one carrier, "payer-carriers" three (one printed in the office, one
+// with another payer's electronic ID, two tax IDs), "payer-added" a payer with no carrier, typed. Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -33,7 +35,7 @@ namespace UiRefreshTests {
 
 		public static void Prepare(Control root,string window) {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
-			if(state!="before" && state!="after" && state!="mail" && state!="payer-api" && state!="payer-added") {
+			if(state!="before" && state!="after" && state!="mail" && state!="payer-api" && state!="payer-added" && state!="payer-carriers") {
 				return;
 			}
 			bool isAfter=state=="after" || state=="mail";
@@ -91,13 +93,18 @@ namespace UiRefreshTests {
 					break;
 				case WINDOW_PAYER_EDIT:
 					//CH-PAYERS: a fictional payer, its carriers' names and address given here (no database).
-					Set(form,"_funcCarrierName",new Func<long,string>(x => x==51 ? "Example Dental Plan" : "Example Mutual"));
-					Set(form,"_funcCarrierAddress",new Func<List<long>,ClearinghouseAddress?>(x => x.Count==0 ? null
-						: new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",City="Springfield",State="ST",Zip="00010" }));
+					//CH-PAYERCARRIER: the carriers themselves (address, tax ID, electronic ID, Send Electronically), from which the address and tax ID
+					//rows and the lines under Carriers are made.
+					Set(form,"_funcCarrierName",new Func<long,string>(x => MakeCarriers().Find(y => y.CarrierNum==x)?.CarrierName??""));
+					Set(form,"_funcCarriers",new Func<List<long>,List<Carrier>>(x => MakeCarriers().FindAll(y => x.Contains(y.CarrierNum))));
 					Set(form,"_funcElectIds",new Func<List<ElectID>>(MakeElectIds));//PAYERS-ONE
-					if(state=="payer-api" || state=="payer-added") {
-						Set(form,"<PayerNum>k__BackingField",state=="payer-api" ? 1L : 3L);
-						Call(form,"SetPayer",state=="payer-api" ? MakeApiPayer() : MakeAddedPayer(),"\"p1-1\"");
+					if(state=="payer-api" || state=="payer-added" || state=="payer-carriers") {
+						Set(form,"<PayerNum>k__BackingField",state=="payer-added" ? 3L : 1L);
+						ClearinghousePayer clearinghousePayer=state=="payer-added" ? MakeAddedPayer() : MakeApiPayer();
+						if(state=="payer-carriers") {
+							clearinghousePayer.CarrierNums=new List<long> { 51,52,54 };//one printed in the office, one with another payer's ID
+						}
+						Call(form,"SetPayer",clearinghousePayer,"\"p1-1\"");
 					}
 					else {
 						form.Text="Add Payer";//PayerNum 0: a new payer
@@ -152,10 +159,24 @@ namespace UiRefreshTests {
 			return clearinghousePayer;
 		}
 
-		///<summary>CH-PAYERS: a payer the practice added, reached by fax and mail at its own address.</summary>
+		///<summary>CH-PAYERCARRIER: fictional carriers: 51 and 52 of Example Dental Plan (52 printed in the office, a second tax ID), 54 with another
+		///payer's electronic ID.</summary>
+		public static List<Carrier> MakeCarriers() {
+			return new List<Carrier> {
+				new Carrier { CarrierNum=51,CarrierName="Example Dental Plan",Address="PO Box 0100",Address2="",City="Springfield",State="ST",Zip="00010",
+					TIN="000000005",ElectID="EX001",NoSendElect=NoSendElectType.SendElect },
+				new Carrier { CarrierNum=52,CarrierName="Example Dental Plan PPO",Address="PO Box 0200",Address2="",City="Springfield",State="ST",Zip="00010",
+					TIN="000000006",ElectID="EX002",NoSendElect=NoSendElectType.NoSendElect },
+				new Carrier { CarrierNum=54,CarrierName="Example Mutual",Address="PO Box 0400",Address2="",City="Springfield",State="ST",Zip="00010",
+					TIN="",ElectID="EX100",NoSendElect=NoSendElectType.SendElect },
+			};
+		}
+
+		///<summary>CH-PAYERS: a payer the practice added, reached by fax and mail at its own address; CH-PAYERCARRIER: with no carrier (a payer with
+		///carriers takes their address and tax ID).</summary>
 		private static ClearinghousePayer MakeAddedPayer() {
 			ClearinghousePayer clearinghousePayer=new ClearinghousePayer { PayerNum=3,Name="Sample Benefits",PayerIds=new List<string> { "EX200" },
-				CarrierNums=new List<long> { 53 },ElectronicClaims="Held",IsPracticeAdded=true,TaxId="000000001",Notes="Claims by fax; images by mail.",
+				CarrierNums=new List<long>(),ElectronicClaims="Held",IsPracticeAdded=true,TaxId="000000001",Notes="Claims by fax; images by mail.",
 				ChannelOrder=new List<string> { "Fax","Mail","Electronic" } };
 			clearinghousePayer.Channels.Add(new ClearinghousePayerChannel { Channel="Fax",State="Ok",FaxNumber="+15550100123",
 				Transactions=new List<string> { "Claims837","Attachments" } });

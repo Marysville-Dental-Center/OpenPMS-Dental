@@ -44,7 +44,7 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   it printed; **View** shows one again and **Cancel Mailing...** drops one that will not be mailed.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#print-the-claims-to-mail), [design](../specs/clearinghouse-followups.md).)
 - **Payers: Add and Edit.** In Setup > Family/Insurance > Clearinghouses > Payers, **Edit** sets a payer's carriers, claims fax number,
-  claims mailing address (the carrier's or its own), the order the ways to reach it are tried, its tax ID and notes, kept by the OpenPMS
+  claims mailing address (its carriers' or, with none, its own), the order the ways to reach it are tried, its tax ID and notes, kept by the OpenPMS
   API; **Add** adds a payer the clearinghouse does not know, reached by fax or mail. Both need Carrier Edit.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/clearinghouse-followups.md).)
 - **One payer list.** With the OpenPMS API as the dental clearinghouse, **Setup > Family/Insurance > Payer IDs** opens Clearinghouse
@@ -53,6 +53,12 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   box (the claims then carry the providers' Medicaid IDs). Open Dental's Payer IDs list stays for other clearinghouses (**Other
   clearinghouses' payer IDs...**). Without the API as the dental clearinghouse nothing changes.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/consistency-fixes.md#5-f10-one-payer-list-clearinghouse-payers-payers-one).)
+- **A payer's address and tax ID come from its carriers.** With the OpenPMS API as the dental clearinghouse, Edit Payer shows the
+  claims mailing address and tax ID of a payer with carriers read only, as its carriers have them, each with **Edit Carrier...**; lines
+  under Carriers say that claims follow the electronic ID on each claim and which carriers' claims are printed in the office. Only a payer
+  with no carrier has them typed in Edit Payer (choosing carriers for one asks first, then clears them). **Edit Carrier** gets a **Tax ID**
+  box (nine digits, logged) and, under Send Electronically, a line on where its electronic claims go with **Payer...**.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/consistency-fixes.md#2-f2-the-carrier-is-the-one-place-for-a-payers-address-and-tax-id-ch-payercarrier).)
 - **A payer's site that needs a person.** When the OpenPMS API reaches a payer through its website and the site needs a person (a
   one-time code, new terms, a sign-in that stopped working), its workflow alert's **Open** in the Alerts window opens
   **Payer Site Needs a Person**: send what the site asked for (hidden, never kept), say it was done on the site, or dismiss it. Needs Claim

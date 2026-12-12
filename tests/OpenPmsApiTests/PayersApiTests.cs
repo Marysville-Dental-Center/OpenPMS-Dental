@@ -44,6 +44,16 @@ namespace OpenPmsApi.Tests {
 
 		private static readonly ClearinghouseAddress _addressCarrier=new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",
 			City="Springfield",State="ST",Zip="00010" };
+		///<summary>CH-PAYERCARRIER: the carriers' values as Edit Payer reads them from the practice database.</summary>
+		private static readonly PayerCarrierValues _carrierValues=new PayerCarrierValues { Address=_addressCarrier,AddressCarrierNum=51,TaxIdCarrierNum=51 };
+
+		private static void ClearAddress(PayerEdit payerEdit) {
+			payerEdit.Address="";
+			payerEdit.Address2="";
+			payerEdit.City="";
+			payerEdit.State="";
+			payerEdit.Zip="";
+		}
 
 		///<summary>A payer the API made (electronic, its carrier's address for mail).</summary>
 		private static ClearinghousePayer MakeApiPayer(long payerNum) {
@@ -69,20 +79,22 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void FromPayer_FaxDigits_CarrierAddress_ChannelOrder_ReadOnlyIds() {
-			PayerEdit payerEditApi=OpenPmsApiPayers.FromPayer(MakeApiPayer(3),_addressCarrier);
-			Assert.IsTrue(payerEditApi.IsCarrierAddress,"The mail channel's address is the carrier's.");
+			PayerEdit payerEditApi=OpenPmsApiPayers.FromPayer(MakeApiPayer(3),_carrierValues);
+			Assert.IsTrue(payerEditApi.HasCarriers(),"CH-PAYERCARRIER: its address and tax ID are its carriers'.");
+			Assert.AreEqual("",payerEditApi.Address,"None of its own shown.");
 			Assert.AreEqual("",payerEditApi.FaxDigits);
 			Assert.IsFalse(payerEditApi.IsPracticeAdded,"Its payer IDs are read only.");
 			CollectionAssert.AreEqual(new List<string> { "Electronic","Mail" },payerEditApi.ListChannelOrder,"The offered channels, default order.");
-			PayerEdit payerEditAdded=OpenPmsApiPayers.FromPayer(MakeAddedPayer(4),_addressCarrier);
-			Assert.IsFalse(payerEditAdded.IsCarrierAddress);
+			PayerEdit payerEditAdded=OpenPmsApiPayers.FromPayer(MakeAddedPayer(4),_carrierValues);
+			Assert.IsFalse(payerEditAdded.HasCarriers());
 			Assert.AreEqual("100 Example Way",payerEditAdded.Address);
 			Assert.AreEqual("00020-0001",payerEditAdded.Zip);
 			Assert.AreEqual("5550100123",payerEditAdded.FaxDigits);
 			Assert.AreEqual("000000001",payerEditAdded.TaxId);
 			CollectionAssert.AreEqual(new List<string> { "Fax","Mail" },payerEditAdded.ListChannelOrder);
 			Assert.AreEqual("Fax: Disabled - Faxing is not turned on",payerEditAdded.ListChannelLines[0]);
-			Assert.IsFalse(OpenPmsApiPayers.FromPayer(MakeApiPayer(3),null).IsCarrierAddress,"No carrier address known: the address shown is the payer's.");
+			Assert.AreEqual("",OpenPmsApiPayers.FromPayer(MakeApiPayer(3),new PayerCarrierValues()).Address,
+				"No carrier address known: still none of the payer's own (CH-PAYERCARRIER).");
 		}
 
 		[TestMethod]
@@ -102,15 +114,15 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Validate_RefusesWhole_WithTheReason() {
-			PayerEdit payerEdit=OpenPmsApiPayers.FromPayer(MakeAddedPayer(4),_addressCarrier);
+			PayerEdit payerEdit=OpenPmsApiPayers.FromPayer(MakeAddedPayer(4),_carrierValues);
 			Assert.AreEqual("",OpenPmsApiPayers.Validate(payerEdit,isCreate:false));
 			payerEdit.State="E";
 			Assert.AreEqual(OpenPmsApiPayers.MessageAddressInvalid,OpenPmsApiPayers.Validate(payerEdit,false));
 			payerEdit.State="EX";
 			payerEdit.Zip="0002";
 			Assert.AreEqual(OpenPmsApiPayers.MessageAddressInvalid,OpenPmsApiPayers.Validate(payerEdit,false));
-			payerEdit.IsCarrierAddress=true;
-			Assert.AreEqual("",OpenPmsApiPayers.Validate(payerEdit,false),"The carrier's address: the typed one is not checked.");
+			ClearAddress(payerEdit);
+			Assert.AreEqual("",OpenPmsApiPayers.Validate(payerEdit,false),"No address typed: none, nothing checked.");
 			payerEdit.TaxId="12-345678";
 			Assert.AreEqual(OpenPmsApiPayers.MessageTaxIdInvalid,OpenPmsApiPayers.Validate(payerEdit,false));
 			payerEdit.TaxId="12-3456789";
@@ -136,12 +148,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void MakeUpdate_OnlyTheChangedFields_ClearedOnesAsNull() {
 			ClearinghousePayer clearinghousePayer=MakeAddedPayer(4);
-			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer,_addressCarrier);
+			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer,_carrierValues);
 			Assert.IsNull(OpenPmsApiPayers.MakeUpdate(original,original.Copy(),clearinghousePayer.ChannelOrder,out List<string> listNull),"Nothing changed.");
 			Assert.AreEqual(0,listNull.Count);
 			PayerEdit edited=original.Copy();
 			edited.FaxDigits="";
-			edited.IsCarrierAddress=true;
+			ClearAddress(edited);
 			edited.TaxId="";
 			OpenPmsApiPayers.MoveChannel(edited.ListChannelOrder,1,-1);
 			ClearinghousePayerUpdate? clearinghousePayerUpdate=OpenPmsApiPayers.MakeUpdate(original,edited,clearinghousePayer.ChannelOrder,out listNull);
@@ -159,7 +171,7 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakeAddedPayer(4));
 			Assert.IsTrue(OpenPmsApiPayers.Load(rig.Client,4,out ClearinghousePayer? clearinghousePayer,out string eTag,out string message),message);
-			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_addressCarrier);
+			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_carrierValues);
 			PayerEdit edited=original.Copy();
 			edited.FaxDigits="555-010-0199";
 			edited.Notes="";
@@ -185,7 +197,7 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.ListPayers.Add(MakeApiPayer(3));
 			rig.Fake.PayerNumChangedAfterRead=3;
 			OpenPmsApiPayers.Load(rig.Client,3,out ClearinghousePayer? clearinghousePayer,out string eTag,out _);
-			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_addressCarrier);
+			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_carrierValues);
 			PayerEdit edited=original.Copy();
 			edited.IsAutomatic=true;
 			Assert.IsFalse(OpenPmsApiPayers.Save(rig.Client,3,eTag,original,edited,null,out _,out bool isReloadNeeded,out string message));
@@ -199,7 +211,7 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			rig.Fake.ListPayers.Add(MakeApiPayer(3));
 			OpenPmsApiPayers.Load(rig.Client,3,out ClearinghousePayer? clearinghousePayer,out string eTag,out _);
-			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_addressCarrier);
+			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_carrierValues);
 			PayerEdit edited=original.Copy();
 			edited.ListPayerIds=new List<string> { "EX999" };
 			Assert.IsNull(OpenPmsApiPayers.MakeUpdate(original,edited,null,out _),"A payer the API made: its IDs are not sent.");
@@ -214,7 +226,7 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.ListPayers.Add(MakeApiPayer(3));
 			rig.Fake.ListPayers.Add(MakeAddedPayer(4));
 			OpenPmsApiPayers.Load(rig.Client,4,out ClearinghousePayer? clearinghousePayer,out string eTag,out _);
-			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_addressCarrier);
+			PayerEdit original=OpenPmsApiPayers.FromPayer(clearinghousePayer!,_carrierValues);
 			PayerEdit edited=original.Copy();
 			edited.ListPayerIds=new List<string> { "EX200","EX001" };
 			Assert.IsFalse(OpenPmsApiPayers.Save(rig.Client,4,eTag,original,edited,null,out _,out bool isReloadNeeded,out string message));
@@ -230,7 +242,6 @@ namespace OpenPmsApi.Tests {
 			payerEdit.Name=" Sample Benefits ";
 			payerEdit.ListPayerIds=new List<string> { "EX300" };
 			payerEdit.FaxDigits="555 010 0123";
-			payerEdit.IsCarrierAddress=false;
 			payerEdit.Address="100 Example Way";
 			payerEdit.City="Example City";
 			payerEdit.State="ex";

@@ -680,6 +680,58 @@ namespace OpenPmsDentalBusiness{
 			return retVal;
 		}*/
 
+		///<summary>CH-PAYERCARRIER (docs/specs/consistency-fixes.md, section 2): Edit Carrier's Tax ID as stored, nine digits ("" for none; spaces
+		///and a hyphen after the second digit dropped), as an 834 import's tax ID finds the carrier (GetByNameAndTin). False when it is not nine digits.
+		///</summary>
+		public static bool TryParseTin(string typed,out string tin) {
+			tin="";
+			string text=(typed??"").Trim().Replace(" ","");
+			if(text=="") {
+				return true;
+			}
+			if(text.Length==10 && text[2]=='-') {
+				text=text.Remove(2,1);
+			}
+			if(text.Length!=9 || !text.All(x => x>='0' && x<='9')) {
+				return false;
+			}
+			tin=text;
+			return true;
+		}
+
+		///<summary>CH-PAYERCARRIER: a stored tax ID as Edit Carrier shows it: nine digits as 00-0000000, any other value (an older import's) as it is.
+		///</summary>
+		public static string FormatTin(string tin) {
+			string text=(tin??"").Trim();
+			if(text.Length==9 && text.All(x => x>='0' && x<='9')) {
+				return text.Substring(0,2)+"-"+text.Substring(2);
+			}
+			return text;
+		}
+
+		///<summary>CH-PAYERCARRIER: the tax ID typed is the stored one, compared on digits (a value Edit Carrier did not change is kept as stored).
+		///</summary>
+		public static bool IsSameTin(string typed,string tinStored) {
+			string digitsTyped=new string((typed??"").Where(x => x>='0' && x<='9').ToArray());
+			string digitsStored=new string((tinStored??"").Where(x => x>='0' && x<='9').ToArray());
+			if(digitsTyped!=digitsStored) {
+				return false;
+			}
+			//Digits equal: unchanged, unless letters were typed or removed.
+			return new string((typed??"").Where(char.IsLetter).ToArray())==new string((tinStored??"").Where(char.IsLetter).ToArray());
+		}
+
+		///<summary>CH-PAYERCARRIER: the security log's line for the tax ID, as Edit Carrier logs the carrier's other fields; "" when unchanged.</summary>
+		public static string GetTinLogLine(string tinNew,string tinOld,bool isNew) {
+			if(isNew) {
+				return "tax ID initialized with value '"+(tinNew??"")+"'\r\n";
+			}
+			if((tinNew??"")!=(tinOld??"")) {
+				return "Carrier tax ID changed from '"+(tinOld??"")+"' to '"+(tinNew??"")+"'\r\n";
+			}
+			return "";
+		}
+
 		///<summary>The carrierName is case insensitive.</summary>
 		public static List<Carrier> GetByNameAndTin(string carrierName,string tin){
 			Meth.NoCheckMiddleTierRole();

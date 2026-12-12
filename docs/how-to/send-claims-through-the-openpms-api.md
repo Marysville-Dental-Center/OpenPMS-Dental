@@ -121,8 +121,15 @@ Changing a payer needs the Carrier Edit permission.
 - To let a payer's claims go on their own, click its **Send Claims Automatically** cell (an X means automatic). The column is empty for
   payers whose claims are not entered on their website.
 - **Edit** (or a double-click) opens the payer: its carriers (**Choose...**), the **Claims fax number** (ten digits), the **Claims mailing
-  address** (the carrier's, or one typed here), the **Channel order** (Up and Down: which way is tried first), the **Tax ID** and notes.
-  **Channels** shows each way to reach the payer as the API reports it. A payer the API made keeps its name and payer IDs.
+  address**, the **Channel order** (Up and Down: which way is tried first), the **Tax ID** and notes. **Channels** shows each way to reach
+  the payer as the API reports it. A payer the API made keeps its name and payer IDs.
+- **A payer with carriers takes its claims address and tax ID from them.** Edit Payer shows both read only; **Edit Carrier...** opens the
+  carrier each comes from, to change it there. A claim is mailed to its own carrier's address. The lines under **Carriers** say that
+  claims follow the electronic ID on each claim, and which carriers' claims are printed in the office (Edit Carrier's **Send
+  Electronically**). Only a payer with no carrier has its address and tax ID typed in Edit Payer; choosing carriers for one asks first,
+  then clears them (copy anything still needed into Edit Carrier).
+- **Edit Carrier** has the carrier's **Tax ID** (nine digits, 00-0000000), and under **Send Electronically** a line saying where its
+  electronic claims go, with **Payer...** to open the payer that serves it.
 - **Medicaid payer** in Edit Payer marks the payer's IDs as Medicaid: its claims then carry the billing and treating providers' Medicaid
   IDs. The **Medicaid** column shows it. A Medicaid payer needs a payer ID.
 - **Add** adds a payer the clearinghouse does not know, reached by fax or mail: its name, payer IDs, carriers, fax number or address.
@@ -138,6 +145,10 @@ Payer IDs list** picks from the Payer IDs list instead.
 
 ![Edit Payer: a fictional payer the practice added, reached by fax and mail, marked as a Medicaid payer](../screenshots/howto-payer-edit.png)
 
+![Edit Payer: a fictional payer with three carriers; its address and tax ID come from them, each with Edit Carrier...](../screenshots/howto-payer-carriers.png)
+
+![Edit Carrier: a fictional carrier's Tax ID, and the line under Send Electronically with Payer...](../screenshots/howto-carrier-payer.png)
+
 ![Clearinghouse Payers opened from Search IDs: OK picks the selected payer's ID](../screenshots/howto-payer-pick.png)
 
 Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md); held claims:
@@ -145,7 +156,9 @@ Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-AP
 the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-mailings-to-print-in-claims-to-send),
 [port note CH-MAIL](../port-notes/CH-MAIL.md); the payers: [design](../specs/clearinghouse-followups.md#5-ch-payers-the-payers-settings-and-payers-the-practice-adds),
 [port note CH-PAYERS](../port-notes/CH-PAYERS.md); one payer list: [design](../specs/consistency-fixes.md#5-f10-one-payer-list-clearinghouse-payers-payers-one),
-[port note PAYERS-ONE](../port-notes/PAYERS-ONE.md);
+[port note PAYERS-ONE](../port-notes/PAYERS-ONE.md); the address and tax ID from the carriers:
+[design](../specs/consistency-fixes.md#2-f2-the-carrier-is-the-one-place-for-a-payers-address-and-tax-id-ch-payercarrier),
+[port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md);
 attachments: [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments), [port note CH-ATTACH](../port-notes/CH-ATTACH.md);
 a claim's delivery: [design](../specs/consistency-fixes.md#1-f1-a-claims-delivery-state-in-edit-claim-and-the-outstanding-claims-ch-delivery),
 [port note CH-DELIVERY](../port-notes/CH-DELIVERY.md).

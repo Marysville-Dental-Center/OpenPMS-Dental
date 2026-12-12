@@ -1,6 +1,6 @@
 # The consistency audit's fixes: delivery state, payer values, the insurance check's time, one alert list, one payer list
 
-Status (2026-12-11): **design, decided** (the owner's answers in section 7); CH-DELIVERY (section 1), ALERTS-ONE (section 4) and PAYERS-ONE (section 5) built ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), [port note ALERTS-ONE](../port-notes/ALERTS-ONE.md), [port note PAYERS-ONE](../port-notes/PAYERS-ONE.md)), the others not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
+Status (2026-12-11): **design, decided** (the owner's answers in section 7); CH-DELIVERY (section 1), CH-PAYERCARRIER (section 2, the program side), ALERTS-ONE (section 4) and PAYERS-ONE (section 5) built ([port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), [port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md), [port note ALERTS-ONE](../port-notes/ALERTS-ONE.md), [port note PAYERS-ONE](../port-notes/PAYERS-ONE.md)), the others not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
 ([owner-questions.md](../decisions/owner-questions.md#the-consistency-audit-eight-answers-2026-12-11)): "all recommended for the fixes".
 The findings needing no decision (F3, F5) are fixed already and F8 needs no change; F4's answer (the [PreAuth] marker keeps a code only
 the secondary carrier lists) is a change of its own. This document is F1, F2, F6, F9 and F10.
@@ -185,6 +185,12 @@ falls back to the carriers' `TIN`).
 added; a practice-added payer keeps its typed ones; the carrier values chosen (complete address, differing tax IDs); `422`. `tests/M2CARRIERTests`:
 the Tax ID saved, refused when not nine digits, logged. **Gallery:** yes: Edit Payer (with and without carriers) and Edit Carrier (Tax ID,
 the line) at 100% and 150%.
+
+**Built** (2026-12-12, the program side, [port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md)), with the choices the code needed:
+the tax ID's source on a line under the box; the lines under Carriers always there (claims follow the electronic ID, A2; the carriers with
+another electronic ID; those printed in the office); Edit Carrier's line read off the UI thread after Load, **Payer...** shown only when a
+payer serves the carrier and hidden when Edit Carrier is opened from Edit Payer; a tax ID Edit Carrier did not change kept as stored. The
+client is regenerated at the specification's `0f4313d`; `AddressFrom`, `TaxIdFrom` and `TaxIdInUse` are not read (the program computes them).
 
 ## 3. F6: the insurance check at the time set in Scheduled Processes (INSCHECK-TIME)
 

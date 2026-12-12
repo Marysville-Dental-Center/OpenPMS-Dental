@@ -298,6 +298,19 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			return _funcSession().Send<GetClearinghousePayerAttachmentRequirementsResponse>(apiCall).Value!.Items;
 		}
 
+		///<summary>CH-PAYERCARRIER (docs/specs/consistency-fixes.md, section 2): the payers that serve a carrier (CarrierNum), one page; a carrier
+		///belongs to one payer at most.</summary>
+		public List<ClearinghousePayer> ListPayersForCarrier(long carrierNum) {
+			CheckServed(OperationIdsPayers,MessageNotServedPayers);
+			ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghousePayers) {
+				Query=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("CarrierNum",carrierNum.ToString(CultureInfo.InvariantCulture)),
+					new KeyValuePair<string,string>("Limit","10"),
+				},
+			};
+			return _funcSession().Send<ClearinghousePayerList>(apiCall).Value!.Items;
+		}
+
 		///<summary>HELD-CLAIMS: one payer with its ETag (getClearinghousePayer).</summary>
 		public ApiResponse<ClearinghousePayer> GetPayer(long payerNum) {
 			CheckServed(OperationIdsPayers,MessageNotServedPayers);

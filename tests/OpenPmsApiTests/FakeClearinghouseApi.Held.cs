@@ -45,6 +45,9 @@ namespace OpenPmsApi.Tests {
 			if(IsHeldServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsDeliveries);
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayers);
+				//CH-PAYERCARRIER: the feature CarrierValues on /clearinghouse/payers, as the service of spec 0f4313d lists it.
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/clearinghouse/payers",Since="1.0",Operations=new List<string>(),
+					Features=new List<string> { FeatureCarrierValues } });
 			}
 			if(IsHeldServed && IsPayerCreateServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsPayerCreate);//CH-PAYERS
@@ -133,8 +136,12 @@ namespace OpenPmsApi.Tests {
 				//PAYERS-ONE: Q (part of the name) and PayerId (a payer ID the payer holds), as the specification filters them.
 				string q=Uri.UnescapeDataString(dictQuery.GetValueOrDefault("Q","").Replace('+',' '));
 				string payerIdQuery=Uri.UnescapeDataString(dictQuery.GetValueOrDefault("PayerId",""));
+				//CH-PAYERCARRIER: CarrierNum, the payer that serves a carrier.
+				long.TryParse(dictQuery.GetValueOrDefault("CarrierNum",""),out long carrierNumQuery);
 				List<ClearinghousePayer> listPayersFound=ListPayers.Where(x => (q=="" || x.Name.Contains(q,StringComparison.OrdinalIgnoreCase))
-					&& (payerIdQuery=="" || x.PayerIds.Any(y => string.Equals(y,payerIdQuery,StringComparison.OrdinalIgnoreCase)))).ToList();
+					&& (payerIdQuery=="" || x.PayerIds.Any(y => string.Equals(y,payerIdQuery,StringComparison.OrdinalIgnoreCase)))
+					&& (carrierNumQuery==0 || (x.CarrierNums??new List<long>()).Contains(carrierNumQuery))).ToList();
+				listPayersFound.ForEach(FillCarrierValues);
 				return Page(listPayersFound,dictQuery,"/api/v1/clearinghouse/payers?",
 					(listItems,next) => new ClearinghousePayerList { Items=listItems,Next=next,ServerDateTime=DateTimeOffset.UtcNow });
 			}
@@ -149,6 +156,7 @@ namespace OpenPmsApi.Tests {
 					return FakeApiServer.Problem(404,"not_found","No such payer.");
 				}
 				if(method=="GET") {
+					FillCarrierValues(clearinghousePayer);
 					(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=FakeApiServer.Json(200,clearinghousePayer);
 					string eTag=GetPayerETag(payerNum);
 					if(PayerNumChangedAfterRead==payerNum) {

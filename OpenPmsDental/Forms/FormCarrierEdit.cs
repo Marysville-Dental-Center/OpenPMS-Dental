@@ -44,6 +44,7 @@ namespace OpenPmsDental{
 			textState.Text=CarrierCur.State;
 			textZip.Text=CarrierCur.Zip;
 			textElectID.Text=CarrierCur.ElectID;
+			textTaxId.Text=Carriers.FormatTin(CarrierCur.TIN);//CH-PAYERCARRIER
 			textPreAuthCodes.Text=CarrierPreAuths.ToDisplay(CarrierCur.PreAuthCodes);//26.1, ranges shown with non-breaking hyphens.
 			List<Def> listDefsCarrierGroupNames=Defs.GetDefsForCategory(DefCat.CarrierGroupNames,true);//Only Add non hidden definitions
 				//new List<Def> { new Def() { DefNum=0,ItemName=Lan.g(this,"Unspecified") } };
@@ -130,6 +131,7 @@ namespace OpenPmsDental{
 			else if(!Security.IsAuthorized(EnumPermType.CarrierCreate,true) && IsNew) {
 				TurnOffUI();
 			}
+			PayerLine_Init();//CH-PAYERCARRIER, in FormCarrierEdit.Payer.cs
 		}
 
 		private void TurnOffUI() {
@@ -143,6 +145,7 @@ namespace OpenPmsDental{
 			textState.ReadOnly=true;
 			textZip.ReadOnly=true;
 			textElectID.ReadOnly=true;
+			textTaxId.ReadOnly=true;
 			comboSendElectronically.Enabled=false;
 			comboCobSendPaidByInsAt.Enabled=false;
 			comboEraAutomation.Enabled=false;
@@ -174,6 +177,7 @@ namespace OpenPmsDental{
 			stringBuilder.Append(SecurityLogMessageHelper(CarrierCur.State,carrierOld.State,"state",IsNew));
 			stringBuilder.Append(SecurityLogMessageHelper(CarrierCur.Zip,carrierOld.Zip,"zip",IsNew));
 			stringBuilder.Append(SecurityLogMessageHelper(CarrierCur.ElectID,carrierOld.ElectID,"electID",IsNew));
+			stringBuilder.Append(Carriers.GetTinLogLine(CarrierCur.TIN,carrierOld.TIN,IsNew));//CH-PAYERCARRIER
 			stringBuilder.Append(SecurityLogMessageHelper(CarrierCur.NoSendElect.ToString(),carrierOld.NoSendElect.ToString(),"send electronically",IsNew));
 			stringBuilder.Append(SecurityLogMessageHelper(CarrierCur.CobInsPaidBehaviorOverride.ToString(),carrierOld.CobInsPaidBehaviorOverride.ToString(),"send paid by other insurance",IsNew));
 			stringBuilder.Append(SecurityLogMessageHelper(CarrierCur.EraAutomationOverride.ToString(),carrierOld.EraAutomationOverride.ToString(),"ERA automation",IsNew));
@@ -270,6 +274,15 @@ namespace OpenPmsDental{
 			if(!TryGetPreAuthCodes(out string preAuthCodes)) {//26.1, in FormCarrierEdit.PreAuth.cs.
 				return;
 			}
+			//CH-PAYERCARRIER: the tax ID, nine digits; a value not changed here (an older import's) is kept as stored.
+			string tin=CarrierCur.TIN??"";
+			if(!textTaxId.ReadOnly && !Carriers.IsSameTin(textTaxId.Text,tin)) {
+				if(!Carriers.TryParseTin(textTaxId.Text,out tin)) {
+					MessageBox.Show(this,Lan.g(this,"The tax ID is nine digits (00-0000000)."));
+					textTaxId.Focus();
+					return;
+				}
+			}
 			Carrier carrierOld=CarrierCur.Copy();
 			CarrierCur.CarrierName=textCarrierName.Text;
 			CarrierCur.Phone=textPhone.Text;
@@ -279,6 +292,7 @@ namespace OpenPmsDental{
 			CarrierCur.State=textState.Text;
 			CarrierCur.Zip=textZip.Text;
 			CarrierCur.ElectID=textElectID.Text;
+			CarrierCur.TIN=tin;
 			//DefNum will be 0 if "Unspecified" is selected. 
 			CarrierCur.CarrierGroupName=comboCarrierGroupName.GetSelectedDefNum();
 			CarrierCur.CobInsPaidBehaviorOverride=comboCobSendPaidByInsAt.GetSelected<EclaimCobInsPaidBehavior>();
