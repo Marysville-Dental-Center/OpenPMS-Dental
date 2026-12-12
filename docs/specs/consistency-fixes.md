@@ -419,3 +419,18 @@ run one at a time.
 - A3. Which of the five batch verification preferences does `InsuranceCheck` honour today (in particular **Change effective dates**)? The
   window disables only those it does not.
 - A4. What `Resource` does a `DeliveryFailed` alert carry (a delivery, a payer, none), so **Open** goes to the right place?
+
+**The API session's answers (2026-12-11, service main cb3ee1f):**
+
+- A1: yes, an additive query parameter (each ClaimNum's newest delivery, after the other filters); added with F2/F6, or sooner if needed.
+- A2: a claim is routed by its 837's payer ID (2010BB NM109; the payer holding that ID), not by the carrier; that payer's channels give the
+  route, its address and its Held/Automatic. A carrier moved in Edit Payer to another payer while its electronic ID names the first still goes
+  by the first. CH-PAYERCARRIER's "a mailing goes to the claim's own carrier's address" is therefore a change in the service's channels and
+  batch planning, which it builds once the package is approved; Edit Payer says that claims follow the electronic ID.
+- A3: `InsuranceCheck` honours Check annual max, Check deductible and Change effective dates (it writes the plan's dates from the 271's);
+  it reads but does not act on Create adjustments and Change insurance history. INSCHECK-TIME disables exactly those two until the API lists
+  them as features.
+- A4: a `DeliveryFailed` alert's `Resource` is `/clearinghouse/deliveries/{n}` (a site entry or fax that failed),
+  `/clearinghouse/batches/{n}` (a batch not planned or sent), `/workflow/runs/{n}` (the claims check's unsent claims, a retry unresolved too
+  long) or `/workflow/jobs/{n}` (a retry job's own failure). ALERTS-ONE's **Open**: a delivery or batch opens **Claims to Send** on Failed;
+  a run or job opens it in the Workflow window's Runs.
