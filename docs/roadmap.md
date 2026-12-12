@@ -165,8 +165,9 @@ computes or checks them.
   Adjustments and Change Ins History is written now, all in one design (owner, 2026-12-11 and 2026-12-12;
   [specs/scheduled-processes-api.md](specs/scheduled-processes-api.md)). The HIE export follows the
   same rule: periodic work runs in the API, never on a program computer (owner, 2026-12-12).
-- **The program's other periodic jobs move to the OpenPMS API** (owner, 2026-12-12: "One design, after SP (Recommended)"): one design
-  places each as an API job, with an order, built after the Scheduled Processes packages. Today on every program computer: the
+- **The program's other periodic jobs move to the OpenPMS API** (owner, 2026-12-12: "One design, after SP (Recommended)"; "Close gaps
+  from open Dental's service"; design: [specs/od-service-jobs-api.md](specs/od-service-jobs-api.md)): one design places each as an API
+  job, with an order, built after the Scheduled Processes packages. Today on every program computer: the
   maintenance reminders' alerts, the inventory alerts, the Canadian ITRANS carrier list. On one chosen computer: claim report retrieval
   for other clearinghouses, Podium invitations, CareCredit's results and daily batch, PaySimple's ACH status, the clock check. Set up but
   run by nothing (Open Dental's service did): the HIE export, claim snapshots at a set time, aging at a set time, dynamic payment plan
