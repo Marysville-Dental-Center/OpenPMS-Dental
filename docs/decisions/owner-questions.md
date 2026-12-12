@@ -2448,3 +2448,17 @@ Writing OS-VENDOR's API part ([od-service-jobs-api.md](../specs/od-service-jobs-
 
 Also: EdgeExpress's reconcile job (every 2 minutes on the program's vendor job host) is periodic work, so it moves to the API with
 OS-BILLING.
+
+## Desk card charges stay in the program; Open Dental's name no longer sent (2026-12-12)
+
+- **Card data and the API.** Asked whether card numbers should pass through the API (PCI scope) for PaySimple's desk charges, the
+  owner: "One time transactions still stay with the client. Are we storing cc numbers? Do we have periodic charges?" The answers: no
+  full card or bank number is stored (masked numbers and processor tokens only; Open Dental's `StoreCCnumbers` is forced off), and the
+  periodic charges (Recurring Charges, from saved tokens; Repeating Charges, ledger only) move to the API with OS-BILLING. For where
+  the processors' credentials live: "Both, encrypted (Recommended)". Desk (one-time) charges, refunds and voids for every processor
+  stay in the program with its encrypted copy of the credentials; the API keeps its own encrypted copy for the periodic work and status
+  checks. Card and bank numbers never reach the API. This narrows the earlier answer "Move the staff actions now" to the actions that
+  carry no card data (Transworld's A/R Manager sends and status updates).
+- **Open Dental's name sent to outside parties:** "Open PMS's name; CDAnet as is (Recommended)". EHG statement uploads, Direct mail
+  acknowledgements and HL7 messages name Open PMS (HL7's sending application becomes a setting, so an interface expecting the old name
+  can be set); CDAnet's certified software ID stays until Open PMS has its own certification.
