@@ -1,6 +1,6 @@
 # The consistency audit's fixes: delivery state, payer values, the insurance check's time, one alert list, one payer list
 
-Status (2026-12-11): **design**, not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
+Status (2026-12-11): **design, decided** (the owner's answers in section 7), not built. Five packages, one per finding of the consistency audit that the owner decided on 2026-12-11
 ([owner-questions.md](../decisions/owner-questions.md#the-consistency-audit-eight-answers-2026-12-11)): "all recommended for the fixes".
 The findings needing no decision (F3, F5) are fixed already and F8 needs no change; F4's answer (the [PreAuth] marker keeps a code only
 the secondary carrier lists) is a change of its own. This document is F1, F2, F6, F9 and F10.
@@ -409,6 +409,9 @@ run one at a time.
    per payer, with the dropped values,* so a newer address typed in Edit Payer is copied into Edit Carrier rather than lost.
 5. **Scheduled Processes' other rows** (Recall Sync, Statements): nothing in Open PMS runs them (Open Dental's service is not shipped). Say so
    in the window? *Recommended: yes, a line in INSCHECK-TIME's change,* and a roadmap item for where those jobs belong.
+
+**The owner's answer (2026-12-11):** "all recommended": the five recommended answers above are decided
+([owner-questions.md](../decisions/owner-questions.md#the-consistency-fixes-design-five-answers-2026-12-11)).
 
 **For the API's session** (with the specification changes of sections 2 and 3):
 

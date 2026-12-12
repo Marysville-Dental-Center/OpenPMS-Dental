@@ -2217,3 +2217,15 @@ fixes". So:
 The owner's screenshot of Edit Claim's Attachments, NEA/Manual page cut at the right showed the cause, in the layout released in 0.3 and 0.3.1: the inner tab control
 671 px wide with the Attached Images box running to 784 (UI-12 pilot round 3 grew the boxes); CH-ATTACH (b998ed67c, unreleased) widened the
 tab control to 912, so the next release has it whole.
+
+## The consistency fixes' design: five answers (2026-12-11)
+
+The design [consistency-fixes.md](../specs/consistency-fixes.md) asked five questions, each with a recommended answer; the owner answered
+"all recommended":
+
+1. F1: **Send Again** puts a failed claim back to Waiting to Send; staff then send or print it.
+2. F6: with no Ins Verify Batch time in Scheduled Processes the API runs no scheduled check, and a workflow alert says the time is missing.
+3. F9: the API's alerts are seen by every user, not filtered by Alert Categories (as decided 2026-11-29).
+4. F2: when a payer's typed address or tax ID gives way to its carriers', one workflow alert per payer shows the dropped values.
+5. Scheduled Processes says that Open PMS does not run its Recall Sync and Statements rows (part of INSCHECK-TIME), and the roadmap gets an
+   item for where those jobs belong.
