@@ -2167,3 +2167,8 @@ and approved with them, are in its section 12: visits are Tx Plan's priorities i
 setting removed; default notes kept on completion and Procedure Info's Auto Note prompt gone; the tooth chart never smaller than today
 and remembered per user; Delete only from the active plan, Chart's Delete asking Yes/No the same way; a button's visits counted after the
 patient's highest treatment-planned visit, a code without one using Chart's Priority box.
+
+After the build, the owner asked to rename group notes (2026-12-11): 'Replace the words "Group note" with "Clinical Note".' Asked how far
+the rename should go (it reaches the menu, the window, the Progress Notes row, Preferences, Security's permission, alerts and Database
+Maintenance, and the `~GRP~` code's own description is a row of Open Dental's table, which the program may not change), the owner answered:
+"don't change it then, keep as is". Group notes keep the name "Group Note".
