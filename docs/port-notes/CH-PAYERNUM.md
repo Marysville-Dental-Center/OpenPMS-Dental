@@ -17,4 +17,10 @@ API ([CH-API](CH-API.md)); it applies to every clearinghouse. No visual change, 
 
 ## Tests
 
-`M2ERATests`, `PayerClaimNumber277Tests`: 9 tests (4 without a database, 5 on the scratch database).
+`M2ERATests`, `PayerClaimNumber277Tests`: 10 tests (5 without a database, 5 on the scratch database).
+
+## Follow-up: an Edit Claim already open (2026-12-11)
+
+The consistency audit's finding F5: an Edit Claim opened before an import saved the payer's number put it back to empty when saved. Edit Claim
+(`FormClaimEdit`) keeps the stored number when it showed none and the box is still empty (`PayerClaimNumbers.GetForEditClaimSave`, tested in
+`PayerClaimNumber277Tests`). No window change.

@@ -29,6 +29,14 @@ namespace M2ERATests {
 		}
 
 		[TestMethod]
+		public void GetForEditClaimSave_KeepsAnImportsNumber_OnlyWhenTheWindowShowedNone() {
+			Assert.AreEqual("SYN26123400001X",PayerClaimNumbers.GetForEditClaimSave("","","SYN26123400001X"),"Filled by an import while the window was open.");
+			Assert.AreEqual("",PayerClaimNumbers.GetForEditClaimSave("","SYN26123400001X","SYN26123400001X"),"Cleared by the person: saved cleared.");
+			Assert.AreEqual("SYN-TYPED",PayerClaimNumbers.GetForEditClaimSave("SYN-TYPED","","SYN26123400001X"),"Typed by the person: saved as typed.");
+			Assert.AreEqual("",PayerClaimNumbers.GetForEditClaimSave("","",""),"None anywhere.");
+		}
+
+		[TestMethod]
 		public void GetToSave_AcceptedOrPending_SavesTheTrimmedNumber() {
 			Assert.AreEqual("SYN26123400001X",PayerClaimNumbers.GetToSave("A"," SYN26123400001X ",out string reason));
 			Assert.AreEqual("",reason);

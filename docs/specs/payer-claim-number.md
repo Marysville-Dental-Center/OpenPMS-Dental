@@ -40,6 +40,13 @@ path; the area moves to the API whole; [owner-questions.md](../decisions/owner-q
 The 277 import stored the patient's last name (`NM103`) as the first name and the first name as the last name, so a 277 whose `TRN02` is
 not the claim's identifier never matched by name and member number. The import now stores them the right way round.
 
+## An Edit Claim already open
+
+Found by the consistency audit of 2026-12-11 (finding F5): Edit Claim saves the whole claim row, so a number a 277 or ERA import saved while
+the window was open was put back to empty at the window's next save. Edit Claim now remembers the number it showed; at save, when it showed
+none and the box is still empty, it keeps the number the claim has in the database (`PayerClaimNumbers.GetForEditClaimSave`). A number the
+person cleared or typed is saved as it is. The other columns keep Open Dental's save.
+
 ## Tests
 
 `M2ERATests` (`PayerClaimNumber277Tests`): the rule without a database (accepted, pending, rejected, missing, too long, refused characters);

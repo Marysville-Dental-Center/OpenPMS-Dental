@@ -31,6 +31,8 @@ namespace OpenPmsDental{
 		///<summary>Open PMS (CLAIM-PROSTH): the claim's own box as stored, and what Edit Claim showed (Prosth_Fill), so saving writes the procedures
 		///only when the person chose.</summary>
 		private string _prosthCodeStored="";
+		///<summary>Open PMS (CH-PAYERNUM): the payer's claim number as the window last showed it (FillForm).</summary>
+		private string _origRefNumShown="";
 		private DateTime _prosthDatePriorStored=DateTime.MinValue;
 		private string _prosthCodeShown="";
 		private string _prosthDateTextShown="";
@@ -744,6 +746,7 @@ namespace OpenPmsDental{
 			textClaimIdOriginal.Text=Claims.ConvertClaimId(_claim,_patient);
 			textClaimIdentifier.Text=string.IsNullOrWhiteSpace(_claim.ClaimIdentifier) ? textClaimIdOriginal.Text : _claim.ClaimIdentifier;
 			textOrigRefNum.Text=_claim.OrigRefNum;
+			_origRefNumShown=textOrigRefNum.Text;//Open PMS (CH-PAYERNUM): an import may fill an empty number while the window is open
 			if(_claim.ShareOfCost > 0) {
 				textShareOfCost.Text=_claim.ShareOfCost.ToStringNetFx("F2");
 			}
@@ -3701,6 +3704,12 @@ namespace OpenPmsDental{
 			_claim.CorrectionType=(ClaimCorrectionType)Enum.GetValues(typeof(ClaimCorrectionType)).GetValue(comboCorrectionType.SelectedIndex);
 			_claim.ClaimIdentifier=string.IsNullOrWhiteSpace(textClaimIdentifier.Text) ? Claims.ConvertClaimId(_claim,_patient) : textClaimIdentifier.Text;
 			_claim.OrigRefNum=textOrigRefNum.Text;
+			if(_claim.OrigRefNum=="" && _origRefNumShown=="" && _claim.ClaimNum!=0) {
+				//Open PMS (CH-PAYERNUM): keep the payer's number a 277 or ERA import saved while the window was open (the save writes the whole row).
+				_claim.OrigRefNum=PayerClaimNumbers.GetForEditClaimSave(_claim.OrigRefNum,_origRefNumShown,Claims.GetClaim(_claim.ClaimNum)?.OrigRefNum??"");
+				_origRefNumShown=_claim.OrigRefNum;
+				textOrigRefNum.Text=_claim.OrigRefNum;
+			}
 			_claim.ShareOfCost=PIn.Double(textShareOfCost.Text);
 			//attachments
 			_claim.Radiographs=PIn.Byte(textRadiographs.Text);

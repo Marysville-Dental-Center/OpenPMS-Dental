@@ -18,6 +18,17 @@ namespace OpenPmsDentalBusiness {
 		public const int MaxLength=50;
 		private const string LogDirectory="Eclaims";
 
+		///<summary>What Edit Claim saves as the claim's OrigRefNum (docs/specs/payer-claim-number.md, section "An Edit Claim already open"): what
+		///is typed, except that a number an import filled in while the window was open is kept. textTyped is the box at save, textShown what the
+		///window showed (its last fill), origRefNumStored the claim's number in the database now. Only when the window showed none and the box is
+		///still empty does the stored number stay; a number the person cleared or typed is saved as it is.</summary>
+		public static string GetForEditClaimSave(string textTyped,string textShown,string origRefNumStored) {
+			if(textTyped=="" && textShown=="" && !string.IsNullOrEmpty(origRefNumStored)) {
+				return origRefNumStored;
+			}
+			return textTyped;
+		}
+
 		///<summary>The number to save: the payer's number trimmed, or "" when nothing is saved. ackCode is a 277 claim status's ack code as the
 		///import stores it ("A", "R" or ""; "" also for an ERA); a rejected claim ("R") saves nothing. reasonRefused says why a number given was not
 		///taken.</summary>
